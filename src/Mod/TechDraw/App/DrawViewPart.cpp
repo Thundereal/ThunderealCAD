@@ -85,6 +85,8 @@
 
 #include <chrono>
 
+#include <set>
+
 #include <App/Document.h>
 #include <App/RecomputeHook.h>
 #include <App/WorkerRecompute.h>
@@ -648,6 +650,63 @@ void DrawViewPart::captureGeometry()
     ProjectedGeometry.capture(*m_geometryObject, m_saveCentroid);
 }
 
+//! A stored projection's cosmetics -- vertices, edges, centre lines -- each
+//! name their record by its id. One that names no record of its kind, or a
+//! record the projection does not hold, and that kind's cosmetics are taken
+//! out of the installed geometry and added again from the records, as a
+//! making adds them; the projection itself is not made again. A file of a
+//! build before 371 gave its records new tags at every open while its
+//! stored projection kept the tags of the session that made it, and the
+//! records of one view could share a tag (each class seeded its random tags
+//! by the second): its cosmetics were drawn with no format, and could not be
+//! found by selection
+void DrawViewPart::refreshStoredCosmetics()
+{
+    if (!m_geometryObject) {
+        return;
+    }
+    std::multiset<std::string> edges;
+    std::multiset<std::string> lines;
+    std::multiset<std::string> vertices;
+    for (auto& geom : m_geometryObject->getEdgeGeometry()) {
+        if (geom->source() == SourceType::COSEDGE) {
+            edges.insert(geom->getCosmeticTag());
+        }
+        else if (geom->source() == SourceType::CENTERLINE) {
+            lines.insert(geom->getCosmeticTag());
+        }
+    }
+    for (auto& v : m_geometryObject->getVertexGeometry()) {
+        if (!v->getCosmeticTag().empty()) {
+            vertices.insert(v->getCosmeticTag());
+        }
+    }
+    auto same = [](const std::multiset<std::string>& stored, const std::vector<std::string>& held) {
+        return stored == std::multiset<std::string>(held.begin(), held.end());
+    };
+    std::vector<std::string> held;
+    for (auto ce : CosmeticEdges.getValues()) {
+        held.push_back(ce->getTagAsString());
+    }
+    if (!same(edges, held)) {
+        refreshCEGeoms();
+    }
+    held.clear();
+    for (auto cl : CenterLines.getValues()) {
+        held.push_back(cl->getTagAsString());
+    }
+    if (!same(lines, held)) {
+        refreshCLGeoms();
+    }
+    held.clear();
+    for (auto cv : CosmeticVertexes.getValues()) {
+        held.push_back(cv->getTagAsString());
+    }
+    if (!same(vertices, held)) {
+        refreshCVGeoms();
+    }
+}
+
 //! put a stored projection back where a projection would have left it
 bool DrawViewPart::restoreStoredGeometry()
 {
@@ -675,6 +734,9 @@ bool DrawViewPart::restoreStoredGeometry()
     m_keysNow.clear();
     m_hasFacesBefore = false;
     m_measured.clear();
+    // its cosmetics as the records are now: a projection stored by an older
+    // build names them by tags that may match nothing here (371)
+    refreshStoredCosmetics();
     bbox = m_geometryObject->calcBoundingBox();
     Base::Console().Log("DVP - %s reused a stored projection: %d edges, %d vertices, %d faces\n",
                         getNameInDocument(), ProjectedGeometry.countEdges(),
@@ -832,6 +894,9 @@ void DrawViewPart::onDocumentRestored()
     m_drewSinceOpen = false;
     m_emptyAtOpen = false;
     m_drawingUnchecked = false;
+    // each cosmetic record its id before the stored projection is matched
+    // against them (371)
+    assignIds();
     m_geometryFromStore = restoreStoredGeometry();
     if (m_geometryFromStore) {
         // the drawing as it was saved: where a format written before its

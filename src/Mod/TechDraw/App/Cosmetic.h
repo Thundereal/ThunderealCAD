@@ -126,14 +126,18 @@ public:
     TechDraw::BaseGeomPtr m_geometry;
     LineFormat m_format;
 
-    boost::uuids::uuid getTag() const;
+    /// Its id in its view: a number its view gave it, or the tag an older
+    /// file saved (CosmeticExtension::assignIds)
+    std::string getTag() const;
     std::string getTagAsString() const override;
+    /// The id, and the cosmetic tag of its geometry with it
+    void setTag(const std::string& id);
 
 protected:
     //Uniqueness
     void createNewTag();
     void assignTag(const TechDraw::CosmeticEdge* ce);
-    boost::uuids::uuid tag;
+    std::string tag;
 
     Py::Object PythonObject;
 

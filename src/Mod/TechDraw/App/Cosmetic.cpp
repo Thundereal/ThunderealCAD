@@ -298,6 +298,8 @@ void CosmeticEdge::Save(Base::Writer &writer) const
     } else {
         Base::Console().Warning("CE::Save - unimplemented geomType: %d\n", static_cast<int>(m_geometry->getGeomType()));
     }
+    // last, so a reader that does not know it reads on past it (371)
+    writer.Stream() << writer.ind() << "<Tag value=\"" << getTagAsString() << "\"/>" << endl;
 }
 
 void CosmeticEdge::Restore(Base::XMLReader &reader)
@@ -344,31 +346,43 @@ void CosmeticEdge::Restore(Base::XMLReader &reader)
     } else {
         Base::Console().Warning("CE::Restore - unimplemented geomType: %d\n", static_cast<int>(gType));
     }
+
+    // Its id, saved since 371; an older file's record takes the tag its
+    // geometry saved -- the one a projection stored in that session names
+    std::string id;
+    if (reader.readNextElement() && strcmp(reader.localName(), "Tag") == 0) {
+        id = reader.getAttribute("value");
+    }
+    else if (m_geometry) {
+        id = m_geometry->getCosmeticTag();
+    }
+    setTag(id);
 }
 
-boost::uuids::uuid CosmeticEdge::getTag() const
+std::string CosmeticEdge::getTag() const
 {
     return tag;
 }
 
 std::string CosmeticEdge::getTagAsString() const
 {
-    return boost::uuids::to_string(getTag());
+    return tag;
 }
 
+void CosmeticEdge::setTag(const std::string& id)
+{
+    tag = id;
+    if (m_geometry) {
+        m_geometry->setCosmeticTag(id);
+    }
+}
+
+//! A record made has no id until its view gives it one, from the document's
+//! count of what the view numbers (CosmeticExtension::assignIds, 371): a
+//! random tag seeded by the clock repeated across the record classes
 void CosmeticEdge::createNewTag()
 {
-    // Initialize a random number generator, to avoid Valgrind false positives.
-    static boost::mt19937 ran;
-    static bool seeded = false;
-
-    if (!seeded) {
-        ran.seed(static_cast<unsigned int>(std::time(nullptr)));
-        seeded = true;
-    }
-    static boost::uuids::basic_random_generator<boost::mt19937> gen(&ran);
-
-    tag = gen();
+    tag.clear();
 }
 
 void CosmeticEdge::assignTag(const TechDraw::CosmeticEdge* ce)

@@ -1152,6 +1152,8 @@ void CenterLine::Save(Base::Writer &writer) const
     }
 
     writer.Stream() << writer.ind() << "<LineNumber value=\"" <<  m_format.getLineNumber() << "\"/>" << std::endl;
+    // last, so a reader that does not know it reads on past it (371)
+    writer.Stream() << writer.ind() << "<Tag value=\"" << getTagAsString() << "\"/>" << std::endl;
 
 }
 
@@ -1273,16 +1275,31 @@ void CenterLine::Restore(Base::XMLReader &reader)
     // for LineNumber.
     // test for ISOLineNumber can be removed after testing.  It is a left over for the earlier
     // ISO only line handling.
-    if (reader.readNextElement()) {
+    // and its id, saved since 371 after it: an older file's record takes the
+    // tag its geometry saved -- the one a projection stored in that session
+    // names
+    std::string id;
+    bool hasId = false;
+    m_format.setLineNumber(LineFormat::InvalidLine);
+    while (reader.readNextElement()) {
         if(strcmp(reader.localName(),"LineNumber") == 0 ||
            strcmp(reader.localName(),"ISOLineNumber") == 0 ) {
             // this centerline has an LineNumber attribute
             m_format.setLineNumber(reader.getAttributeAsInteger("value"));
-        } else {
-            // LineNumber not found.
-            m_format.setLineNumber(LineFormat::InvalidLine);
+        }
+        else if (strcmp(reader.localName(), "Tag") == 0) {
+            id = reader.getAttribute("value");
+            hasId = true;
+            break;
+        }
+        else {
+            break;
         }
     }
+    if (!hasId && m_geometry) {
+        id = m_geometry->getCosmeticTag();
+    }
+    setTag(id);
 }
 
 CenterLine* CenterLine::copy() const
@@ -1316,30 +1333,30 @@ CenterLine* CenterLine::copy() const
     return newCL;
 }
 
-boost::uuids::uuid CenterLine::getTag() const
+std::string CenterLine::getTag() const
 {
     return tag;
 }
 
 std::string CenterLine::getTagAsString() const
 {
-    return boost::uuids::to_string(getTag());
+    return tag;
 }
 
+void CenterLine::setTag(const std::string& id)
+{
+    tag = id;
+    if (m_geometry) {
+        m_geometry->setCosmeticTag(id);
+    }
+}
+
+//! A record made has no id until its view gives it one, from the document's
+//! count of what the view numbers (CosmeticExtension::assignIds, 371): a
+//! random tag seeded by the clock repeated across the record classes
 void CenterLine::createNewTag()
 {
-    // Initialize a random number generator, to avoid Valgrind false positives.
-    static boost::mt19937 ran;
-    static bool seeded = false;
-
-    if (!seeded) {
-        ran.seed(static_cast<unsigned int>(std::time(nullptr)));
-        seeded = true;
-    }
-    static boost::uuids::basic_random_generator<boost::mt19937> gen(&ran);
-
-
-    tag = gen();
+    tag.clear();
 }
 
 void CenterLine::assignTag(const TechDraw::CenterLine* ce)

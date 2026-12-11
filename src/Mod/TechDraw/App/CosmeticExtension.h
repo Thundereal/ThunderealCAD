@@ -102,9 +102,23 @@ public:
 
     TechDraw::DrawViewPart* getOwner();
 
+    /** Every cosmetic record of the view -- vertices, edges, centre lines --
+     * with an id of its own, unique in the view across the kinds (371): one
+     * it has is kept when it is well formed (a number, or a tag an older
+     * file saved) and no other record has it; else the next of the view's
+     * count is given (Document::nextObjectCount, kind CosmeticIdKind), and a
+     * record that had a taken one is said in the report. One counter for
+     * all the kinds: a lookup by id that crosses kinds then finds nothing.
+     */
+    void assignIds();
+    /// the count of Document::nextObjectCount the view's cosmetic ids are
+    static constexpr int CosmeticIdKind = 0;
+
     PyObject* getExtensionPyObject() override;
 
 protected:
+    /// a record added without an id gets one (assignIds)
+    void extensionOnChanged(const App::Property* prop) override;
 /*    virtual void extHandleChangedPropertyName(Base::XMLReader &reader, */
 /*                                              const char* TypeName, */
 /*                                              const char* PropName);*/

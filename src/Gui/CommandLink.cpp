@@ -625,6 +625,8 @@ static void linkConvert(bool unlink) {
     // now, do actual operation
     const char *transactionName = unlink?"Unlink":"Replace with link";
     App::AutoTransaction committer(QT_TRANSLATE_NOOP("Command", transactionName));
+    // The edit guard's count, to tell its abort from Esc's below.
+    const unsigned refusals = App::Document::userEditRefusals();
     try {
         std::unordered_map<App::DocumentObject*,App::DocumentObjectT> recomputeSet;
         for(auto &v : infos) {
@@ -683,10 +685,17 @@ static void linkConvert(bool unlink) {
         Command::updateActive();
 
     } catch (const Base::AbortException&) {
-        // The recompute after the replacement, cancelled with Esc. The
-        // replacement is done and is kept; what there is to say is that the
-        // recompute was cancelled, not that the replacement failed, and not
-        // the exception's own text (docs/HandsOnQueue.md entry 107).
+        // Two aborts arrive here as the same type. The edit guard's -- a
+        // document still loading refused the change, and the guard has said
+        // why in the report -- moved its count, and goes on without a box
+        // (register 308; told apart by the count, register 364). Otherwise it
+        // is the recompute after the replacement, cancelled with Esc: the
+        // replacement is done and is kept, and what there is to say is that
+        // the recompute was cancelled, not that the replacement failed, and
+        // not the exception's own text (docs/HandsOnQueue.md entry 107).
+        if (App::Document::userEditRefusals() != refusals) {
+            throw;
+        }
         committer.close(false);
         QMessageBox::information(getMainWindow(),
                 unlink?QObject::tr("Unlink"):QObject::tr("Replace link"),

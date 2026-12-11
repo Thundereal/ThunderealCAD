@@ -32,7 +32,12 @@ box that opens, and says so. Then, while it is held:
     into Props.Length's row; a bool, an enum and a colour of Props are
     changed by their editors' own widgets, as a mouse does;
   - Nest is renamed in the tree (F2's editor); Std_Delete is run on Nest,
-    then Std_LinkMake on it, then Std_Group.
+    then Std_LinkMake on it, then Std_Group;
+  - Nest is double clicked in the tree, and dropped on Props there (both
+    refused whole by the tree, before the guard: said, nothing written);
+  - the placement dialog is opened on Nest, its x set and OK pressed;
+  - Props.Flag is removed, and set Hidden, by the property editor's context
+    menu.
 And once EditLive is no longer held: an expression set on Props.Length is
 evaluated by a recompute, and the bool's box writes again.
 
@@ -61,10 +66,12 @@ except ImportError:
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 GUARD = "still being filled in"
+# what the tree says when it refuses a drop or a double click whole
+TREE_REFUSAL = "cannot be edited until that finishes"
 LIVE = "EditLive"
 OTHER = "EditOther"
 
-state = {"done": False, "said": [], "modals": [], "watch": None}
+state = {"done": False, "said": [], "tree": [], "modals": [], "watch": None, "pick": None}
 
 
 def note(msg):
@@ -81,10 +88,29 @@ def check(name, cond, detail=""):
 def observe(notifier, msg, level):
     if GUARD in msg:
         state["said"].append(msg.strip()[:200])
+    if TREE_REFUSAL in msg:
+        state["tree"].append(msg.strip()[:200])
 
 
 def watchdog():
-    """A modal box is noted and closed: a test must not wait on one."""
+    """A modal box is noted and closed: a test must not wait on one. A
+    context menu is answered by state["pick"]: the entry of that text is
+    chosen (toggled, for a check box), else the menu is closed."""
+    menu = QtWidgets.QApplication.activePopupWidget()
+    if isinstance(menu, QtWidgets.QMenu):
+        text, state["pick"] = state["pick"], None
+        chosen = None
+        for action in menu.actions():
+            if text and action.text().replace("&", "").split("\t")[0] == text:
+                chosen = action
+        if chosen is not None and chosen.isVisible() and chosen.isEnabled():
+            menu.setActiveAction(chosen)
+            QtTest.QTest.keyClick(menu, QtCore.Qt.Key_Return)
+        else:
+            if text:
+                state["modals"].append("no entry %r in the context menu" % text)
+            menu.close()
+        return
     box = QtWidgets.QApplication.activeModalWidget()
     if box is not None:
         text = box.windowTitle()
@@ -476,6 +502,156 @@ def expression_typed(doc):
         pump(0.3)
 
 
+def tree_gestures(doc):
+    """A double click and a drop in the tree are refused whole while a
+    document is held loading (TreeWidget, refuseWhileImporting), before
+    the guard is asked: nothing is written and nothing goes into edit."""
+    tree = model_tree()
+    nest = item_of(tree, "Nest") if tree else None
+    props = item_of(tree, "Props") if tree else None
+    if nest is None or props is None:
+        check("tree gestures: found", False, "no tree items Nest, Props")
+        return
+    gui = FreeCADGui.getDocument(doc.Name)
+    for what, act in (
+            ("a double click on Nest in the tree",
+             lambda: QtTest.QTest.mouseDClick(tree.viewport(), QtCore.Qt.LeftButton,
+                                              QtCore.Qt.NoModifier,
+                                              tree.visualItemRect(nest).center())),
+            ("a drop of Nest on Props in the tree", lambda: drop(tree, nest, props))):
+        del state["tree"][:]
+        del state["said"][:]
+        del state["modals"][:]
+        counts = (live().UndoCount, other().UndoCount)
+        names = sorted(o.Name for o in doc.Objects)
+        act()
+        pump(0.5)
+        check("%s: refused by the tree, said in the report" % what, bool(state["tree"]),
+              state["tree"][:1])
+        check("%s: no modal box opened" % what, not state["modals"], state["modals"])
+        check("%s: nothing goes into edit" % what, gui.getInEdit() is None, gui.getInEdit())
+        check("%s: no object added or taken" % what,
+              sorted(o.Name for o in doc.Objects) == names)
+        no_undo_step(what, counts)
+        if gui.getInEdit() is not None:
+            gui.resetEdit()
+            pump(0.3)
+
+
+def drop(tree, source, target):
+    """The tree's own drag data of source, dropped on target."""
+    data = tree.mimeData([source]) if hasattr(tree, "mimeData") else QtCore.QMimeData()
+    if data is None:
+        data = QtCore.QMimeData()
+    at = QtCore.QPointF(tree.visualItemRect(target).center())
+    for kind in (QtCore.QEvent.DragEnter, QtCore.QEvent.DragMove):
+        cls = QtGui.QDragEnterEvent if kind == QtCore.QEvent.DragEnter else QtGui.QDragMoveEvent
+        QtWidgets.QApplication.sendEvent(tree.viewport(), cls(
+            at.toPoint(), QtCore.Qt.MoveAction, data, QtCore.Qt.LeftButton,
+            QtCore.Qt.NoModifier))
+    QtWidgets.QApplication.sendEvent(tree.viewport(), QtGui.QDropEvent(
+        at, QtCore.Qt.MoveAction, data, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier))
+
+
+def placement(doc):
+    """The placement dialog: OK writes through a command of its own (no
+    Command::_invoke around it) and was refused nowhere. Refused now, said,
+    no box, and the dialog stays open."""
+    what = "the placement dialog's OK"
+    select_nest(doc)
+    nest = doc.getObject("Nest")
+    old = nest.Placement.Base.x
+    FreeCADGui.runCommand("Std_Placement")
+    pump(0.8)
+    widget = None
+    for w in FreeCADGui.getMainWindow().findChildren(QtWidgets.QWidget):
+        if w.metaObject().className() == "Gui::Dialog::Placement" and w.isVisible():
+            widget = w
+    if widget is None:
+        check("%s: the dialog opened" % what, False)
+        return
+    spin = widget.findChild(QtWidgets.QAbstractSpinBox, "xPos")
+    if spin is None:
+        check("%s: the x box found" % what, False)
+        FreeCADGui.Control.closeDialog()
+        return
+    del state["said"][:]
+    del state["modals"][:]
+    counts = (live().UndoCount, other().UndoCount)
+    spin.setProperty("rawValue", 5.0)
+    pump(0.3)
+    dialog = FreeCADGui.Control.activeDialog()
+    QtCore.QMetaObject.invokeMethod(widget, "accept")
+    pump(0.8)
+    refused_quietly(what)
+    check("%s: Nest keeps its placement" % what, abs(nest.Placement.Base.x - old) < 1e-9,
+          "%s -> %s" % (old, nest.Placement.Base.x))
+    no_undo_step(what, counts)
+    check("%s: the dialog stays open" % what, dialog and widget.isVisible())
+    FreeCADGui.Control.closeDialog()
+    pump(0.5)
+    check("%s: closed, Nest still where it was" % what,
+          abs(nest.Placement.Base.x - old) < 1e-9, nest.Placement.Base.x)
+    if abs(nest.Placement.Base.x - old) > 1e-9:
+        # a case that wrote must not decide the next one's outcome
+        placement_now = nest.Placement
+        placement_now.Base.x = old
+        nest.Placement = placement_now
+        pump(0.3)
+
+
+def context_pick(view, index, text):
+    state["pick"] = text
+    rect = view.visualRect(index)
+    view.setCurrentIndex(index)
+    QtWidgets.QApplication.sendEvent(view.viewport(), QtGui.QContextMenuEvent(
+        QtGui.QContextMenuEvent.Mouse, rect.center(), view.viewport().mapToGlobal(rect.center())))
+    pump(0.5)
+    state["pick"] = None
+
+
+def context_menu(doc):
+    """The property editor's context menu: removing a property and the
+    status flags write without a property's value changing, so the guard
+    was never asked. Refused now, said, no box."""
+    props = doc.getObject("Props")
+    view, index = editor_row(doc, "Flag")
+    if index is None:
+        check("the property editor's context menu: found", False)
+        return
+    name_index = index.sibling(index.row(), 0)
+    context_pick(view, name_index, "Show all")
+    pump(0.3)
+    for entry, what, holds in (
+            ("Remove property", "the context menu's Remove property",
+             lambda: "Flag" in props.PropertiesList),
+            ("Hidden", "the context menu's Hidden flag",
+             lambda: "Hidden" not in props.getPropertyStatus("Flag"))):
+        view, index = editor_row(doc, "Flag")
+        if index is None:
+            check("%s: the row found" % what, False)
+            continue
+        del state["said"][:]
+        del state["modals"][:]
+        counts = (live().UndoCount, other().UndoCount)
+        context_pick(view, index.sibling(index.row(), 0), entry)
+        refused_quietly(what)
+        check("%s: Props.Flag as it was" % what, holds(),
+              (props.PropertiesList if "Flag" not in props.PropertiesList
+               else props.getPropertyStatus("Flag")))
+        no_undo_step(what, counts)
+        # a case that wrote must not decide the next one's outcome
+        if "Flag" not in props.PropertiesList:
+            props.addProperty("App::PropertyBool", "Flag")
+            props.Flag = False
+        if "Hidden" in props.getPropertyStatus("Flag"):
+            props.setPropertyStatus("Flag", "-Hidden")
+        pump(0.3)
+    view, index = editor_row(doc, "Flag")
+    if index is not None:
+        context_pick(view, index.sibling(index.row(), 0), "Show all")
+
+
 def after_load(doc):
     props = doc.getObject("Props")
     props.setExpression("Length", "9")
@@ -550,6 +726,9 @@ def main():
         delete(doc)
         made_by(doc, "Std_LinkMake", "Std_LinkMake on Nest")
         made_by(doc, "Std_Group", "Std_Group")
+        tree_gestures(doc)
+        placement(doc)
+        context_menu(doc)
         check("the document was still held loading after the last of them",
               bool(doc.LiveImport))
         FreeCADGui.setLiveImport(doc, False)

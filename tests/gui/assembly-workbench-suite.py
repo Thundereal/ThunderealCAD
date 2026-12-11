@@ -36,10 +36,19 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 PART_STARTS = ("", "AssemblyTests.TestFlexible", "AssemblyTests.TestFreeze")
 
 
+# One handle for the run, a flush per line: the launcher, and a crash, need
+# each line on disk at once. Not opened again per line: on a box whose file
+# agent rescans a file each time it is closed, every line cost more as the
+# file grew (register 411).
+_result = None
+
+
 def note(msg):
-    with open(RESULT, "a") as f:
-        f.write(str(msg) + "\n")
-        f.flush()
+    global _result
+    if _result is None:
+        _result = open(RESULT, "a")
+    _result.write(str(msg) + "\n")
+    _result.flush()
 
 
 class Result(unittest.TextTestResult):

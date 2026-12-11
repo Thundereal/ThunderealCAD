@@ -57,9 +57,19 @@ MEAN_LESS = 0.10          # and be this much lighter on average
 state = {"done": False}
 
 
+# One handle for the run, a flush per line: the launcher, and a crash, need
+# each line on disk at once. Not opened again per line: on a box whose file
+# agent rescans a file each time it is closed, every line cost more as the
+# file grew (register 411).
+_result = None
+
+
 def note(msg):
-    with open(RESULT, "a", encoding="utf-8") as f:
-        f.write(str(msg) + "\n")
+    global _result
+    if _result is None:
+        _result = open(RESULT, "a", encoding="utf-8")
+    _result.write(str(msg) + "\n")
+    _result.flush()
 
 
 def check(name, cond, detail=""):

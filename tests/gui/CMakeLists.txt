@@ -3499,12 +3499,12 @@ fc_add_gui_test(GuiTechDrawPageBackendLineWidths_tests_run
 # Small text on a page drawn by the backend is as crisp and as dark as Qt
 # draws it, and does not shimmer as it moves: glyphs rasterised at their size
 # on the device, the text's origin on a whole device pixel (register 310).
-# Its own run is about 490 s on a quiet box, alone, at either ratio (160
-# readings of some 2.9 s, most of it the settle and pump waits each takes):
-# 500 s left a few seconds, and a loaded box ran past it (register 455)
-fc_add_gui_test(GuiTdPageTextSnapped_tests_run td-page-text-snapped.py --timeout 900)
+# Alone it takes 454-462 s on Linux and 512 s on a Windows box (2026-12-12),
+# 461-466 s and 509 s at the ratio of 2: each limit about 2.5 times the
+# slower box's time.
+fc_add_gui_test(GuiTdPageTextSnapped_tests_run td-page-text-snapped.py --timeout 1300)
 # the same at a device pixel ratio of 2
-fc_add_gui_test(GuiTdPageTextSnappedDpr2_tests_run td-page-text-snapped.py --timeout 900)
+fc_add_gui_test(GuiTdPageTextSnappedDpr2_tests_run td-page-text-snapped.py --timeout 1300)
 set_property(TEST GuiTdPageTextSnappedDpr2_tests_run APPEND PROPERTY
              ENVIRONMENT "QT_SCALE_FACTOR=2")
 
@@ -3955,7 +3955,10 @@ fc_add_gui_test(GuiSaveTrigger_tests_run
 # So three tests, one per part of the module list in name order
 # (assembly-workbench-suite.py's PART_STARTS; every module in exactly one):
 # A..E 473 s alone, TestFlexible* 589 s, TestFreeze.. 569 s -- each part's
-# limit about twice its time alone.
+# limit about twice its time alone. On a Windows box on 2026-12-12 parts 2
+# and 3 took 675 s and 761 s alone, all passing, where Linux takes about
+# 420 s and 252 s: 1.6 and 3.0 times. Their limits are about twice the
+# slower box's time; part 1 stays at 1200.
 fc_add_gui_test(GuiAssemblyWorkbenchPart1_tests_run
                 assembly-workbench-suite.py
                 --timeout 1200)
@@ -3963,12 +3966,12 @@ set_property(TEST GuiAssemblyWorkbenchPart1_tests_run APPEND PROPERTY ENVIRONMEN
              "GT_ASSEMBLY_PART=1/3")
 fc_add_gui_test(GuiAssemblyWorkbenchPart2_tests_run
                 assembly-workbench-suite.py
-                --timeout 1200)
+                --timeout 1400)
 set_property(TEST GuiAssemblyWorkbenchPart2_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_ASSEMBLY_PART=2/3")
 fc_add_gui_test(GuiAssemblyWorkbenchPart3_tests_run
                 assembly-workbench-suite.py
-                --timeout 1200)
+                --timeout 1600)
 set_property(TEST GuiAssemblyWorkbenchPart3_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_ASSEMBLY_PART=3/3")
 

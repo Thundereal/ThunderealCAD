@@ -333,27 +333,9 @@ private Q_SLOTS:
     // As BaseTests.ParamRegistryTestCase.testDocsAreWrittenForUsers, with the
     // Gui classes registered (register 384): a setting's title and doc name no
     // docs or source file, section or register number, C++ scope, function
-    // call, test talk or session name. The settings below are rewritten by the
-    // register's later batches; the list shrinks to nothing.
+    // call, test talk or session name.
     void test_docsAreWrittenForUsers()  // NOLINT
     {
-        static const std::set<std::string> notYetRewritten {
-            "Preferences/Document/TransactionLogVerify",
-            "Preferences/Document/UndoGroupByInput",
-            "Preferences/Document/UndoImplicitLogOff",
-            "Preferences/View/Render/DebugDelta",
-            "Preferences/View/Render/DebugFreezeFrame",
-            "Preferences/View/Render/DebugLabel",
-            "Preferences/View/TestDrainHoldMS",
-            "Preferences/Workers/CopyDelaySeconds",
-            "Preferences/Workers/DelayFirstReadySeconds",
-            "Preferences/Workers/DelayHelloSeconds",
-            "Preferences/Workers/MoveBesideJobs",
-            "Preferences/Workers/NoteGuiUp",
-            "Preferences/Workers/PutInFault",
-            "Preferences/Workers/SwitchOffFault",
-            "Preferences/Workers/WeighStartSeconds",
-        };
         static const std::vector<std::pair<const char*, std::regex>> forbidden {
             {"a docs or source file", std::regex(R"(docs/|\b\w+\.(md|cpp|h)\b)")},
             {"a section number", std::regex(R"(\bsec\.? ?\d)")},
@@ -368,9 +350,6 @@ private Q_SLOTS:
         QStringList bad;
         for (const ParamInfo* info : ParamRegistry::instance().entries()) {
             const std::string path = info->displayPath();
-            if (notYetRewritten.count(path)) {
-                continue;
-            }
             const std::string doc = info->doc ? info->doc : "";
             const std::string title = info->title ? info->title : "";
             for (const auto& [what, pattern] : forbidden) {

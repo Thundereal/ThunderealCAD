@@ -163,10 +163,39 @@ class TestBackends(unittest.TestCase):
             out.write(b"MZ" + b"y" * 40)
         return bin
 
+    @staticmethod
+    def msMpiAbsent(case):
+        """Microsoft MPI absent for the rest of `case`: a state the test
+        makes, not one it hopes the box is in. The check looks for msmpi.dll
+        beside the programs and in SystemRoot and its System32
+        (OpenFoamBackend.cpp, mpiMissingAt()), so SystemRoot names an empty
+        folder of the test's until the case ends -- a box with Microsoft MPI
+        installed is refused the same as one without. The backends are
+        searched again after, with the real SystemRoot. Returns the faked
+        System32, for a test to put Microsoft MPI there itself."""
+        root = tempfile.mkdtemp()
+        system = os.path.join(root, "System32")
+        os.makedirs(system)
+        old = os.environ.get("SystemRoot")
+
+        def restore():
+            if old is None:
+                os.environ.pop("SystemRoot", None)
+            else:
+                os.environ["SystemRoot"] = old
+            shutil.rmtree(root, ignore_errors=True)
+
+        # cleanups run last-in first-out: the search runs after the restore
+        case.addCleanup(FluidApp.refreshBackends)
+        case.addCleanup(restore)
+        os.environ["SystemRoot"] = root
+        return system
+
     def test_an_openfoam_built_for_ms_mpi_is_refused(self):
         """Without Microsoft MPI the as-shipped Windows build's programs do
         not start (measured on Windows, sec 14.59): it is refused, with the
         two ways out and the folder named. Files only: nothing is run."""
+        system = self.msMpiAbsent(self)
         folder = tempfile.mkdtemp()
         try:
             bin = self.builtForMsMpi(os.path.join(folder, "foam"))
@@ -201,6 +230,14 @@ class TestBackends(unittest.TestCase):
                 else:
                     os.environ["FLUID_OPENFOAM_PATH"] = named
                 FluidApp.refreshBackends()
+            # Microsoft MPI installed, in the system folder: not refused for it
+            installed = os.path.join(system, "msmpi.dll")
+            with open(installed, "wb") as out:
+                out.write(b"MZ")
+            where = os.path.join(folder, "foam")
+            self.assertNotIn("Microsoft MPI", FluidApp.checkOpenFoam(where))
+            os.remove(installed)
+            self.assertIn("built for Microsoft MPI", FluidApp.checkOpenFoam(where))
             # Microsoft MPI beside the programs: not refused for it
             with open(os.path.join(bin, "msmpi.dll"), "wb") as out:
                 out.write(b"MZ")

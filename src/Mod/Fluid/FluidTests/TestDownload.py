@@ -87,6 +87,7 @@ class TestDownload(unittest.TestCase):
         import FluidApp
         from FluidTests.TestStudy import TestBackends
 
+        TestBackends.msMpiAbsent(self)
         folder = tempfile.mkdtemp(prefix="of. v2606 ")
         self.addCleanup(shutil.rmtree, folder, True)
         foam = os.path.join(folder, "foam")

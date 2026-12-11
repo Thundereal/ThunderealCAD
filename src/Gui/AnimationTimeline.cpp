@@ -1953,7 +1953,7 @@ AnimationTimeline::AnimationTimeline(QWidget* parent)
     auto layout = new QVBoxLayout(this);
     layout->setContentsMargins(2, 2, 2, 2);
     layout->setSpacing(2);
-    // scrolled sideways when the dock is narrower than the row (ControlRow.h)
+    // what has no room goes under an overflow button (ControlRow.h)
     auto row = new ControlRow(this);
     auto rowWidget = new QWidget(row);
     auto bar = new QHBoxLayout(rowWidget);

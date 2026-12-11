@@ -91,8 +91,8 @@ def row_of(control):
     """the row's inner widget, and the ControlRow it stands in"""
     inner = control.parentWidget()
     row = inner.parentWidget()
-    while row is not None and "ControlRow" not in cls(row) \
-            and not isinstance(row, QtWidgets.QScrollArea):
+    # before 363 the row was a scroll area, the inner widget in its viewport
+    if row is not None and isinstance(row.parentWidget(), QtWidgets.QScrollArea):
         row = row.parentWidget()
     return inner, row
 
@@ -130,6 +130,12 @@ def close_popup():
         pump(0.2)
 
 
+def key(ctls, w):
+    """a control by its place in the row and what it says: two spin boxes
+    can say the same"""
+    return "%d %s" % (ctls.index(w), label(w))
+
+
 def reachable(ctls, row, top):
     """{label: how}: "row", "popup", or why not"""
     enabled = {id(w): w.isEnabled() for w in ctls}
@@ -137,14 +143,15 @@ def reachable(ctls, row, top):
     outside = []
     for w in ctls:
         if fraction(w, top) >= 0.99:
-            out[label(w)] = "row"
+            out[key(ctls, w)] = "row"
         else:
             outside.append(w)
     if outside:
         more = more_button(row)
         if more is None or fraction(more, top) < 0.99:
             for w in outside:
-                out[label(w)] = "out of reach (%.2f shown, no overflow button)" % fraction(w, top)
+                out[key(ctls, w)] = "out of reach (%.2f shown, no overflow button)" % fraction(
+                    w, top)
             return out
         more.click()
         pump(0.4)
@@ -152,7 +159,7 @@ def reachable(ctls, row, top):
         for w in outside:
             ok = p is not None and w.window() is p and fraction(w, p) >= 0.99 \
                 and w.isEnabled() == enabled[id(w)]
-            out[label(w)] = "popup" if ok else "not in the popup"
+            out[key(ctls, w)] = "popup" if ok else "not in the popup"
         close_popup()
     return out
 
@@ -257,8 +264,10 @@ def transaction_panel():
               and QtWidgets.QApplication.focusWidget() is not None
               and QtWidgets.QApplication.focusWidget().window() is p)
         close_popup()
+        fw = QtWidgets.QApplication.focusWidget()
         check("Escape closes it, the focus back on the button",
-              popup() is None and QtWidgets.QApplication.focusWidget() is more)
+              popup() is None and fw is more,
+              (popup() is None, cls(fw) if fw else None, fw.objectName() if fw else None))
 
         # in step: changed while closed, shown so in the popup; acted on there
         hide = next(w for w in order if label(w) == "Hide records")

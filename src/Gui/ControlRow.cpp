@@ -1,0 +1,384 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+/****************************************************************************
+ *   Copyright (c) 2026 Zheng Lei (realthunder) <realthunder.dev@gmail.com> *
+ *                                                                          *
+ *   This file is part of FreeCAD.                                          *
+ *                                                                          *
+ *   FreeCAD is free software: you can redistribute it and/or modify it     *
+ *   under the terms of the GNU Lesser General Public License as            *
+ *   published by the Free Software Foundation, either version 2.1 of the   *
+ *   License, or (at your option) any later version.                        *
+ *                                                                          *
+ ****************************************************************************/
+
+#include "PreCompiled.h"
+
+#include <algorithm>
+
+#include <QApplication>
+#include <QBoxLayout>
+#include <QCoreApplication>
+#include <QEvent>
+#include <QFrame>
+#include <QGridLayout>
+#include <QLabel>
+#include <QResizeEvent>
+#include <QScreen>
+#include <QTimer>
+#include <QToolButton>
+
+#include "ControlRow.h"
+
+using namespace Gui;
+
+namespace
+{
+//! set on a control the row hid for want of room (tests read it)
+const char* OverflowProperty = "controlRowOverflow";
+}  // namespace
+
+ControlRow::ControlRow(QWidget* parent)
+    : QWidget(parent)
+{
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+}
+
+ControlRow::~ControlRow()
+{
+    if (popup) {
+        popup->removeEventFilter(this);
+        delete popup;
+    }
+}
+
+void ControlRow::setWidget(QWidget* widget)
+{
+    inner = widget;
+    inner->setParent(this);
+    // the row is narrower than its controls when they do not fit: the
+    // layout must not hold the widget at their width
+    if (auto lay = inner->layout()) {
+        lay->setSizeConstraint(QLayout::SetNoConstraint);
+    }
+    inner->installEventFilter(this);
+    for (auto child : inner->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly)) {
+        watch(child);
+    }
+    // after the controls in the tab order
+    more = new QToolButton(this);
+    more->setObjectName(QStringLiteral("ControlRowMore"));
+    // text, not the style's extension icon: the Light theme draws that
+    // one blank
+    more->setText(QStringLiteral(">>"));
+    more->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    more->setAutoRaise(true);
+    more->setFocusPolicy(Qt::TabFocus);
+    more->setToolTip(QCoreApplication::translate(
+        "Gui::ControlRow", "The controls this row has no room for"));
+    more->hide();
+    QObject::connect(more, &QToolButton::clicked, this, [this] { openPopup(); });
+    inner->show();
+    scheduleRelayout();
+}
+
+void ControlRow::watch(QWidget* child)
+{
+    child->installEventFilter(this);
+    if (child->isHidden()) {
+        ownerHidden.insert(child);
+    }
+}
+
+int ControlRow::rowHeight() const
+{
+    if (!inner || !inner->layout()) {
+        return 0;
+    }
+    // as high as the row's controls, those it hid among them: the height
+    // does not change with what fits
+    auto lay = inner->layout();
+    int h = 0;
+    for (int i = 0; i < lay->count(); ++i) {
+        auto item = lay->itemAt(i);
+        auto w = item->widget();
+        if (w && ownerHidden.count(w)) {
+            continue;
+        }
+        h = std::max(h, w ? w->sizeHint().height() : item->sizeHint().height());
+    }
+    const QMargins m = lay->contentsMargins();
+    return h + m.top() + m.bottom();
+}
+
+QSize ControlRow::sizeHint() const
+{
+    if (!inner) {
+        return {0, 0};
+    }
+    // the width of every control, as when they were laid out flat
+    int w = inner->layout() ? inner->layout()->sizeHint().width() : inner->sizeHint().width();
+    for (const auto& hidden : overflowed) {
+        if (hidden) {
+            w += hidden->sizeHint().width();
+        }
+    }
+    return {w, rowHeight()};
+}
+
+QSize ControlRow::minimumSizeHint() const
+{
+    return {80, rowHeight()};
+}
+
+void ControlRow::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    relayout();
+}
+
+bool ControlRow::eventFilter(QObject* watched, QEvent* event)
+{
+    if (watched == popup) {
+        if (event->type() == QEvent::Hide) {
+            // closed from the keyboard (Escape), the focus is in it: given
+            // back to the button, the controls it held being hidden again --
+            // told now, the focus having moved on when the popup is undone
+            QWidget* focus = QApplication::focusWidget();
+            focusWasIn = !focus || focus == more || focus == popup || popup->isAncestorOf(focus);
+            // after the event, not inside the popup's own hiding
+            QTimer::singleShot(0, this, [this] { closePopup(); });
+        }
+        return false;
+    }
+    if (watched == inner) {
+        switch (event->type()) {
+            case QEvent::ChildAdded: {
+                auto child = qobject_cast<QWidget*>(static_cast<QChildEvent*>(event)->child());
+                if (child && child != more) {
+                    watch(child);
+                }
+                break;
+            }
+            case QEvent::LayoutRequest:
+                if (!busy) {
+                    scheduleRelayout();
+                }
+                break;
+            default:
+                break;
+        }
+        return false;
+    }
+    if (busy || !moved.empty()) {
+        // the row's own showing and hiding, or the popup's
+        return false;
+    }
+    auto w = qobject_cast<QWidget*>(watched);
+    if (!w || w->parentWidget() != inner) {
+        return false;
+    }
+    if (event->type() == QEvent::HideToParent) {
+        ownerHidden.insert(w);
+        scheduleRelayout();
+    }
+    else if (event->type() == QEvent::ShowToParent) {
+        ownerHidden.erase(w);
+        scheduleRelayout();
+    }
+    return false;
+}
+
+void ControlRow::scheduleRelayout()
+{
+    if (pending) {
+        return;
+    }
+    pending = true;
+    QTimer::singleShot(0, this, [this] {
+        pending = false;
+        relayout();
+    });
+}
+
+void ControlRow::relayout()
+{
+    if (!inner || !more || busy || !moved.empty()) {
+        return;
+    }
+    auto lay = inner->layout();
+    if (!lay) {
+        place();
+        return;
+    }
+    busy = true;
+    // everything its owner shows, back in the row
+    for (auto& w : overflowed) {
+        if (w) {
+            w->setProperty(OverflowProperty, QVariant());
+            w->setVisible(true);
+        }
+    }
+    overflowed.clear();
+    lay->invalidate();
+    const int full = lay->sizeHint().width();
+    const int room = width();
+    if (full <= room) {
+        more->hide();
+        busy = false;
+        place();
+        updateGeometry();
+        return;
+    }
+    // laid out at full width, to see where each control ends
+    const int h = rowHeight();
+    lay->setGeometry(QRect(0, 0, full, h));
+    const int fits = room - more->sizeHint().width();
+    std::vector<QWidget*> order;
+    for (int i = 0; i < lay->count(); ++i) {
+        auto w = lay->itemAt(i)->widget();
+        if (w && !w->isHidden()) {
+            order.push_back(w);
+        }
+    }
+    size_t cut = order.size();
+    for (size_t i = 0; i < order.size(); ++i) {
+        if (order[i]->geometry().right() >= fits) {
+            cut = i;
+            break;
+        }
+    }
+    // a label goes with the control after it
+    while (cut > 0 && cut < order.size() && qobject_cast<QLabel*>(order[cut - 1])) {
+        --cut;
+    }
+    for (size_t i = cut; i < order.size(); ++i) {
+        order[i]->setProperty(OverflowProperty, true);
+        order[i]->setVisible(false);
+        overflowed.emplace_back(order[i]);
+    }
+    more->setVisible(!overflowed.empty());
+    busy = false;
+    place();
+    updateGeometry();
+}
+
+void ControlRow::place()
+{
+    if (!inner) {
+        return;
+    }
+    const int h = height();
+    int w = width();
+    if (more && more->isVisible()) {
+        const int mw = more->sizeHint().width();
+        w -= mw;
+        more->setGeometry(w, 0, mw, h);
+    }
+    inner->setGeometry(0, 0, std::max(0, w), h);
+    if (auto lay = inner->layout()) {
+        lay->setGeometry(inner->rect());
+    }
+}
+
+void ControlRow::openPopup()
+{
+    if (overflowed.empty() || popup) {
+        return;
+    }
+    auto box = qobject_cast<QBoxLayout*>(inner->layout());
+    if (!box) {
+        return;
+    }
+    popup = new QFrame(this, Qt::Popup);
+    popup->setObjectName(QStringLiteral("ControlRowPopup"));
+    popup->setFrameShape(QFrame::StyledPanel);
+    auto grid = new QGridLayout(popup);
+    grid->setContentsMargins(6, 6, 6, 6);
+    grid->setSpacing(4);
+    // where each stood, then out of the row
+    busy = true;
+    for (auto& w : overflowed) {
+        if (w) {
+            moved.push_back({w, box->indexOf(w)});
+        }
+    }
+    for (auto& m : moved) {
+        box->removeWidget(m.widget);
+    }
+    int r = 0;
+    for (size_t i = 0; i < moved.size(); ++i) {
+        QWidget* w = moved[i].widget;
+        if (qobject_cast<QLabel*>(w) && i + 1 < moved.size()
+            && !qobject_cast<QLabel*>(moved[i + 1].widget)) {
+            grid->addWidget(w, r, 0);
+            grid->addWidget(moved[i + 1].widget, r, 1);
+            ++i;
+        }
+        else {
+            grid->addWidget(w, r, 0, 1, 2);
+        }
+        ++r;
+    }
+    for (auto& m : moved) {
+        m.widget->setProperty(OverflowProperty, QVariant());
+        m.widget->setVisible(true);
+    }
+    busy = false;
+    popup->installEventFilter(this);
+    popup->adjustSize();
+    // below the button, its right edge on the button's, kept on the screen
+    QPoint at = more->mapToGlobal(QPoint(more->width() - popup->width(), more->height()));
+    if (QScreen* screen = more->screen()) {
+        const QRect avail = screen->availableGeometry();
+        if (at.y() + popup->height() > avail.bottom()) {
+            at.setY(more->mapToGlobal(QPoint(0, 0)).y() - popup->height());
+        }
+        at.setX(std::clamp(at.x(), avail.left(), std::max(avail.left(),
+                                                          avail.right() - popup->width())));
+    }
+    popup->move(at);
+    popup->show();
+    for (auto& m : moved) {
+        if (m.widget->isEnabled() && (m.widget->focusPolicy() & Qt::TabFocus)) {
+            m.widget->setFocus(Qt::PopupFocusReason);
+            break;
+        }
+    }
+}
+
+void ControlRow::closePopup()
+{
+    if (moved.empty()) {
+        return;
+    }
+    auto box = qobject_cast<QBoxLayout*>(inner->layout());
+    busy = true;
+    std::sort(moved.begin(), moved.end(),
+              [](const Moved& a, const Moved& b) { return a.index < b.index; });
+    for (auto& m : moved) {
+        if (m.widget && box) {
+            box->insertWidget(m.index, m.widget);
+            // reparented, hidden: shown, for the row to measure them again
+            m.widget->setVisible(true);
+        }
+    }
+    moved.clear();
+    busy = false;
+    if (popup) {
+        popup->removeEventFilter(this);
+        popup->deleteLater();
+        popup = nullptr;
+    }
+    // the controls back where they were, and hidden again what has no room
+    overflowed.clear();
+    relayout();
+    if (focusWasIn) {
+        // after Qt has given the window its focus back
+        QTimer::singleShot(0, more, [button = more] {
+            if (button->isVisible()) {
+                button->setFocus(Qt::PopupFocusReason);
+            }
+        });
+    }
+    focusWasIn = false;
+}

@@ -11,11 +11,12 @@ Measured here, both docks shown and docked in the bottom area side by side,
 the log's status line given a long text (a comparison's summary is that
 long): the main window's minimum width is under 1920, and neither dock asks
 for more than 600. The timeline's row keeps its look: with the dock wide it
-does not scroll and is as high as its controls; narrowed below the row it
-scrolls sideways, every control still there -- narrowed as far as the
-dock goes, and scrolling told by the bar's range, which a transient macOS
-bar keeps while hidden. Before the change the first claim fails (the two
-docks alone ask for some 2800 px).
+shows no overflow button and is as high as its controls; narrowed below the
+row -- as far as the dock goes -- the controls that no longer fit go under
+the overflow button (363; it scrolled sideways before, its bar hidden at
+rest in an overlay), every control in reach: whole in the row, or in the
+button's popup. Before the change the first claim fails (the two docks
+alone ask for some 2800 px).
 """
 import os
 import time
@@ -90,44 +91,59 @@ def run():
         need = mw.minimumSizeHint().width()
         check("the main window fits a 1920 screen", need < 1920, need)
 
-        # The row keeps its look when there is room, and scrolls when not
-        row = next((a for a in timeline.widget().findChildren(QtWidgets.QScrollArea)
-                    if a.widget() is not None
-                    and a.widget().findChildren(QtWidgets.QDoubleSpinBox)), None)
-        if check("the timeline's controls are in one row", row is not None):
+        # The row keeps its look when there is room; what does not fit goes
+        # under its overflow button when not
+        more = timeline.widget().findChild(QtWidgets.QToolButton, "ControlRowMore")
+        row = more.parentWidget() if more is not None else None
+        inner = next((w for w in row.children()
+                      if isinstance(w, QtWidgets.QWidget) and w is not more), None) \
+            if row is not None else None
+        if check("the timeline's controls are in one row", inner is not None):
             # floated, so the dock takes the width asked of it whatever the
             # screen and the other docks leave
-            wide = row.widget().sizeHint().width() + 200
+            wide = row.sizeHint().width() + 200
             timeline.setFloating(True)
             timeline.resize(wide, 200)
             settle(0.8)
-            bar = row.horizontalScrollBar()
-            # Scrolling is told by the bar's range, not by whether it shows:
-            # macOS's bars are transient -- hidden until scrolled, a row that
-            # scrolled read as not scrolling (an Intel Mac)
-            check("wide: the row does not scroll", bar.maximum() == 0,
-                  (row.width(), wide, bar.maximum()))
+            check("wide: no overflow button", not more.isVisible(),
+                  (row.width(), wide))
             check("and is as high as its controls",
-                  row.height() == row.widget().sizeHint().height(),
-                  (row.height(), row.widget().sizeHint().height()))
+                  row.height() == inner.sizeHint().height(),
+                  (row.height(), inner.sizeHint().height()))
             # As narrow as the dock goes. Not a set width: a floating dock is
             # a window, held at its layout's minimum (398 px on an Intel Mac,
             # where resize(300) left it there), and a window manager may clamp
-            # it too (dell). The claims are against that width and the
-            # content's own minimum, whatever they are
+            # it too (dell). The claims are against that width, whatever it is
             timeline.resize(timeline.minimumSizeHint().width(), 200)
             settle(0.8)
-            inner = row.viewport().width()
-            least = row.widget().minimumSizeHint().width()
-            natural = row.widget().sizeHint().width()
+            natural = row.sizeHint().width()
             check("narrow: the dock goes narrower than the row laid out flat",
-                  inner < natural, (inner, natural))
-            check("narrow: the row scrolls sideways exactly when its controls no longer fit",
-                  (bar.maximum() > 0) == (least > inner), (bar.maximum(), least, inner))
-            check("narrow: every control is in reach -- in the row or by scrolling it",
-                  row.widget().width() - bar.maximum() <= inner,
-                  (row.widget().width(), bar.maximum(), inner))
-            boxes = row.widget().findChildren(QtWidgets.QDoubleSpinBox)
+                  row.width() < natural, (row.width(), natural))
+            check("narrow: the overflow button shows exactly when the controls no longer fit",
+                  more.isVisible() == (natural > row.width()), (more.isVisible(), natural,
+                                                                row.width()))
+            kinds = (QtWidgets.QAbstractButton, QtWidgets.QComboBox,
+                     QtWidgets.QAbstractSpinBox)
+            ctls = [w for w in inner.children() if isinstance(w, kinds)
+                    and (not w.isHidden() or w.property("controlRowOverflow"))]
+            under = [w for w in ctls if w.property("controlRowOverflow")]
+            whole = [w for w in ctls if w not in under
+                     and w.mapTo(row, QtCore.QPoint(w.width(), 0)).x() <= row.width()]
+            inPopup = []
+            if under:
+                more.click()
+                settle(0.4)
+                pop = next((w for w in QtWidgets.QApplication.topLevelWidgets()
+                            if w.objectName() == "ControlRowPopup" and w.isVisible()), None)
+                inPopup = [w for w in under if pop is not None and w.window() is pop
+                           and w.isVisible()]
+                if pop is not None:
+                    pop.close()
+                    settle(0.4)
+            check("narrow: every control is in reach -- whole in the row or in the popup",
+                  len(whole) + len(inPopup) == len(ctls),
+                  (len(ctls), len(whole), len(under), len(inPopup)))
+            boxes = inner.findChildren(QtWidgets.QDoubleSpinBox)
             check("every control still there", len(boxes) == 5, len(boxes))
             timeline.setFloating(False)
     except Exception:

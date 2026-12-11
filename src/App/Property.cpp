@@ -28,7 +28,9 @@
 #include <cstring>
 #endif
 
+#include <algorithm>
 #include <atomic>
+#include <vector>
 
 #include <boost/algorithm/string/predicate.hpp>
 
@@ -42,6 +44,7 @@
 #include <CXX/Objects.hxx>
 
 #include "Property.h"
+#include "PropertyRestoreMark.h"
 
 #include "Application.h"
 #include "Document.h"
@@ -314,8 +317,37 @@ void Property::checkInputViolation()
                "execute(); see docs/InputProperties.md");
 }
 
+// ---------------------------------------------------------------------------
+// A value restored from a log fragment, told once (register 412)
+
+namespace
+{
+/// The properties a restore stands for on this thread, innermost last
+thread_local std::vector<const Property*> restoreMarks;
+}  // namespace
+
+PropertyRestoreMark::PropertyRestoreMark(const Property& prop)
+{
+    restoreMarks.push_back(&prop);
+}
+
+PropertyRestoreMark::~PropertyRestoreMark()
+{
+    restoreMarks.pop_back();
+}
+
+bool PropertyRestoreMark::isMarked(const Property& prop)
+{
+    return !restoreMarks.empty()
+        && std::find(restoreMarks.begin(), restoreMarks.end(), &prop) != restoreMarks.end();
+}
+
 void Property::hasSetValue()
 {
+    // Restored from a log fragment: the restore's bracket says it, once
+    if (PropertyRestoreMark::isMarked(*this)) {
+        return;
+    }
     // Whether the value is known to have actually changed. Only a proven change
     // is an Input violation -- a touch that leaves the value alone does not
     // break the claim that execute() will not change it.
@@ -327,7 +359,14 @@ void Property::hasSetValue()
         // isSame() when a restore to a version wrote a shape named by its
         // blob -- docs/TransactionLogJournal.md sec 27.60).
         std::unique_ptr<Property> old = std::move(_old);
-        if(isSame(*old)) {
+        // ... and that setValue() is this one's: told by the touch() below,
+        // once, not again from inside the compare (register 412)
+        bool same = false;
+        {
+            PropertyRestoreMark mark(*this);
+            same = isSame(*old);
+        }
+        if(same) {
             FC_TRACE("no change of " << getFullName());
             if (!_old)
                 _old = std::move(old);
@@ -345,6 +384,10 @@ void Property::hasSetValue()
 
 void Property::aboutToSetValue()
 {
+    // Restored from a log fragment: the restore's bracket says it, once
+    if (PropertyRestoreMark::isMarked(*this)) {
+        return;
+    }
     PropertyCleaner guard(this);
     if (father) {
         if (auto doc = father->getOwnerDocument()) {

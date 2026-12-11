@@ -1109,6 +1109,14 @@ fc_add_gui_test(GuiTdMigrationSectionDimsMeasuredFirst_tests_run
                 td-migration-section-dims-measured-first.py
                 --timeout 900)
 
+# The page draws what the data says on every route: each valid dimension's
+# label its value, the balloon drawn; a worker's result put in, not dropped;
+# References2D set from Python redraws; an undo and a redo leave one step;
+# nothing saved for the repaint (312)
+fc_add_gui_test(GuiTDDrawingFollowsTheData_tests_run
+                td-drawing-follows-the-data.py
+                --timeout 900)
+
 # A reference kept by a positional name is never left on another element:
 # where a change renumbered the view (measured, also for a file opened and
 # recomputed at once), only the geometry or a name that follows its element

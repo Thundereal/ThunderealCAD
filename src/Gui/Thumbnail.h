@@ -51,6 +51,10 @@ public:
     void setUpdateOnSave(bool);
     const QImage &getImage() const;
 
+    /// How many pictures have been drawn from a 3D view to be saved with a
+    /// document since the program started (FreeCADGui.thumbnailRenders())
+    static unsigned long long renderCount();
+
     /** @name I/O of the document */
     //@{
     unsigned int getMemSize () const override;

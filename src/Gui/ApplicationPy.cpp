@@ -50,6 +50,7 @@
 
 #include "Action.h"
 #include "Application.h"
+#include "Thumbnail.h"
 #include "BitmapFactory.h"
 #include "Command.h"
 #include "DlgPreferencesImp.h"
@@ -135,6 +136,14 @@ PyObject* sVisualBuildStats(PyObject * /*self*/, PyObject *args)
     return Py_BuildValue("{s:K,s:d}",
         "count", static_cast<unsigned long long>(ViewProvider::VisualBuildCount),
         "seconds", ViewProvider::VisualBuildTime.count());
+}
+
+// FreeCADGui.thumbnailRenders(): Thumbnail::renderCount().
+PyObject* sThumbnailRenders(PyObject * /*self*/, PyObject *args)
+{
+    if (!PyArg_ParseTuple(args, ""))
+        return nullptr;
+    return PyLong_FromUnsignedLongLong(Thumbnail::renderCount());
 }
 
 // FreeCADGui.doCommandEval() and doCommandSkip(): upstream's (a715a4d161),
@@ -373,6 +382,13 @@ PyMethodDef Application::Methods[] = {
    "rows under, and rowless, how many of those have no row. rowless is 0,\n"
    "and all three are once every document is closed. changedGone is how\n"
    "many objects the trees list as changed that are gone, 0 as well."},
+  {"thumbnailRenders", (PyCFunction) sThumbnailRenders, METH_VARARGS,
+   "thumbnailRenders() -> int\n"
+   "\n"
+   "For testing: how many pictures have been drawn from a 3D view to be\n"
+   "saved as a document's thumbnail since the program started -- a plain\n"
+   "counter, at no cost to drawing. A save that updates the thumbnail\n"
+   "draws one."},
   {"visualBuildStats", (PyCFunction) sVisualBuildStats, METH_VARARGS,
    "visualBuildStats() -> dict\n"
    "\n"

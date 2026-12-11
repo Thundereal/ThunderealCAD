@@ -1093,8 +1093,12 @@ void DrawViewPart::findFacesNew(const ExtractFaceParams &params,
 // overlaps within it -- the joiner finds an overlap only within 1e-10 -- and
 // the joiner drops what the fuse hands back twice. It then finds the
 // smallest closed wires, and each is a face with the wires directly inside
-// it as its holes; a wire inside a hole is a face again. The old finders
-// made a face of every wire alone, a hole's too, and none had holes.
+// it as its holes -- and each of those a face of its own again, at any
+// depth: on a drawing every closed region is a face, as a sketch's internal
+// faces are (Part::FaceMakerRing). Keeping only every other depth, as a
+// profile made into material does, left a pocket's outline and the holes
+// beside it no face (the user 2026-12-11, Top003 of scanner.FCStd). The old
+// finders made a face of every wire alone, a hole's too, and none had holes.
 void DrawViewPart::findFacesJoined(const ExtractFaceParams &params,
                                    const std::vector<BaseGeomPtr> &goEdges)
 {
@@ -1178,9 +1182,6 @@ void DrawViewPart::findFacesJoined(const ExtractFaceParams &params,
     params.progress->setProgress(40);
 
     for (std::size_t i = 0; i < loops.size(); ++i) {
-        if (loops[i].depth % 2) {
-            continue;   // a hole
-        }
         TechDraw::FacePtr f(std::make_shared<TechDraw::Face>());
         f->wires.push_back(new TechDraw::Wire(loops[i].wire, params.allowCrazyEdges));
         for (const auto& hole : loops) {

@@ -685,6 +685,12 @@ fc_add_gui_test(GuiTechDrawHatchCenterLineReattach_tests_run techdraw-hatch-cent
 # with several the box asks which (register 305)
 fc_add_gui_test(GuiTdDimensionReattachOneRow_tests_run td-dimension-reattach-one-row.py
                 --timeout 200)
+
+# Reattach shows that it waits -- blinking, the page's cross, the element
+# marked, the hints -- walks the rows selected or all, and Esc ends it
+# (register 369).
+fc_add_gui_test(GuiTdReattachArmedFeedback_tests_run td-reattach-armed-feedback.py
+                --timeout 400)
 # A double click on a TechDraw object while another is in edit ends that
 # edit and starts its own; a command's task is asked about (register 315)
 fc_add_gui_test(GuiTdDoubleClickSwitchesEdit_tests_run td-double-click-switches-edit.py

@@ -38,9 +38,10 @@ namespace TechDrawGui
 {
 
 class QGIViewDimension;
+class ReattachPicker;
 class ViewProviderDimension;
 class Ui_TaskDimension;
-class TaskDimension : public QWidget, public Gui::SelectionObserver
+class TaskDimension : public QWidget
 {
     Q_OBJECT
 
@@ -77,7 +78,6 @@ private Q_SLOTS:
     void onDimUseSelectionClicked();
     void onExtUseDefaultClicked();
     void onExtUseSelectionClicked();
-    void onReattachToggled(bool checked);
 
 private:
     /// What a recompute does not guess, guessed here as the panel opens: for a
@@ -101,8 +101,8 @@ private:
     void fillReferences();
     /// The recompute's error, and what is guessed
     void showMessage();
-    /// The element picked while Reattach is down replaces the reference selected
-    void onSelectionChanged(const Gui::SelectionChanges& msg) override;
+    /// The 2D reference `index` put on `sub`, a step of its own
+    bool reattach(int index, const std::string& sub);
     TechDraw::DrawViewDimension* getDim() const;
 
     std::map<int, TechDraw::DrawViewDimension::EditGuess> m_guesses;
@@ -110,6 +110,8 @@ private:
     QGIViewDimension *m_parent;
     ViewProviderDimension *m_dimensionVP;
     Gui::EditSteps *m_steps;
+    /// Reattach: the references walked, each put on the element picked
+    ReattachPicker *m_picker = nullptr;
     std::pair<double, bool> getAngleFromSelection();
 };
 

@@ -235,6 +235,8 @@ SET(TechDrawGui_SRCS
     TaskDimRepair.ui
     TaskReferenceList.cpp
     TaskReferenceList.h
+    ReattachPicker.cpp
+    ReattachPicker.h
     TaskCosmeticCircle.cpp
     TaskCosmeticCircle.h
     TaskCosmeticCircle.ui

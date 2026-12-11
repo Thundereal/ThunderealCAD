@@ -4857,3 +4857,10 @@ fc_add_gui_test(GuiTdPageNavigationSettings_tests_run
 fc_add_gui_test(GuiHintIcons_tests_run
                 gui-hint-icons.py
                 --timeout 200)
+
+# The transaction panel's list scales with the history: a model over the
+# store, 1,000 and 20,000 transactions -- memory, reload time, rows read,
+# commits under a filter, the scan's hold on the GUI, a branch switched
+# (register 343).
+fc_add_gui_test(GuiTxnListScales_tests_run txn-list-scales.py
+                --timeout 600)

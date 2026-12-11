@@ -3,6 +3,7 @@
 #ifndef GUI_WIDGETBLINKER_H
 #define GUI_WIDGETBLINKER_H
 
+#include <functional>
 #include <unordered_map>
 
 #include <QObject>
@@ -26,6 +27,12 @@ namespace Gui
  * is given back its own (or the one PartDesign's fitTaskWidgets() set
  * meanwhile, property "fitMinWidth") once it stops.
  *
+ * A widget added with an `onEscape` is armed: escapeArmed() -- what an
+ * Escape in an edit asks before anything else does with it -- calls it, so
+ * Esc ends the waiting (register 369, the user: "in PartDesign selection
+ * mode, does ESC cancel's the mode. Add that if not"). The panel stays, and
+ * a second Esc does what a plain one does.
+ *
  * Moved from PartDesign's TaskFeatureParameters, which forwards to it, so
  * that the panels of other workbenches (TechDraw's Reattach) blink the same.
  */
@@ -35,14 +42,26 @@ class GuiExport WidgetBlinker: public QObject
 
 public:
     explicit WidgetBlinker(QObject* parent = nullptr);
+    ~WidgetBlinker() override;
 
     /// Start `widget` blinking between its present text and `altText`;
-    /// again for a widget already blinking takes its present text anew
-    void add(QWidget* widget, const QString& altText = QString());
+    /// again for a widget already blinking takes its present text anew.
+    /// With `onEscape`, it is armed: escapeArmed() calls it, and it is to
+    /// end the waiting -- remove() included.
+    void add(QWidget* widget, const QString& altText = QString(),
+             std::function<void()> onEscape = {});
     /// Stop it, its own text and width back
     void remove(QWidget* widget);
     /// Whether `widget` is blinking
     bool contains(QWidget* widget) const;
+
+    /** An Escape that nothing more particular took -- no drag, no tool, no
+     * box selection -- ends the waiting of every armed widget shown, of
+     * every blinker; true if there was one, and the key is then taken.
+     */
+    static bool escapeArmed();
+    /// Whether a widget shown is armed: what escapeArmed() would end
+    static bool anyArmed();
 
 protected:
     void timerEvent(QTimerEvent* ev) override;
@@ -55,6 +74,7 @@ private:
         QString altText;
         /// the widget's own minimum width, back once it stops blinking
         int minWidth = 0;
+        std::function<void()> onEscape;
         void setText(const QString& text);
     };
     std::unordered_map<void*, Info> widgets;

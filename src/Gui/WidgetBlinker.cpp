@@ -3,6 +3,8 @@
 #include "PreCompiled.h"
 
 #include <algorithm>
+#include <set>
+#include <vector>
 
 #include <QAbstractButton>
 #include <QLabel>
@@ -15,11 +17,29 @@
 
 using namespace Gui;
 
+namespace
+{
+/// The blinkers alive, for escapeArmed()
+std::set<WidgetBlinker*>& blinkers()
+{
+    static std::set<WidgetBlinker*> all;
+    return all;
+}
+}  // namespace
+
 WidgetBlinker::WidgetBlinker(QObject* parent)
     : QObject(parent)
-{}
+{
+    blinkers().insert(this);
+}
 
-void WidgetBlinker::add(QWidget* widget, const QString& altText)
+WidgetBlinker::~WidgetBlinker()
+{
+    blinkers().erase(this);
+}
+
+void WidgetBlinker::add(QWidget* widget, const QString& altText,
+                        std::function<void()> onEscape)
 {
     QString text;
     if (auto w = qobject_cast<QLineEdit*>(widget)) {
@@ -42,6 +62,7 @@ void WidgetBlinker::add(QWidget* widget, const QString& altText)
     info.widget = widget;
     info.text = text;
     info.altText = altText;
+    info.onEscape = std::move(onEscape);
     if (timerId == 0) {
         timerId = startTimer(500);
     }
@@ -80,6 +101,38 @@ void WidgetBlinker::remove(QWidget* widget)
 bool WidgetBlinker::contains(QWidget* widget) const
 {
     return widgets.count(widget) != 0;
+}
+
+bool WidgetBlinker::anyArmed()
+{
+    for (WidgetBlinker* blinker : blinkers()) {
+        for (auto& v : blinker->widgets) {
+            QWidget* w = v.second.widget.data();
+            if (w && w->isVisible() && v.second.onEscape) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool WidgetBlinker::escapeArmed()
+{
+    // the callbacks first, then the calls: each ends a waiting, and with it
+    // takes its widget out of its blinker
+    std::vector<std::function<void()>> calls;
+    for (WidgetBlinker* blinker : blinkers()) {
+        for (auto& v : blinker->widgets) {
+            QWidget* w = v.second.widget.data();
+            if (w && w->isVisible() && v.second.onEscape) {
+                calls.push_back(v.second.onEscape);
+            }
+        }
+    }
+    for (auto& call : calls) {
+        call();
+    }
+    return !calls.empty();
 }
 
 void WidgetBlinker::timerEvent(QTimerEvent* ev)

@@ -268,11 +268,12 @@ void TaskFeatureParameters::onUpdateView(bool on)
     recomputeFeature();
 }
 
-void TaskFeatureParameters::addBlinkWidget(QWidget *widget, const QString &txt)
+void TaskFeatureParameters::addBlinkWidget(QWidget *widget, const QString &txt,
+                                           std::function<void()> onEscape)
 {
     if (!blinker)
         blinker = new Gui::WidgetBlinker(this);
-    blinker->add(widget, txt);
+    blinker->add(widget, txt, std::move(onEscape));
 }
 
 void TaskFeatureParameters::removeBlinkWidget(QWidget *widget)

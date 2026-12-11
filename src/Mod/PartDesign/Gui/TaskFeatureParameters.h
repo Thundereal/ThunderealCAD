@@ -23,6 +23,7 @@
 #ifndef TASKFEATUREPARAMETERS_H_NAHKE2YZ
 #define TASKFEATUREPARAMETERS_H_NAHKE2YZ
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -163,8 +164,10 @@ protected Q_SLOTS:
 protected:
     virtual void _refresh();
 
-    /// Blink a pick button while it waits for a selection (Gui::WidgetBlinker)
-    void addBlinkWidget(QWidget *, const QString &txt=QString());
+    /// Blink a pick button while it waits for a selection (Gui::WidgetBlinker);
+    /// with \a onEscape, an Esc ends the waiting through it
+    void addBlinkWidget(QWidget *, const QString &txt=QString(),
+                        std::function<void()> onEscape = {});
     void removeBlinkWidget(QWidget *);
 
     virtual void finishedRecomputeFeature() {}

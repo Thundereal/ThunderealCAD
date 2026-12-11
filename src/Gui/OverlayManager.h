@@ -307,6 +307,15 @@ public:
 
     /// Return the singleton instance of the overlay manager
     static OverlayManager * instance();
+
+    /** Where the overlays take the pointer to be, in global coordinates:
+     * the system pointer's, unless a test has set one (setTestPointer). A
+     * test that must not move the user's pointer -- or cannot, on Wayland --
+     * sets it and sends the mouse moves itself (324).
+     */
+    static QPoint pointerPos();
+    /// The position pointerPos() gives; `set` false: the system pointer's again
+    static void setTestPointer(bool set, const QPoint& pos = QPoint());
     /// Destroy the overlay manager
     static void destruct();
 

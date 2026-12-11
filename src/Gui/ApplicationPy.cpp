@@ -84,6 +84,7 @@
 #include "WidgetFactory.h"
 #include "Workbench.h"
 #include "WorkbenchManager.h"
+#include "OverlayManager.h"
 #include "WorkbenchManipulatorPython.h"
 #include "Inventor/MarkerBitmaps.h"
 #include "Inventor/SoFCVertexCache.h"
@@ -190,6 +191,7 @@ static PyObject *sEditDocuments(PyObject *self, PyObject *args);
 static PyObject *sGetIconNames(PyObject *self, PyObject *args);
 static PyObject *sRenderCacheCounters(PyObject *self, PyObject *args, PyObject *kwd);
 static PyObject *sIsBuildingVisuals(PyObject *self, PyObject *args);
+static PyObject *sSetOverlayTestPointer(PyObject *self, PyObject *args);
 static PyObject *sIsLiveImport(PyObject *self, PyObject *args);
 static PyObject *sListConfigBackups(PyObject *self, PyObject *args);
 static PyObject *sListConfigUndos(PyObject *self, PyObject *args);
@@ -379,6 +381,13 @@ PyMethodDef Application::Methods[] = {
    "The visual builds since the last document open began (it zeroes\n"
    "them): count, the builds, and seconds, their time. A load builds each\n"
    "shown shape once; more is a shape built twice."},
+  {"_setOverlayTestPointer",  (PyCFunction) sSetOverlayTestPointer, METH_VARARGS,
+   "_setOverlayTestPointer(x, y) / _setOverlayTestPointer()\n"
+   "\n"
+   "For testing: the overlays take the pointer to be at (x, y), global\n"
+   "coordinates, in place of the system pointer, which a test must not move\n"
+   "under the user (and cannot on Wayland). It sends its own mouse moves.\n"
+   "No arguments: the system pointer again."},
   {"isBuildingVisuals",       (PyCFunction) sIsBuildingVisuals, METH_VARARGS,
    "isBuildingVisuals() -> bool\n"
    "\n"
@@ -1437,6 +1446,21 @@ static PyObject* sIsLiveImport(PyObject * /*self*/, PyObject *args)
         return nullptr;
 
     return Py::new_reference_to(Py::Boolean(liveImportNavigable != nullptr));
+}
+
+static PyObject* sSetOverlayTestPointer(PyObject * /*self*/, PyObject *args)
+{
+    int x = 0;
+    int y = 0;
+    const Py_ssize_t n = PyTuple_Size(args);
+    if (n == 0) {
+        OverlayManager::setTestPointer(false);
+        Py_Return;
+    }
+    if (!PyArg_ParseTuple(args, "ii", &x, &y))
+        return nullptr;
+    OverlayManager::setTestPointer(true, QPoint(x, y));
+    Py_Return;
 }
 
 static PyObject* sIsBuildingVisuals(PyObject * /*self*/, PyObject *args)

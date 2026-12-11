@@ -22,6 +22,8 @@
 
 #include "PreCompiled.h"
 
+#include <optional>
+
 #ifndef _PreComp_
 # include <QAction>
 # include <QApplication>
@@ -915,7 +917,7 @@ public:
         auto focus = findTabWidget(qApp->focusWidget());
         if (focus && !focus->getSplitter()->isVisible())
             focus = nullptr;
-        auto active = findTabWidget(qApp->widgetAt(QCursor::pos()));
+        auto active = findTabWidget(qApp->widgetAt(pointerPos()));
         if (active && !active->getSplitter()->isVisible())
             active = nullptr;
         OverlayTabWidget *reveal = nullptr;
@@ -1130,7 +1132,7 @@ public:
 
         ToggleMode m;
         QDockWidget *dock = nullptr;
-        for(auto w=qApp->widgetAt(QCursor::pos()); w; w=w->parentWidget()) {
+        for(auto w=qApp->widgetAt(pointerPos()); w; w=w->parentWidget()) {
             dock = qobject_cast<QDockWidget*>(w);
             if(dock)
                 break;
@@ -1430,7 +1432,7 @@ public:
         } else if(action == &_actOverlay) {
             OverlayManager::instance()->setOverlayMode(OverlayManager::OverlayMode::ToggleActive);
         } else if(action == &_actFloat || action == &_actClose) {
-            for(auto w=qApp->widgetAt(QCursor::pos());w;w=w->parentWidget()) {
+            for(auto w=qApp->widgetAt(pointerPos());w;w=w->parentWidget()) {
                 auto dock = qobject_cast<QDockWidget*>(w);
                 if(!dock)
                     continue;
@@ -1921,6 +1923,27 @@ public:
 
 static OverlayManager * _instance;
 
+namespace
+{
+/// the position a test set for the overlays' pointer (setTestPointer)
+std::optional<QPoint> testPointer;
+}  // namespace
+
+QPoint OverlayManager::pointerPos()
+{
+    return testPointer ? *testPointer : QCursor::pos();
+}
+
+void OverlayManager::setTestPointer(bool set, const QPoint& pos)
+{
+    if (set) {
+        testPointer = pos;
+    }
+    else {
+        testPointer.reset();
+    }
+}
+
 OverlayManager* OverlayManager::instance()
 {
     if ( _instance == 0 )
@@ -2264,7 +2287,7 @@ bool OverlayManager::eventFilter(QObject *o, QEvent *ev)
 
         OverlayTabWidget *activeTabWidget = nullptr;
         int hit = 0;
-        QPoint pos = QCursor::pos();
+        QPoint pos = pointerPos();
         if (OverlayParams::getDockOverlayAutoMouseThrough()
                     && ev->type() != QEvent::Wheel
                     && pos == d->_lastPos)
@@ -2348,7 +2371,7 @@ bool OverlayManager::eventFilter(QObject *o, QEvent *ev)
             return false;
 
         if (!activeTabWidget)
-            activeTabWidget = findTabWidget(qApp->widgetAt(QCursor::pos()));
+            activeTabWidget = findTabWidget(qApp->widgetAt(pointerPos()));
         // Passed on wherever the panel under the pointer has painted nothing,
         // its transparent mode on or not: the reporter's rule is the
         // background, "pass through on full transparent background". The mode
@@ -3186,7 +3209,7 @@ static QVector<QRect> dockRects(const QWidget *widget, bool taskContent)
 bool OverlayManager::isUnderOverlay() const
 {
     return OverlayParams::getDockOverlayAutoMouseThrough()
-        && findTabWidget(qApp->widgetAt(QCursor::pos()), true);
+        && findTabWidget(qApp->widgetAt(pointerPos()), true);
 }
 
 void OverlayManager::save()

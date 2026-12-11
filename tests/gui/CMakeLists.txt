@@ -4511,3 +4511,9 @@ fc_add_gui_test(GuiTdCosmeticFormatFoundOnEveryRoute_tests_run
 fc_add_gui_test(GuiTdCosmeticEraseUndoRedo_tests_run
                 td-cosmetic-erase-undo-redo.py
                 --timeout 300)
+
+# Delete with only a cosmetic vertex or line of a projection group's anchor view
+# selected deletes it, where the anchor view itself is refused (394)
+fc_add_gui_test(GuiTdDeleteCosmeticOnAnchorView_tests_run
+                td-delete-cosmetic-on-anchor-view.py
+                --timeout 300)

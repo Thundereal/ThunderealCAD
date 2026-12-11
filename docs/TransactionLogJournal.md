@@ -26849,3 +26849,92 @@ end the class rather than its one known member. It waits on a sweep of who
 relies on a signal at destruction: observers that clean up their own state
 from `signalChangedObject`, links letting go of a target, the Gui's view
 providers. The closing document's transactions no longer depend on it.
+
+### 39.8 The transaction list as a model over the store (register 343, 2026-12-11)
+
+**Asked (user, via notes, 2026-12-11):** "I want transaction model now. I
+imaging transaction list can easily grow past 5K for real modeling job." Sized
+for tens of thousands of rows; the scanner model is legacy and has no log to
+gauge it by.
+
+**Before.** The list was a `QTreeWidget`: an item per transaction, every
+column's text built at each reload, about 2.4 KB a row (measured), and the
+graph strip kept its layout in a hash by seq with four `std::vector`s and two
+`QStringList`s per row.
+
+**What was built.**
+
+- *App* (`TransactionStore`): the lighter questions the panel asks --
+  `rowHeads(from)` (seq, parent, merge source, branch, session, whether a
+  record or a login: no texts), `transactionsBetween(first, last, withScript)`
+  for a block of rows, `chainSeqs(head, from)` for the current branch's chain,
+  and `script(seq)` alone. Test: `rowHeadsAndRangesAgreeWithTheFullRows`.
+- *Gui* (`TransactionListModel`, a `QAbstractTableModel`): every row's head
+  kept (75 bytes a row, `TransactionListModel_Tests_run` says it exactly); the
+  texts read from the store in blocks of 256 rows when a row is asked for, 8
+  blocks kept (least recently used out). The filters -- All branches, Hide
+  records, Show logins -- are answered from the heads; a filter text is
+  matched by a scan of the store in slices of 1,024 rows from the event loop,
+  the rows shown left as they were until it ends, then swapped in one reset.
+  A commit adds rows at the top with one insert when only new rows are on
+  top; anything else (a branch switched, an undo past the top) is a reset.
+- *The panel* (`TransactionLogView`): the list is a `QTreeView` on the model,
+  the graph strip a second view on the same one. Its layout is now a vector
+  by the list's row -- 20 bytes a row and 8 a lane segment, the segments in
+  one array for all, the labels (few rows have any) beside -- and its delegate measures the row
+  height once per font. A reset keeps the rows selected and the row at the
+  top by seq, restored with the selection model's signals blocked, so the ops
+  and diff panes are not made again for the same pick, and the row current
+  too, so the keys go on from where they were. A document left and come
+  back to, or read again (a branch switched), keeps its place the same way.
+  Rows another process saved, merged in by a save here, come in as such a
+  reset: a probe of that case, which no test carried, found the current row
+  lost (the selection was kept); claim h now carries it. A filter scan longer than 0.25 s says so on the status line --
+  "Matching "<text>" over N transaction(s)..." -- and clears it at the end.
+
+**Measured, 20,000 transactions** (`tests/gui/txn-list-scales.py`, the
+display awake / asleep):
+
+| | |
+| --- | --- |
+| a reload, from another document | 0.12 s (a 1,000-row one: 0.05 s) |
+| memory for 19,000 rows more | +17 to 21 MB, first reload included (below) |
+| rows whose texts were read when shown | 1,157 |
+| a filter text matched | 0.15 s awake, 0.35 s asleep |
+| the GUI thread's longest hold meanwhile | 25 ms awake; 205 ms asleep |
+| another process's 3 rows merged by a save | one reset; selection and current row kept |
+
+**Three claims, and why they are as they are.**
+
+- *Rows read when shown* (c) is at most Qt's column sizing sample plus the
+  rows in view plus a block: `QHeaderView::resizeContentsPrecision` is 1,000,
+  and sizing the columns from it is what keeps the widths the widget list had
+  (part of pixel-equal). Not the history's length.
+- *Memory* (a) is at most 1 KB a row plus 5 MB, against the widget list's
+  2.4 KB. The model's own 75 bytes a row is claimed exactly by the Qt test;
+  the process's private bytes also carry the heap's own growth on the first
+  20,000-row reload (SQLite's page cache, Qt's arrays), several MB that a
+  ratio of two reloads turned into noise.
+- *The hold* (f) is at most 100 ms, or the hold of the same rows changed with
+  nothing to match (the filter text cleared) plus 50 ms where that is longer.
+  With the monitor asleep the window's flush after a reset waits on the
+  display, 100 to 250 ms, with or without a scan (a probe timed each widget's
+  repaint: 0 ms awake, up to 255 ms asleep on any of them); the scan's own
+  slices are about 5 ms each. Awake, the hold is 25 ms and the absolute bound
+  is the one that applies.
+
+**Tests ported** to the view (claims unchanged in meaning; they read model
+rows and set the current index where they read and set widget items):
+`txn-diff-bar-enable-and-says-why`, `txn-panel-panes-follow-shape`,
+`txn-graph-strip-follows-selection`. `txn-versions-auto-mark-and-comments`
+and `save-merges-another-process` read the Versions list and the merge dialog,
+still widgets, and pass as they were.
+
+**Pixels.** A made log -- user rows, recompute records, a branch and a merge,
+33 rows -- rendered before and after (widget grabs of the list, the graph
+strip and the header): every pixel equal but the Time column's text, which
+is the clock; the column widths equal (`[0, 32, 64, 64, 100, 47, 69, 45, 48,
+52, 47]`), the Time column at x 307 in both.
+
+**All 67 GUI tests that touch the panel** (the browser ones included) pass,
+with the three ported; none skipped.

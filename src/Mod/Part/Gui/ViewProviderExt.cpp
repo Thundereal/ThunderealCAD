@@ -5178,18 +5178,31 @@ static bool instancedByShape(const TopoDS_Shape &shape, std::vector<TopoDS_Shape
     leaves.clear();
     if (shape.IsNull() || shape.ShapeType() != TopAbs_COMPOUND)
         return false;
-    std::vector<TopoDS_Shape> pending;
-    pending.push_back(shape);
-    while (!pending.empty()) {
-        TopoDS_Shape s = pending.back();
-        pending.pop_back();
-        for (TopoDS_Iterator it(s); it.More(); it.Next()) {
-            if (it.Value().IsNull())
-                continue;
-            if (it.Value().ShapeType() == TopAbs_COMPOUND)
-                pending.push_back(it.Value());
-            else
-                leaves.push_back(it.Value());
+    // Depth first in the order the compound holds its children, as
+    // TopExp::MapShapes numbers the elements: a stack of the iterators, so
+    // that the leaves beside a sub-compound wait until it is walked. A
+    // stack of sub-compounds taken last first reversed them, and every
+    // compound with a sub-compound that was not its last child failed the
+    // contiguity check and was built flat (register 300). The iterator
+    // composes each child's location with its parent's.
+    std::vector<TopoDS_Iterator> walk;
+    walk.emplace_back(shape);
+    while (!walk.empty()) {
+        TopoDS_Iterator& it = walk.back();
+        if (!it.More()) {
+            walk.pop_back();
+            continue;
+        }
+        TopoDS_Shape child = it.Value();
+        it.Next();
+        if (child.IsNull()) {
+            continue;
+        }
+        if (child.ShapeType() == TopAbs_COMPOUND) {
+            walk.emplace_back(child);
+        }
+        else {
+            leaves.push_back(child);
         }
     }
     if (leaves.size() < 2)

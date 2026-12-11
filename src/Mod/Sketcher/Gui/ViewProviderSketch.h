@@ -533,6 +533,10 @@ public:
 
     friend class ViewProviderSketchDrawSketchHandlerAttorney;
 
+    /// For tests: how many times a sketch's edit has updated its solver
+    /// panel since the program started (SketcherGui._solverPanelUpdates)
+    static long solverPanelUpdates();
+
 protected:
     Base::Matrix4D getEditingPlacement() const;
 

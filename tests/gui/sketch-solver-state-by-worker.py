@@ -21,6 +21,8 @@ And the lists: one line, two length constraints, the second an expression
 of L. L = 3: the two are redundant; L = 4: they conflict. Here and by a
 worker, after each: the panel says the same, and the sketch's
 ConflictingConstraints and RedundantConstraints are the same.
+Each recompute, here and by a worker, updates the panel once
+(SketcherGui._solverPanelUpdates).
 """
 import os
 import re
@@ -112,6 +114,12 @@ def make_pair(name):
     return doc, var, sk
 
 
+def updates():
+    import SketcherGui
+
+    return SketcherGui._solverPanelUpdates()
+
+
 def lists(sk):
     return (sorted(sk.ConflictingConstraints), sorted(sk.RedundantConstraints))
 
@@ -145,8 +153,11 @@ def run():
         before = panel_text()
         check("here: the edit's solver panel is shown", before is not None, before)
         var.L = 20.0
+        count = updates()
         doc.recompute()
         pump(1.0)
+        check("here, L = 20: the panel updated once", updates() - count == 1,
+              updates() - count)
         failed = panel_text()
         dof_failed = sk.DoF
         check("here, L = 20: the panel says something else than before",
@@ -166,7 +177,10 @@ def run():
         start = panel_text()
         check("by a worker: the panel starts as it did here", start == before, (before, start))
         var.L = 20.0
+        count = updates()
         done, info = by_worker(doc)
+        check("by a worker, L = 20: the panel updated once", updates() - count == 1,
+              updates() - count)
         check("by a worker, L = 20: the recompute was made by a worker",
               done and info.get("Applied", 0) >= 1, info)
         text = panel_text()

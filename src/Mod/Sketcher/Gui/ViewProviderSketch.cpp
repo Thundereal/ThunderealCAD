@@ -9812,8 +9812,19 @@ inline QString intListHelper(const std::vector<int> &ints)
     return results;
 }
 
+namespace
+{
+long solverPanelUpdateCount = 0;
+}
+
+long ViewProviderSketch::solverPanelUpdates()
+{
+    return solverPanelUpdateCount;
+}
+
 void ViewProviderSketch::UpdateSolverInformation()
 {
+    ++solverPanelUpdateCount;
     // Updates Solver Information with the Last solver execution at SketchObject level
     int dofs = getSketchObject()->getLastDoF();
     bool hasConflicts = getSketchObject()->getLastHasConflicts();

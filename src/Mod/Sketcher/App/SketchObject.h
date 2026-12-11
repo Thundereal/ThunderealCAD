@@ -105,8 +105,11 @@ public:
     App     ::PropertyLinkListHidden Exports;
     Part    ::PropertyGeometryList   ExternalGeo;
     App     ::PropertyBool           FullyConstrained;
-    // The last solve's state: never saved, brought back with a worker's
-    // recompute (App::Prop_WorkerResult); the getLast*() members follow them
+    // The last solve's state, in its carried form: never saved, brought back
+    // with a worker's recompute (App::Prop_WorkerResult). The last* members
+    // are the working copy the solve and getLast*() use; they follow these
+    // when these are written from elsewhere. Keep both: the solve reads its
+    // members mid-way, before it writes these (docs/WorkerProcess.md sec 113)
     App     ::PropertyInteger        SolverDoF;
     App     ::PropertyIntegerList    SolverConflicting;
     App     ::PropertyIntegerList    SolverRedundant;

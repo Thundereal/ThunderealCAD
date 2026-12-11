@@ -82,6 +82,14 @@ public:
             "The tuple uses the same coordinate system as Gui.ActiveDocument.ActiveView"
             ".getPointOnViewport().\n"
         );
+        add_varargs_method(
+            "_solverPanelUpdates",
+            &Module::solverPanelUpdates,
+            "_solverPanelUpdates() -> int\n"
+            "\n"
+            "For testing: how many times a sketch's edit has updated its solver panel\n"
+            "since the program started.\n"
+        );
         initialize("This module is the SketcherGui module.");  // register with Python
     }
 
@@ -89,6 +97,14 @@ public:
     {}
 
 private:
+    Py::Object solverPanelUpdates(const Py::Tuple& args)
+    {
+        if (!PyArg_ParseTuple(args.ptr(), "")) {
+            throw Py::Exception();
+        }
+        return Py::Long(ViewProviderSketch::solverPanelUpdates());
+    }
+
     // upstream 057d51f846 (the probe of its preselection tests), on the
     // fork's own hover pick
     Py::Object getActiveSketchPreselection(const Py::Tuple& args)

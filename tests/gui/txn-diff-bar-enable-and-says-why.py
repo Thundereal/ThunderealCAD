@@ -78,6 +78,18 @@ def panel():
     return None, None
 
 
+def txn_list(log):
+    """the transactions list: a view over the panel's model whose column 1,
+    Seq, is shown (the graph beside it shares the model, Seq hidden)"""
+    for v in log.findChildren(QtWidgets.QTreeView):
+        m = v.model()
+        if m is None or m.columnCount() < 2 or v.isColumnHidden(1):
+            continue
+        if m.headerData(1, QtCore.Qt.Horizontal) == "Seq":
+            return v
+    return None
+
+
 def tree_with(log, column, text):
     for t in log.findChildren(QtWidgets.QTreeWidget):
         h = t.headerItem()
@@ -101,7 +113,7 @@ class Bar:
     def __init__(self, log):
         self.log = log
         self.bar = log.findChild(QtWidgets.QWidget, "TransactionDiffBar")
-        self.rows = tree_with(log, 1, "Seq")
+        self.rows = txn_list(log)
         self.ops = tree_with(log, 1, "Op")
 
     def part(self, kind, name):
@@ -119,19 +131,19 @@ class Bar:
 
     def wait_rows(self, count):
         end = time.time() + 20
-        while time.time() < end and self.rows.topLevelItemCount() < count:
+        while time.time() < end and self.rows.model().rowCount() < count:
             pump(0.2)
-        return self.rows.topLevelItemCount()
+        return self.rows.model().rowCount()
 
     def op(self, obj, prop, newest=True):
         """select the row and the op setting `prop` of `obj`: the newest one,
         or the oldest"""
-        order = range(self.rows.topLevelItemCount())
+        model = self.rows.model()
+        order = range(model.rowCount())
         if not newest:
             order = reversed(order)
         for i in order:
-            row = self.rows.topLevelItem(i)
-            self.rows.setCurrentItem(row)
+            self.rows.setCurrentIndex(model.index(i, 1))
             pump(0.3)
             # the ops under their owners' nodes (register 649)
             it = QtWidgets.QTreeWidgetItemIterator(self.ops)
@@ -146,17 +158,17 @@ class Bar:
                         and o.data(5, QtCore.Qt.UserRole):
                     self.ops.setCurrentItem(o)
                     pump(0.8)
-                    return row.text(1)
+                    return model.index(i, 1).data()
         return None
 
     def row(self, name):
-        for i in range(self.rows.topLevelItemCount()):
-            row = self.rows.topLevelItem(i)
-            if row.text(4) == name:
-                self.rows.setCurrentItem(row)
+        model = self.rows.model()
+        for i in range(model.rowCount()):
+            if model.index(i, 4).data() == name:
+                self.rows.setCurrentIndex(model.index(i, 1))
                 self.ops.clearSelection()
                 pump(0.5)
-                return row.text(1)
+                return model.index(i, 1).data()
         return None
 
 

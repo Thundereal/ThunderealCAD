@@ -461,6 +461,13 @@ public:
     /// per row, in the order the row first names them (register 649). One
     /// query where ops() per row reads every op.
     virtual std::vector<LogRowObject> rowObjects(int64_t from) = 0;
+    /// The same for the rows with seq from `first` to `last`, both
+    /// included (the transaction panel's block of rows, register 649).
+    virtual std::vector<LogRowObject> rowObjectsBetween(int64_t first, int64_t last) = 0;
+    /// The rows whose ops name one of the objects `cids` (as object or
+    /// view provider), in seq order: the panel's "Selected objects" filter
+    /// asks the store, not every row (register 649).
+    virtual std::vector<int64_t> rowsTouching(const std::vector<long>& cids) = 0;
     virtual bool getOp(int64_t txn, int idx, LogOp& op) = 0;
     /// The transactions on the parent chain ending at `head`, oldest
     /// first, those with seq >= from (sec 26): one branch's history. A

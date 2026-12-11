@@ -91,13 +91,16 @@ def covered(region, rect):
 
 def views(log):
     """the transactions list and the graph pane over its model"""
-    lists = [t for t in log.findChildren(QtWidgets.QTreeWidget)
-             if t.headerItem() is not None and t.headerItem().text(1) == "Seq"]
-    if not lists:
-        return None, None
-    lst = lists[0]
+    lst = None
     for v in log.findChildren(QtWidgets.QTreeView):
-        if v is not lst and v.model() is lst.model() and not isinstance(v, QtWidgets.QTreeWidget):
+        m = v.model()
+        if m is not None and m.columnCount() > 1 and not v.isColumnHidden(1) \
+                and m.headerData(1, QtCore.Qt.Horizontal) == "Seq":
+            lst = v
+    if lst is None:
+        return None, None
+    for v in log.findChildren(QtWidgets.QTreeView):
+        if v is not lst and v.model() is lst.model():
             return lst, v
     return lst, None
 
@@ -144,9 +147,9 @@ def run():
                      (lst, graph)):
             return
         end = time.time() + 20
-        while time.time() < end and lst.topLevelItemCount() < STEPS:
+        while time.time() < end and lst.model().rowCount() < STEPS:
             pump(0.2)
-        rows = lst.topLevelItemCount()
+        rows = lst.model().rowCount()
         if not check("the list has the document's steps", rows >= STEPS, rows):
             return
         # the graph pane wider than its lanes: a band to paint
@@ -169,14 +172,14 @@ def run():
         a, b, c = 1, 2, 3
         lst.scrollToTop()
         pump(0.3)
-        lst.setCurrentItem(lst.topLevelItem(a))
+        lst.setCurrentIndex(lst.model().index(a, 1))
         pump(0.5)
         before = grab(graph)
         selected_colour = band_pixel(before, graph, a)
 
         painted = Painted()
         graph.viewport().installEventFilter(painted)
-        lst.setCurrentItem(lst.topLevelItem(b))
+        lst.setCurrentIndex(lst.model().index(b, 1))
         QtWidgets.QApplication.processEvents()
         region = painted.region
         graph.viewport().removeEventFilter(painted)

@@ -154,10 +154,22 @@ public:
     // the view that produced it.  See docs/TechDrawStoredGeometry.md.
     TechDraw::PropertyProjectedGeometry ProjectedGeometry;
 
+    // Counts the projections installed or made here: a put-in's, an undo's or
+    // a restore's, a making's end. What draws the view, its dimensions and
+    // its balloons reacts to it (ViewProviderViewPart::updateData), so the
+    // drawing follows the data whoever made it (312). Never saved (NoPersist),
+    // written as bookkeeping: no undo step, nothing modified, no change of
+    // the design to a worker's job.
+    App::PropertyInteger GeometryRevision;
+
     short mustExecute() const override;
     /// The projection is in ProjectedGeometry, unless the preference keeps it out
     bool resultInProperties() const override;
     App::DocumentObjectExecReturn* execute() override;
+    /// A worker's result put in for its execute(): its stored projection
+    /// installed, as after an undo (docs/WorkerProcess.md sec 39), once the
+    /// entry is in (PropertyProjectedGeometry::afterRestore)
+    void installPutIn();
     /// A worker's result put in for its execute(): its stored projection
     /// installed, as after an undo (docs/WorkerProcess.md sec 39)
     App::DocumentObjectExecReturn* recompute() override;
@@ -532,8 +544,6 @@ private:
     //! drawingUnchecked()
     bool m_drawingUnchecked = false;
     bool m_geometryFromStore = false;
-    /// ProjectedGeometry written by a worker's result being put in
-    bool m_resultPutIn = false;
 
     //! the keys (geometryKey()) of one kind of element of a table, by number
     //! ("" for a cosmetic one), and the number of each key that only one
@@ -573,6 +583,8 @@ private:
     //! a stored projection's cosmetics made again from the records where
     //! they do not name them one for one (371)
     void refreshStoredCosmetics();
+    //! a projection installed or made: the drawing follows (GeometryRevision)
+    void bumpGeometryRevision();
     bool m_waitingForFaces = false;
     bool m_waitingForHlr = false;
     uint64_t m_makingsBegun = 0;

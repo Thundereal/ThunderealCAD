@@ -181,6 +181,24 @@ ViewProviderViewPart::~ViewProviderViewPart()
 
 }
 
+void ViewProviderViewPart::updateData(const App::Property* prop)
+{
+    auto view = getViewPart();
+    if (view && prop == &view->GeometryRevision) {
+        // through the repaint signal, which the page's damage tracking and
+        // a served page listen to as well
+        view->requestPaint();
+        for (auto dim : view->getDimensions()) {
+            dim->requestPaint();
+        }
+        for (auto balloon : view->getBalloons()) {
+            balloon->requestPaint();
+        }
+        return;
+    }
+    ViewProviderDrawingView::updateData(prop);
+}
+
 void ViewProviderViewPart::onChanged(const App::Property* prop)
 {
     if (prop == &(HighlightAdjust) || prop == &HighlightOffset) {

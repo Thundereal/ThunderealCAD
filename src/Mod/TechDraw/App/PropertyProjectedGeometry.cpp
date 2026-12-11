@@ -36,11 +36,13 @@
 #include <Base/Interpreter.h>
 #include <Base/Reader.h>
 #include <Base/Writer.h>
+#include <App/RecomputeHook.h>
 #include <Mod/Part/App/TopoShape.h>
 
 #include "PropertyProjectedGeometry.h"
 #include "Geometry.h"
 #include "GeometryObject.h"
+#include "DrawViewPart.h"
 
 
 using namespace TechDraw;
@@ -565,4 +567,16 @@ void PropertyProjectedGeometry::setPyObject(PyObject* value)
 {
     (void)value;
     THROWM(Base::AttributeError, "the stored projection is derived state and is not assignable");
+}
+
+void PropertyProjectedGeometry::afterRestore()
+{
+    // A document's restore and an undo install the projection where the view
+    // is told they ended (onDocumentRestored, onUndoRedoFinished)
+    if (App::RecomputeHook::puttingIn()) {
+        if (auto view = dynamic_cast<DrawViewPart*>(getContainer())) {
+            view->installPutIn();
+        }
+    }
+    App::Property::afterRestore();
 }

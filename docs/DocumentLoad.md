@@ -1002,12 +1002,17 @@ Write paths from widgets looked at and left as they are:
   document is live (`refuseWhileImporting`, Tree.cpp), before any write;
 - the tree's context-menu toggles: commands (`Std_ToggleVisibility` and
   the like), under `Command::_invoke`'s guard, and visibility is exempt;
-- the placement dialog: writes from a Qt slot on every spin-box change
-  (`PlacementHandler::applyPlacement`, `property->setValue`) and through
-  `runCommand` on Apply, with no catch -- a guard there needs a catch as
-  well, so it is not the same call; not changed;
-- the property editor's context menu (add or remove a property, rename a
-  group, the status flags, Touched): not guarded; not changed;
+- the placement dialog (changed 2026-12-11): its OK and Apply write
+  through `runCommand` per object, and a spin box's change can write
+  `property->setValue` directly. Both are now under a guard with a catch:
+  `PlacementHandler::applyPlacement` returns false when the guard refused,
+  so `onApply` keeps the dialog open and nothing is written or recorded;
+- the property editor's context menu (changed 2026-12-11): an entry that
+  writes -- add or remove a property, rename a group, a status flag,
+  Touched, an animation key -- asks `Document::checkUserEdit` for the
+  documents of the selected properties first (`refusedWhileLoading`,
+  PropertyEditor.cpp), and does nothing when it is refused; showing and
+  hiding entries stay allowed;
 - task panels' own writes, the Python console and macros: out, as before.
 Test: `edit-refused-before-change.py`.
 

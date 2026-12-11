@@ -274,19 +274,28 @@ void PlacementHandler::applyPlacement(Gui::Document* document, App::DocumentObje
             }
         }
         else {
-            property->setValue(cur);
+            // Every change of a box writes the property, from a Qt slot: no
+            // command, so the guard a command has is raised here, and a
+            // write to a document that is still loading is refused before
+            // the value changes -- said in the report, no box (register 308).
+            try {
+                App::Document::UserEditGuard userEdit;
+                property->setValue(cur);
+            }
+            catch (const Base::AbortException&) {
+            }
         }
     }
 }
 
-void PlacementHandler::applyPlacement(const QString& data, bool incremental)
+bool PlacementHandler::applyPlacement(const QString& data, bool incremental)
 {
     if (propertyName.empty())
-        return;
+        return true;
 
     Gui::Document* document = Application::Instance->activeDocument();
     if (!document)
-        return;
+        return true;
 
     // When directly changing the property we now only have to commit the transaction,
     // do a recompute and open a new transaction
@@ -299,8 +308,19 @@ void PlacementHandler::applyPlacement(const QString& data, bool incremental)
         std::vector<App::DocumentObject*> sel = getSelectedObjects(document);
         if (!sel.empty()) {
             openCommandIfActive(document);
-            for (const auto & it : sel) {
-                applyPlacement(it, data, incremental);
+            // The dialog's own command, run outside Command::_invoke, so the
+            // guard is raised here: a document still loading refuses it
+            // before anything is written. The outermost guard then rolls
+            // back what the earlier objects wrote, and nothing is
+            // committed (register 308).
+            try {
+                App::Document::UserEditGuard userEdit;
+                for (const auto & it : sel) {
+                    applyPlacement(it, data, incremental);
+                }
+            }
+            catch (const Base::AbortException&) {
+                return false;
             }
 
             commitCommandIfActive(document);
@@ -310,6 +330,7 @@ void PlacementHandler::applyPlacement(const QString& data, bool incremental)
             Base::Console().Warning("No object selected.\n");
         }
     }
+    return true;
 }
 
 void PlacementHandler::applyPlacement(App::DocumentObject* obj, const QString& data, bool incremental)
@@ -785,7 +806,11 @@ bool Placement::onApply()
     // automatically.
     bool incr = ui->applyIncrementalPlacement->isChecked();
     Base::Placement plm = this->getPlacement();
-    handler.applyPlacement(getPlacementString(), incr);
+    if (!handler.applyPlacement(getPlacementString(), incr)) {
+        // Refused, and said in the report: the dialog stays open with what
+        // was typed, for an OK or Apply once the document has loaded.
+        return false;
+    }
 
     QVariant data = QVariant::fromValue<Base::Placement>(plm);
     Q_EMIT placementChanged(data, incr, true);

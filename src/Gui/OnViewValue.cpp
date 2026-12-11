@@ -1619,8 +1619,9 @@ void OnViewValueSet::addSettingsMenu(QMenu& menu)
     settings->addAction(checkRow(settings, tr("Snap to the step"), snap));
     snap->setObjectName(QStringLiteral("OnViewSettingEnableCoarseSnap"));
     snap->setChecked(MiscParams::getEnableCoarseSnap());
-    snap->setToolTip(tr("A drag snaps to the step shown at the top of the view. Off, it moves "
-                        "by a tenth of the step from where it began."));
+    snap->setToolTip(tr("Dragging a handle snaps its value to the step shown at the top of the "
+                        "view. Off, a drag moves freely in tenths of the step. Turn it off to "
+                        "place a handle by eye."));
     connect(snap, &QCheckBox::toggled, [](bool on) {
         MiscParams::setEnableCoarseSnap(on);
     });
@@ -1631,7 +1632,8 @@ void OnViewValueSet::addSettingsMenu(QMenu& menu)
     modifier->addItem(tr("Ctrl"), static_cast<int>(Qt::ControlModifier));
     modifier->setCurrentIndex(
         GizmoContainer::getFineSnapModifier() == Qt::ControlModifier ? 1 : 0);
-    modifier->setToolTip(tr("The key that, held, makes a drag snap to a tenth of the step"));
+    modifier->setToolTip(
+        tr("Holding this key while dragging a handle snaps to a tenth of the step."));
     settings->addAction(fieldRow(settings, tr("Hold for a tenth of the step"), modifier));
     connect(modifier, qOverload<int>(&QComboBox::currentIndexChanged), [modifier](int i) {
         MiscParams::setFineSnapModifier(modifier->itemData(i).toInt());
@@ -2145,7 +2147,8 @@ void OnViewValueSet::openStepMenu(const QPoint& globalPos)
         QAction* follow = menu.addAction(tr("Follow zoom"));
         follow->setCheckable(true);
         follow->setChecked(handle->stepFollowsZoom());
-        follow->setToolTip(tr("The step is the power of ten the view's zoom is in"));
+        follow->setToolTip(tr("The step follows the zoom: finer as you zoom in, coarser as you "
+                              "zoom out."));
         // pinned it is the typed step's; following, a typed step pins it
         follow->setEnabled(!handle->stepFollowsZoom());
         connect(follow, &QAction::triggered, this, [this]() {

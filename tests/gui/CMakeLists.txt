@@ -1200,6 +1200,27 @@ fc_add_gui_test(GuiTechDrawPageBackendSwitch_tests_run
 # what only they used to -- frames, labels, what is selected.
 fc_add_gui_test(GuiTechDrawPageBackendSingleDraw_tests_run
                 techdraw-page-backend-single-draw.py --timeout 240)
+# The same from a profile with an overlay at the bottom and the tree and
+# property views enabled as docks (register 403): with that combination no
+# whole-scene update comes with a selection to hide a change the page's
+# layer missed. The main window lays its docks out when it is built, so the
+# run starts from a user.cfg that has them (GT_SEED_CFG, both launchers).
+fc_add_gui_test(GuiTechDrawPageBackendSingleDrawDocksAndBottomOverlay_tests_run
+                techdraw-page-backend-single-draw.py --timeout 240)
+set_property(TEST GuiTechDrawPageBackendSingleDrawDocksAndBottomOverlay_tests_run APPEND
+             PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/techdraw-page-docks-and-bottom-overlay.user.cfg")
+# The page renderer shows every change of selection: a second element of a
+# view already selected, one of two taken away, cleared, moved to another
+# view (only those two fed again), from the tree and by a click; by default
+# and from the docks-and-bottom-overlay profile above (register 403).
+fc_add_gui_test(GuiTdVgSelectionRefeeds_tests_run td-vg-selection-refeeds.py
+                --timeout 300)
+fc_add_gui_test(GuiTdVgSelectionRefeedsDocksAndBottomOverlay_tests_run
+                td-vg-selection-refeeds.py --timeout 300)
+set_property(TEST GuiTdVgSelectionRefeedsDocksAndBottomOverlay_tests_run APPEND PROPERTY
+             ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/techdraw-page-docks-and-bottom-overlay.user.cfg")
 
 # A click on a TechDraw section line is not a move, and a move is by what
 # the line moved: every release recomputed the section, and at any scale

@@ -117,6 +117,10 @@ From top to bottom:
 | **Hide records** | Hide the rows that changed nothing: recomputes, saves, snapshots, switches, and the records of a linked set (section 15). |
 | **Logins** | Show the rows that record a connection to a shared session. |
 
+When the panel is too narrow for the branch bar, the controls that do not fit go under a **>>** button at its end: click it -- or Tab to it and press Space -- to use them, and Escape to close it.
+
+![The branch bar narrower than its controls, its >> button open](images/transaction-log/02-bars-overflow.png)
+
 ## 5. Transactions: what was done
 
 ![The rows, the operations of one, and a value](images/transaction-log/03-rows-and-ops.png)

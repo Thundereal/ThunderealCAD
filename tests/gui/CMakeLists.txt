@@ -1864,6 +1864,12 @@ fc_add_gui_test(GuiPdPickBlinkMore_tests_run
                 pd-pick-blink-more.py
                 --timeout 400)
 
+# A pattern's or a Mirrored's "Select reference..." blinks while it waits,
+# and Esc ends it, the list's own Esc first (register 369).
+fc_add_gui_test(GuiPdPickComboReference_tests_run
+                pd-pick-combo-reference.py
+                --timeout 400)
+
 # A dimension's drawing follows its constraint under the bgfx renderer: the
 # label's companion shapes feed the capture, and nothing told it they had
 # changed, so a changed value kept its old number at the old place.

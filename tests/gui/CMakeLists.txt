@@ -4505,3 +4505,9 @@ fc_add_gui_test(GuiHandleTipCancelledByPress_tests_run
 fc_add_gui_test(GuiTdCosmeticFormatFoundOnEveryRoute_tests_run
                 td-cosmetic-format-found-on-every-route.py
                 --timeout 600)
+
+# A cosmetic edge erased with the eraser, undone and redone: no crash, and gone,
+# back, gone -- the undo's copy of the list holds records of its own (389)
+fc_add_gui_test(GuiTdCosmeticEraseUndoRedo_tests_run
+                td-cosmetic-erase-undo-redo.py
+                --timeout 300)

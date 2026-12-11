@@ -139,7 +139,17 @@ Property *PropertyContainer::testPropertyStatus(Property::Status bit,
 
 short PropertyContainer::getPropertyType(const Property* prop) const
 {
-    return prop?prop->getType():0;
+    if (!prop)
+        return 0;
+    short type = prop->getType();
+    // The status bits mirror every type flag but Prop_WorkerResult, which
+    // has none of its own: the class's table says it. Only a property never
+    // saved can have it (it implies Prop_NoPersist), so only that one asks
+    if (type & Prop_NoPersist) {
+        if (auto spec = getPropertyData().findProperty(this, prop))
+            type |= spec->Type & Prop_WorkerResult;
+    }
+    return type;
 }
 
 short PropertyContainer::getPropertyType(const char *name) const
@@ -762,6 +772,13 @@ void PropertyContainer::Restore(Base::XMLReader &reader)
                     FC_LOG("no module for " << TypeName << ": " << e.what());
                 }
             }
+            // Never read from a file: what execute() leaves beside the
+            // design, which no file holds -- an element by its name is of
+            // an older build or another program (Prop_WorkerResult)
+            if (prop && prop->testStatus(Property::PropNoPersist)
+                    && (getPropertyType(prop) & Prop_WorkerResult)) {
+                FC_TRACE("skip a worker result " << prop->getFullName());
+            }
             // name and type match. Compared by resolving the saved name, not
             // by spelling it: a renamed type answers to its former name too
             // (Base::Type::addLegacyName), and a file written before the
@@ -769,7 +786,7 @@ void PropertyContainer::Restore(Base::XMLReader &reader)
             // type change and hands it to handleChangedPropertyType, which
             // drops the value in silence -- the same trap the module-loading
             // comment above describes, arriving by a different door.
-            if (prop && sameType(prop->getTypeId(), TypeName.c_str())) {
+            else if (prop && sameType(prop->getTypeId(), TypeName.c_str())) {
                 if (!prop->testStatus(Property::Transient) 
                         && !status.test(Property::Transient)
                         && !status.test(Property::PropTransient)

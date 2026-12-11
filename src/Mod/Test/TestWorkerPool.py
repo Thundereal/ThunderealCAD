@@ -5100,6 +5100,38 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual(info["Applied"], 1, info)
         self.assertEqual(before.Result, 4)
 
+    def testAWorkersValueIsToldOnce(self):
+        """A value a worker's recompute puts in is told to its owner, and so
+        to every view of it, once -- as a recompute here tells it (register
+        412: the put-in told each one twice)"""
+        import Part  # noqa: F401
+
+        box = self.doc.addObject("Part::Box", "Box")
+        self.doc.recompute()
+
+        class Counter:
+            n = 0
+
+            def slotChangedObject(self, obj, prop):
+                if obj.Name == "Box" and prop == "Shape":
+                    Counter.n += 1
+
+        counter = Counter()
+        App.addDocumentObserver(counter)
+        self.addCleanup(App.removeDocumentObserver, counter)
+        # counted from the recompute on: the edit itself says Shape too
+        box.Height = 12
+        Counter.n = 0
+        self.doc.recompute()
+        self.assertEqual(Counter.n, 1)  # here
+        box.Height = 14
+        Counter.n = 0
+        info = self.byWorker()
+        self.assertEqual(info["Applied"], 1, info)
+        self.assertEqual(info["ExecutedHere"], 0, info)
+        self.assertEqual(box.Shape.BoundBox.ZLength, 14)
+        self.assertEqual(Counter.n, 1)
+
     def testAFailureTheWorkerSawIsSaidOnce(self):
         """The worker's "Failed to recompute" is not said here: the put-in
         says it, as a recompute here does (docs/WorkerProcess.md sec 27)"""

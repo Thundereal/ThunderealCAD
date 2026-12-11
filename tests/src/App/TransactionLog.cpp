@@ -8377,3 +8377,114 @@ TEST(FileHistorySamePath, aShortNameAndItsLongOneAreOneFile)
     fs::remove_all(dir);
 }
 #endif
+
+namespace App
+{
+/// Register 412: a Restore() that writes ANOTHER property of its owner -- the
+/// owner's Float, set to the restored value and a half
+class TestRestoreSetsSibling: public App::PropertyInteger
+{
+    TYPESYSTEM_HEADER_WITH_OVERRIDE();
+
+public:
+    void Restore(Base::XMLReader& reader) override
+    {
+        App::PropertyInteger::Restore(reader);
+        if (auto owner = dynamic_cast<App::FeatureTest*>(getContainer())) {
+            owner->Float.setValue(getValue() + 0.5);
+        }
+    }
+    App::Property* Copy() const override
+    {
+        auto p = new TestRestoreSetsSibling();
+        p->setValue(getValue());
+        return p;
+    }
+};
+}  // namespace App
+
+TYPESYSTEM_SOURCE(App::TestRestoreSetsSibling, App::PropertyInteger)
+
+// Register 412: a value restored from a log fragment -- a worker's put-in, a
+// restore to a version -- is told to its owner once, before and after, as
+// any write is. restoreValue() brackets the restore with aboutToSetValue()
+// and hasSetValue() for the Restore()s that write their member and say
+// nothing (an expression engine's); most Restore()s call setValue() and say
+// it themselves, and each was told twice. The bracket's two claims stay:
+// the transaction takes the value from before the restore, as one step.
+TEST_F(TransactionLogTest, aValueRestoredFromAFragmentIsToldOnce)
+{
+    auto a = make("A");
+    a->Integer.setValue(3);
+    const App::CapturedValue three = App::captureValue(*doc(), a->Integer);
+    ASSERT_TRUE(three.ok);
+    a->Integer.setValue(5);
+
+    int before = 0;
+    int after = 0;
+    const App::Property* counted = nullptr;
+    auto c1 = doc()->signalBeforeChangeObject.connect(
+        [&](const App::DocumentObject&, const App::Property& p) {
+            before += (&p == counted);
+        });
+    auto c2 = doc()->signalChangedObject.connect(
+        [&](const App::DocumentObject&, const App::Property& p) {
+            after += (&p == counted);
+        });
+
+    // A Restore() that calls setValue() itself
+    counted = &a->Integer;
+    doc()->setUndoMode(1);
+    doc()->openTransaction("restore");
+    App::restoreValue(a->Integer, three);
+    doc()->commitTransaction();
+    EXPECT_EQ(a->Integer.getValue(), 3);
+    EXPECT_EQ(before, 1);
+    EXPECT_EQ(after, 1);
+    // ... the transaction took the value from before it, as one step
+    EXPECT_EQ(doc()->getAvailableUndoNames(), std::vector<std::string> {"restore"});
+    EXPECT_TRUE(doc()->undo());
+    EXPECT_EQ(a->Integer.getValue(), 5);
+
+    // A Restore() that writes its member and says nothing: the bracket's
+    a->setExpression(App::ObjectIdentifier::parse(a, "Float"),
+                     std::shared_ptr<App::Expression>(App::Expression::parse(a, "1 + 1")));
+    const App::CapturedValue engine = App::captureValue(*doc(), a->ExpressionEngine);
+    ASSERT_TRUE(engine.ok);
+    counted = &a->ExpressionEngine;
+    before = after = 0;
+    App::restoreValue(a->ExpressionEngine, engine);
+    EXPECT_EQ(before, 1);
+    EXPECT_EQ(after, 1);
+}
+
+// Register 412: the mark is the restored property's own -- another property
+// its Restore() writes is told as ever, once
+TEST_F(TransactionLogTest, aRestoreThatWritesAnotherPropertyTellsBothOnce)
+{
+    static bool registered = false;
+    if (!registered) {
+        App::TestRestoreSetsSibling::init();
+        registered = true;
+    }
+    auto a = make("A");
+    auto twin = a->addDynamicProperty("App::TestRestoreSetsSibling", "Twin");
+    ASSERT_TRUE(twin);
+    static_cast<App::PropertyInteger*>(twin)->setValue(7);
+    const App::CapturedValue seven = App::captureValue(*doc(), *twin);
+    ASSERT_TRUE(seven.ok);
+    static_cast<App::PropertyInteger*>(twin)->setValue(1);
+
+    int toldTwin = 0;
+    int toldFloat = 0;
+    auto c = doc()->signalChangedObject.connect(
+        [&](const App::DocumentObject&, const App::Property& p) {
+            toldTwin += (&p == twin);
+            toldFloat += (&p == &a->Float);
+        });
+    App::restoreValue(*twin, seven);
+    EXPECT_EQ(static_cast<App::PropertyInteger*>(twin)->getValue(), 7);
+    EXPECT_DOUBLE_EQ(a->Float.getValue(), 7.5);
+    EXPECT_EQ(toldTwin, 1);
+    EXPECT_EQ(toldFloat, 1);
+}

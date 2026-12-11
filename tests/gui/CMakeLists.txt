@@ -4601,3 +4601,9 @@ fc_add_gui_test(GuiTdCosmeticEraserErases_tests_run
 fc_add_gui_test(GuiTdFrameFlipFreesNoDots_tests_run
                 td-frame-flip-frees-no-dots.py
                 --timeout 600)
+
+# A worker's put-in of a shape equal to the one there is told once, and the
+# view still draws it (register 412)
+fc_add_gui_test(GuiPutInSameShapeDrawn_tests_run
+                put-in-same-shape-drawn.py
+                --timeout 300)

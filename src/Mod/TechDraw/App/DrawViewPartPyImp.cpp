@@ -38,6 +38,7 @@
 #include <Mod/Part/App/PartPyCXX.h>
 #include <Mod/Part/App/TopoShape.h>
 #include <Mod/Part/App/TopoShapeEdgePy.h>
+#include <Mod/Part/App/TopoShapeFacePy.h>
 #include <Mod/Part/App/TopoShapeVertexPy.h>
 
 #include "CenterLine.h"
@@ -922,6 +923,32 @@ PyObject* DrawViewPartPy::getVertexByIndex(PyObject *args)
     TopoDS_Vertex outVertex = mkVertex.Vertex();
 
     return new Part::TopoShapeVertexPy(new Part::TopoShape(outVertex));
+}
+
+PyObject* DrawViewPartPy::getFaceByIndex(PyObject *args)
+{
+    int faceIndex = 0;
+    if (!PyArg_ParseTuple(args, "i", &faceIndex)) {
+        return nullptr;
+    }
+
+    DrawViewPart* dvp = getDrawViewPartPtr();
+    const std::vector<TechDraw::FacePtr> faces = dvp->getFaceGeometry();
+    if (faceIndex < 0 || faceIndex >= static_cast<int>(faces.size()) || !faces.at(faceIndex)) {
+        PyErr_SetString(PyExc_ValueError, "Wrong face index");
+        return nullptr;
+    }
+    TopoDS_Face face = faces.at(faceIndex)->toOccFace();
+    if (face.IsNull()) {
+        PyErr_SetString(PyExc_ValueError, "The face's wires make no face");
+        return nullptr;
+    }
+
+    // as getEdgeByIndex: unscaled and +Y up, as the model is
+    TopoDS_Shape temp = ShapeUtils::mirrorShapeVec(face, Base::Vector3d(0.0, 0.0, 0.0),
+                                                   1.0 / dvp->getScale());
+
+    return new Part::TopoShapeFacePy(new Part::TopoShape(TopoDS::Face(temp)));
 }
 
 PyObject* DrawViewPartPy::getEdgeBySelection(PyObject *args)

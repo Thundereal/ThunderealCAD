@@ -372,6 +372,101 @@ class ParamRegistryTestCase(unittest.TestCase):
             )
         )
 
+    # A setting's title and documentation are for the user who reads them in
+    # the preferences, the parameter editor or the omni search (register 384):
+    # no docs or source file, section or register number, C++ scope, function
+    # call, test talk or session name. These are rewritten by the register's
+    # later batches; the list shrinks to nothing.
+    NOT_YET_REWRITTEN = {
+        "Preferences/Document/TransactionLogVerify",
+        "Preferences/Document/UndoGroupByInput",
+        "Preferences/Document/UndoImplicitLogOff",
+        "Preferences/Mod/Assembly/DragCollision",
+        "Preferences/Mod/Assembly/SolverBackend",
+        "Preferences/Mod/Import/UseAppPart",
+        "Preferences/Mod/Mesh/Asymptote/Width",
+        "Preferences/Mod/Part/ImmutableShapeValues",
+        "Preferences/Mod/Part/ShareStoredSubShapes",
+        "Preferences/Workers/CopyDelaySeconds",
+        "Preferences/Workers/DelayFirstReadySeconds",
+        "Preferences/Workers/DelayHelloSeconds",
+        "Preferences/Workers/MoveBesideJobs",
+        "Preferences/Workers/NoteGuiUp",
+        "Preferences/Workers/PutInFault",
+        "Preferences/Workers/SwitchOffFault",
+        "Preferences/Workers/WeighStartSeconds",
+    }
+
+    # what the author of a setting this test stops is told to do
+    RULE = (
+        "A setting's title and doc are read by its user in the preferences, the parameter "
+        "editor and the omni search: say what the value does to their model, view or file, "
+        "its unit and range, and when to change it. Name no docs or source file, section, "
+        "register, class, function or session. A setting only for testing or diagnosis opens "
+        "'For testing: ... Leave it at its default.'"
+    )
+
+    FORBIDDEN = (
+        ("a docs or source file", r"docs/|\b\w+\.(?:md|cpp|h)\b"),
+        ("a section number", r"\bsec\.? ?\d"),
+        ("a register or landing number", r"\b(?:register|landing) \d"),
+        ("a C++ scope", r"::"),
+        ("a function call", r"\b[A-Za-z_]\w*\(\)"),
+        ("test talk", r"(?i)\bfail-first\b|^Test only\b"),
+        ("a session name", r"\b(?:dwin|oplab|g1pro|opwin|dell|mini|occt)\b|\bfcad-"),
+    )
+
+    # the libraries whose generated classes describe settings, loaded so that
+    # their registrars have run; one not built is skipped
+    LIBRARIES = (
+        "Part", "PartDesign", "Sketcher", "TechDraw", "Mesh", "Points", "Spreadsheet",
+        "Fem", "CAM", "AssemblyApp", "Materials", "Start", "Inspection", "Import", "Surface",
+    )
+
+    def allParams(self):
+        import importlib
+
+        for name in self.LIBRARIES:
+            try:
+                importlib.import_module(name)
+            except ImportError:
+                pass
+        return FreeCAD.listParams()
+
+    def testDocsAreWrittenForUsers(self):
+        import re
+
+        bad = []
+        for row in self.allParams():
+            if row["displayPath"] in self.NOT_YET_REWRITTEN:
+                continue
+            for what, pattern in self.FORBIDDEN:
+                if re.search(pattern, row["doc"]) or re.search(pattern, row["title"]):
+                    bad.append(
+                        "%s: not written for users -- it names %s" % (row["displayPath"], what)
+                    )
+        self.assertEqual(bad, [], self.RULE)
+
+    def testQuotedSettingTitlesExist(self):
+        # A doc names another setting as "the 'Its title' setting" (or "the
+        # 'A' and 'B' settings"); each title so named is one a setting has.
+        # A unit in parentheses at the end of a title may be left out.
+        import re
+
+        def norm(title):
+            return re.sub(r"\s*\([^)]*\)\s*$", "", title).strip().lower()
+
+        rows = self.allParams()
+        titles = {norm(r["title"]) for r in rows}
+        quoted = re.compile(r"((?:'[^']+'(?:, | and | or ))*'[^']+') settings?\b")
+        missing = []
+        for row in rows:
+            for match in quoted.finditer(row["doc"]):
+                for title in re.findall(r"'([^']+)'", match.group(1)):
+                    if norm(title) not in titles:
+                        missing.append("%s: '%s'" % (row["displayPath"], title))
+        self.assertEqual(missing, [])
+
     def testDefaultsByType(self):
         doc = "Described by the registry's Python test."
         for entry, kind, value, text in (

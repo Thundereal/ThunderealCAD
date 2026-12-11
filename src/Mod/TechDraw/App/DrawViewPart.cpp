@@ -152,9 +152,12 @@ DrawViewPart::DrawViewPart(void)
     ADD_PROPERTY_TYPE(CoarseView, (Preferences::coarseView()),
         sgroup, App::Prop_None, "Coarse View on/off");
     ADD_PROPERTY_TYPE(UseWireJoiner, (true), sgroup, App::Prop_None,
-                      "Find the faces with Part's WireJoiner: each region a face, a closed\n"
-                      "loop inside it a hole. False: the face finder of before, which a view\n"
-                      "from an older file keeps.");
+                      "Every closed area of this view is a face you can select or hatch, with\n"
+                      "any area inside it cut out as a hole. Off: each closed outline is a\n"
+                      "face and nothing is cut out. On for new views; views from older files\n"
+                      "keep it off so their faces stay as they were. Turn it on for such a view\n"
+                      "to get every area as a face; this can renumber its faces, so check its\n"
+                      "hatches and face dimensions.");
     ADD_PROPERTY_TYPE(SmoothVisible, (Preferences::getPreferenceGroup("HLR")->GetBool("SmoothViz", TechDraw::TechDrawParams::defaultSmoothViz())),
         sgroup, App::Prop_None, "Show Visible Smooth lines");
     ADD_PROPERTY_TYPE(SeamVisible, (Preferences::getPreferenceGroup("HLR")->GetBool("SeamViz", TechDraw::TechDrawParams::defaultSeamViz())),

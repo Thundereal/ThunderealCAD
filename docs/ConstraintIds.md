@@ -192,3 +192,43 @@ reads the same twice and lowers no count; a copied sketch keeps its ids and
 gives new ones above them; the cost on a 2000-constraint sketch.
 src/Mod/Sketcher/SketcherTests/TestSketchConstraintId.py: the same from
 Python, read-only `Id`, and a 3D sketch's ids.
+
+## 10. Comparing two states
+
+Step 2 of register 337 (2026-12-11): what the ids are for. `Sketcher::SketchDiff`
+(`src/Mod/Sketcher/App/SketchDiff.h`) takes two states of one sketch -- each its
+`Geometry`, `ExternalGeo` and `Constraints` lists -- and says of every thing in
+them whether it was added, removed, changed or is the same. It belongs to no
+document and writes nothing; `Sketcher.diffSketch(before, after)` gives the same
+answer to a script, from a sketch as it is now or a tuple of its lists.
+
+- Geometry is matched by its id (`GeometryFacade::getId`), external geometry by
+  its own; the two axes, the same in every sketch, are not listed. A list
+  where a geometry has no id, or one id is held twice, is matched by order,
+  both lists alike, and `geometryByOrder` says so.
+- Changed geometry says what changed: `type`, `shape` (`Part::Geometry::isSame`
+  at 1e-7, the bound a merge uses for "the same place"), `construction`,
+  `blocked`, `role` (its internal-alignment type), and of external geometry
+  `source` (what it is taken from, and its flags).
+- Constraints are matched by `Constraint::Id`. Changed says `type`, `value`,
+  `name`, `driving`, `active` or `references`. What a constraint refers to is
+  compared by the ids of the geometry it names (`g4.1`, `e7.0`), so deleting a
+  line renumbers the GeoIds of every constraint after it and changes none of
+  them. A reference dimension's value is the solver's measure of its geometry:
+  not compared, since the geometry already says that change.
+- A state saved before constraints had ids reads 0 for each of them (a list
+  on no sketch keeps what it read; sec 4 numbers only a sketch's own). Its
+  constraints are numbered 1..n in list order, as the sketch numbers them on
+  reading such a file, so against a later state that took those numbers the
+  match is exact; `constraintsByOrder` says it was by order, for the user to
+  be told in their own words.
+- Not compared: what is only a view of the constraint (the label's place,
+  virtual space, visibility), and the expressions bound to it, which are the
+  sketch's expression engine's and not the list's.
+- Cost: one hash lookup per item; the gtest holds the cost per element of a
+  500-element sketch to at most twice that of a 50-element one.
+
+Tests: `tests/src/Mod/Sketcher/App/SketchDiff.cpp` and
+`src/Mod/Sketcher/SketcherTests/TestSketchDiff.py`. Drawing the answer in the
+transaction panel's compare bar is the next step, once the panel stack is on
+main.

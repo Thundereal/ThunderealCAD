@@ -20,6 +20,9 @@ drain-claim-quit.py). It is opened; once the claim is out:
   - Delete is pressed with Nest selected and the tree focused: the key
     reaches Std_Delete, which the edit guard refuses for a loading
     document;
+  - Nest is renamed by keyboard in the tree (F2, a new name, Enter), and a
+    new Label is typed into the property editor (Enter): each is refused by
+    the edit guard (register 308) before the Label changes, with no box;
   - a blocking sequence is started (Base.ProgressIndicator, made on the GUI
     thread): while it runs, the typed text and the main window's close are
     swallowed, as before.
@@ -30,6 +33,9 @@ What is asserted:
   - the claim was out (the drain running) while the keys were typed;
   - the text typed during the drain reached the line edit;
   - Delete during the drain left Nest in the document;
+  - the F2 rename and the Label typed into the property editor were each
+    refused by the edit guard, opened no modal box, and left Nest labelled
+    Nest, the widget showing Nest; the drain was still running after them;
   - during a blocking sequence, during the drain and after it, the text
     did not reach the line edit and the main window's close was refused.
 
@@ -59,6 +65,7 @@ HOLES = int(os.environ.get("GT_HOLES", "3000"))
 PREMESH = "a shape pre-meshed at an open"
 VISUAL = re.compile(r"progressive load (\S+): (\d+) of (\d+) visuals")
 REFUSAL = re.compile(r"(Std_Delete.*|.*still loading.*)")
+GUARD = "still being filled in"
 
 MAKER = r"""
 import math
@@ -93,7 +100,8 @@ doc.saveAs(%r)
 print("MADE")
 """
 
-state = {"done": False, "drained": False, "said": [], "edit": None, "after": False}
+state = {"done": False, "drained": False, "said": [], "edit": None, "after": False,
+         "guard": [], "modals": []}
 RENDER = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/Render")
 
 
@@ -114,6 +122,156 @@ def observe(notifier, msg, level):
     m = REFUSAL.search(msg)
     if m:
         state["said"].append(m.group(1).strip()[:160])
+    if GUARD in msg:
+        state["guard"].append(msg.strip()[:160])
+
+
+def watchdog():
+    """A modal box is noted and closed: a test must not wait on one."""
+    if state["done"]:
+        return
+    box = QtWidgets.QApplication.activeModalWidget()
+    if box is not None:
+        text = box.windowTitle()
+        if isinstance(box, QtWidgets.QMessageBox):
+            text += ": " + box.text()
+        state["modals"].append(text[:200])
+        box.reject()
+    QtCore.QTimer.singleShot(50, watchdog)
+
+
+def pump(seconds):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        QtWidgets.QApplication.processEvents()
+        time.sleep(0.01)
+
+
+def find(model, parent, text):
+    for row in range(model.rowCount(parent)):
+        index = model.index(row, 0, parent)
+        if str(model.data(index, QtCore.Qt.DisplayRole)) == text:
+            return index
+        if model.rowCount(index):
+            inner = find(model, index, text)
+            if inner is not None:
+                return inner
+    return None
+
+
+def property_editor():
+    for view in FreeCADGui.getMainWindow().findChildren(QtWidgets.QTreeView):
+        if view.metaObject().className() == "Gui::PropertyEditor::PropertyEditor" \
+                and view.isVisible() and view.model() is not None \
+                and find(view.model(), QtCore.QModelIndex(), "Label") is not None:
+            return view
+    return None
+
+
+def model_tree():
+    for view in FreeCADGui.getMainWindow().findChildren(QtWidgets.QTreeWidget):
+        if view.metaObject().className() == "Gui::TreeWidget" and view.isVisible():
+            return view
+    return None
+
+
+def item_of(tree, label):
+    found = tree.findItems(label, QtCore.Qt.MatchExactly | QtCore.Qt.MatchRecursive, 0)
+    return found[0] if found else None
+
+
+def select_nest(doc):
+    FreeCADGui.Selection.clearSelection()
+    FreeCADGui.Selection.addSelection(doc.Name, "Nest")
+    pump(0.3)
+
+
+def verdict(what, doc, shown):
+    nest = doc.getObject("Nest")
+    check("%s during the drain: refused by the edit guard" % what, bool(state["guard"]),
+          state["guard"][:1])
+    check("%s during the drain: no modal box opened" % what, not state["modals"],
+          state["modals"])
+    check("%s during the drain: Nest kept its Label" % what,
+          nest is not None and nest.Label == "Nest", nest.Label if nest else None)
+    check("%s during the drain: the widget shows Nest" % what, shown == "Nest", repr(shown))
+    del state["guard"][:]
+    del state["modals"][:]
+    # a step that wrote must not decide the next one's outcome
+    if nest is not None and nest.Label != "Nest":
+        nest.Label = "Nest"
+        pump(0.3)
+
+
+def tree_rename(doc):
+    del state["guard"][:]
+    del state["modals"][:]
+    select_nest(doc)
+    tree = model_tree()
+    item = item_of(tree, "Nest") if tree else None
+    if item is None:
+        check("F2 rename in the tree: found", False, "no tree item Nest")
+        return
+    FreeCADGui.getMainWindow().activateWindow()
+    tree.setCurrentItem(item)
+    tree.setFocus()
+    pump(0.1)
+    QtTest.QTest.keyClick(tree, QtCore.Qt.Key_F2)
+    pump(0.3)
+    edit = QtWidgets.QApplication.focusWidget()
+    if not isinstance(edit, QtWidgets.QLineEdit):
+        # F2 goes nowhere when no window of FreeCAD holds the focus: open the
+        # editor F2 opens (the rename commits through setData either way)
+        note("INFO F2 opened no editor (focus %s); editItem used"
+             % (type(edit).__name__ if edit else None))
+        tree.editItem(item, 0)
+        pump(0.3)
+        edit = tree.viewport().findChild(QtWidgets.QLineEdit) or \
+            QtWidgets.QApplication.focusWidget()
+    if not isinstance(edit, QtWidgets.QLineEdit):
+        check("F2 rename in the tree: the editor opened", False, type(edit).__name__)
+        return
+    edit.setFocus()
+    edit.selectAll()
+    QtTest.QTest.keyClicks(edit, "Renamed")
+    QtTest.QTest.keyClick(edit, QtCore.Qt.Key_Return)
+    pump(0.5)
+    item = item_of(tree, "Nest")
+    verdict("an F2 rename in the tree", doc, item.text(0) if item else None)
+
+
+def property_label(doc):
+    del state["guard"][:]
+    del state["modals"][:]
+    select_nest(doc)
+    view = property_editor()
+    if view is None:
+        check("a Label typed into the property editor: found", False,
+              "no property editor showing Label")
+        return
+    model = view.model()
+    name = find(model, QtCore.QModelIndex(), "Label")
+    index = model.index(name.row(), 1, name.parent())
+    view.setCurrentIndex(index)
+    view.clicked.emit(index)
+    pump(0.3)
+    box = view.indexWidget(index)
+    edit = box if isinstance(box, QtWidgets.QLineEdit) else \
+        (box.findChild(QtWidgets.QLineEdit) if box else None)
+    if edit is None:
+        edit = QtWidgets.QApplication.focusWidget()
+    if not isinstance(edit, QtWidgets.QLineEdit):
+        check("a Label typed into the property editor: the editor opened", False,
+              type(edit).__name__ if edit else None)
+        return
+    edit.setFocus()
+    edit.selectAll()
+    QtTest.QTest.keyClicks(edit, "Renamed")
+    QtTest.QTest.keyClick(edit, QtCore.Qt.Key_Return)
+    pump(0.5)
+    name = find(model, QtCore.QModelIndex(), "Label")
+    shown = model.data(model.index(name.row(), 1, name.parent()), QtCore.Qt.DisplayRole)
+    verdict("a Label typed into the property editor", doc, str(shown))
 
 
 def calls():
@@ -189,6 +347,11 @@ def during():
         note("INFO Delete during the drain: Nest %s; said %s"
              % ("kept" if doc.getObject("Nest") else "DELETED", state["said"]))
 
+        tree_rename(doc)
+        property_label(doc)
+        check("the drain was still running after the keyboard edits",
+              not state["drained"] and bool(doc.LiveImport), "drained %s" % state["drained"])
+
         blocking("during the drain")
         if state["drained"]:
             note("INFO the drain ended while the claims were taken")
@@ -260,6 +423,7 @@ def build():
         RENDER.SetInt("CoarseDeferFaces", 100000)
         FreeCAD.setLogLevel("Part", "Log")
         FreeCAD.Console.AttachObserver(observe)
+        QtCore.QTimer.singleShot(50, watchdog)
         from freecad import hiddenprocess
         script = os.path.join(OUT, "make_input_reaches.py")
         with open(script, "w", encoding="utf-8") as f:

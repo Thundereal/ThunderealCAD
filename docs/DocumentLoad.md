@@ -1099,7 +1099,10 @@ Std_Quit before too, and the gate refused it. Esc never cancelled the drain:
 its sequence calls `next()` without `canAbort`. An edit typed into a widget
 is refused by the write-time guard like any other: the property editor and
 the tree's rename raise the edit guard as a command does, and the guard is
-asked before a property changes (register 308; `drain-edits-refused-quietly.py`).
+asked before a property changes (register 308). `drain-input-reaches.py`
+shows both during a real drain: an F2 rename in the tree and a Label typed
+into the property editor are each refused, with no box, and Nest keeps its
+Label.
 UNEXPLAINED: the Delete key in the tree, with an object selected, reaches
 nothing during the drain, before the change and after it. Nothing is
 deleted, nothing is logged, and Std_Delete does not run. Not chased.

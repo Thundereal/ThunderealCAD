@@ -207,7 +207,9 @@ private:
  *
  * Every cell carries one in its top right and bottom left corner.
  * Dragging from it INTO the cell splits it along the dominant drag
- * axis, then keeps adjusting the new border until release; dragging
+ * axis, the new view on the corner's side of the border (top right:
+ * right or top; bottom left: left or bottom), and keeps adjusting the
+ * new border until release; dragging
  * ACROSS the cell border into an adjacent sibling cell arms a join --
  * the doomed neighbor gets a stop sign, releasing the left button
  * commits; dragging back, Escape or any other mouse button cancels
@@ -258,6 +260,9 @@ private:
     bool _splitArmed = false;
     bool _splitRefused = false;
     Qt::Orientation _splitOrientation = Qt::Horizontal;
+    // the new cell before the one split (left or above): the side of the
+    // corner the drag started from (docs/SplitViews.md sec 5.4)
+    bool _splitNewFirst = false;
     int _splitAt = 0;  // the border, from the cell's leading edge
     // armed join
     QPointer<ViewAreaCell> _joinTarget;
@@ -307,14 +312,17 @@ public:
 
     /** Split \a cell along \a orientation (Qt::Horizontal = side by
      * side). The new cell hosts \a newChild if given, else a clone of
-     * the cell's current child view (camera copied). \a share, when
-     * not negative, is what \a cell keeps along \a orientation, in
-     * pixels; the default halves it. Returns the new cell, or null if
-     * the content cannot be cloned or a cell would go under the minimum
-     * cell size (canSplitCell; said in the report view).
+     * the cell's current child view (camera copied). The new cell goes
+     * after \a cell (right of it or below), or before it (left or above)
+     * with \a newFirst. \a share, when not negative, is where the
+     * border between the two goes, in pixels from the leading (left or
+     * top) edge of \a cell; the default halves it. Returns the new cell,
+     * or null if the content cannot be cloned or a cell would go under
+     * the minimum cell size (canSplitCell; said in the report view).
      */
     ViewAreaCell *splitCell(ViewAreaCell *cell, Qt::Orientation orientation,
-                            MDIView *newChild = nullptr, int share = -1);
+                            MDIView *newChild = nullptr, int share = -1,
+                            bool newFirst = false);
     /** The panel cell beside \a cell, on \a side of it
      * (docs/TaskPanelPerView.md sec 15.4).
      *
@@ -382,10 +390,12 @@ public:
      * new border at \a global (clamped so that neither half goes under
      * the minimum cell size); one Refused frame when the cell cannot be
      * split. \a at receives the clamped border position, measured from
-     * the cell's leading edge along \a orientation.
+     * the cell's leading edge along \a orientation. The fresh frame is
+     * after the kept one, or before it with \a newFirst (splitCell).
      */
     QList<DragFrame> splitFrames(ViewAreaCell *cell, Qt::Orientation orientation,
-                                 const QPoint &global, int *at = nullptr) const;
+                                 const QPoint &global, int *at = nullptr,
+                                 bool newFirst = false) const;
     /** Whether \a cell can be split along \a orientation without a cell
      * -- either half, the new one included -- going under the minimum
      * cell size (View/OpenView/MinimumCellSize). With \a report, a

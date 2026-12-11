@@ -263,14 +263,15 @@ export function SplitOverlay() {
     return parentOf(n.a, of) ?? parentOf(n.b, of);
   };
 
-  /// Split `cell` along `dir`, the cell keeping `ratio` of its extent;
-  /// the fresh cell goes right/below (desktop parity: new splits
-  /// always place the new cell after).
+  /// Split `cell` along `dir`, the border at `ratio` of its extent from
+  /// the leading (left or top) edge; the fresh cell goes right/below, or
+  /// left/above with `newFirst` (desktop parity: ViewArea::splitCell).
   const splitCell = (cell: CellNode, dir: 'h' | 'v',
-                     ratio = 0.5): SplitNode => {
+                     ratio = 0.5, newFirst = false): SplitNode => {
     const fresh: CellNode = { cell: true, id: nextId++, page: cell.page };
     const split: SplitNode = { cell: false, dir, ratio: clampRatio(ratio),
-                               a: cell, b: fresh };
+                               a: newFirst ? fresh : cell,
+                               b: newFirst ? cell : fresh };
     const p = parentOf(root(), cell);
     if (!p) setRoot(split);
     else if (p.a === cell) p.a = split;
@@ -420,13 +421,13 @@ export function SplitOverlay() {
   /// along the dominant axis with the border under the cursor, refused
   /// when a cell would go under the minimum. Dragged OUT into the
   /// neighbor it arms a join, which closes that neighbor.
-  const zoneDown = (cell: CellNode, ev: PointerEvent) => {
+  const zoneDown = (cell: CellNode, topRight: boolean, ev: PointerEvent) => {
     if (ev.button !== 0) return;
     const rect = cellRectOf(cell);
     if (!rect) return;
     const startX = ev.clientX;
     const startY = ev.clientY;
-    let split: { dir: 'h' | 'v'; at: number } | null = null;
+    let split: { dir: 'h' | 'v'; at: number; newFirst: boolean } | null = null;
     let join: CellNode | null = null;
     let refused = false;
     /// The cursor follows whether the split under way can be; the turn
@@ -466,14 +467,21 @@ export function SplitOverlay() {
         const least = MIN_CELL > 0 ? MIN_CELL : along * MIN_RATIO;
         const at = Math.min(along - least, Math.max(
           least, dir === 'h' ? px - rect.x : py - rect.y));
-        split = { dir, at };
-        showFrames('split', dir === 'h'
-          ? [{ x: rect.x, y: rect.y, w: at, h: rect.h, kind: 'kept' },
-             { x: rect.x + at, y: rect.y, w: rect.w - at, h: rect.h,
-               kind: 'fresh' }]
-          : [{ x: rect.x, y: rect.y, w: rect.w, h: at, kind: 'kept' },
-             { x: rect.x, y: rect.y + at, w: rect.w, h: rect.h - at,
-               kind: 'fresh' }]);
+        // The new cell comes out of the corner the drag started from:
+        // from the top right, dragged left it is on the right, dragged
+        // down on top; from the bottom left, dragged right it is on the
+        // left, dragged up at the bottom (docs/SplitViews.md sec 5.4).
+        const newFirst = topRight === (dir === 'v');
+        split = { dir, at, newFirst };
+        const first = dir === 'h'
+          ? { x: rect.x, y: rect.y, w: at, h: rect.h }
+          : { x: rect.x, y: rect.y, w: rect.w, h: at };
+        const second = dir === 'h'
+          ? { x: rect.x + at, y: rect.y, w: rect.w - at, h: rect.h }
+          : { x: rect.x, y: rect.y + at, w: rect.w, h: rect.h - at };
+        showFrames('split',
+          [{ ...(newFirst ? second : first), kind: 'kept' },
+           { ...(newFirst ? first : second), kind: 'fresh' }]);
         return;
       }
       // Outward: a join that consumes the neighbor the cursor entered;
@@ -507,7 +515,8 @@ export function SplitOverlay() {
       if (join) closeCell(join);
       else if (split)
         splitCell(cell, split.dir,
-                  split.at / (split.dir === 'h' ? rect.w : rect.h));
+                  split.at / (split.dir === 'h' ? rect.w : rect.h),
+                  split.newFirst);
     };
     beginDrag(ev, onMove, onCommit);
   };
@@ -731,10 +740,10 @@ export function SplitOverlay() {
                         width: `${c.w}px`, height: `${c.h}px` }}>
             <div class="fc-split-zone fc-split-zone-tr"
                  title="Drag in to split, out to join"
-                 onPointerDown={[zoneDown, c.node]} />
+                 onPointerDown={(e) => zoneDown(c.node, true, e)} />
             <div class="fc-split-zone fc-split-zone-bl"
                  title="Drag in to split, out to join"
-                 onPointerDown={[zoneDown, c.node]} />
+                 onPointerDown={(e) => zoneDown(c.node, false, e)} />
             {multi() && (
               <div class="fc-split-chip">
                 <button classList={{ on: !c.node.page }}

@@ -138,18 +138,11 @@ static const App::ParamRegistry::Registrar _GroupParamsRegistrar({
 "The origin features will only be created when the origin group is expanded\n"
 "for the first time."),
     App::ParamInfo("App", "GroupParams", "User parameter:BaseApp/Preferences/Group", "GeoGroupAllowCrossLink", "GeoGroupAllowCrossLink", App::ParamInfo::Bool, false)
-        .setTitle("Allow cross coordinate links in GeoFeatureGroup (App::Part)")
-        .setDoc("Allow objects to be contained in more than one GeoFeatureGroup (e.g. App::Part).\n"
-"If disabled, adding an object to one group will auto remove it from other groups.\n"
-"WARNING! Disabling this option may produce an invalid group after changing its children."),
+        .setTitle("Allow links out of a Part")
+        .setDoc("Keep a new member of a Part, or of another container with its own placement, even when it links to objects outside that container. Off, such a member is taken out of the container, with a warning in the report view. On, it stays, and the report view warns that it is an invalid child."),
     App::ParamInfo("App", "GroupParams", "User parameter:BaseApp/Preferences/Group", "CreateGroupInGroup", "CreateGroupInGroup", App::ParamInfo::Bool, true)
         .setTitle("Create new group inside current selected group")
-        .setDoc("This option only applies to creating a new group when there is a single\n"
-"selected object that is also a group (either plain or App::Part).\n"
-"\n"
-"If the option is enabled, then the new group will be created inside the\n"
-"selected group. If disabled, then the selected group will be moved into\n"
-"the newly created group instead."),
+        .setDoc("Where Create group and Create part put the new container when the only selected object is a group or a Part. On, the new one is created inside it. Off, the selected one is moved into the new one."),
 }, [] { (void)instance(); }, false);
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -277,9 +270,7 @@ void GroupParams::removeCreateOrigin() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *GroupParams::docGeoGroupAllowCrossLink() {
     return QT_TRANSLATE_NOOP("GroupParams",
-"Allow objects to be contained in more than one GeoFeatureGroup (e.g. App::Part).\n"
-"If disabled, adding an object to one group will auto remove it from other groups.\n"
-"WARNING! Disabling this option may produce an invalid group after changing its children.");
+"Keep a new member of a Part, or of another container with its own placement, even when it links to objects outside that container. Off, such a member is taken out of the container, with a warning in the report view. On, it stays, and the report view warns that it is an invalid child.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -307,12 +298,7 @@ void GroupParams::removeGeoGroupAllowCrossLink() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *GroupParams::docCreateGroupInGroup() {
     return QT_TRANSLATE_NOOP("GroupParams",
-"This option only applies to creating a new group when there is a single\n"
-"selected object that is also a group (either plain or App::Part).\n"
-"\n"
-"If the option is enabled, then the new group will be created inside the\n"
-"selected group. If disabled, then the selected group will be moved into\n"
-"the newly created group instead.");
+"Where Create group and Create part put the new container when the only selected object is a group or a Part. On, the new one is created inside it. Off, the selected one is moved into the new one.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

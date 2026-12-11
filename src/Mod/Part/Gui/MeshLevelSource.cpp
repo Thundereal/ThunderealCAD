@@ -54,6 +54,7 @@
 
 #include <App/Document.h>
 #include <App/PropertyStandard.h>
+#include <App/ServiceWorkers.h>
 #include <Base/Console.h>
 #include <Base/ThreadPool.h>
 #include <Base/Tools.h>
@@ -1108,7 +1109,20 @@ void PartGui::shutdownMeshLevelWorkers()
     s_refineReady.clear();
     s_refineReadyParts = 0;
     s_refineTokens.clear();
-    s_refineCv.wait(lock, [] { return s_refineRunners == 0 && s_reaping == 0; });
+    // Bounded where it can be, as stopPreMesh is (register 298): a build
+    // out to a mesh helper can take the helper's whole MeshTimeout. Past
+    // a few seconds the helpers are stopped, and such a call comes back
+    // at once, unmeshed; a build meshing in this process is still waited
+    // for to its end.
+    auto done = [] { return s_refineRunners == 0 && s_reaping == 0; };
+    if (!s_refineCv.wait_for(lock, std::chrono::seconds(5), done)) {
+        lock.unlock();
+        Base::Console().Warning("mesh levels: builds still out 5 s into the quit; the "
+                                "mesh helpers are stopped\n");
+        App::ServiceWorkers::stop();
+        lock.lock();
+    }
+    s_refineCv.wait(lock, done);
 }
 
 namespace {

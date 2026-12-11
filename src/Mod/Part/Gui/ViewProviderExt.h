@@ -895,6 +895,14 @@ protected:
         /// Consumed by updateVisual before ANY early exit, so a stale
         /// claim cannot outlive the one build it was made for.
         bool residentLanded = false;
+        /// The ask of the claim a drain build made for this anchor
+        /// instead of meshing it (register 298, docs/DocumentLoad.md sec
+        /// 18.21), 0 for none. A build that finds its claim landed and the
+        /// mesh still not answering this same ask meshes as it always did,
+        /// rather than claiming again for ever; a new ask -- a Deviation
+        /// changed meanwhile -- claims again. Reset with the rest on rebind:
+        /// a new shape has claimed nothing.
+        double drainClaimDeflection = 0.0;
         /// Which rebuild owns the display arrays. Bumped by every
         /// updateVisual that reaches its fill and by every decimation
         /// rewrite; a pooled fill (Render_VisualFillOnPool) captures

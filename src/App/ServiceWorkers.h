@@ -61,6 +61,10 @@ public:
         bool ok = false;
         /// The helper died making it, or ran past the timeout and was ended
         bool died = false;
+        /// The helpers were stopped (stop(): the application is leaving)
+        /// before it was made. Nothing is wrong with the request; it is
+        /// just not to be made any more, here or anywhere.
+        bool stopped = false;
         /// Why not ok; for a death how it ended, and the crash's first frames
         std::string error;
         std::string body;     ///< the handler's

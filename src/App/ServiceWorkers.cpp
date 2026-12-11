@@ -420,6 +420,7 @@ public:
             // would end at once and stand in `owners` as an idle one, for
             // the next call to wait on for ever
             c->reply.error = "the helpers were stopped";
+            c->reply.stopped = true;
             return c->reply;
         }
         if (!prepared) {
@@ -482,6 +483,7 @@ public:
         // Calls made while stopping are told so (owners were taken)
         for (auto& c : queue) {
             c->reply.error = "the helpers were stopped";
+            c->reply.stopped = true;
             c->done = true;
         }
         queue.clear();
@@ -869,6 +871,8 @@ private:
                     {
                         std::lock_guard<std::mutex> lock(m);
                         me.pid = 0;
+                        // A start stopped by stop(): see Reply::stopped
+                        c->reply.stopped = stopping;
                         if (tried && !stopping) {
                             startFailedAt = now();
                             startFailedWhy = why;
@@ -906,6 +910,7 @@ private:
                 // Stopped in the middle of it: not the call's doing
                 h.process->kill();
                 c->reply.error = "the helpers were stopped";
+                c->reply.stopped = true;
                 finish(me, h, c);
                 break;
             }

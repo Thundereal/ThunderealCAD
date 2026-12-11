@@ -7889,6 +7889,54 @@ void ViewProviderPartExt::updateVisual()
         meshLadder.exactDefl = exactDeflection;
         meshLadder.exactAng = exactAngle;
 
+        // The drain meshes nothing itself (register 298,
+        // docs/DocumentLoad.md sec 18.21). A load's build that would mesh
+        // here -- the shape is not one the open's pre-mesh took, and no
+        // mesh on it answers the ask -- hands the shape to the pre-mesh
+        // as a claim of its own and parks, exactly as a build whose shape
+        // is in flight parks at the gate above; the drain pops it again
+        // once the claim has ended, and the build finds the mesh on the
+        // shape. Meshing here held the GUI thread for as long as the
+        // helper took: 0.8 to 1.0 s for one 972-face compound. The ask
+        // is this build's own, so the mesh that lands answers it.
+        // Where the build would not mesh anyway it does not claim: the
+        // landing rule's rebuild, and with Render_MeshSkipRedundant off,
+        // where it meshes whatever is resident. One claim per ask: a
+        // claim that ended with the mesh still not answering it (failed,
+        // its helper killed) leaves the build to mesh as it always did.
+        if (s_drainVisualBuild && preMeshEnabled()
+                && Gui::RenderParams::getProgressiveLoad()
+                && !testStatus(Gui::SecondaryView)
+                && Gui::RenderParams::getMeshSkipRedundant()
+                && !residentLanded
+                && meshLadder.drainClaimDeflection != deflection) {
+            const bool acceptFiner = Gui::RenderParams::getMeshSkipFinerResident();
+            if (!meshAnswersAsk(cShape, deflection, acceptFiner)) {
+                meshLadder.drainClaimDeflection = deflection;
+                PreMeshItem item;
+                item.shape = cShape;
+                item.geomBox.Update(xMin, yMin, zMin, xMax, yMax, zMax);
+                item.deflection = deflection;
+                item.angle = AngDeflectionRads;
+                item.skipResident = true;
+                item.acceptFiner = acceptFiner;
+                if (pcObject && pcObject->getDocument())
+                    item.document = pcObject->getDocument()->getName();
+                setPreMeshOrder(&drainOrder);
+                std::vector<PreMeshItem> items;
+                items.push_back(std::move(item));
+                submitPreMesh(std::move(items));
+                if (preMeshInFlight(cShape)) {
+                    parkedBuild.parked = true;
+                    s_parkedForPreMesh = true;
+                    VisualTouched = true;
+                    if (auto doc = pcObject ? pcObject->getDocument() : nullptr)
+                        parkVisualForLoad(doc, pcObject);
+                    return;
+                }
+            }
+        }
+
         // The pooled fill (Render_VisualFillOnPool): a big landing
         // rebuild captures here and fills on the refine pool -- the
         // traversal fill was the landing pump's per-item floor

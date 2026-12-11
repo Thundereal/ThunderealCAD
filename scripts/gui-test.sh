@@ -9,8 +9,8 @@
 #
 # The script gets GT_OUT (the output directory) and GT_RESULT (the result
 # file) in its environment and is expected to append PASS/FAIL lines and
-# end with DONE; anything else -- no DONE, a FAIL line, an ABORT line --
-# fails the test. The exit status of the process is reported but is not
+# end with DONE; anything else -- no DONE, a FAIL line, an ABORT line, a
+# DONE with no PASS or SKIP line before it -- fails the test. The exit status of the process is reported but is not
 # the verdict: the work the test does is what it writes, and a process
 # that died after DONE is reported as that, on its own line.
 #
@@ -573,6 +573,15 @@ if grep -q "^FAIL\|^ABORT" "$RESULT"; then
 fi
 if [ "$status" != 0 ]; then
     echo "GUI TEST FAILED: the process wrote DONE but exited with status $status"
+    echo "---- tail of $LOG"
+    tail -n 40 "$LOG"
+    exit 1
+fi
+# DONE and no claim: neither a PASS nor a SKIP line. A test that threw before
+# its first claim and still wrote DONE judged nothing, and was reported OK
+# (register 409); NOTE and INFO lines are not claims
+if ! grep -q "^PASS\|^SKIP" "$RESULT"; then
+    echo "GUI TEST FAILED: DONE with no claim (no PASS or SKIP line)"
     echo "---- tail of $LOG"
     tail -n 40 "$LOG"
     exit 1

@@ -77,5 +77,6 @@ TEST(FaceHoles, aFaceOfOneWireIsAsBefore)
     face.wires.push_back(new TechDraw::Wire(square(0.0, 0.0, 10.0), false));
     EXPECT_NEAR(std::fabs(areaOf(face.toOccFace())), 100.0, 1e-6);
     EXPECT_NEAR(std::fabs(areaOf(TechDraw::DrawGeomHatch::faceFromWires({square(0.0, 0.0, 10.0)}))),
-                100.0, 1e-6);
+                100.0,
+                1e-6);
 }

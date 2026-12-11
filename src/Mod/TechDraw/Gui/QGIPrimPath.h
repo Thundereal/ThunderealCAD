@@ -94,6 +94,11 @@ public:
     static QPainterPath shapeFromPath(const QPainterPath &path, const QPen &pen, bool filled=true);
 
     virtual void setPreselect(bool enable);
+    /// Drawn in the preselect colour until unmarked, whatever the pointer
+    /// does: the element a panel waits to replace (Reattach, register 369).
+    /// Display only -- the selection is not touched.
+    void setMarked(bool on);
+    bool isMarked() const { return m_marked; }
     virtual void setTools() const;
 
     /// The pen/brush paint() would use right now (setTools() applied):
@@ -142,6 +147,7 @@ protected:
 
     bool m_fillOverride;
     bool m_hasHover = false;
+    bool m_marked = false;
     /// set by setPrettyPre/Sel, cleared by every setPrettyNormal
     bool m_pretty = false;
 

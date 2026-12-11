@@ -38,15 +38,19 @@ class DrawViewPart;
 namespace TechDrawGui
 {
 
+class ReattachPicker;
+
 /** The references of a hatch or a centre line into a view, for their panels:
  * listed, those guessed when the edit opened shown as guessed and said in red,
- * the object's recompute error in red, and Reattach -- select a row, press it,
- * pick the element in the view -- to put one on another element (the reporter,
- * 2026-11-26: "expose that also for user to reattach"). A guess changes
- * nothing until OK writes it (acceptGuesses()): register 449, "guess/fallback
- * only happen on edit. Cancel just revert back to before editing state".
+ * the object's recompute error in red, and Reattach -- press it, pick the
+ * elements in the view -- to put them on other elements (the reporter,
+ * 2026-11-26: "expose that also for user to reattach"); the rows selected, or
+ * all, walked one after another (ReattachPicker, register 369). A guess
+ * changes nothing until OK writes it (acceptGuesses()): register 449,
+ * "guess/fallback only happen on edit. Cancel just revert back to before
+ * editing state".
  */
-class TaskReferenceList: public QWidget, public Gui::SelectionObserver
+class TaskReferenceList: public QWidget
 {
     Q_OBJECT
 
@@ -91,15 +95,15 @@ public:
     static QString guessNote(const std::vector<TechDraw::ReferenceNameMatch>& guesses,
                              bool drawn);
 
-    /// The row Reattach works on: the current one; with none current, the
-    /// only row that can be reattached, made current -- with one there is
-    /// nothing to ask (register 305); null when there are several to choose
-    /// from, or none.
-    static QListWidgetItem* reattachRow(QListWidget* list);
+    /// The kinds of element as a user reads them: "a face", "an edge or a
+    /// vertex"
+    static QString kindsSaid(const QStringList& kinds);
 
 private:
-    void onReattachToggled(bool checked);
-    void onSelectionChanged(const Gui::SelectionChanges& msg) override;
+    /// Reference `index` put on `subName` (the replacer), and what was
+    /// guessed for it settled; the element it is on already changes nothing
+    /// and is said
+    bool reattach(int index, const std::string& subName);
 
     App::DocumentObjectT m_view;
     TechDraw::DrawViewPart* view() const;
@@ -114,6 +118,7 @@ private:
     QLabel* m_message;
     QListWidget* m_list;
     QPushButton* m_reattach;
+    ReattachPicker* m_picker = nullptr;
 };
 
 }  // namespace TechDrawGui

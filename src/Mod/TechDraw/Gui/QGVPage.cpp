@@ -1693,13 +1693,17 @@ void QGVPage::vgFrameStatesChanged()
 
 void QGVPage::resetCursor()
 {
-    if (m_pointMode) {
-        setCursor(Qt::CrossCursor);
-        viewport()->setCursor(Qt::CrossCursor);
-        return;
+    const Qt::CursorShape shape = (m_pointMode || m_pickCursor) ? Qt::CrossCursor : Qt::ArrowCursor;
+    this->setCursor(shape);
+    viewport()->setCursor(shape);
+}
+
+void QGVPage::setPickCursor(bool on)
+{
+    m_pickCursor = on;
+    if (!balloonPlacing) {
+        resetCursor();
     }
-    this->setCursor(Qt::ArrowCursor);
-    viewport()->setCursor(Qt::ArrowCursor);
 }
 
 void QGVPage::setPanCursor() { activateCursor(panCursor); }

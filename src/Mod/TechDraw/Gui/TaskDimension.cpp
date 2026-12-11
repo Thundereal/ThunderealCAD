@@ -46,7 +46,7 @@
 
 #include "ui_TaskDimension.h"
 #include "TaskDimension.h"
-#include "TaskReferenceList.h"
+#include "ReattachPicker.h"
 #include "QGIViewDimension.h"
 #include "ViewProviderDimension.h"
 
@@ -187,7 +187,16 @@ TaskDimension::TaskDimension(QGIViewDimension *parent, ViewProviderDimension *di
     connect(ui->pbExtUseSelection, &QPushButton::clicked, this, &TaskDimension::onExtUseSelectionClicked);
 
     // References
-    connect(ui->pbReattach, &QPushButton::toggled, this, &TaskDimension::onReattachToggled);
+    // 3D references are listed, not reattached here: their rows are disabled
+    // and not walked (TechDraw_DimensionRepair picks them in the model)
+    m_picker = new ReattachPicker(
+        ui->lwReferences, ui->pbReattach,
+        [this]() -> TechDraw::DrawViewPart* {
+            auto dim = getDim();
+            return dim ? dim->getViewPart() : nullptr;
+        },
+        {QStringLiteral("Edge"), QStringLiteral("Vertex")}, tr("an edge or a vertex"),
+        [this](int index, const std::string& sub) { return reattach(index, sub); }, this);
     fillReferences();
     showMessage();
 
@@ -339,6 +348,10 @@ void TaskDimension::fillReferences()
             }
         }
     }
+    // filled anew: the row Reattach is replacing shown again
+    if (m_picker) {
+        m_picker->refreshed();
+    }
 }
 
 //! What the panel says of a dimension in error: what the edit guessed, or
@@ -405,58 +418,15 @@ void TaskDimension::showMessage()
     ui->lMessage->setVisible(!text.isEmpty());
 }
 
-void TaskDimension::onReattachToggled(bool checked)
+bool TaskDimension::reattach(int index, const std::string& sub)
 {
-    if (checked) {
-        if (!TaskReferenceList::reattachRow(ui->lwReferences)) {
-            QSignalBlocker block(ui->pbReattach);
-            ui->pbReattach->setChecked(false);
-            QMessageBox::warning(Gui::getMainWindow(), tr("No reference selected"),
-                                 tr("Select the reference to reattach first."));
-            return;
-        }
-        // the next element picked is the one taken
-        Gui::Selection().clearSelection();
-    }
-}
-
-void TaskDimension::onSelectionChanged(const Gui::SelectionChanges& msg)
-{
-    if (msg.Type != Gui::SelectionChanges::AddSelection || !ui->pbReattach->isChecked()) {
-        return;
-    }
     auto dim = getDim();
-    auto item = ui->lwReferences->currentItem();
-    if (!dim || !item || !msg.pObjectName || !msg.pSubName) {
-        return;
+    if (!dim) {
+        return false;
     }
-    TechDraw::DrawViewPart* dvp = dim->getViewPart();
-    std::string sub(msg.pSubName);
-    std::string::size_type dot = sub.rfind('.');
-    if (dot != std::string::npos) {
-        sub = sub.substr(dot + 1);
-    }
-    const std::string kind = DrawUtil::getGeomTypeFromName(sub);
-    if (!dvp || dvp->getDocument() != dim->getDocument()
-        || std::string(msg.pDocName ? msg.pDocName : "") != dim->getDocument()->getName()
-        || std::string(msg.pObjectName) != dvp->getNameInDocument()
-        || (kind != "Edge" && kind != "Vertex")) {
-        // not an element of the dimension's view: wait for one, and say so
-        // -- not silently (register 305)
-        Gui::getMainWindow()->showMessage(
-            tr("Reattach: pick an edge or a vertex of %1")
-                .arg(dvp ? QString::fromUtf8(dvp->Label.getValue()) : tr("the dimension's view")),
-            5000);
-        return;
-    }
-    const int index = item->data(Qt::UserRole).toInt();
     TechDraw::ReferenceVector refs = dim->getReferences2d();
     if (index < 0 || index >= int(refs.size())) {
-        return;
-    }
-    {
-        QSignalBlocker block(ui->pbReattach);
-        ui->pbReattach->setChecked(false);
+        return false;
     }
     // The element it is on picked again: nothing to change -- said, not
     // silently -- unless it is the one guessed for it, which the pick
@@ -466,9 +436,12 @@ void TaskDimension::onSelectionChanged(const Gui::SelectionChanges& msg)
         // the words of the hatch panel's (dwin, 2026-12-13)
         Gui::getMainWindow()->showMessage(
             tr("Reattach: already on %1, nothing changed").arg(QString::fromStdString(sub)), 5000);
-        return;
+        return true;
     }
     if (m_steps->isOn()) {
+        // a step of its own: several rows put on elements in one go (what
+        // was selected before Reattach) are as many steps as rows
+        m_steps->close();
         m_steps->step();
     }
     refs.at(index).setSubName(sub);
@@ -477,6 +450,7 @@ void TaskDimension::onSelectionChanged(const Gui::SelectionChanges& msg)
     showGuesses();
     dim->setReferences2d(refs);
     recomputeFeature();
+    return true;
 }
 
 TaskDimension::~TaskDimension()

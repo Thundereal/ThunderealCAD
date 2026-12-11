@@ -7295,3 +7295,50 @@ Tests: `WaitsForInputs_tests_run` (the engine's rule on a plain object, no
 workbench), `TDTest.RecomputeOnceTest` (console: one recompute, a plain
 open), `tests/gui/techdraw-recompute-once.py` (each ending above, and a
 recompute by a worker).
+
+## 114. What execute() leaves beside the design comes back too, and no file holds it (2026-12-12)
+
+A worker's put-in brings the values execute() wrote: the properties
+(sec 19). Some of what an execute() leaves is not of the design: a
+sketch's solver state (its degrees of freedom, whether the solve failed,
+its conflicting and redundant constraints), an assembly's solve status.
+That was kept in members beside the properties, filled by the solve and
+told to the view by a signal. Made by a worker, it stayed here as the
+last solve here had left it: an edit's solver panel said "Under-constrained"
+after a worker's solve had failed (register 314).
+
+The user's ruling (2026-12-10): a change outside properties is not
+supported; such state becomes properties the view reacts to, and nothing
+is saved that was not saved before. No hook in the put-in, no extra call
+from the Gui.
+
+`Prop_WorkerResult` (`App/PropertyContainer.h`) marks such a property:
+
+- never in a file: it implies `Prop_NoPersist` (no element, not even its
+  name), and an element by its name in a file -- an older build's, another
+  program's -- is passed over without a word;
+- brought back with a worker's recompute like any value execute() wrote
+  (`notSaved()` in `WorkerRecompute.cpp` lets it through);
+- output, as its owner declares it (`Prop_Output`): a put-in setting it makes
+  no undo step of its own.
+
+Which flag, then:
+
+| flag | in a file | in a worker's put-in | for |
+|---|---|---|---|
+| `Prop_Transient` | its name, type and status; no value | no | a value made on demand |
+| `Prop_NoPersist` | nothing | no | a value of this process only |
+| `Prop_Output` | yes | yes | a result of the design, kept |
+| `Prop_WorkerResult` | nothing | yes | what execute() leaves beside the design |
+
+A static property's flag: the copy a worker opens is made of what a save
+writes (sec 11), so a dynamic property with it is not in that copy and
+cannot come back. A
+Python object that keeps such state in its proxy is warned of in the
+worker (to come with 314's last part).
+
+Tests: `TestWorkerRecompute.testAWorkerResultComesBackWithTheRecompute`,
+`testAWorkerResultComesBackFromARetriedJob` (the worker ended from outside,
+the job made again), `testAWorkerResultIsNeverInAFile`,
+`testAWorkerResultInAFileIsNotRead`, `testAWorkerResultMakesNoUndoStep`, on
+`App::FeatureTestWorkerResult`.

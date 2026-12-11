@@ -273,6 +273,12 @@ constexpr const char* RecomputeKind = "recompute";
 /// upstream's (`_ObjectUUID`, Property::Legacy) are each process's own
 bool notSaved(const Property& prop)
 {
+    // What execute() leaves beside the design (Prop_WorkerResult) is never
+    // saved, but goes back like the rest (docs/WorkerProcess.md sec 114)
+    if (prop.testStatus(Property::PropNoPersist) && prop.getContainer()
+        && (prop.getContainer()->getPropertyType(&prop) & Prop_WorkerResult)) {
+        return false;
+    }
     return prop.testStatus(Property::Transient) || prop.testStatus(Property::PropNoPersist)
         || prop.testStatus(Property::PropTransient) || prop.testStatus(Property::Legacy);
 }

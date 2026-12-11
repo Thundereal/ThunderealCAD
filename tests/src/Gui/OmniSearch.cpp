@@ -7,6 +7,12 @@
 #include <QSpinBox>
 #include <QTest>
 
+#include <regex>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include <App/Application.h>
 #include <App/Document.h>
 #include <App/DocumentObject.h>
@@ -320,6 +326,63 @@ private Q_SLOTS:
         QVERIFY2(tooLong.isEmpty(),
                  qPrintable(QStringLiteral("over %1 characters: ").arg(maxLength)
                             + tooLong.join(QStringLiteral(", "))));
+    }
+
+    // As BaseTests.ParamRegistryTestCase.testDocsAreWrittenForUsers, with the
+    // Gui classes registered (register 384): a setting's title and doc name no
+    // docs or source file, section or register number, C++ scope, function
+    // call, test talk or session name. The settings below are rewritten by the
+    // register's later batches; the list shrinks to nothing.
+    void test_docsAreWrittenForUsers()  // NOLINT
+    {
+        static const std::set<std::string> notYetRewritten {
+            "Preferences/Document/TransactionLogVerify",
+            "Preferences/Document/UndoGroupByInput",
+            "Preferences/Document/UndoImplicitLogOff",
+            "Preferences/View/BacklightIntensity",
+            "Preferences/View/NavigationStyle",
+            "Preferences/View/Render/CoarseDeferFaces",
+            "Preferences/View/Render/DebugDelta",
+            "Preferences/View/Render/DebugFreezeFrame",
+            "Preferences/View/Render/DebugLabel",
+            "Preferences/View/Render/LevelThreads",
+            "Preferences/View/TestDrainHoldMS",
+            "Preferences/View/UnifiedCanvas",
+            "Preferences/Workers/CopyDelaySeconds",
+            "Preferences/Workers/DelayFirstReadySeconds",
+            "Preferences/Workers/DelayHelloSeconds",
+            "Preferences/Workers/NoteGuiUp",
+            "Preferences/Workers/PutInFault",
+            "Preferences/Workers/SwitchOffFault",
+            "Preferences/Workers/WeighStartSeconds",
+        };
+        static const std::vector<std::pair<const char*, std::regex>> forbidden {
+            {"a docs or source file", std::regex(R"(docs/|\b\w+\.(md|cpp|h)\b)")},
+            {"a section number", std::regex(R"(\bsec\.? ?\d)")},
+            {"a register or landing number", std::regex(R"(\b(register|landing) \d)")},
+            {"a C++ scope", std::regex(R"(::)")},
+            {"a function call", std::regex(R"(\b[A-Za-z_]\w*\(\))")},
+            {"test talk", std::regex(R"(\bfail-first\b)", std::regex::icase)},
+            {"test talk", std::regex(R"(^Test only\b)")},
+            {"a session name",
+             std::regex(R"(\b(dwin|oplab|g1pro|opwin|dell|mini|occt)\b|\bfcad-)")},
+        };
+        QStringList bad;
+        for (const ParamInfo* info : ParamRegistry::instance().entries()) {
+            const std::string path = info->displayPath();
+            if (notYetRewritten.count(path)) {
+                continue;
+            }
+            const std::string doc = info->doc ? info->doc : "";
+            const std::string title = info->title ? info->title : "";
+            for (const auto& [what, pattern] : forbidden) {
+                if (std::regex_search(doc, pattern) || std::regex_search(title, pattern)) {
+                    bad << QStringLiteral("%1 names %2")
+                               .arg(QString::fromStdString(path), QLatin1String(what));
+                }
+            }
+        }
+        QVERIFY2(bad.isEmpty(), qPrintable(bad.join(QStringLiteral("\n"))));
     }
 
     void test_paramListModelAndFilter()  // NOLINT

@@ -182,12 +182,10 @@ Params = [
         "by 3 whatever this holds. Not on a preferences page."),
     ParamBool('UnifiedCanvas', False, on_change=True,
         title='Unified split-view canvas',
-        doc="Draw all the 3D cells of a split view (ViewArea) into ONE\n"
-        "canvas widget, as sub-views of a single render backend, instead\n"
-        "of composing each cell's own widget. One backend instance and\n"
-        "one copy of the GPU scene serve every cell (the browser tier's\n"
-        "model). Experimental; needs the render engine (render cache\n"
-        "mode 3). See docs/SplitViews.md sec 13."),
+        doc="Experimental: draw all the 3D views of a split view through one shared drawing "
+            "surface, which keeps one copy of the scene in graphics memory for all of them. Off: "
+            "each part of the split view draws on its own. Has an effect only when the 'Renderer "
+            "type' setting is not Legacy. Applies at once."),
     ParamBool('RandomColor', False,
         doc = "Give every new object a random shape colour instead of the default\n"
               "shape colour."),
@@ -595,7 +593,10 @@ Params = [
     ParamBool('StickyTaskControl',  True,
         "Makes the task dialog buttons stay at top or bottom of task view."),
     ParamBool('ColorOnTop',  True, "Show object on top when editing its color."),
-    ParamBool('AutoSortWBList',  False, "Sort workbench entries by their names in the combo box."),
+    ParamBool('AutoSortWBList',  False, "Sort the workbenches by name in the workbench selector "
+                                        "and in View > Workbench. Off: they keep the order set "
+                                        "on the Workbenches preference page.",
+                                        title="Sort workbenches by name"),
     ParamInt('MaxCameraAnimatePeriod',  3000, "Maximum camera move animation duration in milliseconds."),
     ParamBool('TaskNoWheelFocus',  True,
         "Do not accept wheel focus on input fields in task panels."),
@@ -661,9 +662,11 @@ Params = [
     # that. The large ones are the copies of whole subtrees, which is the
     # memory this bounds. Set zero to keep none.
     ParamInt('RenderCacheKeepMax',  32,
-        "Largest render cache, in entries, an object keeps after its parent has\n"
-        "merged it. Keeping the small ones avoids rebuilding them every frame.\n"
-        "0 keeps none."),
+        "Performance tuning, used only while the 'Render Cache Incremental' setting is 0: the "
+        "largest drawing cache, counted in pieces of geometry, an object keeps after its "
+        "container has merged it. Keeping the small ones spares rebuilding them every frame, at "
+        "a little memory each. 0 keeps none.",
+        title="Render cache kept per object"),
     # The long form, kept here; the documentation shown is the short one below.
     # Splice a rebuilt object's flattened vertex cache map from the map
     # of the publish before it, instead of merging every child again. A
@@ -755,9 +758,10 @@ Params = [
               "cancels what is going on inside the edit, and a task dialog that is\n"
               "not an edit still takes its Cancel on it."),
     ParamBool('EnableMenuBarCheckBox',  'FC_ENABLE_MENUBAR_CHECKBOX',
-        doc = "Show the entries of the toolbar and dock window menus of the menu\n"
-              "bar as checkboxes, the way the right-click menu of the main window\n"
-              "shows them. Off by default on macOS."),
+        title="Menu bar check boxes",
+        doc = "Show the items of View > Toolbars and View > Panels as check boxes, the way the "
+              "right-click menu of the main window shows them; the panels then also get their "
+              "numbered shortcuts. Off by default on macOS."),
     ParamBool('EnableBacklight',  False,
         doc = "Turn on the backlight of the 3D view, a second light that shines on\n"
               "the faces turned away from the viewer."),
@@ -765,11 +769,10 @@ Params = [
         doc = "Colour of the backlight, the light that shines on the faces turned\n"
               "away from the viewer."),
     ParamInt('BacklightIntensity',  100,
-        "Backlight intensity, as a percentage. An integer because that is the\n"
-        "slot everything else uses: the Clipping dialog's slider, the 3D view\n"
-        "preference page and the viewer, which divides it by a hundred. This\n"
-        "class used to read a Float fraction from the same name -- a second,\n"
-        "separate slot that nothing ever wrote; see ViewParams::migrate()."),
+        "Brightness of the backlight, in percent, 0 to 100. Applies at once to every 3D view "
+        "that has no backlight setting of its own. Also set by the slider of the Clipping dialog "
+        "and on the 3D View preference page.",
+        title="Backlight intensity (%)"),
     ParamBool('OverrideSelectability',  False, "Override object selectability to enable selection"),
     ParamUInt('SelectionStackSize', 30, "Maximum selection history record size"),
     ParamInt('DefaultDrawStyle', 0, 'Default display style of a new document',
@@ -951,9 +954,9 @@ Params = [
 
     # --- navigation
     ParamString('NavigationStyle', 'Gui::CADNavigationStyle', title='3D navigation style',
-        doc="Mouse navigation style of the 3D views, as a class name such as\n"
-            "Gui::CADNavigationStyle. Applies at once to all open 3D views;\n"
-            "TechDraw pages follow it as well."),
+        doc="Mouse navigation style of the 3D views, as picked in the preferences or from the "
+            "navigation indicator: CAD, Blender, Gesture, OpenInventor and the others listed "
+            "there. Applies at once to all open 3D views; TechDraw pages follow it as well."),
     ParamBool('SameStyleForAllViews', True, title='Same navigation style for all views',
         doc="A navigation style picked from a 3D view's context menu becomes\n"
             "the NavigationStyle setting, so that every view follows. When off\n"

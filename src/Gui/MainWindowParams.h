@@ -326,9 +326,7 @@ public:
     //@{
     /// Accessor for parameter DockableWindowShortcut
     ///
-    /// Key sequence the entries of the dockable window menu get as a
-    /// shortcut, each followed by its number. Empty turns these shortcuts
-    /// off. Read each time the menu opens.
+    /// Keys that start the shortcuts of the items of View > Panels: each panel's shortcut is these keys followed by its number, 1 to 9, such as D, D, 1. Empty turns these shortcuts off. Used only while the 'Menu bar check boxes' setting is on. Read each time the menu opens.
     static std::string getDockableWindowShortcut();
     static const std::string & defaultDockableWindowShortcut();
     static void removeDockableWindowShortcut();

@@ -259,7 +259,10 @@ DrawViewDimension::DrawViewDimension()
                       "Names of the projected elements the 2D references point at");
     SavedNames.setStatus(App::Property::Hidden, true);
     ADD_PROPERTY_TYPE(SavedGeometryCentres, (), "References", (App::PropertyType)(App::Prop_None),
-                      "The centre of the view's sources each saved geometry entry was taken under");
+                      "Where the view's source shapes were centred when each item of Saved "
+                      "Geometry was recorded, so that geometry can be moved to match when the "
+                      "view's centre shifts. Kept by the program, for dimensions on the view's "
+                      "2D geometry only.");
     SavedGeometryCentres.setStatus(App::Property::Hidden, true);
     SavedGeometryCentres.setStatus(App::Property::Output, true);
     SavedGeometryCentres.setStatus(App::Property::NoModify, true);

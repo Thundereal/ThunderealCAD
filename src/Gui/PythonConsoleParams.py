@@ -47,9 +47,9 @@ Params = [
               "wide instead of a line. Takes effect at once."),
     ParamBool('SavePythonHistory', False,
         title = 'Save history',
-        doc = "Keep the Python console's command history between sessions: the\n"
-              "last 100 entries, written when the program ends and read at the\n"
-              "next start. Also in the console's context menu."),
+        doc = "Keep the Python console's command history from one run of the program to the "
+              "next: the last 100 commands are written when the program closes and read back at "
+              "the next start. Also in the console's context menu."),
     ParamInt('ProfilerInterval', 200,
         title = 'Python profiler interval',
         doc = "Interval in milliseconds at which running Python code lets the\n"

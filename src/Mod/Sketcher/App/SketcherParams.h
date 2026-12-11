@@ -259,8 +259,7 @@ public:
     //@{
     /// Accessor for parameter ExtendedConstraintInformation
     ///
-    /// Show extended information for each entry of the constraint list.
-    /// Applies at once.
+    /// Show after each constraint in the constraint list, in brackets, the numbers of the elements it binds and of their points. Also in the list's settings menu as Extended information. Applies at once.
     static bool getExtendedConstraintInformation();
     static const bool & defaultExtendedConstraintInformation();
     static void removeExtendedConstraintInformation();
@@ -2218,9 +2217,7 @@ public:
     //@{
     /// Accessor for parameter ElementFilterState
     ///
-    /// Which kinds of elements the element list of the sketch task panel
-    /// last showed, a bit for each entry of its filter; all of them
-    /// while it has not been used. Stored when the filter changes.
+    /// Which kinds of elements the element list of the sketch task panel last showed, as ticked in its filter; the list opens with them. All kinds until the filter is first used. Kept as one number, a bit per item of the filter in list order. Stored when the filter changes.
     static long getElementFilterState();
     static const long & defaultElementFilterState();
     static void removeElementFilterState();

@@ -269,12 +269,10 @@ Params = [
             "in render cache mode 3 and by a scene stream server; takes effect when\n"
             "a shape is tessellated again."),
     ParamInt('CoarseDeferFaces',  1000, title='Coarse defer face threshold',
-        doc="During a progressive import on the bgfx renderer, a shape with\n"
-        "more faces than this gets a bounding-box stand-in immediately and\n"
-        "even its coarse tessellation is built on the refine worker pool,\n"
-        "swapped in when it arrives (docs/SceneStreaming.md #13) - the\n"
-        "import stall otherwise scales with the largest single part. -1\n"
-        "disables the stand-in so every shape tessellates inline."),
+        doc="While a file is imported or opened, a shape with more faces than this is shown at "
+            "once as its bounding box and meshed in the background, so one large part does not "
+            "hold up the rest. -1 turns this off: every shape is meshed before it is shown. "
+            "Needs the 'Coarse tessellation level' setting at 0 or more."),
     # The long form, kept here; the documentation shown is the short one below.
     # A shape drawn as a bounding-box stand-in (CoarseDeferFaces) gets
     # its coarse tessellation also where the camera does not see it, at
@@ -454,12 +452,10 @@ Params = [
             "may run before the window is updated. Larger finishes sooner, smaller\n"
             "keeps the window more responsive."),
     ParamInt('LevelThreads',  0, title='Level build threads',
-        doc="How many mesh level builds (the scene server's on-demand\n"
-        "re-tessellations, docs/SceneStreaming.md #7) may run at once.\n"
-        "0 sizes the pool automatically - modest, because each BRepMesh\n"
-        "build already parallelizes internally over OCCT's shared thread\n"
-        "pool. The FC_LEVEL_THREADS environment variable overrides it.\n"
-        "Read when the server spawns its first level worker."),
+        doc="How many finer meshes may be built at once in the background, for the 3D view's "
+            "levels of detail and for viewers of a shared scene. 0 chooses automatically: a "
+            "quarter of the processor cores, from 1 to 4. At most 64. The FC_LEVEL_THREADS "
+            "environment variable, when set, overrides it. Applies to builds not yet started."),
     # The long form, kept here; the documentation shown is the short one below.
     # Available system memory below which an exact re-tessellation
     # will not start (docs/SceneStreaming.md #13): the desktop refine
@@ -1479,10 +1475,10 @@ Params = [
         "tight contact shadows without the wide low-contrast wash of\n"
         "classic SSAO at large radii."),
     ParamInt('AOSlices',  9, title='GTAO slices',
-        doc="GTAO only: number of screen-space slice directions per pixel\n"
-        "(XeGTAO High preset = 9). The dominant quality/cost dial —\n"
-        "direction variance shows as blotchy grain the denoiser cannot\n"
-        "fully flatten. Cost scales linearly."),
+        doc="With the GTAO (horizon) ambient occlusion method only: how many directions each "
+            "pixel looks in for nearby surfaces, 1 to 32; 0 means 9. The main quality versus "
+            "speed setting: too few shows as blotchy grain, and the cost grows in step with the "
+            "number."),
     ParamInt('AOSteps',  3, title='GTAO steps',
         doc="GTAO only: horizon-march samples per slice side. More steps\n"
         "resolve distant occluders more stably (less mid-frequency blotch\n"

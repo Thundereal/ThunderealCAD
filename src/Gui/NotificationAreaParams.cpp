@@ -212,10 +212,10 @@ static const App::ParamRegistry::Registrar _NotificationAreaParamsRegistrar({
 "duration has passed."),
     App::ParamInfo("Gui", "NotificationAreaParams", "User parameter:BaseApp/Preferences/NotificationArea", "DeveloperErrorSubscriptionEnabled", "DeveloperErrorSubscriptionEnabled", App::ParamInfo::Bool, false)
         .setTitle("Debug errors")
-        .setDoc("Show errors meant for developers in the notification area too."),
+        .setDoc("For diagnosis: also show in the notification area the errors meant for developers and those whose text is not translated. Leave it off in normal use; on, the notification area also lists technical errors that otherwise appear only in the Report view."),
     App::ParamInfo("Gui", "NotificationAreaParams", "User parameter:BaseApp/Preferences/NotificationArea", "DeveloperWarningSubscriptionEnabled", "DeveloperWarningSubscriptionEnabled", App::ParamInfo::Bool, false)
         .setTitle("Debug warnings")
-        .setDoc("Show warnings meant for developers in the notification area too."),
+        .setDoc("For diagnosis: also show in the notification area the warnings meant for developers and those whose text is not translated. Leave it off in normal use; on, the notification area also lists technical warnings that otherwise appear only in the Report view."),
 }, [] { (void)instance(); }, true);
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -498,7 +498,7 @@ void NotificationAreaParams::removeAutoRemoveUserNotifications() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *NotificationAreaParams::docDeveloperErrorSubscriptionEnabled() {
     return QT_TRANSLATE_NOOP("NotificationAreaParams",
-"Show errors meant for developers in the notification area too.");
+"For diagnosis: also show in the notification area the errors meant for developers and those whose text is not translated. Leave it off in normal use; on, the notification area also lists technical errors that otherwise appear only in the Report view.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -526,7 +526,7 @@ void NotificationAreaParams::removeDeveloperErrorSubscriptionEnabled() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *NotificationAreaParams::docDeveloperWarningSubscriptionEnabled() {
     return QT_TRANSLATE_NOOP("NotificationAreaParams",
-"Show warnings meant for developers in the notification area too.");
+"For diagnosis: also show in the notification area the warnings meant for developers and those whose text is not translated. Leave it off in normal use; on, the notification area also lists technical warnings that otherwise appear only in the Report view.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

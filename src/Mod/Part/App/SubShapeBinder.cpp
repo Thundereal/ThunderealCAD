@@ -87,7 +87,10 @@ SubShapeBinder::SubShapeBinder()
     ADD_PROPERTY_TYPE(Fuse, (false), "Base",App::Prop_None,"Fuse solids from bound shapes");
     ADD_PROPERTY_TYPE(Refine, (true),"Base",(App::PropertyType)(App::Prop_None),"Refine shape (clean up redundant edges)");
     ADD_PROPERTY_TYPE(MakeFace, (true), "Base",App::Prop_None,"Create face using wires from bound shapes");
-    ADD_PROPERTY_TYPE(FaceMaker, (""), "Base",App::Prop_None,"Face maker class name. Default to Part::FaceMakerBullseye.");
+    ADD_PROPERTY_TYPE(FaceMaker, (""), "Base",App::Prop_None,
+        "How faces are made from the bound wires when Make Face is on. Empty: the unified face "
+        "maker. To use another, type one of Part::FaceMakerBullseye, Part::FaceMakerCheese, "
+        "Part::FaceMakerSimple or Part::FaceMakerRing.");
     ADD_PROPERTY_TYPE(FillStyle, (static_cast<long>(0)), "Base",App::Prop_None,
             "Face filling type when making curved face.\n\n"
             "Stretch: the style with the flattest patches.\n"

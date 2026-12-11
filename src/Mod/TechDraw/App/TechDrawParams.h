@@ -1739,9 +1739,7 @@ public:
     //@{
     /// Accessor for parameter DiameterSymbol
     ///
-    /// Character put in front of diameter dimensions; the diameter sign
-    /// unless another is given. Takes effect when dimensions are
-    /// recomputed.
+    /// Character placed in front of the value of new diameter dimensions, by default the diameter sign. It is written into a dimension's Format Spec when the dimension is made or its Type changes, so existing dimensions keep theirs.
     static std::string getDiameterSymbol();
     static const std::string & defaultDiameterSymbol();
     static void removeDiameterSymbol();

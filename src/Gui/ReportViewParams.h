@@ -339,10 +339,7 @@ public:
     //@{
     /// Accessor for parameter DuplicateKeyLength
     ///
-    /// How many leading non-digit characters two messages must share to count
-    /// as the same message. Digits are skipped rather than compared, so the same
-    /// sentence carrying a different source line, element index or coordinate
-    /// collapses into one entry instead of one entry per number.
+    /// How many characters at the start of two messages are compared to decide they are the same message, in the Report view and the notification area. Digits count toward the length but are ignored in the comparison, so a message repeated with only a number changed is folded into one line.
     static long getDuplicateKeyLength();
     static const long & defaultDuplicateKeyLength();
     static void removeDuplicateKeyLength();

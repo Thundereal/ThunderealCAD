@@ -646,9 +646,9 @@ Params = [
               "follows it. Applies to dimensions created afterwards."),
     ParamString('DiameterSymbol', '\u2300', subpath='Dimensions',
         title = "Diameter symbol",
-        doc = "Character put in front of diameter dimensions; the diameter sign\n"
-              "unless another is given. Takes effect when dimensions are\n"
-              "recomputed."),
+        doc = "Character placed in front of the value of new diameter dimensions, by default the "
+              "diameter sign. It is written into a dimension's Format Spec when the dimension is "
+              "made or its Type changes, so existing dimensions keep theirs."),
     ParamInt('StandardAndStyle', 0, subpath='Dimensions',
         title = "Dimension standard and style",
         doc = "Standard and text placement of new dimensions: 0 ISO oriented, 1\n"

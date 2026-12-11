@@ -414,9 +414,9 @@ Params = [
         param_name="MaxGS",
         proxy=ParamSpinBox(6000000, 2147483647, 10000000),
         title="Stiffness matrix entries",
-        doc="Maximum places in the stiffness matrix. You might need to increase\n"
-        "this when using the Cholesky solver and getting the error message\n"
-        "that \"MAXGS\" needs to be increased.",
+        doc="Room Z88 sets aside for the stiffness matrix, in entries, given to new Z88 solver "
+            "objects as their Matrix Maximum. Raise it when Z88 with the Cholesky solver stops "
+            "with an error asking for a larger MAXGS. 6000000 or more.",
     ),
     ParamInt(
         "Z88MaxKOI",
@@ -425,10 +425,10 @@ Params = [
         param_name="MaxKOI",
         proxy=ParamSpinBox(50000, 2147483647, 100000),
         title="Coincidence vector entries",
-        doc="Maximal places in coincidence vector. (number of knots per element\n"
-        "times number of finite elements) You might need to increase this\n"
-        "when using an iterative solver and you get the error message that\n"
-        "\"MAXKOI\" needs to be increased.",
+        doc="Room Z88 sets aside for the coincidence vector, the number of nodes per element "
+            "times the number of elements, given to new Z88 solver objects as their Vector "
+            "Maximum. Raise it when Z88 with an iterative solver stops with an error asking for "
+            "a larger MAXKOI. 50000 or more.",
     ),
     ParamBool(
         "NetgenUseLegacyNetgen",

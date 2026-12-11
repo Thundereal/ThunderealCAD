@@ -274,10 +274,8 @@ MeshParamsP *instance() {
 // Auto generated code (Tools/params_utils.py:define)
 static const App::ParamRegistry::Registrar _MeshParamsRegistrar({
     App::ParamInfo("Mesh", "MeshParams", "User parameter:BaseApp/Preferences/Mod/Mesh/Asymptote", "AsymptoteWidth", "Width", App::ParamInfo::String, "500")
-        .setTitle("Asymptote Width")
-        .setDoc("Width of the picture in an exported Asymptote (.asy) file, as\n"
-"written to its size() command, in points. Leave empty to write no\n"
-"size at all.")
+        .setTitle("Asymptote width (points)")
+        .setDoc("Width of the picture in an exported Asymptote (.asy) file, in points, written as the picture's size. Leave empty to write no size at all.")
         .setOnChange(),
     App::ParamInfo("Mesh", "MeshParams", "User parameter:BaseApp/Preferences/Mod/Mesh/Asymptote", "AsymptoteHeight", "Height", App::ParamInfo::String, "")
         .setTitle("Asymptote Height")
@@ -389,9 +387,7 @@ ParameterGrp::handle MeshParams::getHandle() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *MeshParams::docAsymptoteWidth() {
     return QT_TRANSLATE_NOOP("MeshParams",
-"Width of the picture in an exported Asymptote (.asy) file, as\n"
-"written to its size() command, in points. Leave empty to write no\n"
-"size at all.");
+"Width of the picture in an exported Asymptote (.asy) file, in points, written as the picture's size. Leave empty to write no size at all.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

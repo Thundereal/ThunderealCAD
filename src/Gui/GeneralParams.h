@@ -533,8 +533,7 @@ public:
     //@{
     /// Accessor for parameter OffscreenImageBackground
     ///
-    /// The background last chosen in the options of the Save picture
-    /// dialog, as the number of its entry. Stored by the program.
+    /// The background last chosen in the options of the Save picture dialog, which it opens with: 0 Current, 1 White, 2 Black, 3 Transparent. Stored by the program.
     static long getOffscreenImageBackground();
     static const long & defaultOffscreenImageBackground();
     static void removeOffscreenImageBackground();
@@ -587,10 +586,7 @@ public:
     //@{
     /// Accessor for parameter UserEditMode
     ///
-    /// What a double click on an object in the tree does, as the number
-    /// of the entry of Edit > Edit mode: 0 the object's default, 1
-    /// transform, 2 cutting, 3 colour. Stored when the menu is used and
-    /// read at start.
+    /// How an object is edited when double-clicked in the tree, as picked in Edit > Edit mode: 0 Default, the object's own edit; 1 Transform; 2 Cutting; 3 Color. Stored when that menu is used and read at start.
     static long getUserEditMode();
     static const long & defaultUserEditMode();
     static void removeUserEditMode();

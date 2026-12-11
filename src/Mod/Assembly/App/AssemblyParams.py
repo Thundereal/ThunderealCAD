@@ -49,10 +49,9 @@ Params = [
               "redrawn during the drag. Takes effect at the next drag."),
     ParamInt('DragCollision', 0,
         title = "Collision while dragging",
-        doc = "What a drag does when it brings two components into collision\n"
-              "(docs/AssemblyInterference.md): 0 nothing, 1 highlights them,\n"
-              "2 stops the drag before they collide. Components interfering\n"
-              "when the drag starts are left out. Takes effect at the next drag."),
+        doc = "What a drag does when it brings two components into collision: 0 nothing, 1 "
+              "highlights them, 2 stops the drag just before they collide. Components already "
+              "interfering when the drag starts are left out. Takes effect at the next drag."),
     ParamFloat('DragCollisionTolerance', 0.0,
         title = "Collision tolerance",
         doc = "mm. Components closer than this touch while dragging, and only\n"
@@ -70,9 +69,10 @@ Params = [
               "is stored, a red until then. Takes effect at the next highlight."),
     ParamString('SolverBackend', 'Ondsel',
         title = "Solver backend",
-        doc = "The solver backend assemblies are solved with, by name\n"
-              "(AssemblyApp.getAvailableSolvers()). An assembly's own SolverBackend\n"
-              "property, when set, takes precedence. Takes effect at the next solve."),
+        doc = "The solver assemblies are solved with: Ondsel (the default), Reference (meant for "
+              "checking the others) or Chrono when the program is built with it. An assembly's "
+              "own Solver Backend property, when set, takes precedence. A name not available "
+              "falls back to Ondsel with a warning. Takes effect at the next solve."),
     ParamBool('LogSolverDebug', False,
         title = "Log dragging steps",
         doc = "Writes the dragging steps of the solver to the files\n"

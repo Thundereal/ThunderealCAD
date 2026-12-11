@@ -426,9 +426,7 @@ static const App::ParamRegistry::Registrar _MainWindowParamsRegistrar({
 "bar of its own. Read each time a workbench sets its tool bars up."),
     App::ParamInfo("Gui", "MainWindowParams", "User parameter:BaseApp/Preferences/MainWindow", "DockableWindowShortcut", "DockableWindowShortcut", App::ParamInfo::String, "D, D")
         .setTitle("Dock window shortcut prefix")
-        .setDoc("Key sequence the entries of the dockable window menu get as a\n"
-"shortcut, each followed by its number. Empty turns these shortcuts\n"
-"off. Read each time the menu opens."),
+        .setDoc("Keys that start the shortcuts of the items of View > Panels: each panel's shortcut is these keys followed by its number, 1 to 9, such as D, D, 1. Empty turns these shortcuts off. Used only while the 'Menu bar check boxes' setting is on. Read each time the menu opens."),
     App::ParamInfo("Gui", "MainWindowParams", "User parameter:BaseApp/Preferences/MainWindow", "ClearMenuBar", "ClearMenuBar", App::ParamInfo::Bool, false)
         .setTitle("Clear the menu bar before it is rebuilt")
         .setDoc("Empties the menu bar each time a workbench sets its menus up: a\n"
@@ -1070,9 +1068,7 @@ void MainWindowParams::removeWSPosition() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docDockableWindowShortcut() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
-"Key sequence the entries of the dockable window menu get as a\n"
-"shortcut, each followed by its number. Empty turns these shortcuts\n"
-"off. Read each time the menu opens.");
+"Keys that start the shortcuts of the items of View > Panels: each panel's shortcut is these keys followed by its number, 1 to 9, such as D, D, 1. Empty turns these shortcuts off. Used only while the 'Menu bar check boxes' setting is on. Read each time the menu opens.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

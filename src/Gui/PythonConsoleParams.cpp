@@ -139,9 +139,7 @@ static const App::ParamRegistry::Registrar _PythonConsoleParamsRegistrar({
 "wide instead of a line. Takes effect at once."),
     App::ParamInfo("Gui", "PythonConsoleParams", "User parameter:BaseApp/Preferences/PythonConsole", "SavePythonHistory", "SavePythonHistory", App::ParamInfo::Bool, false)
         .setTitle("Save history")
-        .setDoc("Keep the Python console's command history between sessions: the\n"
-"last 100 entries, written when the program ends and read at the\n"
-"next start. Also in the console's context menu."),
+        .setDoc("Keep the Python console's command history from one run of the program to the next: the last 100 commands are written when the program closes and read back at the next start. Also in the console's context menu."),
     App::ParamInfo("Gui", "PythonConsoleParams", "User parameter:BaseApp/Preferences/PythonConsole", "ProfilerInterval", "ProfilerInterval", App::ParamInfo::Int, 200)
         .setTitle("Python profiler interval")
         .setDoc("Interval in milliseconds at which running Python code lets the\n"
@@ -232,9 +230,7 @@ void PythonConsoleParams::removePythonBlockCursor() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *PythonConsoleParams::docSavePythonHistory() {
     return QT_TRANSLATE_NOOP("PythonConsoleParams",
-"Keep the Python console's command history between sessions: the\n"
-"last 100 entries, written when the program ends and read at the\n"
-"next start. Also in the console's context menu.");
+"Keep the Python console's command history from one run of the program to the next: the last 100 commands are written when the program closes and read back at the next start. Also in the console's context menu.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

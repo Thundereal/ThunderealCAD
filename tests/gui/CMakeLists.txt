@@ -1857,6 +1857,13 @@ fc_add_gui_test(GuiPdPickEscEndsSelecting_tests_run
                 pd-pick-esc-ends-selecting.py
                 --timeout 300)
 
+# The other PartDesign pick buttons -- the dress-up "Toggle mode" checkbox,
+# the Draft's plane and pull direction, the ShapeBinder's -- blink while
+# they wait and Esc ends them (register 369).
+fc_add_gui_test(GuiPdPickBlinkMore_tests_run
+                pd-pick-blink-more.py
+                --timeout 400)
+
 # A dimension's drawing follows its constraint under the bgfx renderer: the
 # label's companion shapes feed the capture, and nothing told it they had
 # changed, so a changed value kept its old number at the old place.

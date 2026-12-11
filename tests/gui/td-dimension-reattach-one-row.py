@@ -1,4 +1,4 @@
-"""Reattach with one reference and none selected takes that one; with several it asks which.
+"""Reattach with one reference and none selected takes that one; with several, all of them.
 
 The user, 2026-12-10 (register 305): editing a dimension on a section view
 with one reference row ("Edge13", none current), Reattach said "Select the
@@ -12,14 +12,16 @@ reference list of the hatch's panel). Claims:
   - One, edited, no row current: Reattach goes down without a box, the
     next edge picked on the view repoints it, and OK leaves one undo step,
     which undone puts it back;
-  - Two, edited, no row current: the box asks which, Reattach stays up;
+  - Two, edited, no row current: no box -- with no row selected Reattach
+    walks them all (register 369), and goes down;
   - the hatch, edited, no row current: Reattach goes down without a box,
     the next face picked repoints it.
   - a pick on the other view leaves the reference and Reattach as they
     were, and the status bar says what Reattach waits for.
-Observed, said as INFO lines (register 305's two questions): whether an
-edge selected before Reattach is pressed is taken, and what a pick on the
-other view does.
+Observed, said as an INFO line (register 305 (b)): what a pick on the other
+view does. Register 305 (a), an edge selected before Reattach is pressed, is
+taken at once since register 369 (GuiTdReattachArmedFeedback claims it); the
+selection is cleared here before the press.
 """
 import glob
 import os
@@ -178,18 +180,15 @@ def one_row(doc, views, flat, one):
           lw is not None and lw.count() == 1 and lw.currentRow() == -1,
           (lw.count(), lw.currentRow()) if lw is not None else None)
 
-    # register 305 (a): an edge selected before Reattach is pressed
-    FreeCADGui.Selection.addSelection(doc.Name, view.Name, target)
+    FreeCADGui.Selection.clearSelection()
     settle(0.5)
     del state["boxes"][:]
     button.click()
     settle(1.0)
     check("One: Reattach goes down, no box", button.isChecked() and not state["boxes"],
           (button.isChecked(), state["boxes"]))
-    check("One: the one row made current", lw.currentRow() == 0, lw.currentRow())
-    note("INFO 305 (a): the edge selected before Reattach -- reference now %s (was %s, the "
-         "selected %s): %s" % (sub(one), start, target,
-                               "used" if sub(one) == [target] else "not used, picked again"))
+    check("One: the one row is the one being replaced (bold)", lw.item(0).font().bold(),
+          lw.item(0).font().bold())
 
     # register 305 (b): a pick on the other view
     label = action_label()
@@ -237,9 +236,10 @@ def several_rows(doc, two):
     del state["boxes"][:]
     button.click()
     settle(1.0)
-    check("Two: the box asks which reference, as before",
-          any("Select the reference" in t for t in state["boxes"]), state["boxes"])
-    check("Two: Reattach stays up", not button.isChecked())
+    check("Two: no box -- none selected walks them all (register 369)",
+          not state["boxes"], state["boxes"])
+    check("Two: Reattach goes down, row 1 the one being replaced",
+          button.isChecked() and lw.item(0).font().bold(), button.isChecked())
     check("Two: its references as they were", sub(two) == before, sub(two))
     check("Two: Cancel pressed", press(QtWidgets.QDialogButtonBox.Cancel))
 

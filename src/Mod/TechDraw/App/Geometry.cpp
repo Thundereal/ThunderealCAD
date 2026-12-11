@@ -1341,7 +1341,9 @@ void Vertex::Save(Base::Writer &writer) const
 //    const char r = reference?'1':'0';
 //    writer.Stream() << writer.ind() << "<Reference value=\"" <<  r << "\"/>" << endl;
 
-    writer.Stream() << writer.ind() << "<VertexTag value=\"" <<  getTagAsString() << "\"/>" << endl;
+    // the vertex's own uuid, not a cosmetic vertex's id: this is read as a
+    // uuid, here and in older builds (371)
+    writer.Stream() << writer.ind() << "<VertexTag value=\"" <<  Vertex::getTagAsString() << "\"/>" << endl;
 }
 
 void Vertex::Restore(Base::XMLReader &reader)
@@ -1372,9 +1374,15 @@ void Vertex::Restore(Base::XMLReader &reader)
 
     reader.readElement("VertexTag");
     std::string temp = reader.getAttribute("value");
-    boost::uuids::string_generator gen;
-    boost::uuids::uuid u1 = gen(temp);
-    tag = u1;
+    try {
+        boost::uuids::string_generator gen;
+        tag = gen(temp);
+    }
+    catch (const std::exception&) {
+        // not a uuid: a cosmetic vertex's id, as the 371 builds before the
+        // fix wrote it; the vertex takes a new one and its record is kept
+        createNewTag();
+    }
 
     BRepBuilderAPI_MakeVertex mkVert(gp_Pnt(pnt.x, pnt.y, pnt.z));
     occVertex = mkVert.Vertex();

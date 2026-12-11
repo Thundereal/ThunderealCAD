@@ -155,7 +155,21 @@ void CosmeticVertex::Save(Base::Writer &writer) const
     writer.Stream() << writer.ind() << "<Style value=\"" <<  style << "\"/>" << endl;
     const char v = visible?'1':'0';
     writer.Stream() << writer.ind() << "<Visible value=\"" <<  v << "\"/>" << endl;
-    writer.Stream() << writer.ind() << "<Tag value=\"" <<  getTagAsString() << "\"/>" << endl;
+    // Tag stays a uuid, which older builds and upstream read as one: an id
+    // a file gave this record when it is one, else the vertex's own. The id
+    // itself goes after it, where an older reader does not look (371)
+    boost::uuids::uuid asUuid {};
+    bool isUuid = false;
+    try {
+        asUuid = boost::uuids::string_generator()(tag);
+        isUuid = tag.size() == 36;
+    }
+    catch (const std::exception&) {
+    }
+    writer.Stream() << writer.ind() << "<Tag value=\""
+                    << (isUuid ? boost::uuids::to_string(asUuid) : Vertex::getTagAsString())
+                    << "\"/>" << endl;
+    writer.Stream() << writer.ind() << "<CosmeticId value=\"" << tag << "\"/>" << endl;
 }
 
 void CosmeticVertex::Restore(Base::XMLReader &reader)
@@ -180,8 +194,12 @@ void CosmeticVertex::Restore(Base::XMLReader &reader)
     reader.readElement("Visible");
     visible = (int)reader.getAttributeAsInteger("value")==0?false:true;
     reader.readElement("Tag");
-    // a tag of an older file or a number its view gave it (371)
+    // the id after it, saved since 371's fix; without it, the Tag as it
+    // stands: an older file's uuid, or the number a 371 build wrote there
     tag = reader.getAttribute("value");
+    if (reader.readNextElement() && strcmp(reader.localName(), "CosmeticId") == 0) {
+        tag = reader.getAttribute("value");
+    }
 }
 
 Base::Vector3d CosmeticVertex::scaled(const double factor)

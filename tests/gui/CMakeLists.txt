@@ -3376,6 +3376,13 @@ fc_add_gui_test(GuiViewCellDragFrames_tests_run
                 view-cell-drag-frames.py
                 --timeout 180)
 
+# A corner drag puts the new view on the side of the corner it started from:
+# top right dragged left or down, right or on top; bottom left dragged right
+# or up, left or at the bottom (register 404).
+fc_add_gui_test(GuiViewSplitNewViewFromItsCorner_tests_run
+                view-split-new-view-from-its-corner.py
+                --timeout 240)
+
 # A TechDraw page drawn by the backend has the Qt page's dashes at any zoom:
 # zoomed out they closed up, a cosmetic frame's grew with the zoom.
 fc_add_gui_test(GuiTechDrawPageBackendDashes_tests_run

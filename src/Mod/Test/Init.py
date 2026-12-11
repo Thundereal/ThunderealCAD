@@ -38,6 +38,7 @@ FreeCAD.__unit_test__ += [
     "ShapeStorage",
     "Metadata",
     "ModuleSettings",
+    "ParamDocLayout",
     "StringHasher",
     "UnicodeTests",
     "TestPythonSyntax",

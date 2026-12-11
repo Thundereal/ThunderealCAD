@@ -722,6 +722,12 @@ fc_add_gui_test(GuiPMIBodyWithoutSolidBody_tests_run pmi-body-without-solid-body
 fc_add_gui_test(GuiToolBarTitleBarMenusAndDrags_tests_run toolbar-title-bar-menus-and-drags.py
                 --timeout 300)
 
+# Register 384, 2026-12-11: a doc's tooltip -- the property editor's, a
+# preference page's -- is wrapped some 70 characters wide, the doc's own line
+# breaks read as spaces, in the Dark and the Classic theme.
+fc_add_gui_test(GuiTooltipDocsWrapped_tests_run tooltip-docs-wrapped.py
+                --timeout 300)
+
 # Register 353, 2026-12-10: the custom title bar holds File, Edit and the
 # workbench toolbar, in that order; Classic puts them back where a toolbar
 # starts out, on the first row; an older profile gets File and Edit once, and

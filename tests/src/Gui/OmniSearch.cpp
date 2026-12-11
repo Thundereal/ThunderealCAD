@@ -3,9 +3,13 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
+#include <QFontMetrics>
 #include <QLineEdit>
 #include <QSpinBox>
 #include <QTest>
+#include <QToolTip>
+
+#include <memory>
 
 #include <App/Application.h>
 #include <App/Document.h>
@@ -17,6 +21,7 @@
 #include "Gui/OmniSearch.h"
 #include "Gui/PrefWidgets.h"
 #include "Gui/ThemeParams.h"
+#include "Gui/Widgets.h"
 #include <src/App/InitApplication.h>
 
 using namespace Gui::OmniSearch;
@@ -342,6 +347,148 @@ private Q_SLOTS:
 
         filter.setKeywords(QString());
         QCOMPARE(filter.rowCount(), model.rowCount());
+    }
+
+    // A doc's tooltip, a parameter's row and its editor's tip, as the
+    // "/param" completer shows them (register 384): every line of a tip at
+    // most some 70 characters wide (Gui::wrapToolTip's bound), the doc's
+    // own line breaks read as spaces; the row is the doc's first sentence,
+    // whole, not its first line.
+    static int tipLimit()
+    {
+        return 70 * QFontMetrics(QToolTip::font()).horizontalAdvance(QLatin1Char('x'));
+    }
+
+    static QString widestLine(const QString& text)
+    {
+        const QFontMetrics fm(QToolTip::font());
+        QString widest;
+        for (const QString& line : text.split(QLatin1Char('\n'))) {
+            if (fm.horizontalAdvance(line) > fm.horizontalAdvance(widest)) {
+                widest = line;
+            }
+        }
+        return widest;
+    }
+
+    static QModelIndex rowOf(Gui::ParamListModel& model, const ParamInfo* info)
+    {
+        for (int row = 0; row < model.rowCount(); ++row) {
+            auto index = model.index(row, 0);
+            if (Gui::ParamListModel::infoOf(index) == info) {
+                return index;
+            }
+        }
+        return {};
+    }
+
+    static const ParamInfo* describe(const char* entry, const char* doc)
+    {
+        App::ParamSpec spec;
+        spec.path = "User parameter:BaseApp/Preferences/Document";
+        spec.entry = entry;
+        spec.type = ParamInfo::Bool;
+        spec.defaultValue = "false";
+        spec.doc = doc;
+        auto& reg = ParamRegistry::instance();
+        auto info = reg.find(spec.path.c_str(), entry);
+        return info ? info : reg.add(spec);
+    }
+
+    void test_docTipsAreWrapped()  // NOLINT
+    {
+        // one long line, as a property's doc or a rewritten setting's is
+        QString longDoc;
+        while (longDoc.size() < 390) {
+            longDoc +=
+                QStringLiteral("the value decides how the view draws a part while it moves ");
+        }
+        longDoc = longDoc.left(390).trimmed() + QLatin1Char('.');
+        auto info = describe("OmniSearchTestLongDoc", qPrintable(longDoc));
+        QVERIFY(info);
+        Gui::ParamListModel model;
+        auto index = rowOf(model, info);
+        QVERIFY(index.isValid());
+        const QFontMetrics fm(QToolTip::font());
+        const QString tip = index.data(Qt::ToolTipRole).toString();
+        // the path is the tip's first line and may be longer; the doc is not
+        const QString docPart = tip.section(QStringLiteral("\n\n"), 1);
+        QVERIFY2(fm.horizontalAdvance(widestLine(docPart)) <= tipLimit(),
+                 qPrintable(QStringLiteral("%1 px > %2: %3")
+                                .arg(fm.horizontalAdvance(widestLine(docPart)))
+                                .arg(tipLimit())
+                                .arg(widestLine(docPart))));
+        QCOMPARE(QString(docPart).replace(QLatin1Char('\n'), QLatin1Char(' ')), longDoc);
+
+        // the editor the completer opens has the same tip
+        QWidget parent;
+        std::unique_ptr<QWidget> editor(createParamEditor(*info, &parent));
+        QVERIFY(editor);
+        QVERIFY2(fm.horizontalAdvance(widestLine(editor->toolTip())) <= tipLimit(),
+                 qPrintable(widestLine(editor->toolTip())));
+
+        // a table's hand-broken doc reads as one paragraph: no line ends
+        // where the table broke it unless the wrap does
+        auto color = ParamRegistry::instance().find("User parameter:BaseApp/Preferences/MainWindow",
+                                                    "ColorScheme");
+        QVERIFY(color);
+        const QString colorTip =
+            rowOf(model, color).data(Qt::ToolTipRole).toString().section(QStringLiteral("\n\n"), 1);
+        const QString wrapped = Gui::wrapToolTip(
+            QString::fromUtf8(color->doc).replace(QLatin1Char('\n'), QLatin1Char(' ')),
+            true);
+        QCOMPARE(colorTip, wrapped);
+    }
+
+    void test_rowIsTheFirstSentence()  // NOLINT
+    {
+        Gui::ParamListModel model;
+        auto color = ParamRegistry::instance().find("User parameter:BaseApp/Preferences/MainWindow",
+                                                    "ColorScheme");
+        QVERIFY(color);
+        const QString row = rowOf(model, color).data(DescriptionRole).toString();
+        QVERIFY2(row.endsWith(
+                     QStringLiteral("Palette the interface is drawn with: Light, Dark, or empty to "
+                                    "follow the desktop.")),
+                 qPrintable(row));
+
+        // "e.g. ", "i.e. " and a number such as 0.5 do not end it
+        auto abbr = describe("OmniSearchTestAbbreviations",
+                             "Step of a drag, e.g. 0.5 mm, i.e. half a millimetre. "
+                             "Takes effect at once.");
+        model.refresh();
+        QCOMPARE(rowOf(model, abbr).data(DescriptionRole).toString(),
+                 QStringLiteral("Step of a drag, e.g. 0.5 mm, i.e. half a millimetre."));
+
+        // a very long sentence is cut at a space, and says so
+        QString sentence = QStringLiteral("A sentence");
+        while (sentence.size() < 200) {
+            sentence += QStringLiteral(" that goes on");
+        }
+        sentence += QStringLiteral(". Second.");
+        auto longRow = describe("OmniSearchTestLongSentence", qPrintable(sentence));
+        model.refresh();
+        const QString cut = rowOf(model, longRow).data(DescriptionRole).toString();
+        QVERIFY2(cut.endsWith(QStringLiteral("...")) && cut.size() <= 120, qPrintable(cut));
+        QVERIFY(sentence.startsWith(cut.left(cut.size() - 3)));
+    }
+
+    // The tree's and the DAG view's tips keep what Gui::wrapToolTip did
+    // before register 384: the lines the text came with stay lines.
+    void test_treeTipsKeepTheirLines()  // NOLINT
+    {
+        const QString text = QStringLiteral("Recompute failed\nshort line\nanother");
+        QCOMPARE(Gui::wrapToolTip(text, true), text);
+        QString longLine;
+        while (longLine.size() < 250) {
+            longLine += QStringLiteral("word ");
+        }
+        const QString wrapped =
+            Gui::wrapToolTip(QStringLiteral("head\n") + longLine.trimmed(), true);
+        QVERIFY(wrapped.startsWith(QStringLiteral("head\n")));
+        QVERIFY(wrapped.count(QLatin1Char('\n')) >= 4);
+        const QFontMetrics fm(QToolTip::font());
+        QVERIFY(fm.horizontalAdvance(widestLine(wrapped)) <= tipLimit());
     }
 
     void test_createParamEditorByProxy()  // NOLINT

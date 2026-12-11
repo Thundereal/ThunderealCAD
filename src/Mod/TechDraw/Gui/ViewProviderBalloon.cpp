@@ -125,8 +125,14 @@ void ViewProviderBalloon::updateData(const App::Property* p)
 {
     //Balloon handles X, Y updates differently that other QGIView
     //call QGIViewBalloon::updateView
-    if (p == &(getViewObject()->X)  ||
-        p == &(getViewObject()->Y) ){
+    // and what it shows: the App side's own repaint is skipped while its
+    // values are restored, as a worker's put-in restores them (312)
+    auto balloon = getViewObject();
+    if (p == &(balloon->X) || p == &(balloon->Y) || p == &(balloon->Text)
+        || p == &(balloon->OriginX) || p == &(balloon->OriginY) || p == &(balloon->EndType)
+        || p == &(balloon->EndTypeScale) || p == &(balloon->BubbleShape)
+        || p == &(balloon->ShapeScale) || p == &(balloon->TextWrapLen)
+        || p == &(balloon->KinkLength)) {
         QGIView* qgiv = getQView();
         if (qgiv) {
             qgiv->updateView(true);

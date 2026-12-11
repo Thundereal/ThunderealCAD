@@ -314,7 +314,11 @@ public:
      * sets it and sends the mouse moves itself (324).
      */
     static QPoint pointerPos();
-    /// The position pointerPos() gives; `set` false: the system pointer's again
+    /** The position pointerPos() gives; `set` false: the system pointer's
+     * again. For tests only: nothing in the program calls it. Each call
+     * refreshes the overlays, as a real pointer crossing one does through its
+     * enter and leave events, which a set position never brings (324).
+     */
     static void setTestPointer(bool set, const QPoint& pos = QPoint());
     /// Destroy the overlay manager
     static void destruct();

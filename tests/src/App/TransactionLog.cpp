@@ -8649,3 +8649,102 @@ TEST_F(TransactionLogTest, versionColumnsComeWithAWriteAndAreReadQuietlyWithout)
     EXPECT_EQ(rawInt(path, count), 2);
     Base::FileInfo(path).deleteFile();
 }
+
+TEST_F(TransactionLogTest, rowHeadsAndRangesAgreeWithTheFullRows)
+{
+    // Register 343: the transaction panel keeps a skeleton of every row and
+    // reads the texts of the rows it shows. Each lighter query is the full
+    // rows' answer, cut down: the same rows, the same fields.
+    const std::string path = Base::FileInfo::getTempFileName("txnlog-heads") + ".db";
+    {
+        auto store = App::TransactionStore::openSQLite(path);
+        auto row = [&](int64_t parent, int64_t branch, const char* kind, const char* script,
+                       bool withOp) {
+            App::LogTransaction t;
+            t.parent = parent;
+            t.branch = branch;
+            t.kind = kind;
+            t.name = std::string("row ") + kind;
+            t.origin = "python";
+            t.script = script;
+            std::vector<App::LogOp> ops;
+            if (withOp) {
+                ops.resize(1);
+                ops[0].op = "set";
+                ops[0].ckind = "obj";
+                ops[0].cid = 7;
+                ops[0].prop = "A";
+                ops[0].vafter = kind;
+            }
+            return store->append(t, ops);
+        };
+        const int64_t a1 = row(0, 1, "user", "App.a = 1", true);
+        const int64_t r2 = row(a1, 1, "recompute", "{\"record\":1}", false);   // a record
+        const int64_t a3 = row(r2, 1, "user", "", true);
+        App::LogBranch side;
+        side.name = "side";
+        side.fromSeq = a3;
+        side.head = a3;
+        side.idBase = 100000;
+        const int64_t sideId = store->addBranch(side);
+        const int64_t s4 = row(a3, sideId, "user", "App.b = 2", true);
+        const int64_t l5 = row(a3, 1, "login", "", false);                   // a login
+        const int64_t m6 = row(l5, 1, "user", std::string(5000, 'x').c_str(), true);
+
+        const auto full = store->transactions();
+        const auto heads = store->rowHeads();
+        ASSERT_EQ(heads.size(), full.size());
+        std::set<int64_t> changing;
+        for (int64_t seq : store->rowsWithOps(0))
+            changing.insert(seq);
+        for (size_t i = 0; i < full.size(); ++i) {
+            EXPECT_EQ(heads[i].seq, full[i].seq);
+            EXPECT_EQ(heads[i].parent, full[i].parent);
+            EXPECT_EQ(heads[i].mergeFrom, full[i].mergeFrom);
+            EXPECT_EQ(heads[i].branch, full[i].branch);
+            EXPECT_EQ(heads[i].session, full[i].session);
+            EXPECT_EQ(heads[i].record, changing.count(full[i].seq) == 0) << full[i].seq;
+            EXPECT_EQ(heads[i].login, full[i].kind == "login") << full[i].seq;
+        }
+        EXPECT_TRUE(heads[1].record);
+        EXPECT_TRUE(heads[4].login);
+        EXPECT_EQ(store->rowHeads(s4).size(), 3U);
+
+        // a range, with and without the scripts
+        const auto bare = store->transactionsBetween(r2, l5, false);
+        const auto withScripts = store->transactionsBetween(r2, l5, true);
+        ASSERT_EQ(bare.size(), 4U);
+        ASSERT_EQ(withScripts.size(), 4U);
+        for (size_t i = 0; i < bare.size(); ++i) {
+            const auto& f = full[i + 1];
+            EXPECT_EQ(bare[i].seq, f.seq);
+            EXPECT_EQ(bare[i].name, f.name);
+            EXPECT_EQ(bare[i].kind, f.kind);
+            EXPECT_EQ(bare[i].origin, f.origin);
+            EXPECT_EQ(bare[i].time, f.time);
+            EXPECT_EQ(bare[i].session, f.session);
+            EXPECT_EQ(bare[i].inverts, f.inverts);
+            EXPECT_TRUE(bare[i].script.empty());
+            EXPECT_EQ(withScripts[i].script, f.script);
+        }
+        EXPECT_TRUE(store->transactionsBetween(m6 + 1, m6 + 10, false).empty());
+
+        // a branch's chain, as seqs
+        auto seqs = [](const std::vector<App::LogTransaction>& rows) {
+            std::vector<int64_t> out;
+            for (const auto& t : rows)
+                out.push_back(t.seq);
+            return out;
+        };
+        EXPECT_EQ(store->chainSeqs(m6), seqs(store->chain(m6)));
+        EXPECT_EQ(store->chainSeqs(s4), seqs(store->chain(s4)));
+        EXPECT_EQ(store->chainSeqs(s4, r2 + 1), seqs(store->chain(s4, r2 + 1)));
+
+        // one row's script, the long one too
+        EXPECT_EQ(store->script(m6), std::string(5000, 'x'));
+        EXPECT_EQ(store->script(a1), "App.a = 1");
+        EXPECT_EQ(store->script(a3), "");
+        EXPECT_EQ(store->script(m6 + 100), "");
+    }
+    Base::FileInfo(path).deleteFile();
+}

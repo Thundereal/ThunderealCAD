@@ -4421,6 +4421,10 @@ fc_add_gui_test(GuiWorkerProgressEsc_tests_run
 fc_add_gui_test(GuiEscOneEndEdit_tests_run
                 esc-one-end-edit.py --timeout 300)
 
+# Delete while an edit is open, in whichever window it runs (register 405).
+fc_add_gui_test(GuiDeleteWhileEditing_tests_run
+                delete-while-editing.py --timeout 300)
+
 # What a plain Escape in an edit says when it cancels nothing: a status bar
 # message each time, naming End edit's key and the preference by their real
 # names; silent when Escape quit a tool, a drag, a selection, a popup or an

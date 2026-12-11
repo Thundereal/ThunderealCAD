@@ -7,11 +7,12 @@ and the drain builds the visual once the mesh is on the shape (register 298,
 docs/DocumentLoad.md sec 18.21). While the claim is out, anything can happen
 to the document. This takes each of those in turn, with the claim out.
 
-The shape: "Nest", a compound of two compounds -- a plate of round holes
-and a second one in the first, the first plate again (one TShape, moved) in
-the second -- 978 faces, a second or so to mesh. It qualifies for the
-instanced build by its shape, so the open's pre-mesh leaves it, but the
-build refuses it and builds it flat: so it is the drain's own build that
+The shape: "Nest", a compound of a plate of round holes, a second one, the
+first plate again (one TShape, moved) and one face of the first -- 978
+faces, a second or so to mesh. It qualifies for the instanced build by its
+shape (a part repeats), so the open's pre-mesh leaves it, but the build
+refuses it -- the loose face is numbered inside the first plate already, so
+the leaves' numbering is not contiguous -- and builds it flat: so it is the drain's own build that
 claims it. Each case opens its own file, made by a headless FreeCADCmd so
 that it holds no meshes, and acts once the claim has gone to the helper
 (the mesh service counted its call) and the drain has not ended.
@@ -53,7 +54,9 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 PATH = os.path.join(OUT, "claim-%d.FCStd")
 HOLES = int(os.environ.get("GT_HOLES", "320"))
 CASES = ["close", "delete", "recompute", "deviation", "killed", "control"]
-FACES = 3 * (HOLES + 6)
+# the faces the crash hook counts (TopExp_Explorer, which counts the loose
+# face of the first plate again): three plates and that face
+FACES = 3 * (HOLES + 6) + 1
 PREMESH = "a shape pre-meshed at an open"
 CRASH = "FC_TEST_PREMESH_CRASH_FACES"
 
@@ -86,8 +89,8 @@ def plate(index, case):
 
 def nest(case, base=0):
     first = plate(base, case)
-    return Part.makeCompound([Part.makeCompound([first, plate(base + 1, case)]),
-                              Part.makeCompound([first.translated(FreeCAD.Vector(0, 0, 10))])])
+    return Part.makeCompound([first, plate(base + 1, case),
+                              first.translated(FreeCAD.Vector(0, 0, 10)), first.Faces[0]])
 
 
 for case in range(%d):

@@ -11,6 +11,12 @@ the dimension's label on the page, and the tree's double click:
     double click closes the group's panel and opens the dimension's;
   - the group's change is kept;
   - the group's edit is an undo step of its own, before the dimension's.
+All of it twice: with View/PerViewEdit off and on, each set by the test and
+the profile's own values put back after; the change typed into the panel as
+the user makes it (register 395: set from Python it is no step of a per-view
+edit, by design, and a profile with per-view edit on failed the row). The
+step is named for the group either way: the panel's title, or "Edit
+<label>" when each change is a step of its own.
 
 Runs offscreen as well.
 """
@@ -113,10 +119,22 @@ def round_(doc, grp, item, dim, how, spacing):
     if not check("%s: the group's panel open" % how, panels() == ["TaskProjGroup"], panels()):
         return
     undo = doc.UndoCount
-    grp.spacingX = spacing
-    doc.recompute()
+    # as the user makes it: typed into the panel's X spacing box, then Enter.
+    # A change made from Python is no step of the edit when per-view edit is
+    # on (only the edit's own events are), so it would prove nothing there
+    box = None
+    for w in mw().findChildren(QtWidgets.QAbstractSpinBox):
+        if w.objectName() == "sbXSpacing" and w.isVisible():
+            box = w
+    if not check("%s: the group's X spacing box there to type in" % how,
+                 box is not None and box.isEnabled(), box is not None):
+        return
+    box.setFocus()
+    box.selectAll()
+    QtTest.QTest.keyClicks(box, "%g mm" % spacing)
+    QtTest.QTest.keyClick(box, Qt.Key_Return)
     settle(3)
-    if how == "on the page":
+    if how.endswith("on the page"):
         double_click_label(grp, item, dim)
     else:
         dim.ViewObject.doubleClicked()
@@ -127,17 +145,37 @@ def round_(doc, grp, item, dim, how, spacing):
           grp.spacingX)
     names = list(doc.UndoNames)[:3] if hasattr(doc, "UndoNames") else []
     note("INFO %s: undo steps %d -> %d, the last %s" % (how, undo, doc.UndoCount, names))
+    # named for the group: its panel's title with one transaction for the
+    # edit, "Edit <label>" with a step for each change (per-view edit on)
     check("%s: the group's edit an undo step of its own" % how,
-          doc.UndoCount > undo and any("Projection" in n for n in names), names)
+          doc.UndoCount > undo
+          and any("Projection" in n or grp.Label in n for n in names), names)
     end_edits(gdoc)
+
+
+VIEW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
+HAD = {k: (k in VIEW.GetBools(), VIEW.GetBool(k, False))
+       for k in ("EditStepEachChange", "PerViewEdit")}
 
 
 def run():
     # The edit that holds one transaction to OK, which this is about --
     # the group's edit, one step: View/EditStepEachChange off; each change a step of
     # its own, the default, is tests/gui/edit-step-each-change.py
-    FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View").SetBool(
-        "EditStepEachChange", False)
+    VIEW.SetBool("EditStepEachChange", False)
+    try:
+        for perView in (False, True):
+            VIEW.SetBool("PerViewEdit", perView)
+            leg(perView)
+    except Exception:
+        note("ABORT " + traceback.format_exc().replace("\n", " | "))
+    finally:
+        finish()
+
+
+def leg(perView):
+    tag = "per-view edit %s" % ("on" if perView else "off")
+    note("INFO %s" % tag)
     try:
         doc = FreeCAD.newDocument(DOC)
         doc.UndoMode = 1
@@ -172,18 +210,31 @@ def run():
         settle(3)
         page.ViewObject.doubleClicked()
         settle(3)
-        round_(doc, grp, front, dim, "on the page", 30)
-        round_(doc, grp, front, dim, "in the tree", 45)
-    except Exception:
-        note("ABORT " + traceback.format_exc().replace("\n", " | "))
+        round_(doc, grp, front, dim, "%s, on the page" % tag, 30)
+        round_(doc, grp, front, dim, "%s, in the tree" % tag, 45)
     finally:
-        finish()
+        try:
+            FreeCADGui.Control.closeDialog()
+        except Exception:
+            pass
+        for name in list(FreeCAD.listDocuments().keys()):
+            try:
+                FreeCADGui.getDocument(name).resetEdit()
+            except Exception:
+                pass
+            FreeCAD.closeDocument(name)
+        settle(1)
 
 
 def finish():
     if state["done"]:
         return
     state["done"] = True
+    for k, (had, val) in HAD.items():
+        if had:
+            VIEW.SetBool(k, val)
+        else:
+            VIEW.RemBool(k)
     try:
         FreeCADGui.Control.closeDialog()
     except Exception:

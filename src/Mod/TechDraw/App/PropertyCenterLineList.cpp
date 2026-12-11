@@ -51,6 +51,11 @@ PropertyCenterLineList::PropertyCenterLineList()
 
 PropertyCenterLineList::~PropertyCenterLineList()
 {
+    if (_ownsValues) {
+        for (auto value : _lValueList) {
+            delete value;
+        }
+    }
 }
 
 void PropertyCenterLineList::setSize(int newSize)
@@ -185,15 +190,28 @@ void PropertyCenterLineList::Restore(Base::XMLReader &reader)
 
 App::Property *PropertyCenterLineList::Copy() const
 {
+    // records of its own: an undo and the transaction log keep this copy,
+    // and an erase deletes the list's records (389)
     PropertyCenterLineList *p = new PropertyCenterLineList();
-    p->setValues(_lValueList);
+    p->_lValueList.reserve(_lValueList.size());
+    for (auto value : _lValueList) {
+        p->_lValueList.push_back(value->clone());
+    }
+    p->_ownsValues = true;
     return p;
 }
 
 void PropertyCenterLineList::Paste(const Property &from)
 {
     const PropertyCenterLineList& FromList = dynamic_cast<const PropertyCenterLineList&>(from);
-    setValues(FromList._lValueList);
+    // records of its own, the ones the copy holds (clone() keeps the id):
+    // the copy deletes its own when it goes
+    std::vector<CenterLine*> values;
+    values.reserve(FromList._lValueList.size());
+    for (auto value : FromList._lValueList) {
+        values.push_back(value->clone());
+    }
+    setValues(values);
 }
 
 unsigned int PropertyCenterLineList::getMemSize() const

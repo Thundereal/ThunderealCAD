@@ -400,6 +400,10 @@ CosmeticEdge* CosmeticEdge::copy() const
     TechDraw::BaseGeomPtr newGeom = m_geometry->copy();
     newCE->m_geometry = newGeom;
     newCE->m_format = m_format;
+    // what its geometry is made again from, as the view's scale changes
+    newCE->permaStart = permaStart;
+    newCE->permaEnd = permaEnd;
+    newCE->permaRadius = permaRadius;
     return newCE;
 }
 

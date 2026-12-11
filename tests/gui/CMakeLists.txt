@@ -4525,3 +4525,11 @@ fc_add_gui_test(GuiTdVgFramesFollowToggle_tests_run
 fc_add_gui_test(GuiTDMigrationRoutesAgree_tests_run
                 td-migration-routes-agree.py
                 --timeout 840)
+
+# A view's frame flipping with its selection (frames hidden) frees none of
+# its vertex dots: shown or hidden, never made again -- a dot freed by its
+# view's deselect inside the scene's clearSelection() was the next one it
+# deselected (register 415)
+fc_add_gui_test(GuiTdFrameFlipFreesNoDots_tests_run
+                td-frame-flip-frees-no-dots.py
+                --timeout 600)

@@ -1942,6 +1942,9 @@ void OverlayManager::setTestPointer(bool set, const QPoint& pos)
     else {
         testPointer.reset();
     }
+    // A real pointer refreshes the overlays from their enter and leave events
+    // (OverlayTabWidget::enterEvent, leaveEvent); a set position brings none
+    instance()->refresh();
 }
 
 OverlayManager* OverlayManager::instance()

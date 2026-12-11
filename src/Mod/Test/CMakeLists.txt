@@ -17,6 +17,8 @@ SET(Test_SRCS
     ShapeStorage.py
     Metadata.py
     ModuleSettings.py
+    ParamDocLayout.py
+    ParamDocLineBreaks.txt
     StringHasher.py
     Menu.py
     TestApp.py

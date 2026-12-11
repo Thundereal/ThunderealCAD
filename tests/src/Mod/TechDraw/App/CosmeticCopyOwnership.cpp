@@ -131,7 +131,8 @@ TEST_F(CosmeticCopyOwnership, theCostOfCopyingFiveHundredEdges)
     TechDraw::PropertyCosmeticEdgeList list;
     std::vector<TechDraw::CosmeticEdge*> edges;
     for (int i = 0; i < 500; ++i) {
-        edges.push_back(new TechDraw::CosmeticEdge(Base::Vector3d(0, i, 0), Base::Vector3d(10, i, 0)));
+        edges.push_back(
+            new TechDraw::CosmeticEdge(Base::Vector3d(0, i, 0), Base::Vector3d(10, i, 0)));
         edges.back()->setTag(std::to_string(i + 1));
     }
     list.setValues(edges);
@@ -139,12 +140,10 @@ TEST_F(CosmeticCopyOwnership, theCostOfCopyingFiveHundredEdges)
     auto start = std::chrono::steady_clock::now();
     for (int r = 0; r < rounds; ++r) {
         std::unique_ptr<App::Property> copy(list.Copy());
-        ASSERT_EQ(static_cast<TechDraw::PropertyCosmeticEdgeList&>(*copy).getValues().size(),
-                  500u);
+        ASSERT_EQ(static_cast<TechDraw::PropertyCosmeticEdgeList&>(*copy).getValues().size(), 500u);
     }
-    const double us = std::chrono::duration<double, std::micro>(
-                          std::chrono::steady_clock::now() - start)
-                          .count()
+    const double us =
+        std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count()
         / rounds;
     std::printf("COST a copy of 500 cosmetic edges: %.0f us\n", us);
 }

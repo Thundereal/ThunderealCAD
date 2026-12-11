@@ -83,8 +83,8 @@ protected:
 
     TestWaitingFeature* add(const char* name, TestWaitingFeature* input)
     {
-        auto obj = static_cast<TestWaitingFeature*>(
-            _doc->addObject("App::TestWaitingFeature", name));
+        auto obj =
+            static_cast<TestWaitingFeature*>(_doc->addObject("App::TestWaitingFeature", name));
         obj->Input.setValue(input);
         return obj;
     }
@@ -102,12 +102,11 @@ protected:
         for (auto obj : {_base, _waiter, _above}) {
             obj->executed = 0;
         }
-        _conn = _doc->signalRecomputedObject.connect(
-            [this](const App::DocumentObject& obj) {
-                if (&obj == _waiter) {
-                    ++_waiterAnnounced;
-                }
-            });
+        _conn = _doc->signalRecomputedObject.connect([this](const App::DocumentObject& obj) {
+            if (&obj == _waiter) {
+                ++_waiterAnnounced;
+            }
+        });
     }
 
     void TearDown() override

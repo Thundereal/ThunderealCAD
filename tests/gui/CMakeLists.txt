@@ -769,6 +769,11 @@ fc_add_gui_test(GuiSpreadsheetScrollBarsBesideOverlay_tests_run spreadsheet-scro
 fc_add_gui_test(GuiOverlayDockAutoScrollBars_tests_run overlay-dock-auto-scroll-bars.py
                 --timeout 200)
 
+# A dock's row of controls never leaves a control out of reach: what does not
+# fit goes under an overflow button, docked or as an overlay (363).
+fc_add_gui_test(GuiControlRowOverflow_tests_run control-row-overflow.py
+                --timeout 300)
+
 # Entry 226: a dress-up group's automatic colour by its id alone; an edge
 # typed into an existing group takes that group's colour.
 fc_add_gui_test(GuiDressUpGroupColorsKept_tests_run dressup-group-colors-kept.py

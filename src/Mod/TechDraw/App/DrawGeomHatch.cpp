@@ -797,9 +797,7 @@ std::vector<LineSet> DrawGeomHatch::getFaceOverlay(int fdx)
 }
 
 /* static */
-//! get TopoDS_Face(iface) from DVP
-//! TODO: DVP can serve these up ready to use
-//! the face on the XY plane bounded by  faceWires: the first the outer
+//! the face on the XY plane bounded by faceWires: the first the outer
 //! wire, the others its holes
 TopoDS_Face DrawGeomHatch::faceFromWires(const std::vector<TopoDS_Wire>& faceWires)
 {
@@ -824,6 +822,9 @@ TopoDS_Face DrawGeomHatch::faceFromWires(const std::vector<TopoDS_Wire>& faceWir
     return fix.Face();
 }
 
+/* static */
+//! get TopoDS_Face(iface) from DVP
+//! TODO: DVP can serve these up ready to use
 TopoDS_Face DrawGeomHatch::extractFace(DrawViewPart* source, int iface )
 {
     TopoDS_Face face = faceFromWires(source->getWireForFace(iface));

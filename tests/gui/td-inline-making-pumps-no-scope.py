@@ -26,8 +26,10 @@ crashed the program instead of failing the claims. Claims:
     no QBackingStore line; the views and the section made;
   - threaded, the same remaking: none either, and the same edge counts --
     the threaded route is unchanged;
-  - the making's own reads are still audited: the rig's strict variable
-    names TechDraw (what refused the paints refuses a read inside `work`).
+  - the making's own reads are still audited: the strict variable names
+    TechDraw (what refused the paints refuses a read inside `work`). The
+    suite's profile names it; without that profile the test names it for
+    the run and puts it back.
 """
 import os
 import time
@@ -192,6 +194,14 @@ def remake(doc, inline):
 
 def run():
     pref = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
+    # The claims need TechDraw's worker reads refused. The suite's profile
+    # names it; a run without that profile (a copy of a user's own) has the
+    # variable unset or empty: name it here for the run and put it back
+    had = os.environ.get("FC_PARAM_WORKER_STRICT")
+    names = [n for n in (had or "").split(",") if n]
+    if had != "1" and "TechDraw" not in names:
+        os.environ["FC_PARAM_WORKER_STRICT"] = ",".join(names + ["TechDraw"])
+        note("INFO strict was %r; set for the run" % had)
     try:
         strict = os.environ.get("FC_PARAM_WORKER_STRICT") or ""
         note("INFO strict %s" % strict)
@@ -217,6 +227,10 @@ def run():
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:
+        if had is None:
+            os.environ.pop("FC_PARAM_WORKER_STRICT", None)
+        else:
+            os.environ["FC_PARAM_WORKER_STRICT"] = had
         pref.RemBool("MakeInline")
         for name in list(FreeCAD.listDocuments().keys()):
             FreeCAD.closeDocument(name)

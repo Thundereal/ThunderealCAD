@@ -213,22 +213,33 @@ def run():
         dock.setFloating(True)
         dock.resize(1300, 900)
         pump(0.5)
-        lists = [t for t in log.findChildren(QtWidgets.QTreeWidget)
-                 if t.headerItem() is not None and t.headerItem().text(1) == "Seq"]
+        # the list is a view over the store's model (register 343): the
+        # view whose model's column 1 is Seq and shows it
+        lists = [t for t in log.findChildren(QtWidgets.QTreeView)
+                 if t.model() is not None and t.model().columnCount() > 1
+                 and t.model().headerData(1, QtCore.Qt.Horizontal) == "Seq"
+                 and not t.isColumnHidden(1)]
         lst = lists[0] if lists else None
+
+        def count():
+            return lst.model().rowCount() if lst is not None else None
+
+        def row_band(i):
+            r = lst.visualRect(lst.model().index(i, 1))
+            return QtCore.QRect(0, r.y(), lst.viewport().width(), r.height())
+
         end = time.time() + 20
-        while lst is not None and time.time() < end and lst.topLevelItemCount() < 8:
+        while lst is not None and time.time() < end and count() < 8:
             pump(0.2)
         if check("the transaction list has its rows",
-                 lst is not None and lst.topLevelItemCount() >= 8,
-                 lst.topLevelItemCount() if lst else None):
-            lst.setCurrentItem(lst.topLevelItem(4))
+                 lst is not None and count() >= 8, count()):
+            lst.setCurrentIndex(lst.model().index(4, 1))
             pump(0.3)
             image = shot(lst)
             note("INFO transaction rows at %s in %dx%d" % (
-                [item_band(lst, lst.topLevelItem(i)).y() for i in range(6)],
+                [row_band(i).y() for i in range(6)],
                 image.width(), image.height()))
-            colours = [row_colour(image, item_band(lst, lst.topLevelItem(i)))
+            colours = [row_colour(image, row_band(i))
                        for i in range(6)]
             said = [hexof(c) if c is not None else None for c in colours]
             note("INFO transaction rows 0-5, 4 selected: %s" % said)
@@ -239,14 +250,14 @@ def run():
                   colours[4] not in (colours[2], colours[3]), said)
             # the pointer over a second row
             vp = lst.viewport()
-            at = QtCore.QPointF(item_band(lst, lst.topLevelItem(3)).center())
+            at = QtCore.QPointF(row_band(3).center())
             far = QtCore.QPointF(vp.mapToGlobal(at.toPoint()))
             QtWidgets.QApplication.sendEvent(vp, QtGui.QHoverEvent(
                 QtCore.QEvent.HoverEnter, at, far, QtCore.QPointF(-1, -1)))
             QtWidgets.QApplication.sendEvent(vp, QtGui.QHoverEvent(
                 QtCore.QEvent.HoverMove, at, far, at))
             pump(0.3)
-            hovered = row_colour(shot(lst), item_band(lst, lst.topLevelItem(3)))
+            hovered = row_colour(shot(lst), row_band(3))
             QtWidgets.QApplication.sendEvent(vp, QtGui.QHoverEvent(
                 QtCore.QEvent.HoverLeave, QtCore.QPointF(-1, -1), QtCore.QPointF(-1, -1), at))
             pump(0.3)
@@ -255,8 +266,8 @@ def run():
                   "rows and from the selected one",
                   hovered not in (colours[2], colours[3], colours[4]), hexof(hovered))
             # the greyed rows (the recomputes) and the plain ones alike
-            ratios = [round(text_contrast(image, item_band(lst, lst.topLevelItem(i)), colours[i]), 1) for i in range(6)]
-            kinds = [lst.topLevelItem(i).text(2) for i in range(6)]
+            ratios = [round(text_contrast(image, row_band(i), colours[i]), 1) for i in range(6)]
+            kinds = [lst.model().index(i, 2).data() for i in range(6)]
             check("the transaction list: every row's text reads, contrast 3 or more, greyed "
                   "rows too", min(ratios) >= 3.0, list(zip(kinds, ratios)))
 

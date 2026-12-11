@@ -272,6 +272,14 @@ public:
     {
         return inner().rowObjects(from);
     }
+    std::vector<LogRowObject> rowObjectsBetween(int64_t first, int64_t last) override
+    {
+        return inner().rowObjectsBetween(first, last);
+    }
+    std::vector<int64_t> rowsTouching(const std::vector<long>& cids) override
+    {
+        return inner().rowsTouching(cids);
+    }
     bool getOp(int64_t txn, int idx, LogOp& op) override { return inner().getOp(txn, idx, op); }
     std::vector<LogTransaction> chain(int64_t head, int64_t from) override
     { return inner().chain(head, from); }

@@ -17,6 +17,8 @@
 #include <cstdint>
 #include <functional>
 #include <list>
+#include <functional>
+#include <list>
 #include <map>
 #include <set>
 #include <unordered_map>
@@ -75,6 +77,8 @@ public:
         ColInverts,
         ColMerged,
         ColBranch,
+        ColObjects,   ///< the objects the row's ops name (register 649)
+        ColView,      ///< the view the row was made in (register 649)
         ColCount
     };
     /// on ColSeq: the seq; on ColName: the script, read from the store
@@ -92,12 +96,48 @@ public:
         bool allBranches = true;   ///< else only the current branch's chain
         bool hideRecords = false;
         bool showLogins = false;
+        /// only the rows whose ops name one of `selected` (register 649)
+        bool onlySelection = false;
+        std::set<long> selected;
         bool operator==(const Filters& o) const
         {
             return text == o.text && allBranches == o.allBranches
-                && hideRecords == o.hideRecords && showLogins == o.showLogins;
+                && hideRecords == o.hideRecords && showLogins == o.showLogins
+                && onlySelection == o.onlySelection && selected == o.selected;
         }
     };
+
+    /** How the Objects and View columns name what a row kept (register
+     * 649): the panel's, over its document as it is now. `object` gives an
+     * object's text for its id and the internal name an op carried, and
+     * its internal name in `name`; `view` a view's text for its identity.
+     */
+    struct Namer
+    {
+        std::function<QString(long cid, const std::string& cname, QString* name)> object;
+        std::function<QString(const QString& view)> view;
+    };
+    void setNamer(Namer namer)
+    {
+        _namer = std::move(namer);
+    }
+    /// The objects and views named again -- one renamed or deleted: their
+    /// columns change, and a filter text is matched again
+    void relabel();
+    /// The objects a row names: id, whether only its view provider, and
+    /// the internal name a create or remove op carried
+    struct RowObject
+    {
+        long cid = 0;
+        bool viewOnly = false;
+        std::string cname;
+    };
+    /// The objects of a row, from the store (its block's, where held)
+    std::vector<RowObject> rowObjects(int64_t seq) const;
+    /// The view identity a row kept ("3d", "page:12", ...), empty for none
+    QString rowView(int64_t seq) const;
+    /// The objects shown in a row's Objects cell; the rest are counted
+    static constexpr int ObjectsShown = 3;
 
     explicit TransactionListModel(QObject* parent = nullptr);
     ~TransactionListModel() override;
@@ -120,6 +160,9 @@ public:
     {
         return _filters;
     }
+    /// The rows shown computed again with the same filters -- the branch's
+    /// head may have moved: a reset where they changed, nothing else
+    void refilter();
     /// A filter text being matched still
     bool scanning() const
     {
@@ -162,7 +205,7 @@ public:
         return static_cast<int>(_blocks.size());
     }
     static constexpr int BlockRows = 256;
-    static constexpr int BlocksKept = 4;
+    static constexpr int BlocksKept = 8;
     static constexpr int ScanRows = 1024;
 
     int rowCount(const QModelIndex& parent = QModelIndex()) const override;
@@ -172,6 +215,8 @@ public:
                         int role = Qt::DisplayRole) const override;
 
 Q_SIGNALS:
+    /// A filter text's scan has begun; the rows shown stay as they were
+    void scanStarted();
     /// A filter text's scan is done and the rows shown follow it
     void scanFinished();
 
@@ -186,7 +231,17 @@ private:
         QString authorTip;
         QString time;
         int64_t inverts = 0;
+        std::vector<RowObject> objects;
+        QString view;
     };
+    /// The rows' objects into texts `made` of rows `first`..`last` (indices)
+    void readObjects(std::vector<Texts>& made, std::size_t first, std::size_t last) const;
+    /// The Objects cell (`all` false), or every object a line (true)
+    QString objectsText(const Texts& t, bool all) const;
+    /// Every object's text and internal name: what a filter text matches
+    QString objectNames(const Texts& t) const;
+    QString viewText(const Texts& t) const;
+    Namer _namer;
     void readMaps();
     std::size_t indexOf(int64_t seq) const;
     const Texts* texts(std::size_t index) const;

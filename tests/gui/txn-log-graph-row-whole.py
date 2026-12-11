@@ -101,30 +101,36 @@ def run():
         pump(1.5)
         rows = None
         graph = None
+        # the list and the graph pane: two views over the list's model
+        # (register 343), the list the one showing its Seq column
         for t in log.findChildren(QtWidgets.QTreeView):
-            if isinstance(t, QtWidgets.QTreeWidget):
-                h = t.headerItem()
-                if h is not None and h.columnCount() > 1 and h.text(1) == "Seq":
-                    rows = t
+            m = t.model()
+            if m is not None and m.columnCount() > 1 \
+                    and m.headerData(1, QtCore.Qt.Horizontal) == "Seq" \
+                    and not t.isColumnHidden(1):
+                rows = t
         for t in log.findChildren(QtWidgets.QTreeView):
-            if not isinstance(t, QtWidgets.QTreeWidget) and rows is not None \
-                    and t.model() is rows.model():
+            if rows is not None and t is not rows and t.model() is rows.model():
                 graph = t
         if not check("the list and its graph pane are there", None not in (rows, graph)):
             return
         splitter = graph.parentWidget()
-        names = [rows.topLevelItem(i).text(4) for i in range(rows.topLevelItemCount())]
+        model = rows.model() if rows is not None else None
+
+        def name_at(i):
+            return model.index(i, 4).data()
+
+        names = [name_at(i) for i in range(model.rowCount())]
         note("INFO rows %s; graph pane %dx%d" % (names, graph.width(), graph.height()))
 
         def row_y(name):
-            for i in range(rows.topLevelItemCount()):
-                it = rows.topLevelItem(i)
-                if it.text(4) == name and not it.isHidden():
-                    return rows.visualItemRect(it).center().y()
+            for i in range(model.rowCount()):
+                if name_at(i) == name:
+                    return rows.visualRect(model.index(i, 4)).center().y()
             return None
 
         def chosen():
-            return [it.text(4) for it in rows.selectedItems()]
+            return [name_at(i.row()) for i in rows.selectionModel().selectedRows(4)]
 
         # a click in the graph pane, past the lanes and on them
         rows.clearSelection()
@@ -142,9 +148,8 @@ def run():
         pump(0.3)
         # two pixels into the row from its top: clear of its text and of the lanes'
         # dots, which a colour picked at the middle could land on
-        it12 = [rows.topLevelItem(i) for i in range(rows.topLevelItemCount())
-                if rows.topLevelItem(i).text(4) == "Height 12"][0]
-        y = rows.visualItemRect(it12).top() + 2
+        it12 = [i for i in range(model.rowCount()) if name_at(i) == "Height 12"][0]
+        y = rows.visualRect(model.index(it12, 4)).top() + 2
         img = splitter.grab().toImage()
         img.save(os.path.join(OUT, "selected-row.png"))
         gy = y + rows.viewport().mapTo(splitter, QtCore.QPoint(0, 0)).y() \

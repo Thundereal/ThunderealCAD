@@ -43,6 +43,20 @@ colour properties say: a sketch under AutoColor is drawn in the theme's.
             </UserDocu>
         </Documentation>
     </Methode>
+    <Methode Name="leafClaimOrder">
+        <Documentation>
+            <UserDocu>
+leafClaimOrder() -> [(faces, onScreen, instances), ...]
+
+For testing: the order in which a progressive load's drain would claim
+this compound's distinct leaves for the instanced build, judged against
+the 3D views of the document now. Each leaf is given by its face count,
+whether one of its instances is in a visible 3D view, and how many times
+it is drawn. It runs the claim's own function, submits nothing and changes
+nothing; an empty list when the instanced build would not take the shape.
+            </UserDocu>
+        </Documentation>
+    </Methode>
     <Attribute Name="ShapePropertyName">
         <Documentation>
             <UserDocu>Set/get shape property name</UserDocu>

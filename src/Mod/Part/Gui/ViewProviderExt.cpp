@@ -119,6 +119,7 @@
 #include <App/WriteScope.h>
 #include <App/PropertyAppearance.h>
 #include <map>
+#include <sstream>
 #include <set>
 #include <Base/Console.h>
 #include <Base/OlderTypeName.h>
@@ -135,6 +136,14 @@
 #include <Gui/ViewerContext.h>
 #include <Gui/Action.h>
 #include <Gui/Selection.h>
+#include <QMdiArea>
+#include <QMdiSubWindow>
+#include <Gui/View3DInventor.h>
+#include <Gui/ViewArea.h>
+#include <Inventor/SbViewVolume.h>
+#include <Inventor/nodes/SoCamera.h>
+#include <Inventor/nodes/SoOrthographicCamera.h>
+#include <App/GeoFeature.h>
 #include <Gui/View3DInventorViewer.h>
 #include <Gui/Utilities.h>
 #include <Gui/TurnBudget.h>
@@ -5224,6 +5233,117 @@ static bool instancedByShape(const TopoDS_Shape &shape, std::vector<TopoDS_Shape
     return maxCount >= 2;
 }
 
+/// A leaf's element counts, for the instanced build's numbering
+struct InstLeafCounts
+{
+    int faces = 0, edges = 0, vertices = 0;
+};
+
+/// The instanced build's contiguity check, with each leaf's element counts
+/// in \a counts: the global FaceN/EdgeN/VertexN numbering of \a whole must
+/// equal the concatenation of the leaves' local numbering in the order
+/// instancedByShape walked them. The build asks it, and so does the drain's
+/// claim for the leaves (claimInstancedLeaves): a shape it refuses is built
+/// flat, and claims as a whole.
+static bool instancedContiguous(const Part::TopoShape& whole,
+                                const std::vector<TopoDS_Shape>& leaves,
+                                std::vector<InstLeafCounts>& counts)
+{
+    counts.assign(leaves.size(), InstLeafCounts());
+    int faceBase = 0, edgeBase = 0, vertexBase = 0;
+    for (size_t i = 0; i < leaves.size(); ++i) {
+        const TopoDS_Shape& leaf = leaves[i];
+        TopTools_IndexedMapOfShape m;
+        TopExp::MapShapes(leaf, TopAbs_FACE, m);
+        counts[i].faces = m.Extent();
+        m.Clear();
+        TopExp::MapShapes(leaf, TopAbs_EDGE, m);
+        counts[i].edges = m.Extent();
+        m.Clear();
+        TopExp::MapShapes(leaf, TopAbs_VERTEX, m);
+        counts[i].vertices = m.Extent();
+
+        TopExp_Explorer exp(leaf, TopAbs_FACE);
+        if (exp.More() && whole.findShape(exp.Current()) != faceBase + 1) {
+            return false;
+        }
+        exp.Init(leaf, TopAbs_EDGE);
+        if (exp.More() && whole.findShape(exp.Current()) != edgeBase + 1) {
+            return false;
+        }
+        exp.Init(leaf, TopAbs_VERTEX);
+        if (exp.More() && whole.findShape(exp.Current()) != vertexBase + 1) {
+            return false;
+        }
+        faceBase += counts[i].faces;
+        edgeBase += counts[i].edges;
+        vertexBase += counts[i].vertices;
+    }
+    return true;
+}
+
+/// What the instanced build asks of one leaf's shared tessellation.
+struct InstLeafAsk
+{
+    /// What it meshes the leaf at: the coarse rung's when one applies
+    Standard_Real deflection = 0;
+    Standard_Real angle = 0;
+    /// The display parameters, for the on-demand exact build
+    Standard_Real exactDeflection = 0;
+    Standard_Real exactAngle = 0;
+    /// The rung's error, 0 for none
+    float builtError = 0.0f;
+};
+
+/// The ask the instanced build makes of a leaf, from \a localBox -- the
+/// leaf's GEOMETRY box in its local frame (meshingBounds): the located box
+/// varies with the instance's rotation and would split the table key, and
+/// the same part in differently sized parents must agree on one mesh.
+/// \a deviation and \a angularDeg are the view provider's own; \a
+/// coarseLvl is coarseTessellationLevel's. The build and the drain's claim
+/// for the leaves (claimInstancedLeaves) both ask this, so the mesh a claim
+/// brings is the one the build looks for.
+static InstLeafAsk
+instancedLeafAsk(const Bnd_Box& localBox, double deviation, double angularDeg, int coarseLvl)
+{
+    InstLeafAsk ask;
+    Standard_Real x0 = 0, y0 = 0, z0 = 0, x1 = 0, y1 = 0, z1 = 0;
+    if (!localBox.IsVoid()) {
+        localBox.Get(x0, y0, z0, x1, y1, z1);
+    }
+    Standard_Real defl = std::max(Precision::Confusion(),
+                                  ((x1 - x0) + (y1 - y0) + (z1 - z0)) / 300.0
+                                      * std::max(PartParams::getOverrideTessellation()
+                                                     ? PartParams::getMeshDeviation()
+                                                     : deviation,
+                                                 PartParams::getMinimumDeviation()));
+    if (defl < gp::Resolution()) {
+        defl = Precision::Confusion();
+    }
+    defl = std::min(defl, 20.0);
+    const Standard_Real angDefl = std::max(
+        Precision::Angular(),
+        std::max((PartParams::getOverrideTessellation() ? PartParams::getMeshAngularDeflection()
+                                                        : angularDeg),
+                 PartParams::getMinimumAngularDeflection())
+            / 180.0 * M_PI);
+    ask.deflection = ask.exactDeflection = defl;
+    ask.angle = ask.exactAngle = angDefl;
+    // Coarse-first publish, like the flattened build: the leaf is
+    // tessellated at a ladder rung and the display parameters go to the
+    // registration for the on-demand exact build.
+    if (coarseLvl >= 0 && !localBox.IsVoid()) {
+        double diag =
+            std::sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0) + (z1 - z0) * (z1 - z0));
+        if (diag > 0) {
+            ask.deflection = meshLevelDeflection(diag, unsigned(coarseLvl));
+            ask.angle = meshLevelAngle(unsigned(coarseLvl));
+            ask.builtError = float(1.0 / double(8u << unsigned(coarseLvl)));
+        }
+    }
+    return ask;
+}
+
 bool ViewProviderPartExt::buildInstanced()
 {
     if (!shapeInstancingActive())
@@ -5246,46 +5366,20 @@ bool ViewProviderPartExt::buildInstanced()
     if (!instancedByShape(cShape, leaves))
         return false;
 
-    // Per-leaf element counts, and the defensive contiguity check: the
-    // global FaceN/EdgeN/VertexN numbering must equal the concatenation
-    // of the leaves' local numbering in traversal order.
-    struct LeafCounts { int faces = 0, edges = 0, vertices = 0; };
-    std::vector<LeafCounts> counts(leaves.size());
-    int faceBase = 0, edgeBase = 0, vertexBase = 0;
-    for (size_t i = 0; i < leaves.size(); ++i) {
-        const TopoDS_Shape &leaf = leaves[i];
-        TopTools_IndexedMapOfShape m;
-        TopExp::MapShapes(leaf, TopAbs_FACE, m);
-        counts[i].faces = m.Extent();
-        m.Clear();
-        TopExp::MapShapes(leaf, TopAbs_EDGE, m);
-        counts[i].edges = m.Extent();
-        m.Clear();
-        TopExp::MapShapes(leaf, TopAbs_VERTEX, m);
-        counts[i].vertices = m.Extent();
-
-        TopExp_Explorer exp(leaf, TopAbs_FACE);
-        if (exp.More() && cachedShape.findShape(exp.Current()) != faceBase + 1)
-            return false;
-        exp.Init(leaf, TopAbs_EDGE);
-        if (exp.More() && cachedShape.findShape(exp.Current()) != edgeBase + 1)
-            return false;
-        exp.Init(leaf, TopAbs_VERTEX);
-        if (exp.More() && cachedShape.findShape(exp.Current()) != vertexBase + 1)
-            return false;
-        faceBase += counts[i].faces;
-        edgeBase += counts[i].edges;
-        vertexBase += counts[i].vertices;
+    // Per-leaf element counts, and the defensive contiguity check
+    // (instancedContiguous, shared with the drain's claim for the leaves)
+    std::vector<InstLeafCounts> counts;
+    if (!instancedContiguous(cachedShape, leaves, counts)) {
+        return false;
     }
+    int faceBase = 0, edgeBase = 0, vertexBase = 0;
 
     // The linear deflection of a shared tessellation derives from the
-    // LEAF bounding box (same formula as the flattened build, which uses
-    // the whole shape) -- the same part in differently sized parents must
-    // agree on one mesh. Different deviation settings key apart.
-    // From the geometry (meshingBounds): the deflection is part of the
-    // table key, and a box read off a leaf's resident mesh keyed the
-    // same TShape apart by what had meshed it before. Boxed once per
-    // leaf of this build, for the key and the coarse rung alike.
+    // LEAF bounding box, of the geometry (meshingBounds): the deflection is
+    // part of the table key, and a box read off a leaf's resident mesh keyed
+    // the same TShape apart by what had meshed it before. Boxed once per
+    // leaf of this build. The ask itself is instancedLeafAsk's, shared with
+    // the drain's claim for the leaves.
     std::unordered_map<const void*, Bnd_Box> leafBoxes;
     auto leafBox = [&](const TopoDS_Shape &s) -> const Bnd_Box & {
         auto res = leafBoxes.emplace(s.TShape().get(), Bnd_Box());
@@ -5293,24 +5387,7 @@ bool ViewProviderPartExt::buildInstanced()
             meshingBounds(s, res.first->second);
         return res.first->second;
     };
-    auto leafDeflection = [&](const TopoDS_Shape &s) -> Standard_Real {
-        Standard_Real x0, y0, z0, x1, y1, z1;
-        leafBox(s).Get(x0, y0, z0, x1, y1, z1);
-        Standard_Real defl = std::max(Precision::Confusion(),
-            ((x1-x0)+(y1-y0)+(z1-z0))/300.0 *
-                std::max(PartParams::getOverrideTessellation()
-                             ? PartParams::getMeshDeviation()
-                             : Deviation.getValue(),
-                         PartParams::getMinimumDeviation()));
-        if (defl < gp::Resolution())
-            defl = Precision::Confusion();
-        return std::min(defl, 20.0);
-    };
-    Standard_Real angDefl = std::max(Precision::Angular(),
-        std::max((PartParams::getOverrideTessellation()
-                      ? PartParams::getMeshAngularDeflection()
-                      : AngularDeflection.getValue()),
-                  PartParams::getMinimumAngularDeflection()) / 180.0 * M_PI);
+    const int coarseLvl = coarseTessellationLevel(pcObject ? pcObject->getDocument() : nullptr);
 
     auto rep = std::make_unique<ShapeInstanceRep>();
     faceBase = edgeBase = vertexBase = 0;
@@ -5319,33 +5396,16 @@ bool ViewProviderPartExt::buildInstanced()
         InstGeomKey key;
         key.tshape = leaf.TShape().get();
         key.orientation = int(leaf.Orientation());
-        // Deflection from the LOCAL-frame bbox: the located bbox varies
-        // with the instance rotation and would split the table key.
-        Standard_Real defl = leafDeflection(leaf.Located(TopLoc_Location()));
-        // Coarse-first publish, like the flattened build: the leaf is
-        // tessellated at a ladder rung and the display parameters go
-        // to the registration for the on-demand exact build.
-        Standard_Real exactDefl = defl, exactAng = angDefl;
-        Standard_Real useAngDefl = angDefl;
-        float builtError = 0.0f;
-        const int coarseLvl =
-            coarseTessellationLevel(pcObject ? pcObject->getDocument() : nullptr);
-        if (coarseLvl >= 0) {
-            const Bnd_Box &leafBounds = leafBox(leaf.Located(TopLoc_Location()));
-            if (!leafBounds.IsVoid()) {
-                Standard_Real x0, y0, z0, x1, y1, z1;
-                leafBounds.Get(x0, y0, z0, x1, y1, z1);
-                double diag = std::sqrt((x1 - x0) * (x1 - x0)
-                                        + (y1 - y0) * (y1 - y0)
-                                        + (z1 - z0) * (z1 - z0));
-                if (diag > 0) {
-                    defl = meshLevelDeflection(diag, unsigned(coarseLvl));
-                    useAngDefl = meshLevelAngle(unsigned(coarseLvl));
-                    builtError =
-                        float(1.0 / double(8u << unsigned(coarseLvl)));
-                }
-            }
-        }
+        // The ask, from the LOCAL-frame geometry box (instancedLeafAsk)
+        const InstLeafAsk ask = instancedLeafAsk(leafBox(leaf.Located(TopLoc_Location())),
+                                                 Deviation.getValue(),
+                                                 AngularDeflection.getValue(),
+                                                 coarseLvl);
+        Standard_Real defl = ask.deflection;
+        Standard_Real useAngDefl = ask.angle;
+        const Standard_Real exactDefl = ask.exactDeflection;
+        const Standard_Real exactAng = ask.exactAngle;
+        const float builtError = ask.builtError;
         key.deflection = int64_t(defl * 1e9);
         key.angdeflection = int64_t(useAngDefl * 1e9);
 
@@ -5492,6 +5552,216 @@ bool ViewProviderPartExt::buildInstanced()
     FC_TRACE(getFullName() << " instanced: " << leaves.size()
              << " leaves over " << instanced->keys.size() << " geometries");
     return true;
+}
+
+std::vector<std::tuple<int, bool, int>> ViewProviderPartExt::leafClaimOrder()
+{
+    std::vector<std::tuple<int, bool, int>> order;
+    claimInstancedLeaves(&order);
+    return order;
+}
+
+bool ViewProviderPartExt::claimInstancedLeaves(std::vector<std::tuple<int, bool, int>>* dryRun)
+{
+    // The instanced build's own way in: a shape it would refuse is built
+    // flat, and the flat build claims it whole (register 298 step 1b)
+    if (!shapeInstancingActive() || appliedFaceColorsDivergent || !pFaceInstRoot || !pEdgeInstRoot
+        || !pVertexInstRoot || !pcObject) {
+        return false;
+    }
+    const TopoDS_Shape& cShape = cachedShape.getShape();
+    std::vector<TopoDS_Shape> leaves;
+    if (!instancedByShape(cShape, leaves)) {
+        return false;
+    }
+    std::vector<InstLeafCounts> counts;
+    if (!instancedContiguous(cachedShape, leaves, counts)) {
+        return false;
+    }
+    App::Document* doc = pcObject->getDocument();
+    const int coarseLvl = coarseTessellationLevel(doc);
+    const bool acceptFiner = Gui::RenderParams::getMeshSkipFinerResident();
+
+    // What is on screen: the view volume of every VISIBLE 3D view of the
+    // document, not only the active one -- what the user can see, in
+    // whichever window (a view behind another, minimized, or on a page
+    // tab not shown does not count)
+    std::vector<SbViewVolume> volumes;
+    if (auto gdoc =
+            Gui::Application::Instance ? Gui::Application::Instance->getDocument(doc) : nullptr) {
+        for (auto view : gdoc->getMDIViewsOfType(Gui::View3DInventor::getClassTypeId())) {
+            auto view3d = static_cast<Gui::View3DInventor*>(view);
+            // Where the user sees the view: a split area's cell hosts its
+            // view hidden, the area's one canvas drawing every cell
+            // (docs/SplitViews.md sec 14), so a cell's view is seen when
+            // its cell is
+            QWidget* shown = view3d;
+            if (auto cell = qobject_cast<Gui::ViewAreaCell*>(view3d->parentWidget())) {
+                shown = cell;
+            }
+            if (!shown->isVisible() || view3d->isMinimized()) {
+                continue;
+            }
+            QMdiSubWindow* sub = nullptr;
+            for (QWidget* w = shown; w && !sub; w = w->parentWidget()) {
+                sub = qobject_cast<QMdiSubWindow*>(w);
+            }
+            // A view in a tab not shown is still "visible" to Qt: in a
+            // tabbed MDI area every sub-window is maximized and stacked,
+            // and so is every one behind a maximized sub-window. There
+            // only the area's current sub-window is seen.
+            if (sub && sub->isMinimized()) {
+                continue;
+            }
+            if (auto area = sub ? sub->mdiArea() : nullptr) {
+                auto current = area->currentSubWindow();
+                const bool stacked = area->viewMode() == QMdiArea::TabbedView
+                    || (current && current->isMaximized());
+                if (stacked && sub != current) {
+                    continue;
+                }
+            }
+            auto viewer = view3d->getViewer();
+            SoCamera* camera = viewer ? viewer->getSoRenderManager()->getCamera() : nullptr;
+            if (!camera) {
+                continue;
+            }
+            const float aspect =
+                viewer->getSoRenderManager()->getViewportRegion().getViewportAspectRatio();
+            // What the view shows across, whatever the depth: the view
+            // sets its near and far planes to the scene when it renders
+            // (autoclipping), so before a loading document's first frame
+            // they say nothing about what the user will see -- a leaf in
+            // the middle of the view was judged off screen by them
+            SoCamera* wide = static_cast<SoCamera*>(camera->copy());
+            wide->ref();
+            if (wide->isOfType(SoOrthographicCamera::getClassTypeId())) {
+                wide->nearDistance = -1e7f;
+                wide->farDistance = 1e7f;
+            }
+            else {
+                wide->nearDistance = 1e-3f;
+                wide->farDistance = 1e9f;
+            }
+            volumes.push_back(wide->getViewVolume(aspect));
+            wide->unref();
+        }
+    }
+    gp_Trsf placement;
+    if (auto geo = dynamic_cast<App::GeoFeature*>(pcObject)) {
+        placement = Part::TopoShape::convert(geo->globalPlacement());
+    }
+    auto onScreen = [&](const Bnd_Box& local, const TopLoc_Location& where) {
+        if (volumes.empty() || local.IsVoid()) {
+            return false;
+        }
+        Bnd_Box world = local.Transformed(placement * where.Transformation());
+        Standard_Real x0, y0, z0, x1, y1, z1;
+        world.Get(x0, y0, z0, x1, y1, z1);
+        const SbBox3f box {float(x0), float(y0), float(z0), float(x1), float(y1), float(z1)};
+        for (const SbViewVolume& volume : volumes) {
+            if (volume.intersect(box)) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    // The distinct leaves, by the instanced geometry table's key (the TShape
+    // and the orientation; the ask follows from the TShape)
+    struct Claim
+    {
+        PreMeshItem item;
+        int instances = 0;
+        bool seen = false;
+        std::size_t first = 0;
+        bool answered = false;
+    };
+    std::vector<Claim> claims;
+    std::map<std::pair<const void*, int>, std::size_t> byKey;
+    double askSum = 0.0;
+    for (std::size_t i = 0; i < leaves.size(); ++i) {
+        const TopoDS_Shape& leaf = leaves[i];
+        const auto key = std::make_pair((const void*)leaf.TShape().get(), int(leaf.Orientation()));
+        auto found = byKey.find(key);
+        if (found == byKey.end()) {
+            Claim claim;
+            claim.first = i;
+            claim.item.shape = leaf.Located(TopLoc_Location());
+            meshingBounds(claim.item.shape, claim.item.geomBox);
+            const InstLeafAsk ask = instancedLeafAsk(claim.item.geomBox,
+                                                     Deviation.getValue(),
+                                                     AngularDeflection.getValue(),
+                                                     coarseLvl);
+            claim.item.deflection = ask.deflection;
+            claim.item.angle = ask.angle;
+            claim.item.skipResident = true;
+            claim.item.acceptFiner = acceptFiner;
+            claim.item.document = doc ? doc->getName() : "";
+            claim.answered =
+                !dryRun && meshAnswersAsk(claim.item.shape, ask.deflection, acceptFiner);
+            askSum += ask.deflection + ask.angle;
+            found = byKey.emplace(key, claims.size()).first;
+            claims.push_back(std::move(claim));
+        }
+        Claim& claim = claims[found->second];
+        ++claim.instances;
+        if (!claim.seen && !claim.answered) {
+            claim.seen = onScreen(claim.item.geomBox, leaf.Location());
+        }
+    }
+    // One claim per ask: a claim that ended with the mesh still not
+    // answering it (failed, its helper killed) leaves the build to mesh as
+    // it always did; a new ask -- a Deviation changed meanwhile -- claims
+    // again
+    if (!dryRun && askSum == meshLadder.drainClaimDeflection) {
+        return false;
+    }
+    claims.erase(std::remove_if(claims.begin(),
+                                claims.end(),
+                                [](const Claim& c) {
+                                    return c.answered;
+                                }),
+                 claims.end());
+    if (claims.empty()) {
+        return false;
+    }
+    // On screen first, then the leaves drawn most often, then the order of
+    // the compound
+    std::stable_sort(claims.begin(), claims.end(), [](const Claim& a, const Claim& b) {
+        if (a.seen != b.seen) {
+            return a.seen;
+        }
+        if (a.instances != b.instances) {
+            return a.instances > b.instances;
+        }
+        return a.first < b.first;
+    });
+    if (dryRun) {
+        for (const Claim& claim : claims) {
+            TopTools_IndexedMapOfShape faces;
+            TopExp::MapShapes(claim.item.shape, TopAbs_FACE, faces);
+            dryRun->emplace_back(faces.Extent(), claim.seen, claim.instances);
+        }
+        return false;
+    }
+    meshLadder.drainClaimDeflection = askSum;
+    std::vector<PreMeshItem> items;
+    items.reserve(claims.size());
+    std::ostringstream order;
+    for (Claim& claim : claims) {
+        TopTools_IndexedMapOfShape faces;
+        TopExp::MapShapes(claim.item.shape, TopAbs_FACE, faces);
+        order << (items.empty() ? "" : ", ") << faces.Extent() << (claim.seen ? " on screen" : "")
+              << " x" << claim.instances;
+        items.push_back(std::move(claim.item));
+    }
+    FC_LOG(getFullName() << " claims " << items.size() << " of " << byKey.size()
+                         << " distinct leaves for the instanced build, in order (faces): "
+                         << order.str());
+    setPreMeshOrder(&drainOrder);
+    submitPreMesh(std::move(items));
+    return preMeshInFlight(cShape);
 }
 
 void ViewProviderPartExt::applyInstancedFaceColors(const std::vector<App::Color> &colors)
@@ -7713,6 +7983,25 @@ void ViewProviderPartExt::updateVisual()
     // inline -- the very stall the stand-in existed to avoid.
     bool instancedOk = false;
     const bool standInResolved = meshLadder.coarseResolved;
+    // The drain meshes nothing itself, the instanced build included
+    // (register 298 step 3): a drain build the instanced build would take
+    // hands the distinct leaves it would mesh to the pre-mesh as claims,
+    // under exactly the conditions the flat build's claim below has, and
+    // parks; the drain pops it again once the claims have ended, and the
+    // build finds the meshes on the leaves. The gate above keeps it parked
+    // while a leaf is in flight (a compound's faces are its leaves'), and a
+    // secondary view waits there rather than meshing.
+    if (!standInResolved && s_drainVisualBuild && preMeshEnabled()
+        && Gui::RenderParams::getProgressiveLoad() && !testStatus(Gui::SecondaryView)
+        && Gui::RenderParams::getMeshSkipRedundant() && !residentLanded && claimInstancedLeaves()) {
+        parkedBuild.parked = true;
+        s_parkedForPreMesh = true;
+        VisualTouched = true;
+        if (auto doc = pcObject ? pcObject->getDocument() : nullptr) {
+            parkVisualForLoad(doc, pcObject);
+        }
+        return;
+    }
     // Scoped to the ATTEMPT alone: a failed instanced build still costs
     // its analysis, and lumping that into the flat fill below would
     // report the fallback as expensive rather than the try.

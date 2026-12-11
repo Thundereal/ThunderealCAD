@@ -84,6 +84,22 @@ struct LogRowObject
     std::string cname;   ///< the internal name a create or remove op carried, else empty
 };
 
+/// The skeleton of a row (register 343): what the transaction panel keeps
+/// of every row -- its place in the graph and what its filters ask -- with
+/// none of its texts, which it reads for the rows it shows.
+struct LogRowHead
+{
+    int64_t seq {0};
+    int64_t parent {0};
+    int64_t mergeFrom {0};
+    int64_t branch {1};
+    int64_t session {0};
+    /// Changed nothing: no op (sec 11).
+    bool record {false};
+    /// A login (sec 30.6): kind "login".
+    bool login {false};
+};
+
 /// What a row is known by across copies of its file (sec 30.3 S.e): the
 /// uuid of the session that made it and its ordinal there.
 struct LogRowId
@@ -454,6 +470,17 @@ public:
     /// `head`, itself included, oldest first (sec 28.2 item 1): a row's
     /// history, where chain() is one branch's.
     virtual std::vector<LogTransaction> history(int64_t head) = 0;
+    /// The skeleton of every row with seq >= from, in seq order (343): one
+    /// query, no text read.
+    virtual std::vector<LogRowHead> rowHeads(int64_t from = 0) = 0;
+    /// The rows with seq from `first` to `last`, both included, in seq
+    /// order (343); their scripts left empty unless `withScript`.
+    virtual std::vector<LogTransaction> transactionsBetween(int64_t first, int64_t last,
+                                                            bool withScript) = 0;
+    /// The seqs of chain(head, from), oldest first, no row read (343).
+    virtual std::vector<int64_t> chainSeqs(int64_t head, int64_t from = 0) = 0;
+    /// One row's script (343), empty for none or no such row.
+    virtual std::string script(int64_t seq) = 0;
     /// Rows `seqs` made one group, keyed `group` (0 lets them go)
     virtual void setGroup(const std::vector<int64_t>& seqs, int64_t group) = 0;
     /// The newest op on property `prop` of container (`ckind`, `cid`) in a

@@ -11,8 +11,9 @@ and a cosmetic line. Claims, for the vertex and then the line, each selected alo
   - the cosmetic record is gone from the view, the view and the group stay;
   - one undo brings the record back.
 And, unchanged: the anchor view itself selected, Delete is refused with that message; the anchor
-view and one of its cosmetics selected together, the same: refused, nothing deleted. What a plain
-view does with its view and a cosmetic selected together is said.
+view and one of its cosmetics selected together, the same: refused, nothing deleted. A plain view
+and one of its cosmetic vertices selected together: the view is deleted with no box (the whole
+selection decides, as Delete on the view alone), and one undo brings it back with its vertex.
 """
 import os
 import time
@@ -156,7 +157,9 @@ def run():
               "message, nothing deleted",
               any("anchor" in b for b in boxes) and len(front.CosmeticVertexes) == before
               and doc.getObject(front.Name) is not None, (boxes, before, len(front.CosmeticVertexes)))
-        # what a plain view does with its view and a cosmetic selected together, said
+        # a plain view and one of its cosmetics selected together: the whole view decides, as
+        # Delete on the view alone: the view goes, its cosmetics with it, and no error box (the
+        # whole-object "" subname was handed to the cosmetics' name parser, which threw)
         plain = doc.addObject("TechDraw::DrawViewPart", "Plain")
         page.addView(plain)
         plain.Source = [box]
@@ -173,9 +176,15 @@ def run():
         settle(0.3)
         pbefore = len(plain.CosmeticVertexes)
         boxes = delete_selected()
-        note("INFO a plain view and its cosmetic vertex selected together: boxes %s, cosmetic "
-             "vertices %d -> %d, the view %s" % (boxes, pbefore, len(plain.CosmeticVertexes),
-                                                "kept" if doc.getObject("Plain") else "deleted"))
+        check("a plain view and its cosmetic vertex selected together: no box, the view deleted",
+              not boxes and doc.getObject("Plain") is None, (boxes, doc.getObject("Plain") is None))
+        doc.undo()
+        doc.recompute()
+        settle(2)
+        back = doc.getObject("Plain")
+        check("... one undo brings the view back with its cosmetic vertex",
+              back is not None and len(back.CosmeticVertexes) == pbefore,
+              len(back.CosmeticVertexes) if back is not None else None)
     except Exception:
         note("ABORT " + traceback.format_exc().replace(chr(10), " | "))
     finally:

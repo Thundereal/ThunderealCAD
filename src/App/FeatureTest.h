@@ -203,6 +203,24 @@ public:
     //@}
 };
 
+/// An execute() that leaves something beside the design (Prop_WorkerResult):
+/// for the tests of how such a value travels and is never saved
+class FeatureTestWorkerResult : public DocumentObject
+{
+    PROPERTY_HEADER_WITH_OVERRIDE(App::FeatureTestWorkerResult);
+
+public:
+    FeatureTestWorkerResult();
+
+    App::PropertyInteger Input;
+    /// Input times two, saved as any output
+    App::PropertyInteger Result;
+    /// Input times three, never saved: what a solve would leave beside it
+    App::PropertyInteger Solved;
+
+    DocumentObjectExecReturn *execute() override;
+};
+
 class FeatureTestAttribute : public DocumentObject
 {
     PROPERTY_HEADER_WITH_OVERRIDE(App::FeatureTestAttribute);

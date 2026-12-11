@@ -47,6 +47,7 @@
 # include <Geom2dAdaptor_Curve.hxx>
 # include <Geom2dInt_GInter.hxx>
 # include <GeomAPI.hxx>
+# include <GeomAPI_ProjectPointOnCurve.hxx>
 # include <GeomAdaptor_Curve.hxx>
 # include <GeomLProp_CLProps.hxx>
 # include <IntRes2d_Domain.hxx>
@@ -1456,6 +1457,70 @@ public:
     };
 
     // Try splitting any edges that intersects other edge
+    // An edge that lies within the tolerance of another one along all of its
+    // length is that edge again, drawn twice: dropped, the other kept (the
+    // longer one; of two as long, the first). A projection draws a curved
+    // edge twice that way -- the exact circle and B-spline pieces of the same
+    // arc, 1e-8 to 1e-7 apart (TechDraw, the user 2026-12-11). The splitting
+    // below finds two curves coincide only within its intersector's own 1e-10,
+    // so the two were kept side by side, and the slivers between them broke
+    // the loops around them apart. Duplicates that share both ends are caught
+    // where they are added; these share neither.
+    void removeCoveredEdges()
+    {
+        auto lengthOf = [](const EdgeInfo &info) {
+            GeomAdaptor_Curve adaptor(info.curve, info.firstParam, info.lastParam);
+            return GCPnts_AbscissaPoint::Length(adaptor);
+        };
+        auto within = [this](const gp_Pnt &pt, const EdgeInfo &other) {
+            if (pt.SquareDistance(other.p1) <= myTol2 || pt.SquareDistance(other.p2) <= myTol2)
+                return true;
+            GeomAPI_ProjectPointOnCurve proj(pt, other.curve, other.firstParam, other.lastParam);
+            return proj.NbPoints() > 0 && proj.LowerDistance() <= myTol;
+        };
+        constexpr int samples = 10;
+        int order = 0;
+        for (auto &info : edges)
+            info.iteration = ++order;   // splitEdges() numbers them again
+        std::unordered_set<const EdgeInfo*> dropped;
+        std::vector<Edges::iterator> covered;
+        for (auto it = edges.begin(); it != edges.end(); ++it) {
+            const EdgeInfo &info = *it;
+            if (info.curve.IsNull() || !info.queryBBox)
+                continue;
+            double length = -1.0;
+            for (auto vit = boxMap.qbegin(bgi::intersects(info.box)); vit != boxMap.qend(); ++vit) {
+                const EdgeInfo &other = *(*vit);
+                if (&other == &info || other.curve.IsNull() || dropped.count(&other))
+                    continue;
+                if (length < 0.0)
+                    length = lengthOf(info);
+                const double otherLength = lengthOf(other);
+                if (otherLength < length - myTol)
+                    continue;   // the shorter one is what goes
+                if (std::fabs(otherLength - length) <= myTol && other.iteration > info.iteration)
+                    continue;   // as long: the later one goes
+                bool inside = true;
+                for (int k = 0; k <= samples && inside; ++k) {
+                    double u = info.firstParam + (info.lastParam - info.firstParam) * k / samples;
+                    inside = within(info.curve->Value(u), other);
+                }
+                if (inside) {
+                    dropped.insert(&info);
+                    covered.push_back(it);
+                    break;
+                }
+            }
+        }
+        for (auto it : covered) {
+            showShape(it->edge, "covered");
+            aHistory->Remove(it->edge);
+            remove(it);
+        }
+        for (auto &info : edges)
+            info.iteration = 0;   // as add() left it
+    }
+
     void splitEdges()
     {
         std::unordered_map<const EdgeInfo*, std::set<IntersectInfo>> intersects;
@@ -3490,6 +3555,9 @@ public:
                 it->sources.assign(1, iSource);
             ++iSource;
         }
+
+        if (doMergeEdge)
+            removeCoveredEdges();
 
         if (doTightBound || doSplitEdge)
             splitEdges();

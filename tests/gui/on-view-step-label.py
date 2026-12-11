@@ -18,7 +18,8 @@ A Pad, Length 10.3, in edit:
     reads "Step 2 mm" (pinned);
   - "1 in" typed: LinearDragStep is 25.4, base units;
   - "0" and "-3" are refused: nothing written, the label still open; Escape
-    closes it;
+    closes it, and the edit does not take it for an Escape that cancelled
+    nothing (338's status message); one that cancels nothing gets it;
   - its right click's "Follow zoom": LinearDragStep 0, "(zoom)" again;
   - emptied and Enter: the same;
   - the step pinned at 2, the length arrow dragged: every length written is
@@ -426,11 +427,26 @@ def pad_part():
     check("'0' and '-3' refused: nothing written, the label still open",
           all(abs(v - 25.4) < 1e-9 and still for _, v, still in refused), refused)
     box = open_box()
+    said = []
+    mw().statusBar().messageChanged.connect(said.append)
     if box is not None:
         QtTest.QTest.keyClick(box, Qt.Key_Escape)
         pump(30)
     check("... Escape closes it", open_box() is None and step_text() is not None
           and "25.4" in step_text(), step_text())
+    check("... and that Escape cancelled something: the edit does not say Esc ends nothing "
+          "(338)", not [m for m in said if "Esc does not end" in m], said)
+    # the control: an Escape that cancels nothing does say so -- the first
+    # puts the active value down
+    del said[:]
+    for _ in range(3):
+        key(Qt.Key_Escape)
+        if [m for m in said if "Esc does not end" in m]:
+            break
+    mw().statusBar().messageChanged.disconnect(said.append)
+    check("... where an Escape cancels nothing, the edit says so",
+          bool([m for m in said if "Esc does not end" in m]), said)
+    key(Qt.Key_Tab)  # the length active again
 
     def follow(menu):
         a = action(menu, "Follow zoom")

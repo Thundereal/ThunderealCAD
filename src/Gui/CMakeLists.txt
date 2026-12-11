@@ -1360,6 +1360,7 @@ SET(Widget_CPP_SRCS
     InputHintPy.cpp
     InputHintWidget.cpp
     EscapeEndsEditNotice.cpp
+    WidgetBlinker.cpp
     MainWindow.cpp
     MainWindowPy.cpp
     NotificationBox.cpp
@@ -1388,6 +1389,7 @@ SET(Widget_HPP_SRCS
     InputHintPy.h
     InputHintWidget.h
     EscapeEndsEditNotice.h
+    WidgetBlinker.h
     MainWindow.h
     MainWindowPy.h
     NotificationBox.h

@@ -263,6 +263,36 @@ TEST_F(RenderCacheMaterial, BridgeMarksPerFaceDraw)
     EXPECT_EQ(triangle->material.specular, kSpecular[0].getPackedValue(0.0F));
 }
 
+// One face of three drawn at 50% transparency, the first face opaque: the
+// draw is transparent -- the vertex cache's flag takes every vertex's
+// alpha, not the first colour's alone, and the bridge hands it on with
+// the per-vertex colour, which the bgfx scene and submit read to class a
+// draw transparent. Register 298 step 2's wash relies on it.
+TEST_F(RenderCacheMaterial, OneTransparentFaceMakesTheDrawTransparent)
+{
+    const float transparency[3] = {0.0F, 0.5F, 0.0F};
+    material->transparency.setValues(0, 3, transparency);
+    SoFCVertexCache* vcache = triangleVertexCache();
+    ASSERT_NE(vcache, nullptr);
+    EXPECT_TRUE(vcache->hasTransparency());
+
+    SoFCRenderCache* cache = manager.getSceneCache();
+    ASSERT_NE(cache, nullptr);
+    auto draws = Gui::RendererBridge::translate(cache->getVertexCaches(true),
+                                                Gui::RendererBridge::SectionOnTop {});
+    const Render::DrawCall* triangle = nullptr;
+    for (const auto& d : draws) {
+        if (d.material.type == Render::Material::Triangle) {
+            triangle = &d;
+            break;
+        }
+    }
+    ASSERT_NE(triangle, nullptr);
+    EXPECT_TRUE(triangle->material.pervertexcolor);
+    ASSERT_NE(triangle->mesh, nullptr);
+    EXPECT_TRUE(triangle->mesh->hasTransparency);
+}
+
 // Per-face arrays whose resolved values never actually diverge (three
 // identical entries) must not allocate a stream: the object shades from
 // the scalars like any uniform one.

@@ -7,9 +7,12 @@ record: the log, saving that copy on its thread, read a deleted record and
 FreeCAD crashed; an undo would have put a deleted record back.
 
 Each kind is erased in a transaction and the erase undone in a console
-process of its own, so a crash is this row's failure and not the suite's:
+process of its own, with freed memory scrambled (MALLOC_PERTURB_), so a
+read of a deleted record fails every time, and a crash is this row's
+failure and not the suite's:
 the record is gone after the erase, and back after the undo with its id,
-its format and its geometry.
+its format and its geometry; and the same after a worker's recompute was
+put in, after which the transaction copies the list at the erase itself.
 """
 import json
 import os
@@ -67,6 +70,14 @@ if kind != "vertex":
     f["weight"] = 0.7
     r.Format = f
 doc.recompute()
+if os.environ.get("ERASE_AFTER_WORKER") == "1":
+    # a worker's recompute put in first: the user's state, in which the
+    # transaction copies the list at the erase (its log's copy of it is gone)
+    App.ParamGet("User parameter:BaseApp/Preferences/Workers").SetInt("Workers", 1)
+    pool = App.workerPool(doc)
+    box.Height = 25
+    pool.recompute()
+    pool.waitRecompute(120)
 before = look(rec())
 doc.openTransaction("Erase")
 rm(tag)
@@ -99,14 +110,17 @@ class CosmeticEraseUndoTest(unittest.TestCase):
         self.root = tempfile.mkdtemp(prefix="fc-erase-undo-")
         self.addCleanup(shutil.rmtree, self.root, True)
 
-    def erasedAndUndone(self, kind):
-        home = os.path.join(self.root, "home-" + kind)
+    def erasedAndUndone(self, kind, worker=False):
+        home = os.path.join(self.root, "home-%s-%d" % (kind, worker))
         os.makedirs(home)
         script = os.path.join(self.root, "child.py")
         with open(script, "w", encoding="utf-8") as f:
             f.write(CHILD)
-        out = os.path.join(self.root, kind + ".json")
-        env = dict(os.environ, ERASE_KIND=kind, ERASE_OUT=out, FREECAD_USER_HOME=home)
+        out = os.path.join(self.root, "%s-%d.json" % (kind, worker))
+        # freed memory scrambled (glibc): a deleted record read is a crash or
+        # garbage every time, not a read that happens to still find it
+        env = dict(os.environ, ERASE_KIND=kind, ERASE_OUT=out, FREECAD_USER_HOME=home,
+                   MALLOC_PERTURB_="165", ERASE_AFTER_WORKER="1" if worker else "0")
         done = subprocess.run([self.exe, script], env=env, capture_output=True, timeout=180,
                               stdin=subprocess.DEVNULL)
         tail = (done.stdout + done.stderr)[-800:].decode(errors="replace")
@@ -125,6 +139,18 @@ class CosmeticEraseUndoTest(unittest.TestCase):
 
     def testAnErasedCosmeticVertexComesBackWithItsUndo(self):
         self.erasedAndUndone("vertex")
+
+    # after a worker's recompute was put in: the transaction copies the list
+    # at the erase, as the record is deleted -- unless the record is deleted
+    # after the list is set
+    def testAfterAWorkerAnErasedCosmeticEdgeComesBackWithItsUndo(self):
+        self.erasedAndUndone("edge", worker=True)
+
+    def testAfterAWorkerAnErasedCentreLineComesBackWithItsUndo(self):
+        self.erasedAndUndone("line", worker=True)
+
+    def testAfterAWorkerAnErasedCosmeticVertexComesBackWithItsUndo(self):
+        self.erasedAndUndone("vertex", worker=True)
 
 
 if __name__ == "__main__":

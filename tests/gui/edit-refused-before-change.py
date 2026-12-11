@@ -37,7 +37,13 @@ box that opens, and says so. Then, while it is held:
     refused whole by the tree, before the guard: said, nothing written);
   - the placement dialog is opened on Nest, its x set and OK pressed;
   - Props.Flag is removed, and set Hidden, by the property editor's context
-    menu.
+    menu;
+  - Std_LinkReplace on an object in a group, and Std_LinkUnlink on a link in
+    it (register 364: the guard's abort was taken for a cancelled recompute
+    and shown in a "Recompute cancelled" box).
+First, in a document of its own with nothing loading: a replacement whose
+recompute is cancelled (a script feature presses Esc while it is recomputed,
+and Esc's question is answered Yes) still says so in its box.
 And once EditLive is no longer held: an expression set on Props.Length is
 evaluated by a recompute, and the bool's box writes again.
 
@@ -117,7 +123,12 @@ def watchdog():
         if isinstance(box, QtWidgets.QMessageBox):
             text += ": " + box.text()
         state["modals"].append(text[:200])
-        box.reject()
+        if isinstance(box, QtWidgets.QMessageBox) and "really want to abort" in box.text():
+            # Esc's own question during a recompute: answered as the user
+            # who pressed Esc answers it (cancelled_recompute)
+            box.button(QtWidgets.QMessageBox.Yes).click()
+        else:
+            box.reject()
 
 
 def pump(seconds):
@@ -652,6 +663,108 @@ def context_menu(doc):
         context_pick(view, index.sibling(index.row(), 0), "Show all")
 
 
+def link_convert(doc, command, sub, what):
+    """Std_LinkReplace / Std_LinkUnlink on an object inside Holder: the
+    command's own catch took the guard's abort for a cancelled recompute and
+    showed a "Recompute cancelled" box (register 364)."""
+    holder = doc.getObject("Holder")
+    del state["said"][:]
+    del state["modals"][:]
+    FreeCADGui.Selection.clearSelection()
+    FreeCADGui.Selection.addSelection(doc.Name, "Holder", sub)
+    pump(0.3)
+    group = [o.Name for o in holder.Group]
+    names = sorted(o.Name for o in doc.Objects)
+    counts = (live().UndoCount, other().UndoCount)
+    FreeCADGui.runCommand(command)
+    pump(0.5)
+    refused_quietly(what)
+    check("%s: Holder holds what it held" % what, [o.Name for o in holder.Group] == group,
+          [o.Name for o in holder.Group])
+    check("%s: no object added or taken" % what, sorted(o.Name for o in doc.Objects) == names)
+    no_undo_step(what, counts)
+
+
+class Stopper:
+    """A script feature that presses Esc while it is recomputed, as a user
+    does during a long recompute: the progress bar asks whether to abort,
+    the watchdog says Yes, and the recompute stops at the next object."""
+
+    def __init__(self, obj):
+        obj.Proxy = self
+
+    def execute(self, obj):
+        # armed only for the recompute the case starts: a recompute of the
+        # new document while it is set up must not get the Esc
+        if not state.get("arm_stop"):
+            return
+        state["arm_stop"] = False
+        mw = FreeCADGui.getMainWindow()
+        for kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
+            QtWidgets.QApplication.sendEvent(
+                mw, QtGui.QKeyEvent(kind, QtCore.Qt.Key_Escape, QtCore.Qt.NoModifier))
+
+
+def cancelled_recompute():
+    """Once nothing is loading: a replacement whose recompute is cancelled
+    keeps its "Recompute cancelled" box (docs/HandsOnQueue.md entry 107)."""
+    what = "a replacement whose recompute is cancelled"
+    doc = FreeCAD.newDocument("EditCancel")
+    holder = doc.addObject("App::DocumentObjectGroup", "Holder")
+    inner = doc.addObject("Part::Feature", "Inner")
+    inner.Shape = Part.makeBox(1, 1, 1)
+    holder.addObject(inner)
+    Stopper(doc.addObject("App::FeaturePython", "Stop"))
+    # an object recomputed after Stop, where the cancel is acted on
+    after = doc.addObject("App::FeaturePython", "After")
+    after.addProperty("App::PropertyLink", "Source").Source = doc.getObject("Stop")
+    # settle the new document, Stop unarmed, then arm it for the one
+    # recompute the replacement starts
+    state["arm_stop"] = False
+    doc.recompute()
+    pump(0.3)
+    state["arm_stop"] = True
+    doc.getObject("Stop").touch()
+    FreeCAD.setActiveDocument(doc.Name)
+    FreeCADGui.ActiveDocument = FreeCADGui.getDocument(doc.Name)
+    del state["said"][:]
+    del state["modals"][:]
+    FreeCADGui.Selection.clearSelection()
+    FreeCADGui.Selection.addSelection(doc.Name, "Holder", "Inner.")
+    # Std_LinkReplace reads the tree's own selection: wait until the tree
+    # has followed the selection
+    tree = model_tree()
+    end = time.monotonic() + 3.0
+    while time.monotonic() < end:
+        pump(0.1)
+        if tree and any(i.text(0) == "Inner" for i in tree.selectedItems()):
+            break
+    check("%s: the tree holds the selection" % what,
+          tree is not None and any(i.text(0) == "Inner" for i in tree.selectedItems()),
+          [i.text(0) for i in tree.selectedItems()] if tree else None)
+    check("%s: Std_LinkReplace is active" % what, FreeCADGui.isCommandActive("Std_LinkReplace"))
+    note("INFO %s: active %s, gui active %s, selection %s, command active %s" % (
+        what, FreeCAD.ActiveDocument.Name if FreeCAD.ActiveDocument else None,
+        FreeCADGui.ActiveDocument.Document.Name if FreeCADGui.ActiveDocument else None,
+        [(x.DocumentName, x.ObjectName, x.SubElementNames)
+         for x in FreeCADGui.Selection.getSelectionEx("*", 0)],
+        FreeCADGui.isCommandActive("Std_LinkReplace")))
+    FreeCADGui.runCommand("Std_LinkReplace")
+    pump(0.8)
+    check("%s: the box says the recompute was cancelled" % what,
+          any("Recompute cancelled" in m for m in state["modals"]), state["modals"])
+    check("%s: it was Esc's question that was answered" % what,
+          any("really want to abort" in m for m in state["modals"]), state["modals"])
+    check("%s: the replacement is kept" % what,
+          any(o.TypeId == "App::Link" for o in holder.Group),
+          [o.TypeId for o in holder.Group])
+    check("%s: not taken for the edit guard" % what, not state["said"], state["said"][:1])
+    state["arm_stop"] = False
+    del state["modals"][:]
+    FreeCAD.closeDocument(doc.Name)
+    pump(0.3)
+
+
 def after_load(doc):
     props = doc.getObject("Props")
     props.setExpression("Length", "9")
@@ -684,6 +797,12 @@ def main():
         FreeCAD.Console.AttachObserver(observe)
         for name, (text, work) in PROBES.items():
             FreeCADGui.addCommand(name, Probe(text, work))
+        # first, in a document of its own, before any case leaves a dialog,
+        # a selection or a touched object behind
+        state["watch"] = QtCore.QTimer()
+        state["watch"].timeout.connect(watchdog)
+        state["watch"].start(200)
+        cancelled_recompute()
         doc = FreeCAD.newDocument(OTHER)
         doc.UndoMode = 1
         doc.addObject("App::FeaturePython", "Keep")
@@ -704,6 +823,16 @@ def main():
         props.Length = 1
         doc.recompute()
         nest.ViewObject.LineWidth = 2
+        # for Std_LinkReplace and Std_LinkUnlink: an object and a link in a
+        # group
+        holder = doc.addObject("App::DocumentObjectGroup", "Holder")
+        inner = doc.addObject("Part::Feature", "Inner")
+        inner.Shape = Part.makeBox(1, 1, 1)
+        holder.addObject(inner)
+        lnk = doc.addObject("App::Link", "Lnk")
+        lnk.LinkedObject = inner
+        holder.addObject(lnk)
+        doc.recompute()
         FreeCADGui.getMainWindow().activateWindow()
         FreeCAD.setActiveDocument(LIVE)
         FreeCADGui.ActiveDocument = FreeCADGui.getDocument(LIVE)
@@ -711,9 +840,6 @@ def main():
         doc.clearUndos()
         other().clearUndos()
 
-        state["watch"] = QtCore.QTimer()
-        state["watch"].timeout.connect(watchdog)
-        state["watch"].start(200)
         FreeCADGui.setLiveImport(doc, True)
         check("the document is held loading", bool(doc.LiveImport))
         by_command()
@@ -729,6 +855,8 @@ def main():
         tree_gestures(doc)
         placement(doc)
         context_menu(doc)
+        link_convert(doc, "Std_LinkReplace", "Inner.", "Std_LinkReplace on Holder.Inner")
+        link_convert(doc, "Std_LinkUnlink", "Lnk.", "Std_LinkUnlink on Holder.Lnk")
         check("the document was still held loading after the last of them",
               bool(doc.LiveImport))
         FreeCADGui.setLiveImport(doc, False)

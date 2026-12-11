@@ -135,9 +135,10 @@ Params = [
               "graphics card instead of reading it back as an image. Applies at\n"
               "once."),
     ParamBool('PageRendererVgVerify', False, subpath='General',
-        title = "Page Renderer Vg Verify",
-        doc = "Also paint the Qt scene items over the backend's picture of the\n"
-              "page, so that differences between the two show. Applies at once."),
+        title = "Testing: page renderer drawn under the usual one",
+        doc = "For testing the page renderer: also draws TechDraw pages the usual way, on top of "
+              "it. Leave it off. On, while the 'Page Renderer Vg' setting is on, any difference "
+              "between the two drawings shows on the page. Applies at once."),
     ParamBool('PageRendererVgRoundLineWidth', False, subpath='General',
         title = "Page Renderer Vg Round Line Width",
         doc = "With the backend page renderer, round a line's width down to a\n"
@@ -426,17 +427,23 @@ Params = [
 
     # --- debug
     ParamBool('allowCrazyEdge', False, subpath='debug',
-        title = "Allow crazy edges",
-        doc = "Keep edges of unreasonable length that projection sometimes\n"
-              "produces instead of dropping them. For developers."),
+        title = "Diagnostic: keep implausible edges in views",
+        doc = "For diagnosing TechDraw views: keeps projected edges that look broken, not "
+              "dropping them. Leave it off. Dropped are edges shorter than 0.00001 mm or longer "
+              "than 10 m on the page and very stretched curves; on, they are drawn, often as "
+              "stray lines. Hatch lines too."),
     ParamBool('debugDetail', False, subpath='debug',
-        title = "Debug detail views",
-        doc = "Write the intermediate shapes of a detail view to files while it\n"
-              "is recomputed. For developers."),
+        title = "Diagnostic: write detail view shapes to files",
+        doc = "For developers: writes a detail view's intermediate shapes to files as it "
+              "recomputes. Leave it off. On, each recompute of a detail view writes BREP files "
+              "whose names start with DVD into the current working folder, replacing the last "
+              "ones."),
     ParamBool('debugSection', False, subpath='debug',
-        title = "Debug section views",
-        doc = "Write the intermediate shapes of a section view to files while it\n"
-              "is recomputed. For developers."),
+        title = "Diagnostic: write section view shapes to files",
+        doc = "For developers: writes a section view's intermediate shapes to files as it "
+              "recomputes. Leave it off. On, each recompute of a section view writes BREP files "
+              "whose names start with DVS (DCS for a complex section) into the current working "
+              "folder, replacing the last ones."),
 
     # --- Colours. PreSelectColor and SelectColor are 0 while they are not
     # set, and 0 follows the highlight and selection colours of the 3D view

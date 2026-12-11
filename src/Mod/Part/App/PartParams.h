@@ -433,9 +433,7 @@ public:
     //@{
     /// Accessor for parameter WarnUnnamedInput
     ///
-    /// Report shape operations whose inputs carry no element names, so the
-    /// result cannot be named either. For workbench developers. 0 off, 1 once
-    /// per operation and recompute, 2 every occurrence.
+    /// For workbench developers: warns when a shape operation gets inputs with no element names. Leave it at 0. Its result then cannot be named either. The warning goes to the report view: 0 off, 1 once per kind of operation in each recompute, 2 every time.
     static long getWarnUnnamedInput();
     static const long & defaultWarnUnnamedInput();
     static void removeWarnUnnamedInput();
@@ -993,8 +991,7 @@ public:
     //@{
     /// Accessor for parameter WireJoinerObjectName
     ///
-    /// For development: the name of the object whose wire joining is
-    /// traced. Empty, none is.
+    /// For developers debugging wire joining: logs "found" when a step shape of this name is made. Leave it empty. Step shapes are added to the active document only while the 'Diagnostic: wire joiner steps from iteration' setting is above 0; this picks one of them, a place to stop a debugger.
     static std::string getWireJoinerObjectName();
     static const std::string & defaultWireJoinerObjectName();
     static void removeWireJoinerObjectName();
@@ -1006,8 +1003,7 @@ public:
     //@{
     /// Accessor for parameter WireJoinerIteration
     ///
-    /// For development: the iteration from which the wire joiner shows
-    /// its intermediate shapes for the traced object; 0 for never.
+    /// For developers debugging wire joining: adds the joiner's step shapes to the document. Leave it at 0. From this iteration on, every wire joining adds the shapes of its steps as new objects of the active document and names them in the report view; 0 never.
     static long getWireJoinerIteration();
     static const long & defaultWireJoinerIteration();
     static void removeWireJoinerIteration();

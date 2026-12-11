@@ -1364,11 +1364,8 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
 "not need are given up as well. 0 chooses automatically (512 MB, or a\n"
 "sixteenth of physical memory if that is more)."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "LevelDebug", "LevelDebug", App::ParamInfo::Bool, false)
-        .setTitle("Level plan debug")
-        .setDoc("Diagnostic. Logs what each mesh level plan decides: the GPU budget and\n"
-"the memory in use, how many objects are coarse or exact, and how many\n"
-"refines and downgrades it ordered. The FC_LEVEL_DEBUG environment\n"
-"variable turns it on too. Read at the first plan."),
+        .setTitle("Diagnostic: mesh detail log")
+        .setDoc("For diagnosing the render engine: logs how it picks coarse or exact meshes for objects. Leave it off. On, the report view gets lines on the GPU memory budget and use, how many objects are coarse or exact, and what was refined or made coarser. The environment variable FC_LEVEL_DEBUG does the same."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "LevelCeilingSimulateMB", "LevelCeilingSimulateMB", App::ParamInfo::Int, 0)
         .setTitle("Simulate memory ceiling below (MB)")
         .setDoc("Testing aid. Pretend the system has less free memory than this many\n"
@@ -1446,10 +1443,8 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
 "objects change at once; a waiting shape shows its previous state for\n"
 "a frame or two. 0 captures everything in one frame."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "LevelSlowBuildMS", "LevelSlowBuildMS", App::ParamInfo::Int, 200)
-        .setTitle("Slow visual build report (ms)")
-        .setDoc("Diagnostic, with LevelDebug: a display rebuild, or a single event,\n"
-"that takes longer than this many milliseconds is logged with where the\n"
-"time went. 0 turns it off."),
+        .setTitle("Diagnostic: report slow display work (ms)")
+        .setDoc("For diagnosing slow display: logs display work slower than this many milliseconds. Leave it at 200. Works only with the 'Diagnostic: mesh detail log' setting on: a display rebuild, an event or a paint that takes longer is reported in the report view with where its time went. 0 turns it off."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "DescentOrderBatch", "DescentOrderBatch", App::ParamInfo::Int, 64)
         .setTitle("Descent order batch")
         .setDoc("How many downgrades one plan may order at a time. The rest are found\n"
@@ -1692,11 +1687,8 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
 "rebuild when its occluder comes back into view, never\n"
 "correctness."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "OcclusionBenefitProbe", "OcclusionBenefitProbe", App::ParamInfo::Bool, false)
-        .setTitle("Occlusion benefit probe")
-        .setDoc("Diagnostic. Measures whether occlusion culling pays for itself on this\n"
-"scene and camera, by turning it on and off for stretches of frames and\n"
-"comparing their cost. It disturbs the frames it measures; not for\n"
-"normal use."),
+        .setTitle("Diagnostic: measure occlusion culling gain")
+        .setDoc("For diagnosing occlusion culling: measures whether it saves time on this model and view. Leave it off. With the 'Occlusion culling' setting on, it turns culling off and on for stretches of frames, which makes the frame rate uneven, and logs in the report view whether culling is worth it."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "AO", "AO", App::ParamInfo::Bool, false)
         .setTitle("Ambient occlusion")
         .setDoc("Enable screen space ambient occlusion of the experimental render\n"
@@ -2129,74 +2121,40 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
 "once. A request past the limit is refused and that viewer stays on its\n"
 "raster view. 0 or less means no limit. Desktop views are not counted."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "DebugViewMode", "DebugViewMode", App::ParamInfo::Int, 0)
-        .setTitle("Debug view mode")
-        .setDoc("Diagnostic. Shows an intermediate buffer instead of the shaded scene:\n"
-"1 depth, 2 normals, 3 ambient occlusion, 4 shadow, 5 shadow map\n"
-"coverage, 6 overdraw, 7 shadow precision, 8 texture coordinates,\n"
-"9 reflection target, 10 particle impact map. 0 renders normally.")
+        .setTitle("Diagnostic: show an intermediate render picture")
+        .setDoc("For diagnosing the render engine: shows an intermediate picture instead of the scene. Leave it at 0 (Off). 1 depth, 2 normals, 3 ambient occlusion, 4 shadow, 5 shadow map coverage, 6 overdraw, 7 shadow precision, 8 texture coordinates, 9 reflection target, 10 particle impact map.")
         .setProxy("ComboBox")
         .setItems({{"Off", "", nullptr}, {"Depth", "", nullptr}, {"Normal", "", nullptr}, {"AO", "", nullptr}, {"Shadow", "", nullptr}, {"ShadowTile", "", nullptr}, {"Overdraw", "", nullptr}, {"ShadowFilter", "", nullptr}, {"UV", "", nullptr}, {"Reflection", "", nullptr}, {"ImpactMap", "", nullptr}}, false, true),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "DebugFreezeFrame", "DebugFreezeFrame", App::ParamInfo::Bool, false)
-        .setTitle("Debug freeze frame")
-        .setDoc("Freeze every intentionally time- or history-dependent render\n"
-"input: temporal accumulation and per-frame sampling jitter, and\n"
-"time-driven animation (water waves, fire). Two frames of the same\n"
-"scene, camera and parameters then render identically -- the\n"
-"determinism switch for golden-image comparison\n"
-"(docs/RenderDebug.md)."),
+        .setTitle("Testing: freeze animated rendering")
+        .setDoc("For testing the render engine: stops everything that changes from frame to frame. Leave it off. On, water waves, fire and other animated effects stand still and smoothing over several frames is off, so the same scene and camera always give the same picture."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "DebugLabel", "DebugLabel", App::ParamInfo::Bool, false)
-        .setTitle("Debug capture label")
-        .setDoc("Burn a self-describing label into a corner of the rendered\n"
-"frame while render debugging: the active debug view mode, the\n"
-"freeze-frame state and any custom RenderDebug_* parameter values.\n"
-"A captured PNG then documents its own settings without its\n"
-"sidecar (docs/RenderDebug.md)."),
+        .setTitle("Diagnostic: label the view with debug settings")
+        .setDoc("For diagnosing the render engine: writes the debug settings in a corner of the 3D view. Leave it off. The label names the debug view mode, whether frames are frozen, and the values of any view properties named RenderDebug_..., so a screenshot records its own settings."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "DebugTiming", "DebugTiming", App::ParamInfo::Bool, false)
-        .setTitle("Render stage timing")
-        .setDoc("Diagnostic. Logs once a second where the time of a rendered frame\n"
-"goes, by pipeline stage, and what the frame costs on the CPU against\n"
-"the GPU."),
+        .setTitle("Diagnostic: log render stage timing")
+        .setDoc("For diagnosing render speed: logs once a second where the time of a frame goes. Leave it off. On, the report view gets the time of each rendering stage and what a frame costs the processor against the graphics card."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "DebugDelta", "DebugDelta", App::ParamInfo::Bool, false)
-        .setTitle("Publish change set")
-        .setDoc("Log what each published frame actually changed: how many of\n"
-"the scene cache's children the publish reused, how many it added\n"
-"or dropped, and how many separators the traversal below it reused\n"
-"against how many it rebuilt. One summary line per second. A\n"
-"publish rebuilds the whole scene however little moved, and these\n"
-"counts are how much of that rebuild was avoidable\n"
-"(docs/IncrementalPublish.md §5)."),
+        .setTitle("Diagnostic: log scene rebuild reuse")
+        .setDoc("For diagnosing render speed: logs how much of the scene each change makes it rebuild. Leave it off. On, the report view gets one line a second counting the parts of the scene reused, added, dropped or rebuilt, showing how much of the rebuilding could have been avoided."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "DebugCoverage", "DebugCoverage", App::ParamInfo::Bool, false)
-        .setTitle("Screen coverage histogram")
-        .setDoc("Diagnostic. Logs how much of the screen each drawn object covers,\n"
-"as a histogram over its size in pixels. Shows how much of a model is\n"
-"drawn only a few pixels large."),
+        .setTitle("Diagnostic: log object sizes on screen")
+        .setDoc("For diagnosing render speed: logs how much of the screen each drawn object covers. Leave it off. On, the report view gets a count of objects by their size in pixels, showing how much of a model is drawn only a few pixels large."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "DebugProxyCut", "DebugProxyCut", App::ParamInfo::Bool, false)
-        .setTitle("Far-field cut estimate")
-        .setDoc("Diagnostic. Logs how many draw calls replacing distant parts by\n"
-"far-field proxies would save for the current camera, without building\n"
-"any."),
+        .setTitle("Diagnostic: estimate far-part simplification")
+        .setDoc("For diagnosing render speed: estimates the draw calls saved by simplifying distant parts. Leave it off. On, the report view gets, once a second, how many draw calls simple stand-ins for far-away parts would save in the current view; none is built."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "DebugOcclusion", "DebugOcclusion", App::ParamInfo::Bool, false)
-        .setTitle("Occluded fraction")
-        .setDoc("Diagnostic. Measures how much of what a frame draws is hidden behind\n"
-"something else, using GPU occlusion queries. A large model takes\n"
-"several frames per report."),
+        .setTitle("Diagnostic: log the hidden share of a frame")
+        .setDoc("For diagnosing render speed: measures how much of each frame is drawn but hidden. Leave it off. On, the report view gets the share of what is drawn that ends up behind something else; a large model takes several frames per report."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "DebugProxyGen", "DebugProxyGen", App::ParamInfo::Bool, false)
-        .setTitle("Far-field proxy generation")
-        .setDoc("Diagnostic. Builds real far-field proxies for a sample of nodes and\n"
-"reports their triangle cost and the error they introduce. Expensive:\n"
-"it builds meshes."),
+        .setTitle("Diagnostic: build sample far-part stand-ins")
+        .setDoc("For diagnosing render speed: builds simple stand-ins for a sample of distant parts. Leave it off. On, the report view gets their triangle count and how far they stray from the real shape, at most every five seconds. Slow: it builds meshes."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "DebugCullAudit", "DebugCullAudit", App::ParamInfo::Bool, false)
-        .setTitle("Occlusion cull audit")
-        .setDoc("Diagnostic. Checks what occlusion culling skipped against what really\n"
-"reaches the screen, by drawing every object once more with its\n"
-"identity as its colour, and reports objects culled by mistake. Reads\n"
-"the image back once a second. Not available on WebGL2."),
+        .setTitle("Diagnostic: occlusion cull audit")
+        .setDoc("For diagnosing occlusion culling: finds objects it hid by mistake. Leave it off. On, every object is drawn once more in a colour of its own and the picture read back once a second; objects culled though visible are logged in the report view. Not available in a web browser."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "DebugCullBounds", "DebugCullBounds", App::ParamInfo::Bool, false)
-        .setTitle("Occludee bound diagnostic")
-        .setDoc("Diagnostic. Measures whether tighter bounds around objects would let\n"
-"occlusion culling hide more, by asking again about every object still\n"
-"drawn in three ways. Reports only, changes nothing on screen. Needs\n"
-"the cull audit and CPU occlusion, and is far too slow to leave on."),
+        .setTitle("Diagnostic: tighter bounds for occlusion culling")
+        .setDoc("For diagnosing occlusion culling: measures whether tighter object bounds would hide more. Leave it off. Needs the 'Occlusion culling', 'Occlusion on the CPU' and 'Diagnostic: occlusion cull audit' settings on. It logs its findings and changes nothing on screen, but is far too slow to leave on."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "Sync", "Sync", App::ParamInfo::Int, 2)
         .setTitle("Synchronize")
         .setDoc("Specifies how a change on this page is applied to the views already open.\n"
@@ -2739,10 +2697,7 @@ void RenderParams::removeLevelMemoryFloorMB() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docLevelDebug() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Diagnostic. Logs what each mesh level plan decides: the GPU budget and\n"
-"the memory in use, how many objects are coarse or exact, and how many\n"
-"refines and downgrades it ordered. The FC_LEVEL_DEBUG environment\n"
-"variable turns it on too. Read at the first plan.");
+"For diagnosing the render engine: logs how it picks coarse or exact meshes for objects. Leave it off. On, the report view gets lines on the GPU memory budget and use, how many objects are coarse or exact, and what was refined or made coarser. The environment variable FC_LEVEL_DEBUG does the same.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3146,9 +3101,7 @@ void RenderParams::removeCaptureBudgetMS() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docLevelSlowBuildMS() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Diagnostic, with LevelDebug: a display rebuild, or a single event,\n"
-"that takes longer than this many milliseconds is logged with where the\n"
-"time went. 0 turns it off.");
+"For diagnosing slow display: logs display work slower than this many milliseconds. Leave it at 200. Works only with the 'Diagnostic: mesh detail log' setting on: a display rebuild, an event or a paint that takes longer is reported in the report view with where its time went. 0 turns it off.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4442,10 +4395,7 @@ void RenderParams::removeOcclusionCoarseMemory() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docOcclusionBenefitProbe() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Diagnostic. Measures whether occlusion culling pays for itself on this\n"
-"scene and camera, by turning it on and off for stretches of frames and\n"
-"comparing their cost. It disturbs the frames it measures; not for\n"
-"normal use.");
+"For diagnosing occlusion culling: measures whether it saves time on this model and view. Leave it off. With the 'Occlusion culling' setting on, it turns culling off and on for stretches of frames, which makes the frame rate uneven, and logs in the report view whether culling is worth it.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -6923,10 +6873,7 @@ void RenderParams::removeCyclesMaxStreams() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docDebugViewMode() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Diagnostic. Shows an intermediate buffer instead of the shaded scene:\n"
-"1 depth, 2 normals, 3 ambient occlusion, 4 shadow, 5 shadow map\n"
-"coverage, 6 overdraw, 7 shadow precision, 8 texture coordinates,\n"
-"9 reflection target, 10 particle impact map. 0 renders normally.");
+"For diagnosing the render engine: shows an intermediate picture instead of the scene. Leave it at 0 (Off). 1 depth, 2 normals, 3 ambient occlusion, 4 shadow, 5 shadow map coverage, 6 overdraw, 7 shadow precision, 8 texture coordinates, 9 reflection target, 10 particle impact map.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -6954,12 +6901,7 @@ void RenderParams::removeDebugViewMode() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docDebugFreezeFrame() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Freeze every intentionally time- or history-dependent render\n"
-"input: temporal accumulation and per-frame sampling jitter, and\n"
-"time-driven animation (water waves, fire). Two frames of the same\n"
-"scene, camera and parameters then render identically -- the\n"
-"determinism switch for golden-image comparison\n"
-"(docs/RenderDebug.md).");
+"For testing the render engine: stops everything that changes from frame to frame. Leave it off. On, water waves, fire and other animated effects stand still and smoothing over several frames is off, so the same scene and camera always give the same picture.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -6987,11 +6929,7 @@ void RenderParams::removeDebugFreezeFrame() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docDebugLabel() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Burn a self-describing label into a corner of the rendered\n"
-"frame while render debugging: the active debug view mode, the\n"
-"freeze-frame state and any custom RenderDebug_* parameter values.\n"
-"A captured PNG then documents its own settings without its\n"
-"sidecar (docs/RenderDebug.md).");
+"For diagnosing the render engine: writes the debug settings in a corner of the 3D view. Leave it off. The label names the debug view mode, whether frames are frozen, and the values of any view properties named RenderDebug_..., so a screenshot records its own settings.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -7019,9 +6957,7 @@ void RenderParams::removeDebugLabel() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docDebugTiming() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Diagnostic. Logs once a second where the time of a rendered frame\n"
-"goes, by pipeline stage, and what the frame costs on the CPU against\n"
-"the GPU.");
+"For diagnosing render speed: logs once a second where the time of a frame goes. Leave it off. On, the report view gets the time of each rendering stage and what a frame costs the processor against the graphics card.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -7049,13 +6985,7 @@ void RenderParams::removeDebugTiming() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docDebugDelta() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Log what each published frame actually changed: how many of\n"
-"the scene cache's children the publish reused, how many it added\n"
-"or dropped, and how many separators the traversal below it reused\n"
-"against how many it rebuilt. One summary line per second. A\n"
-"publish rebuilds the whole scene however little moved, and these\n"
-"counts are how much of that rebuild was avoidable\n"
-"(docs/IncrementalPublish.md §5).");
+"For diagnosing render speed: logs how much of the scene each change makes it rebuild. Leave it off. On, the report view gets one line a second counting the parts of the scene reused, added, dropped or rebuilt, showing how much of the rebuilding could have been avoided.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -7083,9 +7013,7 @@ void RenderParams::removeDebugDelta() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docDebugCoverage() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Diagnostic. Logs how much of the screen each drawn object covers,\n"
-"as a histogram over its size in pixels. Shows how much of a model is\n"
-"drawn only a few pixels large.");
+"For diagnosing render speed: logs how much of the screen each drawn object covers. Leave it off. On, the report view gets a count of objects by their size in pixels, showing how much of a model is drawn only a few pixels large.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -7113,9 +7041,7 @@ void RenderParams::removeDebugCoverage() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docDebugProxyCut() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Diagnostic. Logs how many draw calls replacing distant parts by\n"
-"far-field proxies would save for the current camera, without building\n"
-"any.");
+"For diagnosing render speed: estimates the draw calls saved by simplifying distant parts. Leave it off. On, the report view gets, once a second, how many draw calls simple stand-ins for far-away parts would save in the current view; none is built.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -7143,9 +7069,7 @@ void RenderParams::removeDebugProxyCut() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docDebugOcclusion() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Diagnostic. Measures how much of what a frame draws is hidden behind\n"
-"something else, using GPU occlusion queries. A large model takes\n"
-"several frames per report.");
+"For diagnosing render speed: measures how much of each frame is drawn but hidden. Leave it off. On, the report view gets the share of what is drawn that ends up behind something else; a large model takes several frames per report.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -7173,9 +7097,7 @@ void RenderParams::removeDebugOcclusion() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docDebugProxyGen() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Diagnostic. Builds real far-field proxies for a sample of nodes and\n"
-"reports their triangle cost and the error they introduce. Expensive:\n"
-"it builds meshes.");
+"For diagnosing render speed: builds simple stand-ins for a sample of distant parts. Leave it off. On, the report view gets their triangle count and how far they stray from the real shape, at most every five seconds. Slow: it builds meshes.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -7203,10 +7125,7 @@ void RenderParams::removeDebugProxyGen() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docDebugCullAudit() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Diagnostic. Checks what occlusion culling skipped against what really\n"
-"reaches the screen, by drawing every object once more with its\n"
-"identity as its colour, and reports objects culled by mistake. Reads\n"
-"the image back once a second. Not available on WebGL2.");
+"For diagnosing occlusion culling: finds objects it hid by mistake. Leave it off. On, every object is drawn once more in a colour of its own and the picture read back once a second; objects culled though visible are logged in the report view. Not available in a web browser.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -7234,10 +7153,7 @@ void RenderParams::removeDebugCullAudit() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docDebugCullBounds() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Diagnostic. Measures whether tighter bounds around objects would let\n"
-"occlusion culling hide more, by asking again about every object still\n"
-"drawn in three ways. Reports only, changes nothing on screen. Needs\n"
-"the cull audit and CPU occlusion, and is far too slow to leave on.");
+"For diagnosing occlusion culling: measures whether tighter object bounds would hide more. Leave it off. Needs the 'Occlusion culling', 'Occlusion on the CPU' and 'Diagnostic: occlusion cull audit' settings on. It logs its findings and changes nothing on screen, but is far too slow to leave on.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

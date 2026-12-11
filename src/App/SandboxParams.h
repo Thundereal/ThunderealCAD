@@ -241,10 +241,7 @@ public:
     //@{
     /// Accessor for parameter PyodideUnpinned
     ///
-    /// For development only: boots a Pyodide release that is not in the
-    /// table of releases the program was pinned to, or whose files differ
-    /// from it, and says so at every boot. The environment variable
-    /// FCX_PYODIDE_UNPINNED does the same. Read when the sandbox starts.
+    /// For developers: lets the sandbox start a Pyodide release this version of the program was not checked with. Leave it off. On, a release missing from the program's list, or whose files differ from it, starts anyway, with a warning in the report view each time. The environment variable FCX_PYODIDE_UNPINNED does the same. Read when the sandbox starts.
     static bool getPyodideUnpinned();
     static const bool & defaultPyodideUnpinned();
     static void removePyodideUnpinned();

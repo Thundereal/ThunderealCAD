@@ -1176,9 +1176,8 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
 "graphics card instead of reading it back as an image. Applies at\n"
 "once."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PageRendererVgVerify", "PageRendererVgVerify", App::ParamInfo::Bool, false)
-        .setTitle("Page Renderer Vg Verify")
-        .setDoc("Also paint the Qt scene items over the backend's picture of the\n"
-"page, so that differences between the two show. Applies at once."),
+        .setTitle("Testing: page renderer drawn under the usual one")
+        .setDoc("For testing the page renderer: also draws TechDraw pages the usual way, on top of it. Leave it off. On, while the 'Page Renderer Vg' setting is on, any difference between the two drawings shows on the page. Applies at once."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PageRendererVgRoundLineWidth", "PageRendererVgRoundLineWidth", App::ParamInfo::Bool, false)
         .setTitle("Page Renderer Vg Round Line Width")
         .setDoc("With the backend page renderer, round a line's width down to a\n"
@@ -1439,17 +1438,14 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
         .setDoc("Line width of the rubber band lines drawn while a tool tracks the\n"
 "mouse on a page."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/debug", "allowCrazyEdge", "allowCrazyEdge", App::ParamInfo::Bool, false)
-        .setTitle("Allow crazy edges")
-        .setDoc("Keep edges of unreasonable length that projection sometimes\n"
-"produces instead of dropping them. For developers."),
+        .setTitle("Diagnostic: keep implausible edges in views")
+        .setDoc("For diagnosing TechDraw views: keeps projected edges that look broken, not dropping them. Leave it off. Dropped are edges shorter than 0.00001 mm or longer than 10 m on the page and very stretched curves; on, they are drawn, often as stray lines. Hatch lines too."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/debug", "debugDetail", "debugDetail", App::ParamInfo::Bool, false)
-        .setTitle("Debug detail views")
-        .setDoc("Write the intermediate shapes of a detail view to files while it\n"
-"is recomputed. For developers."),
+        .setTitle("Diagnostic: write detail view shapes to files")
+        .setDoc("For developers: writes a detail view's intermediate shapes to files as it recomputes. Leave it off. On, each recompute of a detail view writes BREP files whose names start with DVD into the current working folder, replacing the last ones."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/debug", "debugSection", "debugSection", App::ParamInfo::Bool, false)
-        .setTitle("Debug section views")
-        .setDoc("Write the intermediate shapes of a section view to files while it\n"
-"is recomputed. For developers."),
+        .setTitle("Diagnostic: write section view shapes to files")
+        .setDoc("For developers: writes a section view's intermediate shapes to files as it recomputes. Leave it off. On, each recompute of a section view writes BREP files whose names start with DVS (DCS for a complex section) into the current working folder, replacing the last ones."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Colors", "PreSelectColor", "PreSelectColor", App::ParamInfo::Hex, 0x00000000)
         .setTitle("Preselection colour")
         .setDoc("Colour of what the pointer is over in a page view. 0, the value\n"
@@ -2295,8 +2291,7 @@ void TechDrawParams::removePageRendererVgComposite() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docPageRendererVgVerify() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"Also paint the Qt scene items over the backend's picture of the\n"
-"page, so that differences between the two show. Applies at once.");
+"For testing the page renderer: also draws TechDraw pages the usual way, on top of it. Leave it off. On, while the 'Page Renderer Vg' setting is on, any difference between the two drawings shows on the page. Applies at once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4095,8 +4090,7 @@ void TechDrawParams::removeTrackerWeight() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docallowCrazyEdge() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"Keep edges of unreasonable length that projection sometimes\n"
-"produces instead of dropping them. For developers.");
+"For diagnosing TechDraw views: keeps projected edges that look broken, not dropping them. Leave it off. Dropped are edges shorter than 0.00001 mm or longer than 10 m on the page and very stretched curves; on, they are drawn, often as stray lines. Hatch lines too.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4124,8 +4118,7 @@ void TechDrawParams::removeallowCrazyEdge() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docdebugDetail() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"Write the intermediate shapes of a detail view to files while it\n"
-"is recomputed. For developers.");
+"For developers: writes a detail view's intermediate shapes to files as it recomputes. Leave it off. On, each recompute of a detail view writes BREP files whose names start with DVD into the current working folder, replacing the last ones.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4153,8 +4146,7 @@ void TechDrawParams::removedebugDetail() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docdebugSection() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"Write the intermediate shapes of a section view to files while it\n"
-"is recomputed. For developers.");
+"For developers: writes a section view's intermediate shapes to files as it recomputes. Leave it off. On, each recompute of a section view writes BREP files whose names start with DVS (DCS for a complex section) into the current working folder, replacing the last ones.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

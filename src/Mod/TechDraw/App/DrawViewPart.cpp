@@ -1181,10 +1181,13 @@ void DrawViewPart::findFacesNew(const ExtractFaceParams &params,
 }
 
 // The faces found by Part's WireJoiner (docs/HandsOnQueue.md entry 148).
-// The edges are cleaned first as for the other finders: OCCT's fuse, with
-// TechDraw's fuzzy tolerance, splits them where they cross and merges what
-// overlaps within it -- the joiner finds an overlap only within 1e-10 -- and
-// the joiner drops what the fuse hands back twice. It then finds the
+// The joiner takes the drawing's edges as they are and splits them where
+// they cross and merges what overlaps itself, within TechDraw's tolerance;
+// they are not run through OCCT's general fuse first, as for the other
+// finders: the fuse's fuzzy result made the joiner close loops through one
+// vertex more than once, regions apart joined into one face (the user
+// 2026-12-11, Top003 of scanner.FCStd: "Face4 joins two upper screw hole,
+// but the two holes also form their own face"). It then finds the
 // smallest closed wires, and each is a face with the wires directly inside
 // it as its holes -- and each of those a face of its own again, at any
 // depth: on a drawing every closed region is a face, as a sketch's internal
@@ -1195,10 +1198,17 @@ void DrawViewPart::findFacesNew(const ExtractFaceParams &params,
 void DrawViewPart::findFacesJoined(const ExtractFaceParams &params,
                                    const std::vector<BaseGeomPtr> &goEdges)
 {
-    std::vector<TopoDS_Edge> closedEdges;
-    std::vector<TopoDS_Edge> cleanEdges = DrawProjectSplit::scrubEdges(goEdges, closedEdges);
-    std::vector<TopoDS_Shape> edges(cleanEdges.begin(), cleanEdges.end());
-    edges.insert(edges.end(), closedEdges.begin(), closedEdges.end());
+    // copies: the loose tolerance of face finding stays off the drawing's
+    // own edges (as DrawProjectSplit::scrubEdges copies them)
+    std::vector<TopoDS_Shape> edges;
+    for (const auto& geom : goEdges) {
+        const TopoDS_Edge& edge = geom->getOCCEdge();
+        if (edge.IsNull() || DrawUtil::isZeroEdge(edge, 2.0 * EWTOLERANCE)) {
+            continue;
+        }
+        BRepBuilderAPI_Copy copier(edge, /*copyGeometry*/ true, /*copyMesh*/ false);
+        edges.push_back(copier.Shape());
+    }
     if (edges.empty()) {
         return;
     }
@@ -1210,7 +1220,8 @@ void DrawViewPart::findFacesJoined(const ExtractFaceParams &params,
         joiner.setTightBound(true);
         joiner.setSplitEdges(true);
         joiner.setMergeEdges(true);
-        joiner.setTolerance(EWTOLERANCE);
+        // the fuse's fuzzy reach, which the other finders close gaps with
+        joiner.setTolerance(FUZZYADJUST * EWTOLERANCE);
         joiner.addShape(edges);
         if (joiner.Shape().IsNull() || !joiner.getResultWires(wires)) {
             return;
@@ -1240,6 +1251,14 @@ void DrawViewPart::findFacesJoined(const ExtractFaceParams &params,
         Loop loop;
         loop.area = std::fabs(ShapeAnalysis::ContourArea(wire));
         if (loop.area <= minWireArea) {
+            continue;
+        }
+        // A sliver between two edges that all but coincide (the fuse merged
+        // them before the joiner took the edges as they are): thinner on
+        // average than the joiner's tolerance tells apart, no face
+        GProp_GProps lengthProps;
+        BRepGProp::LinearProperties(wire, lengthProps);
+        if (2.0 * loop.area < 10.0 * EWTOLERANCE * lengthProps.Mass()) {
             continue;
         }
         BRepBuilderAPI_MakeFace mkFace(wire, true);

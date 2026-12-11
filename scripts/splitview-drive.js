@@ -83,6 +83,28 @@ const near = (a, b, slack = 2) => Math.abs(a - b) <= slack;
       throw new Error('no single cell');
     const whole = cs[0];
 
+    // ---- corner: the new cell comes out of the corner the drag started
+    // from (register 404, docs/SplitViews.md sec 5.4); shown, then given up
+    const zoneBL = c => ({x: c.x + 7, y: c.y + c.h - 7});
+    const sideOf = (n, o) => n.x + n.w <= o.x + 1 ? 'left' : n.x >= o.x + o.w - 1 ? 'right'
+        : n.y + n.h <= o.y + 1 ? 'top' : n.y >= o.y + o.h - 1 ? 'bottom' : 'overlapping';
+    for (const [name, at, dx, dy, want] of [
+        ['top right dragged left', zone, -500, 40, 'right'],
+        ['top right dragged down', zone, -40, 250, 'top'],
+        ['bottom left dragged right', zoneBL, 500, -40, 'left'],
+        ['bottom left dragged up', zoneBL, 40, -250, 'bottom']]) {
+      const p = at(whole);
+      await drag(p, {x: p.x + dx, y: p.y + dy});
+      const g = await frames();
+      const ok = g.op === 'split' && kinds(g) === 'kept,fresh';
+      check('corner: ' + name + ', the fresh frame is on the ' + want,
+            ok && sideOf(g.list[1], g.list[0]) === want, g.list);
+      await page.keyboard.press('Escape');
+      await release();
+      check('corner: ' + name + ', given up, still one cell',
+            (await cells()).length === 1 && (await frames()).op === '');
+    }
+
     // ---- split: shown, not done; back at the press point it goes; released, done
     let from = zone(whole);
     await drag(from, {x: from.x - 500, y: from.y + 60});

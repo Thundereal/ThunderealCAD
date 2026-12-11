@@ -52,6 +52,7 @@
 #include <Gui/ViewParams.h>
 #include <Gui/EditSteps.h>
 #include <Gui/WaitCursor.h>
+#include <Gui/WidgetBlinker.h>
 #include <Gui/WorkerRecomputeGui.h>
 #include <Mod/Part/Gui/PartParams.h>
 #include <Mod/PartDesign/App/FeatureAddSub.h>
@@ -269,61 +270,15 @@ void TaskFeatureParameters::onUpdateView(bool on)
 
 void TaskFeatureParameters::addBlinkWidget(QWidget *widget, const QString &txt)
 {
-    QString text;
-    if (auto *w = qobject_cast<QLineEdit*>(widget))
-        text = w->placeholderText();
-    else if (auto *w = qobject_cast<QLabel*>(widget))
-        text = w->text();
-    else if (auto *w = qobject_cast<QAbstractButton*>(widget))
-        text = w->text();
-    else
-        return;
-    bool added = !blinkWidgets.count(widget);
-    auto &info = blinkWidgets[widget];
-    if (added)
-        info.minWidth = widget->minimumWidth();
-    info.widget = widget;
-    info.text = text;
-    info.altText = txt;
-    if (blinkTimerId == 0)
-        blinkTimerId = startTimer(500);
-}
-
-void TaskFeatureParameters::BlinkInfo::setText(const QString &text)
-{
-    if (auto *w = qobject_cast<QLineEdit*>(widget))
-        w->setPlaceholderText(text);
-    else if (auto *w = qobject_cast<QLabel*>(widget))
-        w->setText(text);
-    else if (auto *w = qobject_cast<QAbstractButton*>(widget)) {
-        int width = w->width();
-        w->setText(text);
-        w->setMinimumWidth(std::max(width, w->sizeHint().width()));
-    }
+    if (!blinker)
+        blinker = new Gui::WidgetBlinker(this);
+    blinker->add(widget, txt);
 }
 
 void TaskFeatureParameters::removeBlinkWidget(QWidget *widget)
 {
-    auto it = blinkWidgets.find(widget);
-    if (it != blinkWidgets.end()) {
-        it->second.setText(it->second.text);
-        // the width held while it blinked let go: its own, or the one
-        // fitTaskWidgets() gave it meanwhile
-        if (auto w = it->second.widget.data()) {
-            QVariant fitted = w->property("fitMinWidth");
-            w->setMinimumWidth(fitted.isValid() ? fitted.toInt() : it->second.minWidth);
-        }
-        blinkWidgets.erase(it);
-    }
-}
-
-void TaskFeatureParameters::timerEvent(QTimerEvent *ev)
-{
-    if (ev->timerId() == blinkTimerId) {
-        for (auto &v : blinkWidgets)
-            v.second.setText(blink ? v.second.altText : v.second.text);
-        blink = !blink;
-    }
+    if (blinker)
+        blinker->remove(widget);
 }
 
 void TaskFeatureParameters::recomputeFeature(bool delay)

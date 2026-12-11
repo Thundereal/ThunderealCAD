@@ -4512,3 +4512,9 @@ fc_add_gui_test(GuiTxnGraphStripFollowsSelection_tests_run
 fc_add_gui_test(GuiHandleTipCancelledByPress_tests_run
                 handle-tip-cancelled-by-press.py
                 --timeout 300)
+
+# With the page renderer the vertex dots and centre marks follow Show
+# Frames, a geometry feed while frames were off included (register 373).
+fc_add_gui_test(GuiTdVgFramesFollowToggle_tests_run
+                td-vg-frames-follow-toggle.py
+                --timeout 300)

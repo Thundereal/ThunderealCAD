@@ -153,12 +153,19 @@ void QGIHighlight::updateReferencePos(bool store)
             // the drag's step is the detail's own, not that of another
             // object's edit running in the page (register 358)
             DragStepOwner owner(detailVp->getObject());
-            App::AutoTransaction guard(QT_TRANSLATE_NOOP("Command", "Move detail view reference"),
-                    /* tmpName */false, /* recordViewObject */true);
-            Base::ObjectStatusLocker<App::Property::Status,App::Property> guard1(App::Property::User1, &detailVp->HighlightAdjust);
-            Base::ObjectStatusLocker<App::Property::Status,App::Property> guard2(App::Property::User1, &detailVp->HighlightOffset);
-            detailVp->HighlightAdjust.setValue(m_referenceAngle);
-            detailVp->HighlightOffset.setValue(m_referenceOffset);
+            // named for the move in any edit: the AutoTransaction alone
+            // joined the step an edit running in the page had booked, and
+            // took its name (register 362)
+            Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Move detail view reference"));
+            {
+                App::AutoTransaction guard(QT_TRANSLATE_NOOP("Command", "Move detail view reference"),
+                        /* tmpName */false, /* recordViewObject */true);
+                Base::ObjectStatusLocker<App::Property::Status,App::Property> guard1(App::Property::User1, &detailVp->HighlightAdjust);
+                Base::ObjectStatusLocker<App::Property::Status,App::Property> guard2(App::Property::User1, &detailVp->HighlightOffset);
+                detailVp->HighlightAdjust.setValue(m_referenceAngle);
+                detailVp->HighlightOffset.setValue(m_referenceOffset);
+            }
+            Gui::Command::commitCommand();
         } catch (const Base::Exception &e) {
             e.ReportException();
         }

@@ -8648,6 +8648,13 @@ int64_t Document::_snapshotToLog(const char* kind)
         // holds no other (sec 27.62).
         Base::NullWriter writer;
         writer.setSchemaVersion(getCurrentSchemaVersion());
+        // The workers' copy is read by the workers alone: no thumbnail,
+        // which would be drawn from the 3D view on this thread -- a
+        // framebuffer readback, most of a hand-over's time on some boxes
+        // (register 406). Left out rather than an old one copied in: a
+        // version can be checked out to a file.
+        if (kind && strcmp(kind, "workers") == 0)
+            writer.setMode("NoThumbnail");
         if (PreferBinary.getValue()) {
             writer.setMode("BinaryBrep");
             writer.setPreferBinary(true);

@@ -103,6 +103,9 @@ unsigned int Thumbnail::getMemSize () const
 
 void Thumbnail::Save (Base::Writer &writer) const
 {
+    // A copy nobody looks at (the workers' snapshot) has none at all.
+    if (writer.getMode("NoThumbnail"))
+        return;
     // A recovery save (AutoSaver) asks for no new picture: it takes the one
     // already held, if there is one.
     if (!image.isNull() || (updateOnSave && !writer.getMode("NoThumbnailUpdate")))

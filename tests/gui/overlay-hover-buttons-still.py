@@ -11,8 +11,14 @@ again, the same text, and Qt re-polished everything in it. A paint in
 between (Windows) shows the jump; sampling the place between event-loop
 turns sees nothing, so an event filter counts every Move and Resize.
 
-The REAL pointer (QCursor.setPos): the overlay shows its title bar by where
-the system pointer is. The pointer is put back where it was at the end.
+The overlay shows its title bar by where it takes the pointer to be: here a
+test pointer (FreeCADGui._setOverlayTestPointer), with the mouse moves sent
+to the widget under it -- the system pointer is not moved, which it was
+(QCursor.setPos) until 324, and which Wayland does not allow at all. Setting
+the test pointer refreshes the overlays, as a real pointer does through
+their enter and leave events. Those events stay claimed by one row that
+moves the system pointer, where that brings them (Xvfb and offscreen; not a
+hidden Windows desktop, not Wayland).
 
 Claims, every dock overlaid, each of three panels in the Tasks overlay:
 a Python task dialog; a TechDraw dimension in edit, its own task panel (the
@@ -26,6 +32,9 @@ hide:
     within 50 ms; its first reveal narrows them by 2 px for about 250 ms as
     the overlay settles its width, a different thing, logged as INFO);
   - ... and the overlay's style sheet is the one in force throughout.
+With the Python dialog, once, the system pointer moved and no test pointer
+(Xvfb and offscreen only): the title bar shows and hides, from the overlay's
+own enter and leave events.
 And a transparency toggle of every overlay (Std_DockOverlayTransparentAll,
 twice), a real change of look: no Move or Resize either.
 """
@@ -158,10 +167,28 @@ def flickers(seen, start, within=0.05):
     return out
 
 
+#: where the overlays take the pointer to be (FreeCADGui._setOverlayTestPointer)
+POINTER = {"at": None}
+
+
 def glide(to, steps=6):
-    start = QtGui.QCursor.pos()
+    """The pointer brought to `to`, global coordinates, in steps: each one
+    the overlays' test pointer, and a mouse move sent to the widget under it.
+    The user's own pointer is never moved (and on Wayland cannot be)"""
+    mw = FreeCADGui.getMainWindow()
+    start = POINTER["at"]
+    if start is None:
+        start = mw.mapToGlobal(mw.rect().center())
     for i in range(1, steps + 1):
-        QtGui.QCursor.setPos(start + (to - start) * i / steps)
+        at = start + (to - start) * i / steps
+        FreeCADGui._setOverlayTestPointer(at.x(), at.y())
+        widget = QtWidgets.QApplication.widgetAt(at) or mw
+        local = widget.mapFromGlobal(at)
+        event = QtGui.QMouseEvent(QtCore.QEvent.MouseMove, QtCore.QPointF(local),
+                                  QtCore.QPointF(at), QtCore.Qt.NoButton, QtCore.Qt.NoButton,
+                                  QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(widget, event)
+        POINTER["at"] = at
         settle(0.02)
 
 
@@ -204,6 +231,47 @@ def make_dimension(doc):
     page.ViewObject.show()
     settle(1.0)
     return dim
+
+
+def real_pointer(name):
+    """The route a user's pointer takes, kept claimed: the system pointer
+    moved (QCursor.setPos), no test pointer, so the overlay hears of it only
+    through its enter and leave events. Only where moving the pointer brings
+    those events: X11 (Xvfb) and offscreen. A hidden Windows desktop moves it
+    without them, and Wayland does not move it at all"""
+    platform = QtGui.QGuiApplication.platformName()
+    if platform not in ("xcb", "offscreen"):
+        note("INFO %s: not on %s, where moving the pointer brings no enter or leave event"
+             % (name, platform))
+        return
+    buttons = task_buttons()
+    overlay = overlay_of(buttons["OK"]) if "OK" in buttons else None
+    if not check("%s: the Tasks are overlaid" % name, overlay is not None):
+        return
+    FreeCADGui._setOverlayTestPointer()
+    POINTER["at"] = None
+    mw = FreeCADGui.getMainWindow()
+    away = mw.mapToGlobal(QtCore.QPoint(mw.width() // 2, mw.height() // 2))
+    if overlay.rect().contains(overlay.mapFromGlobal(away)):
+        away = mw.mapToGlobal(QtCore.QPoint(mw.width() - 60, mw.height() // 2))
+    onto = overlay.parentWidget().mapToGlobal(overlay.geometry().center())
+
+    def move(to, steps=6):
+        start = QtGui.QCursor.pos()
+        for i in range(1, steps + 1):
+            QtGui.QCursor.setPos(start + (to - start) * i / steps)
+            settle(0.02)
+
+    move(away)
+    settle(1.5)
+    move(onto)
+    settle(1.0)
+    shown = title_shown(overlay)
+    move(away)
+    settle(1.5)
+    hidden = not title_shown(overlay)
+    check("%s: the title bar shows and hides by the overlay's enter and leave events" % name,
+          shown and hidden, (shown, hidden, platform))
 
 
 def rounds(name, autohide=False):
@@ -288,7 +356,6 @@ def rounds(name, autohide=False):
 
 
 def run():
-    pointer = QtGui.QCursor.pos()
     try:
         doc = FreeCAD.newDocument("HoverStill")
         FreeCADGui.runCommand("Std_DockOverlayAll")
@@ -296,6 +363,7 @@ def run():
         FreeCADGui.Control.showDialog(Panel())
         settle(1.5)
         rounds("a Python task dialog")
+        real_pointer("the system pointer, no test pointer")
         buttons = task_buttons()
         if buttons:
             moves = Moves(buttons.values())
@@ -317,7 +385,7 @@ def run():
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:
-        QtGui.QCursor.setPos(pointer)
+        FreeCADGui._setOverlayTestPointer()
         try:
             FreeCADGui.Control.closeDialog()
         except Exception:

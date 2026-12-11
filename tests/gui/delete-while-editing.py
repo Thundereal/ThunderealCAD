@@ -36,6 +36,15 @@ its body, the next feature losing its base. Rows:
     handed the elements; one with no such method is not;
   - with no edit open, a PartDesign feature deleted goes as before (its
     body takes the tip back).
+
+What is refused is said: a line in the status bar naming the edit by its
+label, and the same line once in the report view; no box. With a task panel
+open for the edit the line says to press OK or Cancel in it; an edit with no
+panel (a TechDraw view's, a Python one's) is told to be finished, no button
+named. An edit open in one document refuses a whole object of another too
+(as Delete did: an edit may link into it), and the line names the edit. An element delete that works,
+and a Delete with no edit open, say nothing. An element the editor deletes
+nothing for (a sketch's origin) leaves no undo step.
 """
 import os
 import time
@@ -141,20 +150,59 @@ def select(pairs):
     settle(0.3)
 
 
+LINE = "Delete is not available while editing"
+PANEL = "Press OK or Cancel in the task panel first."
+FINISH = "Finish the edit first."
+
+
+WARNINGS = []
+
+
+def heard(notifier, message, level):
+    """every console warning, as sent: the report view shows a line that
+    repeats a recent one once, with a count, so it is not what is counted"""
+    if level == "Warning":
+        WARNINGS.append(message)
+
+
+def action_label():
+    """the status bar's message line (MainWindow::showMessage): named
+    actionLabel once the status bar items have it, SB_ActionLabel before"""
+    return next((w for w in mw().statusBar().findChildren(QtWidgets.QLabel)
+                 if w.objectName() in ("actionLabel", "SB_ActionLabel")), None)
+
+
+def status_text():
+    label = action_label()
+    return label.text() if label is not None else ""
+
+
 def press(names):
-    """Delete as the key runs it; what it left"""
+    """Delete as the key runs it; what it left, and what it said"""
     before = {"exist": [n for n in names if doc().getObject(n) is not None],
               "undo": doc().UndoCount, "sel": selected(), "panel": FreeCADGui.Control.activeDialog()}
     del BOXES[:]
+    mark = len(WARNINGS)
+    label = action_label()
+    if label is not None:
+        label.clear()
     FreeCADGui.runCommand("Std_Delete", 0)
+    status = status_text()
     settle(0.8)
+    said = [m for m in WARNINGS[mark:] if LINE in m]
     after = {"exist": [n for n in names if doc().getObject(n) is not None],
              "undo": doc().UndoCount, "sel": selected(), "panel": FreeCADGui.Control.activeDialog(),
-             "boxes": list(BOXES)}
+             "boxes": list(BOXES), "status": status, "said": said}
     return before, after
 
 
-def kept(tag, before, after, edit_before, panel_in=None):
+def silent(tag, after):
+    check("%s: nothing is said" % tag,
+          LINE not in after["status"] and not after["said"] and not after["boxes"],
+          (after["status"], after["said"], after["boxes"]))
+
+
+def kept(tag, before, after, edit_before, panel_in=None, wording="panel"):
     """the refusal: nothing deleted, no undo step, selection and edit as they
     were; the panel looked for in \a panel_in, the window the edit runs in
     (with an edit per view, the task panel is that window's)"""
@@ -169,6 +217,16 @@ def kept(tag, before, after, edit_before, panel_in=None):
         after["panel"] = FreeCADGui.Control.activeDialog()
     check("%s: the edit is still open" % tag,
           after["panel"] and edit_name() == edit_before, (edit_before, edit_name()))
+    label = doc().getObject(edit_before).Label if doc().getObject(edit_before) else edit_before
+    check("%s: the status bar says why, naming the edit" % tag,
+          after["status"].startswith(LINE) and label in after["status"], after["status"])
+    tail = PANEL if wording == "panel" else FINISH
+    check("%s: ... %s" % (tag, "to press OK or Cancel in its panel" if wording == "panel"
+                          else "to finish the edit, naming no button"),
+          after["status"].endswith(tail), after["status"])
+    check("%s: ... and the report view, once (one warning sent)" % tag,
+          len(after["said"]) == 1 and label in after["said"][0] and not after["boxes"],
+          (after["said"], after["boxes"]))
 
 
 def undo_damage(d, b, a):
@@ -204,6 +262,9 @@ def make():
     sk = d.addObject("Sketcher::SketchObject", "Sketch")
     sk.addGeometry(Part.LineSegment(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(10, 0, 0)))
     sk.addGeometry(Part.LineSegment(FreeCAD.Vector(10, 0, 0), FreeCAD.Vector(10, 10, 0)))
+    import Sketcher
+    sk.addConstraint(Sketcher.Constraint("Coincident", 0, 2, 1, 1))
+    sk.Label = "Outline"
     page = d.addObject("TechDraw::DrawPage", "Page")
     tpl = d.addObject("TechDraw::DrawSVGTemplate", "Template")
     tpl.Template = os.path.join(FreeCAD.getResourceDir(), "Mod", "TechDraw", "Templates",
@@ -310,6 +371,7 @@ def face_rows(d, target):
 def run():
     try:
         GUARD.start(200)
+        FreeCAD.Console.AttachObserver(heard)
         STATE["area"] = VIEW.GetBool("UseViewArea", True)
         STATE["perview"] = VIEW.GetBool("PerViewEdit", False)
         VIEW.SetBool("UseViewArea", False)
@@ -357,10 +419,45 @@ def run():
             kept("sketch in edit, its 3D window active, an object selected", b, a, "Sketch")
             select([("Sketch", "Edge1")])
             g0 = len(d.Sketch.Geometry)
+            c0 = len(d.Sketch.Constraints)
             b, a = press(NAMES)
+            check("sketch in edit, a line deleted still takes its coincidence with it, and "
+                  "the sketch solves", len(d.Sketch.Constraints) == c0 - 1
+                  and d.Sketch.solve() == 0, (c0, len(d.Sketch.Constraints)))
             check("sketch in edit, a line of it selected: the line goes",
                   len(d.Sketch.Geometry) == g0 - 1 and "Sketch" in a["exist"],
                   (g0, len(d.Sketch.Geometry)))
+            silent("sketch in edit, a line of it", a)
+            other = FreeCAD.newDocument("OtherDocument")
+            other.addObject("Part::Box", "OtherBox")
+            other.recompute()
+            FreeCAD.setActiveDocument(DOC)
+            activate(three[0])
+            FreeCADGui.Selection.clearSelection()
+            FreeCADGui.Selection.addSelection("OtherDocument", "OtherBox", "")
+            settle(0.3)
+            mark = len(WARNINGS)
+            label = action_label()
+            if label is not None:
+                label.clear()
+            FreeCADGui.runCommand("Std_Delete", 0)
+            status = status_text()
+            settle(0.8)
+            check("sketch in edit, an object of another document selected: it is not deleted",
+                  other.getObject("OtherBox") is not None)
+            check("... the line names the edit by its label, the sketch's in this document",
+                  status == "%s Outline. %s" % (LINE, PANEL)
+                  and len([m for m in WARNINGS[mark:] if LINE in m]) == 1, status)
+            FreeCAD.closeDocument("OtherDocument")
+            FreeCAD.setActiveDocument(DOC)
+            settle(0.5)
+            activate(three[0])
+            select([("Sketch", "RootPoint")])
+            g0 = len(d.Sketch.Geometry)
+            b, a = press(NAMES)
+            check("sketch in edit, its origin selected: nothing is deleted, no undo step",
+                  len(d.Sketch.Geometry) == g0 and a["undo"] == b["undo"],
+                  (g0, len(d.Sketch.Geometry), b["undo"], a["undo"]))
             check("... the sketch is still in edit", edit_name() == "Sketch", edit_name())
         end_edit()
 
@@ -409,6 +506,7 @@ def run():
                 check("assembly in edit, an object of it selected: deleted, as it was",
                       "Part2" not in a["exist"] and "Part2" in b["exist"],
                       (b["exist"], a["exist"]))
+                silent("assembly in edit", a)
             end_edit()
         except ImportError as e:
             note("INFO no assembly: %s" % e)
@@ -475,7 +573,8 @@ def run():
             if not td_panel:
                 # an edit with no panel of its own: what is kept is the edit
                 a["panel"] = b["panel"] = True
-            kept("TechDraw view in edit, an edge of it that is not cosmetic", b, a, "View")
+            kept("TechDraw view in edit, an edge of it that is not cosmetic", b, a, "View",
+                 wording="panel" if td_panel else "finish")
             undo_damage(d, b, a)
         end_edit()
 
@@ -493,8 +592,7 @@ def run():
                 continue
             select([(tag, "Edge1")])
             u0 = d.UndoCount
-            FreeCADGui.runCommand("Std_Delete", 0)
-            settle(0.8)
+            b, a = press(NAMES + [tag])
             got = CALLS.get(tag, [])
             if tag == "PyYes":
                 check("a Python editor that says yes is handed the element",
@@ -503,6 +601,9 @@ def run():
                 check("a Python editor with no deletesElementsInEdit is not handed it",
                       got == [] and d.getObject(tag) is not None and d.UndoCount == u0,
                       (got, d.UndoCount - u0))
+                check("... and, with no task panel open for it, the line says to finish the "
+                      "edit", a["status"] == "%s %s. %s" % (LINE, tag, FINISH)
+                      and len(a["said"]) == 1, (a["status"], a["said"]))
             end_edit()
 
         # with no edit open, a PartDesign feature deleted goes as before
@@ -525,6 +626,7 @@ def run():
         check("no edit: the object selected is deleted",
               "Sphere" in b["exist"] and "Sphere" not in a["exist"]
               and a["undo"] == b["undo"] + 1, (b, a))
+        silent("no edit", a)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:
@@ -536,6 +638,10 @@ def finish():
         return
     STATE["done"] = True
     GUARD.stop()
+    try:
+        FreeCAD.Console.DetachObserver(heard)
+    except Exception:
+        pass
     try:
         end_edit()
     except Exception:

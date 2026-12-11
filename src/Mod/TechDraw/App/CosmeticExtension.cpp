@@ -951,7 +951,11 @@ void CosmeticExtension::assignIds()
         held(cl->getTagAsString());
     }
     std::set<std::string> seen;
+    // records that had an id another of the view had, or none well formed:
+    // said once for the view, in a line short enough for the report view
+    int regiven = 0;
     auto settle = [&](const char* kind, const std::string& id, auto give) {
+        (void)kind;
         long n = 0;
         if ((isCount(id, n) || isOlderTag(id)) && seen.insert(id).second) {
             return;
@@ -960,10 +964,7 @@ void CosmeticExtension::assignIds()
         floor = std::max(floor, next);
         const std::string fresh = std::to_string(next);
         if (!id.empty()) {
-            Base::Console().Warning("%s: a %s's id %s is %s; it is given %s\n",
-                                    owner ? owner->getFullName().c_str() : "?", kind, id.c_str(),
-                                    seen.count(id) ? "another record's too" : "not an id",
-                                    fresh.c_str());
+            ++regiven;
         }
         give(fresh);
         seen.insert(fresh);
@@ -976,6 +977,10 @@ void CosmeticExtension::assignIds()
     }
     for (auto cl : CenterLines.getValues()) {
         settle("centre line", cl->getTagAsString(), [cl](const std::string& v) { cl->setTag(v); });
+    }
+    if (regiven) {
+        Base::Console().Warning("%s: %d cosmetic record(s) given a new id (theirs was shared or unreadable)\n",
+                                owner ? owner->Label.getValue() : "?", regiven);
     }
 }
 

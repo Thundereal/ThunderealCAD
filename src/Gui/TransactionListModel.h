@@ -120,6 +120,9 @@ public:
     {
         return _filters;
     }
+    /// The rows shown computed again with the same filters -- the branch's
+    /// head may have moved: a reset where they changed, nothing else
+    void refilter();
     /// A filter text being matched still
     bool scanning() const
     {
@@ -162,7 +165,7 @@ public:
         return static_cast<int>(_blocks.size());
     }
     static constexpr int BlockRows = 256;
-    static constexpr int BlocksKept = 4;
+    static constexpr int BlocksKept = 8;
     static constexpr int ScanRows = 1024;
 
     int rowCount(const QModelIndex& parent = QModelIndex()) const override;
@@ -172,6 +175,8 @@ public:
                         int role = Qt::DisplayRole) const override;
 
 Q_SIGNALS:
+    /// A filter text's scan has begun; the rows shown stay as they were
+    void scanStarted();
     /// A filter text's scan is done and the rows shown follow it
     void scanFinished();
 

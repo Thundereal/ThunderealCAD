@@ -192,6 +192,17 @@ void TransactionListModel::setFilters(const Filters& filters)
     endResetModel();
 }
 
+void TransactionListModel::refilter()
+{
+    std::vector<int64_t> order = computeOrder();
+    if (order == _order) {
+        return;
+    }
+    beginResetModel();
+    _order = std::move(order);
+    endResetModel();
+}
+
 void TransactionListModel::startScan()
 {
     _scan.running = true;
@@ -200,6 +211,7 @@ void TransactionListModel::startScan()
     _scan.next = 0;
     _scan.found.clear();
     QTimer::singleShot(0, this, [this, generation] { scanSlice(generation); });
+    Q_EMIT scanStarted();
 }
 
 void TransactionListModel::scanSlice(int generation)

@@ -4428,6 +4428,14 @@ fc_add_gui_test(GuiEscOneEndEdit_tests_run
 fc_add_gui_test(GuiEscEndEditNotice_tests_run
                 esc-end-edit-notice.py --timeout 300)
 
+# A box or lasso selection made inside an edit gives the view back as the
+# edit had it: Measure distance stays disabled and a Gesture drag stays in
+# the sketch's plane after Std_BoxSelection, Std_BoxElementSelection and
+# Std_LassoElementSelection end by Escape or a finished box; nothing given
+# back to an edit left meanwhile; a sketch tool keeps its cursor (366).
+fc_add_gui_test(GuiBoxSelectionKeepsEdit_tests_run
+                box-selection-keeps-edit.py --timeout 400)
+
 # Preferences > Display > Navigation, "Escape ends the edit": the one
 # control for View/EscapeEndsEdit (the Sketcher page has none any more);
 # ticked, a plain Escape ends a sketch

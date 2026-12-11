@@ -690,6 +690,7 @@ def preference_dialog_define(param_set, header=True):
     cog.out(
         f"""
 {trace_comment()}
+#include <Gui/Widgets.h>
 #include "{header_file}"
 using namespace {namespace};
 /* TRANSLATOR {namespace}::{class_name} */
@@ -994,7 +995,7 @@ class Param:
     def _retranslate(self):
         cog.out(
             f"""
-    {self.widget_name}->setToolTip(QApplication::translate("{self.class_name}", {self.namespace}::{self.class_name}::doc{self.name}()));"""
+    {self.widget_name}->setToolTip(Gui::wrapDocToolTip(QApplication::translate("{self.class_name}", {self.namespace}::{self.class_name}::doc{self.name}())));"""
         )
         self.retranslate_label()
 

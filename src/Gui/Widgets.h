@@ -559,6 +559,23 @@ GuiExport bool setPopupTransientParent(QWidget *popup, QWidget *asking);
 GuiExport QString wrapToolTip(const QString &text, bool plain = false);
 
 /**
+ * wrapToolTip() for documentation text -- a setting's or a property's doc.
+ * A line break inside a paragraph is read as a space and a blank line ends
+ * a paragraph; then the text is wrapped as wrapToolTip(text, true) wraps it,
+ * some 70 characters wide. Pass the translated text: wrapping comes last.
+ * The tree's and the DAG view's tips do not go through it.
+ */
+GuiExport QString wrapDocToolTip(const QString &doc);
+
+/**
+ * The first sentence of documentation text, for a one-line row such as the
+ * omni search's: line breaks read as spaces, up to the first ". " that does
+ * not end "e.g." or "i.e.", the whole text when there is none. Longer than
+ * \a maxChars, it is cut at a space and ends in "...".
+ */
+GuiExport QString docFirstSentence(const QString &doc, int maxChars = 120);
+
+/**
  * Qt's tooltip does not work as expected with some classes, e.g. when showing
  * it in the 3d view it immediately receives a timer event to destroy itself.
  * This class is thought to circumvent this behaviour by filtering the internal

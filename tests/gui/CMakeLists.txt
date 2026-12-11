@@ -2782,6 +2782,12 @@ fc_add_gui_test(GuiDrainWaitsForPreMesh_tests_run drain-waits-for-premesh.py
 # was 0.35-0.75 s; 6 of 15 -> 15 of 15, gaps 0.12-0.20 s.
 fc_add_gui_test(GuiDrainMeshesNothingItself_tests_run drain-meshes-nothing-itself.py
                 --timeout 300)
+# The same with Nest as two sub-compounds, [[A, B], [A moved, C]], which the
+# instanced build takes since register 300 (GT_NEST=nested).
+fc_add_gui_test(GuiDrainMeshesNothingItselfNested_tests_run drain-meshes-nothing-itself.py
+                --timeout 300)
+set_property(TEST GuiDrainMeshesNothingItselfNested_tests_run APPEND PROPERTY
+             ENVIRONMENT "GT_NEST=nested")
 # A compound of compounds is built instanced, its element names on the right
 # leaf (register 300): the leaves were collected last sub-compound first, so
 # any compound with a sub-compound that was not its last child failed the

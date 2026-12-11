@@ -33,9 +33,11 @@ GT_QUIT_HOW picks the case, one per process:
             comes).
 
 What is done: a file made by a headless FreeCADCmd holds "Nest", a compound
-of two compounds -- two plates of GT_HOLES round holes, and the first again,
-moved -- which the open's pre-mesh leaves to the instanced build and the
-build refuses, so the drain claims it; for "none", also 200 small boxes, so
+of two plates of GT_HOLES round holes, the first again, moved, and one face
+of the first -- which the open's pre-mesh leaves to the instanced build (a
+part repeats) and the build refuses (the loose face is numbered inside the
+first plate already, so the leaves' numbering is not contiguous), so the
+drain claims it; for "none", also 200 small boxes, so
 the drain has slices to quit between. Render/CoarseDeferFaces is raised for
 the run, or a shape of this size is drawn as a box and meshed elsewhere.
 
@@ -107,8 +109,8 @@ def plate(index):
 doc = FreeCAD.newDocument("ClaimQuit")
 obj = doc.addObject("Part::Feature", "Nest")
 first = plate(0)
-obj.Shape = Part.makeCompound([Part.makeCompound([first, plate(1)]),
-                               Part.makeCompound([first.translated(FreeCAD.Vector(0, 0, 10))])])
+obj.Shape = Part.makeCompound([first, plate(1), first.translated(FreeCAD.Vector(0, 0, 10)),
+                               first.Faces[0]])
 for k in range(BOXES):
     box = doc.addObject("Part::Feature", "Box%%d" %% k)
     box.Shape = Part.makeCylinder(2 + 0.001 * k, 5, FreeCAD.Vector(30 * (k %% 20), -40 - 30 * (k // 20), 0))

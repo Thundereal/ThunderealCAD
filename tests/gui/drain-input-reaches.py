@@ -93,8 +93,8 @@ def plate(index):
 doc = FreeCAD.newDocument("InputReaches")
 obj = doc.addObject("Part::Feature", "Nest")
 first = plate(0)
-obj.Shape = Part.makeCompound([Part.makeCompound([first, plate(1)]),
-                               Part.makeCompound([first.translated(FreeCAD.Vector(0, 0, 10))])])
+obj.Shape = Part.makeCompound([first, plate(1), first.translated(FreeCAD.Vector(0, 0, 10)),
+                               first.Faces[0]])
 doc.recompute()
 doc.saveAs(%r)
 print("MADE")

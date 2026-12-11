@@ -79,6 +79,14 @@ setup_qt_test(OmniControl)
 # native stores, which are the account's own on Windows and macOS.
 setup_qt_test(QtSettingsImport)
 
+# The transaction panel's list as a model over the store (register 343),
+# judged alone: rows, texts, roles, filters, the scan in slices, the texts
+# read for the rows asked for only, appends and resets.
+setup_qt_test(TransactionListModel)
+if(WIN32 AND TARGET TransactionListModel_Tests_run)
+    target_link_libraries(TransactionListModel_Tests_run psapi)
+endif()
+
 # The drain's walk over a live document (docs/DocumentLoad.md §13). The
 # cursor is header-only over App, and the claim being tested -- that the
 # walk survives objects coming and going between slices -- needs no window,

@@ -53,11 +53,10 @@ Params = [
     # The switches, on the Document preferences page and the status bar
     ParamBool('Enabled', True,
         title='Use worker processes',
-        doc="Hands work to worker processes. Off, everything runs in this\n"
-            "process: no recompute, edit, export, check or mesh goes to a\n"
-            "worker, and standing workers are let go with their copies at once;\n"
-            "a job already running finishes and is put in. The status bar's\n"
-            "worker button switches it."),
+        doc="Let worker processes take recomputes, edits, exports, checks and meshing off the "
+            "main window. Off, all of it runs in the main program; idle workers end at once, and "
+            "a job already running finishes and its result is applied. The worker button in the "
+            "status bar switches it too."),
     ParamInt('Workers', -1,
         title='Worker processes per document',
         doc="Most worker processes a document may run at once. -1: the\n"
@@ -70,9 +69,9 @@ Params = [
             "workers take a copy, and by the helpers at each change of this group."),
     ParamBool('RecomputeCommand', True,
         title='Recompute in a worker process',
-        doc="Refresh, and the recompute after loading a document that needs one,\n"
-            "recompute in a worker process: the window stays usable meanwhile,\n"
-            "and the result is put in when it is ready."),
+        doc="Run Refresh, and the recompute offered after opening a document that needs one, in "
+            "a worker process. The window stays usable meanwhile, and the result appears when it "
+            "is ready. Off, they run in the main program."),
     ParamBool('RecomputeEdits', True,
         title='Recompute long edits in a worker process',
         doc="A property edit whose recompute is expected to take at least\n"
@@ -187,9 +186,9 @@ Params = [
             "they gather can split. 0: off."),
     ParamString('RecomputeHereTypes', '',
         title='Types always recomputed here',
-        doc="Type name prefixes, separated by spaces, of objects never recomputed\n"
-            "in a worker; they are made in this process. \"TechDraw::\" gives the\n"
-            "old behaviour for TechDraw."),
+        doc="Objects whose type name starts with one of these words, separated by spaces, are "
+            "always recomputed in the main program, never in a worker process. Empty by default; "
+            "TechDraw keeps every TechDraw object here."),
     ParamBool('RecomputeMeshes', True,
         title='Workers mesh recompute results',
         doc="A recompute's job carries how the view meshes each object, so the\n"
@@ -201,8 +200,9 @@ Params = [
             "for. Off, it is made here."),
     ParamInt('RiskyClearAfter', 3,
         title='Clean recomputes to clear a crash mark',
-        doc="After this many recomputes put in without a crash, an object that\n"
-            "once crashed a worker is trusted again. 0 keeps the mark for good."),
+        doc="Crash-free worker recomputes after which an object that once crashed a worker "
+            "process counts as safe again; its recomputes are then no longer sent to a worker on "
+            "its account. A new crash starts the count over. 0 keeps the mark for good."),
     ParamBool('FrameMeshes', True,
         title='Workers mesh animation frames',
         doc="An animation's frame jobs carry how the view meshes each object, so\n"
@@ -246,8 +246,9 @@ Params = [
             "results) on disk when they would be deleted, for a look."),
     ParamBool('CrashLines', True,
         title='Add source lines to worker crashes',
-        doc="When a worker crashes, a second crash log entry gives its stack with\n"
-            "source lines, looked up in the background."),
+        doc="For diagnosis: when a worker process crashes, add a second report to the crash log "
+            "naming the program lines of each step of the crash. Leave it at its default. Off, "
+            "only the first report is written, without line numbers."),
     ParamBool('SystemCrashReport', False,
         title='System crash report for workers',
         doc="A crashing worker or helper hands the crash on to the system (a\n"

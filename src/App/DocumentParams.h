@@ -243,9 +243,7 @@ public:
     //@{
     /// Accessor for parameter InlineListSize
     ///
-    /// Largest list property, in bytes, still written inside the document
-    /// XML instead of as a separate entry of the file. Small lists are
-    /// cheaper inline. 0 gives every list its own entry.
+    /// Lists up to this size, in bytes, are saved inside the document's main XML instead of as a file of their own in the .FCStd archive. Small lists make a smaller file inline. 0 saves every list as a file of its own.
     static long getInlineListSize();
     static const long & defaultInlineListSize();
     static void removeInlineListSize();
@@ -257,12 +255,7 @@ public:
     //@{
     /// Accessor for parameter ArchiveRandomAccess
     ///
-    /// Restore a document archive through its zip central directory
-    /// instead of one forward-only stream. Entries are then opened
-    /// independently and served in registration order whatever their
-    /// archive order, nothing pays for inflating entries nobody reads,
-    /// and an entry can be reopened after the restore. Turn off to
-    /// fall back to the forward-only walk.
+    /// For diagnosis: open a document file through the archive's table of contents, reading each part only when it is needed. Leave it on. Off, the whole file is read from front to back in one pass.
     static bool getArchiveRandomAccess();
     static const bool & defaultArchiveRandomAccess();
     static void removeArchiveRandomAccess();
@@ -304,11 +297,7 @@ public:
     //@{
     /// Accessor for parameter BlobAppendSize
     ///
-    /// How full, in KB, the pack store segment new content is added to
-    /// may be before the next batch starts another (docs/TransactionLogJournal.md
-    /// sec 37.4 P8): adding rewrites that segment whole, so this bounds
-    /// what a commit writes besides its own content. The small segments
-    /// left behind are merged in the background. At most BlobSegmentSize.
+    /// Size, in KB, a pack file of the document's included files may reach while new content is added to it. Adding rewrites the pack file whole, so this bounds what each change writes; past it a new one is started, and small ones are merged in the background. Below 4 counts as 4; at most the 'Blob Segment Size' setting.
     static long getBlobAppendSize();
     static const long & defaultBlobAppendSize();
     static void removeBlobAppendSize();
@@ -712,10 +701,7 @@ public:
     //@{
     /// Accessor for parameter RecomputeOnUndo
     ///
-    /// Recompute after an undo or redo that leaves objects to recompute: ones
-    /// marked so when the step undone was made, and ones whose result an undo
-    /// cannot put back, as a TechDraw view's projection (docs/MultiViewEdit.md
-    /// sec 12.10). Off, they are left marked for the next recompute.
+    /// Recompute the document after an undo or redo that leaves objects needing a recompute, such as a TechDraw view whose projection an undo cannot restore. Off, they stay marked until the next recompute.
     static bool getRecomputeOnUndo();
     static const bool & defaultRecomputeOnUndo();
     static void removeRecomputeOnUndo();
@@ -727,11 +713,7 @@ public:
     //@{
     /// Accessor for parameter TransactionLog
     ///
-    /// Transaction log mode (docs/TransactionLogJournal.md sec 13.3, 27.5). The
-    /// log is always on; what this chooses is whether a save writes the
-    /// history into the file: 2 (the default) writes it, 1 keeps it in
-    /// the document transient directory only, where it dies with the
-    /// session. 0 switches the log off, for A/B checks.
+    /// Where the history of changes is kept. 2 (default): each save writes it into the file. 1: it is kept only while the document is open, in its temporary folder. 0 is for testing only and switches the transaction log off; leave it at 1 or 2.
     static long getTransactionLog();
     static const long & defaultTransactionLog();
     static void removeTransactionLog();
@@ -743,8 +725,7 @@ public:
     //@{
     /// Accessor for parameter TransactionLogIdentity
     ///
-    /// Record the user and host name in the transaction log session
-    /// row (sec 13.3, privacy). Off by default.
+    /// Record your user and computer name in the change history of the transaction log. Has no effect in this version. Off by default, for privacy.
     static bool getTransactionLogIdentity();
     static const bool & defaultTransactionLogIdentity();
     static void removeTransactionLogIdentity();
@@ -756,9 +737,7 @@ public:
     //@{
     /// Accessor for parameter TransactionLogDerived
     ///
-    /// What the transaction log does with derived values, i.e. values
-    /// written by their own object recompute (sec 10): 0 none (the op
-    /// notes the change, no value), 1 cache (evictable tier), 2 full.
+    /// What the transaction log keeps of values an object's recompute writes, such as its shape. 0: only that they changed, no value. 1 (default): a copy that may be dropped past the 'History cache size' setting. 2: a copy that is always kept.
     static long getTransactionLogDerived();
     static const long & defaultTransactionLogDerived();
     static void removeTransactionLogDerived();
@@ -770,11 +749,7 @@ public:
     //@{
     /// Accessor for parameter TransactionLogSnapshotTransactions
     ///
-    /// The transaction log takes an unnamed version (sec 16.3) every
-    /// this many committed transactions since the last version; 0 for
-    /// none. A snapshot serialises the document like a save, without
-    /// writing an archive. With the time rule of AutoSaveTimeout, it
-    /// bounds how much a crash recovery replays (sec 25.3).
+    /// Take an unnamed version of the document every this many undo steps since the last version; 0 for none. Unnamed versions are also taken at each auto-recovery save (the 'Save auto-recovery information' and 'Auto-recovery interval' settings); together they bound how much a crash recovery replays.
     static long getTransactionLogSnapshotTransactions();
     static const long & defaultTransactionLogSnapshotTransactions();
     static void removeTransactionLogSnapshotTransactions();
@@ -786,10 +761,7 @@ public:
     //@{
     /// Accessor for parameter TransactionLogKeepVersions
     ///
-    /// How many unnamed versions the transaction log keeps (sec 16.3,
-    /// 37.4 P6): when a version is added, the oldest unnamed ones over
-    /// this count are evicted -- never a named one, never the newest of
-    /// a branch. 0 keeps all.
+    /// How many unnamed versions the transaction log keeps. When a new one is taken, the oldest unnamed ones over this count are dropped; named versions and the newest version of each branch are never dropped. 0 keeps all. In a saved file at least one is kept per branch.
     static long getTransactionLogKeepVersions();
     static const long & defaultTransactionLogKeepVersions();
     static void removeTransactionLogKeepVersions();
@@ -801,11 +773,7 @@ public:
     //@{
     /// Accessor for parameter TransactionLogCacheSize
     ///
-    /// The budget of the transaction log cache tier, in MB (docs/
-    /// TransactionLogJournal.md sec 37.13): the shapes recomputes wrote that only
-    /// the history holds. Past it the oldest go, the quickest to recompute
-    /// first, down to three quarters; an undo onto one recomputes it. The
-    /// newest of each property and what a version lists stay. 0 for none.
+    /// Size limit, in MB, of the recomputed shapes the change history keeps only for undo. Past it, the oldest, largest and quickest to recompute are dropped until three quarters of the limit is left; an undo back to a dropped one recomputes it. The newest value of each property and what a version needs always stay. 0 sets no limit.
     static long getTransactionLogCacheSize();
     static const long & defaultTransactionLogCacheSize();
     static void removeTransactionLogCacheSize();
@@ -829,10 +797,7 @@ public:
     //@{
     /// Accessor for parameter TransactionLogPullOnSave
     ///
-    /// A save first brings in what another process saved into the file
-    /// since it was read here, and merges it (docs/TransactionLogJournal.md sec
-    /// 29.8); a conflict stops the save at the merge. Off, the save
-    /// writes over the file as before. The save lock is taken either way.
+    /// Before a save, bring in and merge what another copy of the program saved into the same file since it was opened here; a conflict stops the save at the merge. Off, the save writes over those changes. Either way, two saves never write the file at once.
     static bool getTransactionLogPullOnSave();
     static const bool & defaultTransactionLogPullOnSave();
     static void removeTransactionLogPullOnSave();
@@ -844,11 +809,7 @@ public:
     //@{
     /// Accessor for parameter FileOpenerExpiryDays
     ///
-    /// A line of the open marker beside a file (.~<name>.open) that names
-    /// a process of another computer and was not seen -- opened or saved --
-    /// for this many days is taken as gone (docs/TransactionLogJournal.md
-    /// sec 39.3): one that ended without closing left the folder never
-    /// alone again. 0 keeps every line.
+    /// Days after which the program on another computer that had a file open, but has not opened or saved it since, is taken as gone. Until then the file counts as open there, as noted in the .~<name>.open file beside it. 0 never forgets one.
     static long getFileOpenerExpiryDays();
     static const long & defaultFileOpenerExpiryDays();
     static void removeFileOpenerExpiryDays();
@@ -860,11 +821,7 @@ public:
     //@{
     /// Accessor for parameter TransactionLogCoalesceSeconds
     ///
-    /// A commit that writes by hand the one property the commit before
-    /// it wrote, by the same author under the same name and within this
-    /// many seconds of it, is folded into it: one row of the transaction
-    /// log and one undo step for the run, as a spinbox or a Python loop
-    /// makes it (docs/TransactionLogJournal.md sec 37.4 P4). 0 never folds.
+    /// Quick repeated edits of one property become one undo step. An edit by hand of the same single property as the step before it, under the same step name and within this many seconds of it, is merged into that step and its row of the transaction log, as a spin box makes them. 0 never merges.
     static long getTransactionLogCoalesceSeconds();
     static const long & defaultTransactionLogCoalesceSeconds();
     static void removeTransactionLogCoalesceSeconds();
@@ -876,12 +833,7 @@ public:
     //@{
     /// Accessor for parameter TransactionLogKeepNamed
     ///
-    /// How many named versions a saved file carries in its history
-    /// (docs/TransactionLogJournal.md sec 37.4 P1), the newest first, for a file
-    /// that does not say (Document.setHistoryRetention): rows older than
-    /// the oldest version the file carries are left out of it. A version
-    /// a branch forked from and a pinned one always travel. 0 carries
-    /// every named version; below 0 carries the whole history.
+    /// How many named versions a saved file carries in its history, newest first; older history is left out of the file. A version a branch was made from and a pinned version are always kept. 0 carries every named version; below 0 carries the whole history. A file can carry its own count, set from a script.
     static long getTransactionLogKeepNamed();
     static const long & defaultTransactionLogKeepNamed();
     static void removeTransactionLogKeepNamed();
@@ -893,11 +845,7 @@ public:
     //@{
     /// Accessor for parameter TransactionLogCompactSize
     ///
-    /// When the file-scope state of the transaction log is compacted on
-    /// its own (docs/TransactionLogJournal.md sec 27.48, 27.49), in KB: after a
-    /// trim, a branch deletion or a squash, once the names estimated to be
-    /// referred to by nothing and the strings of the file hasher nothing
-    /// holds come to this many bytes together. 0 never.
+    /// Size, in KB, of unused names the change history may hold before it cleans them up on its own. Checked after a trim, a branch deletion or a squash. 0 never cleans up on its own.
     static long getTransactionLogCompactSize();
     static const long & defaultTransactionLogCompactSize();
     static void removeTransactionLogCompactSize();
@@ -909,10 +857,7 @@ public:
     //@{
     /// Accessor for parameter ClosePinnedVersion
     ///
-    /// When the last link pinned to a version of a file goes, what
-    /// happens to the document that showed it (docs/TransactionLogJournal.md
-    /// sec 27.21 Q5): 0 ask, 1 close it, 2 keep it open. With no Gui to
-    /// ask, 0 keeps it open.
+    /// What happens to a document showing a pinned version of a file when the last link pinned to that version goes. 0: ask. 1: close it. 2: keep it open. Without the GUI, 0 keeps it open.
     static long getClosePinnedVersion();
     static const long & defaultClosePinnedVersion();
     static void removeClosePinnedVersion();
@@ -939,9 +884,7 @@ public:
     //@{
     /// Accessor for parameter TransactionLogDeltaRatio
     ///
-    /// The largest patch the transaction log keeps, as a percent of the
-    /// full compressed size (sec 23.2); a patch over it means the codec
-    /// found nothing to share and the entity stays full.
+    /// Percent of a value's full compressed size up to which the transaction log stores an older value as its difference from the newer one. A larger difference keeps the older value in full.
     static long getTransactionLogDeltaRatio();
     static const long & defaultTransactionLogDeltaRatio();
     static void removeTransactionLogDeltaRatio();
@@ -968,12 +911,7 @@ public:
     //@{
     /// Accessor for parameter MergeConflictSide
     ///
-    /// The side a conflict starts on when a merge, or rows applied, are
-    /// previewed (docs/TransactionLogJournal.md sec 32.17): 0 ours (the default),
-    /// 1 theirs, 2 none -- it is asked. A side is what the dialog starts
-    /// each conflict on, and what is merged unless another is picked.
-    /// Asked, nothing is merged or shown until each conflict has a side.
-    /// A script merging with no side for a conflict is refused anyway.
+    /// The side each conflict starts on when a merge, or applying rows, is previewed. 0 (default): ours. 1: theirs. 2: none, so a side must be picked for each conflict before anything is merged. The side shown is what is merged unless another is picked.
     static long getMergeConflictSide();
     static const long & defaultMergeConflictSide();
     static void removeMergeConflictSide();

@@ -139,9 +139,7 @@ public:
     //@{
     /// Accessor for parameter ShowElement
     ///
-    /// Default value of the "ShowElement" property in an App::Link object,
-    /// which specifies whether to show the link array element as individual
-    /// object in the tree view.
+    /// Default of the Show Element property of a new link: whether the elements of a link array are listed as their own items in the tree view.
     static bool getShowElement();
     static const bool & defaultShowElement();
     static void removeShowElement();

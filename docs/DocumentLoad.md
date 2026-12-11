@@ -3551,6 +3551,83 @@ what was meshed, two measured loads: before, one call "a shape a view
 shows" in each drain and 14 pre-mesh calls for 15 shapes (4 of 7 checks);
 after, none in the drain and 15 for 15 (7 of 7).
 
+### 18.21 The drain meshes nothing itself: a build that would mesh claims (2026-12-10)
+
+Register 298, the asynchronous mesh. Sec 18.20 closed one way a shape
+missed the pre-mesh. Others remain:
+
+- an object whose shape is another's content, which the collector must not
+  read early;
+- a visual parked after its document's one submit;
+- a claim that failed, or whose ask no longer matches;
+- a compound the pre-mesh leaves to the instanced build that the build then
+  refuses.
+
+Each of these was meshed whole by the drain, on the GUI thread, for as
+long as the helper took.
+
+Now the flattened build, run by the drain (`s_drainVisualBuild`, with
+ProgressiveLoad on and not in a secondary view), asks before its fill
+whether it would mesh:
+
+- It would not if Render_MeshSkipRedundant is off (it meshes whatever is
+  resident), if this is a landing's rebuild, or if the resident mesh already
+  answers the ask (`meshAnswersAsk`).
+- If it would, it submits its shape as a one-item claim (`submitPreMesh`)
+  with its own ask -- the deflection, the angle and the geometry box it has
+  just derived -- and parks, as a build whose shape is in flight parks at
+  the gate (sec 18.9, 18.10).
+- The drain pops it again once the claim has ended. The build then finds
+  the mesh on the shape and builds without meshing.
+
+One claim per ask (`MeshLadderState::drainClaimDeflection`, reset when the
+shape changes):
+
+- A claim that ended with the mesh still not answering the same ask -- it
+  failed, or its helper died -- leaves the build to mesh as it always did:
+  refused for a shape that killed a helper, meshed here otherwise.
+- A new ask, such as a Deviation changed while the claim was out, claims
+  again.
+
+The claim model answers the changes made while a claim is out (register
+298's report, part 1 (c)). A claim pins its TShape. A new shape claims for
+itself. A deleted object's parked visual resolves to nothing and is
+dropped. A closed document's claims are dropped. A twin of a shape sharing
+the TShape folds into one claim.
+
+The quit's wait for the claims out (`stopPreMesh`) had no bound, and there
+are more claims out at any moment now. Past 5 s it stops the mesh helpers;
+a stopped call comes back unmeshed and is not meshed in this process
+instead. The mesh levels' shutdown does the same. A twin meshed in this
+process (MeshInWorker off) is still waited for: nothing interrupts OCCT
+(docs/WorkerProcess.md sec 110).
+
+A defect found on the way, not fixed here (listed for the user with step 3
+of register 298): `buildInstanced` collects a compound's leaves with a
+stack, so the leaves of two or more sub-compounds come out in the reverse of
+the element numbering's order, and the contiguity check refuses the
+compound. A compound holding sub-compounds with a repeated part -- "Nest"
+in the tests below, `[[A, B], [A moved]]` -- is never instanced; it
+qualifies by its shape, so before this the pre-mesh left it and the drain
+meshed it.
+
+Measured, 2026-12-10, before -> after (tests/gui/drain-meshes-nothing-itself.py,
+four files of 16 shapes; the last opened with MeshInWorker off; each file's
+shapes wrapped differently, so no file shares a parse with another):
+- The drain meshed Nest itself, 1 call "a shape a view shows" per load -> 0;
+  the pre-mesh made 15 of the 16 distinct shapes -> 16.
+- Longest GUI-thread gap after `openDocument` returned, loads 1-3:
+  0.354 / 0.373 / 0.746 s -> 0.122 / 0.162 / 0.203 s (the opens took
+  0.10-0.15 s). Load 0, the first of the process, 0.805 -> 0.141 s.
+- The meshes are the same with MeshInWorker on and off (digests per object).
+- The test: 6 of 15 -> 15 of 15.
+
+The staleness set (tests/gui/drain-claim-staleness.py: close, delete,
+recompute to a new shape, Deviation change, helper killed, each acting 50 ms
+after the claim's call went out, and a control load): no claim is ever out
+before, 3 of 8 -> 14 of 14. The helper's death is counted once, the drain
+still ends with the visual built, and a later load meshes every claim.
+
 ## 19. Progressive load against eager (2026-09-29)
 
 ProgressiveLoad (sec 13, default on since `d53ba63848`) builds a restored

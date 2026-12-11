@@ -4230,6 +4230,11 @@ ruling below) the three call it through
 a helper process and writes what comes back onto the shape. On by default
 since the same day (below).
 
+UPDATE 2026-12-10 (register 298): a load's drain no longer calls it on the
+GUI thread. A drain build that would mesh hands its shape to the pre-mesh as
+a claim and parks until the claim lands (DocumentLoad.md sec 18.21). The
+quit's waits on the helpers are bounded (sec 110).
+
 **The helpers** (`App::ServiceWorkers`, `App/ServiceWorkers.h`) are not a
 document's pool. A WorkerPool's worker holds a copy of a document and moves
 along its log; a mesh needs nothing of a document, and the copy goes stale
@@ -7120,6 +7125,63 @@ Tests: `TestWorkerPool.testADroppedJobNamesAnObjectAdded`,
 `testAHeldResultDroppedNamesAnObjectAddedOrDeleted` (the recompute's, a
 result held: polled in, its put-in a timer no event loop runs).
 `testAnEditDropsItForTheEditsOwnRecompute` matches the reason's prefix.
+
+## 110. Where the GUI thread waits on a worker (register 298, 2026-12-10)
+
+A survey of every place the GUI thread waits on a worker, a mesh helper, a
+copy or a flush, made for the asynchronous mesh (register 298). The verdict
+says whether waiting asynchronously helps there, whether the wait is
+already asynchronous, or whether it has to stay blocking. Line numbers are
+at main 7bda795814. Each row is the GUI thread unless it says otherwise.
+
+What came of it in this branch: the load's drain no longer meshes on the
+GUI thread (docs/DocumentLoad.md sec 18.20: a compound of distinct parts
+pre-meshed; sec 18.21: a drain build that would mesh claims instead), and
+the two waits at the quit that had no bound have one (B2, B3 below):
+
+- After 5 s, `stopPreMesh` and `shutdownMeshLevelWorkers` stop the mesh
+  helpers (`App::ServiceWorkers::stop`).
+- A call the stop ends comes back with `Reply::stopped`. `Part::meshShape`
+  then leaves its shape unmeshed and does not mesh it in this process
+  instead. A thread meshing in this process at the quit is the crash these
+  waits exist for.
+- A twin meshed here, with MeshInWorker off, is still waited for to its
+  end: nothing interrupts OCCT.
+
+The rest are the user's to rule on; none is started.
+
+| # | where | waits for | bound | verdict |
+|---|---|---|---|---|
+| A1/A2 | ServiceWorkers.cpp:453 via MeshService.cpp:980 <- ViewProviderExt.cpp:8224 captureVisualFill | a helper's mesh; queued FIFO behind pool-thread calls | MeshTimeout 120 s + queue + helper start (10/60/10 s) | async: in the drain since sec 110 (DocumentLoad.md sec 18.20, 18.21); outside it, step 2 |
+| A3 | ServiceWorkers.cpp:477 Service::stop (aboutToQuit, destruct) | owner threads, helpers' exit | ~10 s worst | stays blocking (exit) |
+| B1 | PreMesh.cpp:641 waitPreMesh <- ViewProviderExt.cpp:7572 | claims covering the shape | 120 s | stays: only for ProgressiveLoad off, whose contract is a synchronous open |
+| B2 | PreMesh.cpp:723 stopPreMesh (aboutToQuit) | out twins back | NONE | bounded since this section: 5 s, then the helpers are stopped (sec 110) |
+| B3 | MeshLevelSource.cpp:1111 shutdownMeshLevelWorkers (aboutToQuit) | level runners | NONE | bounded the same way (sec 110) |
+| B4-B6 | PreMesh meshTwin, MeshLevelBuild (pool and SceneServer threads) | helper | A1 | not the GUI thread; already async |
+| C | WorkerPool.cpp:1589-1871 takeCopy: (1) commit :1652; (2) log flush :1564 + each store read; (3) _snapshotToLog :1663 (1.3-1.5 s); (4) flush :1667; (5) exportBlobs :1673; (6) fallback saveCopy :1720; (8) setups sent :1852; (9) pruneCopies deletes :1858 | the copy written on the GUI thread | document size; flushes have no timeout | On a large user model: ~5 s at the start and ~10 s of file writing. Reached from: the hand-over (WorkerRecompute::start :3285 -> WorkerPool::start :3627 -> :3644), exportByWorkers, checkInWorkers, Animation prepareFrames, moveWhenIdle. Register 284's background copy is the answer; not redesigned here (see below) |
+| D1 | WorkerRecompute.cpp:3371 splitParts -> readRecorded :1160 -> TransactionLog.cpp:1204 | the log writer's queue drained, then the last 2000 rows read | the queued writes; once per document | ~1 s at the start on a large user model. Can be made async simply: read the costs without the flush (they are history; the last unflushed rows change no split), or keep the last read and refresh it off the GUI thread. Small |
+| D2 | WorkerRecompute.cpp:3175 expectedSeconds (edit is long? make edited first) | as D1 | as D1 | as D1 |
+| E1 | WorkerPool.cpp:2051-2095 moveWhenIdle (timer, 2 s idle) | all of C | as C | register 284. The trigger is async; the work blocks |
+| F1 | WorkerRecompute.cpp:2103-2333 apply: doc.recompute(objs) :2208, view replay :2240, putIn :2295 | the put-in's recompute here, with its views' meshing | result size + meshing (2.6 s; 4.8 s when the GUI meshes) | the recompute must stay on the GUI thread (document writes). Its views' meshing becomes async in step 2: the 4.8 - 2.6 = 2.2 s part |
+| G1 | WorkerPool.cpp:3774-3880 claim (no processEvents) <- (a) Document::recompute while a worker recompute runs (WorkerRecompute.cpp:2645); (b) AnimationPlayer::tick -> Animation::evaluateAt :2518 | a running job's result | max(30 s, 20 x mean) then kill | (a) stays: a recompute needs that result. (b) can be async: a tick whose frame is not back shows the last one and takes the result when it lands. Small, Animation's |
+| G2 | WorkerRecompute.cpp:3470-3500 wait (processEvents, no user input) <- handOverRisky | the recompute after a worker crash | UNBOUNDED by default | stays blocking (recompute semantics); deserves a bound or a cancel |
+| G3/G4 | WorkerPool::wait/poll, Animation::waitWorkers | Python only | caller's | stay (script API) |
+| H1-H10 | WorkerPool.cpp spawn/standby/kill/finished/send/stop/~WorkerPool | process start 10 s; kill/reap 2 s each; bytes 250 ms; deletes | short, bounded | H5/H9/H10 (2 s per killed worker + deletes) can reap off the GUI thread; the rest stay |
+| I | Application::destruct :2249/:2258/:2263 | flushLiveLogs 60 s, helpers, thread pool 120 s | bounded | stays (exit) |
+| TD | TechDraw startMaking (QtConcurrent + QFutureWatcher) | -- | -- | already async; inline only with makeInline or no GUI. Its late finish arms E1 |
+| Asm | AssemblyObject.cpp:1259-1265 finishSimulation joins the simulation thread | thread end | on Done/cancel | stays (joins a finished thread) |
+
+How this relates to register 284 (the background copy):
+- The same shape of solution. The GUI thread takes what it must (commit, an
+  immutable snapshot), a thread does the slow part, and the result comes
+  back queued to the GUI thread.
+- The mesh claims are the narrow case (a shape twin, one pool task).
+- 284 is the document case (a log version, file writes, flushes).
+- They share nothing in code. Both rely on the same rule: the GUI thread
+  owns the document and its shapes; workers see only private copies.
+- The drain's claims need nothing of 284, and 284 nothing of them.
+- C, D and E are all 284's ground except D1/D2's flush, which is cheaper to
+  remove at the reader.
 
 ## 111. A worker recomputes what the asking process would, and what it made is put in (2026-12-10)
 

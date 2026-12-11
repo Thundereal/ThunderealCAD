@@ -662,9 +662,24 @@ bool DrawViewDimension::waitsForInputs() const
 {
     for (auto obj : References2D.getValues()) {
         auto view = dynamic_cast<DrawViewPart*>(obj);
-        if (view && view->waitingForResult()) {
-            return true;
+        if (!view || !view->waitingForResult()) {
+            continue;
         }
+        // An older file's dimension, its saved geometry without the centres
+        // it was written under, against a view that still has a drawing --
+        // a section cutting again: measured against that drawing first,
+        // which gives its entries their centres. Left to the making, it was
+        // first measured against the new projection alone, and where that
+        // one renumbered the view, nothing matched what it was made on: in
+        // error (register 297; a migrated page, eleven dimensions on four
+        // sections). Once measured it has its centres, and waits -- and
+        // waits after its first measure since the open anyway: an entry
+        // whose element is gone keeps no centre, and is not measured again
+        // in every recompute for it.
+        if (view->hasGeometry() && !m_measuredSinceOpen && hasUncentredEntry()) {
+            return false;
+        }
+        return true;
     }
     return false;
 }
@@ -690,6 +705,7 @@ App::DocumentObjectExecReturn* DrawViewDimension::execute()
         return App::DocumentObject::StdReturn;
     }
 
+    m_measuredSinceOpen = true;
     resetLinear();
     resetAngular();
     resetArc();
@@ -2715,6 +2731,22 @@ std::vector<std::string> DrawViewDimension::savedCentres() const
     std::vector<std::string> centres = SavedGeometryCentres.getValues();
     centres.resize(SavedGeometry.getValues().size());
     return centres;
+}
+
+bool DrawViewDimension::hasUncentredEntry() const
+{
+    if (!References3D.getValues().empty()) {
+        return false;
+    }
+    const std::vector<Part::TopoShape> saved = SavedGeometry.getValues();
+    const std::vector<std::string> centres = savedCentres();
+    for (size_t i = 0; i < saved.size(); i++) {
+        Base::Vector3d known;
+        if (!saved.at(i).isNull() && !centreOf(centres.at(i), saved.at(i), known)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void DrawViewDimension::setSavedCentres(const std::vector<std::string>& entries)

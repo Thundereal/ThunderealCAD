@@ -7263,6 +7263,28 @@ returns with nothing written (`okToProceed`), so passing over it changes
 nothing its page sees; and the callback's recompute of one object never
 recomputed what depends on it, before or now.
 
+**An older file's dimension is measured against the drawing it has
+first.** Found on a large migrated page: eleven dimensions on four
+sections ended in error -- renumbered, and no element with the geometry
+they were made on. Traced: the open starts each section's first making;
+the migration recompute's progress bar lets its end through inside the
+recompute, before the engine comes to the section, with the dimensions
+queued. The making's end leaves them to the recompute
+(`leftToTheRecompute`); the recompute makes the section again and passes
+over them while that making runs (`waitsForInputs`). Two rules, each right
+alone, handed the dimension back and forth, and it was first measured
+against the renumbered projection -- where an older file's saved geometry,
+without the centre each entry was written under and without element
+names, matches nothing. Measured against the first drawing, its entries
+are given their centres, and the renumbered drawing finds it by its
+geometry. So `DrawViewDimension::waitsForInputs()` does not wait while an
+entry of its `SavedGeometry` has no centre (`hasUncentredEntry()`), its
+view still has a drawing, and it has not been measured since the open: at
+most once per open, as an entry whose element is gone keeps no centre.
+A current file's entries have their centres: it waits. Test:
+`tests/gui/td-migration-section-dims-measured-first.py`, the progress
+bar's pumping replayed at one fixed point by a document observer.
+
 **Not done: an open's derived views left to the migration recompute.** On
 an open, the page's `updateDerivedViews` makes the balloons and dimensions
 that the migration recompute would make again. Leaving them to it would

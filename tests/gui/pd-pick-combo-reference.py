@@ -17,6 +17,14 @@ For each kind, claims:
     closes the list first and it still waits; the next Esc ends it.
 A Path pattern takes edge after edge while it waits, and Esc ends it.
 A MultiTransform's sub-panel (one row: it shares the classes): Esc ends it.
+
+The Revolution's and Helix's axis and the Pad's direction combos: their
+"Select reference..." waits with a widget of their own blinking, and Esc
+ended it but left the combo on "Select reference...". Esc in the 3D view or
+the panel now puts the combo back on the reference as it stands, not
+waiting, no Esc notice, and a pick after it is not taken. The Revolution's
+entry chose nothing (its panel opens waiting for the axis, which hid it):
+chosen, it now waits as the Axis button does.
 """
 import os
 import time
@@ -386,10 +394,96 @@ def multi():
     close(doc)
 
 
+def own_blink(seconds=1.2):
+    """whether a widget of the panel says "Selecting" meanwhile"""
+    end = time.time() + seconds
+    while time.time() < end:
+        QtWidgets.QApplication.processEvents()
+        for w in mw().findChildren(QtWidgets.QWidget):
+            if w.isVisible() and isinstance(w, (QtWidgets.QAbstractButton, QtWidgets.QLabel)) \
+                    and w.text() == "Selecting":
+                return True
+        time.sleep(0.05)
+    return False
+
+
+def sketch_based_rows(kind, doc, gdoc, prop, box, edge):
+    combo = reference_combo()
+    if not check("%s: its combo shown" % kind, combo is not None):
+        return
+    before = ref_of(prop)
+    # a panel that opens waiting (the Revolution's Axis): ended first, so
+    # that the waiting below is the entry's
+    if own_blink(0.8):
+        esc_view(gdoc)
+    check("%s: before the entry is chosen, nothing waits" % kind, not own_blink(), True)
+    for where in ("3D view", "panel"):
+        reset_notice()
+        idx = combo.findText(SELECT)
+        combo.setCurrentIndex(idx)
+        combo.activated.emit(idx)
+        settle(0.3)
+        check("%s, %s: chosen, it waits, a widget of its own blinking" % (kind, where),
+              own_blink())
+        if where == "3D view":
+            esc_view(gdoc)
+        else:
+            esc_panel(combo)
+        seen = texts_of(combo)
+        check("%s: Esc in the %s puts the combo back on the reference, not waiting"
+              % (kind, where),
+              len(seen) == 1 and seen[0] not in (SELECT, "Selecting") and not own_blink(0.8),
+              seen)
+        check("%s: Esc in the %s leaves the reference, the panel open, the edit on, "
+              "no Esc notice" % (kind, where),
+              ref_of(prop) == before and FreeCADGui.Control.activeDialog()
+              and gdoc.getInEdit() is not None and not notice(),
+              (before, ref_of(prop), gdoc.getInEdit(), notice()))
+        FreeCADGui.Selection.addSelection(box, edge)
+        settle(1.0)
+        check("%s: after Esc in the %s, a pick is not taken" % (kind, where),
+              ref_of(prop) == before, (before, ref_of(prop)))
+        FreeCADGui.Selection.clearSelection()
+        settle(0.3)
+
+
+def revolution():
+    doc, body, box = fresh("Rev")
+    r = body.newObject("PartDesign::Revolution", "Revolution")
+    r.Profile = rect(body, "Square", 50, 0, 60, 5, 0)
+    r.ReferenceAxis = (body.Origin.OriginFeatures[2], [""])
+    r.Angle = 90
+    doc.recompute()
+    gdoc = open_edit(doc, r)
+    sketch_based_rows("Revolution axis", doc, gdoc, lambda: r.ReferenceAxis, box, "Edge4")
+    close(doc)
+
+
+def helix():
+    doc, body, box = fresh("Helix")
+    h = body.newObject("PartDesign::AdditiveHelix", "Helix")
+    h.Profile = rect(body, "Square", 50, 0, 52, 2, 0)
+    h.ReferenceAxis = (body.Origin.OriginFeatures[2], [""])
+    doc.recompute()
+    gdoc = open_edit(doc, h)
+    sketch_based_rows("Helix axis", doc, gdoc, lambda: h.ReferenceAxis, box, "Edge4")
+    close(doc)
+
+
+def pad():
+    doc, body, box = fresh("Pad")
+    p = body.newObject("PartDesign::Pad", "Pad")
+    p.Profile = rect(body, "Square", 5, 5, 15, 15, 10)
+    doc.recompute()
+    gdoc = open_edit(doc, p)
+    sketch_based_rows("Pad direction", doc, gdoc, lambda: p.ReferenceAxis, box, "Edge4")
+    close(doc)
+
+
 def run():
     try:
         note("INFO EscapeEndsEdit %s" % view_param().GetBool("EscapeEndsEdit", False))
-        for f in (linear, mirrored, path, multi):
+        for f in (linear, mirrored, path, multi, revolution, helix, pad):
             try:
                 f()
             except Exception:

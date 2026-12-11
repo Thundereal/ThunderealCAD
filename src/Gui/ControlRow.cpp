@@ -55,11 +55,9 @@ void ControlRow::setWidget(QWidget* widget)
 {
     inner = widget;
     inner->setParent(this);
-    // the row is narrower than its controls when they do not fit: the
-    // layout must not hold the widget at their width
-    if (auto lay = inner->layout()) {
-        lay->setSizeConstraint(QLayout::SetNoConstraint);
-    }
+    // The layout keeps its own constraint, the widget held at least as wide
+    // as what it shows: what has no room is hidden, so that is never wider
+    // than the row
     inner->installEventFilter(this);
     for (auto child : inner->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly)) {
         watch(child);

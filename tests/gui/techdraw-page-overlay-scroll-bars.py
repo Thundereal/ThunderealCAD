@@ -17,8 +17,10 @@ A page in its view, zoomed in so that it is larger than the view, with the
   - HidePageScrollBars on: no overlaid bars, Qt's own still hidden, and an
     arrow key still pans;
   - off again: the overlaid bars are back;
-  - in a view cell (the view area turned on for the run), shown, the bars
-    stop short of the cell's corner handles, which keep their corners:
+  - in a view cell (the view area turned on for the run, the overlay
+    panels shown hidden for it so that nothing lies over the cell), shown,
+    the bars stop short of the cell's corner handles, which keep their
+    corners:
     "cells drag handle takes priority" (the user, 2026-10-26).
 
 Runs offscreen as well.
@@ -127,6 +129,22 @@ def run():
         gv = page_view()
         if not check("the page's view is shown", gv is not None):
             return
+        # The corner claims are for a cell nothing is laid over: an overlay
+        # panel over the view (the Report view at the bottom, as a user's
+        # window may have it) moves the handles past it. Each side's panel
+        # shown over the page is hidden for the run by its own "Toggle"
+        # command, and toggled back after
+        mw = FreeCADGui.getMainWindow()
+        state["sides"] = []
+        for side in ("Left", "Right", "Top", "Bottom"):
+            tab = mw.findChild(QtWidgets.QTabWidget, "Overlay" + side)
+            note("INFO overlay %s: %s" % (side, None if tab is None
+                                          else (tab.isVisible(), tab.count())))
+            if tab is not None and tab.isVisible() and tab.count():
+                FreeCADGui.runCommand("Std_DockOverlayToggle" + side)
+                state["sides"].append(side)
+        settle(0.5)
+        note("INFO overlay panels hidden for the run: %s" % state["sides"])
         gv.resetTransform()
         gv.scale(2.0, 2.0)
         settle(2.5)
@@ -211,6 +229,8 @@ def finish():
         OPEN_VIEW.SetInt("MinimumCellSize", state["least"])
     for name in list(FreeCAD.listDocuments().keys()):
         FreeCAD.closeDocument(name)
+    for side in state.get("sides", []):
+        FreeCADGui.runCommand("Std_DockOverlayToggle" + side)
     note("DONE")
     QtCore.QTimer.singleShot(300, FreeCADGui.getMainWindow().close)
 

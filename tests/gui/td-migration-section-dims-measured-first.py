@@ -1,0 +1,366 @@
+"""A section's dimensions in an older file keep their elements through the
+migration recompute, when the section's first making ends inside it
+(register 297).
+
+Found on a large migrated file: eleven dimensions on four sections ended in
+error -- "the reference ... is not the element it was made on: this change
+gave the view's elements other numbers, and no element has the geometry it
+was made on". Traced: the open starts each section's first making; its end
+(postFaceExtractionTasks) is let through by the migration recompute's
+progress bar, inside the recompute, before the engine comes to the section.
+Two rules then hand the dimension back and forth: the making's end leaves
+it to the recompute, which has it queued (DrawView::leftToTheRecompute);
+the recompute makes the section again, and passes over the dimension while
+that making runs (DocumentObject::waitsForInputs). It is measured first
+against the renumbered projection, and an older file's saved geometry --
+no centre it was written under, no element names -- matches nothing there.
+Before option A the recompute measured it against the first drawing, which
+gave its entries their centres, and the renumbered drawing then found it
+by its geometry.
+
+The file: the renumbering fixture's part (td-positional-names-renumbering
+.py), a section across its hole and a Distance dimension on every edge of
+the section; saved with no projection stored, the fuse's Refine toggled and
+the box made taller pending -- the section renumbered and its centre moved
+-- the boxes' shapes without element names, so the file asks for the
+migration, and the dimensions as an older file has them: saved geometry
+without its centres, no saved names. A field of small holes in the box
+beside makes the section's making slow enough to be running still when the
+migration's recompute begins.
+
+The progress bar lets events through inside a recompute; this test does
+not introduce that, it replays it at one fixed point: a document observer,
+told the Fuse is recomputed -- inside the recompute, after the dimensions
+are queued, before the section, which depends on it -- processes events
+until the section's first making has ended, and nowhere else (bounded at
+30 s). Claims:
+  - threaded: the migration asked and accepted; the section's first making
+    running when the recompute began, and ended inside it, before the
+    engine came to the section (else the fixture is vacuous: red);
+  - the section's dimensions, threaded, end as with MakeInline -- the same
+    references, values and errors -- some of them valid. Inline, the
+    open's own making ends inside the open, and its end measures them
+    against the first drawing;
+  - by a worker (the migration recompute handed to it): the same end. The
+    route does not exist there: the worker makes inline, so the section's
+    first making ends inside the worker's open, as with MakeInline.
+"""
+import os
+import time
+import traceback
+
+import FreeCAD
+import FreeCADGui
+import Part
+from PySide import QtCore, QtWidgets
+
+OUT = os.path.realpath(os.environ["GT_OUT"])
+RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
+DOCPARAM = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
+WORKERS = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Workers")
+TD = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
+
+
+def note(msg):
+    with open(RESULT, "a", encoding="utf-8") as f:
+        f.write(str(msg) + "\n")
+
+
+def check(name, cond, detail=""):
+    note(("PASS " if cond else "FAIL ") + name + (" | " + str(detail) if detail else ""))
+
+
+def pump(seconds):
+    end = time.time() + seconds
+    while time.time() < end:
+        QtWidgets.QApplication.processEvents()
+        time.sleep(0.01)
+
+
+def making(doc):
+    for obj in doc.Objects:
+        ask = getattr(obj, "waitingForResult", None)
+        if ask is not None and ask():
+            return True
+    return False
+
+
+def settle(doc, seconds=60):
+    end = time.time() + seconds
+    while making(doc) and time.time() < end:
+        pump(0.1)
+
+
+def vertices(view):
+    out = []
+    while True:
+        try:
+            v = view.getVertexByIndex(len(out))
+        except Exception:
+            break
+        if v is None:
+            break
+        out.append((round(v.Point.x, 2) + 0.0, round(v.Point.y, 2) + 0.0))
+    return out
+
+
+def dimensions(doc):
+    return [o for o in doc.Objects if o.TypeId.startswith("TechDraw::DrawViewDimension")]
+
+
+def ended_of(doc):
+    ended = {}
+    for d in dimensions(doc):
+        if not d.Name.startswith("SDim"):
+            continue
+        ended[d.Name] = (
+            tuple(d.References2D[0][1]),
+            d.getText() if "Invalid" not in d.State else "",
+            "Invalid" in d.State,
+        )
+    return ended
+
+
+def make(path):
+    # with no projection stored, as the scanner's sections: the open draws
+    # nothing until its own making ends. Kept when each projection is made,
+    # so off from the start
+    TD.SetBool("StoreProjectedGeometry", False)
+    try:
+        make_stored_off(path)
+    finally:
+        TD.RemBool("StoreProjectedGeometry")
+
+
+def make_stored_off(path):
+    DOCPARAM.SetBool("ContentStringIds", False)
+    try:
+        doc = FreeCAD.newDocument("Migrated297")
+    finally:
+        DOCPARAM.RemBool("ContentStringIds")
+    V = FreeCAD.Vector
+    # the renumbering fixture's part (td-positional-names-renumbering.py)
+    a = doc.addObject("Part::Box", "A")
+    hole = doc.addObject("Part::Cylinder", "Hole")
+    hole.Radius = 2
+    hole.Height = 30
+    hole.Placement.Base = V(5, 5, -10)
+    step = doc.addObject("Part::Box", "Step")
+    step.Length, step.Width, step.Height = 4, 3, 20
+    step.Placement.Base = V(3, -1, 8)
+    tools = doc.addObject("Part::MultiFuse", "Tools")
+    tools.Shapes = [hole, step]
+    body = doc.addObject("Part::Cut", "Body")
+    body.Base = a
+    body.Tool = tools
+    b = doc.addObject("Part::Box", "B")
+    b.Placement.Base = V(10, 0, 0)
+    # a field of small holes in B, clear of the section's plane: the cut
+    # takes long enough that the open's own projection of the section is
+    # still running when the migration's recompute comes to its dimensions,
+    # as on the large model this was found on
+    field = doc.addObject("Part::Feature", "Field")
+    field.Shape = Part.makeCompound([
+        Part.makeCylinder(0.25, 30, V(10.4 + 0.75 * i, 0.4 + 0.75 * j, -10))
+        for i in range(12) for j in range(12)])
+    holed = doc.addObject("Part::Cut", "Holed")
+    holed.Base = b
+    holed.Tool = field
+    fuse = doc.addObject("Part::MultiFuse", "Fuse")
+    fuse.Shapes = [body, holed]
+    fuse.Refine = True
+    page = doc.addObject("TechDraw::DrawPage", "Page")
+    template = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+    template.Template = os.path.join(
+        FreeCAD.getHomePath(), "Mod", "TechDraw", "TDTest", "TestTemplate.svg"
+    )
+    page.Template = template
+    view = doc.addObject("TechDraw::DrawViewPart", "View")
+    page.addView(view)
+    view.Source = [fuse]
+    view.Direction = V(0, 0, 1)
+    doc.recompute()
+    settle(doc)
+    section = doc.addObject("TechDraw::DrawViewSection", "Section")
+    page.addView(section)
+    section.BaseView = view
+    section.Source = [fuse]
+    section.SectionNormal = V(1, 0, 0)
+    section.Direction = V(1, 0, 0)
+    section.SectionOrigin = V(5, 5, 5)
+    doc.recompute()
+    settle(doc)
+    n = 0
+    while True:
+        try:
+            if section.getEdgeByIndex(n) is None:
+                break
+        except Exception:
+            break
+        n += 1
+    for i in range(n):
+        dim = doc.addObject("TechDraw::DrawViewDimension", "SDim%02d" % i)
+        dim.Type = "Distance"
+        dim.References2D = [(section, "Edge%d" % i)]
+        page.addView(dim)
+    doc.recompute()
+    settle(doc)
+    # pending in the file: the fuse refined no more -- the section
+    # renumbered -- and the box taller -- its centre moved
+    fuse.Refine = False
+    a.Height = 12
+    # shapes with no element names: the file asks for the migration
+    for obj in (a, b, step):
+        bare = Part.makeBox(obj.Length.Value, obj.Width.Value, obj.Height.Value)
+        bare.Placement = obj.Placement
+        obj.Shape = bare
+    # as an older file has them: saved geometry with no centre it was
+    # written under (TechDrawErrors 5) -- given one only when it is matched
+    # against a drawing of its view
+    # and no names of the elements, written before names were kept
+    for dim in dimensions(doc):
+        dim.SavedGeometryCentres = []
+        dim.SavedNames = []
+    for obj in doc.Objects:
+        if obj not in (a, fuse):
+            obj.purgeTouched()
+    doc.saveAs(path)
+    FreeCAD.closeDocument(doc.Name)
+    pump(1)
+
+
+class Replay:
+    """Inside the migration recompute, told the Fuse is recomputed: events
+    processed until the section's first making has ended -- once"""
+
+    def __init__(self):
+        self.doc = None
+        self.atStart = None
+        self.reached = False
+        self.endedInside = False
+        self.done = False
+
+    def section(self, doc):
+        return doc.getObject("Section") if doc is not None else None
+
+    def slotBeforeRecomputeDocument(self, doc):
+        sec = self.section(doc)
+        if self.atStart is None and sec is not None:
+            self.atStart = sec.waitingForResult()
+
+    def slotRecomputedObject(self, obj):
+        if self.done or obj.Name != "Fuse" or not obj.Document.Recomputing:
+            return
+        self.done = True
+        sec = self.section(obj.Document)
+        if sec is None:
+            return
+        self.reached = True
+        end = time.time() + 30
+        while sec.waitingForResult() and time.time() < end:
+            QtWidgets.QApplication.processEvents()
+            time.sleep(0.01)
+        self.endedInside = not sec.waitingForResult() and obj.Document.Recomputing
+
+
+def migrated(path, worker, inline):
+    """Opened with the page shown, the migration accepted; what each
+    dimension ended with, and the pool's account"""
+    WORKERS.SetBool("RecomputeCommand", worker)
+    if inline:
+        TD.SetBool("MakeInline", True)
+    st = {"yes": False}
+
+    def look():
+        for w in QtWidgets.QApplication.topLevelWidgets():
+            if isinstance(w, QtWidgets.QMessageBox) and w.isVisible():
+                if "migration" in w.text() and not st["yes"]:
+                    st["yes"] = True
+                    doc = FreeCAD.ActiveDocument
+                    FreeCADGui.getDocument(doc.Name).getObject("Page").doubleClicked()
+                    sec = doc.getObject("Section")
+                    st["before"] = vertices(sec)
+                    st["beforeWaiting"] = sec.waitingForResult()
+                    w.button(QtWidgets.QMessageBox.Yes).click()
+                elif st["yes"]:
+                    w.close()
+
+    t = QtCore.QTimer()
+    t.timeout.connect(look)
+    t.start(50)
+    replay = Replay()
+    FreeCAD.addDocumentObserver(replay)
+    try:
+        doc = FreeCAD.openDocument(path)
+        pool = FreeCAD.workerPool(doc)
+        end = time.time() + 180
+        quiet = 0
+        while time.time() < end and quiet < 30:
+            pump(0.1)
+            busy = pool.recomputing() or doc.Recomputing or making(doc)
+            quiet = 0 if (not st["yes"] or busy) else quiet + 1
+        pump(3)
+        sec = doc.getObject("Section")
+        note("INFO renumbering %s: %s" % ("inline" if inline else "threaded",
+                                          sec.getRenumbering() if sec else None))
+        ended = ended_of(doc)
+        info = pool.recomputeInfo()
+        FreeCAD.closeDocument(doc.Name)
+        pump(1)
+        return st["yes"], ended, info, replay
+    finally:
+        FreeCAD.removeDocumentObserver(replay)
+        t.stop()
+        WORKERS.RemBool("RecomputeCommand")
+        TD.RemBool("MakeInline")
+
+
+def run():
+    try:
+        path = os.path.join(OUT, "migrated297.FCStd")
+        make(path)
+        asked, threaded, _, rp = migrated(path, False, False)
+        check("threaded: the migration asked and accepted", asked)
+        check("threaded: the section's first making was running when the recompute began",
+              rp.atStart is True, rp.atStart)
+        check("threaded: it ended inside the recompute, before the engine came to the section",
+              rp.reached and rp.endedInside, (rp.reached, rp.endedInside))
+        asked, inline, _, _ = migrated(path, False, True)
+        check("MakeInline: the migration asked and accepted", asked)
+
+        def errors(e):
+            return sum(v[2] for v in e.values())
+
+        note("INFO in error: threaded %d of %d, inline %d" % (
+            errors(threaded), len(threaded), errors(inline)))
+        check("the section's dimensions are there", len(inline) >= 10
+              and inline.keys() == threaded.keys(), (len(inline), len(threaded)))
+        differ = sorted((n, inline.get(n), threaded.get(n))
+                        for n in set(inline) | set(threaded)
+                        if inline.get(n) != threaded.get(n))
+        check("threaded, the section's dimensions end as with MakeInline (references, value, "
+              "error)", not differ, (len(differ), differ[:3]))
+        check("... and some of them are valid", any(not v[2] for v in inline.values()))
+        asked, byWorker, info, rp = migrated(path, True, False)
+        check("by a worker: the migration asked and accepted, made by the worker",
+              asked and info.get("Applied", 0) >= 1, {k: info.get(k) for k in
+                                                     ("Applied", "Failed", "Reason")})
+        note("INFO by a worker: the section making at the recompute's start %s, the "
+             "Fuse seen recomputed here %s" % (rp.atStart, rp.reached))
+        wdiffer = sorted((n, inline.get(n), byWorker.get(n))
+                         for n in set(inline) | set(byWorker)
+                         if inline.get(n) != byWorker.get(n))
+        check("by a worker, the section's dimensions end as with MakeInline", not wdiffer,
+              (len(wdiffer), wdiffer[:3]))
+    except Exception:
+        note("ABORT " + traceback.format_exc().replace("\n", " | "))
+    finally:
+        WORKERS.RemBool("RecomputeCommand")
+        TD.RemBool("MakeInline")
+        for name in list(FreeCAD.listDocuments().keys()):
+            FreeCAD.closeDocument(name)
+        note("DONE")
+        QtCore.QTimer.singleShot(300, FreeCADGui.getMainWindow().close)
+
+
+QtCore.QTimer.singleShot(3000, run)

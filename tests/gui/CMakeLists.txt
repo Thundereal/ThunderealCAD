@@ -1062,6 +1062,13 @@ fc_add_gui_test(GuiTDMigrationRoutesAgree_tests_run
                 td-migration-routes-agree.py
                 --timeout 840)
 
+# A section's dimensions in an older file keep their elements through the
+# migration recompute when the section's first making ends inside it: the
+# recompute measures them against that drawing (register 297).
+fc_add_gui_test(GuiTdMigrationSectionDimsMeasuredFirst_tests_run
+                td-migration-section-dims-measured-first.py
+                --timeout 900)
+
 # A reference kept by a positional name is never left on another element:
 # where a change renumbered the view (measured, also for a file opened and
 # recomputed at once), only the geometry or a name that follows its element

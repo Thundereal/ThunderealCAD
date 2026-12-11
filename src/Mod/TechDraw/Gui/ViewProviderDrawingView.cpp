@@ -334,6 +334,13 @@ void ViewProviderDrawingView::paintOnceRestored(const std::string& docName,
 
 void ViewProviderDrawingView::updateData(const App::Property* prop)
 {
+    // what the view's making said of it, made here or put in from a worker:
+    // drawn with the view (its tool tip reads it, getToolTip)
+    auto view = getViewObject();
+    if (view && prop == &view->LateWarnings) {
+        view->requestPaint();
+        return;
+    }
     //only move the view on X, Y change
     if (prop == &(getViewObject()->X)  ||
         prop == &(getViewObject()->Y) ){

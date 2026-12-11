@@ -243,11 +243,6 @@ App::DocumentObjectExecReturn *DocumentObject::recompute()
     auto hook = doc ? RecomputeHook::of(*doc) : nullptr;
     if (hook && hook->make(*this, made)) {
         this->setStatus(App::RecomputeExtension, false);
-        // what its making said of it there, beside its error: a view's
-        // warnings (docs/WorkerProcess.md sec 101)
-        if (!made.notes.empty()) {
-            putInResultNotes(made.notes);
-        }
         return made.ok ? StdReturn : new DocumentObjectExecReturn(made.error, this);
     }
 

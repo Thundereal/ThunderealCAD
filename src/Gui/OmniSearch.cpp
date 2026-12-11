@@ -51,6 +51,7 @@
 #include "ViewArea.h"
 #include "PrefWidgets.h"
 #include "ViewProvider.h"
+#include "Widgets.h"
 
 using namespace Gui;
 using App::ParamInfo;
@@ -780,7 +781,7 @@ QWidget *OmniSearch::createParamEditor(const ParamInfo &info, QWidget *parent)
         pref->setParamGrpPath(QByteArray(info.path));
         pref->onRestore();
     }
-    widget->setToolTip(translateParamText(info, info.doc));
+    widget->setToolTip(Gui::wrapDocToolTip(translateParamText(info, info.doc)));
     return widget;
 }
 
@@ -818,12 +819,6 @@ const ParamInfo *ParamListModel::infoOf(const QModelIndex &index)
     return reinterpret_cast<const ParamInfo*>(ptr);
 }
 
-static QString firstLine(const QString &text)
-{
-    int pos = text.indexOf(QLatin1Char('\n'));
-    return pos < 0 ? text : text.left(pos);
-}
-
 QVariant ParamListModel::data(const QModelIndex &index, int role) const
 {
     auto info = this->info(index);
@@ -837,7 +832,7 @@ QVariant ParamListModel::data(const QModelIndex &index, int role) const
         return QString::fromUtf8(info->displayPath().c_str());
 
     case OmniSearch::DescriptionRole: {
-        QString doc = firstLine(translateParamText(*info, info->doc));
+        QString doc = Gui::docFirstSentence(translateParamText(*info, info->doc));
         QString title = translateParamText(*info, info->title);
         if (doc.isEmpty())
             return title;
@@ -850,7 +845,7 @@ QVariant ParamListModel::data(const QModelIndex &index, int role) const
         QString tip = QString::fromUtf8(info->fullPath().c_str());
         QString doc = translateParamText(*info, info->doc);
         if (!doc.isEmpty())
-            tip += QStringLiteral("\n\n") + doc;
+            tip += QStringLiteral("\n\n") + Gui::wrapDocToolTip(doc);
         return tip;
     }
 

@@ -1431,7 +1431,7 @@ void ViewAreaZone::armSplit(const QPoint &global, const QPoint &delta)
         area->hideDragFrames();
         if (!_splitRefused) {
             setCursor(Qt::ForbiddenCursor);
-            area->reportRefusedSplit(_cell, _splitOrientation, true);
+            area->reportRefusedSplit(_cell);
         }
     }
     else {
@@ -1846,33 +1846,26 @@ bool ViewArea::canSplitCell(const ViewAreaCell *cell, Qt::Orientation orientatio
     if ((along - ViewAreaSplitter::HandleWidth) / 2 >= least && across >= least)
         return true;
     if (report)
-        reportRefusedSplit(cell, orientation, false);
+        reportRefusedSplit(cell);
     return false;
 }
 
-void ViewArea::reportRefusedSplit(const ViewAreaCell *cell, Qt::Orientation orientation,
-                                  bool always) const
+void ViewArea::reportRefusedSplit(const ViewAreaCell *cell) const
 {
     if (!cell)
         return;
-    // Said as an ERROR -- a line of warning in the report view was not
-    // seen by the one whose drag did nothing; an error is shown by the
-    // notification area as well. (Not a translated message for the user
-    // alone: the report view takes none of those.)
-    //
-    // A corner drag says it each time its cursor turns to the forbidden
-    // one (`always`). A command or a view opening by itself says it once
-    // in a while only: a script asks in a loop.
-    static QElapsedTimer last;
-    if (!always && last.isValid() && last.elapsed() <= 5000)
-        return;
-    last.start();
+    // Said each time, where the one who asked looks: the status bar, and
+    // the report view as a warning -- the program declining, nothing gone
+    // wrong, as Delete refused in an edit is (405).
+    // A split refused by a command, the menu or a corner drag is not
+    // greyed beforehand -- a rule no one can see needs words, as Delete
+    // refused in an edit says why (register 405; this, register 413).
     const int least = static_cast<int>(OpenViewParams::getMinimumCellSize());
-    Base::Console().Error(
-        "A view of %d x %d is not split %s: no view cell is made smaller than "
-        "%d x %d (the minimum view cell size, in the preferences).\n",
-        cell->width(), cell->height(),
-        orientation == Qt::Horizontal ? "side by side" : "top and bottom", least, least);
+    const QString text = QObject::tr("The view is too small to split: each part would be under "
+                                     "%1 x %1 (Minimum view cell size, in the preferences).")
+                             .arg(least);
+    Base::Console().Warning("%s\n", text.toUtf8().constData());
+    getMainWindow()->showMessage(text, 5000);
 }
 
 QList<ViewArea::DragFrame> ViewArea::splitFrames(ViewAreaCell *cell,

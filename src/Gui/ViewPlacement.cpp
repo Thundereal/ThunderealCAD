@@ -198,7 +198,12 @@ bool placeInArea(ViewArea *area, MDIView *view, Target target,
     auto active = area->activeCell();
     if (!active)
         return false;
-    if (!area->splitCell(active, splitDirection(active), view))
+    // Too small: the view goes to a tab, which says nothing -- the one who
+    // opened it asked for no split (a split asked for says why, 413)
+    const auto direction = splitDirection(active);
+    if (!area->canSplitCell(active, direction))
+        return false;
+    if (!area->splitCell(active, direction, view))
         return false;
     area->activateCellOf(view);
     return true;

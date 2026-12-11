@@ -375,21 +375,7 @@ class ParamRegistryTestCase(unittest.TestCase):
     # A setting's title and documentation are for the user who reads them in
     # the preferences, the parameter editor or the omni search (register 384):
     # no docs or source file, section or register number, C++ scope, function
-    # call, test talk or session name. These are rewritten by the register's
-    # later batches; the list shrinks to nothing.
-    NOT_YET_REWRITTEN = {
-        "Preferences/Document/TransactionLogVerify",
-        "Preferences/Document/UndoGroupByInput",
-        "Preferences/Document/UndoImplicitLogOff",
-        "Preferences/Workers/CopyDelaySeconds",
-        "Preferences/Workers/DelayFirstReadySeconds",
-        "Preferences/Workers/DelayHelloSeconds",
-        "Preferences/Workers/NoteGuiUp",
-        "Preferences/Workers/PutInFault",
-        "Preferences/Workers/SwitchOffFault",
-        "Preferences/Workers/WeighStartSeconds",
-    }
-
+    # call, test talk or session name.
     FORBIDDEN = (
         ("a docs or source file", r"docs/|\b\w+\.(?:md|cpp|h)\b"),
         ("a section number", r"\bsec\.? ?\d"),
@@ -422,8 +408,6 @@ class ParamRegistryTestCase(unittest.TestCase):
 
         bad = []
         for row in self.allParams():
-            if row["displayPath"] in self.NOT_YET_REWRITTEN:
-                continue
             for what, pattern in self.FORBIDDEN:
                 if re.search(pattern, row["doc"]) or re.search(pattern, row["title"]):
                     bad.append("%s names %s" % (row["displayPath"], what))

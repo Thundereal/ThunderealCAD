@@ -130,10 +130,11 @@ Params = [
               "found invalid is repaired. When off new objects are left as they\n"
               "are computed."),
     ParamBool("ShareStoredSubShapes", True,
-        "Let a stored shape borrow a sub-shape from another object's file instead\n"
-        "of writing its geometry again (docs/SharedShapeStorage.md sec 12.4).\n"
-        "Turning this off writes every file whole, which is what the format did\n"
-        "before external references; the files stay readable either way."),
+        "Save shared shape geometry once per document: a shape that holds a part already saved "
+        "with another object refers to that copy instead of writing it again, which makes files "
+        "smaller. Off: every shape is saved whole. Documents open either way. Takes effect at "
+        "the next save.",
+        title="Share stored sub-shapes"),
     # The long form, kept here; the documentation shown is the short one below.
     # Which sub-shapes may be borrowed below a shell, as a sum
     # (docs/SharedShapeStorage.md sec 12.15): 0 none, which is what ships,
@@ -150,12 +151,11 @@ Params = [
         doc = "Maximum surface degree given to new PartDesign lofts. Kept between\n"
               "2 and the highest degree the kernel supports."),
     ParamBool("ImmutableShapeValues", "Part::initOCCTExtension() >= 2",
-        "Freeze a shape property's value when it is set: every TShape gets the\n"
-        "OCCT fork's Immutable flag, so a later edit of its geometry, tolerance\n"
-        "or topology throws instead of changing the value behind the property\n"
-        "(docs/TransactionLogJournal.md sec 23.6, 23.12). Unless set, on exactly when\n"
-        "the OCCT loaded at run time is the fork at extension version 2 or\n"
-        "later, which is where the flag is honoured."),
+        "A safeguard: lock each shape result once it is stored, so that no later step can change "
+        "it in place and alter an object without a recompute; such a step fails, or for some "
+        "features is run again on a copy. Leave it at its default: unless set, it is on whenever "
+        "the installed geometry kernel supports the lock.",
+        title="Lock stored shapes"),
     # The long form, kept here; the documentation shown is the short one below.
     # How far a fillet's corner plate may miss its boundary while held tangent
     # to the fillets it joins, as a fraction of the smallest fillet radius (or
@@ -325,8 +325,9 @@ Params = [
               "property."),
     ParamBool("UseAppPart", True, subpath='User parameter:BaseApp/Preferences/Mod/Import',
         title = "Use Part container",
-        doc = "Import the groups of an assembly as App::Part containers; off uses\n"
-              "App::LinkGroup."),
+        doc = "Import the groups of an assembly in a STEP or similar file as Part containers, "
+              "the kind Create part makes. Off: they become link groups, the kind Make link "
+              "group makes."),
     ParamBool("UseBaseName", True, subpath='User parameter:BaseApp/Preferences/Mod/Import',
         title = "Ignore instance names",
         doc = "Name imported objects after what they are an instance of, not\n"

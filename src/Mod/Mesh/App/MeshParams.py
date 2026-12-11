@@ -40,9 +40,9 @@ ClassDoc = 'Convenient class to obtain Mesh related parameters'
 
 Params = [
     ParamString('AsymptoteWidth', '500', on_change=True, subpath='Asymptote', param_name='Width',
-        doc = "Width of the picture in an exported Asymptote (.asy) file, as\n"
-              "written to its size() command, in points. Leave empty to write no\n"
-              "size at all."),
+        title="Asymptote width (points)",
+        doc = "Width of the picture in an exported Asymptote (.asy) file, in points, written as "
+              "the picture's size. Leave empty to write no size at all."),
     ParamString('AsymptoteHeight', '', on_change=True, subpath='Asymptote', param_name='Height',
         doc = "Height of the picture in an exported Asymptote (.asy) file, in\n"
               "points. Only written when a width is set; leave empty to give the\n"

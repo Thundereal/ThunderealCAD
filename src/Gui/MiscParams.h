@@ -84,8 +84,7 @@ public:
     //@{
     /// Accessor for parameter ShortcutCount
     ///
-    /// Number of entries of the recent macros menu that get a keyboard
-    /// shortcut, the modifiers below and a digit. At most 9.
+    /// How many of the macros in Macro > Recent macros get a keyboard shortcut, from the top of the list: the keys of the 'Recent macro shortcut modifiers' setting followed by the macro's number. At most 9.
     static long getShortcutCount();
     static const long & defaultShortcutCount();
     static void removeShortcutCount();
@@ -688,8 +687,7 @@ public:
     //@{
     /// Accessor for parameter IconThemeSearchPath
     ///
-    /// A folder put in front of the places Qt looks for icon themes in.
-    /// On no page. Read at start.
+    /// A folder searched first for icon themes, before the usual places. Not on any preferences page. Read at start.
     static std::string getIconThemeSearchPath();
     static const std::string & defaultIconThemeSearchPath();
     static void removeIconThemeSearchPath();
@@ -812,8 +810,7 @@ public:
     //@{
     /// Accessor for parameter PlacementRotationMethod
     ///
-    /// The way of giving a rotation the Placement dialog was last on, as
-    /// the number of its entry. Stored by the dialog.
+    /// The rotation input the Placement dialog last showed, which it opens with: 0 Rotation axis with angle, 1 Euler angles. Stored by the dialog.
     static long getPlacementRotationMethod();
     static const long & defaultPlacementRotationMethod();
     static void removePlacementRotationMethod();

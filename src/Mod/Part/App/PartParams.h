@@ -333,10 +333,7 @@ public:
     //@{
     /// Accessor for parameter ShareStoredSubShapes
     ///
-    /// Let a stored shape borrow a sub-shape from another object's file instead
-    /// of writing its geometry again (docs/SharedShapeStorage.md sec 12.4).
-    /// Turning this off writes every file whole, which is what the format did
-    /// before external references; the files stay readable either way.
+    /// Save shared shape geometry once per document: a shape that holds a part already saved with another object refers to that copy instead of writing it again, which makes files smaller. Off: every shape is saved whole. Documents open either way. Takes effect at the next save.
     static bool getShareStoredSubShapes();
     static const bool & defaultShareStoredSubShapes();
     static void removeShareStoredSubShapes();
@@ -375,12 +372,7 @@ public:
     //@{
     /// Accessor for parameter ImmutableShapeValues
     ///
-    /// Freeze a shape property's value when it is set: every TShape gets the
-    /// OCCT fork's Immutable flag, so a later edit of its geometry, tolerance
-    /// or topology throws instead of changing the value behind the property
-    /// (docs/TransactionLogJournal.md sec 23.6, 23.12). Unless set, on exactly when
-    /// the OCCT loaded at run time is the fork at extension version 2 or
-    /// later, which is where the flag is honoured.
+    /// A safeguard: lock each shape result once it is stored, so that no later step can change it in place and alter an object without a recompute; such a step fails, or for some features is run again on a copy. Leave it at its default: unless set, it is on whenever the installed geometry kernel supports the lock.
     static bool getImmutableShapeValues();
     static const bool & defaultImmutableShapeValues();
     static void removeImmutableShapeValues();
@@ -839,8 +831,7 @@ public:
     //@{
     /// Accessor for parameter UseAppPart
     ///
-    /// Import the groups of an assembly as App::Part containers; off uses
-    /// App::LinkGroup.
+    /// Import the groups of an assembly in a STEP or similar file as Part containers, the kind Create part makes. Off: they become link groups, the kind Make link group makes.
     static bool getUseAppPart();
     static const bool & defaultUseAppPart();
     static void removeUseAppPart();

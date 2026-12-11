@@ -700,11 +700,8 @@ static const App::ParamRegistry::Registrar _PartParamsRegistrar({
 "found invalid is repaired. When off new objects are left as they\n"
 "are computed."),
     App::ParamInfo("Part", "PartParams", "User parameter:BaseApp/Preferences/Mod/Part", "ShareStoredSubShapes", "ShareStoredSubShapes", App::ParamInfo::Bool, true)
-        .setTitle("Share Stored Sub Shapes")
-        .setDoc("Let a stored shape borrow a sub-shape from another object's file instead\n"
-"of writing its geometry again (docs/SharedShapeStorage.md sec 12.4).\n"
-"Turning this off writes every file whole, which is what the format did\n"
-"before external references; the files stay readable either way."),
+        .setTitle("Share stored sub-shapes")
+        .setDoc("Save shared shape geometry once per document: a shape that holds a part already saved with another object refers to that copy instead of writing it again, which makes files smaller. Off: every shape is saved whole. Documents open either way. Takes effect at the next save."),
     App::ParamInfo("Part", "PartParams", "User parameter:BaseApp/Preferences/Mod/Part", "BorrowBelowFace", "BorrowBelowFace", App::ParamInfo::Int, 0)
         .setTitle("Borrow Below Face")
         .setDoc("Which sub-shapes a shape file may borrow from another below the level\n"
@@ -715,13 +712,8 @@ static const App::ParamRegistry::Registrar _PartParamsRegistrar({
         .setDoc("Maximum surface degree given to new PartDesign lofts. Kept between\n"
 "2 and the highest degree the kernel supports."),
     App::ParamInfo("Part", "PartParams", "User parameter:BaseApp/Preferences/Mod/Part", "ImmutableShapeValues", "ImmutableShapeValues", App::ParamInfo::Bool, Part::initOCCTExtension() >= 2)
-        .setTitle("Immutable Shape Values")
-        .setDoc("Freeze a shape property's value when it is set: every TShape gets the\n"
-"OCCT fork's Immutable flag, so a later edit of its geometry, tolerance\n"
-"or topology throws instead of changing the value behind the property\n"
-"(docs/TransactionLogJournal.md sec 23.6, 23.12). Unless set, on exactly when\n"
-"the OCCT loaded at run time is the fork at extension version 2 or\n"
-"later, which is where the flag is honoured."),
+        .setTitle("Lock stored shapes")
+        .setDoc("A safeguard: lock each shape result once it is stored, so that no later step can change it in place and alter an object without a recompute; such a step fails, or for some features is run again on a copy. Leave it at its default: unless set, it is on whenever the installed geometry kernel supports the lock."),
     App::ParamInfo("Part", "PartParams", "User parameter:BaseApp/Preferences/Mod/Part", "FilletPlateG0FallbackRatio", "FilletPlateG0FallbackRatio", App::ParamInfo::Float, 0.01)
         .setTitle("Fillet Plate G0 Fallback Ratio")
         .setDoc("How far a fillet's corner patch may miss its boundary while kept tangent\n"
@@ -874,8 +866,7 @@ static const App::ParamRegistry::Registrar _PartParamsRegistrar({
 "property."),
     App::ParamInfo("Part", "PartParams", "User parameter:BaseApp/Preferences/Mod/Import", "UseAppPart", "UseAppPart", App::ParamInfo::Bool, true)
         .setTitle("Use Part container")
-        .setDoc("Import the groups of an assembly as App::Part containers; off uses\n"
-"App::LinkGroup."),
+        .setDoc("Import the groups of an assembly in a STEP or similar file as Part containers, the kind Create part makes. Off: they become link groups, the kind Make link group makes."),
     App::ParamInfo("Part", "PartParams", "User parameter:BaseApp/Preferences/Mod/Import", "UseBaseName", "UseBaseName", App::ParamInfo::Bool, true)
         .setTitle("Ignore instance names")
         .setDoc("Name imported objects after what they are an instance of, not\n"
@@ -1508,10 +1499,7 @@ void PartParams::removeFixShape() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docShareStoredSubShapes() {
     return QT_TRANSLATE_NOOP("PartParams",
-"Let a stored shape borrow a sub-shape from another object's file instead\n"
-"of writing its geometry again (docs/SharedShapeStorage.md sec 12.4).\n"
-"Turning this off writes every file whole, which is what the format did\n"
-"before external references; the files stay readable either way.");
+"Save shared shape geometry once per document: a shape that holds a part already saved with another object refers to that copy instead of writing it again, which makes files smaller. Off: every shape is saved whole. Documents open either way. Takes effect at the next save.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -1598,12 +1586,7 @@ void PartParams::removeLoftMaxDegree() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docImmutableShapeValues() {
     return QT_TRANSLATE_NOOP("PartParams",
-"Freeze a shape property's value when it is set: every TShape gets the\n"
-"OCCT fork's Immutable flag, so a later edit of its geometry, tolerance\n"
-"or topology throws instead of changing the value behind the property\n"
-"(docs/TransactionLogJournal.md sec 23.6, 23.12). Unless set, on exactly when\n"
-"the OCCT loaded at run time is the fork at extension version 2 or\n"
-"later, which is where the flag is honoured.");
+"A safeguard: lock each shape result once it is stored, so that no later step can change it in place and alter an object without a recompute; such a step fails, or for some features is run again on a copy. Leave it at its default: unless set, it is on whenever the installed geometry kernel supports the lock.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2632,8 +2615,7 @@ void PartParams::removeExportKeepPlacement() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docUseAppPart() {
     return QT_TRANSLATE_NOOP("PartParams",
-"Import the groups of an assembly as App::Part containers; off uses\n"
-"App::LinkGroup.");
+"Import the groups of an assembly in a STEP or similar file as Part containers, the kind Create part makes. Off: they become link groups, the kind Make link group makes.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

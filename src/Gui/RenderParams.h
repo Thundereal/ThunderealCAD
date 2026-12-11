@@ -179,12 +179,7 @@ public:
     //@{
     /// Accessor for parameter CoarseDeferFaces
     ///
-    /// During a progressive import on the bgfx renderer, a shape with
-    /// more faces than this gets a bounding-box stand-in immediately and
-    /// even its coarse tessellation is built on the refine worker pool,
-    /// swapped in when it arrives (docs/SceneStreaming.md #13) - the
-    /// import stall otherwise scales with the largest single part. -1
-    /// disables the stand-in so every shape tessellates inline.
+    /// While a file is imported or opened, a shape with more faces than this is shown at once as its bounding box and meshed in the background, so one large part does not hold up the rest. -1 turns this off: every shape is meshed before it is shown. Needs the 'Coarse tessellation level' setting at 0 or more.
     static long getCoarseDeferFaces();
     static const long & defaultCoarseDeferFaces();
     static void removeCoarseDeferFaces();
@@ -300,12 +295,7 @@ public:
     //@{
     /// Accessor for parameter LevelThreads
     ///
-    /// How many mesh level builds (the scene server's on-demand
-    /// re-tessellations, docs/SceneStreaming.md #7) may run at once.
-    /// 0 sizes the pool automatically - modest, because each BRepMesh
-    /// build already parallelizes internally over OCCT's shared thread
-    /// pool. The FC_LEVEL_THREADS environment variable overrides it.
-    /// Read when the server spawns its first level worker.
+    /// How many finer meshes may be built at once in the background, for the 3D view's levels of detail and for viewers of a shared scene. 0 chooses automatically: a quarter of the processor cores, from 1 to 4. At most 64. The FC_LEVEL_THREADS environment variable, when set, overrides it. Applies to builds not yet started.
     static long getLevelThreads();
     static const long & defaultLevelThreads();
     static void removeLevelThreads();
@@ -1217,10 +1207,7 @@ public:
     //@{
     /// Accessor for parameter AOSlices
     ///
-    /// GTAO only: number of screen-space slice directions per pixel
-    /// (XeGTAO High preset = 9). The dominant quality/cost dial —
-    /// direction variance shows as blotchy grain the denoiser cannot
-    /// fully flatten. Cost scales linearly.
+    /// With the GTAO (horizon) ambient occlusion method only: how many directions each pixel looks in for nearby surfaces, 1 to 32; 0 means 9. The main quality versus speed setting: too few shows as blotchy grain, and the cost grows in step with the number.
     static long getAOSlices();
     static const long & defaultAOSlices();
     static void removeAOSlices();

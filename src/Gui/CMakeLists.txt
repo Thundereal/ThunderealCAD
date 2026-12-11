@@ -769,6 +769,7 @@ SET(Dock_Windows_CPP_SRCS
     DragInProgress.cpp
     TransactionLogView.cpp
     AnimationTimeline.cpp
+    ControlRow.cpp
     PieMenu.cpp
     ToolBox.cpp
     Tree.cpp

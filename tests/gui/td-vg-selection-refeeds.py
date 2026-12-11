@@ -41,7 +41,14 @@ highlight colour):
     on the page is lit, and a click on the empty sheet clears it all;
   - a view hidden, and a view deleted, while an edge of it is selected:
     the program carries on, and a selection after it is lit;
-  - with a second page open, a selection on the first marks nothing on it.
+  - with a second page open, a selection on the first marks nothing on it
+    and feeds it nothing: a view of another page selected no longer redraws
+    this page's frames;
+  - frames off, a view selected shows its frame and dots on its own page,
+    and deselected they go;
+  - a view moved to the second page while selected, a view copied to it,
+    and a view on no page selected: the program carries on, and only the
+    page the view is on marks it.
 """
 import os
 import time
@@ -360,6 +367,20 @@ def run():
         kind_rows("edges", front, "Edge0", "Edge1")
         kind_rows("vertices", front, "Vertex0", "Vertex1", frames=True)
         kind_rows("faces", front, "Face0", "Face1")
+
+        # frames off: a view selected shows its frame and dots on its own
+        # page, deselected they go
+        clear()
+        settle(0.5)
+        geo0 = prop(gv, "vgGeometryFeeds")
+        sel(front)
+        d, _ = compare(STATE["base"], shot("view-selected"))
+        check("frames off, a view selected: its frame and dots show on its own page",
+              d > 100, "%d pixels differ; geometry feeds %s -> %s" % (
+                  d, geo0, prop(gv, "vgGeometryFeeds")))
+        clear()
+        d, _ = compare(STATE["base"], shot("view-deselected"))
+        check("... deselected, they go: the page is as before", d == 0, "%d pixels differ" % d)
         object_rows("a dimension", dim)
         object_rows("a balloon", balloon)
         object_rows("an annotation", anno)
@@ -378,6 +399,7 @@ def run():
         gv.scene().changed.connect(spy)
         marks0, feeds0 = prop(gv, "vgSelectionMarks"), prop(gv, "vgViewFeeds")
         b_marks0 = prop(STATE["gv_b"], "vgSelectionMarks")
+        b_feeds0 = prop(STATE["gv_b"], "vgViewFeeds")
         clear()
         sel(top, "Edge0")
         settle(1.5)
@@ -394,6 +416,9 @@ def run():
         check("the second page: nothing marked on it",
               prop(STATE["gv_b"], "vgSelectionMarks") == b_marks0,
               (b_marks0, prop(STATE["gv_b"], "vgSelectionMarks")))
+        check("the second page: nothing fed to it",
+              prop(STATE["gv_b"], "vgViewFeeds") == b_feeds0,
+              (b_feeds0, prop(STATE["gv_b"], "vgViewFeeds")))
         clear()
         settle(1.0)
 
@@ -478,6 +503,55 @@ def run():
         d, more = compare(gone, lit)
         check("... a selection after it is lit", d > 20 and more > 10,
               "%d pixels differ, %d more coloured" % (d, more))
+
+        # a view moved to the second page while selected, one copied to it,
+        # and one on no page
+        gv_b = STATE["gv_b"]
+
+        def marks():
+            return prop(gv, "vgSelectionMarks"), prop(gv_b, "vgSelectionMarks")
+
+        clear()
+        sel(side, "Edge0")
+        settle(0.5)
+        page.removeView(side)
+        page_b.addView(side)
+        doc.recompute()
+        settle(1.5)
+        clear()
+        sel(front, "Edge0")
+        settle(0.5)
+        copy = doc.copyObject(front, False)
+        page_b.addView(copy)
+        doc.recompute()
+        settle(1.5)
+        clear()
+        # the second page in front, its picture made with both on it
+        page_b.ViewObject.doubleClicked()
+        settle(3.0)
+        for view, what in ((side, "moved"), (copy, "copied")):
+            a0, b0 = marks()
+            sel(view, "Edge1")
+            settle(1.0)
+            a1, b1 = marks()
+            check("a view %s to the second page while selected: selected again, that page"
+                  " marks it and the first page does not" % what,
+                  b1 is not None and b1 - b0 >= 1 and a1 == a0, ((a0, b0), (a1, b1)))
+            clear()
+            settle(0.5)
+        loose = doc.addObject("TechDraw::DrawViewPart", "Loose")
+        loose.Source = [doc.getObject("Plate")]
+        loose.Direction = (0.0, 0.0, 1.0)
+        doc.recompute()
+        settle(1.0)
+        a0, b0 = marks()
+        sel(loose)
+        sel(loose, "Edge0")
+        settle(1.0)
+        a1, b1 = marks()
+        check("a view on no page selected: the program carries on, and no page marks it",
+              a1 == a0 and b1 == b0 and gv_b.isVisible(), ((a0, b0), (a1, b1)))
+        clear()
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

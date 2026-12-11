@@ -559,6 +559,8 @@ void QGVPage::leaveVgPreview()
     m_vgTemplateCovered = false;
     m_vgDrawn = false;
     QObject::disconnect(m_vgSceneConnection);
+    QObject::disconnect(m_vgSelectionConnection);
+    m_vgSelected.clear();
     m_vgPageStructure = 0;
     m_vgTemplateStamp = 0;
     m_vgPage.reset();
@@ -590,6 +592,45 @@ void QGVPage::vgSceneChanged(const QList<QRectF>& region)
             }
         }
     }
+    if (any)
+        viewport()->update();
+}
+
+void QGVPage::vgSelectionChanged()
+{
+    if (!m_vgPage || !m_scene)
+        return;
+    // Each selected item under the nearest view it belongs to: an edge
+    // under its view part, a dimension's label under the dimension
+    std::map<std::string, std::set<const QGraphicsItem*>> now;
+    for (QGraphicsItem* item : m_scene->selectedItems()) {
+        for (QGraphicsItem* p = item; p; p = p->parentItem()) {
+            if (auto qgiv = dynamic_cast<QGIView*>(p)) {
+                now[qgiv->getViewNameAsString()].insert(item);
+                break;
+            }
+        }
+    }
+    // Fed their state again: the views whose selected items differ, and
+    // no other. A view deleted since is no longer tracked and is skipped.
+    bool any = false;
+    auto mark = [this, &any](const std::string& name) {
+        if (!m_vgViews.count(name))
+            return;
+        ++m_vgSelectionMarks;
+        if (m_vgState.insert(name).second)
+            any = true;
+    };
+    for (const auto& v : now) {
+        auto was = m_vgSelected.find(v.first);
+        if (was == m_vgSelected.end() || was->second != v.second)
+            mark(v.first);
+    }
+    for (const auto& v : m_vgSelected) {
+        if (!now.count(v.first))
+            mark(v.first);
+    }
+    m_vgSelected.swap(now);
     if (any)
         viewport()->update();
 }
@@ -717,6 +758,10 @@ void QGVPage::drawVgPreview(QPainter* painter)
                     m_vgSceneConnection =
                         connect(m_scene, &QGraphicsScene::changed, this,
                                 &QGVPage::vgSceneChanged);
+                if (!m_vgSelectionConnection && m_scene)
+                    m_vgSelectionConnection =
+                        connect(m_scene, &QGraphicsScene::selectionChanged, this,
+                                &QGVPage::vgSelectionChanged);
                 viewport()->update();
             },
             Qt::QueuedConnection);

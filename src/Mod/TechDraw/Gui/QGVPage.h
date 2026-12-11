@@ -106,6 +106,9 @@ class TechDrawGuiExport QGVPage: public QGraphicsView
     /// how many of those were of a view's geometry (in full): what a
     /// selection's highlight does not need
     Q_PROPERTY(int vgGeometryFeeds READ vgGeometryFeeds)
+    /// how many views a change of selection marked to be fed their state
+    /// again (vgSelectionChanged), since the page view was made
+    Q_PROPERTY(int vgSelectionMarks READ vgSelectionMarks)
 
 public:
     enum RendererType
@@ -128,6 +131,7 @@ public:
     int vgItemsPainted() const { return m_vgItemsPainted; }
     int vgViewFeeds() const { return m_vgViewFeeds; }
     int vgGeometryFeeds() const { return m_vgGeometryFeeds; }
+    int vgSelectionMarks() const { return m_vgSelectionMarks; }
     /** The views' frame states may have changed -- the page's frames
      * toggled or switched quietly (print, export), or the selection
      * changed with them hidden: a view whose dots and centre marks were
@@ -290,6 +294,10 @@ private:
     void drawVgPreview(QPainter* painter);
     /// The scene changed there: mark the views that read from there.
     void vgSceneChanged(const QList<QRectF>& region);
+    /// The scene's selection changed: mark the views whose selected items
+    /// are not the ones they were. A change of an item's selection reaches
+    /// changed() with no area (register 403).
+    void vgSelectionChanged();
     /// Swap the viewport between the Qt raster one and a QOpenGLWidget
     /// (the composite's). Never from inside a paint.
     void setVgViewport(bool gl);
@@ -316,10 +324,15 @@ private:
     // look for the Qt items of the views that have none (drawVgPreview)
     bool m_vgResolve = true;
     QMetaObject::Connection m_vgSceneConnection;
+    QMetaObject::Connection m_vgSelectionConnection;
+    // Each view's selected Qt items as of the last change of selection,
+    // by the view's name. Compared, never dereferenced.
+    std::map<std::string, std::set<const QGraphicsItem*>> m_vgSelected;
     int m_vgItemsCovered = 0;
     int m_vgItemsPainted = 0;
     int m_vgViewFeeds = 0;
     int m_vgGeometryFeeds = 0;
+    int m_vgSelectionMarks = 0;
     // vgFrameStatesChanged() since the last paint: compare the views'
     // frame states with the ones they were fed with
     bool m_vgFramesChanged = false;

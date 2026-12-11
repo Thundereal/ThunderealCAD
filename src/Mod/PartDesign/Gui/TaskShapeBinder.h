@@ -39,6 +39,7 @@ class Property;
 
 namespace Gui {
 class ButtonGroup;
+class WidgetBlinker;
 class ViewProvider;
 }
 
@@ -81,6 +82,8 @@ private:
     QWidget* proxy;
     std::unique_ptr<Ui_TaskShapeBinder> ui;
     Gui::ButtonGroup *buttonGroup;
+    /// The pick button down blinks while it waits; Esc ends it (register 369)
+    Gui::WidgetBlinker *blinker = nullptr;
     Gui::WeakPtrT<ViewProviderShapeBinder> vp;
 };
 

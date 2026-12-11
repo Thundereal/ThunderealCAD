@@ -1186,6 +1186,7 @@ void TaskDressUpParameters::onButtonRefAdd(bool checked)
     };
     Gui::Selection().addSelectionGate(
             new DressUpSelection(this->getBase(), allow, DressUpView->getObject()));
+    blinkWhileSelecting(btnAdd);
 }
 
 void TaskDressUpParameters::onRefDeleted() {
@@ -1979,8 +1980,24 @@ Part::Feature* TaskDressUpParameters::getBase(void) const
     return pcDressUp->getBaseObject();
 }
 
+void TaskDressUpParameters::blinkWhileSelecting(QWidget *button)
+{
+    if (blinking)
+        removeBlinkWidget(blinking);
+    blinking = button;
+    // Esc ends the picking, the references as they are
+    addBlinkWidget(button, tr("Selecting"), [this]() {
+        clearButtons(none);
+        exitSelectionMode();
+    });
+}
+
 void TaskDressUpParameters::exitSelectionMode()
 {
+    if (blinking) {
+        removeBlinkWidget(blinking);
+        blinking = nullptr;
+    }
     selectionMode = none;
     Gui::Selection().rmvSelectionGate();
     Gui::Selection().clearSelection();

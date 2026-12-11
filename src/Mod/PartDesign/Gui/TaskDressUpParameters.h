@@ -30,6 +30,7 @@
 
 #include <QBrush>
 #include <QColor>
+#include <QPointer>
 #include <QVariant>
 
 #include <Base/Color.h>
@@ -104,6 +105,10 @@ protected Q_SLOTS:
 
 protected:
     void exitSelectionMode();
+    /** Blinks \a button while it waits for a pick, and lets Esc end the
+     * picking; exitSelectionMode() stops it (register 369)
+     */
+    void blinkWhileSelecting(QWidget *button);
     App::DocumentObject *getInEdit(std::string &subname, App::DocumentObject *base=nullptr);
     App::SubObjectT getInEdit(App::DocumentObject *base=nullptr, const char *sub=nullptr);
     bool showOnTop(bool enable, std::vector<App::SubObjectT> &&objs = {});
@@ -230,6 +235,10 @@ protected:
     /// "Remove <face>" in a handle's menu (docs/OnViewValueEditing.md 3.4):
     /// the panel's removal of the first face's row
     void addRemoveFirstFaceAction(QMenu &menu);
+
+private:
+    /// The pick button blinking, null for none
+    QPointer<QWidget> blinking;
 
 protected:
     enum selectionModes { none, refToggle, plane, line };

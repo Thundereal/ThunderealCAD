@@ -391,6 +391,7 @@ void TaskDraftParameters::onButton(selectionModes mode, bool checked)
             objs.push_back(getInEdit());
     }
     showOnTop(true,std::move(objs));
+    blinkWhileSelecting(mode == plane ? ui->buttonPlane : ui->buttonLine);
 }
 
 void TaskDraftParameters::onButtonPlane(bool checked)

@@ -36,6 +36,7 @@
 #include <Gui/Document.h>
 #include <Gui/Selection.h>
 #include <Gui/Tools.h>
+#include <Gui/WidgetBlinker.h>
 #include <Gui/Widgets.h>
 
 #include <Mod/Part/App/PartFeature.h>
@@ -158,11 +159,20 @@ void TaskShapeBinder::onButtonToggled(QAbstractButton *button, bool checked)
     if (checked) {
         Gui::Selection().clearSelection();
         selectionMode = static_cast<TaskShapeBinder::selectionModes>(id);
+        if (!blinker)
+            blinker = new Gui::WidgetBlinker(this);
+        // Esc ends the picking, the references as they are
+        blinker->add(button, tr("Selecting"), [this]() {
+            clearButtons();
+            exitSelectionMode();
+        });
     }
     else {
         Gui::Selection().clearSelection();
         if (selectionMode == static_cast<TaskShapeBinder::selectionModes>(id))
             selectionMode = TaskShapeBinder::none;
+        if (blinker)
+            blinker->remove(button);
     }
 
     switch (id) {

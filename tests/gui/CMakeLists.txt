@@ -4782,3 +4782,10 @@ set_property(TEST GuiTdHiddenDashLengthsAsme_tests_run APPEND PROPERTY
 fc_add_gui_test(GuiTdHiddenDashLengthsIso_tests_run td-hidden-dash-lengths.py --timeout 180)
 set_property(TEST GuiTdHiddenDashLengthsIso_tests_run APPEND PROPERTY
              ENVIRONMENT "TD_DASH_STANDARD=2")
+
+# A split refused for the minimum view cell size says why, each time, in
+# the status bar and the report view, by command, menu or corner drag; a
+# view opened into a tab says nothing (register 413)
+fc_add_gui_test(GuiViewSplitRefusalSaysWhy_tests_run
+                view-split-refusal-says-why.py
+                --timeout 300)

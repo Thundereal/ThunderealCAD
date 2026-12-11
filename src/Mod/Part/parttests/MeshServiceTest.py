@@ -236,6 +236,114 @@ class MeshServiceTest(unittest.TestCase):
         info = Part.meshServiceInfo()
         self.assertGreater(info["Spawned"], before["Spawned"], (before, info))
 
+    def consoleRun(self, body):
+        """`body` run by a console process of its own, after a prelude that
+        defines state() -- where the Qt application is -- and info() -- the
+        mesh service's counts; returns what it printed as RESULT, and all it
+        printed. Its own process: one this suite already holds an
+        application in answers nothing about a first call."""
+        import json
+        import os
+        import subprocess
+        import sys
+        import tempfile
+
+        ext = ".exe" if sys.platform == "win32" else ""
+        base = os.path.splitext(os.path.basename(sys.executable))[0]
+        names = [base if base.endswith("Cmd") else base + "Cmd", "FreeCADCmd"]
+        tried = [os.path.join(App.getHomePath(), "bin", n + ext) for n in names]
+        exe = next((p for p in tried if os.path.isfile(p)), None)
+        self.assertIsNotNone(exe, "no console program at %s" % tried)
+        prelude = (
+            "import json, threading\n"
+            "import FreeCAD as App\n"
+            "import Part\n"
+            "from PySide import QtCore\n"
+            "def state():\n"
+            "    app = QtCore.QCoreApplication.instance()\n"
+            "    if app is None:\n"
+            "        return {'app': False}\n"
+            "    d = QtCore.QAbstractEventDispatcher.instance(app.thread())\n"
+            "    return {'app': True, 'main': app.thread() == QtCore.QThread.currentThread(),\n"
+            "            'alive': d is not None}\n"
+            "def info():\n"
+            "    i = Part.meshServiceInfo()\n"
+            "    return {k: i[k] for k in ('Here', 'Worker', 'FellBack')}\n"
+            "def onAThread(f):\n"
+            "    out = []\n"
+            "    t = threading.Thread(target=lambda: out.append(f()))\n"
+            "    t.start()\n"
+            "    t.join(120)\n"
+            "    return out\n"
+            "def mesh():\n"
+            "    return Part.meshShape(Part.makeBox(1, 2, 3), 0.1, 0.5, 'worker')\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "console_run.py")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(prelude + body)
+            run = subprocess.run(
+                [exe, path], capture_output=True, text=True, errors="replace", timeout=300
+            )
+        out = run.stdout + run.stderr
+        line = next((l for l in out.splitlines() if l.startswith("RESULT ")), None)
+        self.assertIsNotNone(line, out[-2000:])
+        return json.loads(line[len("RESULT ") :]), out
+
+    def testAConsolesFirstCallFromAThreadMakesNoApplicationThere(self):
+        """A console process's first helper call made on a thread of its
+        own: no Qt application is made on that thread -- made there, it was
+        the thread's, and when the thread ended its event dispatcher went
+        with it: every timer after warned "current thread's event dispatcher
+        has already been destroyed" and never fired (register 318). The call
+        is met all the same, meshed here, and says how to have helpers."""
+        res, out = self.consoleRun(
+            "before = info()\n"
+            "met = onAThread(mesh)\n"
+            "after = info()\n"
+            "print('RESULT ' + json.dumps({'met': met, 'state': state(),\n"
+            "      'fellBack': after['FellBack'] - before['FellBack']}), flush=True)\n"
+        )
+        self.assertEqual(res["met"], [True], res)
+        state = res["state"]
+        if state["app"]:
+            self.assertTrue(state["main"], "the application is the call thread's: %s" % res)
+            self.assertTrue(state["alive"], "the application's dispatcher is gone: %s" % res)
+        self.assertFalse(state["app"], "an application was made off the main thread: %s" % res)
+        self.assertEqual(res["fellBack"], 1, res)
+        self.assertIn("FreeCAD.ensureCoreApplication()", out)
+        self.assertNotIn("event dispatcher has already been destroyed", out)
+
+    def testAConsoleThatEnsuresItsApplicationFirstHasHelpersOnAThread(self):
+        """The remedy the message names: FreeCAD.ensureCoreApplication() on
+        the main thread first, and a helper call from a thread is a helper's,
+        the application the main thread's (register 318)."""
+        res, out = self.consoleRun(
+            "made = App.ensureCoreApplication()\n"
+            "before = info()\n"
+            "met = onAThread(mesh)\n"
+            "after = info()\n"
+            "print('RESULT ' + json.dumps({'made': made, 'met': met, 'state': state(),\n"
+            "      'worker': after['Worker'] - before['Worker']}), flush=True)\n"
+        )
+        self.assertTrue(res["made"], res)
+        self.assertEqual(res["met"], [True], res)
+        self.assertEqual(res["state"], {"app": True, "main": True, "alive": True}, res)
+        self.assertEqual(res["worker"], 1, res)
+        self.assertNotIn("event dispatcher has already been destroyed", out)
+
+    def testASuiteRunsWithTheApplicationOnTheMainThread(self):
+        """A test run (-t) has the Qt application from the start, the main
+        thread's: no test's helper call from a thread decides where it is
+        (register 318). The GUI's is the GUI's own."""
+        from PySide import QtCore
+
+        app = QtCore.QCoreApplication.instance()
+        self.assertIsNotNone(app)
+        self.assertEqual(app.thread(), QtCore.QThread.currentThread())
+        self.assertTrue(App.ensureCoreApplication())
+        self.assertIs(QtCore.QCoreApplication.instance(), app)
+
     def testACallIsMetWhenTheFreeHelperDiedIdle(self):
         """The helper that is running and free has died while idle: it still
         counts as running, its thread takes the call and starts it again --

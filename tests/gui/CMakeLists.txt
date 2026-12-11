@@ -2784,6 +2784,9 @@ fc_add_gui_test(GuiCloseDuringVisualDrain_tests_run close-during-visual-drain.py
 fc_add_gui_test(GuiExitWithOpenDocument_tests_run exit-with-open-document.py
                 --timeout 120)
 
+fc_add_gui_test(GuiEnsureCoreApplication_tests_run ensure-core-application.py
+                --timeout 120)
+
 # The view following a selection does not mesh the object selected
 # (docs/DocumentLoad.md sec 18.8): the tree's sync view has the 3D view make
 # sure a selected object is on the screen, which went from its bounding box

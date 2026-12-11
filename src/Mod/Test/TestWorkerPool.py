@@ -746,6 +746,60 @@ class TestWorkerPool(unittest.TestCase):
         left = [n for n in os.listdir(deep) if n.startswith("thundereal-")]
         self.assertEqual(left, [], left)
 
+    def testAConsolesFirstPoolStartFromAThreadMakesNoApplicationThere(self):
+        """A console process's first worker pool start made on a thread of
+        its own: it makes no Qt application there -- made there, it was the
+        thread's, and when the thread ended its event dispatcher went with
+        it, and no timer of the pool's fired again (register 318). The start
+        fails saying how to have workers, the work is made here, and once
+        the application is the main thread's the same pool starts. A process
+        of its own, for one with no application yet"""
+        import json
+        import shutil
+        import subprocess
+
+        exe = _consoleExe()
+        self.assertIsNotNone(exe, "no console program beside this build in %s" % App.getHomePath())
+        base = tempfile.mkdtemp(prefix="fc-core-")
+        self.addCleanup(shutil.rmtree, base, True)
+        script = os.path.join(base, "pool_on_a_thread.py")
+        with open(script, "w") as f:
+            f.write(
+                "import json, threading\n"
+                "import FreeCAD as App\n"
+                "from PySide import QtCore\n"
+                "doc = App.newDocument('CoreOnAThread')\n"
+                "pool = App.workerPool(doc)\n"
+                "out = {}\n"
+                "def start():\n"
+                "    out['Started'] = pool.start()\n"
+                "    out['Reason'] = pool.info()['Reason']\n"
+                "t = threading.Thread(target=start)\n"
+                "t.start()\n"
+                "t.join(120)\n"
+                "app = QtCore.QCoreApplication.instance()\n"
+                "out['App'] = app is not None\n"
+                "out['Main'] = app is not None and app.thread() == QtCore.QThread.currentThread()\n"
+                "out['Made'] = App.ensureCoreApplication()\n"
+                "out['StartedAfter'] = pool.start()\n"
+                "pool.stop('done')\n"
+                "print('RESULT ' + json.dumps(out), flush=True)\n"
+                "App.closeDocument(doc.Name)\n"
+            )
+        done = subprocess.run([exe, script], capture_output=True, timeout=600)
+        text = done.stdout.decode("utf-8", "replace") + done.stderr.decode("utf-8", "replace")
+        lines = [l for l in text.splitlines() if l.startswith("RESULT ")]
+        self.assertTrue(lines, (done.returncode, text[-3000:]))
+        out = json.loads(lines[-1][len("RESULT ") :])
+        if out["App"]:
+            self.assertTrue(out["Main"], "the application is the starting thread's: %s" % out)
+        self.assertFalse(out["App"], "an application was made off the main thread: %s" % out)
+        self.assertFalse(out["Started"], out)
+        self.assertIn("FreeCAD.ensureCoreApplication()", out["Reason"], out)
+        self.assertTrue(out["Made"], out)
+        self.assertTrue(out["StartedAfter"], out)
+        self.assertNotIn("event dispatcher has already been destroyed", text)
+
     def testAPoolThatCannotHaveWorkersSaysSoAndWhy(self):
         """A pool with no workers to be had reports itself unavailable, with
         the reason, rather than being simply absent: Available False in its

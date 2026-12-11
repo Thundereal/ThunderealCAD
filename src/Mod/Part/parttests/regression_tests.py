@@ -517,6 +517,37 @@ class RegressionTests(unittest.TestCase):
         lengths = sorted(round(e.Length, 6) for e in result.Wires[0].Edges)
         self.assertEqual(lengths, [0.01, 3.0, 3.0, 20.0, 29.99, 50.0])
 
+    def test_joinWires_drops_an_edge_drawn_twice_within_tolerance(self):
+        """
+        An edge lying within the tolerance of another all along is dropped.
+
+        A projection draws a curved edge twice: the exact arc, and B-spline
+        pieces of the same arc 1e-8 to 1e-7 away (TechDraw's hidden-line
+        removal, the user 2026-12-11). The splitting finds two curves coincide
+        only within its intersector's 1e-10, so both were kept, and the
+        sliver between them broke the loops around them. A half disc whose
+        arc is also drawn as two B-spline pieces 5e-8 outside it: one wire,
+        the half disc, its arc and its diameter.
+        """
+        r, off = 10.0, 5e-8
+
+        def piece(a0, a1):
+            pts = [Vector((r + off) * math.cos(a), (r + off) * math.sin(a), 0)
+                   for a in (a0 + (a1 - a0) * k / 20.0 for k in range(21))]
+            curve = Part.BSplineCurve()
+            curve.interpolate(pts)
+            return curve.toShape()
+
+        arc = Part.ArcOfCircle(Part.Circle(Vector(0, 0, 0), Vector(0, 0, 1), r),
+                               0.0, math.pi).toShape()
+        diameter = Part.LineSegment(Vector(-r, 0, 0), Vector(r, 0, 0)).toShape()
+        edges = [arc, diameter, piece(0.0, math.pi / 2), piece(math.pi / 2, math.pi)]
+        result = Part.joinWires(Part.Compound(edges), split=True, merge=True,
+                                tighten=True, tol=1e-4)
+        areas = sorted(round(abs(Part.Face(w).Area), 4) for w in result.Wires)
+        self.assertEqual(areas, [round(math.pi * r * r / 2, 4)])
+        self.assertEqual(len(result.Wires[0].Edges), 2)
+
     def test_joinWires_nested_circles(self):
         """
         Concentric circles do not intersect, and every one is its own wire.

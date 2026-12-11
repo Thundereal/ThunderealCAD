@@ -210,17 +210,45 @@ class DrawStoredGeometryTest(unittest.TestCase):
 
     def testFacesByWireJoiner(self):
         """docs/HandsOnQueue.md entry 148: the WireJoiner finder makes the
-        plate one face, the hole its hole; the finder of before made a face
-        of each loop, the hole's too"""
+        plate a face with the hole as its hole, and the hole a face of its
+        own -- every loop a face, as a sketch's internal faces are (the user
+        2026-12-11); the finder of before made a face of each loop too"""
         self.assertTrue(self.view.UseWireJoiner, "a new view finds its faces the new way")
         self.plateWithHole()
-        joined = len(self.view.getFaceNames())
-        self.view.UseWireJoiner = False
-        FreeCAD.ActiveDocument.recompute()
+        self.assertEqual(len(self.view.getFaceNames()), 2)
+
+    def testEveryLoopIsAFace(self):
+        """the user 2026-12-11 (Top003 of scanner.FCStd): a loop inside a
+        face is that face's hole and a face of its own, at any depth. A
+        plate with a pocket's outline, two holes in the pocket and two
+        beside it: the plate, the pocket and the four holes, six faces.
+        Keeping only every other depth gave three: the pocket and the two
+        holes beside it were no face"""
+        doc = FreeCAD.ActiveDocument
+        plate = doc.addObject("Part::Box", "Plate")
+        plate.Length, plate.Width, plate.Height = 60.0, 40.0, 10.0
+        pocket = doc.addObject("Part::Box", "Pocket")
+        pocket.Length, pocket.Width, pocket.Height = 30.0, 20.0, 5.0
+        pocket.Placement.Base = FreeCAD.Vector(15.0, 10.0, 5.0)
+        tools = [pocket]
+        for i, (x, y) in enumerate(((22.0, 20.0), (38.0, 20.0), (6.0, 20.0), (54.0, 20.0))):
+            hole = doc.addObject("Part::Cylinder", "Hole%d" % i)
+            hole.Radius = 2.0
+            hole.Height = 10.0
+            hole.Placement.Base = FreeCAD.Vector(x, y, 0.0)
+            tools.append(hole)
+        fused = doc.addObject("Part::MultiFuse", "Tools")
+        fused.Shapes = tools
+        cut = doc.addObject("Part::Cut", "Cut")
+        cut.Base = plate
+        cut.Tool = fused
+        self.view.Source = [cut]
+        self.view.Direction = (0.0, 0.0, 1.0)
+        doc.recompute()
         self.wait()
-        former = len(self.view.getFaceNames())
-        self.assertEqual(joined, 1)
-        self.assertGreater(former, joined)
+        self.assertTrue(self.view.UseWireJoiner)
+        self.assertEqual(len(self.view.getFaceNames()), 6,
+                         "the plate, the pocket and the four holes")
 
     def testAnOlderViewKeepsTheFormerFinder(self):
         """a view from a file without the property keeps the finder of

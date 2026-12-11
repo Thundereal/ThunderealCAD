@@ -219,7 +219,11 @@ void ViewProviderDimension::updateData(const App::Property* prop)
         prop == &(getViewObject()->EqualTolerance) ||
         prop == &(getViewObject()->OverTolerance) ||
         prop == &(getViewObject()->UnderTolerance) ||
-        prop == &(getViewObject()->Inverted) ) {
+        prop == &(getViewObject()->Inverted) ||
+        // what it measures: written by a worker's put-in, an undo or a
+        // script with no recompute of its own to draw it (312)
+        prop == &(getViewObject()->References2D) ||
+        prop == &(getViewObject()->References3D) ) {
 
         QGIView* qgiv = getQView();
         if (qgiv) {

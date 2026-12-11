@@ -92,6 +92,7 @@
 #include <App/WorkerRecompute.h>
 #include <App/ShuttingDown.h>
 #include <App/Transactions.h>
+#include <App/WriteScope.h>
 #include <Base/BoundBox.h>
 #include <Base/Console.h>
 #include <Base/Exception.h>
@@ -204,6 +205,13 @@ DrawViewPart::DrawViewPart(void)
                              &ProjectedGeometry, group,
                              App::PropertyType(App::Prop_Output | App::Prop_Hidden),
                              "The geometry the last projection produced");
+    ADD_PROPERTY_TYPE(GeometryRevision, (0), group,
+                      App::PropertyType(App::Prop_Output | App::Prop_Hidden | App::Prop_ReadOnly
+                                        | App::Prop_NoPersist | App::Prop_NoRecompute),
+                      "Goes up each time this view's drawing is replaced, so the page draws it "
+                      "again. Not saved.");
+    // a count of repaints, not a change of the document
+    GeometryRevision.setStatus(App::Property::NoModify, true);
 
     //initialize bbox to non-garbage
     bbox = Base::BoundBox3d(Base::Vector3d(0.0, 0.0, 0.0), 0.0);
@@ -361,11 +369,6 @@ void DrawViewPart::onChanged(const App::Property* prop)
 {
     if (prop == &UseWireJoiner && isRestoring()) {
         wireJoinerRestored = true;
-    }
-    if (prop == &ProjectedGeometry && App::RecomputeHook::puttingIn()) {
-        // a worker's result put in for this view's execute(): installed
-        // once the put-in is over (recompute)
-        m_resultPutIn = true;
     }
     if (prop == &ProjectedGeometry && !isRestoring()) {
         // an undo or a redo putting back the projection of the state it
@@ -790,7 +793,8 @@ void DrawViewPart::facesEndedWithout()
     for (auto& d : getDimensions()) {
         makeAtMakingsEnd(d);
     }
-    requestPaint();
+    // a making's end: drawn by the view's own reaction (312)
+    bumpGeometryRevision();
 }
 
 std::vector<App::DocumentObject*> DrawViewPart::madeAtItsEnd() const
@@ -844,40 +848,49 @@ bool DrawViewPart::installStored()
     }
     // the formats on the edges of the drawing put back
     syncGeomFormatNames();
-    requestPaint();
-    // what is drawn on the view reads its geometry when drawn
-    for (auto dim : getDimensions()) {
-        dim->requestPaint();
-    }
-    for (auto balloon : getBalloons()) {
-        balloon->requestPaint();
-    }
+    // drawn, with what is drawn on it, by the view's own reaction
+    bumpGeometryRevision();
     return true;
+}
+
+//! a projection installed or made here: whatever draws this view, its
+//! dimensions and its balloons follows (ViewProviderViewPart::updateData).
+//! A count of repaints, never saved: written as bookkeeping, it is in no
+//! undo step, marks nothing modified, and is no change of the design to a
+//! worker's job (WriteScope.h)
+void DrawViewPart::bumpGeometryRevision()
+{
+    App::WriteScope bookkeeping(App::WriteCause::Bookkeeping);
+    GeometryRevision.setValue(GeometryRevision.getValue() + 1);
 }
 
 //! A worker made this view -- inline, a console process (makesInline) --
 //! and its values were put in in place of execute(): the projection is in
 //! ProjectedGeometry, a section's cut and a detail's piece beside it, and is
-//! installed as after an undo (docs/WorkerProcess.md sec 39)
+//! installed as after an undo (docs/WorkerProcess.md sec 39). Called once
+//! the entry is in (PropertyProjectedGeometry::afterRestore), before the
+//! view's dimensions are asked, so they measure this projection
+void DrawViewPart::installPutIn()
+{
+    // made elsewhere, but a making all the same: measured against what was
+    // drawn here (wasRenumbered())
+    const GeometryObjectPtr before = m_geometryObject;
+    const Base::Vector3d centreBefore = m_tableCentre;
+    if (installStored()) {
+        measureRenumbering(before, centreBefore);
+    }
+    else {
+        Base::Console().Warning("%s: the projection a worker made did not read back\n",
+                                Label.getValue());
+    }
+}
+
+//! the recompute's start, for the time it takes (noteMade()). A worker's
+//! result put in for it is installed as it arrives (installPutIn())
 App::DocumentObjectExecReturn* DrawViewPart::recompute()
 {
-    m_resultPutIn = false;
     m_madeSince = std::chrono::steady_clock::now();
     App::DocumentObjectExecReturn* ret = DrawView::recompute();
-    if (m_resultPutIn) {
-        m_resultPutIn = false;
-        // made elsewhere, but a making all the same: measured against what
-        // was drawn here (wasRenumbered())
-        const GeometryObjectPtr before = m_geometryObject;
-        const Base::Vector3d centreBefore = m_tableCentre;
-        if (installStored()) {
-            measureRenumbering(before, centreBefore);
-        }
-        else {
-            Base::Console().Warning("%s: the projection a worker made did not read back\n",
-                                    Label.getValue());
-        }
-    }
     return ret;
 }
 
@@ -904,6 +917,7 @@ void DrawViewPart::onDocumentRestored()
         // the drawing as it was saved: where a format written before its
         // edge's geometry was kept records it (docs/TechDrawErrors.md 4)
         syncGeomFormatNames();
+        bumpGeometryRevision();
     }
 
     DrawView::onDocumentRestored();
@@ -983,7 +997,7 @@ void DrawViewPart::postHlrTasks()
 
     overrideKeepUpdated(false);
 
-    requestPaint();
+    bumpGeometryRevision();
 }
 
 App::DocumentObjectExecReturn* DrawViewPart::nothingToDraw(bool noSources)
@@ -1090,7 +1104,7 @@ void DrawViewPart::postFaceExtractionTasks()
         makeAtMakingsEnd(d);
     }
 
-    requestPaint();
+    bumpGeometryRevision();
 }
 
 
@@ -1469,7 +1483,7 @@ void DrawViewPart::onFacesFinished(std::shared_ptr<std::vector<FacePtr>> faces)
 
     abortMakeGeometry();
 
-    requestPaint();
+    bumpGeometryRevision();
 }
 
 //retrieve all the face hatches associated with this dvp

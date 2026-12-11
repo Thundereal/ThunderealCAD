@@ -56,6 +56,13 @@ ViewProviderProjGroupItem::~ViewProviderProjGroupItem()
 
 void ViewProviderProjGroupItem::updateData(const App::Property* prop)
 {
+    // a projection installed or made: drawn as any view's is (312) -- the
+    // rest skips ViewProviderViewPart's, whose X/Y move is not a group item's
+    auto item = getObject();
+    if (item && prop == &item->GeometryRevision) {
+        ViewProviderViewPart::updateData(prop);
+        return;
+    }
     Gui::ViewProviderDocumentObject::updateData(prop);
     TechDraw::DrawProjGroupItem* proj = getObject();
     if(!proj) {

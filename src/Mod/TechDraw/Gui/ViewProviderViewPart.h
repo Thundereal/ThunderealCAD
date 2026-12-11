@@ -87,6 +87,10 @@ public:
     /// change is a step of its own (docs/HandsOnQueue.md entry 232)
     bool editHoldsTransaction(int ModNum) const override;
     void onChanged(const App::Property *prop) override;
+    /// GeometryRevision: a projection installed or made -- a worker's put
+    /// in, an undo's, a restore's, a making's end -- draws the view, its
+    /// dimensions and its balloons, whoever made it (312)
+    void updateData(const App::Property* prop) override;
     void handleChangedPropertyType(Base::XMLReader &reader, const char *TypeName, App::Property * prop) override;
     App::Color prefSectionColor(void);
     App::Color prefHighlightColor(void);

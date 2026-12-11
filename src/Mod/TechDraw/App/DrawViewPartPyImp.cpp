@@ -938,7 +938,8 @@ PyObject* DrawViewPartPy::getFaceByIndex(PyObject *args)
         PyErr_SetString(PyExc_ValueError, "Wrong face index");
         return nullptr;
     }
-    TopoDS_Face face = faces.at(faceIndex)->toOccFace();
+    // const: the non-const mirrorShapeVec overload is declared, never defined
+    const TopoDS_Face face = faces.at(faceIndex)->toOccFace();
     if (face.IsNull()) {
         PyErr_SetString(PyExc_ValueError, "The face's wires make no face");
         return nullptr;

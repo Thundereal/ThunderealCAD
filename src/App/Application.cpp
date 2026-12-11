@@ -54,6 +54,7 @@
 #include <boost/algorithm/string/predicate.hpp>
 #include <functional>
 #include <iostream>
+#include <mutex>
 #include <thread>
 #include <QTemporaryDir>
 
@@ -287,6 +288,32 @@ static std::thread::id _mainThreadId;
 bool Application::isMainThread()
 {
     return _mainThreadId == std::thread::id() || _mainThreadId == std::this_thread::get_id();
+}
+
+const char* Application::noCoreApplicationReason()
+{
+    return "no Qt application in this process, and one is made only on the main thread: "
+           "make the first helper or worker call there, or call "
+           "FreeCAD.ensureCoreApplication() there first";
+}
+
+bool Application::ensureCoreApplication()
+{
+    if (QCoreApplication::instance()) {
+        return true;
+    }
+    if (!isMainThread()) {
+        static std::once_flag said;
+        std::call_once(said, [] {
+            Base::Console().error("%s\n", noCoreApplicationReason());
+        });
+        return false;
+    }
+    static int argc = 1;
+    static char name[] = "ThunderealCmd";
+    static char* argv[] = {name, nullptr};
+    new QCoreApplication(argc, argv);  // NOLINT: lives as long as the process
+    return true;
 }
 
 Application::Application(std::map<std::string,std::string> &mConfig)
@@ -4053,6 +4080,13 @@ void Application::runApplication()
         Base::Interpreter().runCommandLine("FreeCAD Console mode");
     }
     else if (mConfig["RunMode"] == "Internal") {
+        // A test run has its Qt application from the start, the main
+        // thread's: else the first test to call a helper from a thread of
+        // its own would decide where it is, for every test after it
+        // (docs/WorkerProcess.md sec 110)
+        if (!mConfig["TestCase"].empty()) {
+            ensureCoreApplication();
+        }
         // run internal script
         Base::Console().Log("Running internal script:\n");
         Base::Interpreter().runString(Base::ScriptFactory().ProduceScript(mConfig["ScriptFileName"].c_str()));

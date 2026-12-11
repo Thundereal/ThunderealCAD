@@ -221,16 +221,6 @@ std::string program()
     return {};
 }
 
-void ensureCore()
-{
-    if (!QCoreApplication::instance()) {
-        static int argc = 1;
-        static char name[] = "ThunderealCmd";
-        static char* argv[] = {name, nullptr};
-        new QCoreApplication(argc, argv);  // NOLINT: lives as long as the process
-    }
-}
-
 std::string randomToken()
 {
     std::random_device rd;
@@ -433,6 +423,13 @@ public:
             return c->reply;
         }
         if (!prepared) {
+            // The helpers' sockets need a Qt application, made only on the
+            // main thread (docs/WorkerProcess.md sec 110): a first call on
+            // another, with none yet, is met here and says so
+            if (!Application::ensureCoreApplication()) {
+                c->reply.error = Application::noCoreApplicationReason();
+                return c->reply;
+            }
             prepare(lock);
         }
         queue.push_back(c);
@@ -572,7 +569,6 @@ private:
     void prepare(std::unique_lock<std::mutex>&)
     {
         prepared = true;
-        ensureCore();
         // Its own, made here: not one found there, and those of processes
         // gone removed by whether they run, not by their age -- one a day
         // old may be a session's still (docs/WorkerProcess.md sec 76)
@@ -1050,7 +1046,7 @@ void ServiceWorkers::stop()
 int ServiceWorkers::serve()
 {
     WorkerCrash::install();
-    ensureCore();
+    Application::ensureCoreApplication();
     const QByteArray server = qgetenv(ServerVariable);
     const QByteArray token = qgetenv(TokenVariable);
     if (server.isEmpty()) {

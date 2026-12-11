@@ -1681,6 +1681,17 @@ public:
     /// Whether a user command is running inside a UserEditGuard.
     static bool isUserEditing();
 
+    /** How many edits the guard has refused so far, in this process.
+     *
+     * Read-only. Process-wide, not per document or per guard: a count that
+     * moved across a synchronous command means some guard refused something
+     * while it ran, which is how a caller that catches Base::AbortException
+     * tells the guard's refusal from another abort -- Esc cancelling a
+     * recompute throws the same type, and a refusal raised inside Python comes
+     * back as plain Base::AbortException, so the type cannot tell them apart.
+     */
+    static unsigned userEditRefusals();
+
     /** Throw if a user command is changing a document that is still filling.
      *
      * Called from the write paths. \a prop is null when the caller touched

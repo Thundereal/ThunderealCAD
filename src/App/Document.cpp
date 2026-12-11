@@ -4935,6 +4935,11 @@ Document::UserEditSuspend::~UserEditSuspend()
     s_userEditing = saved;
 }
 
+unsigned Document::userEditRefusals()
+{
+    return s_userEditRefusals;
+}
+
 bool Document::isUserEditing()
 {
     return s_userEditing;

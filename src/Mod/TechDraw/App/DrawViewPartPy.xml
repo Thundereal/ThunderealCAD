@@ -225,6 +225,13 @@ reference stored by name finds its element again after the numbering has moved.<
         <UserDocu>getVertexByIndex(vertexIndex). Returns Part.TopoShape.</UserDocu>
       </Documentation>
     </Methode>
+    <Methode Name="getFaceByIndex">
+      <Documentation>
+        <UserDocu>getFaceByIndex(faceIndex). Returns Part.Face: the face of the View as its
+faces are numbered, its first wire the outer one and the others its holes; unscaled
+and +Y up, as getEdgeByIndex.</UserDocu>
+      </Documentation>
+    </Methode>
     <Methode Name="getVertexBySelection">
       <Documentation>
         <UserDocu>getVertexBySelection(vertexName). Returns Part.TopoShape.</UserDocu>

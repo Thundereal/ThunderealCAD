@@ -225,13 +225,11 @@ ShaderBinding::ShaderBinding()
 {
     Scope.setEnums(ScopeEnums);
     ADD_PROPERTY_TYPE(Scope, ((long)0), "Appearance", Prop_None,
-            "How the shader applies to the target children:\n"
-            "Object: attach directly to each target's resolved object —\n"
-            "  cheap, all instances everywhere, inherited by children\n"
-            "Instance: override every scene occurrence whose resolved\n"
-            "  chain ends in the target link's chain (suffix-anchored)\n"
-            "Element: like Instance, but a target subname ending in a\n"
-            "  face element (e.g. Face3) shades only that face");
+            "How the shader reaches the targets this binding holds. Object: the target object "
+            "itself, so every copy and link of it is shaded, and its children too. Instance: "
+            "only where the target appears through the same chain of links as held here. "
+            "Element: like Instance, but a target ending in a face (such as Face3) shades only "
+            "that face.");
 }
 
 Shader *ShaderBinding::resolveShader(DocumentObject **shaderChild) const

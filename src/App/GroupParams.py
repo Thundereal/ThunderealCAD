@@ -54,17 +54,16 @@ Params = [
               "The origin features will only be created when the origin group is expanded\n"
               "for the first time."),
     ParamBool('GeoGroupAllowCrossLink', False,
-        title = 'Allow cross coordinate links in GeoFeatureGroup (App::Part)',
-        doc = "Allow objects to be contained in more than one GeoFeatureGroup (e.g. App::Part).\n"
-              "If disabled, adding an object to one group will auto remove it from other groups.\n"
-              "WARNING! Disabling this option may produce an invalid group after changing its children."),
+        title = "Allow links out of a Part",
+        doc = "Keep a new member of a Part, or of another container with its own placement, even "
+              "when it links to objects outside that container. Off, such a member is taken out "
+              "of the container, with a warning in the report view. On, it stays, and the report "
+              "view warns that it is an invalid child."),
     ParamBool('CreateGroupInGroup', True,
         title = 'Create new group inside current selected group',
-        doc = 'This option only applies to creating a new group when there is a single\n'
-              'selected object that is also a group (either plain or App::Part).\n\n'
-              'If the option is enabled, then the new group will be created inside the\n'
-              'selected group. If disabled, then the selected group will be moved into\n'
-              'the newly created group instead.'),
+        doc = "Where Create group and Create part put the new container when the only selected "
+              "object is a group or a Part. On, the new one is created inside it. Off, the "
+              "selected one is moved into the new one."),
 ]
 
 def declare():

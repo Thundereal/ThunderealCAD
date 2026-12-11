@@ -797,18 +797,11 @@ static const App::ParamRegistry::Registrar _DocumentParamsRegistrar({
 "form. Files get smaller but compare poorly under version control.\n"
 "Each document carries its own copy of this choice."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "InlineListSize", "InlineListSize", App::ParamInfo::Int, 64)
-        .setTitle("Inline List Size")
-        .setDoc("Largest list property, in bytes, still written inside the document\n"
-"XML instead of as a separate entry of the file. Small lists are\n"
-"cheaper inline. 0 gives every list its own entry."),
+        .setTitle("Largest list saved inline (bytes)")
+        .setDoc("Lists up to this size, in bytes, are saved inside the document's main XML instead of as a file of their own in the .FCStd archive. Small lists make a smaller file inline. 0 saves every list as a file of its own."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "ArchiveRandomAccess", "ArchiveRandomAccess", App::ParamInfo::Bool, true)
-        .setTitle("Archive Random Access")
-        .setDoc("Restore a document archive through its zip central directory\n"
-"instead of one forward-only stream. Entries are then opened\n"
-"independently and served in registration order whatever their\n"
-"archive order, nothing pays for inflating entries nobody reads,\n"
-"and an entry can be reopened after the restore. Turn off to\n"
-"fall back to the forward-only walk."),
+        .setTitle("Open files by their table of contents")
+        .setDoc("For diagnosis: open a document file through the archive's table of contents, reading each part only when it is needed. Leave it on. Off, the whole file is read from front to back in one pass."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "ArchiveBlobStore", "ArchiveBlobStore", App::ParamInfo::Bool, true)
         .setTitle("Archive Blob Store")
         .setDoc("Keep a document's included files in a pack store: a few zip\n"
@@ -822,12 +815,8 @@ static const App::ParamRegistry::Registrar _DocumentParamsRegistrar({
 "bounds the cost of every such rewrite. Content over a quarter of\n"
 "it is kept as a file of its own."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "BlobAppendSize", "BlobAppendSize", App::ParamInfo::Int, 1024)
-        .setTitle("Blob Append Size")
-        .setDoc("How full, in KB, the pack store segment new content is added to\n"
-"may be before the next batch starts another (docs/TransactionLogJournal.md\n"
-"sec 37.4 P8): adding rewrites that segment whole, so this bounds\n"
-"what a commit writes besides its own content. The small segments\n"
-"left behind are merged in the background. At most BlobSegmentSize."),
+        .setTitle("Pack file growth limit (KB)")
+        .setDoc("Size, in KB, a pack file of the document's included files may reach while new content is added to it. Adding rewrites the pack file whole, so this bounds what each change writes; past it a new one is started, and small ones are merged in the background. Below 4 counts as 4; at most the 'Blob Segment Size' setting."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "DeferShapeLoad", "DeferShapeLoad", App::ParamInfo::Bool, true)
         .setTitle("Defer Shape Load")
         .setDoc("When opening a document, read each shape on first use instead of\n"
@@ -969,91 +958,47 @@ static const App::ParamRegistry::Registrar _DocumentParamsRegistrar({
 "step under it, as with the log on (docs/MultiViewEdit.md sec 12.2\n"
 "rule 7). Off, such a write is not recorded, as before; for A/B checks."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "RecomputeOnUndo", "RecomputeOnUndo", App::ParamInfo::Bool, false)
-        .setTitle("Recompute On Undo")
-        .setDoc("Recompute after an undo or redo that leaves objects to recompute: ones\n"
-"marked so when the step undone was made, and ones whose result an undo\n"
-"cannot put back, as a TechDraw view's projection (docs/MultiViewEdit.md\n"
-"sec 12.10). Off, they are left marked for the next recompute."),
+        .setTitle("Recompute after undo and redo")
+        .setDoc("Recompute the document after an undo or redo that leaves objects needing a recompute, such as a TechDraw view whose projection an undo cannot restore. Off, they stay marked until the next recompute."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "TransactionLog", "TransactionLog", App::ParamInfo::Int, 2)
-        .setTitle("Transaction Log")
-        .setDoc("Transaction log mode (docs/TransactionLogJournal.md sec 13.3, 27.5). The\n"
-"log is always on; what this chooses is whether a save writes the\n"
-"history into the file: 2 (the default) writes it, 1 keeps it in\n"
-"the document transient directory only, where it dies with the\n"
-"session. 0 switches the log off, for A/B checks."),
+        .setTitle("Where the change history is kept")
+        .setDoc("Where the history of changes is kept. 2 (default): each save writes it into the file. 1: it is kept only while the document is open, in its temporary folder. 0 is for testing only and switches the transaction log off; leave it at 1 or 2."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "TransactionLogIdentity", "TransactionLogIdentity", App::ParamInfo::Bool, false)
-        .setTitle("Transaction Log Identity")
-        .setDoc("Record the user and host name in the transaction log session\n"
-"row (sec 13.3, privacy). Off by default."),
+        .setTitle("Record user and computer name in history")
+        .setDoc("Record your user and computer name in the change history of the transaction log. Has no effect in this version. Off by default, for privacy."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "TransactionLogDerived", "TransactionLogDerived", App::ParamInfo::Int, 1)
-        .setTitle("Transaction Log Derived")
-        .setDoc("What the transaction log does with derived values, i.e. values\n"
-"written by their own object recompute (sec 10): 0 none (the op\n"
-"notes the change, no value), 1 cache (evictable tier), 2 full."),
+        .setTitle("Keep recomputed values in history")
+        .setDoc("What the transaction log keeps of values an object's recompute writes, such as its shape. 0: only that they changed, no value. 1 (default): a copy that may be dropped past the 'History cache size' setting. 2: a copy that is always kept."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "TransactionLogSnapshotTransactions", "TransactionLogSnapshotTransactions", App::ParamInfo::Int, 200)
-        .setTitle("Transaction Log Snapshot Transactions")
-        .setDoc("The transaction log takes an unnamed version (sec 16.3) every\n"
-"this many committed transactions since the last version; 0 for\n"
-"none. A snapshot serialises the document like a save, without\n"
-"writing an archive. With the time rule of AutoSaveTimeout, it\n"
-"bounds how much a crash recovery replays (sec 25.3)."),
+        .setTitle("Undo steps between unnamed versions")
+        .setDoc("Take an unnamed version of the document every this many undo steps since the last version; 0 for none. Unnamed versions are also taken at each auto-recovery save (the 'Save auto-recovery information' and 'Auto-recovery interval' settings); together they bound how much a crash recovery replays."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "TransactionLogKeepVersions", "TransactionLogKeepVersions", App::ParamInfo::Int, 5)
-        .setTitle("Transaction Log Keep Versions")
-        .setDoc("How many unnamed versions the transaction log keeps (sec 16.3,\n"
-"37.4 P6): when a version is added, the oldest unnamed ones over\n"
-"this count are evicted -- never a named one, never the newest of\n"
-"a branch. 0 keeps all."),
+        .setTitle("Unnamed versions kept")
+        .setDoc("How many unnamed versions the transaction log keeps. When a new one is taken, the oldest unnamed ones over this count are dropped; named versions and the newest version of each branch are never dropped. 0 keeps all. In a saved file at least one is kept per branch."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "TransactionLogCacheSize", "TransactionLogCacheSize", App::ParamInfo::Int, 256)
-        .setTitle("Transaction Log Cache Size")
-        .setDoc("The budget of the transaction log cache tier, in MB (docs/\n"
-"TransactionLogJournal.md sec 37.13): the shapes recomputes wrote that only\n"
-"the history holds. Past it the oldest go, the quickest to recompute\n"
-"first, down to three quarters; an undo onto one recomputes it. The\n"
-"newest of each property and what a version lists stay. 0 for none."),
+        .setTitle("History cache size (MB)")
+        .setDoc("Size limit, in MB, of the recomputed shapes the change history keeps only for undo. Past it, the oldest, largest and quickest to recompute are dropped until three quarters of the limit is left; an undo back to a dropped one recomputes it. The newest value of each property and what a version needs always stay. 0 sets no limit."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "TransactionLogCacheValues", "TransactionLogCacheValues", App::ParamInfo::Int, 10000)
         .setTitle("The same budget as TransactionLogCacheSize, in values. 0 sets none.")
         .setDoc("The same budget as TransactionLogCacheSize, in values. 0 sets none."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "TransactionLogPullOnSave", "TransactionLogPullOnSave", App::ParamInfo::Bool, true)
-        .setTitle("Transaction Log Pull On Save")
-        .setDoc("A save first brings in what another process saved into the file\n"
-"since it was read here, and merges it (docs/TransactionLogJournal.md sec\n"
-"29.8); a conflict stops the save at the merge. Off, the save\n"
-"writes over the file as before. The save lock is taken either way."),
+        .setTitle("Merge saves made elsewhere before saving")
+        .setDoc("Before a save, bring in and merge what another copy of the program saved into the same file since it was opened here; a conflict stops the save at the merge. Off, the save writes over those changes. Either way, two saves never write the file at once."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "FileOpenerExpiryDays", "FileOpenerExpiryDays", App::ParamInfo::Int, 30)
-        .setTitle("File Opener Expiry Days")
-        .setDoc("A line of the open marker beside a file (.~<name>.open) that names\n"
-"a process of another computer and was not seen -- opened or saved --\n"
-"for this many days is taken as gone (docs/TransactionLogJournal.md\n"
-"sec 39.3): one that ended without closing left the folder never\n"
-"alone again. 0 keeps every line."),
+        .setTitle("Forget other computers' open files after (days)")
+        .setDoc("Days after which the program on another computer that had a file open, but has not opened or saved it since, is taken as gone. Until then the file counts as open there, as noted in the .~<name>.open file beside it. 0 never forgets one."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "TransactionLogCoalesceSeconds", "TransactionLogCoalesceSeconds", App::ParamInfo::Int, 3)
-        .setTitle("Transaction Log Coalesce Seconds")
-        .setDoc("A commit that writes by hand the one property the commit before\n"
-"it wrote, by the same author under the same name and within this\n"
-"many seconds of it, is folded into it: one row of the transaction\n"
-"log and one undo step for the run, as a spinbox or a Python loop\n"
-"makes it (docs/TransactionLogJournal.md sec 37.4 P4). 0 never folds."),
+        .setTitle("Merge quick repeated edits (s)")
+        .setDoc("Quick repeated edits of one property become one undo step. An edit by hand of the same single property as the step before it, under the same step name and within this many seconds of it, is merged into that step and its row of the transaction log, as a spin box makes them. 0 never merges."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "TransactionLogKeepNamed", "TransactionLogKeepNamed", App::ParamInfo::Int, 10)
-        .setTitle("Transaction Log Keep Named")
-        .setDoc("How many named versions a saved file carries in its history\n"
-"(docs/TransactionLogJournal.md sec 37.4 P1), the newest first, for a file\n"
-"that does not say (Document.setHistoryRetention): rows older than\n"
-"the oldest version the file carries are left out of it. A version\n"
-"a branch forked from and a pinned one always travel. 0 carries\n"
-"every named version; below 0 carries the whole history."),
+        .setTitle("Named versions saved in a file")
+        .setDoc("How many named versions a saved file carries in its history, newest first; older history is left out of the file. A version a branch was made from and a pinned version are always kept. 0 carries every named version; below 0 carries the whole history. A file can carry its own count, set from a script."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "TransactionLogCompactSize", "TransactionLogCompactSize", App::ParamInfo::Int, 256)
-        .setTitle("Transaction Log Compact Size")
-        .setDoc("When the file-scope state of the transaction log is compacted on\n"
-"its own (docs/TransactionLogJournal.md sec 27.48, 27.49), in KB: after a\n"
-"trim, a branch deletion or a squash, once the names estimated to be\n"
-"referred to by nothing and the strings of the file hasher nothing\n"
-"holds come to this many bytes together. 0 never."),
+        .setTitle("Clean up unused history names at (KB)")
+        .setDoc("Size, in KB, of unused names the change history may hold before it cleans them up on its own. Checked after a trim, a branch deletion or a squash. 0 never cleans up on its own."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "ClosePinnedVersion", "ClosePinnedVersion", App::ParamInfo::Int, 0)
-        .setTitle("Close Pinned Version")
-        .setDoc("When the last link pinned to a version of a file goes, what\n"
-"happens to the document that showed it (docs/TransactionLogJournal.md\n"
-"sec 27.21 Q5): 0 ask, 1 close it, 2 keep it open. With no Gui to\n"
-"ask, 0 keeps it open."),
+        .setTitle("Close a version no link pins")
+        .setDoc("What happens to a document showing a pinned version of a file when the last link pinned to that version goes. 0: ask. 1: close it. 2: keep it open. Without the GUI, 0 keeps it open."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "TransactionLogDeltaHops", "TransactionLogDeltaHops", App::ParamInfo::Int, 8)
         .setTitle("Transaction Log Delta Hops")
         .setDoc("How long a reverse-delta chain the transaction log allows (sec\n"
@@ -1061,10 +1006,8 @@ static const App::ParamRegistry::Registrar _DocumentParamsRegistrar({
 "patch against it unless the chain below it would then be this\n"
 "many hops from a full entity. 0 stores everything full."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "TransactionLogDeltaRatio", "TransactionLogDeltaRatio", App::ParamInfo::Int, 50)
-        .setTitle("Transaction Log Delta Ratio")
-        .setDoc("The largest patch the transaction log keeps, as a percent of the\n"
-"full compressed size (sec 23.2); a patch over it means the codec\n"
-"found nothing to share and the entity stays full."),
+        .setTitle("Largest stored difference (percent)")
+        .setDoc("Percent of a value's full compressed size up to which the transaction log stores an older value as its difference from the newer one. A larger difference keeps the older value in full."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "TransactionLogVerify", "TransactionLogVerify", App::ParamInfo::Bool, false)
         .setTitle("Transaction Log Verify")
         .setDoc("A composed snapshot (sec 23.3) serialises the properties it\n"
@@ -1072,13 +1015,8 @@ static const App::ParamRegistry::Registrar _DocumentParamsRegistrar({
 "names a value changed without aboutToSetValue (sec 23.6). Always\n"
 "on in a debug build."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "MergeConflictSide", "MergeConflictSide", App::ParamInfo::Int, 0)
-        .setTitle("Merge Conflict Side")
-        .setDoc("The side a conflict starts on when a merge, or rows applied, are\n"
-"previewed (docs/TransactionLogJournal.md sec 32.17): 0 ours (the default),\n"
-"1 theirs, 2 none -- it is asked. A side is what the dialog starts\n"
-"each conflict on, and what is merged unless another is picked.\n"
-"Asked, nothing is merged or shown until each conflict has a side.\n"
-"A script merging with no side for a conflict is refused anyway."),
+        .setTitle("Starting side for merge conflicts")
+        .setDoc("The side each conflict starts on when a merge, or applying rows, is previewed. 0 (default): ours. 1: theirs. 2: none, so a side must be picked for each conflict before anything is merged. The side shown is what is merged unless another is picked."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "RelativeStringID", "RelativeStringID", App::ParamInfo::Bool, true)
         .setTitle("Relative String ID")
         .setDoc("Write the ids in a document's string table as differences from the\n"
@@ -1550,9 +1488,7 @@ void DocumentParams::removePreferBinary() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docInlineListSize() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"Largest list property, in bytes, still written inside the document\n"
-"XML instead of as a separate entry of the file. Small lists are\n"
-"cheaper inline. 0 gives every list its own entry.");
+"Lists up to this size, in bytes, are saved inside the document's main XML instead of as a file of their own in the .FCStd archive. Small lists make a smaller file inline. 0 saves every list as a file of its own.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -1580,12 +1516,7 @@ void DocumentParams::removeInlineListSize() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docArchiveRandomAccess() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"Restore a document archive through its zip central directory\n"
-"instead of one forward-only stream. Entries are then opened\n"
-"independently and served in registration order whatever their\n"
-"archive order, nothing pays for inflating entries nobody reads,\n"
-"and an entry can be reopened after the restore. Turn off to\n"
-"fall back to the forward-only walk.");
+"For diagnosis: open a document file through the archive's table of contents, reading each part only when it is needed. Leave it on. Off, the whole file is read from front to back in one pass.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -1675,11 +1606,7 @@ void DocumentParams::removeBlobSegmentSize() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docBlobAppendSize() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"How full, in KB, the pack store segment new content is added to\n"
-"may be before the next batch starts another (docs/TransactionLogJournal.md\n"
-"sec 37.4 P8): adding rewrites that segment whole, so this bounds\n"
-"what a commit writes besides its own content. The small segments\n"
-"left behind are merged in the background. At most BlobSegmentSize.");
+"Size, in KB, a pack file of the document's included files may reach while new content is added to it. Adding rewrites the pack file whole, so this bounds what each change writes; past it a new one is started, and small ones are merged in the background. Below 4 counts as 4; at most the 'Blob Segment Size' setting.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2551,10 +2478,7 @@ void DocumentParams::removeUndoImplicitLogOff() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docRecomputeOnUndo() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"Recompute after an undo or redo that leaves objects to recompute: ones\n"
-"marked so when the step undone was made, and ones whose result an undo\n"
-"cannot put back, as a TechDraw view's projection (docs/MultiViewEdit.md\n"
-"sec 12.10). Off, they are left marked for the next recompute.");
+"Recompute the document after an undo or redo that leaves objects needing a recompute, such as a TechDraw view whose projection an undo cannot restore. Off, they stay marked until the next recompute.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2582,11 +2506,7 @@ void DocumentParams::removeRecomputeOnUndo() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLog() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"Transaction log mode (docs/TransactionLogJournal.md sec 13.3, 27.5). The\n"
-"log is always on; what this chooses is whether a save writes the\n"
-"history into the file: 2 (the default) writes it, 1 keeps it in\n"
-"the document transient directory only, where it dies with the\n"
-"session. 0 switches the log off, for A/B checks.");
+"Where the history of changes is kept. 2 (default): each save writes it into the file. 1: it is kept only while the document is open, in its temporary folder. 0 is for testing only and switches the transaction log off; leave it at 1 or 2.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2614,8 +2534,7 @@ void DocumentParams::removeTransactionLog() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogIdentity() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"Record the user and host name in the transaction log session\n"
-"row (sec 13.3, privacy). Off by default.");
+"Record your user and computer name in the change history of the transaction log. Has no effect in this version. Off by default, for privacy.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2643,9 +2562,7 @@ void DocumentParams::removeTransactionLogIdentity() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogDerived() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"What the transaction log does with derived values, i.e. values\n"
-"written by their own object recompute (sec 10): 0 none (the op\n"
-"notes the change, no value), 1 cache (evictable tier), 2 full.");
+"What the transaction log keeps of values an object's recompute writes, such as its shape. 0: only that they changed, no value. 1 (default): a copy that may be dropped past the 'History cache size' setting. 2: a copy that is always kept.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2673,11 +2590,7 @@ void DocumentParams::removeTransactionLogDerived() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogSnapshotTransactions() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"The transaction log takes an unnamed version (sec 16.3) every\n"
-"this many committed transactions since the last version; 0 for\n"
-"none. A snapshot serialises the document like a save, without\n"
-"writing an archive. With the time rule of AutoSaveTimeout, it\n"
-"bounds how much a crash recovery replays (sec 25.3).");
+"Take an unnamed version of the document every this many undo steps since the last version; 0 for none. Unnamed versions are also taken at each auto-recovery save (the 'Save auto-recovery information' and 'Auto-recovery interval' settings); together they bound how much a crash recovery replays.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2705,10 +2618,7 @@ void DocumentParams::removeTransactionLogSnapshotTransactions() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogKeepVersions() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"How many unnamed versions the transaction log keeps (sec 16.3,\n"
-"37.4 P6): when a version is added, the oldest unnamed ones over\n"
-"this count are evicted -- never a named one, never the newest of\n"
-"a branch. 0 keeps all.");
+"How many unnamed versions the transaction log keeps. When a new one is taken, the oldest unnamed ones over this count are dropped; named versions and the newest version of each branch are never dropped. 0 keeps all. In a saved file at least one is kept per branch.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2736,11 +2646,7 @@ void DocumentParams::removeTransactionLogKeepVersions() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogCacheSize() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"The budget of the transaction log cache tier, in MB (docs/\n"
-"TransactionLogJournal.md sec 37.13): the shapes recomputes wrote that only\n"
-"the history holds. Past it the oldest go, the quickest to recompute\n"
-"first, down to three quarters; an undo onto one recomputes it. The\n"
-"newest of each property and what a version lists stay. 0 for none.");
+"Size limit, in MB, of the recomputed shapes the change history keeps only for undo. Past it, the oldest, largest and quickest to recompute are dropped until three quarters of the limit is left; an undo back to a dropped one recomputes it. The newest value of each property and what a version needs always stay. 0 sets no limit.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2796,10 +2702,7 @@ void DocumentParams::removeTransactionLogCacheValues() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogPullOnSave() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"A save first brings in what another process saved into the file\n"
-"since it was read here, and merges it (docs/TransactionLogJournal.md sec\n"
-"29.8); a conflict stops the save at the merge. Off, the save\n"
-"writes over the file as before. The save lock is taken either way.");
+"Before a save, bring in and merge what another copy of the program saved into the same file since it was opened here; a conflict stops the save at the merge. Off, the save writes over those changes. Either way, two saves never write the file at once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2827,11 +2730,7 @@ void DocumentParams::removeTransactionLogPullOnSave() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docFileOpenerExpiryDays() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"A line of the open marker beside a file (.~<name>.open) that names\n"
-"a process of another computer and was not seen -- opened or saved --\n"
-"for this many days is taken as gone (docs/TransactionLogJournal.md\n"
-"sec 39.3): one that ended without closing left the folder never\n"
-"alone again. 0 keeps every line.");
+"Days after which the program on another computer that had a file open, but has not opened or saved it since, is taken as gone. Until then the file counts as open there, as noted in the .~<name>.open file beside it. 0 never forgets one.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2859,11 +2758,7 @@ void DocumentParams::removeFileOpenerExpiryDays() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogCoalesceSeconds() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"A commit that writes by hand the one property the commit before\n"
-"it wrote, by the same author under the same name and within this\n"
-"many seconds of it, is folded into it: one row of the transaction\n"
-"log and one undo step for the run, as a spinbox or a Python loop\n"
-"makes it (docs/TransactionLogJournal.md sec 37.4 P4). 0 never folds.");
+"Quick repeated edits of one property become one undo step. An edit by hand of the same single property as the step before it, under the same step name and within this many seconds of it, is merged into that step and its row of the transaction log, as a spin box makes them. 0 never merges.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2891,12 +2786,7 @@ void DocumentParams::removeTransactionLogCoalesceSeconds() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogKeepNamed() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"How many named versions a saved file carries in its history\n"
-"(docs/TransactionLogJournal.md sec 37.4 P1), the newest first, for a file\n"
-"that does not say (Document.setHistoryRetention): rows older than\n"
-"the oldest version the file carries are left out of it. A version\n"
-"a branch forked from and a pinned one always travel. 0 carries\n"
-"every named version; below 0 carries the whole history.");
+"How many named versions a saved file carries in its history, newest first; older history is left out of the file. A version a branch was made from and a pinned version are always kept. 0 carries every named version; below 0 carries the whole history. A file can carry its own count, set from a script.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2924,11 +2814,7 @@ void DocumentParams::removeTransactionLogKeepNamed() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogCompactSize() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"When the file-scope state of the transaction log is compacted on\n"
-"its own (docs/TransactionLogJournal.md sec 27.48, 27.49), in KB: after a\n"
-"trim, a branch deletion or a squash, once the names estimated to be\n"
-"referred to by nothing and the strings of the file hasher nothing\n"
-"holds come to this many bytes together. 0 never.");
+"Size, in KB, of unused names the change history may hold before it cleans them up on its own. Checked after a trim, a branch deletion or a squash. 0 never cleans up on its own.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2956,10 +2842,7 @@ void DocumentParams::removeTransactionLogCompactSize() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docClosePinnedVersion() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"When the last link pinned to a version of a file goes, what\n"
-"happens to the document that showed it (docs/TransactionLogJournal.md\n"
-"sec 27.21 Q5): 0 ask, 1 close it, 2 keep it open. With no Gui to\n"
-"ask, 0 keeps it open.");
+"What happens to a document showing a pinned version of a file when the last link pinned to that version goes. 0: ask. 1: close it. 2: keep it open. Without the GUI, 0 keeps it open.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3018,9 +2901,7 @@ void DocumentParams::removeTransactionLogDeltaHops() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogDeltaRatio() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"The largest patch the transaction log keeps, as a percent of the\n"
-"full compressed size (sec 23.2); a patch over it means the codec\n"
-"found nothing to share and the entity stays full.");
+"Percent of a value's full compressed size up to which the transaction log stores an older value as its difference from the newer one. A larger difference keeps the older value in full.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3079,12 +2960,7 @@ void DocumentParams::removeTransactionLogVerify() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docMergeConflictSide() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"The side a conflict starts on when a merge, or rows applied, are\n"
-"previewed (docs/TransactionLogJournal.md sec 32.17): 0 ours (the default),\n"
-"1 theirs, 2 none -- it is asked. A side is what the dialog starts\n"
-"each conflict on, and what is merged unless another is picked.\n"
-"Asked, nothing is merged or shown until each conflict has a side.\n"
-"A script merging with no side for a conflict is refused anyway.");
+"The side each conflict starts on when a merge, or applying rows, is previewed. 0 (default): ours. 1: theirs. 2: none, so a side must be picked for each conflict before anything is merged. The side shown is what is merged unless another is picked.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

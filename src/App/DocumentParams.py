@@ -104,16 +104,15 @@ Params = [
     # the file stays readable by FreeCAD versions without this option.
     # Set to 0 to give every list an entry, as before.
     ParamInt('InlineListSize', 64,
-        doc="Largest list property, in bytes, still written inside the document\n"
-            "XML instead of as a separate entry of the file. Small lists are\n"
-            "cheaper inline. 0 gives every list its own entry."),
+        title="Largest list saved inline (bytes)",
+        doc="Lists up to this size, in bytes, are saved inside the document's main XML instead "
+            "of as a file of their own in the .FCStd archive. Small lists make a smaller file "
+            "inline. 0 saves every list as a file of its own."),
     ParamBool('ArchiveRandomAccess', True,
-        doc='Restore a document archive through its zip central directory\n'
-            'instead of one forward-only stream. Entries are then opened\n'
-            'independently and served in registration order whatever their\n'
-            'archive order, nothing pays for inflating entries nobody reads,\n'
-            'and an entry can be reopened after the restore. Turn off to\n'
-            'fall back to the forward-only walk.'),
+        title="Open files by their table of contents",
+        doc="For diagnosis: open a document file through the archive's table of contents, "
+            "reading each part only when it is needed. Leave it on. Off, the whole file is read "
+            "from front to back in one pass."),
     # The long form, kept here; the documentation shown is the short one below.
     # Keep a document's included files in a pack store: a few zip
     # segment files in the transient directory instead of a file per
@@ -134,11 +133,11 @@ Params = [
             'bounds the cost of every such rewrite. Content over a quarter of\n'
             'it is kept as a file of its own.'),
     ParamInt('BlobAppendSize', 1024,
-        doc='How full, in KB, the pack store segment new content is added to\n'
-            'may be before the next batch starts another (docs/TransactionLogJournal.md\n'
-            'sec 37.4 P8): adding rewrites that segment whole, so this bounds\n'
-            'what a commit writes besides its own content. The small segments\n'
-            'left behind are merged in the background. At most BlobSegmentSize.'),
+        title="Pack file growth limit (KB)",
+        doc="Size, in KB, a pack file of the document's included files may reach while new "
+            "content is added to it. Adding rewrites the pack file whole, so this bounds what "
+            "each change writes; past it a new one is started, and small ones are merged in the "
+            "background. Below 4 counts as 4; at most the 'Blob Segment Size' setting."),
     # The long form, kept here; the documentation shown is the short one below.
     # Park shape archive entries during restore and read each one on
     # first real use instead of before the document opens, so the
@@ -336,98 +335,99 @@ Params = [
               "step under it, as with the log on (docs/MultiViewEdit.md sec 12.2\n"
               "rule 7). Off, such a write is not recorded, as before; for A/B checks."),
     ParamBool('RecomputeOnUndo', False,
-        doc = "Recompute after an undo or redo that leaves objects to recompute: ones\n"
-              "marked so when the step undone was made, and ones whose result an undo\n"
-              "cannot put back, as a TechDraw view's projection (docs/MultiViewEdit.md\n"
-              "sec 12.10). Off, they are left marked for the next recompute."),
+        title="Recompute after undo and redo",
+        doc = "Recompute the document after an undo or redo that leaves objects needing a "
+              "recompute, such as a TechDraw view whose projection an undo cannot restore. Off, "
+              "they stay marked until the next recompute."),
     ParamInt('TransactionLog', 2,
-        doc='Transaction log mode (docs/TransactionLogJournal.md sec 13.3, 27.5). The\n'
-            'log is always on; what this chooses is whether a save writes the\n'
-            'history into the file: 2 (the default) writes it, 1 keeps it in\n'
-            'the document transient directory only, where it dies with the\n'
-            'session. 0 switches the log off, for A/B checks.'),
+        title="Where the change history is kept",
+        doc="Where the history of changes is kept. 2 (default): each save writes it into the "
+            "file. 1: it is kept only while the document is open, in its temporary folder. 0 is "
+            "for testing only and switches the transaction log off; leave it at 1 or 2."),
     ParamBool('TransactionLogIdentity', False,
-        doc='Record the user and host name in the transaction log session\n'
-            'row (sec 13.3, privacy). Off by default.'),
+        title="Record user and computer name in history",
+        doc="Record your user and computer name in the change history of the transaction log. "
+            "Has no effect in this version. Off by default, for privacy."),
     ParamInt('TransactionLogDerived', 1,
-        doc='What the transaction log does with derived values, i.e. values\n'
-            'written by their own object recompute (sec 10): 0 none (the op\n'
-            'notes the change, no value), 1 cache (evictable tier), 2 full.'),
+        title="Keep recomputed values in history",
+        doc="What the transaction log keeps of values an object's recompute writes, such as its "
+            "shape. 0: only that they changed, no value. 1 (default): a copy that may be dropped "
+            "past the 'History cache size' setting. 2: a copy that is always kept."),
     ParamInt('TransactionLogSnapshotTransactions', 200,
-        doc='The transaction log takes an unnamed version (sec 16.3) every\n'
-            'this many committed transactions since the last version; 0 for\n'
-            'none. A snapshot serialises the document like a save, without\n'
-            'writing an archive. With the time rule of AutoSaveTimeout, it\n'
-            'bounds how much a crash recovery replays (sec 25.3).'),
+        title="Undo steps between unnamed versions",
+        doc="Take an unnamed version of the document every this many undo steps since the last "
+            "version; 0 for none. Unnamed versions are also taken at each auto-recovery save "
+            "(the 'Save auto-recovery information' and 'Auto-recovery interval' settings); "
+            "together they bound how much a crash recovery replays."),
     ParamInt('TransactionLogKeepVersions', 5,
-        doc='How many unnamed versions the transaction log keeps (sec 16.3,\n'
-            '37.4 P6): when a version is added, the oldest unnamed ones over\n'
-            'this count are evicted -- never a named one, never the newest of\n'
-            'a branch. 0 keeps all.'),
+        title="Unnamed versions kept",
+        doc="How many unnamed versions the transaction log keeps. When a new one is taken, the "
+            "oldest unnamed ones over this count are dropped; named versions and the newest "
+            "version of each branch are never dropped. 0 keeps all. In a saved file at least one "
+            "is kept per branch."),
     ParamInt('TransactionLogCacheSize', 256,
-        doc='The budget of the transaction log cache tier, in MB (docs/\n'
-            'TransactionLogJournal.md sec 37.13): the shapes recomputes wrote that only\n'
-            'the history holds. Past it the oldest go, the quickest to recompute\n'
-            'first, down to three quarters; an undo onto one recomputes it. The\n'
-            'newest of each property and what a version lists stay. 0 for none.'),
+        title="History cache size (MB)",
+        doc="Size limit, in MB, of the recomputed shapes the change history keeps only for undo. "
+            "Past it, the oldest, largest and quickest to recompute are dropped until three "
+            "quarters of the limit is left; an undo back to a dropped one recomputes it. The "
+            "newest value of each property and what a version needs always stay. 0 sets no "
+            "limit."),
     ParamInt('TransactionLogCacheValues', 10000,
         doc='The same budget as TransactionLogCacheSize, in values. 0 sets none.'),
     ParamBool('TransactionLogPullOnSave', True,
-        doc='A save first brings in what another process saved into the file\n'
-            'since it was read here, and merges it (docs/TransactionLogJournal.md sec\n'
-            '29.8); a conflict stops the save at the merge. Off, the save\n'
-            'writes over the file as before. The save lock is taken either way.'),
+        title="Merge saves made elsewhere before saving",
+        doc="Before a save, bring in and merge what another copy of the program saved into the "
+            "same file since it was opened here; a conflict stops the save at the merge. Off, "
+            "the save writes over those changes. Either way, two saves never write the file at "
+            "once."),
     ParamInt('FileOpenerExpiryDays', 30,
-        doc='A line of the open marker beside a file (.~<name>.open) that names\n'
-            'a process of another computer and was not seen -- opened or saved --\n'
-            'for this many days is taken as gone (docs/TransactionLogJournal.md\n'
-            'sec 39.3): one that ended without closing left the folder never\n'
-            'alone again. 0 keeps every line.'),
+        title="Forget other computers' open files after (days)",
+        doc="Days after which the program on another computer that had a file open, but has not "
+            "opened or saved it since, is taken as gone. Until then the file counts as open "
+            "there, as noted in the .~<name>.open file beside it. 0 never forgets one."),
     ParamInt('TransactionLogCoalesceSeconds', 3,
-        doc='A commit that writes by hand the one property the commit before\n'
-            'it wrote, by the same author under the same name and within this\n'
-            'many seconds of it, is folded into it: one row of the transaction\n'
-            'log and one undo step for the run, as a spinbox or a Python loop\n'
-            'makes it (docs/TransactionLogJournal.md sec 37.4 P4). 0 never folds.'),
+        title="Merge quick repeated edits (s)",
+        doc="Quick repeated edits of one property become one undo step. An edit by hand of the "
+            "same single property as the step before it, under the same step name and within "
+            "this many seconds of it, is merged into that step and its row of the transaction "
+            "log, as a spin box makes them. 0 never merges."),
     ParamInt('TransactionLogKeepNamed', 10,
-        doc='How many named versions a saved file carries in its history\n'
-            '(docs/TransactionLogJournal.md sec 37.4 P1), the newest first, for a file\n'
-            'that does not say (Document.setHistoryRetention): rows older than\n'
-            'the oldest version the file carries are left out of it. A version\n'
-            'a branch forked from and a pinned one always travel. 0 carries\n'
-            'every named version; below 0 carries the whole history.'),
+        title="Named versions saved in a file",
+        doc="How many named versions a saved file carries in its history, newest first; older "
+            "history is left out of the file. A version a branch was made from and a pinned "
+            "version are always kept. 0 carries every named version; below 0 carries the whole "
+            "history. A file can carry its own count, set from a script."),
     ParamInt('TransactionLogCompactSize', 256,
-        doc='When the file-scope state of the transaction log is compacted on\n'
-            'its own (docs/TransactionLogJournal.md sec 27.48, 27.49), in KB: after a\n'
-            'trim, a branch deletion or a squash, once the names estimated to be\n'
-            'referred to by nothing and the strings of the file hasher nothing\n'
-            'holds come to this many bytes together. 0 never.'),
+        title="Clean up unused history names at (KB)",
+        doc="Size, in KB, of unused names the change history may hold before it cleans them up "
+            "on its own. Checked after a trim, a branch deletion or a squash. 0 never cleans up "
+            "on its own."),
     ParamInt('ClosePinnedVersion', 0,
-        doc='When the last link pinned to a version of a file goes, what\n'
-            'happens to the document that showed it (docs/TransactionLogJournal.md\n'
-            'sec 27.21 Q5): 0 ask, 1 close it, 2 keep it open. With no Gui to\n'
-            'ask, 0 keeps it open.'),
+        title="Close a version no link pins",
+        doc="What happens to a document showing a pinned version of a file when the last link "
+            "pinned to that version goes. 0: ask. 1: close it. 2: keep it open. Without the GUI, "
+            "0 keeps it open."),
     ParamInt('TransactionLogDeltaHops', 8,
         doc='How long a reverse-delta chain the transaction log allows (sec\n'
             '23.2): an entity superseded by a newer one is re-encoded as a\n'
             'patch against it unless the chain below it would then be this\n'
             'many hops from a full entity. 0 stores everything full.'),
     ParamInt('TransactionLogDeltaRatio', 50,
-        doc='The largest patch the transaction log keeps, as a percent of the\n'
-            'full compressed size (sec 23.2); a patch over it means the codec\n'
-            'found nothing to share and the entity stays full.'),
+        title="Largest stored difference (percent)",
+        doc="Percent of a value's full compressed size up to which the transaction log stores an "
+            "older value as its difference from the newer one. A larger difference keeps the "
+            "older value in full."),
     ParamBool('TransactionLogVerify', False,
         doc='A composed snapshot (sec 23.3) serialises the properties it\n'
             'would have taken from the log anyway and compares: a mismatch\n'
             'names a value changed without aboutToSetValue (sec 23.6). Always\n'
             'on in a debug build.'),
     ParamInt('MergeConflictSide', 0,
-        doc='The side a conflict starts on when a merge, or rows applied, are\n'
-            'previewed (docs/TransactionLogJournal.md sec 32.17): 0 ours (the default),\n'
-            '1 theirs, 2 none -- it is asked. A side is what the dialog starts\n'
-            'each conflict on, and what is merged unless another is picked.\n'
-            'Asked, nothing is merged or shown until each conflict has a side.\n'
-            'A script merging with no side for a conflict is refused anyway.'),
+        title="Starting side for merge conflicts",
+        doc="The side each conflict starts on when a merge, or applying rows, is previewed. 0 "
+            "(default): ours. 1: theirs. 2: none, so a side must be picked for each conflict "
+            "before anything is merged. The side shown is what is merged unless another is "
+            "picked."),
     ParamBool('RelativeStringID', True,
         doc = "Write the ids in a document's string table as differences from the\n"
               "id before, which makes the saved file smaller. Turn off to write\n"

@@ -125,9 +125,7 @@ public:
     //@{
     /// Accessor for parameter GeoGroupAllowCrossLink
     ///
-    /// Allow objects to be contained in more than one GeoFeatureGroup (e.g. App::Part).
-    /// If disabled, adding an object to one group will auto remove it from other groups.
-    /// WARNING! Disabling this option may produce an invalid group after changing its children.
+    /// Keep a new member of a Part, or of another container with its own placement, even when it links to objects outside that container. Off, such a member is taken out of the container, with a warning in the report view. On, it stays, and the report view warns that it is an invalid child.
     static bool getGeoGroupAllowCrossLink();
     static const bool & defaultGeoGroupAllowCrossLink();
     static void removeGeoGroupAllowCrossLink();
@@ -139,12 +137,7 @@ public:
     //@{
     /// Accessor for parameter CreateGroupInGroup
     ///
-    /// This option only applies to creating a new group when there is a single
-    /// selected object that is also a group (either plain or App::Part).
-    /// 
-    /// If the option is enabled, then the new group will be created inside the
-    /// selected group. If disabled, then the selected group will be moved into
-    /// the newly created group instead.
+    /// Where Create group and Create part put the new container when the only selected object is a group or a Part. On, the new one is created inside it. Off, the selected one is moved into the new one.
     static bool getCreateGroupInGroup();
     static const bool & defaultCreateGroupInGroup();
     static void removeCreateGroupInGroup();

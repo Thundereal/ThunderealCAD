@@ -22,13 +22,18 @@
 
 #include "PreCompiled.h"
 #ifndef _PreComp_
+#include <algorithm>
 #include <cassert>
 #include <limits>
+#include <unordered_set>
 #endif
 
 #include <boost/regex.hpp>
 
+#include <Base/Console.h>
 #include <Base/Exception.h>
+#include <App/Document.h>
+#include <App/DocumentObject.h>
 #include <App/ExpressionParser.h>
 #include <App/ObjectIdentifier.h>
 #include <Base/QuantityPy.h>
@@ -44,6 +49,8 @@ using namespace App;
 using namespace Base;
 using namespace std;
 using namespace Sketcher;
+
+FC_LOG_LEVEL_INIT("Sketch", true, true)
 
 //**************************************************************************
 // PropertyConstraintList
@@ -133,6 +140,22 @@ void PropertyConstraintList::set1Value(const int idx, const Constraint* lValue)
 void PropertyConstraintList::set1Value(const int idx, std::unique_ptr<Constraint> &&lValue)
 {
     if (lValue && idx >= 0 && idx < getSize()) {
+        if (idKind >= 0) {
+            // An id held by another of the list, or none: the next
+            long floor = lValue->Id;
+            bool taken = lValue->Id == 0;
+            for (int i = 0; i < getSize(); ++i) {
+                floor = std::max(floor, _lValueList[i]->Id);
+                taken = taken || (i != idx && _lValueList[i]->Id == lValue->Id);
+            }
+            if (taken) {
+                if (lValue->Id != 0) {
+                    FC_LOG(getFullName()
+                           << ": constraint id " << lValue->Id << " is held by another");
+                }
+                lValue->Id = nextId(floor);
+            }
+        }
         aboutToSetValue();
         Constraint* oldVal = _lValueList[idx];
         Constraint* newVal = lValue.release();
@@ -157,8 +180,10 @@ void PropertyConstraintList::set1Value(const int idx, std::unique_ptr<Constraint
 void PropertyConstraintList::setValue(const Constraint* lValue)
 {
     if (lValue) {
-        aboutToSetValue();
         Constraint* newVal = lValue->clone();
+        std::vector<Constraint*> one {newVal};
+        giveIds(one, false);
+        aboutToSetValue();
         std::set<App::ObjectIdentifier> removed;
         std::map<App::ObjectIdentifier, App::ObjectIdentifier> renamed;
         int start = 0;
@@ -210,9 +235,97 @@ void PropertyConstraintList::setValues(const std::vector<Constraint*>& lValue)
 
 void PropertyConstraintList::setValues(std::vector<Constraint*>&& lValue)
 {
+    giveIds(lValue, false);
     aboutToSetValue();
     applyValues(std::move(lValue));
     hasSetValue();
+}
+
+long PropertyConstraintList::nextId(long floor) const
+{
+    auto owner = dynamic_cast<App::DocumentObject*>(getContainer());
+    auto doc = owner ? owner->getDocument() : nullptr;
+    return doc ? doc->nextObjectCount(*owner, idKind, floor) : floor + 1;
+}
+
+void PropertyConstraintList::giveIds(std::vector<Constraint*>& list, bool reading)
+{
+    if (idKind < 0 || list.empty()) {
+        return;
+    }
+    // The common case, set many times a second by a drag or a solve: every
+    // id given and rising in list order. One pass, nothing allocated.
+    long last = 0;
+    bool rising = true;
+    bool none = true;
+    for (auto c : list) {
+        none = none && c->Id == 0;
+        rising = rising && c->Id > last;
+        last = std::max(last, c->Id);
+    }
+    auto owner = dynamic_cast<App::DocumentObject*>(getContainer());
+    auto doc = owner ? owner->getDocument() : nullptr;
+    if (reading && none) {
+        // Written before constraints had ids: numbered in list order. Not
+        // given from the count -- every process that reads these bytes, a
+        // worker's copy of a file never saved again among them, must come
+        // to the same ids. What they hold is noted; no count is lowered.
+        long n = 0;
+        for (auto c : list) {
+            c->Id = ++n;
+        }
+        if (doc) {
+            doc->noteGivenNumber(*owner, idKind, n);
+        }
+        return;
+    }
+    if (reading && doc) {
+        doc->noteGivenNumber(*owner, idKind, last);
+    }
+    if (rising) {
+        return;
+    }
+    // Not rising: given and all different still, unless a sorted copy says
+    // otherwise
+    {
+        std::vector<long> sorted;
+        sorted.reserve(list.size());
+        for (auto c : list) {
+            sorted.push_back(c->Id);
+        }
+        std::sort(sorted.begin(), sorted.end());
+        if (sorted.front() != 0
+            && std::adjacent_find(sorted.begin(), sorted.end()) == sorted.end()) {
+            return;
+        }
+    }
+    // An id is given to each constraint without one, and to each holding
+    // one a constraint before it in the list holds: a script setting the
+    // list with one of the sketch's own constraints twice, or a file
+    // damaged
+    std::unordered_set<long> held;
+    held.reserve(list.size());
+    int duplicates = 0;
+    for (auto c : list) {
+        if (c->Id != 0 && held.insert(c->Id).second) {
+            continue;
+        }
+        if (c->Id != 0) {
+            ++duplicates;
+        }
+        c->Id = last = nextId(last);
+        held.insert(c->Id);
+    }
+    if (duplicates > 0) {
+        if (reading) {
+            FC_WARN(getFullName() << ": " << duplicates
+                                  << " constraint id(s) held twice, given new ones");
+        }
+        else {
+            FC_LOG(getFullName() << ": " << duplicates
+                                 << " constraint id(s) held twice, given new ones");
+        }
+    }
 }
 
 void PropertyConstraintList::applyValues(std::vector<Constraint*>&& lValue)
@@ -385,6 +498,8 @@ void PropertyConstraintList::Restore(Base::XMLReader& reader)
     // bound is the expression engine's to say, which is put back by its own
     // value (docs/TransactionLogJournal.md sec 31.14).
     Base::StateLocker lock(restoreFromTransaction, true);
+    // The ids as read; a list written before ids is numbered
+    giveIds(values, true);
     // assignment
     setValues(std::move(values));
 }

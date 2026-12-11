@@ -86,6 +86,8 @@ Sketch3DObject::Sketch3DObject()
                       "Sketch3D",
                       App::Prop_None,
                       "The 3D sketch's constraints");
+    // The constraints' ids are the sketch's count 0 (docs/ConstraintIds.md)
+    Constraints.setIdKind(0);
     ADD_PROPERTY_TYPE(ExternalGeometry,
                       (nullptr, nullptr),
                       "Sketch3D",
@@ -222,6 +224,8 @@ int Sketch3DObject::addConstraint(const Constraint* constraint)
 {
     std::vector<Constraint*> vals(Constraints.getValues());
     vals.push_back(constraint->clone());
+    // A constraint added is a new one, whatever it was read off
+    vals.back()->Id = 0;
     Constraints.setValues(std::move(vals));
     solve();
     return Constraints.getSize() - 1;

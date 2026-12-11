@@ -97,6 +97,7 @@ Constraint* Constraint::copy() const
     temp->isActive = this->isActive;
     temp->elements = this->elements;
     // Do not copy tag, otherwise it is considered a clone, and a "rename" by the expression engine.
+    // Nor the Id: a copy is another constraint (docs/ConstraintIds.md).
     temp->MetaData = this->MetaData;
 
 #if SKETCHER_CONSTRAINT_USE_LEGACY_ELEMENTS
@@ -162,6 +163,11 @@ void Constraint::Save(Writer& writer) const
                     << "Name=\"" << encodeName << "\" "
                     << "MetaData=\"" << encodeMetaData << "\" "
                     << "Type=\"" << (int)Type << "\" ";
+    // Written only when given: a reader before ids ignores it, and a list
+    // read without any is numbered (PropertyConstraintList::giveIds)
+    if (this->Id != 0) {
+        writer.Stream() << "Id=\"" << this->Id << "\" ";
+    }
     if (this->Type == InternalAlignment) {
         writer.Stream() << "InternalAlignmentType=\"" << (int)AlignmentType << "\" "
                         << "InternalAlignmentIndex=\"" << InternalAlignmentIndex << "\" ";
@@ -213,6 +219,7 @@ void Constraint::Restore(XMLReader& reader)
     Name = reader.getAttribute<const char*>("Name");
     MetaData = reader.hasAttribute("MetaData") ? reader.getAttribute<const char*>("MetaData") : "";
     Type = reader.getAttribute<ConstraintType>("Type");
+    Id = reader.hasAttribute("Id") ? reader.getAttribute<long>("Id") : 0;
     Value = reader.getAttribute<double>("Value");
 
     if (this->Type == InternalAlignment) {

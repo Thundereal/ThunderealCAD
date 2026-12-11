@@ -80,6 +80,7 @@ public:
     void finishRestoring();
     ValueT onDelete(const std::vector<std::string> & sub);
     ValueT canDelete(App::DocumentObject *obj) const;
+    ValueT deletesElementsInEdit(const std::vector<std::string> & sub) const;
     //@}
 
     /** @name Display methods */
@@ -308,6 +309,16 @@ public:
             return false;
         default:
             return ViewProviderT::canDelete(obj);
+        }
+    }
+    bool deletesElementsInEdit(const std::vector<std::string> & sub) const override {
+        switch(imp->deletesElementsInEdit(sub)) {
+        case ViewProviderFeaturePythonImp::Accepted:
+            return true;
+        case ViewProviderFeaturePythonImp::Rejected:
+            return false;
+        default:
+            return ViewProviderT::deletesElementsInEdit(sub);
         }
     }
     //@}

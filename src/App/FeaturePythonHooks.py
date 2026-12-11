@@ -138,6 +138,8 @@ VIEW_HOOKS = [
     Hook("finishRestoring", SELF_NONE, notify=True),
     Hook("onDelete", SELF_MODERN),
     Hook("canDelete", SELF_NONE),
+    Hook("deletesElementsInEdit", SELF_NONE,
+         note="Std_Delete hands a selected element to onDelete only on a yes (405)"),
     Hook("isShow", SELF_NONE),
     Hook("getDefaultDisplayMode", SELF_NONE),
     Hook("getDisplayModes", SELF_MODERN),

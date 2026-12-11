@@ -800,6 +800,11 @@ bool ViewProvider::canDelete(App::DocumentObject*) const
     return false;
 }
 
+bool ViewProvider::deletesElementsInEdit(const std::vector<std::string>&) const
+{
+    return false;
+}
+
 bool ViewProvider::canDragObject(App::DocumentObject* obj) const
 {
     return queryExtension(&ViewProviderExtension::extensionCanDragObject,obj);

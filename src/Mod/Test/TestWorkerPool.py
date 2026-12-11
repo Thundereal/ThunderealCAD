@@ -3408,6 +3408,86 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertNotIn("Invalid", section.State)
         self.assertEqual(section.getLateWarnings(), "")
 
+    def testAViewsLateWarningsAreAProperty(self):
+        """What a view's making said of it is its LateWarnings, a property
+        like any other (312): made here and by a worker the same, put in with
+        the worker's values; saved, so a file opens showing it; a reader that
+        does not know the property opens the file all the same; cleared as
+        the view's next recompute starts, and said again if it still holds"""
+        import shutil
+        import zipfile
+
+        import TechDraw  # noqa: F401
+
+        box = self.doc.addObject("Part::Box", "Box")
+        page = self.doc.addObject("TechDraw::DrawPage", "Page")
+        template = self.doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+        template.Template = os.path.join(
+            App.getHomePath(), "Mod", "TechDraw", "TDTest", "TestTemplate.svg")
+        page.Template = template
+        view = self.doc.addObject("TechDraw::DrawViewPart", "View")
+        page.addView(view)
+        view.Source = [box]
+        view.Direction = App.Vector(0, 0, 1)
+        section = self.doc.addObject("TechDraw::DrawViewSection", "Section")
+        page.addView(section)
+        section.BaseView = view
+        section.Source = [box]
+        section.SectionNormal = App.Vector(1, 0, 0)
+        section.Direction = App.Vector(1, 0, 0)
+        section.SectionOrigin = App.Vector(5, 50, 5)
+        self.doc.recompute()
+        said = "The section origin is outside the part"
+        here = list(section.LateWarnings)
+        self.assertTrue(any(said in w for w in here), here)
+        self.assertEqual(section.getLateWarnings(), "\n".join(here))
+
+        # by a worker: the same, put in as the property's value
+        box.Height = 12
+        info = self.byWorker()
+        self.assertEqual(info["Applied"], 1, info)
+        self.assertEqual(info["ExecutedHere"], 0, info)
+        self.assertEqual(list(section.LateWarnings), here)
+
+        # saved, and opened again: shown before anything is recomputed
+        folder = _temp.mkdtemp(prefix="fc-late-")
+        path = os.path.join(folder, "late.FCStd")
+        # deflate, which zipfile reads, for the copy made from it below
+        self.doc.BlobCompression = "Deflate"
+        # a copy: opening the file saved as itself would give this document
+        self.doc.saveCopy(path)
+        other = App.openDocument(path)
+        try:
+            self.assertEqual(list(other.getObject("Section").LateWarnings), here)
+            # cleared as its next recompute starts, said again as it holds
+            other.getObject("Section").touch()
+            other.recompute()
+            self.assertEqual(list(other.getObject("Section").LateWarnings), here)
+            other.getObject("Section").SectionOrigin = App.Vector(5, 5, 5)
+            other.recompute()
+            self.assertEqual(list(other.getObject("Section").LateWarnings), [])
+        finally:
+            App.closeDocument(other.Name)
+
+        # a reader that does not know the property: the same file with it
+        # under a name no build has opens, the view as it was, none shown
+        unknown = os.path.join(folder, "unknown.FCStd")
+        with zipfile.ZipFile(path) as zin, zipfile.ZipFile(unknown, "w") as zout:
+            for item in zin.infolist():
+                data = zin.read(item.filename)
+                if item.filename == "Document.xml":
+                    data = data.replace(b'name="LateWarnings"', b'name="LateWarningsOfAFutureBuild"')
+                zout.writestr(item, data)
+        other = App.openDocument(unknown)
+        try:
+            section2 = other.getObject("Section")
+            self.assertIsNotNone(section2)
+            self.assertEqual(list(section2.LateWarnings), [])
+            self.assertEqual(section2.SectionOrigin, App.Vector(5, 50, 5))
+        finally:
+            App.closeDocument(other.Name)
+            shutil.rmtree(folder, ignore_errors=True)
+
     def testAViewsDimensionsComeBackWithIt(self):
         """A TechDraw view recomputes its dimensions, and a dimension finds
         its references again when the projection numbers its elements
@@ -4726,7 +4806,7 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual(
             info["Reason"],
             "a worker's recompute not put in: made by a worker of another build: its "
-            "result is FCWRCP03, this build reads FCWRCP04", info)
+            "result is FCWRCP04, this build reads FCWRCP05", info)
         self.assertEqual((first.Result, second.Result), (4, 8))
         self.assertIn("First", self.touched())
         # the client recomputes here

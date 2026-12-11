@@ -272,6 +272,13 @@ public:
     std::vector<LogTransaction> chain(int64_t head, int64_t from) override
     { return inner().chain(head, from); }
     std::vector<LogTransaction> history(int64_t head) override { return inner().history(head); }
+    std::vector<LogRowHead> rowHeads(int64_t from) override { return inner().rowHeads(from); }
+    std::vector<LogTransaction> transactionsBetween(int64_t first, int64_t last,
+                                                    bool withScript) override
+    { return inner().transactionsBetween(first, last, withScript); }
+    std::vector<int64_t> chainSeqs(int64_t head, int64_t from) override
+    { return inner().chainSeqs(head, from); }
+    std::string script(int64_t seq) override { return inner().script(seq); }
     void setGroup(const std::vector<int64_t>& seqs, int64_t group) override
     { inner().setGroup(seqs, group); }
     bool lastOpOn(const std::string& ckind, long cid, const std::string& prop, int64_t after,

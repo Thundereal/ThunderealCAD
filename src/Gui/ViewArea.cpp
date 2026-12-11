@@ -1371,12 +1371,13 @@ void ViewAreaZone::mouseReleaseEvent(QMouseEvent *ev)
     const bool split = _splitArmed && !_splitRefused;
     const Qt::Orientation orientation = _splitOrientation;
     const int at = _splitAt;
+    const bool newFirst = _splitNewFirst;
     endDrag();
     if (target) {
         area->closeCell(target);
     }
     else if (split) {
-        area->splitCell(_cell, orientation, nullptr, at);
+        area->splitCell(_cell, orientation, nullptr, at, newFirst);
     }
     ev->accept();
 }
@@ -1413,7 +1414,13 @@ void ViewAreaZone::armSplit(const QPoint &global, const QPoint &delta)
     _splitArmed = true;
     _splitOrientation = (qAbs(delta.x()) >= qAbs(delta.y()))
         ? Qt::Horizontal : Qt::Vertical;
-    const auto frames = area->splitFrames(_cell, _splitOrientation, global, &_splitAt);
+    // The new view comes out of the corner the drag started from: from
+    // the top right, dragged left it is on the right, dragged down on
+    // top; from the bottom left, dragged right it is on the left,
+    // dragged up at the bottom.
+    _splitNewFirst = (_corner == TopRight) == (_splitOrientation == Qt::Vertical);
+    const auto frames = area->splitFrames(_cell, _splitOrientation, global, &_splitAt,
+                                          _splitNewFirst);
     const bool refused = (frames.size() == 1);
     if (refused) {
         // A split that cannot be: no frame, the forbidden cursor, and the
@@ -1741,7 +1748,7 @@ MDIView *ViewArea::cloneChildFor(ViewAreaCell *cell)
 }
 
 ViewAreaCell *ViewArea::splitCell(ViewAreaCell *cell, Qt::Orientation orientation,
-                                  MDIView *newChild, int share)
+                                  MDIView *newChild, int share, bool newFirst)
 {
     if (!cell || cell->area() != this)
         return nullptr;
@@ -1779,7 +1786,7 @@ ViewAreaCell *ViewArea::splitCell(ViewAreaCell *cell, Qt::Orientation orientatio
         if (splitter->count() < 2)
             splitter->setOrientation(orientation);
         QList<int> sizes = splitter->sizes();
-        splitter->insertWidget(idx + 1, newCell);
+        splitter->insertWidget(newFirst ? idx : idx + 1, newCell);
         if (idx < sizes.size()) {
             const QList<int> two = shares(sizes[idx]);
             sizes[idx] = two[0];
@@ -1797,9 +1804,12 @@ ViewAreaCell *ViewArea::splitCell(ViewAreaCell *cell, Qt::Orientation orientatio
         // replaceWidget would take the slot out of the window on its way
         // there (see collapseCell on what that costs a 3D view).
         splitter->insertWidget(idx, nested);
+        if (newFirst)
+            nested->addWidget(newCell);
         nested->addWidget(slot);
         slot->show();
-        nested->addWidget(newCell);
+        if (!newFirst)
+            nested->addWidget(newCell);
         nested->show();
         splitter->setSizes(sizes);
         nested->setSizes(two);
@@ -1867,7 +1877,8 @@ void ViewArea::reportRefusedSplit(const ViewAreaCell *cell, Qt::Orientation orie
 
 QList<ViewArea::DragFrame> ViewArea::splitFrames(ViewAreaCell *cell,
                                                  Qt::Orientation orientation,
-                                                 const QPoint &global, int *at) const
+                                                 const QPoint &global, int *at,
+                                                 bool newFirst) const
 {
     QList<DragFrame> frames;
     if (!cell || cell->area() != this)
@@ -1897,16 +1908,21 @@ QList<ViewArea::DragFrame> ViewArea::splitFrames(ViewAreaCell *cell,
         *at = border;
     DragFrame fresh;
     fresh.kind = DragFrame::Fresh;
+    // the first of the two up to the border, the second after it
+    QRect first = place;
+    QRect second;
     if (horiz) {
-        kept.rect.setWidth(border);
-        fresh.rect = QRect(place.left() + border + handle, place.top(),
-                           extent - border - handle, place.height());
+        first.setWidth(border);
+        second = QRect(place.left() + border + handle, place.top(),
+                       extent - border - handle, place.height());
     }
     else {
-        kept.rect.setHeight(border);
-        fresh.rect = QRect(place.left(), place.top() + border + handle,
-                           place.width(), extent - border - handle);
+        first.setHeight(border);
+        second = QRect(place.left(), place.top() + border + handle,
+                       place.width(), extent - border - handle);
     }
+    kept.rect = newFirst ? second : first;
+    fresh.rect = newFirst ? first : second;
     frames.append(kept);
     frames.append(fresh);
     return frames;

@@ -189,7 +189,15 @@ Rules:
 
 - Corner action zones (~16px, top-right and bottom-left of every cell, cursor
   feedback): drag inward past a threshold arms a split along the dominant
-  drag axis, the new border under the cursor. Drag outward into the sibling
+  drag axis, the new border under the cursor. The new view comes out of the
+  corner the drag started from (register 404): from the top right, dragged
+  left it is on the right, dragged down on top; from the bottom left,
+  dragged right it is on the left, dragged up at the bottom. The view that
+  was there keeps its camera and its content, and the new one is the same
+  copy of it whichever side it is on. The split commands
+  (`Std_ViewSplitRight`, `Std_ViewSplitDown`) still put it right and
+  below. A saved layout keeps the order of its cells, so a view split off
+  to the left or top comes back there. Drag outward into the sibling
   cell arms a join. Nothing happens to the layout while the button is down:
   the drag is shown as frames over the cells it changes, and carried out at
   the release (sec 21, which replaces the live split and the dim-and-arrow
@@ -359,9 +367,10 @@ running the disarm check BEFORE the split-start threshold). The border
 menu on splitter handles carries close-left/right entries; maximize
 (Std_ViewSplitMaximize) hides every sibling along the cell's path to
 the root and restores the saved per-splitter states, and is unwound
-automatically by split/close/replace. New splits always place the new
-cell right/below regardless of drag direction (Blender places it at
-the drag point; not worth the asymmetry yet).
+automatically by split/close/replace. New splits placed the new cell
+right/below regardless of drag direction (Blender places it at the drag
+point; not worth the asymmetry then); since register 404 a corner drag
+puts it on the side of the corner the drag started from (sec 5.4).
 
 M3(b) (persistence): `<ViewArea layout="..."/>` elements after the
 `<View3D>` blocks, counted by a `viewareas` attribute on `<Camera>` so
@@ -535,7 +544,8 @@ canvas like the panels but full-viewport:
   cross cursor -- ViewAreaZone parity) and the border handles.
 - The gesture state machine mirrors ViewAreaZone exactly (ViewArea.cpp
   ~250-360): 12px manhattan threshold; inward drag splits on the
-  dominant axis and the rest of the drag live-adjusts the fresh
+  dominant axis, the fresh cell on the side of the corner the drag
+  started from (sec 5.4), and the rest of the drag live-adjusts the fresh
   border; outward drag arms a join consuming the neighbor entered,
   with a dim overlay + arrow on the target; dragging back inside
   disarms (also right at the press point); release with an armed

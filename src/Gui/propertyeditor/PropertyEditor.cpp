@@ -901,6 +901,36 @@ void animationKey(App::Document *doc, const std::string &path, KeyAction which)
 
 }  // namespace
 
+namespace {
+/*! Whether the edit guard refuses a change to any of \a props: one to a
+ * document that is still loading (register 308). What the context menu does
+ * -- adding or removing a property, renaming its group, its status flags,
+ * Touched, an animation key -- changes no property's value, so it never
+ * reaches DocumentObject::onBeforeChange, where the guard is asked for an
+ * edit. It is asked here instead, before anything is done, and says why in
+ * the report as it does for a value; no box. View provider properties are
+ * not asked, as their values are not.
+ */
+bool refusedWhileLoading(const std::set<App::DocumentObjectT> &props)
+{
+    try {
+        App::Document::UserEditGuard userEdit;
+        for (auto &propT : props) {
+            auto prop = propT.getProperty();
+            auto obj = prop ? Base::freecad_dynamic_cast<App::DocumentObject>(prop->getContainer())
+                            : nullptr;
+            if (obj && obj->getDocument()) {
+                App::Document::checkUserEdit(obj->getDocument(), obj, prop);
+            }
+        }
+    }
+    catch (const Base::AbortException &) {
+        return true;
+    }
+    return false;
+}
+}  // namespace
+
 void PropertyEditor::contextMenuEvent(QContextMenuEvent *ev) {
     QMenu menu;
     QAction *autoExpand = Action::addCheckBox(&menu, tr("Auto expand"), autoexpand);
@@ -1088,6 +1118,34 @@ void PropertyEditor::contextMenuEvent(QContextMenuEvent *ev) {
             action->setVisible(false);
     }
     action = menu.exec(pos);
+
+    // The entries that change the document, asked of the guard first: a
+    // document still loading refuses the whole of what was picked.
+    bool writes = false;
+    if (action) {
+        switch (action->data().toInt()) {
+        case MA_AddProp:
+        case MA_EditPropGroup:
+        case MA_RemoveProp:
+        case MA_InsertKey:
+        case MA_DeleteKey:
+        case MA_ClearTrack:
+            writes = true;
+            break;
+        default:
+            break;
+        }
+    }
+    for (auto flagAction : menu.actions()) {
+        auto it = flags.find(flagAction->data().toInt());
+        if (it != flags.end() && it->second != flagAction->isChecked()) {
+            writes = true;
+        }
+    }
+    if (writes && refusedWhileLoading(props)) {
+        return;
+    }
+
     if (action) {
         sels = selectedIndexes();
         switch(action->data().toInt()) {

@@ -463,22 +463,6 @@ public:
         return true;
     }
 
-    /** What its last recompute said of its result beside its properties
-     * and its error -- a TechDraw view's late warnings -- empty by default.
-     * A worker sends it with the values, and where they are put in it is
-     * given back with putInResultNotes() (docs/WorkerProcess.md sec 101).
-     */
-    virtual std::string resultNotes() const
-    {
-        return {};
-    }
-    /// The notes of a result made in another process, as its values are
-    /// put in here: what resultNotes() said there
-    virtual void putInResultNotes(const std::string& notes)
-    {
-        (void)notes;
-    }
-
     /** Recompute only this feature
      *
      * @param recursive: set to true to recompute any dependent objects as well

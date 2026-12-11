@@ -147,22 +147,21 @@ public:
     /// What waits for this view's making (App::DocumentObject::waitsForInputs)
     /// and is made at its end (makeAtMakingsEnd()): nothing here
     virtual std::vector<App::DocumentObject*> madeAtItsEnd() const { return {}; }
-    /// The warnings since the last recompute, one per line
-    const std::string& getLateWarnings() const { return m_lateWarnings; }
+    /// The warnings since the last recompute, one per line (LateWarnings)
+    std::string getLateWarnings() const;
     App::DocumentObjectExecReturn* recompute() override;
     /// Whether work started by the last making is still running on a thread
     virtual bool waitingForResult() const { return false; }
-    /// The late warnings: made by a worker, they come back with its values
-    /// (docs/WorkerProcess.md sec 101)
-    std::string resultNotes() const override { return m_lateWarnings; }
-    /// The worker's late warnings, each line not already said here; said
-    /// there, and in the report from there, not again
-    void putInResultNotes(const std::string& notes) override;
-    /// The put-in is over -- the worker's projection installed here, which
-    /// may say one of its warnings again: what comes after is this
-    /// process's own to say
-    void forgetResultNotes() { m_notesPutIn.clear(); }
     //@}
+
+    /** What the view's making said of it beside its error, since its last
+     * recompute: one warning a line (reportLateWarning). Saved, so a file
+     * opens showing them, and a worker's come back with its values like
+     * any other (docs/WorkerProcess.md sec 101); cleared as a recompute
+     * starts, as a write of it, so an undo puts them back. Empty unless a
+     * view warned.
+     */
+    App::PropertyStringList LateWarnings;
 
     /** Whether a view makes what it would make on worker threads -- its
      * projection, faces, section or detail cut -- in its execute() instead,
@@ -214,10 +213,8 @@ private:
     static App::PropertyFloatConstraint::Constraints scaleRange;
 
     bool m_overrideKeepUpdated;
-    std::string m_lateWarnings;
-    /// The warnings a worker said of this view, put in with its values: in
-    /// the report from there already (putInResultNotes)
-    std::string m_notesPutIn;
+    /// whether `why` is a line of LateWarnings
+    bool hasLateWarning(const std::string& why) const;
     /// reportLateError() from inside this object's own recompute: returned
     /// as its error when the recompute ends
     std::string m_heldError;

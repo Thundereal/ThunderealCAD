@@ -36,6 +36,7 @@
 
 #include <App/Application.h>
 #include <App/Document.h>
+#include <App/Transactions.h>
 #include <Base/Reader.h>
 #include <Base/Tools.h>
 #include <Mod/TechDraw/App/DrawViewPy.h>  // generated from DrawViewPy.xml
@@ -107,6 +108,10 @@ DrawView::DrawView():
     Scale.setConstraints(&scaleRange);
 
     ADD_PROPERTY_TYPE(Caption, (""), group, App::Prop_None, "Short text about the view");
+    ADD_PROPERTY_TYPE(LateWarnings, (), group,
+                      App::PropertyType(App::Prop_Output | App::Prop_Hidden | App::Prop_ReadOnly),
+                      "Warnings from the last drawing of this view, one per line; they also show "
+                      "in its tooltip. Cleared and made again each time the view is recomputed.");
 
     setScaleAttribute();
 }
@@ -139,9 +144,11 @@ App::DocumentObjectExecReturn *DrawView::execute()
 
 App::DocumentObjectExecReturn* DrawView::recompute()
 {
-    // what the last run's workers had to say is the last run's
-    m_lateWarnings.clear();
-    m_notesPutIn.clear();
+    // what the last run's workers had to say is the last run's; a worker's
+    // result put in for this recompute brings its own (sec 101)
+    if (LateWarnings.getSize()) {
+        LateWarnings.setValues(std::vector<std::string>());
+    }
     m_heldError.clear();
     m_inRecompute = true;
     App::DocumentObjectExecReturn* ret = nullptr;
@@ -316,73 +323,49 @@ void DrawView::applyLateError(const std::string& why)
     requestPaint();
 }
 
-namespace
+bool DrawView::hasLateWarning(const std::string& why) const
 {
-//! whether `line` is one of the lines of `lines`
-bool hasLine(const std::string& lines, const std::string& line)
-{
-    std::size_t start = 0;
-    while (start <= lines.size()) {
-        std::size_t end = lines.find('\n', start);
-        if (end == std::string::npos) {
-            end = lines.size();
-        }
-        if (lines.compare(start, end - start, line) == 0) {
-            return true;
-        }
-        start = end + 1;
-    }
-    return false;
+    const auto& lines = LateWarnings.getValues();
+    return std::find(lines.begin(), lines.end(), why) != lines.end();
 }
-}  // namespace
+
+std::string DrawView::getLateWarnings() const
+{
+    std::string text;
+    for (const auto& line : LateWarnings.getValues()) {
+        if (!text.empty()) {
+            text += "\n";
+        }
+        text += line;
+    }
+    return text;
+}
 
 void DrawView::reportLateWarning(const std::string& why)
 {
-    if (!isAttachedToDocument() || why.empty()) {
+    // the same said again is one warning: by this making, or by a worker's,
+    // whose warnings came in with its values (LateWarnings) and were said in
+    // the report from there, relayed -- the install here saying one again
+    // (the formats placed by number) says nothing new
+    if (!isAttachedToDocument() || why.empty() || hasLateWarning(why)) {
         return;
     }
-    // a worker's warning of this view is in the report from there, relayed:
-    // the install here saying it again is one warning (the formats placed
-    // by number, said twice -- worker 0's and the install's)
-    if (!hasLine(m_notesPutIn, why)) {
-        Base::Console().Warning("%s: %s\n", Label.getValue(), why.c_str());
-    }
+    Base::Console().Warning("%s: %s\n", Label.getValue(), why.c_str());
     noteLateWarning(why);
 }
 
 void DrawView::noteLateWarning(const std::string& why)
 {
     // the same said again is one warning
-    if (!isAttachedToDocument() || why.empty() || hasLine(m_lateWarnings, why)) {
+    if (!isAttachedToDocument() || why.empty() || hasLateWarning(why)) {
         return;
     }
-    if (!m_lateWarnings.empty()) {
-        m_lateWarnings += "\n";
-    }
-    m_lateWarnings += why;
-    requestPaint();
-}
-
-void DrawView::putInResultNotes(const std::string& notes)
-{
-    // said there, and in the report from there; the view's install here may
-    // say one again (the formats placed by number): one warning
-    std::size_t start = 0;
-    while (start < notes.size()) {
-        std::size_t end = notes.find('\n', start);
-        if (end == std::string::npos) {
-            end = notes.size();
-        }
-        const std::string line = notes.substr(start, end - start);
-        noteLateWarning(line);
-        if (!line.empty() && !hasLine(m_notesPutIn, line)) {
-            if (!m_notesPutIn.empty()) {
-                m_notesPutIn += "\n";
-            }
-            m_notesPutIn += line;
-        }
-        start = end + 1;
-    }
+    std::vector<std::string> lines = LateWarnings.getValues();
+    lines.push_back(why);
+    // the end of this view's making, run on in its threads: derived, as
+    // what execute() writes is (docs/TechDrawStoredGeometry.md sec 6.2)
+    App::TransactionDerived derived(this);
+    LateWarnings.setValues(std::move(lines));
 }
 
 void DrawView::checkScale()

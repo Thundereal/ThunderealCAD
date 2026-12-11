@@ -312,12 +312,19 @@ void QGISectionLine::updateSymbolOffset(bool store)
             // the drag's step is the section's own, not that of another
             // object's edit running in the page (register 358)
             DragStepOwner owner(vp->getObject());
-            App::AutoTransaction guard(QT_TRANSLATE_NOOP("Command", "Move section symbol"),
-                    /* tmpName */false, /* recordViewObject */true);
-            Base::ObjectStatusLocker<App::Property::Status,App::Property> guard1(App::Property::User1, &vp->SymbolOffset1);
-            Base::ObjectStatusLocker<App::Property::Status,App::Property> guard2(App::Property::User1, &vp->SymbolOffset2);
-            vp->SymbolOffset1.setValue(DrawUtil::toVector3d(m_symbolOffset1));
-            vp->SymbolOffset2.setValue(DrawUtil::toVector3d(m_symbolOffset2));
+            // named for the move in any edit: the AutoTransaction alone
+            // joined the step an edit running in the page had booked, and
+            // took its name (register 362)
+            Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Move section symbol"));
+            {
+                App::AutoTransaction guard(QT_TRANSLATE_NOOP("Command", "Move section symbol"),
+                        /* tmpName */false, /* recordViewObject */true);
+                Base::ObjectStatusLocker<App::Property::Status,App::Property> guard1(App::Property::User1, &vp->SymbolOffset1);
+                Base::ObjectStatusLocker<App::Property::Status,App::Property> guard2(App::Property::User1, &vp->SymbolOffset2);
+                vp->SymbolOffset1.setValue(DrawUtil::toVector3d(m_symbolOffset1));
+                vp->SymbolOffset2.setValue(DrawUtil::toVector3d(m_symbolOffset2));
+            }
+            Gui::Command::commitCommand();
         } catch (const Base::Exception &e) {
             e.ReportException();
         }

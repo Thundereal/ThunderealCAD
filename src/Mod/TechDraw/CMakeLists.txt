@@ -199,6 +199,7 @@ SET(TDTest_SRCS
     TDTest/__init__.py
     TDTest/DrawHatchTest.py
     TDTest/CosmeticEraseUndoTest.py
+    TDTest/CosmeticReopenTest.py
     TDTest/ReferenceCentreTest.py
     TDTest/DrawProjectionGroupTest.py
     TDTest/DrawViewAnnotationTest.py

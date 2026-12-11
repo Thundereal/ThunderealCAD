@@ -2782,6 +2782,15 @@ fc_add_gui_test(GuiDrainWaitsForPreMesh_tests_run drain-waits-for-premesh.py
 # was 0.35-0.75 s; 6 of 15 -> 15 of 15, gaps 0.12-0.20 s.
 fc_add_gui_test(GuiDrainMeshesNothingItself_tests_run drain-meshes-nothing-itself.py
                 --timeout 300)
+# A compound of compounds is built instanced, its element names on the right
+# leaf (register 300): the leaves were collected last sub-compound first, so
+# any compound with a sub-compound that was not its last child failed the
+# contiguity check and was built flat. Seven cases against the flat build:
+# the numbering by leaf, instanced, bounding box and camera, picks inside
+# every face not seen edge-on, pictures plain / per-face colours, where the
+# highlight is. 59 of 64 (the five 'built instanced') -> 64 of 64.
+fc_add_gui_test(GuiShapeInstancingNested_tests_run shape-instancing-nested.py
+                --timeout 600)
 # A drain claim's ends (docs/DocumentLoad.md sec 18.21): the document
 # closed, the object deleted, recomputed to a new shape, Deviation changed,
 # the helper killed, each 50 ms after the claim went out. 3 of 8 -> 14 of 14.

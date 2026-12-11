@@ -69,6 +69,7 @@
 #include <Gui/ViewProviderDocumentObject.h>
 #include <Gui/PrefWidgets.h>
 #include <Gui/AnimationTimeline.h>
+#include <Gui/Widgets.h>
 
 
 using namespace Gui::PropertyEditor;
@@ -829,8 +830,10 @@ QVariant PropertyItem::data(int column, int role) const
                         QString::fromUtf8(propertyItems[0]->getContainer()->getFullName().c_str()));
             }
 
+            // the Type / Name / Status lines keep their own lines; the doc
+            // is wrapped (register 384)
             if(!doc.isEmpty())
-                return type + QStringLiteral("\n\n") + doc;
+                return type + QStringLiteral("\n\n") + Gui::wrapDocToolTip(doc);
             return type;
         }
 

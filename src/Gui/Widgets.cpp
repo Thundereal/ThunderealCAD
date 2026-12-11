@@ -1526,6 +1526,64 @@ QString Gui::wrapToolTip(const QString &text, bool plain)
 
 // ----------------------------------------------------------------------
 
+// The paragraphs of documentation text, each on one line: a blank line
+// (spaces between the breaks allowed) ends a paragraph, any other break is
+// a space.
+static QStringList docParagraphs(const QString &doc)
+{
+    QStringList paragraphs;
+    QStringList lines;
+    auto flush = [&]() {
+        if (!lines.isEmpty())
+            paragraphs << lines.join(QLatin1Char(' '));
+        lines.clear();
+    };
+    for (const QString &line : doc.split(QLatin1Char('\n'))) {
+        QString text = line.trimmed();
+        if (text.isEmpty())
+            flush();
+        else
+            lines << text;
+    }
+    flush();
+    return paragraphs;
+}
+
+QString Gui::wrapDocToolTip(const QString &doc)
+{
+    return wrapToolTip(docParagraphs(doc).join(QStringLiteral("\n\n")), true);
+}
+
+QString Gui::docFirstSentence(const QString &doc, int maxChars)
+{
+    const QString text = docParagraphs(doc).value(0);
+    QString res = text;
+    for (int from = 0;;) {
+        int dot = text.indexOf(QStringLiteral(". "), from);
+        if (dot < 0)
+            break;
+        // "e.g. " and "i.e. " do not end a sentence
+        if (dot >= 3) {
+            const QString abbr = text.mid(dot - 3, 4).toLower();
+            if (abbr == QLatin1String("e.g.") || abbr == QLatin1String("i.e.")) {
+                from = dot + 2;
+                continue;
+            }
+        }
+        res = text.left(dot + 1);
+        break;
+    }
+    if (maxChars > 3 && res.size() > maxChars) {
+        int cut = res.lastIndexOf(QLatin1Char(' '), maxChars - 3);
+        if (cut <= 0)
+            cut = maxChars - 3;
+        res = res.left(cut) + QStringLiteral("...");
+    }
+    return res;
+}
+
+// ----------------------------------------------------------------------
+
 ToolTip* ToolTip::inst = nullptr;
 
 ToolTip* ToolTip::instance()

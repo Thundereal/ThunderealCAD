@@ -39,6 +39,7 @@ DlgSettingsSelection.define()
 #include <Gui/TreeParams.h>
 #include <Gui/ViewParams.h>
 // Auto generated code (Tools/params_utils.py:preference_dialog_define)
+#include <Gui/Widgets.h>
 #include "Gui/PreferencePages/DlgSettingsSelection.h"
 using namespace Gui::Dialog;
 /* TRANSLATOR Gui::Dialog::DlgSettingsSelection */
@@ -394,42 +395,42 @@ void DlgSettingsSelection::retranslateUi()
 {
     setWindowTitle(QObject::tr("Selection"));
     groupTreeViewSelection->setTitle(QObject::tr("Tree View Selection"));
-    SyncView->setToolTip(QApplication::translate("TreeParams", Gui::TreeParams::docSyncView()));
+    SyncView->setToolTip(Gui::wrapDocToolTip(QApplication::translate("TreeParams", Gui::TreeParams::docSyncView())));
     SyncView->setText(QObject::tr("Auto switch to the 3D view containing the selected item"));
-    SyncSelection->setToolTip(QApplication::translate("TreeParams", Gui::TreeParams::docSyncSelection()));
+    SyncSelection->setToolTip(Gui::wrapDocToolTip(QApplication::translate("TreeParams", Gui::TreeParams::docSyncSelection())));
     SyncSelection->setText(QObject::tr("Auto expand tree item when the corresponding object is selected in 3D view"));
-    CheckBoxesSelection->setToolTip(QApplication::translate("TreeParams", Gui::TreeParams::docCheckBoxesSelection()));
+    CheckBoxesSelection->setToolTip(Gui::wrapDocToolTip(QApplication::translate("TreeParams", Gui::TreeParams::docCheckBoxesSelection())));
     CheckBoxesSelection->setText(QObject::tr("Add checkboxes for selection in document tree"));
-    RecordSelection->setToolTip(QApplication::translate("TreeParams", Gui::TreeParams::docRecordSelection()));
+    RecordSelection->setToolTip(Gui::wrapDocToolTip(QApplication::translate("TreeParams", Gui::TreeParams::docRecordSelection())));
     RecordSelection->setText(QObject::tr("Record selection in tree view in order to go back/forward using navigation button"));
-    PreSelection->setToolTip(QApplication::translate("TreeParams", Gui::TreeParams::docPreSelection()));
+    PreSelection->setToolTip(Gui::wrapDocToolTip(QApplication::translate("TreeParams", Gui::TreeParams::docPreSelection())));
     PreSelection->setText(QObject::tr("Preselect the object in 3D view when mouse over the tree item"));
     groupDViewSelection->setTitle(QObject::tr("3D View Selection"));
-    EnablePreselection->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docEnablePreselection()));
+    EnablePreselection->setToolTip(Gui::wrapDocToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docEnablePreselection())));
     EnablePreselection->setText(QObject::tr("Enable preselection"));
-    EnableSelection->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docEnableSelection()));
+    EnableSelection->setToolTip(Gui::wrapDocToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docEnableSelection())));
     EnableSelection->setText(QObject::tr("Enable selection"));
-    PickRadius->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docPickRadius()));
+    PickRadius->setToolTip(Gui::wrapDocToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docPickRadius())));
     labelPickRadius->setText(QObject::tr("Pick radius (px)"));
     labelPickRadius->setToolTip(PickRadius->toolTip());
-    ShowSelectionOnTop->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docShowSelectionOnTop()));
+    ShowSelectionOnTop->setToolTip(Gui::wrapDocToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docShowSelectionOnTop())));
     ShowSelectionOnTop->setText(QObject::tr("Show selection always on top"));
-    ShowPreSelectedFaceOnTop->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docShowPreSelectedFaceOnTop()));
+    ShowPreSelectedFaceOnTop->setToolTip(Gui::wrapDocToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docShowPreSelectedFaceOnTop())));
     ShowPreSelectedFaceOnTop->setText(QObject::tr("Show pre-selected face always on top"));
-    ShowSelectionBoundingBox->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docShowSelectionBoundingBox()));
+    ShowSelectionBoundingBox->setToolTip(Gui::wrapDocToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docShowSelectionBoundingBox())));
     ShowSelectionBoundingBox->setText(QObject::tr("Show selection bounding box instead of highlight"));
-    ShowSelectionBoundingBoxThreshold->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docShowSelectionBoundingBoxThreshold()));
+    ShowSelectionBoundingBoxThreshold->setToolTip(Gui::wrapDocToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docShowSelectionBoundingBoxThreshold())));
     labelShowSelectionBoundingBoxThreshold->setText(QObject::tr("Threshold for showing bounding box instead of selection highlight"));
     labelShowSelectionBoundingBoxThreshold->setToolTip(ShowSelectionBoundingBoxThreshold->toolTip());
-    HiddenLineSelectionOnTop->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docHiddenLineSelectionOnTop()));
+    HiddenLineSelectionOnTop->setToolTip(Gui::wrapDocToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docHiddenLineSelectionOnTop())));
     HiddenLineSelectionOnTop->setText(QObject::tr("Enable hidden line/point selection when SelectionOnTop is active."));
-    SelectElementOnTop->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docSelectElementOnTop()));
+    SelectElementOnTop->setToolTip(Gui::wrapDocToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docSelectElementOnTop())));
     SelectElementOnTop->setText(QObject::tr("Do box/lasso element selection on already selected objects if SelectionOnTop is enabled."));
-    SelectionColorDifference->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docSelectionColorDifference()));
+    SelectionColorDifference->setToolTip(Gui::wrapDocToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docSelectionColorDifference())));
     labelSelectionColorDifference->setText(QObject::tr("Selection Color Difference"));
     labelSelectionColorDifference->setToolTip(SelectionColorDifference->toolTip());
     groupPreselectionToolTip->setTitle(QObject::tr("Pre-selection Tool Tip"));
-    PreselectionToolTipCorner->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docPreselectionToolTipCorner()));
+    PreselectionToolTipCorner->setToolTip(Gui::wrapDocToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docPreselectionToolTipCorner())));
     labelPreselectionToolTipCorner->setText(QObject::tr("Corner"));
     labelPreselectionToolTipCorner->setToolTip(PreselectionToolTipCorner->toolTip());
     // Auto generated code (Tools/params_utils.py:retranslate)
@@ -437,13 +438,13 @@ void DlgSettingsSelection::retranslateUi()
     PreselectionToolTipCorner->setItemText(1, QObject::tr("Top Right"));
     PreselectionToolTipCorner->setItemText(2, QObject::tr("Bottom Left"));
     PreselectionToolTipCorner->setItemText(3, QObject::tr("Bottom Right"));
-    PreselectionToolTipOffsetX->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docPreselectionToolTipOffsetX()));
+    PreselectionToolTipOffsetX->setToolTip(Gui::wrapDocToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docPreselectionToolTipOffsetX())));
     labelPreselectionToolTipOffsetX->setText(QObject::tr("Offset X"));
     labelPreselectionToolTipOffsetX->setToolTip(PreselectionToolTipOffsetX->toolTip());
-    PreselectionToolTipOffsetY->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docPreselectionToolTipOffsetY()));
+    PreselectionToolTipOffsetY->setToolTip(Gui::wrapDocToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docPreselectionToolTipOffsetY())));
     labelPreselectionToolTipOffsetY->setText(QObject::tr("Offset Y"));
     labelPreselectionToolTipOffsetY->setToolTip(PreselectionToolTipOffsetY->toolTip());
-    PreselectionToolTipFontSize->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docPreselectionToolTipFontSize()));
+    PreselectionToolTipFontSize->setToolTip(Gui::wrapDocToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docPreselectionToolTipFontSize())));
     labelPreselectionToolTipFontSize->setText(QObject::tr("Font size"));
     labelPreselectionToolTipFontSize->setToolTip(PreselectionToolTipFontSize->toolTip());
 }

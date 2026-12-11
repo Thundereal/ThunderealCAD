@@ -43,6 +43,7 @@ DlgSettingsObjects.define()
 #include <App/AutoTransaction.h>
 #include <App/LinkParams.h>
 // Auto generated code (Tools/params_utils.py:preference_dialog_define)
+#include <Gui/Widgets.h>
 #include "Gui/PreferencePages/DlgSettingsObjects.h"
 using namespace Gui::Dialog;
 /* TRANSLATOR Gui::Dialog::DlgSettingsObjects */
@@ -217,22 +218,22 @@ void DlgSettingsObjects::retranslateUi()
 {
     setWindowTitle(QObject::tr("Objects"));
     groupGroupobjects->setTitle(QObject::tr("Group objects"));
-    ClaimAllChildren->setToolTip(QApplication::translate("GroupParams", App::GroupParams::docClaimAllChildren()));
+    ClaimAllChildren->setToolTip(Gui::wrapDocToolTip(QApplication::translate("GroupParams", App::GroupParams::docClaimAllChildren())));
     ClaimAllChildren->setText(QObject::tr("Claim all children"));
-    KeepHiddenChildren->setToolTip(QApplication::translate("GroupParams", App::GroupParams::docKeepHiddenChildren()));
+    KeepHiddenChildren->setToolTip(Gui::wrapDocToolTip(QApplication::translate("GroupParams", App::GroupParams::docKeepHiddenChildren())));
     KeepHiddenChildren->setText(QObject::tr("Remember hidden children"));
-    ExportChildren->setToolTip(QApplication::translate("GroupParams", App::GroupParams::docExportChildren()));
+    ExportChildren->setToolTip(Gui::wrapDocToolTip(QApplication::translate("GroupParams", App::GroupParams::docExportChildren())));
     ExportChildren->setText(QObject::tr("Export children by visibility"));
-    CreateOrigin->setToolTip(QApplication::translate("GroupParams", App::GroupParams::docCreateOrigin()));
+    CreateOrigin->setToolTip(Gui::wrapDocToolTip(QApplication::translate("GroupParams", App::GroupParams::docCreateOrigin())));
     CreateOrigin->setText(QObject::tr("Always create origin features in origin group"));
     // Auto generated code (Gui/PreferencePages/DlgSettingsObjects.py:retranslate)
     buttonCreateOrigin->setText(tr("Apply to existing objects"));
-    GeoGroupAllowCrossLink->setToolTip(QApplication::translate("GroupParams", App::GroupParams::docGeoGroupAllowCrossLink()));
+    GeoGroupAllowCrossLink->setToolTip(Gui::wrapDocToolTip(QApplication::translate("GroupParams", App::GroupParams::docGeoGroupAllowCrossLink())));
     GeoGroupAllowCrossLink->setText(QObject::tr("Allow cross coordinate links in GeoFeatureGroup (App::Part)"));
-    CreateGroupInGroup->setToolTip(QApplication::translate("GroupParams", App::GroupParams::docCreateGroupInGroup()));
+    CreateGroupInGroup->setToolTip(Gui::wrapDocToolTip(QApplication::translate("GroupParams", App::GroupParams::docCreateGroupInGroup())));
     CreateGroupInGroup->setText(QObject::tr("Create new group inside current selected group"));
     groupAppLink->setTitle(QObject::tr("App::Link"));
-    ShowElement->setToolTip(QApplication::translate("LinkParams", App::LinkParams::docShowElement()));
+    ShowElement->setToolTip(Gui::wrapDocToolTip(QApplication::translate("LinkParams", App::LinkParams::docShowElement())));
     ShowElement->setText(QObject::tr("Show array element in Link array"));
 }
 

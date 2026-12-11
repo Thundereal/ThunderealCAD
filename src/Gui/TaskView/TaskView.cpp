@@ -57,6 +57,7 @@
 
 #include <Base/Console.h>
 #include <Gui/EscapeEndsEditNotice.h>
+#include <Gui/WidgetBlinker.h>
 #include "TaskView.h"
 #include "TaskDialog.h"
 #include "TaskEditControl.h"
@@ -635,6 +636,11 @@ void TaskView::pageKeyPress(TaskPage *page, QKeyEvent* ke)
                     return;
                 }
             }
+        }
+        else if (ke->key() == Qt::Key_Escape && WidgetBlinker::escapeArmed()) {
+            // A pick button waiting for a selection: Esc ends its waiting
+            // before anything else, the panel stays (register 369)
+            ke->accept();
         }
         else if (ke->key() == Qt::Key_Escape && ActiveDialog->isEscapeButtonEnabled()
                  && (ViewParams::getEscapeEndsEdit() || !isEditDialog(ActiveDialog))) {

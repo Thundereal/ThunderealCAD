@@ -226,6 +226,34 @@ void QGIViewPart::drawViewPart()
 
     drawAllEdges();
 
+    m_vertexFrames = getFrameState() ? 1 : 0;
+    drawAllVertexes();
+}
+
+void QGIViewPart::drawBorder()
+{
+    QGIView::drawBorder();
+    if (m_vertexFrames < 0 || !getViewObject() || !getViewProvider(getViewObject())) {
+        return;
+    }
+    const int framesNow = getFrameState() ? 1 : 0;
+    if (framesNow == m_vertexFrames) {
+        return;
+    }
+    // the dots and centre marks alone, as drawAllVertexes() makes them
+    std::vector<QGraphicsItem*> old;
+    for (QGraphicsItem* child : childItems()) {
+        if (dynamic_cast<QGIVertex*>(child) || dynamic_cast<QGICMark*>(child)) {
+            old.push_back(child);
+        }
+    }
+    for (QGraphicsItem* item : old) {
+        if (item->scene()) {
+            item->scene()->removeItem(item);
+        }
+        delete item;
+    }
+    m_vertexFrames = framesNow;
     drawAllVertexes();
 }
 

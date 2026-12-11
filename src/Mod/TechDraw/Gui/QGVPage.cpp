@@ -789,9 +789,13 @@ void QGVPage::drawVgPreview(QPainter* painter)
             const int8_t visNow = !vpd || vpd->isShow() ? 1 : 0;
             double pageX = 0.0, pageY = 0.0;
             PageFeed::pagePosition(dv, pageX, pageY);
+            const bool framesNow =
+                m_vgFramesChanged && dynamic_cast<TechDraw::DrawViewPart*>(dv)
+                && (QGIView::frameStateOf(dv) ? 1 : 0) != v.second.fedFrames;
             if ((float)pageX != v.second.fedX
                 || (float)pageY != v.second.fedY
-                || visNow != v.second.fedVisible)
+                || visNow != v.second.fedVisible
+                || framesNow)
                 m_vgDirty.insert(v.first);
             else if (v.second.qgiv
                      && v.second.qgiv->scenePos() != v.second.fedScenePos)
@@ -800,6 +804,7 @@ void QGVPage::drawVgPreview(QPainter* painter)
                 m_vgState.insert(v.first);
         }
     }
+    m_vgFramesChanged = false;
     // The Qt item of each view, looked for when the scene may have a
     // new one: after a change of structure, and after any change of
     // the scene while one is missing (not made yet, or gone -- a page
@@ -870,6 +875,8 @@ void QGVPage::drawVgPreview(QPainter* painter)
             }
             m_vgState.erase(name);
             ++m_vgViewFeeds;
+            ++m_vgGeometryFeeds;
+            it->second.fedFrames = QGIView::frameStateOf(dv) ? 1 : 0;
             double pageX = 0.0, pageY = 0.0;
             PageFeed::pagePosition(dv, pageX, pageY);
             it->second.fedX = (float)pageX;
@@ -1314,6 +1321,12 @@ void QGVPage::activateCursor(QCursor cursor)
 {
     this->setCursor(cursor);
     viewport()->setCursor(cursor);
+}
+
+void QGVPage::vgFrameStatesChanged()
+{
+    m_vgFramesChanged = true;
+    viewport()->update();
 }
 
 void QGVPage::resetCursor()

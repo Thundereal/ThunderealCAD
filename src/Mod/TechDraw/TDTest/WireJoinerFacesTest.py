@@ -84,6 +84,20 @@ class WireJoinerFacesTest(unittest.TestCase):
     def tearDown(self):
         FreeCAD.closeDocument(self.doc.Name)
 
+    @staticmethod
+    def settle(*views):
+        """the projection runs in worker threads; give them the event loop
+        until every view has its result"""
+        import time
+        from PySide import QtCore
+
+        app = QtCore.QCoreApplication.instance()
+        end = time.time() + 60
+        while any(v.waitingForResult() for v in views) and time.time() < end:
+            if app:
+                app.processEvents()
+            time.sleep(0.02)
+
     def view(self, joiner):
         v = self.doc.addObject("TechDraw::DrawViewPart", "Top")
         self.page.addView(v)
@@ -93,6 +107,7 @@ class WireJoinerFacesTest(unittest.TestCase):
         v.Scale = 1.0
         v.UseWireJoiner = joiner
         self.doc.recompute()
+        self.settle(v)
         return v
 
     def faces(self, view):
@@ -130,6 +145,7 @@ class WireJoinerFacesTest(unittest.TestCase):
             section.Scale = 1.0
             section.UseWireJoiner = joiner
             self.doc.recompute()
+            self.settle(base, section)
             faces = section.getCutFaces().Faces
             cut[joiner] = (len(faces), round(sum(f.Area for f in faces), 3))
             FreeCAD.Console.PrintLog("376 section, joiner %s: %d faces found, cut %s\n" % (

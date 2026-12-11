@@ -4511,3 +4511,10 @@ fc_add_gui_test(GuiTdCosmeticFormatFoundOnEveryRoute_tests_run
 fc_add_gui_test(GuiTdCosmeticEraseUndoRedo_tests_run
                 td-cosmetic-erase-undo-redo.py
                 --timeout 300)
+
+# The cosmetic eraser erases: a cosmetic edge, a centre line and a cosmetic vertex
+# erased after a worker's recompute stay gone after another, a reopen, an undo and
+# a redo; an element with no record is said, not erased silently (389)
+fc_add_gui_test(GuiTdCosmeticEraserErases_tests_run
+                td-cosmetic-eraser-erases.py
+                --timeout 900)

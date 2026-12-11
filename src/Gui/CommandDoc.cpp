@@ -1594,6 +1594,28 @@ StdCmdDelete::StdCmdDelete()
   eType         = ForEdit;
 }
 
+namespace {
+/// Every edit open in \a gdoc, in whichever view it runs: the edits of
+/// its objects, and the one it describes (which may be of an object of
+/// another document, edited through a link)
+std::vector<ViewProviderDocumentObject*> openEdits(Gui::Document* gdoc)
+{
+    std::vector<ViewProviderDocumentObject*> vps;
+    auto add = [&vps](ViewProvider* vp) {
+        auto vpd = dynamic_cast<ViewProviderDocumentObject*>(vp);
+        if (vpd && std::find(vps.begin(), vps.end(), vpd) == vps.end())
+            vps.push_back(vpd);
+    };
+    add(gdoc->getEditViewProvider());
+    for (auto obj : gdoc->getDocument()->getObjects()) {
+        auto vp = gdoc->getViewProvider(obj);
+        if (gdoc->isEditViewProvider(vp))
+            add(vp);
+    }
+    return vps;
+}
+}  // namespace
+
 void StdCmdDelete::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
@@ -1615,21 +1637,34 @@ void StdCmdDelete::activated(int iMsg)
         App::TransactionLocker tlock;
 
         Gui::getMainWindow()->setUpdatesEnabled(false);
-        auto editDoc = Application::Instance->editDocument();
-        ViewProviderDocumentObject *vpedit = nullptr;
-        if(editDoc)
-            vpedit = dynamic_cast<ViewProviderDocumentObject*>(editDoc->getInEdit());
         // A view provider in edit normally intercepts deletion (e.g. deleting a
         // sub-element of the edited object), but it may opt in to normal
         // document deletion while in edit (e.g. Assembly).
-        if(vpedit && !vpedit->acceptDeletionsInEdit()) {
-            for(auto &sel : Selection().getSelectionEx(editDoc->getDocument()->getName())) {
-                if(sel.getObject() == vpedit->getObject()) {
-                    if (!sel.getSubNames().empty()) {
-                        vpedit->onDelete(sel.getSubNames());
-                        docs[editDoc->getDocument()];
+        //
+        // Every edit open is asked, whatever view it runs in. Asked through
+        // the active window alone (getInEdit()), an edit begun on a TechDraw
+        // page was not seen from a 3D window, and Delete deleted the selected
+        // object under the open task panel (register 405).
+        std::vector<std::pair<Gui::Document*, ViewProviderDocumentObject*>> edits;
+        bool intercepted = false;
+        for (auto editDoc : Application::Instance->editDocuments()) {
+            for (auto vp : openEdits(editDoc)) {
+                edits.emplace_back(editDoc, vp);
+                if (!vp->acceptDeletionsInEdit())
+                    intercepted = true;
+            }
+        }
+        if (intercepted) {
+            for (auto &sel : Selection().getSelectionEx("*")) {
+                if (sel.getSubNames().empty())
+                    continue;
+                for (auto &edit : edits) {
+                    if (sel.getObject() == edit.second->getObject()
+                        && !edit.second->acceptDeletionsInEdit()) {
+                        edit.second->onDelete(sel.getSubNames());
+                        docs[edit.first->getDocument()];
+                        break;
                     }
-                    break;
                 }
             }
         } else {

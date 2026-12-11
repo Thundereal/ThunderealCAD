@@ -4721,4 +4721,10 @@ fc_add_gui_test(GuiTxnDiffBarEnableAndSaysWhy_tests_run
 # "Edit comment...", in its column and the tooltip, clipped when long.
 fc_add_gui_test(GuiTxnVersionsAutoMarkAndComments_tests_run
                 txn-versions-auto-mark-and-comments.py
+
+# A split refused for the minimum view cell size says why, each time, in
+# the status bar and the report view, by command, menu or corner drag; a
+# view opened into a tab says nothing (register 413)
+fc_add_gui_test(GuiViewSplitRefusalSaysWhy_tests_run
+                view-split-refusal-says-why.py
                 --timeout 300)

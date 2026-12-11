@@ -27,6 +27,7 @@
 # include <deque>
 # include <limits>
 # include <mutex>
+# include <optional>
 # include <sstream>
 #endif
 
@@ -45,6 +46,7 @@
 #include "FileBlobManager.h"
 #include "Property.h"
 #include "PropertyExpressionEngine.h"
+#include "PropertyRestoreMark.h"
 #include "StringHasher.h"
 
 FC_LOG_LEVEL_INIT("App", true, true)
@@ -187,9 +189,16 @@ namespace App
 class PropertyValueRestorer
 {
 public:
-    explicit PropertyValueRestorer(Property& prop) : _prop(prop) { _prop.aboutToSetValue(); }
+    explicit PropertyValueRestorer(Property& prop) : _prop(prop)
+    {
+        _prop.aboutToSetValue();
+        // The Restore()'s own aboutToSetValue()/hasSetValue() of it are
+        // not told again (register 412): only this pair is
+        _mark.emplace(prop);
+    }
     ~PropertyValueRestorer()
     {
+        _mark.reset();
         try {
             _prop.hasSetValue();
         }
@@ -202,6 +211,7 @@ public:
 
 private:
     Property& _prop;
+    std::optional<PropertyRestoreMark> _mark;
 };
 } // namespace App
 

@@ -17,7 +17,10 @@ edit. Claims:
     its faces and the top edge's from 0.5 (FailedShape);
   - 0.5 again: nothing failed, the feature valid;
   - a drag of the top edge's arrow out past 2: the radius goes back to the
-    last that worked, 0.5, inside the drag (the user, 2026-10-19: "just auto
+    last that worked in the drag -- 0.5, from before it, when none of its
+    recomputes worked; judged by the drag's own recomputes, which the screen
+    and the timing decide (on one box a recompute at 2.0 works and is where
+    it goes back to, register 346) -- inside the drag (the user, 2026-10-19: "just auto
     revert to the last working value"); after the release no stop sign, and
     nothing failed.
 
@@ -168,6 +171,30 @@ def cursor_shape():
     return c.shape() if c is not None else None
 
 
+class RecomputeLog:
+    """Every recompute of the fillet while it watches -- a drag recomputes
+    the object, not the document: its radius then, whether it worked, and its
+    failed edges"""
+
+    def __init__(self, fillet):
+        self.fillet = fillet
+        self.runs = []
+
+    def slotRecomputedObject(self, obj):
+        if obj == self.fillet:
+            self.runs.append((obj.Radius.Value, obj.isValid(), list(obj.FailedEdges)))
+
+    def backTo(self):
+        """What the drag must have gone back to: the last radius that worked
+        before its last failing recompute, else 0.5 from before the drag;
+        None when no recompute failed"""
+        fails = [i for i, r in enumerate(self.runs) if not r[1]]
+        if not fails:
+            return None
+        worked = [r[0] for r in self.runs[: fails[-1]] if r[1]]
+        return worked[-1] if worked else 0.5
+
+
 def faces(shape):
     try:
         return len(shape.Faces)
@@ -257,6 +284,8 @@ def run():
             offset = (int(way[0]), int(way[1]))
             note("INFO the drag: %s pixels" % (offset,))
             win = mw().windowHandle()
+            log = RecomputeLog(fillet)
+            FreeCAD.addDocumentObserver(log)
             p = to_window(*arrow)
             QtTest.QTest.mouseMove(win, p)
             pump(5)
@@ -272,17 +301,26 @@ def run():
                  % (fillet.Radius, list(fillet.FailedEdges), during))
             # Since 2026-10-19 (3fc186d196) a drag whose recompute fails goes
             # back to the last working value inside the drag: the stop sign
-            # shows only between the two recomputes
-            check("a drag that fails the top edge goes back to the last working radius",
-                  abs(fillet.Radius.Value - 0.5) < 1e-9 and list(fillet.FailedEdges) == [],
-                  (fillet.Radius, list(fillet.FailedEdges)))
+            # shows only between the two recomputes. Which value that is, the
+            # drag's own recomputes say (register 346)
+            runs = list(log.runs)
+            back = log.backTo()
+            note("INFO the drag's recomputes (radius, worked, failed): %s" % runs)
+            check("the drag went past what the top edge takes: one of its recomputes failed",
+                  back is not None, runs)
+            check("a drag that fails the top edge goes back to the last radius that worked in it",
+                  back is not None and abs(fillet.Radius.Value - back) < 1e-9
+                  and list(fillet.FailedEdges) == [],
+                  (fillet.Radius, back, list(fillet.FailedEdges)))
             QtTest.QTest.mouseRelease(win, Qt.LeftButton, Qt.NoModifier, q)
             pump(80)
             after = cursor_shape()
             check("released: the stop sign gone", after != Qt.ForbiddenCursor, after)
-            check("released: the radius 0.5, nothing failed",
-                  abs(fillet.Radius.Value - 0.5) < 1e-9 and list(fillet.FailedEdges) == [],
-                  (fillet.Radius, list(fillet.FailedEdges)))
+            FreeCAD.removeDocumentObserver(log)
+            check("released: the radius the drag went back to, nothing failed",
+                  back is not None and abs(fillet.Radius.Value - back) < 1e-9
+                  and list(fillet.FailedEdges) == [],
+                  (fillet.Radius, back, list(fillet.FailedEdges)))
         check("still in edit", gdoc.getInEdit() is not None)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

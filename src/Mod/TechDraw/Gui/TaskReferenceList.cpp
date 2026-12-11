@@ -26,6 +26,7 @@
 #include <Mod/TechDraw/App/DrawUtil.h>
 #include <Mod/TechDraw/App/DrawViewPart.h>
 
+#include "ReattachPicker.h"
 #include "TaskReferenceList.h"
 
 using namespace TechDrawGui;
@@ -51,16 +52,20 @@ TaskReferenceList::TaskReferenceList(TechDraw::DrawViewPart* view, const QString
     m_list = new QListWidget(this);
     m_list->setObjectName(QStringLiteral("lwReferences"));
     m_list->setMaximumHeight(90);
-    m_list->setToolTip(tr("The elements this is made on. Select one and press Reattach to "
-                          "put it on another element."));
+    m_list->setToolTip(tr("The elements this is made on. Press Reattach and pick the elements "
+                          "in the view to put them on others: the rows selected, or all."));
     layout->addWidget(m_list);
     m_reattach = new QPushButton(tr("Reattach"), this);
     m_reattach->setObjectName(QStringLiteral("pbReattach"));
     m_reattach->setCheckable(true);
-    m_reattach->setToolTip(tr("Select a reference above, press this, then pick the element in "
-                              "the view it should be on."));
+    m_reattach->setToolTip(tr("Press, then pick in the view the element each reference should "
+                              "be on, one after another: the rows selected above, or all. "
+                              "Press again or Esc to stop."));
     layout->addWidget(m_reattach);
-    connect(m_reattach, &QPushButton::toggled, this, &TaskReferenceList::onReattachToggled);
+    m_picker = new ReattachPicker(
+        m_list, m_reattach, [this]() { return this->view(); }, m_kinds, kindsSaid(m_kinds),
+        [this](int index, const std::string& subName) { return reattach(index, subName); },
+        this);
     refresh();
 }
 
@@ -131,95 +136,45 @@ void TaskReferenceList::refresh()
     }
     m_message->setText(text);
     m_message->setVisible(!text.isEmpty());
+    // filled anew: the row Reattach is replacing shown again
+    if (m_picker) {
+        m_picker->refreshed();
+    }
 }
 
-QListWidgetItem* TaskReferenceList::reattachRow(QListWidget* list)
+QString TaskReferenceList::kindsSaid(const QStringList& kinds)
 {
-    QListWidgetItem* current = list->currentItem();
-    if (current && (current->flags() & Qt::ItemIsEnabled)) {
-        return current;
-    }
-    QListWidgetItem* only = nullptr;
-    for (int i = 0; i < list->count(); ++i) {
-        QListWidgetItem* item = list->item(i);
-        if (!(item->flags() & Qt::ItemIsEnabled)) {
-            continue;
+    QStringList said;
+    for (const QString& kind : kinds) {
+        if (kind == QLatin1String("Edge")) {
+            said << tr("an edge");
         }
-        if (only) {
-            return nullptr;
+        else if (kind == QLatin1String("Vertex")) {
+            said << tr("a vertex");
         }
-        only = item;
+        else if (kind == QLatin1String("Face")) {
+            said << tr("a face");
+        }
+        else {
+            said << kind.toLower();
+        }
     }
-    if (only) {
-        list->setCurrentItem(only);
-    }
-    return only;
+    return said.join(tr(" or "));
 }
 
-void TaskReferenceList::onReattachToggled(bool checked)
+bool TaskReferenceList::reattach(int index, const std::string& subName)
 {
-    if (!checked) {
-        return;
+    if (!m_replacer || !m_replacer(index, subName)) {
+        refresh();
+        return false;
     }
-    if (!reattachRow(m_list)) {
-        QSignalBlocker block(m_reattach);
-        m_reattach->setChecked(false);
-        QMessageBox::warning(Gui::getMainWindow(), tr("No reference selected"),
-                             tr("Select the reference to reattach first."));
-        return;
-    }
-    // the next element picked is the one taken
-    Gui::Selection().clearSelection();
-}
-
-void TaskReferenceList::onSelectionChanged(const Gui::SelectionChanges& msg)
-{
-    if (msg.Type != Gui::SelectionChanges::AddSelection || !m_reattach->isChecked()) {
-        return;
-    }
-    TechDraw::DrawViewPart* dvp = view();
-    auto item = m_list->currentItem();
-    if (!dvp || !item || !msg.pObjectName || !msg.pSubName || !msg.pDocName) {
-        return;
-    }
-    std::string sub(msg.pSubName);
-    std::string::size_type dot = sub.rfind('.');
-    if (dot != std::string::npos) {
-        sub = sub.substr(dot + 1);
-    }
-    std::string kind;
-    try {
-        kind = TechDraw::DrawUtil::getGeomTypeFromName(sub);
-    }
-    catch (const Base::Exception&) {
-        return;
-    }
-    if (std::string(msg.pDocName) != dvp->getDocument()->getName()
-        || std::string(msg.pObjectName) != dvp->getNameInDocument()
-        || !m_kinds.contains(QString::fromStdString(kind))) {
-        // not an element of the view this is on, of a kind it takes: wait,
-        // and say what is waited for -- not silently (register 305)
-        Gui::getMainWindow()->showMessage(
-            tr("Reattach: pick a %1 of %2")
-                .arg(m_kinds.join(QStringLiteral(" or ")).toLower(),
-                     QString::fromUtf8(dvp->Label.getValue())),
-            5000);
-        return;
-    }
-    const int index = item->data(Qt::UserRole).toInt();
-    {
-        QSignalBlocker block(m_reattach);
-        m_reattach->setChecked(false);
-    }
-    if (m_replacer && m_replacer(index, sub)) {
-        // what was taken by name is settled for this one
-        m_refound.erase(std::remove_if(m_refound.begin(), m_refound.end(),
-                                       [index](const TechDraw::ReferenceNameMatch& m) {
-                                           return m.index == index;
-                                       }),
-                        m_refound.end());
-    }
+    m_refound.erase(std::remove_if(m_refound.begin(), m_refound.end(),
+                                   [index](const TechDraw::ReferenceNameMatch& m) {
+                                       return m.index == index;
+                                   }),
+                    m_refound.end());
     refresh();
+    return true;
 }
 
 #include "moc_TaskReferenceList.cpp"

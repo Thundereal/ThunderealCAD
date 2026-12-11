@@ -25,6 +25,7 @@
 #include <Mod/TechDraw/App/TechDrawParams.h>
 
 #include <Gui/ViewParams.h>
+#include <Gui/WidgetBlinker.h>
 #ifndef _PreComp_
 #include <QContextMenuEvent>
 #include <QKeyEvent>
@@ -155,7 +156,13 @@ void QGVNavStyle::handleKeyPressEvent(QKeyEvent* event)
                 return;
             }
             case Qt::Key_Escape: {
-                getViewer()->cancelBalloonPlacing();
+                // A tool first (a balloon being placed); then a panel's
+                // pick button waiting for an element of the page, whose
+                // waiting Esc ends (register 369)
+                if (getViewer()->isBalloonPlacing()
+                    || !Gui::WidgetBlinker::escapeArmed()) {
+                    getViewer()->cancelBalloonPlacing();
+                }
                 event->accept();
                 return;
             }

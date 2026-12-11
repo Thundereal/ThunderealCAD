@@ -150,7 +150,13 @@ public:
     void setBalloonCursorPos(QPoint pos) { balloonCursorPos = pos; }
 
     void activateCursor(QCursor cursor);
+    /// The cursor the page goes back to: the arrow, or the cross while a
+    /// panel waits for an element picked on it (setPickCursor)
     void resetCursor();
+    /// A panel waits for an element picked on the page (Reattach, register
+    /// 369): the cross, kept through pans, zooms and clicks
+    void setPickCursor(bool on);
+    bool hasPickCursor() const { return m_pickCursor; }
     void setPanCursor();
     void setZoomCursor();
 
@@ -217,6 +223,7 @@ private:
 
     QGSPage* m_scene;
     bool balloonPlacing;
+    bool m_pickCursor = false;
     QLabel* balloonCursor;
     QPoint balloonCursorPos;
     QPoint balloonHotspot;

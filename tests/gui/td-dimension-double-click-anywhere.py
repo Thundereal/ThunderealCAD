@@ -131,15 +131,16 @@ def points_in(item, step=1.0):
     return pts
 
 
-def alone(gv, item, p):
+def alone(gv, group, item, p):
     """at `p`, nothing else that takes a press: every item there is `item`,
     its group, or a part of its group, or is no selectable item (the page,
     its template). A point where the item lies over a view's edge belongs to
-    that edge too, whose press wins over a part that takes none."""
-    group = item.parentItem()
+    that edge too, whose press wins over a part that takes none. The group
+    is passed in and its parts asked for by isAncestorOf: climbing from an
+    item by parentItem() from Python can delete a page item (register 398)."""
     for it in gv.scene().items(p, QtCore.Qt.IntersectsItemShape,
                                QtCore.Qt.DescendingOrder, gv.transform()):
-        if it is item or it is group or (group is not None and it.parentItem() is group):
+        if it is item or it is group or group.isAncestorOf(it):
             continue
         try:
             selectable = bool(it.flags() & QtWidgets.QGraphicsItem.ItemIsSelectable)
@@ -151,11 +152,11 @@ def alone(gv, item, p):
     return True
 
 
-def hit(gv, item, candidates, keep=lambda p: True):
+def hit(gv, group, item, candidates, keep=lambda p: True):
     """a candidate point where `item` is the topmost item, with nothing else
     there that takes a press; None if none"""
     for p in candidates:
-        if keep(p) and topmost(gv, p) is item and alone(gv, item, p):
+        if keep(p) and topmost(gv, p) is item and alone(gv, group, item, p):
             return p
     return None
 
@@ -268,15 +269,15 @@ def run():
         clear_of_arrows = lambda p: not any(r.contains(p) for r in arrow_rects)  # noqa: E731
         # the dimension line runs near the label's height; an extension line
         # runs from the view's edge up to it, far below the label
-        dim_line = hit(gv, a["lines"], lines_pts,
+        dim_line = hit(gv, a["group"], a["lines"], lines_pts,
                        lambda p: free(p) and clear_of_arrows(p) and abs(p.y() - ly) < 60)
         # an extension line: the middle of the points on it clear of the
         # label, the arrows and anything else (its ends meet the view's edge
         # and the dimension line)
         ext = [p for p in lines_pts if free(p) and clear_of_arrows(p) and abs(p.y() - ly) > 60
-               and topmost(gv, p) is a["lines"] and alone(gv, a["lines"], p)]
+               and topmost(gv, p) is a["lines"] and alone(gv, a["group"], a["lines"], p)]
         ext_line = sorted(ext, key=lambda p: p.y())[len(ext) // 2] if ext else None
-        arrows = [hit(gv, x, points_in(x)) for x in a["arrows"]]
+        arrows = [hit(gv, a["group"], x, points_in(x)) for x in a["arrows"]]
         note("INFO A: label %s, dimension line at %s, extension line at %s, arrows at %s"
              % (a["label"].sceneBoundingRect().center(), dim_line, ext_line, arrows))
         for what, pt in (("dimension line", dim_line), ("first arrow", arrows[0]),

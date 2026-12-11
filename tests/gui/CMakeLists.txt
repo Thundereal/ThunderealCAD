@@ -2826,6 +2826,18 @@ fc_add_gui_test(GuiDrainMeshesNothingItself_tests_run drain-meshes-nothing-itsel
 # the helper killed, each 50 ms after the claim went out. 3 of 8 -> 14 of 14.
 fc_add_gui_test(GuiDrainClaimStaleness_tests_run drain-claim-staleness.py
                 --timeout 400)
+# A GUI-thread wait on the mesh workers lets the GIL go (WorkerProcess.md
+# sec 110): an open from Python with ProgressiveLoad off, a Python console
+# observer, the claim's helper killed. The open took 121.11 s (the wait's
+# cap) -> 0.65 s; 3 of 4 -> 4 of 4.
+fc_add_gui_test(GuiPreMeshWaitReleasesGil_tests_run premesh-wait-releases-gil.py
+                --timeout 300)
+# Leaving with a claim out (drain-claim-quit.py, one way per test): the
+# script's exit hung, the GUI thread and a worker each waiting for the
+# other -> 5.14 s, no helper left.
+fc_add_gui_test(GuiDrainClaimQuitExit_tests_run drain-claim-quit.py --timeout 300)
+set_property(TEST GuiDrainClaimQuitExit_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_QUIT_HOW=exit")
 
 # A load gives every object its first picture before it refines any
 # (docs/DocumentLoad.md sec 18.11, the user's ruling of 2026-10-09: show

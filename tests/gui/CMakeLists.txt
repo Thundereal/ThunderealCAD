@@ -4600,3 +4600,10 @@ fc_add_gui_test(GuiTdDeleteCosmeticOnAnchorView_tests_run
 fc_add_gui_test(GuiTdCosmeticEraserErases_tests_run
                 td-cosmetic-eraser-erases.py
                 --timeout 900)
+
+# A split refused for the minimum view cell size says why, each time, in
+# the status bar and the report view, by command, menu or corner drag; a
+# view opened into a tab says nothing (register 413)
+fc_add_gui_test(GuiViewSplitRefusalSaysWhy_tests_run
+                view-split-refusal-says-why.py
+                --timeout 300)

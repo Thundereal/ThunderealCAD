@@ -38,6 +38,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <optional>
 #include <cmath>
 #include <condition_variable>
 #include <cstdlib>
@@ -56,6 +57,7 @@
 #include <App/PropertyStandard.h>
 #include <App/ServiceWorkers.h>
 #include <Base/Console.h>
+#include <Base/Interpreter.h>
 #include <Base/ThreadPool.h>
 #include <Base/Tools.h>
 #include <Gui/Application.h>
@@ -1099,6 +1101,13 @@ void PartGui::shutdownMeshLevelWorkers()
     // it owns (a meshed twin) with it. Waited for, with the closures a
     // pool thread is still destroying: the pool's threads outlive this,
     // and must not be inside OCCT when the process takes it down.
+    // The GIL let go while this waits, if this thread has it: a level
+    // build says what happened through the console, which takes the GIL
+    // for the Python observers -- and this is reached from a script's exit
+    // with it held (as stopPreMesh is, PreMesh.cpp)
+    std::optional<Base::PyGILStateRelease> released;
+    if (Py_IsInitialized() && PyGILState_Check())
+        released.emplace();
     std::unique_lock<std::mutex> lock(s_refineMutex);
     s_refineStop = true;
     for (const auto &job : s_refineQueue)

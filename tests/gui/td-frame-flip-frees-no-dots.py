@@ -115,17 +115,25 @@ def make(name):
 def run():
     try:
         doc, box, page, front, vtag = make("FrameFlip")
+        # a view of its own on the page (a group's views sit in their group)
+        solo = doc.addObject("TechDraw::DrawViewPart", "Solo")
+        page.addView(solo)
+        solo.Source = [box]
+        solo.Direction = (0.0, 0.0, 1.0)
+        solo.X, solo.Y = 200, 60
+        doc.recompute()
+        settle(2)
         # the view selected: its frame and dots shown, each dot marked
-        FreeCADGui.Selection.addSelection(doc.Name, front.Name, "")
+        FreeCADGui.Selection.addSelection(doc.Name, solo.Name, "")
         settle(1)
-        shown = dots(front)
+        shown = dots(solo)
         for d in shown:
             d.setData(MARK_KEY, "kept")
         check("frames hidden, the view selected: its dots are shown",
               bool(shown) and all(d.isVisible() for d in shown), len(shown))
         FreeCADGui.Selection.clearSelection()
         settle(1)
-        after = dots(front)
+        after = dots(solo)
         check("the selection cleared: the same dots, none made again, all hidden",
               len(after) == len(shown) and all(d.data(MARK_KEY) == "kept" for d in after)
               and not any(d.isVisible() for d in after),
@@ -142,19 +150,22 @@ def run():
         # said, not claimed: a recompute remaking the dots while one is selected
         page.ViewObject.ShowFrames = True
         settle(1)
-        sub = vertex_name_of(front, vtag)
+        stag = solo.makeCosmeticVertex(V(2.0, 2.0, 0.0))
+        doc.recompute()
+        settle(2)
+        sub = vertex_name_of(solo, stag)
         FreeCADGui.Selection.clearSelection()
-        FreeCADGui.Selection.addSelection(doc.Name, front.Name, sub)
+        FreeCADGui.Selection.addSelection(doc.Name, solo.Name, sub)
         settle(0.5)
-        sel_before = sum(d.isSelected() for d in dots(front))
-        front.touch()
+        sel_before = sum(d.isSelected() for d in dots(solo))
+        solo.touch()
         doc.recompute()
         settle(2)
         gui_sel = [s for s in FreeCADGui.Selection.getSelectionEx(doc.Name)
                    for n in s.SubElementNames if n == sub]
         note("INFO a recompute with the cosmetic vertex selected: dots selected on the page "
              "before %d, after %d; still in the selection: %s"
-             % (sel_before, sum(d.isSelected() for d in dots(front)), bool(gui_sel)))
+             % (sel_before, sum(d.isSelected() for d in dots(solo)), bool(gui_sel)))
         FreeCADGui.Selection.clearSelection()
         settle(0.5)
         FreeCAD.closeDocument(doc.Name)

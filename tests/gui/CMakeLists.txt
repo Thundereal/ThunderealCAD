@@ -1838,6 +1838,13 @@ fc_add_gui_test(GuiPdValuesInView_tests_run
                 pd-values-in-view.py
                 --timeout 300)
 
+# A PartDesign pick button blinks "Selecting" while it waits, and a second
+# press ends it: the guard for its blinking moved into Gui::WidgetBlinker
+# (register 369, TechDraw's Reattach blinking the same).
+fc_add_gui_test(GuiPdPickButtonBlinks_tests_run
+                pd-pick-button-blinks.py
+                --timeout 180)
+
 # A dimension's drawing follows its constraint under the bgfx renderer: the
 # label's companion shapes feed the capture, and nothing told it they had
 # changed, so a changed value kept its old number at the old place.

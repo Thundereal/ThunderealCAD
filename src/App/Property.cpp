@@ -174,6 +174,9 @@ void Property::syncType(unsigned type) {
     SYNC_PTYPE(NoRecompute);
     SYNC_PTYPE(NoPersist);
     SYNC_PTYPE(OwnerValue);
+    // Never in a file, whatever else it is (Prop_WorkerResult)
+    if (type & Prop_WorkerResult)
+        _StatusBits.set((size_t)PropNoPersist);
 }
 
 const char* Property::getGroup() const

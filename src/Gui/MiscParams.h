@@ -110,9 +110,10 @@ public:
     //@{
     /// Accessor for parameter LinearDragStep
     ///
-    /// The length a drag of a handle snaps to, in millimetres; the key
-    /// of Fine snap modifier held, a tenth of it. 0 follows the zoom: the
-    /// power of ten the handle's size in the view is in.
+    /// Dragging a length handle changes its value in steps of this
+    /// length, in millimetres; holding the fine snap key, in tenths of it.
+    /// Above 0 the step is fixed; 0 lets it follow the zoom, finer as you
+    /// zoom in. Set a fixed step when you want round values at any zoom.
     static double getLinearDragStep();
     static const double & defaultLinearDragStep();
     static void removeLinearDragStep();
@@ -124,8 +125,9 @@ public:
     //@{
     /// Accessor for parameter AngularDragStep
     ///
-    /// The angle a drag of a rotation handle snaps to, in degrees; the
-    /// key of Fine snap modifier held, a tenth of it.
+    /// Dragging an angle handle changes its value in steps of this angle,
+    /// in degrees, above 0; holding the fine snap key, in tenths of it.
+    /// Raise it for round angles, lower it for finer control.
     static double getAngularDragStep();
     static const double & defaultAngularDragStep();
     static void removeAngularDragStep();
@@ -295,10 +297,10 @@ public:
     //@{
     /// Accessor for parameter EnableCoarseSnap
     ///
-    /// A drag of a handle snaps to the step shown in the view's top row
-    /// (Step of a length handle, Step of an angle handle). Off, it moves
-    /// by a tenth of the step from where it began, and the modifier key
-    /// changes nothing.
+    /// Dragging a handle snaps its value to the step shown at the top of
+    /// the view. Off, a drag moves freely in tenths of the step from where
+    /// it began, and the fine snap key does nothing. Turn it off to place
+    /// a handle by eye.
     static bool getEnableCoarseSnap();
     static const bool & defaultEnableCoarseSnap();
     static void removeEnableCoarseSnap();
@@ -310,9 +312,10 @@ public:
     //@{
     /// Accessor for parameter FineSnapModifier
     ///
-    /// The key that, held, makes a drag snap to a tenth of the step, as
-    /// Qt numbers it: 33554432 is Shift, 67108864 is Ctrl. Anything else
-    /// is taken for Shift.
+    /// Holding this key while dragging a handle snaps to a tenth of the
+    /// step. The value is Shift (33554432, the default) or Ctrl
+    /// (67108864); any other value acts as Shift. Change it when Shift is
+    /// taken by another tool.
     static long getFineSnapModifier();
     static const long & defaultFineSnapModifier();
     static void removeFineSnapModifier();

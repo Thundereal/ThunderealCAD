@@ -3752,11 +3752,64 @@ StdBoxSelection::StdBoxSelection()
     eType         = AlterSelection;
 }
 
-static void selectionCallback(void * ud, SoEventCallback * cb)
+namespace {
+
+/// What a box or lasso selection found when it began, given back when it
+/// ends (366): it marks the view as editing while it waits for its corners,
+/// and an edit's own mark -- a sketch's -- must outlive it.
+struct MouseSelectionState
+{
+    Command* cmd {nullptr};   // an element selection's command, else none
+    bool wasEditing {false};
+    QCursor editCursor;       // the edit's cursor, when it was editing
+    const ViewProvider* edit {nullptr};   // only compared, never used
+};
+
+void selectionCallback(void* ud, SoEventCallback* cb);
+
+void beginMouseSelection(View3DInventorViewer* viewer, Command* cmd,
+                         View3DInventorViewer::SelectionMode mode)
+{
+    auto state = new MouseSelectionState;
+    state->cmd = cmd;
+    state->wasEditing = viewer->isEditing();
+    // Idle and editing, the view shows the edit's cursor: a sketch tool's
+    if (state->wasEditing)
+        state->editCursor = viewer->getWidget()->cursor();
+    state->edit = viewer->getEditingViewProvider();
+    viewer->setEditing(true);
+    AbstractMouseSelection* sel = viewer->startSelection(mode);
+    if (sel)
+        sel->changeCursorOnKeyPress(1);
+    viewer->addEventCallback(SoEvent::getClassTypeId(), selectionCallback, state);
+    viewer->setSelectionEnabled(false);
+}
+
+/// The view given back: the edit that was on and is on still gets its mark
+/// and its cursor again; with no edit on now -- one left meanwhile -- the
+/// view is not editing; another edit begun meanwhile has marked it itself.
+void endMouseSelection(View3DInventorViewer* view, MouseSelectionState* state)
+{
+    view->removeEventCallback(SoEvent::getClassTypeId(), selectionCallback, state);
+    const ViewProvider* now = view->getEditingViewProvider();
+    if (now == state->edit) {
+        view->setEditing(state->wasEditing);
+        if (state->wasEditing && state->editCursor.shape() != Qt::ArrowCursor)
+            view->setEditingCursor(state->editCursor);
+    }
+    else if (!now) {
+        view->setEditing(false);
+    }
+    view->setSelectionEnabled(true);
+    delete state;
+}
+
+void selectionCallback(void * ud, SoEventCallback * cb)
 {
     const SoEvent* ev = cb->getEvent();
     cb->setHandled();
     auto view  = Gui::View3DInventorViewer::fromEventCallback(cb);
+    auto state = static_cast<MouseSelectionState*>(ud);
     bool unselect = false;
     bool backFaceCull = true;
     bool singleSelect = true;
@@ -3771,9 +3824,7 @@ static void selectionCallback(void * ud, SoEventCallback * cb)
             if(kev->getKey() == SoKeyboardEvent::ESCAPE
                     && kev->getState() == SoButtonEvent::UP) {
                 view->stopSelection();
-                view->removeEventCallback(SoEvent::getClassTypeId(), selectionCallback, ud);
-                view->setEditing(false);
-                view->setSelectionEnabled(true);
+                endMouseSelection(view, state);
             }
             return;
         } else if (!ev->isOfType(SoMouseButtonEvent::getClassTypeId()))
@@ -3788,7 +3839,7 @@ static void selectionCallback(void * ud, SoEventCallback * cb)
             backFaceCull = false;
     }
 
-    bool selectElement = ud?true:false;
+    bool selectElement = state->cmd != nullptr;
 
     bool center = false;
     auto points = view->getGLPolygon();
@@ -3842,11 +3893,9 @@ static void selectionCallback(void * ud, SoEventCallback * cb)
     }
 
     if (singleSelect) {
-        view->removeEventCallback(SoEvent::getClassTypeId(), selectionCallback, ud);
-        view->setEditing(false);
-        view->setSelectionEnabled(true);
+        endMouseSelection(view, state);
     } else {
-        Command *cmd = (Command*)ud;
+        Command *cmd = state->cmd;
         AbstractMouseSelection *sel;
         if (cmd && Base::streq(cmd->getName(), "Std_LassoElementSelection"))
             sel = view->startSelection(View3DInventorViewer::Lasso);
@@ -3855,6 +3904,8 @@ static void selectionCallback(void * ud, SoEventCallback * cb)
         if (sel) sel->changeCursorOnKeyPress(2);
     }
 }
+
+}  // namespace
 
 void StdBoxSelection::activated(int iMsg)
 {
@@ -3870,11 +3921,7 @@ void StdBoxSelection::activated(int iMsg)
                 SoKeyboardEvent ev;
                 viewer->navigationStyle()->processEvent(&ev);
             }
-            viewer->setEditing(true);
-            AbstractMouseSelection *sel = viewer->startSelection(View3DInventorViewer::Rubberband);
-            if (sel) sel->changeCursorOnKeyPress(1);
-            viewer->addEventCallback(SoEvent::getClassTypeId(), selectionCallback);
-            viewer->setSelectionEnabled(false);
+            beginMouseSelection(viewer, nullptr, View3DInventorViewer::Rubberband);
         }
     }
 }
@@ -3912,11 +3959,7 @@ void StdBoxElementSelection::activated(int iMsg)
                 SoKeyboardEvent ev;
                 viewer->navigationStyle()->processEvent(&ev);
             }
-            viewer->setEditing(true);
-            AbstractMouseSelection *sel = viewer->startSelection(View3DInventorViewer::Rubberband);
-            if (sel) sel->changeCursorOnKeyPress(1);
-            viewer->addEventCallback(SoEvent::getClassTypeId(), selectionCallback, this);
-            viewer->setSelectionEnabled(false);
+            beginMouseSelection(viewer, this, View3DInventorViewer::Rubberband);
         }
     }
 }
@@ -3955,11 +3998,7 @@ void StdLassoElementSelection::activated(int iMsg)
                 SoKeyboardEvent ev;
                 viewer->navigationStyle()->processEvent(&ev);
             }
-            viewer->setEditing(true);
-            AbstractMouseSelection *sel = viewer->startSelection(View3DInventorViewer::Lasso);
-            if (sel) sel->changeCursorOnKeyPress(1);
-            viewer->addEventCallback(SoEvent::getClassTypeId(), selectionCallback, this);
-            viewer->setSelectionEnabled(false);
+            beginMouseSelection(viewer, this, View3DInventorViewer::Lasso);
         }
     }
 }

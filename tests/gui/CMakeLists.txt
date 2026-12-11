@@ -4525,3 +4525,10 @@ fc_add_gui_test(GuiTdVgFramesFollowToggle_tests_run
 fc_add_gui_test(GuiTDMigrationRoutesAgree_tests_run
                 td-migration-routes-agree.py
                 --timeout 840)
+
+# A split refused for the minimum view cell size says why, each time, in
+# the status bar and the report view, by command, menu or corner drag; a
+# view opened into a tab says nothing (register 413)
+fc_add_gui_test(GuiViewSplitRefusalSaysWhy_tests_run
+                view-split-refusal-says-why.py
+                --timeout 300)

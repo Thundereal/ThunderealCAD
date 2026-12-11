@@ -4608,3 +4608,9 @@ fc_add_gui_test(GuiTdFrameFlipFreesNoDots_tests_run
 fc_add_gui_test(GuiTdPageCompositeOffRedraws_tests_run
                 td-page-composite-off-redraws.py
                 --timeout 300)
+
+# A worker's put-in of a shape equal to the one there is told once, and the
+# view still draws it (register 412)
+fc_add_gui_test(GuiPutInSameShapeDrawn_tests_run
+                put-in-same-shape-drawn.py
+                --timeout 300)

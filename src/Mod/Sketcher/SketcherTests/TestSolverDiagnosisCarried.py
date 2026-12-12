@@ -94,7 +94,7 @@ class TestSolverDiagnosisCarried(unittest.TestCase):
                 self.assertEqual(Sketcher._solverDiagnosisRebuilds(), n,
                                  "%s: a recompute here makes nothing again" % name)
                 # put in from elsewhere: SolverStatus written, as a put-in does
-                sk.SolverStatus = sk.SolverStatus
+                Sketcher._putInSolverStatus(sk)
                 self.assertEqual(Sketcher._solverDiagnosisRebuilds(), n + 1, name)
                 self.assertEqual(Sketcher._solverDiagnosis(sk), stored,
                                  "%s: made again, index for index" % name)
@@ -112,7 +112,7 @@ class TestSolverDiagnosisCarried(unittest.TestCase):
         stored = list(sk.SolverDependent)
         self.assertTrue(stored)
         self.assertTrue(all(g >= 0 for g in stored[0::3]), stored)
-        sk.SolverStatus = sk.SolverStatus
+        Sketcher._putInSolverStatus(sk)
         self.assertEqual(Sketcher._solverDiagnosis(sk), stored)
         self.assertIsNotNone(box)
 

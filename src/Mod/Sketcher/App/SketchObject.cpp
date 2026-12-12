@@ -1048,10 +1048,6 @@ void SketchObject::onChanged(const App::Property* prop)
             || prop == &SolverPartiallyRedundant || prop == &SolverMalformed
             || prop == &SolverDependent || prop == &SolverStatus)) {
         takeSolverState();
-        // Written last: the elements, and SolverDependent, are in by now
-        if (prop == &SolverStatus) {
-            rebuildDiagnosis();
-        }
     }
     if (prop == &Constraints) {
         groupIndex.reset();

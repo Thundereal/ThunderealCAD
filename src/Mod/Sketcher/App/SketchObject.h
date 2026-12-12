@@ -1272,6 +1272,11 @@ public:
     /// For tests: how many times a diagnosis was made again from
     /// SolverDependent since the program started
     static long diagnosisRebuilds();
+    /** Made by a worker's recompute -- its values put in, no solve here:
+     * the members and the elements' diagnosis from the Solver* properties,
+     * and the solve's signal, once (register 314)
+     */
+    void afterRecompute() override;
     /// The elements' diagnosis as SolverDependent encodes it, read off
     /// them now (storeDiagnosis() writes this)
     std::vector<long> diagnosisTriples() const;

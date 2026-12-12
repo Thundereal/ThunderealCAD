@@ -117,6 +117,7 @@
 #include <Mod/Sketcher/App/ExternalGeometryFacade.h>
 
 #include "SketchObject.h"
+#include <App/RecomputeHook.h>
 #include "SketchObjectPy.h"
 #include "SolverGeometryExtension.h"
 
@@ -162,6 +163,26 @@ void SketchObject::storeSolverState()
     // order they were written, so a view that updates on this one sees the
     // others already in
     SolverStatus.setValue(static_cast<long>(lastSolverStatus));
+    // Each one told, changed or not: a worker's copy holds none of them (they
+    // are never saved) and a write that changes nothing there is not carried
+    // back -- this process's old value would then stand
+    for (App::Property* prop : std::initializer_list<App::Property*> {
+             &SolverDoF, &SolverConflicting, &SolverRedundant, &SolverPartiallyRedundant,
+             &SolverMalformed, &SolverDependent, &SolverStatus}) {
+        prop->touch();
+    }
+}
+
+void SketchObject::afterRecompute()
+{
+    inherited::afterRecompute();
+    // A solve here has set it all and said so; values put in have not
+    if (!App::RecomputeHook::isPutIn(*this)) {
+        return;
+    }
+    takeSolverState();
+    rebuildDiagnosis();
+    signalSolverUpdate();
 }
 
 void SketchObject::takeSolverState()
@@ -250,8 +271,11 @@ void SketchObject::rebuildDiagnosis()
             continue;
         }
         geos[i]->setTransientExtension(std::make_unique<SolverGeometryExtension>());
-        exts[i] = std::static_pointer_cast<SolverGeometryExtension>(
-            geos[i]->getExtension(SolverGeometryExtension::getClassTypeId()).lock());
+        // The diagnosis is transient, made to be written over (as solve()
+        // does, through copies); the element itself is not changed
+        exts[i] = std::const_pointer_cast<SolverGeometryExtension>(
+            std::static_pointer_cast<const SolverGeometryExtension>(
+                geos[i]->getExtension(SolverGeometryExtension::getClassTypeId()).lock()));
         exts[i]->init(SolverGeometryExtension::Independent);
     }
     const auto& t = SolverDependent.getValues();

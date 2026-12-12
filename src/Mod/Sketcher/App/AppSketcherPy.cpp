@@ -57,6 +57,12 @@ public:
                            "\n"
                            "For testing: the sketch's per-element solver diagnosis as it is on its\n"
                            "elements now, encoded as its SolverDependent property encodes it.\n");
+        add_varargs_method("_putInSolverStatus",
+                           &Module::putInSolverStatus,
+                           "_putInSolverStatus(sketch)\n"
+                           "\n"
+                           "For testing: the sketch's SolverStatus written again as a worker's\n"
+                           "recompute or an undo writes it, from outside a solve here.\n");
         initialize("This module is the Sketcher module.");  // register with Python
     }
 
@@ -88,6 +94,21 @@ private:
             list.append(Py::Long(v));
         }
         return list;
+    }
+
+    Py::Object putInSolverStatus(const Py::Tuple& args)
+    {
+        PyObject* obj;
+        if (!PyArg_ParseTuple(args.ptr(), "O!", &App::DocumentObjectPy::Type, &obj)) {
+            throw Py::Exception();
+        }
+        auto sketch = dynamic_cast<SketchObject*>(
+            static_cast<App::DocumentObjectPy*>(obj)->getDocumentObjectPtr());
+        if (!sketch) {
+            throw Py::TypeError("a sketch is needed");
+        }
+        sketch->SolverStatus.setValue(sketch->SolverStatus.getValue());
+        return Py::None();
     }
 
     Py::Object open(const Py::Tuple& args)

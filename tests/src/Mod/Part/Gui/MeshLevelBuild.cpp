@@ -39,7 +39,8 @@ long triangles(const TopoDS_Shape& shape)
     long n = 0;
     for (TopExp_Explorer xp(shape, TopAbs_FACE); xp.More(); xp.Next()) {
         TopLoc_Location loc;
-        const Handle(Poly_Triangulation) tri = BRep_Tool::Triangulation(TopoDS::Face(xp.Current()), loc);
+        const Handle(Poly_Triangulation) tri =
+            BRep_Tool::Triangulation(TopoDS::Face(xp.Current()), loc);
         if (!tri.IsNull()) {
             n += tri->NbTriangles();
         }

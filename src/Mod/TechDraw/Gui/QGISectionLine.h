@@ -166,6 +166,17 @@ private:
     bool arrowEvent(QGraphicsItem *watched, QEvent *event);
     void flipSection();
     void showContextMenu(QGraphicsSceneContextMenuEvent *ev);
+    // The line dragged: its base view aimed at (its dots shown with the
+    // page's frames hidden), what the page has under the pointer
+    // preselected by the drag itself, and the line moved across to pass
+    // through it -- held Alt, a free move (registers 428, PageSnap).
+    bool               m_snapDrag = false;
+    // what the drag preselected, by its names: an item may go with a redraw
+    std::string        m_snapDoc, m_snapObj, m_snapSub;
+    void snapDragStart();
+    void snapDragMove(QGraphicsSceneMouseEvent *ev);
+    void snapDragEnd();
+    void snapPreselect(QGraphicsItem *item, const QPointF &scenePos);
 };
 
 }

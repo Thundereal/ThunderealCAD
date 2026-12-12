@@ -78,6 +78,13 @@ QGIViewPart* viewAt(QGraphicsScene* scene, const QPointF& scenePos);
 Target resolve(QGraphicsScene* scene, const QPointF& scenePos, bool free,
                QGIViewPart* only = nullptr);
 
+/// The vertex, centre mark or edge of \a view under a point of the page,
+/// the topmost shown, none inside \a exclude (a section line is drawn
+/// inside its base view): what a drag, which takes the mouse from the
+/// page's hover, preselects for itself
+QGraphicsItem* elementAt(QGraphicsScene* scene, const QPointF& scenePos, QGIViewPart* view,
+                         const QGraphicsItem* exclude);
+
 /// A geometry point of a view as a cosmetic vertex stores it: unrotated,
 /// unscaled, Y up (as Midpoints and Quadrants store theirs)
 Base::Vector3d canonical(TechDraw::DrawViewPart* view, const Base::Vector3d& geom);

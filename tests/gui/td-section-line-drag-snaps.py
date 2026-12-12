@@ -24,6 +24,11 @@ with the page renderer off and then on, by mouse events through the view:
     highlighted;
   - the same motion with Alt held: the line ends at the pointer, not at the
     vertex;
+  - both drags go sideways as well (from the line's middle to a corner):
+    the line moves across only, along the section's normal -- the origin's
+    x and z as before, so the line is drawn across the middle of the view
+    as it was, not slid along itself (its ends are the origin +- half the
+    view's size);
   - Esc during a drag: the origin as before, the dots hidden, the hints
     gone;
   - with the page's frames shown, a drag changes no dot's visibility.
@@ -266,6 +271,8 @@ def leg(tag, doc, page, view, sec):
           and "snapped" in seen[3], "preselected %s, hint %r" % (seen[2], seen[3][:80]))
     check("%s: released, the section's plane passes through that vertex" % tag,
           abs(o.y - want_y) < 1e-6, "origin %s, the vertex's y %s" % (o, want_y))
+    check("%s: a snapped drag that goes sideways too moves the line across only" % tag,
+          abs(o.x - 10.0) < 1e-6 and abs(o.z - 10.0) < 1e-6, "origin %s" % o)
     check("%s: after the release: dots hidden, hints gone, nothing highlighted" % tag,
           shown(view) == 0 and "snapped" not in hint_text() and preselected()[1] == "",
           "shown %d, hint %r, preselected %s" % (shown(view), hint_text()[:40], preselected()))
@@ -282,6 +289,8 @@ def leg(tag, doc, page, view, sec):
           abs(o.y - at_pointer) < 0.01 and abs(o.y - want_y) > 0.04 and seen[2][1] == "",
           "origin y %.4f, pointer %.4f, vertex %.4f, preselected %s" % (
               o.y, at_pointer, want_y, seen[2]))
+    check("%s: a free drag that goes sideways too moves the line across only" % tag,
+          abs(o.x - 10.0) < 1e-6 and abs(o.z - 10.0) < 1e-6, "origin %s" % o)
 
     # Esc during a drag
     sec.SectionOrigin = V(10, 14, 10)

@@ -339,9 +339,9 @@ Params = [
     # land before anything changes on the screen.
     ParamInt('PendingRebuildWashMs',  250, title='Pending rebuild cue delay',
         doc="How long, in milliseconds, after an edit an old picture waiting for its new "
-            "mesh is left as it is. After that it is drawn faded toward grey and "
-            "see-through, and cannot be picked in the view, until the new mesh is ready. "
-            "The tree still selects the object."),
+            "mesh keeps its usual look. After that it is drawn faded toward grey and "
+            "see-through until the new mesh is ready. It cannot be picked in the view from "
+            "the moment of the edit, whatever this delay; the tree still selects the object."),
 
     # The long form, kept here; the documentation shown is the short one below.
     # Ask the shape whether it is already tessellated the way this

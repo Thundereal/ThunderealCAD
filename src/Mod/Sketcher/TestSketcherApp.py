@@ -33,7 +33,7 @@ from SketcherTests.TestSketchExternalGeometry import TestSketchExternalGeometry
 from SketcherTests.TestSketchExternalTypes import TestSketchExternalTypes
 from SketcherTests.TestSketcherText import TestSketcherText
 from SketcherTests.TestSketchRadiusDiameter import TestSketchRadiusDiameter
-from SketcherTests.TestSketch3D import TestSketch3D
+from SketcherTests.TestSketch3D import TestSketch3D, TestSketch3DStatusByWorker
 from SketcherTests.TestSolverDiagnosisCarried import TestSolverDiagnosisCarried
 
 # Path and PartDesign tests use these functions that used to live here

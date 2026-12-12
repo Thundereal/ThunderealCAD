@@ -881,3 +881,77 @@ class TestSketch3D(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSketch3DStatusByWorker(unittest.TestCase):
+    """A 3D sketch's solver status -- its degrees of freedom and its
+    conflicting, redundant, partially redundant and malformed constraints --
+    is the same after a recompute made by a worker as after one made here
+    (register 314), a result in error (conflicting) as well as a valid one.
+    Each change reaches the sketch only by the recompute (an expression on a
+    length, the constraint list set as a whole), and each step's status
+    differs from the one before, so a status left from before shows."""
+
+    def setUp(self):
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        group.SetInt("Workers", 1)
+        self.addCleanup(group.RemInt, "Workers")
+
+    def make(self, name):
+        doc = App.newDocument(name)
+        self.addCleanup(App.closeDocument, doc.Name)
+        var = doc.addObject("App::VarSet", "Vars")
+        var.addProperty("App::PropertyFloat", "L")
+        var.L = 10.0
+        sk = doc.addObject("Sketcher::Sketch3DObject", "S")
+        line = sk.addGeometry(Part.LineSegment(V(0, 0, 0), V(10, 1, 2)))
+        sk.addConstraint(Sketcher.Constraint("AlongX", line))
+        sk.addConstraint(Sketcher.Constraint("DistanceX", line, 10.0))
+        i = sk.addConstraint(Sketcher.Constraint("Distance", line, 10.0))
+        cons = sk.Constraints
+        cons[i].Name = "length"
+        sk.Constraints = cons
+        sk.setExpression("Constraints.length", "Vars.L")
+        doc.recompute()
+        return doc, var, sk, sk.Constraints
+
+    @staticmethod
+    def status(sk):
+        return (
+            sk.DoF,
+            sorted(sk.Conflicting),
+            sorted(sk.Redundant),
+            sorted(sk.PartiallyRedundant),
+            sorted(sk.Malformed),
+        )
+
+    def steps(self, name, recompute):
+        doc, var, sk, cons = self.make(name)
+        seen = [("made: the length redundant", self.status(sk))]
+        for what, change in (
+            ("the length along X taken away", lambda: setattr(sk, "Constraints", cons[::2])),
+            ("put back, L = 12: in conflict", lambda: (setattr(sk, "Constraints", cons),
+                                                      setattr(var, "L", 12.0))),
+            ("L = 10: redundant again", lambda: setattr(var, "L", 10.0)),
+        ):
+            change()
+            recompute(doc)
+            seen.append((what, self.status(sk)))
+        return seen
+
+    def testByAWorkerAsHere(self):
+        here = self.steps("Sketch3DHere", lambda doc: doc.recompute())
+        for before, after in zip(here, here[1:]):
+            self.assertNotEqual(before[1], after[1], "here: %s differs" % after[0])
+
+        def byWorker(doc):
+            pool = App.workerPool(doc)
+            self.assertTrue(pool.recompute(), pool.recomputeInfo()["Reason"])
+            self.assertTrue(pool.waitRecompute(120), pool.recomputeInfo())
+            info = pool.recomputeInfo()
+            self.assertEqual(info["ExecutedHere"], 0, info)
+            self.assertGreaterEqual(info["Applied"], 1, info)
+
+        worker = self.steps("Sketch3DByWorker", byWorker)
+        for h, w in zip(here, worker):
+            self.assertEqual(w, h, h[0])

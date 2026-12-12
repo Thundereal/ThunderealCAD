@@ -164,8 +164,6 @@ public:
     void init()
     {
         page->m_atCursor = hGrp->GetBool("ZoomAtCursor", Gui::ViewParams::defaultZoomAtCursor());
-        page->m_invertZoom = hGrp->GetBool("InvertZoom", Gui::ViewParams::defaultInvertZoom());
-        page->m_zoomIncrement = hGrp->GetFloat("ZoomStep", Gui::ViewParams::defaultZoomStep());
 
         page->m_reversePan = Preferences::getPreferenceGroup("General")->GetInt("KbPan", TechDraw::TechDrawParams::defaultKbPan());
         page->m_reverseScroll = Preferences::getPreferenceGroup("General")->GetInt("KbScroll", TechDraw::TechDrawParams::defaultKbScroll());
@@ -214,12 +212,6 @@ public:
             std::string model =
                 rGrp.GetASCII("NavigationStyle", Gui::ViewParams::defaultNavigationStyle().c_str());
             page->setNavigationStyle(model);
-        }
-        else if (strcmp(Reason, "InvertZoom") == 0) {
-            page->m_invertZoom = rGrp.GetBool("InvertZoom", Gui::ViewParams::defaultInvertZoom());
-        }
-        else if (strcmp(Reason, "ZoomStep") == 0) {
-            page->m_zoomIncrement = rGrp.GetFloat("ZoomStep", Gui::ViewParams::defaultZoomStep());
         }
         else if (strcmp(Reason, "ZoomAtCursor") == 0) {
             page->m_atCursor = rGrp.GetBool("ZoomAtCursor", Gui::ViewParams::defaultZoomAtCursor());

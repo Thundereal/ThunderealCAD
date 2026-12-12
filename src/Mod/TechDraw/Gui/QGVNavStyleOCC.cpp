@@ -91,11 +91,11 @@ void QGVNavStyleOCC::handleMouseMoveEvent(QMouseEvent *event)
         event->accept();
     }
 
-    //zoom mode 2 Control + LMB
+    //zoom mode 2 Control + LMB, on horizontal motion as in the 3D view
     if ((QGuiApplication::mouseButtons() & Qt::LeftButton) &&
          QGuiApplication::keyboardModifiers().testFlag(Qt::ControlModifier) ) {
         if (zoomingActive) {
-            zoom(mouseZoomFactor(event->pos()));
+            zoom(mouseZoomFactor(event->pos(), Qt::Horizontal));
         } else {
             startZoom(event->pos());
         }

@@ -38,7 +38,6 @@ public:
     explicit QGVNavStyleTouchpad(QGVPage* qgvp);
     ~QGVNavStyleTouchpad() override;
 
-    void handleKeyPressEvent(QKeyEvent *event) override;
     void handleKeyReleaseEvent(QKeyEvent *event) override;
     void handleMouseMoveEvent(QMouseEvent *event) override;
 

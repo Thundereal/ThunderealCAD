@@ -128,6 +128,14 @@ public:
     /// view -- is selected: with the page's frames hidden, its frame shows
     /// then (getFrameState(), docs/HandsOnQueue.md entry 155)
     static bool selectionInside(TechDraw::DrawView* dv);
+    /// The view the user is aiming at -- the view under the pointer in the
+    /// cosmetic point mode, the base view of a section line being dragged:
+    /// with the page's frames hidden it shows its frame, dots and centre
+    /// marks as a selected view does, so they can be highlighted and
+    /// snapped to (registers 427, 428). One at a time; null clears it.
+    /// Whether it changed.
+    static bool setAimed(TechDraw::DrawView* dv);
+    static bool isAimed(const TechDraw::DrawView* dv);
 
     /// The document, object and element a scene item stands for, as a click
     /// on it selects them: a view, an edge, vertex or face of one ("Edge3"),

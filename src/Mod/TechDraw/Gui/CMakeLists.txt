@@ -71,7 +71,6 @@ set(TechDrawGui_UIC_SRCS
     TaskCosmeticLine.ui
     TaskSelectLineAttributes.ui
     TaskCustomizeFormat.ui
-    TaskCosVertex.ui
     TaskCenterLine.ui
     TaskDetail.ui
     TaskDimension.ui
@@ -180,9 +179,6 @@ SET(TechDrawGui_SRCS
     TaskRichAnno.ui
     TaskRichAnno.cpp
     TaskRichAnno.h
-    TaskCosVertex.ui
-    TaskCosVertex.cpp
-    TaskCosVertex.h
     TaskCenterLine.ui
     TaskCenterLine.cpp
     TaskCenterLine.h
@@ -361,6 +357,8 @@ SET(TechDrawGuiView_SRCS
     QGIGhostHighlight.h
     PageFeed.cpp
     PageFeed.h
+    PageSnap.cpp
+    PageSnap.h
     PageServe.cpp
     PageServe.h
     PathBuilder.cpp
@@ -453,7 +451,6 @@ SET(TechDrawGuiTaskDlgs_SRCS
     TaskHatch.ui
     TaskLeaderLine.ui
     TaskRichAnno.ui
-    TaskCosVertex.ui
     mrichtextedit.ui
     TaskBalloon.ui
     TaskCenterLine.ui

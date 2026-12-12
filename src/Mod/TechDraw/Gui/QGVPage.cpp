@@ -37,6 +37,7 @@
 #include <QPaintEvent>
 #include <QPainter>
 #include <QScrollBar>
+#include <QTimer>
 #include <QWheelEvent>
 #endif
 
@@ -46,6 +47,8 @@
 #include <Base/Parameter.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
+#include <Gui/Command.h>
+#include <Gui/InputHint.h>
 #include <Gui/Document.h>
 #include <Gui/MainWindow.h>
 #include <Gui/ViewProviderDocumentObject.h>
@@ -78,10 +81,12 @@
 
 #include "MDIViewPage.h"
 #include "PageFeed.h"
+#include "PageSnap.h"
 #include "PreferencesGui.h"
 #include "QGISVGTemplate.h"
 #include "QGIView.h"
 #include "QGIViewClip.h"
+#include "QGIViewPart.h"
 #include "QGSPage.h"
 #include "QGVNavStyleBlender.h"
 #include "QGVNavStyleCAD.h"
@@ -307,6 +312,13 @@ QGVPage::~QGVPage()
         if (auto glvp = qobject_cast<QOpenGLWidget*>(viewport()))
             glvp->makeCurrent();
         delete m_vgBlitter;
+    }
+    if (m_pointModeCallback >= 0) {
+        Gui::Application::Instance->commandManager().unregisterCallback(m_pointModeCallback);
+    }
+    if (m_pointMode) {
+        Gui::getMainWindow()->hideHints();
+        QGIView::setAimed(nullptr);
     }
     delete bkgBrush;
     delete m_navStyle;
@@ -1135,6 +1147,11 @@ void QGVPage::hideEvent(QHideEvent* event)
     if (m_vgPage)
         m_vgPage->releaseTargets();
     std::vector<uint8_t>().swap(m_vgPixels);
+    // the point mode is the page's in front: another tab, another page,
+    // ends it
+    if (m_pointMode) {
+        endPointMode();
+    }
     QGraphicsView::hideEvent(event);
 }
 
@@ -1184,6 +1201,12 @@ void QGVPage::paintEvent(QPaintEvent* event)
 
 void QGVPage::contextMenuEvent(QContextMenuEvent* event)
 {
+    if (m_pointModeEndedByRightClick) {
+        // the right click that ended the point mode: no menu for it
+        m_pointModeEndedByRightClick = false;
+        event->accept();
+        return;
+    }
     if (m_navStyle->allowContextMenu(event)) {
         QGraphicsView::contextMenuEvent(
             event);//this eats the event. mouseReleaseEvent will not be called.
@@ -1214,6 +1237,11 @@ void QGVPage::wheelEvent(QWheelEvent* event)
 
 void QGVPage::keyPressEvent(QKeyEvent* event)
 {
+    if (m_pointMode && event->key() == Qt::Key_Escape) {
+        endPointMode();
+        event->accept();
+        return;
+    }
     m_navStyle->handleKeyPressEvent(event);
     if (!event->isAccepted()) {
         QGraphicsView::keyPressEvent(event);
@@ -1295,18 +1323,45 @@ void QGVPage::leaveEvent(QEvent* event)
 
 void QGVPage::mousePressEvent(QMouseEvent* event)
 {
+    if (m_pointMode) {
+        // the left button adds, the right one ends; the middle one
+        // navigates as ever
+        if (event->button() == Qt::LeftButton) {
+            pointModeAdd(event);
+            event->accept();
+            return;
+        }
+        if (event->button() == Qt::RightButton) {
+            m_pointModeEndedByRightClick = true;
+            endPointMode();
+            event->accept();
+            return;
+        }
+    }
+    else {
+        m_pointModeEndedByRightClick = false;
+    }
     m_navStyle->handleMousePressEvent(event);
     QGraphicsView::mousePressEvent(event);
 }
 
 void QGVPage::mouseMoveEvent(QMouseEvent* event)
 {
+    if (m_pointMode) {
+        pointModeAim(event->pos());
+    }
     m_navStyle->handleMouseMoveEvent(event);
     QGraphicsView::mouseMoveEvent(event);
 }
 
 void QGVPage::mouseReleaseEvent(QMouseEvent* event)
 {
+    if ((m_pointMode && event->button() == Qt::LeftButton)
+        || (m_pointModeEndedByRightClick && event->button() == Qt::RightButton)) {
+        // the release of a click the point mode took
+        event->accept();
+        return;
+    }
     m_navStyle->handleMouseReleaseEvent(event);
     QGraphicsView::mouseReleaseEvent(event);
     resetCursor();
@@ -1376,6 +1431,11 @@ void QGVPage::vgFrameStatesChanged()
 
 void QGVPage::resetCursor()
 {
+    if (m_pointMode) {
+        setCursor(Qt::CrossCursor);
+        viewport()->setCursor(Qt::CrossCursor);
+        return;
+    }
     this->setCursor(Qt::ArrowCursor);
     viewport()->setCursor(Qt::ArrowCursor);
 }
@@ -1474,3 +1534,142 @@ void QGVPage::createStandardCursors(double dpr)
 }
 
 #include <Mod/TechDraw/Gui/moc_QGVPage.cpp>
+
+namespace
+{
+// the page whose point mode is on: one at a time, for the aimed view is one
+QPointer<QGVPage> pointModePage;
+}  // namespace
+
+void QGVPage::startPointMode()
+{
+    if (m_pointMode) {
+        return;
+    }
+    if (pointModePage && pointModePage != this) {
+        pointModePage->endPointMode();
+    }
+    pointModePage = this;
+    if (isBalloonPlacing()) {
+        cancelBalloonPlacing();
+    }
+    m_pointMode = true;
+    m_pointModeEndedByRightClick = false;
+    resetCursor();
+    pointModeHints();
+    // Another command that changes the document, or edits, ends the mode:
+    // a dimension made from a selection, say, works as it would without it.
+    // Undo and redo leave it on (a point taken back), as do the view's own
+    // commands (fit, zoom).
+    QPointer<QGVPage> self(this);
+    m_pointModeCallback = Gui::Application::Instance->commandManager().registerCallback(
+        [self](const char* name, int) {
+            if (!self || !self->m_pointMode || !name) {
+                return true;
+            }
+            const std::string cmd(name);
+            if (cmd == "TechDraw_CosmeticVertex" || cmd == "TechDraw_CosmeticVertexGroup"
+                || cmd == "Std_Undo" || cmd == "Std_Redo") {
+                return true;
+            }
+            Gui::Command* command =
+                Gui::Application::Instance->commandManager().getCommandByName(name);
+            if (command && (command->getType() & (Gui::Command::AlterDoc | Gui::Command::ForEdit))) {
+                self->finishPointMode(true);
+            }
+            return true;
+        });
+    // the view already under the pointer, before it moves
+    const QPoint at = viewport()->mapFromGlobal(QCursor::pos());
+    if (viewport()->rect().contains(at)) {
+        pointModeAim(at);
+    }
+}
+
+void QGVPage::endPointMode()
+{
+    finishPointMode(false);
+}
+
+void QGVPage::finishPointMode(bool fromCallback)
+{
+    if (!m_pointMode) {
+        return;
+    }
+    m_pointMode = false;
+    if (pointModePage == this) {
+        pointModePage = nullptr;
+    }
+    const int callback = m_pointModeCallback;
+    m_pointModeCallback = -1;
+    if (callback >= 0) {
+        if (fromCallback) {
+            QTimer::singleShot(0, [callback]() {
+                Gui::Application::Instance->commandManager().unregisterCallback(callback);
+            });
+        }
+        else {
+            Gui::Application::Instance->commandManager().unregisterCallback(callback);
+        }
+    }
+    Gui::getMainWindow()->hideHints();
+    resetCursor();
+    if (QGIView::setAimed(nullptr)) {
+        refreshAimedFrames();
+    }
+}
+
+void QGVPage::pointModeHints()
+{
+    using UI = Gui::InputHint::UserInput;
+    Gui::getMainWindow()->showHints({
+        {tr("%1 add a point, snapped to the highlighted point or edge"), {UI::MouseLeft}},
+        {tr("%1 add it exactly at the pointer"), {{PageSnap::freeKey(), UI::MouseLeft}}},
+        {tr("%1 or %2 finish"), {UI::KeyEscape, UI::MouseRight}},
+    });
+}
+
+void QGVPage::refreshAimedFrames()
+{
+    if (MDIViewPage* mdi = m_vpPage ? m_vpPage->getMDIViewPage() : nullptr) {
+        mdi->refreshSelectedFrames();
+    }
+}
+
+void QGVPage::pointModeAim(const QPoint& viewportPos)
+{
+    QGIViewPart* item = PageSnap::viewAt(scene(), mapToScene(viewportPos));
+    TechDraw::DrawView* view = item ? item->getViewObject() : nullptr;
+    if (QGIView::setAimed(view)) {
+        // A dot of the view left behind keeps its preselection when it
+        // hides (no hover-leave comes for a hidden item): let go of it
+        const Gui::SelectionChanges& pre = Gui::Selection().getPreselection();
+        if (pre.pObjectName && *pre.pObjectName
+            && (!view || !view->isAttachedToDocument()
+                || std::strcmp(pre.pObjectName, view->getNameInDocument()) != 0)) {
+            Gui::Selection().rmvPreselect();
+        }
+        refreshAimedFrames();
+    }
+}
+
+void QGVPage::pointModeAdd(QMouseEvent* event)
+{
+    const QPointF scenePos = mapToScene(event->pos());
+    const PageSnap::Target target =
+        PageSnap::resolve(scene(), scenePos, PageSnap::isFree(event->modifiers()));
+    if (!target.view) {
+        Gui::getMainWindow()->showMessage(tr("No view under the pointer: no point added"), 3000);
+        return;
+    }
+    const Base::Vector3d pos = PageSnap::canonical(target.view, target.geom);
+    // one undo step for each point
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Add Cosmetic Vertex"));
+    // a click is a deliberate act: its step is not folded with the next
+    // point's (the log folds a run of one property's commits otherwise)
+    App::GetApplication().markStepDiscrete();
+    target.view->addCosmeticVertex(pos);
+    target.view->requestPaint();
+    Gui::Command::updateActive();
+    Gui::Command::commitCommand();
+}

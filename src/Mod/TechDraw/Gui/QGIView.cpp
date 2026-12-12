@@ -1021,7 +1021,35 @@ bool QGIView::frameStateOf(TechDraw::DrawView* dv)
     // projection group's other views keep theirs hidden (entry 204, the user
     // 2026-10-21: "I want only the the owner view show its frame"; "there is
     // no group frame")
-    return selectionInside(dv);
+    return isAimed(dv) || selectionInside(dv);
+}
+
+namespace
+{
+// the aimed view by its names: nothing to dangle when it is deleted
+std::string aimedDoc;
+std::string aimedObj;
+}  // namespace
+
+bool QGIView::setAimed(TechDraw::DrawView* dv)
+{
+    std::string doc, obj;
+    if (dv && dv->isAttachedToDocument()) {
+        doc = dv->getDocument()->getName();
+        obj = dv->getNameInDocument();
+    }
+    if (doc == aimedDoc && obj == aimedObj) {
+        return false;
+    }
+    aimedDoc = doc;
+    aimedObj = obj;
+    return true;
+}
+
+bool QGIView::isAimed(const TechDraw::DrawView* dv)
+{
+    return dv && !aimedObj.empty() && dv->isAttachedToDocument()
+        && aimedObj == dv->getNameInDocument() && aimedDoc == dv->getDocument()->getName();
 }
 
 /// The view a selected object belongs to for its frame: a dimension's or a

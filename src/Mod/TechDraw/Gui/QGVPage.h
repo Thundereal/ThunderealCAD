@@ -175,6 +175,16 @@ public:
 
     TechDraw::DrawView* getBalloonParent() { return m_balloonParent; }
 
+    /// The cosmetic point mode (TechDraw_CosmeticVertex, register 427): each
+    /// left click adds a cosmetic vertex to the view under it, snapped to
+    /// what the page highlights there (PageSnap); the view under the pointer
+    /// shows its dots and centre marks meanwhile (QGIView::setAimed). It
+    /// goes on until Esc, a right click, the command again, another command
+    /// that changes the document, or the page hidden.
+    void startPointMode();
+    void endPointMode();
+    bool isPointMode() const { return m_pointMode; }
+
     void zoomIn();
     void zoomOut();
 
@@ -344,6 +354,20 @@ private:
     QOpenGLTextureBlitter* m_vgBlitter = nullptr;
     bool m_vgWarmupTried = false;
     bool m_vgCompositeLogged = false;
+
+    // the cosmetic point mode (startPointMode())
+    bool m_pointMode = false;
+    // the right click that ended it: its context menu is not shown
+    bool m_pointModeEndedByRightClick = false;
+    // the command callback that ends it when another command runs
+    int m_pointModeCallback = -1;
+    void pointModeAim(const QPoint& viewportPos);
+    void pointModeAdd(QMouseEvent* event);
+    void pointModeHints();
+    // ends the mode; from a command callback the callback is unregistered
+    // a turn later (CommandManager is walking its callbacks then)
+    void finishPointMode(bool fromCallback);
+    void refreshAimedFrames();
 };
 
 }// namespace TechDrawGui

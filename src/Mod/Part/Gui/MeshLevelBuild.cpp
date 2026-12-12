@@ -28,6 +28,14 @@
 
 #include "PreCompiled.h"
 
+// OCC_VERSION_HEX, read below: without it every "OCC_VERSION_HEX >= ..."
+// test is false, and meshForLevel took the old in-process call -- the
+// levels never reached Part::meshShape or a helper (register 425)
+#include <Standard_Version.hxx>
+#ifndef OCC_VERSION_HEX
+# error "OCC_VERSION_HEX is not defined: the OCCT version tests below would all be false"
+#endif
+
 #ifndef _PreComp_
 # include <TColgp_Array1OfPnt.hxx>
 # include <BRepBndLib.hxx>

@@ -7342,3 +7342,46 @@ Tests: `TestWorkerRecompute.testAWorkerResultComesBackWithTheRecompute`,
 the job made again), `testAWorkerResultIsNeverInAFile`,
 `testAWorkerResultInAFileIsNotRead`, `testAWorkerResultMakesNoUndoStep`, on
 `App::FeatureTestWorkerResult`.
+
+### The sketches
+
+A 2D sketch's state is `SolverDoF`, `SolverConflicting`, `SolverRedundant`,
+`SolverPartiallyRedundant`, `SolverMalformed`, `SolverDependent` and
+`SolverStatus`. Each solve
+writes them all, `SolverStatus` last, and the members the getters read
+follow them when they are written from elsewhere.
+
+`SolverDependent` is the per-element diagnosis the fully-constrained colour
+and "select elements with degrees of freedom" read off each element: a
+triple (geoId, slot, index) per parameter the solve left dependent
+(`SketchObject.h` has the encoding). It is made again on the elements from
+the triples, the elements themselves unchanged.
+
+Two things the first try missed:
+
+- A write that changes nothing is not carried. A worker's copy holds none
+  of these (they are in no file), so a value equal to the default -- 0 DoF,
+  an empty list -- was not written there, and this process's old value
+  stood. Each solve touches all of them, changed or not.
+- A recompute that ends in error never reaches `afterRecompute()`
+  (`Document::_recompute` calls it on success only). A failed, conflicting
+  or redundant sketch is an error, so a put-in of one told nothing. The
+  sketch takes its state, makes the diagnosis again and signals in its own
+  `recompute()`, after the inherited one has put the values in, when
+  `RecomputeHook::isPutIn()` says so -- where `execute()` would have been,
+  whatever the result. Not a base fix in `Document`: in process an error
+  never reaches `afterRecompute()` either, and every class would see the two
+  routes differ.
+
+What shows the state is told once on each route: a solve here by its
+signal; a worker's put-in by `recompute()`; an undo or redo by the solve
+the sketch's `onUndoRedoFinished()` makes; a script's write of
+`SolverStatus` by `onChanged()`, which stands down inside a recompute, a
+transaction, a put-in or the sketch's own solve.
+
+Tests: `GuiSketchSolverStateByWorker` (the panel after a failed solve, the
+conflicting and redundant lists, one update per recompute here, per put-in,
+per undo and per redo), `GuiSketchDofColoursByWorker` (the colours and the
+selection of elements with degrees of freedom: a line with four distances,
+an arc), `SketcherTests.TestSolverDiagnosisCarried` (each kind of element
+by a worker, index for index; a script's write).

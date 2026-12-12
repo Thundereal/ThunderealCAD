@@ -105,6 +105,32 @@ public:
     App     ::PropertyLinkListHidden Exports;
     Part    ::PropertyGeometryList   ExternalGeo;
     App     ::PropertyBool           FullyConstrained;
+    // The last solve's state, in its carried form: never saved, brought back
+    // with a worker's recompute (App::Prop_WorkerResult). The last* members
+    // are the working copy the solve and getLast*() use; they follow these
+    // when these are written from elsewhere. Keep both: the solve reads its
+    // members mid-way, before it writes these (docs/WorkerProcess.md sec 114)
+    App     ::PropertyInteger        SolverDoF;
+    App     ::PropertyIntegerList    SolverConflicting;
+    App     ::PropertyIntegerList    SolverRedundant;
+    App     ::PropertyIntegerList    SolverPartiallyRedundant;
+    App     ::PropertyIntegerList    SolverMalformed;
+    /** Which parameters of which elements the last solve left free -- the
+     * per-element diagnosis the fully-constrained colour and "select
+     * elements with degrees of freedom" read off each element. Triples
+     * (geoId, slot, index), one per DEPENDENT parameter of an element of
+     * Geometry (geoId >= 0; external geometry carries no diagnosis):
+     *   slot 0: an edge parameter, `index` its place in the element's list
+     *   slot 1, 2: start x, y; 3, 4: mid x, y; 5, 6: end x, y (index 0)
+     *   slot 7: a B-spline's count of edge parameters, `index` the count
+     *           (that list is sized by the solve, not by the curve type)
+     * Every other parameter is independent. Read back onto the elements
+     * once the values are in: by recompute() after a worker's put-in, by
+     * onChanged() on SolverStatus for a script's write (register 314).
+     */
+    App     ::PropertyIntegerList    SolverDependent;
+    /// Written last, every solve, so the others are in when it is
+    App     ::PropertyInteger        SolverStatus;
     App     ::PropertyPrecision      ArcFitTolerance;
     App     ::PropertyInteger        ExternalBSplineMaxDegree;
     App     ::PropertyPrecision      ExternalBSplineTolerance;
@@ -774,6 +800,15 @@ public:
     /// Checks if support is valid
     bool evaluateSupport();
 
+    /** True while a solve here writes its state into the Solver* properties:
+     * a view updates on the solve's signal then, and on SolverStatus
+     * otherwise -- a worker's recompute put in, an undo
+     */
+    bool isStoringSolverState() const
+    {
+        return storingSolverState;
+    }
+
     /// gets DoF of last solver execution
     inline int getLastDoF() const
     {
@@ -1224,6 +1259,33 @@ private:
        (movePoint), the geometry must be updated first.
     */
     bool solverNeedsUpdate;
+
+    /// The members above into the Solver* properties, SolverStatus last
+    void storeSolverState();
+    /// The Solver* properties into the members: put in from elsewhere
+    void takeSolverState();
+    /// SolverDependent from the elements' diagnosis a solve here left
+    void storeDiagnosis();
+    /// The elements' diagnosis made again from SolverDependent
+    void rebuildDiagnosis();
+
+public:
+    /// For tests: how many times a diagnosis was made again from
+    /// SolverDependent since the program started
+    static long diagnosisRebuilds();
+    /** Made by a worker's recompute -- its values put in, no solve here:
+     * the members and the elements' diagnosis from the Solver* properties,
+     * and the solve's signal, once, whether it ended in error or not
+     * (register 314). Not in afterRecompute(): a recompute that ends in
+     * error -- a failed, conflicting or redundant sketch -- never reaches it
+     */
+    App::DocumentObjectExecReturn* recompute() override;
+    /// The elements' diagnosis as SolverDependent encodes it, read off
+    /// them now (storeDiagnosis() writes this)
+    std::vector<long> diagnosisTriples() const;
+
+private:
+    bool storingSolverState {false};
 
     int lastDoF;
     bool lastHasConflict;

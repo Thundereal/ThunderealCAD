@@ -91,6 +91,7 @@
 #include <App/MappedName.h>
 #include <App/ObjectIdentifier.h>
 #include <App/OriginFeature.h>
+#include <App/RecomputeHook.h>
 #include <App/Part.h>
 #include <App/MappedElement.h>
 #include <App/ElementNamingUtils.h>
@@ -152,6 +153,33 @@ SketchObject::SketchObject()
                       "Sketch",
                       (App::PropertyType)(App::Prop_Output | App::Prop_ReadOnly | App::Prop_Hidden),
                       "Sketch is fully constrained");
+    {
+        const auto solverState = static_cast<App::PropertyType>(
+            App::Prop_Output | App::Prop_ReadOnly | App::Prop_Hidden | App::Prop_WorkerResult);
+        ADD_PROPERTY_TYPE(SolverDoF, (0), "Sketch", solverState,
+                          "The degrees of freedom the sketch had at its last solve");
+        ADD_PROPERTY_TYPE(SolverConflicting, (), "Sketch", solverState,
+                          "The constraints the last solve found in conflict");
+        ADD_PROPERTY_TYPE(SolverRedundant, (), "Sketch", solverState,
+                          "The constraints the last solve found redundant");
+        ADD_PROPERTY_TYPE(SolverPartiallyRedundant, (), "Sketch", solverState,
+                          "The constraints the last solve found partially redundant");
+        ADD_PROPERTY_TYPE(SolverMalformed, (), "Sketch", solverState,
+                          "The constraints the last solve found malformed");
+        ADD_PROPERTY_TYPE(SolverDependent, (), "Sketch", solverState,
+                          "Which points and edges the last solve left free to move, "
+                          "the ones not drawn as fully constrained");
+        ADD_PROPERTY_TYPE(SolverStatus, (0), "Sketch", solverState,
+                          "How the last solve ended: 0 solved, 1 converged, 2 failed, "
+                          "3 solved but the result is not a valid shape");
+        // A solve does not change the document: one after an open marks it
+        // modified no more than before
+        for (App::Property* prop : std::initializer_list<App::Property*> {
+                 &SolverDoF, &SolverConflicting, &SolverRedundant, &SolverPartiallyRedundant,
+                 &SolverMalformed, &SolverDependent, &SolverStatus}) {
+            prop->setStatus(App::Property::NoModify, true);
+        }
+    }
     ADD_PROPERTY_TYPE(Exports,
                       (nullptr),
                       "Sketch",
@@ -1014,6 +1042,24 @@ static inline bool checkMigration(Part::PropertyGeometryList &prop)
 
 void SketchObject::onChanged(const App::Property* prop)
 {
+    // The last solve's state put in from elsewhere -- a worker's recompute,
+    // an undo: the members the getters read follow it
+    if (!storingSolverState
+        && (prop == &SolverDoF || prop == &SolverConflicting || prop == &SolverRedundant
+            || prop == &SolverPartiallyRedundant || prop == &SolverMalformed
+            || prop == &SolverDependent || prop == &SolverStatus)) {
+        takeSolverState();
+        // Written last, from outside a recompute, a solve here or an undo
+        // (a script): the elements' diagnosis and the panel follow it, once.
+        // A worker's put-in is told by recompute(), an undo or redo by the
+        // solve onUndoRedoFinished() makes
+        auto doc = getDocument();
+        if (prop == &SolverStatus && doc && !doc->testStatus(App::Document::Recomputing)
+            && !doc->isPerformingTransaction() && !App::RecomputeHook::puttingIn()) {
+            rebuildDiagnosis();
+            signalSolverUpdate();
+        }
+    }
     if (prop == &Constraints) {
         groupIndex.reset();
     }

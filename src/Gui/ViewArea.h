@@ -247,6 +247,7 @@ protected:
 private:
     void armJoin(ViewAreaCell *target, Qt::Orientation axis, bool after);
     void disarmJoin();
+    void armJoinSlot(QWidget *slot, Qt::Orientation axis, bool after);
     void armSplit(const QPoint &global, const QPoint &delta);
     void disarmSplit();
     bool armOutSplit(ViewAreaCell *target, Qt::Orientation axis, bool after,
@@ -277,6 +278,11 @@ private:
     QPointer<ViewAreaCell> _joinTarget;
     Qt::Orientation _joinAxis = Qt::Horizontal;
     bool _joinAfter = false;
+    // a whole row or column the release closes: a neighbour's (the join)
+    // or this view's own, dragged across it (register 439)
+    QPointer<QWidget> _joinSlot;
+    QPointer<QWidget> _closeSlot;
+    Qt::Orientation _closeAxis = Qt::Horizontal;
     // an outward drag splitting the neighbour it is in (register 429)
     QPointer<ViewAreaCell> _outTarget;
     bool _outRefused = false;
@@ -370,6 +376,25 @@ public:
      * A corner drag's close (register 434).
      */
     bool closeCell(ViewAreaCell *cell, Qt::Orientation axis, bool heirAfter);
+    /** The cells inside \a slot: the cell it stands for, or every cell of
+     * a row or column (a splitter of the tree).
+     */
+    std::vector<ViewAreaCell*> cellsIn(QWidget *slot) const;
+    /** Close every cell of \a slot -- a cell, or a whole row or column --
+     * its room going to the one neighbour closeCell(cell, axis, heirAfter)
+     * would give it to. A view that refuses to close stays, with the room
+     * the others leave it; the rest close. Never the last row or column
+     * of the area. Register 439.
+     */
+    bool closeSlot(QWidget *slot, Qt::Orientation axis, bool heirAfter);
+    /** What stands beside \a cell along \a axis in its row: a cell or a
+     * whole row or column; null when its row runs the other way.
+     */
+    QWidget *neighbourSlotFor(ViewAreaCell *cell, Qt::Orientation axis, bool after) const;
+    /** The row or column \a cell is in, across \a axis: the splitter
+     * holding it, when that runs the other way and is not the whole area.
+     */
+    QWidget *crossSlotFor(ViewAreaCell *cell, Qt::Orientation axis) const;
     /** Take \a view away without asking it: what it shows was deleted
      * or hidden, so there is no close to refuse. The view leaves its
      * cell now and is deleted when control is back in the event loop

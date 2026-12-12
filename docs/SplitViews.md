@@ -1979,3 +1979,42 @@ reason still goes to the status bar's message. What the hint area showed
 before the drag -- a Sketcher tool's hints, say -- is put back at the end:
 `InputHintWidget` is found by its class, since the status bar renames its
 items. Test: `view-corner-drag-says-what-release-does.py`.
+
+## Closing a whole row or column (register 439)
+
+The user (2026-12-12): "allow view handle (and splitter handle) to be able
+to close an entire row or column". Their choices, for the left view and, on
+the right, a column of two views:
+
+- A corner handle dragged into a neighbour that is a whole column (a
+  splitter of the tree, not one view) past its minimum: "The whole column"
+  closes, the dragged view taking its room. Short of the minimum the drag
+  still carves a view from the one under the pointer (429).
+- A view's own handle dragged ACROSS the column it is in, past its
+  minimum: "Its whole column" closes, the view beside the handle taking the
+  room (434's side rule); dragged ALONG it, that view alone, as 419 had it.
+  `crossSlotFor()` finds the column: the splitter holding the view, when it
+  runs across the drag and is not the whole area -- the last row or column
+  never closes; there the view closes alone.
+- A border dragged into a whole column past its minimum closes it, the
+  widget on its side taking the room.
+- "Plus a border menu entry": the border's right-click menu says "Close
+  left column" / "Close right column" ("Close top row" / "Close bottom
+  row") where that side is a whole column or row.
+- A view that refuses to close (a save it is cancelled) stays: "Close the
+  rest, keep it". `ViewArea::closeSlot()` asks each view in turn and gives
+  the room to the one neighbour only when all of them closed; otherwise the
+  view that stayed takes its column's whole room, the neighbour none, and
+  the status bar says once "Not closed: <view> -- it was asked and stayed
+  open". An edit does not refuse (closing a view ends the edit that runs in
+  it, docs/TaskPanelPerView.md sec 5.4): only the last view of a modified
+  document asks to save, and a Cancel there keeps it -- which the preview's
+  count cannot know beforehand.
+- Nested: "the whole column" is the splitter across that border, at any
+  depth: in a row of three columns whose middle one is split, a drag into
+  the middle closes the middle column alone.
+
+The frames show the kept view over all and every view of the column going;
+the hint says "release to close the column (N views)" or "the row".
+Test: `view-close-whole-row-or-column.py`; the nested row of
+`view-corner-drag-close-gives-room-beside.py` now expects the whole column.

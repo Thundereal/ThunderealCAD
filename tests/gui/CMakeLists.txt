@@ -4610,3 +4610,10 @@ fc_add_gui_test(GuiTdFrameFlipFreesNoDots_tests_run
 fc_add_gui_test(GuiTdCosmeticPointMode_tests_run
                 td-cosmetic-point-mode.py
                 --timeout 300)
+
+# A section line dragged, the page's frames hidden: its base view shows its
+# dots meanwhile, the same items; the drag snaps the line across onto the
+# highlighted vertex or edge, Alt for a free move; Esc puts it back (428)
+fc_add_gui_test(GuiTdSectionLineDragSnaps_tests_run
+                td-section-line-drag-snaps.py
+                --timeout 300)

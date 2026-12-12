@@ -754,15 +754,13 @@ QPixmap BitmapFactoryInst::pixmapFromSvg(const char* name, const QSizeF& size,
 QPixmap BitmapFactoryInst::pixmapFromSvg(const QByteArray& originalContents, const QSizeF& size,
                                          const std::map<unsigned long, unsigned long>& colorMapping) const
 {
-    QString stringContents = QString::fromUtf8(originalContents);
-    for ( const auto &colorToColor : colorMapping ) {
-        ulong fromColor = colorToColor.first;
-        ulong toColor = colorToColor.second;
-        QString fromColorString = QStringLiteral(":#%1;").arg(fromColor, 6, 16,  QChar::fromLatin1('0'));
-        QString toColorString = QStringLiteral(":#%1;").arg(toColor, 6, 16,  QChar::fromLatin1('0'));
-        stringContents = stringContents.replace(fromColorString, toColorString);
-    }
-    QByteArray contents = stringContents.toUtf8();
+    // Every colour written as #rrggbb, as an attribute (stroke="#ffffff") or
+    // in a style (stroke:#ffffff;), in either case. Only the style form was
+    // mapped, so the status bar hints' mouse pictures, drawn white in
+    // attributes, stayed white on a light bar.
+    QByteArray contents = colorMapping.empty()
+        ? originalContents
+        : mapSvgColors(QString::fromUtf8(originalContents), colorMapping).toUtf8();
 
     QImage image(size.toSize(), QImage::Format_ARGB32_Premultiplied);
     image.fill(0x00000000);

@@ -4075,6 +4075,16 @@ void View3DInventorViewer::setSceneGraph(SoNode* root)
 void View3DInventorViewer::savePicture(int width, int height, int sample, const QColor& bg, QImage& img,
                                        bool waitComplete) const
 {
+    // What is drawn for the moment only -- the cue on a pending rebuild
+    // (register 298 step 2) -- is not drawn into the file, as with a
+    // document's thumbnail; a rebuild that lands meanwhile is pictured new
+    struct FileDraw {
+        FileDraw() { for (auto& hook : ViewProvider::fileDrawHooks()) hook(true); }
+        ~FileDraw() { for (auto& hook : ViewProvider::fileDrawHooks()) hook(false); }
+        FileDraw(const FileDraw&) = delete;
+        FileDraw& operator=(const FileDraw&) = delete;
+    } fileDraw;
+
     // An external render backend draws the scene from its own feeds into
     // its own targets; the Coin scene graph it was fed from renders to
     // nothing. Every route below would therefore return the frame with the

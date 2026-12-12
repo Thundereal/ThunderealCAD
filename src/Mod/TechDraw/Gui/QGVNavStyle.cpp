@@ -27,6 +27,7 @@
 #include <Gui/ViewParams.h>
 #ifndef _PreComp_
 #include <QContextMenuEvent>
+#include <QCursor>
 #include <QKeyEvent>
 #include <QScrollBar>
 #endif
@@ -59,16 +60,6 @@ void QGVNavStyle::initialize()
     this->ctrldown = false;
     this->shiftdown = false;
     this->altdown = false;
-    this->invertZoom = App::GetApplication()
-                           .GetParameterGroupByPath("User parameter:BaseApp/Preferences/View")
-                           ->GetBool("InvertZoom", Gui::ViewParams::defaultInvertZoom());
-    this->zoomAtCursor = App::GetApplication()
-                             .GetParameterGroupByPath("User parameter:BaseApp/Preferences/View")
-                             ->GetBool("ZoomAtCursor", Gui::ViewParams::defaultZoomAtCursor());
-    this->zoomStep = App::GetApplication()
-                         .GetParameterGroupByPath("User parameter:BaseApp/Preferences/View")
-                         ->GetFloat("ZoomStep", Gui::ViewParams::defaultZoomStep());
-
     m_reversePan = Preferences::getPreferenceGroup("General")->GetInt("KbPan", TechDraw::TechDrawParams::defaultKbPan());
     m_reverseScroll = Preferences::getPreferenceGroup("General")->GetInt("KbScroll", TechDraw::TechDrawParams::defaultKbScroll());
 
@@ -83,10 +74,25 @@ void QGVNavStyle::initialize()
     m_mouseDeltaCounter = 0;
 }
 
+bool QGVNavStyle::invertZoom()
+{
+    return Gui::ViewParams::getInvertZoom();
+}
+
+bool QGVNavStyle::zoomAtCursor()
+{
+    return Gui::ViewParams::getZoomAtCursor();
+}
+
+double QGVNavStyle::zoomStep()
+{
+    return Gui::ViewParams::getZoomStep();
+}
+
 void QGVNavStyle::setAnchor()
 {
     if (m_viewer) {
-        if (zoomAtCursor) {
+        if (zoomAtCursor()) {
             m_viewer->setResizeAnchor(QGraphicsView::AnchorUnderMouse);
             m_viewer->setTransformationAnchor(QGraphicsView::AnchorUnderMouse);
         }
@@ -114,6 +120,17 @@ void QGVNavStyle::handleFocusOutEvent(QFocusEvent* event)
 void QGVNavStyle::handleKeyPressEvent(QKeyEvent* event)
 {
 //    Base::Console().Message("QGNS::handleKeyPressEvent(%d)\n", event->key());
+    // PageUp/PageDown zoom as a notch of the wheel forward/back, at the
+    // pointer when it is over the page: what they do in the 3D view, in
+    // every navigation style. The keypad flag is let through: macOS sets it
+    // on these keys.
+    if ((event->key() == Qt::Key_PageUp || event->key() == Qt::Key_PageDown)
+        && (event->modifiers() & ~Qt::KeypadModifier) == Qt::NoModifier) {
+        QPoint at = getViewer()->viewport()->mapFromGlobal(QCursor::pos());
+        zoomNotch(event->key() == Qt::Key_PageUp ? 120 : -120, at);
+        event->accept();
+        return;
+    }
     if (event->modifiers().testFlag(Qt::ControlModifier)) {
         switch (event->key()) {
             case Qt::Key_Plus: {
@@ -283,13 +300,49 @@ void QGVNavStyle::handleWheelEvent(QWheelEvent* event)
         return;
     }
     m_wheelDeltaCounter = 0;
+    zoomNotch(event->angleDelta().y(), event->position());
+}
+
+void QGVNavStyle::zoomNotch(int delta, QPointF at)
+{
+    if (delta == 0) {
+        return;
+    }
     //starting with -ve direction keeps us in sync with the behaviour of the 3d window
-    int rotationDirection = -event->angleDelta().y() / std::abs(event->angleDelta().y());
-    if (invertZoom) {
+    int rotationDirection = delta > 0 ? -1 : 1;
+    if (invertZoom()) {
         rotationDirection = -rotationDirection;
     }
-    double zoomFactor = 1 + rotationDirection * zoomStep;
-    zoom(zoomFactor);
+    zoomAt(1 + rotationDirection * zoomStep(), at);
+}
+
+void QGVNavStyle::zoomAt(double factor, QPointF at)
+{
+    constexpr double minimumScale(0.01);
+    QGVPage* view = getViewer();
+    if (view->transform().m11() <= minimumScale && factor < 1.0) {
+        //don't scale any smaller than this
+        return;
+    }
+    if (zoomAtCursor() && view->viewport()->rect().contains(at.toPoint())) {
+        // The point of the drawing under `at` kept where it is. `at` is the
+        // event's own position: QGraphicsView's AnchorUnderMouse reads the
+        // pointer instead, and only while it is over the view.
+        QTransform toScene = view->viewportTransform().inverted();
+        QPointF before = toScene.map(at);
+        view->setTransformationAnchor(QGraphicsView::NoAnchor);
+        view->scale(factor, factor);
+        toScene = view->viewportTransform().inverted();
+        QPointF middle = toScene.map(QPointF(view->viewport()->rect().center()));
+        view->centerOn(middle + before - toScene.map(at));
+    }
+    else {
+        view->setTransformationAnchor(QGraphicsView::AnchorViewCenter);
+        view->scale(factor, factor);
+    }
+    // the anchors the rest of the page goes by (a resize) put back
+    setAnchor();
+    m_zoomPending = false;
 }
 
 void QGVNavStyle::zoom(double factor)
@@ -326,31 +379,39 @@ void QGVNavStyle::stopZoom()
 
 double QGVNavStyle::mouseZoomFactor(QPoint p)
 {
+    return mouseZoomFactor(p, Qt::Vertical);
+}
+
+double QGVNavStyle::mouseZoomFactor(QPoint p, Qt::Orientation axis)
+{
     constexpr int threshold(20);
-    int verticalTravel = (p - zoomOrigin).y();
-    m_mouseDeltaCounter += std::abs(verticalTravel);
-    if (m_mouseDeltaCounter < threshold) {
+    // down, or to the left, zooms in: the 3D view's drag zoom (vertical in
+    // most styles, horizontal in OpenCascade)
+    QPoint delta = p - zoomOrigin;
+    int travel = axis == Qt::Horizontal ? -delta.x() : delta.y();
+    m_mouseDeltaCounter += std::abs(travel);
+    if (m_mouseDeltaCounter < threshold || travel == 0) {
         //do not zoom yet
         return 1.0;
     }
     m_mouseDeltaCounter = 0;
-    double direction = verticalTravel / std::abs(verticalTravel);
-    if (invertZoom) {
+    double direction = travel > 0 ? 1.0 : -1.0;
+    if (invertZoom()) {
         direction = -direction;
     }
-    double factor = 1.0 + (direction * zoomStep);
+    double factor = 1.0 + (direction * zoomStep());
     zoomOrigin = p;
     return factor;
 }
 
 void QGVNavStyle::zoomIn()
 {
-    zoom(1.0 + zoomStep);
+    zoom(1.0 + zoomStep());
 }
 
 void QGVNavStyle::zoomOut()
 {
-    zoom(1.0 - zoomStep);
+    zoom(1.0 - zoomStep());
 }
 
 void QGVNavStyle::startPan(QPoint p)

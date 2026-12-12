@@ -44,24 +44,6 @@ QGVNavStyleTouchpad::~QGVNavStyleTouchpad()
 {
 }
 
-void QGVNavStyleTouchpad::handleKeyPressEvent(QKeyEvent *event)
-{
-//    Q_UNUSED(event)
-    if (event->key() == Qt::Key_PageUp) {
-        zoomIn();
-        event->accept();
-        return;
-    }
-
-    if (event->key() == Qt::Key_PageDown) {
-        zoomOut();
-        event->accept();
-        return;
-    }
-
-    QGVNavStyle::handleKeyPressEvent(event);
-}
-
 void QGVNavStyleTouchpad::handleKeyReleaseEvent(QKeyEvent *event)
 {
 //    Q_UNUSED(event)
@@ -120,7 +102,9 @@ void QGVNavStyleTouchpad::handleMouseMoveEvent(QMouseEvent *event)
 
 void QGVNavStyleTouchpad::setAnchor()
 {
-    //this navigation style can not anchor under mouse since mouse is moving as part of zoom action
+    //the drag zoom (Ctrl+Shift and a move) can not anchor under the mouse, which moves as part of
+    //it: about the middle, as the 3D view's is. The wheel and PageUp/PageDown follow Zoom at
+    //cursor (QGVNavStyle::zoomAt).
     if (m_viewer) {
         m_viewer->setResizeAnchor(QGraphicsView::AnchorViewCenter);
         m_viewer->setTransformationAnchor(QGraphicsView::AnchorViewCenter);

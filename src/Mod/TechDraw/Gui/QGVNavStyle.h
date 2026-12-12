@@ -85,6 +85,15 @@ public:
     virtual void zoom(double factor);
     virtual void stopZoom();
     virtual double mouseZoomFactor(QPoint p);
+    //! the zoom a drag makes along \a axis: down or to the left zooms in,
+    //! as in the 3D view, and Invert zoom turns it round
+    double mouseZoomFactor(QPoint p, Qt::Orientation axis);
+    //! one notch of the wheel, forward for \a delta > 0, at \a at in the
+    //! viewport: the wheel's zoom, and PageUp/PageDown's
+    void zoomNotch(int delta, QPointF at);
+    //! about \a at in the viewport when Zoom at cursor is on, about the
+    //! middle of the view when it is off
+    void zoomAt(double factor, QPointF at);
     virtual void zoomIn();
     virtual void zoomOut();
 
@@ -107,9 +116,11 @@ protected:
 
     bool ctrldown, shiftdown, altdown;
     bool button1down, button2down, button3down;
-    bool invertZoom;
-    bool zoomAtCursor;
-    double zoomStep;
+    // the View preferences, read where they are used: a change reaches an
+    // open page at once, as it does the 3D view
+    static bool invertZoom();
+    static bool zoomAtCursor();
+    static double zoomStep();
     int m_reversePan;
     int m_reverseScroll;
     QPoint panOrigin;

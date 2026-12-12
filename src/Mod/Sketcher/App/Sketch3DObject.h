@@ -69,8 +69,23 @@ public:
     /// The external references as geometry in sketch coordinates, kept with the file so
     /// a document opens with its constraints valid before any recompute.
     Part::PropertyGeometryList ExternalGeo;
+    /** The last solve's status, as properties a worker's recompute brings
+     * back (register 314): never saved, no undo step, SolverStatus written
+     * last. The members the getters read follow them.
+     */
+    App::PropertyInteger SolverDoF;
+    App::PropertyIntegerList SolverConflicting;
+    App::PropertyIntegerList SolverRedundant;
+    App::PropertyIntegerList SolverPartiallyRedundant;
+    App::PropertyIntegerList SolverMalformed;
+    App::PropertyInteger SolverStatus;
 
     App::DocumentObjectExecReturn* execute() override;
+    /** Made by a worker's recompute -- its values put in, no solve here:
+     * the members from the Solver* properties and the solve's signal, once,
+     * whether it ended in error or not (register 314)
+     */
+    App::DocumentObjectExecReturn* recompute() override;
     short mustExecute() const override;
     const char* getViewProviderName() const override
     {
@@ -158,6 +173,10 @@ protected:
 
 private:
     int solveNow(bool updateGeometry);
+    /// The members into the Solver* properties, SolverStatus (`status`) last
+    void storeSolverState(int status);
+    /// The Solver* properties into the members: put in from elsewhere
+    void takeSolverState();
     void acceptGeometry();
     // Writes the solver's result into Geometry; false (nothing written) when the
     // solved geometry cannot be built.
@@ -173,6 +192,7 @@ private:
     int lastDoF {-1};
     std::vector<int> lastConflicting, lastRedundant, lastPartiallyRedundant, lastMalformed;
     bool solving {false};
+    bool storingSolverState {false};
 };
 
 }  // namespace Sketcher

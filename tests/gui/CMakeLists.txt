@@ -5660,3 +5660,11 @@ fc_add_gui_test(GuiActiveViewFromFocusSlotAtClose_tests_run
 # 578: a page's template text is drawn at the size the template asks for (not about 76%),
 # on screen and in PDF; zooming in never overflows FreeType; the editable fields still open
 fc_add_gui_test(GuiTdTemplateTextTrueSize_tests_run td-template-text-true-size.py --timeout 240)
+# Add Cosmetic Vertex is a point mode on the page: no task panel, no view to
+# select first; a click adds a point to the view under it, snapped to the
+# highlighted vertex, centre mark or edge, Alt for exactly at the click; the
+# view under the pointer shows its dots meanwhile, the same items; Esc, a
+# right click, the command again or another command ends it (427)
+fc_add_gui_test(GuiTdCosmeticPointMode_tests_run
+                td-cosmetic-point-mode.py
+                --timeout 300)

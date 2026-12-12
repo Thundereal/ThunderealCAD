@@ -4601,3 +4601,12 @@ fc_add_gui_test(GuiTdCosmeticEraserErases_tests_run
 fc_add_gui_test(GuiTdFrameFlipFreesNoDots_tests_run
                 td-frame-flip-frees-no-dots.py
                 --timeout 600)
+
+# Add Cosmetic Vertex is a point mode on the page: no task panel, no view to
+# select first; a click adds a point to the view under it, snapped to the
+# highlighted vertex, centre mark or edge, Alt for exactly at the click; the
+# view under the pointer shows its dots meanwhile, the same items; Esc, a
+# right click, the command again or another command ends it (427)
+fc_add_gui_test(GuiTdCosmeticPointMode_tests_run
+                td-cosmetic-point-mode.py
+                --timeout 300)

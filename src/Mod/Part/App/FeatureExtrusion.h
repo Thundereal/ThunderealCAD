@@ -25,6 +25,7 @@
 
 #include <App/PropertyStandard.h>
 #include <App/PropertyUnits.h>
+#include <Standard_Version.hxx>
 #include "ExtrusionHelper.h"
 #include "FaceMakerCheese.h"
 #include "PartFeature.h"

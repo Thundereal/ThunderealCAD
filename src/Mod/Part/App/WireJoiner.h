@@ -25,6 +25,7 @@
 
 #include <memory>
 #include <BRepBuilderAPI_MakeShape.hxx>
+#include <Standard_Version.hxx>
 #include "TopoShape.h"
 
 namespace Part{

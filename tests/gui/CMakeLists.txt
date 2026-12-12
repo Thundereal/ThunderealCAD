@@ -4747,3 +4747,9 @@ fc_add_gui_test(GuiViewCornerDragOutwardAddsAView_tests_run
 fc_add_gui_test(GuiViewCornerDragCloseGivesRoomBeside_tests_run
                 view-corner-drag-close-gives-room-beside.py
                 --timeout 400)
+
+# While a corner handle is dragged the status bar says what letting go will
+# do, and the cursor shows it (register 433)
+fc_add_gui_test(GuiViewCornerDragSaysWhatReleaseDoes_tests_run
+                view-corner-drag-says-what-release-does.py
+                --timeout 400)

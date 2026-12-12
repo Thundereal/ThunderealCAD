@@ -2139,7 +2139,10 @@ SoFCRenderCacheManagerP::preSeparator(void *userdata,
   int selectstyle = Material::Full;
   auto selroot = static_cast<const SoFCSelectionRoot*>(node);
 
-  switch(selroot->selectionStyle.getValue()) {
+  // forced: in the path or not, whatever would override it
+  if (selroot->forceUnpickable.getValue())
+    selectstyle = Material::ForcedUnpickable;
+  else switch(selroot->selectionStyle.getValue()) {
   case SoFCSelectionRoot::Box:
     selectstyle = Material::Box;
     break;

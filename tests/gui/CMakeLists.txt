@@ -5669,6 +5669,14 @@ fc_add_gui_test(GuiTdCosmeticPointMode_tests_run
                 td-cosmetic-point-mode.py
                 --timeout 300)
 
+# On a TechDraw page the pointer highlights and picks a point, then an edge,
+# a leader line or arrow, a label, a face; the nearest of a kind. Off (the
+# preference PickByKind), the item drawn on top, as before; a label over an
+# edge is grabbed beside it; a drag keeps its item (442)
+fc_add_gui_test(GuiTdPickByKind_tests_run
+                td-pick-by-kind.py
+                --timeout 300)
+
 # A section line dragged, the page's frames hidden: its base view shows its
 # dots meanwhile, the same items; the drag snaps the line across onto the
 # highlighted vertex or edge, Alt for a free move; Esc puts it back (428)

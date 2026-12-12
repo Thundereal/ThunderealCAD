@@ -1319,8 +1319,10 @@ void ViewAreaZone::mouseMoveEvent(QMouseEvent *ev)
     QRect cellRect(_cell->mapToGlobal(QPoint(0, 0)), _cell->size());
     if (cellRect.contains(g)) {
         // Back inside always cancels an armed join, even right at the
-        // press point where the split threshold below is not met.
+        // press point where the split threshold below is not met -- and an
+        // outward split of a neighbour (429)
         disarmJoin();
+        disarmOutSplit();
         // ... and back at the press point cancels an armed split.
         if (d.manhattanLength() < 12) {
             disarmSplit();
@@ -1349,12 +1351,83 @@ void ViewAreaZone::mouseMoveEvent(QMouseEvent *ev)
             axis = Qt::Vertical; after = false;
         }
         ViewAreaCell *target = area->joinTargetFor(_cell, axis, after);
+        // Into a neighbour: a new view carved from it next to this one, its
+        // border under the cursor; dragged on past where the neighbour would
+        // keep the minimum cell size, the drag closes the neighbour (the
+        // join below) -- the user, 2026-12-12 (register 429)
+        // A neighbour split itself has no one view sharing this border: the
+        // new view is carved from the one under the cursor, and only a view
+        // sharing the border is closed past its minimum
+        ViewAreaCell *under = target;
+        if (!under) {
+            for (auto c : area->cells()) {
+                if (c != _cell && c->isVisible()
+                        && QRect(c->mapToGlobal(QPoint(0, 0)), c->size()).contains(g)) {
+                    under = c;
+                    break;
+                }
+            }
+        }
+        if (under && armOutSplit(under, axis, after, g)) {
+            disarmJoin();
+            return;
+        }
+        disarmOutSplit();
         if (target != _joinTarget) {
             disarmJoin();
             if (target)
                 armJoin(target, axis, after);
         }
     }
+}
+
+bool ViewAreaZone::armOutSplit(ViewAreaCell *target, Qt::Orientation axis, bool after,
+                               const QPoint &global)
+{
+    ViewArea *area = _cell->area();
+    constexpr int closeSlack = 12;
+    const int least = qMax(static_cast<int>(OpenViewParams::getMinimumCellSize()), 24);
+    const QPoint local = target->mapFromGlobal(global);
+    const bool horiz = axis == Qt::Horizontal;
+    const int extent = horiz ? target->width() : target->height();
+    const int at = horiz ? local.x() : local.y();
+    // the new view on the neighbour's side next to this view: its leading
+    // side when the neighbour is after this one
+    const bool newFirst = after;
+    const int keeps = newFirst ? extent - at : at;
+    if (keeps < least - closeSlack) {
+        disarmOutSplit();
+        return false;  // the neighbour's close
+    }
+    _splitOrientation = axis;
+    _splitNewFirst = newFirst;
+    const auto frames = area->splitFrames(target, axis, global, &_splitAt, newFirst);
+    const bool refused = (frames.size() == 1);
+    if (refused) {
+        area->hideDragFrames();
+        if (!_outRefused || _outTarget != target) {
+            setCursor(Qt::ForbiddenCursor);
+            area->reportRefusedSplit(target, false);
+        }
+    }
+    else {
+        if (_outRefused)
+            setCursor(Qt::CrossCursor);
+        area->showDragFrames("split", frames);
+    }
+    _outTarget = target;
+    _outRefused = refused;
+    return true;
+}
+
+void ViewAreaZone::disarmOutSplit()
+{
+    if (_outTarget)
+        _cell->area()->hideDragFrames();
+    if (_outRefused)
+        setCursor(Qt::CrossCursor);
+    _outTarget = nullptr;
+    _outRefused = false;
 }
 
 void ViewAreaZone::mouseReleaseEvent(QMouseEvent *ev)
@@ -1366,6 +1439,7 @@ void ViewAreaZone::mouseReleaseEvent(QMouseEvent *ev)
         return;
     }
     ViewAreaCell *target = _joinTarget;
+    ViewAreaCell *outTarget = _outRefused ? nullptr : _outTarget.data();
     ViewArea *area = _cell->area();
     // a refused split has said so in the status bar, when the cursor turned
     const bool closeSelf = _splitArmed && _closeArmed;
@@ -1377,6 +1451,13 @@ void ViewAreaZone::mouseReleaseEvent(QMouseEvent *ev)
     endDrag();
     if (target) {
         area->closeCell(target);
+    }
+    else if (outTarget) {
+        // the new view a copy of the one dragged from, not of the one it
+        // is carved out of
+        MDIView *fresh = area->cloneChildFor(cell);
+        if (!area->splitCell(outTarget, orientation, fresh, at, newFirst) && fresh)
+            fresh->deleteLater();
     }
     else if (closeSelf) {
         // this zone goes with its cell: nothing of it is used after this
@@ -1506,6 +1587,7 @@ void ViewAreaZone::disarmSplit()
 void ViewAreaZone::endDrag()
 {
     disarmJoin();
+    disarmOutSplit();
     disarmSplit();
     _dragging = false;
     qApp->removeEventFilter(this);

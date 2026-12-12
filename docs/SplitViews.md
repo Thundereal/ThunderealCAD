@@ -546,7 +546,9 @@ canvas like the panels but full-viewport:
   ~250-360): 12px manhattan threshold; inward drag splits on the
   dominant axis, the fresh cell on the side of the corner the drag
   started from (sec 5.4), and the rest of the drag live-adjusts the fresh
-  border; outward drag arms a join consuming the neighbor entered,
+  border; outward drag arms a join consuming the neighbor entered (since
+  register 429 only past the neighbour's minimum -- short of it, the drag
+  carves a new view out of the neighbour, see "Outward corner drag"),
   with a dim overlay + arrow on the target; dragging back inside
   disarms (also right at the press point); release with an armed
   target closes it. Border drag resizes; the border carries a context
@@ -1674,8 +1676,9 @@ again (its `doMove` cannot be asked "what if"), so a frame may be a pixel
 or two off the size the cell gets; the legal range of the border itself
 is QSplitter's (`closestLegalPosition`).
 
-**Minimum cell size**, `View/OpenView/MinimumCellSize`, default 300 (asked
-for at 200, and raised to 300 by the reporter the day it was built), on the
+**Minimum cell size**, `View/OpenView/MinimumCellSize`, default 200 (asked
+for at 200, raised to 300 by the reporter the day it was built, and back to
+200 on 2026-12-12 with the outward corner drag, register 429), on the
 preferences' Views group: `canSplitCell()` refuses a split that would
 leave either half of the divided cell narrower than it, or a new cell
 shorter than it the other way -- "if creating a new view will result in
@@ -1832,7 +1835,7 @@ It has secs 21 and 22 now, in the tree's own terms:
   whose context menu is swallowed; a second finger or any other pointer
   going down -- the way out a touch screen has, my choice; `pointercancel`;
   the window losing the front or the page being hidden.
-- **The minimum cell size** is 300 CSS pixels, the desktop's default, and
+- **The minimum cell size** is 200 CSS pixels, the desktop's default, and
   the viewer's own: the desktop's setting is not sent to it. `?mincell=N`
   in the page's address overrides it (0 for none), which a phone held
   upright needs to split side by side at all. `MIN_RATIO` stays as the
@@ -1897,3 +1900,34 @@ follows a split).
 view is fine while the screen is black. Only the screen can judge this:
 `tests/gui/view-cell-close-keeps-the-picture.py` reads the window's pixels
 with `QScreen::grabWindow`.
+
+## Outward corner drag adds a view (register 429)
+
+The user (2026-12-12), two views side by side: "I want the left bottom
+handle of the right split be able to add a split to its left by dragging
+the handle to left. right now draging to left only close the left split."
+Until then a corner handle dragged out of its view armed a join at once,
+closing the neighbour entered. Their choice: a new view is carved from the
+view dragged into, its border under the cursor; dragged on past where that
+view would keep the minimum cell size (less the 12 px close slack, as 419),
+the drag shows that view's close -- the old join -- for every handle and
+direction.
+
+- `ViewAreaZone::armOutSplit()` shows the split frames of the neighbour
+  (`splitFrames` on the target, the new view on the side next to the view
+  dragged from); a neighbour too small to split shows the forbidden cursor
+  and the reason in the status bar only, as an inward drag does (422).
+- Released, `splitCell(target, ..., cloneChildFor(dragged))`: the new view
+  is a copy of the view dragged FROM, not of the one carved, since the drag
+  starts from it.
+- A neighbour that is split itself shares no single view with the border:
+  the new view is carved from the view under the cursor; only a leaf
+  neighbour sharing the border is closed past its minimum (the join's
+  aligned-edge rule is unchanged).
+- Back inside the view dragged from, or Escape, disarms it.
+
+The minimum's default went from 300 to 200 in the same request, the browser
+viewer's with it. Tests: `view-corner-drag-outward-adds-a-view.py`; the join
+rows of `view-cell-drag-frames.py` and `view-cell-drag-cancel-and-look.py`
+now drag past the neighbour's minimum, and the default row reads the default
+from the preferences registry instead of a literal.

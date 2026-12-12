@@ -2706,6 +2706,8 @@ int Document::_openTransaction(const char* name, int id, bool implicit)
         // Made in the view its input went to (docs/MultiViewEdit.md sec 12.9)
         d->activeUndoTransaction->View =
             GetApplication().getStepView(d->activeUndoTransaction->getID());
+        d->activeUndoTransaction->Discrete =
+            GetApplication().isStepDiscrete(d->activeUndoTransaction->getID());
         mUndoMap[d->activeUndoTransaction->getID()] = d->activeUndoTransaction;
         id = d->activeUndoTransaction->getID();
 
@@ -3064,6 +3066,13 @@ void Document::_commitTransaction(bool notify)
             // commit after the load
             _snapshotToLog("snapshot", "auto");
     }
+}
+
+void Document::_markStepDiscrete(int id)
+{
+    auto it = mUndoMap.find(id);
+    if (it != mUndoMap.end() && it->second)
+        it->second->Discrete = true;
 }
 
 bool Document::_coalesceStep(Transaction* later)

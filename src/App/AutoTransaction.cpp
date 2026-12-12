@@ -437,6 +437,26 @@ int Application::getInputView() const
     return _inputView;
 }
 
+void Application::markStepDiscrete(int id)
+{
+    if (!id)
+        getActiveTransaction(&id);
+    if (!id)
+        return;
+    _discreteSteps.insert(id);
+    // ids only grow: the oldest marks go, a step's own flag stays
+    while (_discreteSteps.size() > 64)
+        _discreteSteps.erase(_discreteSteps.begin());
+    // a document that has the step open already
+    for (auto &v : DocMap)
+        v.second->_markStepDiscrete(id);
+}
+
+bool Application::isStepDiscrete(int id) const
+{
+    return id && _discreteSteps.count(id);
+}
+
 int Application::getStepView(int id) const
 {
     if (id && id == _activeTransactionID)

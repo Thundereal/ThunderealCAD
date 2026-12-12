@@ -4753,3 +4753,11 @@ fc_add_gui_test(GuiViewCornerDragCloseGivesRoomBeside_tests_run
 fc_add_gui_test(GuiViewCornerDragSaysWhatReleaseDoes_tests_run
                 view-corner-drag-says-what-release-does.py
                 --timeout 400)
+
+# A TechDraw page zooms as the navigation style says and follows the zoom
+# settings changed while it is open: Zoom step, Invert zoom and Zoom at cursor
+# on the next notch, PageUp/PageDown in every style, Touchpad about the cursor,
+# OpenCascade's Ctrl+LMB drag zoom across as in the 3D view (421)
+fc_add_gui_test(GuiTdPageNavigationSettings_tests_run
+                td-page-navigation-settings.py
+                --timeout 300)

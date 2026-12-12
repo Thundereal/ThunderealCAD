@@ -549,8 +549,21 @@ struct TouchedFold
         std::map<std::string, bool> props;   ///< touched or not, as the rows said
         bool exact {false};                  ///< a property not in `props` is clean
         std::set<std::string> written;       ///< set since `bits`: touches unless an output
+        long recorded {0};                   ///< when a row last said its state (`tick`)
     };
     std::map<long, Flags> objects;
+    /** A walk that brings a copy forward over rows another process made
+     * (Document::_moveAlongLog): a link whose target a crossed row wrote
+     * going forward AFTER the row that last said its owner's state keeps
+     * reading touched. Its owner would run in the other process at that
+     * row -- the target's revision moved since the owner last ran -- and a
+     * link's purge would take the new revision as seen and skip it there
+     * (register 437). Not for an undo or redo of this process's own step
+     * (StepTouched): sec 24.17's purge stands there.
+     */
+    bool keepLaterTargets {false};
+    long tick {0};                     ///< the crossed rows' order, counted
+    std::map<long, long> writtenAt;    ///< each object, when last written forward
 
     void forget(long cid)
     {
@@ -565,6 +578,7 @@ struct TouchedFold
         f.bits = o.touched & ~DocumentObject::LogPropTouched;
         f.written.clear();
         f.props[o.prop] = (o.touched & DocumentObject::LogPropTouched) != 0;
+        f.recorded = ++tick;
     }
 
     void forward(const LogOp& o)
@@ -575,6 +589,7 @@ struct TouchedFold
         auto& f = objects[o.cid];
         f.props[o.prop] = true;
         f.written.insert(o.prop);
+        writtenAt[o.cid] = ++tick;
     }
 
     /// A recompute record's entries: {"id", "b", "p", "a", "q"}, sec 27.58;
@@ -602,6 +617,7 @@ struct TouchedFold
             f.written.clear();
             f.props.clear();
             f.exact = true;
+            f.recorded = ++tick;
             if (e.contains(props) && e[props].is_array()) {
                 for (const auto& name : e[props]) {
                     if (name.is_string())
@@ -625,6 +641,25 @@ struct TouchedFold
         for (long cid : also)
             take(cid);
         return saved;
+    }
+
+    /// Whether `prop` is a link one of whose targets a crossed row wrote
+    /// going forward after `since` (keepLaterTargets)
+    bool changedSince(const Property& prop, long since) const
+    {
+        auto link = dynamic_cast<const PropertyLinkBase*>(&prop);
+        if (!link)
+            return false;
+        std::vector<DocumentObject*> targets;
+        link->getLinks(targets);
+        for (auto target : targets) {
+            if (!target)
+                continue;
+            auto w = writtenAt.find(target->getID());
+            if (w != writtenAt.end() && w->second > since)
+                return true;
+        }
+        return false;
     }
 
     /// Each saved object back to its saved state with what the rows said on
@@ -657,6 +692,8 @@ struct TouchedFold
                             && !prop->testStatus(Property::Output))
                         bits |= DocumentObject::LogTouch;
                 }
+                if (!touched && keepLaterTargets && changedSince(*prop, f ? f->recorded : 0))
+                    continue;   // left reading touched: its owner would run there
                 setPropertyTouched(*prop, touched);
             }
             obj->setLogTouchedBits(bits);
@@ -5356,7 +5393,11 @@ void Document::writeObjects(const std::vector<App::DocumentObject*>& obj,
             writer.Stream() << "ViewType=\"" << viewType << "\" ";
 
         // See DocumentObjectPy::getState
-        if ((*it)->testStatus(ObjectStatus::Touch))
+        // In the copy a worker opens, also one that would run here only by
+        // a link: no file keeps a link's target moved since it last ran
+        // (register 437)
+        if ((*it)->testStatus(ObjectStatus::Touch)
+                || (d->snapshotForWorkers && WorkerPool::runsByALink(**it)))
             writer.Stream() << "Touched=\"1\" ";
         if ((*it)->testStatus(ObjectStatus::Error)) {
             writer.Stream() << "Invalid=\"1\" ";
@@ -8636,6 +8677,8 @@ int64_t Document::_snapshotToLog(const char* kind)
             || isPerformingTransaction() || d->activeUndoTransaction)
         return 0;
     Base::FlagToggler<> guard(d->snapshotting);
+    // Set for the workers' copy alone (toggled when `kind` is "workers")
+    Base::FlagToggler<> forWorkers(d->snapshotForWorkers, std::strcmp(kind, "workers") != 0);
     // A save's serialisation with the archive left out (what AutoSaver did
     // for recovery, sec 22.1): the blobs are made in the store, Document.xml
     // and the Gui entry stream through the taps, and the log gets the
@@ -11075,6 +11118,9 @@ bool Document::_moveAlongLog(int64_t fromHead, int64_t toSeq, bool views,
     };
 
     LogFold fold;
+    // Forward over rows another process made, or this one before: what
+    // would run at the end runs (register 437)
+    fold.touched.keepLaterTargets = true;
     // Asked of the view provider there is now: one this move makes again is
     // made with its defaults, as its other values are.
     fold.ownerValue = [this](const LogOp& o) {

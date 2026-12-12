@@ -3576,6 +3576,61 @@ which keep the state they had. Gtest
 `anUndoThatLeavesAnObjectCleanLeavesItsLinksClean`, which fails without
 the change.
 
+### 24.18 A copy brought to a row keeps what would run there (2026-12-12)
+
+A worker recomputes on a copy of the document: a worker holding none
+opens the job's version whole, one holding a copy brings it to the row of
+the change (`Document::moveAlongLogQuietly()`, docs/WorkerProcess.md). An
+object can be due to run by a link alone: its target written since it
+last ran, so the target's revision moved past the one the link took at
+its purge (sec 24.17), with no Touched bit anywhere on the object. That
+happens when the change is to something whose own recompute writes no
+input -- a joint suppressed, a feature whose execute writes only outputs
+-- and its container reads it only through the link. Both routes lost it
+and the worker skipped the container; an assembly's part stayed where
+the solve before had left it (register 437).
+
+- **The walk.** The fold sets each object's properties touched or clean
+  as the crossed rows said, and `setPropertyTouched(false)` purges a
+  link. The container's clean state came from the row before the change,
+  the last put-in, and was taken after the change. `TouchedFold` now
+  counts the rows it crosses: a link whose target a forward row wrote
+  after the row that last said its owner's state is left reading
+  touched. For the walk alone (`_moveAlongLog`, `keepLaterTargets`): an
+  undo or redo of this process's own step (`StepTouched`) keeps 24.17's
+  purge.
+- **The version opened whole.** A file writes `Touched="1"` for an object
+  whose Touch bit is set, so the container was written clean. The
+  snapshot taken for the workers (`_snapshotToLog("workers")`) also
+  writes an object one of whose recomputing links reads touched
+  (`WorkerPool::runsByALink()`) as touched; a version written otherwise
+  -- a save's, which the workers' copy reuses when nothing changed since
+  -- is not reused while there is one. A user's save writes exactly what
+  it wrote before (guard `testASaveOfAQuietChangeIsAsBefore`); that a
+  save loses such a pending run too is register 441, for the user.
+
+The invariant the tests check, job by job: what the worker's copy would
+run equals what a recompute here would (`recomputeInfo()`'s
+`WouldRunHere`, `WouldRunThere`). Measured on Windows by a trace of both
+lists at each reply, over TestWorkerPool whole and
+GuiEditEndRecomputeByWorker (three runs):
+
+| | jobs | the worker's copy would run more | less |
+|---|---|---|---|
+| TestWorkerPool, the walk fixed | 157 | 0 | 32 |
+| TestWorkerPool, both fixed | 161 | 0 | 3 |
+| GuiEditEndRecomputeByWorker, main and fixed | 6 | 0 | 0 |
+
+The GUI test's jobs are the same rows before and after, 12 objects in
+all: the common one-row case runs nothing more. Of the walk's extra
+objects in TestWorkerPool, five (Group, View, Page, Cut, Cut) each one
+here would run at that row. The three left: a split recompute, whose
+WouldRunHere holds both parts while the trace is taken at the first
+reply; a spreadsheet's first job, which its restore makes again (its
+values are not saved), nothing stale; and a group a hide wrote quietly
+while a job ran (docs/WorkerProcess.md sec 94), a write in no row, which
+no route carries.
+
 ## 25. Phase 7: crash recovery (design, 2026-09-25)
 
 Phase 7 as section 15 lists it is recovery *and* streaming; this section

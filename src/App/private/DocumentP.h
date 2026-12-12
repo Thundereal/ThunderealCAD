@@ -195,6 +195,11 @@ struct DocumentP
     /// runs the closers queued there, a panel's step among them.
     bool commitHeld {false};
     bool snapshotting {false};
+    /// The snapshot in progress is the copy a worker opens (kind "workers"):
+    /// writeObjects() writes an object as touched when it would run only by
+    /// a link (WorkerPool::runsByALink(), register 437). A user's save, and
+    /// every other version, write exactly what they wrote before.
+    bool snapshotForWorkers {false};
     /// The save in progress writes the string table as a member of its own
     /// (docs/TransactionLogJournal.md sec 27.50 item 1) -- or, snapshotting, names
     /// the log's table and writes none; `tableMember` is what the writer

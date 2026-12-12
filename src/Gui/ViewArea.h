@@ -395,6 +395,13 @@ public:
      * holding it, when that runs the other way and is not the whole area.
      */
     QWidget *crossSlotFor(ViewAreaCell *cell, Qt::Orientation axis) const;
+    /** The view across \a cell's border on the \a after side along \a axis,
+     * at \a global's place along that border: one of the views that touch
+     * the border, never one behind them. Null when nothing stands there.
+     * Register 443.
+     */
+    ViewAreaCell *borderCellFor(ViewAreaCell *cell, Qt::Orientation axis, bool after,
+                                const QPoint &global) const;
     /** Take \a view away without asking it: what it shows was deleted
      * or hidden, so there is no close to refuse. The view leaves its
      * cell now and is deleted when control is back in the event loop

@@ -1416,18 +1416,11 @@ void ViewAreaZone::mouseMoveEvent(QMouseEvent *ev)
         // keep the minimum cell size, the drag closes the neighbour (the
         // join below) -- the user, 2026-12-12 (register 429)
         // A neighbour split itself has no one view sharing this border: the
-        // new view is carved from the one under the cursor, and only a view
-        // sharing the border is closed past its minimum
-        ViewAreaCell *under = target;
-        if (!under) {
-            for (auto c : area->cells()) {
-                if (c != _cell && c->isVisible()
-                        && QRect(c->mapToGlobal(QPoint(0, 0)), c->size()).contains(g)) {
-                    under = c;
-                    break;
-                }
-            }
-        }
+        // new view is carved from the one beside the border at the pointer's
+        // place along it, and only a view sharing the border is closed past
+        // its minimum
+        // -- wherever the pointer went past it: never a view behind (443)
+        ViewAreaCell *under = target ? target : area->borderCellFor(_cell, axis, after, g);
         if (under && armOutSplit(under, axis, after, g)) {
             disarmJoin();
             return;
@@ -2748,6 +2741,58 @@ QWidget *ViewArea::crossSlotFor(ViewAreaCell *cell, Qt::Orientation axis) const
     if (!outer || outer->orientation() != axis)
         return nullptr;
     return sp;
+}
+
+ViewAreaCell *ViewArea::borderCellFor(ViewAreaCell *cell, Qt::Orientation axis, bool after,
+                                      const QPoint &global) const
+{
+    if (!cell || cell->area() != this)
+        return nullptr;
+    // what stands across the border: the next of the first row (or
+    // column) along the axis that has one on that side
+    QWidget *w = slotOf(cell);
+    QWidget *beside = nullptr;
+    while (!beside && w && w != _rootSplitter) {
+        auto sp = qobject_cast<QSplitter*>(w->parentWidget());
+        if (!sp)
+            return nullptr;
+        if (sp->orientation() == axis) {
+            const int idx = sp->indexOf(w) + (after ? 1 : -1);
+            if (idx >= 0 && idx < sp->count())
+                beside = sp->widget(idx);
+        }
+        w = sp;
+    }
+    if (!beside)
+        return nullptr;
+    const bool horiz = axis == Qt::Horizontal;
+    const QRect own(cell->mapToGlobal(QPoint(0, 0)), cell->size());
+    const QRect side(beside->mapToGlobal(QPoint(0, 0)), beside->size());
+    // the pointer's place along the border, kept on this view's side of it
+    const int along = horiz ? qBound(own.top(), global.y(), own.bottom())
+                            : qBound(own.left(), global.x(), own.right());
+    const int edge = horiz ? (after ? side.left() : side.right())
+                           : (after ? side.top() : side.bottom());
+    // of those at that place, the nearest the border (a panel beside a
+    // view may stand between)
+    ViewAreaCell *best = nullptr;
+    int bestGap = 0;
+    for (auto c : cellsIn(beside)) {
+        if (!c->isVisible())
+            continue;
+        const QRect r(c->mapToGlobal(QPoint(0, 0)), c->size());
+        const bool spans = horiz ? (r.top() <= along && along <= r.bottom())
+                                 : (r.left() <= along && along <= r.right());
+        if (!spans)
+            continue;
+        const int gap = qAbs((horiz ? (after ? r.left() : r.right())
+                                        : (after ? r.top() : r.bottom())) - edge);
+        if (!best || gap < bestGap) {
+            best = c;
+            bestGap = gap;
+        }
+    }
+    return best;
 }
 
 ViewAreaPanelCell *ViewArea::panelCellOf(const ViewAreaCell *cell) const

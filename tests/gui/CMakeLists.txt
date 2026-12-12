@@ -3144,6 +3144,12 @@ set_property(TEST GuiDrainClaimQuitClose_tests_run APPEND PROPERTY ENVIRONMENT
 fc_add_gui_test(GuiDrainClaimQuitStdQuit_tests_run drain-claim-quit.py --timeout 300)
 set_property(TEST GuiDrainClaimQuitStdQuit_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_QUIT_HOW=quit")
+# An edit's slow rebuild keeps the old picture until its mesh lands: faded
+# after the cue delay, unpickable (click, preselection, box), the tree still
+# selecting; quick edits as before; superseded, saved and deleted while
+# pending (register 298 step 2)
+fc_add_gui_test(GuiEditRebuildPending_tests_run edit-rebuild-pending.py
+                --timeout 600)
 # Std_Quit with an instanced compound's leaves claimed (register 298 step 3)
 fc_add_gui_test(GuiDrainClaimQuitStdQuitNested_tests_run drain-claim-quit.py --timeout 300)
 set_property(TEST GuiDrainClaimQuitStdQuitNested_tests_run APPEND PROPERTY ENVIRONMENT

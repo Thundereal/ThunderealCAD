@@ -7394,7 +7394,7 @@ workbench), `TDTest.RecomputeOnceTest` (console: one recompute, a plain
 open), `tests/gui/techdraw-recompute-once.py` (each ending above, and a
 recompute by a worker).
 
-## 110. The Qt application is made on the main thread, or not at all (2026-12-11)
+## 113. The Qt application is made on the main thread, or not at all (2026-12-11)
 
 Register 318. A console process (ThunderealCmd, or FreeCAD imported into a
 plain Python) has no Qt application until something needs one, and the

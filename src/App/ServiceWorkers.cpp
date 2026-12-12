@@ -425,7 +425,7 @@ public:
         }
         if (!prepared) {
             // The helpers' sockets need a Qt application, made only on the
-            // main thread (docs/WorkerProcess.md sec 110): a first call on
+            // main thread (docs/WorkerProcess.md sec 113): a first call on
             // another, with none yet, is met here and says so
             if (!Application::ensureCoreApplication()) {
                 c->reply.error = Application::noCoreApplicationReason();

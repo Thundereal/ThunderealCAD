@@ -4083,7 +4083,7 @@ void Application::runApplication()
         // A test run has its Qt application from the start, the main
         // thread's: else the first test to call a helper from a thread of
         // its own would decide where it is, for every test after it
-        // (docs/WorkerProcess.md sec 110)
+        // (docs/WorkerProcess.md sec 113)
         if (!mConfig["TestCase"].empty()) {
             ensureCoreApplication();
         }

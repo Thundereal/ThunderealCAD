@@ -979,7 +979,7 @@ private:
             return true;
         }
         // A socket wants a Qt application, made only on the main thread
-        // (docs/WorkerProcess.md sec 110)
+        // (docs/WorkerProcess.md sec 113)
         if (!Application::ensureCoreApplication()) {
             return false;
         }
@@ -1890,7 +1890,7 @@ bool WorkerPool::Private::listen()
     // A socket wants a Qt application, made only on the main thread: with
     // none, on another thread, the work is made here and the pool says so
     // -- not unavailable, a start from the main thread still has workers
-    // (docs/WorkerProcess.md sec 110)
+    // (docs/WorkerProcess.md sec 113)
     if (!Application::ensureCoreApplication()) {
         reason = std::string("cannot listen for workers: ")
             + Application::noCoreApplicationReason();

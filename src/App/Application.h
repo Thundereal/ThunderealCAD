@@ -582,7 +582,7 @@ public:
      */
     static bool isMainThread();
     /** A Qt application for this process, which the workers' and helpers'
-     * sockets need (docs/WorkerProcess.md sec 110). A GUI has one; a
+     * sockets need (docs/WorkerProcess.md sec 113). A GUI has one; a
      * console process gets a QCoreApplication here, made only on the main
      * thread: made on another, it is that thread's, and when the thread
      * ends its event dispatcher goes with it and no timer fires again.

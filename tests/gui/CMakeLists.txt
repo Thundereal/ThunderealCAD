@@ -4601,3 +4601,10 @@ fc_add_gui_test(GuiTdCosmeticEraserErases_tests_run
 fc_add_gui_test(GuiTdFrameFlipFreesNoDots_tests_run
                 td-frame-flip-frees-no-dots.py
                 --timeout 600)
+
+# The page renderer's composite switched off while a page is shown on a GL
+# viewport: drawn again on a raster one, no crash; SKIP where the page never
+# gets a GL viewport (register 417)
+fc_add_gui_test(GuiTdPageCompositeOffRedraws_tests_run
+                td-page-composite-off-redraws.py
+                --timeout 300)

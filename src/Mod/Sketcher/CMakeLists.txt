@@ -15,6 +15,7 @@ set(Sketcher_TestScripts
     SketcherTests/__init__.py
     SketcherTests/TestSketchFillet.py
     SketcherTests/TestSketcherSolver.py
+    SketcherTests/TestSolverDiagnosisCarried.py
     SketcherTests/TestSketchExpression.py
     SketcherTests/TestSketchValidateCoincidents.py
     SketcherTests/TestSketchCarbonCopyReverseMapping.py

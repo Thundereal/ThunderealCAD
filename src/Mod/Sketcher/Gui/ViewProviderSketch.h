@@ -533,6 +533,14 @@ public:
 
     friend class ViewProviderSketchDrawSketchHandlerAttorney;
 
+    /// For tests: how many times a sketch's edit has updated its solver
+    /// panel since the program started (SketcherGui._solverPanelUpdates)
+    static long solverPanelUpdates();
+    /// For tests: the colours its edit draws its curves and its points in,
+    /// packed (SketcherGui._editColours); both empty out of an edit
+    void editColours(std::vector<unsigned long>& curves,
+                     std::vector<unsigned long>& points) const;
+
 protected:
     Base::Matrix4D getEditingPlacement() const;
 

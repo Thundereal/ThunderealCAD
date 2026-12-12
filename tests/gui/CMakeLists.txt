@@ -4607,3 +4607,17 @@ fc_add_gui_test(GuiTdFrameFlipFreesNoDots_tests_run
 fc_add_gui_test(GuiPutInSameShapeDrawn_tests_run
                 put-in-same-shape-drawn.py
                 --timeout 300)
+
+# A sketch's solver state in its edit is the same whether its recompute was
+# made here or by a worker: the panel after a failed solve, and the
+# conflicting and redundant constraints (docs/WorkerProcess.md sec 114, 314)
+fc_add_gui_test(GuiSketchSolverStateByWorker_tests_run
+                sketch-solver-state-by-worker.py
+                --timeout 600)
+
+# A sketch in its edit is coloured, and "select elements with DoFs" selects,
+# the same after a worker's recompute as after one here: a line with four
+# distances, an arc (docs/WorkerProcess.md sec 114, 314)
+fc_add_gui_test(GuiSketchDofColoursByWorker_tests_run
+                sketch-dof-colours-by-worker.py
+                --timeout 600)

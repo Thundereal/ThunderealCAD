@@ -9806,8 +9806,40 @@ inline QString intListHelper(const std::vector<int> &ints)
     return results;
 }
 
+namespace
+{
+long solverPanelUpdateCount = 0;
+}
+
+long ViewProviderSketch::solverPanelUpdates()
+{
+    return solverPanelUpdateCount;
+}
+
+void ViewProviderSketch::editColours(std::vector<unsigned long>& curves,
+                                     std::vector<unsigned long>& points) const
+{
+    curves.clear();
+    points.clear();
+    if (!edit) {
+        return;
+    }
+    auto pack = [](const SoMaterial* material, std::vector<unsigned long>& out) {
+        if (!material) {
+            return;
+        }
+        const SbColor* colors = material->diffuseColor.getValues(0);
+        for (int i = 0; i < material->diffuseColor.getNum(); ++i) {
+            out.push_back(colors[i].getPackedValue());
+        }
+    };
+    pack(edit->CurvesMaterials, curves);
+    pack(edit->PointsMaterials, points);
+}
+
 void ViewProviderSketch::UpdateSolverInformation()
 {
+    ++solverPanelUpdateCount;
     // Updates Solver Information with the Last solver execution at SketchObject level
     int dofs = getSketchObject()->getLastDoF();
     bool hasConflicts = getSketchObject()->getLastHasConflicts();

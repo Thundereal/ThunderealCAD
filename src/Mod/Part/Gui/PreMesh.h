@@ -207,6 +207,11 @@ PartGuiExport void stopPreMesh();
 /// Whether the pre-mesh runs at all (Render_PreMeshOnLoad).
 bool preMeshEnabled();
 
+/// The tests' crash hook (FC_TEST_PREMESH_CRASH_FACES): whether a twin of
+/// \a shape is sent to its mesh helper to die there. For the mesh levels'
+/// twins, which are sent as the pre-mesh's are.
+bool preMeshCrashesForTest(const TopoDS_Shape &shape);
+
 } // namespace PartGui
 
 #endif // PARTGUI_PREMESH_H

@@ -279,7 +279,8 @@ void wake()
 /// face count, and the twin of a shape with exactly that many faces is
 /// sent with Part::meshShape's crashForTest, which has the helper die of a
 /// segmentation fault making it. Read at each twin, so a test can set it
-/// for one case and take it away again.
+/// for one case and take it away again. The mesh levels' twins ask it too
+/// (preMeshCrashesForTest, tests/gui/killed-shape-level-twins.py).
 bool crashesForTest(const TopoDS_Shape &shape)
 {
     const char *env = std::getenv("FC_TEST_PREMESH_CRASH_FACES");
@@ -597,6 +598,11 @@ std::chrono::steady_clock::time_point deadlineIn(double seconds)
 }
 
 } // namespace
+
+bool preMeshCrashesForTest(const TopoDS_Shape &shape)
+{
+    return crashesForTest(shape);
+}
 
 bool preMeshEnabled()
 {

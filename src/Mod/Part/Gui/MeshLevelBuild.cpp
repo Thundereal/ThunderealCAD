@@ -87,6 +87,7 @@
 #include <Gui/Renderer/SceneLadder.h>
 
 #include "MeshLevelSource.h"
+#include "PreMesh.h"
 
 using namespace PartGui;
 
@@ -122,7 +123,7 @@ double angleForLevel(uint32_t level)
 
 /// The mesher's call for a level, on a shape that is the caller's alone.
 void meshForLevel(const TopoDS_Shape &copy, double deflection, double angle,
-                  const TopoDS_Shape *standsFor = nullptr)
+                  const TopoDS_Shape *standsFor = nullptr, bool crashForTest = false)
 {
 #if OCC_VERSION_HEX >= 0x070500
     IMeshTools_Parameters meshParams;
@@ -134,7 +135,8 @@ void meshForLevel(const TopoDS_Shape &copy, double deflection, double angle,
     // is what lets the re-mesh replace it instead of keeping it.
     meshParams.AllowQualityDecrease = Standard_True;
     // Here, or in a helper (Part::meshShape, docs/WorkerProcess.md sec 65)
-    Part::meshShape(copy, meshParams, "a level's copy", standsFor);
+    Part::meshShape(copy, meshParams, "a level's copy", standsFor,
+                    Part::MeshWhere::Setting, crashForTest);
 #else
     BRepMesh_IncrementalMesh(copy, deflection, Standard_False, angle,
                              Standard_True);
@@ -755,7 +757,8 @@ bool PartGui::meshLevelTwin(const TopoDS_Shape &twin, double deflection,
     try {
         const double defl = std::min(
             std::max(deflection, double(Precision::Confusion())), 20.0);
-        meshForLevel(twin, defl, angle > 0 ? angle : 0.5);
+        meshForLevel(twin, defl, angle > 0 ? angle : 0.5, nullptr,
+                     preMeshCrashesForTest(twin));
         return true;
     }
     catch (const Standard_Failure &e) {

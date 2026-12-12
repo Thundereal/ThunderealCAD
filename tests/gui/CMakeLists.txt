@@ -4741,3 +4741,9 @@ fc_add_gui_test(GuiViewCornerDragClosesPastMinimum_tests_run
 fc_add_gui_test(GuiViewCornerDragOutwardAddsAView_tests_run
                 view-corner-drag-outward-adds-a-view.py
                 --timeout 400)
+
+# A view closed by a corner drag gives its room to one view only: the view
+# dragged from, or the view beside the handle (register 434)
+fc_add_gui_test(GuiViewCornerDragCloseGivesRoomBeside_tests_run
+                view-corner-drag-close-gives-room-beside.py
+                --timeout 400)

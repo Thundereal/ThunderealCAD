@@ -61,14 +61,14 @@ Params = [
     # coarse or fine drag, whose old values are not read.
     ParamFloat('LinearDragStep', 0.0, subpath='Gui/Gizmos',
         title = 'Step of a length handle',
-        doc = "Dragging a length handle changes its value in steps of this\n"
-              "length, in millimetres; holding the fine snap key, in tenths of it.\n"
-              "Above 0 the step is fixed; 0 lets it follow the zoom, finer as you\n"
+        doc = "Dragging a length handle changes its value in steps of this "
+              "length, in millimetres; holding the fine snap key, in tenths of it. "
+              "Above 0 the step is fixed; 0 lets it follow the zoom, finer as you "
               "zoom in. Set a fixed step when you want round values at any zoom."),
     ParamFloat('AngularDragStep', 5.0, subpath='Gui/Gizmos',
         title = 'Step of an angle handle',
-        doc = "Dragging an angle handle changes its value in steps of this angle,\n"
-              "in degrees, above 0; holding the fine snap key, in tenths of it.\n"
+        doc = "Dragging an angle handle changes its value in steps of this angle, "
+              "in degrees, above 0; holding the fine snap key, in tenths of it. "
               "Raise it for round angles, lower it for finer control."),
     # --- Preferences/CacheDirectory
     ParamUInt('CacheLimit', 500, subpath='CacheDirectory', param_name='Limit',
@@ -129,15 +129,15 @@ Params = [
               "button."),
     ParamBool('EnableCoarseSnap', True, subpath='Gui/Gizmos',
         title = 'Snap to the step',
-        doc = "Dragging a handle snaps its value to the step shown at the top of\n"
-              "the view. Off, a drag moves freely in tenths of the step from where\n"
-              "it began, and the fine snap key does nothing. Turn it off to place\n"
+        doc = "Dragging a handle snaps its value to the step shown at the top of "
+              "the view. Off, a drag moves freely in tenths of the step from where "
+              "it began, and the fine snap key does nothing. Turn it off to place "
               "a handle by eye."),
     ParamInt('FineSnapModifier', 0x02000000, subpath='Gui/Gizmos',
         title = 'Fine snap modifier',
-        doc = "Holding this key while dragging a handle snaps to a tenth of the\n"
-              "step. The value is Shift (33554432, the default) or Ctrl\n"
-              "(67108864); any other value acts as Shift. Change it when Shift is\n"
+        doc = "Holding this key while dragging a handle snaps to a tenth of the "
+              "step. The value is Shift (33554432, the default) or Ctrl "
+              "(67108864); any other value acts as Shift. Change it when Shift is "
               "taken by another tool."),
     # --- Preferences/PropertyView: the property view's settings, which no
     # page shows, and what it and the Add Property dialog keep for

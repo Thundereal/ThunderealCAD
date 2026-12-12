@@ -150,11 +150,11 @@ Params = [
 
     ParamInt('MinimumCellSize', 200, title="Minimum view cell size",
         proxy=ParamSpinBox(0, 2000, 10),
-        doc="The least width and height, in pixels, of a view in a split view area.\n"
-            "A split that would leave a view smaller than this is not made: a\n"
-            "drag shows the forbidden cursor and says why in the status bar, a\n"
-            "menu command also in the report view, and a view opening by itself\n"
-            "goes to a tab instead. A view dragged on past it, by a corner handle\n"
+        doc="The least width and height, in pixels, of a view in a split view area. "
+            "A split that would leave a view smaller than this is not made: a "
+            "drag shows the forbidden cursor and says why in the status bar, a "
+            "menu command also in the report view, and a view opening by itself "
+            "goes to a tab instead. A view dragged on past it, by a corner handle "
             "or a border, closes. 0 for no limit."),
 ]
 

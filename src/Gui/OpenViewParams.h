@@ -122,12 +122,7 @@ public:
     //@{
     /// Accessor for parameter MinimumCellSize
     ///
-    /// The least width and height, in pixels, of a view in a split view area.
-    /// A split that would leave a view smaller than this is not made: a
-    /// drag shows the forbidden cursor and says why in the status bar, a
-    /// menu command also in the report view, and a view opening by itself
-    /// goes to a tab instead. A view dragged on past it, by a corner handle
-    /// or a border, closes. 0 for no limit.
+    /// The least width and height, in pixels, of a view in a split view area. A split that would leave a view smaller than this is not made: a drag shows the forbidden cursor and says why in the status bar, a menu command also in the report view, and a view opening by itself goes to a tab instead. A view dragged on past it, by a corner handle or a border, closes. 0 for no limit.
     static long getMinimumCellSize();
     static const long & defaultMinimumCellSize();
     static void removeMinimumCellSize();

@@ -146,12 +146,7 @@ static const App::ParamRegistry::Registrar _OpenViewParamsRegistrar({
         .setItems({{"Along the longer side", "", "Auto"}, {"To the right", "", "Right"}, {"Below", "", "Down"}}, true, true),
     App::ParamInfo("Gui", "OpenViewParams", "User parameter:BaseApp/Preferences/View/OpenView", "MinimumCellSize", "MinimumCellSize", App::ParamInfo::Int, 200)
         .setTitle("Minimum view cell size")
-        .setDoc("The least width and height, in pixels, of a view in a split view area.\n"
-"A split that would leave a view smaller than this is not made: a\n"
-"drag shows the forbidden cursor and says why in the status bar, a\n"
-"menu command also in the report view, and a view opening by itself\n"
-"goes to a tab instead. A view dragged on past it, by a corner handle\n"
-"or a border, closes. 0 for no limit.")
+        .setDoc("The least width and height, in pixels, of a view in a split view area. A split that would leave a view smaller than this is not made: a drag shows the forbidden cursor and says why in the status bar, a menu command also in the report view, and a view opening by itself goes to a tab instead. A view dragged on past it, by a corner handle or a border, closes. 0 for no limit.")
         .setProxy("SpinBox")
         .setRange(0, 2000, 10, 0),
 }, [] { (void)instance(); }, true);
@@ -294,12 +289,7 @@ void OpenViewParams::removeSplitDirection() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *OpenViewParams::docMinimumCellSize() {
     return QT_TRANSLATE_NOOP("OpenViewParams",
-"The least width and height, in pixels, of a view in a split view area.\n"
-"A split that would leave a view smaller than this is not made: a\n"
-"drag shows the forbidden cursor and says why in the status bar, a\n"
-"menu command also in the report view, and a view opening by itself\n"
-"goes to a tab instead. A view dragged on past it, by a corner handle\n"
-"or a border, closes. 0 for no limit.");
+"The least width and height, in pixels, of a view in a split view area. A split that would leave a view smaller than this is not made: a drag shows the forbidden cursor and says why in the status bar, a menu command also in the report view, and a view opening by itself goes to a tab instead. A view dragged on past it, by a corner handle or a border, closes. 0 for no limit.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

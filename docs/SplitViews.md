@@ -1921,7 +1921,8 @@ direction.
   is a copy of the view dragged FROM, not of the one carved, since the drag
   starts from it.
 - A neighbour that is split itself shares no single view with the border:
-  the new view is carved from the view under the cursor; only a leaf
+  the new view is carved from the view beside the border at the cursor's
+  place along it (`ViewArea::borderCellFor`, 443 below); only a leaf
   neighbour sharing the border is closed past its minimum (the join's
   aligned-edge rule is unchanged).
 - Back inside the view dragged from, or Escape, disarms it.
@@ -2018,3 +2019,26 @@ The frames show the kept view over all and every view of the column going;
 the hint says "release to close the column (N views)" or "the row".
 Test: `view-close-whole-row-or-column.py`; the nested row of
 `view-corner-drag-close-gives-room-beside.py` now expects the whole column.
+
+## The outward drag stays with its neighbour (register 443)
+
+The user (2026-12-12): "the handle can be dragged passing the immediate
+neighbouring view and create a split in the view next to it. it
+shouldn't". With a split neighbour (no single target), 429 carved from
+whatever view was under the cursor, so in A | [B over C] | D a drag from A
+past the B/C column reached D. Their choice for the pointer past a
+neighbouring column: "Close the column", as past a single neighbour.
+
+- `ViewArea::borderCellFor(cell, axis, after, global)` names the view the
+  drag acts on: across the first row or column, walking up from the
+  dragged view, that has something on that side, the view nearest the
+  border at the cursor's place along it (clamped to the dragged view's own
+  extent). Wherever the cursor goes past it, it stays that view: the room
+  it would keep falls below the minimum and the drag shows its close --
+  the whole column when the neighbour is one (439) -- never a split of a
+  view behind it.
+- A border drag is bounded by its splitter and the inward close acts on
+  the dragged view's own cell or column, so neither can reach past the
+  neighbour; they are unchanged.
+
+Test: `view-drag-stays-with-neighbour.py`.

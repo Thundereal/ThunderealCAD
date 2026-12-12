@@ -535,6 +535,39 @@ void setPropertyTouched(Property& prop, bool touched)
     prop.setStatus(bit, true);
 }
 
+/// After an open, `obj`'s links to one of `touched` -- an object saved
+/// touched, or touched by its restore -- read touched again, the bit alone.
+/// The target was written since `obj` last ran, which its revision said and
+/// no file keeps; the target's own recompute may write nothing a link sees
+/// (outputs only), and `obj` was then skipped. So the recompute after the
+/// open runs what the one before the save would have (register 441).
+void keepLinksToTouched(DocumentObject& obj,
+                        const std::unordered_set<DocumentObject*>& touched)
+{
+    if (touched.empty())
+        return;
+    std::vector<Property*> props;
+    obj.getPropertyList(props);
+    std::vector<DocumentObject*> targets;
+    for (auto prop : props) {
+        if (prop->testStatus(Property::Output) || prop->testStatus(Property::PropOutput)
+                || prop->testStatus(Property::NoRecompute)
+                || prop->testStatus(Property::PropNoRecompute))
+            continue;
+        auto link = Base::freecad_dynamic_cast<PropertyLinkBase>(prop);
+        if (!link || link->getScope() == LinkScope::Hidden)
+            continue;
+        targets.clear();
+        link->getLinks(targets);
+        for (auto target : targets) {
+            if (target && target != &obj && touched.count(target)) {
+                setPropertyTouched(*prop, true);
+                break;
+            }
+        }
+    }
+}
+
 /// The touched state a run of log rows leaves (docs/TransactionLogJournal.md sec
 /// 27.58), folded as the rows are crossed in either direction: a set taken
 /// back leaves the state it recorded before it, a set done leaves the
@@ -18540,8 +18573,10 @@ bool Document::afterRestore(const std::vector<DocumentObject *> &objArray, bool 
         if(checkPartial && !d->touchedObjs.empty()) {
             // partial document touched, signal full reload
             return false;
-        } else if(!obj->isError() && !d->touchedObjs.count(obj))
+        } else if(!obj->isError() && !d->touchedObjs.count(obj)) {
             obj->purgeTouched();
+            keepLinksToTouched(*obj, d->touchedObjs);
+        }
 
         signalFinishRestoreObject(*obj);
     }

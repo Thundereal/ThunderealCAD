@@ -194,6 +194,11 @@ long SketchObject::diagnosisRebuilds()
 
 void SketchObject::storeDiagnosis()
 {
+    SolverDependent.setValues(diagnosisTriples());
+}
+
+std::vector<long> SketchObject::diagnosisTriples() const
+{
     // The encoding: SketchObject.h, SolverDependent
     std::vector<long> triples;
     const auto& geos = Geometry.getValues();
@@ -229,7 +234,7 @@ void SketchObject::storeDiagnosis()
             }
         }
     }
-    SolverDependent.setValues(triples);
+    return triples;
 }
 
 void SketchObject::rebuildDiagnosis()

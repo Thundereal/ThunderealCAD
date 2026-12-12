@@ -4704,3 +4704,9 @@ fc_add_gui_test(GuiSketchDofColoursByWorker_tests_run
 fc_add_gui_test(GuiSketchEditOwnsNoStepOfItsStart_tests_run
                 sketch-edit-owns-no-step-of-its-start.py
                 --timeout 300)
+
+# A change the log takes no op of -- a property never saved -- books no
+# step to the edit of its object; one the log holds does (314)
+fc_add_gui_test(GuiEditUnloggedChangeBooksNothing_tests_run
+                edit-unlogged-change-books-nothing.py
+                --timeout 300)

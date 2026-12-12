@@ -4608,3 +4608,10 @@ fc_add_gui_test(GuiTdFrameFlipFreesNoDots_tests_run
 fc_add_gui_test(GuiTdPageCompositeOffRedraws_tests_run
                 td-page-composite-off-redraws.py
                 --timeout 300)
+
+# Every input the status bar's hints can show draws a picture: the mouse
+# inputs' SVGs exist in Gui's resources, and a hint with one draws it; the
+# key caps still draw (register 438)
+fc_add_gui_test(GuiHintIcons_tests_run
+                gui-hint-icons.py
+                --timeout 200)

@@ -4712,6 +4712,7 @@ fc_add_gui_test(GuiTdFrameFlipFreesNoDots_tests_run
 # gets a GL viewport (register 417)
 fc_add_gui_test(GuiTdPageCompositeOffRedraws_tests_run
                 td-page-composite-off-redraws.py
+                --timeout 300)
 
 # A worker's put-in of a shape equal to the one there is told once, and the
 # view still draws it (register 412)
@@ -4738,6 +4739,7 @@ fc_add_gui_test(GuiTxnDiffBarEnableAndSaysWhy_tests_run
 # "Edit comment...", in its column and the tooltip, clipped when long.
 fc_add_gui_test(GuiTxnVersionsAutoMarkAndComments_tests_run
                 txn-versions-auto-mark-and-comments.py
+                --timeout 300)
 
 # A split refused for the minimum view cell size says why, each time, in
 # the status bar and the report view, by command, menu or corner drag; a

@@ -4734,3 +4734,10 @@ fc_add_gui_test(GuiViewSplitRefusalSaysWhy_tests_run
 fc_add_gui_test(GuiViewCornerDragClosesPastMinimum_tests_run
                 view-corner-drag-closes-past-minimum.py
                 --timeout 400)
+
+# A corner handle dragged out into the view beside it adds a new view there,
+# carved from that neighbour; past the neighbour's minimum, its close
+# (register 429)
+fc_add_gui_test(GuiViewCornerDragOutwardAddsAView_tests_run
+                view-corner-drag-outward-adds-a-view.py
+                --timeout 400)

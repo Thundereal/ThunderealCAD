@@ -82,6 +82,22 @@ public:
             "The tuple uses the same coordinate system as Gui.ActiveDocument.ActiveView"
             ".getPointOnViewport().\n"
         );
+        add_varargs_method(
+            "_solverPanelUpdates",
+            &Module::solverPanelUpdates,
+            "_solverPanelUpdates() -> int\n"
+            "\n"
+            "For testing: how many times a sketch's edit has updated its solver panel\n"
+            "since the program started.\n"
+        );
+        add_varargs_method(
+            "_editColours",
+            &Module::editColours,
+            "_editColours() -> ([curve colours], [point colours]) or None\n"
+            "\n"
+            "For testing: the colours the sketch in its edit draws its curves and its\n"
+            "points in, packed RGBA; None when no sketch is in its edit.\n"
+        );
         initialize("This module is the SketcherGui module.");  // register with Python
     }
 
@@ -89,6 +105,36 @@ public:
     {}
 
 private:
+    Py::Object solverPanelUpdates(const Py::Tuple& args)
+    {
+        if (!PyArg_ParseTuple(args.ptr(), "")) {
+            throw Py::Exception();
+        }
+        return Py::Long(ViewProviderSketch::solverPanelUpdates());
+    }
+
+    Py::Object editColours(const Py::Tuple& args)
+    {
+        if (!PyArg_ParseTuple(args.ptr(), "")) {
+            throw Py::Exception();
+        }
+        auto* editDoc = Gui::Application::Instance->editDocument();
+        auto* vp = editDoc ? dynamic_cast<ViewProviderSketch*>(editDoc->getInEdit()) : nullptr;
+        if (!vp) {
+            return Py::None();
+        }
+        std::vector<unsigned long> curves, points;
+        vp->editColours(curves, points);
+        Py::List c, p;
+        for (auto v : curves) {
+            c.append(Py::Long(v));
+        }
+        for (auto v : points) {
+            p.append(Py::Long(v));
+        }
+        return Py::TupleN(c, p);
+    }
+
     // upstream 057d51f846 (the probe of its preselection tests), on the
     // fork's own hover pick
     Py::Object getActiveSketchPreselection(const Py::Tuple& args)

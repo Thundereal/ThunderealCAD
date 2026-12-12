@@ -16,6 +16,7 @@ set(Sketcher_TestScripts
     SketcherTests/TestSketchFillet.py
     SketcherTests/TestSketchConstraintId.py
     SketcherTests/TestSketcherSolver.py
+    SketcherTests/TestSolverDiagnosisCarried.py
     SketcherTests/TestSketchExpression.py
     SketcherTests/TestSketchValidateCoincidents.py
     SketcherTests/TestSketchCarbonCopyReverseMapping.py

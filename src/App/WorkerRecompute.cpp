@@ -86,6 +86,20 @@ RecomputeHook::Handover handover = nullptr;
 thread_local int puttingInDepth = 0;
 thread_local LogMoveKeep* innermostKeep = nullptr;
 
+/// Whether a recompute would run `obj` rather than skip it: the test the
+/// document's recompute makes (DocumentParams OptimizeRecompute) -- in
+/// error, an enforced recompute, or a property that reads touched, a link
+/// whose target changed since it was purged included; outputs and
+/// no-recompute properties left out (register 437)
+bool wouldRun(const DocumentObject& obj)
+{
+    static const unsigned long long mask = (1ULL << Property::Output)
+        | (1ULL << Property::PropOutput) | (1ULL << Property::NoRecompute)
+        | (1ULL << Property::PropNoRecompute);
+    return obj.isError() || (obj.getLogTouchedBits() & DocumentObject::LogRequested) != 0
+        || obj.testPropertyStatus(Property::Touched, mask) != nullptr;
+}
+
 /// What this process's last recompute job sent, by object and property
 /// name (WorkerRecompute::sent)
 std::set<std::pair<std::string, std::string>>& sentWrites()
@@ -791,6 +805,13 @@ WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
             ++touched;
         }
     }
+    // What of the job the copy would run, brought to the row (register 437)
+    json wouldRunThere = json::array();
+    for (auto obj : objs) {
+        if (obj && obj->isAttachedToDocument() && wouldRun(*obj)) {
+            wouldRunThere.push_back(obj->getNameInDocument());
+        }
+    }
     // What the other process gave so far: counted on from here as it would
     // count on, the numbers given told back (docs/WorkerProcess.md sec 36)
     auto given = inputs.find("numbers");
@@ -1122,6 +1143,7 @@ WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
                          {"byId", byId},
                          {"numbers", numbers},
                          {"faked", faked},
+                         {"wouldRun", wouldRunThere},
                          {"views", views}}
                        .dump();
     return reply;
@@ -2623,6 +2645,11 @@ void done(const std::string& name, WorkerPool::JobId id, WorkerPool::Result& r)
                 // document, where the user reads it
                 if (output.is_object()) {
                     static std::set<std::string> told;
+                    for (auto& n : output.value("wouldRun", json::array())) {
+                        if (n.is_string()) {
+                            s->info.wouldRunThere.push_back(n.get<std::string>());
+                        }
+                    }
                     for (auto& f : output.value("faked", json::array())) {
                         if (!f.is_object()) {
                             continue;
@@ -3461,6 +3488,8 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
     const bool contentIds = hasher && hasher->getContentIds();
     // One job of `part`: what it recomputes, what of it is touched here,
     // how the view meshes it, the numbers each gave so far (sec 36)
+    s.info.wouldRunHere.clear();
+    s.info.wouldRunThere.clear();
     auto jobOf = [&](const std::set<DocumentObject*>& part, std::vector<std::string>& names,
                      std::shared_ptr<WorkerPool::JobId> slot) {
         std::vector<std::string> touchedHere;
@@ -3470,6 +3499,9 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
         json numbers = json::object();
         for (auto obj : part) {
             names.emplace_back(obj->getNameInDocument());
+            if (wouldRun(*obj)) {
+                s.info.wouldRunHere.emplace_back(obj->getNameInDocument());
+            }
             auto given = doc.givenNumbers(*obj);
             if (!given.empty()) {
                 json counts = json::array();

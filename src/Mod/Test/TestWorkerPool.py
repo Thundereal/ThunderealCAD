@@ -402,6 +402,50 @@ class _Dropping(_Counted):
         obj.Retyped = "made of %d" % obj.Input
 
 
+class _Quiet:
+    """A Python feature whose execute() writes only an output (Echo): what
+    links to it sees a change of its Input only as the link's -- its target's
+    revision moved -- and nothing its recompute writes moves it again
+    (register 437)"""
+
+    def __init__(self, obj):
+        obj.addProperty("App::PropertyInteger", "Input")
+        obj.addProperty("App::PropertyInteger", "Echo", "", "", 8)  # output
+        obj.Proxy = self
+
+    def execute(self, obj):
+        obj.Echo = obj.Input
+
+    def dumps(self):
+        return None
+
+    def loads(self, state):
+        return None
+
+
+class _Gathering:
+    """A Python feature holding others by a link list (Items): its execute()
+    sums their Input into an output and says which process ran it -- a
+    container that sees its parts only through the link (register 437)"""
+
+    def __init__(self, obj):
+        obj.addProperty("App::PropertyLinkList", "Items")
+        obj.addProperty("App::PropertyInteger", "Gathered", "", "", 8)  # output
+        obj.addProperty("App::PropertyInteger", "MadeBy", "", "", 8)  # output
+        obj.Proxy = self
+
+    def execute(self, obj):
+        _executions[obj.Name] = _executions.get(obj.Name, 0) + 1
+        obj.Gathered = sum(o.Input for o in obj.Items)
+        obj.MadeBy = os.getpid()
+
+    def dumps(self):
+        return None
+
+    def loads(self, state):
+        return None
+
+
 class _Crashing(_Counted):
     """A _Counted that takes its process down when its Crash is set and it
     runs in any process but the one it was made in (Home): a feature whose
@@ -5325,6 +5369,81 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertFalse(self.pool.recompute())
         self.assertIn("nothing to recompute", self.pool.recomputeInfo()["Reason"])
 
+    def quietContainer(self):
+        """Part, a _Quiet, held by Box, a _Gathering: Box sees a change of
+        Part's Input only through its link (register 437)"""
+        part = self.doc.addObject("App::FeaturePython", "Part")
+        _Quiet(part)
+        part.Input = 1
+        box = self.doc.addObject("App::FeaturePython", "Box")
+        _Gathering(box)
+        box.Items = [part]
+        self.doc.recompute()
+        self.assertEqual(box.Gathered, 1)
+        return part, box
+
+    def assertContainerByWorker(self, box, value, info):
+        """What the worker's copy would run is what a recompute here would --
+        Box among it -- and Box is the worker's, made from the change"""
+        self.assertEqual(info["ExecutedHere"], 0, info)
+        self.assertIn("Box", info["WouldRunHere"], (value, info["WouldRunHere"]))
+        self.assertEqual(
+            sorted(info["WouldRunThere"]),
+            sorted(info["WouldRunHere"]),
+            "Part.Input = %d: what the worker's copy would run" % value,
+        )
+        self.assertEqual(box.Gathered, value, "Part.Input = %d" % value)
+        self.assertNotEqual(box.MadeBy, os.getpid(), value)
+
+    def testAContainerOfAQuietChangeRunsByAWorkersFirstJob(self):
+        """A worker that holds no copy yet opens the job's version whole. No
+        file keeps a link's target moved since its owner last ran, so Box,
+        which would run here only by its link, was written clean, restored
+        clean and skipped: its value stayed (register 437). The workers'
+        copy writes such an object as touched"""
+        part, box = self.quietContainer()
+        part.Input = 2
+        self.assertContainerByWorker(box, 2, self.byWorker())
+
+    def testAContainerOfAQuietChangeRunsByAWorkerThatWalks(self):
+        """A worker that holds a copy brings it to the row of the change
+        (Document::moveAlongLogQuietly). The row before it, the last put-in,
+        records Box clean, and the walk took that record after the change,
+        purging the link with Part's new revision taken as seen -- so Box was
+        skipped and its value stayed (register 437)"""
+        part, box = self.quietContainer()
+        part.Input = 100
+        self.byWorker()  # the worker's copy made: what follows walks
+        for value in (2, 3, 4):
+            part.Input = value
+            self.assertContainerByWorker(box, value, self.byWorker())
+
+    def testASaveOfAQuietChangeIsAsBefore(self):
+        """The workers' copy alone writes an object that would run only by a
+        link as touched: a user's save of the same state, before and after
+        that copy is taken, writes its objects as a save always has -- Part
+        touched, Box not"""
+        import re
+        import zipfile
+
+        part, box = self.quietContainer()
+        part.Input = 2
+        folder = _temp.mkdtemp(prefix="fc-quietsave-")
+        path = os.path.join(folder, "quiet.FCStd")
+
+        def objects():
+            self.doc.saveAs(path)
+            with zipfile.ZipFile(path) as z:
+                xml = z.read("Document.xml").decode("utf-8")
+            return re.findall(r"<Object [^>]*>", xml[: xml.index("</Objects>")])
+
+        before = objects()
+        self.assertTrue(self.pool.start(), self.pool.info()["Reason"])
+        after = objects()
+        self.assertEqual(after, before)
+        entry = {re.search(r'name="(\w+)"', e).group(1): e for e in before}
+        self.assertIn('Touched="1"', entry["Part"])
+        self.assertNotIn("Touched", entry["Box"])
 
 def _stepData(path):
     """A STEP file's DATA section: the header names the time it was written.

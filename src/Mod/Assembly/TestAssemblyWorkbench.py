@@ -99,6 +99,7 @@ from AssemblyTests.TestAssemblyExport import TestAssemblyExport
 from AssemblyTests.TestUnloadedChild import TestUnloadedChild
 from AssemblyTests.TestReplaceComponent import TestReplaceComponent
 from AssemblyTests.TestFlexibleSubAssembly import TestFlexibleSubAssembly
+from AssemblyTests.TestWorkerCatchUp import TestWorkerCatchUp
 
 # Use the modules so that code checkers don't complain (flake8)
 True if TestCore else False

@@ -91,6 +91,14 @@ public:
             bool builtin = true;
         };
         std::vector<Faked> faked;
+        /// Of the last one started, for a look (register 437): the objects
+        /// of its jobs a recompute would run here when it was handed over,
+        /// and those the worker's copy would run once brought to the same
+        /// row -- in error, an enforced recompute, or a property that reads
+        /// touched, a changed link target included: the test the recompute
+        /// skips an object by
+        std::vector<std::string> wouldRunHere;
+        std::vector<std::string> wouldRunThere;
         bool byId = false;     ///< its strings taken in under their ids
         std::string byContentWhy;  ///< why not, when they were read by content
         double workerSeconds = 0;  ///< the worker's recompute

@@ -118,6 +118,7 @@
 #include <App/MappedElement.h>
 #include <App/WriteScope.h>
 #include <App/PropertyAppearance.h>
+#include <atomic>
 #include <map>
 #include <sstream>
 #include <set>
@@ -186,6 +187,52 @@
 #include "ViewProviderPartExtPy.h"
 
 FC_LOG_LEVEL_INIT("Part", true, true)
+
+namespace PartGui
+{
+class ViewProviderPartExt;
+}
+namespace
+{
+// the pending rebuild queue (register 298 step 2), defined further down
+void forgetPendingRebuild(const PartGui::ViewProviderPartExt* vp);
+double expectedMeshMs(int faces);
+void noteMeshRate(int faces, double seconds);
+/// updateVisual's prologue, for buildCoarseStandIn and buildInstanced to
+/// run as they build: set around those calls, GUI thread only. Keyed to its
+/// view provider, and the one it replaced put back on the way out: a build
+/// that sets off another object's build inside it neither runs that one's
+/// prologue nor loses its own.
+struct BuildPrologueHook
+{
+    const void *vp = nullptr;
+    const std::function<void()> *fn = nullptr;
+};
+const BuildPrologueHook *s_buildPrologue = nullptr;
+struct BuildPrologueScope
+{
+    BuildPrologueHook hook;
+    const BuildPrologueHook *outer;
+    BuildPrologueScope(const void *vp, const std::function<void()> *fn)
+        : hook {vp, fn}
+        , outer(s_buildPrologue)
+    {
+        s_buildPrologue = &hook;
+    }
+    ~BuildPrologueScope()
+    {
+        s_buildPrologue = outer;
+    }
+    BuildPrologueScope(const BuildPrologueScope &) = delete;
+    BuildPrologueScope &operator=(const BuildPrologueScope &) = delete;
+};
+void runBuildPrologue(const void *vp)
+{
+    if (s_buildPrologue && s_buildPrologue->vp == vp && s_buildPrologue->fn) {
+        (*s_buildPrologue->fn)();
+    }
+}
+}  // namespace
 
 using namespace PartGui;
 namespace bio = boost::iostreams;
@@ -2352,6 +2399,7 @@ ViewProviderPartExt::ViewProviderPartExt()
 
 ViewProviderPartExt::~ViewProviderPartExt()
 {
+    forgetPendingRebuild(this);
     // The selection node knows an overlay by its root's address.
     Gui::SoFCUnifiedSelection::setCoplanarOverlay(pcRoot, false);
     diffView.reset();
@@ -2627,6 +2675,7 @@ void ViewProviderPartExt::onChanged(const App::Property* prop)
             ViewProviderGeometryObject::onChanged(prop);
             if (!appearanceBound)
                 updateColors();
+            rewashIfPending(WashFaces);
         }
         return;
     }
@@ -2670,6 +2719,13 @@ void ViewProviderPartExt::onChanged(const App::Property* prop)
     }
 
     ViewProviderGeometryObject::onChanged(prop);
+
+    // The base class pushes a single appearance into the material node
+    // after the branches above: a colour written while the rebuild is
+    // pending is washed with the old picture once that is done
+    if (prop == &ShapeAppearance || prop == &DiffuseColor || prop == &Transparency) {
+        rewashIfPending(WashFaces);
+    }
 }
 
 bool ViewProviderPartExt::allowOverride(const App::DocumentObject &) const {
@@ -3416,6 +3472,12 @@ static bool materialsUnrepresentable(const std::vector<App::MaterialAppearance> 
 
 void ViewProviderPartExt::applyShapeAppearance()
 {
+    // a colour written while the rebuild is pending is washed with the
+    // old picture it lands on (rewashIfPending), once applied
+    struct Rewash {
+        ViewProviderPartExt* vp;
+        ~Rewash() { vp->rewashIfPending(WashFaces); }
+    } rewash {this};
     // The colour path serves PBR mode too: the Phong reading keeps the
     // diffuse as the base colour (see getPhongMaterial), so a list whose
     // other fields are uniform is still a colour list here.
@@ -3458,6 +3520,17 @@ void ViewProviderPartExt::applyFaceColors(const std::vector<App::Color>& colors)
     if (getObject() && getObject()->testStatus(App::ObjectStatus::TouchOnColorChange)
             && !App::Document::isAnyRestoring())
         getObject()->touch(true);
+
+    // Per-face colours while the rebuild is pending are the NEW shape's,
+    // their count its faces': not applied over the old picture -- of the
+    // wrong faces, and the apply touches the face set, which made the
+    // render cache rebuild every triangle of it (register 298 step 2). The
+    // landing applies them. A single colour, the whole object's, shows at
+    // once as before.
+    if (colors.size() > 1 && isRebuildPending()) {
+        colorsAtLanding = true;
+        return;
+    }
 
     // Any per-face color VECTOR is representable by the instanced
     // representation since the color-variant layer; the divergence flag
@@ -3548,6 +3621,17 @@ void ViewProviderPartExt::applyFaceMaterials(const std::vector<App::MaterialAppe
     if (getObject() && getObject()->testStatus(App::ObjectStatus::TouchOnColorChange)
             && !App::Document::isAnyRestoring())
         getObject()->touch(true);
+
+    // Per-face colours while the rebuild is pending are the NEW shape's,
+    // their count its faces': not applied over the old picture -- of the
+    // wrong faces, and the apply touches the face set, which made the
+    // render cache rebuild every triangle of it (register 298 step 2). The
+    // landing applies them. A single colour, the whole object's, shows at
+    // once as before.
+    if (colors.size() > 1 && isRebuildPending()) {
+        colorsAtLanding = true;
+        return;
+    }
 
     // Instanced representation: diffuse+transparency divergence goes
     // through the color-variant path; anything beyond that must bake
@@ -3904,6 +3988,12 @@ void ViewProviderPartExt::unsetHighlightedFaces()
 
 void ViewProviderPartExt::setHighlightedEdges(const std::vector<App::Color>& colors)
 {
+    // a colour written while the rebuild is pending is washed with the
+    // old picture it lands on (rewashIfPending), once applied
+    struct Rewash {
+        ViewProviderPartExt* vp;
+        ~Rewash() { vp->rewashIfPending(WashLines); }
+    } rewash {this};
     if (getObject() && getObject()->testStatus(App::ObjectStatus::TouchOnColorChange))
         getObject()->touch(true);
 
@@ -3956,6 +4046,12 @@ void ViewProviderPartExt::unsetHighlightedEdges()
 
 void ViewProviderPartExt::setHighlightedPoints(const std::vector<App::Color>& colors)
 {
+    // a colour written while the rebuild is pending is washed with the
+    // old picture it lands on (rewashIfPending), once applied
+    struct Rewash {
+        ViewProviderPartExt* vp;
+        ~Rewash() { vp->rewashIfPending(WashPoints); }
+    } rewash {this};
     if (getObject() && getObject()->testStatus(App::ObjectStatus::TouchOnColorChange))
         getObject()->touch(true);
 
@@ -4962,33 +5058,51 @@ void ViewProviderPartExt::updateData(const App::Property* prop)
         else
             VisualTouched = true;
 
-        // Kept here, what is drawn of the new shape is made here
-        if(!appearanceBound)
-            updateColors();
-
-        // The visual made again is drawn in what is held: what the object
-        // makes of the new shape comes by its own change, if it changes.
-        // No view of the object's changed by it, so not said through the
-        // object (ViewObject, the HostOnlyView gate): each recompute of a
-        // shape said it three times, to every observer of the document
-        {
-            Base::StateLocker lock(mirroringAppearance);
-            const bool hostOnly = testStatus(Gui::HostOnlyView);
-            setStatus(Gui::HostOnlyView, true);
-            DiffuseColor.touch();
-            LineColorArray.touch();
-            PointColorArray.touch();
-            setStatus(Gui::HostOnlyView, hostOnly);
+        // A rebuild that went pending keeps the old picture: the new shape's
+        // colours are its landing's (register 298 step 2). Applied over the
+        // old picture they were of the wrong faces, and a flat face set's
+        // colour apply touches it (SoUpdateVBOAction), so the render cache
+        // rebuilt every triangle of the old picture on the edit's first
+        // frame -- 150 to 200 ms on a plate of 3000 holes in two views
+        if (isRebuildPending()) {
+            colorsAtLanding = true;
         }
-
-        if (!VisualTouched) {
-            if (this->faceset->partIndex.getNum() >
-                this->pcShapeMaterial->diffuseColor.getNum()) {
-                this->pcFaceBind->value = SoMaterialBinding::OVERALL;
-            }
+        else {
+            applyNewShapeColors();
         }
     }
     Gui::ViewProviderGeometryObject::updateData(prop);
+}
+
+void ViewProviderPartExt::applyNewShapeColors()
+{
+    colorsAtLanding = false;
+
+    // Kept here, what is drawn of the new shape is made here
+    if(!appearanceBound)
+        updateColors();
+
+    // The visual made again is drawn in what is held: what the object
+    // makes of the new shape comes by its own change, if it changes.
+    // No view of the object's changed by it, so not said through the
+    // object (ViewObject, the HostOnlyView gate): each recompute of a
+    // shape said it three times, to every observer of the document
+    {
+        Base::StateLocker lock(mirroringAppearance);
+        const bool hostOnly = testStatus(Gui::HostOnlyView);
+        setStatus(Gui::HostOnlyView, true);
+        DiffuseColor.touch();
+        LineColorArray.touch();
+        PointColorArray.touch();
+        setStatus(Gui::HostOnlyView, hostOnly);
+    }
+
+    if (!VisualTouched) {
+        if (this->faceset->partIndex.getNum() >
+            this->pcShapeMaterial->diffuseColor.getNum()) {
+            this->pcFaceBind->value = SoMaterialBinding::OVERALL;
+        }
+    }
 }
 
 void ViewProviderPartExt::setupContextMenu(QMenu* menu, QObject* receiver, const char* member)
@@ -5391,6 +5505,14 @@ bool ViewProviderPartExt::buildInstanced()
 
     auto rep = std::make_unique<ShapeInstanceRep>();
     faceBase = edgeBase = vertexBase = 0;
+    // The build takes the shape: the old picture's instances go now, not
+    // before -- a rebuild that claims its mesh instead keeps them drawn
+    // (register 298 step 2)
+    runBuildPrologue(this);
+    pFaceInstRoot->removeAllChildren();
+    pEdgeInstRoot->removeAllChildren();
+    pVertexInstRoot->removeAllChildren();
+    instanced.reset();
     for (size_t i = 0; i < leaves.size(); ++i) {
         const TopoDS_Shape &leaf = leaves[i];
         InstGeomKey key;
@@ -5561,7 +5683,8 @@ std::vector<std::tuple<int, bool, int>> ViewProviderPartExt::leafClaimOrder()
     return order;
 }
 
-bool ViewProviderPartExt::claimInstancedLeaves(std::vector<std::tuple<int, bool, int>>* dryRun)
+bool ViewProviderPartExt::claimInstancedLeaves(std::vector<std::tuple<int, bool, int>>* dryRun,
+                                               double minMs)
 {
     // The instanced build's own way in: a shape it would refuse is built
     // flat, and the flat build claims it whole (register 298 step 1b)
@@ -5726,6 +5849,19 @@ bool ViewProviderPartExt::claimInstancedLeaves(std::vector<std::tuple<int, bool,
     if (claims.empty()) {
         return false;
     }
+    // An edit's rebuild claims only a mesh expected to be slow: below the
+    // threshold it meshes in place, as it always did (register 298 step 2)
+    if (minMs > 0.0) {
+        int faces = 0;
+        for (const Claim& claim : claims) {
+            TopTools_IndexedMapOfShape map;
+            TopExp::MapShapes(claim.item.shape, TopAbs_FACE, map);
+            faces += map.Extent();
+        }
+        if (expectedMeshMs(faces) < minMs) {
+            return false;
+        }
+    }
     // On screen first, then the leaves drawn most often, then the order of
     // the compound
     std::stable_sort(claims.begin(), claims.end(), [](const Claim& a, const Claim& b) {
@@ -5762,6 +5898,406 @@ bool ViewProviderPartExt::claimInstancedLeaves(std::vector<std::tuple<int, bool,
     setPreMeshOrder(&drainOrder);
     submitPreMesh(std::move(items));
     return preMeshInFlight(cShape);
+}
+
+// ---------------------------------------------------------------------------
+// The pending rebuild (register 298 step 2): an edit's rebuild whose mesh is
+// expected to be slow hands it to the mesh workers and keeps the old picture,
+// unpickable, faded once the cue delay has passed, until the mesh lands.
+
+namespace
+{
+
+/// Seconds a face takes to mesh in place, learned from the meshes made here
+/// (captureVisualFill): what an edit's rebuild expects of its shape. Seeded
+/// with what a plate of 3000 round holes took: about a second for its 3006
+/// faces.
+std::atomic<double> s_meshSecondsPerFace {0.33e-3};
+
+void noteMeshRate(int faces, double seconds)
+{
+    // a few faces say more about the call than about the faces
+    if (faces < 20 || seconds <= 0.0) {
+        return;
+    }
+    const double rate = seconds / faces;
+    const double was = s_meshSecondsPerFace.load();
+    s_meshSecondsPerFace.store(std::clamp(0.7 * was + 0.3 * rate, 0.02e-3, 5e-3));
+}
+
+double expectedMeshMs(int faces)
+{
+    return faces * s_meshSecondsPerFace.load() * 1000.0;
+}
+
+/// A material as it was before the wash, put back exactly when the cue
+/// comes off: the appearance applies give the faces their colours again,
+/// but nothing gives the edges and points their opacity back -- a landed
+/// picture kept see-through edges
+struct MaterialSnap
+{
+    std::vector<SbColor> diffuse;
+    std::vector<float> transparency;
+    bool taken = false;
+
+    void take(SoMaterial* material)
+    {
+        if (taken || !material) {
+            return;
+        }
+        taken = true;
+        diffuse.assign(material->diffuseColor.getValues(0),
+                       material->diffuseColor.getValues(0) + material->diffuseColor.getNum());
+        transparency.assign(material->transparency.getValues(0),
+                            material->transparency.getValues(0)
+                                + material->transparency.getNum());
+    }
+    void put(SoMaterial* material) const
+    {
+        if (!taken || !material) {
+            return;
+        }
+        material->diffuseColor.setNum(int(diffuse.size()));
+        material->diffuseColor.setValues(0, int(diffuse.size()), diffuse.data());
+        material->transparency.setNum(int(transparency.size()));
+        material->transparency.setValues(0, int(transparency.size()), transparency.data());
+    }
+
+    /// What the wash left in the material, so that a wash asked again over
+    /// it (rewashIfPending: nothing new applied) is not a second wash
+    std::vector<SbColor> washedDiffuse;
+    std::vector<float> washedTransparency;
+    void noteWashed(SoMaterial* material)
+    {
+        if (!material) {
+            return;
+        }
+        washedDiffuse.assign(material->diffuseColor.getValues(0),
+                             material->diffuseColor.getValues(0)
+                                 + material->diffuseColor.getNum());
+        washedTransparency.assign(material->transparency.getValues(0),
+                                  material->transparency.getValues(0)
+                                      + material->transparency.getNum());
+    }
+    bool stillWashed(SoMaterial* material) const
+    {
+        if (!material || washedDiffuse.empty()) {
+            return false;
+        }
+        return int(washedDiffuse.size()) == material->diffuseColor.getNum()
+            && int(washedTransparency.size()) == material->transparency.getNum()
+            && std::equal(washedDiffuse.begin(), washedDiffuse.end(),
+                          material->diffuseColor.getValues(0))
+            && std::equal(washedTransparency.begin(), washedTransparency.end(),
+                          material->transparency.getValues(0));
+    }
+};
+
+struct PendingRebuild
+{
+    PartGui::ViewProviderPartExt* vp = nullptr;
+    std::chrono::steady_clock::time_point since;
+    bool washed = false;
+    MaterialSnap shape, line, point;
+};
+
+std::vector<PendingRebuild>& pendingRebuilds()
+{
+    static std::vector<PendingRebuild> list;
+    return list;
+}
+
+PendingRebuild* pendingEntry(const PartGui::ViewProviderPartExt* vp)
+{
+    for (auto& entry : pendingRebuilds()) {
+        if (entry.vp == vp) {
+            return &entry;
+        }
+    }
+    return nullptr;
+}
+
+void forgetPendingRebuild(const PartGui::ViewProviderPartExt* vp)
+{
+    auto& list = pendingRebuilds();
+    list.erase(std::remove_if(list.begin(),
+                              list.end(),
+                              [vp](const PendingRebuild& e) {
+                                  return e.vp == vp;
+                              }),
+               list.end());
+}
+
+void pendingRebuildTick();
+
+/// Above zero while a picture for a file is drawn (fileDrawHooks): the
+/// tick does not wash meanwhile. Save Picture waits for the frame to be
+/// complete, the event loop running, and a wash that fell due in that wait
+/// went into the file.
+int s_fileDrawing = 0;
+
+/// A wash or an unwash is being applied (washRebuildPending): what it
+/// applies is not washed again by rewashIfPending()
+bool s_washing = false;
+
+void schedulePendingRebuildTick()
+{
+    static bool posted = false;
+    if (posted) {
+        return;
+    }
+    posted = true;
+    QTimer::singleShot(30, []() {
+        posted = false;
+        pendingRebuildTick();
+    });
+}
+
+void pendingRebuildTick()
+{
+    const auto now = std::chrono::steady_clock::now();
+    const long washMs = Gui::RenderParams::getPendingRebuildWashMs();
+    // a copy: a landing takes its entry out
+    std::vector<PartGui::ViewProviderPartExt*> vps;
+    for (const auto& entry : pendingRebuilds()) {
+        vps.push_back(entry.vp);
+    }
+    for (auto vp : vps) {
+        if (vp->landRebuildPending()) {
+            continue;
+        }
+        auto entry = pendingEntry(vp);
+        if (entry && !entry->washed && s_fileDrawing == 0
+            && std::chrono::duration_cast<std::chrono::milliseconds>(now - entry->since).count()
+                >= washMs) {
+            entry->washed = true;
+            vp->washRebuildPending(true);
+        }
+    }
+    if (!pendingRebuilds().empty()) {
+        schedulePendingRebuildTick();
+    }
+}
+
+/// A document's thumbnail is drawn without the cue (Gui::ViewProvider::
+/// fileDrawHooks): it is the picture of the moment, not of the document
+void registerPendingFileDrawHook()
+{
+    static bool done = false;
+    if (done) {
+        return;
+    }
+    done = true;
+    Gui::ViewProvider::fileDrawHooks().emplace_back([](bool drawing) {
+        // registered by the first pending rebuild, which may come inside
+        // a picture's wait: its end is then seen without its start
+        s_fileDrawing = std::max(0, s_fileDrawing + (drawing ? 1 : -1));
+        for (const auto& entry : pendingRebuilds()) {
+            if (entry.washed) {
+                entry.vp->washRebuildPending(!drawing);
+            }
+        }
+    });
+}
+
+}  // namespace
+
+bool ViewProviderPartExt::isRebuildPending() const
+{
+    return testStatus(Gui::RebuildPending);
+}
+
+bool ViewProviderPartExt::rebuildMayClaim() const
+{
+    // the load's own builds are the drain's; a view drawn inside another
+    // is not one the queue can name; with the redundancy check off a
+    // rebuild meshes whatever is resident, so no claim would answer it
+    if (s_drainVisualBuild || !preMeshEnabled() || testStatus(Gui::SecondaryView)
+        || !Gui::RenderParams::getMeshSkipRedundant() || !Gui::Application::Instance) {
+        return false;
+    }
+    auto obj = getObject();
+    if (!obj || !obj->isAttachedToDocument()) {
+        return false;
+    }
+    auto doc = obj->getDocument();
+    return doc && !doc->testStatus(App::Document::Restoring)
+        && !doc->testStatus(App::Document::LiveImport);
+}
+
+void ViewProviderPartExt::enterRebuildPending()
+{
+    VisualTouched = true;
+    if (isRebuildPending()) {
+        return;
+    }
+    registerPendingFileDrawHook();
+    setStatus(Gui::RebuildPending, true);
+    // Forced: no setting and no edit's own pick reaches it. Notified, on
+    // purpose: the render cache bakes the style into what it publishes, and
+    // a viewer that picks for itself from the scene stream (the browser's
+    // pickDraws, SceneDump's unpickable bit) knows no other way. It costs
+    // one recapture of the old picture in every view on the edit's first
+    // frame: the style re-baked and uploaded, no vertex cache rebuilt --
+    // 0.055 to 0.093 s on a plate of 3000 holes in two views, the same as
+    // a Selectable toggle (measured). Set silently it waited for the
+    // wash's recapture and the browser could pick the old triangles -- an
+    // element of the old mesh named against the new shape -- until then.
+    if (auto root = dynamic_cast<Gui::SoFCSelectionRoot*>(getRoot())) {
+        root->forceUnpickable = TRUE;
+    }
+    // and nothing of a selection is drawn on the old picture
+    if (auto obj = getObject()) {
+        Gui::Selection().updateSelection(false,
+                                         obj->getDocument()->getName(),
+                                         obj->getNameInDocument());
+    }
+    PendingRebuild entry;
+    entry.vp = this;
+    entry.since = std::chrono::steady_clock::now();
+    pendingRebuilds().push_back(entry);
+    FC_LOG(getFullName() << " rebuild pending: the old picture stays until the mesh lands");
+    schedulePendingRebuildTick();
+}
+
+void ViewProviderPartExt::washRebuildPending(bool on, int which)
+{
+    Base::StateLocker washing(s_washing);
+    auto entry = pendingEntry(this);
+    if (!on) {
+        // the materials as they were, then as the properties say
+        if (entry) {
+            entry->shape.put(pcShapeMaterial);
+            entry->line.put(pcLineMaterial);
+            entry->point.put(pcPointMaterial);
+        }
+        applyShapeAppearance();
+        setHighlightedEdges(LineColorArray.getValues());
+        setHighlightedPoints(PointColorArray.getValue());
+        return;
+    }
+    // 70% of the way to the colour's own grey, and 0.6 of its opacity
+    auto washOne = [](SoMaterial* material) {
+        if (!material) {
+            return;
+        }
+        const int n = material->diffuseColor.getNum();
+        std::vector<SbColor> colors(n);
+        for (int i = 0; i < n; ++i) {
+            const SbColor& c = material->diffuseColor[i];
+            const float grey = 0.2126F * c[0] + 0.7152F * c[1] + 0.0722F * c[2];
+            colors[i] = c + (SbColor(grey, grey, grey) - c) * 0.7F;
+        }
+        const int m = std::max(1, material->transparency.getNum());
+        std::vector<float> transparency(m);
+        for (int i = 0; i < m; ++i) {
+            const float t = i < material->transparency.getNum() ? material->transparency[i] : 0.0F;
+            transparency[i] = 1.0F - (1.0F - t) * 0.6F;
+        }
+        material->diffuseColor.setValues(0, n, colors.data());
+        material->transparency.setValues(0, m, transparency.data());
+    };
+    auto washSnap = [&](MaterialSnap* snap, SoMaterial* material) {
+        if (snap) {
+            snap->take(material);
+        }
+        washOne(material);
+        if (snap) {
+            snap->noteWashed(material);
+        }
+    };
+    if (which & WashFaces) {
+        washSnap(entry ? &entry->shape : nullptr, pcShapeMaterial);
+    }
+    if (which & WashLines) {
+        washSnap(entry ? &entry->line : nullptr, pcLineMaterial);
+    }
+    if (which & WashPoints) {
+        washSnap(entry ? &entry->point : nullptr, pcPointMaterial);
+    }
+}
+
+void ViewProviderPartExt::rewashIfPending(int which)
+{
+    if (s_washing || s_fileDrawing > 0 || !isRebuildPending()) {
+        return;
+    }
+    auto entry = pendingEntry(this);
+    if (!entry || !entry->washed) {
+        return;
+    }
+    // only what holds a colour applied since the wash: one still as the
+    // wash left it is not washed twice
+    if ((which & WashFaces) && entry->shape.stillWashed(pcShapeMaterial)) {
+        which &= ~WashFaces;
+    }
+    if ((which & WashLines) && entry->line.stillWashed(pcLineMaterial)) {
+        which &= ~WashLines;
+    }
+    if ((which & WashPoints) && entry->point.stillWashed(pcPointMaterial)) {
+        which &= ~WashPoints;
+    }
+    if (which) {
+        washRebuildPending(true, which);
+    }
+}
+
+bool ViewProviderPartExt::landRebuildPending()
+{
+    if (!isRebuildPending()) {
+        forgetPendingRebuild(this);
+        return true;
+    }
+    if (preMeshEnabled() && !cachedShape.getShape().IsNull()
+        && preMeshInFlight(cachedShape.getShape())) {
+        return false;
+    }
+    auto entry = pendingEntry(this);
+    const bool washed = entry && entry->washed;
+    // unwashed while the entry, which holds the materials as they were,
+    // is still there
+    if (washed) {
+        washRebuildPending(false);
+    }
+    forgetPendingRebuild(this);
+    setStatus(Gui::RebuildPending, false);
+    if (auto root = dynamic_cast<Gui::SoFCSelectionRoot*>(getRoot())) {
+        root->forceUnpickable = FALSE;
+    }
+    // one build, from the new shape, the mesh on it now -- unless a build
+    // has come meanwhile: an undo of the edit gave back the old shape,
+    // whose mesh is resident, and it was built at once
+    if (VisualTouched) {
+        updateVisual();
+    }
+    // the new shape's colours, which the edit left to the landing
+    if (colorsAtLanding && !isRebuildPending()) {
+        applyNewShapeColors();
+    }
+    // a still-selected object shows its selection at once -- selected
+    // itself, or through a Link or a container, in any document: what the
+    // selection refused while pending (SoFCUnifiedSelection's
+    // rebuildPending) resolves to this object the same way
+    if (auto obj = getObject()) {
+        for (const auto& sel : Gui::Selection().getSelection("*", Gui::ResolveMode::NoResolve)) {
+            if (!sel.pObject) {
+                continue;
+            }
+            auto sobj = App::SubObjectT(sel.pObject, sel.SubName ? sel.SubName : "")
+                            .getSubObject();
+            if (sobj) {
+                sobj = sobj->getLinkedObject(true);
+            }
+            if (sobj == obj) {
+                Gui::Selection().updateSelection(true,
+                                                 sel.DocName,
+                                                 sel.FeatName,
+                                                 sel.SubName);
+            }
+        }
+    }
+    FC_LOG(getFullName() << " rebuild landed");
+    return true;
 }
 
 void ViewProviderPartExt::applyInstancedFaceColors(const std::vector<App::Color> &colors)
@@ -6274,6 +6810,7 @@ bool ViewProviderPartExt::buildCoarseStandIn(bool underPressure)
                                 std::max(dz, minSide))
                 .Shape();
         int nt = 0, nn = 0, np = 0, nno = 0, nf = 0, ne = 0, nl = 0;
+        runBuildPrologue(this);
         buildVisualNodes(standIn, deflection, angDefl, false,
                          coords, pcoords, norm, texcoords,
                          faceset, lineset, nodeset,
@@ -7771,6 +8308,24 @@ void ViewProviderPartExt::updateVisual()
         return;
     }
 
+    // A rebuild waiting for its mesh (register 298 step 2) is asked for
+    // again by every bounding-box traversal -- SoFCCoordinate3's on-demand
+    // build, VisualTouched being set -- and the prologue below touches the
+    // nodes the old picture is drawn from: the render cache regenerated all
+    // of them and the touch asked for the next frame, a redraw loop that
+    // held the GUI thread 0.27 s a turn for as long as the mesh took (a
+    // plate of 3000 holes, about 7 s). While the shape the claim was made
+    // for is still in flight there is nothing to do; a different shape --
+    // an undo, a second edit -- goes on.
+    if (isRebuildPending() && preMeshEnabled() && !cachedShape.isNull()) {
+        const TopoDS_Shape now = getShape().getShape();
+        if (!now.IsNull() && now.TShape() == cachedShape.getShape().TShape()
+            && preMeshInFlight(cachedShape.getShape())) {
+            VisualTouched = true;
+            return;
+        }
+    }
+
     // Where a rebuild's time actually goes (#13d). Declared BEFORE the
     // build timer so it is destroyed after it and sees this build's own
     // cost, and it reports on every exit path this function has.
@@ -7797,7 +8352,17 @@ void ViewProviderPartExt::updateVisual()
     // stage's timing; the accumulator is what makes that share visible.
     Gui::ViewProvider::VisualBuildTimer buildTimer;
 
-    {
+    // Run by the paths that BUILD, once, not up front: an edit's rebuild
+    // that claims its mesh keeps the old picture (register 298 step 2),
+    // and these touches -- with the seam reset and the flat path's shape
+    // info -- made the render cache regenerate all of that old picture
+    // once, for nothing: 0.13 s of the edit's 0.19 s turn on a plate of
+    // 3000 holes.
+    bool prologueDone = false;
+    auto prologue = [&]() {
+        if (prologueDone)
+            return;
+        prologueDone = true;
         // The prologue is work proportional to what is being DISCARDED --
         // three action traversals over the nodes about to be refilled --
         // so it is timed apart from the fill: a mass descent pays it once
@@ -7818,11 +8383,24 @@ void ViewProviderPartExt::updateVisual()
         haction.apply(this->faceset);
         haction.apply(this->lineset);
         haction.apply(this->nodeset);
-    }
+        lineset ->seamIndices.setNum(0);
+    };
 
     // Drop any previous TShape-instanced representation; the qualifying
     // path rebuilds it below, every other path leaves only the flat
-    // member nodes filled.
+    // member nodes filled. Only a path that builds drops it: an edit's
+    // rebuild that claims its mesh and keeps the old picture (register 298
+    // step 2) returns with it drawn -- dropped here, a pending compound
+    // showed nothing at all. buildInstanced drops it as it takes the shape.
+    // ...except over an INSTANCED picture: its leaves are drawn from shared
+    // subgraphs whose draws were seen stale -- a wash that did not show, a
+    // landing drawn in the washed material -- with the touches moved, and
+    // the scene graph itself complete (register 298 step 2, s5/s6). There
+    // the prologue runs up front, as it always did: one regeneration per
+    // edit, as before.
+    if (instanced)
+        prologue();
+
     auto clearInstanced = [this]() {
         if (pFaceInstRoot)
             pFaceInstRoot->removeAllChildren();
@@ -7832,14 +8410,12 @@ void ViewProviderPartExt::updateVisual()
             pVertexInstRoot->removeAllChildren();
         instanced.reset();
     };
-    clearInstanced();
 
     Part::TopoShape toposhape = getShape();
     // We must reset the location here because the transformation data
     // are set in the placement property
     TopLoc_Location aLoc;
     toposhape.setShape(toposhape.getShape().Located(aLoc), false);
-    lineset ->seamIndices.setNum(0);
     registerShape(cachedShape, toposhape);
     // The ladder state this object carries belongs to a shape, so a
     // different TShape starts every claim over -- otherwise an edited
@@ -7891,6 +8467,14 @@ void ViewProviderPartExt::updateVisual()
         // load that hit it would still be correct, just parked.
         // A secondary view is never parked either (deferVisualForLoad):
         // the drain names objects and would never find it again.
+        // An edit's rebuild whose shape is in flight -- its own earlier
+        // claim, or another shape's that has its faces -- keeps the old
+        // picture until it lands (register 298 step 2), rather than
+        // joining a load's drain it is no part of
+        if (!s_drainVisualBuild && rebuildMayClaim()) {
+            enterRebuildPending();
+            return;
+        }
         const bool parks = Gui::RenderParams::getProgressiveLoad()
             && !testStatus(Gui::SecondaryView);
         if (parks
@@ -7937,6 +8521,8 @@ void ViewProviderPartExt::updateVisual()
             VisualTouched = true;
             return;
         }
+        prologue();
+        clearInstanced();
         coords  ->point      .setNum(0);
         pcoords ->point      .setNum(0);
         norm    ->vector     .setNum(0);
@@ -7963,8 +8549,17 @@ void ViewProviderPartExt::updateVisual()
     // it is taken only once decimation has been tried and has itself
     // stopped paying (see simplifyVisualInPlace at the end of the
     // build, which is what sets decimationSpent).
-    if (buildCoarseStandIn(meshLadder.scaleSpent != ScaleSpent::No
-                           && meshLadder.decimationSpent)) {
+    // the stand-in clears the flat nodes (the prologue) as it builds into
+    // them, not before it knows it will
+    bool standIn = false;
+    {
+        const std::function<void()> prologueFn = prologue;
+        BuildPrologueScope hook(this, &prologueFn);
+        standIn = buildCoarseStandIn(meshLadder.scaleSpent != ScaleSpent::No
+                                     && meshLadder.decimationSpent);
+    }
+    if (standIn) {
+        clearInstanced();
         VisualTouched = false;
         Gui::ViewProvider::VisualBuildTimer highlightTimer(
                 Gui::ViewProvider::VisualHighlightTime, nullptr);
@@ -7991,6 +8586,14 @@ void ViewProviderPartExt::updateVisual()
     // build finds the meshes on the leaves. The gate above keeps it parked
     // while a leaf is in flight (a compound's faces are its leaves'), and a
     // secondary view waits there rather than meshing.
+    // An edit's rebuild does the same when its leaves' meshes are expected
+    // to be slow, and keeps the old picture meanwhile (register 298 step 2)
+    const bool editClaim = !s_drainVisualBuild && !residentLanded && rebuildMayClaim();
+    const double claimMs = std::max(1.0, double(Gui::RenderParams::getPendingRebuildClaimMs()));
+    if (!standInResolved && editClaim && claimInstancedLeaves(nullptr, claimMs)) {
+        enterRebuildPending();
+        return;
+    }
     if (!standInResolved && s_drainVisualBuild && preMeshEnabled()
         && Gui::RenderParams::getProgressiveLoad() && !testStatus(Gui::SecondaryView)
         && Gui::RenderParams::getMeshSkipRedundant() && !residentLanded && claimInstancedLeaves()) {
@@ -8008,6 +8611,8 @@ void ViewProviderPartExt::updateVisual()
     std::optional<Gui::ViewProvider::VisualBuildTimer> instanceTimer(
             std::in_place, Gui::ViewProvider::VisualInstanceTime, nullptr);
     try {
+        const std::function<void()> prologueFn = prologue;
+        BuildPrologueScope hook(this, &prologueFn);
         if (!standInResolved)
             instancedOk = buildInstanced();
     }
@@ -8034,34 +8639,12 @@ void ViewProviderPartExt::updateVisual()
         setHighlightedPoints(PointColorArray.getValue());
         return;
     }
-    // An aborted attempt may have left partial instance wrappers behind.
-    clearInstanced();
-
-    faceset->shapeInfo.enableNotify(FALSE);
-    faceset->shapeInfo.setNum(cachedShape.countSubShapes(TopAbs_SOLID));
-    int i = -1;
-    for (auto &s : cachedShape.getSubTopoShapes(TopAbs_SOLID)) {
-        int count = s.countSubShapes(TopAbs_FACE);
-        if (!count)
-            continue;
-        ++i;
-        auto node = faceset->shapeInfo.getNode(i);
-        SoFCShapeInstance *instance = nullptr;
-        if (node && node->isOfType(SoFCShapeInstance::getClassTypeId()))
-            instance = static_cast<SoFCShapeInstance*>(node);
-        else
-            instance = new SoFCShapeInstance;
-        int idx = cachedShape.findShape(s.getSubShape(TopAbs_FACE, 1));
-        assert(idx > 0);
-        instance->partIndex = idx;
-        instance->transform = convert(s.getTransform());
-        auto &info = _ShapeTable[s.getShape().TShape().get()];
-        assert(info.node);
-        instance->shapeInfo = info.node;
-        if (instance != node)
-            faceset->shapeInfo.replaceNode(i, instance);
-    }
-    faceset->shapeInfo.enableNotify(TRUE);
+    // An aborted attempt may have left partial instance wrappers behind
+    // (it dropped the old picture's as it took the shape, so none is
+    // drawn); an attempt that refused the shape touched nothing, and the
+    // old picture's instances stay until the flat build below builds.
+    if (!instanced)
+        clearInstanced();
 
     TopoDS_Shape cShape = cachedShape.getShape();
 
@@ -8206,11 +8789,18 @@ void ViewProviderPartExt::updateVisual()
         // where it meshes whatever is resident. One claim per ask: a
         // claim that ended with the mesh still not answering it (failed,
         // its helper killed) leaves the build to mesh as it always did.
-        if (s_drainVisualBuild && preMeshEnabled()
+        // An edit's rebuild claims the same way when its mesh is expected
+        // to take longer than the 'Pending rebuild claim' setting, and keeps
+        // the old picture until it lands (register 298 step 2); a quicker
+        // one meshes here, as it always did.
+        const bool editClaimFlat = editClaim
+            && expectedMeshMs(cachedShape.countSubShapes(TopAbs_FACE)) >= claimMs;
+        if (((s_drainVisualBuild && preMeshEnabled()
                 && Gui::RenderParams::getProgressiveLoad()
                 && !testStatus(Gui::SecondaryView)
                 && Gui::RenderParams::getMeshSkipRedundant()
-                && !residentLanded
+                && !residentLanded)
+             || editClaimFlat)
                 && meshLadder.drainClaimDeflection != deflection) {
             const bool acceptFiner = Gui::RenderParams::getMeshSkipFinerResident();
             if (!meshAnswersAsk(cShape, deflection, acceptFiner)) {
@@ -8228,6 +8818,10 @@ void ViewProviderPartExt::updateVisual()
                 std::vector<PreMeshItem> items;
                 items.push_back(std::move(item));
                 submitPreMesh(std::move(items));
+                if (preMeshInFlight(cShape) && !s_drainVisualBuild) {
+                    enterRebuildPending();
+                    return;
+                }
                 if (preMeshInFlight(cShape)) {
                     parkedBuild.parked = true;
                     s_parkedForPreMesh = true;
@@ -8238,6 +8832,36 @@ void ViewProviderPartExt::updateVisual()
                 }
             }
         }
+
+        // Past the claims: the flat build builds -- the prologue, the old
+        // picture's instances go, and the shape info is the new shape's
+        prologue();
+        clearInstanced();
+        faceset->shapeInfo.enableNotify(FALSE);
+        faceset->shapeInfo.setNum(cachedShape.countSubShapes(TopAbs_SOLID));
+        int i = -1;
+        for (auto &s : cachedShape.getSubTopoShapes(TopAbs_SOLID)) {
+            int count = s.countSubShapes(TopAbs_FACE);
+            if (!count)
+                continue;
+            ++i;
+            auto node = faceset->shapeInfo.getNode(i);
+            SoFCShapeInstance *instance = nullptr;
+            if (node && node->isOfType(SoFCShapeInstance::getClassTypeId()))
+                instance = static_cast<SoFCShapeInstance*>(node);
+            else
+                instance = new SoFCShapeInstance;
+            int idx = cachedShape.findShape(s.getSubShape(TopAbs_FACE, 1));
+            assert(idx > 0);
+            instance->partIndex = idx;
+            instance->transform = convert(s.getTransform());
+            auto &info = _ShapeTable[s.getShape().TShape().get()];
+            assert(info.node);
+            instance->shapeInfo = info.node;
+            if (instance != node)
+                faceset->shapeInfo.replaceNode(i, instance);
+        }
+        faceset->shapeInfo.enableNotify(TRUE);
 
         // The pooled fill (Render_VisualFillOnPool): a big landing
         // rebuild captures here and fills on the refine pool -- the
@@ -8613,7 +9237,18 @@ bool ViewProviderPartExt::captureVisualFill(const TopoDS_Shape &cShape,
 
                 // Here, or in a helper when Workers/MeshInWorker says so
                 // (Part::meshShape, docs/WorkerProcess.md sec 65)
+                const auto meshStart = std::chrono::steady_clock::now();
                 Part::meshShape(cShape, meshParams, "a shape a view shows");
+                // what the next edit's rebuild expects of its shape
+                // (register 298 step 2)
+                {
+                    TopTools_IndexedMapOfShape faceMap;
+                    TopExp::MapShapes(cShape, TopAbs_FACE, faceMap);
+                    noteMeshRate(faceMap.Extent(),
+                                 std::chrono::duration<double>(
+                                     std::chrono::steady_clock::now() - meshStart)
+                                     .count());
+                }
 #else
                 BRepMesh_IncrementalMesh(cShape, deflection, Standard_False, AngDeflectionRads, Standard_True);
 #endif

@@ -1031,15 +1031,10 @@ static const App::ParamRegistry::Registrar _MiscParamsRegistrar({
 "as in a shortcut and ending in +, such as Ctrl+Shift+."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/Gui/Gizmos", "LinearDragStep", "LinearDragStep", App::ParamInfo::Float, 0.0)
         .setTitle("Step of a length handle")
-        .setDoc("Dragging a length handle changes its value in steps of this\n"
-"length, in millimetres; holding the fine snap key, in tenths of it.\n"
-"Above 0 the step is fixed; 0 lets it follow the zoom, finer as you\n"
-"zoom in. Set a fixed step when you want round values at any zoom."),
+        .setDoc("Dragging a length handle changes its value in steps of this length, in millimetres; holding the fine snap key, in tenths of it. Above 0 the step is fixed; 0 lets it follow the zoom, finer as you zoom in. Set a fixed step when you want round values at any zoom."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/Gui/Gizmos", "AngularDragStep", "AngularDragStep", App::ParamInfo::Float, 5.0)
         .setTitle("Step of an angle handle")
-        .setDoc("Dragging an angle handle changes its value in steps of this angle,\n"
-"in degrees, above 0; holding the fine snap key, in tenths of it.\n"
-"Raise it for round angles, lower it for finer control."),
+        .setDoc("Dragging an angle handle changes its value in steps of this angle, in degrees, above 0; holding the fine snap key, in tenths of it. Raise it for round angles, lower it for finer control."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/CacheDirectory", "CacheLimit", "Limit", App::ParamInfo::UInt, 500)
         .setTitle("Cache size limit")
         .setDoc("Size in megabytes the cache directory may grow to before the\n"
@@ -1092,16 +1087,10 @@ static const App::ParamRegistry::Registrar _MiscParamsRegistrar({
 "button."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/Gui/Gizmos", "EnableCoarseSnap", "EnableCoarseSnap", App::ParamInfo::Bool, true)
         .setTitle("Snap to the step")
-        .setDoc("Dragging a handle snaps its value to the step shown at the top of\n"
-"the view. Off, a drag moves freely in tenths of the step from where\n"
-"it began, and the fine snap key does nothing. Turn it off to place\n"
-"a handle by eye."),
+        .setDoc("Dragging a handle snaps its value to the step shown at the top of the view. Off, a drag moves freely in tenths of the step from where it began, and the fine snap key does nothing. Turn it off to place a handle by eye."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/Gui/Gizmos", "FineSnapModifier", "FineSnapModifier", App::ParamInfo::Int, 33554432)
         .setTitle("Fine snap modifier")
-        .setDoc("Holding this key while dragging a handle snaps to a tenth of the\n"
-"step. The value is Shift (33554432, the default) or Ctrl\n"
-"(67108864); any other value acts as Shift. Change it when Shift is\n"
-"taken by another tool."),
+        .setDoc("Holding this key while dragging a handle snaps to a tenth of the step. The value is Shift (33554432, the default) or Ctrl (67108864); any other value acts as Shift. Change it when Shift is taken by another tool."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/PropertyView", "PropertyViewAutoTransactionView", "AutoTransactionView", App::ParamInfo::Bool, false)
         .setTitle("Property view: undo for the View tab")
         .setDoc("An edit in the View tab of the property view opens an undo step of\n"
@@ -1627,10 +1616,7 @@ void MiscParams::removeShortcutModifiers() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docLinearDragStep() {
     return QT_TRANSLATE_NOOP("MiscParams",
-"Dragging a length handle changes its value in steps of this\n"
-"length, in millimetres; holding the fine snap key, in tenths of it.\n"
-"Above 0 the step is fixed; 0 lets it follow the zoom, finer as you\n"
-"zoom in. Set a fixed step when you want round values at any zoom.");
+"Dragging a length handle changes its value in steps of this length, in millimetres; holding the fine snap key, in tenths of it. Above 0 the step is fixed; 0 lets it follow the zoom, finer as you zoom in. Set a fixed step when you want round values at any zoom.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -1658,9 +1644,7 @@ void MiscParams::removeLinearDragStep() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docAngularDragStep() {
     return QT_TRANSLATE_NOOP("MiscParams",
-"Dragging an angle handle changes its value in steps of this angle,\n"
-"in degrees, above 0; holding the fine snap key, in tenths of it.\n"
-"Raise it for round angles, lower it for finer control.");
+"Dragging an angle handle changes its value in steps of this angle, in degrees, above 0; holding the fine snap key, in tenths of it. Raise it for round angles, lower it for finer control.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2038,10 +2022,7 @@ void MiscParams::removeDelayedGizmoUpdate() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docEnableCoarseSnap() {
     return QT_TRANSLATE_NOOP("MiscParams",
-"Dragging a handle snaps its value to the step shown at the top of\n"
-"the view. Off, a drag moves freely in tenths of the step from where\n"
-"it began, and the fine snap key does nothing. Turn it off to place\n"
-"a handle by eye.");
+"Dragging a handle snaps its value to the step shown at the top of the view. Off, a drag moves freely in tenths of the step from where it began, and the fine snap key does nothing. Turn it off to place a handle by eye.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2069,10 +2050,7 @@ void MiscParams::removeEnableCoarseSnap() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docFineSnapModifier() {
     return QT_TRANSLATE_NOOP("MiscParams",
-"Holding this key while dragging a handle snaps to a tenth of the\n"
-"step. The value is Shift (33554432, the default) or Ctrl\n"
-"(67108864); any other value acts as Shift. Change it when Shift is\n"
-"taken by another tool.");
+"Holding this key while dragging a handle snaps to a tenth of the step. The value is Shift (33554432, the default) or Ctrl (67108864); any other value acts as Shift. Change it when Shift is taken by another tool.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

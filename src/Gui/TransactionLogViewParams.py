@@ -46,20 +46,20 @@ Params = [
     # the other when it is tall: what the user left of each (334)
     ParamString('PanesSideBySide', '',
         title='Transaction panel panes, side by side',
-        doc="The widths of the transaction panel's three panes when it is wide\n"
-            "enough to have them side by side, as the user left them: pixels,\n"
+        doc="The widths of the transaction panel's three panes when it is wide "
+            "enough to have them side by side, as the user left them: pixels, "
             "comma separated. Empty: in the proportion 3:2:2."),
     ParamString('PanesStacked', '',
         title='Transaction panel panes, stacked',
-        doc="The heights of the transaction panel's three panes when it is\n"
-            "tall and they are one above the other, as the user left them:\n"
+        doc="The heights of the transaction panel's three panes when it is "
+            "tall and they are one above the other, as the user left them: "
             "pixels, comma separated. Empty: in the proportion 3:2:2."),
     # Whether the diff bar draws the two values over their objects (336): it
     # was the pair list's last item, "nothing", which nothing remembered
     ParamBool('DiffInView', True,
         title='Transaction panel: changes shown in the 3D view',
-        doc="Whether the transaction panel, and a merge's preview, draw the two\n"
-            "values compared over their objects in the 3D view: the box \"Show in\n"
+        doc="Whether the transaction panel, and a merge's preview, draw the two "
+            "values compared over their objects in the 3D view: the box \"Show in "
             "the 3D view\" in front of the pair compared, as it was left."),
 ]
 

@@ -1439,6 +1439,8 @@ void ViewAreaZone::mouseReleaseEvent(QMouseEvent *ev)
         return;
     }
     ViewAreaCell *target = _joinTarget;
+    const Qt::Orientation joinAxis = _joinAxis;
+    const bool joinAfter = _joinAfter;
     ViewAreaCell *outTarget = _outRefused ? nullptr : _outTarget.data();
     ViewArea *area = _cell->area();
     // a refused split has said so in the status bar, when the cursor turned
@@ -1450,7 +1452,8 @@ void ViewAreaZone::mouseReleaseEvent(QMouseEvent *ev)
     ViewAreaCell *cell = _cell;
     endDrag();
     if (target) {
-        area->closeCell(target);
+        // its room to this view only, the one beside it on this side (434)
+        area->closeCell(target, joinAxis, !joinAfter);
     }
     else if (outTarget) {
         // the new view a copy of the one dragged from, not of the one it
@@ -1460,8 +1463,12 @@ void ViewAreaZone::mouseReleaseEvent(QMouseEvent *ev)
             fresh->deleteLater();
     }
     else if (closeSelf) {
-        // this zone goes with its cell: nothing of it is used after this
-        area->closeCell(cell);
+        // this zone goes with its cell: nothing of it is used after this.
+        // Its room to the view beside the handle only: the bottom-left
+        // handle has the view on its left, or the one below; the top-right
+        // one the view on its right, or the one above (434)
+        const bool heirAfter = (_corner == BottomLeft) == (orientation == Qt::Vertical);
+        area->closeCell(cell, orientation, heirAfter);
         ev->accept();
         return;
     }
@@ -1474,6 +1481,8 @@ void ViewAreaZone::mouseReleaseEvent(QMouseEvent *ev)
 void ViewAreaZone::armJoin(ViewAreaCell *target, Qt::Orientation axis, bool after)
 {
     _joinTarget = target;
+    _joinAxis = axis;
+    _joinAfter = after;
     // The cell that stays, over the room it will have, which takes in
     // the cell that goes; and that one, which is drawn red and crossed
     // out.
@@ -2354,6 +2363,41 @@ bool ViewArea::closeCell(ViewAreaCell *cell)
             return false;
     }
     collapseCell(cell);
+    return true;
+}
+
+bool ViewArea::closeCell(ViewAreaCell *cell, Qt::Orientation axis, bool heirAfter)
+{
+    if (!cell || cell->area() != this)
+        return false;
+    if (_maximizedCell)
+        toggleMaximizeCell(_maximizedCell);
+    // A splitter left with more than one other slot shares out the room of
+    // the one taken away; the user wants one view to take it: the view
+    // dragged from, or the view beside the handle -- 2026-12-12 (434)
+    QWidget *slot = slotOf(cell);
+    QPointer<QSplitter> sp = qobject_cast<QSplitter*>(slot->parentWidget());
+    int idx = -1;
+    int heir = -1;
+    QList<int> sizes;
+    if (sp && sp->orientation() == axis && sp->count() > 2) {
+        idx = sp->indexOf(slot);
+        int pick = idx + (heirAfter ? 1 : -1);
+        if (pick < 0 || pick >= sp->count())
+            pick = idx + (heirAfter ? -1 : 1);
+        if (pick >= 0 && pick < sp->count()) {
+            heir = pick;
+            sizes = sp->sizes();
+        }
+    }
+    if (!closeCell(cell))
+        return false;
+    if (heir >= 0 && sp && sp->count() == sizes.size() - 1) {
+        sizes[heir] += sizes[idx] + sp->handleWidth();
+        sizes.removeAt(idx);
+        sp->setSizes(sizes);
+        syncCanvas();
+    }
     return true;
 }
 

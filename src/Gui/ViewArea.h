@@ -247,6 +247,9 @@ private:
     void disarmJoin();
     void armSplit(const QPoint &global, const QPoint &delta);
     void disarmSplit();
+    bool armOutSplit(ViewAreaCell *target, Qt::Orientation axis, bool after,
+                     const QPoint &global);
+    void disarmOutSplit();
     void endDrag();
 
     ViewAreaCell *_cell;
@@ -268,6 +271,9 @@ private:
     int _splitAt = 0;  // the border, from the cell's leading edge
     // armed join
     QPointer<ViewAreaCell> _joinTarget;
+    // an outward drag splitting the neighbour it is in (register 429)
+    QPointer<ViewAreaCell> _outTarget;
+    bool _outRefused = false;
 };
 
 /** A Blender-style tiled container of embedded views.
@@ -564,6 +570,7 @@ private:
     int _mruCounter = 0;
 
     friend class ViewAreaCell;
+    friend class ViewAreaZone;
 };
 
 } // namespace Gui

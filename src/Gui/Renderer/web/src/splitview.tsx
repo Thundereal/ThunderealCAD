@@ -36,7 +36,7 @@ const MIN_RATIO = 0.05;
 /// The least a GESTURE makes a cell, in CSS px each way: the desktop's
 /// View/OpenView/MinimumCellSize at its default. `?mincell=N` in the
 /// page's address overrides it (0: no minimum) -- a phone held upright
-/// is narrower than two cells of 300.
+/// is narrower than two cells of 200.
 const MIN_CELL = (() => {
   try {
     const v = new URLSearchParams(location.search).get('mincell');
@@ -44,7 +44,7 @@ const MIN_CELL = (() => {
       return Math.max(0, Number(v));
   }
   catch {}
-  return 300;
+  return 200;
 })();
 /// How far past its limit a border is dragged before the drag means
 /// closing the cell it is pushed into (ViewAreaSplitterHandle parity).

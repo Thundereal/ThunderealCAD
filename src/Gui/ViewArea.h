@@ -271,6 +271,8 @@ private:
     int _splitAt = 0;  // the border, from the cell's leading edge
     // armed join
     QPointer<ViewAreaCell> _joinTarget;
+    Qt::Orientation _joinAxis = Qt::Horizontal;
+    bool _joinAfter = false;
     // an outward drag splitting the neighbour it is in (register 429)
     QPointer<ViewAreaCell> _outTarget;
     bool _outRefused = false;
@@ -352,6 +354,13 @@ public:
      * the last cell closes the whole container closes.
      */
     bool closeCell(ViewAreaCell *cell);
+    /** Close \a cell as above, its room going to one neighbour only: the
+     * one after it along \a axis when \a heirAfter, else the one before;
+     * the other side when there is none that way. Where its row has no
+     * such neighbour, or only one, the room goes as closeCell() gives it.
+     * A corner drag's close (register 434).
+     */
+    bool closeCell(ViewAreaCell *cell, Qt::Orientation axis, bool heirAfter);
     /** Take \a view away without asking it: what it shows was deleted
      * or hidden, so there is no close to refuse. The view leaves its
      * cell now and is deleted when control is back in the event loop

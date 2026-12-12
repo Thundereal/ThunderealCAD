@@ -4728,3 +4728,9 @@ fc_add_gui_test(GuiTxnVersionsAutoMarkAndComments_tests_run
 fc_add_gui_test(GuiViewSplitRefusalSaysWhy_tests_run
                 view-split-refusal-says-why.py
                 --timeout 300)
+
+# A corner handle dragged past where its view keeps the minimum cell size
+# closes that view, as a border dragged into it does (register 419)
+fc_add_gui_test(GuiViewCornerDragClosesPastMinimum_tests_run
+                view-corner-drag-closes-past-minimum.py
+                --timeout 400)

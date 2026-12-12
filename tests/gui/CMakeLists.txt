@@ -2787,6 +2787,10 @@ fc_add_gui_test(GuiDrainMeshesNothingItself_tests_run drain-meshes-nothing-itsel
 # the helper killed, each 50 ms after the claim went out. 3 of 8 -> 14 of 14.
 fc_add_gui_test(GuiDrainClaimStaleness_tests_run drain-claim-staleness.py
                 --timeout 400)
+# A shape that killed its mesh helper is not meshed here by the mesh levels
+# nor kills another helper: one death, no mesh made here (register 425)
+fc_add_gui_test(GuiKilledShapeLevelTwins_tests_run killed-shape-level-twins.py
+                --timeout 400)
 # A GUI-thread wait on the mesh workers lets the GIL go (WorkerProcess.md
 # sec 110): an open from Python with ProgressiveLoad off, a Python console
 # observer, the claim's helper killed. The open took 121.11 s (the wait's

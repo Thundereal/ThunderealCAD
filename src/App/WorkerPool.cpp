@@ -6677,6 +6677,15 @@ public:
             here.append(Py::String(n));
         }
         dict.setItem("ExecutedHereNames", here);
+        Py::List wouldHere, wouldThere;
+        for (auto& n : i.wouldRunHere) {
+            wouldHere.append(Py::String(n));
+        }
+        for (auto& n : i.wouldRunThere) {
+            wouldThere.append(Py::String(n));
+        }
+        dict.setItem("WouldRunHere", wouldHere);
+        dict.setItem("WouldRunThere", wouldThere);
         Py::List faked;
         for (auto& f : i.faked) {
             Py::Dict d;

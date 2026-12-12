@@ -1367,14 +1367,22 @@ void ViewAreaZone::mouseReleaseEvent(QMouseEvent *ev)
     }
     ViewAreaCell *target = _joinTarget;
     ViewArea *area = _cell->area();
-    // a refused split has said so already, when the cursor turned
-    const bool split = _splitArmed && !_splitRefused;
+    // a refused split has said so in the status bar, when the cursor turned
+    const bool closeSelf = _splitArmed && _closeArmed;
+    const bool split = _splitArmed && !_splitRefused && !_closeArmed;
     const Qt::Orientation orientation = _splitOrientation;
     const int at = _splitAt;
     const bool newFirst = _splitNewFirst;
+    ViewAreaCell *cell = _cell;
     endDrag();
     if (target) {
         area->closeCell(target);
+    }
+    else if (closeSelf) {
+        // this zone goes with its cell: nothing of it is used after this
+        area->closeCell(cell);
+        ev->accept();
+        return;
     }
     else if (split) {
         area->splitCell(_cell, orientation, nullptr, at, newFirst);
@@ -1419,6 +1427,42 @@ void ViewAreaZone::armSplit(const QPoint &global, const QPoint &delta)
     // top; from the bottom left, dragged right it is on the left,
     // dragged up at the bottom.
     _splitNewFirst = (_corner == TopRight) == (_splitOrientation == Qt::Vertical);
+    // Dragged on past where the view would keep the minimum cell size --
+    // a few pixels past, or the two would flicker there, as the border's
+    // close has it -- the drag means closing this view: red, crossed out,
+    // as a cell a border is dragged into; released, it closes and the view
+    // beside it takes its room. Not the last view of the area. A view too
+    // small to split says so first; past the same point it closes too
+    // (register 419, the user 2026-12-12)
+    {
+        constexpr int closeSlack = 12;
+        const int least = qMax(static_cast<int>(OpenViewParams::getMinimumCellSize()), 24);
+        const QPoint local = _cell->mapFromGlobal(global);
+        const bool horiz = _splitOrientation == Qt::Horizontal;
+        const int extent = horiz ? _cell->width() : _cell->height();
+        const int at = horiz ? local.x() : local.y();
+        // what the view that is there keeps: the side away from the new one
+        const int keeps = _splitNewFirst ? extent - at : at;
+        const bool closing = area->cellCount() > 1 && keeps < least - closeSlack;
+        if (closing) {
+            if (!_closeArmed) {
+                ViewArea::DragFrame gone;
+                gone.rect = QRect(_cell->mapTo(area, QPoint(0, 0)), _cell->size());
+                gone.kind = ViewArea::DragFrame::Going;
+                gone.axis = _splitOrientation;
+                gone.after = !_splitNewFirst;
+                area->showDragFrames("close", {gone});
+                if (_splitRefused)
+                    setCursor(Qt::CrossCursor);
+                _splitRefused = false;
+            }
+            _closeArmed = true;
+            return;
+        }
+        if (_closeArmed)
+            area->hideDragFrames();
+        _closeArmed = false;
+    }
     const auto frames = area->splitFrames(_cell, _splitOrientation, global, &_splitAt,
                                           _splitNewFirst);
     const bool refused = (frames.size() == 1);
@@ -1431,7 +1475,13 @@ void ViewAreaZone::armSplit(const QPoint &global, const QPoint &delta)
         area->hideDragFrames();
         if (!_splitRefused) {
             setCursor(Qt::ForbiddenCursor);
-            area->reportRefusedSplit(_cell);
+            // The status bar only, never the report view: a drag's first
+            // pixels can pick the axis a short view refuses, so a split
+            // drag often starts refused -- the user: "too intrusive ... an
+            // unnecessary error message" -- and a warning opens the report
+            // view, which mid-drag moved the cells under the cursor and
+            // ended the drag (register 419, the user 2026-12-12)
+            area->reportRefusedSplit(_cell, false);
         }
     }
     else {
@@ -1450,6 +1500,7 @@ void ViewAreaZone::disarmSplit()
         setCursor(Qt::CrossCursor);
     _splitArmed = false;
     _splitRefused = false;
+    _closeArmed = false;
 }
 
 void ViewAreaZone::endDrag()
@@ -1850,7 +1901,7 @@ bool ViewArea::canSplitCell(const ViewAreaCell *cell, Qt::Orientation orientatio
     return false;
 }
 
-void ViewArea::reportRefusedSplit(const ViewAreaCell *cell) const
+void ViewArea::reportRefusedSplit(const ViewAreaCell *cell, bool inReport) const
 {
     if (!cell)
         return;
@@ -1864,7 +1915,8 @@ void ViewArea::reportRefusedSplit(const ViewAreaCell *cell) const
     const QString text = QObject::tr("The view is too small to split: each part would be under "
                                      "%1 x %1 (Minimum view cell size, in the preferences).")
                              .arg(least);
-    Base::Console().Warning("%s\n", text.toUtf8().constData());
+    if (inReport)
+        Base::Console().Warning("%s\n", text.toUtf8().constData());
     getMainWindow()->showMessage(text, 5000);
 }
 

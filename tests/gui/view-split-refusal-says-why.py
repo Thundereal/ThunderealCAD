@@ -14,8 +14,9 @@ Claims, the minimum set above what the view can give:
     report view folds repeats) -- in the user's words, with the minimum's
     real size; the status bar says the same;
   - the same through the menu entry, which stays enabled;
-  - a corner drag refused the same way says it once, the release splits
-    nothing;
+  - a corner drag refused the same way says it in the status bar only --
+    the user (419): a split drag often starts refused, and a report line
+    for it is intrusive -- and the release splits nothing;
   - the minimum back down: the split is made, and nothing is said.
 """
 import os
@@ -201,9 +202,12 @@ def run():
         n = len(HEARD)
         cell = cells()[0]
         drag = Drag(zone(cell)).to(-150, 10)
+        bar = status()
         drag.release()
-        check("a corner drag refused: said once, the release splits nothing",
-              len(HEARD) - n == 1 and len(cells()) == 1, (HEARD[n:], len(cells())))
+        check("a corner drag refused: said in the status bar only, nothing in the report view, "
+              "the release splits nothing (the user, register 419)",
+              words in bar and len(HEARD) == n and len(cells()) == 1,
+              (bar, HEARD[n:], len(cells())))
         OPEN_VIEW.RemInt("MinimumCellSize")
         settle(5.5)
         n = len(HEARD)

@@ -259,6 +259,8 @@ private:
     // the two cells the one will become, the border under the cursor
     bool _splitArmed = false;
     bool _splitRefused = false;
+    // dragged past the minimum: the drag closes the cell (register 419)
+    bool _closeArmed = false;
     Qt::Orientation _splitOrientation = Qt::Horizontal;
     // the new cell before the one split (left or above): the side of the
     // corner the drag started from (docs/SplitViews.md sec 5.4)
@@ -406,10 +408,11 @@ public:
     bool canSplitCell(const ViewAreaCell *cell, Qt::Orientation orientation,
                       bool report = false) const;
     /** Say that \a cell is too small to split for the minimum cell size:
-     * in the status bar and as an error, each time it is refused, by any
-     * route (register 413).
+     * in the status bar and, with \a inReport, as a warning in the report
+     * view, each time it is refused, by any route (register 413). A corner
+     * drag says it in the status bar only, as the cursor turns (419).
      */
-    void reportRefusedSplit(const ViewAreaCell *cell) const;
+    void reportRefusedSplit(const ViewAreaCell *cell, bool inReport = true) const;
 
     /** Replace \a cell's content with \a view -- the Blender "switch
      * the area's editor" operation. The old child goes through its

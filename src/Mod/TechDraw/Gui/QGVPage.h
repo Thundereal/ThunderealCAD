@@ -204,6 +204,7 @@ protected:
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
+    void mouseDoubleClickEvent(QMouseEvent* event) override;
     void focusOutEvent(QFocusEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     void keyReleaseEvent(QKeyEvent* event) override;
@@ -359,6 +360,15 @@ private:
     bool m_pointMode = false;
     // the right click that ended it: its context menu is not shown
     bool m_pointModeEndedByRightClick = false;
+
+    // The page's pick order (PagePick, register 442): a move's hover and a
+    // press go to the item the order picks under the pointer.
+    void steeredMove(QMouseEvent* event);
+    void steeredPress(QMouseEvent* event, bool doubleClick);
+    /// what Qt hovered at the last move -- the leaf and its ancestors that
+    /// take hover -- compared by address only, never followed: an item
+    /// switched off for a move is left by us, as Qt would drop it unleft
+    std::vector<QGraphicsItem*> m_hoverChain;
     // the command callback that ends it when another command runs
     int m_pointModeCallback = -1;
     void pointModeAim(const QPoint& viewportPos);

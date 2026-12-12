@@ -1957,3 +1957,25 @@ view across it; the border's right-click "Close left view" / "Close right
 view" now does the same (the user: "Border too; menu as today"). The cell
 menu's Close, which has no side, keeps the splitter's sharing.
 Test: `view-corner-drag-close-gives-room-beside.py`.
+
+## A corner drag says what letting go will do (register 433)
+
+The user's choice (2026-12-12) from ways to make the drag more intuitive:
+the status bar says what letting go will do and that Esc cancels, and the
+cursor shows the action. `ViewAreaZone::showAction()` reads the drag's
+state after every move, at the press and at the end:
+
+| state | cursor | hint (status bar's hint area) |
+|---|---|---|
+| pressed, nothing armed | crosshair | drag into this view to split it, or into the view beside it to add a view there |
+| split inside | left-right or up-down split cursor | release to split this view |
+| outward split | split cursor | release to add a view here |
+| past a minimum (own view or neighbour) | a red cross, drawn | release to close "<view title>" |
+| refused | forbidden | release: nothing is made, the view is too small to split |
+
+with "Esc cancel" always beside. The hint area only (`MainWindow::showHints`),
+never the report view or a pop-up, as for refusals (422); the refusal's
+reason still goes to the status bar's message. What the hint area showed
+before the drag -- a Sketcher tool's hints, say -- is put back at the end:
+`InputHintWidget` is found by its class, since the status bar renames its
+items. Test: `view-corner-drag-says-what-release-does.py`.

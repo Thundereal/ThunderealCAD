@@ -1463,6 +1463,67 @@ TEST_F(TransactionLogTest, aRunOnOnePropertyFoldsIntoOneStep)
     App::DocumentParams::setTransactionLogCoalesceSeconds(window);
 }
 
+// Sec 37.4 P4: a step marked discrete -- one deliberate gesture of the
+// user's, a click that places something -- is never folded into the step
+// before it, nor a later step into it; without the mark the run folds as
+// the rule says. Undo and redo take back and put back each step alone.
+TEST_F(TransactionLogTest, aDiscreteStepIsNeverFolded)
+{
+    const long window = App::DocumentParams::getTransactionLogCoalesceSeconds();
+    App::DocumentParams::setTransactionLogCoalesceSeconds(60);
+    auto& app = App::GetApplication();
+    doc()->openTransaction("create");
+    auto obj = make("Obj");
+    doc()->commitTransaction();
+
+    // unmarked: two commits of one property, one name, within the window
+    // fold into one step (the rule as it stands)
+    const int start = doc()->getAvailableUndos();
+    for (int i = 1; i <= 2; ++i) {
+        doc()->openTransaction("Click");
+        obj->Integer.setValue(i);
+        doc()->commitTransaction();
+    }
+    EXPECT_EQ(doc()->getAvailableUndos(), start + 1);
+
+    // marked as each is opened: a step each
+    for (int i = 3; i <= 4; ++i) {
+        doc()->openTransaction("Click");
+        app.markStepDiscrete();
+        obj->Integer.setValue(i);
+        doc()->commitTransaction();
+    }
+    EXPECT_EQ(doc()->getAvailableUndos(), start + 3);
+
+    // an unmarked commit of the same property after a discrete one is not
+    // folded into it
+    doc()->openTransaction("Click");
+    obj->Integer.setValue(5);
+    doc()->commitTransaction();
+    EXPECT_EQ(doc()->getAvailableUndos(), start + 4);
+
+    // marked after its write, the document's step open already: the same
+    doc()->openTransaction("Click");
+    obj->Integer.setValue(6);
+    app.markStepDiscrete();
+    doc()->commitTransaction();
+    doc()->openTransaction("Click");
+    obj->Integer.setValue(7);
+    doc()->commitTransaction();
+    EXPECT_EQ(doc()->getAvailableUndos(), start + 6);
+
+    // each step alone, back and forth
+    for (int want : {6, 5, 4, 3, 2}) {
+        EXPECT_TRUE(doc()->undo());
+        EXPECT_EQ(obj->Integer.getValue(), want);
+    }
+    for (int want : {3, 4, 5, 6, 7}) {
+        EXPECT_TRUE(doc()->redo());
+        EXPECT_EQ(obj->Integer.getValue(), want);
+    }
+    App::DocumentParams::setTransactionLogCoalesceSeconds(window);
+}
+
 TEST_F(TransactionLogTest, restoresAVersion)
 {
     doc()->openTransaction("create");

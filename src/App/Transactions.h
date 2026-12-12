@@ -142,6 +142,11 @@ public:
     /// For a merge (sec 28.2 item 1): the head merged in, the row's second
     /// parent.
     int64_t MergeFrom {0};
+    /// One deliberate gesture of the user's -- a click that places
+    /// something -- kept a step of its own: never folded into the step
+    /// before it, nor a later one into it (docs/TransactionLogJournal.md
+    /// sec 37.4 P4). Set from Application::markStepDiscrete().
+    bool Discrete {false};
     /// The row's script (sec 27.63): an undo's, a redo's or a restore's
     /// record of the touched state it changed.
     std::string LogScript;

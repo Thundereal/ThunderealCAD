@@ -338,6 +338,16 @@ public:
     /// The view the step \a id was made in: the input's as the step was
     /// set active, else the input's now (Transaction::View)
     int getStepView(int id) const;
+    /** Marks the step \a id -- 0 for the active one -- discrete: one
+     * deliberate gesture of the user's, a click that places something, kept
+     * an undo step of its own. The transaction log folds a run of commits of
+     * one property into one step, as a spin box or a script's loop makes
+     * them (docs/TransactionLogJournal.md sec 37.4 P4); a discrete step is
+     * not folded into the one before it, nor a later one into it. For the
+     * command that opens such a step, not for every step.
+     */
+    void markStepDiscrete(int id = 0);
+    bool isStepDiscrete(int id) const;
     /** At the end of an input's group: commit the application's active
      * transaction when an input's group set it and nothing holds it -- a
      * running command, a TransactionLocker, setActiveTransaction() with
@@ -882,6 +892,8 @@ private:
     /// active transaction was set in
     int _inputView{0};
     int _activeTransactionView{0};
+    // the steps markStepDiscrete() marked, the newest few
+    std::set<int> _discreteSteps;
     /// The input's group (setInputGroup), the one the application's active
     /// transaction was set in, whether it is held, and the step
     /// closeGroupStep() committed last

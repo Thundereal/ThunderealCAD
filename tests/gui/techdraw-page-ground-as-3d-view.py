@@ -9,6 +9,14 @@ well. do it if easy."
 The ground is Qt's painting whichever way the page is drawn (the render engine
 lays the page over it), so one rule serves both.
 
+How the view is read: a raster viewport by a widget grab; a GL viewport --
+the page renderer's composite, where its device shares Qt's GL (Linux) -- by
+its framebuffer, because a widget grab of a QGraphicsView's GL viewport sees
+none of what is painted on it: on dell's Linux run every picture was one
+white, sheet and template missing too (register 440). Each picture must
+first show more than one colour, so a blind read fails as itself rather
+than as a wrong ground.
+
 Claims, a blank page, its sheet small in the middle of the view:
   - with a linear gradient set for the 3D view (two colours given here), the
     page view's top row is the first colour and its bottom row the second;
@@ -25,6 +33,7 @@ import traceback
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
+from PySide6 import QtOpenGLWidgets
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -63,14 +72,37 @@ def near(a, b, tol=10):
     return max(abs(a[i] - b[i]) for i in range(3)) <= tol
 
 
+def picture(view):
+    """What the page view shows, read by the route its viewport needs: a GL
+    viewport's own framebuffer, else a widget grab"""
+    vp = view.viewport()
+    if isinstance(vp, QtOpenGLWidgets.QOpenGLWidget):
+        return vp.grabFramebuffer(), vp.metaObject().className(), "framebuffer"
+    return vp.grab().toImage(), vp.metaObject().className(), "widget grab"
+
+
+def colours(image):
+    """How many different colours a grid of samples over the picture holds"""
+    seen = set()
+    for y in range(0, image.height(), 4):
+        for x in range(0, image.width(), 4):
+            seen.add(image.pixel(x, y))
+    return len(seen)
+
+
 def ground(tag):
     """The colours of the page view's top and bottom rows, at its left edge:
     clear of the sheet, which is in the middle"""
     view = S["view"]
     view.viewport().update()
     settle(800)
-    image = view.viewport().grab().toImage().convertToFormat(QtGui.QImage.Format_RGB32)
+    image, kind, route = picture(view)
+    image = image.convertToFormat(QtGui.QImage.Format_RGB32)
     image.save(os.path.join(OUT, tag + ".png"))
+    many = colours(image)
+    note("INFO %s: viewport %s, read by %s, %dx%d, %d colours sampled" % (
+        tag, kind, route, image.width(), image.height(), many))
+    check("the %s picture shows the page, not one colour" % tag, many > 1, many)
     x = 6
     top = QtGui.QColor(image.pixel(x, 3))
     bottom = QtGui.QColor(image.pixel(x, image.height() - 4))

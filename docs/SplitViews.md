@@ -1952,5 +1952,8 @@ size plus one handle to a single neighbour, the rest keeping theirs:
 - where the view beside is itself split, it is that split, as before, and
   in a row of two the other view takes it all anyway.
 
-Border drags and the cell menu's close keep the splitter's sharing.
+A border dragged into a view until it closes already gave the room to the
+view across it; the border's right-click "Close left view" / "Close right
+view" now does the same (the user: "Border too; menu as today"). The cell
+menu's Close, which has no side, keeps the splitter's sharing.
 Test: `view-corner-drag-close-gives-room-beside.py`.

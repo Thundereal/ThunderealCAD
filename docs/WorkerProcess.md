@@ -7347,7 +7347,7 @@ the job made again), `testAWorkerResultIsNeverInAFile`,
 
 A 2D sketch's state is `SolverDoF`, `SolverConflicting`, `SolverRedundant`,
 `SolverPartiallyRedundant`, `SolverMalformed`, `SolverDependent` and
-`SolverStatus`. Each solve
+`SolverStatus`; a 3D sketch's the same but `SolverDependent`. Each solve
 writes them all, `SolverStatus` last, and the members the getters read
 follow them when they are written from elsewhere.
 
@@ -7384,4 +7384,5 @@ conflicting and redundant lists, one update per recompute here, per put-in,
 per undo and per redo), `GuiSketchDofColoursByWorker` (the colours and the
 selection of elements with degrees of freedom: a line with four distances,
 an arc), `SketcherTests.TestSolverDiagnosisCarried` (each kind of element
-by a worker, index for index; a script's write).
+by a worker, index for index; a script's write), and
+`TestSketch3D.TestSketch3DStatusByWorker`.

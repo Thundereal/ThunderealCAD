@@ -42,6 +42,7 @@
 #include <App/Datums.h>
 #include <App/Document.h>
 #include <App/ObjectIdentifier.h>
+#include <App/RecomputeHook.h>
 #include <Base/Console.h>
 #include <Base/Tools.h>
 #include <Mod/Part/App/Geometry.h>
@@ -96,6 +97,29 @@ Sketch3DObject::Sketch3DObject()
                       "Sketch3D",
                       App::PropertyType(App::Prop_Hidden | App::Prop_ReadOnly),
                       "The external references as geometry in the sketch's frame");
+    {
+        const auto solverState = static_cast<App::PropertyType>(
+            App::Prop_Output | App::Prop_ReadOnly | App::Prop_Hidden | App::Prop_WorkerResult);
+        ADD_PROPERTY_TYPE(SolverDoF, (0), "Sketch3D", solverState,
+                          "The degrees of freedom the 3D sketch had at its last solve");
+        ADD_PROPERTY_TYPE(SolverConflicting, (), "Sketch3D", solverState,
+                          "The constraints the last solve found in conflict");
+        ADD_PROPERTY_TYPE(SolverRedundant, (), "Sketch3D", solverState,
+                          "The constraints the last solve found redundant");
+        ADD_PROPERTY_TYPE(SolverPartiallyRedundant, (), "Sketch3D", solverState,
+                          "The constraints the last solve found partially redundant");
+        ADD_PROPERTY_TYPE(SolverMalformed, (), "Sketch3D", solverState,
+                          "The constraints the last solve could not solve in 3D");
+        ADD_PROPERTY_TYPE(SolverStatus, (0), "Sketch3D", solverState,
+                          "How the last solve ended: 0 solved, -1 failed, -3 constraints in "
+                          "conflict, -4 redundant constraints, -5 constraints it cannot solve");
+        // A solve does not change the document
+        for (App::Property* prop : std::initializer_list<App::Property*> {
+                 &SolverDoF, &SolverConflicting, &SolverRedundant, &SolverPartiallyRedundant,
+                 &SolverMalformed, &SolverStatus}) {
+            prop->setStatus(App::Property::NoModify, true);
+        }
+    }
     AttachExtension::initExtension(this);
 
     frameGeo.emplace_back(makeAxis(Base::Vector3d(1, 0, 0)));
@@ -512,7 +536,58 @@ int Sketch3DObject::solveNow(bool updateGeometry)
     if ((res == 0 || res == -4) && updateGeometry && !applySolution()) {
         res = -1;
     }
+    storeSolverState(res);
     return res;
+}
+
+void Sketch3DObject::storeSolverState(int status)
+{
+    Base::StateLocker lock(storingSolverState);
+    SolverDoF.setValue(lastDoF);
+    auto store = [](App::PropertyIntegerList& prop, const std::vector<int>& values) {
+        prop.setValues(std::vector<long>(values.begin(), values.end()));
+    };
+    store(SolverConflicting, lastConflicting);
+    store(SolverRedundant, lastRedundant);
+    store(SolverPartiallyRedundant, lastPartiallyRedundant);
+    store(SolverMalformed, lastMalformed);
+    // Last: a worker's recompute puts its values in in the order they were
+    // written, so what reads this one sees the others already in
+    SolverStatus.setValue(status);
+    // Each one told, changed or not: a worker's copy holds none of them (they
+    // are never saved) and a write that changes nothing there is not carried
+    // back -- this process's old value would then stand
+    for (App::Property* prop : std::initializer_list<App::Property*> {
+             &SolverDoF, &SolverConflicting, &SolverRedundant, &SolverPartiallyRedundant,
+             &SolverMalformed, &SolverStatus}) {
+        prop->touch();
+    }
+}
+
+void Sketch3DObject::takeSolverState()
+{
+    auto take = [](const App::PropertyIntegerList& prop) {
+        const auto& values = prop.getValues();
+        return std::vector<int>(values.begin(), values.end());
+    };
+    lastDoF = static_cast<int>(SolverDoF.getValue());
+    lastConflicting = take(SolverConflicting);
+    lastRedundant = take(SolverRedundant);
+    lastPartiallyRedundant = take(SolverPartiallyRedundant);
+    lastMalformed = take(SolverMalformed);
+}
+
+App::DocumentObjectExecReturn* Sketch3DObject::recompute()
+{
+    auto ret = Part::Feature::recompute();
+    // A solve here has set it all and said so; values put in have not. Asked
+    // after the values are in, so a put-in that carries the sketch's error is
+    // told as one that does not
+    if (App::RecomputeHook::isPutIn(*this)) {
+        takeSolverState();
+        signalSolverUpdate();
+    }
+    return ret;
 }
 
 int Sketch3DObject::movePoint(int geoId, PointPos pos, const Base::Vector3d& to, bool relative)
@@ -790,6 +865,22 @@ short Sketch3DObject::mustExecute() const
 
 void Sketch3DObject::onChanged(const App::Property* prop)
 {
+    // The last solve's status put in from elsewhere: the members the getters
+    // read follow it. Written last, from outside a recompute, a solve here or
+    // an undo (a script): what shows the status is told, once. A worker's
+    // put-in is told by recompute(), an undo or redo by the solve
+    // onUndoRedoFinished() makes
+    if (!storingSolverState
+        && (prop == &SolverDoF || prop == &SolverConflicting || prop == &SolverRedundant
+            || prop == &SolverPartiallyRedundant || prop == &SolverMalformed
+            || prop == &SolverStatus)) {
+        takeSolverState();
+        auto doc = getDocument();
+        if (prop == &SolverStatus && doc && !doc->testStatus(App::Document::Recomputing)
+            && !doc->isPerformingTransaction() && !App::RecomputeHook::puttingIn()) {
+            signalSolverUpdate();
+        }
+    }
     if (prop == &Geometry && !isRestoring() && !solving) {
         acceptGeometry();
     }

@@ -44,6 +44,7 @@
 //     m_tdSectionFaces = makeTDSectionFaces(m_sectionTopoDSFaces)
 
 #include "PreCompiled.h"
+#include <Standard_Version.hxx>
 
 #include "TechDrawParams.h"
 

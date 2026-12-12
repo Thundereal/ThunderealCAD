@@ -22,6 +22,7 @@
 
 
 #include "PreCompiled.h"
+#include <Standard_Version.hxx>
 #ifndef _PreComp_
 #include <TDataStd_Name.hxx>
 #include <TDF_ChildIterator.hxx>

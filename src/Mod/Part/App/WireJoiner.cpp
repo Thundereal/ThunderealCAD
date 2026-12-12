@@ -21,6 +21,7 @@
  ****************************************************************************/
 
 #include "PreCompiled.h"
+#include <Standard_Version.hxx>
 #include <boost/core/ignore_unused.hpp>
 #include <boost/geometry/geometries/register/point.hpp>
 #include <boost/graph/graph_concepts.hpp>

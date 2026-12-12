@@ -21,6 +21,7 @@
  ***************************************************************************/
 
 #include "PreCompiled.h"
+#include <Standard_Version.hxx>
 #ifndef _PreComp_
 # include <memory>
 # include <Standard_Failure.hxx>

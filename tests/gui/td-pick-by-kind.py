@@ -38,7 +38,18 @@ Claims, with the page renderer off and then on, the setting on unless said
     with the pointer to the end;
   - every item of the page takes the hover and the buttons it took at the
     start after all the presses, and after a press on the template's text
-    that opens a dialog and the dialog closed.
+    that opens a dialog and the dialog closed;
+  - the wheel zooms with the pointer resting on the label over the vertex,
+    which was hovered with the setting off (the label lit) and the setting
+    then switched on without a move: after the zoom, with no move, the
+    vertex is lit. The vertex is put at the view's centre first: the zoom
+    keeps the centre in place when the real pointer, which a test leaves
+    alone, is not over the view, so the vertex stays under the resting
+    pointer. The zoom picks again where the pointer is; without that
+    the label stays lit, also by Qt's own replay of the last move, which
+    goes by what is drawn on top. A spot where the vertex lies under a label
+    is used, not one where it lies over an edge: there the topmost item is
+    the vertex already, and the row could not fail.
 """
 import os
 import time
@@ -394,6 +405,59 @@ def leg(tag, doc, page, front, top, dims):
               if before.get(t) != after.get(t))))
     FreeCADGui.Selection.clearSelection()
     settle(0.3)
+
+    # the wheel at rest: the label over the vertex lit with the setting off,
+    # switched on with no move, zoomed with no move: the vertex is lit
+    corner = nearest(T_DOT, at(front, 40, 10))[1]
+    GEN.SetBool("PickByKind", False)
+    settle(0.3)
+    gv = page_view()
+    # the zoom keeps the view's centre where it is when the real pointer is
+    # not over the view (Qt's anchor under the mouse reads the real pointer,
+    # which a test leaves alone): the vertex goes to the centre, so it stays
+    # under the resting pointer through the zoom
+    centre_was = gv.mapToScene(gv.viewport().rect().center())
+    gv.centerOn(corner)
+    settle(0.3)
+    pos = QtCore.QPointF(gv.mapFromScene(corner))
+    hover(corner)
+    lit_off = preselected()
+    GEN.SetBool("PickByKind", True)
+    settle(0.3)
+    scale = gv.transform().m11()
+    wheel(pos, 120)
+    zoomed = gv.transform().m11()
+    lit = preselected()
+    rests_on = gv.mapToScene(pos.toPoint())
+    stays = (rests_on - corner).manhattanLength() < 8.0
+    check("%s: zoomed by the wheel with the pointer at rest on a label over a vertex: "
+          "the vertex" % tag,
+          lit_off[0] == "DimV" and zoomed > scale * 1.01 and stays and lit[0] == "Front"
+          and lit[1].startswith("Vertex"),
+          "lit before %s, after %s; zoom %.3f -> %.3f; the pointer on page %s, the vertex %s, "
+          "under %s" % (lit_off, lit, scale, zoomed, (round(rests_on.x(), 1),
+                        round(rests_on.y(), 1)), (round(corner.x(), 1), round(corner.y(), 1)),
+                        under(rests_on)))
+    wheel(pos, -120)
+    gv.centerOn(centre_was)
+    mouse(QtCore.QEvent.MouseMove, pos_scene_off(gv))
+    settle(0.3)
+
+
+def wheel(pos, delta):
+    """one wheel notch at a viewport point, the pointer not moved"""
+    gv = page_view()
+    vp = gv.viewport()
+    ev = QtGui.QWheelEvent(pos, QtCore.QPointF(vp.mapToGlobal(pos.toPoint())),
+                           QtCore.QPoint(0, 0), QtCore.QPoint(0, delta), Qt.NoButton,
+                           Qt.NoModifier, Qt.NoScrollPhase, False)
+    QtWidgets.QApplication.sendEvent(vp, ev)
+    settle(0.6)
+
+
+def pos_scene_off(gv):
+    """a page point at the viewport's corner, to take the pointer off the views"""
+    return gv.mapToScene(QtCore.QPoint(3, 3))
 
 
 def run():

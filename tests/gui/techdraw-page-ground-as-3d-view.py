@@ -9,13 +9,16 @@ well. do it if easy."
 The ground is Qt's painting whichever way the page is drawn (the render engine
 lays the page over it), so one rule serves both.
 
-How the view is read: a raster viewport by a widget grab; a GL viewport --
-the page renderer's composite, where its device shares Qt's GL (Linux) -- by
-its framebuffer, because a widget grab of a QGraphicsView's GL viewport sees
-none of what is painted on it: on dell's Linux run every picture was one
-white, sheet and template missing too (register 440). Each picture must
-first show more than one colour, so a blind read fails as itself rather
-than as a wrong ground.
+How the view is read: through techdraw_page_grab.viewport_image(), beside
+this script -- a raster viewport by a widget grab; a GL viewport (the page
+renderer's composite, where its device shares Qt's GL, as on Linux) from the
+test's own window as its display shows it, because a widget grab of a
+QGraphicsView's GL viewport sees none of what is painted on it: on dell's
+Linux run every picture was one white, sheet and template missing too
+(register 440). Not QOpenGLWidget.grabFramebuffer(): the helper records it
+spoiling the drawing that follows. A GL viewport the helper could not read
+fails, as does a picture of one colour, before any colour claim -- a blind
+read fails as itself rather than as a wrong ground.
 
 Claims, a blank page, its sheet small in the middle of the view:
   - with a linear gradient set for the 3D view (two colours given here), the
@@ -28,12 +31,15 @@ Claims, a blank page, its sheet small in the middle of the view:
 Runs offscreen as well as on a screen; the pointer is not moved.
 """
 import os
+import sys
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
-from PySide6 import QtOpenGLWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import techdraw_page_grab  # noqa: E402 -- beside this script
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -73,12 +79,12 @@ def near(a, b, tol=10):
 
 
 def picture(view):
-    """What the page view shows, read by the route its viewport needs: a GL
-    viewport's own framebuffer, else a widget grab"""
-    vp = view.viewport()
-    if isinstance(vp, QtOpenGLWidgets.QOpenGLWidget):
-        return vp.grabFramebuffer(), vp.metaObject().className(), "framebuffer"
-    return vp.grab().toImage(), vp.metaObject().className(), "widget grab"
+    """What the page view's viewport shows, in its coordinates, read by the
+    route its viewport needs; and whether that route could read it"""
+    image = techdraw_page_grab.viewport_image(view)
+    route = techdraw_page_grab.LAST
+    return image, view.viewport().metaObject().className(), route, route != (
+        "widget, GL viewport not read")
 
 
 def colours(image):
@@ -96,13 +102,14 @@ def ground(tag):
     view = S["view"]
     view.viewport().update()
     settle(800)
-    image, kind, route = picture(view)
+    image, kind, route, read = picture(view)
     image = image.convertToFormat(QtGui.QImage.Format_RGB32)
     image.save(os.path.join(OUT, tag + ".png"))
     many = colours(image)
     note("INFO %s: viewport %s, read by %s, %dx%d, %d colours sampled" % (
         tag, kind, route, image.width(), image.height(), many))
-    check("the %s picture shows the page, not one colour" % tag, many > 1, many)
+    check("the %s picture shows the page, not one colour" % tag, read and many > 1,
+          "%d colours, read by %s" % (many, route))
     x = 6
     top = QtGui.QColor(image.pixel(x, 3))
     bottom = QtGui.QColor(image.pixel(x, image.height() - 4))

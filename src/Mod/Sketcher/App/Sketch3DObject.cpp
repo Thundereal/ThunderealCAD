@@ -546,6 +546,17 @@ int Sketch3DObject::solveNow(bool updateGeometry)
 
 void Sketch3DObject::storeSolverState(int status)
 {
+    // Only in the sketch's own recompute, here or in a worker: what a
+    // put-in carries back. The solves of an edit -- the one it starts with,
+    // a drag's, a constraint's, a command's -- and those after an undo or
+    // from a script change nothing of the object; the members the getters
+    // and the panel read follow every solve. A change there made the edit
+    // count the step pending then as its own -- the edit's own start, at
+    // setEdit -- which its Cancel then could not take back
+    // (docs/WorkerProcess.md sec 114)
+    if (!isRecomputing()) {
+        return;
+    }
     Base::StateLocker lock(storingSolverState);
     SolverDoF.setValue(lastDoF);
     auto store = [](App::PropertyIntegerList& prop, const std::vector<int>& values) {

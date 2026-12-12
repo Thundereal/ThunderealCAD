@@ -1438,6 +1438,21 @@ bool SelectionSingleton::isAllowedByGate(const char* pDocName, const char* pObje
     return allowed;
 }
 
+/// Whether \a subname of \a obj names an ELEMENT (a face, an edge, a
+/// vertex) of an object whose rebuild is pending (register 298 step 2),
+/// through a Link or a container as well
+static bool elementOfPendingRebuild(App::DocumentObject *obj, const std::string &subname)
+{
+    const char *element = Data::findElementName(subname.c_str());
+    if (!obj || !element || !*element)
+        return false;
+    auto sobj = obj->getSubObject(subname.c_str());
+    if (sobj)
+        sobj = sobj->getLinkedObject(true);
+    auto vp = sobj ? Application::Instance->getViewProvider(sobj) : nullptr;
+    return vp && vp->testStatus(Gui::RebuildPending);
+}
+
 bool SelectionSingleton::addSelection(const char* pDocName, const char* pObjectName,
         const char* pSubName, float x, float y, float z,
         const std::vector<SelObj> *pickedList, bool clearPreselect)
@@ -1464,6 +1479,17 @@ bool SelectionSingleton::addSelection(const char* pDocName, const char* pObjectN
     int ret = checkSelection(pDocName, pObjectName, pSubName, ResolveMode::NoResolve, temp);
     if (ret!=0)
         return false;
+
+    // An element of an object whose rebuild is pending is refused, wherever
+    // it comes from: a remote viewer's pick from a stream that does not yet
+    // carry the forced unpickable style, a script, a box. Its name is of the
+    // old mesh, read against the new shape. The whole object -- the tree's
+    // selection -- is taken, and shown when the rebuild lands.
+    if (elementOfPendingRebuild(temp.pObject, temp.SubName)) {
+        FC_LOG("Refused selection " << temp.FeatName << '.' << temp.SubName
+                << ": its rebuild is pending");
+        return false;
+    }
 
     temp.x        = x;
     temp.y        = y;

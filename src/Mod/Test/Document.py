@@ -133,6 +133,45 @@ class OwnerProxy:
         return None
 
 
+class _EchoInput:
+    """A scripted object whose execute() writes only an output (Echo): what
+    links to it sees a change of its Input only as the link's -- its revision
+    moved -- and nothing its recompute writes moves it again (register 441)"""
+
+    def __init__(self, obj):
+        obj.addProperty("App::PropertyInteger", "Input")
+        obj.addProperty("App::PropertyInteger", "Echo", "", "", 8)  # output
+        obj.Proxy = self
+
+    def execute(self, obj):
+        obj.Echo = obj.Input
+
+    def dumps(self):
+        return None
+
+    def loads(self, data):
+        return None
+
+
+class _SumOfItems:
+    """A scripted object holding others by a link list (Items): its execute()
+    sums their Input into an output (register 441)"""
+
+    def __init__(self, obj):
+        obj.addProperty("App::PropertyLinkList", "Items")
+        obj.addProperty("App::PropertyInteger", "Sum", "", "", 8)  # output
+        obj.Proxy = self
+
+    def execute(self, obj):
+        obj.Sum = sum(o.Input for o in obj.Items)
+
+    def dumps(self):
+        return None
+
+    def loads(self, data):
+        return None
+
+
 def optimizeRecompute():
     # Once OptimizeRecompute is enabled, execute will only be called if there is
     # actually any property changes, or enforceRecompute() has been called.
@@ -1280,6 +1319,35 @@ class DocumentRecomputeCases(unittest.TestCase):
         self.Doc.recompute()
         self.assertEqual((L1.ExecCount, L2.ExecCount, L3.ExecCount),
                          (before[0], before[1], before[2] + 1))
+
+    def testAnOpenRunsWhatHoldsATouchedObject(self):
+        """An object saved touched is held by another through a link: the
+        recompute after the open runs the holder, as the one before the save
+        would have. The holder saw the change only as its link's -- the
+        target's revision moved since it last ran -- which no file keeps, and
+        the target's own recompute writes only an output, which moves nothing
+        a link sees: the holder was skipped and its value stayed (register
+        441). Nothing more reads touched for it: a save and an open write and
+        show what they did"""
+        part = self.Doc.addObject("App::FeaturePython", "Part")
+        _EchoInput(part)
+        part.Input = 1
+        box = self.Doc.addObject("App::FeaturePython", "Box")
+        _SumOfItems(box)
+        box.Items = [part]
+        self.Doc.recompute()
+        self.assertEqual(box.Sum, 1)
+        part.Input = 2  # saved before it is recomputed
+        path = os.path.join(_tempdir(), "TouchedHeld.FCStd")
+        self.Doc.saveAs(path)
+        FreeCAD.closeDocument(self.Doc.Name)
+        self.Doc = FreeCAD.openDocument(path)
+        part, box = self.Doc.getObject("Part"), self.Doc.getObject("Box")
+        self.assertIn("Touched", part.State)
+        self.assertNotIn("Touched", box.State)
+        self.Doc.recompute()
+        self.assertEqual((part.Echo, box.Sum), (2, 2))
+        self.assertFalse([o.Name for o in self.Doc.Objects if "Touched" in o.State])
 
     def testFreezeUndoRedo(self):
         """Freezing is undone and redone as a property change is (upstream's is not)"""

@@ -1099,6 +1099,13 @@ void QGVPage::drawVgPreview(QPainter* painter)
             return;
         }
     }
+    // Still the GL viewport of a composite switched off: the switch back
+    // to a raster viewport is queued above, and its update() draws the
+    // page there. Not read back into this paint -- renderOffscreen()
+    // leaves no context current, and this painter draws through the
+    // widget's GL engine, which then has none (register 417).
+    if (glvp && painter->paintEngine()->type() == QPaintEngine::OpenGL2)
+        return;
 
     // The readback path: what a session whose device is not OpenGL
     // gets on every paint. The same layer the compositor blits -- device

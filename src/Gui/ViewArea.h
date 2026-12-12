@@ -30,6 +30,8 @@
 #include <QSplitter>
 #include "MDIView.h"
 
+class QLabel;
+
 namespace Gui {
 
 class ViewArea;
@@ -251,6 +253,8 @@ private:
                      const QPoint &global);
     void disarmOutSplit();
     void endDrag();
+    /// the cursor and the status bar's hint for what letting go does now
+    void showAction();
 
     ViewAreaCell *_cell;
     Corner _corner;
@@ -276,6 +280,11 @@ private:
     // an outward drag splitting the neighbour it is in (register 429)
     QPointer<ViewAreaCell> _outTarget;
     bool _outRefused = false;
+    // the status bar's hint area while dragging: what it said before, put
+    // back at the end, and the key of the hint shown (register 433)
+    QPointer<QLabel> _hintLabel;
+    QString _hintsBefore;
+    QString _hintShown;
 };
 
 /** A Blender-style tiled container of embedded views.

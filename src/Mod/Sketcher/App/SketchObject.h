@@ -115,6 +115,19 @@ public:
     App     ::PropertyIntegerList    SolverRedundant;
     App     ::PropertyIntegerList    SolverPartiallyRedundant;
     App     ::PropertyIntegerList    SolverMalformed;
+    /** Which parameters of which elements the last solve left free -- the
+     * per-element diagnosis the fully-constrained colour and "select
+     * elements with degrees of freedom" read off each element. Triples
+     * (geoId, slot, index), one per DEPENDENT parameter of an element of
+     * Geometry (geoId >= 0; external geometry carries no diagnosis):
+     *   slot 0: an edge parameter, `index` its place in the element's list
+     *   slot 1, 2: start x, y; 3, 4: mid x, y; 5, 6: end x, y (index 0)
+     *   slot 7: a B-spline's count of edge parameters, `index` the count
+     *           (that list is sized by the solve, not by the curve type)
+     * Every other parameter is independent. Read back onto the elements
+     * when written from elsewhere, before SolverStatus (register 314).
+     */
+    App     ::PropertyIntegerList    SolverDependent;
     /// Written last, every solve: a view of the sketch updates on it
     App     ::PropertyInteger        SolverStatus;
     App     ::PropertyPrecision      ArcFitTolerance;
@@ -1250,6 +1263,17 @@ private:
     void storeSolverState();
     /// The Solver* properties into the members: put in from elsewhere
     void takeSolverState();
+    /// SolverDependent from the elements' diagnosis a solve here left
+    void storeDiagnosis();
+    /// The elements' diagnosis made again from SolverDependent
+    void rebuildDiagnosis();
+
+public:
+    /// For tests: how many times a diagnosis was made again from
+    /// SolverDependent since the program started
+    static long diagnosisRebuilds();
+
+private:
     bool storingSolverState {false};
 
     int lastDoF;

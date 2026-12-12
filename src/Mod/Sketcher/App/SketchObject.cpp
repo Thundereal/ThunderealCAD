@@ -165,6 +165,9 @@ SketchObject::SketchObject()
                           "The constraints the last solve found partially redundant");
         ADD_PROPERTY_TYPE(SolverMalformed, (), "Sketch", solverState,
                           "The constraints the last solve found malformed");
+        ADD_PROPERTY_TYPE(SolverDependent, (), "Sketch", solverState,
+                          "Which points and edges the last solve left free to move, "
+                          "the ones not drawn as fully constrained");
         ADD_PROPERTY_TYPE(SolverStatus, (0), "Sketch", solverState,
                           "How the last solve ended: 0 solved, 1 converged, 2 failed, "
                           "3 solved but the result is not a valid shape");
@@ -172,7 +175,7 @@ SketchObject::SketchObject()
         // modified no more than before
         for (App::Property* prop : std::initializer_list<App::Property*> {
                  &SolverDoF, &SolverConflicting, &SolverRedundant, &SolverPartiallyRedundant,
-                 &SolverMalformed, &SolverStatus}) {
+                 &SolverMalformed, &SolverDependent, &SolverStatus}) {
             prop->setStatus(App::Property::NoModify, true);
         }
     }
@@ -1043,8 +1046,12 @@ void SketchObject::onChanged(const App::Property* prop)
     if (!storingSolverState
         && (prop == &SolverDoF || prop == &SolverConflicting || prop == &SolverRedundant
             || prop == &SolverPartiallyRedundant || prop == &SolverMalformed
-            || prop == &SolverStatus)) {
+            || prop == &SolverDependent || prop == &SolverStatus)) {
         takeSolverState();
+        // Written last: the elements, and SolverDependent, are in by now
+        if (prop == &SolverStatus) {
+            rebuildDiagnosis();
+        }
     }
     if (prop == &Constraints) {
         groupIndex.reset();

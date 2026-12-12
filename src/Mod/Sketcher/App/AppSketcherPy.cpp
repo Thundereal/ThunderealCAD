@@ -29,6 +29,7 @@
 #include <Base/FileInfo.h>
 #include <Base/PyObjectBase.h>
 
+#include "SketchObject.h"
 #include "SketchObjectSF.h"
 
 
@@ -42,6 +43,13 @@ public:
     {
         add_varargs_method("open", &Module::open);
         add_varargs_method("insert", &Module::insert);
+        add_varargs_method("_solverDiagnosisRebuilds",
+                           &Module::solverDiagnosisRebuilds,
+                           "_solverDiagnosisRebuilds() -> int\n"
+                           "\n"
+                           "For testing: how many times a sketch has made its elements' solver\n"
+                           "diagnosis again from a value put in from elsewhere (a worker's\n"
+                           "recompute, an undo) since the program started.\n");
         initialize("This module is the Sketcher module.");  // register with Python
     }
 
@@ -49,6 +57,14 @@ public:
     {}
 
 private:
+    Py::Object solverDiagnosisRebuilds(const Py::Tuple& args)
+    {
+        if (!PyArg_ParseTuple(args.ptr(), "")) {
+            throw Py::Exception();
+        }
+        return Py::Long(SketchObject::diagnosisRebuilds());
+    }
+
     Py::Object open(const Py::Tuple& args)
     {
         char* Name;

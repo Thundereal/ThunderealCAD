@@ -2286,21 +2286,18 @@ bool CommandManager::onInvokeCommand(const char *cmd, int i) const
     if (CommandInvokeCount > 10)
         return true;
 
-    auto it = _CallbackMap.find(cmd);
-    if (it == _CallbackMap.end())
-        return true;
+    // The command's own callbacks, then those registered for every command
+    // (cmd null). A command with none of its own used to skip the second
+    // kind as well, and a callback for every command was called for none.
     if (cmd[0]) {
-        for (; it != _CallbackMap.end(); ++it) {
-            if (it->first != cmd)
-                break;
+        auto range = _CallbackMap.equal_range(cmd);
+        for (auto it = range.first; it != range.second; ++it) {
             if (!it->second(cmd, i))
                 return false;
         }
     }
-    it = _CallbackMap.find("");
-    for (; it != _CallbackMap.end(); ++it) {
-        if (!it->first.empty())
-            break;
+    auto all = _CallbackMap.equal_range("");
+    for (auto it = all.first; it != all.second; ++it) {
         if (!it->second(cmd, i))
             return false;
     }

@@ -987,7 +987,8 @@ translateMaterial(const CoinMaterial & m, int selId, bool highlight,
     // the outermost alone); a priority adds 1000 + priority on top, so
     // any more than 1 is a priority's order, and they sort as GL's do.
     res.ontoplayer = m.annotation > 1 ? m.annotation : 0;
-    res.unpickable = m.selectstyle == CoinMaterial::Unpickable;
+    res.unpickable = m.selectstyle == CoinMaterial::Unpickable
+        || m.selectstyle == CoinMaterial::ForcedUnpickable;
     // A grid drawn per view (SoFCGrid's companion): its spec rides the
     // Line draw, and the grid is never picked whatever the pick style
     // above it says (docs/ShaderGrid.md sec 4).

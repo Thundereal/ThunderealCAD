@@ -4639,3 +4639,10 @@ fc_add_gui_test(GuiViewCornerDragSaysWhatReleaseDoes_tests_run
 fc_add_gui_test(GuiViewCloseWholeRowOrColumn_tests_run
                 view-close-whole-row-or-column.py
                 --timeout 400)
+
+# A corner handle's outward drag acts on the neighbour across its border only:
+# past a neighbouring column it closes that column, and never carves a new view
+# from the view after it (443)
+fc_add_gui_test(GuiViewDragStaysWithNeighbour_tests_run
+                view-drag-stays-with-neighbour.py
+                --timeout 400)

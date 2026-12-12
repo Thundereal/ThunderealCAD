@@ -475,6 +475,7 @@ protected:
             return;
         _dragging = false;
         _closing = nullptr;
+        _closingSlot = nullptr;
         qApp->removeEventFilter(this);
         if (ViewArea *area = ViewArea::areaOf(splitter()))
             area->hideDragFrames();
@@ -522,6 +523,7 @@ protected:
         int pos = (horiz ? p.x() : p.y()) - _grab;
         _pos = closestLegalPosition(pos);
         _closing = nullptr;
+        _closingSlot = nullptr;
         ViewArea *area = ViewArea::areaOf(splitter());
         if (!area) {
             ev->accept();
@@ -568,6 +570,31 @@ protected:
                 ev->accept();
                 return;
             }
+            // a whole column (or row) across the border: all of it goes,
+            // the widget on this side taking its room -- the user,
+            // 2026-12-12 (439)
+            QWidget *slot = splitter()->widget(before ? idx - 1 : idx);
+            auto column = qobject_cast<ViewAreaSplitter*>(slot);
+            if (!_closing && column && !column->panelPair && taker) {
+                QList<ViewArea::DragFrame> frames;
+                ViewArea::DragFrame kept;
+                kept.rect = QRect(taker->mapTo(area, QPoint(0, 0)), taker->size())
+                                .united(QRect(slot->mapTo(area, QPoint(0, 0)), slot->size()));
+                frames.append(kept);
+                for (auto cell : area->cellsIn(slot)) {
+                    ViewArea::DragFrame gone;
+                    gone.rect = QRect(cell->mapTo(area, QPoint(0, 0)), cell->size());
+                    gone.kind = ViewArea::DragFrame::Going;
+                    gone.axis = orientation();
+                    gone.after = !before;
+                    frames.append(gone);
+                }
+                _closingSlot = slot;
+                _closingBefore = before;
+                area->showDragFrames("close", frames);
+                ev->accept();
+                return;
+            }
         }
         area->showDragFrames("resize", area->resizeFrames(splitter(), idx, _pos));
         ev->accept();
@@ -578,9 +605,17 @@ protected:
             return QSplitterHandle::mouseReleaseEvent(ev);
         const int pos = _pos;
         QPointer<ViewAreaCell> closing = _closing;
+        QPointer<QWidget> closingSlot = _closingSlot;
+        const bool closingBefore = _closingBefore;
+        const Qt::Orientation axis = orientation();
         ViewArea *area = ViewArea::areaOf(splitter());
         cancelDrag();
         ev->accept();
+        if (closingSlot && area) {
+            // the room to the widget across the border (439)
+            area->closeSlot(closingSlot, axis, closingBefore);
+            return;
+        }
         if (!closing || !area) {
             moveSplitter(pos);
             return;
@@ -633,24 +668,34 @@ protected:
         if (!area || (own && own->panelPair))
             return QSplitterHandle::contextMenuEvent(ev);
         int idx = sp->indexOf(this);  // handle i sits after widget i-1
-        auto before = cellOfSlot(sp->widget(idx - 1));
-        auto behind = cellOfSlot(sp->widget(idx));
+        QWidget *beforeSlot = sp->widget(idx - 1);
+        QWidget *behindSlot = sp->widget(idx);
         bool horiz = (orientation() == Qt::Horizontal);
+        // a side that is a whole column or row closes as one (439)
+        auto isGroup = [](QWidget *w) {
+            auto s = qobject_cast<ViewAreaSplitter*>(w);
+            return s && !s->panelPair;
+        };
+        const bool beforeGroup = isGroup(beforeSlot);
+        const bool behindGroup = isGroup(behindSlot);
 
         QMenu menu;
-        QAction *closeBefore = menu.addAction(horiz
-            ? QObject::tr("Close left view") : QObject::tr("Close top view"));
-        closeBefore->setEnabled(before != nullptr);
-        QAction *closeBehind = menu.addAction(horiz
-            ? QObject::tr("Close right view") : QObject::tr("Close bottom view"));
-        closeBehind->setEnabled(behind != nullptr);
+        QAction *closeBefore = menu.addAction(
+            horiz ? (beforeGroup ? QObject::tr("Close left column") : QObject::tr("Close left view"))
+                  : (beforeGroup ? QObject::tr("Close top row") : QObject::tr("Close top view")));
+        closeBefore->setEnabled(beforeSlot && (beforeGroup || cellOfSlot(beforeSlot)));
+        QAction *closeBehind = menu.addAction(
+            horiz ? (behindGroup ? QObject::tr("Close right column") : QObject::tr("Close right view"))
+                  : (behindGroup ? QObject::tr("Close bottom row") : QObject::tr("Close bottom view")));
+        closeBehind->setEnabled(behindSlot && (behindGroup || cellOfSlot(behindSlot)));
+        QPointer<QWidget> beforeP(beforeSlot), behindP(behindSlot);
         QAction *picked = menu.exec(ev->globalPos());
-        // the room of the view closed to the view across this border only,
-        // as a border dragged into it gives it (434)
-        if (picked == closeBefore && before)
-            area->closeCell(before, orientation(), true);
-        else if (picked == closeBehind && behind)
-            area->closeCell(behind, orientation(), false);
+        // the room of what is closed to the widget across this border only,
+        // as a border dragged into it gives it (434, 439)
+        if (picked == closeBefore && beforeP)
+            area->closeSlot(beforeP, orientation(), true);
+        else if (picked == closeBehind && behindP)
+            area->closeSlot(behindP, orientation(), false);
         ev->accept();
     }
 
@@ -663,6 +708,9 @@ private:
     static constexpr int CloseSlack = 12;
     /// The cell the release will close, the border pushed past its minimum
     QPointer<ViewAreaCell> _closing;
+    /// Or the whole column or row it will close, and on which side (439)
+    QPointer<QWidget> _closingSlot;
+    bool _closingBefore = false;
 };
 
 } // anonymous namespace
@@ -1385,6 +1433,18 @@ void ViewAreaZone::mouseMoveEvent(QMouseEvent *ev)
             return;
         }
         disarmOutSplit();
+        // past the minimum of a neighbour that is a whole column (or row):
+        // all of it closes (439)
+        QWidget *column = target ? nullptr : area->neighbourSlotFor(_cell, axis, after);
+        if (column && under && column->isAncestorOf(under)) {
+            if (column != _joinSlot) {
+                disarmJoin();
+                armJoinSlot(column, axis, after);
+            }
+            return;
+        }
+        if (_joinSlot)
+            disarmJoin();
         if (target != _joinTarget) {
             disarmJoin();
             if (target)
@@ -1451,6 +1511,8 @@ void ViewAreaZone::mouseReleaseEvent(QMouseEvent *ev)
         return;
     }
     ViewAreaCell *target = _joinTarget;
+    QPointer<QWidget> joinSlot = _joinSlot;
+    QPointer<QWidget> closeSlot = _closeSlot;
     const Qt::Orientation joinAxis = _joinAxis;
     const bool joinAfter = _joinAfter;
     ViewAreaCell *outTarget = _outRefused ? nullptr : _outTarget.data();
@@ -1467,6 +1529,10 @@ void ViewAreaZone::mouseReleaseEvent(QMouseEvent *ev)
         // its room to this view only, the one beside it on this side (434)
         area->closeCell(target, joinAxis, !joinAfter);
     }
+    else if (joinSlot) {
+        // a whole column or row, its room to this view (439)
+        area->closeSlot(joinSlot, joinAxis, !joinAfter);
+    }
     else if (outTarget) {
         // the new view a copy of the one dragged from, not of the one it
         // is carved out of
@@ -1480,7 +1546,10 @@ void ViewAreaZone::mouseReleaseEvent(QMouseEvent *ev)
         // handle has the view on its left, or the one below; the top-right
         // one the view on its right, or the one above (434)
         const bool heirAfter = (_corner == BottomLeft) == (orientation == Qt::Vertical);
-        area->closeCell(cell, orientation, heirAfter);
+        if (closeSlot)
+            area->closeSlot(closeSlot, orientation, heirAfter);  // its whole column (439)
+        else
+            area->closeCell(cell, orientation, heirAfter);
         ev->accept();
         return;
     }
@@ -1513,9 +1582,35 @@ void ViewAreaZone::armJoin(ViewAreaCell *target, Qt::Orientation axis, bool afte
 
 void ViewAreaZone::disarmJoin()
 {
-    if (_joinTarget)
+    if (_joinTarget || _joinSlot)
         _cell->area()->hideDragFrames();
     _joinTarget = nullptr;
+    _joinSlot = nullptr;
+}
+
+void ViewAreaZone::armJoinSlot(QWidget *slot, Qt::Orientation axis, bool after)
+{
+    // A neighbour that is a whole row or column: past its minimum, all of
+    // it goes, this view taking its room -- the user, 2026-12-12 (439)
+    _joinSlot = slot;
+    _joinAxis = axis;
+    _joinAfter = after;
+    ViewArea *area = _cell->area();
+    const QRect source(_cell->mapTo(area, QPoint(0, 0)), _cell->size());
+    const QRect whole(slot->mapTo(area, QPoint(0, 0)), slot->size());
+    QList<ViewArea::DragFrame> frames;
+    ViewArea::DragFrame kept;
+    kept.rect = source.united(whole);
+    frames.append(kept);
+    for (auto cell : area->cellsIn(slot)) {
+        ViewArea::DragFrame gone;
+        gone.rect = QRect(cell->mapTo(area, QPoint(0, 0)), cell->size());
+        gone.kind = ViewArea::DragFrame::Going;
+        gone.axis = axis;
+        gone.after = after;
+        frames.append(gone);
+    }
+    area->showDragFrames("join", frames);
 }
 
 void ViewAreaZone::armSplit(const QPoint &global, const QPoint &delta)
@@ -1547,23 +1642,36 @@ void ViewAreaZone::armSplit(const QPoint &global, const QPoint &delta)
         const int keeps = _splitNewFirst ? extent - at : at;
         const bool closing = area->cellCount() > 1 && keeps < least - closeSlack;
         if (closing) {
-            if (!_closeArmed) {
-                ViewArea::DragFrame gone;
-                gone.rect = QRect(_cell->mapTo(area, QPoint(0, 0)), _cell->size());
-                gone.kind = ViewArea::DragFrame::Going;
-                gone.axis = _splitOrientation;
-                gone.after = !_splitNewFirst;
-                area->showDragFrames("close", {gone});
+            // Dragged across the column (or row) it is in, the whole of it
+            // closes; along it, this view alone -- the user, 2026-12-12
+            // (439). Never the last row or column of the area.
+            QWidget *column = area->crossSlotFor(_cell, _splitOrientation);
+            if (!_closeArmed || column != _closeSlot.data() || _closeAxis != _splitOrientation) {
+                QList<ViewArea::DragFrame> frames;
+                const std::vector<ViewAreaCell*> going = column
+                    ? area->cellsIn(column) : std::vector<ViewAreaCell*>{_cell};
+                for (auto cell : going) {
+                    ViewArea::DragFrame gone;
+                    gone.rect = QRect(cell->mapTo(area, QPoint(0, 0)), cell->size());
+                    gone.kind = ViewArea::DragFrame::Going;
+                    gone.axis = _splitOrientation;
+                    gone.after = !_splitNewFirst;
+                    frames.append(gone);
+                }
+                area->showDragFrames("close", frames);
                 if (_splitRefused)
                     setCursor(Qt::CrossCursor);
                 _splitRefused = false;
             }
+            _closeSlot = column;
+            _closeAxis = _splitOrientation;
             _closeArmed = true;
             return;
         }
         if (_closeArmed)
             area->hideDragFrames();
         _closeArmed = false;
+        _closeSlot = nullptr;
     }
     const auto frames = area->splitFrames(_cell, _splitOrientation, global, &_splitAt,
                                           _splitNewFirst);
@@ -1603,6 +1711,7 @@ void ViewAreaZone::disarmSplit()
     _splitArmed = false;
     _splitRefused = false;
     _closeArmed = false;
+    _closeSlot = nullptr;
 }
 
 void ViewAreaZone::endDrag()
@@ -1677,8 +1786,19 @@ void ViewAreaZone::showAction()
                                        QLatin1String("%2"), name);
         key = QStringLiteral("close:") + name;
     };
+    auto closingSlot = [&](QWidget *slot, Qt::Orientation axis) {
+        cursor = closeCursor();
+        const int n = static_cast<int>(_cell->area()->cellsIn(slot).size());
+        release = axis == Qt::Horizontal ? tr("%1 release to close the column (%2 views)")
+                                         : tr("%1 release to close the row (%2 views)");
+        release.replace(QLatin1String("%2"), QString::number(n));
+        key = QStringLiteral("close-slot:%1").arg(reinterpret_cast<quintptr>(slot));
+    };
     if (_joinTarget) {
         closing(_joinTarget);
+    }
+    else if (_joinSlot) {
+        closingSlot(_joinSlot, _joinAxis);
     }
     else if (_outTarget) {
         if (_outRefused) {
@@ -1693,7 +1813,10 @@ void ViewAreaZone::showAction()
         }
     }
     else if (_splitArmed && _closeArmed) {
-        closing(_cell);
+        if (_closeSlot)
+            closingSlot(_closeSlot, _closeAxis);
+        else
+            closing(_cell);
     }
     else if (_splitArmed && _splitRefused) {
         cursor = QCursor(Qt::ForbiddenCursor);
@@ -2525,6 +2648,106 @@ bool ViewArea::closeCell(ViewAreaCell *cell, Qt::Orientation axis, bool heirAfte
         syncCanvas();
     }
     return true;
+}
+
+std::vector<ViewAreaCell*> ViewArea::cellsIn(QWidget *slot) const
+{
+    std::vector<ViewAreaCell*> res;
+    if (!slot)
+        return res;
+    if (ViewAreaCell *cell = cellOfSlot(slot)) {
+        res.push_back(cell);
+        return res;
+    }
+    for (auto cell : cells()) {
+        if (slot->isAncestorOf(cell))
+            res.push_back(cell);
+    }
+    return res;
+}
+
+bool ViewArea::closeSlot(QWidget *slot, Qt::Orientation axis, bool heirAfter)
+{
+    if (!slot)
+        return false;
+    if (ViewAreaCell *cell = cellOfSlot(slot))
+        return closeCell(cell, axis, heirAfter);
+    if (slot == _rootSplitter || !isAncestorOf(slot))
+        return false;  // never the last row or column
+    if (_maximizedCell)
+        toggleMaximizeCell(_maximizedCell);
+    // A whole row or column: each of its views asked in turn, the ones that
+    // agree closing -- the user, 2026-12-12: "Close the rest, keep it" (439)
+    QPointer<QSplitter> sp = qobject_cast<QSplitter*>(slot->parentWidget());
+    int idx = -1;
+    int heir = -1;
+    QList<int> sizes;
+    if (sp && sp->orientation() == axis && sp->count() > 1) {
+        idx = sp->indexOf(slot);
+        int pick = idx + (heirAfter ? 1 : -1);
+        if (pick < 0 || pick >= sp->count())
+            pick = idx + (heirAfter ? -1 : 1);
+        if (pick >= 0 && pick < sp->count()) {
+            heir = pick;
+            sizes = sp->sizes();
+        }
+    }
+    std::vector<QPointer<ViewAreaCell>> going;
+    for (auto cell : cellsIn(slot))
+        going.emplace_back(cell);
+    bool all = true;
+    QStringList stayed;
+    for (auto &cell : going) {
+        if (cell && !closeCell(cell)) {
+            all = false;
+            MDIView *view = cell ? cell->childView() : nullptr;
+            QString title = view ? view->windowTitle() : QString();
+            title.remove(QLatin1String("[*]"));
+            stayed << title.trimmed();
+        }
+    }
+    // The views that agreed are gone, the one that refused keeps the room
+    // they left; said once, in the status bar (439)
+    if (!stayed.isEmpty()) {
+        if (auto mw = getMainWindow())
+            mw->showMessage(tr("Not closed: %1 -- it was asked and stayed open")
+                                .arg(stayed.join(QLatin1String(", "))), 5000);
+    }
+    if (all && heir >= 0 && sp && sp->count() == sizes.size() - 1) {
+        sizes[heir] += sizes[idx] + sp->handleWidth();
+        sizes.removeAt(idx);
+        sp->setSizes(sizes);
+        syncCanvas();
+    }
+    return all;
+}
+
+QWidget *ViewArea::neighbourSlotFor(ViewAreaCell *cell, Qt::Orientation axis, bool after) const
+{
+    if (!cell || cell->area() != this)
+        return nullptr;
+    QWidget *slot = slotOf(cell);
+    auto sp = qobject_cast<QSplitter*>(slot->parentWidget());
+    if (!sp || sp->orientation() != axis)
+        return nullptr;
+    const int idx = sp->indexOf(slot) + (after ? 1 : -1);
+    if (idx < 0 || idx >= sp->count())
+        return nullptr;
+    return sp->widget(idx);
+}
+
+QWidget *ViewArea::crossSlotFor(ViewAreaCell *cell, Qt::Orientation axis) const
+{
+    if (!cell || cell->area() != this)
+        return nullptr;
+    QWidget *slot = slotOf(cell);
+    auto sp = qobject_cast<QSplitter*>(slot->parentWidget());
+    if (!sp || sp->orientation() == axis || sp == _rootSplitter)
+        return nullptr;
+    auto outer = qobject_cast<QSplitter*>(sp->parentWidget());
+    if (!outer || outer->orientation() != axis)
+        return nullptr;
+    return sp;
 }
 
 ViewAreaPanelCell *ViewArea::panelCellOf(const ViewAreaCell *cell) const

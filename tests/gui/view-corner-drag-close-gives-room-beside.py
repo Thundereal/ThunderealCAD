@@ -25,8 +25,9 @@ bottom):
     closes, C takes its room, A unchanged; A's top-right handle dragged
     right through B: A takes it, C unchanged;
   - the left view and, on the right, two one over the other: the bottom
-    right view's bottom-left handle dragged right closes it, the top right
-    view takes its room (the left view cannot), the left view unchanged;
+    right view's bottom-left handle dragged right, across its column,
+    closes the whole column (since register 439, the user: "Its whole
+    column"), the left view taking the area;
   - borders, the same rule (the user: "Border too; menu as today"): the
     border between A and B dragged right past B's minimum closes B, A takes
     its room, C unchanged; the border's right-click "Close left view" closes
@@ -459,10 +460,10 @@ def run():
             op = frames()[0]
             drag.release()
             after = rects()
-            check("nested: the bottom right view closed, the top right one takes its room, the "
-                  "left view unchanged", op == "close" and len(after) == 2
-                  and any(grew_into(r, places[1], places[2]) for r in after)
-                  and any(same(r, places[0]) for r in after),
+            check("nested: dragged across its column, the bottom right view closes the whole "
+                  "column, the left view taking the area (439)", op == "close"
+                  and len(after) == 1
+                  and same(after[0], places[0].united(places[1]).united(places[2])),
                   (op, show(places), show(after)))
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

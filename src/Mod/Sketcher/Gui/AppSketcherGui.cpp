@@ -88,16 +88,14 @@ public:
             "_solverPanelUpdates() -> int\n"
             "\n"
             "For testing: how many times a sketch's edit has updated its solver panel\n"
-            "since the program started.\n"
-        );
+            "since the program started.\n");
         add_varargs_method(
             "_editColours",
             &Module::editColours,
             "_editColours() -> ([curve colours], [point colours]) or None\n"
             "\n"
             "For testing: the colours the sketch in its edit draws its curves and its\n"
-            "points in, packed RGBA; None when no sketch is in its edit.\n"
-        );
+            "points in, packed RGBA; None when no sketch is in its edit.\n");
         initialize("This module is the SketcherGui module.");  // register with Python
     }
 

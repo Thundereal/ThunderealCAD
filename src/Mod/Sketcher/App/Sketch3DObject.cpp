@@ -102,23 +102,44 @@ Sketch3DObject::Sketch3DObject()
     {
         const auto solverState = static_cast<App::PropertyType>(
             App::Prop_Output | App::Prop_ReadOnly | App::Prop_Hidden | App::Prop_WorkerResult);
-        ADD_PROPERTY_TYPE(SolverDoF, (0), "Sketch3D", solverState,
+        ADD_PROPERTY_TYPE(SolverDoF,
+                          (0),
+                          "Sketch3D",
+                          solverState,
                           "The degrees of freedom the 3D sketch had at its last solve");
-        ADD_PROPERTY_TYPE(SolverConflicting, (), "Sketch3D", solverState,
+        ADD_PROPERTY_TYPE(SolverConflicting,
+                          (),
+                          "Sketch3D",
+                          solverState,
                           "The constraints the last solve found in conflict");
-        ADD_PROPERTY_TYPE(SolverRedundant, (), "Sketch3D", solverState,
+        ADD_PROPERTY_TYPE(SolverRedundant,
+                          (),
+                          "Sketch3D",
+                          solverState,
                           "The constraints the last solve found redundant");
-        ADD_PROPERTY_TYPE(SolverPartiallyRedundant, (), "Sketch3D", solverState,
+        ADD_PROPERTY_TYPE(SolverPartiallyRedundant,
+                          (),
+                          "Sketch3D",
+                          solverState,
                           "The constraints the last solve found partially redundant");
-        ADD_PROPERTY_TYPE(SolverMalformed, (), "Sketch3D", solverState,
+        ADD_PROPERTY_TYPE(SolverMalformed,
+                          (),
+                          "Sketch3D",
+                          solverState,
                           "The constraints the last solve could not solve in 3D");
-        ADD_PROPERTY_TYPE(SolverStatus, (0), "Sketch3D", solverState,
+        ADD_PROPERTY_TYPE(SolverStatus,
+                          (0),
+                          "Sketch3D",
+                          solverState,
                           "How the last solve ended: 0 solved, -1 failed, -3 constraints in "
                           "conflict, -4 redundant constraints, -5 constraints it cannot solve");
         // A solve does not change the document
-        for (App::Property* prop : std::initializer_list<App::Property*> {
-                 &SolverDoF, &SolverConflicting, &SolverRedundant, &SolverPartiallyRedundant,
-                 &SolverMalformed, &SolverStatus}) {
+        for (App::Property* prop : std::initializer_list<App::Property*> {&SolverDoF,
+                                                                          &SolverConflicting,
+                                                                          &SolverRedundant,
+                                                                          &SolverPartiallyRedundant,
+                                                                          &SolverMalformed,
+                                                                          &SolverStatus}) {
             prop->setStatus(App::Property::NoModify, true);
         }
     }
@@ -572,9 +593,12 @@ void Sketch3DObject::storeSolverState(int status)
     // Each one told, changed or not: a worker's copy holds none of them (they
     // are never saved) and a write that changes nothing there is not carried
     // back -- this process's old value would then stand
-    for (App::Property* prop : std::initializer_list<App::Property*> {
-             &SolverDoF, &SolverConflicting, &SolverRedundant, &SolverPartiallyRedundant,
-             &SolverMalformed, &SolverStatus}) {
+    for (App::Property* prop : std::initializer_list<App::Property*> {&SolverDoF,
+                                                                      &SolverConflicting,
+                                                                      &SolverRedundant,
+                                                                      &SolverPartiallyRedundant,
+                                                                      &SolverMalformed,
+                                                                      &SolverStatus}) {
         prop->touch();
     }
 }

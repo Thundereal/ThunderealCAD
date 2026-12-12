@@ -51,12 +51,13 @@ public:
                            "For testing: how many times a sketch has made its elements' solver\n"
                            "diagnosis again from a value put in from elsewhere (a worker's\n"
                            "recompute, an undo) since the program started.\n");
-        add_varargs_method("_solverDiagnosis",
-                           &Module::solverDiagnosis,
-                           "_solverDiagnosis(sketch) -> list of int\n"
-                           "\n"
-                           "For testing: the sketch's per-element solver diagnosis as it is on its\n"
-                           "elements now, encoded as its SolverDependent property encodes it.\n");
+        add_varargs_method(
+            "_solverDiagnosis",
+            &Module::solverDiagnosis,
+            "_solverDiagnosis(sketch) -> list of int\n"
+            "\n"
+            "For testing: the sketch's per-element solver diagnosis as it is on its\n"
+            "elements now, encoded as its SolverDependent property encodes it.\n");
         add_varargs_method("_putInSolverStatus",
                            &Module::putInSolverStatus,
                            "_putInSolverStatus(sketch, status)\n"

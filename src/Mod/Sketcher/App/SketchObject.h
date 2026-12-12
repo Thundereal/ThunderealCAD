@@ -110,11 +110,11 @@ public:
     // are the working copy the solve and getLast*() use; they follow these
     // when these are written from elsewhere. Keep both: the solve reads its
     // members mid-way, before it writes these (docs/WorkerProcess.md sec 114)
-    App     ::PropertyInteger        SolverDoF;
-    App     ::PropertyIntegerList    SolverConflicting;
-    App     ::PropertyIntegerList    SolverRedundant;
-    App     ::PropertyIntegerList    SolverPartiallyRedundant;
-    App     ::PropertyIntegerList    SolverMalformed;
+    App ::PropertyInteger SolverDoF;
+    App ::PropertyIntegerList SolverConflicting;
+    App ::PropertyIntegerList SolverRedundant;
+    App ::PropertyIntegerList SolverPartiallyRedundant;
+    App ::PropertyIntegerList SolverMalformed;
     /** Which parameters of which elements the last solve left free -- the
      * per-element diagnosis the fully-constrained colour and "select
      * elements with degrees of freedom" read off each element. Triples
@@ -128,9 +128,9 @@ public:
      * once the values are in: by recompute() after a worker's put-in, by
      * onChanged() on SolverStatus for a script's write (register 314).
      */
-    App     ::PropertyIntegerList    SolverDependent;
+    App ::PropertyIntegerList SolverDependent;
     /// Written last, every solve, so the others are in when it is
-    App     ::PropertyInteger        SolverStatus;
+    App ::PropertyInteger SolverStatus;
     App     ::PropertyPrecision      ArcFitTolerance;
     App     ::PropertyInteger        ExternalBSplineMaxDegree;
     App     ::PropertyPrecision      ExternalBSplineTolerance;

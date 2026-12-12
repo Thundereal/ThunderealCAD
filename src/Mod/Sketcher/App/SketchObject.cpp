@@ -158,27 +158,52 @@ SketchObject::SketchObject()
     {
         const auto solverState = static_cast<App::PropertyType>(
             App::Prop_Output | App::Prop_ReadOnly | App::Prop_Hidden | App::Prop_WorkerResult);
-        ADD_PROPERTY_TYPE(SolverDoF, (0), "Sketch", solverState,
+        ADD_PROPERTY_TYPE(SolverDoF,
+                          (0),
+                          "Sketch",
+                          solverState,
                           "The degrees of freedom the sketch had at its last solve");
-        ADD_PROPERTY_TYPE(SolverConflicting, (), "Sketch", solverState,
+        ADD_PROPERTY_TYPE(SolverConflicting,
+                          (),
+                          "Sketch",
+                          solverState,
                           "The constraints the last solve found in conflict");
-        ADD_PROPERTY_TYPE(SolverRedundant, (), "Sketch", solverState,
+        ADD_PROPERTY_TYPE(SolverRedundant,
+                          (),
+                          "Sketch",
+                          solverState,
                           "The constraints the last solve found redundant");
-        ADD_PROPERTY_TYPE(SolverPartiallyRedundant, (), "Sketch", solverState,
+        ADD_PROPERTY_TYPE(SolverPartiallyRedundant,
+                          (),
+                          "Sketch",
+                          solverState,
                           "The constraints the last solve found partially redundant");
-        ADD_PROPERTY_TYPE(SolverMalformed, (), "Sketch", solverState,
+        ADD_PROPERTY_TYPE(SolverMalformed,
+                          (),
+                          "Sketch",
+                          solverState,
                           "The constraints the last solve found malformed");
-        ADD_PROPERTY_TYPE(SolverDependent, (), "Sketch", solverState,
+        ADD_PROPERTY_TYPE(SolverDependent,
+                          (),
+                          "Sketch",
+                          solverState,
                           "Which points and edges the last solve left free to move, "
                           "the ones not drawn as fully constrained");
-        ADD_PROPERTY_TYPE(SolverStatus, (0), "Sketch", solverState,
+        ADD_PROPERTY_TYPE(SolverStatus,
+                          (0),
+                          "Sketch",
+                          solverState,
                           "How the last solve ended: 0 solved, 1 converged, 2 failed, "
                           "3 solved but the result is not a valid shape");
         // A solve does not change the document: one after an open marks it
         // modified no more than before
-        for (App::Property* prop : std::initializer_list<App::Property*> {
-                 &SolverDoF, &SolverConflicting, &SolverRedundant, &SolverPartiallyRedundant,
-                 &SolverMalformed, &SolverDependent, &SolverStatus}) {
+        for (App::Property* prop : std::initializer_list<App::Property*> {&SolverDoF,
+                                                                          &SolverConflicting,
+                                                                          &SolverRedundant,
+                                                                          &SolverPartiallyRedundant,
+                                                                          &SolverMalformed,
+                                                                          &SolverDependent,
+                                                                          &SolverStatus}) {
             prop->setStatus(App::Property::NoModify, true);
         }
     }

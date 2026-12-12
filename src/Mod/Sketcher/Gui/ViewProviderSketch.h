@@ -538,8 +538,7 @@ public:
     static long solverPanelUpdates();
     /// For tests: the colours its edit draws its curves and its points in,
     /// packed (SketcherGui._editColours); both empty out of an edit
-    void editColours(std::vector<unsigned long>& curves,
-                     std::vector<unsigned long>& points) const;
+    void editColours(std::vector<unsigned long>& curves, std::vector<unsigned long>& points) const;
 
 protected:
     Base::Matrix4D getEditingPlacement() const;

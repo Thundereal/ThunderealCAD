@@ -31,6 +31,11 @@ Claims, on a base view at 2:1 with the section 4 mm off the centroid:
     possible positions");
   - undo puts the origin back, and the line is drawn there again (it stayed
     where the last move drew it, entry 231).
+
+Every drag here holds Alt, the key that moves a section line freely: without
+it the line snaps across to a point or edge of the base view under the
+pointer (td-section-line-drag-snaps.py), and these claims are about where a
+free drag lands -- the 4 px release is on the box's top edge, 2 mm off.
 """
 import os
 import traceback
@@ -109,10 +114,14 @@ def line_y():
     return VIEW_Y + SCALE * (section().SectionOrigin.y - 10.0)
 
 
-def mouse(kind, pos, button=QtCore.Qt.NoButton, buttons=QtCore.Qt.NoButton):
+FREE = QtCore.Qt.AltModifier  # a drag moves the line freely, not snapped
+
+
+def mouse(kind, pos, button=QtCore.Qt.NoButton, buttons=QtCore.Qt.NoButton,
+          mods=QtCore.Qt.NoModifier):
     vp = page_view().viewport()
     ev = QtGui.QMouseEvent(kind, QtCore.QPointF(pos), QtCore.QPointF(vp.mapToGlobal(pos)),
-                           button, buttons, QtCore.Qt.NoModifier)
+                           button, buttons, mods)
     QtWidgets.QApplication.sendEvent(vp, ev)
 
 
@@ -215,10 +224,10 @@ def after_click():
     for i in range(1, 11):
         q = at(VIEW_X + 12.0, line_y() + i)
         mouse(QtCore.QEvent.MouseMove, QtCore.QPoint(p.x(), q.y()),
-              QtCore.Qt.NoButton, QtCore.Qt.LeftButton)
+              QtCore.Qt.NoButton, QtCore.Qt.LeftButton, FREE)
     STATE["gone"] = (p.y() - q.y()) / (10.0 * page_view().transform().m11())  # mm
     mouse(QtCore.QEvent.MouseButtonRelease, QtCore.QPoint(p.x(), q.y()),
-          QtCore.Qt.LeftButton, QtCore.Qt.NoButton)
+          QtCore.Qt.LeftButton, QtCore.Qt.NoButton, FREE)
 
 
 @step(3000)
@@ -254,9 +263,9 @@ def drag_to(*dys):
     p = STATE["press"]
     for dy in dys:
         mouse(QtCore.QEvent.MouseMove, QtCore.QPoint(p.x(), p.y() - dy),
-              QtCore.Qt.NoButton, QtCore.Qt.LeftButton)
+              QtCore.Qt.NoButton, QtCore.Qt.LeftButton, FREE)
     mouse(QtCore.QEvent.MouseButtonRelease, QtCore.QPoint(p.x(), p.y() - dys[-1]),
-          QtCore.Qt.LeftButton, QtCore.Qt.NoButton)
+          QtCore.Qt.LeftButton, QtCore.Qt.NoButton, FREE)
     STATE["px"] = dys[-1]
 
 

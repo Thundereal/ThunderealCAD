@@ -4632,3 +4632,10 @@ fc_add_gui_test(GuiViewCornerDragCloseGivesRoomBeside_tests_run
 fc_add_gui_test(GuiViewCornerDragSaysWhatReleaseDoes_tests_run
                 view-corner-drag-says-what-release-does.py
                 --timeout 400)
+
+# A corner handle or a border closes a whole row or column: a neighbour's
+# past its minimum, a view's own dragged across it, and from the border's
+# menu (register 439)
+fc_add_gui_test(GuiViewCloseWholeRowOrColumn_tests_run
+                view-close-whole-row-or-column.py
+                --timeout 400)

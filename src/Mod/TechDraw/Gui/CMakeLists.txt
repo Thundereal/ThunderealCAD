@@ -357,6 +357,8 @@ SET(TechDrawGuiView_SRCS
     QGIGhostHighlight.h
     PageFeed.cpp
     PageFeed.h
+    PagePick.cpp
+    PagePick.h
     PageSnap.cpp
     PageSnap.h
     PageServe.cpp

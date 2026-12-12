@@ -157,6 +157,8 @@ private:
     bool               m_snapDrag = false;
     // what the drag preselected, by its names: an item may go with a redraw
     std::string        m_snapDoc, m_snapObj, m_snapSub;
+    // where the line was when the drag began: it moves across from there
+    QPointF            m_snapFrom;
     void snapDragStart();
     void snapDragMove(QGraphicsSceneMouseEvent *ev);
     void snapDragEnd();

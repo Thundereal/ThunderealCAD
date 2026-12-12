@@ -175,6 +175,8 @@ bool QGISectionLine::sceneEventFilter(QGraphicsItem *watched, QEvent *event)
 void QGISectionLine::snapDragStart()
 {
     m_snapDrag = true;
+    // called before Qt moves the line for this first move: where it began
+    m_snapFrom = pos();
     m_snapDoc.clear();
     m_snapObj.clear();
     m_snapSub.clear();
@@ -225,6 +227,19 @@ void QGISectionLine::snapDragMove(QGraphicsSceneMouseEvent *ev)
     if (!base || !scene()) {
         return;
     }
+    const QPointF a = mapToParent(m_start);
+    QPointF dir = mapToParent(m_end) - a;
+    const double len = std::hypot(dir.x(), dir.y());
+    if (len <= 0.0) {
+        return;
+    }
+    dir /= len;
+    const QPointF normal(-dir.y(), dir.x());
+    // Across only, free or snapped: the line's ends are the section's
+    // origin +- half the view's size, so a move along the line would slide
+    // it off the middle of the view, and changes nothing of the cut
+    const QPointF moved = pos() - m_snapFrom;
+    setPos(m_snapFrom + normal * (moved.x() * normal.x() + moved.y() * normal.y()));
     if (PageSnap::isFree(ev->modifiers())) {
         snapPreselect(nullptr, ev->scenePos());
         return;
@@ -239,20 +254,10 @@ void QGISectionLine::snapDragMove(QGraphicsSceneMouseEvent *ev)
     if (target.kind != PageSnap::Kind::Vertex && target.kind != PageSnap::Kind::Edge) {
         return;
     }
-    // Across only, along the section's normal, so the section's plane passes
-    // through the point; along itself the line stays where the drag put it
-    // (that changes nothing of the cut)
+    // across, along the section's normal, so the section's plane passes
+    // through the point
     const QPointF p = mapToParent(mapFromScene(target.scenePos));
-    const QPointF a = mapToParent(m_start);
-    const QPointF b = mapToParent(m_end);
-    QPointF dir = b - a;
-    const double len = std::hypot(dir.x(), dir.y());
-    if (len <= 0.0) {
-        return;
-    }
-    dir /= len;
-    const QPointF normal(-dir.y(), dir.x());
-    const QPointF delta = p - a;
+    const QPointF delta = p - mapToParent(m_start);
     const double across = delta.x() * normal.x() + delta.y() * normal.y();
     setPos(pos() + normal * across);
 }

@@ -748,7 +748,8 @@ bool PartGui::buildMeshLevel(const TopoDS_Shape &shape,
 }
 
 bool PartGui::meshLevelTwin(const TopoDS_Shape &twin, double deflection,
-                            double angle, bool *outOfMemory)
+                            double angle, bool *outOfMemory,
+                            const TopoDS_Shape *standsFor)
 {
     if (outOfMemory)
         *outOfMemory = false;
@@ -757,7 +758,9 @@ bool PartGui::meshLevelTwin(const TopoDS_Shape &twin, double deflection,
     try {
         const double defl = std::min(
             std::max(deflection, double(Precision::Confusion())), 20.0);
-        meshForLevel(twin, defl, angle > 0 ? angle : 0.5, nullptr,
+        // under the shape it stands for: a shape that killed a helper is
+        // not sent to another (register 425)
+        meshForLevel(twin, defl, angle > 0 ? angle : 0.5, standsFor,
                      preMeshCrashesForTest(twin));
         return true;
     }

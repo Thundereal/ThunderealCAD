@@ -6038,3 +6038,9 @@ fc_add_gui_test(GuiTdDecorateLineListColumns_tests_run td-decorate-line-list-col
 fc_add_gui_test(GuiTdDecorateLineListOnly_tests_run
                 td-decorate-line-list-only.py
                 --timeout 300)
+# A corner handle or a border closes a whole row or column: a neighbour's
+# past its minimum, a view's own dragged across it, and from the border's
+# menu (register 439)
+fc_add_gui_test(GuiViewCloseWholeRowOrColumn_tests_run
+                view-close-whole-row-or-column.py
+                --timeout 400)

@@ -280,8 +280,8 @@ int coarseTessellationLevel(App::Document *doc = nullptr);
 /// \a outOfMemory, when given, is set if the failure was an
 /// allocation failure (std::bad_alloc or OCCT's Standard_OutOfMemory)
 /// -- the caller's memory-ceiling observation (sec 13 step 3).
-bool meshLevelTwin(const TopoDS_Shape &twin, double deflection,
-                   double angle, bool *outOfMemory = nullptr);
+PartGuiExport bool meshLevelTwin(const TopoDS_Shape &twin, double deflection,
+                                 double angle, bool *outOfMemory = nullptr);
 
 /// Move the triangulations of \a from (a meshed structure copy) onto
 /// \a to (the live shape it was copied from): face triangulations,

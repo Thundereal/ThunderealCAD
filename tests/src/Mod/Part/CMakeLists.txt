@@ -113,6 +113,23 @@ if(TARGET PartGui)
     )
     target_link_libraries(PreMesh_tests_run gtest_main PartGui Part)
     add_test(NAME PreMesh_tests_run COMMAND PreMesh_tests_run)
+
+    # A mesh level's twin goes through Part::meshShape and its parameters: a
+    # coarser level replaces the finer mesh its copy brought (register 425)
+    add_executable(MeshLevelBuild_tests_run ${CMAKE_CURRENT_SOURCE_DIR}/Gui/MeshLevelBuild.cpp)
+    target_include_directories(MeshLevelBuild_tests_run PRIVATE
+        ${CMAKE_SOURCE_DIR}
+        ${CMAKE_SOURCE_DIR}/src
+        ${CMAKE_BINARY_DIR}/src
+        ${OCC_INCLUDE_DIR}
+        ${Python3_INCLUDE_DIRS}
+        ${XercesC_INCLUDE_DIRS}
+    )
+    target_link_directories(MeshLevelBuild_tests_run PRIVATE
+        ${OCC_LIBRARY_DIR}
+    )
+    target_link_libraries(MeshLevelBuild_tests_run gtest_main PartGui Part)
+    add_test(NAME MeshLevelBuild_tests_run COMMAND MeshLevelBuild_tests_run)
 endif()
 
 add_subdirectory(App)

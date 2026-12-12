@@ -2349,15 +2349,40 @@ void Document::beforeDelete() {
     d->baseViews.clear();
 }
 
+namespace {
+/// Whether a change of `prop` is an op of the step pending: with the log on,
+/// a property the log holds no value of -- never saved: a cache, what a
+/// recompute leaves beside the design (Prop_WorkerResult) -- makes none, so
+/// its change says nothing of whose step that is. As TransactionLog's
+/// logged(): a name over a value kept elsewhere (Legacy) is logged there,
+/// and counts. With the log off the step holds every property.
+bool changeIsAStepsOp(const App::DocumentObject& obj, const App::Property& prop)
+{
+    auto doc = obj.getDocument();
+    if (!doc || !doc->getTransactionLog())
+        return true;
+    const short type = obj.getPropertyType(&prop);
+    if (type & (App::Prop_Transient | App::Prop_NoPersist))
+        return false;
+    return prop.testStatus(App::Property::PropDynamic)
+        || !prop.testStatus(App::Property::Transient);
+}
+} // namespace
+
 void Document::slotChangedObject(const App::DocumentObject& Obj, const App::Property& Prop)
 {
     // A change to an object in edit is a step of that edit's, whoever makes
     // it -- a pick in the tree, the property editor, a script -- as nobody
     // else may edit it (docs/HandsOnQueue.md entry 232). Not a recompute's
-    // output, nor an undo's replay.
+    // output, nor an undo's replay; nor a change that is no op of the step:
+    // the step pending then may be anyone's -- the edit's own start, its
+    // view provider's TempoVis written, which the edit's Cancel cannot take
+    // back once its clean-up has written it again (docs/WorkerProcess.md
+    // sec 114)
     if (!d->_editSessions.empty() && d->_pcDocument->hasPendingTransaction()
             && !d->_pcDocument->testStatus(App::Document::Recomputing)
-            && !d->_pcDocument->isPerformingTransaction()) {
+            && !d->_pcDocument->isPerformingTransaction()
+            && changeIsAStepsOp(Obj, Prop)) {
         for (auto &s : d->_editSessions) {
             auto vpd = dynamic_cast<ViewProviderDocumentObject*>(s->viewProvider);
             if (!vpd || vpd->getObject() != &Obj)

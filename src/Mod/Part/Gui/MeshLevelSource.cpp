@@ -730,7 +730,8 @@ void runLevelJob(RefineJob job, const std::shared_ptr<Part::MeshTwin> &twin)
     // carried back to that thread below.
     TopoDS_Shape meshed;
     if (PartGui::meshLevelTwin(twin->shape(), job.st->params.exactDeflection,
-                               job.st->params.exactAngle, &outOfMemory))
+                               job.st->params.exactAngle, &outOfMemory,
+                               &twin->original()))
         meshed = twin->shape();
     if (debugCeilingHit()) {
         outOfMemory = true;

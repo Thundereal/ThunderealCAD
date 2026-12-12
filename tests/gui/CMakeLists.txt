@@ -4822,3 +4822,10 @@ fc_add_gui_test(GuiViewCornerDragSaysWhatReleaseDoes_tests_run
 fc_add_gui_test(GuiTdPageNavigationSettings_tests_run
                 td-page-navigation-settings.py
                 --timeout 300)
+
+# Every input the status bar's hints can show draws a picture: the mouse
+# inputs' SVGs exist in Gui's resources, and a hint with one draws it; the
+# key caps still draw (register 438)
+fc_add_gui_test(GuiHintIcons_tests_run
+                gui-hint-icons.py
+                --timeout 200)

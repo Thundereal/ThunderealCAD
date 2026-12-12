@@ -57,6 +57,17 @@ nothing; an empty list when the instanced build would not take the shape.
             </UserDocu>
         </Documentation>
     </Methode>
+    <Methode Name="isRebuildPending" Const="true">
+        <Documentation>
+            <UserDocu>
+isRebuildPending() -> bool
+
+For testing: whether the view shows the old picture of its object while
+the mesh of the new shape is made by the mesh workers. The view cannot be
+picked meanwhile; the tree still selects the object.
+            </UserDocu>
+        </Documentation>
+    </Methode>
     <Attribute Name="ShapePropertyName">
         <Documentation>
             <UserDocu>Set/get shape property name</UserDocu>

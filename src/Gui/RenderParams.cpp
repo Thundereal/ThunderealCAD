@@ -66,6 +66,8 @@ public:
     std::atomic<long> CoarseDeferFaces;
     std::atomic<bool> CoarseDeferAtLeisure;
     std::atomic<bool> PreMeshOnLoad;
+    std::atomic<long> PendingRebuildClaimMs;
+    std::atomic<long> PendingRebuildWashMs;
     std::atomic<bool> MeshSkipRedundant;
     std::atomic<bool> MeshSkipFinerResident;
     std::atomic<bool> MeshSkipInvariant;
@@ -249,6 +251,10 @@ public:
         funcs["CoarseDeferAtLeisure"] = &RenderParamsP::updateCoarseDeferAtLeisure;
         PreMeshOnLoad = this->handle->GetBool("PreMeshOnLoad", true);
         funcs["PreMeshOnLoad"] = &RenderParamsP::updatePreMeshOnLoad;
+        PendingRebuildClaimMs = this->handle->GetInt("PendingRebuildClaimMs", 100);
+        funcs["PendingRebuildClaimMs"] = &RenderParamsP::updatePendingRebuildClaimMs;
+        PendingRebuildWashMs = this->handle->GetInt("PendingRebuildWashMs", 250);
+        funcs["PendingRebuildWashMs"] = &RenderParamsP::updatePendingRebuildWashMs;
         MeshSkipRedundant = this->handle->GetBool("MeshSkipRedundant", true);
         funcs["MeshSkipRedundant"] = &RenderParamsP::updateMeshSkipRedundant;
         MeshSkipFinerResident = this->handle->GetBool("MeshSkipFinerResident", false);
@@ -619,6 +625,14 @@ public:
     // Auto generated code (Tools/params_utils.py:define)
     static void updatePreMeshOnLoad(RenderParamsP *self) {
         self->PreMeshOnLoad = self->handle->GetBool("PreMeshOnLoad", true);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updatePendingRebuildClaimMs(RenderParamsP *self) {
+        self->PendingRebuildClaimMs = self->handle->GetInt("PendingRebuildClaimMs", 100);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updatePendingRebuildWashMs(RenderParamsP *self) {
+        self->PendingRebuildWashMs = self->handle->GetInt("PendingRebuildWashMs", 250);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateMeshSkipRedundant(RenderParamsP *self) {
@@ -1322,6 +1336,12 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
 "a document of many small parts sooner, with the same result. Shapes\n"
 "that share faces or edges with another, and instancing candidates, are\n"
 "left to the normal path."),
+    App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "PendingRebuildClaimMs", "PendingRebuildClaimMs", App::ParamInfo::Int, 100)
+        .setTitle("Pending rebuild claim")
+        .setDoc("How long, in milliseconds, a shape's display mesh is expected to take before a rebuild after an edit hands it to the mesh workers. Until it is ready the old picture stays in the view; quicker meshes are made at once, as before."),
+    App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "PendingRebuildWashMs", "PendingRebuildWashMs", App::ParamInfo::Int, 250)
+        .setTitle("Pending rebuild cue delay")
+        .setDoc("How long, in milliseconds, after an edit an old picture waiting for its new mesh is left as it is. After that it is drawn faded toward grey and see-through, and cannot be picked in the view, until the new mesh is ready. The tree still selects the object."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "MeshSkipRedundant", "MeshSkipRedundant", App::ParamInfo::Bool, true)
         .setTitle("Skip redundant tessellation")
         .setDoc("Check whether a shape is already tessellated the way a rebuild wants\n"
@@ -2472,6 +2492,62 @@ void RenderParams::setPreMeshOnLoad(const bool &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void RenderParams::removePreMeshOnLoad() {
     instance()->handle->RemoveBool("PreMeshOnLoad");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *RenderParams::docPendingRebuildClaimMs() {
+    return QT_TRANSLATE_NOOP("RenderParams",
+"How long, in milliseconds, a shape's display mesh is expected to take before a rebuild after an edit hands it to the mesh workers. Until it is ready the old picture stays in the view; quicker meshes are made at once, as before.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+long RenderParams::getPendingRebuildClaimMs() {
+    return instance()->PendingRebuildClaimMs.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const long & RenderParams::defaultPendingRebuildClaimMs() {
+    const static long def = 100;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void RenderParams::setPendingRebuildClaimMs(const long &v) {
+    instance()->handle->SetInt("PendingRebuildClaimMs",v);
+    instance()->PendingRebuildClaimMs = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void RenderParams::removePendingRebuildClaimMs() {
+    instance()->handle->RemoveInt("PendingRebuildClaimMs");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *RenderParams::docPendingRebuildWashMs() {
+    return QT_TRANSLATE_NOOP("RenderParams",
+"How long, in milliseconds, after an edit an old picture waiting for its new mesh is left as it is. After that it is drawn faded toward grey and see-through, and cannot be picked in the view, until the new mesh is ready. The tree still selects the object.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+long RenderParams::getPendingRebuildWashMs() {
+    return instance()->PendingRebuildWashMs.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const long & RenderParams::defaultPendingRebuildWashMs() {
+    const static long def = 250;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void RenderParams::setPendingRebuildWashMs(const long &v) {
+    instance()->handle->SetInt("PendingRebuildWashMs",v);
+    instance()->PendingRebuildWashMs = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void RenderParams::removePendingRebuildWashMs() {
+    instance()->handle->RemoveInt("PendingRebuildWashMs");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

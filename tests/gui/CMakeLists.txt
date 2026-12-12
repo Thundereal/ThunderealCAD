@@ -4697,3 +4697,10 @@ fc_add_gui_test(GuiSketchSolverStateByWorker_tests_run
 fc_add_gui_test(GuiSketchDofColoursByWorker_tests_run
                 sketch-dof-colours-by-worker.py
                 --timeout 600)
+
+# A sketch's edit counts no step of its own start as its own, so its Cancel
+# takes back what was made in it and asks nothing; a 3D sketch's too
+# (docs/WorkerProcess.md sec 114, 314)
+fc_add_gui_test(GuiSketchEditOwnsNoStepOfItsStart_tests_run
+                sketch-edit-owns-no-step-of-its-start.py
+                --timeout 300)

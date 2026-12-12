@@ -177,6 +177,18 @@ PyObject* DocumentPy::resetEdit(PyObject *args)
     Py_Return;
 }
 
+PyObject* DocumentPy::_editStepsOf(PyObject *args)
+{
+    PyObject *pyObj;
+    if (!PyArg_ParseTuple(args, "O!", &App::DocumentObjectPy::Type, &pyObj))
+        return nullptr;
+    auto obj = static_cast<App::DocumentObjectPy*>(pyObj)->getDocumentObjectPtr();
+    Py::List steps;
+    for (int id : getDocumentPtr()->editStepsOf(getDocumentPtr()->getViewProvider(obj)))
+        steps.append(Py::Long(id));
+    return Py::new_reference_to(steps);
+}
+
 PyObject* DocumentPy::canSetEditVisibility(PyObject *args)
 {
     if (!PyArg_ParseTuple(args, ""))

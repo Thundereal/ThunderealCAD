@@ -74,6 +74,14 @@ Returns the current object in edit mode or None if there is no such object.</Use
 End the current editing.</UserDocu>
       </Documentation>
     </Methode>
+    <Methode Name="_editStepsOf">
+      <Documentation>
+        <UserDocu>_editStepsOf(obj) -> list of int
+
+For testing: the ids of the undo steps the edit of obj counts as its own,
+the ones its Cancel takes back; empty when obj is not in edit.</UserDocu>
+      </Documentation>
+    </Methode>
     <Methode Name="canSetEditVisibility">
       <Documentation>
         <UserDocu>canSetEditVisibility() -> bool

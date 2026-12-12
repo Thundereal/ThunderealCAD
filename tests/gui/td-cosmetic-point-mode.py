@@ -17,6 +17,9 @@ Claims, by real clicks and moves through the window, with the page's frames
 off, with the page renderer off and then on:
   - the command, nothing selected: no message box; the hints say what a
     click does; the pointer is a cross;
+  - a script or macro that runs the command (Gui.runCommand, as one that
+    used the old task panel did) gets control back at once, with the mode
+    on, no task panel and no modal window: nothing waits for the user;
   - the view under the pointer shows its dots, the other view not; the
     dots are the items made before (marked), none made or freed;
   - a click on a view's empty area adds a point there; on a highlighted
@@ -302,7 +305,19 @@ def leg(tag, doc, page, front, top):
         note("INFO %s: the mode was left on by the leg before; ended" % tag)
         QtTest.QTest.keyClick(gv, Qt.Key_Escape)
         settle(0.8)
-    run_cmd("TechDraw_CosmeticVertex")
+    # as a script or macro runs it: control back at once, the mode on as it
+    # returns, nothing open that waits for the user
+    t0 = time.time()
+    FreeCADGui.runCommand("TechDraw_CosmeticVertex", 0)
+    took = time.time() - t0
+    on, modal = mode_on(), QtWidgets.QApplication.activeModalWidget()
+    panel = FreeCADGui.Control.activeDialog()
+    check("%s: Gui.runCommand from a script returns at once with the mode on, "
+          "no task panel, no modal window" % tag,
+          took < 1.0 and on and not panel and modal is None,
+          "%.3f s, mode on %s, task panel %s, modal %r" % (
+              took, on, panel, modal.windowTitle() if modal else None))
+    settle(0.5)
     lab = hint_label()
     note("INFO %s: hint label %s, visible %s, text %r" % (
         tag, lab is not None, lab.isVisible() if lab else None,

@@ -23564,6 +23564,21 @@ In the order built:
   change, the earlier befores kept; the folded steps are deleted.
   Test `aRunOnOnePropertyFoldsIntoOneStep`; the other cases of the gtest
   fixture count a row and a step per commit, and run with the window 0.
+  **A discrete step** (2026-12-12, register 427) is never folded: not
+  into the step before it, and no later step into it. The fold is for a
+  run that is one edit made in many commits -- a spin box held, a
+  script's loop; a click that places something is a deliberate act of
+  its own, and the user ruled "one step per point" for the cosmetic
+  point mode (two points clicked within the window on one view wrote
+  the one property, `CosmeticVertexes`, and folded into one step). The
+  command that opens such a step marks it,
+  `App::Application::markStepDiscrete()` -- by id, or the active step --
+  before or after its first write; the document's transaction carries
+  `Transaction::Discrete`, and the fold's `plain()` refuses it. Who
+  should mark: a command whose ONE user gesture makes ONE thing the user
+  will want to take back alone (a click that places a point, a
+  balloon, a mark). Not a drag, a spin box, a typed value or a script:
+  those are what the fold is for. Test `aDiscreteStepIsNeverFolded`.
   The Gui check `transaction-log-view-check.py` made three `length`
   commits to undo one by one; they are named apart now.
 - **P8 -- built** (docs/FileBlobsManager.md sec 15.12): a batch adds to

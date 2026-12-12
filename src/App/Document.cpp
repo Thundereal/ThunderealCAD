@@ -3044,9 +3044,11 @@ bool Document::_coalesceStep(Transaction* later)
         implicitRows.insert(step->LogSeq);
     }
     // Plain user steps both, by one author, under one name.
+    // A discrete step -- one deliberate gesture, a click that placed
+    // something -- folds with nothing, either way.
     auto plain = [](const Transaction* t) {
         return !t->Implicit && t->LogKind.empty() && !t->Inverts && !t->MergeFrom
-            && t->LogScript.empty();
+            && t->LogScript.empty() && !t->Discrete;
     };
     if (!plain(prev) || !plain(later) || prev->Origin != later->Origin
             || prev->Author.get() != later->Author.get() || prev->Name != later->Name

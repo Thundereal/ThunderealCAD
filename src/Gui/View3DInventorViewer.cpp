@@ -9941,6 +9941,11 @@ static std::vector<std::string> getBoxSelection(const Base::Vector3d *dir,
     auto obj = vp->getObject();
     if(!obj || !obj->getNameInDocument())
         return ret;
+    // A view showing an old picture while its new mesh is made takes no
+    // part in a box or lasso selection, as it takes none in a click
+    // (register 298 step 2)
+    if (vp->testStatus(Gui::RebuildPending))
+        return ret;
 
     // DO NOT check this view object Visibility, let the caller do this. Because
     // we may be called by upper object hierarchy that manages our visibility.

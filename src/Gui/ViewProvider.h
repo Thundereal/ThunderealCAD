@@ -99,6 +99,10 @@ enum ViewStatus {
     /// said to be a change of the object's view, which is what a served
     /// document publishes for (docs/TransactionLogJournal.md sec 32.24)
     HostOnlyView = 7,
+    /// The view is waiting for a mesh the workers are making for its new
+    /// shape, showing the old one meanwhile (register 298 step 2): nothing
+    /// of it may be picked, by a click, the mouse or a box
+    RebuildPending = 8,
 };
 
 

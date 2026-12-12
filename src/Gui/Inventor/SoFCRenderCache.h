@@ -273,6 +273,9 @@ public:
       Box,
       BoxFull, // override full selection by showing only bounding box
       Unpickable,
+      // Unpickable whatever would let an unpickable root be picked
+      // (SoFCSelectionRoot::forceUnpickable), and all under it with it
+      ForcedUnpickable,
     };
     enum FlagBits {
       FLAG_AMBIENT = 0,

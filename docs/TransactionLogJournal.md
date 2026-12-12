@@ -3631,6 +3631,36 @@ values are not saved), nothing stale; and a group a hide wrote quietly
 while a job ran (docs/WorkerProcess.md sec 94), a write in no row, which
 no route carries.
 
+### 24.19 An open runs what holds an object saved touched (2026-12-13)
+
+The same loss as 24.18's, by a file: an object edited and saved before
+the recompute is saved touched (`Touched="1"`), and the recompute after
+the open runs it. An object holding it through a link saw the change
+only as its link's -- the target's revision past the one the link took at
+its purge -- which no file keeps: the open purges every link. When the
+target's own recompute writes only outputs, which move no revision,
+OptimizeRecompute (on by default) skipped the holder, and it kept its old
+value with nothing to say so (register 441).
+
+`Document::afterRestore()` now sets, on each holder it purges, the
+Touched bit of every recomputing, non-hidden link to an object saved
+touched or touched by its restore (`keepLinksToTouched()`): the bit
+alone, as the walk's fold sets it, no `touch()`, no signal. The holder's
+own state is as before (`State` reads the object's bit), the file's
+bytes are as before (a file keeps no property's Touched bit, sec 38.14),
+and an open asks what it asked: such a file already opens with a touched
+object. Test `testAnOpenRunsWhatHoldsATouchedObject`
+(Document.DocumentRecomputeCases), red without the change.
+
+Measured on main before the change: a `Part::Box` under a `Part::Cut`, a
+Pad's length, a sketch's point under a Pad and an assembly joint switched
+on or off, each saved before the recompute and opened again, came out as
+a recompute without the reopen -- their recompute writes what the link
+sees (a shape written moves the revision). The case is that of objects
+whose execute writes only outputs. Left with the user: a file in which
+only such a holder is pending, nothing touched, opens clean; no route
+was found that leaves that state alone.
+
 ## 25. Phase 7: crash recovery (design, 2026-09-25)
 
 Phase 7 as section 15 lists it is recovery *and* streaming; this section

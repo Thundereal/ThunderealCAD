@@ -8,10 +8,11 @@ cell under the minimum cell size is refused.
 
 Claims, on a document with a box, in a main window of 1400 x 900 (the
 gestures with the minimum cell size set to 200, to have room in it):
-  default - with nothing set the minimum is 300: of "split right" and "split
-            down" on the one cell, the one that would leave cells under 300
-            is refused and the other is carried out -- and one of them is
-            a split a minimum of 200 would have allowed;
+  default - with nothing set the minimum is the preference's default (read
+            from the preferences registry, not written here): "split right"
+            on the same view, again and again, is carried out while both
+            halves keep it, and the first split that would not is refused
+            and says so;
   split   - a corner zone dragged into its cell: still one cell, and two
             frames, "kept" and "fresh", that tile it with the border
             under the cursor; dragged back to where it was pressed, the
@@ -274,9 +275,10 @@ def nested_scenario():
 def join_scenario():
     top, bottom = cells()[1], cells()[2]
     stays, goes = place(top), place(bottom)
-    # out of the top cell, into the one below
+    # out of the top cell, deep into the one below: past where it would keep
+    # the minimum (short of that the drag carves a new view out of it, 429)
     drag = Drag(zone(top, top_right=False))
-    below = bottom.mapToGlobal(bottom.rect().center()) - drag.start
+    below = bottom.mapToGlobal(QtCore.QPoint(bottom.width() // 2, bottom.height() - 20)) - drag.start
     drag.to(below.x(), below.y())
     op, fr, kinds = frames()
     ok = check("join: two frames, the cell that stays and the one going",
@@ -304,31 +306,47 @@ def activate_3d():
     settle(0.1)
 
 
+def default_least():
+    """The minimum cell size's default, as the preferences registry states it"""
+    for row in FreeCAD.listParams():
+        if row["path"].endswith("View/OpenView") and row["entry"] == "MinimumCellSize":
+            return int(row["default"])
+    return None
+
+
 def default_scenario():
-    """With nothing set the minimum is 300: told by what it refuses"""
+    """With nothing set the minimum is the preference's default: told by what it refuses"""
     check("default: the minimum cell size is not set", OPEN_VIEW.GetInt("MinimumCellSize", -1) == -1,
           OPEN_VIEW.GetInt("MinimumCellSize", -1))
-    cell = rects()[0]
-    halves = {"Std_ViewSplitRight": (cell.width() - BORDER) // 2,
-              "Std_ViewSplitDown": (cell.height() - BORDER) // 2}
-    check("default: one of the two splits would give cells between 200 and 300",
-          any(200 <= h < 300 for h in halves.values()), halves)
-    for command, half in halves.items():
+    least = default_least()
+    check("default: the registry states the default", bool(least), least)
+    if not least:
+        return
+    # "split right" on the same view, again and again: each split is carried
+    # out while both halves keep the default, and the first that would not is
+    # refused and says so
+    refused = False
+    for _ in range(8):
+        half = (min(r.width() for r in rects()) - BORDER) // 2
+        count = len(cells())
         activate_3d()
         said = refusals()
-        FreeCADGui.runCommand(command)
+        FreeCADGui.runCommand("Std_ViewSplitRight")
         settle()
-        if half >= 300:
-            check("default: %s, cells of %d, is carried out" % (command, half),
-                  len(cells()) == 2, show(rects()))
+        if half >= least:
+            check("default: a split into cells of %d wide is carried out" % half,
+                  len(cells()) == count + 1, show(rects()))
         else:
-            check("default: %s, cells of %d, is refused, and says so" % (command, half),
-                  len(cells()) == 1 and refusals() == said + 1,
+            check("default: a split into cells of %d wide is refused, and says so" % half,
+                  len(cells()) == count and refusals() == said + 1,
                   (show(rects()), said, refusals()))
-        while len(cells()) > 1:
-            activate_3d()
-            FreeCADGui.runCommand("Std_ViewSplitClose")
-            settle()
+            refused = True
+            break
+    check("default: a split was refused for the default minimum", refused, show(rects()))
+    while len(cells()) > 1:
+        activate_3d()
+        FreeCADGui.runCommand("Std_ViewSplitClose")
+        settle()
 
 
 def minimum_scenario():
@@ -476,8 +494,9 @@ def run():
                      show(rects()) if area() else None):
             return
         default_scenario()
-        # the gestures below on a minimum of 200: the window a test can count on
-        # has no room for two cells of 300 one over the other
+        # the gestures below on a minimum of 200, whatever the default: the
+        # window a test can count on has room for two cells of 200 one over
+        # the other, not more
         OPEN_VIEW.SetInt("MinimumCellSize", 200)
         settle()
         split_scenario()

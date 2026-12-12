@@ -243,7 +243,7 @@ def cancel_scenario():
         ("split", lambda: Drag(zone(left)).to(-200, 20)),
         ("resize", lambda: Drag(handles()[0]).to(-90, 0)),
         ("join", lambda: Drag(zone(left)).to(
-            right.mapToGlobal(right.rect().center()).x()
+            right.mapToGlobal(QtCore.QPoint(right.width() - 20, 0)).x()
             - zone(left).mapToGlobal(zone(left).rect().center()).x(), 60)),
     )
     ways = (("Escape", lambda drag: escape()),
@@ -366,7 +366,9 @@ def join_scenario():
     left, right = cells()[0], cells()[1]
     stays, goes = place(left), place(right)
     z = zone(left)
-    drag = Drag(z).to(right.mapToGlobal(right.rect().center()).x()
+    # deep into the right cell, past where it would keep the minimum (short
+    # of that the drag carves a new view out of it, 429)
+    drag = Drag(z).to(right.mapToGlobal(QtCore.QPoint(right.width() - 20, 0)).x()
                       - z.mapToGlobal(z.rect().center()).x(), 60)
     op, fr, kinds = frames()
     if check("join: the cell that stays is framed over both, the other is listed as going",

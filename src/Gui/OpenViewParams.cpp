@@ -64,7 +64,7 @@ public:
         funcs["UtilityTarget"] = &OpenViewParamsP::updateUtilityTarget;
         SplitDirection = this->handle->GetASCII("SplitDirection", "Auto");
         funcs["SplitDirection"] = &OpenViewParamsP::updateSplitDirection;
-        MinimumCellSize = this->handle->GetInt("MinimumCellSize", 300);
+        MinimumCellSize = this->handle->GetInt("MinimumCellSize", 200);
         funcs["MinimumCellSize"] = &OpenViewParamsP::updateMinimumCellSize;
     }
 
@@ -108,7 +108,7 @@ public:
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateMinimumCellSize(OpenViewParamsP *self) {
-        self->MinimumCellSize = self->handle->GetInt("MinimumCellSize", 300);
+        self->MinimumCellSize = self->handle->GetInt("MinimumCellSize", 200);
     }
 };
 
@@ -144,13 +144,14 @@ static const App::ParamRegistry::Registrar _OpenViewParamsRegistrar({
         .setDoc("Which way a cell is divided when a view opens in a split")
         .setProxy("ComboBox")
         .setItems({{"Along the longer side", "", "Auto"}, {"To the right", "", "Right"}, {"Below", "", "Down"}}, true, true),
-    App::ParamInfo("Gui", "OpenViewParams", "User parameter:BaseApp/Preferences/View/OpenView", "MinimumCellSize", "MinimumCellSize", App::ParamInfo::Int, 300)
+    App::ParamInfo("Gui", "OpenViewParams", "User parameter:BaseApp/Preferences/View/OpenView", "MinimumCellSize", "MinimumCellSize", App::ParamInfo::Int, 200)
         .setTitle("Minimum view cell size")
-        .setDoc("The least width and height, in pixels, of a cell of a split view.\n"
-"A split that would leave a cell smaller than this -- either half of\n"
-"the cell divided -- is not made, and says so in the report view; a\n"
-"view opening by itself goes to a tab instead. A border dragged\n"
-"stops there too, up to 400 by 300. 0 for no limit.")
+        .setDoc("The least width and height, in pixels, of a view in a split view area.\n"
+"A split that would leave a view smaller than this is not made: a\n"
+"drag shows the forbidden cursor and says why in the status bar, a\n"
+"menu command also in the report view, and a view opening by itself\n"
+"goes to a tab instead. A view dragged on past it, by a corner handle\n"
+"or a border, closes. 0 for no limit.")
         .setProxy("SpinBox")
         .setRange(0, 2000, 10, 0),
 }, [] { (void)instance(); }, true);
@@ -293,11 +294,12 @@ void OpenViewParams::removeSplitDirection() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *OpenViewParams::docMinimumCellSize() {
     return QT_TRANSLATE_NOOP("OpenViewParams",
-"The least width and height, in pixels, of a cell of a split view.\n"
-"A split that would leave a cell smaller than this -- either half of\n"
-"the cell divided -- is not made, and says so in the report view; a\n"
-"view opening by itself goes to a tab instead. A border dragged\n"
-"stops there too, up to 400 by 300. 0 for no limit.");
+"The least width and height, in pixels, of a view in a split view area.\n"
+"A split that would leave a view smaller than this is not made: a\n"
+"drag shows the forbidden cursor and says why in the status bar, a\n"
+"menu command also in the report view, and a view opening by itself\n"
+"goes to a tab instead. A view dragged on past it, by a corner handle\n"
+"or a border, closes. 0 for no limit.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -307,7 +309,7 @@ long OpenViewParams::getMinimumCellSize() {
 
 // Auto generated code (Tools/params_utils.py:define)
 const long & OpenViewParams::defaultMinimumCellSize() {
-    const static long def = 300;
+    const static long def = 200;
     return def;
 }
 

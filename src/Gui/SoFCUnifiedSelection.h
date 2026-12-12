@@ -525,6 +525,12 @@ public:
         Full, Box, PassThrough, Unpickable
     };
     SoSFEnum selectionStyle;
+    /// Nothing under this root is picked or highlighted, whatever
+    /// selectionStyle says and whatever would let an unpickable root be
+    /// picked (the OverrideSelectability setting, an edit's own pick): a
+    /// view showing an old picture while its new mesh is made (register
+    /// 298 step 2)
+    SoSFBool forceUnpickable;
     SoSFBool resetClipPlane;
     SoSFBool noHandleEvent;
     SoSFColor overrideColor;

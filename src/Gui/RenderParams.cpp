@@ -1341,7 +1341,7 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
         .setDoc("How long, in milliseconds, a shape's display mesh is expected to take before a rebuild after an edit hands it to the mesh workers. Until it is ready the old picture stays in the view; quicker meshes are made at once, as before."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "PendingRebuildWashMs", "PendingRebuildWashMs", App::ParamInfo::Int, 250)
         .setTitle("Pending rebuild cue delay")
-        .setDoc("How long, in milliseconds, after an edit an old picture waiting for its new mesh is left as it is. After that it is drawn faded toward grey and see-through, and cannot be picked in the view, until the new mesh is ready. The tree still selects the object."),
+        .setDoc("How long, in milliseconds, after an edit an old picture waiting for its new mesh keeps its usual look. After that it is drawn faded toward grey and see-through until the new mesh is ready. It cannot be picked in the view from the moment of the edit, whatever this delay; the tree still selects the object."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "MeshSkipRedundant", "MeshSkipRedundant", App::ParamInfo::Bool, true)
         .setTitle("Skip redundant tessellation")
         .setDoc("Check whether a shape is already tessellated the way a rebuild wants\n"
@@ -2525,7 +2525,7 @@ void RenderParams::removePendingRebuildClaimMs() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docPendingRebuildWashMs() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"How long, in milliseconds, after an edit an old picture waiting for its new mesh is left as it is. After that it is drawn faded toward grey and see-through, and cannot be picked in the view, until the new mesh is ready. The tree still selects the object.");
+"How long, in milliseconds, after an edit an old picture waiting for its new mesh keeps its usual look. After that it is drawn faded toward grey and see-through until the new mesh is ready. It cannot be picked in the view from the moment of the edit, whatever this delay; the tree still selects the object.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

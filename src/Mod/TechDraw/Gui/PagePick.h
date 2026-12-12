@@ -39,7 +39,7 @@ enum class Kind
     Leader = 2,
     Label = 3,
     Face = 4,
-    None = 5  ///< not in the order: never picked, never switched off
+    None = 5  ///< not in the order: never picked, never switched off, never passed
 };
 
 /// whether the order is on (the preference)
@@ -60,7 +60,9 @@ QGraphicsItem* pick(const QList<QGraphicsItem*>& under, const QPointF& scenePos)
 /// accepting it; the destructor gives it back, also when the dispatch
 /// throws, and only to items still in \a scene (a press may open a dialog
 /// whose edit deletes items). A nested dispatch makes its own and switches
-/// off only what is still on, so the two never undo each other's.
+/// off only what is still on, so the two never undo each other's. An item
+/// above \a picked that takes the event and is outside the order (not a
+/// view) stops the steering: it takes the event as drawn on top.
 class Steer
 {
 public:

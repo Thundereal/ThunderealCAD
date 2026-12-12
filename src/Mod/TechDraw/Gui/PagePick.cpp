@@ -223,7 +223,7 @@ PagePick::Steer::Steer(QGraphicsScene* scene, const QList<QGraphicsItem*>& under
     if (!target || !under.contains(target)) {
         return;
     }
-    m_target = target;
+    std::vector<QGraphicsItem*> above;
     for (QGraphicsItem* item : under) {
         if (item == target) {
             break;
@@ -231,6 +231,16 @@ PagePick::Steer::Steer(QGraphicsScene* scene, const QList<QGraphicsItem*>& under
         if (item->isAncestorOf(target) || !takes(item)) {
             continue;
         }
+        // something outside the order that takes the event on its own -- a
+        // detail's reference letter, an image -- keeps it where it is drawn
+        // on top: nothing is steered past it
+        if (kindOf(item) == Kind::None && !isView(item->type())) {
+            return;
+        }
+        above.push_back(item);
+    }
+    m_target = target;
+    for (QGraphicsItem* item : above) {
         m_items.push_back(item);
         if (what == What::Hover) {
             item->setAcceptHoverEvents(false);

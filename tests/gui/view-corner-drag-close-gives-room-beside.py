@@ -26,7 +26,12 @@ bottom):
     right through B: A takes it, C unchanged;
   - the left view and, on the right, two one over the other: the bottom
     right view's bottom-left handle dragged right closes it, the top right
-    view takes its room (the left view cannot), the left view unchanged.
+    view takes its room (the left view cannot), the left view unchanged;
+  - borders, the same rule (the user: "Border too; menu as today"): the
+    border between A and B dragged right past B's minimum closes B, A takes
+    its room, C unchanged; the border's right-click "Close left view" closes
+    A, B takes its room, C unchanged. Close from a view's own menu, which
+    has no side, shares the room as before (not claimed here).
 """
 import os
 import time
@@ -352,6 +357,61 @@ def neighbour_close(name, src_idx, top_right, dst_idx, other_idx):
           (op, show(places), show(after)))
 
 
+def border_between(a, b):
+    sp = a.parentWidget()
+    while sp is not None and not isinstance(sp, QtWidgets.QSplitter):
+        sp = sp.parentWidget()
+    slot = b
+    while slot is not None and slot.parentWidget() is not sp:
+        slot = slot.parentWidget()
+    return sp.handle(sp.indexOf(slot)) if sp is not None and slot is not None else None
+
+
+def pick_from_menu(text):
+    """the next popup menu: choose its action reading """
+    def pick():
+        menu = QtWidgets.QApplication.activePopupWidget()
+        if not isinstance(menu, QtWidgets.QMenu):
+            QtCore.QTimer.singleShot(100, pick)
+            return
+        for act in menu.actions():
+            if act.text() == text:
+                menu.setActiveAction(act)
+                QtWidgets.QApplication.sendEvent(
+                    menu, QtGui.QKeyEvent(QtCore.QEvent.KeyPress, Qt.Key_Return, Qt.NoModifier))
+                return
+        menu.close()
+    QtCore.QTimer.singleShot(300, pick)
+
+
+def border_cases():
+    views_ = row("Std_ViewSplitRight")
+    if check("border drag: three views in a row", len(views_) == 3, show(rects())):
+        places = [place(c) for c in views_]
+        handle = border_between(views_[0], views_[1])
+        drag = Drag(handle).to(places[1].width() - 20, 0)
+        drag.release()
+        after = rects()
+        check("border drag: the border between A and B dragged past B's minimum closes B, A "
+              "takes its room, C unchanged", len(after) == 2
+              and any(grew_into(r, places[0], places[1]) for r in after)
+              and any(same(r, places[2]) for r in after), (show(places), show(after)))
+    views_ = row("Std_ViewSplitRight")
+    if check("border menu: three views in a row", len(views_) == 3, show(rects())):
+        places = [place(c) for c in views_]
+        handle = border_between(views_[0], views_[1])
+        pick_from_menu("Close left view")
+        centre = handle.rect().center()
+        QtWidgets.QApplication.sendEvent(handle, QtGui.QContextMenuEvent(
+            QtGui.QContextMenuEvent.Mouse, centre, handle.mapToGlobal(centre)))
+        settle(0.8)
+        after = rects()
+        check("border menu: Close left view on the border between A and B closes A, B takes "
+              "its room, C unchanged", len(after) == 2
+              and any(grew_into(r, places[1], places[0]) for r in after)
+              and any(same(r, places[2]) for r in after), (show(places), show(after)))
+
+
 def run():
     FreeCAD.Console.AttachObserver(listen)
     try:
@@ -383,6 +443,7 @@ def run():
                    False, 1, 2)
         neighbour_close("C's bottom-left handle left through B", 2, False, 1, 0)
         neighbour_close("A's top-right handle right through B", 0, True, 1, 2)
+        border_cases()
 
         # nested: the left view cannot take the room of a view in the column
         left, right = two()

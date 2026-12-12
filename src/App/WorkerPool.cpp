@@ -121,6 +121,7 @@
 #endif
 #include "FileBlobManager.h"
 #include "FileHistory.h"
+#include "PropertyLinks.h"
 #include "PropertyPythonObject.h"
 #include "ShuttingDown.h"
 #include "WorkerCrash.h"
@@ -156,6 +157,33 @@ std::string WorkerPool::designChangedBy(const DocumentObject* obj, const Propert
     text += ' ';
     text += what;
     return text;
+}
+
+bool WorkerPool::runsByALink(const DocumentObject& obj)
+{
+    std::vector<Property*> props;
+    obj.getPropertyList(props);
+    for (auto prop : props) {
+        if (prop->testStatus(Property::Output) || prop->testStatus(Property::PropOutput)
+            || prop->testStatus(Property::NoRecompute)
+            || prop->testStatus(Property::PropNoRecompute)) {
+            continue;
+        }
+        if (prop->isDerivedFrom<PropertyLinkBase>() && prop->isTouched()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool WorkerPool::anyRunsByALink(const Document& doc)
+{
+    for (auto obj : doc.getObjects()) {
+        if (runsByALink(*obj)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 namespace
@@ -2070,7 +2098,10 @@ bool WorkerPool::Private::takeCopy()
                 mark("flush before");
                 // Not one a write in no row came after: the log's rows say
                 // nothing of it, and the version would be without it
+                // Nor one while an object would run only by a link: a
+                // version written otherwise holds it clean (register 437)
                 num = App::WorkerParams::getReuseVersion() && !unrecorded
+                        && !WorkerPool::anyRunsByALink(doc)
                     ? unchangedVersion(doc)
                     : 0;
                 mark("unchanged");
@@ -2835,7 +2866,8 @@ WorkerPool::Private::Background WorkerPool::Private::copyInBackground()
     p->blobManager = &doc.getFileBlobManager();
     p->core = core;
     p->readFrom = doc.getFileHistory().directory() + "/history/log.db";
-    p->reuse = App::WorkerParams::getReuseVersion() && !unrecorded;
+    p->reuse = App::WorkerParams::getReuseVersion() && !unrecorded
+        && !WorkerPool::anyRunsByALink(doc);
     p->branch = log->branch();
     p->head = log->head();
     p->marks = staleMarks;

@@ -95,6 +95,14 @@ public:
     /// drop says its writer where it is shown, with no log on (sec 109)
     static std::string designChangedBy(const DocumentObject* obj, const Property* prop,
                                        const char* what);
+    /// Whether `obj` would run at the next recompute by a link: one of its
+    /// links that recomputes reads touched -- its target moved since it last
+    /// ran -- which no file keeps. So the copy a worker opens writes such an
+    /// object as touched, and a version written otherwise is not reused for
+    /// one (register 437)
+    static bool runsByALink(const DocumentObject& obj);
+    /// runsByALink() of any of `doc`'s objects
+    static bool anyRunsByALink(const Document& doc);
 
     /// What became of a job, handed to its client once
     struct Result

@@ -572,6 +572,12 @@ def other_view_scenario():
 SAID = []
 
 
+def status():
+    bar = FreeCADGui.getMainWindow().statusBar()
+    return " | ".join(w.text() for w in bar.findChildren(QtWidgets.QLabel)
+                      if w.isVisible() and w.text())
+
+
 def listen(notifier, message, level):
     if "too small to split" in message:
         SAID.append(str(level))
@@ -579,7 +585,9 @@ def listen(notifier, message, level):
 
 def refusal_scenario():
     """Point (h), as changed: a split refused for the minimum cell size is a forbidden
-    cursor and a warning said at each turn of the cursor"""
+    cursor and the reason in the status bar at each turn of the cursor; nothing in the
+    report view, at the release either (the user, register 419: a drag says it in the
+    status bar only)"""
     cell = max(cells(), key=lambda c: c.width() * c.height())
     count = len(cells())
     OPEN_VIEW.SetInt("MinimumCellSize", 4000)
@@ -594,17 +602,19 @@ def refusal_scenario():
               frames()[0] == "", frames())
         check("refusal: ... the cursor is the forbidden one",
               z.cursor().shape() == Qt.ForbiddenCursor, z.cursor().shape())
-        check("refusal: ... and the reason is said at once, as a warning", SAID == ["Warning"], SAID)
+        check("refusal: ... and the reason is said at once, in the status bar, not yet in the "
+              "report view", "too small to split" in status() and SAID == [], (status(), SAID))
         drag.to(-2, 2)
         check("refusal: back where it was pressed the cursor is the cross again",
               z.cursor().shape() == Qt.CrossCursor, z.cursor().shape())
         drag.to(-150, 10)
-        check("refusal: every turn to the forbidden cursor says it once more",
-              z.cursor().shape() == Qt.ForbiddenCursor and SAID == ["Warning", "Warning"], SAID)
+        check("refusal: every turn to the forbidden cursor says it again in the status bar",
+              z.cursor().shape() == Qt.ForbiddenCursor and "too small to split" in status()
+              and SAID == [], (status(), SAID))
         drag.release()
         settle(0.6)
-        check("refusal: the release splits nothing, closes nothing and says nothing more",
-              len(cells()) == count and SAID == ["Warning", "Warning"], (show(rects()), SAID))
+        check("refusal: the release splits nothing, closes nothing, and says nothing in the "
+              "report view", len(cells()) == count and SAID == [], (show(rects()), SAID))
         check("refusal: ... and the cursor is the cross again",
               z.cursor().shape() == Qt.CrossCursor, z.cursor().shape())
     finally:

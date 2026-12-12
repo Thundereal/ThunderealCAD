@@ -33,8 +33,9 @@ gestures with the minimum cell size set to 200, to have room in it):
   minimum - with one cell left and the minimum cell size above half of it
             either way: the drag shows no frame and the forbidden cursor
             (entry 56, as changed), the release splits nothing, the split
-            command splits nothing, the refusal is said for each of them
-            (413), and a spreadsheet opened then goes to a tab, saying none;
+            command splits nothing, the refusal is said for each command
+            (413) and for the drag in the status bar only (419), and a
+            spreadsheet opened then goes to a tab, saying none;
   chrome  - a corner zone under the cursor is painted on an opaque ground,
             the cell's menu button too, which at rest is not; the border
             between cells is 3 pixels.
@@ -368,8 +369,9 @@ def minimum_scenario():
         settle()
         check("minimum: the split commands split nothing", len(rects()) == len(before),
               show(rects()))
-        check("minimum: the refusal is said each time, for the three (register 413)",
-              len(heard) == 3, heard)
+        check("minimum: the refusal is said in the report view for each of the two commands, "
+              "not for the drag, which says it in the status bar (registers 413, 419)",
+              len(heard) == 2, heard)
         FreeCADGui.getDocument(DOC).getObject("Numbers").doubleClicked()
         settle(1.0)
         sheets = [w for w in QtWidgets.QApplication.allWidgets()
@@ -379,7 +381,7 @@ def minimum_scenario():
         check("minimum: a spreadsheet opened then goes to a tab, the cells as they were, "
               "and nothing is said of a split no one asked for",
               in_tab == [True] and (area() is None or len(rects()) == len(before))
-              and len(heard) == 3,
+              and len(heard) == 2,
               (in_tab, show(rects()) if area() else "another tab is in front", heard))
     finally:
         FreeCAD.Console.DetachObserver(listen)

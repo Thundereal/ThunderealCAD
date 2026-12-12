@@ -13,6 +13,7 @@
 #include <Mod/TechDraw/App/DrawViewPart.h>
 #include <Mod/TechDraw/App/Geometry.h>
 
+#include "PagePick.h"
 #include "PageSnap.h"
 #include "QGIViewPart.h"
 #include "QGSPage.h"
@@ -163,14 +164,21 @@ QGraphicsItem* PageSnap::elementAt(QGraphicsScene* scene, const QPointF& scenePo
     }
     constexpr int vertexType = QGraphicsItem::UserType + 105;  // QGIVertex, QGICMark
     constexpr int edgeType = QGraphicsItem::UserType + 103;    // QGIEdge
+    QList<QGraphicsItem*> found;
     for (QGraphicsItem* item : scene->items(scenePos)) {
         if ((item->type() != vertexType && item->type() != edgeType) || !item->isVisible()
             || !view->isAncestorOf(item) || (exclude && exclude->isAncestorOf(item))) {
             continue;
         }
-        return item;
+        found.append(item);
     }
-    return nullptr;
+    if (found.isEmpty()) {
+        return nullptr;
+    }
+    // the page's pick order, as the hover has it: a point before an edge,
+    // the nearest of a kind; off, the topmost
+    QGraphicsItem* picked = PagePick::pick(found, scenePos);
+    return picked ? picked : found.first();
 }
 
 Base::Vector3d PageSnap::canonical(TechDraw::DrawViewPart* view, const Base::Vector3d& geom)

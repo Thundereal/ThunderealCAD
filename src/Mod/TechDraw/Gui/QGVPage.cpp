@@ -70,6 +70,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include <QGraphicsSceneHoverEvent>
 #include <QGraphicsSvgItem>
 #include <QImage>
 #include <QOpenGLContext>
@@ -85,6 +86,7 @@
 
 #include "MDIViewPage.h"
 #include "PageFeed.h"
+#include "PagePick.h"
 #include "PageSnap.h"
 #include "PreferencesGui.h"
 #include "QGISVGTemplate.h"
@@ -1331,6 +1333,15 @@ void QGVPage::wheelEvent(QWheelEvent* event)
 {
     m_navStyle->handleWheelEvent(event);
     event->accept();
+    // The zoom moved the page under a still pointer, and Qt hovered again
+    // by its own replay of the last move, past the pick order: pick again
+    // where the pointer is.
+    if (PagePick::enabled() && viewport()->rect().contains(event->position().toPoint())) {
+        const QPointF pos = event->position();
+        QMouseEvent move(QEvent::MouseMove, pos, viewport()->mapToGlobal(pos), Qt::NoButton,
+                         event->buttons(), event->modifiers());
+        steeredMove(&move);
+    }
 }
 
 void QGVPage::keyPressEvent(QKeyEvent* event)
@@ -1440,7 +1451,80 @@ void QGVPage::mousePressEvent(QMouseEvent* event)
         m_pointModeEndedByRightClick = false;
     }
     m_navStyle->handleMousePressEvent(event);
-    QGraphicsView::mousePressEvent(event);
+    steeredPress(event, false);
+}
+
+void QGVPage::mouseDoubleClickEvent(QMouseEvent* event)
+{
+    if (m_pointMode) {
+        QGraphicsView::mouseDoubleClickEvent(event);
+        return;
+    }
+    steeredPress(event, true);
+}
+
+void QGVPage::steeredPress(QMouseEvent* event, bool doubleClick)
+{
+    // The press goes to what the hover highlighted: the item the order
+    // picks. Not while something holds the mouse (a drag of a label, a
+    // section line), and not for the middle button, which navigates.
+    QGraphicsItem* picked = nullptr;
+    QList<QGraphicsItem*> under;
+    if (scene() && event->button() != Qt::MiddleButton && !scene()->mouseGrabberItem()
+        && PagePick::enabled()) {
+        under = items(event->pos());
+        picked = PagePick::pick(under, mapToScene(event->pos()));
+    }
+    PagePick::Steer steer(scene(), under, picked, PagePick::Steer::What::Press, event->button());
+    if (doubleClick) {
+        QGraphicsView::mouseDoubleClickEvent(event);
+    }
+    else {
+        QGraphicsView::mousePressEvent(event);
+    }
+}
+
+void QGVPage::steeredMove(QMouseEvent* event)
+{
+    // Qt hovers nothing while an item holds the mouse: the drag keeps its
+    // item, and what was hovered stays as it was
+    if (!scene() || scene()->mouseGrabberItem()) {
+        QGraphicsView::mouseMoveEvent(event);
+        return;
+    }
+    // the items under the pointer as Qt's hover takes them: those that
+    // overlap the pixel's square, topmost first
+    const QList<QGraphicsItem*> under = items(event->pos());
+    QGraphicsItem* picked = nullptr;
+    if (rubberBandRect().isNull()) {
+        picked = PagePick::pick(under, mapToScene(event->pos()));
+    }
+    PagePick::Steer steer(scene(), under, picked, PagePick::Steer::What::Hover);
+    // Qt drops from its hover an item that does not take hover any more
+    // without telling it: one hovered at the last move and switched off
+    // for this one would stay lit. It is told here, leaf first.
+    for (QGraphicsItem* hovered : m_hoverChain) {
+        if (std::find(steer.switchedOff().begin(), steer.switchedOff().end(), hovered)
+            == steer.switchedOff().end()) {
+            continue;
+        }
+        QGraphicsSceneHoverEvent leave(QEvent::GraphicsSceneHoverLeave);
+        leave.setWidget(viewport());
+        leave.setScenePos(mapToScene(event->pos()));
+        leave.setScreenPos(event->globalPosition().toPoint());
+        leave.setPos(hovered->mapFromScene(leave.scenePos()));
+        leave.setModifiers(event->modifiers());
+        scene()->sendEvent(hovered, &leave);
+    }
+    QGraphicsView::mouseMoveEvent(event);
+    // what Qt hovers now: the topmost item under the pointer that takes
+    // hover, with the steering still in place, and its ancestors
+    m_hoverChain.clear();
+    for (QGraphicsItem* item = PagePick::hoverLeaf(under); item; item = item->parentItem()) {
+        if (item->acceptHoverEvents()) {
+            m_hoverChain.push_back(item);
+        }
+    }
 }
 
 void QGVPage::mouseMoveEvent(QMouseEvent* event)
@@ -1449,7 +1533,7 @@ void QGVPage::mouseMoveEvent(QMouseEvent* event)
         pointModeAim(event->pos());
     }
     m_navStyle->handleMouseMoveEvent(event);
-    QGraphicsView::mouseMoveEvent(event);
+    steeredMove(event);
 }
 
 void QGVPage::mouseReleaseEvent(QMouseEvent* event)

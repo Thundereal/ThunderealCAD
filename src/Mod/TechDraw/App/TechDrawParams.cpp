@@ -62,6 +62,7 @@ public:
     std::atomic<long> KbScroll;
     std::atomic<bool> KeepPagesUpToDate;
     std::atomic<double> MarkFuzz;
+    std::atomic<bool> PickByKind;
     std::atomic<bool> NewFaceFinder;
     std::atomic<bool> PageRendererVg;
     std::atomic<bool> PageRendererVgComposite;
@@ -249,6 +250,8 @@ public:
         funcs["KeepPagesUpToDate"] = &TechDrawParamsP::updateKeepPagesUpToDate;
         MarkFuzz = this->subHandles[0]->GetFloat("MarkFuzz", 5.0);
         funcs["MarkFuzz"] = &TechDrawParamsP::updateMarkFuzz;
+        PickByKind = this->subHandles[0]->GetBool("PickByKind", true);
+        funcs["PickByKind"] = &TechDrawParamsP::updatePickByKind;
         NewFaceFinder = this->subHandles[0]->GetBool("NewFaceFinder", false);
         funcs["NewFaceFinder"] = &TechDrawParamsP::updateNewFaceFinder;
         PageRendererVg = this->subHandles[0]->GetBool("PageRendererVg", false);
@@ -570,6 +573,10 @@ public:
     // Auto generated code (Tools/params_utils.py:define)
     static void updateMarkFuzz(TechDrawParamsP *self) {
         self->MarkFuzz = self->subHandles[0]->GetFloat("MarkFuzz", 5.0);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updatePickByKind(TechDrawParamsP *self) {
+        self->PickByKind = self->subHandles[0]->GetBool("PickByKind", true);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateNewFaceFinder(TechDrawParamsP *self) {
@@ -1163,6 +1170,9 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
         .setTitle("Mark Fuzz")
         .setDoc("Size of the selection area around a centre mark. Larger makes\n"
 "marks easier to pick."),
+    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PickByKind", "PickByKind", App::ParamInfo::Bool, true)
+        .setTitle("Pick By Kind")
+        .setDoc("When several things lie under the pointer on a page, highlights and picks a point first (vertex, cosmetic vertex or centre mark), then an edge, then a leader line or arrow, then a label (dimension text, balloon or annotation), then a face; the nearest of one kind. A label over an edge is then grabbed beside the edge, not on it. Turn off to pick what is drawn on top. Applies at once."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "NewFaceFinder", "NewFaceFinder", App::ParamInfo::Bool, false)
         .setTitle("New Face Finder")
         .setDoc("Use the newer algorithm to find the faces of a view. Takes effect\n"
@@ -2200,6 +2210,34 @@ void TechDrawParams::setMarkFuzz(const double &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeMarkFuzz() {
     instance()->subHandles[0]->RemoveFloat("MarkFuzz");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *TechDrawParams::docPickByKind() {
+    return QT_TRANSLATE_NOOP("TechDrawParams",
+"When several things lie under the pointer on a page, highlights and picks a point first (vertex, cosmetic vertex or centre mark), then an edge, then a leader line or arrow, then a label (dimension text, balloon or annotation), then a face; the nearest of one kind. A label over an edge is then grabbed beside the edge, not on it. Turn off to pick what is drawn on top. Applies at once.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+bool TechDrawParams::getPickByKind() {
+    return instance()->PickByKind.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & TechDrawParams::defaultPickByKind() {
+    const static bool def = true;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::setPickByKind(const bool &v) {
+    instance()->subHandles[0]->SetBool("PickByKind",v);
+    instance()->PickByKind = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::removePickByKind() {
+    instance()->subHandles[0]->RemoveBool("PickByKind");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

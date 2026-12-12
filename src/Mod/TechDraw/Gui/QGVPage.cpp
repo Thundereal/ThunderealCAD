@@ -1656,8 +1656,12 @@ void QGVPage::pointModeAim(const QPoint& viewportPos)
 void QGVPage::pointModeAdd(QMouseEvent* event)
 {
     const QPointF scenePos = mapToScene(event->pos());
-    const PageSnap::Target target =
-        PageSnap::resolve(scene(), scenePos, PageSnap::isFree(event->modifiers()));
+    // the pixel under the pointer, as QGraphicsView::items() takes it for
+    // the hover that highlighted what this click snaps to
+    const QRectF reach = viewportTransform().inverted().mapRect(
+        QRectF(event->pos().x(), event->pos().y(), 1.0, 1.0));
+    const PageSnap::Target target = PageSnap::resolve(
+        scene(), scenePos, PageSnap::isFree(event->modifiers()), nullptr, reach);
     if (!target.view) {
         Gui::getMainWindow()->showMessage(tr("No view under the pointer: no point added"), 3000);
         return;

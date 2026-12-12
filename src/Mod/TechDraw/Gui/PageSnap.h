@@ -6,6 +6,7 @@
 #include <Mod/TechDraw/TechDrawGlobal.h>
 
 #include <QPointF>
+#include <QRectF>
 #include <Qt>
 
 #include <Base/Vector3D.h>
@@ -74,9 +75,12 @@ QGIViewPart* viewAt(QGraphicsScene* scene, const QPointF& scenePos);
 
 /// Where a pointer at \a scenePos lands. With \a only, the target is in
 /// that view or nowhere (a section line snaps to its base view); else in
-/// the view that is highlighted, or the view under the pointer.
+/// the view that is highlighted, or the view under the pointer. \a reach
+/// is the pixel under the pointer, in page coordinates: the highlight is
+/// under the pointer when its shape overlaps it, as the page's hover takes
+/// it (QGraphicsView::items() of a point); empty, when it holds the point.
 Target resolve(QGraphicsScene* scene, const QPointF& scenePos, bool free,
-               QGIViewPart* only = nullptr);
+               QGIViewPart* only = nullptr, const QRectF& reach = QRectF());
 
 /// The vertex, centre mark or edge of \a view under a point of the page,
 /// the topmost shown, none inside \a exclude (a section line is drawn

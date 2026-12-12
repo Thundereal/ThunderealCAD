@@ -68,13 +68,21 @@ QGIViewPart* preselected(QGraphicsScene* scene, std::string& sub)
 /// preselection outlives its item's hover when the item is hidden (a view
 /// no longer aimed at hides its dots, and no hover-leave comes), and a
 /// click elsewhere must not snap to it
-bool preselectionUnder(QGraphicsScene* scene, const QPointF& scenePos)
+// Whether the highlighted element is under the pointer: overlapping the
+// pixel \a reach where one is given -- the page hovers what a pixel's
+// square overlaps, so a mark highlighted from a pixel whose corner is just
+// off it was not "under" the click, and the point went in at the click
+// (register 427, dell's Linux run) -- else holding \a scenePos.
+bool preselectionUnder(QGraphicsScene* scene, const QPointF& scenePos, const QRectF& reach)
 {
     const Gui::SelectionChanges& pre = Gui::Selection().getPreselection();
     if (!pre.pDocName || !pre.pObjectName || !pre.pSubName) {
         return false;
     }
-    for (QGraphicsItem* item : scene->items(scenePos)) {
+    const QList<QGraphicsItem*> under = reach.isValid()
+        ? scene->items(reach, Qt::IntersectsItemShape)
+        : scene->items(scenePos);
+    for (QGraphicsItem* item : under) {
         std::string doc, obj, sub;
         if (item->isVisible() && QGIView::selectionNameOf(item, doc, obj, sub)
             && doc == pre.pDocName && obj == pre.pObjectName && sub == pre.pSubName) {
@@ -98,10 +106,10 @@ QPointF sceneOf(QGIViewPart* item, const Base::Vector3d& geom)
 }  // namespace
 
 PageSnap::Target PageSnap::resolve(QGraphicsScene* scene, const QPointF& scenePos, bool free,
-                                   QGIViewPart* only)
+                                   QGIViewPart* only, const QRectF& reach)
 {
     Target target;
-    if (!free && preselectionUnder(scene, scenePos)) {
+    if (!free && preselectionUnder(scene, scenePos, reach)) {
         std::string sub;
         QGIViewPart* item = preselected(scene, sub);
         auto view = item ? dynamic_cast<TechDraw::DrawViewPart*>(item->getViewObject()) : nullptr;

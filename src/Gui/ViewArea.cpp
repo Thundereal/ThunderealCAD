@@ -641,10 +641,12 @@ protected:
             ? QObject::tr("Close right view") : QObject::tr("Close bottom view"));
         closeBehind->setEnabled(behind != nullptr);
         QAction *picked = menu.exec(ev->globalPos());
+        // the room of the view closed to the view across this border only,
+        // as a border dragged into it gives it (434)
         if (picked == closeBefore && before)
-            area->closeCell(before);
+            area->closeCell(before, orientation(), true);
         else if (picked == closeBehind && behind)
-            area->closeCell(behind);
+            area->closeCell(behind, orientation(), false);
         ev->accept();
     }
 

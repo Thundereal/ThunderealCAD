@@ -153,6 +153,61 @@ def snapped(scene_pt):
     return gv.mapToScene(gv.mapFromScene(scene_pt))
 
 
+def mark_aim(view, centre_scene):
+    """A page point to aim at the view's centre mark (its dot at the view's
+    origin): the corner of a viewport pixel whose square overlaps the mark's
+    shape -- what the page hovers, as QGraphicsView::items(QPoint) takes a
+    pixel's square -- preferring one whose corner, where the click lands, is
+    off the shape: the mark highlighted from the pixel's square, the click
+    still has to snap to it (dell's Linux run did not). The nearest such
+    corner to the middle; and what was found, for the log. No item is kept
+    past the call."""
+    gv = page_view()
+    mark = None
+    for d in dots(view):
+        if abs(d.pos().x()) < 1e-6 and abs(d.pos().y()) < 1e-6:
+            mark = d
+    per_px = 1.0 / gv.transform().m11()
+    if mark is None:
+        return centre_scene + QtCore.QPointF(1.0, 1.5), (
+            "NOT FOUND among %d dots; %.3f scene units a pixel" % (len(dots(view)), per_px))
+    rect = mark.sceneBoundingRect()
+    shown = mark.isVisible()
+    shape = mark.shape()
+    mid = gv.mapFromScene(centre_scene)
+    best = None
+    for dy in range(-6, 7):
+        for dx in range(-6, 7):
+            px = mid + QtCore.QPoint(dx, dy)
+            sp = gv.mapToScene(px)
+            off = sp - centre_scene
+            dist = math.hypot(off.x(), off.y())
+            square = mark.mapFromScene(
+                gv.mapToScene(QtCore.QRect(px, QtCore.QSize(1, 1)))).boundingRect()
+            if dist < 0.5 or not shape.intersects(square):
+                continue
+            rank = (shape.contains(mark.mapFromScene(sp)), dist)
+            if best is None or rank < best[0]:
+                best = (rank, sp)
+    mark = None
+    found = "shown %s, scene rect (%.2f, %.2f) %.2f x %.2f, %.3f scene units a pixel, " % (
+        shown, rect.x(), rect.y(), rect.width(), rect.height(), per_px)
+    if best is None:
+        return centre_scene + QtCore.QPointF(1.0, 1.5), found + "no pixel within 6 overlaps it"
+    off = best[1] - centre_scene
+    return best[1], found + "aimed (%.2f, %.2f) from its middle, the click's point %s the shape" % (
+        off.x(), off.y(), "on" if best[0][0] else "off")
+
+
+def under(scene_pt):
+    """What the page has under a page point: each item's type and position in
+    its parent, topmost first, read at once and kept as text only"""
+    gv = page_view()
+    return ["%d@(%.1f,%.1f)%s" % (it.type() - UT, it.pos().x(), it.pos().y(),
+                                  "" if it.isVisible() else " hidden")
+            for it in gv.items(gv.mapFromScene(scene_pt))][:8]
+
+
 def at_window(scene_pt):
     gv = page_view()
     return mw().mapFromGlobal(gv.viewport().mapToGlobal(gv.mapFromScene(scene_pt)))
@@ -402,21 +457,29 @@ def leg(tag, doc, page, front, top):
           p is not None and (p - want).Length < 1e-6 and (p - vert).Length > 0.05,
           "preselected %s, stored %s, the click %s, the vertex %s" % (pre, p, want, vert))
 
-    # the circle's centre mark: exactly at the centre
-    mark = False
-    for d in dots(top):
-        if d.isVisible() and abs(d.pos().x()) < 1e-6 and abs(d.pos().y()) < 1e-6:
-            mark = True
+    # the circle's centre mark: exactly at the centre. Aimed at a pixel whose
+    # square overlaps the mark, near its middle but not on it: the pointer
+    # lands on whole pixels, and the page hovers what a pixel's square
+    # overlaps. A fixed offset from the centre put the pixel's square in the
+    # empty corner between the cross's arms where a pixel is some 7 scene
+    # units (dell's Linux run: Face0, stored 0.3 mm off on the page); and a
+    # pixel whose square reaches the mark but whose corner is off it had the
+    # mark highlighted and the point put in at the click
     centre_scene = view_item(top).mapToScene(QtCore.QPointF(0, 0))
-    target = centre_scene + QtCore.QPointF(1.0, 1.5)
+    move(centre_scene + QtCore.QPointF(1.0, 1.5))  # the top view aimed: its dots show
+    settle(0.5)
+    target, found = mark_aim(top, centre_scene)
+    note("INFO %s: centre mark %s" % (tag, found))
     move(target)
     pre = preselected()
+    note("INFO %s: under the pointer at the centre mark: %s, preselected %s"
+         % (tag, under(target), pre))
     before = cvs(top)
     click(target)
     p = new_point(top, before)
     check("%s: a click on a highlighted centre mark lands exactly at the centre" % tag,
           pre[1].startswith("Vertex") and p is not None and p.Length < 1e-6,
-          "mark %s, preselected %s, stored %s" % (mark, pre, p))
+          "preselected %s, stored %s" % (pre, p))
 
     # the circle: on the circle, where the click is
     r_scene = 8 * 2.0 * 10.0

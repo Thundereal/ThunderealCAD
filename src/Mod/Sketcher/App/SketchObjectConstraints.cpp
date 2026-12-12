@@ -117,6 +117,7 @@
 #include <Mod/Sketcher/App/ExternalGeometryFacade.h>
 
 #include "SketchObject.h"
+#include <App/RecomputeHook.h>
 #include "SketchObjectPy.h"
 #include "SolverGeometryExtension.h"
 
@@ -141,6 +142,187 @@ int SketchObject::hasConflicts() const
         return -1;
 
     return 0;
+}
+
+void SketchObject::storeSolverState()
+{
+    // Each one every solve, the same value or not: a worker's copy holds
+    // none of them (they are never saved), so one left unwritten there would
+    // leave this process's old value standing after the put-in
+    Base::StateLocker lock(storingSolverState);
+    SolverDoF.setValue(lastDoF);
+    auto store = [](App::PropertyIntegerList& prop, const std::vector<int>& values) {
+        prop.setValues(std::vector<long>(values.begin(), values.end()));
+    };
+    store(SolverConflicting, lastConflicting);
+    store(SolverRedundant, lastRedundant);
+    store(SolverPartiallyRedundant, lastPartiallyRedundant);
+    store(SolverMalformed, lastMalformedConstraints);
+    storeDiagnosis();
+    // Every solve, and last: a worker's recompute puts its values in in the
+    // order they were written, so a view that updates on this one sees the
+    // others already in
+    SolverStatus.setValue(static_cast<long>(lastSolverStatus));
+    // Each one told, changed or not: a worker's copy holds none of them (they
+    // are never saved) and a write that changes nothing there is not carried
+    // back -- this process's old value would then stand
+    for (App::Property* prop : std::initializer_list<App::Property*> {
+             &SolverDoF, &SolverConflicting, &SolverRedundant, &SolverPartiallyRedundant,
+             &SolverMalformed, &SolverDependent, &SolverStatus}) {
+        prop->touch();
+    }
+}
+
+App::DocumentObjectExecReturn* SketchObject::recompute()
+{
+    auto ret = inherited::recompute();
+    // A solve here has set it all and said so; values put in have not. Asked
+    // here, after the values are in, so a put-in that carries the sketch's
+    // error is told as one that does not
+    if (App::RecomputeHook::isPutIn(*this)) {
+        takeSolverState();
+        rebuildDiagnosis();
+        signalSolverUpdate();
+    }
+    return ret;
+}
+
+void SketchObject::takeSolverState()
+{
+    auto take = [](const App::PropertyIntegerList& prop) {
+        const auto& values = prop.getValues();
+        return std::vector<int>(values.begin(), values.end());
+    };
+    lastDoF = static_cast<int>(SolverDoF.getValue());
+    lastConflicting = take(SolverConflicting);
+    lastRedundant = take(SolverRedundant);
+    lastPartiallyRedundant = take(SolverPartiallyRedundant);
+    lastMalformedConstraints = take(SolverMalformed);
+    lastHasConflict = !lastConflicting.empty();
+    lastHasRedundancies = !lastRedundant.empty();
+    lastHasPartialRedundancies = !lastPartiallyRedundant.empty();
+    lastHasMalformedConstraints = !lastMalformedConstraints.empty();
+    lastSolverStatus = static_cast<GCS::SolveStatus>(SolverStatus.getValue());
+}
+
+namespace
+{
+long diagnosisRebuildCount = 0;
+}
+
+long SketchObject::diagnosisRebuilds()
+{
+    return diagnosisRebuildCount;
+}
+
+void SketchObject::storeDiagnosis()
+{
+    SolverDependent.setValues(diagnosisTriples());
+}
+
+std::vector<long> SketchObject::diagnosisTriples() const
+{
+    // The encoding: SketchObject.h, SolverDependent
+    std::vector<long> triples;
+    const auto& geos = Geometry.getValues();
+    for (int geoId = 0; geoId < int(geos.size()); ++geoId) {
+        const Part::Geometry* geo = geos[geoId];
+        if (!geo || !geo->hasExtension(SolverGeometryExtension::getClassTypeId())) {
+            continue;
+        }
+        auto ext = std::static_pointer_cast<const SolverGeometryExtension>(
+            geo->getExtension(SolverGeometryExtension::getClassTypeId()).lock());
+        auto add = [&triples, geoId](int slot, int index) {
+            triples.push_back(geoId);
+            triples.push_back(slot);
+            triples.push_back(index);
+        };
+        auto edge = const_cast<SolverGeometryExtension&>(*ext).getEdgeParameters();
+        if (geo->is<Part::GeomBSplineCurve>()) {
+            add(7, edge.size());
+        }
+        for (int i = 0; i < edge.size(); ++i) {
+            if (edge.getStatus(i) == SolverGeometryExtension::Dependent) {
+                add(0, i);
+            }
+        }
+        const SolverGeometryExtension::PointParameterStatus points[3] = {
+            ext->getStartPoint(), ext->getMidPoint(), ext->getEndPoint()};
+        for (int p = 0; p < 3; ++p) {
+            if (points[p].getStatusx() == SolverGeometryExtension::Dependent) {
+                add(1 + 2 * p, 0);
+            }
+            if (points[p].getStatusy() == SolverGeometryExtension::Dependent) {
+                add(2 + 2 * p, 0);
+            }
+        }
+    }
+    return triples;
+}
+
+void SketchObject::rebuildDiagnosis()
+{
+    // Each element of Geometry gets a diagnosis, independent but for what
+    // SolverDependent lists: as a solve here leaves them (Sketch's
+    // calculateDependentParametersElements())
+    ++diagnosisRebuildCount;
+    const auto& geos = Geometry.getValues();
+    std::vector<std::shared_ptr<SolverGeometryExtension>> exts(geos.size());
+    for (size_t i = 0; i < geos.size(); ++i) {
+        if (!geos[i]) {
+            continue;
+        }
+        geos[i]->setTransientExtension(std::make_unique<SolverGeometryExtension>());
+        // The diagnosis is transient, made to be written over (as solve()
+        // does, through copies); the element itself is not changed
+        exts[i] = std::const_pointer_cast<SolverGeometryExtension>(
+            std::static_pointer_cast<const SolverGeometryExtension>(
+                geos[i]->getExtension(SolverGeometryExtension::getClassTypeId()).lock()));
+        exts[i]->init(SolverGeometryExtension::Independent);
+    }
+    const auto& t = SolverDependent.getValues();
+    for (size_t k = 0; k + 2 < t.size(); k += 3) {
+        const long geoId = t[k];
+        const int slot = static_cast<int>(t[k + 1]);
+        const int index = static_cast<int>(t[k + 2]);
+        if (geoId < 0 || geoId >= long(exts.size()) || !exts[geoId]) {
+            continue;
+        }
+        auto& ext = *exts[geoId];
+        switch (slot) {
+            case 7:
+                // a B-spline's list, sized as the solve left it, all
+                // independent but for what the triples after say
+                if (index > 0) {
+                    ext.setEdge(index - 1, SolverGeometryExtension::Independent);
+                    ext.setEdge(SolverGeometryExtension::Independent);
+                }
+                break;
+            case 0:
+                ext.setEdge(index, SolverGeometryExtension::Dependent);
+                break;
+            case 1:
+                ext.setStartx(SolverGeometryExtension::Dependent);
+                break;
+            case 2:
+                ext.setStarty(SolverGeometryExtension::Dependent);
+                break;
+            case 3:
+                ext.setMidx(SolverGeometryExtension::Dependent);
+                break;
+            case 4:
+                ext.setMidy(SolverGeometryExtension::Dependent);
+                break;
+            case 5:
+                ext.setEndx(SolverGeometryExtension::Dependent);
+                break;
+            case 6:
+                ext.setEndy(SolverGeometryExtension::Dependent);
+                break;
+            default:
+                break;
+        }
+    }
 }
 
 void SketchObject::retrieveSolverDiagnostics()
@@ -311,6 +493,7 @@ SketchSolveStatus SketchObject::solve(bool updateGeoAfterSolving /*=true*/)
         // this->Constraints.touch();
     }
 
+    storeSolverState();
     signalSolverUpdate();
 
     return status;

@@ -166,6 +166,17 @@ public:
             pstatus.at(index) = status;
         };
 
+        /// How many edge parameters, and one of them: read back to carry a
+        /// solve's diagnosis with a worker's recompute (SketchObject::SolverDependent)
+        int size() const
+        {
+            return int(pstatus.size());
+        }
+        ParameterStatus getStatus(int index) const
+        {
+            return pstatus.at(index);
+        }
+
     protected:
         std::vector<ParameterStatus> pstatus;
     };

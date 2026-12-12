@@ -24,11 +24,13 @@
 
 #include <App/Application.h>
 #include <App/Document.h>
+#include <App/DocumentObjectPy.h>
 #include <Base/Console.h>
 #include <Base/Exception.h>
 #include <Base/FileInfo.h>
 #include <Base/PyObjectBase.h>
 
+#include "SketchObject.h"
 #include "SketchObjectSF.h"
 
 
@@ -42,6 +44,26 @@ public:
     {
         add_varargs_method("open", &Module::open);
         add_varargs_method("insert", &Module::insert);
+        add_varargs_method("_solverDiagnosisRebuilds",
+                           &Module::solverDiagnosisRebuilds,
+                           "_solverDiagnosisRebuilds() -> int\n"
+                           "\n"
+                           "For testing: how many times a sketch has made its elements' solver\n"
+                           "diagnosis again from a value put in from elsewhere (a worker's\n"
+                           "recompute, an undo) since the program started.\n");
+        add_varargs_method("_solverDiagnosis",
+                           &Module::solverDiagnosis,
+                           "_solverDiagnosis(sketch) -> list of int\n"
+                           "\n"
+                           "For testing: the sketch's per-element solver diagnosis as it is on its\n"
+                           "elements now, encoded as its SolverDependent property encodes it.\n");
+        add_varargs_method("_putInSolverStatus",
+                           &Module::putInSolverStatus,
+                           "_putInSolverStatus(sketch, status)\n"
+                           "\n"
+                           "For testing: the sketch's SolverStatus written as a script would\n"
+                           "write it, from outside a recompute, a solve here or an undo. A\n"
+                           "write that changes nothing is not told, so give another value.\n");
         initialize("This module is the Sketcher module.");  // register with Python
     }
 
@@ -49,6 +71,48 @@ public:
     {}
 
 private:
+    Py::Object solverDiagnosisRebuilds(const Py::Tuple& args)
+    {
+        if (!PyArg_ParseTuple(args.ptr(), "")) {
+            throw Py::Exception();
+        }
+        return Py::Long(SketchObject::diagnosisRebuilds());
+    }
+
+    Py::Object solverDiagnosis(const Py::Tuple& args)
+    {
+        PyObject* obj;
+        if (!PyArg_ParseTuple(args.ptr(), "O!", &App::DocumentObjectPy::Type, &obj)) {
+            throw Py::Exception();
+        }
+        auto sketch = dynamic_cast<SketchObject*>(
+            static_cast<App::DocumentObjectPy*>(obj)->getDocumentObjectPtr());
+        if (!sketch) {
+            throw Py::TypeError("a sketch is needed");
+        }
+        Py::List list;
+        for (long v : sketch->diagnosisTriples()) {
+            list.append(Py::Long(v));
+        }
+        return list;
+    }
+
+    Py::Object putInSolverStatus(const Py::Tuple& args)
+    {
+        PyObject* obj;
+        long status;
+        if (!PyArg_ParseTuple(args.ptr(), "O!l", &App::DocumentObjectPy::Type, &obj, &status)) {
+            throw Py::Exception();
+        }
+        auto sketch = dynamic_cast<SketchObject*>(
+            static_cast<App::DocumentObjectPy*>(obj)->getDocumentObjectPtr());
+        if (!sketch) {
+            throw Py::TypeError("a sketch is needed");
+        }
+        sketch->SolverStatus.setValue(status);
+        return Py::None();
+    }
+
     Py::Object open(const Py::Tuple& args)
     {
         char* Name;

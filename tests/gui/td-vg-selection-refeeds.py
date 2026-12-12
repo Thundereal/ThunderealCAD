@@ -136,6 +136,9 @@ def counted(gv):
 def renderer(on):
     """the page renderer read back into a raster viewport (a widget grab
     cannot read a GL one)"""
+    # Composite off: the rows compare pixels read with QWidget.grab(), which needs the raster
+    # readback; under a seed that opened the page composited, this flip also covers the
+    # switch from a GL viewport back to raster (register 417).
     GEN.SetBool("PageRendererVgComposite", False)
     GEN.SetBool("PageRendererVgVerify", False)
     GEN.SetBool("PageRendererVgRoundLineWidth", False)

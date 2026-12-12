@@ -328,6 +328,19 @@ public:
     /// distinct leaves (claimInstancedLeaves, run dry): (faces, on screen,
     /// instances) per leaf. Submits nothing, changes nothing.
     std::vector<std::tuple<int, bool, int>> leafClaimOrder();
+    /// Is the view showing its old picture while the mesh of its new shape
+    /// is made by the mesh workers (register 298 step 2)?
+    bool isRebuildPending() const;
+    /// If the pending rebuild's mesh has landed: the cue comes off, the view
+    /// is pickable again, and it is built from the new shape. False while
+    /// the mesh is still being made.
+    bool landRebuildPending();
+    /// The materials a wash takes: faces, lines, points.
+    enum WashWhich { WashFaces = 1, WashLines = 2, WashPoints = 4, WashAll = 7 };
+    /// Draw the pending cue -- the old picture faded toward grey and
+    /// see-through -- on the materials \a which names, or take it off
+    /// again (all of them).
+    void washRebuildPending(bool on, int which = WashAll);
 
     void enableFullSelectionHighlight(bool face=true, bool line=true, bool point=true);
 
@@ -551,7 +564,20 @@ protected:
     /// for tests: nothing is submitted and no leaf is skipped for a mesh
     /// it holds; the claims' order goes there, as (faces, on screen,
     /// instances) per distinct leaf.
-    bool claimInstancedLeaves(std::vector<std::tuple<int, bool, int>>* dryRun = nullptr);
+    bool claimInstancedLeaves(std::vector<std::tuple<int, bool, int>>* dryRun = nullptr,
+                              double minMs = 0.0);
+    /// May a rebuild outside a document's load hand its mesh to the mesh
+    /// workers and keep the old picture (register 298 step 2)?
+    bool rebuildMayClaim() const;
+    /// Show the old picture, unpickable, until the claimed mesh lands.
+    void enterRebuildPending();
+    /// The new shape's colours, applied: updateColors() and the colour
+    /// arrays told again. At once after a build; after the landing's
+    /// build when the rebuild went pending (colorsAtLanding).
+    void applyNewShapeColors();
+    /// A colour applied while the rebuild is pending and the old picture
+    /// washed: washed too, the wash's own applies apart.
+    void rewashIfPending(int which);
     /// Cheap pre-check whether the current shape could instance at all
     /// (environment gate + compound) -- used to schedule lazy rebuilds on
     /// color-divergence transitions.
@@ -964,6 +990,11 @@ protected:
                                 double &xMax, double &yMax, double &zMax);
     /// Whether the appearance properties are names over the object's
     bool appearanceBound = false;
+    /// A rebuild went pending before the new shape's colours were applied:
+    /// applied over the old picture they touched its face set, and the
+    /// render cache rebuilt every triangle of it on the edit's first frame
+    /// (register 298 step 2). The landing applies them.
+    bool colorsAtLanding = false;
     /// Taking the object's values: no write of them goes back to it
     bool mirroringAppearance = false;
     /// What a derived kind of view provider gave itself in its constructor,

@@ -39,15 +39,21 @@
 #include <Base/Parameter.h>
 #include <Base/Tools.h>
 #include <Gui/Command.h>
+#include <Gui/InputHint.h>
+#include <Gui/MainWindow.h>
+#include <Gui/Selection.h>
 #include <Mod/TechDraw/App/DrawUtil.h>
 
 #include "Rez.h"
 #include "DragStepOwner.h"
+#include "MDIViewPage.h"
+#include "PageSnap.h"
 #include "PreferencesGui.h"
 #include "QGIArrow.h"
 #include "QGIEdge.h"
 #include "QGISectionLine.h"
 #include "QGIView.h"
+#include "QGIViewPart.h"
 #include "ViewProviderViewSection.h"
 #include "ZVALUE.h"
 
@@ -145,7 +151,126 @@ bool QGISectionLine::sceneEventFilter(QGraphicsItem *watched, QEvent *event)
         m_pressTimer.start();
         m_dragStarted = false;
     }
-    return inherited::sceneEventFilter(watched, event);
+    const bool release = event->type() == QEvent::GraphicsSceneMouseRelease;
+    if (watched == m_line && event->type() == QEvent::GraphicsSceneMouseMove && !pathMode()) {
+        auto ev = static_cast<QGraphicsSceneMouseEvent*>(event);
+        if (ev->buttons() & Qt::LeftButton) {
+            if (!m_snapDrag) {
+                snapDragStart();
+            }
+            // Qt moves the line freely first (the movable item), then it is
+            // put across onto what is under the pointer
+            const bool res = inherited::sceneEventFilter(watched, event);
+            snapDragMove(ev);
+            return res;
+        }
+    }
+    const bool res = inherited::sceneEventFilter(watched, event);
+    if (watched == m_line && release && m_snapDrag) {
+        snapDragEnd();
+    }
+    return res;
+}
+
+void QGISectionLine::snapDragStart()
+{
+    m_snapDrag = true;
+    m_snapDoc.clear();
+    m_snapObj.clear();
+    m_snapSub.clear();
+    auto base = dynamic_cast<QGIViewPart*>(parentItem());
+    if (base && QGIView::setAimed(base->getViewObject())) {
+        if (MDIViewPage* mdi = base->getMDIViewPage()) {
+            mdi->refreshSelectedFrames();
+        }
+    }
+    using UI = Gui::InputHint::UserInput;
+    Gui::getMainWindow()->showHints({
+        {QObject::tr("%1 move the section line, snapped to the highlighted point or edge"),
+         {UI::MouseMoveLeft}},
+        {QObject::tr("%1 move it freely"), {{PageSnap::freeKey(), UI::MouseMoveLeft}}},
+        {QObject::tr("%1 cancel"), {UI::KeyEscape}},
+    });
+}
+
+void QGISectionLine::snapPreselect(QGraphicsItem *item, const QPointF &scenePos)
+{
+    std::string doc, obj, sub;
+    if (!item || !QGIView::selectionNameOf(item, doc, obj, sub) || sub.empty()) {
+        doc.clear();
+        obj.clear();
+        sub.clear();
+    }
+    if (doc == m_snapDoc && obj == m_snapObj && sub == m_snapSub) {
+        return;
+    }
+    if (!m_snapSub.empty()) {
+        const Gui::SelectionChanges& pre = Gui::Selection().getPreselection();
+        if (pre.pDocName && pre.pObjectName && pre.pSubName && m_snapDoc == pre.pDocName
+            && m_snapObj == pre.pObjectName && m_snapSub == pre.pSubName) {
+            Gui::Selection().rmvPreselect();
+        }
+    }
+    m_snapDoc = doc;
+    m_snapObj = obj;
+    m_snapSub = sub;
+    if (!sub.empty()) {
+        QGIView::preselectItem(item, scenePos);
+    }
+}
+
+void QGISectionLine::snapDragMove(QGraphicsSceneMouseEvent *ev)
+{
+    auto base = dynamic_cast<QGIViewPart*>(parentItem());
+    if (!base || !scene()) {
+        return;
+    }
+    if (PageSnap::isFree(ev->modifiers())) {
+        snapPreselect(nullptr, ev->scenePos());
+        return;
+    }
+    // the drag holds the mouse: no hover reaches what is under it, so the
+    // line asks the page itself
+    snapPreselect(PageSnap::elementAt(scene(), ev->scenePos(), base, this), ev->scenePos());
+    if (m_snapSub.empty()) {
+        return;
+    }
+    const PageSnap::Target target = PageSnap::resolve(scene(), ev->scenePos(), false, base);
+    if (target.kind != PageSnap::Kind::Vertex && target.kind != PageSnap::Kind::Edge) {
+        return;
+    }
+    // Across only, along the section's normal, so the section's plane passes
+    // through the point; along itself the line stays where the drag put it
+    // (that changes nothing of the cut)
+    const QPointF p = mapToParent(mapFromScene(target.scenePos));
+    const QPointF a = mapToParent(m_start);
+    const QPointF b = mapToParent(m_end);
+    QPointF dir = b - a;
+    const double len = std::hypot(dir.x(), dir.y());
+    if (len <= 0.0) {
+        return;
+    }
+    dir /= len;
+    const QPointF normal(-dir.y(), dir.x());
+    const QPointF delta = p - a;
+    const double across = delta.x() * normal.x() + delta.y() * normal.y();
+    setPos(pos() + normal * across);
+}
+
+void QGISectionLine::snapDragEnd()
+{
+    if (!m_snapDrag) {
+        return;
+    }
+    m_snapDrag = false;
+    snapPreselect(nullptr, QPointF());
+    Gui::getMainWindow()->hideHints();
+    auto base = dynamic_cast<QGIViewPart*>(parentItem());
+    if (QGIView::setAimed(nullptr) && base) {
+        if (MDIViewPage* mdi = base->getMDIViewPage()) {
+            mdi->refreshSelectedFrames();
+        }
+    }
 }
 
 void QGISectionLine::draw()
@@ -724,6 +849,9 @@ bool QGISectionLine::canAbortDrag(QGraphicsItem *item) const
 void QGISectionLine::onDragAborted(QGraphicsItem *item)
 {
     m_dragStarted = false;
+    if (item == m_line) {
+        snapDragEnd();
+    }
     if (item == m_symbol1 || item == m_symbol2) {
         // the offsets as stored, which the drag did not touch
         if (auto vp = getFeatureViewProvider<ViewProviderViewSection>()) {

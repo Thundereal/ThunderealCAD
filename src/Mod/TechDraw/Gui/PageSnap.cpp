@@ -147,6 +147,24 @@ PageSnap::Target PageSnap::resolve(QGraphicsScene* scene, const QPointF& scenePo
     return target;
 }
 
+QGraphicsItem* PageSnap::elementAt(QGraphicsScene* scene, const QPointF& scenePos,
+                                   QGIViewPart* view, const QGraphicsItem* exclude)
+{
+    if (!scene || !view) {
+        return nullptr;
+    }
+    constexpr int vertexType = QGraphicsItem::UserType + 105;  // QGIVertex, QGICMark
+    constexpr int edgeType = QGraphicsItem::UserType + 103;    // QGIEdge
+    for (QGraphicsItem* item : scene->items(scenePos)) {
+        if ((item->type() != vertexType && item->type() != edgeType) || !item->isVisible()
+            || !view->isAncestorOf(item) || (exclude && exclude->isAncestorOf(item))) {
+            continue;
+        }
+        return item;
+    }
+    return nullptr;
+}
+
 Base::Vector3d PageSnap::canonical(TechDraw::DrawViewPart* view, const Base::Vector3d& geom)
 {
     return TechDraw::CosmeticVertex::makeCanonicalPoint(view, DU::invertY(geom));

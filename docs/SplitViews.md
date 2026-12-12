@@ -1931,3 +1931,26 @@ viewer's with it. Tests: `view-corner-drag-outward-adds-a-view.py`; the join
 rows of `view-cell-drag-frames.py` and `view-cell-drag-cancel-and-look.py`
 now drag past the neighbour's minimum, and the default row reads the default
 from the preferences registry instead of a literal.
+
+## A corner drag's close gives the room to one view (register 434)
+
+The user (2026-12-12): "when the handle is dragged to close any
+neighbouring view, try only resize the view that owns the handle if
+possible by extending to the closing view. when the drag closes its self,
+then extend only the view just beside the handle if there is one."
+
+A QSplitter that loses one of three or more widgets shares the freed room
+among all that are left. `ViewArea::closeCell(cell, axis, heirAfter)`
+records the splitter's sizes first and, once the cell is gone, gives its
+size plus one handle to a single neighbour, the rest keeping theirs:
+
+- a neighbour closed by a handle dragged into it (the join): the view that
+  owns the handle -- what the join's frame always showed;
+- a view closing itself (419): the view beside the handle -- the
+  bottom-left handle's view on its left, or below; the top-right handle's
+  view on its right, or above -- else the one on the other side;
+- where the view beside is itself split, it is that split, as before, and
+  in a row of two the other view takes it all anyway.
+
+Border drags and the cell menu's close keep the splitter's sharing.
+Test: `view-corner-drag-close-gives-room-beside.py`.

@@ -32,6 +32,8 @@
 # include <QElapsedTimer>
 # include <QContextMenuEvent>
 # include <QKeyEvent>
+# include <QLabel>
+# include <QPixmap>
 # include <QMdiSubWindow>
 # include <QMenu>
 # include <QMouseEvent>
@@ -54,6 +56,8 @@
 
 #include "Application.h"
 #include "Document.h"
+#include "InputHint.h"
+#include "InputHintWidget.h"
 #include "MainWindow.h"
 #include "TaskView/TaskPanelHost.h"
 #include "OpenViewParams.h"
@@ -1258,6 +1262,7 @@ void ViewAreaZone::mousePressEvent(QMouseEvent *ev)
     _pressGlobal = ev->globalPosition().toPoint();
     // Escape goes to whatever has the keyboard, not to this zone
     qApp->installEventFilter(this);
+    showAction();
     ev->accept();
 }
 
@@ -1311,6 +1316,11 @@ void ViewAreaZone::mouseMoveEvent(QMouseEvent *ev)
 {
     if (!_dragging)
         return QWidget::mouseMoveEvent(ev);
+    // whatever the move armed, the cursor and the hint say it after it
+    struct ShowAfter {
+        ViewAreaZone *zone;
+        ~ShowAfter() { zone->showAction(); }
+    } showAfter{this};
     QPoint g = ev->globalPosition().toPoint();
 
     // Nothing is split, joined or resized while the button is down: the
@@ -1602,6 +1612,120 @@ void ViewAreaZone::endDrag()
     disarmSplit();
     _dragging = false;
     qApp->removeEventFilter(this);
+    showAction();
+}
+
+namespace {
+/// The cursor of a drag that closes a view: a red cross, the look of the
+/// frame of the view that goes
+const QCursor &closeCursor()
+{
+    static const QCursor cursor = [] {
+        QPixmap pix(32, 32);
+        pix.fill(Qt::transparent);
+        QPainter p(&pix);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QLineF a(8, 8, 24, 24), b(24, 8, 8, 24);
+        p.setPen(QPen(Qt::white, 7, Qt::SolidLine, Qt::RoundCap));
+        p.drawLine(a);
+        p.drawLine(b);
+        p.setPen(QPen(QColor(200, 40, 40), 4, Qt::SolidLine, Qt::RoundCap));
+        p.drawLine(a);
+        p.drawLine(b);
+        p.end();
+        return QCursor(pix, 16, 16);
+    }();
+    return cursor;
+}
+
+QString viewName(ViewAreaCell *cell)
+{
+    MDIView *view = cell ? cell->childView() : nullptr;
+    if (!view)
+        return {};
+    QString title = view->windowTitle();
+    title.remove(QLatin1String("[*]"));
+    return title.trimmed();
+}
+} // namespace
+
+void ViewAreaZone::showAction()
+{
+    // What letting go does now, on the cursor and in the status bar's hint
+    // area -- never the report view or a pop-up during a drag -- the user,
+    // 2026-12-12 (register 433). A refusal's reason is in the status bar
+    // already (reportRefusedSplit); the hint says nothing is made.
+    using UserInput = InputHint::UserInput;
+    if (!_dragging) {
+        setCursor(Qt::CrossCursor);
+        if (_hintLabel && !_hintShown.isEmpty())
+            _hintLabel->setText(_hintsBefore);
+        _hintLabel = nullptr;
+        _hintShown.clear();
+        return;
+    }
+    const QCursor split(_splitOrientation == Qt::Horizontal ? Qt::SplitHCursor
+                                                            : Qt::SplitVCursor);
+    QCursor cursor(Qt::CrossCursor);
+    QString release;
+    QString key;
+    auto closing = [&](ViewAreaCell *cell) {
+        cursor = closeCursor();
+        const QString name = viewName(cell);
+        release = name.isEmpty() ? tr("%1 release to close this view")
+                                 : tr("%1 release to close \"%2\"").replace(
+                                       QLatin1String("%2"), name);
+        key = QStringLiteral("close:") + name;
+    };
+    if (_joinTarget) {
+        closing(_joinTarget);
+    }
+    else if (_outTarget) {
+        if (_outRefused) {
+            cursor = QCursor(Qt::ForbiddenCursor);
+            release = tr("%1 release: nothing is made, the view is too small to split");
+            key = QStringLiteral("refused");
+        }
+        else {
+            cursor = split;
+            release = tr("%1 release to add a view here");
+            key = QStringLiteral("add");
+        }
+    }
+    else if (_splitArmed && _closeArmed) {
+        closing(_cell);
+    }
+    else if (_splitArmed && _splitRefused) {
+        cursor = QCursor(Qt::ForbiddenCursor);
+        release = tr("%1 release: nothing is made, the view is too small to split");
+        key = QStringLiteral("refused");
+    }
+    else if (_splitArmed) {
+        cursor = split;
+        release = tr("%1 release to split this view");
+        key = QStringLiteral("split");
+    }
+    else {
+        release = tr("%1 drag into this view to split it, or into the view beside it to "
+                     "add a view there");
+        key = QStringLiteral("start");
+    }
+    if (cursor.shape() != this->cursor().shape() || key != _hintShown)
+        setCursor(cursor);
+    if (key == _hintShown)
+        return;
+    MainWindow *mw = getMainWindow();
+    if (!mw)
+        return;
+    if (!_hintLabel) {
+        // by its class: the status bar names its items its own way
+        _hintLabel = mw->findChild<InputHintWidget*>();
+        _hintsBefore = _hintLabel ? _hintLabel->text() : QString();
+    }
+    _hintShown = key;
+    const UserInput button = key == QLatin1String("start") ? UserInput::MouseMoveLeft
+                                                            : UserInput::MouseLeft;
+    mw->showHints({{release, {button}}, {tr("%1 cancel"), {UserInput::KeyEscape}}});
 }
 
 void ViewAreaZone::setHint(bool on)

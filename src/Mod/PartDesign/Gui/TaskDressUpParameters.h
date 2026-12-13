@@ -61,7 +61,8 @@ namespace Part {
 
 namespace PartDesignGui {
 
-class TaskDressUpParameters : public TaskFeatureParameters, public Gui::SelectionObserver
+class TaskDressUpParameters : public TaskFeatureParameters, public Gui::SelectionObserver,
+                              public GuessedReferences
 {
     Q_OBJECT
 
@@ -125,6 +126,10 @@ protected:
     void showRefound();
     /// What the panel's line says of them, empty for none
     QString refoundNote() const;
+    /// Those still listed, and the panel's own (a draft's plane and line)
+    std::vector<PartDesignGui::RefoundReference> listedRefound() const;
+    QStringList guessedNote() const override;
+    void guessMarkChanged() override;
     /// A row's tip with what the row was before it was found again put
     /// first, if it was: a panel that gives its rows tips of its own sets
     /// them through this

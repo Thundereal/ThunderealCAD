@@ -81,11 +81,17 @@ using Gui::ComboLinks;
   **/
 class TaskTransformedParameters : public Gui::TaskView::TaskBox,
                                   public Gui::SelectionObserver,
-                                  public Gui::DocumentObserver
+                                  public Gui::DocumentObserver,
+                                  public GuessedReferences
 {
     Q_OBJECT
 
 public:
+    /// The originals found again by name that the feature still has
+    QStringList guessedNote() const override;
+    /// Its error, and the header saying they were guessed, in the panel's
+    /// line
+    void guessMarkChanged() override;
     /// Constructor for task with ViewProvider
     explicit TaskTransformedParameters(ViewProviderTransformed *TransformedView, QWidget *parent = nullptr);
     /// Constructor for task with parent task (MultiTransform mode)
@@ -232,6 +238,8 @@ public:
 
 protected:
     void slotDiagnosis(QString msg);
+    /// Those of refound the feature still has
+    std::vector<PartDesignGui::RefoundReference> listedRefound() const;
 
 protected:
     QWidget* proxy;

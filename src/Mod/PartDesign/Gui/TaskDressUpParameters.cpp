@@ -271,7 +271,7 @@ void TaskDressUpParameters::setup(QLabel *label, QTreeWidget *widget, QCheckBox 
         QTimer::singleShot(0, this, [this]() { showRefound(); });
 }
 
-QString TaskDressUpParameters::refoundNote() const
+std::vector<PartDesignGui::RefoundReference> TaskDressUpParameters::listedRefound() const
 {
     // those still listed, and the panel's own
     std::vector<PartDesignGui::RefoundReference> listed;
@@ -288,7 +288,22 @@ QString TaskDressUpParameters::refoundNote() const
         }
     }
     listed.insert(listed.end(), refoundOther.begin(), refoundOther.end());
-    return PartDesignGui::refoundNote(listed);
+    return listed;
+}
+
+QString TaskDressUpParameters::refoundNote() const
+{
+    return PartDesignGui::refoundNote(listedRefound());
+}
+
+QStringList TaskDressUpParameters::guessedNote() const
+{
+    return PartDesignGui::refoundSaid(listedRefound());
+}
+
+void TaskDressUpParameters::guessMarkChanged()
+{
+    showMessage();
 }
 
 void TaskDressUpParameters::markRefound()
@@ -1520,7 +1535,7 @@ void TaskDressUpParameters::showMessage(const char *msg) {
         QString text;
         if (msg && msg[0])
             text = QStringLiteral("<font color='red'>%1<br/>%2</font>").arg(
-                    tr("Recompute failed"), tr(msg));
+                    PartDesignGui::errorHeader(msg), tr(msg));
         if (!found.isEmpty()) {
             if (!text.isEmpty())
                 text += QStringLiteral("<br/>");

@@ -172,6 +172,14 @@ public:
      * when it is the one answer.
      */
     static std::string findByHistory(const App::PropertyLinkSub &prop);
+    /** What the naming history traces a missing element to: the subname,
+     * the path to the geometry in front, of each element of its best
+     * answer. None when \a sub is not marked missing or \a shadow, the
+     * reference's mapped name, is no mapped name. One answer is the element
+     * followed (repair(), a Python joint's execute); several are a guess.
+     */
+    static std::vector<std::string>
+    historyAnswers(App::DocumentObject *obj, const std::string &sub, const std::string &shadow);
     /// The error for a reference neither its name nor its copy's geometry
     /// finds: which, that it is missing, and what to do
     static std::string missingTarget(const App::PropertyLinkSub &prop, const TopoShape &copy);

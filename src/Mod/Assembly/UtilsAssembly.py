@@ -1243,7 +1243,7 @@ So here we want to find a placement that corresponds to a local coordinate syste
 
 
 def findPlacement(ref, ignoreVertex=False):
-    if not isRefValid(ref, 2):
+    if not isJointRefValid(ref, 2):
         return App.Placement()
     obj = getObject(ref)
     if not obj:
@@ -1406,11 +1406,18 @@ def isRefValid(ref, number_sub):
         return False
     if len(ref[1]) < number_sub:
         return False
-    # Every element: a joint's vertex is as needed as its element
-    if any(sub.find("?") != -1 for sub in ref[1]):
+    if ref[1][0].find("?") != -1:
         return False
 
     return True
+
+
+def isJointRefValid(ref, number_sub):
+    """isRefValid() for a joint's reference, [component, [element, vertex]]:
+    every element is checked for the missing marker, the vertex as much as
+    the element. An exploded view's step keeps isRefValid(), which looks at
+    the first only: a part of it missing does not stop the others."""
+    return isRefValid(ref, number_sub) and all(sub.find("?") == -1 for sub in ref[1])
 
 
 def quotedLabel(obj):

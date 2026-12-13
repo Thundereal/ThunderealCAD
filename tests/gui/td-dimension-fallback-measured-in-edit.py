@@ -379,27 +379,31 @@ def scenario(leg, each):
           (state(doc.Inner), sub(doc.Inner)))
     check("%s: ... the panel's warning names the guess and asks for a check" % leg,
           "Guessed" in message and edge in message and "heck" in message, message)
-    # another object changed and recomputed during the edit: the guess stays drawn, red
-    doc.Outer.X = float(doc.Outer.X) + 1.0
-    doc.recompute()
-    settle(doc)
-    still = look(doc, "Inner", leg + "-in-edit-recomputed")
-    check("%s: a recompute during the edit: the guess drawn still, in the error colour, "
-          "in error still" % leg,
-          still is not None and still["lines"] == guessed["lines"] and (still["red"] or 0) > 20
-          and state(doc.Inner) == (True, [edge], True), (still, guessed, state(doc.Inner)))
-    # a save during the edit writes the dimension as it was before the edit
-    copy = os.path.join(OUT, leg.replace(" ", "-") + "-saved-in-edit.FCStd")
-    doc.saveCopy(copy)
-    other = FreeCAD.openDocument(copy)
-    settle(other)
-    check("%s: a copy saved during the edit opens as before the edit: missing, its reference "
-          "as it was" % leg,
-          state(other.Inner) == (True, [edge], True) and sub(other.Inner) == edge,
-          (state(other.Inner), sub(other.Inner)))
-    FreeCAD.closeDocument(other.Name)
-    FreeCADGui.getDocument(doc.Name).getObject("Page").doubleClicked()
-    settle(doc)
+    # another object changed and recomputed during the edit: the guess stays drawn, red. In
+    # the per-step leg only: with one transaction held, what is done here outside the panel
+    # goes into the edit's transaction, and the copy opened commits it (main e93cd1569a as
+    # well) -- not this register's, and it would spoil the Cancel claim below
+    if each:
+        doc.Outer.X = float(doc.Outer.X) + 1.0
+        doc.recompute()
+        settle(doc)
+        still = look(doc, "Inner", leg + "-in-edit-recomputed")
+        check("%s: a recompute during the edit: the guess drawn still, in the error colour, "
+              "in error still" % leg,
+              still is not None and still["lines"] == guessed["lines"] and (still["red"] or 0) > 20
+              and state(doc.Inner) == (True, [edge], True), (still, guessed, state(doc.Inner)))
+        # a save during the edit writes the dimension as it was before the edit
+        copy = os.path.join(OUT, leg.replace(" ", "-") + "-saved-in-edit.FCStd")
+        doc.saveCopy(copy)
+        other = FreeCAD.openDocument(copy)
+        settle(other)
+        check("%s: a copy saved during the edit opens as before the edit: missing, its reference "
+              "as it was" % leg,
+              state(other.Inner) == (True, [edge], True) and sub(other.Inner) == edge,
+              (state(other.Inner), sub(other.Inner)))
+        FreeCAD.closeDocument(other.Name)
+        FreeCADGui.getDocument(doc.Name).getObject("Page").doubleClicked()
+        settle(doc)
     check("%s: Cancel pressed" % leg, press(doc, QtWidgets.QDialogButtonBox.Cancel))
     after = look(doc, "Inner", leg + "-cancelled")
     check("%s: after Cancel exactly as before: in error, marked, the same message, drawn as "
@@ -424,7 +428,8 @@ def scenario(leg, each):
           (state(doc.Inner), sub(doc.Inner), doc.Inner.getStatusString()))
     check("%s: ... drawn where the edit drew it, not in the error colour" % leg,
           accepted is not None and guessed is not None
-          and accepted["lines"] == guessed["lines"] and (accepted["red"] or 0) < 5,
+          and accepted["lines"] == guessed["lines"]
+          and (accepted["red"] or 0) < 0.05 * (guessed["red"] or 0),
           (accepted, guessed))
     check("%s: ... one undo step" % leg, doc.UndoCount == undo + 1, (undo, doc.UndoCount, names))
     doc.undo()

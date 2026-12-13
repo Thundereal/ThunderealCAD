@@ -4625,3 +4625,10 @@ fc_add_gui_test(GuiTdPickByKind_tests_run
 fc_add_gui_test(GuiTdSectionLineDragSnaps_tests_run
                 td-section-line-drag-snaps.py
                 --timeout 300)
+
+# An item the pick order switches off under the pointer is told the pointer
+# left it, however it came to be hovered -- a dimension hovered by Qt's replay
+# after a redraw stayed lit with nothing under the pointer (stage 12f)
+fc_add_gui_test(GuiTdSteerLeavesWhatItSwitchesOff_tests_run
+                td-steer-leaves-what-it-switches-off.py
+                --timeout 300)

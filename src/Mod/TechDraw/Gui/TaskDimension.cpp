@@ -46,6 +46,7 @@
 
 #include "ui_TaskDimension.h"
 #include "TaskDimension.h"
+#include "DimensionValidators.h"
 #include "ReattachPicker.h"
 #include "QGIViewDimension.h"
 #include "ViewProviderDimension.h"
@@ -93,6 +94,174 @@ QString guessesSaid(const std::map<int, TechDraw::DrawViewDimension::EditGuess>&
                 "Check carefully that they are the elements to measure: OK accepts them, Reattach "
                 "picks another, Cancel leaves the dimension as it was.")
         .arg(each.join(QStringLiteral("; ")));
+}
+/// The sets of references a dimension's type is made of, as the command
+/// making it checks a selection (CommandCreateDims.cpp)
+struct SetForm
+{
+    StringVector kinds;
+    std::vector<int> minimum;
+    std::vector<DimensionGeometryType> accepted;
+    /// The most it takes
+    size_t full = 0;
+    /// The dimension, and what is picked for it, as the status bar says them
+    QString noun;
+    QString empty;
+};
+
+bool setFormOf(const std::string& type, SetForm& form)
+{
+    using namespace TechDraw;
+    const QString pickDistance = QCoreApplication::translate(
+        "TechDrawGui::TaskDimension", "an edge, two edges, two vertices, or an edge and a vertex");
+    if (type == "Distance" || type == "DistanceX" || type == "DistanceY") {
+        form.kinds = {"Edge", "Vertex"};
+        form.minimum = {1, 2};
+        if (type == "Distance") {
+            form.accepted = {isVertical, isHorizontal, isDiagonal, isHybrid};
+            form.noun = QCoreApplication::translate("TechDrawGui::TaskDimension", "distance");
+        }
+        else if (type == "DistanceX") {
+            form.accepted = {isHorizontal, isDiagonal, isHybrid};
+            form.noun = QCoreApplication::translate("TechDrawGui::TaskDimension", "horizontal distance");
+        }
+        else {
+            form.accepted = {isVertical, isDiagonal, isHybrid};
+            form.noun = QCoreApplication::translate("TechDrawGui::TaskDimension", "vertical distance");
+        }
+        form.full = 2;
+        form.empty = pickDistance;
+        return true;
+    }
+    if (type == "Radius" || type == "Diameter") {
+        form.kinds = {"Edge"};
+        form.minimum = {1};
+        form.accepted = {isCircle, isEllipse, isBSplineCircle};
+        form.full = 1;
+        form.noun = type == "Radius" ? QCoreApplication::translate("TechDrawGui::TaskDimension", "radius")
+                                     : QCoreApplication::translate("TechDrawGui::TaskDimension", "diameter");
+        form.empty = QCoreApplication::translate("TechDrawGui::TaskDimension", "a circle or an arc");
+        return true;
+    }
+    if (type == "Angle") {
+        form.kinds = {"Edge"};
+        form.minimum = {2};
+        form.accepted = {isAngle};
+        form.full = 2;
+        form.noun = QCoreApplication::translate("TechDrawGui::TaskDimension", "angle");
+        form.empty = QCoreApplication::translate("TechDrawGui::TaskDimension", "two edges, not parallel");
+        return true;
+    }
+    if (type == "Angle3Pt") {
+        form.kinds = {"Vertex"};
+        form.minimum = {3};
+        form.accepted = {isAngle3Pt};
+        form.full = 3;
+        form.noun = QCoreApplication::translate("TechDrawGui::TaskDimension", "angle");
+        form.empty =
+            QCoreApplication::translate("TechDrawGui::TaskDimension", "three vertices, the corner second");
+        return true;
+    }
+    // DistanceZ: of 3D references, not picked on the page
+    return false;
+}
+
+/// What `subs`, picked on `dim`'s view, make for it (ReattachPicker)
+ReattachPicker::SetVerdict checkSet(TechDraw::DrawViewDimension* dim,
+                                    const std::vector<std::string>& subs)
+{
+    ReattachPicker::SetVerdict verdict;
+    SetForm form;
+    TechDraw::DrawViewPart* dvp = dim ? dim->getViewPart() : nullptr;
+    if (!dvp || !setFormOf(dim->Type.getValueAsString(), form)) {
+        verdict.refused = true;
+        return verdict;
+    }
+    const QString view = QString::fromUtf8(dvp->Label.getValue());
+    if (subs.empty()) {
+        verdict.said = QCoreApplication::translate(
+                           "TechDrawGui::TaskDimension", "Reattach: pick the new references for the %1 on %2: %3")
+                           .arg(form.noun, view, form.empty);
+        return verdict;
+    }
+    QStringList names;
+    for (const std::string& sub : subs) {
+        names << QString::fromStdString(sub);
+    }
+    const QString last = names.back();
+    names.pop_back();
+    const QString others = names.join(QStringLiteral(", "));
+    const std::string kind = TechDraw::DrawUtil::getGeomTypeFromName(subs.back());
+    bool valid = false;
+    if (std::find(form.kinds.begin(), form.kinds.end(), kind) != form.kinds.end()) {
+        TechDraw::ReferenceVector refs;
+        for (const std::string& sub : subs) {
+            refs.emplace_back(dvp, sub);
+        }
+        try {
+            valid = TechDraw::validateDimSelection(refs, form.kinds, form.minimum, form.accepted)
+                != TechDraw::isInvalid;
+        }
+        catch (const Base::Exception&) {
+            valid = false;
+        }
+    }
+    else {
+        // never part of this type's set
+        verdict.refused = true;
+    }
+    if (!verdict.refused && !valid && subs.size() >= form.full) {
+        verdict.refused = true;
+    }
+    if (verdict.refused) {
+        verdict.said = others.isEmpty()
+            ? QCoreApplication::translate("TechDrawGui::TaskDimension",
+                                          "Reattach: %1 makes no %2; pick %3")
+                  .arg(last, form.noun, form.empty)
+            : QCoreApplication::translate("TechDrawGui::TaskDimension",
+                                          "Reattach: %1 with %2 makes no %3; pick another")
+                  .arg(last, others, form.noun);
+        return verdict;
+    }
+    const QString picked = (others.isEmpty() ? QStringList{last} : QStringList{others, last})
+                               .join(QStringLiteral(", "));
+    verdict.valid = valid;
+    verdict.full = valid && subs.size() >= form.full;
+    if (verdict.full) {
+        verdict.said = QCoreApplication::translate("TechDrawGui::TaskDimension", "Reattach: the %1 is on %2")
+                           .arg(form.noun, picked);
+    }
+    else if (valid) {
+        verdict.said = QCoreApplication::translate(
+                           "TechDrawGui::TaskDimension",
+                           "Reattach: %1 is enough for a %2: pick one more to measure between "
+                           "two, or press Reattach or Esc to finish")
+                           .arg(picked, form.noun);
+    }
+    else if (form.kinds.size() > 1) {
+        verdict.said = QCoreApplication::translate(
+                           "TechDrawGui::TaskDimension",
+                           "Reattach: %1 picked: pick an edge or a vertex to measure from it")
+                           .arg(picked);
+    }
+    else if (form.full == 2) {
+        verdict.said = QCoreApplication::translate(
+                           "TechDrawGui::TaskDimension", "Reattach: %1 picked: pick a second edge, not "
+                                            "parallel to it")
+                           .arg(picked);
+    }
+    else if (subs.size() == 1) {
+        verdict.said = QCoreApplication::translate(
+                           "TechDrawGui::TaskDimension",
+                           "Reattach: %1 picked: pick the corner vertex next, then the third")
+                           .arg(picked);
+    }
+    else {
+        verdict.said = QCoreApplication::translate(
+                           "TechDrawGui::TaskDimension", "Reattach: %1 picked: pick the third vertex")
+                           .arg(picked);
+    }
+    return verdict;
 }
 }  // namespace
 
@@ -197,6 +366,21 @@ TaskDimension::TaskDimension(QGIViewDimension *parent, ViewProviderDimension *di
         },
         {QStringLiteral("Edge"), QStringLiteral("Vertex")}, tr("an edge or a vertex"),
         [this](int index, const std::string& sub) { return reattach(index, sub); }, this);
+    // A new set of references gathered from the picks, not replaced one for
+    // one: a distance on an edge may become one between two vertices (the
+    // user, 2026-12-13, "yes, do it that way"; "so the multiple reference
+    // selection is still not in yet?")
+    {
+        SetForm form;
+        auto dim = getDim();
+        if (dim && setFormOf(dim->Type.getValueAsString(), form)) {
+            m_picker->gatherSets(
+                [this](const std::vector<std::string>& subs) { return checkSet(getDim(), subs); },
+                [this](const std::vector<std::string>& subs, bool first) {
+                    return reattachSet(subs, first);
+                });
+        }
+    }
     fillReferences();
     showMessage();
 
@@ -453,12 +637,86 @@ bool TaskDimension::reattach(int index, const std::string& sub)
     return true;
 }
 
+bool TaskDimension::reattachSet(const std::vector<std::string>& subs, bool first)
+{
+    auto dim = getDim();
+    TechDraw::DrawViewPart* dvp = dim ? dim->getViewPart() : nullptr;
+    if (!dvp) {
+        return false;
+    }
+    if (first) {
+        // a step of an earlier press is not this one's to take the place of
+        m_pressTid = 0;
+    }
+    std::vector<std::string> now;
+    for (const auto& ref : dim->getReferences2d()) {
+        now.push_back(ref.getSubName());
+    }
+    // The set it is on picked again: nothing to change, and said -- unless
+    // something of it is guessed, which the pick accepts
+    if (now == subs && m_guesses.empty()) {
+        QStringList names;
+        for (const std::string& sub : subs) {
+            names << QString::fromStdString(sub);
+        }
+        Gui::getMainWindow()->showMessage(tr("Reattach: already on %1, nothing changed")
+                                              .arg(names.join(QStringLiteral(", "))),
+                                          5000);
+        return true;
+    }
+    App::Document* doc = dim->getDocument();
+    if (m_steps->isOn()) {
+        // One press of Reattach is one step, whatever it put on the
+        // references: a larger set picked after a smaller one takes its
+        // place in the step
+        int active = 0;
+        App::GetApplication().getActiveTransaction(&active, doc);
+        const bool inStep = !first && m_pressTid && active == m_pressTid;
+        if (!inStep) {
+            if (!first && m_pressTid && !active
+                && doc->getTransactionID(/*undo*/ true, 0) == m_pressTid) {
+                m_dimensionVP->getDocument()->undoOwnSteps({m_pressTid});
+            }
+            m_steps->close();
+            m_steps->step();
+        }
+    }
+    TechDraw::ReferenceVector refs;
+    for (const std::string& sub : subs) {
+        refs.emplace_back(dvp, sub);
+    }
+    // what was guessed is settled by the new set
+    m_guesses.clear();
+    showGuesses();
+    dim->setReferences2d(refs);
+    if (m_steps->isOn()) {
+        int tid = 0;
+        App::GetApplication().getActiveTransaction(&tid, doc);
+        m_pressTid = tid;
+        if (tid) {
+            doc->renameTransaction(QT_TRANSLATE_NOOP("Command", "Reattach dimension"), tid);
+        }
+    }
+    recomputeFeature();
+    return true;
+}
+
 TaskDimension::~TaskDimension()
 {
 }
 
 bool TaskDimension::accept()
 {
+    // Picks gathered that make no references yet: said, the panel kept
+    // open, so that they are completed or dropped (Esc)
+    if (m_picker) {
+        const QString waiting = m_picker->waitingFor();
+        if (!waiting.isEmpty()) {
+            Gui::getMainWindow()->showMessage(waiting, 10000);
+            return false;
+        }
+        m_picker->end();
+    }
     acceptGuesses();
     if (m_steps->isOn()) {
         // Each change was a step: the one open is committed, and the edit
@@ -478,6 +736,9 @@ bool TaskDimension::accept()
 
 bool TaskDimension::reject()
 {
+    if (m_picker) {
+        m_picker->end();
+    }
     // a guess changed nothing: dropped, the dimension is as it was
     dropGuesses();
     // Its own steps taken back, and no other view's
@@ -792,8 +1053,7 @@ void TaskDlgDimension::clicked(int i)
 
 bool TaskDlgDimension::accept()
 {
-    widget->accept();
-    return true;
+    return widget->accept();
 }
 
 bool TaskDlgDimension::reject()

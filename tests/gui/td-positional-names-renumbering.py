@@ -217,7 +217,7 @@ STEP_DOWN = shifted({3.0: 2.0})
 # a reference neither its name nor its geometry finds is missing, not guessed (register 449);
 # one whose name is another element's now, or on a view with nothing drawn, says so
 SAID = ("is missing (neither its name nor its shape is found)",
-        "are missing (neither their names nor their shapes are found)", "has a name that is",
+        "are missing (neither their names nor their shapes are found)", "now points to",
         "the view has no", "is not the element it was made on")
 # what a centre line on edges gone says (CenterLine.cpp; not register 449's)
 CENTRE_SAID = "is not the element it was made on"
@@ -225,10 +225,11 @@ CENTRE_SAID = "is not the element it was made on"
 
 def said_why(j):
     """each error says why, its head quoting its view's Label (the words approved 2026-12-13),
-    none of them saying "Not measured".
+    none of them saying "Not measured" or "Not repointed".
     """
     return all(any(s in j["why"][n] for s in SAID) and ' of "' in j["why"][n].split(": ")[0]
-               and "Not measured" not in j["why"][n] for n in j["error"])
+               and "Not measured" not in j["why"][n] and "Not repointed" not in j["why"][n]
+               for n in j["error"])
 
 
 def in_session(tag):

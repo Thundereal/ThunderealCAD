@@ -4601,6 +4601,52 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual((info["Started"], info["Applied"], info["Cancelled"]), (2, 1, 1), info)
         self.assertEqual(self.touched(), [])
 
+    def testAGroupHiddenUnderADroppedJobRunsWhereHereWould(self):
+        """The hide above, the job handed over again: the job the worker then
+        makes runs what a recompute here would -- the group among it, its
+        child's showing changed under the first job -- and leaves nothing
+        for a recompute here to run. The group is due by its _GroupTouched,
+        touched by the hide: a transient property, in no file and no row of
+        the log, beside the mirror written quietly (sec 94). The job names it
+        among the group's touched properties, and the worker's copy, holding
+        it clean, did not hold the group as due: it ran nowhere until the
+        next recompute here (register 444). Marked in the copy, the mark
+        alone, it is no write the worker's result carries back"""
+        group, child, reader = self.groupRead("Part::Box")
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        child.Visibility = False
+        self.assertEqual(self.pool.recomputeInfo()["Cancelled"], 1)
+
+        class Seen:
+            changed = []
+            ran = []
+
+            def slotChangedObject(self, obj, prop):
+                if obj.Name == "Group":
+                    self.changed.append(prop)
+
+            def slotRecomputedObject(self, obj):
+                self.ran.append(obj.Name)
+
+        seen = Seen()
+        App.addDocumentObserver(seen)
+        try:
+            self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
+            put_in = list(seen.changed)
+            info = self.pool.recomputeInfo()
+            self.assertEqual((info["Started"], info["Applied"], info["Cancelled"]), (2, 1, 1),
+                             info)
+            self.assertEqual(sorted(info["WouldRunThere"]), sorted(info["WouldRunHere"]),
+                             "what the worker's copy would run")
+            self.assertIn("Group", info["WouldRunHere"], info)
+            self.assertNotIn("_GroupTouched", put_in, "the put-in's writes on the group")
+            self.assertEqual(self.touched(), [])
+            del seen.ran[:]
+            self.doc.recompute()
+        finally:
+            App.removeDocumentObserver(seen)
+        self.assertEqual(seen.ran, [], "left for a recompute here")
+
     def testWhatTheSkipRuleWouldPassOverHereIsNotMadeByTheWorker(self):
         """A worker recomputes what the asking process would have, no more:
         an object only marked because what it depends on changed -- none of

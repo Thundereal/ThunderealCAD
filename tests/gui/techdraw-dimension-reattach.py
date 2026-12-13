@@ -14,7 +14,8 @@ line. The line's saved geometry is moved off anything in the view and its
 saved name made the spline's. Claims, with each change a step of its own
 (View/EditStepEachChange on) and with one transaction held to OK (off):
   - the recompute does not repoint it: the dimension is in error, on the line;
-  - the error's head quotes the view's Label (the words approved 2026-12-13);
+  - the error's head quotes the view's Label, and the error says the name points to the
+    spline now, neither having the shape, and what to do (the words approved 2026-12-13);
   - the dimension's edit guesses the spline by its name, and its panel says
     so in red in the words approved, the row showing the guess with the same
     words as its tool tip, the report saying it once; nothing is changed by the guess
@@ -47,6 +48,9 @@ GUESS_SAID = ("Guessed when this edit opened: %s, the element that has the old n
               "drawn in red until you accept it. Check carefully that it is the element to "
               "measure: OK accepts it, Reattach picks another, Cancel leaves the dimension as it "
               "was.")
+# the name-moved error in the words approved on 2026-12-13 (no "Not repointed")
+MOVED_SAID = ('Distance dimension on %s of "View": its name now points to %s, and neither %s nor %s '
+              "has the shape it was made on. Edit the dimension to check %s or pick the right one.")
 REPORT_SAID = ("Dimension: %s guessed for this edit (it has the old name now). Check it: OK "
                "accepts it, Cancel leaves the dimension as it was.")
 
@@ -174,6 +178,9 @@ def round_(doc, view, dim, line, curve, mode):
     check("%s: ... the view's Label quoted in the error's head (approved 2026-12-13)" % mode,
           dim.getStatusString().startswith('Distance dimension on %s of "View": ' % line),
           dim.getStatusString())
+    moved = MOVED_SAID % (line, curve, line, curve, curve)
+    check("%s: ... the name-moved error in the words approved, no 'Not repointed'" % mode,
+          dim.getStatusString() == moved, (dim.getStatusString(), moved))
 
     # edit: taken by name, and said
     logged = len(report())

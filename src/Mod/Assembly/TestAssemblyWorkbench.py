@@ -97,6 +97,7 @@ from AssemblyTests.TestMultiplyJoint import TestMultiplyJoint
 from AssemblyTests.TestFreeze import TestFreeze
 from AssemblyTests.TestAssemblyExport import TestAssemblyExport
 from AssemblyTests.TestUnloadedChild import TestUnloadedChild
+from AssemblyTests.TestBrokenReference import TestBrokenReference
 from AssemblyTests.TestReplaceComponent import TestReplaceComponent
 from AssemblyTests.TestFlexibleSubAssembly import TestFlexibleSubAssembly
 from AssemblyTests.TestWorkerCatchUp import TestWorkerCatchUp
@@ -169,6 +170,7 @@ True if TestMultiplyJoint else False
 True if TestFreeze else False
 True if TestAssemblyExport else False
 True if TestUnloadedChild else False
+True if TestBrokenReference else False
 True if TestReplaceComponent else False
 True if TestFlexibleSubAssembly else False
 

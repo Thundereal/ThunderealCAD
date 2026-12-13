@@ -71,12 +71,14 @@
 #include <TopoDS_Edge.hxx>
 #include <TopoDS_Face.hxx>
 #include <TopoDS_Shape.hxx>
+#include <cctype>
 #include <chrono>
 #include <gp_Ax2.hxx>
 #include <gp_Ax3.hxx>
 #include <gp_Dir.hxx>
 #include <gp_Pln.hxx>
 #include <gp_Pnt.hxx>
+#include <set>
 #include <sstream>
 #endif
 
@@ -302,6 +304,96 @@ short DrawViewSection::mustExecute() const
     return TechDraw::DrawView::mustExecute();
 }
 
+void DrawViewSection::onBeforeChange(const App::Property* prop)
+{
+    if (prop == &SectionSymbol) {
+        // not at a restore or an undo: the label comes back with them as it was
+        const App::Document* doc = getDocument();
+        m_relabelOnSymbol = !isRestoring() && doc && !doc->isPerformingTransaction()
+            && isAutoLabel(SectionSymbol.getValue());
+    }
+    DrawViewPart::onBeforeChange(prop);
+}
+
+namespace
+{
+/// The number a section's name ends with: "001" of "SectionView001", "" of
+/// "SectionView" or of a name made otherwise
+std::string nameNumber(const char* name)
+{
+    const std::string s(name ? name : "");
+    std::string::size_type i = s.size();
+    while (i > 0 && std::isdigit(static_cast<unsigned char>(s[i - 1]))) {
+        --i;
+    }
+    return s.substr(i);
+}
+}  // namespace
+
+std::string DrawViewSection::makeAutoLabel(const std::string& symbol) const
+{
+    std::string label = Base::Tools::toStdString(
+                            QCoreApplication::translate("DrawViewSection", "Section"))
+        + nameNumber(getNameInDocument());
+    if (!symbol.empty()) {
+        label += " " + symbol + " - " + symbol;
+    }
+    return label;
+}
+
+bool DrawViewSection::isAutoLabel(const std::string& symbol) const
+{
+    const std::string label = Label.getValue();
+    if (getNameInDocument() && label == getNameInDocument()) {
+        return true;
+    }
+    const std::string number = nameNumber(getNameInDocument());
+    const std::string translated = Base::Tools::toStdString(
+        QCoreApplication::translate("DrawViewSection", "Section"));
+    for (const std::string& word : {std::string("Section"), translated}) {
+        const std::string head = word + number;
+        // what the panels made: "Section001 A - A", and "Section001  - " for
+        // an empty identifier
+        if (label == head + " " + symbol + " - " + symbol
+            || (symbol.empty() && label == head)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::string DrawViewSection::nextFreeSymbol(const App::Document* doc)
+{
+    std::set<std::string> used;
+    if (doc) {
+        for (auto* obj : doc->getObjects()) {
+            if (auto* section = dynamic_cast<DrawViewSection*>(obj)) {
+                used.insert(section->SectionSymbol.getValue());
+            }
+            else if (auto* detail = dynamic_cast<DrawViewDetail*>(obj)) {
+                used.insert(detail->Reference.getValue());
+            }
+        }
+    }
+    // A..Z, then AA..ZZ
+    for (int length = 1; length <= 2; ++length) {
+        const int count = length == 1 ? 26 : 26 * 26;
+        for (int i = 0; i < count; ++i) {
+            std::string symbol;
+            if (length == 1) {
+                symbol = std::string(1, char('A' + i));
+            }
+            else {
+                symbol = std::string(1, char('A' + i / 26)) + char('A' + i % 26);
+            }
+            if (!used.count(symbol)) {
+                return symbol;
+            }
+        }
+    }
+    return std::string();
+}
+
 void DrawViewSection::onChanged(const App::Property* prop)
 {
     if (isRestoring()) {
@@ -330,6 +422,14 @@ void DrawViewSection::onChanged(const App::Property* prop)
         return;
     }
     else if (prop == &SectionSymbol) {
+        // a made label follows the identifier; one the user typed stays
+        if (m_relabelOnSymbol) {
+            m_relabelOnSymbol = false;
+            const std::string label = makeAutoLabel(SectionSymbol.getValue());
+            if (label != Label.getValue()) {
+                Label.setValue(label);
+            }
+        }
         if (getBaseDVP()) {
             getBaseDVP()->requestPaint();
         }

@@ -59,6 +59,14 @@ def check(name, cond, detail=""):
     return cond
 
 
+def guessed(obj):
+    """In error as a panel's guess leaves it until OK (the user, 2026-12-13):
+    made with what was guessed, and saying so"""
+    return "Invalid" in obj.State and obj.getStatusString().startswith(
+        "Guessed when this edit opened:"
+    )
+
+
 def pump(turns=30):
     for _ in range(turns):
         QtWidgets.QApplication.processEvents()
@@ -1282,17 +1290,20 @@ def run():
             (o.ObjectName, list(o.SubElementNames)) for o in FreeCADGui.Selection.getSelectionEx()
         ]
         check(
-            "its panel finds the edge again by name: the feature made, the row marked and "
-            "saying what it was, a line saying so, the edge lit in the view",
+            "its panel finds the edge again by name: the feature made, in error as guessed "
+            "until OK, the row marked and saying what it was, a line saying so, the edge lit "
+            "in the view",
             row is not None
             and not row.text().startswith("?")
             and "Was" in row.toolTip()
             and said is not None
             and said.isVisible()
             and row.text() in said.text()
-            and "Invalid" not in mid.State
+            and guessed(mid)
+            and not mid.Shape.isNull()
             and lit == [(early.Name, [row.text()])],
-            (row and (row.text(), row.toolTip()), said and said.text(), mid.State, lit),
+            (row and (row.text(), row.toolTip()), said and said.text(), mid.State,
+             mid.getStatusString(), lit),
         )
         press(QtWidgets.QDialogButtonBox.Cancel)
         pump(20)

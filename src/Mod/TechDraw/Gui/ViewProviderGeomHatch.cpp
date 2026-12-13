@@ -95,9 +95,11 @@ bool ViewProviderGeomHatch::setEdit(int ModNum)
 
 bool ViewProviderGeomHatch::doubleClicked()
 {
-    if (ViewProviderDrawingView::makeWayForEdit(this)) {
-        setEdit(0);
-    }
+    // through the document's edit, as a dimension's: so that what is done in
+    // its panel is that edit's -- each change a step of its own, or one held
+    // to OK (Gui::EditSteps; register 396). setEdit(0) called here left the
+    // hatch out of the document's edit, and its changes nobody's step
+    ViewProviderDrawingView::startEditFor(this);
     return true;
 }
 

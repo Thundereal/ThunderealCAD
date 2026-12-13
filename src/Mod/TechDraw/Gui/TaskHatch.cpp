@@ -38,6 +38,7 @@
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
 #include <Gui/Document.h>
+#include <Gui/EditSteps.h>
 #include <Gui/ViewProvider.h>
 #include <Mod/TechDraw/App/DrawHatch.h>
 #include <Mod/TechDraw/App/DrawUtil.h>
@@ -57,18 +58,19 @@ using namespace TechDrawGui;
 TaskHatch::TaskHatch(TechDraw::DrawViewPart* inDvp, std::vector<std::string> subs) :
     ui(new Ui_TaskHatch),
     m_hatch(nullptr),
+    m_vp(nullptr),
     m_dvp(inDvp),
     m_subs(subs)
 {
     ui->setupUi(this);
 
-    connect(ui->fcFile, &FileChooser::fileNameSelected, this, &TaskHatch::onFileChanged);
-    connect(ui->sbScale, qOverload<double>(&QuantitySpinBox::valueChanged), this, &TaskHatch::onScaleChanged);
-    connect(ui->ccColor, &ColorButton::changed, this, &TaskHatch::onColorChanged);
-    connect(ui->dsbRotation, qOverload<double>(&QDoubleSpinBox::valueChanged), this, &TaskHatch::onRotationChanged);
-    connect(ui->dsbOffsetX, qOverload<double>(&QDoubleSpinBox::valueChanged), this, &TaskHatch::onOffsetChanged);
-    connect(ui->dsbOffsetY, qOverload<double>(&QDoubleSpinBox::valueChanged), this, &TaskHatch::onOffsetChanged);
+    // the boxes filled before they are listened to: filling them is no change
     setUiPrimary();
+    connectChanges();
+    // A creation is one step whatever the setting: the hatch made in it, every
+    // change in it; OK commits it, Cancel aborts it and nothing is left
+    // (register 396)
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Create Hatch"));
 }
 
 //ctor for edit
@@ -82,17 +84,31 @@ TaskHatch::TaskHatch(TechDrawGui::ViewProviderHatch* inVp) :
     App::DocumentObject* obj = m_hatch->Source.getValue();
     m_dvp = static_cast<TechDraw::DrawViewPart*>(obj);
 
+
+    saveHatchState();
+    // the boxes filled before they are listened to: filling them changed the
+    // hatch, a step of the document's edit command before the panel's own
+    // (register 396)
+    setUiEdit();
+    connectChanges();
+    // Each change a step of its own, or the edit one held to OK, as the
+    // other TechDraw edits take them; Cancel takes them back (register 396)
+    m_steps = new Gui::EditSteps(m_vp, this);
+    if (!m_steps->isOn()) {
+        m_vp->getDocument()->openCommand(QT_TRANSLATE_NOOP("Command", "Edit hatch"));
+    }
+    addReferences();
+    QTimer::singleShot(0, this, [this]() { takeByName(); });
+}
+
+void TaskHatch::connectChanges()
+{
     connect(ui->fcFile, &FileChooser::fileNameSelected, this, &TaskHatch::onFileChanged);
     connect(ui->sbScale, qOverload<double>(&QuantitySpinBox::valueChanged), this, &TaskHatch::onScaleChanged);
     connect(ui->ccColor, &ColorButton::changed, this, &TaskHatch::onColorChanged);
     connect(ui->dsbRotation, qOverload<double>(&QDoubleSpinBox::valueChanged), this, &TaskHatch::onRotationChanged);
     connect(ui->dsbOffsetX, qOverload<double>(&QDoubleSpinBox::valueChanged), this, &TaskHatch::onOffsetChanged);
     connect(ui->dsbOffsetY, qOverload<double>(&QDoubleSpinBox::valueChanged), this, &TaskHatch::onOffsetChanged);
-
-    saveHatchState();
-    setUiEdit();
-    addReferences();
-    QTimer::singleShot(0, this, [this]() { takeByName(); });
 }
 
 void TaskHatch::addReferences()
@@ -104,16 +120,18 @@ void TaskHatch::addReferences()
     m_refs = new TaskReferenceList(
         dvp, QStringList {QStringLiteral("Face")},
         [hatch]() { return hatch->Source.getSubValues(); },
-        [hatch, dvp](int index, const std::string& subName) {
+        [this, hatch, dvp](int index, const std::string& subName) {
             std::vector<std::string> subs = hatch->Source.getSubValues();
             if (index < 0 || index >= int(subs.size())) {
                 return false;
             }
-            Command::openCommand(QT_TRANSLATE_NOOP("Command", "Reattach Hatch Face"));
+            // the edit's: its step, or in the transaction it holds
+            if (m_steps && m_steps->isOn()) {
+                m_steps->step();
+            }
             subs.at(index) = subName;
             hatch->Source.setValue(dvp, subs);
             Command::updateActive();
-            Command::commitCommand();
             return true;
         },
         [hatch]() {
@@ -132,10 +150,13 @@ void TaskHatch::takeByName()
     if (!m_hatch || m_hatch->findByName().empty()) {
         return;
     }
-    Command::openCommand(QT_TRANSLATE_NOOP("Command", "Take Hatch Face by Name"));
+    // the edit's: its step, or in the transaction it holds -- so Cancel takes
+    // it back with the rest
+    if (m_steps && m_steps->isOn()) {
+        m_steps->step();
+    }
     std::vector<TechDraw::ReferenceNameMatch> taken = m_hatch->repointByName();
     Command::updateActive();
-    Command::commitCommand();
     for (auto& found : taken) {
         Base::Console().Warning("%s: face %s taken by its name, now %s; check it, then OK keeps "
                                 "it, Cancel leaves the face as it was\n",
@@ -182,31 +203,6 @@ void TaskHatch::saveHatchState()
     m_saveColor = m_vp->HatchColor.getValue();
     m_saveRotation = m_vp->HatchRotation.getValue();
     m_saveOffset = m_vp->HatchOffset.getValue();
-    m_saveSubs = m_hatch->Source.getSubValues();
-    m_saveNames = m_hatch->SavedNames.getValues();
-    m_saveGeometry = m_hatch->SavedGeometry.getValues();
-}
-
-//restore the start conditions
-void TaskHatch::restoreHatchState()
-{
-//    Base::Console().Message("TH::restoreHatchState()\n");
-    if (m_hatch) {
-        m_hatch->HatchPattern.setValue(m_saveFile);
-        m_vp->HatchScale.setValue(m_saveScale);
-        m_vp->HatchColor.setValue(m_saveColor);
-        m_vp->HatchRotation.setValue(m_saveRotation);
-        m_vp->HatchOffset.setValue(m_saveOffset);
-        if (m_refs && m_hatch->Source.getSubValues() != m_saveSubs) {
-            // the faces as they were, and what was saved of them: what the
-            // panel took by name or reattached, taken back
-            m_hatch->Source.setValue(m_dvp, m_saveSubs);
-            m_hatch->SavedNames.setValues(m_saveNames);
-            m_hatch->SavedGeometry.setValues(m_saveGeometry);
-            m_hatch->touch();
-            Gui::Command::updateActive();
-        }
-    }
 }
 
 void TaskHatch::onFileChanged()
@@ -273,8 +269,7 @@ void TaskHatch::createHatch()
 //    featLabel << translatedObjectName << generatedSuffix << "F" <<
 //                    TechDraw::DrawUtil::getIndexFromName(m_subs.at(0)); //use 1st face# for label
 
-    Command::openCommand(QT_TRANSLATE_NOOP("Command", "Create Hatch"));
-
+    // in the creation's transaction (the constructor's)
     Command::doCommand(Command::Doc, "App.activeDocument().addObject('TechDraw::DrawHatch', '%s')", FeatName.c_str());
 //    Command::doCommand(Command::Doc, "App.activeDocument().%s.Label = '%s'", FeatName.c_str(), featLabel.str().c_str());
     Command::doCommand(Command::Doc, "App.activeDocument().%s.translateLabel('DrawHatch', 'Hatch', '%s')",
@@ -302,7 +297,6 @@ void TaskHatch::createHatch()
         Base::Console().Error("TaskHatch - Hatch has no ViewProvider\n");
     }
     Command::updateActive();
-    Command::commitCommand();
 }
 
 void TaskHatch::updateHatch()
@@ -310,8 +304,9 @@ void TaskHatch::updateHatch()
 //    Base::Console().Message("TH::updateHatch()\n");
     std::string FeatName = m_hatch->getNameInDocument();
 
-    Command::openCommand(QT_TRANSLATE_NOOP("Command", "Update Hatch"));
-
+    // a creation's in its transaction; an edit's its step, or in the
+    // transaction it holds (register 396: each change its own command made
+    // a step per change whatever the setting, and Cancel kept them)
     Command::doCommand(Command::Doc, "App.activeDocument().%s.HatchPattern = '%s'",
                        FeatName.c_str(),
                        Base::Tools::toStdString(ui->fcFile->fileName()).c_str());
@@ -324,24 +319,52 @@ void TaskHatch::updateHatch()
     Base::Vector3d offset(ui->dsbOffsetX->value(), ui->dsbOffsetY->value(), 0.0);
     m_vp->HatchOffset.setValue(offset);
     Command::updateActive();
-    Command::commitCommand();
 }
 
 bool TaskHatch::accept()
 {
-//    Base::Console().Message("TH::accept()\n");
-    apply(true);
-
-    Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
-
+    if (!m_steps) {
+        // a creation: made now if no change made it, and the one step committed
+        apply(true);
+        Gui::Command::commitCommand();
+        Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
+        return true;
+    }
+    // an edit: its changes are made as they come -- nothing applied again
+    // here, which would be a step of its own
+    if (m_steps->isOn()) {
+        m_steps->close();
+        Command::updateActive();
+        m_steps->endEdit();
+        return true;
+    }
+    Gui::Document* doc = m_vp->getDocument();
+    Command::updateActive();
+    Command::commitCommand();
+    doc->resetEdit();
     return true;
 }
 
 bool TaskHatch::reject()
 {
-//    Base::Console().Message("TH::reject()\n");
-    restoreHatchState();
-    Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
+    if (!m_steps) {
+        // a creation: aborted, the hatch it made gone with it
+        Gui::Command::abortCommand();
+        if (m_dvp) {
+            m_dvp->getDocument()->recompute();
+        }
+        Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
+        return false;
+    }
+    // an edit: its own steps taken back, or the transaction it holds aborted
+    if (m_steps->reject()) {
+        Command::updateActive();
+        return false;
+    }
+    Gui::Document* doc = m_vp->getDocument();
+    doc->abortCommand();
+    Command::updateActive();
+    doc->resetEdit();
     return false;
 }
 

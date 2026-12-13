@@ -18,9 +18,10 @@ with MakeInline:
     by its geometry, silently; the hole's, whose saved geometry no edge
     has, stays on its edge, missing: in error, marked (MissingReferences; register 449,
     nothing guessed in a recompute),
-    said in its status; still in error and marked at its own next
-    recompute, at the view's next drawing, saved and opened; the mark read
-    only; its references set again, valid and the mark gone;
+    said in its status in the words approved (2026-12-13); still in error
+    and marked at its own next recompute, at the view's next drawing, saved
+    and opened; the mark read only; its references set again, valid and the
+    mark gone;
   - an older file whose view draws at the open, the plane then moved the
     same way: neither marked, nothing of this said.
 """
@@ -41,7 +42,12 @@ OUTSIDE = V(-5, 5, 5)
 MADE = V(5, 5, 5)
 ELSEWHERE = V(4, 5, 5)
 SAID = "is missing"
-REMEDY = "check a guess or pick its element, or put the section plane back"
+REMEDY = ("Edit the dimension to check a guessed element or pick the right one, or put the "
+          "section plane back.")
+# the words the user approved on 2026-12-13: the view's Label quoted, the view and the element
+# said once, no "Not measured"
+MISSING_SAID = ('Distance dimension on %s of "Section": the element it was made on is missing '
+                "(neither its name nor its shape is found). " + REMEDY)
 
 
 def note(msg):
@@ -233,10 +239,8 @@ def scenario(tag):
           and state(doc.Inner) == (True, [subs["Inner"]], True),
           (inner, state(doc.Inner), doc.Inner.getStatusString(), doc.Inner.getLateWarnings()))
     said = doc.Inner.getStatusString()
-    check("... in the words ruled",
-          ("the element the reference on %s was made on is missing: neither its name nor "
-           "its geometry is found in" % subs["Inner"]) in said and REMEDY in said,
-          said)
+    check("... in the words approved", said == MISSING_SAID % subs["Inner"],
+          (said, MISSING_SAID % subs["Inner"]))
     doc.Inner.touch()
     doc.recompute()
     settle(doc)

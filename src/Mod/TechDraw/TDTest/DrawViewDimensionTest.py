@@ -122,7 +122,8 @@ class DrawViewDimensionTest(unittest.TestCase):
         self.document.recompute()
         self.assertTrue("Invalid" in dimension.State, dimension.State)
         why = dimension.getStatusString()
-        self.assertIn("Distance dimension on View", why)
+        # the view's Label quoted, the element said in the head (approved 2026-12-13)
+        self.assertIn('Distance dimension on Edge99 of "View"', why)
         self.assertIn("no Edge99", why)
 
     def testADistanceOnThreeElementsSaysWhatItNeeds(self):

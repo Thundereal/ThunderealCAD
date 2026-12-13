@@ -12,8 +12,9 @@ only happen on edit. Cancel just revert back to before editing state", the
 guess shown as its result while the edit is open. Claims, for each:
   - the recompute leaves it on Face1 (the hatch drawn there);
   - its edit's panel guesses Face0 by its name, changing nothing -- the
-    reference on Face1 -- and says so in red, the row showing the guess; the
-    hatch is drawn on Face0 while the edit is open;
+    reference on Face1 -- and says so in red under "Reference guessed", not
+    repeating the recompute's error (the user), the row showing the guess;
+    the hatch is drawn on Face0 while the edit is open;
   - Cancel: on Face1, what was saved of it as it was, the hatch drawn there;
   - edited again, OK accepts the guess: on Face0 (the hatch drawn there);
   - edited again, Reattach with the row selected and Face1 picked in the view
@@ -133,9 +134,11 @@ def reattach(p, doc, view, sub, how):
 def said(p, how):
     label = p.findChild(QtWidgets.QLabel, "lMessage")
     text = label.text() if label is not None else ""
-    check("%s: the panel says it, in red" % how,
-          label is not None and label.isVisible() and "Guessed when this edit opened" in text
-          and "taken to be Face0, found by its name" in text and "color='red'" in text, text)
+    check("%s: the panel says it, in red, under \"Reference guessed\", and does not repeat the "
+          "recompute's error" % how,
+          label is not None and label.isVisible() and "Reference guessed" in text
+          and "Guessed when this edit opened: Face0, the element that has the old name now"
+          in text and "color='red'" in text and "Recompute failed" not in text, text)
     lw = p.findChild(QtWidgets.QListWidget, "lwReferences")
     row = lw.item(0) if lw is not None and lw.count() else None
     check("%s: the row shows the guess" % how,

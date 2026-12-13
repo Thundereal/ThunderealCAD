@@ -145,6 +145,10 @@ public:
     //! saved geometry neither has. Indexed through faces, then edges, then
     //! points (allReferences()).
     std::vector<ReferenceNameMatch> findByName(const TechDraw::DrawViewPart* partFeat) const;
+    //! the references neither their saved names nor their saved geometry find,
+    //! as fixByName() leaves them -- worked out here, in this process (the
+    //! edit's panel: "Reference missing")
+    std::vector<ReferenceNameMatch> findMissing(const TechDraw::DrawViewPart* partFeat) const;
     //! the edit's: those taken by name, whatever their geometry. Returns them.
     std::vector<ReferenceNameMatch> repointByName(const TechDraw::DrawViewPart* partFeat);
     //! why the last fixByName() left a reference where it was, or empty

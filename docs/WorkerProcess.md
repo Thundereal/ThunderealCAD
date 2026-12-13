@@ -7717,9 +7717,18 @@ link by: what the worker made of it, for this change of its target, is
 what it is. Nothing in the guard guesses; a recompute here, with no put-in,
 is as before.
 
+Only inside the recompute that put them in, as `make()`. A recompute that
+borrowed a worker's result and threw after the put-in (the user's abort)
+never says it is over, and its `Supplier` stays installed until the next
+recompute of the document; a shape changed outside a recompute meanwhile
+(one object recomputed by itself, a task panel's preview) updates those
+links as any other (opwin's review: they were left in the old numbering).
+
 Tests: `TestWorkerRecompute.
 testALinkRenumberedThereKeepsNoReferenceAsMovedWherePutIn` (the general
 case, a PropertyLinkSub of an App::FeaturePython: by a worker and alone,
 the same value and none kept), and `AssemblyTests.TestBrokenReference`'s
-worker rows (a joint's Reference2). In process:
+worker rows (a joint's Reference2), `TestWorkerRecompute.
+testALinkPutInByARecomputeThatThrewIsUpdatedByOneObjectsRecompute` (the
+put-in thrown out of, then one object's recompute). In process:
 `PartDesignTests.TestReferenceGuard` unchanged.

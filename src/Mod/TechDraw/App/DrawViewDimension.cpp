@@ -2540,29 +2540,55 @@ std::string DrawViewDimension::whyNotVouched()
     return {};
 }
 
+//! In the words the user approved on 2026-12-13, after the dimension's kind,
+//! its elements and its view (described()): "its name now points to Edge21,
+//! and neither Edge16 nor Edge21 has the shape it was made on. Edit the
+//! dimension to check Edge21 or pick the right one" -- no "Not repointed",
+//! the same kind of line as the "Not measured" the user dropped. With more
+//! than one reference, each one moved is named: "the name of Edge16 now
+//! points to ...".
 std::string DrawViewDimension::whyNameMoved() const
 {
-    std::string why;
     ReferenceVector references = getReferences2d();
+    int named = 0;
+    for (const auto& ref : references) {
+        named += ref.getSubName().empty() ? 0 : 1;
+    }
+    QStringList moved;
+    QStringList now;
+    bool section = false;
     for (auto& match : findByName()) {
         auto dvp = dynamic_cast<TechDraw::DrawViewPart*>(references.at(match.index).getObject());
         if (match.sameGeometry || hasSavedGeometry(match.index, dvp, match.was)) {
             continue;
         }
-        QString text = QCoreApplication::translate(
-                           "TechDraw", "the reference on %1 has a name that is %2's now, and "
-                                       "neither has the geometry it was made on")
-                           .arg(QString::fromStdString(match.was),
-                                QString::fromStdString(match.now));
-        why += (why.empty() ? std::string() : std::string("; ")) + text.toStdString();
+        const QString was = QString::fromStdString(match.was);
+        const QString is = QString::fromStdString(match.now);
+        moved << (named == 1
+                      ? QCoreApplication::translate(
+                            "TechDraw", "its name now points to %2, and neither %1 nor %2 has "
+                                        "the shape it was made on")
+                      : QCoreApplication::translate(
+                            "TechDraw", "the name of %1 now points to %2, and neither %1 nor %2 "
+                                        "has the shape it was made on"))
+                     .arg(was, is);
+        now << is;
+        section = section || (dvp && dvp->isDerivedFrom(DrawViewSection::getClassTypeId()));
     }
-    if (!why.empty()) {
-        why += QCoreApplication::translate(
-                   "TechDraw", ". Not repointed: edit the dimension to take the element by its "
-                               "name, or reattach the reference")
-                   .toStdString();
+    if (moved.isEmpty()) {
+        return {};
     }
-    return why;
+    const QString remedy = section
+        ? QCoreApplication::translate("TechDraw", ", or put the section plane back")
+        : QString();
+    return (moved.join(QStringLiteral("; "))
+            + (now.size() == 1
+                   ? QCoreApplication::translate(
+                         "TechDraw", ". Edit the dimension to check %1 or pick the right one%2.")
+                   : QCoreApplication::translate(
+                         "TechDraw", ". Edit the dimension to check %1 or pick the right ones%2."))
+                  .arg(now.join(QStringLiteral(", ")), remedy))
+        .toStdString();
 }
 
 // routines related to detecting that references no longer point to the same geometry as

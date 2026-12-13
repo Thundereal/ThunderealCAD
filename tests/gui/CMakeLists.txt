@@ -5132,6 +5132,10 @@ fc_add_gui_test(GuiTdComplexSectionClosedProfile_tests_run
 # Every TechDraw task panel fits the task view's usual width: under the
 # larger of 300 px and PartDesign's Pad panel
 fc_add_gui_test(GuiTdTaskPanelWidth_tests_run td-task-panel-width.py
+# A section is labelled from its identifier, the panel offering the first
+# letter no section or detail uses; no empty dash, and a label the user gave
+# kept when the identifier changes
+fc_add_gui_test(GuiTdSectionAutoLabel_tests_run td-section-auto-label.py
                 --timeout 200)
 
 # The transaction panel's graph pane repaints a row's band past its lanes

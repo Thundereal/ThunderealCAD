@@ -783,7 +783,8 @@ Built (2026-10-26, step 5), `Part::Element::repair()` in
   it": a history traced to exactly one face counts as found by name). No
   answer, or several -- a slot across the face cuts it in two, and the
   history answers both halves -- is missing. The first of several answers
-  was taken here until then.
+  was taken here until then; it is now offered only by the Elements panel
+  (below).
 - **What is found** is set as the new `Target`, with a warning naming the
   old and new name. Not found: the element is in error, 'Target Face6 of
   "Body" is missing: no face has its name or the geometry it had. Pick it
@@ -804,6 +805,25 @@ Built (2026-10-26, step 5), `Part::Element::repair()` in
   taller box), with a warning: the name is found in the replaced component,
   which is what replacing is for (notes' reading, 2026-12-13, flagged to
   the user).
+- **The Elements panel finds it again** (`PartElements.TaskElements`,
+  `Part.findElementAgain()` -> `Element::findByHistory()`): on open, inside
+  the panel's own step, an element in error whose naming history answers
+  gets the first answer as its `Target` and is recomputed, so the face is
+  shown; it stays in error ('Guessed when this edit opened: Face3 of
+  "Body", one of the faces the old Face6 became. Check it carefully: OK
+  keeps it, Cancel leaves it missing.') through `FoundOnEdit`, a hidden
+  saved property, so that a recompute by a worker and a file saved
+  meanwhile keep the error. Its row is amber, its tool tip that note. OK
+  clears `FoundOnEdit` in the step and recomputes; Cancel aborts the step,
+  and the target is missing again. Setting `Target` by hand (Replace)
+  clears it too.
+- **The panel does not repeat the recompute error** (the user,
+  2026-12-13); the tree and the status line keep it. With a guess, a
+  "Reference guessed" header ("References guessed" for two or more, each
+  line then led by the element's label) and the guess note only; with
+  nothing found, "Reference missing" and one line, '"Top": Target Face6 of
+  "Body" is missing. Pick it again with Replace, or Cancel to leave it as
+  it was.'
 - **`_Resolved` goes through a link** to what it links (it stopped at the
   link before), so a component replaced behind a link is seen, and the copy
   depends on the geometry itself there too.
@@ -825,6 +845,9 @@ Built (2026-10-26, step 5), `Part::Element::repair()` in
   the element's error only, the binding and the joint left Touched, the
   binding in error when recomputed by itself.
   `TestReplaceComponent` (1): the joint solved on the replacement.
+  `tests/gui/part-elements-refound.py`: the panel's take, red with the
+  workers on and in a copy saved meanwhile, OK one step, Cancel missing
+  again; its header and note, guessed and missing.
 
 ## 5. Who declares elements
 

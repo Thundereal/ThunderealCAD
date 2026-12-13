@@ -625,6 +625,12 @@ public:
             "missing. 'target' is a direct child of the container and 'subname' a\n"
             "path into it. Returns the Part::Element."
         );
+        add_varargs_method("findElementAgain",&Module::findElementAgain,
+            "findElementAgain(element) -> str -- For a Part::Element whose target names\n"
+            "nothing now, the naming history's first answer: the subname to take, or ''.\n"
+            "For the Elements panel, where the user sees it and decides; a recompute\n"
+            "takes an answer only when it is the one answer."
+        );
         add_varargs_method("makeElementBinding",&Module::makeElementBinding,
             "makeElementBinding(container, obj, subname) -- Add a Part::ElementBinding to a\n"
             "container, to an element: 'obj' is a direct child of the container and\n"
@@ -2065,6 +2071,19 @@ private:
             auto target = static_cast<App::DocumentObjectPy*>(pyTarget)->getDocumentObjectPtr();
             auto element = Part::Element::create(container, target, subname, label);
             return Py::asObject(element->getPyObject());
+        } _PY_CATCH_OCC(throw Py::Exception())
+    }
+    Py::Object findElementAgain(const Py::Tuple& args)
+    {
+        PyObject *pyObj;
+        if (!PyArg_ParseTuple(args.ptr(), "O!", &App::DocumentObjectPy::Type, &pyObj))
+            throw Py::Exception();
+        PY_TRY {
+            auto element = Base::freecad_dynamic_cast<Part::Element>(
+                static_cast<App::DocumentObjectPy*>(pyObj)->getDocumentObjectPtr());
+            if (!element)
+                throw Py::TypeError("expects a Part::Element");
+            return Py::String(Part::Element::findByHistory(element->Target));
         } _PY_CATCH_OCC(throw Py::Exception())
     }
     Py::Object makeElementBinding(const Py::Tuple& args)

@@ -1029,7 +1029,13 @@ class Joint:
             return
 
         if prop == "Reference1" or prop == "Reference2":
-            joint.recompute()
+            # A side picked in the panel: the joint is run on it at once. Not
+            # inside a recompute (register 459), where the change is the
+            # link renumbering it after the body it reads changed, here or
+            # in a worker's copy: the recompute runs the joint in its turn,
+            # after the body, once
+            if not joint.Document.Recomputing:
+                joint.recompute()
 
         if (
             not hasattr(joint, "Reference1")

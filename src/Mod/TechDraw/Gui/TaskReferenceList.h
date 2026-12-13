@@ -39,11 +39,12 @@ namespace TechDrawGui
 {
 
 /** The references of a hatch or a centre line into a view, for their panels:
- * listed, those taken by name when the panel opened marked and said in amber
- * (as PartDesign's dress-up panels do), the object's recompute error in red,
- * and Reattach -- select a row, press it, pick the element in the view -- to
- * put one on another element (the reporter, 2026-11-26: "expose that also for
- * user to reattach").
+ * listed, those guessed when the edit opened shown as guessed and said in red,
+ * the object's recompute error in red, and Reattach -- select a row, press it,
+ * pick the element in the view -- to put one on another element (the reporter,
+ * 2026-11-26: "expose that also for user to reattach"). A guess changes
+ * nothing until OK writes it (acceptGuesses()): register 449, "guess/fallback
+ * only happen on edit. Cancel just revert back to before editing state".
  */
 class TaskReferenceList: public QWidget, public Gui::SelectionObserver
 {
@@ -60,17 +61,27 @@ public:
     TaskReferenceList(TechDraw::DrawViewPart* view, const QStringList& kinds, Lister lister,
                       Replacer replacer, Error error, QWidget* parent = nullptr);
 
-    /// What was taken by name when the panel opened
-    void setRefound(const std::vector<TechDraw::ReferenceNameMatch>& refound);
-    const std::vector<TechDraw::ReferenceNameMatch>& refound() const
+    /// What the edit guessed when it opened, by name: shown, not applied.
+    /// \a drawn: whether the object is drawn on its guess meanwhile
+    void setGuesses(const std::vector<TechDraw::ReferenceNameMatch>& guesses, bool drawn);
+    const std::vector<TechDraw::ReferenceNameMatch>& guesses() const
     {
-        return m_refound;
+        return m_guesses;
     }
+    /// Called when the guesses change: one settled by Reattach, or accepted
+    void setGuessesChanged(std::function<void()> changed)
+    {
+        m_guessesChanged = std::move(changed);
+    }
+    /// OK's: each guess left written into its reference, through the
+    /// replacer; true if any was
+    bool acceptGuesses();
     /// The list and the message as the object is now
     void refresh();
 
-    /// The amber note for what was taken by name, empty for nothing
-    static QString refoundNote(const std::vector<TechDraw::ReferenceNameMatch>& refound);
+    /// The red note for what is guessed, empty for nothing
+    static QString guessNote(const std::vector<TechDraw::ReferenceNameMatch>& guesses,
+                             bool drawn);
 
     /// The row Reattach works on: the current one; with none current, the
     /// only row that can be reattached, made current -- with one there is
@@ -88,7 +99,9 @@ private:
     Lister m_lister;
     Replacer m_replacer;
     Error m_error;
-    std::vector<TechDraw::ReferenceNameMatch> m_refound;
+    std::vector<TechDraw::ReferenceNameMatch> m_guesses;
+    bool m_drawn = false;
+    std::function<void()> m_guessesChanged;
     QLabel* m_message;
     QListWidget* m_list;
     QPushButton* m_reattach;

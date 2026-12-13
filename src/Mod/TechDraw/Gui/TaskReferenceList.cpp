@@ -69,25 +69,47 @@ TechDraw::DrawViewPart* TaskReferenceList::view() const
     return m_view.getObjectAs<TechDraw::DrawViewPart>();
 }
 
-void TaskReferenceList::setRefound(const std::vector<TechDraw::ReferenceNameMatch>& refound)
+void TaskReferenceList::setGuesses(const std::vector<TechDraw::ReferenceNameMatch>& guesses,
+                                   bool drawn)
 {
-    m_refound = refound;
+    m_guesses = guesses;
+    m_drawn = drawn;
     refresh();
 }
 
-QString TaskReferenceList::refoundNote(const std::vector<TechDraw::ReferenceNameMatch>& refound)
+bool TaskReferenceList::acceptGuesses()
 {
-    if (refound.empty()) {
+    const std::vector<TechDraw::ReferenceNameMatch> guesses = m_guesses;
+    bool any = false;
+    for (auto& guess : guesses) {
+        if (m_replacer && m_replacer(guess.index, guess.now)) {
+            any = true;
+        }
+    }
+    m_guesses.clear();
+    if (m_guessesChanged) {
+        m_guessesChanged();
+    }
+    return any;
+}
+
+QString TaskReferenceList::guessNote(const std::vector<TechDraw::ReferenceNameMatch>& guesses,
+                                     bool drawn)
+{
+    if (guesses.empty()) {
         return {};
     }
     QStringList said;
-    for (auto& found : refound) {
-        said << tr("%1 is now %2").arg(QString::fromStdString(found.was),
-                                       QString::fromStdString(found.now));
+    for (auto& guess : guesses) {
+        said << tr("the reference on %1 is taken to be %2, found by its name")
+                    .arg(QString::fromStdString(guess.was), QString::fromStdString(guess.now));
     }
-    return tr("Found again by name: %1. Its geometry is not what the reference was made on: "
-              "check it, then OK keeps it, Cancel leaves the reference as it was, or Reattach "
-              "puts it on another element.")
+    return (drawn ? tr("Guessed when this edit opened: %1. It is drawn on the guess until you "
+                       "accept it. Check carefully that it is the element meant: OK accepts "
+                       "it, Reattach picks another, Cancel leaves it as it was.")
+                  : tr("Guessed when this edit opened: %1. It is drawn as it was until you "
+                       "accept it. Check carefully that it is the element meant: OK accepts "
+                       "it, Reattach picks another, Cancel leaves it as it was."))
         .arg(said.join(QStringLiteral("; ")));
 }
 
@@ -97,23 +119,28 @@ void TaskReferenceList::refresh()
     m_list->clear();
     const std::vector<std::string> refs = m_lister ? m_lister() : std::vector<std::string>();
     for (size_t i = 0; i < refs.size(); i++) {
-        auto item = new QListWidgetItem(QString::fromStdString(refs[i]), m_list);
-        item->setData(Qt::UserRole, int(i));
-        for (auto& found : m_refound) {
-            if (found.index == int(i) && found.now == refs[i]) {
-                item->setForeground(QColor(0xb0, 0x70, 0x00));
-                item->setToolTip(tr("Was %1: found again by its name when this panel opened. "
-                                    "OK keeps it, Cancel leaves the reference as it was.")
-                                     .arg(QString::fromStdString(found.was)));
+        const TechDraw::ReferenceNameMatch* guess = nullptr;
+        for (auto& g : m_guesses) {
+            if (g.index == int(i)) {
+                guess = &g;
             }
+        }
+        auto item = new QListWidgetItem(QString::fromStdString(guess ? guess->now : refs[i]),
+                                        m_list);
+        item->setData(Qt::UserRole, int(i));
+        if (guess) {
+            item->setForeground(QColor(0xe0, 0x1b, 0x1b));
+            item->setToolTip(tr("Guessed when this edit opened, by its name. Check it: OK "
+                                "accepts it, Reattach picks another, Cancel leaves it as it "
+                                "was."));
         }
     }
     if (current >= 0 && current < m_list->count()) {
         m_list->setCurrentRow(current);
     }
-    else if (!m_refound.empty() && m_refound.front().index < m_list->count()) {
-        // the one taken by name, ready for Reattach
-        m_list->setCurrentRow(m_refound.front().index);
+    else if (!m_guesses.empty() && m_guesses.front().index < m_list->count()) {
+        // the one guessed, ready for Reattach
+        m_list->setCurrentRow(m_guesses.front().index);
     }
 
     QString text;
@@ -122,12 +149,12 @@ void TaskReferenceList::refresh()
         text = QStringLiteral("<font color='red'>%1<br/>%2</font>")
                    .arg(tr("Recompute failed"), QString::fromStdString(error).toHtmlEscaped());
     }
-    const QString note = refoundNote(m_refound);
+    const QString note = guessNote(m_guesses, m_drawn);
     if (!note.isEmpty()) {
         if (!text.isEmpty()) {
             text += QStringLiteral("<br/>");
         }
-        text += QStringLiteral("<font color='#b07000'>%1</font>").arg(note.toHtmlEscaped());
+        text += QStringLiteral("<font color='red'>%1</font>").arg(note.toHtmlEscaped());
     }
     m_message->setText(text);
     m_message->setVisible(!text.isEmpty());
@@ -211,13 +238,30 @@ void TaskReferenceList::onSelectionChanged(const Gui::SelectionChanges& msg)
         QSignalBlocker block(m_reattach);
         m_reattach->setChecked(false);
     }
+    const bool guessed = std::any_of(m_guesses.begin(), m_guesses.end(),
+                                     [index](const TechDraw::ReferenceNameMatch& m) {
+                                         return m.index == index;
+                                     });
+    const std::vector<std::string> refs = m_lister ? m_lister() : std::vector<std::string>();
+    if (!guessed && index >= 0 && index < int(refs.size()) && refs.at(index) == sub) {
+        // the element it is on picked again: nothing to change -- said, not
+        // silently (register 449)
+        Gui::getMainWindow()->showMessage(
+            tr("Reattach: it is on %1 already: nothing changed").arg(QString::fromStdString(sub)),
+            5000);
+        refresh();
+        return;
+    }
     if (m_replacer && m_replacer(index, sub)) {
-        // what was taken by name is settled for this one
-        m_refound.erase(std::remove_if(m_refound.begin(), m_refound.end(),
+        // what was guessed is settled for this one
+        m_guesses.erase(std::remove_if(m_guesses.begin(), m_guesses.end(),
                                        [index](const TechDraw::ReferenceNameMatch& m) {
                                            return m.index == index;
                                        }),
-                        m_refound.end());
+                        m_guesses.end());
+        if (m_guessesChanged) {
+            m_guessesChanged();
+        }
     }
     refresh();
 }

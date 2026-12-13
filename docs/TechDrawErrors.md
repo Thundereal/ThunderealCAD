@@ -720,6 +720,30 @@ Test: `tests/gui/td-dimension-fallback-measured-in-edit.py`
 (GuiTdFallbackMeasuredInEdit), with each change a step and with one
 transaction to OK.
 
+**Hatches and centre lines, the same (2026-12-13, 449).** A hatch's, a
+geometric hatch's or a centre line's reference found by its name alone was
+taken when its panel opened (`repointByName()`), the reference changed at
+once and said in amber. Now the panel guesses it (`findByName()`) and
+changes nothing: the shared reference list (`TaskReferenceList`) shows the
+guessed element in the row, in red, and says "Guessed when this edit opened:
+the reference on Face1 is taken to be Face0, found by its name. It is drawn
+on the guess until you accept it. Check carefully ...". A hatch is drawn on
+the guessed face while the edit is open -- `DrawHatch::setEditGuess()` /
+`DrawGeomHatch::setEditGuess()`, a member in this process as the
+dimension's, and the page draws a hatch on `drawnSubNames()`. OK writes the
+guesses through the list's own Reattach route (`acceptGuesses()`), the
+edit's step ("Accept guessed reference" with each change a step) or in its
+transaction; Cancel drops them; Reattach on the element it is already on,
+with no guess for it, changes nothing and says so.
+KNOWN GAP (register 453): a centre line is not drawn on its guess. Its
+geometry is made in the view's recompute (`addCenterLinesToGeom()`, in the
+worker when the worker recomputes), so drawing the guess needs the guessed
+line computed in this process; until then the note says "It is drawn as it
+was until you accept it".
+Test: `tests/gui/techdraw-hatch-centerline-reattach.py`
+(GuiTechDrawHatchCenterLineReattach): the hatch drawn on the guessed face
+in the edit, on its own after Cancel, on the guess after OK.
+
 ## 5. A positional name is not an identity where the view was renumbered (2026-12-08)
 
 Section 4 found that some names of a view's elements are dealt by position

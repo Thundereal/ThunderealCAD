@@ -110,6 +110,12 @@ private:
     /// once the panel is up (the reporter, 2026-11-26)
     void addReferences();
     void takeByName();
+    /// The guesses left handed to the hatch for the page to draw
+    void showGuesses();
+    /// OK's: the guesses left written into Source
+    void acceptGuesses();
+    /// The hatch drawn on its Source again
+    void dropGuesses();
     TaskReferenceList* m_refs = nullptr;
 };
 

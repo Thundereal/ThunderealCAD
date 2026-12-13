@@ -193,7 +193,9 @@ void CmdTechDrawGeometricHatch::activated(int iMsg)
 //    featLabel << FeatName << "FX" << TechDraw::DrawUtil::getIndexFromName(subNames.at(0));
 
     openCommand(QT_TRANSLATE_NOOP("Command", "Create GeomHatch"));
-    Gui::cmdAppObject(page,std::ostringstream() << "addObject('TechDraw::DrawGeomHatch','" << FeatName << "')");
+    // the document's addObject, as every other TechDraw command's: the page has none,
+    // and the command made nothing (register 401)
+    Gui::cmdAppDocument(page, std::ostringstream() << "addObject('TechDraw::DrawGeomHatch','" << FeatName << "')");
 
     auto geomhatch( static_cast<TechDraw::DrawGeomHatch *>(getDocument()->getObject(FeatName.c_str())) );
     Gui::cmdAppObjectArgs(geomhatch, "translateLabel('DrawGeomHatch', 'GeomHatch', '%s')", FeatName);

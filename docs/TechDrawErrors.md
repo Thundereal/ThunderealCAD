@@ -753,6 +753,52 @@ Test: `tests/gui/techdraw-hatch-centerline-reattach.py`
 (GuiTechDrawHatchCenterLineReattach): the hatch drawn on the guessed face
 in the edit, on its own after Cancel, on the guess after OK.
 
+**Reattach on a dimension gathers a set (2026-12-13).** The user: Reattach
+replaced a dimension's references one for one, so a horizontal distance on
+one edge could not become one between two vertices -- each vertex pick
+replaced the edge and left a single vertex ("yes, do it that way" to picks
+gathered into a set; "so the multiple reference selection is still not in
+yet? also, when selection mode is one, show the vertex for the owner view if
+toggle frame is off"). Now the dimension panel's Reattach gathers the picks
+into a new set (`ReattachPicker::gatherSets()`), checked as the command that
+makes that type checks a selection (DimensionValidators, the lists of
+CommandCreateDims.cpp): a distance takes an edge, two edges, two vertices,
+or an edge and a vertex, a horizontal or vertical one only with extent that
+way; a radius or diameter a circle or an arc; an angle two edges, not
+parallel; a three-point angle three vertices, the corner second.
+- A pick that leaves a valid set puts it on the references at once: picking
+  Edge13 corrects the dimension as before, and accepts a guess.
+- A valid set that can grow (one edge on a distance) keeps Reattach down:
+  "Reattach: Edge13 is enough for a distance: pick one more to measure
+  between two, or press Reattach or Esc to finish". A full set ends it.
+- A pick that leaves a set not valid yet changes nothing: "Reattach: Vertex2
+  picked: pick an edge or a vertex to measure from it". A pick that can be
+  in no valid set is dropped: "Reattach: Vertex3 with Vertex2 makes no
+  horizontal distance; pick another".
+- The set the dimension is on changes nothing, said ("Reattach: already on
+  Edge0, nothing changed"). Esc or a second press ends, the last set put on
+  kept; Cancel takes the whole edit back. One press is one undo step ("Reattach
+  dimension" with each change a step): a larger set takes the place of a
+  smaller one's step (`Gui::Document::undoOwnSteps()` of that step, then a new
+  one).
+- OK with picks that make no set yet says what they need, in the status bar,
+  and keeps the panel open.
+The rows selected in the list no longer narrow it: the whole set is picked.
+The hatch and centre line panels keep the one-for-one walk.
+Armed, where the kinds picked include vertices (the dimension's and the
+centre line's panels, not the hatch's), the view the references are on is
+drawn as if the page's frames were on (`QGIView::holdFrame()`, which
+`frameStateOf()` asks, so the Qt dots and the page renderer's agree): its
+vertex dots show with the frames off, so a vertex can be picked -- and with
+them its frame and label, as a selection already shows them with frames off.
+Other views and the page's Show Frames setting are left; every end -- a full
+set, Esc, a second press, OK, Cancel, the panel closed, the document closed
+-- lets go of it.
+Test: `tests/gui/td-dimension-reattach-gather-set.py`
+(GuiTdDimensionReattachGatherSet); GuiTdReattachArmedFeedback,
+GuiTdDimensionReattachOneRow, GuiTechDrawDimensionReattach and
+GuiTdFallbackMeasuredInEdit claim the set where they claimed the walk.
+
 ## 5. A positional name is not an identity where the view was renumbered (2026-12-08)
 
 Section 4 found that some names of a view's elements are dealt by position

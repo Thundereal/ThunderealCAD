@@ -103,6 +103,9 @@ private:
     void showMessage();
     /// The 2D reference `index` put on `sub`, a step of its own
     bool reattach(int index, const std::string& sub);
+    /// The 2D references put on `subs`, a set gathered by Reattach; one
+    /// step for the press, `first` its first
+    bool reattachSet(const std::vector<std::string>& subs, bool first);
     TechDraw::DrawViewDimension* getDim() const;
 
     std::map<int, TechDraw::DrawViewDimension::EditGuess> m_guesses;
@@ -112,6 +115,8 @@ private:
     Gui::EditSteps *m_steps;
     /// Reattach: the references walked, each put on the element picked
     ReattachPicker *m_picker = nullptr;
+    /// The step the last Reattach press made, 0 for none
+    int m_pressTid = 0;
     std::pair<double, bool> getAngleFromSelection();
 };
 

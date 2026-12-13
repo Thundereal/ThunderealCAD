@@ -180,6 +180,10 @@ void ReattachPicker::onToggled(bool checked)
         end();
         return;
     }
+    if (m_check) {
+        armSet();
+        return;
+    }
     TechDraw::DrawViewPart* dvp = m_view ? m_view() : nullptr;
     m_walk = dvp ? rowsToWalk(&m_all) : std::vector<int>();
     m_total = int(m_walk.size());
@@ -235,6 +239,14 @@ void ReattachPicker::onToggled(bool checked)
         return;
     }
 
+    armButton();
+    setCursorOnPage(true);
+    holdOwner(true);
+    show();
+}
+
+void ReattachPicker::armButton()
+{
     // armed: the button blinks, its width held for the wider text, so the
     // panel does not jump with it
     m_ownMinWidth = m_button->minimumWidth();
@@ -245,15 +257,132 @@ void ReattachPicker::onToggled(bool checked)
         + std::max(fm.horizontalAdvance(own), fm.horizontalAdvance(alt));
     m_button->setMinimumWidth(std::max(m_button->width(), widest));
     m_blinker.add(m_button, alt, [this]() { end(); });
+}
+
+void ReattachPicker::gatherSets(SetCheck check, SetApplier apply)
+{
+    m_check = std::move(check);
+    m_applySet = std::move(apply);
+}
+
+QString ReattachPicker::waitingFor() const
+{
+    return m_gathering && !m_set.empty() && !m_setValid ? m_need : QString();
+}
+
+void ReattachPicker::armSet()
+{
+    TechDraw::DrawViewPart* dvp = m_view ? m_view() : nullptr;
+    if (!dvp || rowsToWalk(nullptr).empty()) {
+        QSignalBlocker block(m_button);
+        m_button->setChecked(false);
+        return;
+    }
+    m_gathering = true;
+    m_set.clear();
+    m_setValid = false;
+    m_applied = false;
+    m_need = m_said = m_check(m_set).said;
+
+    // What was selected before the press, of the view and of the kinds
+    // taken, gathered first; the rest left and named
+    QStringList left;
+    for (auto& sel : Gui::Selection().getSelectionEx(nullptr, App::DocumentObject::getClassTypeId(),
+                                                     Gui::ResolveMode::NoResolve)) {
+        const std::vector<std::string>& subs = sel.getSubNames();
+        for (const std::string& full : subs) {
+            if (m_atOpen.count(selKey(sel.getDocName(), sel.getFeatName(), full))) {
+                continue;
+            }
+            std::string sub = full;
+            std::string::size_type dot = sub.rfind('.');
+            if (dot != std::string::npos) {
+                sub = sub.substr(dot + 1);
+            }
+            if (!m_gathering || !take(sel.getDocName(), sel.getFeatName(), sub)) {
+                left << QStringLiteral("%1.%2").arg(QString::fromUtf8(sel.getFeatName()),
+                                                    QString::fromStdString(full));
+            }
+            else {
+                Gui::Selection().rmvSelection(sel.getDocName(), sel.getFeatName(), full.c_str());
+            }
+        }
+        if (subs.empty()) {
+            left << QString::fromUtf8(sel.getFeatName());
+        }
+    }
+    if (!left.isEmpty()) {
+        Gui::getMainWindow()->showMessage(
+            tr("Reattach: not %1 of %2, left selected: %3")
+                .arg(m_what, QString::fromUtf8(dvp->Label.getValue()),
+                     left.join(QStringLiteral(", "))),
+            10000);
+    }
+    if (!m_gathering) {
+        // a full set made of what was selected: nothing to wait for
+        return;
+    }
+    armButton();
     setCursorOnPage(true);
+    holdOwner(true);
     show();
+}
+
+void ReattachPicker::gather(const std::string& sub)
+{
+    if (std::find(m_set.begin(), m_set.end(), sub) != m_set.end()) {
+        m_said = tr("Reattach: %1 is picked already. %2")
+                     .arg(QString::fromStdString(sub), m_need);
+        return;
+    }
+    m_set.push_back(sub);
+    const SetVerdict verdict = m_check(m_set);
+    m_said = verdict.said;
+    if (verdict.refused) {
+        m_set.pop_back();
+        return;
+    }
+    m_need = verdict.said;
+    m_setValid = verdict.valid;
+    if (!verdict.valid) {
+        return;
+    }
+    const bool first = !m_applied;
+    m_applied = true;
+    m_busy = true;
+    if (m_applySet) {
+        m_applySet(m_set, first);
+    }
+    m_busy = false;
+    if (verdict.full) {
+        end();
+    }
+}
+
+void ReattachPicker::holdOwner(bool on)
+{
+    if (on) {
+        TechDraw::DrawViewPart* dvp = m_view ? m_view() : nullptr;
+        if (!m_heldFrame.empty() || !dvp || !m_kinds.contains(QStringLiteral("Vertex"))) {
+            return;
+        }
+        m_heldFrame = dvp->getFullName();
+        QGIView::holdFrame(m_heldFrame, true);
+        return;
+    }
+    if (m_heldFrame.empty()) {
+        return;
+    }
+    const std::string held = m_heldFrame;
+    m_heldFrame.clear();
+    QGIView::holdFrame(held, false);
 }
 
 bool ReattachPicker::take(const std::string& docName, const std::string& objName,
                           const std::string& sub)
 {
     TechDraw::DrawViewPart* dvp = m_view ? m_view() : nullptr;
-    if (!dvp || m_walk.empty() || docName != dvp->getDocument()->getName()
+    if (!dvp || (!m_gathering && m_walk.empty()) || docName != dvp->getDocument()->getName()
         || objName != dvp->getNameInDocument()) {
         return false;
     }
@@ -266,6 +395,10 @@ bool ReattachPicker::take(const std::string& docName, const std::string& objName
     }
     if (!m_kinds.contains(QString::fromStdString(kind))) {
         return false;
+    }
+    if (m_gathering) {
+        gather(sub);
+        return true;
     }
     const int index = m_walk.front();
     m_walk.erase(m_walk.begin());
@@ -308,6 +441,10 @@ void ReattachPicker::onSelectionChanged(const Gui::SelectionChanges& msg)
 
 void ReattachPicker::next()
 {
+    if (m_gathering) {
+        show();
+        return;
+    }
     if (m_walk.empty()) {
         end();
         return;
@@ -324,6 +461,32 @@ void ReattachPicker::refreshed()
 
 void ReattachPicker::show()
 {
+    if (m_gathering) {
+        // every row is replaced by the set: all bold
+        if (m_list) {
+            for (int row = 0; row < m_list->count(); ++row) {
+                QListWidgetItem* item = m_list->item(row);
+                QFont font = item->font();
+                font.setBold(bool(item->flags() & Qt::ItemIsEnabled));
+                item->setFont(font);
+            }
+        }
+        // what is picked so far marked, or before any pick what is to be
+        // replaced
+        std::vector<std::string> marked = m_set;
+        if (marked.empty() && m_list) {
+            for (int index : rowsToWalk(nullptr)) {
+                marked.push_back(rowName(index).toStdString());
+            }
+        }
+        markOnPage(marked);
+        Gui::getMainWindow()->showHints({
+            {.message = m_said, .sequences = {}},
+            {.message = tr("%1 ends"), .sequences = {{Gui::InputHint::UserInput::KeyEscape}}},
+        });
+        m_hints = true;
+        return;
+    }
     if (!m_list || m_walk.empty()) {
         return;
     }
@@ -338,7 +501,7 @@ void ReattachPicker::show()
     if (QListWidgetItem* item = rowOf(index)) {
         m_list->scrollToItem(item);
     }
-    markOnPage(rowName(index).toStdString());
+    markOnPage({rowName(index).toStdString()});
 
     TechDraw::DrawViewPart* dvp = m_view ? m_view() : nullptr;
     QString text;
@@ -390,6 +553,10 @@ void ReattachPicker::end()
 {
     const bool armed = m_button && m_blinker.contains(m_button);
     m_walk.clear();
+    m_gathering = false;
+    m_set.clear();
+    m_setValid = false;
+    holdOwner(false);
     if (armed) {
         m_blinker.remove(m_button);
         m_button->setMinimumWidth(m_ownMinWidth);
@@ -415,16 +582,26 @@ void ReattachPicker::setCursorOnPage(bool on)
     }
 }
 
-void ReattachPicker::markOnPage(const std::string& element)
+void ReattachPicker::markOnPage(const std::vector<std::string>& elements)
 {
     ViewProviderPage* vp = pageVP(m_page.getObject());
     unmarkAll(vp);
     TechDraw::DrawViewPart* dvp = m_view ? m_view() : nullptr;
     QGSPage* scene = vp ? vp->getQGSPage() : nullptr;
     QGIView* qgiv = scene && dvp ? scene->findQViewForDocObj(dvp) : nullptr;
-    if (!qgiv || element.empty()) {
+    if (!qgiv) {
         return;
     }
+    for (const std::string& element : elements) {
+        if (!element.empty()) {
+            markOne(qgiv, dvp, element);
+        }
+    }
+}
+
+void ReattachPicker::markOne(QGIView* qgiv, TechDraw::DrawViewPart* dvp,
+                             const std::string& element)
+{
     std::string kind;
     int index = -1;
     try {

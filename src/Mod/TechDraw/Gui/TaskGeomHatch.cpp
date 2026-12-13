@@ -35,6 +35,8 @@
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
 #include <Gui/CommandT.h>
+#include <Gui/Document.h>
+#include <Gui/EditSteps.h>
 #include <Gui/ViewProvider.h>
 #include <Mod/TechDraw/App/DrawGeomHatch.h>
 #include <Mod/TechDraw/App/DrawView.h>
@@ -63,9 +65,16 @@ TaskGeomHatch::TaskGeomHatch(TechDraw::DrawGeomHatch* inHatch, TechDrawGui::View
     getParameters();
     initUi();
     if (!m_createMode) {
+        // Each change a step of its own, or the edit one held to OK, as the
+        // other TechDraw edits take them; Cancel takes them back (register 396)
+        m_steps = new Gui::EditSteps(m_Vp, this);
+        if (!m_steps->isOn()) {
+            m_Vp->getDocument()->openCommand(
+                QT_TRANSLATE_NOOP("Command", "Edit geometric hatch"));
+        }
         addReferences();
-        // once the dialog has opened its transaction ("Edit hatch"), which
-        // Cancel aborts
+        // once the edit is up, so the change is the edit's: its step, or in
+        // the transaction it holds
         QTimer::singleShot(0, this, [this]() { takeByName(); });
     }
 }
@@ -82,10 +91,13 @@ void TaskGeomHatch::addReferences()
     m_refs = new TaskReferenceList(
         dvp, QStringList {QStringLiteral("Face")},
         [hatch]() { return hatch->Source.getSubValues(); },
-        [hatch, dvp](int index, const std::string& subName) {
+        [this, hatch, dvp](int index, const std::string& subName) {
             std::vector<std::string> subs = hatch->Source.getSubValues();
             if (index < 0 || index >= int(subs.size())) {
                 return false;
+            }
+            if (m_steps && m_steps->isOn()) {
+                m_steps->step();
             }
             subs.at(index) = subName;
             hatch->Source.setValue(dvp, subs);
@@ -107,6 +119,9 @@ void TaskGeomHatch::takeByName()
 {
     if (!m_hatch || m_hatch->findByName().empty()) {
         return;
+    }
+    if (m_steps && m_steps->isOn()) {
+        m_steps->step();
     }
     std::vector<TechDraw::ReferenceNameMatch> taken = m_hatch->repointByName();
     Gui::Command::updateActive();
@@ -212,32 +227,50 @@ void TaskGeomHatch::onColorChanged()
 
 bool TaskGeomHatch::accept()
 {
-//    Base::Console().Message("TGH::accept()\n");
-    updateValues();
-    Gui::cmdGuiDocument(m_hatch, "resetEdit()");
-    Gui::Command::updateActive();
     TechDraw::DrawView* dv = static_cast<TechDraw::DrawView*>(m_source);
+    if (!m_steps) {
+        // a creation: the values in its transaction, the one step committed
+        updateValues();
+        Gui::Command::updateActive();
+        Gui::Command::commitCommand();
+        Gui::cmdGuiDocument(m_hatch, "resetEdit()");
+        dv->requestPaint();
+        return true;
+    }
+    // an edit: its changes are made as they come -- nothing set again here,
+    // which would be a step of its own
+    if (m_steps->isOn()) {
+        m_steps->close();
+        Gui::Command::updateActive();
+        m_steps->endEdit();
+    }
+    else {
+        Gui::Document* doc = m_Vp->getDocument();
+        Gui::Command::updateActive();
+        Gui::Command::commitCommand();
+        doc->resetEdit();
+    }
     dv->requestPaint();
     return true;
 }
 
 bool TaskGeomHatch::reject()
 {
-    if (getCreateMode()) {
-        std::string HatchName = m_hatch->getNameInDocument();
-        Gui::cmdAppDocumentArgs(m_hatch->getDocument(), "removeObject('%s')", HatchName);
-        Gui::cmdGuiDocument(m_hatch, "resetEdit()");
-        m_source->touch();
-        m_source->getDocument()->recompute();
-    } else {
-        m_hatch->FilePattern.setValue(m_origFile);
-        m_hatch->NamePattern.setValue(m_origName);
-        m_hatch->ScalePattern.setValue(m_origScale);
-        m_hatch->PatternRotation.setValue(m_origRotation);
-        m_hatch->PatternOffset.setValue(m_origOffset);
-        m_Vp->ColorPattern.setValue(m_origColor);
-        m_Vp->WeightPattern.setValue(m_origWeight);
+    if (!m_steps) {
+        // a creation: aborted, the hatch it made gone with it
+        App::Document* doc = m_source->getDocument();
+        Gui::Command::abortCommand();
+        Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
+        doc->recompute();
+        return false;
     }
+    // an edit: its own steps taken back, or the transaction it holds aborted
+    if (!m_steps->reject()) {
+        Gui::Document* doc = m_Vp->getDocument();
+        doc->abortCommand();
+        doc->resetEdit();
+    }
+    Gui::Command::updateActive();
     return false;
 }
 
@@ -325,7 +358,8 @@ void TaskDlgGeomHatch::update()
 //==== calls from the TaskView ===============================================================
 void TaskDlgGeomHatch::open()
 {
-    App::GetApplication().setActiveTransaction("Edit hatch",true);
+    // the panel holds the transaction: an edit's steps, or the creation's
+    // (register 396)
 }
 
 void TaskDlgGeomHatch::clicked(int i)
@@ -336,14 +370,12 @@ void TaskDlgGeomHatch::clicked(int i)
 bool TaskDlgGeomHatch::accept()
 {
     widget->accept();
-    App::GetApplication().closeActiveTransaction();
     return true;
 }
 
 bool TaskDlgGeomHatch::reject()
 {
     widget->reject();
-    App::GetApplication().closeActiveTransaction(true);
     return true;
 }
 

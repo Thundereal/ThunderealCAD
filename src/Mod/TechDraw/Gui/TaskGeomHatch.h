@@ -38,6 +38,11 @@ namespace TechDraw
 class DrawGeomHatch;
 }
 
+namespace Gui
+{
+class EditSteps;
+}
+
 
 namespace TechDrawGui
 {
@@ -95,6 +100,10 @@ private:
     void addReferences();
     void takeByName();
     TaskReferenceList* m_refs = nullptr;
+    /// An edit's changes: each a step of its own, or the edit one held to OK,
+    /// as the other TechDraw edits (register 396); null for a creation, which
+    /// is the command's transaction held to OK whatever the setting
+    Gui::EditSteps* m_steps = nullptr;
 
 private Q_SLOTS:
         void onNameChanged();

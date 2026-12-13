@@ -60,6 +60,7 @@
 
 #include "TaskFeatureParameters.h"
 #include "TaskSketchBasedParameters.h"
+#include "Utils.h"
 
 using namespace PartDesignGui;
 using namespace Gui;
@@ -745,15 +746,120 @@ TaskDlgFeatureParameters::TaskDlgFeatureParameters(PartDesignGui::ViewProvider *
     : TaskDialog(),vp(vp)
 {
     assert(vp);
+    App::DocumentObject *feature = vp ? vp->getObject() : nullptr;
+    if (!feature || !feature->isAttachedToDocument())
+        return;
+    featureT = App::DocumentObjectT(feature);
+    featureSeen = feature;
+    // Made before the panels: the error the feature has as the edit opens,
+    // before a panel's guess and its recompute clear it
+    if (feature->isError()) {
+        if (const char *error = feature->getStatusString())
+            errorAtOpen = error;
+    }
+    watchRecomputes();
+    // and a guess no panel recomputed for
+    QTimer::singleShot(0, this, [this]() { markGuessed(); });
 }
 
 TaskDlgFeatureParameters::~TaskDlgFeatureParameters() = default;
+
+void TaskDlgFeatureParameters::watchRecomputes()
+{
+    App::DocumentObject *feature = featureT.getObject();
+    if (!feature)
+        return;
+    markingStopped = false;
+    // Marked once the recompute is over, not inside it: what reads the
+    // feature right after its recompute (a drag's failure) reads that
+    connRecomputed = feature->getDocument()->signalRecomputedObject.connect(
+        [this](const App::DocumentObject &obj) {
+            if (marking || markingStopped || &obj != featureSeen)
+                return;
+            QTimer::singleShot(0, this, [this]() { markGuessed(); });
+        });
+}
+
+void TaskDlgFeatureParameters::stopMarking()
+{
+    markingStopped = true;
+    connRecomputed.disconnect();
+}
+
+std::vector<GuessedReferences*> TaskDlgFeatureParameters::guessingParts() const
+{
+    std::vector<GuessedReferences*> parts;
+    for (QWidget *wgt : Content) {
+        if (auto part = dynamic_cast<GuessedReferences*>(wgt))
+            parts.push_back(part);
+        for (QWidget *child : wgt->findChildren<QWidget*>()) {
+            if (auto part = dynamic_cast<GuessedReferences*>(child))
+                parts.push_back(part);
+        }
+    }
+    return parts;
+}
+
+QStringList TaskDlgFeatureParameters::guessedNote() const
+{
+    QStringList said;
+    for (auto part : guessingParts()) {
+        for (const QString &guess : part->guessedNote()) {
+            if (!said.contains(guess))
+                said << guess;
+        }
+    }
+    return said;
+}
+
+void TaskDlgFeatureParameters::markGuessed()
+{
+    if (markingStopped)
+        return;
+    App::DocumentObject *feature = featureT.getObject();
+    // In error of its own: that error is the one shown
+    if (!feature || feature->isError())
+        return;
+    const QString error = guessedError(guessedNote());
+    if (error.isEmpty())
+        return;
+    marked = true;
+    Base::StateLocker guard(marking);
+    // In error until its next recompute, which clears it -- OK's -- and
+    // saved so: a file saved meanwhile has the guess as not yet accepted
+    App::Document *doc = feature->getDocument();
+    doc->setErrorDescription(feature, error.toUtf8().constData());
+    // told as after a recompute: the tree, the panels
+    doc->signalRecomputedObject(*feature);
+    for (auto part : guessingParts())
+        part->guessMarkChanged();
+}
+
+void TaskDlgFeatureParameters::putBackErrorAtOpen()
+{
+    // Cancel goes back to the state before the edit: the error the feature
+    // had then, which the recompute of what the panel guessed had cleared
+    if (!marked || errorAtOpen.empty())
+        return;
+    App::DocumentObject *feature = featureT.getObject();
+    if (!feature || (feature->isError() && !isGuessedError(feature->getStatusString())))
+        return;
+    App::Document *doc = feature->getDocument();
+    doc->setErrorDescription(feature, errorAtOpen.c_str());
+    doc->signalRecomputedObject(*feature);
+}
 
 bool TaskDlgFeatureParameters::accept() {
     if (!vp)
         return true;
 
     App::DocumentObject* feature = vp->getObject();
+    // Taken as guessed, or a feature that says it was (a file saved while
+    // its edit was open): made again as usual, which clears the mark. No
+    // more marks from here; back if OK fails and the panel stays.
+    const bool guessed = !guessedNote().isEmpty()
+        || (feature && feature->isError() && isGuessedError(feature->getStatusString()));
+    stopMarking();
     // What uses the feature, when it is long to make: made by a worker once
     // the step is committed (docs/WorkerProcess.md sec 31)
     std::string restOf;
@@ -800,7 +906,10 @@ bool TaskDlgFeatureParameters::accept() {
             if (param && (!last || param->getComputedSequence() > last->getComputedSequence()))
                 last = param;
         }
-        if (feature->isTouched() && last && last->isInputComputed()) {
+        if (guessed) {
+            feature->enforceRecompute();
+        }
+        else if (feature->isTouched() && last && last->isInputComputed()) {
             feature->purgeTouched();
             for (auto obj : feature->getInList())
                 obj->enforceRecompute();
@@ -830,6 +939,7 @@ bool TaskDlgFeatureParameters::accept() {
         // Generally the only thing that should fail is feature->isValid() others should be fine
         QString errorText = QApplication::translate(feature->getTypeId().getName(), e.what());
         QMessageBox::warning(Gui::getMainWindow(), tr("Input error"), errorText);
+        watchRecomputes();
         return false;
     }
 
@@ -850,6 +960,7 @@ bool TaskDlgFeatureParameters::accept() {
 
 bool TaskDlgFeatureParameters::reject()
 {
+    stopMarking();
     // detach the task panel from the selection to avoid handling selection change
     std::vector<QWidget*> subwidgets = getDialogContent();
     for (auto it : subwidgets) {
@@ -858,12 +969,12 @@ bool TaskDlgFeatureParameters::reject()
             param->exitSelectionMode();
     }
 
-    if (rejectOwnSteps())
-        return true;
-
-    // roll back the done things which may delete the feature
-    Gui::Command::abortCommand();
-    Gui::Command::doCommand(Gui::Command::Gui,"Gui.activeDocument().resetEdit()");
+    if (!rejectOwnSteps()) {
+        // roll back the done things which may delete the feature
+        Gui::Command::abortCommand();
+        Gui::Command::doCommand(Gui::Command::Gui,"Gui.activeDocument().resetEdit()");
+    }
+    putBackErrorAtOpen();
     return true;
 }
 

@@ -921,6 +921,22 @@ void LinkSubWidget::refresh()
     showRefound();
 }
 
+QStringList LinkSubWidget::guessedNote() const
+{
+    // as showRefound() marks them
+    std::vector<PartDesignGui::RefoundReference> listed;
+    const auto rows = getRows();
+    for (const auto &found : refound) {
+        for (const auto &row : rows) {
+            if (row.first == found.object
+                    && std::find(row.second.begin(), row.second.end(), found.now)
+                            != row.second.end())
+                listed.push_back(found);
+        }
+    }
+    return PartDesignGui::refoundSaid(listed);
+}
+
 void LinkSubWidget::showRefound()
 {
     // those found again by name, while they are listed: their cells marked,
@@ -1495,6 +1511,22 @@ void LinkSubListWidget::refresh()
             PartDesignGui::selectRefound(refound);
         });
     }
+}
+
+QStringList LinkSubListWidget::guessedNote() const
+{
+    // as showRefound() marks them
+    std::vector<PartDesignGui::RefoundReference> listed;
+    for (int i = 0; i < listWidget->count(); ++i) {
+        const auto info = qvariant_cast<SubInfo>(listWidget->item(i)->data(Qt::UserRole));
+        for (const auto &found : refound) {
+            if (info.objT.getObject() == found.object
+                    && std::find(info.subs.begin(), info.subs.end(), found.now)
+                            != info.subs.end())
+                listed.push_back(found);
+        }
+    }
+    return PartDesignGui::refoundSaid(listed);
 }
 
 void LinkSubListWidget::showRefound()

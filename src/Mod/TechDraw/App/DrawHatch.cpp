@@ -155,6 +155,16 @@ std::vector<ReferenceNameMatch> DrawHatch::findByName() const
                                        SavedGeometry.getValues(), subNames, false);
 }
 
+std::vector<ReferenceNameMatch> DrawHatch::findMissing() const
+{
+    std::vector<std::string> subNames = Source.getSubValues();
+    bool moved = false;
+    std::vector<ReferenceNameMatch> lost;
+    DrawViewPart::repointByName(Source.getValue(), SavedNames.getValues(),
+                                SavedGeometry.getValues(), subNames, false, &moved, &lost);
+    return lost;
+}
+
 std::vector<ReferenceNameMatch> DrawHatch::repointByName()
 {
     std::vector<std::string> subNames = Source.getSubValues();

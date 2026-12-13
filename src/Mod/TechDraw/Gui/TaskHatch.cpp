@@ -139,6 +139,7 @@ void TaskHatch::addReferences()
             return std::string(status ? status : "");
         },
         box);
+    m_refs->setMissing([hatch]() { return hatch->findMissing(); });
     boxLayout->addWidget(m_refs);
     if (auto vbox = qobject_cast<QBoxLayout*>(layout())) {
         vbox->insertWidget(0, box);

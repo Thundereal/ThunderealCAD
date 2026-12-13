@@ -68,6 +68,14 @@ public:
     {
         return m_guesses;
     }
+    /// The references nothing finds, by name or by geometry: said as missing
+    /// in place of the recompute's error
+    using Missing = std::function<std::vector<TechDraw::ReferenceNameMatch>()>;
+    void setMissing(Missing missing)
+    {
+        m_missing = std::move(missing);
+        refresh();
+    }
     /// Called when the guesses change: one settled by Reattach, or accepted
     void setGuessesChanged(std::function<void()> changed)
     {
@@ -102,6 +110,7 @@ private:
     std::vector<TechDraw::ReferenceNameMatch> m_guesses;
     bool m_drawn = false;
     std::function<void()> m_guessesChanged;
+    Missing m_missing;
     QLabel* m_message;
     QListWidget* m_list;
     QPushButton* m_reattach;

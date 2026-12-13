@@ -271,11 +271,11 @@ void TaskDimension::fillReferences()
         if (guessed) {
             item->setForeground(QColor(0xe0, 0x1b, 0x1b));
             item->setToolTip((guess->second.byName
-                                  ? tr("Guessed for this edit, by its name. Check it: OK accepts "
-                                       "it, Reattach picks another, Cancel leaves the dimension "
-                                       "as it was.")
-                                  : tr("Guessed for this edit, by its number. Check it: OK "
-                                       "accepts it, Reattach picks another, Cancel leaves the "
+                                  ? tr("Guessed when this edit opened, by its name. Check it: "
+                                       "OK accepts it, Reattach picks another, Cancel leaves the "
+                                       "dimension as it was.")
+                                  : tr("Guessed when this edit opened, by its number. Check it: "
+                                       "OK accepts it, Reattach picks another, Cancel leaves the "
                                        "dimension as it was.")));
         }
     }
@@ -331,10 +331,10 @@ void TaskDimension::showMessage()
                          : tr("the reference on %1 is taken to be %2, found by its number"))
                         .arg(on, element);
         }
-        QString note = tr("Guessed for this edit: %1. The dimension is drawn measured from the "
-                          "guess, in red, until you accept it. Check carefully that it is the "
-                          "element to measure: OK accepts it, Reattach picks another, Cancel "
-                          "leaves the dimension as it was.")
+        QString note = tr("Guessed when this edit opened: %1. The dimension is drawn measured "
+                          "from the guess, in red, until you accept it. Check carefully that it "
+                          "is the element to measure: OK accepts it, Reattach picks another, "
+                          "Cancel leaves the dimension as it was.")
                            .arg(said.join(QStringLiteral("; ")));
         if (!text.isEmpty()) {
             text += QStringLiteral("<br/>");

@@ -642,7 +642,7 @@ just revert back to before editing state". So:
   (`setEditGuess()`: a member, in this process -- no property, so never
   saved, undone, or carried by a worker), and the page draws the dimension
   measured from it (`guessedDrawing()`), in the error colour; the panel
-  says "Guessed for this edit: the reference on Edge13 is taken to be
+  says "Guessed when this edit opened: the reference on Edge13 is taken to be
   Edge13, found by its number. The dimension is drawn measured from the
   guess, in red, until you accept it. Check carefully ..." in red, and the
   row shows the guess. Until OK, nothing of the document changes;

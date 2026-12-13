@@ -4752,6 +4752,13 @@ fc_add_gui_test(GuiAssemblyEditSolveBooksNothing_tests_run assembly-edit-solve-b
 fc_add_gui_test(GuiPartElementsCancelAborts_tests_run part-elements-cancel-aborts.py
                 --timeout 300)
 
+# An element whose target is missing is found again by its naming history
+# only when the Elements panel opens: red until OK (with the workers on, and
+# in a copy saved meanwhile), OK one step that clears it, Cancel back to
+# missing (the user, 2026-12-13: a recompute never guesses).
+fc_add_gui_test(GuiPartElementsRefound_tests_run part-elements-refound.py
+                --timeout 300)
+
 # A file written headless, opened in the GUI: its string table joins the
 # one the GUI began, each shape's table is the document's, and the cut's
 # faces walk back through their history (docs/Testing.md sec 4 says what

@@ -3296,18 +3296,14 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertAlmostEqual(info["SplitStartWeighed"], measured, places=6, msg=info)
         self.assertEqual((left.Result, right.Result), (28, 28))
 
-    def testASplitWhoseWorkerComesUpLateIsNotCounted(self):
-        """The late start, on purpose: a split that pays for a worker to be
-        started, the started worker's first ready delayed past the first
-        part's 2 s job (Workers/DelayFirstReadySeconds, a test's, read by
-        the worker from its own copy of the settings). The split is decided
-        over two workers and a worker is started for it; the first part's
-        worker takes the second part after its own, the parts run one after
-        the other, and the split is not counted (WorkerRecompute, "ran one
-        part after another"); the results right. Met before only on a loaded
-        box (dwin, b8), never in a test. The setting goes again in the
-        cleanup; the suite is run with a FREECAD_USER_HOME of its own, as
-        every setting a test makes would be saved into the user's otherwise"""
+    def lateSplit(self):
+        """splitChains, set for the late start: the next split pays for a
+        worker to be started, and that worker's first ready is delayed past
+        the first part's 2 s job (Workers/DelayFirstReadySeconds, a test's,
+        read by the worker from its own copy of the settings), so the first
+        part's worker takes the second part after its own. The settings go
+        again in the cleanup. Returns splitChains' objects and the split
+        count before"""
         base, left, right, tails = self.splitChains()
         group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
         base.Input = 2
@@ -3327,6 +3323,20 @@ class TestWorkerRecompute(unittest.TestCase):
         group.SetFloat("WeighStartSeconds", 1e-3)
         group.SetFloat("SplitSeconds", 0.05)
         group.SetFloat("DelayFirstReadySeconds", 4.0)
+        return base, left, right, tails, split
+
+    def testASplitWhoseWorkerComesUpLateIsNotCounted(self):
+        """The late start, on purpose (lateSplit): the split is decided over
+        two workers and a worker is started for it; the first part's worker
+        takes the second part after its own, the parts run one after the
+        other, and the split is not counted (WorkerRecompute, "ran one part
+        after another"); the results right. Met before only on a loaded box
+        (dwin, b8), never in a test. The suite is run with a
+        FREECAD_USER_HOME of its own, as every setting a test makes would be
+        saved into the user's otherwise. Base, in both parts, is made once
+        there: the second part's copy holds it as the first part made it,
+        nothing between (register 444)"""
+        base, left, right, tails, split = self.lateSplit()
         spawned = self.pool.info()["Spawned"]
         base.Input = 5
         info = self.byWorker()
@@ -3336,6 +3346,44 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual(info["Split"], split, info)
         self.assertEqual(left.MadeBy, right.MadeBy)
         self.assertEqual((left.Result, right.Result), (20, 20))
+        self.assertEqual(info["WouldRunHere"].count("Base"), 2, info)
+        self.assertEqual(info["WouldRunThere"].count("Base"), 1, "made once there")
+
+    def testARowBeforeTheSecondPartOnOneWorkerMakesItAgain(self):
+        """The late start (lateSplit), and Base's input changed -- a row of
+        the log -- while the first part, which made Base, is with its
+        worker, before the second part reaches it. A row of what the parts
+        read drops them both: the second part never reaches the worker in
+        that recompute (and a row of what they do not read is not brought to
+        the copy before it). The next recompute makes Base there again from
+        the new input, not held as the dropped part made it; the results
+        are the new input's, nothing left touched (register 444)"""
+        base, left, right, tails, split = self.lateSplit()
+        base.Input = 5
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        deadline = time.time() + 60
+        while self.pool.info()["Busy"] < 1 and time.time() < deadline:
+            self.pool.wait(0.02)
+        self.assertEqual(self.pool.info()["Busy"], 1, self.pool.info())
+        # Base made, Left (2 s) under way
+        settle = time.time() + 1.0
+        while time.time() < settle:
+            self.pool.wait(0.02)
+        cancelled = self.pool.recomputeInfo()["Cancelled"]
+        base.Input = 6
+        self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["Cancelled"], cancelled + 2, "both parts dropped")
+        self.assertIn("Base", self.touched())
+        self.assertEqual((left.Result, right.Result), (12, 12), "as the input before")
+        info = self.byWorker()
+        self.assertEqual(info["ExecutedHere"], 0, info)
+        self.assertIn("Base", info["WouldRunThere"], info)
+        self.assertNotEqual(base.MadeBy, os.getpid())
+        self.assertEqual(base.Result, 12)
+        self.assertEqual((left.Result, right.Result), (24, 24))
+        self.assertEqual([t.Result for t in tails], [48, 48])
+        self.assertEqual(self.touched(), [])
 
     def testAHalfAnEditDropsIsNotMadeHere(self):
         """An edit of Right while both halves are with their workers drops
@@ -4646,6 +4694,59 @@ class TestWorkerRecompute(unittest.TestCase):
         finally:
             App.removeDocumentObserver(seen)
         self.assertEqual(seen.ran, [], "left for a recompute here")
+
+    def testAGroupMadeByADroppedJobRunsWhenTheRecomputeIsHandedOverAgain(self):
+        """A job makes Group on its worker and is dropped; a child is then
+        shown -- a quiet write, no row of the log -- and the recompute is
+        handed over again. The worker's copy holds Group's _GroupTouched
+        clean, as the dropped job made it: what a job of another recompute
+        made is no reason to pass over it. Group runs there, as here
+        (register 444)"""
+        group = self.doc.addObject("App::DocumentObjectGroup", "Group")
+        child = self.doc.addObject("Part::Box", "Child")
+        group.addObject(child)
+        reader = self.counted("Reader", Sleep=2.0)
+        reader.addProperty("App::PropertyLink", "Link")
+        reader.Link = group
+        self.doc.recompute()
+        # a worker holding a copy
+        reader.Input = 1
+        self.byWorker()
+        # Group to run, then Reader (2 s)
+        child.Visibility = False
+        self.assertIn("Group", self.touched())
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        started = self.pool.recomputeInfo()["Started"]
+        deadline = time.time() + 60
+        while self.pool.info()["Busy"] < 1 and time.time() < deadline:
+            self.pool.wait(0.02)
+        self.assertEqual(self.pool.info()["Busy"], 1, self.pool.info())
+        settle = time.time() + 1.0
+        while time.time() < settle:
+            self.pool.wait(0.02)
+        cancelled = self.pool.recomputeInfo()["Cancelled"]
+        child.Visibility = True
+        self.assertEqual(self.pool.recomputeInfo()["Cancelled"], cancelled + 1)
+        self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["Started"], started + 1, info)
+        self.assertIn("Group", info["WouldRunHere"], info)
+        self.assertEqual(info["WouldRunThere"].count("Group"),
+                         info["WouldRunHere"].count("Group"), info)
+        self.assertEqual(self.touched(), [])
+        ran = []
+
+        class Seen:
+            def slotRecomputedObject(self, obj):
+                ran.append(obj.Name)
+
+        seen = Seen()
+        App.addDocumentObserver(seen)
+        try:
+            self.doc.recompute()
+        finally:
+            App.removeDocumentObserver(seen)
+        self.assertEqual(ran, [], "left for a recompute here")
 
     def testWhatTheSkipRuleWouldPassOverHereIsNotMadeByTheWorker(self):
         """A worker recomputes what the asking process would have, no more:

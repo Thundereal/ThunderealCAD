@@ -125,20 +125,22 @@ void TaskCenterLine::addReferences()
 
 void TaskCenterLine::takeByName()
 {
-    if (!m_cl || !m_partFeat || m_cl->findByName(m_partFeat).empty()) {
+    // guessed, not taken: nothing changes until OK writes it (register 449).
+    // Not drawn on the guess yet (register 453): said so in the note
+    if (!m_cl || !m_partFeat || !m_refs) {
         return;
     }
-    std::vector<TechDraw::ReferenceNameMatch> taken = m_cl->repointByName(m_partFeat);
-    m_partFeat->recomputeFeature();
-    for (auto& found : taken) {
-        Base::Console().Warning("%s: centre line reference %s taken by its name, now %s; check "
-                                "it, then OK keeps it, Cancel leaves it as it was\n",
-                                m_partFeat->Label.getValue(), found.was.c_str(),
-                                found.now.c_str());
+    std::vector<TechDraw::ReferenceNameMatch> guesses = m_cl->findByName(m_partFeat);
+    if (guesses.empty()) {
+        return;
     }
-    if (m_refs) {
-        m_refs->setRefound(taken);
+    for (auto& guess : guesses) {
+        Base::Console().Warning("%s: centre line reference %s guessed to be %s by its name for "
+                                "this edit; check it: OK accepts it, Cancel leaves it as it was\n",
+                                m_partFeat->Label.getValue(), guess.was.c_str(),
+                                guess.now.c_str());
     }
+    m_refs->setGuesses(guesses, false);
 }
 
 //ctor for creation
@@ -595,6 +597,10 @@ bool TaskCenterLine::accept()
     if (!doc)
         return false;
 
+    // a guess left is accepted, written into the centre line (register 449)
+    if (m_refs) {
+        m_refs->acceptGuesses();
+    }
     Gui::Command::updateActive();
     Gui::Command::commitCommand();
     doc->resetEdit();

@@ -1206,7 +1206,8 @@ TechDraw::DrawHatch* QGIViewPart::faceIsHatched(int i,
     TechDraw::DrawHatch* result = nullptr;
     bool found = false;
     for (auto& h : hatchObjs) {
-        const std::vector<std::string>& sourceNames = h->Source.getSubValues();
+        // with its edit's guess in place, while the edit is open (register 449)
+        const std::vector<std::string> sourceNames = h->drawnSubNames();
         for (auto& s : sourceNames) {
             int fdx = TechDraw::DrawUtil::getIndexFromName(s);
             if (fdx == i) {
@@ -1228,7 +1229,8 @@ QGIViewPart::faceIsGeomHatched(int i, const std::vector<TechDraw::DrawGeomHatch*
     TechDraw::DrawGeomHatch* result = nullptr;
     bool found = false;
     for (auto& h : geomObjs) {
-        const std::vector<std::string>& sourceNames = h->Source.getSubValues();
+        // with its edit's guess in place, while the edit is open (register 449)
+        const std::vector<std::string> sourceNames = h->drawnSubNames();
         for (auto& sn : sourceNames) {
             int fdx = TechDraw::DrawUtil::getIndexFromName(sn);
             if (fdx == i) {

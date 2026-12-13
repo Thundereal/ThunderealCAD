@@ -224,6 +224,17 @@ std::vector<ReferenceNameMatch> DrawGeomHatch::repointByName()
     return taken;
 }
 
+std::vector<std::string> DrawGeomHatch::drawnSubNames() const
+{
+    std::vector<std::string> subs = Source.getSubValues();
+    for (const auto& guess : m_editGuess) {
+        if (guess.first >= 0 && guess.first < int(subs.size())) {
+            subs.at(guess.first) = guess.second;
+        }
+    }
+    return subs;
+}
+
 std::string DrawGeomHatch::whyNameMoved() const
 {
     QStringList said;

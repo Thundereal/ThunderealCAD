@@ -23,6 +23,8 @@
 #ifndef TechDraw_DrawGeomHatch_h_
 #define TechDraw_DrawGeomHatch_h_
 
+#include <map>
+
 #include <App/DocumentObject.h>
 #include <App/FeaturePython.h>
 #include <App/PropertyFile.h>
@@ -107,6 +109,21 @@ public:
     std::vector<ReferenceNameMatch> repointByName();
     //! why fixByName() left a face where it was, or empty
     std::string whyNameMoved() const;
+    //! The edit's guesses while it is open (the hatch's panel): index in
+    //! Source -> the face guessed for it. Kept here only, in this process --
+    //! not a property: never saved, undone, or in a recompute's result. The
+    //! page draws the hatch on drawnSubNames() (register 449: the guess shown
+    //! as its result while the edit is open, OK writing it into Source)
+    void setEditGuess(const std::map<int, std::string>& guess)
+    {
+        m_editGuess = guess;
+    }
+    const std::map<int, std::string>& editGuess() const
+    {
+        return m_editGuess;
+    }
+    //! Source's faces, the edit's guesses in their places
+    std::vector<std::string> drawnSubNames() const;
 
     std::vector<LineSet> getFaceOverlay(int i = 0);
     std::vector<LineSet> getTrimmedLines(int i = 0);
@@ -162,6 +179,7 @@ private:
     std::vector<ReferenceNameMatch> m_nameOnly;
     //! fixByName() is setting Source
     bool m_fixing = false;
+    std::map<int, std::string> m_editGuess;
 
 };
 

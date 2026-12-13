@@ -632,11 +632,18 @@ public:
             "takes an answer only when it is the one answer."
         );
         add_varargs_method("historyAnswers",&Module::historyAnswers,
-            "historyAnswers(obj, property) -> list -- For each element of the link\n"
-            "property 'property' of 'obj' (a PropertyLinkSub or PropertyXLinkSub), what\n"
-            "the naming history traces it to when it is marked missing: a list of\n"
-            "subnames, empty for an element not missing or traced to nothing. One\n"
-            "answer is the element followed; several are a guess."
+            "historyAnswers(obj, property) -> list of lists\n"
+            "Where the elements a link refers to went, by the model's naming history.\n"
+            "'obj' is the object that holds the link and 'property' the link's name: a\n"
+            "link to elements (App::PropertyLinkSub or App::PropertyXLinkSub), such as a\n"
+            "joint's 'Reference1'. Returns one list for each element of the link, in its\n"
+            "order. For an element marked missing ('?Face6'), the list holds the names of\n"
+            "the elements it became, with the link's path in front; it is empty for an\n"
+            "element that is not missing, or that the history traces to nothing.\n"
+            "Use it to mend a link after the model changed: one answer is the element to\n"
+            "take (a face a chamfer cut down); two or more mean it was split, and which\n"
+            "half is meant is for the user to pick -- do not take the first.\n"
+            "Example: Part.historyAnswers(joint, 'Reference2') -> [['Face2'], []]"
         );
         add_varargs_method("makeElementBinding",&Module::makeElementBinding,
             "makeElementBinding(container, obj, subname) -- Add a Part::ElementBinding to a\n"

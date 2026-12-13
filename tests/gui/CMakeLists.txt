@@ -686,6 +686,10 @@ fc_add_gui_test(GuiTechDrawHatchCenterLineReattach_tests_run techdraw-hatch-cent
 # Cancel leaves nothing of them (register 396).
 fc_add_gui_test(GuiTdHatchPanelStepsAndCancel_tests_run td-hatch-panel-steps-and-cancel.py
                 --timeout 400)
+# The Geometric Hatch command makes a geometric hatch (register 401), and its
+# creation is one step that Cancel leaves nothing of (396).
+fc_add_gui_test(GuiTdGeometricHatchCommand_tests_run td-geometric-hatch-command.py
+                --timeout 300)
 # Reattach with one reference and none selected takes that one, no box;
 # with several the box asks which (register 305)
 fc_add_gui_test(GuiTdDimensionReattachOneRow_tests_run td-dimension-reattach-one-row.py

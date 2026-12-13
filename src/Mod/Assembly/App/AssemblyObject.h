@@ -135,6 +135,10 @@ public:
      * whether it ended in error or not (register 314)
      */
     App::DocumentObjectExecReturn* recompute() override;
+    /** An undo or a redo that put back the solve status: told once, after
+     * all of it is in (register 314)
+     */
+    void onUndoRedoFinished() override;
     void onChanged(const App::Property* prop) override;
     void handleChangedPropertyType(
         Base::XMLReader& reader,

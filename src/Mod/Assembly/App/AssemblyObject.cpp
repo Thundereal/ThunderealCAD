@@ -560,16 +560,20 @@ void AssemblyObject::onChanged(const App::Property* prop)
 {
     // The last solve's status put in from elsewhere: the members the getters
     // read follow it. Written last, from outside a recompute, a solve here or
-    // an undo (a script): what shows the status is told, once. A worker's
-    // put-in is told by recompute()
+    // an undo (a script): what shows the status is told, once. An undo or a
+    // redo puts back only what differs, SolverStatus or not: told once it is
+    // done (onUndoRedoFinished). A worker's put-in is told by recompute()
     if (!storingSolverState
         && (prop == &SolverDoF || prop == &SolverConflicting || prop == &SolverRedundant
             || prop == &SolverPartiallyRedundant || prop == &SolverMalformed
             || prop == &SolverStatus)) {
         takeSolverState();
         auto doc = getDocument();
-        if (prop == &SolverStatus && doc && !doc->testStatus(App::Document::Recomputing)
-            && !doc->isPerformingTransaction() && !App::RecomputeHook::puttingIn()) {
+        if (doc && doc->isPerformingTransaction()) {
+            setStatus(App::PendingTransactionUpdate, true);
+        }
+        else if (prop == &SolverStatus && doc && !doc->testStatus(App::Document::Recomputing)
+                 && !App::RecomputeHook::puttingIn()) {
             signalSolverUpdate();
         }
     }
@@ -899,6 +903,14 @@ App::DocumentObjectExecReturn* AssemblyObject::recompute()
         signalSolverUpdate();
     }
     return ret;
+}
+
+void AssemblyObject::onUndoRedoFinished()
+{
+    App::Part::onUndoRedoFinished();
+    // Marked by onChanged(): the status the step's solve wrote is back, and
+    // the members with it; no solve
+    signalSolverUpdate();
 }
 
 std::string AssemblyObject::jointNameOf(Solver::Id joint) const

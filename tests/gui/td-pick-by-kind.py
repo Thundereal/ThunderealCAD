@@ -18,7 +18,10 @@ right edge's height) with its label over the top right corner; DimL (the
 left edge's height) with its label lying across the top edge.
 
 Claims, with the page renderer off and then on, the setting on unless said
--- by a pointer moved over the page and a press there, as a hand does:
+-- by a pointer moved over the page and a press there, as a hand does (a
+point is aimed at with a pixel whose square, as Qt hovers it, meets the
+point's shape: a centre mark's thin cross can miss the pixel its centre
+rounds to):
   - a vertex on an edge (the cylinder's seam point on its circle): the
     vertex;
   - an edge over a face: the edge;
@@ -45,7 +48,8 @@ Claims, with the page renderer off and then on, the setting on unless said
     vertex is lit. The vertex is put at the view's centre first: the zoom
     keeps the centre in place when the real pointer, which a test leaves
     alone, is not over the view, so the vertex stays under the resting
-    pointer. The zoom picks again where the pointer is; without that
+    pointer -- checked: it is among the items of the pointer's pixel after
+    the zoom. The zoom picks again where the pointer is; without that
     the label stays lit, also by Qt's own replay of the last move, which
     goes by what is drawn on top. A spot where the vertex lies under a label
     is used, not one where it lies over an edge: there the topmost item is
@@ -198,6 +202,36 @@ def under(scene_pt):
             for it in gv.items(gv.mapFromScene(scene_pt))][:10]
 
 
+def aim(scene_pt):
+    """a page point for the pointer over the point item (vertex dot or centre
+    mark) at scene_pt, as a hand lands on it: Qt hovers the items meeting the
+    pointer's one-pixel square, and a centre mark's thin cross can miss the
+    square of the pixel its centre rounds to (when the centre lies past the
+    middle of that pixel both ways). The rounded pixel when its square meets
+    the item's shape, else the nearest of the 8 around it that does."""
+    gv = page_view()
+    shape = None
+    best = None
+    for it in gv.scene().items():
+        if it.type() == T_DOT and it.isVisible():
+            d = (it.scenePos() - scene_pt).manhattanLength()
+            if best is None or d < best:
+                best, shape = d, it.mapToScene(it.shape())
+    if shape is None:
+        return scene_pt
+    p = gv.mapFromScene(scene_pt)
+    found = None
+    for dx, dy in ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)):
+        q = p + QtCore.QPoint(dx, dy)
+        if shape.intersects(gv.mapToScene(QtCore.QRect(q, QtCore.QSize(1, 1))).boundingRect()):
+            found = q
+            break
+    if found is None:
+        return scene_pt
+    inv = gv.viewportTransform().inverted()[0]
+    return inv.map(QtCore.QPointF(found) + QtCore.QPointF(0.25, 0.25))
+
+
 def free_spot(rect):
     """a page point on a label where nothing ranked before a label lies under
     the pointer -- no point, edge, leader line or arrow -- searched over its
@@ -311,7 +345,7 @@ def leg(tag, doc, page, front, top, dims):
 
     # a vertex on an edge: the cylinder's seam point on its circle
     dot = nearest(T_DOT, at(top, 16, 0))
-    row("a vertex on an edge is picked before the edge", dot[1], ("Top", "Vertex"))
+    row("a vertex on an edge is picked before the edge", aim(dot[1]), ("Top", "Vertex"))
     # an edge over a face: the top edge's middle
     row("an edge over a face is picked before the face", at(front, 0, 10),
         ("Front", "Edge%d" % edges["top"]))
@@ -324,12 +358,12 @@ def leg(tag, doc, page, front, top, dims):
     row("a label over a face is picked before the face", lab[1], ("DimX", ""))
     # the cylinder's centre mark over its face
     centre = view_item(top).mapToScene(QtCore.QPointF(0, 0))
-    row("a centre mark over its face is picked as a point", centre, ("Top", "Vertex"))
+    row("a centre mark over its face is picked as a point", aim(centre), ("Top", "Vertex"))
     # a face with nothing nearer
     row("a face with nothing nearer is picked", at(top, -6.0, 6.0), ("Top", "Face"))
 
     # a label over a vertex: the setting off, the label; on, live, the vertex
-    corner = nearest(T_DOT, at(front, 40, 10))[1]
+    corner = aim(nearest(T_DOT, at(front, 40, 10))[1])
     GEN.SetBool("PickByKind", False)
     settle(0.3)
     row("the setting off: a label over a vertex is picked, as before", corner, ("DimV", ""))
@@ -419,8 +453,9 @@ def leg(tag, doc, page, front, top, dims):
     centre_was = gv.mapToScene(gv.viewport().rect().center())
     gv.centerOn(corner)
     settle(0.3)
-    pos = QtCore.QPointF(gv.mapFromScene(corner))
-    hover(corner)
+    rest = aim(corner)
+    pos = QtCore.QPointF(gv.mapFromScene(rest))
+    hover(rest)
     lit_off = preselected()
     GEN.SetBool("PickByKind", True)
     settle(0.3)
@@ -429,13 +464,16 @@ def leg(tag, doc, page, front, top, dims):
     zoomed = gv.transform().m11()
     lit = preselected()
     rests_on = gv.mapToScene(pos.toPoint())
-    stays = (rests_on - corner).manhattanLength() < 8.0
+    # the vertex is still under the resting pointer: among the items of its
+    # pixel (the zoom moves the page by up to a pixel or two under it)
+    stays = any(it.type() == T_DOT and (it.scenePos() - corner).manhattanLength() < 1.0
+                for it in gv.items(pos.toPoint()))
     check("%s: zoomed by the wheel with the pointer at rest on a label over a vertex: "
           "the vertex" % tag,
           lit_off[0] == "DimV" and zoomed > scale * 1.01 and stays and lit[0] == "Front"
           and lit[1].startswith("Vertex"),
-          "lit before %s, after %s; zoom %.3f -> %.3f; the pointer on page %s, the vertex %s, "
-          "under %s" % (lit_off, lit, scale, zoomed, (round(rests_on.x(), 1),
+          "lit before %s, after %s; zoom %.3f -> %.3f; the vertex under the pointer %s; the "
+          "pointer on page %s, the vertex %s, under %s" % (lit_off, lit, scale, zoomed, stays, (round(rests_on.x(), 1),
                         round(rests_on.y(), 1)), (round(corner.x(), 1), round(corner.y(), 1)),
                         under(rests_on)))
     wheel(pos, -120)

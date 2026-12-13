@@ -8,6 +8,7 @@
 #include <QFontMetrics>
 #include <QGraphicsItem>
 #include <QListWidget>
+#include <QPainterPath>
 #include <QPushButton>
 #include <QTimer>
 
@@ -23,6 +24,7 @@
 #include <Mod/TechDraw/App/Geometry.h>
 
 #include "QGIEdge.h"
+#include "PreferencesGui.h"
 #include "QGIFace.h"
 #include "QGIVertex.h"
 #include "QGIView.h"
@@ -46,6 +48,26 @@ std::string selKey(const char* doc, const char* obj, const std::string& sub)
 /// A vertex dot the picker put on the page itself, to be marked where the
 /// view draws none (frames off): QGraphicsItem::data(MarkerKey)
 constexpr int MarkerKey = 0x369;
+
+/// That dot: a path item of its own, not a QGIVertex -- a view that keeps a
+/// hidden item for each vertex (frames off, the point mode of register 442)
+/// shows or hides its QGIVertex children as its frame comes and goes, and
+/// would hide this one with them. Drawn only: not hovered, selected or
+/// clicked, the page's own items under it answer those.
+class MarkerDot: public QGIPrimPath
+{
+public:
+    explicit MarkerDot(double diameter)
+    {
+        QPainterPath path;
+        path.addEllipse(-diameter / 2.0, -diameter / 2.0, diameter, diameter);
+        setPath(path);
+        setFill(PreferencesGui::vertexQColor(), Qt::SolidPattern);
+        setFlag(QGraphicsItem::ItemIsSelectable, false);
+        setAcceptHoverEvents(false);
+        setAcceptedMouseButtons(Qt::NoButton);
+    }
+};
 
 ViewProviderPage* pageVP(App::DocumentObject* page)
 {
@@ -420,7 +442,11 @@ void ReattachPicker::markOnPage(const std::string& element)
             }
         }
         else if (auto vertex = dynamic_cast<QGIVertex*>(child)) {
-            if (kind == "Vertex" && vertex->getProjIndex() == index) {
+            // one the page keeps hidden (frames off: the point mode's,
+            // register 442) would show no mark -- found, it counts as not
+            // found, and the picker's own dot stands for it. Its
+            // visibility is the page's, never changed here (register 369)
+            if (kind == "Vertex" && vertex->getProjIndex() == index && vertex->isVisible()) {
                 prim = vertex;
             }
         }
@@ -434,8 +460,8 @@ void ReattachPicker::markOnPage(const std::string& element)
             return;
         }
     }
-    // A vertex the view draws no dot for (frames off): a dot of the
-    // picker's own, marked, there while the mark is
+    // A vertex the view draws no dot for (frames off), or only a hidden
+    // one: a dot of the picker's own, marked, there while the mark is
     if (kind == "Vertex") {
         const std::vector<TechDraw::VertexPtr> verts = dvp->getVertexGeometry();
         if (index < 0 || index >= int(verts.size()) || !verts[index]) {
@@ -444,12 +470,11 @@ void ReattachPicker::markOnPage(const std::string& element)
         auto gdoc = Gui::Application::Instance->getDocument(dvp->getDocument());
         auto vpp = gdoc ? dynamic_cast<ViewProviderViewPart*>(gdoc->getViewProvider(dvp))
                         : nullptr;
-        auto marker = new QGIVertex(index);
+        auto marker = new MarkerDot(Rez::guiX(vpp ? vpp->lineWidthScaled() : 0.5)
+                                    * (vpp ? vpp->VertexScale.getValue() : 3.0));
         qgiv->addToGroup(marker);
         marker->setData(MarkerKey, true);
         marker->setPos(Rez::guiX(verts[index]->x()), Rez::guiX(verts[index]->y()));
-        marker->setRadius(Rez::guiX(vpp ? vpp->lineWidthScaled() : 0.5)
-                          * (vpp ? vpp->VertexScale.getValue() : 3.0));
         marker->setZValue(ZVALUE::VERTEX);
         marker->setMarked(true);
     }

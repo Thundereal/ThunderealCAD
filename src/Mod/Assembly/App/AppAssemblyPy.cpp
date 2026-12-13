@@ -38,6 +38,7 @@
 
 #include <TopoDS.hxx>
 
+#include "AssemblyObject.h"
 #include "AssemblyUtils.h"
 #include "CamJoint.h"
 #include "ElementGeometry.h"
@@ -143,10 +144,26 @@ public:
             "getElementGeometryConversions() -> int\n\n"
             "How many recognitions ran (not served from the cache) since the last clear."
         );
+        add_varargs_method(
+            "_solverUpdates",
+            &Module::solverUpdates,
+            "_solverUpdates() -> int\n\n"
+            "For testing: how many times an assembly has said its solve status\n"
+            "changed -- what its solver messages panel shows -- since the program\n"
+            "started."
+        );
         initialize("This module is the Assembly module.");  // register with Python
     }
 
 private:
+    Py::Object solverUpdates(const Py::Tuple& args)
+    {
+        if (!PyArg_ParseTuple(args.ptr(), "")) {
+            throw Py::Exception();
+        }
+        return Py::Long(AssemblyObject::solverUpdates());
+    }
+
     Py::Object getAvailableSolvers(const Py::Tuple& args)
     {
         if (!PyArg_ParseTuple(args.ptr(), "")) {

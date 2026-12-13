@@ -287,6 +287,16 @@ void appendUnique(std::vector<std::string>& names, const std::string& name)
 
 PROPERTY_SOURCE(Assembly::AssemblyObject, App::Part)
 
+namespace
+{
+long solverUpdateCount = 0;
+}
+
+long AssemblyObject::solverUpdates()
+{
+    return solverUpdateCount;
+}
+
 AssemblyObject::AssemblyObject()
     : lastDoF(0)
     , lastHasConflict(false)
@@ -295,6 +305,9 @@ AssemblyObject::AssemblyObject()
     , lastHasMalformedConstraints(false)
     , lastSolverStatus(0)
 {
+    // Counted for the tests (AssemblyApp._solverUpdates); the connection
+    // lives as long as the signal
+    signalSolverUpdate.connect([] { ++solverUpdateCount; });
     ADD_PROPERTY_TYPE(
         SolverBackend,
         (""),

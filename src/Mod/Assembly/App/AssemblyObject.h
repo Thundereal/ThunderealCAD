@@ -588,6 +588,9 @@ public:
     // mass (a group weighs as many bodies as it has).
     std::vector<std::tuple<std::string, Base::Vector3d, double, int, double>> getSolverMetric() const;
     fastsignals::signal<void()> signalSolverUpdate;
+    /// How many times an assembly has said its solve status changed
+    /// (signalSolverUpdate) since the program started: for the tests
+    static long solverUpdates();
 
 protected:
     void onSettingDocument() override;

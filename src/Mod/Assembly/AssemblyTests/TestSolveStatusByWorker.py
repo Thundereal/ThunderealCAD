@@ -154,11 +154,33 @@ class TestSolveStatusByWorker(_SolveStatusCase):
 
 
 class TestSolveStatusKept(_SolveStatusCase):
-    """The status as properties, here: a drag's undo takes back the
-    placements and the status together, and a file holds none of it. The
-    properties and the values the solver messages panel reads
-    (getSolveStatus) never part.
+    """The status as properties, here: an undo and a redo put back what
+    the step's solve wrote and say so once; a drag's undo takes back the
+    placements and the status together; a file holds none of it.
+
+    What the solver messages panel shows follows what the assembly says
+    (AssemblyApp._solverUpdates counts it); the properties and the values
+    the panel reads (getSolveStatus) never part.
     """
+
+    def testAnUndoAndARedoSayTheStatusOnce(self):
+        import AssemblyApp
+
+        doc, asm, box, box2, fixed, second = self.make("StatusUndo")
+        doc.UndoMode = 1
+        doc.openTransaction("Suppress")
+        fixed.Suppressed = True
+        doc.recompute()
+        doc.commitTransaction()
+        self.assertEqual(self.status(asm)[:2], (6, 0))
+        for what, act, dof in (("undo", doc.undo, 0), ("redo", doc.redo, 6)):
+            told = AssemblyApp._solverUpdates()
+            act()
+            told = AssemblyApp._solverUpdates() - told
+            self.assertEqual(
+                (what, self.status(asm)[:2], self.kept(asm)[:2], told),
+                (what, (dof, 0), (dof, 0), 1),
+            )
 
     def testADragsUndoKeepsTheStatusOfTheJoints(self):
         """A drag's solve writes the status as a recompute's does. The drag's

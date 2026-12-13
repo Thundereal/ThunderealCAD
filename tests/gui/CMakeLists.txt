@@ -4512,6 +4512,11 @@ fc_add_gui_test(GuiViewProxyNotOne_tests_run
 fc_add_gui_test(GuiAssemblyPanelsLetGo_tests_run assembly-panels-let-go.py
                 --timeout 600)
 
+# An undo or a redo in an assembly's edit shows the solve status it put
+# back: the solver messages panel is told once (register 314).
+fc_add_gui_test(GuiAssemblyUndoTellsSolverPanel_tests_run assembly-undo-tells-solver-panel.py
+                --timeout 300)
+
 # An assembly's solve -- its edit's start, a drag's -- books no step to its
 # edit beside a sketch's in another view, and leaves the document and its
 # file as they were (register 314).

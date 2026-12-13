@@ -133,6 +133,18 @@ public:
 
     App::DocumentObjectExecReturn* execute() override;
     void onChanged(const App::Property* prop) override;
+
+    /// The label a section is given from its identifier \a symbol: "Section A - A",
+    /// "Section" followed by the number its name ends with ("Section001 B - B").
+    /// Without an identifier, "Section001" alone.
+    std::string makeAutoLabel(const std::string& symbol) const;
+    /// True while Label is one the section was given, not one the user typed:
+    /// its name, makeAutoLabel(\a symbol), or the "Section001  - " an empty
+    /// identifier was once labelled with
+    bool isAutoLabel(const std::string& symbol) const;
+    /// The first identifier no section and no detail of \a doc uses: A to Z,
+    /// then AA, AB, ...
+    static std::string nextFreeSymbol(const App::Document* doc);
     const char* getViewProviderName() const override
     {
         return "TechDrawGui::ViewProviderViewSection";
@@ -317,6 +329,10 @@ protected:
     bool m_pendingCutFrameValid = false;
 
     void onDocumentRestored() override;
+    void onBeforeChange(const App::Property* prop) override;
+    /// Set before SectionSymbol changes when the label is still a made one:
+    /// the change makes it again from the new identifier
+    bool m_relabelOnSymbol = false;
     void setupObject() override;
     void replaceSvgIncluded(std::string newSvgFile);
     void replacePatIncluded(std::string newPatFile);

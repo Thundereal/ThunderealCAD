@@ -5675,6 +5675,8 @@ int WorkerPool::serve()
     // it may keep the values that job made as they are held (sec 29)
     JobId lastJob = 0;
     bool setUpSince = true;
+    // What changed the copy, counted: Request::copyEvent
+    std::uint64_t copyEvents = 0;
     auto closeDoc = [&]() {
         if (doc) {
             GetApplication().closeDocument(doc->getName());
@@ -5940,6 +5942,11 @@ int WorkerPool::serve()
                                                         << " not folded: opened whole");
                     }
                 }
+                // Opened, or moved along rows: the copy changed. Moved over
+                // none, it did not
+                if (!moved || toSeq != fromSeq) {
+                    ++copyEvents;
+                }
                 if (!moved) {
                     closeDoc();
                     if (!store.empty()) {
@@ -6109,6 +6116,7 @@ int WorkerPool::serve()
         request.inputs = inputs != header.end() ? inputs->dump() : std::string("{}");
         request.out = header.value("out", std::string());
         request.document = doc;
+        request.copyEvent = ++copyEvents;
         // Said as it changes, flushed as it is: a worker that dies next has
         // said it (sec 34)
         const JobId jobId = header.value("job", JobId(0));

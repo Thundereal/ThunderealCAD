@@ -7320,8 +7320,22 @@ the job handed over again named it, but the copy held it clean and passed
 the group over, and the put-in cleared it here: it ran nowhere. The mark
 is the Touched status bit alone (`Property::setStatus` with the bits;
 `setStatus(Touched)` is `touch()`): nothing is changed again in the copy,
-no `onChanged()`, no signal, and the result carries no write of it. Test:
-`TestWorkerRecompute.testAGroupHiddenUnderADroppedJobRunsWhereHereWould`.
+no `onChanged()`, no signal, and the result carries no write of it. The
+copy's own make is the one reason a property named may be held clean, and
+only within one recompute: the parts of a split run one after the other on
+one worker (the late start, sec 83) find what the first part made held as
+made, and it is not made again. The worker keeps what its copy made in a
+recompute's jobs -- each job names its recompute (`run`, a number given
+once for each `WorkerRecompute::start()`) -- and passes the mark over those
+objects only for the next job of the same recompute with nothing between:
+a job of another recompute (a dropped job's, one handed over again), any
+open of the copy or move along the log's rows, even one naming some other
+object, or a job of another kind clears it whole (`Request::copyEvent`).
+Making again is cheap; holding a stale make is the bug. Tests:
+`TestWorkerRecompute.testAGroupHiddenUnderADroppedJobRunsWhereHereWould`,
+`testAGroupMadeByADroppedJobRunsWhenTheRecomputeIsHandedOverAgain`,
+`testASplitWhoseWorkerComesUpLateIsNotCounted` (Base made once there),
+`testARowBeforeTheSecondPartOnOneWorkerMakesItAgain`.
 
 **The put-in dropped what the worker made.** An `execute()` there can
 force another object -- a TechDraw view whose making ends inside its own

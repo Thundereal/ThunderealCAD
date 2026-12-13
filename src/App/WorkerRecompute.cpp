@@ -702,6 +702,22 @@ WorkerPool::Reply unfit(const std::string& why)
     return reply;
 }
 
+/// In a worker: what its copy made in the jobs of one recompute so far,
+/// nothing changing the copy between them (register 444)
+struct MadeInRun
+{
+    const Document* doc = nullptr;
+    std::uint64_t run = 0;
+    std::uint64_t copyEvent = 0;  ///< WorkerPool::Request::copyEvent of the last
+    std::set<std::string> names;
+};
+
+MadeInRun& madeInRun()
+{
+    static MadeInRun made;
+    return made;
+}
+
 /// In a worker: recompute what the job names, and write what each object's
 /// execute() wrote into the pool's file
 WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
@@ -772,6 +788,20 @@ WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
     if (auto t = inputs.find("touchedProperties"); t != inputs.end() && t->is_object()) {
         touchedProps = *t;
     }
+    // What this copy made in an earlier part of the same recompute, held
+    // since as made: this job the next of the copy, no open, no row of the
+    // log, no other job between. Kept again only once this job ends well
+    MadeInRun& ownMade = madeInRun();
+    std::uint64_t run = 0;
+    if (auto r = inputs.find("run"); r != inputs.end() && r->is_number_unsigned()) {
+        run = r->get<std::uint64_t>();
+    }
+    std::set<std::string> madeBefore;
+    if (run && ownMade.run == run && ownMade.doc == doc && request.copyEvent
+        && request.copyEvent == ownMade.copyEvent + 1) {
+        madeBefore = std::move(ownMade.names);
+    }
+    ownMade = MadeInRun();
     auto marked = inputs.find("touched");
     if (marked != inputs.end() && marked->is_array()) {
         for (auto& item : *marked) {
@@ -797,13 +827,21 @@ WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
                     // file carries (a transient one, a quiet one), as a group's
                     // _GroupTouched by its child's showing -- is marked so
                     // here. The mark alone: no change is made again, nothing
-                    // is told (register 444)
+                    // is told. Held clean as this copy made it, in an earlier
+                    // part of this recompute, it is not marked: the one reason
+                    // a property named may be clean here (register 444)
+                    const bool heldAsMade = madeBefore.count(obj->getNameInDocument()) != 0;
                     std::vector<Property*> list;
                     obj->getPropertyList(list);
                     for (auto prop : list) {
                         const bool named = there.count(prop->getName()) != 0;
                         if (prop->isTouched() && !named) {
                             prop->purgeTouched();
+                        }
+                        else if (!prop->isTouched() && named && heldAsMade) {
+                            FC_LOG(obj->getFullName() << "." << prop->getName()
+                                                      << ": touched there, made by the copy in "
+                                                         "this recompute");
                         }
                         else if (!prop->isTouched() && named) {
                             FC_LOG(obj->getFullName() << "." << prop->getName()
@@ -1163,6 +1201,19 @@ WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
                          {"wouldRun", wouldRunThere},
                          {"views", views}}
                        .dump();
+    // What this job made, with what the earlier parts did, for the next
+    // part of the recompute
+    if (run) {
+        ownMade.doc = doc;
+        ownMade.run = run;
+        ownMade.copyEvent = request.copyEvent;
+        ownMade.names = std::move(madeBefore);
+        for (auto& e : recorder.entries) {
+            if (e.res == 0 && e.obj->isAttachedToDocument()) {
+                ownMade.names.insert(e.obj->getNameInDocument());
+            }
+        }
+    }
     return reply;
 }
 
@@ -1867,6 +1918,10 @@ struct State
 
     Document& doc;
     std::string tag;
+    /// Which recompute its jobs are: one number for each start(), never
+    /// given twice in this process. A worker knows by it that two jobs are
+    /// parts of one recompute (register 444)
+    std::uint64_t run = 0;
     std::vector<std::string> names;  ///< what it recomputes
     /// Of a split one, the joins: in no part, made here as the parts are put
     /// in (docs/WorkerProcess.md sec 59)
@@ -3566,6 +3621,7 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
             }
         }
         job.inputs = json {{"objects", names},
+                           {"run", s.run},
                            {"touched", touchedHere},
                            {"forced", forcedHere},
                            {"touchedProperties", touchedProps},
@@ -3585,6 +3641,8 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
     // allows (sec 79): a part with no worker to run it waits for the
     // first part's worker, the halves run one after the other, and the
     // split is slower than the recompute whole
+    static std::uint64_t runs = 0;
+    s.run = ++runs;
     const int standing = pool->standingFree();
     const bool another = pool->startsAnother();
     const double least = App::WorkerParams::getSplitSeconds();

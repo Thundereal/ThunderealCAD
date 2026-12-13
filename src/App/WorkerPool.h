@@ -32,6 +32,7 @@
 // (docs/WorkerProcess.md sec 27).
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -459,6 +460,12 @@ public:
         /// thread: what the job is put down to should the worker die
         /// (Result::diedAt). Cheap, and said only when it changes
         std::function<void(const std::string& where)> at;
+        /// What has changed the copy, counted: each open of it, each move
+        /// along the log's rows, and each job, this one too. A handler that
+        /// keeps what it knows of the copy from one job to the next knows
+        /// by it whether anything came between: the next job of the same
+        /// copy, nothing between, is one more
+        std::uint64_t copyEvent = 0;
     };
     struct Reply
     {

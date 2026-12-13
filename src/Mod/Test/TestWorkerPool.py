@@ -2822,11 +2822,15 @@ class TestWorkerRecompute(unittest.TestCase):
         ref = self.doc.addObject("App::FeaturePython", "Ref")
         ref.addProperty("App::PropertyLinkSub", "S")
         ref.S = (cut, ["Face6"])
+        # Keeps the worker busy past the wait below: a worker already up
+        # makes the notch alone before the first poll (in the whole suite)
+        slow = self.counted("Slow", Sleep=1.5)
         self.doc.recompute()
         group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
         group.SetString("PutInFault", "Cut")
         self.addCleanup(group.RemString, "PutInFault")
         self.notchToMiddle(self.doc)
+        slow.Input = 1
         self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
         end = time.time() + 60
         while time.time() < end and self.pool.info()["Busy"] == 0:

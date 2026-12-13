@@ -630,10 +630,11 @@ just revert back to before editing state". So:
   "not repointed" on a renumbered view -- is MISSING: left on the element it
   names, in error, not measured, its saved geometry kept, marked in
   `MissingReferences` (was `KeptByNumber`; a file that has that name reads
-  it into the new one, `handleChangedPropertyName`), and said: "the element
-  the reference on Edge13 was made on is missing: neither its name nor its
-  geometry is found in SectionView003. Not measured: edit the dimension to
-  check a guess or pick its element, or put the section plane back". Rule D
+  it into the new one, `handleChangedPropertyName`), and said (the words
+  below): "DistanceY dimension on Edge13 of "Section003": the element it was
+  made on is missing (neither its name nor its shape is found). Edit the
+  dimension to check a guessed element or pick the right one, or put the
+  section plane back." Rule D
   (a name that follows its element, a view that kept its numbers) still
   finds a reference: that is not a guess;
 - the dimension's edit guesses (`DrawViewDimension::guessesForEdit()`): the
@@ -642,21 +643,68 @@ just revert back to before editing state". So:
   (`setEditGuess()`: a member, in this process -- no property, so never
   saved, undone, or carried by a worker), and the page draws the dimension
   measured from it (`guessedDrawing()`), in the error colour; the panel
-  says "Guessed when this edit opened: the reference on Edge13 is taken to be
-  Edge13, found by its number. The dimension is drawn measured from the
-  guess, in red, until you accept it. Check carefully ..." in red, and the
-  row shows the guess. Until OK, nothing of the document changes;
+  says "Reference guessed" and "Guessed when this edit opened: Edge13, the
+  element that has the old number now. It is drawn in red until you accept
+  it. Check carefully ..." in red, and the row shows the guess. Until OK,
+  nothing of the document changes;
 - OK writes the guesses into the references (their geometry saved, the mark
   gone) and the dimension is recomputed as usual: valid, one undo step
   ("Accept guessed reference" when each change is a step of its own);
   Cancel drops the guess: the dimension is as before the edit, no step;
 - Reattach picking the guessed element accepts it; picking the element a
   reference already is on, with no guess for it, changes nothing and the
-  status bar says so ("Reattach: Outer is on Edge0 already: nothing
-  changed").
+  status bar says so ("Reattach: already on Edge0, nothing changed", the
+  words of the hatch panel's).
 The name guess the panel took on opening before (`repointByName()`, the
 reference changed at once, valid and black during the edit, an amber note)
 is the same guess now, shown and drawn red until OK.
+
+**The words (2026-12-13).** The user on stage 12e, of Dimension005: its
+messages read badly -- "DistanceY dimension on Section003  -  (Edge13): the
+element the reference on Edge13 was made on is missing: neither its name nor
+its geometry is found in Section003  - . Not measured: edit the dimension to
+..." pasted the section's Label bare (an empty identifier leaves "Section003
+ - "), said the view and the edge twice, and "Not measured" meant nothing to
+the user. The panel's "the reference on Edge13 is taken to be Edge13, found
+by its number" read as nonsense, and the panel repeated the recompute's error
+("when editing the error dimension, i don't think it make sense to repeat the
+same error message in the edit panel"). Now, in the words approved:
+- every dimension error starts "<kind> dimension on <elements> of "<view>":"
+  -- the view's Label quoted, without the spaces round it and a trailing
+  " -" (`DrawViewDimension::viewLabelSaid()`; the extent dimension's errors
+  and "The view "<view>" has nothing drawn to measure" the same). The reason
+  after it does not say them again;
+- missing, one reference: "the element it was made on is missing (neither
+  its name nor its shape is found). Edit the dimension to check a guessed
+  element or pick the right one", ", or put the section plane back" on a
+  section. Several: "the elements they were made on are missing (neither
+  their names nor their shapes are found). Edit the dimension to check the
+  guessed elements or pick the right ones". Where only some of a dimension's
+  references are missing, the missing ones are named: "the element Edge8 was
+  made on is missing ...". "Its references were matched again by geometry"
+  is not added to it: the shape was not found;
+- the panel says what the edit guessed, under "Reference guessed"
+  ("References guessed" for several), or, with nothing to guess, under
+  "Reference missing": "Edge13: the element it was made on is missing
+  (neither its name nor its shape is found). Pick the element with
+  Reattach, or Cancel to leave the dimension as it was." Missing there is
+  marked missing, or an element the view no longer has (its recompute
+  error: 'Distance dimension on Edge8 of "Section": the view has no Edge8
+  now. Edit the dimension to pick the element, or put the section plane
+  back.'; not where the view drew nothing). It does not repeat
+  the recompute's error: the tree, its tool tip and the status bar say that.
+  Any other error it shows as before, under "Recompute failed". A guessed
+  row's tool tip is the guess's words; several guesses: "Guessed when this
+  edit opened: Edge3, the element that has the old number now; Edge8, the
+  element that has the old name now. They are drawn in red until you accept
+  them. ...";
+- the report, once per guess: "Dimension005: Edge13 guessed for this edit
+  (it has the old number now). Check it: OK accepts it, Cancel leaves the
+  dimension as it was." ("the old name" for a guess by name).
+Tests: GuiTdFallbackMeasuredInEdit (the three panel cases),
+GuiTdDimensionKeptByNumber(Mismatch), GuiTechDrawDimensionReattach,
+GuiTdPositionalNamesRenumbering and TDTest DrawViewDimensionTest claim the
+words.
 
 Test: `tests/gui/td-dimension-fallback-measured-in-edit.py`
 (GuiTdFallbackMeasuredInEdit), with each change a step and with one

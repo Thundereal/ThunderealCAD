@@ -24,6 +24,7 @@
 #ifndef _PreComp_
 # include <algorithm>
 # include <cmath>
+# include <QCoreApplication>
 # include <QListWidget>
 # include <QMessageBox>
 # include <QTimer>
@@ -53,6 +54,47 @@
 using namespace Gui;
 using namespace TechDraw;
 using namespace TechDrawGui;
+
+namespace
+{
+QString said(const char* text)
+{
+    return QCoreApplication::translate("TechDrawGui::TaskDimension", text);
+}
+
+//! the panel's words for one guess, the guessed row's tool tip (approved by
+//! the user, 2026-12-13)
+QString guessSaid(const TechDraw::DrawViewDimension::EditGuess& guess)
+{
+    return (guess.byName ? said("Guessed when this edit opened: %1, the element that has the old "
+                                "name now. It is drawn in red until you accept it. Check "
+                                "carefully that it is the element to measure: OK accepts it, "
+                                "Reattach picks another, Cancel leaves the dimension as it was.")
+                         : said("Guessed when this edit opened: %1, the element that has the old "
+                                "number now. It is drawn in red until you accept it. Check "
+                                "carefully that it is the element to measure: OK accepts it, "
+                                "Reattach picks another, Cancel leaves the dimension as it was."))
+        .arg(QString::fromStdString(guess.element));
+}
+
+//! the panel's words for the guesses of an edit, one or several
+QString guessesSaid(const std::map<int, TechDraw::DrawViewDimension::EditGuess>& guesses)
+{
+    if (guesses.size() == 1) {
+        return guessSaid(guesses.begin()->second);
+    }
+    QStringList each;
+    for (const auto& entry : guesses) {
+        each << (entry.second.byName ? said("%1, the element that has the old name now")
+                                     : said("%1, the element that has the old number now"))
+                    .arg(QString::fromStdString(entry.second.element));
+    }
+    return said("Guessed when this edit opened: %1. They are drawn in red until you accept them. "
+                "Check carefully that they are the elements to measure: OK accepts them, Reattach "
+                "picks another, Cancel leaves the dimension as it was.")
+        .arg(each.join(QStringLiteral("; ")));
+}
+}  // namespace
 
 TaskDimension::TaskDimension(QGIViewDimension *parent, ViewProviderDimension *dimensionVP) :
     ui(new Ui_TaskDimension)
@@ -176,15 +218,11 @@ void TaskDimension::takeGuesses()
     if (m_guesses.empty()) {
         return;
     }
-    const std::vector<std::string> subs = dim->References2D.getSubValues();
     for (auto& guess : m_guesses) {
-        const std::string on =
-            guess.first < int(subs.size()) ? subs.at(guess.first) : std::string();
-        Base::Console().Warning("%s: the reference on %s is guessed to be %s for this edit, %s; "
-                                "check it: OK accepts it, Cancel leaves the dimension as it "
-                                "was\n",
-                                dim->Label.getValue(), on.c_str(), guess.second.element.c_str(),
-                                guess.second.byName ? "by its name" : "by its number");
+        Base::Console().Warning("%s: %s guessed for this edit (it has the old %s now). Check it: "
+                                "OK accepts it, Cancel leaves the dimension as it was.\n",
+                                dim->Label.getValue(), guess.second.element.c_str(),
+                                guess.second.byName ? "name" : "number");
     }
     showGuesses();
 }
@@ -270,13 +308,7 @@ void TaskDimension::fillReferences()
         item->setData(Qt::UserRole, int(i));
         if (guessed) {
             item->setForeground(QColor(0xe0, 0x1b, 0x1b));
-            item->setToolTip((guess->second.byName
-                                  ? tr("Guessed when this edit opened, by its name. Check it: "
-                                       "OK accepts it, Reattach picks another, Cancel leaves the "
-                                       "dimension as it was.")
-                                  : tr("Guessed when this edit opened, by its number. Check it: "
-                                       "OK accepts it, Reattach picks another, Cancel leaves the "
-                                       "dimension as it was.")));
+            item->setToolTip(guessSaid(guess->second));
         }
     }
     // 3D references are listed, not reattached here: they are picked in the
@@ -309,37 +341,65 @@ void TaskDimension::fillReferences()
     }
 }
 
+//! What the panel says of a dimension in error: what the edit guessed, or
+//! what is missing with nothing to guess -- not the recompute's error again,
+//! which the tree, its tool tip and the status bar say (the user, 2026-12-13:
+//! "when editing the error dimension, i don't think it make sense to repeat
+//! the same error message in the edit panel"); any other error as it is.
 void TaskDimension::showMessage()
 {
     auto dim = getDim();
-    QString text;
-    if (dim && dim->isError()) {
-        const char* status = dim->getStatusString();
-        text = QStringLiteral("<font color='red'>%1<br/>%2</font>")
-                   .arg(tr("Recompute failed"),
-                        QString::fromUtf8(status ? status : "").toHtmlEscaped());
-    }
+    QString header;
+    QStringList lines;
     if (dim && !m_guesses.empty()) {
-        const std::vector<std::string> subs = dim->References2D.getSubValues();
-        QStringList said;
-        for (auto& guess : m_guesses) {
-            const QString on = QString::fromStdString(
-                guess.first < int(subs.size()) ? subs.at(guess.first) : std::string());
-            const QString element = QString::fromStdString(guess.second.element);
-            said << (guess.second.byName
-                         ? tr("the reference on %1 is taken to be %2, found by its name")
-                         : tr("the reference on %1 is taken to be %2, found by its number"))
-                        .arg(on, element);
+        header = m_guesses.size() == 1 ? tr("Reference guessed") : tr("References guessed");
+        lines << guessesSaid(m_guesses);
+    }
+    if (dim && dim->isError()) {
+        // missing, and nothing guessed for it: marked missing by the
+        // recompute, or its element gone from the view ("the view has no
+        // Edge8 now") -- neither its name, its number nor its shape found
+        const TechDraw::ReferenceVector refs = dim->getReferences2d();
+        const std::vector<std::string> marked = dim->MissingReferences.getValues();
+        QStringList missing;
+        for (size_t i = 0; i < refs.size(); i++) {
+            const std::string sub = refs[i].getSubName();
+            if (sub.empty() || m_guesses.count(int(i))) {
+                continue;
+            }
+            // a view that drew nothing has none of its elements: not missing
+            auto view = dynamic_cast<TechDraw::DrawViewPart*>(refs[i].getObject());
+            if (std::find(marked.begin(), marked.end(), sub) != marked.end()
+                || (view && view->hasGeometry() && !refs[i].isValid())) {
+                missing << QString::fromStdString(sub);
+            }
         }
-        QString note = tr("Guessed when this edit opened: %1. The dimension is drawn measured "
-                          "from the guess, in red, until you accept it. Check carefully that it "
-                          "is the element to measure: OK accepts it, Reattach picks another, "
-                          "Cancel leaves the dimension as it was.")
-                           .arg(said.join(QStringLiteral("; ")));
-        if (!text.isEmpty()) {
-            text += QStringLiteral("<br/>");
+        if (!missing.isEmpty()) {
+            if (header.isEmpty()) {
+                header = missing.size() == 1 ? tr("Reference missing") : tr("References missing");
+            }
+            lines << (missing.size() == 1
+                          ? tr("%1: the element it was made on is missing (neither its name nor "
+                               "its shape is found). Pick the element with Reattach, or Cancel "
+                               "to leave the dimension as it was.")
+                          : tr("%1: the elements they were made on are missing (neither their "
+                               "names nor their shapes are found). Pick the elements with "
+                               "Reattach, or Cancel to leave the dimension as it was."))
+                         .arg(missing.join(QStringLiteral(", ")));
         }
-        text += QStringLiteral("<font color='red'>%1</font>").arg(note.toHtmlEscaped());
+        if (header.isEmpty()) {
+            const char* status = dim->getStatusString();
+            header = tr("Recompute failed");
+            lines << QString::fromUtf8(status ? status : "");
+        }
+    }
+    QString text;
+    if (!header.isEmpty()) {
+        for (auto& line : lines) {
+            line = line.toHtmlEscaped();
+        }
+        text = QStringLiteral("<font color='red'>%1<br/>%2</font>")
+                   .arg(header.toHtmlEscaped(), lines.join(QStringLiteral("<br/>")));
     }
     ui->lMessage->setText(text);
     ui->lMessage->setVisible(!text.isEmpty());
@@ -403,10 +463,9 @@ void TaskDimension::onSelectionChanged(const Gui::SelectionChanges& msg)
     // accepts (the reporter: "Why after reattach to Edge13 by selecting in
     // the page no longer corrects the dimension now")
     if (refs.at(index).getSubName() == sub && !m_guesses.count(index)) {
-        Gui::getMainWindow()->showMessage(tr("Reattach: %1 is on %2 already: nothing changed")
-                                              .arg(QString::fromUtf8(dim->Label.getValue()),
-                                                   QString::fromStdString(sub)),
-                                          5000);
+        // the words of the hatch panel's (dwin, 2026-12-13)
+        Gui::getMainWindow()->showMessage(
+            tr("Reattach: already on %1, nothing changed").arg(QString::fromStdString(sub)), 5000);
         return;
     }
     if (m_steps->isOn()) {

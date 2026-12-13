@@ -108,11 +108,37 @@ std::string translated(const char* text)
     return QCoreApplication::translate("TechDraw", text).toStdString();
 }
 
-/// \a sub (Edge5, Vertex2) is not in the view
-std::string notInView(const std::string& sub)
+}  // namespace
+
+std::string DrawViewDimension::viewLabelSaid(const App::DocumentObject* view)
 {
-    return QCoreApplication::translate("TechDraw", "the view has no %1 now")
-        .arg(QString::fromStdString(sub))
+    if (!view) {
+        return {};
+    }
+    QString label = QString::fromUtf8(view->Label.getValue()).trimmed();
+    while (label.endsWith(QStringLiteral(" -"))) {
+        label.chop(2);
+        label = label.trimmed();
+    }
+    if (label.isEmpty() || label == QStringLiteral("-")) {
+        label = QString::fromLatin1(view->getNameInDocument());
+    }
+    return label.toStdString();
+}
+
+namespace
+{
+/// \a sub (Edge5, Vertex2) is not in \a view, and what to do: in the form of
+/// the other reasons since 2026-12-13, a remedy at the end, the section
+/// clause on a section
+std::string notInView(const std::string& sub, const App::DocumentObject* view)
+{
+    const bool section = view && view->isDerivedFrom(DrawViewSection::getClassTypeId());
+    return QCoreApplication::translate(
+               "TechDraw", "the view has no %1 now. Edit the dimension to pick the element%2.")
+        .arg(QString::fromStdString(sub),
+             section ? QCoreApplication::translate("TechDraw", ", or put the section plane back")
+                     : QString())
         .toStdString();
 }
 
@@ -140,6 +166,11 @@ std::string not3d(const ReferenceEntry& ref, TopAbs_ShapeEnum wanted)
     return QCoreApplication::translate("TechDraw", "the 3D reference %1 is a %2, not a vertex")
         .arg(name, found)
         .toStdString();
+}
+
+std::string notInView(const ReferenceEntry& ref)
+{
+    return notInView(ref.getSubName(), ref.getObject());
 }
 
 /// What is wrong with \a dim's 2D references, or nothing: checkReferences2D()
@@ -172,10 +203,10 @@ std::string whyReferences2DInvalid(const DrawViewDimension* dim)
         }
         const std::string kind = DrawUtil::getGeomTypeFromName(sub);
         if (kind == "Edge" && (!view || !view->getGeomByIndex(index))) {
-            return notInView(sub);
+            return notInView(sub, view);
         }
         if (kind == "Vertex" && (!view || !view->getProjVertexByIndex(index))) {
-            return notInView(sub);
+            return notInView(sub, view);
         }
     }
     return {};
@@ -697,8 +728,8 @@ App::DocumentObjectExecReturn* DrawViewDimension::execute()
             && !view->hasGeometry() && !view->waitingForResult()) {
             return new App::DocumentObjectExecReturn(
                 QCoreApplication::translate("TechDraw",
-                                            "The view %1 has nothing drawn to measure")
-                    .arg(QString::fromUtf8(view->Label.getValue()))
+                                            "The view \"%1\" has nothing drawn to measure")
+                    .arg(QString::fromStdString(viewLabelSaid(view)))
                     .toStdString(),
                 this);
         }
@@ -725,7 +756,11 @@ App::DocumentObjectExecReturn* DrawViewDimension::execute()
     // references were matched again by geometry -- the way a reference ends
     // up on the wrong edge (entry 178: "Invalid selection - Det = 0" said none
     // of it). Translatable (docs/TechDrawErrors.md 3.3).
-    auto described = [&](const std::string& why) {
+    // The view and the elements are said here, once: the view's Label
+    // quoted, trimmed (viewLabelSaid()); the reasons do not say them again
+    // (the user, 2026-12-13). A reason saying an element's shape is not
+    // found leaves out that it was matched by its shape (rematched false).
+    auto described = [&](const std::string& why, bool rematched = true) {
         QString subs;
         for (const auto& ref : references) {
             if (!ref.getSubName().empty()) {
@@ -734,14 +769,28 @@ App::DocumentObjectExecReturn* DrawViewDimension::execute()
             }
         }
         DrawViewPart* view = getViewPart();
-        QString text = QCoreApplication::translate("TechDraw", "%1 dimension on %2 (%3): %4")
-                           .arg(QString::fromLatin1(Type.getValueAsString()),
-                                view ? QString::fromUtf8(view->Label.getValue()) : QString(),
-                                subs,
-                                why.empty() ? QCoreApplication::translate(
-                                    "TechDraw", "the measurement failed")
-                                            : QString::fromStdString(why));
-        if (!m_referencesCorrect && !SavedGeometry.getValues().empty()) {
+        const QString kind = QString::fromLatin1(Type.getValueAsString());
+        const QString label = QString::fromStdString(viewLabelSaid(view));
+        const QString reason = why.empty()
+            ? QCoreApplication::translate("TechDraw", "the measurement failed")
+            : QString::fromStdString(why);
+        QString text;
+        if (view && !subs.isEmpty()) {
+            text = QCoreApplication::translate("TechDraw", "%1 dimension on %2 of \"%3\": %4")
+                       .arg(kind, subs, label, reason);
+        }
+        else if (view) {
+            text = QCoreApplication::translate("TechDraw", "%1 dimension on \"%2\": %3")
+                       .arg(kind, label, reason);
+        }
+        else if (!subs.isEmpty()) {
+            text = QCoreApplication::translate("TechDraw", "%1 dimension on %2: %3")
+                       .arg(kind, subs, reason);
+        }
+        else {
+            text = QCoreApplication::translate("TechDraw", "%1 dimension: %2").arg(kind, reason);
+        }
+        if (rematched && !m_referencesCorrect && !SavedGeometry.getValues().empty()) {
             text += QCoreApplication::translate(
                 "TechDraw", ". Its references were matched again by geometry after the "
                             "view changed: check that they still name the intended elements");
@@ -790,7 +839,7 @@ App::DocumentObjectExecReturn* DrawViewDimension::execute()
         std::string unverified = isRestoring() ? std::string() : whyNotVouched();
         if (!unverified.empty()) {
             references = getEffectiveReferences();
-            return described(unverified);
+            return described(unverified, false);
         }
 
         // record the names of the references we believe in.  that is what gives a
@@ -1342,7 +1391,7 @@ pointPair DrawViewDimension::getPointsOneEdge(ReferenceVector references)
         //this is a 2d object (a DVP + subelements)
         TechDraw::BaseGeomPtr geom = refEdge(0, iSubelement);
         if (!geom) {
-            THROWM(Base::RuntimeError, notInView(references.at(0).getSubName()))
+            THROWM(Base::RuntimeError, notInView(references.at(0)))
         }
         if (geom->getGeomType() != TechDraw::GeomType::GENERIC) {
             THROWM(Base::RuntimeError,
@@ -1384,7 +1433,7 @@ pointPair DrawViewDimension::getPointsTwoEdges(ReferenceVector references)
         TechDraw::BaseGeomPtr geom0 = refEdge(0, iSubelement0);
         TechDraw::BaseGeomPtr geom1 = refEdge(1, iSubelement1);
         if (!geom0 || !geom1) {
-            THROWM(Base::RuntimeError, notInView(references.at(geom0 ? 1 : 0).getSubName()))
+            THROWM(Base::RuntimeError, notInView(references.at(geom0 ? 1 : 0)))
         }
         return closestPoints(geom0->getOCCEdge(), geom1->getOCCEdge());
     }
@@ -1417,7 +1466,7 @@ pointPair DrawViewDimension::getPointsTwoVerts(ReferenceVector references)
         TechDraw::VertexPtr v0 = refVertex(0, iSubelement0);
         TechDraw::VertexPtr v1 = refVertex(1, iSubelement1);
         if (!v0 || !v1) {
-            THROWM(Base::RuntimeError, notInView(references.at(v0 ? 1 : 0).getSubName()))
+            THROWM(Base::RuntimeError, notInView(references.at(v0 ? 1 : 0)))
         }
 
         return {v0->point(), v1->point()};
@@ -1467,7 +1516,7 @@ pointPair DrawViewDimension::getPointsEdgeVert(ReferenceVector references)
                 DrawUtil::getGeomTypeFromName(references.at(0).getSubName()) == "Edge";
             // the missing one: the edge if it is, else the vertex
             const size_t missing = edge ? (edgeFirst ? 1 : 0) : (edgeFirst ? 0 : 1);
-            THROWM(Base::RuntimeError, notInView(references.at(missing).getSubName()))
+            THROWM(Base::RuntimeError, notInView(references.at(missing)))
         }
 
         //get curve from edge
@@ -1521,7 +1570,7 @@ arcPoints DrawViewDimension::getArcParameters(ReferenceVector references)
         //this is a 2d object (a DVP + subelements)
         TechDraw::BaseGeomPtr geom = refEdge(0, iSubelement);
         if (!geom) {
-            THROWM(Base::RuntimeError, notInView(references.front().getSubName()))
+            THROWM(Base::RuntimeError, notInView(references.front()))
         }
         return arcPointsFromBaseGeom(refEdge(0, iSubelement));
     }
@@ -1749,7 +1798,7 @@ anglePoints DrawViewDimension::getAnglePointsTwoEdges(ReferenceVector references
         TechDraw::BaseGeomPtr geom0 = refEdge(0, iSubelement0);
         TechDraw::BaseGeomPtr geom1 = refEdge(1, iSubelement1);
         if (!geom0 || !geom1) {
-            THROWM(Base::RuntimeError, notInView(references.at(geom0 ? 1 : 0).getSubName()))
+            THROWM(Base::RuntimeError, notInView(references.at(geom0 ? 1 : 0)))
         }
         for (size_t i = 0; i < 2; ++i) {
             const TechDraw::BaseGeomPtr& geom = i == 0 ? geom0 : geom1;
@@ -1898,7 +1947,7 @@ anglePoints DrawViewDimension::getAnglePointsThreeVerts(ReferenceVector referenc
         TechDraw::VertexPtr vert2 = refVertex(2, iSubelement2);
         if (!vert0 || !vert1 || !vert2) {
             THROWM(Base::RuntimeError,
-                   notInView(references.at(!vert0 ? 0 : (!vert1 ? 1 : 2)).getSubName()))
+                   notInView(references.at(!vert0 ? 0 : (!vert1 ? 1 : 2))))
         }
         anglePoints pts(vert1->point(), vert0->point(), vert2->point());
         return pts;
@@ -2388,26 +2437,40 @@ void DrawViewDimension::noteReferences(DrawViewPart* view, bool faces) const
 namespace
 {
 //! what a dimension says of references neither their names nor their
-//! geometry find any more (register 449: "the error should say so")
-std::string missingText(const QStringList& subs, const DrawViewPart* view, bool section)
+//! geometry find any more (register 449: "the error should say so"), in the
+//! words the user approved on 2026-12-13. The dimension's kind, its view and
+//! its elements are said before it (described()): with every reference
+//! missing the elements are not said again; with some, the missing ones are
+//! named.
+std::string missingText(const QStringList& subs, int references, bool section)
 {
-    const QString in = view ? QString::fromUtf8(view->Label.getValue())
-                            : QCoreApplication::translate("TechDraw", "its view");
     const QString remedy = section
         ? QCoreApplication::translate("TechDraw", ", or put the section plane back")
         : QString();
+    if (subs.size() >= references) {
+        return (subs.size() == 1
+                    ? QCoreApplication::translate(
+                          "TechDraw", "the element it was made on is missing (neither its name "
+                                      "nor its shape is found). Edit the dimension to check a "
+                                      "guessed element or pick the right one%1.")
+                    : QCoreApplication::translate(
+                          "TechDraw", "the elements they were made on are missing (neither "
+                                      "their names nor their shapes are found). Edit the "
+                                      "dimension to check the guessed elements or pick the right "
+                                      "ones%1."))
+            .arg(remedy)
+            .toStdString();
+    }
     return (subs.size() == 1
                 ? QCoreApplication::translate(
-                      "TechDraw", "the element the reference on %1 was made on is missing: "
-                                  "neither its name nor its geometry is found in %2. Not "
-                                  "measured: edit the dimension to check a guess or pick its "
-                                  "element%3")
+                      "TechDraw", "the element %1 was made on is missing (neither its name nor "
+                                  "its shape is found). Edit the dimension to check a guessed "
+                                  "element or pick the right one%2.")
                 : QCoreApplication::translate(
-                      "TechDraw", "the elements the references on %1 were made on are "
-                                  "missing: neither their names nor their geometry are found "
-                                  "in %2. Not measured: edit the dimension to check the "
-                                  "guesses or pick their elements%3"))
-        .arg(subs.join(QStringLiteral(", ")), in, remedy)
+                      "TechDraw", "the elements %1 were made on are missing (neither their "
+                                  "names nor their shapes are found). Edit the dimension to "
+                                  "check the guessed elements or pick the right ones%2."))
+        .arg(subs.join(QStringLiteral(", ")), remedy)
         .toStdString();
 }
 }  // namespace
@@ -2426,7 +2489,6 @@ std::string DrawViewDimension::whyNotVouched()
     const std::vector<std::string> marked = MissingReferences.getValues();
     QStringList missing;
     std::vector<std::string> kept;
-    const DrawViewPart* missingIn = nullptr;
     bool section = false;
     bool vouched = false;
     for (size_t i = 0; i < references.size(); i++) {
@@ -2456,9 +2518,6 @@ std::string DrawViewDimension::whyNotVouched()
         // (register 449; docs/TechDrawErrors.md 4)
         missing << QString::fromStdString(subName);
         kept.push_back(subName);
-        if (!missingIn) {
-            missingIn = dvp;
-        }
         section = section || dvp->isDerivedFrom(DrawViewSection::getClassTypeId());
     }
     // the mark is what is missing now: one that found its geometry again
@@ -2467,7 +2526,11 @@ std::string DrawViewDimension::whyNotVouched()
         MissingReferences.setValues(kept);
     }
     if (!missing.isEmpty()) {
-        return missingText(missing, missingIn, section);
+        int named = 0;
+        for (const auto& ref : references) {
+            named += ref.getSubName().empty() ? 0 : 1;
+        }
+        return missingText(missing, named, section);
     }
     if (vouched) {
         // the model changed the element it is on: what it is now is what it

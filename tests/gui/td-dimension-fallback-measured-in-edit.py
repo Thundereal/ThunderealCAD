@@ -536,9 +536,11 @@ def scenario(leg, each):
     if not check("%s: Inner's panel open for Reattach" % leg, p is not None):
         return
     button, said = reattach_pick(doc, p, edge)
-    check("%s: Reattach, the guessed edge picked: accepted, valid, Reattach up" % leg,
-          state(doc.Inner) == (False, [], False) and sub(doc.Inner) == edge
-          and not button.isChecked(), (state(doc.Inner), sub(doc.Inner), said))
+    # one edge is a whole distance, at once; Reattach stays down for a second element (the
+    # user, 2026-12-13: picks gathered into a set)
+    check("%s: Reattach, the guessed edge picked: accepted at once, valid, Reattach still down"
+          % leg, state(doc.Inner) == (False, [], False) and sub(doc.Inner) == edge
+          and button.isChecked(), (state(doc.Inner), sub(doc.Inner), said))
     check("%s: OK pressed" % leg, press(doc, QtWidgets.QDialogButtonBox.Ok))
     check("%s: ... valid, one undo step" % leg,
           state(doc.Inner) == (False, [], False) and doc.UndoCount == undo + 1,
@@ -552,9 +554,9 @@ def scenario(leg, each):
         return
     button, said = reattach_pick(doc, p, subs["Outer"])
     check("%s: Outer, its own edge picked: nothing changes, the status bar says so, Reattach "
-          "up" % leg,
+          "still down" % leg,
           (sub(doc.Outer), state(doc.Outer)) == was and subs["Outer"] in said
-          and "nothing" in said and not button.isChecked(),
+          and "nothing" in said and button.isChecked(),
           ((sub(doc.Outer), state(doc.Outer)), was, said))
     check("%s: OK pressed" % leg, press(doc, QtWidgets.QDialogButtonBox.Ok))
     check("%s: ... no undo step" % leg, doc.UndoCount == undo,

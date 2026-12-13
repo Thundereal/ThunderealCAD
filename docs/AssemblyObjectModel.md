@@ -824,6 +824,20 @@ Built (2026-10-26, step 5), `Part::Element::repair()` in
   nothing found, "Reference missing" and one line, '"Top": Target Face6 of
   "Body" is missing. Pick it again with Replace, or Cancel to leave it as
   it was.'
+- **The Python joint** (`JointObject`, upstream's, without element
+  bindings) takes the same rule in its `execute()`: each element of
+  `Reference1`/`Reference2` marked missing is followed where the naming
+  history traces it to exactly one (`Part.historyAnswers()` ->
+  `Element::historyAnswers()`, through the reference's mapped name), and
+  what is still missing is the joint's error in the C++ joint's words ('The
+  second side's reference, Vertex7 of "Body", is missing. Edit the joint and
+  pick that side again'; registers 454, 457). Every element is checked, the
+  vertex as much as the element (`UtilsAssembly.isJointRefValid()`); an
+  exploded view's step keeps `isRefValid()`, the first element only, so a
+  part of it missing does not stop the others. The link property's own
+  repair, under every reference in the tree, has no history step: a
+  dress-up's modified face is missing until its edit (the 2026-11-11
+  ruling), and whether the core takes the rule is the user's.
 - **`_Resolved` goes through a link** to what it links (it stopped at the
   link before), so a component replaced behind a link is seen, and the copy
   depends on the geometry itself there too.
@@ -845,6 +859,8 @@ Built (2026-10-26, step 5), `Part::Element::repair()` in
   the element's error only, the binding and the joint left Touched, the
   binding in error when recomputed by itself.
   `TestReplaceComponent` (1): the joint solved on the replacement.
+  `TestBrokenReference` (9): the Python joint's side named, a chamfered
+  face followed, a split one missing, the exploded view's check unchanged.
   `tests/gui/part-elements-refound.py`: the panel's take, red with the
   workers on and in a copy saved meanwhile, OK one step, Cancel missing
   again; its header and note, guessed and missing.

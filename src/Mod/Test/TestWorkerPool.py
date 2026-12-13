@@ -2808,6 +2808,44 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual(kept, {"worker": [], "here": []})
         self.assertEqual(heard, [])
 
+    def testALinkPutInByARecomputeThatThrewIsUpdatedByOneObjectsRecompute(self):
+        """A recompute that borrowed a worker's result and threw after the
+        put-in (the user's abort, here Workers/PutInFault) never said it was
+        over, so what put the result in stays installed until the next
+        recompute of the document. A link it put in, renumbered there, is
+        passed by only inside that recompute: one object recomputed by
+        itself after it (a task panel's preview, Tool.recompute()) updates
+        it as here. Ref.S, Cut's Face6, is Face11 with the notch in the
+        middle; the notch back in the corner, Face6 again (register 459,
+        opwin's probe)"""
+        cut = self.notchedCut()
+        ref = self.doc.addObject("App::FeaturePython", "Ref")
+        ref.addProperty("App::PropertyLinkSub", "S")
+        ref.S = (cut, ["Face6"])
+        self.doc.recompute()
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        group.SetString("PutInFault", "Cut")
+        self.addCleanup(group.RemString, "PutInFault")
+        self.notchToMiddle(self.doc)
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        end = time.time() + 60
+        while time.time() < end and self.pool.info()["Busy"] == 0:
+            self.pool.poll(20)
+        self.assertEqual(self.pool.info()["Busy"], 1, self.pool.info())
+        try:
+            self.doc.recompute()  # waits for the worker, takes its result, throws
+        except Exception:
+            pass
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["Borrowed"], 1, info)
+        self.assertEqual(ref.S, (cut, ["Face11"]))
+        group.RemString("PutInFault")
+        tool = self.doc.getObject("Tool")
+        tool.Placement = App.Placement(App.Vector(8, 0, 0), App.Rotation())
+        tool.recompute()
+        cut.recompute()
+        self.assertEqual(ref.S, (cut, ["Face6"]))
+
     def testABindersShapeIsTheWorkersWherePutIn(self):
         """SubShapeBinder::onChanged(Support) rebuilds a binder's copy from
         what it binds, also while a worker's result is put in: its Support

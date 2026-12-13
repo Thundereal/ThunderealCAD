@@ -169,6 +169,17 @@ std::vector<ReferenceNameMatch> DrawHatch::repointByName()
     return taken;
 }
 
+std::vector<std::string> DrawHatch::drawnSubNames() const
+{
+    std::vector<std::string> subs = Source.getSubValues();
+    for (const auto& guess : m_editGuess) {
+        if (guess.first >= 0 && guess.first < int(subs.size())) {
+            subs.at(guess.first) = guess.second;
+        }
+    }
+    return subs;
+}
+
 std::string DrawHatch::whyNameMoved() const
 {
     QStringList said;

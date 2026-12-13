@@ -74,6 +74,10 @@ REPORT_SAID = ("Inner: %s guessed for this edit (it has the old number now). Che
                "it, Cancel leaves the dimension as it was.")
 # the panel's words (the user, 2026-12-13: "when editing the error dimension, i don't think it
 # make sense to repeat the same error message in the edit panel")
+# an element the view no longer has (notes, 2026-12-13: in the form of the others, with a
+# remedy at the end)
+GONE_SAID = ('Distance dimension on %s of "Section": the view has no %s now. Edit the dimension to '
+             "pick the element, or put the section plane back.")
 MISSING_PANEL = ("%s: the element it was made on is missing (neither its name nor its shape is "
                  "found). Pick the element with Reattach, or Cancel to leave the dimension as it "
                  "was.")
@@ -431,7 +435,9 @@ def scenario(leg, each):
         return
     guessed = look(doc, "Inner", leg + "-in-edit")
     message = panel_message(p)
-    reported = [ln for ln in report()[logged:].splitlines() if "guessed" in ln]
+    # each line read without the time the report puts in front of it
+    reported = [re.sub(r"^\d+:\d+:\d+\s+", "", ln) for ln in report()[logged:].splitlines()
+                if "guessed" in ln]
     check("%s: ... the panel's words approved: the guess, the old number, drawn red, check it"
           % leg, (GUESS_SAID % edge) in message, (message, GUESS_SAID % edge))
     check("%s: ... the panel says 'Reference guessed' and the guess only, in red: no copy of "
@@ -579,6 +585,9 @@ def panel_cases():
     check("nothing to guess: the plane past the hole, Inner's number on no edge, Inner in error",
           int(edge[4:]) >= count and "Invalid" in doc.Inner.State,
           (edge, count, doc.Inner.State))
+    check("... its error in the form of the others: the element and the quoted Label in the head, "
+          "a remedy at the end", doc.Inner.getStatusString() == GONE_SAID % (edge, edge),
+          (doc.Inner.getStatusString(), GONE_SAID % (edge, edge)))
     p = open_edit(doc, doc.Inner)
     if check("nothing to guess: Inner's panel open", p is not None):
         message = panel_message(p)

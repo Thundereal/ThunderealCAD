@@ -30,6 +30,7 @@ Runs on the hidden desktop (scripts/gui-test.cmd).
 """
 import glob
 import os
+import re
 import time
 import traceback
 
@@ -194,7 +195,9 @@ def round_(doc, view, dim, line, curve, mode):
     check("%s: ... headed 'Reference guessed', no copy of the recompute error" % mode,
           "Reference guessed" in text and "Recompute failed" not in text
           and "has a name that is" not in text, text)
-    reported = [ln for ln in report()[logged:].splitlines() if "guessed" in ln]
+    # each line read without the time the report puts in front of it
+    reported = [re.sub(r"^\d+:\d+:\d+\s+", "", ln) for ln in report()[logged:].splitlines()
+                if "guessed" in ln]
     check("%s: ... the report's words approved, said once" % mode,
           reported == [REPORT_SAID % curve], (reported, REPORT_SAID % curve))
     lw = p.findChild(QtWidgets.QListWidget, "lwReferences")

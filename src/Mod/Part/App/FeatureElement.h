@@ -75,6 +75,9 @@ public:
     /// The target is not loaded now (a link to a closed or missing
     /// document): the copy is kept, and serves its users until it is back
     App::PropertyBool Unresolved;
+    /// What Target was when the Elements panel found it again by its naming
+    /// history; the element stays in error until OK there clears it
+    App::PropertyString FoundOnEdit;
     /// A vertex placing the frame's origin on the geometry: a direct child of
     /// the container and the subname to the vertex, or to a circle or an
     /// ellipse for its centre (a face's hole, as upstream's joint picks it).
@@ -163,6 +166,12 @@ public:
     bool updateVertexOffset(const TopoShape &geometry);
     /// The vertex in the container's coordinate system, when Vertex is one
     bool getVertexPoint(Base::Vector3d &point) const;
+    /** The naming history's first answer for a reference whose name names
+     * nothing now: the full subname to take, or empty. For the edit panel,
+     * where the user sees it and decides; a recompute takes an answer only
+     * when it is the one answer.
+     */
+    static std::string findByHistory(const App::PropertyLinkSub &prop);
     /// The error for a reference neither its name nor its copy's geometry
     /// finds: which, that it is missing, and what to do
     static std::string missingTarget(const App::PropertyLinkSub &prop, const TopoShape &copy);
@@ -175,7 +184,7 @@ private:
      * element, which is the name followed; then, and where the component
      * is replaced, by a search for its copy, taken only where one element
      * has it. Several answers are a guess a recompute does not take (the
-     * user, 2026-12-13).
+     * user, 2026-12-13); the edit panel offers the first (findByHistory()).
      * A path through labels is the link's own.
      *
      * @return true when the link was changed

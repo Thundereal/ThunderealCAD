@@ -223,6 +223,11 @@ Element::Element()
             "ellipse for its centre; Offset follows it");
     ADD_PROPERTY_TYPE(VertexPosition, (Base::Vector3d()), "Element", App::Prop_Hidden,
             "Where Vertex was in the geometry's frame when Offset last followed it");
+    ADD_PROPERTY_TYPE(FoundOnEdit, (""), "Element", App::Prop_Hidden,
+            "What Target was when the Elements panel found it again by its naming\n"
+            "history: the element stays in error, saying so, until OK in the panel\n"
+            "clears this. Saved, so that a file saved meanwhile, and a recompute by\n"
+            "a worker, keep the error");
     // The links copy geometry and place nothing: Global scope keeps them out
     // of the coordinate-system checks and of what moves with what
     Target.setScope(App::LinkScope::Global);
@@ -336,6 +341,18 @@ App::DocumentObjectExecReturn *Element::execute()
         return new App::DocumentObjectExecReturn(missingTarget(Target, Shape.getShape()));
     }
     setCopy(this, shape);
+    // Found again by the naming history when the Elements panel opened: the
+    // geometry is shown, but the element stays in error until the user's OK
+    // (the user, 2026-12-13: the red stays, OK recomputes and clears it)
+    if (!FoundOnEdit.getStrValue().empty()) {
+        // "the old Face6": the element alone, without a path to it
+        const char *was = Data::findElementName(FoundOnEdit.getValue());
+        return new App::DocumentObjectExecReturn(
+            "Guessed when this edit opened: " + referenceText(Target) + ", one of the "
+            + kindOf(singleSubShape(shape.getShape()), true) + " the old "
+            + (was && *was ? was : FoundOnEdit.getValue())
+            + " became. Check it carefully: OK keeps it, Cancel leaves it missing.");
+    }
     // The vertex is repaired as the target is: where its name names nothing
     // now, or where the component it is on is replaced
     const bool vertexReplaced = replaced && Vertex.getValue() == Target.getValue();
@@ -461,7 +478,8 @@ bool Element::repair(App::PropertyLinkSub &prop, const TopoShape &copyShape, boo
     const char *how = "its naming history";
     // The naming history: what the element the name had became. Traced to
     // exactly one element, that is its name followed (the user,
-    // 2026-12-13); several answers are a guess a recompute never takes
+    // 2026-12-13); several answers are a guess a recompute never takes --
+    // the edit panel offers the first, findByHistory()
     if (missing) {
         const auto answers = historyAnswers(prop);
         if (answers.size() == 1)
@@ -493,6 +511,12 @@ bool Element::repair(App::PropertyLinkSub &prop, const TopoShape &copyShape, boo
     return true;
 }
 
+std::string Element::findByHistory(const App::PropertyLinkSub &prop)
+{
+    const auto answers = historyAnswers(prop);
+    return answers.empty() ? std::string() : answers.front();
+}
+
 std::string Element::missingTarget(const App::PropertyLinkSub &prop, const TopoShape &copy)
 {
     return std::string(prop.getName()) + " " + referenceText(prop) + " is missing: no "
@@ -506,6 +530,10 @@ void Element::onChanged(const App::Property *prop)
     // What the target is may decide where the element is shown: a body
     // shows it under the solid body of its target feature
     if (prop == &Target && isEditing(this)) {
+        // Set by hand: no longer what the panel found again (the panel sets
+        // FoundOnEdit after Target)
+        if (!FoundOnEdit.getStrValue().empty())
+            FoundOnEdit.setValue("");
         syncResolved(_Resolved, Target);
         if (auto owner = dynamic_cast<App::AuxGroupOwner*>(getContainer()))
             owner->onElementsChanged();

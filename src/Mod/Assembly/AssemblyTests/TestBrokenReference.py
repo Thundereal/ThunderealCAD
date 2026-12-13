@@ -235,6 +235,7 @@ class TestBrokenReference(unittest.TestCase):
         followed = [self.faceAt(10), self.vertexAt(40, 10, 10)]
         self.assertEqual(list(self.joint.Reference2[1]), followed)
         self.assertNotIn("Invalid", self.joint.State)
+        self.assertEqual(self.joint.getReferencesElsewhere(), [])
         self.assertEqual(self.doc.recompute(), 0, "nothing left to recompute here")
 
     def test_a_new_feature_runs_the_joint_once_after_the_body(self):
@@ -248,14 +249,18 @@ class TestBrokenReference(unittest.TestCase):
         self.assertEqual(self.joint.getReferencesElsewhere(), [])
         self.assertNotIn("Invalid", self.joint.State)
 
-    def test_a_worker_runs_the_joint_there(self):
+    def test_a_worker_runs_the_joint_there_keeping_no_reference_as_moved(self):
         # By a worker, the joint is made there and put in at its turn,
-        # after the body: nothing of it made here
+        # after the body: nothing of it made here. And the body's check of
+        # the references on it meets the joint's as it was, not as the
+        # worker renumbered it: no reference is kept as moved off its
+        # element
         seen = self.recordExecutes()
         self.chamferBottom()
         info = self.byWorker()
         self.assertEqual(info["ExecutedHere"], 0, info)
         self.assertEqual(seen, [])
+        self.assertEqual(self.joint.getReferencesElsewhere(), [])
         self.assertEqual(
             list(self.joint.Reference2[1]), [self.faceAt(10), self.vertexAt(40, 10, 10)]
         )

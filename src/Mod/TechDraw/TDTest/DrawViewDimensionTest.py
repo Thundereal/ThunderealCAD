@@ -125,6 +125,8 @@ class DrawViewDimensionTest(unittest.TestCase):
         # the view's Label quoted, the element said in the head (approved 2026-12-13)
         self.assertIn('Distance dimension on Edge99 of "View"', why)
         self.assertIn("no Edge99", why)
+        # a remedy at the end, as the other dimension errors (2026-12-13)
+        self.assertTrue(why.endswith("Edit the dimension to pick the element."), why)
 
     def testADistanceOnThreeElementsSaysWhatItNeeds(self):
         """A distance on references it cannot measure fails and says what it

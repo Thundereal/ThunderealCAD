@@ -7711,7 +7711,9 @@ chamfered; the box's old Face4 is the new Face6: kept as
 and nothing is kept.
 
 The put-in knows what it put in. `Supplier::supply()` notes each link it
-restores in the recompute (`linksPutIn`), `RecomputeHook::linkPutIn()` /
+restores in the recompute (`linksPutIn`, by its object's id and the
+property's name: not the object's name, which an object added in its
+place could carry), `RecomputeHook::linkPutIn()` /
 `isLinkPutIn()` answer it, and `updateElementReferences()` passes such a
 link by: what the worker made of it, for this change of its target, is
 what it is. Nothing in the guard guesses; a recompute here, with no put-in,

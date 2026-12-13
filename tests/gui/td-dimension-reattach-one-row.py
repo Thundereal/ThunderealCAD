@@ -210,7 +210,9 @@ def one_row(doc, views, flat, one):
     settle(1.5)
     check("One: the next edge picked on its view repoints it", sub(one) == [target],
           (sub(one), target))
-    check("One: Reattach up again", not button.isChecked())
+    # a distance on one edge may become one between two: still armed (the user,
+    # 2026-12-13, picks gathered into a set)
+    check("One: Reattach still down for a second element", button.isChecked())
     check("One: OK pressed", press(QtWidgets.QDialogButtonBox.Ok))
     settle(1)
     check("One: one undo step", doc.UndoCount == undo_before + 1,
@@ -238,8 +240,9 @@ def several_rows(doc, two):
     settle(1.0)
     check("Two: no box -- none selected walks them all (register 369)",
           not state["boxes"], state["boxes"])
-    check("Two: Reattach goes down, row 1 the one being replaced",
-          button.isChecked() and lw.item(0).font().bold(), button.isChecked())
+    check("Two: Reattach goes down, both rows being replaced (bold)",
+          button.isChecked() and lw.item(0).font().bold() and lw.item(1).font().bold(),
+          button.isChecked())
     check("Two: its references as they were", sub(two) == before, sub(two))
     check("Two: Cancel pressed", press(QtWidgets.QDialogButtonBox.Cancel))
 

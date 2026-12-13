@@ -237,7 +237,9 @@ def round_(doc, view, dim, line, curve, mode):
     FreeCADGui.Selection.addSelection(doc.Name, view.Name, line)
     settle(1.5)
     check("%s: Reattach puts it on the line picked" % mode, sub(dim) == line, sub(dim))
-    check("%s: Reattach up again" % mode, not button.isChecked())
+    # one line is a whole distance, at once; Reattach stays down for a second element (the
+    # user, 2026-12-13: picks gathered into a set)
+    check("%s: Reattach still down for a second element" % mode, button.isChecked())
     check("%s: measured, not in error" % mode,
           "Invalid" not in dim.State and abs(dim.getRawValue() - 10.0) < 1e-6,
           (dim.State, dim.getRawValue()))

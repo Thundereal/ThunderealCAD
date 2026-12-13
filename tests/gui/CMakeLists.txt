@@ -629,6 +629,11 @@ fc_add_gui_test(GuiDressUpMovedReference_tests_run dressup-moved-reference.py
 # that answers, one that holds a single element only where one does.
 fc_add_gui_test(GuiPdRefoundReferences_tests_run pd-refound-references.py
                 --timeout 300)
+# What a panel guessed when it opened keeps the feature in error until OK,
+# through a change in the panel, a recompute by the workers and a save; OK
+# clears it, Cancel puts the reference back; a recompute never guesses.
+fc_add_gui_test(GuiPdGuessOnEdit_tests_run pd-guess-on-edit.py
+                --timeout 300)
 
 # Entry 214, a crash on stage28: a group typed into a fillet's Group cell
 # filled the list anew inside Qt's commit of it, the row deleted under the

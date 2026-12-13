@@ -70,6 +70,12 @@
         </item>
         <item row="1" column="1">
          <widget class="Gui::QuantitySpinBox" name="dsbMaxWidth">
+          <property name="minimumSize">
+           <size>
+            <width>100</width>
+            <height>0</height>
+           </size>
+          </property>
           <property name="toolTip">
            <string>Maximal width, if -1 then automatic width</string>
           </property>
@@ -165,6 +171,12 @@
         </item>
         <item row="2" column="1">
          <widget class="Gui::QuantitySpinBox" name="dsbWidth">
+          <property name="minimumSize">
+           <size>
+            <width>100</width>
+            <height>0</height>
+           </size>
+          </property>
           <property name="enabled">
            <bool>false</bool>
           </property>

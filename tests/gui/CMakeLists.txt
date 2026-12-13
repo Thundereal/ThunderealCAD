@@ -1088,6 +1088,12 @@ fc_add_gui_test(GuiTdDimensionKeptByNumber_tests_run
 fc_add_gui_test(GuiTdDimensionKeptByNumberMismatch_tests_run
                 td-dimension-kept-by-number-mismatch.py
                 --timeout 600)
+# A dimension whose reference is missing is not guessed at a recompute; its edit
+# guesses, draws it measured from the guess in red, OK accepts it, Cancel puts
+# back the state before the edit (register 449).
+fc_add_gui_test(GuiTdFallbackMeasuredInEdit_tests_run
+                td-dimension-fallback-measured-in-edit.py
+                --timeout 600)
 # A dimension in error keeps its last good drawing, in the error colour, and
 # stays selectable, draggable and editable; with nothing to draw it from, a
 # "?"; saved and opened the same; repointed, valid and drawn as ever in one

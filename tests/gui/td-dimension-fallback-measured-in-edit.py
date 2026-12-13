@@ -1,0 +1,547 @@
+"""A dimension whose reference is missing is not guessed at a recompute; its edit guesses, draws it
+measured from the guess in red, and OK accepts the guess (register 449; the reporter on stage
+12c: "Why after reattach to Edge13 by selecting in the page no longer corrects the dimension
+now"; ruled: "without guess, recompute shall mark reference missing if name and geometry search
+both fail. the error should say so. guess/fallback only happen on edit. Cancel just revert back
+to before editing state").
+
+The model of tests/gui/td-dimension-kept-by-number.py: a box with a hole, a section across the
+hole, a Distance on an outer edge (Outer) and one on an edge of the hole (Inner); the file saved
+with the plane outside the box and the saved names taken out, opened, and the plane put
+elsewhere along the hole -- no edge has Inner's saved geometry or name. The page drawn by Qt.
+Claims, with each change of an edit an undo step of its own (View/EditStepEachChange on, the
+default) and with the panel holding one transaction to OK (off):
+  - recomputed: Inner in error, marked missing (MissingReferences), its message saying the
+    element it was made on is missing, neither its name nor its geometry found; its reference
+    left as it was;
+  - its edit opened: the page draws it measured from the guess, Edge-number the same -- its
+    lines where the guessed edge is, not where its last good drawing was -- in the error
+    colour; in error still, marked, its reference unchanged; the panel's warning names the
+    guess and asks for a check;
+  - another object changed and recomputed during the edit: the guess drawn still, red; a copy
+    saved during the edit opens as before the edit, missing, its reference as it was;
+  - Cancel: exactly as before the edit -- in error, marked, the same message, drawn as before
+    -- and no undo step;
+  - edited again, OK: valid, the mark gone, drawn where the edit drew it, not in the error
+    colour; one undo step; one undo puts it back missing;
+  - a recompute outside an edit guesses nothing: still missing;
+  - its edit, Reattach, the guessed edge picked: accepted at once, valid; OK, one undo step;
+  - Outer, found and valid: Reattach picking its own edge changes nothing, the status bar says
+    so, no undo step;
+  - a file with the mark saved under its older name, KeptByNumber, opens marked missing and in
+    error, touching nothing the same file saved now does not.
+"""
+import os
+import re
+import time
+import traceback
+import zipfile
+
+import FreeCAD
+import FreeCADGui
+import shiboken6
+from PySide import QtCore, QtGui, QtWidgets
+
+OUT = os.path.realpath(os.environ["GT_OUT"])
+RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
+V = FreeCAD.Vector
+OUTSIDE = V(-5, 5, 5)
+MADE = V(5, 5, 5)
+ELSEWHERE = V(4, 5, 5)
+REZ = 10.0
+MISSING = "is missing"
+TDGEN = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
+COLORS = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Colors")
+# QGraphicsItem types (TechDrawGui): the dimension, its label, the label's text, its lines
+DIMENSION = QtWidgets.QGraphicsItem.UserType + 106
+LABEL = QtWidgets.QGraphicsItem.UserType + 107
+TEXT = QtWidgets.QGraphicsItem.UserType + 130
+LINES = QtWidgets.QGraphicsItem.UserType + 175
+
+
+def note(msg):
+    with open(RESULT, "a", encoding="utf-8") as f:
+        f.write(str(msg) + "\n")
+        f.flush()
+
+
+def check(name, cond, detail=""):
+    note(("PASS " if cond else "FAIL ") + name + (" | " + str(detail) if detail else ""))
+    return cond
+
+
+def pump(seconds):
+    end = time.time() + seconds
+    while time.time() < end:
+        QtWidgets.QApplication.processEvents()
+        time.sleep(0.01)
+
+
+def waiting(doc):
+    return [o.Name for o in doc.Objects
+            if hasattr(o, "waitingForResult") and o.waitingForResult()]
+
+
+def settle(doc, most=60):
+    end = time.time() + most
+    pump(0.3)
+    while time.time() < end:
+        if not waiting(doc):
+            pump(1.0)
+            if not waiting(doc):
+                return True
+        pump(0.05)
+    return False
+
+
+def ends(view):
+    out = []
+    while True:
+        try:
+            edge = view.getEdgeByIndex(len(out))
+        except Exception:
+            break
+        if edge is None:
+            break
+        out.append(tuple(sorted(tuple(round(c, 2) + 0.0 for c in (v.Point.x, v.Point.y))
+                                for v in edge.Vertexes)))
+    return out
+
+
+def picks(drawn):
+    """an outer edge and an edge of the hole: straight, 10 long, across the view"""
+    def length(e):
+        (x1, y1), (x2, y2) = e[0], e[-1]
+        return ((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5
+    long_ = [i for i, e in enumerate(drawn) if len(e) == 2 and abs(length(e) - 10.0) < 0.01]
+    across = [i for i in long_ if drawn[i][0][0] == drawn[i][1][0]]
+    if not across:
+        across = [i for i in long_ if drawn[i][0][1] == drawn[i][1][1]]
+        axis = 1
+    else:
+        axis = 0
+    at = lambda i: drawn[i][0][axis]
+    lo = min(at(i) for i in across)
+    hi = max(at(i) for i in across)
+    outer = [i for i in across if at(i) in (lo, hi)]
+    inner = [i for i in across if at(i) not in (lo, hi)]
+    return outer[0], inner[0]
+
+
+def marked(dim):
+    return list(getattr(dim, "MissingReferences", []) or [])
+
+
+def state(dim):
+    """(in error, marked missing, the status says missing)"""
+    return ("Invalid" in dim.State, marked(dim), MISSING in dim.getStatusString())
+
+
+def build(path, plane):
+    doc = FreeCAD.newDocument("Kept")
+    box = doc.addObject("Part::Box", "Box")
+    hole = doc.addObject("Part::Cylinder", "Hole")
+    hole.Radius = 2
+    hole.Height = 30
+    hole.Placement.Base = V(5, 5, -10)
+    body = doc.addObject("Part::Cut", "Body")
+    body.Base = box
+    body.Tool = hole
+    page = doc.addObject("TechDraw::DrawPage", "Page")
+    template = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+    template.Template = os.path.join(
+        FreeCAD.getHomePath(), "Mod", "TechDraw", "TDTest", "TestTemplate.svg")
+    page.Template = template
+    view = doc.addObject("TechDraw::DrawViewPart", "View")
+    page.addView(view)
+    view.Source = [body]
+    view.Direction = V(0, 0, 1)
+    doc.recompute()
+    settle(doc)
+    section = doc.addObject("TechDraw::DrawViewSection", "Section")
+    page.addView(section)
+    section.BaseView = view
+    section.Source = [body]
+    section.SectionNormal = V(1, 0, 0)
+    section.Direction = V(1, 0, 0)
+    section.SectionOrigin = MADE
+    section.Scale = 5.0
+    doc.recompute()
+    settle(doc)
+    outer, inner = picks(ends(section))
+    # their labels apart, each told by where it is (item_of())
+    for name, index, at in (("Outer", outer, (-40.0, 0.0)), ("Inner", inner, (12.0, 0.0))):
+        dim = doc.addObject("TechDraw::DrawViewDimension", name)
+        dim.Type = "Distance"
+        dim.References2D = [(section, "Edge%d" % index)]
+        page.addView(dim)
+        dim.X, dim.Y = at
+    doc.recompute()
+    settle(doc)
+    section.SectionOrigin = plane
+    doc.recompute()
+    settle(doc)
+    saved = os.path.join(OUT, "saved.FCStd")
+    doc.BlobCompression = "Deflate"
+    doc.saveAs(saved)
+    FreeCAD.closeDocument(doc.Name)
+    with zipfile.ZipFile(saved) as src, zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as dst:
+        for item in src.infolist():
+            data = src.read(item.filename)
+            if item.filename == "Document.xml":
+                data = re.sub(r'(<Property name="SavedNames" type="App::PropertyStringList"'
+                              r'[^>]*>\s*<StringList count=")\d+("\s*>).*?(</StringList>)',
+                              r"\g<1>0\g<2>\g<3>", data.decode("utf-8"),
+                              flags=re.S).encode("utf-8")
+            dst.writestr(item, data)
+    return {"Outer": "Edge%d" % outer, "Inner": "Edge%d" % inner}
+
+
+def mw():
+    return FreeCADGui.getMainWindow()
+
+
+def page_view():
+    for w in mw().findChildren(QtWidgets.QGraphicsView):
+        if w.isVisible() and w.metaObject().className() == "TechDrawGui::QGVPage":
+            return w
+    return None
+
+
+def panel(cls):
+    for w in mw().findChildren(QtWidgets.QWidget):
+        if w.isVisible() and w.metaObject().className() == cls:
+            return w
+    return None
+
+
+def press(doc, role):
+    for box in mw().findChildren(QtWidgets.QDialogButtonBox):
+        if not box.isVisible():
+            continue
+        button = box.button(role)
+        if button is not None and button.isVisible():
+            button.click()
+            settle(doc)
+            return True
+    return False
+
+
+def action_label():
+    return next((w for w in mw().statusBar().findChildren(QtWidgets.QLabel)
+                 if w.objectName() in ("actionLabel", "SB_ActionLabel")), None)
+
+
+def is_red(p):
+    return p.red() > 120 and p.red() - max(p.green(), p.blue()) > 60
+
+
+def plain_text(item):
+    obj = item.toGraphicsObject()
+    if obj is not None and hasattr(obj, "toPlainText"):
+        return obj.toPlainText()
+    obj = shiboken6.wrapInstance(shiboken6.getCppPointer(obj)[0], QtWidgets.QGraphicsTextItem)
+    return obj.toPlainText()
+
+
+def item_of(doc, name):
+    """the page's item of dimension `name`: the one whose label is at its X and Y from its
+    view (children read by type; never parentItem())"""
+    gv = page_view()
+    dim = doc.getObject(name)
+    view = dim.References2D[0][0]
+    at = QtCore.QPointF(REZ * (float(view.X) + float(dim.X)),
+                        -REZ * (float(view.Y) + float(dim.Y)))
+    found, best = None, None
+    for it in gv.scene().items():
+        if it.type() != DIMENSION:
+            continue
+        for c in it.childItems():
+            if c.type() == LABEL:
+                d = c.sceneBoundingRect().center() - at
+                far = abs(d.x()) + abs(d.y())
+                if best is None or far < best:
+                    found, best = it, far
+    return found if best is not None and best < 20 * REZ else None
+
+
+def look(doc, name, shot):
+    """how the page draws dimension `name`: its text, its lines' scene rectangle (rounded), the
+    error-coloured pixels over its lines"""
+    gv = page_view()
+    it = item_of(doc, name)
+    if it is None:
+        return None
+    got = {"text": "", "lines": None, "red": None}
+    rect = None
+    for child in it.childItems():
+        if child.type() == LABEL:
+            got["text"] = " ".join(plain_text(t) for t in child.childItems()
+                                   if t.type() == TEXT and t.isVisible() and plain_text(t))
+        elif child.type() == LINES and child.isVisible():
+            rect = child.sceneBoundingRect()
+            got["lines"] = tuple(round(v, 1) for v in (rect.left(), rect.top(),
+                                                       rect.right(), rect.bottom()))
+    if rect is not None:
+        # the lines filling the view, so their pixels are many
+        gv.fitInView(rect.adjusted(-20, -20, 20, 20), QtCore.Qt.KeepAspectRatio)
+        pump(0.8)
+        port = gv.viewport()
+        port.repaint()
+        pump(0.3)
+        img = port.grab().toImage()
+        img.save(os.path.join(OUT, shot + ".png"))
+        tl = gv.mapFromScene(rect.topLeft())
+        br = gv.mapFromScene(rect.bottomRight())
+        ratio = img.devicePixelRatio()
+        n = 0
+        for y in range(int(min(tl.y(), br.y()) * ratio), int(max(tl.y(), br.y()) * ratio) + 1):
+            for x in range(int(min(tl.x(), br.x()) * ratio),
+                           int(max(tl.x(), br.x()) * ratio) + 1):
+                if 0 <= x < img.width() and 0 <= y < img.height():
+                    if is_red(QtGui.QColor(img.pixel(x, y))):
+                        n += 1
+        got["red"] = n
+    return got
+
+
+def sub(dim):
+    return dim.References2D[0][1][0]
+
+
+def open_edit(doc, dim):
+    dim.ViewObject.doubleClicked()
+    settle(doc)
+    return panel("TechDrawGui::TaskDimension")
+
+
+def reattach_pick(doc, p, edge):
+    lw = p.findChild(QtWidgets.QListWidget, "lwReferences")
+    button = p.findChild(QtWidgets.QPushButton, "pbReattach")
+    lw.setCurrentRow(0)
+    pump(0.3)
+    button.click()
+    pump(0.5)
+    label = action_label()
+    if label is not None:
+        label.setText("")
+    FreeCADGui.Selection.clearSelection()
+    FreeCADGui.Selection.addSelection(doc.Name, "Section", edge)
+    settle(doc)
+    return button, label.text() if label is not None else ""
+
+
+def panel_message(p):
+    label = p.findChild(QtWidgets.QLabel, "lMessage")
+    return label.text() if label is not None and label.isVisible() else ""
+
+
+def scenario(leg, each):
+    FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View").SetBool(
+        "EditStepEachChange", each)
+    path = os.path.join(OUT, leg.replace(" ", "-") + "-outside.FCStd")
+    subs = build(path, OUTSIDE)
+    doc = FreeCAD.openDocument(path)
+    doc.UndoMode = 1
+    settle(doc)
+    doc.Section.SectionOrigin = ELSEWHERE
+    doc.recompute()
+    settle(doc)
+    FreeCADGui.getDocument(doc.Name).getObject("Page").doubleClicked()
+    settle(doc)
+    edge = subs["Inner"]
+    said = doc.Inner.getStatusString()
+    note("INFO %s: Inner on %s, Outer on %s; Inner's status: %s" % (leg, edge, subs["Outer"],
+                                                                    said))
+    check("%s: recomputed: Inner in error, marked missing, said, its reference as it was"
+          % leg, state(doc.Inner) == (True, [edge], True) and sub(doc.Inner) == edge,
+          (state(doc.Inner), sub(doc.Inner)))
+    check("%s: ... the words: neither its name nor its geometry found" % leg,
+          "neither its name nor its geometry" in said, said)
+    before = look(doc, "Inner", leg + "-before")
+    note("INFO %s: drawn before the edit %s" % (leg, before))
+    status_before = said
+
+    # the edit guesses, draws from the guess in red; Cancel puts all back
+    undo = doc.UndoCount
+    p = open_edit(doc, doc.Inner)
+    if not check("%s: Inner's panel open" % leg, p is not None):
+        return
+    guessed = look(doc, "Inner", leg + "-in-edit")
+    message = panel_message(p)
+    note("INFO %s: drawn in the edit %s; the panel says: %s" % (leg, guessed, message))
+    check("%s: in the edit, drawn from the guess: its lines moved off the last good drawing, "
+          "in the error colour" % leg,
+          guessed is not None and before is not None and guessed["lines"] != before["lines"]
+          and (guessed["red"] or 0) > 20, (before, guessed))
+    check("%s: ... in error still, marked, its reference unchanged" % leg,
+          state(doc.Inner) == (True, [edge], True) and sub(doc.Inner) == edge,
+          (state(doc.Inner), sub(doc.Inner)))
+    check("%s: ... the panel's warning names the guess and asks for a check" % leg,
+          "Guessed" in message and edge in message and "heck" in message, message)
+    # another object changed and recomputed during the edit: the guess stays drawn, red
+    doc.Outer.X = float(doc.Outer.X) + 1.0
+    doc.recompute()
+    settle(doc)
+    still = look(doc, "Inner", leg + "-in-edit-recomputed")
+    check("%s: a recompute during the edit: the guess drawn still, in the error colour, "
+          "in error still" % leg,
+          still is not None and still["lines"] == guessed["lines"] and (still["red"] or 0) > 20
+          and state(doc.Inner) == (True, [edge], True), (still, guessed, state(doc.Inner)))
+    # a save during the edit writes the dimension as it was before the edit
+    copy = os.path.join(OUT, leg.replace(" ", "-") + "-saved-in-edit.FCStd")
+    doc.saveCopy(copy)
+    other = FreeCAD.openDocument(copy)
+    settle(other)
+    check("%s: a copy saved during the edit opens as before the edit: missing, its reference "
+          "as it was" % leg,
+          state(other.Inner) == (True, [edge], True) and sub(other.Inner) == edge,
+          (state(other.Inner), sub(other.Inner)))
+    FreeCAD.closeDocument(other.Name)
+    FreeCADGui.getDocument(doc.Name).getObject("Page").doubleClicked()
+    settle(doc)
+    check("%s: Cancel pressed" % leg, press(doc, QtWidgets.QDialogButtonBox.Cancel))
+    after = look(doc, "Inner", leg + "-cancelled")
+    check("%s: after Cancel exactly as before: in error, marked, the same message, drawn as "
+          "before, no undo step" % leg,
+          state(doc.Inner) == (True, [edge], True) and sub(doc.Inner) == edge
+          and doc.Inner.getStatusString() == status_before and after == before
+          and doc.UndoCount == undo,
+          (state(doc.Inner), after, before, undo, doc.UndoCount))
+
+    # OK accepts the guess
+    undo = doc.UndoCount
+    p = open_edit(doc, doc.Inner)
+    if not check("%s: Inner's panel open again" % leg, p is not None):
+        return
+    check("%s: OK pressed" % leg, press(doc, QtWidgets.QDialogButtonBox.Ok))
+    accepted = look(doc, "Inner", leg + "-accepted")
+    names = list(doc.UndoNames)[:3]
+    note("INFO %s: drawn after OK %s; undo %d -> %d %s" % (leg, accepted, undo, doc.UndoCount,
+                                                           names))
+    check("%s: after OK valid, the mark gone, on %s" % (leg, edge),
+          state(doc.Inner) == (False, [], False) and sub(doc.Inner) == edge,
+          (state(doc.Inner), sub(doc.Inner), doc.Inner.getStatusString()))
+    check("%s: ... drawn where the edit drew it, not in the error colour" % leg,
+          accepted is not None and guessed is not None
+          and accepted["lines"] == guessed["lines"] and (accepted["red"] or 0) < 5,
+          (accepted, guessed))
+    check("%s: ... one undo step" % leg, doc.UndoCount == undo + 1, (undo, doc.UndoCount, names))
+    doc.undo()
+    doc.recompute()
+    settle(doc)
+    check("%s: one undo: missing again" % leg, state(doc.Inner) == (True, [edge], True),
+          state(doc.Inner))
+
+    # a recompute outside an edit guesses nothing
+    doc.Inner.touch()
+    doc.Section.touch()
+    doc.recompute()
+    settle(doc)
+    check("%s: a recompute outside an edit: still missing, nothing guessed" % leg,
+          state(doc.Inner) == (True, [edge], True) and sub(doc.Inner) == edge,
+          (state(doc.Inner), sub(doc.Inner)))
+
+    # Reattach picking the guessed edge accepts it
+    undo = doc.UndoCount
+    p = open_edit(doc, doc.Inner)
+    if not check("%s: Inner's panel open for Reattach" % leg, p is not None):
+        return
+    button, said = reattach_pick(doc, p, edge)
+    check("%s: Reattach, the guessed edge picked: accepted, valid, Reattach up" % leg,
+          state(doc.Inner) == (False, [], False) and sub(doc.Inner) == edge
+          and not button.isChecked(), (state(doc.Inner), sub(doc.Inner), said))
+    check("%s: OK pressed" % leg, press(doc, QtWidgets.QDialogButtonBox.Ok))
+    check("%s: ... valid, one undo step" % leg,
+          state(doc.Inner) == (False, [], False) and doc.UndoCount == undo + 1,
+          (state(doc.Inner), undo, doc.UndoCount, list(doc.UndoNames)[:3]))
+
+    # a dimension found and valid: its own edge picked changes nothing
+    undo = doc.UndoCount
+    was = (sub(doc.Outer), state(doc.Outer))
+    p = open_edit(doc, doc.Outer)
+    if not check("%s: Outer's panel open" % leg, p is not None):
+        return
+    button, said = reattach_pick(doc, p, subs["Outer"])
+    check("%s: Outer, its own edge picked: nothing changes, the status bar says so, Reattach "
+          "up" % leg,
+          (sub(doc.Outer), state(doc.Outer)) == was and subs["Outer"] in said
+          and "nothing" in said and not button.isChecked(),
+          ((sub(doc.Outer), state(doc.Outer)), was, said))
+    check("%s: OK pressed" % leg, press(doc, QtWidgets.QDialogButtonBox.Ok))
+    check("%s: ... no undo step" % leg, doc.UndoCount == undo,
+          (undo, doc.UndoCount, list(doc.UndoNames)[:3]))
+    FreeCAD.closeDocument(doc.Name)
+
+
+def touched(doc):
+    return sorted(o.Name for o in doc.Objects if "Touched" in o.State)
+
+
+def older_file():
+    """a file saved with the mark under its older name, KeptByNumber, opens marked missing and
+    in error, and touches nothing the same file saved now does not"""
+    path = os.path.join(OUT, "older-outside.FCStd")
+    subs = build(path, OUTSIDE)
+    doc = FreeCAD.openDocument(path)
+    settle(doc)
+    doc.Section.SectionOrigin = ELSEWHERE
+    doc.recompute()
+    settle(doc)
+    now = os.path.join(OUT, "older-now.FCStd")
+    doc.BlobCompression = "Deflate"
+    doc.saveAs(now)
+    FreeCAD.closeDocument(doc.Name)
+    older = os.path.join(OUT, "older-kept.FCStd")
+    with zipfile.ZipFile(now) as src, zipfile.ZipFile(older, "w", zipfile.ZIP_DEFLATED) as dst:
+        for item in src.infolist():
+            data = src.read(item.filename)
+            if item.filename == "Document.xml":
+                data = data.replace(b'name="MissingReferences"', b'name="KeptByNumber"')
+            dst.writestr(item, data)
+    doc = FreeCAD.openDocument(now)
+    settle(doc)
+    control = (state(doc.Inner), touched(doc))
+    FreeCAD.closeDocument(doc.Name)
+    doc = FreeCAD.openDocument(older)
+    settle(doc)
+    got = (state(doc.Inner), touched(doc))
+    check("an older file, the mark saved as KeptByNumber: opens marked missing, in error, "
+          "touching nothing the same file saved now does not",
+          got == control and got[0] == (True, [subs["Inner"]], True), (got, control))
+    FreeCAD.closeDocument(doc.Name)
+
+
+def run():
+    view = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
+    had_vg = TDGEN.GetBool("PageRendererVg", False)
+    try:
+        import Part  # noqa: F401
+        import TechDraw  # noqa: F401
+
+        FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt(
+            "AutoSaveTimeout", 0)
+        TDGEN.SetBool("StoreProjectedGeometry", False)
+        TDGEN.SetBool("PageRendererVg", False)
+        mw().showMaximized()
+        scenario("each change a step", True)
+        scenario("one transaction to OK", False)
+        view.RemBool("EditStepEachChange")
+        older_file()
+    except Exception:
+        note("ABORT " + traceback.format_exc().replace("\n", " | "))
+    finally:
+        view.RemBool("EditStepEachChange")
+        TDGEN.RemBool("StoreProjectedGeometry")
+        TDGEN.SetBool("PageRendererVg", had_vg)
+        for name in list(FreeCAD.listDocuments().keys()):
+            try:
+                FreeCADGui.getDocument(name).resetEdit()
+            except Exception:
+                pass
+            FreeCAD.closeDocument(name)
+        note("DONE")
+        QtCore.QTimer.singleShot(300, mw().close)
+
+
+QtCore.QTimer.singleShot(3000, run)

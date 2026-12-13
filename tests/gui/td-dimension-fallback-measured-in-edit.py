@@ -432,6 +432,10 @@ def scenario(leg, each):
           and (accepted["red"] or 0) < 0.05 * (guessed["red"] or 0),
           (accepted, guessed))
     check("%s: ... one undo step" % leg, doc.UndoCount == undo + 1, (undo, doc.UndoCount, names))
+    # the step named for what was done: OK's own with each change a step, the edit's with one
+    # transaction (not the panel's class name)
+    named = "Accept guessed reference" if each else "Edit dimension"
+    check("%s: ... named %r in the undo list" % (leg, named), names[:1] == [named], names)
     doc.undo()
     doc.recompute()
     settle(doc)

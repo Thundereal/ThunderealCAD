@@ -263,15 +263,15 @@ DrawViewDimension::DrawViewDimension()
     SavedGeometryCentres.setStatus(App::Property::Hidden, true);
     SavedGeometryCentres.setStatus(App::Property::Output, true);
     SavedGeometryCentres.setStatus(App::Property::NoModify, true);
-    ADD_PROPERTY_TYPE(KeptByNumber, (), "References", (App::PropertyType)(App::Prop_None),
-                      "References left on their elements by their numbers alone: the view had "
-                      "nothing drawn when the file was opened, and no element has the geometry "
-                      "they were made on. The dimension is in error while there is one; "
-                      "cleared when the references are set again or find their geometry");
-    KeptByNumber.setStatus(App::Property::Output, true);
-    KeptByNumber.setStatus(App::Property::ReadOnly, true);
+    ADD_PROPERTY_TYPE(MissingReferences, (), "References", (App::PropertyType)(App::Prop_None),
+                      "References whose element is not found any more, by its name or by its "
+                      "shape, after the view changed. The dimension is not measured and shows "
+                      "an error while one is listed: edit the dimension to check a guess or "
+                      "to pick the element");
+    MissingReferences.setStatus(App::Property::Output, true);
+    MissingReferences.setStatus(App::Property::ReadOnly, true);
     // not written from Python either: the recompute's to say
-    KeptByNumber.setStatus(App::Property::Immutable, true);
+    MissingReferences.setStatus(App::Property::Immutable, true);
     ADD_PROPERTY_TYPE(Source, (nullptr), "PMI", App::Prop_None,
                       "The PMI dimension of the 3D model shown: its tolerance, basic flag and "
                       "decimals are the 3D one's, edited here or there");
@@ -374,10 +374,10 @@ void DrawViewDimension::onChanged(const App::Property* prop)
         if (!undoing) {
             updateSavedGeometry();
             updateSavedNames();
-            // set again -- by the user, or found by the ladder: no longer on
-            // an element by its number alone
-            if (!KeptByNumber.getValues().empty()) {
-                KeptByNumber.setValues(std::vector<std::string>());
+            // set again -- by the user, or found by the ladder: no longer
+            // missing
+            if (!MissingReferences.getValues().empty()) {
+                MissingReferences.setValues(std::vector<std::string>());
             }
         }
     } else if (prop == &References3D) {
@@ -1200,6 +1200,67 @@ TechDraw::VertexPtr DrawViewDimension::refVertex(size_t iRef, int index) const
     return std::make_shared<TechDraw::Vertex>(DrawUtil::toVector3d(point));
 }
 
+void DrawViewDimension::handleChangedPropertyName(Base::XMLReader& reader, const char* TypeName,
+                                                  const char* PropName)
+{
+    if (strcmp(PropName, "KeptByNumber") == 0
+        && MissingReferences.getClassTypeId() == Base::Type::fromName(TypeName)) {
+        MissingReferences.Restore(reader);
+        return;
+    }
+    DrawView::handleChangedPropertyName(reader, TypeName, PropName);
+}
+
+std::map<int, DrawViewDimension::EditGuess> DrawViewDimension::guessesForEdit() const
+{
+    std::map<int, EditGuess> guesses;
+    if (!References3D.getValues().empty()) {
+        return guesses;
+    }
+    // the element carrying its saved name now, its geometry not found: the
+    // name's guess (whyNameMoved())
+    for (const auto& match : findByName()) {
+        guesses[match.index] = {match.now, true};
+    }
+    // missing: the element at its number, where there is one
+    const ReferenceVector references = getReferences2d();
+    const std::vector<std::string> marked = MissingReferences.getValues();
+    for (size_t i = 0; i < references.size(); i++) {
+        const std::string subName = references.at(i).getSubName();
+        if (guesses.count(int(i))
+            || std::find(marked.begin(), marked.end(), subName) == marked.end()) {
+            continue;
+        }
+        ReferenceEntry at(references.at(i).getObject(), subName);
+        if (at.isValid()) {
+            guesses[int(i)] = {subName, false};
+        }
+    }
+    return guesses;
+}
+
+void DrawViewDimension::setEditGuess(const std::map<int, std::string>& guess)
+{
+    m_editGuess = guess;
+}
+
+bool DrawViewDimension::guessedDrawing(LastDrawing& drawing)
+{
+    DrawViewPart* view = getViewPart();
+    if (m_editGuess.empty() || !view || !view->hasGeometry() || !References3D.getValues().empty()
+        || MeasureType.isValue("True") || !has2DReferences()) {
+        return false;
+    }
+    ReferenceVector references = getEffectiveReferences();
+    for (const auto& guess : m_editGuess) {
+        if (guess.first < 0 || guess.first >= int(references.size())) {
+            return false;
+        }
+        references.at(guess.first).setSubName(guess.second);
+    }
+    return measureInto(references, {}, drawing);
+}
+
 bool DrawViewDimension::lastGoodDrawing(LastDrawing& drawing)
 {
     DrawViewPart* view = getViewPart();
@@ -1231,7 +1292,12 @@ bool DrawViewDimension::lastGoodDrawing(LastDrawing& drawing)
         }
         drawFrom.emplace_back(ShapeUtils::scaleShape(shape, scale));
     }
+    return measureInto(references, std::move(drawFrom), drawing);
+}
 
+bool DrawViewDimension::measureInto(const ReferenceVector& references,
+                                    std::vector<Part::TopoShape>&& drawFrom, LastDrawing& drawing)
+{
     // measured as execute() does, into the caches, which are put back: they
     // stay what the references give
     const pointPair linear = m_linearPoints;
@@ -2321,27 +2387,27 @@ void DrawViewDimension::noteReferences(DrawViewPart* view, bool faces) const
 
 namespace
 {
-//! what a dimension says of references left on their elements by their
-//! numbers alone, where those elements are not what they were made on
-std::string keptByNumberText(const QStringList& subs, bool section)
+//! what a dimension says of references neither their names nor their
+//! geometry find any more (register 449: "the error should say so")
+std::string missingText(const QStringList& subs, const DrawViewPart* view, bool section)
 {
+    const QString in = view ? QString::fromUtf8(view->Label.getValue())
+                            : QCoreApplication::translate("TechDraw", "its view");
     const QString remedy = section
-        ? QCoreApplication::translate("TechDraw", "put the section plane back")
-        : QCoreApplication::translate("TechDraw", "put the view back as it was");
+        ? QCoreApplication::translate("TechDraw", ", or put the section plane back")
+        : QString();
     return (subs.size() == 1
                 ? QCoreApplication::translate(
-                      "TechDraw", "kept on %1 by its number alone, and that is not the "
-                                  "element it was made on: no element has its saved geometry, "
-                                  "and the view had nothing drawn when the file was opened to "
-                                  "check the number by. Not measured: re-pick the element, or "
-                                  "%2")
+                      "TechDraw", "the element the reference on %1 was made on is missing: "
+                                  "neither its name nor its geometry is found in %2. Not "
+                                  "measured: edit the dimension to check a guess or pick its "
+                                  "element%3")
                 : QCoreApplication::translate(
-                      "TechDraw", "kept on %1 by their numbers alone, and those are not the "
-                                  "elements they were made on: no element has their saved "
-                                  "geometry, and the view had nothing drawn when the file was "
-                                  "opened to check the numbers by. Not measured: re-pick the "
-                                  "elements, or %2"))
-        .arg(subs.join(QStringLiteral(", ")), remedy)
+                      "TechDraw", "the elements the references on %1 were made on are "
+                                  "missing: neither their names nor their geometry are found "
+                                  "in %2. Not measured: edit the dimension to check the "
+                                  "guesses or pick their elements%3"))
+        .arg(subs.join(QStringLiteral(", ")), in, remedy)
         .toStdString();
 }
 }  // namespace
@@ -2357,10 +2423,10 @@ std::string DrawViewDimension::whyNotVouched()
         return {};
     }
     const std::vector<std::string> names = SavedNames.getValues();
-    const std::vector<std::string> marked = KeptByNumber.getValues();
-    QStringList lost;
-    QStringList byNumber;
+    const std::vector<std::string> marked = MissingReferences.getValues();
+    QStringList missing;
     std::vector<std::string> kept;
+    const DrawViewPart* missingIn = nullptr;
     bool section = false;
     bool vouched = false;
     for (size_t i = 0; i < references.size(); i++) {
@@ -2371,51 +2437,37 @@ std::string DrawViewDimension::whyNotVouched()
             continue;
         }
         const std::string name = names.size() == references.size() ? names.at(i) : std::string();
-        // marked before: its number was never checked since, whatever this
-        // drawing says -- the view's next drawing is measured against the
-        // one it was left on, and a file saved and opened has nothing to
-        // measure against at all
-        const bool wasKept = std::find(marked.begin(), marked.end(), subName) != marked.end();
-        if (wasKept
-            || (dvp->nameVouches(name, subName) && dvp->vouchesByNumberAlone(name, subName))) {
-            byNumber << QString::fromStdString(subName);
-            kept.push_back(subName);
-            section = section || dvp->isDerivedFrom(DrawViewSection::getClassTypeId());
-            continue;
-        }
-        if (dvp->nameVouches(name, subName)) {
+        // marked before: missing since, whatever this drawing says -- the
+        // view's next drawing is measured against the one it was marked on,
+        // and a file saved and opened has nothing to measure against at all
+        const bool wasMissing = std::find(marked.begin(), marked.end(), subName) != marked.end();
+        if (!wasMissing && dvp->nameVouches(name, subName)
+            && !dvp->vouchesByNumberAlone(name, subName)) {
+            // found: its saved name follows its element, or the view kept its
+            // numbers -- the element the model changed (rule D)
             vouched = true;
             continue;
         }
-        lost << QString::fromStdString(subName);
+        // neither its name nor its geometry finds it: missing. Nothing is
+        // guessed in a recompute -- not the element at its number, which is
+        // what kept 288's "0.00" on a horizontal edge valid -- it is left
+        // where it was, in error, not measured, and what is saved of it kept
+        // as it was made, for the user's edit to guess from and check
+        // (register 449; docs/TechDrawErrors.md 4)
+        missing << QString::fromStdString(subName);
+        kept.push_back(subName);
+        if (!missingIn) {
+            missingIn = dvp;
+        }
+        section = section || dvp->isDerivedFrom(DrawViewSection::getClassTypeId());
     }
-    // the mark is what is on its number alone now: one that found its
-    // geometry again (the plane put back) is not marked any more
+    // the mark is what is missing now: one that found its geometry again
+    // (the plane put back) is not marked any more
     if (kept != marked) {
-        KeptByNumber.setValues(kept);
+        MissingReferences.setValues(kept);
     }
-    std::string why;
-    if (!lost.isEmpty()) {
-        why = QCoreApplication::translate(
-                  "TechDraw", "the reference on %1 is not the element it was made on: this "
-                              "change gave the view's elements other numbers, and no element "
-                              "has the geometry it was made on. Not repointed: edit the "
-                              "dimension and pick the element it is to measure")
-                  .arg(lost.join(QStringLiteral(", ")))
-                  .toStdString();
-    }
-    if (!byNumber.isEmpty()) {
-        // nothing vouched but the number: the view was not seen to renumber
-        // only because nothing was drawn to see it by. In error, not measured,
-        // and what is saved of it kept as it was made -- recording the
-        // element's geometry here would make the next recompute, or the file
-        // saved, take the wrong element for its own (288: "0.00" on a
-        // horizontal edge, valid; docs/TechDrawErrors.md 4, "Kept by number")
-        why += (why.empty() ? std::string() : std::string("; "))
-            + keptByNumberText(byNumber, section);
-    }
-    if (!why.empty()) {
-        return why;
+    if (!missing.isEmpty()) {
+        return missingText(missing, missingIn, section);
     }
     if (vouched) {
         // the model changed the element it is on: what it is now is what it

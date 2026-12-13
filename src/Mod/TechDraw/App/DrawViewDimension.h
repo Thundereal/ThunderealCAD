@@ -23,6 +23,7 @@
 #ifndef TechDraw_DrawViewDimension_h_
 #define TechDraw_DrawViewDimension_h_
 
+#include <map>
 #include <tuple>
 
 #include <App/DocumentObject.h>
@@ -102,15 +103,16 @@ enum DimensionType {
     //! Missing or not matching: the entry is compared as it stands, in the
     //! frame of now. Bookkeeping: changing it alone touches nothing.
     App::PropertyStringList         SavedGeometryCentres;
-    //! the 2D references left on their elements by their numbers alone: on
-    //! a view whose first drawing since the open, after it had nothing drawn,
-    //! no element has the geometry saved of them (whyNotVouched()). The
-    //! dimension is in error and measures nothing while one is, and its saved
-    //! geometry is kept as it was made: marked here so that neither the
-    //! view's next drawing nor a save and an open reads the number as
-    //! checked. Gone when the references are set again or one finds its
-    //! geometry again. Read only; changing it touches nothing.
-    App::PropertyStringList         KeptByNumber;
+    //! the 2D references neither their saved names nor their saved geometry
+    //! find any more (whyNotVouched()): left on the elements they name, for
+    //! the user's edit to guess from, and never guessed in a recompute
+    //! (register 449). The dimension is in error and measures nothing while
+    //! one is, and its saved geometry is kept as it was made: marked here so
+    //! that neither the view's next drawing nor a save and an open reads the
+    //! element at that number as found. Gone when the references are set
+    //! again or one finds its geometry again. Read only; changing it touches
+    //! nothing. KeptByNumber in files written before (handleChangedPropertyName).
+    App::PropertyStringList         MissingReferences;
 
     //! The PMI::Dimension of the 3D model it shows (docs/GDandT.md sec 9 item
     //! 4): linked, its tolerance, basic flag and decimals are the 3D one's,
@@ -213,6 +215,31 @@ enum DimensionType {
     //! reference with no saved entry, a view that has nothing drawn
     bool lastGoodDrawing(LastDrawing& drawing);
 
+    //! What the edit of a dimension in error guesses for a 2D reference: the
+    //! element carrying its saved name now (byName), or, for one marked
+    //! missing, the element at its number. A recompute never guesses
+    //! (register 449: "guess/fallback only happen on edit").
+    struct EditGuess
+    {
+        std::string element;
+        bool byName {false};
+    };
+    //! The guesses for this dimension's 2D references, by reference index
+    std::map<int, EditGuess> guessesForEdit() const;
+    //! The edit's guesses while it is open (TaskDimension), none once it
+    //! closes: index -> element. Kept here only, in this process -- not a
+    //! property, so not saved, not undone and never in a recompute's result;
+    //! the page draws a dimension in error measured from them
+    //! (guessedDrawing()) until OK writes them into the references
+    void setEditGuess(const std::map<int, std::string>& guess);
+    const std::map<int, std::string>& editGuess() const
+    {
+        return m_editGuess;
+    }
+    //! measured from the references with the edit's guesses in their
+    //! places; false where there is none, or nothing to measure it from
+    bool guessedDrawing(LastDrawing& drawing);
+
     //! A 2D reference whose saved name another element carries now
     using NameMatch = ReferenceNameMatch;
     //! Every 2D reference whose saved name is carried by another element now
@@ -234,6 +261,10 @@ protected:
     void Restore(Base::XMLReader& reader) override;
     void onChanged(const App::Property* prop) override;
     void onDocumentRestored() override;
+    //! KeptByNumber, as files written before register 449 have it, read as
+    //! MissingReferences: the same references, marked the same way
+    void handleChangedPropertyName(Base::XMLReader& reader, const char* TypeName,
+                                   const char* PropName) override;
     //! Take the tolerance, basic flag and decimals from Source
     void syncFromSource();
     //! A tolerance or the basic flag edited here: written to Source
@@ -294,7 +325,7 @@ protected:
     //! after the ladder: why a reference is left on an element that does not
     //! have its saved geometry, where nothing vouches for it being its own
     //! (DrawViewPart::nameVouches()), or where only its number does
-    //! (KeptByNumber) -- or empty. Where every such reference is vouched for,
+    //! (MissingReferences) -- or empty. Where every such reference is vouched for,
     //! what is saved of them is their elements' now.
     //! throws where a DistanceX or DistanceY of one edge is on an edge with
     //! no extent along its axis (measure())
@@ -366,6 +397,12 @@ private:
     //! The elements the measuring reads, by reference, while
     //! lastGoodDrawing() measures; empty otherwise (refEdge(), refVertex())
     std::vector<Part::TopoShape> m_drawFrom;
+    //! `references` measured into `drawing`, from `drawFrom` where it is not
+    //! empty, the caches put back as they were (lastGoodDrawing(),
+    //! guessedDrawing())
+    bool measureInto(const ReferenceVector& references, std::vector<Part::TopoShape>&& drawFrom,
+                     LastDrawing& drawing);
+    std::map<int, std::string> m_editGuess;
     TechDraw::BaseGeomPtr refEdge(size_t iRef, int index) const;
     TechDraw::VertexPtr refVertex(size_t iRef, int index) const;
     //! the value of the points measured last, before its sign (getDimValue())

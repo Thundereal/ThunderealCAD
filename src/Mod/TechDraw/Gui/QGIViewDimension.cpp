@@ -789,8 +789,13 @@ void QGIViewDimension::updateDim()
     m_drawnInError = dim->isError();
     m_lastDrawn.reset();
     if (m_drawnInError) {
+        // In its edit, what the edit guesses for a reference that is missing
+        // is drawn instead, measured from the guess -- in the error colour
+        // still, until OK accepts it (register 449: "the fallback shall do
+        // re-measure all the same. and the red warning and dimension coloring
+        // should stay")
         auto drawn = std::make_shared<LastDrawn>();
-        if (dim->lastGoodDrawing(*drawn)) {
+        if (dim->guessedDrawing(*drawn) || dim->lastGoodDrawing(*drawn)) {
             m_lastDrawn = drawn;
         }
     }

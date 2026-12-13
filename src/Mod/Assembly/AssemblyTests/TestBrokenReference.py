@@ -105,7 +105,7 @@ class TestBrokenReference(unittest.TestCase):
             if v.Point.isEqual(App.Vector(x, y, z), 1e-9)
         )
 
-    def chamfer(self, x, y):
+    def chamfer(self, x, y, recompute=True):
         """The box's vertical edge at (x, y), chamfered"""
         edge = next(
             "Edge%d" % (i + 1)
@@ -115,7 +115,8 @@ class TestBrokenReference(unittest.TestCase):
         chamfer = self.body.newObject("PartDesign::Chamfer", "Chamfer")
         chamfer.Base = (self.box, [edge])
         chamfer.Size = 2
-        self.doc.recompute()
+        if recompute:
+            self.doc.recompute()
 
     def tearDown(self):
         App.closeDocument(self.doc.Name)
@@ -142,6 +143,65 @@ class TestBrokenReference(unittest.TestCase):
         top = self.faceAt(10)
         self.assertEqual(list(self.joint.Reference2[1]), [top, self.vertexAt(40, 10, 10)])
         self.assertNotIn("Invalid", self.joint.State)
+
+    def test_the_follow_runs_once_and_adds_no_undo_step(self):
+        # The joint writes Reference2 in its execute(): no recompute after
+        # it, and nothing on the undo stack but the user's step, inside it
+        # or after it; its undo is the reference as it was
+        for inside in (False, True):
+            with self.subTest(recomputeInsideTheStep=inside):
+                if inside:
+                    self.tearDown()
+                    self.setUp()
+                doc = self.doc
+                doc.UndoMode = 1
+                before = doc.UndoCount
+                doc.openTransaction("Chamfer")
+                self.chamfer(0, 0, recompute=inside)
+                doc.commitTransaction()
+                if not inside:
+                    doc.recompute()
+                self.assertEqual(
+                    list(self.joint.Reference2[1]), [self.faceAt(10), self.vertexAt(40, 10, 10)]
+                )
+                self.assertEqual(doc.recompute(), 0, "nothing to recompute after the follow")
+                self.assertEqual(doc.UndoCount, before + 1, doc.UndoNames)
+                self.assertEqual(doc.UndoNames[0], "Chamfer")
+                doc.undo()
+                self.assertEqual(list(self.joint.Reference2[1]), [self.top, self.corner])
+
+    def test_a_worker_follows_as_here(self):
+        # The worker follows the face, and the value it puts in carries the
+        # followed Reference2: the joint, if executed here at all, never
+        # meets a missing element. Executed here once it is, after any new
+        # feature of the body, a follow or not -- the joint runs twice in
+        # such a recompute, before the body and after it, and the worker's
+        # one answer is for the first (measured 2026-12-14, a chamfer on a
+        # bottom edge: ExecutedHere 1, no element missing)
+        workers = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        workers.SetInt("Workers", 1)
+        self.addCleanup(workers.RemInt, "Workers")
+        seen = []
+        execute = JointObject.Joint.execute
+
+        def recorded(proxy, joint):
+            seen.append(list(joint.Reference2[1]))
+            return execute(proxy, joint)
+
+        JointObject.Joint.execute = recorded
+        self.addCleanup(setattr, JointObject.Joint, "execute", execute)
+        self.chamfer(0, 0, recompute=False)
+        pool = App.workerPool(self.doc)
+        self.assertTrue(pool.recompute(), pool.recomputeInfo()["Reason"])
+        self.assertTrue(pool.waitRecompute(120), pool.recomputeInfo())
+        info = pool.recomputeInfo()
+        self.assertGreaterEqual(info["Applied"], 1, info)
+        self.assertLessEqual(set(info["ExecutedHereNames"]), {"Fixed"}, info)
+        followed = [self.faceAt(10), self.vertexAt(40, 10, 10)]
+        self.assertEqual(seen, [followed] * len(seen), "met here as the worker left it")
+        self.assertEqual(list(self.joint.Reference2[1]), followed)
+        self.assertNotIn("Invalid", self.joint.State)
+        self.assertEqual(self.doc.recompute(), 0, "nothing left to recompute here")
 
     def test_a_slot_splitting_the_face_leaves_it_missing(self):
         slot = self.body.newObject("PartDesign::SubtractiveBox", "Slot")

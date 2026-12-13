@@ -307,7 +307,9 @@ AssemblyObject::AssemblyObject()
 {
     // Counted for the tests (AssemblyApp._solverUpdates); the connection
     // lives as long as the signal
-    signalSolverUpdate.connect([] { ++solverUpdateCount; });
+    signalSolverUpdate.connect([] {
+        ++solverUpdateCount;
+    });
     ADD_PROPERTY_TYPE(
         SolverBackend,
         (""),
@@ -315,8 +317,7 @@ AssemblyObject::AssemblyObject()
         App::Prop_None,
         "The solver this assembly is solved with: Ondsel, Reference (meant for checking the "
         "others) or Chrono when the program is built with it. Empty: the one named by the Solver "
-        "backend preference. A name not available falls back to Ondsel with a warning."
-    );
+        "backend preference. A name not available falls back to Ondsel with a warning.");
     ADD_PROPERTY_TYPE(
         Freeze,
         (false),
@@ -354,22 +355,43 @@ AssemblyObject::AssemblyObject()
     {
         const auto solverState = static_cast<App::PropertyType>(
             App::Prop_Output | App::Prop_ReadOnly | App::Prop_Hidden | App::Prop_WorkerResult);
-        ADD_PROPERTY_TYPE(SolverDoF, (0), "Solver", solverState,
+        ADD_PROPERTY_TYPE(SolverDoF,
+                          (0),
+                          "Solver",
+                          solverState,
                           "The degrees of freedom the assembly had at its last solve");
-        ADD_PROPERTY_TYPE(SolverConflicting, (), "Solver", solverState,
+        ADD_PROPERTY_TYPE(SolverConflicting,
+                          (),
+                          "Solver",
+                          solverState,
                           "The joints the last solve found in conflict");
-        ADD_PROPERTY_TYPE(SolverRedundant, (), "Solver", solverState,
+        ADD_PROPERTY_TYPE(SolverRedundant,
+                          (),
+                          "Solver",
+                          solverState,
                           "The joints the last solve found redundant");
-        ADD_PROPERTY_TYPE(SolverPartiallyRedundant, (), "Solver", solverState,
+        ADD_PROPERTY_TYPE(SolverPartiallyRedundant,
+                          (),
+                          "Solver",
+                          solverState,
                           "The joints the last solve found partially redundant");
-        ADD_PROPERTY_TYPE(SolverMalformed, (), "Solver", solverState,
+        ADD_PROPERTY_TYPE(SolverMalformed,
+                          (),
+                          "Solver",
+                          solverState,
                           "The joints the last solve could not use");
-        ADD_PROPERTY_TYPE(SolverStatus, (0), "Solver", solverState,
+        ADD_PROPERTY_TYPE(SolverStatus,
+                          (0),
+                          "Solver",
+                          solverState,
                           "How the last solve ended: 0 solved, -1 failed");
         // A solve does not change the document
-        for (App::Property* prop : std::initializer_list<App::Property*> {
-                 &SolverDoF, &SolverConflicting, &SolverRedundant, &SolverPartiallyRedundant,
-                 &SolverMalformed, &SolverStatus}) {
+        for (App::Property* prop : std::initializer_list<App::Property*> {&SolverDoF,
+                                                                          &SolverConflicting,
+                                                                          &SolverRedundant,
+                                                                          &SolverPartiallyRedundant,
+                                                                          &SolverMalformed,
+                                                                          &SolverStatus}) {
             prop->setStatus(App::Property::NoModify, true);
         }
     }
@@ -871,9 +893,12 @@ void AssemblyObject::storeSolverState()
     // Each one told, changed or not: a worker's copy holds none of them (they
     // are never saved) and a write that changes nothing there is not carried
     // back -- this process's old value would then stand
-    for (App::Property* prop : std::initializer_list<App::Property*> {
-             &SolverDoF, &SolverConflicting, &SolverRedundant, &SolverPartiallyRedundant,
-             &SolverMalformed, &SolverStatus}) {
+    for (App::Property* prop : std::initializer_list<App::Property*> {&SolverDoF,
+                                                                      &SolverConflicting,
+                                                                      &SolverRedundant,
+                                                                      &SolverPartiallyRedundant,
+                                                                      &SolverMalformed,
+                                                                      &SolverStatus}) {
         prop->touch();
     }
 }

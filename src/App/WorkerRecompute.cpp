@@ -1840,7 +1840,7 @@ public:
                 // its target: not again here, once the target's shape is in
                 // (linkPutIn())
                 if (prop->isDerivedFrom<PropertyLinkBase>()) {
-                    linksPutIn.emplace(v.object, v.prop);
+                    linksPutIn.emplace(owner->getID(), v.prop);
                 }
             }
             batch.finish();
@@ -1926,7 +1926,7 @@ public:
         }
         auto owner = dynamic_cast<const DocumentObject*>(prop.getContainer());
         return owner && owner->isAttachedToDocument() && prop.getName()
-            && linksPutIn.count({owner->getNameInDocument(), prop.getName()});
+            && linksPutIn.count({owner->getID(), prop.getName()});
     }
 
     void noteHere(const DocumentObject& obj)
@@ -1975,9 +1975,10 @@ public:
     /// Made from the worker's values, by name: what the worker holds as
     /// they were put in (docs/WorkerProcess.md sec 29)
     std::set<std::string> fromWorker;
-    /// The links put in, object and property, in this recompute
+    /// The links put in, their object's id (not its name, which an object
+    /// added in its place could carry) and property name, in this recompute
     /// (linkPutIn())
-    std::set<std::pair<std::string, std::string>> linksPutIn;
+    std::set<std::pair<long, std::string>> linksPutIn;
     /// Workers/PutInFault: the object after whose put-in it throws, a test's
     const std::string fault;
     long madeByType = 0;  ///< executed here by their type (madeHere())

@@ -698,6 +698,16 @@ same error message in the edit panel"). Now, in the words approved:
   edit opened: Edge3, the element that has the old number now; Edge8, the
   element that has the old name now. They are drawn in red until you accept
   them. ...";
+- a reference whose saved name another element carries now, neither having
+  its shape (before: "the reference on Edge16 has a name that is Edge21's
+  now, and neither has the geometry it was made on. Not repointed: edit the
+  dimension to take the element by its name, or reattach the reference"):
+  'DistanceY dimension on Edge16 of "Section004": its name now points to
+  Edge21, and neither Edge16 nor Edge21 has the shape it was made on. Edit
+  the dimension to check Edge21 or pick the right one, or put the section
+  plane back.' With several references each moved one is named: "the name
+  of Edge16 now points to ...". Its panel is as for a guess: Edge21 is the
+  edit's guess by name;
 - the report, once per guess: "Dimension005: Edge13 guessed for this edit
   (it has the old number now). Check it: OK accepts it, Cancel leaves the
   dimension as it was." ("the old name" for a guess by name).

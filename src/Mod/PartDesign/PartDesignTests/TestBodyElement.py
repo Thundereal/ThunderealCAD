@@ -136,8 +136,12 @@ class TestBodyElement(unittest.TestCase):
         self.assertAlmostEqual(element.Shape.Area, 100, places=6)
 
     def testElementWithItsFaceGoneIsAnErrorOfItsOwn(self):
-        # Nothing became the face: the element says so, and an element binding
-        # to it keeps its copy
+        # Nothing became the face: the element says so, and its error is the
+        # only one -- a recompute does not execute what depends on an object
+        # in error, so an element binding to it is left as it was, its copy
+        # untouched (notes' ruling, 2026-12-13). Recomputed by itself, the
+        # binding says the element it binds is in error: its copy is for a
+        # component not loaded, not for a broken reference (the user)
         part, element = self.elementOnTheBody()
         binding = Part.makeElementBinding(part, part.Elements, "$Top.")
         self.doc.recompute()
@@ -146,9 +150,15 @@ class TestBodyElement(unittest.TestCase):
         cut.Length = cut.Width = 12
         self.doc.recompute()
         self.assertIn("Invalid", element.State)
+        self.assertIn("missing", element.getStatusString())
         self.assertNotIn("Invalid", binding.State)
         self.assertAlmostEqual(binding.Shape.Area, 100, places=6)
         self.assertAlmostEqual(binding.Shape.CenterOfMass.z, 10, places=6)
+        binding.recompute()
+        self.assertIn("Invalid", binding.State)
+        why = binding.getStatusString()
+        self.assertIn('The element it binds, "%s", is in error' % element.Label, why)
+        self.assertIn("missing", why)
 
 
 class TestSolidBodyElements(unittest.TestCase):

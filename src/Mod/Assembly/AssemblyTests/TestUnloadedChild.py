@@ -162,6 +162,50 @@ class TestUnloadedChild(unittest.TestCase):
         self.assertFalse(binding.Unresolved)
         self.assertIn("Invalid", binding.State)
 
+    def testABrokenReferenceIsAnErrorNotTheCopy(self):
+        # The child loaded, its element's target names a face that is not
+        # there, and no face has the geometry it had either (a name alone is
+        # found again by the copy's exact geometry): the element is in error,
+        # and that is the only error -- a recompute does not execute what
+        # depends on an object in error, so the binding and the joint are
+        # left as they were, the component where it was (notes' ruling,
+        # 2026-12-13). Recomputed by itself, the binding says the element it
+        # binds is in error: its copy serves a component not loaded, never a
+        # broken reference (the user, 2026-12-13)
+        parent, top, link = self.openParent()
+        child = App.getDocument("UnloadedChild")
+        sub = child.getObject("Sub")
+        self.assertEqual(len(sub.Elements.Group), 1)
+        element = sub.Elements.Group[0]
+        box = child.getObject("Box")
+        element.Target = (box, ["Face99"])
+        box.Length, box.Width, box.Height = box.Length + 3, box.Width + 4, box.Height + 5
+        child.recompute()
+        self.assertIn("Invalid", element.State)
+        self.assertIn("missing", element.getStatusString())
+        binding = self.childLink(parent, link)
+        joints = [
+            o
+            for o in parent.Objects
+            if o.isDerivedFrom("Assembly::Joint") and not o.Name.startswith("GroundedJoint")
+        ]
+        self.assertEqual(len(joints), 1)
+        joint = joints[0]
+        where = App.Placement(link.Placement)
+        for obj in (binding, joint):
+            obj.touch()
+        parent.recompute()
+        self.assertFalse(binding.Unresolved)
+        for obj in (binding, joint):
+            self.assertIn("Touched", obj.State)
+            self.assertNotIn("Invalid", obj.State)
+        self.assertTrue(link.Placement.isSame(where, 1e-9))
+        binding.recompute()
+        self.assertIn("Invalid", binding.State)
+        why = binding.getStatusString()
+        self.assertIn('The element it binds, "%s", is in error' % element.Label, why)
+        self.assertIn("missing", why)
+
 
 if __name__ == "__main__":
     unittest.main()

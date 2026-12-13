@@ -164,8 +164,9 @@ public:
 QString guessedError(const QStringList &said);
 /// Whether a feature's error is guessedError()'s
 bool isGuessedError(const char *error);
-/// The header a panel shows over a feature's error: "References guessed"
-/// for guessedError()'s, "Recompute failed" otherwise
+/// The header a panel shows over a feature's error: "Reference guessed"
+/// or "References guessed" for guessedError()'s, as it says one guess or
+/// more, "Recompute failed" otherwise
 QString errorHeader(const char *error);
 /// Their elements selected in the view, on the features they are of: in
 /// place of the selection, or added to it

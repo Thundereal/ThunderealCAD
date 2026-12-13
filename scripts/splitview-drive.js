@@ -205,10 +205,10 @@ const near = (a, b, slack = 2) => Math.abs(a - b) <= slack;
     await release();
     check('border: Escape gives a border drag up', gone && same(await cells(), now), await cells());
 
-    // ---- the minimum cell size, 300: the border stops at it, and past it closes
+    // ---- the minimum cell size, 200: the border stops at it, and past it closes
     cs = await cells();
-    const least = 300;
-    const limit = cs[1].x + (cs[1].w - least);       // where the right cell is 300 wide
+    const least = 200;
+    const limit = cs[1].x + (cs[1].w - least);       // where the right cell is 200 wide
     await drag({x: cs[1].x, y: border.y}, {x: limit + 8, y: border.y});
     f = await frames();
     const right = f.list.slice().sort((a, b) => a.x - b.x)[1];
@@ -276,7 +276,7 @@ const near = (a, b, slack = 2) => Math.abs(a - b) <= slack;
               && near(cs[0].w, 500) && near(cs[1].w, 450) && near(cs[2].w, 450), cs)) {
       const row = cs;
       const y = Math.round(row[0].h / 2);
-      const stop = row[1].x + (row[1].w - least);       // where the middle cell is 300 wide
+      const stop = row[1].x + (row[1].w - least);       // where the middle cell is 200 wide
       await drag({x: row[1].x, y}, {x: stop + 8, y});
       f = await frames();
       const got = f.list.slice().sort((a, b) => a.x - b.x);
@@ -313,8 +313,9 @@ const near = (a, b, slack = 2) => Math.abs(a - b) <= slack;
     }
 
     // ---- a corner only creates: under the minimum a split is a forbidden cursor and a
-    // message at each turn of the cursor, no frame
-    await page.setViewport({width: 520, height: 420});
+    // message at each turn of the cursor, no frame. 380 wide: two cells side by side
+    // would be 190 each, under the minimum of 200
+    await page.setViewport({width: 380, height: 420});
     await sleep(600);
     cs = await cells();
     from = zone(cs[0]);

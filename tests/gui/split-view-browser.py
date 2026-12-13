@@ -21,7 +21,7 @@ are this test's:
             after them changes nothing; the right click brings no menu;
   border  - a dragged border changes no cell while the button is down,
             frames both cells at their new sizes, and moves at the release;
-  minimum - the border stops where a cell would go under 300 pixels;
+  minimum - the border stops where a cell would go under 200 pixels;
   close   - dragged well past that the cell is shown as going, red and
             crossed out, the other framed over both; Escape gives it up;
             released, the cell is closed;

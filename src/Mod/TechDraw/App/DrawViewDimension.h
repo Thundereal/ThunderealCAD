@@ -177,6 +177,10 @@ enum DimensionType {
     QRectF getRect() const override { return {0, 0, 1, 1}; }          //pretend dimensions always fit!
     virtual int getRefType() const;             //Vertex-Vertex, Edge, Edge-Edge
     static int getRefTypeSubElements(const std::vector<std::string> &);             //Vertex-Vertex, Edge, Edge-Edge
+    //! a view's Label as a dimension's error quotes it: without the spaces
+    //! round it and a trailing " -" (a section with no identifier is
+    //! labelled "Section003  - "); its name where that leaves nothing
+    static std::string viewLabelSaid(const App::DocumentObject* view);
 
     void setReferences2d(ReferenceVector refs);
     void setReferences3d(ReferenceVector refs);

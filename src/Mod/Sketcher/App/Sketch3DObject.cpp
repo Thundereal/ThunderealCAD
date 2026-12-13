@@ -867,7 +867,38 @@ App::DocumentObjectExecReturn* Sketch3DObject::execute()
     catch (const Base::Exception& e) {
         return new App::DocumentObjectExecReturn(e.what());
     }
-    rebuildExternalGeometry();
+    // A reference whose element is gone keeps its place, so the ids after it
+    // stay where the constraints have them, but the sketch is not solved on
+    // what the element was: a recompute never guesses (the user, 2026-12-13).
+    // The reference is missing, and the sketch says which and what to do.
+    const auto unbuilt = rebuildExternalGeometry();
+    if (!unbuilt.empty()) {
+        const auto& objs = ExternalGeometry.getValues();
+        const auto& subs = ExternalGeometry.getSubValues();
+        std::ostringstream why;
+        for (std::size_t i : unbuilt) {
+            if (i >= objs.size() || !objs[i]) {
+                continue;
+            }
+            const std::string ref = std::string(objs[i]->Label.getValue()) + "."
+                + (i < subs.size() ? subs[i] : std::string());
+            bool gone = true;
+            try {
+                gone = Part::Feature::getTopoShape(objs[i], subs[i].c_str(), true).isNull();
+            }
+            catch (const Base::Exception&) {
+            }
+            why << (why.tellp() > 0 ? "; " : "") << "external reference " << ref
+                << (gone ? " is missing: its element is gone"
+                         : " cannot be used: it is not a point, an edge or a face");
+        }
+        if (why.tellp() > 0) {
+            why << ". Edit the 3D sketch and pick it again, or delete it";
+            std::string text = why.str();
+            text[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(text[0])));
+            return new App::DocumentObjectExecReturn(text, this);
+        }
+    }
     std::ostringstream ss;
     auto list = [&](const char* what, const std::vector<int>& v) {
         ss << what;

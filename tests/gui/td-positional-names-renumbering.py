@@ -214,7 +214,10 @@ def shifted(table):
 SAME = shifted({})
 TALLER = shifted({-5.0: -6.0, 5.0: 6.0, 3.0: 2.0})
 STEP_DOWN = shifted({3.0: 2.0})
-SAID = ("is not the element it was made on", "has a name that is", "the view has no")
+# a reference neither its name nor its geometry finds is missing, not guessed (register 449);
+# one whose name is another element's now, or on a view with nothing drawn, says so
+SAID = ("is missing: neither its name nor its geometry", "has a name that is",
+        "the view has no", "is not the element it was made on")
 
 
 def said_why(j):
@@ -279,8 +282,8 @@ def in_session(tag):
          "named %r" % (tag, counts(j), topName))
     check("%s: the step taken off -- none on another edge" % tag,
           doc.Section.getRenumbering()["Edge"] and not j["silent"] and said_why(j), j)
-    check("... the one on the step's top edge, named by a bare number, in error saying the "
-          "view was renumbered",
+    check("... the one on the step's top edge, named by a bare number, in error saying it "
+          "is missing",
           topName.startswith("Edge") and top in j["error"]
           and SAID[0] in j["why"][top], (topName, j["why"].get(top)))
     FreeCAD.closeDocument(doc.Name)

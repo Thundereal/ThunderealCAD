@@ -681,10 +681,22 @@ App::DocumentObjectExecReturn *ElementBinding::execute()
     if (!shape.isNull() && Unresolved.getValue())
         Unresolved.setValue(false);
     syncResolved(_Resolved, Element);
+    // The element bound is in error -- its target missing: its copy is where
+    // a gone face was, and taking it would be a guess (the user, 2026-12-13).
+    // A copy serves a component not loaded only (keepUnresolved above).
+    auto bound = Base::freecad_dynamic_cast<Part::Element>(resolvedObject(Element));
+    if (!bound)
+        bound = Base::freecad_dynamic_cast<Part::Element>(Element.getValue());
+    if (bound && bound->isError() && !bound->Detach.getValue()
+        && !bound->Unresolved.getValue()) {
+        return new App::DocumentObjectExecReturn(
+            "The element it binds, " + quotedLabel(bound)
+            + ", is in error: " + bound->getStatusString());
+    }
     if (shape.isNull()) {
         if (takeWholeObject(this, Element))
             return App::DocumentObject::StdReturn;
-        return new App::DocumentObjectExecReturn("Element not found");
+        return new App::DocumentObjectExecReturn(Element::missingTarget(Element, Shape.getShape()));
     }
     setCopy(this, shape);
     return App::DocumentObject::StdReturn;

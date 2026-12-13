@@ -108,6 +108,7 @@ SET(AssemblyTests_SRCS
     AssemblyTests/TestFreeze.py
     AssemblyTests/TestAssemblyExport.py
     AssemblyTests/TestUnloadedChild.py
+    AssemblyTests/TestBrokenReference.py
     AssemblyTests/TestReplaceComponent.py
     AssemblyTests/TestFlexibleSubAssembly.py
     AssemblyTests/mocks/__init__.py

@@ -45,7 +45,12 @@ MADE = V(20, 5, 5)  # through all three steps
 OUTSIDE = V(20, 35, 5)  # past the block on the kept side: the cut leaves nothing
 ELSEWHERE = V(20, 15, 5)  # past the top step
 SAID = "is missing"
-REMEDY = "check a guess or pick its element, or put the section plane back"
+REMEDY = ("Edit the dimension to check a guessed element or pick the right one, or put the "
+          "section plane back.")
+# the words the user approved on 2026-12-13: the view's Label quoted, the view and the element
+# said once, no "Not measured"
+MISSING_SAID = ('DistanceY dimension on %s of "Section": the element it was made on is missing '
+                "(neither its name nor its shape is found). " + REMEDY)
 # QGraphicsItem types (TechDrawGui): the dimension, its label, the label's
 # text, its lines, the reference error flag
 DIMENSION = QtWidgets.QGraphicsItem.UserType + 106
@@ -315,6 +320,8 @@ def scenario(tag, inline, workers, boxes):
     status = doc.Riser.getStatusString()
     check("... its status says why and what to do", SAID in status and REMEDY in status,
           status)
+    check("... in the words approved", status == MISSING_SAID % subs["Riser"],
+          (status, MISSING_SAID % subs["Riser"]))
     got = drawn(doc, "Riser")
     check("... the page draws it in the error style, its last good drawing", in_error_style(got),
           got)

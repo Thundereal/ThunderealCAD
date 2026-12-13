@@ -12,12 +12,15 @@ elsewhere along the hole -- no edge has Inner's saved geometry or name. The page
 Claims, with each change of an edit an undo step of its own (View/EditStepEachChange on, the
 default) and with the panel holding one transaction to OK (off):
   - recomputed: Inner in error, marked missing (MissingReferences), its message saying the
-    element it was made on is missing, neither its name nor its geometry found; its reference
-    left as it was;
+    element it was made on is missing, neither its name nor its shape found, in the words the
+    user approved on 2026-12-13: the section's Label ("Section003  - ", as stage 12e had it)
+    quoted trimmed, the view and the element said once, no "Not measured"; its reference left
+    as it was;
   - its edit opened: the page draws it measured from the guess, Edge-number the same -- its
     lines where the guessed edge is, not where its last good drawing was -- in the error
     colour; in error still, marked, its reference unchanged; the panel's warning names the
-    guess and asks for a check;
+    guess and asks for a check, in the approved words, the guessed row's tool tip the same, and
+    the report says it once in its approved words;
   - another object changed and recomputed during the edit: the guess drawn still, red; a copy
     saved during the edit opens as before the edit, missing, its reference as it was;
   - Cancel: exactly as before the edit -- in error, marked, the same message, drawn as before
@@ -29,8 +32,14 @@ default) and with the panel holding one transaction to OK (off):
   - Outer, found and valid: Reattach picking its own edge changes nothing, the status bar says
     so, no undo step;
   - a file with the mark saved under its older name, KeptByNumber, opens marked missing and in
-    error, touching nothing the same file saved now does not.
+    error, touching nothing the same file saved now does not;
+  - the panel says no copy of the recompute error (the user, 2026-12-13): with a guess, "Reference
+    guessed" and the guess (above); with nothing to guess (the plane past the hole, Inner's
+    number on no edge: the recompute says the view has no such edge), "Reference missing" and
+    what to do; with an error not about a reference
+    (Outer made a radius), "Recompute failed" and the error, as before.
 """
+import html
 import os
 import re
 import time
@@ -48,8 +57,26 @@ V = FreeCAD.Vector
 OUTSIDE = V(-5, 5, 5)
 MADE = V(5, 5, 5)
 ELSEWHERE = V(4, 5, 5)
+PAST_HOLE = V(2, 5, 5)  # the hole is 3 to 7 along X: the cut a plain square
 REZ = 10.0
 MISSING = "is missing"
+# the section's Label as the section panel left it on stage 12e: the messages quote it trimmed
+SECTION_LABEL = "Section003  - "
+# the texts the user approved for 449's messages (2026-12-13)
+MISSING_SAID = ('Distance dimension on %s of "Section003": the element it was made on is missing '
+                "(neither its name nor its shape is found). Edit the dimension to check a guessed "
+                "element or pick the right one, or put the section plane back.")
+GUESS_SAID = ("Guessed when this edit opened: %s, the element that has the old number now. It is "
+              "drawn in red until you accept it. Check carefully that it is the element to "
+              "measure: OK accepts it, Reattach picks another, Cancel leaves the dimension as it "
+              "was.")
+REPORT_SAID = ("Inner: %s guessed for this edit (it has the old number now). Check it: OK accepts "
+               "it, Cancel leaves the dimension as it was.")
+# the panel's words (the user, 2026-12-13: "when editing the error dimension, i don't think it
+# make sense to repeat the same error message in the edit panel")
+MISSING_PANEL = ("%s: the element it was made on is missing (neither its name nor its shape is "
+                 "found). Pick the element with Reattach, or Cancel to leave the dimension as it "
+                 "was.")
 TDGEN = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
 COLORS = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Colors")
 # QGraphicsItem types (TechDrawGui): the dimension, its label, the label's text, its lines
@@ -339,9 +366,30 @@ def reattach_pick(doc, p, edge):
     return button, label.text() if label is not None else ""
 
 
+def report():
+    for w in FreeCADGui.getMainWindow().findChildren(QtWidgets.QTextEdit):
+        if w.metaObject().className() == "Gui::DockWnd::ReportOutput":
+            return w.toPlainText()
+    return ""
+
+
+def row_tip(p, element):
+    lw = p.findChild(QtWidgets.QListWidget, "lwReferences")
+    for row in range(lw.count() if lw is not None else 0):
+        if lw.item(row).text() == element:
+            return lw.item(row).toolTip()
+    return None
+
+
 def panel_message(p):
     label = p.findChild(QtWidgets.QLabel, "lMessage")
     return label.text() if label is not None and label.isVisible() else ""
+
+
+def panel_plain(p):
+    """the panel's message as read: a line break for each <br/>, no tags"""
+    text = re.sub(r"<br\s*/?>", "\n", panel_message(p))
+    return html.unescape(re.sub(r"<[^>]*>", "", text))
 
 
 def scenario(leg, each):
@@ -355,6 +403,7 @@ def scenario(leg, each):
     doc = FreeCAD.openDocument(path)
     doc.UndoMode = 1
     settle(doc)
+    doc.Section.Label = SECTION_LABEL
     doc.Section.SectionOrigin = ELSEWHERE
     doc.recompute()
     settle(doc)
@@ -367,19 +416,32 @@ def scenario(leg, each):
     check("%s: recomputed: Inner in error, marked missing, said, its reference as it was"
           % leg, state(doc.Inner) == (True, [edge], True) and sub(doc.Inner) == edge,
           (state(doc.Inner), sub(doc.Inner)))
-    check("%s: ... the words: neither its name nor its geometry found" % leg,
-          "neither its name nor its geometry" in said, said)
+    check("%s: ... the words approved: the view's Label quoted and trimmed, the view and the "
+          "element said once, no 'Not measured'" % leg, said == MISSING_SAID % edge,
+          (said, MISSING_SAID % edge))
     before = look(doc, "Inner", leg + "-before")
     note("INFO %s: drawn before the edit %s" % (leg, before))
     status_before = said
 
     # the edit guesses, draws from the guess in red; Cancel puts all back
     undo = doc.UndoCount
+    logged = len(report())
     p = open_edit(doc, doc.Inner)
     if not check("%s: Inner's panel open" % leg, p is not None):
         return
     guessed = look(doc, "Inner", leg + "-in-edit")
     message = panel_message(p)
+    reported = [ln for ln in report()[logged:].splitlines() if "guessed" in ln]
+    check("%s: ... the panel's words approved: the guess, the old number, drawn red, check it"
+          % leg, (GUESS_SAID % edge) in message, (message, GUESS_SAID % edge))
+    check("%s: ... the panel says 'Reference guessed' and the guess only, in red: no copy of "
+          "the recompute error, no 'Recompute failed'" % leg,
+          panel_plain(p) == "Reference guessed\n" + GUESS_SAID % edge
+          and "color='red'" in message, (panel_plain(p), message))
+    check("%s: ... the guessed row's tool tip the same words" % leg,
+          row_tip(p, edge) == GUESS_SAID % edge, row_tip(p, edge))
+    check("%s: ... the report's words approved, said once" % leg,
+          reported == [REPORT_SAID % edge], (reported, REPORT_SAID % edge))
     note("INFO %s: drawn in the edit %s; the panel says: %s" % (leg, guessed, message))
     check("%s: in the edit, drawn from the guess: its lines moved off the last good drawing, "
           "in the error colour" % leg,
@@ -494,6 +556,54 @@ def scenario(leg, each):
     FreeCAD.closeDocument(doc.Name)
 
 
+def panel_cases():
+    """the panel with nothing to guess, and with an error that is not about a reference"""
+    view = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
+    view.SetBool("EditStepEachChange", True)
+    view.SetBool("PerViewEdit", False)
+    path = os.path.join(OUT, "panel-cases-outside.FCStd")
+    subs = build(path, OUTSIDE)
+    doc = FreeCAD.openDocument(path)
+    settle(doc)
+    doc.Section.SectionOrigin = PAST_HOLE
+    doc.recompute()
+    settle(doc)
+    FreeCADGui.getDocument(doc.Name).getObject("Page").doubleClicked()
+    settle(doc)
+    edge = subs["Inner"]
+    count = len(ends(doc.Section))
+    note("INFO nothing to guess: Inner on %s, the section has %d edges; Inner's status: %s"
+         % (edge, count, doc.Inner.getStatusString()))
+    # its number on no edge: the recompute says the view has no such edge; nothing is there for
+    # the edit to guess from, its name and its shape found nowhere
+    check("nothing to guess: the plane past the hole, Inner's number on no edge, Inner in error",
+          int(edge[4:]) >= count and "Invalid" in doc.Inner.State,
+          (edge, count, doc.Inner.State))
+    p = open_edit(doc, doc.Inner)
+    if check("nothing to guess: Inner's panel open", p is not None):
+        message = panel_message(p)
+        check("... the panel says 'Reference missing', the element and what to do, in red; no "
+              "copy of the recompute error",
+              panel_plain(p) == "Reference missing\n" + MISSING_PANEL % edge
+              and "color='red'" in message, (panel_plain(p), message))
+        check("... Cancel pressed", press(doc, QtWidgets.QDialogButtonBox.Cancel))
+
+    # an error not about a reference: the panel says it as before
+    doc.Outer.Type = "Radius"
+    doc.recompute()
+    settle(doc)
+    said = doc.Outer.getStatusString()
+    note("INFO not a reference's: Outer as a radius; its status: %s" % said)
+    check("not a reference's: Outer as a radius on a line, in error, not marked",
+          "Invalid" in doc.Outer.State and not marked(doc.Outer), (doc.Outer.State, said))
+    p = open_edit(doc, doc.Outer)
+    if check("not a reference's: Outer's panel open", p is not None):
+        check("... the panel says 'Recompute failed' and the recompute error, as before",
+              panel_plain(p) == "Recompute failed\n" + said, (panel_plain(p), said))
+        check("... Cancel pressed", press(doc, QtWidgets.QDialogButtonBox.Cancel))
+    FreeCAD.closeDocument(doc.Name)
+
+
 def touched(doc):
     return sorted(o.Name for o in doc.Objects if "Touched" in o.State)
 
@@ -550,6 +660,7 @@ def run():
         view.RemBool("EditStepEachChange")
         view.RemBool("PerViewEdit")
         older_file()
+        panel_cases()
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

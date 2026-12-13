@@ -1918,6 +1918,12 @@ public:
 
     bool linkPutIn(const PropertyLinkBase& prop) const override
     {
+        // Only inside the recompute it put them in, as make(): one that
+        // threw leaves this installed, and a shape changed outside a
+        // recompute after it (an object recomputed by itself) updates them
+        if (!doc.testStatus(Document::Recomputing)) {
+            return false;
+        }
         auto owner = dynamic_cast<const DocumentObject*>(prop.getContainer());
         return owner && owner->isAttachedToDocument() && prop.getName()
             && linksPutIn.count({owner->getNameInDocument(), prop.getName()});

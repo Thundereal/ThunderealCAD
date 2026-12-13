@@ -631,6 +631,13 @@ public:
             "For the Elements panel, where the user sees it and decides; a recompute\n"
             "takes an answer only when it is the one answer."
         );
+        add_varargs_method("historyAnswers",&Module::historyAnswers,
+            "historyAnswers(obj, property) -> list -- For each element of the link\n"
+            "property 'property' of 'obj' (a PropertyLinkSub or PropertyXLinkSub), what\n"
+            "the naming history traces it to when it is marked missing: a list of\n"
+            "subnames, empty for an element not missing or traced to nothing. One\n"
+            "answer is the element followed; several are a guess."
+        );
         add_varargs_method("makeElementBinding",&Module::makeElementBinding,
             "makeElementBinding(container, obj, subname) -- Add a Part::ElementBinding to a\n"
             "container, to an element: 'obj' is a direct child of the container and\n"
@@ -2084,6 +2091,43 @@ private:
             if (!element)
                 throw Py::TypeError("expects a Part::Element");
             return Py::String(Part::Element::findByHistory(element->Target));
+        } _PY_CATCH_OCC(throw Py::Exception())
+    }
+    Py::Object historyAnswers(const Py::Tuple& args)
+    {
+        PyObject *pyObj;
+        const char *name;
+        if (!PyArg_ParseTuple(args.ptr(), "O!s", &App::DocumentObjectPy::Type, &pyObj, &name))
+            throw Py::Exception();
+        PY_TRY {
+            auto owner = static_cast<App::DocumentObjectPy*>(pyObj)->getDocumentObjectPtr();
+            auto prop = owner->getPropertyByName(name);
+            App::DocumentObject *obj = nullptr;
+            const std::vector<std::string> *subs = nullptr;
+            const std::vector<App::PropertyLinkBase::ShadowSub> *shadows = nullptr;
+            if (auto link = Base::freecad_dynamic_cast<App::PropertyLinkSub>(prop)) {
+                obj = link->getValue();
+                subs = &link->getSubValues();
+                shadows = &link->getShadowSubs();
+            }
+            else if (auto xlink = Base::freecad_dynamic_cast<App::PropertyXLink>(prop)) {
+                obj = xlink->getValue();
+                subs = &xlink->getSubValues();
+                shadows = &xlink->getShadowSubs();
+            }
+            else
+                throw Py::TypeError("expects a PropertyLinkSub or PropertyXLinkSub");
+            Py::List list;
+            for (std::size_t i = 0; i < subs->size(); ++i) {
+                Py::List answers;
+                if (i < shadows->size()) {
+                    for (const auto &answer :
+                         Part::Element::historyAnswers(obj, (*subs)[i], (*shadows)[i].first))
+                        answers.append(Py::String(answer));
+                }
+                list.append(answers);
+            }
+            return list;
         } _PY_CATCH_OCC(throw Py::Exception())
     }
     Py::Object makeElementBinding(const Py::Tuple& args)

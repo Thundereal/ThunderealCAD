@@ -3030,6 +3030,54 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertNotEqual(here[("Ref", "All")], [["Cut", faces]], "nothing re-resolved")
         self.assertEqual(worker, here)
 
+    def testALinkRenumberedThereKeepsNoReferenceAsMovedWherePutIn(self):
+        """A link whose element is renumbered as its target recomputes, in a
+        worker: the renumbered value comes with the target's result, the
+        first object that wrote it, and is put in with the target's shape.
+        The target's update of the references on it then met the link in the
+        new numbering, read the new number as the old one, said "the
+        reference goes by the name; check it" and kept it as moved off its
+        element (register 459: a body's top face, Face6, is Face4 once a
+        bottom edge is chamfered, and the box's old Face4 is the new Face6).
+        Put in, it keeps none and says nothing, as here"""
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        self.doc.recompute()
+        top = next("Face%d" % (i + 1) for i, f in enumerate(body.Shape.Faces)
+                   if abs(f.CenterOfMass.z - 10) < 1e-9)
+        ref = self.doc.addObject("App::FeaturePython", "Ref")
+        ref.addProperty("App::PropertyLinkSub", "S")
+        ref.S = (body, [top])
+        self.doc.recompute()
+        edge = next("Edge%d" % (i + 1) for i, e in enumerate(box.Shape.Edges)
+                    if all(abs(v.Point.z) < 1e-9 and abs(v.Point.y) < 1e-9 for v in e.Vertexes))
+        heard = []
+
+        def observer(notifier, message, level):
+            if "the reference goes by the name" in message:
+                heard.append(message)
+
+        App.Console.AttachObserver(observer)
+        self.addCleanup(App.Console.DetachObserver, observer)
+
+        def chamfer(doc):
+            feature = doc.getObject("Body").newObject("PartDesign::Chamfer", "Chamfer")
+            feature.Base = (doc.getObject("Box"), [edge])
+            feature.Size = 2
+
+        worker, here = self.byWorkerAndAlone(chamfer, [("Ref", "S")])
+        alone = [d for d in App.listDocuments().values()
+                 if d.Name != self.doc.Name and d.getObject("Ref") is not None][0]
+        now = next("Face%d" % (i + 1) for i, f in enumerate(body.Shape.Faces)
+                   if abs(f.CenterOfMass.z - 10) < 1e-9 and abs(f.normalAt(0, 0).z - 1) < 1e-9)
+        self.assertNotEqual(now, top, "the top face is renumbered")
+        self.assertEqual(here[("Ref", "S")], ["Body", [now]])
+        self.assertEqual(worker, here)
+        kept = {"worker": self.doc.getObject("Ref").getReferencesElsewhere(),
+                "here": alone.getObject("Ref").getReferencesElsewhere()}
+        self.assertEqual(kept, {"worker": [], "here": []})
+        self.assertEqual(heard, [])
+
     def testABindersShapeIsTheWorkersWherePutIn(self):
         """SubShapeBinder::onChanged(Support) rebuilds a binder's copy from
         what it binds, also while a worker's result is put in: its Support

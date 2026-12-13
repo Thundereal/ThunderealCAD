@@ -7530,3 +7530,19 @@ selection of elements with degrees of freedom: a line with four distances,
 an arc), `SketcherTests.TestSolverDiagnosisCarried` (each kind of element
 by a worker, index for index; a script's write), and
 `TestSketch3D.TestSketch3DStatusByWorker`.
+
+### The assembly
+
+An assembly's solve status is `SolverDoF`, `SolverConflicting`,
+`SolverRedundant`, `SolverPartiallyRedundant`, `SolverMalformed` and
+`SolverStatus`: hidden output properties with `Prop_WorkerResult`, written
+by each solve (a recompute's, a drag's, a joint task's), `SolverStatus`
+last, and taken into the members `getSolveStatus()` reads when they come
+back with a worker's recompute (`AssemblyObject::recompute()` on a put-in)
+or are written from elsewhere. Being in no file and no log op, they book no
+step to an edit and leave a saved document unmodified. An undo or a redo
+puts back the values its step's recompute wrote, and tells the solver
+messages panel once, from `onUndoRedoFinished()`; a drag's writes come
+before its step opens, so its undo puts the placements back and keeps the
+status the joints give. Tests: `AssemblyTests.TestSolveStatusByWorker`,
+`GuiAssemblyEditSolveBooksNothing`, `GuiAssemblyUndoTellsSolverPanel`.

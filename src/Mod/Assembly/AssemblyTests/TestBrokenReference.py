@@ -29,7 +29,9 @@ element of a joint's reference -- the element and its vertex -- is checked
 for the missing marker, not only the first; an exploded view's step keeps its
 old check. A missing element the naming history traces to exactly one is
 followed, as Part::Element follows it (register 457); none or several is
-missing.
+missing. A recompute runs the joint once, after the body it reads, here
+and by a worker (register 459): a reference the recompute itself renumbers
+does not run it again inside, as a pick in the panel does.
 """
 
 import unittest
@@ -118,6 +120,58 @@ class TestBrokenReference(unittest.TestCase):
         if recompute:
             self.doc.recompute()
 
+    def chamferBottom(self):
+        """A chamfer that leaves the joint's face and corner as they are"""
+        edge = next(
+            "Edge%d" % (i + 1)
+            for i, e in enumerate(self.box.Shape.Edges)
+            if all(abs(v.Point.z) < 1e-9 and abs(v.Point.y) < 1e-9 for v in e.Vertexes)
+        )
+        chamfer = self.body.newObject("PartDesign::Chamfer", "Chamfer")
+        chamfer.Base = (self.box, [edge])
+        chamfer.Size = 2
+
+    def recordExecutes(self):
+        """The joint's executes here, each with its Reference2 as it met it"""
+        seen = []
+        execute = JointObject.Joint.execute
+
+        def recorded(proxy, joint):
+            seen.append(list(joint.Reference2[1]))
+            return execute(proxy, joint)
+
+        JointObject.Joint.execute = recorded
+        self.addCleanup(setattr, JointObject.Joint, "execute", execute)
+        # Its hooks are looked up when the proxy is set: set again
+        self.joint.Proxy = self.joint.Proxy
+        return seen
+
+    def recordOrder(self):
+        """The objects of this document as the recompute finishes them"""
+        order = []
+        doc = self.doc
+
+        class Observer:
+            def slotRecomputedObject(self, obj):
+                if obj.Document == doc:
+                    order.append(obj.Name)
+
+        observer = Observer()
+        App.addDocumentObserver(observer)
+        self.addCleanup(App.removeDocumentObserver, observer)
+        return order
+
+    def byWorker(self):
+        workers = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        workers.SetInt("Workers", 1)
+        self.addCleanup(workers.RemInt, "Workers")
+        pool = App.workerPool(self.doc)
+        self.assertTrue(pool.recompute(), pool.recomputeInfo()["Reason"])
+        self.assertTrue(pool.waitRecompute(120), pool.recomputeInfo())
+        info = pool.recomputeInfo()
+        self.assertGreaterEqual(info["Applied"], 1, info)
+        return info
+
     def tearDown(self):
         App.closeDocument(self.doc.Name)
         self.params.SetBool("SolveInJointCreation", self._solveInCreation)
@@ -171,37 +225,54 @@ class TestBrokenReference(unittest.TestCase):
                 self.assertEqual(list(self.joint.Reference2[1]), [self.top, self.corner])
 
     def test_a_worker_follows_as_here(self):
-        # The worker follows the face, and the value it puts in carries the
-        # followed Reference2: the joint, if executed here at all, never
-        # meets a missing element. Executed here once it is, after any new
-        # feature of the body, a follow or not -- the joint runs twice in
-        # such a recompute, before the body and after it, and the worker's
-        # one answer is for the first (measured 2026-12-14, a chamfer on a
-        # bottom edge: ExecutedHere 1, no element missing)
-        workers = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
-        workers.SetInt("Workers", 1)
-        self.addCleanup(workers.RemInt, "Workers")
-        seen = []
-        execute = JointObject.Joint.execute
-
-        def recorded(proxy, joint):
-            seen.append(list(joint.Reference2[1]))
-            return execute(proxy, joint)
-
-        JointObject.Joint.execute = recorded
-        self.addCleanup(setattr, JointObject.Joint, "execute", execute)
+        # The worker follows the face and makes the joint; what it puts in
+        # carries the followed Reference2, and nothing of it is made here
+        seen = self.recordExecutes()
         self.chamfer(0, 0, recompute=False)
-        pool = App.workerPool(self.doc)
-        self.assertTrue(pool.recompute(), pool.recomputeInfo()["Reason"])
-        self.assertTrue(pool.waitRecompute(120), pool.recomputeInfo())
-        info = pool.recomputeInfo()
-        self.assertGreaterEqual(info["Applied"], 1, info)
-        self.assertLessEqual(set(info["ExecutedHereNames"]), {"Fixed"}, info)
+        info = self.byWorker()
+        self.assertEqual(info["ExecutedHere"], 0, info)
+        self.assertEqual(seen, [])
         followed = [self.faceAt(10), self.vertexAt(40, 10, 10)]
-        self.assertEqual(seen, [followed] * len(seen), "met here as the worker left it")
         self.assertEqual(list(self.joint.Reference2[1]), followed)
         self.assertNotIn("Invalid", self.joint.State)
         self.assertEqual(self.doc.recompute(), 0, "nothing left to recompute here")
+
+    def test_a_new_feature_runs_the_joint_once_after_the_body(self):
+        seen = self.recordExecutes()
+        order = self.recordOrder()
+        self.chamferBottom()
+        self.doc.recompute()
+        self.assertEqual(len(seen), 1, seen)
+        self.assertEqual(order.count("Fixed"), 1, order)
+        self.assertLess(order.index("Body"), order.index("Fixed"), order)
+        self.assertEqual(self.joint.getReferencesElsewhere(), [])
+        self.assertNotIn("Invalid", self.joint.State)
+
+    def test_a_worker_runs_the_joint_there(self):
+        # By a worker, the joint is made there and put in at its turn,
+        # after the body: nothing of it made here
+        seen = self.recordExecutes()
+        self.chamferBottom()
+        info = self.byWorker()
+        self.assertEqual(info["ExecutedHere"], 0, info)
+        self.assertEqual(seen, [])
+        self.assertEqual(
+            list(self.joint.Reference2[1]), [self.faceAt(10), self.vertexAt(40, 10, 10)]
+        )
+        self.assertNotIn("Invalid", self.joint.State)
+        self.assertEqual(self.doc.recompute(), 0, "nothing left to recompute here")
+
+    def test_a_pick_outside_a_recompute_runs_the_joint_at_once(self):
+        # As the panel picks a side: the joint is run on the new reference
+        # there and then, before any recompute of the document
+        seen = self.recordExecutes()
+        side = next(
+            "Face%d" % (i + 1)
+            for i, f in enumerate(self.local().Faces)
+            if abs(f.CenterOfMass.x - 40) < 1e-6
+        )
+        self.joint.Reference2 = (self.body, [side, self.corner])
+        self.assertEqual(seen, [[side, self.corner]])
 
     def test_a_slot_splitting_the_face_leaves_it_missing(self):
         slot = self.body.newObject("PartDesign::SubtractiveBox", "Slot")

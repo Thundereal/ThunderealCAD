@@ -4889,3 +4889,11 @@ fc_add_gui_test(GuiRestoreRefusedMidRead_tests_run
 fc_add_gui_test(GuiTdEditHeldStepKeptPastACopy_tests_run
                 td-edit-held-step-kept-past-a-copy.py
                 --timeout 300)
+
+# A process ended while widgets wait to be deleted ends with its own code: an
+# os._exit right after a TechDraw page's document is closed, with and without
+# a Python wrapper of its view held, and a normal close that still runs the
+# deletes (register 455)
+fc_add_gui_test(GuiExitWithQueuedDeletes_tests_run
+                exit-with-queued-deletes.py
+                --timeout 600)

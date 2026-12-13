@@ -160,9 +160,9 @@ void TaskReferenceList::refresh()
         }
         text = QStringLiteral("<font color='red'><b>%1</b><br/>%2</font>")
                    .arg(tr("Reference missing"),
-                        tr("No element has the name or the shape the reference on %1 was made "
-                           "on. Pick the element with Reattach, or Cancel to leave it as it "
-                           "was.")
+                        tr("%1: the element it was made on is missing (neither its name nor "
+                           "its shape is found). Pick the element with Reattach, or Cancel to "
+                           "leave it as it was.")
                             .arg(on.join(QStringLiteral(", ")))
                             .toHtmlEscaped());
     }

@@ -1406,10 +1406,43 @@ def isRefValid(ref, number_sub):
         return False
     if len(ref[1]) < number_sub:
         return False
-    if ref[1][0].find("?") != -1:
+    # Every element: a joint's vertex is as needed as its element
+    if any(sub.find("?") != -1 for sub in ref[1]):
         return False
 
     return True
+
+
+def quotedLabel(obj):
+    """A user's label as a message shows it: quoted, without the spaces around
+    it or a trailing " -" (as the C++ joint's messages show it)"""
+    label = obj.Label.strip(" \t") if obj is not None else ""
+    if label.endswith(" -"):
+        label = label[:-2].strip(" \t")
+    return '"%s"' % label
+
+
+def missingElementsText(ref):
+    """The elements of a reference marked missing, as the user sees them: each
+    element without its marker, then "of" and the quoted label of the object
+    holding it, e.g. 'Face6 and Vertex7 of "Body"'; empty when none is"""
+    groups = []
+    for sub in ref[1]:
+        if sub.find("?") == -1:
+            continue
+        prefix, _, element = sub.rpartition(".")
+        owner = ref[0].getSubObject(prefix + ".", retType=1) if prefix else ref[0]
+        label = quotedLabel(owner if owner is not None else ref[0])
+        element = element.replace("?", "")
+        if groups and groups[-1][1] == label:
+            groups[-1][0].append(element)
+        else:
+            groups.append(([element], label))
+
+    def joined(words):
+        return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
+
+    return joined(["%s of %s" % (joined(elements), label) for elements, label in groups])
 
 
 def round_vector(v, decimals=10):

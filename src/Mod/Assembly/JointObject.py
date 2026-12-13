@@ -1049,24 +1049,16 @@ class Joint:
         if isTyped(joint):
             # Not handled: the C++ joint's execute() keeps Placement1/2
             return False
-        errStr = joint.Label + ": " + QT_TRANSLATE_NOOP("Assembly", "Broken link in: ")
-        if (
-            hasattr(joint, "Reference1")
-            and joint.Reference1 is not None
-            and len(joint.Reference1) == 2
-            and len(joint.Reference1[1]) != 0
-            and (joint.Reference1[1][0].find("?") != -1)
-        ):
-            raise Exception(errStr + "Reference1")
-
-        if (
-            hasattr(joint, "Reference2")
-            and joint.Reference2 is not None
-            and len(joint.Reference2) == 2
-            and len(joint.Reference2[1]) != 0
-            and (joint.Reference2[1][0].find("?") != -1)
-        ):
-            raise Exception(errStr + "Reference2")
+        # A side whose element or vertex is missing is the joint's error,
+        # named as the C++ joint names it
+        for side, name in ((1, "first"), (2, "second")):
+            ref = getattr(joint, "Reference%d" % side, None)
+            if ref is None or len(ref) != 2 or UtilsAssembly.isRefValid(ref, 0):
+                continue
+            raise Exception(
+                "The %s side's reference, %s, is missing. Edit the joint and pick that side again"
+                % (name, UtilsAssembly.missingElementsText(ref))
+            )
 
         self.updateJCSPlacements(joint)
 

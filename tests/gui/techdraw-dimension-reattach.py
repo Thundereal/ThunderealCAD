@@ -167,7 +167,7 @@ def round_(doc, view, dim, line, curve, mode):
     label = p.findChild(QtWidgets.QLabel, "lMessage")
     text = label.text() if label is not None else ""
     check("%s: the panel says it, in red" % mode,
-          label is not None and label.isVisible() and "Guessed for this edit" in text
+          label is not None and label.isVisible() and "Guessed when this edit opened" in text
           and ("taken to be %s, found by its name" % curve) in text
           and "color='red'" in text, text)
     lw = p.findChild(QtWidgets.QListWidget, "lwReferences")

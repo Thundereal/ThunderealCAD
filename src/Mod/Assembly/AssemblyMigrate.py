@@ -93,7 +93,7 @@ def _sides(assembly, joint):
     sides = []
     for i in (1, 2):
         ref = getattr(joint, "Reference%d" % i)
-        if not UtilsAssembly.isRefValid(ref, 1):
+        if not UtilsAssembly.isJointRefValid(ref, 1):
             return None, "side %d is not set" % i
         comp = ref[0]
         # A direct child, or a part of a flexible sub-assembly instance, which

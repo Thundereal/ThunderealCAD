@@ -429,21 +429,16 @@ bool Element::updateVertexOffset(const TopoShape &geometry)
     return true;
 }
 
-/// What the naming history says the missing element of \a prop became: each
-/// answer as a subname, the path to the geometry in front
-static std::vector<std::string> historyAnswers(const App::PropertyLinkSub &prop)
+std::vector<std::string>
+Element::historyAnswers(App::DocumentObject *obj, const std::string &sub, const std::string &shadow)
 {
     std::vector<std::string> res;
-    auto obj = prop.getValue();
-    const auto &subs = prop.getSubValues();
-    const auto &shadows = prop.getShadowSubs();
-    if (!obj || subs.empty() || shadows.empty())
+    if (!obj)
         return res;
-    const std::string sub = subs.front();
     const char *element = Data::findElementName(sub.c_str());
     if (!element || !*element || !Data::hasMissingElement(element))
         return res;
-    const char *mapped = Data::findElementName(shadows.front().first.c_str());
+    const char *mapped = Data::findElementName(shadow.c_str());
     if (!mapped || !Data::isMappedElement(mapped))
         return res;
     const std::string prefix(sub.c_str(), element - sub.c_str());
@@ -457,6 +452,16 @@ static std::vector<std::string> historyAnswers(const App::PropertyLinkSub &prop)
         res.push_back(std::move(found));
     }
     return res;
+}
+
+/// What the naming history says the missing element of \a prop became
+static std::vector<std::string> propertyHistoryAnswers(const App::PropertyLinkSub &prop)
+{
+    const auto &subs = prop.getSubValues();
+    const auto &shadows = prop.getShadowSubs();
+    if (subs.empty() || shadows.empty())
+        return {};
+    return Element::historyAnswers(prop.getValue(), subs.front(), shadows.front().first);
 }
 
 bool Element::repair(App::PropertyLinkSub &prop, const TopoShape &copyShape, bool replaced)
@@ -481,7 +486,7 @@ bool Element::repair(App::PropertyLinkSub &prop, const TopoShape &copyShape, boo
     // 2026-12-13); several answers are a guess a recompute never takes --
     // the edit panel offers the first, findByHistory()
     if (missing) {
-        const auto answers = historyAnswers(prop);
+        const auto answers = propertyHistoryAnswers(prop);
         if (answers.size() == 1)
             found = answers.front().substr(prefix.size());
     }
@@ -513,7 +518,7 @@ bool Element::repair(App::PropertyLinkSub &prop, const TopoShape &copyShape, boo
 
 std::string Element::findByHistory(const App::PropertyLinkSub &prop)
 {
-    const auto answers = historyAnswers(prop);
+    const auto answers = propertyHistoryAnswers(prop);
     return answers.empty() ? std::string() : answers.front();
 }
 

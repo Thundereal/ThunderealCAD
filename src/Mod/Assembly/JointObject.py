@@ -274,6 +274,24 @@ def syncSides(joint, refs):
 
 
 
+def followByHistory(joint, prop):
+    """The reference `prop` of the joint with each missing element its naming
+    history traces to exactly one element followed, as Part::Element follows
+    it (docs/AssemblyObjectModel.md sec 4.5): a face a chamfer cuts is the
+    face it became; one a slot splits in two stays missing. Written back when
+    any is followed."""
+    ref = getattr(joint, prop)
+    subs = list(ref[1])
+    followed = False
+    for i, answers in enumerate(Part.historyAnswers(joint, prop)):
+        if len(answers) == 1 and i < len(subs):
+            subs[i] = answers[0]
+            followed = True
+    if followed:
+        setattr(joint, prop, (ref[0], subs))
+    return getattr(joint, prop)
+
+
 JointUsingAngle = [
     "Angle",
 ]
@@ -1050,10 +1068,14 @@ class Joint:
             # Not handled: the C++ joint's execute() keeps Placement1/2
             return False
         # A side whose element or vertex is missing is the joint's error,
-        # named as the C++ joint names it
+        # named as the C++ joint names it -- once what the naming history
+        # traces to exactly one element is followed
         for side, name in ((1, "first"), (2, "second")):
             ref = getattr(joint, "Reference%d" % side, None)
-            if ref is None or len(ref) != 2 or UtilsAssembly.isRefValid(ref, 0):
+            if ref is None or len(ref) != 2 or UtilsAssembly.isJointRefValid(ref, 0):
+                continue
+            ref = followByHistory(joint, "Reference%d" % side)
+            if UtilsAssembly.isJointRefValid(ref, 0):
                 continue
             raise Exception(
                 "The %s side's reference, %s, is missing. Edit the joint and pick that side again"
@@ -2755,12 +2777,12 @@ class TaskAssemblyCreateJoint(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
         ref1 = sideRef(self.joint, 1)
         ref2 = sideRef(self.joint, 2)
 
-        if UtilsAssembly.isRefValid(ref1, 2):
+        if UtilsAssembly.isJointRefValid(ref1, 2):
             self.refs.append(ref1)
             sub1 = UtilsAssembly.addTipNameToSub(ref1)
             Gui.Selection.addSelection(ref1[0].Document.Name, ref1[0].Name, sub1)
 
-        if UtilsAssembly.isRefValid(ref2, 2):
+        if UtilsAssembly.isJointRefValid(ref2, 2):
             self.refs.append(ref2)
             sub2 = UtilsAssembly.addTipNameToSub(ref2)
             Gui.Selection.addSelection(ref2[0].Document.Name, ref2[0].Name, sub2)

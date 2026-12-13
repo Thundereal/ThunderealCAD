@@ -41,6 +41,7 @@
 #include <App/Application.h>
 #include <App/Datums.h>
 #include <App/Document.h>
+#include <App/ElementNamingUtils.h>
 #include <App/ObjectIdentifier.h>
 #include <App/RecomputeHook.h>
 #include <Base/Console.h>
@@ -60,6 +61,40 @@ PROPERTY_SOURCE_WITH_EXTENSIONS(Sketcher::Sketch3DObject, Part::Feature)
 
 namespace
 {
+
+/// A user's label as a message shows it: quoted, without the spaces around it
+/// or a trailing " -"
+std::string quotedLabel(const App::DocumentObject* obj)
+{
+    std::string label = obj ? obj->Label.getValue() : "";
+    auto trim = [](std::string& s) {
+        const auto first = s.find_first_not_of(" \t");
+        const auto last = s.find_last_not_of(" \t");
+        s = first == std::string::npos ? std::string() : s.substr(first, last - first + 1);
+    };
+    trim(label);
+    if (label.size() >= 2 && label.compare(label.size() - 2, 2, " -") == 0) {
+        label.resize(label.size() - 2);
+        trim(label);
+    }
+    return "\"" + label + "\"";
+}
+
+/// A reference as the user sees it: 'Edge12 of "F"' -- the element, of the
+/// object that has it
+std::string referenceText(App::DocumentObject* obj, const std::string& sub)
+{
+    const char* element = Data::findElementName(sub.c_str());
+    if (!element || !*element) {
+        return quotedLabel(obj);
+    }
+    const std::string prefix(sub.c_str(), element - sub.c_str());
+    auto owner = prefix.empty() ? obj : obj->getSubObject(prefix.c_str());
+    if (Data::hasMissingElement(element)) {
+        element += Data::missingPrefix().size();
+    }
+    return std::string(element) + " of " + quotedLabel(owner ? owner : obj);
+}
 
 Part::GeomPlane* makePlane(const gp_Dir& normal, const gp_Dir& xdir)
 {
@@ -880,8 +915,8 @@ App::DocumentObjectExecReturn* Sketch3DObject::execute()
             if (i >= objs.size() || !objs[i]) {
                 continue;
             }
-            const std::string ref = std::string(objs[i]->Label.getValue()) + "."
-                + (i < subs.size() ? subs[i] : std::string());
+            const std::string ref =
+                referenceText(objs[i], i < subs.size() ? subs[i] : std::string());
             bool gone = true;
             try {
                 gone = Part::Feature::getTopoShape(objs[i], subs[i].c_str(), true).isNull();

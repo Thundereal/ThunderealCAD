@@ -83,8 +83,8 @@ App::DocumentObjectExecReturn *DrawViewDimExtent::execute(void)
     if (!dvp) {
         return new App::DocumentObjectExecReturn(
             QCoreApplication::translate("TechDraw",
-                                        "The extent dimension's view %1 is not a part view")
-                .arg(QString::fromUtf8(docObj->Label.getValue()))
+                                        "The extent dimension's view \"%1\" is not a part view")
+                .arg(QString::fromStdString(viewLabelSaid(docObj)))
                 .toStdString(),
             this);
     }
@@ -92,8 +92,9 @@ App::DocumentObjectExecReturn *DrawViewDimExtent::execute(void)
     ReferenceVector references = getEffectiveReferences();
     if (references.empty()) {
         return new App::DocumentObjectExecReturn(
-            QCoreApplication::translate("TechDraw", "The extent dimension on %1 has no references")
-                .arg(QString::fromUtf8(dvp->Label.getValue()))
+            QCoreApplication::translate("TechDraw",
+                                        "The extent dimension on \"%1\" has no references")
+                .arg(QString::fromStdString(viewLabelSaid(dvp)))
                 .toStdString(),
             this);
     }
@@ -108,8 +109,8 @@ App::DocumentObjectExecReturn *DrawViewDimExtent::execute(void)
     catch (const Base::Exception& e) {
         keepMeasurement();
         return new App::DocumentObjectExecReturn(
-            QCoreApplication::translate("TechDraw", "The extent dimension on %1 failed: %2")
-                .arg(QString::fromUtf8(dvp->Label.getValue()), QString::fromUtf8(e.what()))
+            QCoreApplication::translate("TechDraw", "The extent dimension on \"%1\" failed: %2")
+                .arg(QString::fromStdString(viewLabelSaid(dvp)), QString::fromUtf8(e.what()))
                 .toStdString(),
             this);
     }

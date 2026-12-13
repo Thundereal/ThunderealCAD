@@ -3335,7 +3335,29 @@ void Document::clearUndos()
         return;
     }
 
-    if (d->activeUndoTransaction)
+    if (d->activeUndoTransaction && d->closing) {
+        // Going: its own share of the step is committed, quietly. The step
+        // goes on where another document holds it open -- a panel's, held
+        // to OK -- and ends with this one only where none does. Committed
+        // everywhere, a copy opened and closed during an edit left the
+        // edit's Cancel nothing to take back: the copy's view providers,
+        // hidden as it went, had joined the step (register 451)
+        const int id = d->activeUndoTransaction->getID();
+        const bool implicit = d->activeUndoTransaction->Implicit;
+        _commitTransaction(false);
+        // An implicit one is no step of the application's: nothing to end
+        bool heldElsewhere = implicit;
+        for (auto doc : GetApplication().getDocuments()) {
+            if (doc != this && doc->hasPendingTransaction()
+                    && doc->getTransactionID(true) == id) {
+                heldElsewhere = true;
+                break;
+            }
+        }
+        if (!heldElsewhere)
+            GetApplication().closeActiveTransaction(false, id);
+    }
+    else if (d->activeUndoTransaction)
         _commitTransaction(true);
 
     mUndoMap.clear();

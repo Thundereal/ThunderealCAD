@@ -4512,6 +4512,12 @@ fc_add_gui_test(GuiViewProxyNotOne_tests_run
 fc_add_gui_test(GuiAssemblyPanelsLetGo_tests_run assembly-panels-let-go.py
                 --timeout 600)
 
+# An assembly's solve -- its edit's start, a drag's -- books no step to its
+# edit beside a sketch's in another view, and leaves the document and its
+# file as they were (register 314).
+fc_add_gui_test(GuiAssemblyEditSolveBooksNothing_tests_run assembly-edit-solve-books-nothing.py
+                --timeout 300)
+
 # The Elements panel's Cancel -- and a closeDialog() or replacing dialog --
 # takes back its whole "Edit elements" step, even with nothing done: the
 # step no longer stays the active one for the next change to go into.

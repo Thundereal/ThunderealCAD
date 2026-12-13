@@ -16,23 +16,25 @@ face. Claims:
     the other page's is not; the element being replaced is marked on the
     page in the preselect colour (with Qt drawing the page, and with the
     page renderer), and is not in the selection; its row is bold; the
-    status bar's hints say which reference, "(k of n)", and that Esc ends;
-  - One: a pick replaces it and ends: up, "Reattach" steady, the arrow, no
-    mark, no hints; one undo step;
-  - Two, no row selected: no box; the hints say "(1 of 2, all rows"; a pick
-    replaces row 1 and goes on to row 2, marked -- also where the page keeps
-    a hidden item for the vertex (frames off, the point mode of 442: the
-    picker's own dot, not the hidden item) -- a second replaces row 2 and ends;
-    two undo steps; Cancel in another edit takes both back;
-  - Two, only row 2 selected: only row 2 walked;
-  - Two, a second press after one pick: ends, row 2 as it was, exactly one
-    undo step;
+    status bar's hints say what to pick for the dimension, on which view,
+    and that Esc ends;
+  - a dimension's picks are gathered into a new set (the user, 2026-12-13):
+  - One: a pick of an edge puts it on the edge at once, still armed (a
+    second element would make a distance between two); a second press ends
+    it: up, "Reattach" steady, the arrow, no mark, no hints; one undo step;
+  - Two (horizontal, two vertices), no row selected: no box; a pick changes
+    nothing yet and says what it needs, marked -- also where the page keeps
+    a hidden item for the vertex (frames off, the point mode of 442) -- a
+    second makes the set, put on it, and ends; one undo step; Cancel in
+    another edit takes it back;
+  - Two, row 2 selected: still the whole set picked anew;
+  - Two, a second press after one pick: ends, nothing changed, no step;
   - Esc on the page, and Esc in the panel, while armed: ends, the panel
     open, the references as they were, no Esc notice;
   - a drag of a view in progress keeps Esc first: the drag aborted,
     Reattach still down;
-  - selected before the press: two vertices of View go on Two's rows at
-    once, not armed, two steps; an edge of Other is left selected and named;
+  - selected before the press: two vertices of View make Two's set at once,
+    not armed, one step; an edge of Other is left selected and named;
   - the mark is gone when the mode ends, when the panel is closed (Cancel)
     mid-mode, when the dimension is deleted mid-mode, and when its document
     is closed mid-mode;
@@ -463,9 +465,9 @@ def look_rows(doc, pages, views, flat, one):
     check("armed: the mark is not in the selection", selected_subs() == [], selected_subs())
     check("armed: its row bold", bold_rows(lw) == [0], bold_rows(lw))
     said = hints()
-    check("armed: the hints say which, '(1 of 1)', and that Esc ends",
-          flat[0] in said and "(1 of 1)" in said and "<img" in said and " ends" in said
-          and view.Label in said, said[:120])
+    check("armed: the hints say what to pick for the distance, on which view, and that Esc ends",
+          "pick the new references for the distance on" in said and "<img" in said
+          and " ends" in said and view.Label in said, said[:160])
     check("armed: no box", not state["boxes"], state["boxes"])
 
     # a pan and a wheel zoom keep the cross
@@ -502,7 +504,14 @@ def look_rows(doc, pages, views, flat, one):
 
     undo_before = doc.UndoCount
     pick(doc, view, flat[1])
-    check("One: the pick replaces its reference", refs(one) == [flat[1]], refs(one))
+    said = hints()
+    check("One: the pick puts it on the edge at once", refs(one) == [flat[1]], refs(one))
+    check("One: still armed, a second element may be picked, said",
+          button.isChecked() and ("%s is enough for a distance" % flat[1]) in said,
+          (button.isChecked(), said[:200]))
+    button.click()
+    settle(0.5)
+    check("One: a second press ends it, the edge kept", refs(one) == [flat[1]], refs(one))
     ended("One", page, button, lw)
     check("One: OK pressed", press(QtWidgets.QDialogButtonBox.Ok))
     check("One: the pick one undo step", doc.UndoCount == undo_before + 1,
@@ -513,11 +522,12 @@ def look_rows(doc, pages, views, flat, one):
 
 
 def walk_rows(doc, pages, views, two):
+    """Two's picks gathered into a new set (the user, 2026-12-13): nothing put on
+    it until the set makes a horizontal distance, then one step"""
     page = pages[0]
     view = views[0]
     start = refs(two)
 
-    # none selected: all, said from the first
     undo_before = doc.UndoCount
     del state["boxes"][:]
     p, lw, button = open_dim(two)
@@ -527,66 +537,70 @@ def walk_rows(doc, pages, views, two):
     button.click()
     settle(0.5)
     said = hints()
-    check("Two, none selected: down, no box, '(1 of 2, all rows' said, row 1 bold",
-          button.isChecked() and not state["boxes"] and "(1 of 2, all rows" in said
-          and bold_rows(lw) == [0], (button.isChecked(), state["boxes"], said[:200], bold_rows(lw)))
+    check("Two: down, no box, 'pick the new references for the horizontal distance' said",
+          button.isChecked() and not state["boxes"]
+          and "pick the new references for the horizontal distance" in said,
+          (button.isChecked(), state["boxes"], said[:200]))
+    check("Two: before a pick, what is to be replaced marked", marked_pixels(page) > 0,
+          marked_pixels(page))
     pick(doc, view, "Vertex2")
     said = hints()
-    check("Two: the first pick replaces row 1 and goes on to row 2",
-          refs(two) == ["Vertex2", start[1]] and button.isChecked() and "(2 of 2" in said
-          and bold_rows(lw) == [1], (refs(two), button.isChecked(), said[:200], bold_rows(lw)))
-    check("Two: the mark moved on, still not selected",
+    check("Two: the first pick changes nothing yet, still down, says what it needs",
+          refs(two) == start and button.isChecked()
+          and "Vertex2 picked: pick an edge or a vertex" in said,
+          (refs(two), button.isChecked(), said[:200]))
+    check("Two: the pick marked, not selected",
           marked_pixels(page) > 0 and selected_subs() == [], selected_subs())
     # a page that keeps a hidden item for each vertex (frames off, the point mode of register
-    # 442): row 2's mark is the picker's own dot, not the hidden item's (register 369, 12f)
+    # 442): the pick's mark is the view's own dot, shown while armed, or the picker's own
     items, hidden = vertex_items(page)
     marked = marked_pixels(page)
-    note("INFO Two: the page's vertex items %d, hidden %d; row 2 marked %d px" % (items, hidden,
-                                                                                marked))
-    check("Two: row 2's vertex marked where the page keeps only a hidden item for it",
+    note("INFO Two: the page's vertex items %d, hidden %d; the pick marked %d px" % (items, hidden,
+                                                                                   marked))
+    check("Two: the picked vertex marked where the page keeps hidden items",
           hidden == 0 or marked > 0, (items, hidden, marked))
     pick(doc, view, "Vertex3")
-    check("Two: the second pick replaces row 2", refs(two) == ["Vertex2", "Vertex3"], refs(two))
+    check("Two: the second pick makes the set, put on it", refs(two) == ["Vertex2", "Vertex3"],
+          refs(two))
     ended("Two", page, button, lw)
     check("Two: OK pressed", press(QtWidgets.QDialogButtonBox.Ok))
-    check("Two: two undo steps", doc.UndoCount == undo_before + 2,
+    check("Two: one undo step", doc.UndoCount == undo_before + 1,
           (undo_before, doc.UndoCount, doc.UndoNames[:3]))
-    doc.undo()
     doc.undo()
     doc.recompute()
     settle(1)
     check("Two: undone, as it was", refs(two) == start, refs(two))
 
-    # Cancel takes the walk back
+    # Cancel takes the set back
     p, lw, button = open_dim(two)
     button.click()
     settle(0.5)
     pick(doc, view, "Vertex2")
     pick(doc, view, "Vertex3")
-    check("Two, Cancel: walked", refs(two) == ["Vertex2", "Vertex3"], refs(two))
+    check("Two, Cancel: put on the set", refs(two) == ["Vertex2", "Vertex3"], refs(two))
     press(QtWidgets.QDialogButtonBox.Cancel)
     doc.recompute()
     settle(1)
-    check("Two, Cancel: both back", refs(two) == start, refs(two))
+    check("Two, Cancel: back", refs(two) == start, refs(two))
 
-    # only row 2 selected
+    # a row selected does not narrow it: the whole set is picked anew
     p, lw, button = open_dim(two)
     lw.item(1).setSelected(True)
     settle(0.3)
     button.click()
     settle(0.5)
-    said = hints()
-    check("Two, row 2 selected: only it walked, '(1 of 1)'",
-          bold_rows(lw) == [1] and "(1 of 1)" in said, (bold_rows(lw), said[:200]))
     pick(doc, view, "Vertex3")
-    check("Two, row 2 selected: row 2 replaced, row 1 as it was, ended",
-          refs(two) == [start[0], "Vertex3"] and not button.isChecked(),
+    check("Two, row 2 selected: one pick changes nothing yet",
+          refs(two) == start and button.isChecked(), (refs(two), button.isChecked()))
+    pick(doc, view, "Vertex2")
+    check("Two, row 2 selected: the set in the order picked, ended",
+          refs(two) == ["Vertex3", "Vertex2"] and not button.isChecked(),
           (refs(two), button.isChecked()))
     press(QtWidgets.QDialogButtonBox.Cancel)
     doc.recompute()
     settle(1)
 
-    # a second press ends early
+    # a second press with the set not made ends it, nothing changed
     undo_before = doc.UndoCount
     p, lw, button = open_dim(two)
     button.click()
@@ -594,16 +608,12 @@ def walk_rows(doc, pages, views, two):
     pick(doc, view, "Vertex2")
     button.click()
     settle(0.5)
-    check("Two, a second press after one pick: ended, row 2 as it was",
-          not button.isChecked() and refs(two) == ["Vertex2", start[1]],
-          (button.isChecked(), refs(two)))
+    check("Two, a second press after one pick: ended, nothing changed",
+          not button.isChecked() and refs(two) == start, (button.isChecked(), refs(two)))
     ended("Two, second press", page, button, lw)
     press(QtWidgets.QDialogButtonBox.Ok)
-    check("Two, ended early: exactly one undo step", doc.UndoCount == undo_before + 1,
+    check("Two, ended with no set: no undo step", doc.UndoCount == undo_before,
           (undo_before, doc.UndoCount, doc.UndoNames[:3]))
-    doc.undo()
-    doc.recompute()
-    settle(1)
 
 
 def esc_rows(doc, pages, views, two):
@@ -693,16 +703,15 @@ def premade_rows(doc, pages, views, flat, two):
     button.click()
     settle(1.0)
     said = status()
-    check("selected before: both rows taken at once, not armed",
+    check("selected before: the set made at once, not armed",
           refs(two) == ["Vertex2", "Vertex3"] and not button.isChecked(),
           (refs(two), button.isChecked()))
     check("selected before: the edge of Other left selected and named",
           (other.Name, [flat[0]]) in selected_subs() and other.Name in said and flat[0] in said,
           (selected_subs(), said))
     press(QtWidgets.QDialogButtonBox.Ok)
-    check("selected before: two undo steps", doc.UndoCount == undo_before + 2,
+    check("selected before: one undo step", doc.UndoCount == undo_before + 1,
           (undo_before, doc.UndoCount, doc.UndoNames[:3]))
-    doc.undo()
     doc.undo()
     doc.recompute()
     FreeCADGui.Selection.clearSelection()

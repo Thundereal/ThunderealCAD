@@ -88,6 +88,7 @@
 
 #include "MDIViewPage.h"
 #include "PageFeed.h"
+#include "HoverHolder.h"
 #include "PagePick.h"
 #include "PageSnap.h"
 #include "PreferencesGui.h"
@@ -1749,9 +1750,21 @@ void QGVPage::steeredMove(QMouseEvent* event)
     }
     PagePick::Steer steer(scene(), under, picked, PagePick::Steer::What::Hover);
     // Qt drops from its hover an item that does not take hover any more
-    // without telling it: one hovered at the last move and switched off
-    // for this one would stay lit. It is told here, leaf first.
-    for (QGraphicsItem* hovered : m_hoverChain) {
+    // without telling it: one hovered and switched off for this move would
+    // stay lit. It is told here -- what the last move hovered, leaf first,
+    // and any other switched off that holds hover: one Qt hovered by
+    // replaying the last mouse event after a redraw or a scroll, which this
+    // record never saw (stage 12f: "with no preselection, there are a few
+    // items shown with preselection highlight")
+    std::vector<QGraphicsItem*> told = m_hoverChain;
+    for (QGraphicsItem* off : steer.switchedOff()) {
+        auto holder = dynamic_cast<HoverHolder*>(off);
+        if (holder && holder->holdsHover()
+            && std::find(told.begin(), told.end(), off) == told.end()) {
+            told.push_back(off);
+        }
+    }
+    for (QGraphicsItem* hovered : told) {
         if (std::find(steer.switchedOff().begin(), steer.switchedOff().end(), hovered)
             == steer.switchedOff().end()) {
             continue;

@@ -31,7 +31,10 @@ Claims:
     naming the edge and not the guess;
   - a pad up to the top face: the same mark while open; OK clears it;
   - a mirror of the pocket's solid by its top face (the originals' element
-    references): the same mark while open; OK clears it.
+    references): the same mark while open; OK clears it;
+  - one guess is said as one ("Check it carefully", the header "Reference
+    guessed"); a fillet on two edges, both guessed, as two ("Check them
+    carefully", "References guessed").
 """
 import os
 import time
@@ -48,6 +51,11 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "PdGuessOnEdit"
 V = FreeCAD.Vector
 GUESSED = "Guessed when this edit opened:"
+ONE = "Check it carefully: OK accepts it and recomputes, Cancel puts the reference back as it was."
+TWO = (
+    "Check them carefully: OK accepts them and recomputes, Cancel puts the references back as "
+    "they were."
+)
 WORKERS = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Workers")
 
 state = {"done": False}
@@ -261,8 +269,8 @@ def run():
         )
         check(
             "while the panel is open the fillet is in error: guessed, the old edge and the new "
-            "named, what OK and Cancel do",
-            guessed(fillet, edge, whole),
+            "named, what OK and Cancel do, said as one guess",
+            guessed(fillet, edge, whole) and status(fillet).endswith(ONE),
             (fillet.State, status(fillet)),
         )
         check(
@@ -271,9 +279,9 @@ def run():
             said(),
         )
         check(
-            "the panel's error header says the references were guessed, not that the recompute "
+            "the panel's error header says the reference was guessed, not that the recompute "
             "failed",
-            "References guessed" in message() and "Recompute failed" not in message(),
+            "Reference guessed" in message() and "Recompute failed" not in message(),
             message(),
         )
         typed = type_into("filletRadius", "1.5")
@@ -340,6 +348,7 @@ def run():
             made and missing(fillet, "Base") == ["?" + edge],
             (made, fillet.State, fillet.Base),
         ):
+            before = status(fillet)
             open_panel(gdoc, fillet)
             opened = guessed(fillet, edge, whole)
             press(QtWidgets.QDialogButtonBox.Cancel)
@@ -354,6 +363,47 @@ def run():
                 and GUESSED not in status(fillet),
                 (opened, fillet.Base, fillet.State, status(fillet)),
             )
+            check(
+                "Cancel: the error is the very text it had before the edit opened",
+                before != "" and status(fillet) == before,
+                (before, status(fillet)),
+            )
+
+        # -- a fillet on two edges, both guessed: said as two ----------------
+        body, pocket = stock(doc, "E")
+        front = edge_on(pocket.Shape, (5, 0, 10), (40, 0, 10))
+        left = edge_on(pocket.Shape, (0, 5, 10), (0, 20, 10))
+        fillet = body.newObject("PartDesign::Fillet", "EFillet")
+        fillet.Base = (pocket, [front, left])
+        fillet.Radius = 1
+        doc.recompute()
+        made = "Invalid" not in fillet.State
+        pocket.Suppress = True
+        doc.recompute()
+        pump(20)
+        wholes = (
+            edge_on(pocket.Shape, (0, 0, 10), (40, 0, 10)),
+            edge_on(pocket.Shape, (0, 0, 10), (0, 20, 10)),
+        )
+        if check(
+            "a fillet on two edges the suppressed pocket trimmed has lost both",
+            made and sorted(missing(fillet, "Base")) == sorted(["?" + front, "?" + left]),
+            (made, fillet.State, fillet.Base),
+        ):
+            open_panel(gdoc, fillet)
+            text = status(fillet)
+            check(
+                "both guessed: the error names both and is said as two, the header says "
+                "References guessed",
+                sorted(fillet.Base[1]) == sorted(wholes)
+                and text.startswith(GUESSED)
+                and all(e in text for e in (front, left) + wholes)
+                and text.endswith(TWO)
+                and "References guessed" in message(),
+                (fillet.Base, wholes, text, message()),
+            )
+            press(QtWidgets.QDialogButtonBox.Cancel)
+            pump(60)
 
         # -- a pad up to the top face ----------------------------------------
         body, pocket = stock(doc, "C")

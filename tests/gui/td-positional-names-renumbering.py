@@ -218,6 +218,8 @@ STEP_DOWN = shifted({3.0: 2.0})
 # one whose name is another element's now, or on a view with nothing drawn, says so
 SAID = ("is missing: neither its name nor its geometry", "has a name that is",
         "the view has no", "is not the element it was made on")
+# what a centre line on edges gone says (CenterLine.cpp; not register 449's)
+CENTRE_SAID = "is not the element it was made on"
 
 
 def said_why(j):
@@ -325,7 +327,7 @@ def hatch_and_line(tag):
     note("INFO %s: the step taken off: renumbering %s; the view says %r; the hatch %s %s" % (
         tag, view.getRenumbering(), warned, hatch.State, hatch.SavedGeometry))
     check("%s: the step taken off -- the centre line's edges gone, said in the view's tip"
-          % tag, "Centre line" in warned and SAID[0] in warned, warned)
+          % tag, "Centre line" in warned and CENTRE_SAID in warned, warned)
     FreeCAD.closeDocument(doc.Name)
 
 

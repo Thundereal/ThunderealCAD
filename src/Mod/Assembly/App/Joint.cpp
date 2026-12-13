@@ -80,6 +80,24 @@ using namespace Assembly;
 namespace
 {
 
+/// A user's label as a message shows it: quoted, without the spaces around it
+/// or a trailing " -"
+std::string quotedLabel(const App::DocumentObject* obj)
+{
+    std::string label = obj ? obj->Label.getValue() : "";
+    auto trim = [](std::string& s) {
+        const auto first = s.find_first_not_of(" \t");
+        const auto last = s.find_last_not_of(" \t");
+        s = first == std::string::npos ? std::string() : s.substr(first, last - first + 1);
+    };
+    trim(label);
+    if (label.size() >= 2 && label.compare(label.size() - 2, 2, " -") == 0) {
+        label.resize(label.size() - 2);
+        trim(label);
+    }
+    return "\"" + label + "\"";
+}
+
 /// The direct child of the assembly an object is, or null
 App::DocumentObject* directChild(const App::Part* assembly, App::DocumentObject* obj)
 {
@@ -501,10 +519,25 @@ JointSide Joint::resolveBinding(App::Part* container,
         res.shape = Part::TopoShape();
     }
     if (res.shape.isNull()) {
-        // Not resolved now (a component not loaded, a broken reference): the
-        // copy the element binding keeps
-        res.shape = res.binding->Shape.getShape();
-        res.stored = !res.shape.isNull();
+        // Not resolved now. The copy the element binding keeps serves a
+        // component not loaded, never a broken reference: a recompute never
+        // guesses (the user, 2026-12-13), and a joint solved on where a gone
+        // face was is a guess. Not loaded is what the binding, or an element
+        // down its chain, says it is (Unresolved)
+        bool unloaded = res.binding->Unresolved.getValue();
+        std::vector<const Part::Element*> seen;
+        for (auto element = resolveElement(obj, sub);
+             !unloaded && element && std::find(seen.begin(), seen.end(), element) == seen.end();) {
+            seen.push_back(element);
+            unloaded = element->Unresolved.getValue();
+            const auto& tsubs = element->Target.getSubValues();
+            element = resolveElement(element->Target.getValue(),
+                                     tsubs.empty() ? std::string() : tsubs.front());
+        }
+        if (unloaded) {
+            res.shape = res.binding->Shape.getShape();
+            res.stored = !res.shape.isNull();
+        }
     }
     // A path naming no element is a whole object, framed by its placement
     // whether it has a shape or not, as upstream's joint takes it: a body,
@@ -598,9 +631,25 @@ App::DocumentObjectExecReturn* Joint::execute()
         }
         const auto jointSide = getSide(side);
         if (!jointSide.isValid()) {
+            // Which reference, that it is missing, and what to do
+            // as the user sees it: the element by its label, and what holds it
+            auto binding = getBinding(side);
+            std::string ref;
+            if (auto obj = binding->Element.getValue()) {
+                const auto& subs = binding->Element.getSubValues();
+                const std::string sub = subs.empty() ? std::string() : subs.front();
+                if (auto element = resolveElement(obj, sub)) {
+                    ref = ", element " + quotedLabel(element) + " of " + quotedLabel(obj) + ",";
+                }
+                else {
+                    ref = ", " + quotedLabel(obj) + ",";
+                }
+            }
+            std::string why =
+                binding->isError() ? std::string(": ") + binding->getStatusString() : std::string();
             return new App::DocumentObjectExecReturn(
-                std::string("The ") + sideName(side) + " side does not resolve"
-            );
+                std::string("The ") + sideName(side) + " side's reference" + ref + " is missing"
+                + why + ". Edit the joint and pick that side again");
         }
         // Relative to the component, as the Python joint's are to their
         // object: it does not change when a solve moves the component

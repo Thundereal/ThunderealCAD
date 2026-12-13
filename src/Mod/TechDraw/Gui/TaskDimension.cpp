@@ -151,7 +151,8 @@ TaskDimension::TaskDimension(QGIViewDimension *parent, ViewProviderDimension *di
 
     if (!m_steps->isOn()) {
         Gui::Document* doc = m_dimensionVP->getDocument();
-        doc->openCommand("TaskDimension");
+        // the step the undo list shows for the whole edit
+        doc->openCommand(QT_TRANSLATE_NOOP("Command", "Edit dimension"));
     }
     // once the edit is up, so the change is the edit's: its step, or in the
     // transaction it holds

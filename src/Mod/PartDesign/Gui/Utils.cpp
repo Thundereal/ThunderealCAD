@@ -2158,6 +2158,12 @@ QString guessedError(const QStringList &said)
 {
     if (said.isEmpty())
         return QString();
+    // One guess -- one reference, found as one element or as several (an
+    // edge cut in two) -- said as one
+    if (said.size() == 1)
+        return QObject::tr("Guessed when this edit opened: %1. Check it carefully: OK accepts "
+                           "it and recomputes, Cancel puts the reference back as it was.")
+                .arg(said.front());
     return QObject::tr("Guessed when this edit opened: %1. Check them carefully: OK accepts "
                        "them and recomputes, Cancel puts the references back as they were.")
             .arg(said.join(QStringLiteral("; ")));
@@ -2176,8 +2182,14 @@ bool isGuessedError(const char *error)
 
 QString errorHeader(const char *error)
 {
-    return isGuessedError(error) ? QObject::tr("References guessed")
-                                 : QObject::tr("Recompute failed");
+    if (!isGuessedError(error))
+        return QObject::tr("Recompute failed");
+    // one guess as guessedError() says it
+    const QString text = QString::fromUtf8(error);
+    if (text.contains(QObject::tr("Check it carefully:"))
+            || text.contains(QStringLiteral("Check it carefully:")))
+        return QObject::tr("Reference guessed");
+    return QObject::tr("References guessed");
 }
 
 QString refoundNote(const std::vector<RefoundReference> &found)

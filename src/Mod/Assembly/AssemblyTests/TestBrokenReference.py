@@ -25,14 +25,18 @@
 
 The joint's error names the side and the element as the user sees them, in
 the C++ joint's words (docs/AssemblyObjectModel.md sec 4.5), and every
-element of a reference -- the element and its vertex -- is checked for the
-missing marker, not only the first.
+element of a joint's reference -- the element and its vertex -- is checked
+for the missing marker, not only the first; an exploded view's step keeps its
+old check. A missing element the naming history traces to exactly one is
+followed, as Part::Element follows it (register 457); none or several is
+missing.
 """
 
 import unittest
 
 import FreeCAD as App
 
+import CommandCreateView
 import JointObject
 import UtilsAssembly
 
@@ -78,6 +82,41 @@ class TestBrokenReference(unittest.TestCase):
         self.joint = j
         doc.recompute()
 
+    def local(self):
+        """The body's shape where the body is not placed: the solve moves it"""
+        shape = self.body.Shape.copy()
+        shape.Placement = App.Placement(App.Vector(30, 0, 0), App.Rotation())
+        return shape
+
+    def faceAt(self, z):
+        """The body's face whose centre is at height z, by its name now"""
+        names = [
+            "Face%d" % (i + 1)
+            for i, f in enumerate(self.local().Faces)
+            if abs(f.CenterOfMass.z - z) < 1e-6 and abs(f.normalAt(0, 0).z - 1) < 1e-9
+        ]
+        self.assertEqual(len(names), 1, names)
+        return names[0]
+
+    def vertexAt(self, x, y, z):
+        return next(
+            "Vertex%d" % (i + 1)
+            for i, v in enumerate(self.local().Vertexes)
+            if v.Point.isEqual(App.Vector(x, y, z), 1e-9)
+        )
+
+    def chamfer(self, x, y):
+        """The box's vertical edge at (x, y), chamfered"""
+        edge = next(
+            "Edge%d" % (i + 1)
+            for i, e in enumerate(self.box.Shape.Edges)
+            if all(abs(v.Point.x - x) < 1e-9 and abs(v.Point.y - y) < 1e-9 for v in e.Vertexes)
+        )
+        chamfer = self.body.newObject("PartDesign::Chamfer", "Chamfer")
+        chamfer.Base = (self.box, [edge])
+        chamfer.Size = 2
+        self.doc.recompute()
+
     def tearDown(self):
         App.closeDocument(self.doc.Name)
         self.params.SetBool("SolveInJointCreation", self._solveInCreation)
@@ -90,24 +129,28 @@ class TestBrokenReference(unittest.TestCase):
         self.assertNotIn("Invalid", self.joint.State)
 
     def test_a_chamfered_corner_names_the_side_and_its_element(self):
-        edge = next(
-            "Edge%d" % (i + 1)
-            for i, e in enumerate(self.box.Shape.Edges)
-            if all(abs(v.Point.x - 10) < 1e-9 and abs(v.Point.y - 10) < 1e-9 for v in e.Vertexes)
-        )
-        chamfer = self.body.newObject("PartDesign::Chamfer", "Chamfer")
-        chamfer.Base = (self.box, [edge])
-        chamfer.Size = 2
-        self.doc.recompute()
-        self.assertIn("?" + self.corner, self.joint.Reference2[1])
+        self.chamfer(10, 10)
+        # The top face is cut at the corner, not split: its naming history
+        # traces it to the one face, followed. The corner is gone: missing.
+        top = self.faceAt(10)
+        self.assertEqual(list(self.joint.Reference2[1]), [top, "?" + self.corner])
         self.assertIn("Invalid", self.joint.State)
-        status = self.joint.getStatusString()
-        self.assertTrue(status.startswith("The second side's reference, "), status)
-        self.assertIn(self.corner, status)
-        self.assertIn(' of "Body", is missing. ', status)
-        self.assertTrue(status.endswith("Edit the joint and pick that side again"), status)
-        self.assertNotIn("Reference2", status)
-        self.assertNotIn("?", status)
+        self.assertEqual(self.joint.getStatusString(), endsWith("second", self.corner, "Body"))
+
+    def test_a_chamfer_elsewhere_leaves_the_face_followed(self):
+        self.chamfer(0, 0)
+        top = self.faceAt(10)
+        self.assertEqual(list(self.joint.Reference2[1]), [top, self.vertexAt(40, 10, 10)])
+        self.assertNotIn("Invalid", self.joint.State)
+
+    def test_a_slot_splitting_the_face_leaves_it_missing(self):
+        slot = self.body.newObject("PartDesign::SubtractiveBox", "Slot")
+        slot.Length, slot.Width, slot.Height = 2, 12, 5
+        slot.Placement.Base = App.Vector(4, -1, 8)
+        self.doc.recompute()
+        self.assertEqual(self.joint.Reference2[1][0], "?" + self.top)
+        self.assertIn("Invalid", self.joint.State)
+        self.assertEqual(self.joint.getStatusString(), endsWith("second", self.top, "Body"))
 
     def test_a_missing_vertex_is_the_second_sides_error(self):
         self.body.Label = " Body -"
@@ -133,11 +176,24 @@ class TestBrokenReference(unittest.TestCase):
             endsWith("second", "%s and %s" % (self.top, self.corner), "Body"),
         )
 
-    def test_isRefValid_checks_every_element(self):
+    def test_isJointRefValid_checks_every_element(self):
         body, top, corner = self.body, self.top, self.corner
-        self.assertTrue(UtilsAssembly.isRefValid([body, [top, corner]], 2))
-        self.assertFalse(UtilsAssembly.isRefValid([body, ["?" + top, corner]], 2))
-        self.assertFalse(UtilsAssembly.isRefValid([body, [top, "?" + corner]], 2))
-        self.assertFalse(UtilsAssembly.isRefValid([body, [top, "Box.?" + corner]], 1))
+        self.assertTrue(UtilsAssembly.isJointRefValid([body, [top, corner]], 2))
+        self.assertFalse(UtilsAssembly.isJointRefValid([body, ["?" + top, corner]], 2))
+        self.assertFalse(UtilsAssembly.isJointRefValid([body, [top, "?" + corner]], 2))
+        self.assertFalse(UtilsAssembly.isJointRefValid([body, [top, "Box.?" + corner]], 1))
         # findPlacement does not raise on it: no placement from a missing vertex
         UtilsAssembly.findPlacement([body, [top, "?" + corner]])
+
+    def test_an_exploded_step_keeps_its_old_check(self):
+        # A step with one part's element missing still moves its other
+        # parts: only a missing first element stops it, as before
+        body, top = self.body, self.top
+        self.assertTrue(UtilsAssembly.isRefValid([body, [top, "?Vertex99"]], 1))
+        self.assertFalse(UtilsAssembly.isRefValid([body, ["?" + top, "Vertex1"]], 1))
+        asm = self.doc.getObject("Assembly")
+        step = asm.newObject("Assembly::ExplodedViewStepPython", "Move")
+        CommandCreateView.ExplodedViewStep(step, 0)
+        step.References = [asm, ["Base.", "Body.?Face99"]]
+        objs, _refs = CommandCreateView.moveObjectsAndReferences(step)
+        self.assertIn(self.base, objs)

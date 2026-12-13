@@ -673,8 +673,10 @@ accept it. Check carefully ..." (the wording the user approved on stage
 12e), under the header "Reference guessed". The panel does not repeat the
 recompute's error (the user): a reference nothing finds, by name or by
 shape (`findMissing()`, worked out in this process), is said under
-"Reference missing" in one line ending "Pick the element with Reattach, or
-Cancel to leave it as it was."; any other error as the recompute gave it.
+"Reference missing" in one line, the dimension panel's sentence: "Face1:
+the element it was made on is missing (neither its name nor its shape is
+found). Pick the element with Reattach, or Cancel to leave it as it was.";
+any other error as the recompute gave it.
 A hatch is drawn on
 the guessed face while the edit is open -- `DrawHatch::setEditGuess()` /
 `DrawGeomHatch::setEditGuess()`, a member in this process as the

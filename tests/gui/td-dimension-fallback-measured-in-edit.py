@@ -337,8 +337,11 @@ def panel_message(p):
 
 
 def scenario(leg, each):
-    FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View").SetBool(
-        "EditStepEachChange", each)
+    # EditStepEachChange decides alone: PerViewEdit, on in some profiles, makes every change a
+    # step whatever it says (Gui::EditSteps::wanted())
+    view = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
+    view.SetBool("EditStepEachChange", each)
+    view.SetBool("PerViewEdit", False)
     path = os.path.join(OUT, leg.replace(" ", "-") + "-outside.FCStd")
     subs = build(path, OUTSIDE)
     doc = FreeCAD.openDocument(path)
@@ -524,6 +527,7 @@ def older_file():
 def run():
     view = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
     had_vg = TDGEN.GetBool("PageRendererVg", False)
+    had_pve = view.GetBool("PerViewEdit") if "PerViewEdit" in view.GetBools() else None
     try:
         import Part  # noqa: F401
         import TechDraw  # noqa: F401
@@ -536,11 +540,16 @@ def run():
         scenario("each change a step", True)
         scenario("one transaction to OK", False)
         view.RemBool("EditStepEachChange")
+        view.RemBool("PerViewEdit")
         older_file()
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:
         view.RemBool("EditStepEachChange")
+        if had_pve is None:
+            view.RemBool("PerViewEdit")
+        else:
+            view.SetBool("PerViewEdit", had_pve)
         TDGEN.RemBool("StoreProjectedGeometry")
         TDGEN.SetBool("PageRendererVg", had_vg)
         for name in list(FreeCAD.listDocuments().keys()):

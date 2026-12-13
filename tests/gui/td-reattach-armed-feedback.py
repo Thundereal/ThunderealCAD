@@ -527,6 +527,7 @@ def walk_rows(doc, pages, views, two):
     page = pages[0]
     view = views[0]
     start = refs(two)
+    va, vb = state["pair"]
 
     undo_before = doc.UndoCount
     del state["boxes"][:]
@@ -543,11 +544,11 @@ def walk_rows(doc, pages, views, two):
           (button.isChecked(), state["boxes"], said[:200]))
     check("Two: before a pick, what is to be replaced marked", marked_pixels(page) > 0,
           marked_pixels(page))
-    pick(doc, view, "Vertex2")
+    pick(doc, view, va)
     said = hints()
     check("Two: the first pick changes nothing yet, still down, says what it needs",
           refs(two) == start and button.isChecked()
-          and "Vertex2 picked: pick an edge or a vertex" in said,
+          and ("%s picked: pick an edge or a vertex" % va) in said,
           (refs(two), button.isChecked(), said[:200]))
     check("Two: the pick marked, not selected",
           marked_pixels(page) > 0 and selected_subs() == [], selected_subs())
@@ -559,8 +560,9 @@ def walk_rows(doc, pages, views, two):
                                                                                    marked))
     check("Two: the picked vertex marked where the page keeps hidden items",
           hidden == 0 or marked > 0, (items, hidden, marked))
-    pick(doc, view, "Vertex3")
-    check("Two: the second pick makes the set, put on it", refs(two) == ["Vertex2", "Vertex3"],
+    pick(doc, view, vb)
+    note("INFO Two: after the second pick the hints say %r" % hints()[:400])
+    check("Two: the second pick makes the set, put on it", refs(two) == [va, vb],
           refs(two))
     ended("Two", page, button, lw)
     check("Two: OK pressed", press(QtWidgets.QDialogButtonBox.Ok))
@@ -575,9 +577,9 @@ def walk_rows(doc, pages, views, two):
     p, lw, button = open_dim(two)
     button.click()
     settle(0.5)
-    pick(doc, view, "Vertex2")
-    pick(doc, view, "Vertex3")
-    check("Two, Cancel: put on the set", refs(two) == ["Vertex2", "Vertex3"], refs(two))
+    pick(doc, view, va)
+    pick(doc, view, vb)
+    check("Two, Cancel: put on the set", refs(two) == [va, vb], refs(two))
     press(QtWidgets.QDialogButtonBox.Cancel)
     doc.recompute()
     settle(1)
@@ -589,12 +591,12 @@ def walk_rows(doc, pages, views, two):
     settle(0.3)
     button.click()
     settle(0.5)
-    pick(doc, view, "Vertex3")
+    pick(doc, view, vb)
     check("Two, row 2 selected: one pick changes nothing yet",
           refs(two) == start and button.isChecked(), (refs(two), button.isChecked()))
-    pick(doc, view, "Vertex2")
+    pick(doc, view, va)
     check("Two, row 2 selected: the set in the order picked, ended",
-          refs(two) == ["Vertex3", "Vertex2"] and not button.isChecked(),
+          refs(two) == [vb, va] and not button.isChecked(),
           (refs(two), button.isChecked()))
     press(QtWidgets.QDialogButtonBox.Cancel)
     doc.recompute()
@@ -605,7 +607,7 @@ def walk_rows(doc, pages, views, two):
     p, lw, button = open_dim(two)
     button.click()
     settle(0.5)
-    pick(doc, view, "Vertex2")
+    pick(doc, view, va)
     button.click()
     settle(0.5)
     check("Two, a second press after one pick: ended, nothing changed",
@@ -695,8 +697,9 @@ def premade_rows(doc, pages, views, flat, two):
     start = refs(two)
     undo_before = doc.UndoCount
     p, lw, button = open_dim(two)
-    FreeCADGui.Selection.addSelection(doc.Name, view.Name, "Vertex2")
-    FreeCADGui.Selection.addSelection(doc.Name, view.Name, "Vertex3")
+    va, vb = state["pair"]
+    FreeCADGui.Selection.addSelection(doc.Name, view.Name, va)
+    FreeCADGui.Selection.addSelection(doc.Name, view.Name, vb)
     FreeCADGui.Selection.addSelection(doc.Name, other.Name, flat[0])
     settle(0.5)
     clear_status()
@@ -704,7 +707,7 @@ def premade_rows(doc, pages, views, flat, two):
     settle(1.0)
     said = status()
     check("selected before: the set made at once, not armed",
-          refs(two) == ["Vertex2", "Vertex3"] and not button.isChecked(),
+          refs(two) == [va, vb] and not button.isChecked(),
           (refs(two), button.isChecked()))
     check("selected before: the edge of Other left selected and named",
           (other.Name, [flat[0]]) in selected_subs() and other.Name in said and flat[0] in said,
@@ -799,6 +802,21 @@ def run():
         state["pages"] = pages
         state["view"] = views[0]
         state["frames"] = pages[0].ViewObject.ShowFrames
+        # a pair of vertices of View apart across: a horizontal distance between them (Two is
+        # DistanceX: one above the other makes none)
+        verts = []
+        n = 0
+        while True:
+            try:
+                verts.append(("Vertex%d" % n, views[0].getVertexByIndex(n).Point))
+            except Exception:
+                break
+            n += 1
+        state["pair"] = next(((na, nb) for i, (na, a) in enumerate(verts)
+                              for nb, b in verts[i + 1:]
+                              if {na, nb}.isdisjoint(("Vertex0", "Vertex1"))
+                              and abs(a.x - b.x) > 1.0), None)
+        note("INFO Two's new pair %s" % (state["pair"],))
         note("INFO horizontal edges %s, preselect colour %s, renderer was %s, frames %s"
              % (flat, pre_colour(), HAD, state["frames"]))
         if not check("two horizontal edges on the view", len(flat) >= 2, flat):

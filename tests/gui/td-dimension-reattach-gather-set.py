@@ -215,7 +215,7 @@ def vertices(view):
     return found
 
 
-def setup(name):
+def setup(name, page_name="Page"):
     doc = FreeCAD.newDocument(name)
     doc.UndoMode = 1
     src = doc.addObject("Part::Feature", "Shape")
@@ -223,8 +223,9 @@ def setup(name):
                                Part.makeBox(20, 10, 10, FreeCAD.Vector(30, 0, 0))])
     templates = glob.glob(os.path.join(FreeCAD.getResourceDir(), "Mod", "TechDraw",
                                        "Templates", "**", "*A4*Landscape*.svg"), recursive=True)
-    page = doc.addObject("TechDraw::DrawPage", "Page")
-    tmpl = doc.addObject("TechDraw::DrawSVGTemplate", "PageTemplate")
+    # a page of a label of its own: page_view() finds a page's window by its label
+    page = doc.addObject("TechDraw::DrawPage", page_name)
+    tmpl = doc.addObject("TechDraw::DrawSVGTemplate", page_name + "Template")
     if templates:
         tmpl.Template = templates[0]
     page.Template = tmpl
@@ -519,7 +520,7 @@ def owner_dots(doc, page, views, dim, hatch, pair):
 
 
 def closed_mid_mode():
-    doc, page, views = setup(DOC + "Closed")
+    doc, page, views = setup(DOC + "Closed", "ClosedPage")
     flat = edges(views[0], True)
     dim = dimension(doc, page, "D", "Distance", views[0], [flat[0]])
     p, button = open_dim(dim)
@@ -534,7 +535,7 @@ def closed_mid_mode():
         pass
     settle(0.5)
     # a document of the same name, made again: its view not held shown
-    doc, page, views = setup(DOC + "Closed")
+    doc, page, views = setup(DOC + "Closed", "ClosedPage")
     count, shown = dots(page, views[0])
     check("its document closed mid-mode: the app goes on, one made again of the same name "
           "shows no dots", count > 0 and shown == 0, (count, shown))

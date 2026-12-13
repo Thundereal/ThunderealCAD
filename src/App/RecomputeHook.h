@@ -35,6 +35,7 @@ namespace App
 
 class Document;
 class DocumentObject;
+class PropertyLinkBase;
 
 /** What makes the objects of a recompute up to date, other than their
  * execute() (docs/WorkerProcess.md sec 19, 20). While one is installed for
@@ -95,6 +96,18 @@ public:
      * shape put in -- came with them (docs/WorkerProcess.md sec 87)
      */
     static bool isPutIn(const DocumentObject& obj);
+    /** Whether the link `prop` had its value put in from another process's
+     * result in the recompute now under way. Its element references were
+     * brought up to date there, for the very change of their target this
+     * recompute puts in; updated again here, when the target's shape is in,
+     * its new numbers read as the numbers before the change (register 459:
+     * a reference kept as moved off its element, and said so, though it
+     * was not). PropertyLinkBase::updateElementReferences() passes it by.
+     */
+    virtual bool linkPutIn(const PropertyLinkBase& prop) const;
+    /// The same asked of the hook installed for the document of `prop`'s
+    /// owner: false with none
+    static bool isLinkPutIn(const PropertyLinkBase& prop);
 
     /// The innermost hook installed for `doc` on this thread, or null
     static RecomputeHook* of(const Document& doc);

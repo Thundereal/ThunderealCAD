@@ -116,6 +116,7 @@ void TaskCenterLine::addReferences()
         },
         [cl]() { return cl->whyNameMoved(); },
         box);
+    m_refs->setMissing([cl, dvp]() { return cl->findMissing(dvp); });
     boxLayout->addWidget(m_refs);
     if (auto vbox = qobject_cast<QBoxLayout*>(layout())) {
         vbox->insertWidget(0, box);

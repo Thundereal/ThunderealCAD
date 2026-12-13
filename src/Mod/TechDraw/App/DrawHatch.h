@@ -87,6 +87,10 @@ public:
     bool fixByName();
     //! the faces of Source whose name another face carries now, its geometry other
     std::vector<ReferenceNameMatch> findByName() const;
+    //! the faces of Source neither their saved names nor their saved geometry
+    //! find, as the recompute's fixByName() leaves them -- worked out here,
+    //! in this process (the edit's panel: "Reference missing")
+    std::vector<ReferenceNameMatch> findMissing() const;
     //! the edit's: those taken by name, whatever their geometry. Returns them.
     std::vector<ReferenceNameMatch> repointByName();
     //! why fixByName() left a face where it was, or empty

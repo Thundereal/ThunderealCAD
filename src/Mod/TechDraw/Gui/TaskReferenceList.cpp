@@ -101,12 +101,12 @@ QString TaskReferenceList::guessNote(const std::vector<TechDraw::ReferenceNameMa
     }
     QStringList said;
     for (auto& guess : guesses) {
-        said << tr("the reference on %1 is taken to be %2, found by its name")
-                    .arg(QString::fromStdString(guess.was), QString::fromStdString(guess.now));
+        said << tr("%1, the element that has the old name now")
+                    .arg(QString::fromStdString(guess.now));
     }
-    return (drawn ? tr("Guessed when this edit opened: %1. It is drawn on the guess until you "
-                       "accept it. Check carefully that it is the element meant: OK accepts "
-                       "it, Reattach picks another, Cancel leaves it as it was.")
+    return (drawn ? tr("Guessed when this edit opened: %1. It is drawn on it until you accept "
+                       "it. Check carefully that it is the element meant: OK accepts it, "
+                       "Reattach picks another, Cancel leaves it as it was.")
                   : tr("Guessed when this edit opened: %1. It is drawn as it was until you "
                        "accept it. Check carefully that it is the element meant: OK accepts "
                        "it, Reattach picks another, Cancel leaves it as it was."))
@@ -143,18 +143,35 @@ void TaskReferenceList::refresh()
         m_list->setCurrentRow(m_guesses.front().index);
     }
 
+    // The panel does not repeat the recompute's error where it is about a
+    // reference: a guess is said as one, a reference nothing finds as missing
+    // (the user); any other error as the recompute gave it
     QString text;
-    const std::string error = m_error ? m_error() : std::string();
-    if (!error.empty()) {
-        text = QStringLiteral("<font color='red'>%1<br/>%2</font>")
-                   .arg(tr("Recompute failed"), QString::fromStdString(error).toHtmlEscaped());
+    const std::vector<TechDraw::ReferenceNameMatch> missing =
+        m_guesses.empty() && m_missing ? m_missing() : std::vector<TechDraw::ReferenceNameMatch>();
+    if (!m_guesses.empty()) {
+        text = QStringLiteral("<font color='red'><b>%1</b><br/>%2</font>")
+                   .arg(tr("Reference guessed"), guessNote(m_guesses, m_drawn).toHtmlEscaped());
     }
-    const QString note = guessNote(m_guesses, m_drawn);
-    if (!note.isEmpty()) {
-        if (!text.isEmpty()) {
-            text += QStringLiteral("<br/>");
+    else if (!missing.empty()) {
+        QStringList on;
+        for (auto& m : missing) {
+            on << QString::fromStdString(m.was);
         }
-        text += QStringLiteral("<font color='red'>%1</font>").arg(note.toHtmlEscaped());
+        text = QStringLiteral("<font color='red'><b>%1</b><br/>%2</font>")
+                   .arg(tr("Reference missing"),
+                        tr("No element has the name or the shape the reference on %1 was made "
+                           "on. Pick the element with Reattach, or Cancel to leave it as it "
+                           "was.")
+                            .arg(on.join(QStringLiteral(", ")))
+                            .toHtmlEscaped());
+    }
+    else {
+        const std::string error = m_error ? m_error() : std::string();
+        if (!error.empty()) {
+            text = QStringLiteral("<font color='red'>%1<br/>%2</font>")
+                       .arg(tr("Recompute failed"), QString::fromStdString(error).toHtmlEscaped());
+        }
     }
     m_message->setText(text);
     m_message->setVisible(!text.isEmpty());
@@ -247,7 +264,7 @@ void TaskReferenceList::onSelectionChanged(const Gui::SelectionChanges& msg)
         // the element it is on picked again: nothing to change -- said, not
         // silently (register 449)
         Gui::getMainWindow()->showMessage(
-            tr("Reattach: it is on %1 already: nothing changed").arg(QString::fromStdString(sub)),
+            tr("Reattach: already on %1, nothing changed").arg(QString::fromStdString(sub)),
             5000);
         refresh();
         return;

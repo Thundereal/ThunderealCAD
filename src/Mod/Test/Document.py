@@ -2101,9 +2101,11 @@ class StepCommitCases(unittest.TestCase):
         for end in ("abort", "commit"):
             doc, obj = self.make("Held" + end)
             other, mine = self.make("Joiner" + end)
+            last = max([r["seq"] for r in doc.getTransactionLog()] or [0])
             doc.openTransaction("held")
             obj.Integer = 1
             mine.Integer = 2
+            mine.String = "joiner"   # a property the held one does not change
             step = FreeCAD.getActiveTransaction()
             self.assertEqual(step[0], "held")
             self.assertEqual(self.pending(), sorted([doc.Name, other.Name]), end)
@@ -2121,6 +2123,14 @@ class StepCommitCases(unittest.TestCase):
             else:
                 FreeCAD.closeActiveTransaction()
                 self.assertEqual(doc.UndoNames, ["held"], "one step, the held one")
+                # What the step lists: the held document's change, once, and
+                # nothing of the closed one
+                rows = [r for r in doc.getTransactionLog() if r["seq"] > last]
+                self.assertEqual([(r["kind"], r["name"], r["id"]) for r in rows],
+                                 [("user", "held", step[1])], "the step logged once")
+                ops = {(o["cid"], o["prop"]) for o in doc.getTransactionOps(rows[0]["seq"])
+                       if o["op"] == "set" and not o["derived"]}
+                self.assertEqual(ops, {(obj.ID, "Integer")}, "the held change alone")
                 doc.undo()
                 self.assertEqual(obj.Integer, 4711)
             self.assertIsNone(FreeCAD.getActiveTransaction(), end)

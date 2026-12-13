@@ -52,6 +52,7 @@
 #include "DocumentObserver.h"
 #include "GeoFeature.h"
 #include "ObjectIdentifier.h"
+#include "RecomputeHook.h"
 
 
 FC_LOG_LEVEL_INIT("App",true,true)
@@ -373,6 +374,11 @@ void PropertyLinkBase::updateElementReferences(DocumentObject *feature, bool rev
         return key(a) < key(b);
     });
     for(auto prop : props) {
+        // Put in from a worker's result in this recompute: brought up to
+        // date there, for this change of the feature. Again here its new
+        // numbers read as the numbers before (RecomputeHook::linkPutIn())
+        if (RecomputeHook::isLinkPutIn(*prop))
+            continue;
         if(prop->getContainer()) {
             try {
                 prop->updateElementReference(feature,reverse,true);

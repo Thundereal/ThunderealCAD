@@ -3106,10 +3106,12 @@ class TestWorkerRecompute(unittest.TestCase):
         while time.time() < end and self.pool.info()["Busy"] == 0:
             self.pool.poll(20)
         self.assertEqual(self.pool.info()["Busy"], 1, self.pool.info())
-        try:
-            self.doc.recompute()  # waits for the worker, takes its result, throws
-        except Exception:
-            pass
+        # Waits for the worker, takes its result and throws after Cut's
+        # put-in. Claimed: a recompute that ended would reset what put it
+        # in, and the row would pass with the guard or without it
+        with self.assertRaises(Exception) as caught:
+            self.doc.recompute()
+        self.assertIn("PutInFault", str(caught.exception))
         info = self.pool.recomputeInfo()
         self.assertEqual(info["Borrowed"], 1, info)
         self.assertEqual(ref.S, (cut, ["Face11"]))

@@ -4604,6 +4604,12 @@ fc_add_gui_test(GuiSketchLabelDragAbort_tests_run
 fc_add_gui_test(GuiTdSectionOkOtherName_tests_run td-section-ok-other-name.py
                 --timeout 200)
 
+# A section is labelled from its identifier, the panel offering the first
+# letter no section or detail uses; no empty dash, and a label the user gave
+# kept when the identifier changes
+fc_add_gui_test(GuiTdSectionAutoLabel_tests_run td-section-auto-label.py
+                --timeout 200)
+
 # The transaction panel's graph pane repaints a row's band past its lanes
 # with the row when the selection changes, not only its column (333).
 fc_add_gui_test(GuiTxnGraphStripFollowsSelection_tests_run

@@ -38,7 +38,7 @@
 # include <QMessageBox>
 #endif
 
-#if defined(_MSC_VER)
+#if defined(_WIN32)
 # include <cstring>
 # include <windows.h>
 #endif
@@ -313,6 +313,150 @@ private:
     std::string prev;
 };
 }
+
+#if defined(_WIN32)
+namespace {
+/* The process is ending: ExitProcess -- an os._exit, the guard of a GUI test
+ * run past its time, exit() with the application still up -- has ended every
+ * other thread and is telling each DLL, newest first. What a DLL loaded after
+ * this one held is gone by then: shiboken6's table of Python wrappers, Qt's
+ * platform plugin. Qt6Core, loaded before this one, is told after it, and its
+ * cleanup of the main thread then delivers the events still posted -- the
+ * deletes of a page closed a moment before -- and their delivery reached what
+ * was gone: an access violation, and the process ended 0xC0000005 with a crash
+ * log instead of its own code (register 455). Nothing is delivered from here
+ * on. A normal quit ends the application before the process, with nothing
+ * left to deliver, so it never reaches this.
+ */
+bool processEnding = false;
+
+/// processEnding, or earlier: the loader has begun telling the DLLs the
+/// process is ending (ntdll's RtlDllShutdownInProgress, looked up once).
+/// For the fault filter; notify() reads the bool alone.
+bool processEndingNow()
+{
+    using ShutdownInProgress = BOOLEAN(NTAPI*)();
+    static const auto inProgress = reinterpret_cast<ShutdownInProgress>(
+        GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlDllShutdownInProgress"));
+    return processEnding || (inProgress && inProgress());
+}
+
+/// teardown-faults.log beside the crash logs, its path made while the program
+/// runs: when a fault in the process's teardown is written there, nothing but
+/// kernel32 is called -- the C runtime, Base and Qt may be gone by then
+wchar_t teardownLog[1024] = {};
+
+void setTeardownLog(const std::string& dir)
+{
+    const std::string path = dir + "teardown-faults.log";
+    const int room = static_cast<int>(sizeof(teardownLog) / sizeof(teardownLog[0]));
+    if (!MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, teardownLog, room)) {
+        teardownLog[0] = 0;
+    }
+}
+
+/// A line built without the C runtime
+struct RawLine
+{
+    char text[600];
+    int size = 0;
+
+    void put(const char* s)
+    {
+        while (*s && size < static_cast<int>(sizeof(text))) {
+            text[size++] = *s++;
+        }
+    }
+    void number(unsigned long long value, unsigned base, int width = 1)
+    {
+        char digits[24];
+        int n = 0;
+        do {
+            digits[n++] = "0123456789abcdef"[value % base];
+            value /= base;
+        } while (value && n < 24);
+        while (n < width && n < 24) {
+            digits[n++] = '0';
+        }
+        while (n && size < static_cast<int>(sizeof(text))) {
+            text[size++] = digits[--n];
+        }
+    }
+};
+
+/// One line: when, the exception, where (module+offset), and the code the
+/// process was asked to end with
+void writeTeardownFault(const EXCEPTION_RECORD* record, DWORD code)
+{
+    if (!teardownLog[0]) {
+        return;
+    }
+    RawLine line;
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    line.number(now.wYear, 10, 4);
+    line.put("-");
+    line.number(now.wMonth, 10, 2);
+    line.put("-");
+    line.number(now.wDay, 10, 2);
+    line.put(" ");
+    line.number(now.wHour, 10, 2);
+    line.put(":");
+    line.number(now.wMinute, 10, 2);
+    line.put(":");
+    line.number(now.wSecond, 10, 2);
+    line.put(" fault in the process's teardown: exception 0x");
+    line.number(record->ExceptionCode, 16);
+    line.put(" at ");
+    const auto address = reinterpret_cast<ULONG_PTR>(record->ExceptionAddress);
+    HMODULE module = nullptr;
+    wchar_t path[MAX_PATH];
+    DWORD length = 0;
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
+                               | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           static_cast<LPCWSTR>(record->ExceptionAddress),
+                           &module)) {
+        length = GetModuleFileNameW(module, path, MAX_PATH);
+    }
+    if (length) {
+        const wchar_t* name = path;
+        for (DWORD i = 0; i < length; ++i) {
+            if (path[i] == L'\\' || path[i] == L'/') {
+                name = path + i + 1;
+            }
+        }
+        char utf8[MAX_PATH * 3];
+        if (WideCharToMultiByte(CP_UTF8, 0, name, -1, utf8, sizeof(utf8), nullptr, nullptr) > 0) {
+            line.put(utf8);
+        }
+        line.put("+0x");
+        line.number(address - reinterpret_cast<ULONG_PTR>(module), 16);
+    }
+    else {
+        line.put("0x");
+        line.number(address, 16);
+    }
+    line.put(", exit code asked ");
+    line.number(code, 10);
+    line.put("\r\n");
+    HANDLE file = CreateFileW(teardownLog, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                              nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file != INVALID_HANDLE_VALUE) {
+        DWORD written = 0;
+        WriteFile(file, line.text, static_cast<DWORD>(line.size), &written, nullptr);
+        CloseHandle(file);
+    }
+}
+}  // namespace
+
+// lpReserved is not null when the process is ending, null for a FreeLibrary
+extern "C" BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID reserved)
+{
+    if (reason == DLL_PROCESS_DETACH && reserved)
+        processEnding = true;
+    return TRUE;
+}
+#endif
 
 namespace {
 #if defined(__linux__)
@@ -636,6 +780,23 @@ LONG notifyFaultFilter(EXCEPTION_POINTERS* info, QObject* receiver, QEvent* even
     if (!isFatalNativeException(info->ExceptionRecord->ExceptionCode)) {
         return EXCEPTION_CONTINUE_SEARCH;
     }
+    // A fault in a DLL's own teardown, the process already asked to end:
+    // ExitProcess tells shiboken6 it is going before FreeCADGui, and the
+    // destructor of its table of Python wrappers destroys the ones left and
+    // can fault doing so (Shiboken::BindingManager::releaseWrapper) -- reached
+    // here when the end was asked from inside an event, an os._exit in a
+    // timer's slot. The program said how it ends: it ends so, the fault one
+    // line of teardown-faults.log beside the crash logs, written with kernel32
+    // alone -- a teardown bug of our own stays on record (register 455). Not
+    // under a debugger, which is shown the fault.
+    if (!IsDebuggerPresent() && processEndingNow()) {
+        DWORD code = 0;
+        if (!GetExitCodeProcess(GetCurrentProcess(), &code) || code == STILL_ACTIVE) {
+            code = info->ExceptionRecord->ExceptionCode;
+        }
+        writeTeardownFault(info->ExceptionRecord, code);
+        TerminateProcess(GetCurrentProcess(), code);
+    }
     // The dump and the deadline first (Base/CrashWatchdog.h): the record
     // below allocates and takes the loader lock (GetModuleHandleEx), and the
     // top-level filter's dump used to come only after it
@@ -661,6 +822,9 @@ GUIApplication::GUIApplication(int & argc, char ** argv)
 {
     connect(this, &GUIApplication::commitDataRequest,
             this, &GUIApplication::commitData, Qt::DirectConnection);
+#if defined(_WIN32)
+    setTeardownLog(App::Application::getUserAppDataDir());
+#endif
 #if QT_VERSION < QT_VERSION_CHECK(6,0,0)
     setFallbackSessionManagementEnabled(false);
 #endif
@@ -729,6 +893,10 @@ void GUIApplication::warnUnstable(const QString& title, const QString& what)
 
 bool GUIApplication::notify (QObject * receiver, QEvent * event)
 {
+#if defined(_WIN32)
+    if (processEnding)
+        return false;
+#endif
     if (!receiver) {
         Base::Console().Log("GUIApplication::notify: Unexpected null receiver, event type: %d\n",
             (int)event->type());

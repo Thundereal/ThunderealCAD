@@ -31,6 +31,8 @@
 
 #include <Base/Parameter.h>
 
+#include "HoverHolder.h"
+
 QT_BEGIN_NAMESPACE
 class QPainter;
 class QStyleOptionGraphicsItem;
@@ -39,7 +41,7 @@ QT_END_NAMESPACE
 namespace TechDrawGui
 {
 
-class TechDrawGuiExport QGIPrimPath : public QGraphicsItem
+class TechDrawGuiExport QGIPrimPath : public QGraphicsItem, public HoverHolder
 {
     using inherited = QGraphicsItem;
 public:
@@ -79,6 +81,7 @@ public:
     void setFillOverride(bool b) { m_fillOverride = b; }
 
     bool hasHover() const { return m_hasHover; }
+    bool holdsHover() const override { return m_hasHover; }
     /// Drawn in the preselect or the select colours right now. Asked by
     /// the 2D page feed (PageFeed::feedViewState): a page the backend
     /// draws alone holds these items in their normal colours, from App

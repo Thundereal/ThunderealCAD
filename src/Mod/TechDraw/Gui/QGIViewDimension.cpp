@@ -368,6 +368,7 @@ void QGIDatumLabel::hoverEnterEvent(QGraphicsSceneHoverEvent* event)
 {
     // the dimension named in the status bar (QGIView::preselectItem())
     QGIView::preselectItem(this, event->scenePos());
+    m_hasHover = true;
     Q_EMIT hover(true);
     setPrettyPre();
     QGraphicsItem::hoverEnterEvent(event);
@@ -376,6 +377,7 @@ void QGIDatumLabel::hoverEnterEvent(QGraphicsSceneHoverEvent* event)
 void QGIDatumLabel::hoverLeaveEvent(QGraphicsSceneHoverEvent* event)
 {
     QGIView::unpreselectItem(this);
+    m_hasHover = false;
     Q_EMIT hover(false);
     if (!isSelected()) {
         setPrettyNormal();

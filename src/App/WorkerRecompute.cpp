@@ -792,11 +792,24 @@ WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
                             }
                         }
                     }
+                    // Both ways: a property touched there that the copy holds
+                    // clean -- touched by a write no row of the log and no
+                    // file carries (a transient one, a quiet one), as a group's
+                    // _GroupTouched by its child's showing -- is marked so
+                    // here. The mark alone: no change is made again, nothing
+                    // is told (register 444)
                     std::vector<Property*> list;
                     obj->getPropertyList(list);
                     for (auto prop : list) {
-                        if (prop->isTouched() && !there.count(prop->getName())) {
+                        const bool named = there.count(prop->getName()) != 0;
+                        if (prop->isTouched() && !named) {
                             prop->purgeTouched();
+                        }
+                        else if (!prop->isTouched() && named) {
+                            FC_LOG(obj->getFullName() << "." << prop->getName()
+                                                      << ": touched there, marked so in the copy");
+                            // Not setStatus(Touched), which is touch()
+                            prop->setStatus(Property::StatusBits().set(Property::Touched), true);
                         }
                     }
                     obj->setStatus(ObjectStatus::Enforce, true);

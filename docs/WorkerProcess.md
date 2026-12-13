@@ -7310,6 +7310,19 @@ the asking process's children and end with it: a newer asking process
 never meets an older worker; an older one starting a worker from a
 rebuilt binary sends no `forced`, and gets the old behaviour.
 
+**Both ways (register 444, 2026-12-13).** `touchedProperties` is honoured
+both ways: a property it names that the copy holds clean is marked touched
+there too. A write that no row of the log and no file carries leaves its
+touch here only -- on a transient property, or a quiet one. A child of a
+plain group hidden while a job ran touches the group's `_GroupTouched`
+(`GroupExtension::slotChildChanged`, beside the quiet mirror of sec 94);
+the job handed over again named it, but the copy held it clean and passed
+the group over, and the put-in cleared it here: it ran nowhere. The mark
+is the Touched status bit alone (`Property::setStatus` with the bits;
+`setStatus(Touched)` is `touch()`): nothing is changed again in the copy,
+no `onChanged()`, no signal, and the result carries no write of it. Test:
+`TestWorkerRecompute.testAGroupHiddenUnderADroppedJobRunsWhereHereWould`.
+
 **The put-in dropped what the worker made.** An `execute()` there can
 force another object -- a TechDraw view whose making ends inside its own
 recompute leaves its dimensions to the document and marks them (below).

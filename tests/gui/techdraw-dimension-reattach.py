@@ -1,4 +1,4 @@
-"""A dimension's reference found again by its name alone is taken on the dimension's edit, said, and can be reattached.
+"""A dimension's reference found again by its name alone is guessed on the dimension's edit, said, and can be reattached.
 
 The reporter, 2026-11-26 (scanner.FCStd): a distance whose saved name a
 B-spline carried after its view was made again was repointed onto it in a
@@ -14,9 +14,12 @@ line. The line's saved geometry is moved off anything in the view and its
 saved name made the spline's. Claims, with each change a step of its own
 (View/EditStepEachChange on) and with one transaction held to OK (off):
   - the recompute does not repoint it: the dimension is in error, on the line;
-  - the dimension's edit takes the spline by its name, and its panel says so
-    in amber, the row marked;
-  - Cancel puts the reference back on the line;
+  - the dimension's edit guesses the spline by its name, and its panel says
+    so in red, the row showing the guess; nothing is changed by the guess
+    until OK accepts it (register 449: "guess/fallback only happen on edit.
+    Cancel just revert back to before editing state"): the reference stays
+    on the line, the dimension in error;
+  - Cancel leaves the reference on the line, its saved name as it was;
   - edited again, Reattach with the row selected and the line picked in the
     view puts the reference on the line; the dimension measures 10 and is not
     in error, and OK keeps it.
@@ -158,21 +161,24 @@ def round_(doc, view, dim, line, curve, mode):
     p = panel()
     if not check("%s: the dimension's panel open" % mode, p is not None):
         return
-    check("%s: the edit takes the spline by its name" % mode, sub(dim) == curve, sub(dim))
+    check("%s: the edit guesses the spline by its name, changing nothing: the reference on "
+          "the line, in error" % mode, sub(dim) == line and "Invalid" in dim.State,
+          (sub(dim), dim.State))
     label = p.findChild(QtWidgets.QLabel, "lMessage")
     text = label.text() if label is not None else ""
-    check("%s: the panel says it, in amber" % mode,
-          label is not None and label.isVisible() and "Found again by name" in text
-          and "#b07000" in text, text)
+    check("%s: the panel says it, in red" % mode,
+          label is not None and label.isVisible() and "Guessed for this edit" in text
+          and ("taken to be %s, found by its name" % curve) in text
+          and "color='red'" in text, text)
     lw = p.findChild(QtWidgets.QListWidget, "lwReferences")
     row = lw.item(0) if lw is not None and lw.count() else None
-    check("%s: the row marked" % mode,
-          row is not None and row.text() == curve and row.foreground().color().name() == "#b07000",
+    check("%s: the row shows the guess" % mode,
+          row is not None and row.text() == curve and row.foreground().color().name() == "#e01b1b",
           (row.text(), row.foreground().color().name()) if row is not None else None)
 
     # Cancel: back on the line
     check("%s: Cancel pressed" % mode, press(QtWidgets.QDialogButtonBox.Cancel))
-    check("%s: Cancel puts it back on the line" % mode, sub(dim) == line, sub(dim))
+    check("%s: Cancel leaves it on the line" % mode, sub(dim) == line, sub(dim))
     check("%s: and the saved name back" % mode, list(dim.SavedNames) == [name],
           (list(dim.SavedNames), name))
 

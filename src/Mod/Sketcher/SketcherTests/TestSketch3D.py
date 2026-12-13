@@ -596,6 +596,9 @@ class TestSketch3D(unittest.TestCase):
         self.assertTrue(sk.isValid(), sk.getStatusString())
         feat.Shape = Part.makeSphere(3)  # no Edge12 now
         other.Shape = Part.Vertex(V(31, 0, 0))
+        # A label as a message shows it: quoted, trimmed of spaces and a
+        # trailing " -"
+        feat.Label = " F -"
         self.doc.recompute()
         self.assertEqual(len(sk.ExternalGeo), 2)
         self.assertEqual(sk.Malformed, [])
@@ -603,7 +606,7 @@ class TestSketch3D(unittest.TestCase):
         # In error, naming the reference, saying it is missing and what to do
         self.assertIn("Invalid", sk.State)
         why = sk.getStatusString()
-        self.assertIn("F.Edge12", why)
+        self.assertIn('Edge12 of "F" is missing', why)
         self.assertIn("missing", why)
         self.assertIn("pick it again", why)
         # Not solved on the kept geometry: the point is where the last solve put it

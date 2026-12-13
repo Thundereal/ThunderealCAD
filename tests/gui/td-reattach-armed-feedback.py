@@ -20,7 +20,9 @@ face. Claims:
   - One: a pick replaces it and ends: up, "Reattach" steady, the arrow, no
     mark, no hints; one undo step;
   - Two, no row selected: no box; the hints say "(1 of 2, all rows"; a pick
-    replaces row 1 and goes on to row 2, a second replaces row 2 and ends;
+    replaces row 1 and goes on to row 2, marked -- also where the page keeps
+    a hidden item for the vertex (frames off, the point mode of 442: the
+    picker's own dot, not the hidden item) -- a second replaces row 2 and ends;
     two undo steps; Cancel in another edit takes both back;
   - Two, only row 2 selected: only row 2 walked;
   - Two, a second press after one pick: ends, row 2 as it was, exactly one
@@ -298,6 +300,16 @@ def press_point(gv, item):
     return None
 
 
+def vertex_items(page):
+    """(the page's vertex items, how many of them hidden): read at once, no
+    item held past this call"""
+    v = page_view(page)
+    if v is None:
+        return (0, 0)
+    shown = [it.isVisible() for it in v.scene().items() if it.type() == UT + 105]
+    return (len(shown), shown.count(False))
+
+
 def selected_subs():
     return [(s.ObjectName, list(s.SubElementNames)) for s in FreeCADGui.Selection.getSelectionEx()]
 
@@ -525,6 +537,14 @@ def walk_rows(doc, pages, views, two):
           and bold_rows(lw) == [1], (refs(two), button.isChecked(), said[:200], bold_rows(lw)))
     check("Two: the mark moved on, still not selected",
           marked_pixels(page) > 0 and selected_subs() == [], selected_subs())
+    # a page that keeps a hidden item for each vertex (frames off, the point mode of register
+    # 442): row 2's mark is the picker's own dot, not the hidden item's (register 369, 12f)
+    items, hidden = vertex_items(page)
+    marked = marked_pixels(page)
+    note("INFO Two: the page's vertex items %d, hidden %d; row 2 marked %d px" % (items, hidden,
+                                                                                marked))
+    check("Two: row 2's vertex marked where the page keeps only a hidden item for it",
+          hidden == 0 or marked > 0, (items, hidden, marked))
     pick(doc, view, "Vertex3")
     check("Two: the second pick replaces row 2", refs(two) == ["Vertex2", "Vertex3"], refs(two))
     ended("Two", page, button, lw)

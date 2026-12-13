@@ -41,6 +41,8 @@
 #include <Base/Parameter.h>
 #include <Base/Vector3D.h>
 
+#include "HoverHolder.h"
+
 QT_BEGIN_NAMESPACE
 class QGraphicsScene;
 class QGraphicsSceneMouseEvent;
@@ -76,7 +78,7 @@ class QGCustomImage;
 class QGTracker;
 class QGIVertex;
 
-class TechDrawGuiExport  QGIView : public QObject, public QGraphicsItemGroup
+class TechDrawGuiExport  QGIView : public QObject, public QGraphicsItemGroup, public HoverHolder
 {
     using inherited = QGraphicsItemGroup;
     Q_OBJECT
@@ -224,6 +226,7 @@ public:
     void mouseReleaseEvent(QGraphicsSceneMouseEvent *event) override;
 
     virtual void setPreselect(bool enable=true);
+    bool holdsHover() const override { return m_hasHover; }
 
 public Q_SLOTS:
     virtual void onSourceChange(TechDraw::DrawView* newParent);

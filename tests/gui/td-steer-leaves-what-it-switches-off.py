@@ -18,6 +18,10 @@ parked on empty paper. Claims,
 with the page drawn by Qt and by the page renderer:
   - the redraw lit the dimension under the resting pointer (the case this is about);
   - parked: nothing in the preselect colour on the page, and no preselection.
+Every picture is the viewport's own grab, which reads the page renderer only read back into a
+raster viewport (PageRendererVgComposite off, as the other page-renderer rows have it): a GL
+viewport grabs as blank paper. A blank grab measures nothing, so each claim also needs the grab
+to have seen the page -- "nothing lit" on a blank grab is a fail, not a pass.
 Mouse moves are sent to the viewport as the window system sends them: QTest's mouseMove only
 places the cursor, and on a hidden desktop no move follows.
 """
@@ -37,6 +41,8 @@ COLORS = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Color
 TDGEN = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
 REZ = 10.0
 PRE = (255, 0, 255)
+#: the page's ink each grab saw, by tag: pixels that are not paper white
+SEEN = {}
 
 
 def note(msg):
@@ -92,12 +98,21 @@ def lit(tag):
     img = port.grab().toImage()
     img.save(os.path.join(OUT, tag + ".png"))
     n = 0
+    ink = 0
     for y in range(img.height()):
         for x in range(img.width()):
             c = QtGui.QColor(img.pixel(x, y))
             if abs(c.red() - PRE[0]) < 40 and c.green() < 80 and abs(c.blue() - PRE[2]) < 40:
                 n += 1
+            if min(c.red(), c.green(), c.blue()) < 200:
+                ink += 1
+    SEEN[tag] = ink
     return n
+
+
+def saw_page(tag):
+    """the grab tagged \a tag saw the page: the view's lines, not blank paper"""
+    return SEEN.get(tag, 0) > 100
 
 
 def edges_of(view):
@@ -174,6 +189,8 @@ def scenario(leg, vg):
     bar.setValue(bar.value() + 1)
     settle(1)
     under = lit(leg + "-redrawn")
+    check("%s: the grab after the redraw saw the page" % leg, saw_page(leg + "-redrawn"),
+          SEEN.get(leg + "-redrawn"))
     check("%s: the redraw lit the dimension under the resting pointer" % leg, under > 30, under)
     # a nudge up the edge: over the dimension and the edge, steered to the edge
     move(QtCore.QPoint(rest.x(), rest.y() - 3))
@@ -181,15 +198,23 @@ def scenario(leg, vg):
     settle(0.5)
     parked = lit(leg + "-parked")
     pre = FreeCADGui.Selection.getPreselection()
+    if not saw_page(leg + "-parked"):
+        check("%s: parked: the grab saw nothing, so nothing lit measures nothing" % leg, False,
+              SEEN.get(leg + "-parked"))
     check("%s: parked on empty paper: nothing in the preselect colour, no preselection" % leg,
-          parked == 0 and not (pre and pre.ObjectName),
-          (parked, (pre.ObjectName, pre.SubElementNames) if pre and pre.ObjectName else None))
+          saw_page(leg + "-parked") and parked == 0 and not (pre and pre.ObjectName),
+          (parked, SEEN.get(leg + "-parked"),
+           (pre.ObjectName, pre.SubElementNames) if pre and pre.ObjectName else None))
     FreeCAD.closeDocument(doc.Name)
 
 
 def run():
     had_vg = TDGEN.GetBool("PageRendererVg", False)
+    had_comp = (TDGEN.GetBool("PageRendererVgComposite", True),
+                "PageRendererVgComposite" in TDGEN.GetBools())
     try:
+        # the page renderer read back into a raster viewport, which a widget grab reads
+        TDGEN.SetBool("PageRendererVgComposite", False)
         COLORS.SetUnsigned("PreSelectColor", 0xFF00FFFF)
         COLORS.SetUnsigned("SelectColor", 0x00FFFFFF)
         TDGEN.SetBool("PickByKind", True)
@@ -203,6 +228,10 @@ def run():
         COLORS.RemUnsigned("SelectColor")
         TDGEN.RemBool("PickByKind")
         TDGEN.SetBool("PageRendererVg", had_vg)
+        if had_comp[1]:
+            TDGEN.SetBool("PageRendererVgComposite", had_comp[0])
+        else:
+            TDGEN.RemBool("PageRendererVgComposite")
         for name in list(FreeCAD.listDocuments().keys()):
             FreeCAD.closeDocument(name)
         note("DONE")

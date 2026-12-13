@@ -3498,10 +3498,13 @@ fc_add_gui_test(GuiTechDrawPageBackendLineWidths_tests_run
 
 # Small text on a page drawn by the backend is as crisp and as dark as Qt
 # draws it, and does not shimmer as it moves: glyphs rasterised at their size
-# on the device, the text's origin on a whole device pixel (register 310)
-fc_add_gui_test(GuiTdPageTextSnapped_tests_run td-page-text-snapped.py --timeout 500)
+# on the device, the text's origin on a whole device pixel (register 310).
+# Its own run is about 490 s on a quiet box, alone, at either ratio (160
+# readings of some 2.9 s, most of it the settle and pump waits each takes):
+# 500 s left a few seconds, and a loaded box ran past it (register 455)
+fc_add_gui_test(GuiTdPageTextSnapped_tests_run td-page-text-snapped.py --timeout 900)
 # the same at a device pixel ratio of 2
-fc_add_gui_test(GuiTdPageTextSnappedDpr2_tests_run td-page-text-snapped.py --timeout 500)
+fc_add_gui_test(GuiTdPageTextSnappedDpr2_tests_run td-page-text-snapped.py --timeout 900)
 set_property(TEST GuiTdPageTextSnappedDpr2_tests_run APPEND PROPERTY
              ENVIRONMENT "QT_SCALE_FACTOR=2")
 

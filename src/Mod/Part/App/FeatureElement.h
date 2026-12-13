@@ -163,14 +163,20 @@ public:
     bool updateVertexOffset(const TopoShape &geometry);
     /// The vertex in the container's coordinate system, when Vertex is one
     bool getVertexPoint(Base::Vector3d &point) const;
+    /// The error for a reference neither its name nor its copy's geometry
+    /// finds: which, that it is missing, and what to do
+    static std::string missingTarget(const App::PropertyLinkSub &prop, const TopoShape &copy);
 
 private:
     void touchGroups();
     /** Find the geometry of Target or Vertex again
      * (docs/AssemblyObjectModel.md sec 4.5): where its name names nothing
-     * now, by the naming history, then by a search for its copy; where the
-     * component is replaced, by the search alone. A path through labels is
-     * the link's own.
+     * now, by the naming history where it traces the name to exactly one
+     * element, which is the name followed; then, and where the component
+     * is replaced, by a search for its copy, taken only where one element
+     * has it. Several answers are a guess a recompute does not take (the
+     * user, 2026-12-13).
+     * A path through labels is the link's own.
      *
      * @return true when the link was changed
      */

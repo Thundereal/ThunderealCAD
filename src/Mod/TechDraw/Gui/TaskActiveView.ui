@@ -34,6 +34,12 @@
     <layout class="QGridLayout" name="gridLayout" columnstretch="1,0,1">
      <item row="1" column="2">
       <widget class="Gui::QuantitySpinBox" name="qsbWidth">
+       <property name="minimumSize">
+        <size>
+         <width>100</width>
+         <height>0</height>
+        </size>
+       </property>
        <property name="sizePolicy">
         <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
          <horstretch>0</horstretch>
@@ -105,6 +111,12 @@
      </item>
      <item row="2" column="2">
       <widget class="Gui::QuantitySpinBox" name="qsbHeight">
+       <property name="minimumSize">
+        <size>
+         <width>100</width>
+         <height>0</height>
+        </size>
+       </property>
        <property name="sizePolicy">
         <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
          <horstretch>0</horstretch>

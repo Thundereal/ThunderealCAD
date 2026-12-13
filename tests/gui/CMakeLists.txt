@@ -681,6 +681,11 @@ fc_add_gui_test(GuiTechDrawDimensionReattach_tests_run techdraw-dimension-reatta
                 --timeout 200)
 fc_add_gui_test(GuiTechDrawHatchCenterLineReattach_tests_run techdraw-hatch-centerline-reattach.py
                 --timeout 200)
+# The hatch panels make the undo steps the other TechDraw edits make (each
+# change a step, or one with EditStepEachChange off; a creation one), and
+# Cancel leaves nothing of them (register 396).
+fc_add_gui_test(GuiTdHatchPanelStepsAndCancel_tests_run td-hatch-panel-steps-and-cancel.py
+                --timeout 400)
 # Reattach with one reference and none selected takes that one, no box;
 # with several the box asks which (register 305)
 fc_add_gui_test(GuiTdDimensionReattachOneRow_tests_run td-dimension-reattach-one-row.py

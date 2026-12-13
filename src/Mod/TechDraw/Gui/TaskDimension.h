@@ -80,20 +80,32 @@ private Q_SLOTS:
     void onReattachToggled(bool checked);
 
 private:
-    /// A reference found again by its name only, which a recompute does not
-    /// take: taken here, as the panel opens, and said (the reporter, 2026-11-26:
-    /// "naming match auto fix should only be done when double click editing
-    /// with warning to user"). Cancel leaves the references as they were.
-    void takeByName();
-    /// The references listed, those taken by name marked
+    /// What a recompute does not guess, guessed here as the panel opens: for a
+    /// reference that is missing, the element at its number, and for one
+    /// whose saved name another element carries now, that element (the
+    /// reporter, 2026-11-26: "naming match auto fix should only be done when
+    /// double click editing with warning to user"; register 449: "guess/
+    /// fallback only happen on edit"). Nothing is changed by it: the
+    /// dimension is drawn measured from the guess, in the error colour, and
+    /// said, until OK accepts it -- so Cancel leaves it exactly as it was.
+    void takeGuesses();
+    /// The guesses left handed to the dimension, and the page and the panel
+    /// showing them
+    void showGuesses();
+    /// OK's: the guesses written into the references -- their geometry saved,
+    /// the mark of what is missing gone -- in one step
+    void acceptGuesses();
+    /// The guesses dropped, the dimension drawn as it is
+    void dropGuesses();
+    /// The references listed, the guessed ones as guessed
     void fillReferences();
-    /// The recompute's error, and what was taken by name
+    /// The recompute's error, and what is guessed
     void showMessage();
     /// The element picked while Reattach is down replaces the reference selected
     void onSelectionChanged(const Gui::SelectionChanges& msg) override;
     TechDraw::DrawViewDimension* getDim() const;
 
-    std::vector<TechDraw::DrawViewDimension::NameMatch> m_refound;
+    std::map<int, TechDraw::DrawViewDimension::EditGuess> m_guesses;
     std::unique_ptr<Ui_TaskDimension> ui;
     QGIViewDimension *m_parent;
     ViewProviderDimension *m_dimensionVP;

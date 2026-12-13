@@ -29,6 +29,7 @@
 # include <QTimer>
 #endif // #ifndef _PreComp_
 
+#include <App/Application.h>
 #include <Base/Console.h>
 
 #include <App/Document.h>
@@ -154,7 +155,7 @@ TaskDimension::TaskDimension(QGIViewDimension *parent, ViewProviderDimension *di
     }
     // once the edit is up, so the change is the edit's: its step, or in the
     // transaction it holds
-    QTimer::singleShot(0, this, [this]() { takeByName(); });
+    QTimer::singleShot(0, this, [this]() { takeGuesses(); });
 }
 
 TechDraw::DrawViewDimension* TaskDimension::getDim() const
@@ -164,25 +165,88 @@ TechDraw::DrawViewDimension* TaskDimension::getDim() const
         : nullptr;
 }
 
-void TaskDimension::takeByName()
+void TaskDimension::takeGuesses()
 {
     auto dim = getDim();
-    if (!dim || dim->findByName().empty()) {
+    if (!dim) {
         return;
     }
+    m_guesses = dim->guessesForEdit();
+    if (m_guesses.empty()) {
+        return;
+    }
+    const std::vector<std::string> subs = dim->References2D.getSubValues();
+    for (auto& guess : m_guesses) {
+        const std::string on =
+            guess.first < int(subs.size()) ? subs.at(guess.first) : std::string();
+        Base::Console().Warning("%s: the reference on %s is guessed to be %s for this edit, %s; "
+                                "check it: OK accepts it, Cancel leaves the dimension as it "
+                                "was\n",
+                                dim->Label.getValue(), on.c_str(), guess.second.element.c_str(),
+                                guess.second.byName ? "by its name" : "by its number");
+    }
+    showGuesses();
+}
+
+void TaskDimension::showGuesses()
+{
+    auto dim = getDim();
+    if (!dim) {
+        return;
+    }
+    std::map<int, std::string> guess;
+    for (auto& entry : m_guesses) {
+        guess[entry.first] = entry.second.element;
+    }
+    if (guess != dim->editGuess()) {
+        dim->setEditGuess(guess);
+        if (m_parent) {
+            m_parent->updateView(true);
+        }
+    }
+    fillReferences();
+    showMessage();
+}
+
+void TaskDimension::dropGuesses()
+{
+    m_guesses.clear();
+    auto dim = getDim();
+    if (dim && !dim->editGuess().empty()) {
+        dim->setEditGuess({});
+        if (m_parent) {
+            m_parent->updateView(true);
+        }
+    }
+}
+
+void TaskDimension::acceptGuesses()
+{
+    auto dim = getDim();
+    if (!dim || m_guesses.empty()) {
+        dropGuesses();
+        return;
+    }
+    TechDraw::ReferenceVector refs = dim->getReferences2d();
+    for (auto& guess : m_guesses) {
+        if (guess.first >= 0 && guess.first < int(refs.size())) {
+            refs.at(guess.first).setSubName(guess.second.element);
+        }
+    }
+    dropGuesses();
     if (m_steps->isOn()) {
         m_steps->step();
     }
-    m_refound = dim->repointByName();
-    if (m_refound.empty()) {
-        return;
+    dim->setReferences2d(refs);
+    if (m_steps->isOn()) {
+        // the step named for what the user did, not "Edit <Label>"
+        App::Document* doc = dim->getDocument();
+        int tid = 0;
+        App::GetApplication().getActiveTransaction(&tid, doc);
+        if (tid) {
+            doc->renameTransaction(QT_TRANSLATE_NOOP("Command", "Accept guessed reference"), tid);
+        }
     }
-    for (auto& found : m_refound) {
-        Base::Console().Warning("%s: reference %s taken by its name, now %s; check it, then OK "
-                                "keeps it, Cancel leaves the reference as it was\n",
-                                dim->Label.getValue(), found.was.c_str(), found.now.c_str());
-    }
-    recomputeFeature();
 }
 
 void TaskDimension::fillReferences()
@@ -198,15 +262,20 @@ void TaskDimension::fillReferences()
         if (subs[i].empty()) {
             continue;
         }
-        auto item = new QListWidgetItem(QString::fromStdString(subs[i]), ui->lwReferences);
+        auto guess = m_guesses.find(int(i));
+        const bool guessed = guess != m_guesses.end();
+        auto item = new QListWidgetItem(
+            QString::fromStdString(guessed ? guess->second.element : subs[i]), ui->lwReferences);
         item->setData(Qt::UserRole, int(i));
-        for (auto& found : m_refound) {
-            if (found.index == int(i) && found.now == subs[i]) {
-                item->setForeground(QColor(0xb0, 0x70, 0x00));
-                item->setToolTip(tr("Was %1: found again by its name when this panel opened. "
-                                    "OK keeps it, Cancel leaves the reference as it was.")
-                                     .arg(QString::fromStdString(found.was)));
-            }
+        if (guessed) {
+            item->setForeground(QColor(0xe0, 0x1b, 0x1b));
+            item->setToolTip((guess->second.byName
+                                  ? tr("Guessed for this edit, by its name. Check it: OK accepts "
+                                       "it, Reattach picks another, Cancel leaves the dimension "
+                                       "as it was.")
+                                  : tr("Guessed for this edit, by its number. Check it: OK "
+                                       "accepts it, Reattach picks another, Cancel leaves the "
+                                       "dimension as it was.")));
         }
     }
     // 3D references are listed, not reattached here: they are picked in the
@@ -227,11 +296,11 @@ void TaskDimension::fillReferences()
     if (current >= 0 && current < ui->lwReferences->count()) {
         ui->lwReferences->setCurrentRow(current);
     }
-    else if (!m_refound.empty()) {
-        // the one taken by name, ready for Reattach
+    else if (!m_guesses.empty()) {
+        // the one guessed, ready for Reattach
         for (int row = 0; row < ui->lwReferences->count(); row++) {
             if (ui->lwReferences->item(row)->data(Qt::UserRole).toInt()
-                == m_refound.front().index) {
+                == m_guesses.begin()->first) {
                 ui->lwReferences->setCurrentRow(row);
                 break;
             }
@@ -249,20 +318,27 @@ void TaskDimension::showMessage()
                    .arg(tr("Recompute failed"),
                         QString::fromUtf8(status ? status : "").toHtmlEscaped());
     }
-    if (!m_refound.empty()) {
+    if (dim && !m_guesses.empty()) {
+        const std::vector<std::string> subs = dim->References2D.getSubValues();
         QStringList said;
-        for (auto& found : m_refound) {
-            said << tr("%1 is now %2").arg(QString::fromStdString(found.was),
-                                           QString::fromStdString(found.now));
+        for (auto& guess : m_guesses) {
+            const QString on = QString::fromStdString(
+                guess.first < int(subs.size()) ? subs.at(guess.first) : std::string());
+            const QString element = QString::fromStdString(guess.second.element);
+            said << (guess.second.byName
+                         ? tr("the reference on %1 is taken to be %2, found by its name")
+                         : tr("the reference on %1 is taken to be %2, found by its number"))
+                        .arg(on, element);
         }
-        QString note = tr("Found again by name: %1. Its geometry is not what the reference was "
-                          "made on: check it, then OK keeps it, Cancel leaves the reference as "
-                          "it was, or Reattach puts it on another element.")
+        QString note = tr("Guessed for this edit: %1. The dimension is drawn measured from the "
+                          "guess, in red, until you accept it. Check carefully that it is the "
+                          "element to measure: OK accepts it, Reattach picks another, Cancel "
+                          "leaves the dimension as it was.")
                            .arg(said.join(QStringLiteral("; ")));
         if (!text.isEmpty()) {
             text += QStringLiteral("<br/>");
         }
-        text += QStringLiteral("<font color='#b07000'>%1</font>").arg(note.toHtmlEscaped());
+        text += QStringLiteral("<font color='red'>%1</font>").arg(note.toHtmlEscaped());
     }
     ui->lMessage->setText(text);
     ui->lMessage->setVisible(!text.isEmpty());
@@ -321,20 +397,25 @@ void TaskDimension::onSelectionChanged(const Gui::SelectionChanges& msg)
         QSignalBlocker block(ui->pbReattach);
         ui->pbReattach->setChecked(false);
     }
-    if (refs.at(index).getSubName() == sub) {
+    // The element it is on picked again: nothing to change -- said, not
+    // silently -- unless it is the one guessed for it, which the pick
+    // accepts (the reporter: "Why after reattach to Edge13 by selecting in
+    // the page no longer corrects the dimension now")
+    if (refs.at(index).getSubName() == sub && !m_guesses.count(index)) {
+        Gui::getMainWindow()->showMessage(tr("Reattach: %1 is on %2 already: nothing changed")
+                                              .arg(QString::fromUtf8(dim->Label.getValue()),
+                                                   QString::fromStdString(sub)),
+                                          5000);
         return;
     }
     if (m_steps->isOn()) {
         m_steps->step();
     }
     refs.at(index).setSubName(sub);
+    // what was guessed is settled for this one
+    m_guesses.erase(index);
+    showGuesses();
     dim->setReferences2d(refs);
-    // what was taken by name is settled for this one
-    m_refound.erase(std::remove_if(m_refound.begin(), m_refound.end(),
-                                   [index](const TechDraw::DrawViewDimension::NameMatch& m) {
-                                       return m.index == index;
-                                   }),
-                    m_refound.end());
     recomputeFeature();
 }
 
@@ -344,6 +425,7 @@ TaskDimension::~TaskDimension()
 
 bool TaskDimension::accept()
 {
+    acceptGuesses();
     if (m_steps->isOn()) {
         // Each change was a step: the one open is committed, and the edit
         // ended -- this one, of the several there may be
@@ -362,6 +444,8 @@ bool TaskDimension::accept()
 
 bool TaskDimension::reject()
 {
+    // a guess changed nothing: dropped, the dimension is as it was
+    dropGuesses();
     // Its own steps taken back, and no other view's
     if (m_steps->reject()) {
         recomputeFeature();

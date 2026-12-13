@@ -617,6 +617,51 @@ dimension's item by where its label is, not by selecting it. The dark of a
 normal dimension's text is judged with Qt only: the layer draws a small
 label's glyphs thinner, blended into the background.
 
+**Missing, guessed only in the edit (2026-12-13, 449).** The reporter on
+stage 12c: "Why after reattach to Edge13 by selecting in the page no longer
+corrects the dimension now" -- the panel's Reattach returned on a pick of the
+element the reference was already on, so a dimension kept on Edge13 by its
+number could not be confirmed on Edge13. The ruling: "without guess,
+recompute shall mark reference missing if name and geometry search both
+fail. the error should say so. guess/fallback only happen on edit. Cancel
+just revert back to before editing state". So:
+- a recompute guesses nothing. A reference whose element neither its saved
+  name nor its saved geometry finds -- kept by number above, and the one
+  "not repointed" on a renumbered view -- is MISSING: left on the element it
+  names, in error, not measured, its saved geometry kept, marked in
+  `MissingReferences` (was `KeptByNumber`; a file that has that name reads
+  it into the new one, `handleChangedPropertyName`), and said: "the element
+  the reference on Edge13 was made on is missing: neither its name nor its
+  geometry is found in SectionView003. Not measured: edit the dimension to
+  check a guess or pick its element, or put the section plane back". Rule D
+  (a name that follows its element, a view that kept its numbers) still
+  finds a reference: that is not a guess;
+- the dimension's edit guesses (`DrawViewDimension::guessesForEdit()`): the
+  element carrying its saved name, else for one missing the element at its
+  number. The guess is handed to the dimension for the edit only
+  (`setEditGuess()`: a member, in this process -- no property, so never
+  saved, undone, or carried by a worker), and the page draws the dimension
+  measured from it (`guessedDrawing()`), in the error colour; the panel
+  says "Guessed for this edit: the reference on Edge13 is taken to be
+  Edge13, found by its number. The dimension is drawn measured from the
+  guess, in red, until you accept it. Check carefully ..." in red, and the
+  row shows the guess. Until OK, nothing of the document changes;
+- OK writes the guesses into the references (their geometry saved, the mark
+  gone) and the dimension is recomputed as usual: valid, one undo step
+  ("Accept guessed reference" when each change is a step of its own);
+  Cancel drops the guess: the dimension is as before the edit, no step;
+- Reattach picking the guessed element accepts it; picking the element a
+  reference already is on, with no guess for it, changes nothing and the
+  status bar says so ("Reattach: Outer is on Edge0 already: nothing
+  changed").
+The name guess the panel took on opening before (`repointByName()`, the
+reference changed at once, valid and black during the edit, an amber note)
+is the same guess now, shown and drawn red until OK.
+
+Test: `tests/gui/td-dimension-fallback-measured-in-edit.py`
+(GuiTdFallbackMeasuredInEdit), with each change a step and with one
+transaction to OK.
+
 ## 5. A positional name is not an identity where the view was renumbered (2026-12-08)
 
 Section 4 found that some names of a view's elements are dealt by position

@@ -27,10 +27,17 @@ has them (5bb09a4fe1) and again with them on:
     click where the frame's line was goes through;
   - entry 148, the last 10 of Front010's (the lines and arrows took the
     press and selected nothing, on a projection group's view): the
-    reporter, 2026-10-16, "Dimension line will select dimension" -- a click
-    on an extension line lying over an edge selects the dimension, on a
-    part view and on a projection group's view; so does one on the
-    dimension line away from the label, and one on the label;
+    reporter, 2026-10-16, "Dimension line will select dimension" -- with
+    the setting Pick Points First off, a click on an extension line lying
+    over an edge selects the dimension, on a part view and on a projection
+    group's view; so does one on the dimension line away from the label,
+    and one on the label;
+  - register 442 (the user, 2026-12-12: points, then edges, then leader
+    lines and arrows, then labels, then faces, "the order hold
+    everywhere"): with the setting on, as by default, that click on the
+    extension line over the edge selects the edge, and one on the same
+    extension line where it runs clear of the box selects the dimension,
+    on both views;
   - entry 204 (the user, 2026-10-21): frames hidden, an edge of a
     projection group's Front view selected: the Front's frame shows, the
     group's Right view's does not (a group has no frame of its own).
@@ -47,6 +54,7 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "ViewClickThrough"
 GEN = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
 HAD = GEN.GetBool("PageRendererVg", False)
+HAD_PICK = GEN.GetBool("PickByKind", True)
 VIEW_X, VIEW_Y = 140.0, 110.0
 STEPS = []
 
@@ -265,6 +273,7 @@ def extensions(view, prefix):
             break
         points.append((p.x, p.y, "Vertex%d" % i))
         i += 1
+    HALF[view.Name] = (max(p[1] for p in points) - min(p[1] for p in points)) / 2.0
     xmin = min(p[0] for p in points)
     xmax = max(p[0] for p in points)
     ymin = min(p[1] for p in points)
@@ -285,6 +294,29 @@ def extensions(view, prefix):
 
 
 EXT = {}
+# each view's half height in mm, from its corners
+HALF = {}
+
+
+def clear_of_edge(x, y_middle, half):
+    """a click on the extension line along the view's outer side at x, where
+    it runs past the box (7 mm beyond its top or its bottom edge, the page
+    empty there but for the line): the selection, the first that is not
+    empty"""
+    sel = []
+    for beyond in (half + 7.0, -(half + 7.0)):
+        for dx in (0.0, 0.1, -0.1, 0.2, -0.2):
+            sel = click_mm(x + dx, y_middle + beyond)
+            if sel:
+                note("INFO the extension line clear of the edge picked %+.1f mm from the middle,"
+                     " %+.1f mm across" % (beyond, dx))
+                return sel
+    return sel
+
+
+def edge_of(sel, view):
+    return (len(sel) == 1 and sel[0][0] == view and bool(sel[0][1])
+            and sel[0][1][0].startswith("Edge"))
 # where the frames' top lines were found, above each view's middle, in mm
 FRAMES = {}
 
@@ -301,8 +333,19 @@ def under_extension():
     page_view().grab().save(os.path.join(OUT, "extension.png"))
     # the left box's left side at its middle: an extension line lies on it
     x, y = EXT["view"]
+    GEN.SetBool("PickByKind", False)
     line = click_mm(VIEW_X + x, VIEW_Y - y)
-    check("entry 148: a click on a dimension's extension line over an edge selects the dimension",
+    GEN.SetBool("PickByKind", True)
+    check("entry 148, Pick Points First off: a click on a dimension's extension line over an"
+          " edge selects the dimension",
+          len(line) == 1 and line[0][0].startswith("Extension") and line[0][1] in ([], [""]),
+          line)
+    line = click_mm(VIEW_X + x, VIEW_Y - y)
+    check("register 442, Pick Points First on: a click on a dimension's extension line over an"
+          " edge selects the edge", edge_of(line, "View"), line)
+    line = clear_of_edge(VIEW_X + x, VIEW_Y - y, HALF["View"])
+    check("register 442, Pick Points First on: a click on the extension line clear of the edge"
+          " selects the dimension",
           len(line) == 1 and line[0][0].startswith("Extension") and line[0][1] in ([], [""]),
           line)
     # the dimension line under its label (set 25 mm above the view), 30 mm
@@ -367,9 +410,19 @@ def under_group_extension():
     QtWidgets.QApplication.processEvents()
     v.grab().save(os.path.join(OUT, "group.png"))
     name, fx, fy, x, y = EXT["group"]
+    GEN.SetBool("PickByKind", False)
     line = click_mm(GROUP_X + fx + x, GROUP_Y + fy - y)
-    check("entry 148: on a projection group's view, a click on a dimension's"
-          " extension line over an edge selects the dimension",
+    GEN.SetBool("PickByKind", True)
+    check("entry 148, Pick Points First off: on a projection group's view, a click on a"
+          " dimension's extension line over an edge selects the dimension",
+          len(line) == 1 and line[0][0].startswith("Group") and line[0][0] != "Group"
+          and line[0][1] in ([], [""]), line)
+    line = click_mm(GROUP_X + fx + x, GROUP_Y + fy - y)
+    check("register 442, Pick Points First on: on a projection group's view, a click on a"
+          " dimension's extension line over an edge selects the edge", edge_of(line, name), line)
+    line = clear_of_edge(GROUP_X + fx + x, GROUP_Y + fy - y, HALF[name])
+    check("register 442, Pick Points First on: on a projection group's view, a click on the"
+          " extension line clear of the edge selects the dimension",
           len(line) == 1 and line[0][0].startswith("Group") and line[0][0] != "Group"
           and line[0][1] in ([], [""]), line)
 
@@ -682,6 +735,7 @@ def picture_frame_gone():
 
 def finish():
     GEN.SetBool("PageRendererVg", HAD)
+    GEN.SetBool("PickByKind", HAD_PICK)
     try:
         FreeCAD.closeDocument(DOC)
     except Exception:

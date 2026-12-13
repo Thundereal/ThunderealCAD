@@ -97,8 +97,12 @@ def colours(image):
 
 
 def ground(tag):
-    """The colours of the page view's top and bottom rows, at its left edge:
-    clear of the sheet, which is in the middle"""
+    """The colours of the page view's top and bottom rows, at its right edge:
+    clear of the sheet, which is in the middle, and of the view's menu button,
+    a three-line glyph in its top-left corner (x 1-12, y 2-12), which a
+    picture read from the screen holds (occt's Linux run, renderer on: the
+    top read (27,39,104) off the glyph for (40,60,160)). Each is the median
+    of a small patch, 6 px in from the edge, clear of the 1 px frame"""
     view = S["view"]
     view.viewport().update()
     settle(800)
@@ -110,10 +114,19 @@ def ground(tag):
         tag, kind, route, image.width(), image.height(), many))
     check("the %s picture shows the page, not one colour" % tag, read and many > 1,
           "%d colours, read by %s" % (many, route))
-    x = 6
-    top = QtGui.QColor(image.pixel(x, 3))
-    bottom = QtGui.QColor(image.pixel(x, image.height() - 4))
-    return (top.red(), top.green(), top.blue()), (bottom.red(), bottom.green(), bottom.blue())
+    x = image.width() - 7
+    top = patch(image, x, 3)
+    bottom = patch(image, x, image.height() - 6)
+    note("INFO %s: top %s, bottom %s at x %d; the left edge's top %s" % (
+        tag, top, bottom, x, patch(image, 6, 3)))
+    return top, bottom
+
+
+def patch(image, x, y):
+    """The median colour of the 4x4 pixels from (x - 3, y), channel by channel"""
+    seen = [QtGui.QColor(image.pixel(x - i, y + j)) for i in range(4) for j in range(4)]
+    return tuple(sorted(getattr(c, k)() for c in seen)[len(seen) // 2]
+                 for k in ("red", "green", "blue"))
 
 
 def start():

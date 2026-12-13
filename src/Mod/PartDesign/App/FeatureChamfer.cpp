@@ -169,6 +169,8 @@ App::DocumentObjectExecReturn *Chamfer::execute()
 
     if (edges.empty()) {
         setFailedEdges(missing);
+        if (auto ret = missingEdgesError("Chamfer not possible", missing))
+            return ret;
         return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "No edges specified"));
     }
 

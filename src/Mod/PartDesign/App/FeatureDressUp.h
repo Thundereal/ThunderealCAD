@@ -154,6 +154,11 @@ protected:
     /// The error of a result that left \a names out, nullptr for none
     static App::DocumentObjectExecReturn *failedEdgesError(const char *what,
                                                            const std::vector<std::string> &names);
+    /// The error of a result none of whose references is there, naming
+    /// them as missing (\a names as getContinuousEdges() gives them);
+    /// nullptr for none
+    static App::DocumentObjectExecReturn *missingEdgesError(const char *what,
+                                                            const std::vector<std::string> &names);
 
 private:
     /// The faces of each edge's dress-up as last made, by the edge's name

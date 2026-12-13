@@ -111,6 +111,17 @@ public:
     App::PropertyBool InterferenceIgnoreHidden;
     App::PropertyStringList InterferenceIgnoredPairs;
     App::PropertyMap InterferenceClearances;
+    /** The last solve's status, as properties a worker's recompute brings
+     * back (register 314; docs/WorkerProcess.md sec 114): never saved, no
+     * undo step, SolverStatus written last. The last* members the getters
+     * read follow them when they are written from elsewhere.
+     */
+    App::PropertyInteger SolverDoF;
+    App::PropertyStringList SolverConflicting;
+    App::PropertyStringList SolverRedundant;
+    App::PropertyStringList SolverPartiallyRedundant;
+    App::PropertyStringList SolverMalformed;
+    App::PropertyInteger SolverStatus;
 
     /// returns the type name of the ViewProvider
     const char* getViewProviderName() const override
@@ -119,6 +130,11 @@ public:
     }
 
     App::DocumentObjectExecReturn* execute() override;
+    /** Made by a worker's recompute -- its values put in, no solve here:
+     * the members from the Solver* properties and the solve's signal, once,
+     * whether it ended in error or not (register 314)
+     */
+    App::DocumentObjectExecReturn* recompute() override;
     void onChanged(const App::Property* prop) override;
     void handleChangedPropertyType(
         Base::XMLReader& reader,
@@ -721,6 +737,12 @@ private:
 
     // True while solve() is running; breaks the solve()/updateSolveStatus() cycle.
     bool solveInProgress {false};
+
+    /// The members into the Solver* properties, SolverStatus last
+    void storeSolverState();
+    /// The Solver* properties into the members: put in from elsewhere
+    void takeSolverState();
+    bool storingSolverState {false};
 
     int lastDoF;
     bool lastHasConflict;

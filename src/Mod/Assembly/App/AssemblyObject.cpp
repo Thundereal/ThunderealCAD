@@ -53,6 +53,7 @@
 #include <App/ElementNamingUtils.h>
 #include <App/Link.h>
 #include <App/PropertyPythonObject.h>
+#include <App/RecomputeHook.h>
 #include <Base/Console.h>
 #include <Base/Placement.h>
 #include <Base/Rotation.h>
@@ -337,6 +338,28 @@ AssemblyObject::AssemblyObject()
                       App::Prop_NoRecompute,
                       "Clearances pairs keep, \"Name1|Name2\" to mm: a pair closer than its\n"
                       "clearance is reported, and stops a drag as a collision does.");
+    {
+        const auto solverState = static_cast<App::PropertyType>(
+            App::Prop_Output | App::Prop_ReadOnly | App::Prop_Hidden | App::Prop_WorkerResult);
+        ADD_PROPERTY_TYPE(SolverDoF, (0), "Solver", solverState,
+                          "The degrees of freedom the assembly had at its last solve");
+        ADD_PROPERTY_TYPE(SolverConflicting, (), "Solver", solverState,
+                          "The joints the last solve found in conflict");
+        ADD_PROPERTY_TYPE(SolverRedundant, (), "Solver", solverState,
+                          "The joints the last solve found redundant");
+        ADD_PROPERTY_TYPE(SolverPartiallyRedundant, (), "Solver", solverState,
+                          "The joints the last solve found partially redundant");
+        ADD_PROPERTY_TYPE(SolverMalformed, (), "Solver", solverState,
+                          "The joints the last solve could not use");
+        ADD_PROPERTY_TYPE(SolverStatus, (0), "Solver", solverState,
+                          "How the last solve ended: 0 solved, -1 failed");
+        // A solve does not change the document
+        for (App::Property* prop : std::initializer_list<App::Property*> {
+                 &SolverDoF, &SolverConflicting, &SolverRedundant, &SolverPartiallyRedundant,
+                 &SolverMalformed, &SolverStatus}) {
+            prop->setStatus(App::Property::NoModify, true);
+        }
+    }
 
     // The workbench's Python decides "is this container a real assembly?" by
     // testing Type == "Assembly" (six sites in JointObject.py). Upstream stamps
@@ -522,6 +545,21 @@ void AssemblyObject::handleChangedPropertyType(
 
 void AssemblyObject::onChanged(const App::Property* prop)
 {
+    // The last solve's status put in from elsewhere: the members the getters
+    // read follow it. Written last, from outside a recompute, a solve here or
+    // an undo (a script): what shows the status is told, once. A worker's
+    // put-in is told by recompute()
+    if (!storingSolverState
+        && (prop == &SolverDoF || prop == &SolverConflicting || prop == &SolverRedundant
+            || prop == &SolverPartiallyRedundant || prop == &SolverMalformed
+            || prop == &SolverStatus)) {
+        takeSolverState();
+        auto doc = getDocument();
+        if (prop == &SolverStatus && doc && !doc->testStatus(App::Document::Recomputing)
+            && !doc->isPerformingTransaction() && !App::RecomputeHook::puttingIn()) {
+            signalSolverUpdate();
+        }
+    }
     if (prop == &Group) {
         for (auto* obj : getInList()) {
             if (auto* assemblyLink = freecad_cast<AssemblyLink*>(obj)) {
@@ -766,6 +804,9 @@ void AssemblyObject::updateSolveStatus()
         if (!solveInProgress) {
             solve();
         }
+        else {
+            storeSolverState();
+        }
         return;
     }
 
@@ -795,7 +836,56 @@ void AssemblyObject::updateSolveStatus()
     lastHasPartialRedundancies = !lastPartialRedundantJoints.empty();
     lastHasConflict = !lastConflictingJoints.empty();
 
+    storeSolverState();
     signalSolverUpdate();
+}
+
+void AssemblyObject::storeSolverState()
+{
+    Base::StateLocker lock(storingSolverState);
+    SolverDoF.setValue(lastDoF);
+    SolverConflicting.setValues(lastConflictingJoints);
+    SolverRedundant.setValues(lastRedundantJoints);
+    SolverPartiallyRedundant.setValues(lastPartialRedundantJoints);
+    SolverMalformed.setValues(lastMalformedJoints);
+    // Last: a worker's recompute puts its values in in the order they were
+    // written, so what reads this one sees the others already in
+    SolverStatus.setValue(lastSolverStatus);
+    // Each one told, changed or not: a worker's copy holds none of them (they
+    // are never saved) and a write that changes nothing there is not carried
+    // back -- this process's old value would then stand
+    for (App::Property* prop : std::initializer_list<App::Property*> {
+             &SolverDoF, &SolverConflicting, &SolverRedundant, &SolverPartiallyRedundant,
+             &SolverMalformed, &SolverStatus}) {
+        prop->touch();
+    }
+}
+
+void AssemblyObject::takeSolverState()
+{
+    lastDoF = static_cast<int>(SolverDoF.getValue());
+    lastConflictingJoints = SolverConflicting.getValues();
+    lastRedundantJoints = SolverRedundant.getValues();
+    lastPartialRedundantJoints = SolverPartiallyRedundant.getValues();
+    lastMalformedJoints = SolverMalformed.getValues();
+    lastSolverStatus = static_cast<int>(SolverStatus.getValue());
+    lastHasConflict = !lastConflictingJoints.empty();
+    lastHasRedundancies = !lastRedundantJoints.empty();
+    lastHasPartialRedundancies = !lastPartialRedundantJoints.empty();
+    lastHasMalformedConstraints = !lastMalformedJoints.empty();
+}
+
+App::DocumentObjectExecReturn* AssemblyObject::recompute()
+{
+    auto ret = App::Part::recompute();
+    // A solve here has set it all and said so; values put in have not. Asked
+    // after the values are in, so a put-in that carries an error is told as
+    // one that does not
+    if (App::RecomputeHook::isPutIn(*this)) {
+        takeSolverState();
+        signalSolverUpdate();
+    }
+    return ret;
 }
 
 std::string AssemblyObject::jointNameOf(Solver::Id joint) const

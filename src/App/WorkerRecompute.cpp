@@ -790,7 +790,14 @@ WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
     }
     // What this copy made in an earlier part of the same recompute, held
     // since as made: this job the next of the copy, no open, no row of the
-    // log, no other job between. Kept again only once this job ends well
+    // log, no other job between. Kept again only once this job ends well.
+    // A row between two jobs of one recompute is not met from outside: a
+    // change of what a part reads drops the parts that read it, and the
+    // recompute waits for the next one, another run; a change of what no
+    // part reads leaves the parts at the version they were made for, and
+    // the copy is not moved to it before the next part. The clear on any
+    // move along the rows is kept all the same: a stale make held as made
+    // is the bug, making again is cheap (register 444)
     MadeInRun& ownMade = madeInRun();
     std::uint64_t run = 0;
     if (auto r = inputs.find("run"); r != inputs.end() && r->is_number_unsigned()) {

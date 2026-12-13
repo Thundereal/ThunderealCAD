@@ -64,6 +64,11 @@ public:
     /// PerViewEdit)
     bool holdsTransaction() const;
 
+    /// Gives \a section the identifier \a symbol, as a command. A label the
+    /// section was given -- not one the user typed -- is made again from it:
+    /// "Section001 A - A", or "Section001" without one
+    static void applyIdentifier(TechDraw::DrawViewSection* section, const std::string& symbol);
+
 protected:
     void init();
     void changeEvent(QEvent *event) override;
@@ -105,7 +110,6 @@ protected Q_SLOTS:
 private:
     double requiredRotation(double inputAngle);
     void setupTransaction();
-    std::string makeSectionLabel(QString symbol);
 
     std::unique_ptr<Ui_TaskSectionView> ui;
     TechDraw::DrawViewPart* m_base;

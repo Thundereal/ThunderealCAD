@@ -4635,6 +4635,11 @@ fc_add_gui_test(GuiSketchLabelDragAbort_tests_run
 fc_add_gui_test(GuiTdSectionOkOtherName_tests_run td-section-ok-other-name.py
                 --timeout 200)
 
+# Every TechDraw task panel fits the task view's usual width: under the
+# larger of 300 px and PartDesign's Pad panel
+fc_add_gui_test(GuiTdTaskPanelWidth_tests_run td-task-panel-width.py
+                --timeout 200)
+
 # The transaction panel's graph pane repaints a row's band past its lanes
 # with the row when the selection changes, not only its column (333).
 fc_add_gui_test(GuiTxnGraphStripFollowsSelection_tests_run

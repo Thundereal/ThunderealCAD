@@ -2082,6 +2082,103 @@ class StepCommitCases(unittest.TestCase):
         doc.undo()
         self.assertEqual((obj.In, obj.Out), (0, 0), "one undo takes the step whole")
 
+    def pending(self):
+        return sorted(d.Name for d in FreeCAD.listDocuments().values()
+                      if d.HasPendingTransaction)
+
+    def close(self, doc):
+        self.docs.remove(doc)
+        FreeCAD.closeDocument(doc.Name)
+
+    def testADocumentClosedInAnotherOnesStepLeavesItOpen(self):
+        # Register 451: a panel holds a step open; another document joins it
+        # (its view providers hidden as it closes, a change of its own) and
+        # is closed. Its share is committed with it, quietly: the step stays
+        # the application's active one, open in the held document alone,
+        # and what is asked of it next -- an abort, a commit -- reaches only
+        # that document. Closed, it committed the step everywhere, and a
+        # Cancel of the panel had nothing left to take back.
+        for end in ("abort", "commit"):
+            doc, obj = self.make("Held" + end)
+            other, mine = self.make("Joiner" + end)
+            doc.openTransaction("held")
+            obj.Integer = 1
+            mine.Integer = 2
+            step = FreeCAD.getActiveTransaction()
+            self.assertEqual(step[0], "held")
+            self.assertEqual(self.pending(), sorted([doc.Name, other.Name]), end)
+            listed = (doc.UndoCount, doc.UndoNames)   # the open step counted in it
+            self.close(other)
+            self.assertEqual(FreeCAD.getActiveTransaction(), step,
+                             "%s: the step the application's still" % end)
+            self.assertEqual(self.pending(), [doc.Name], "%s: open in the held one alone" % end)
+            self.assertEqual((doc.UndoCount, doc.UndoNames), listed,
+                             "%s: the undo list as before the close" % end)
+            if end == "abort":
+                doc.abortTransaction()
+                self.assertEqual(obj.Integer, 4711, "the held change taken back")
+                self.assertEqual(doc.UndoCount, 0)
+            else:
+                FreeCAD.closeActiveTransaction()
+                self.assertEqual(doc.UndoNames, ["held"], "one step, the held one")
+                doc.undo()
+                self.assertEqual(obj.Integer, 4711)
+            self.assertIsNone(FreeCAD.getActiveTransaction(), end)
+            self.assertEqual(self.pending(), [], end)
+
+    def testADocumentClosedAloneInItsStepEndsIt(self):
+        # The step no other document holds ends with the one that closes: a
+        # change made after it opens a step of its own, as before
+        doc, obj = self.make("After")
+        other, mine = self.make("Alone")
+        FreeCAD.setActiveTransaction("alone")
+        mine.Integer = 2
+        self.close(other)
+        self.assertIsNone(FreeCAD.getActiveTransaction())
+        doc.openTransaction("after")
+        obj.Integer = 3
+        doc.commitTransaction()
+        self.assertEqual(doc.UndoNames, ["after"])
+
+    def testAnExplicitCommitOfAnotherDocumentStillClosesTheStep(self):
+        # Only a document's close is quiet: a commit asked of the step from
+        # a script -- of either document, or of the application -- commits
+        # it in every document it is open in, as before
+        for how in ("document", "application"):
+            doc, obj = self.make("Explicit" + how)
+            other, mine = self.make("Other" + how)
+            doc.openTransaction("held")
+            obj.Integer = 1
+            mine.Integer = 2
+            if how == "document":
+                other.commitTransaction()
+            else:
+                FreeCAD.closeActiveTransaction()
+            self.assertEqual(self.pending(), [], how)
+            self.assertIsNone(FreeCAD.getActiveTransaction(), how)
+            self.assertEqual((doc.UndoNames, other.UndoNames), (["held"], ["held"]), how)
+
+    def testABoundStepIsKeptByAnotherDocumentsClose(self):
+        # A step bound to its document (an edit with PerViewEdit on): a
+        # change of a document with no binding of its own, the bound one
+        # active, joins it as well (Application::_boundTransaction), and its
+        # close committed it too. Kept, as an unbound one is
+        doc, obj = self.make("Bound")
+        other, mine = self.make("Unbound")
+        FreeCAD.setActiveDocument(doc.Name)
+        FreeCAD.setActiveTransaction("bound")
+        FreeCAD.bindActiveTransaction(doc)
+        try:
+            obj.Integer = 1
+            mine.Integer = 2
+            self.close(other)
+            self.assertEqual(self.pending(), [doc.Name])
+            self.assertEqual(FreeCAD.getActiveTransaction(doc)[0], "bound")
+        finally:
+            FreeCAD.unbindActiveTransaction(doc, True)
+        self.assertEqual(obj.Integer, 4711, "the bound step aborted with its binding")
+        self.assertEqual(doc.UndoCount, 0)
+
     def testAnUndoOfSeveralRowsIsNamedForTheUsersOnly(self):
         # An implicit row taken back with the user's step it follows is not
         # named in the undo's name

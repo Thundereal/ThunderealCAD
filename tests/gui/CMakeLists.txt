@@ -4881,3 +4881,11 @@ fc_add_gui_test(GuiHintIcons_tests_run
 fc_add_gui_test(GuiRestoreRefusedMidRead_tests_run
                 restore-refused-mid-read.py
                 --timeout 900)
+
+# A dimension's panel holding its transaction to OK (each change not a step)
+# keeps it past another document closed during the edit -- a copy saved,
+# opened and closed, a document opened before -- and Cancel takes the edit
+# back; with PerViewEdit on, Cancel is as it is with no copy (register 451)
+fc_add_gui_test(GuiTdEditHeldStepKeptPastACopy_tests_run
+                td-edit-held-step-kept-past-a-copy.py
+                --timeout 300)

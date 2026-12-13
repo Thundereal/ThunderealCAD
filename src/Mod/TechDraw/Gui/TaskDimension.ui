@@ -67,7 +67,7 @@
      <layout class="QVBoxLayout" name="verticalLayout_2">
       <item>
        <layout class="QGridLayout" name="gridLayout_2">
-        <item row="0" column="0">
+        <item row="0" column="0" colspan="2">
          <widget class="QCheckBox" name="cbTheoreticallyExact">
           <property name="toolTip">
            <string>If theoretical exact (basic) dimension</string>
@@ -77,7 +77,7 @@
           </property>
          </widget>
         </item>
-        <item row="1" column="0">
+        <item row="1" column="0" colspan="2">
          <widget class="QCheckBox" name="cbEqualTolerance">
           <property name="toolTip">
            <string>Assign same value to over and under tolerance</string>
@@ -98,7 +98,7 @@
          <widget class="Gui::QuantitySpinBox" name="qsbOvertolerance">
           <property name="minimumSize">
            <size>
-            <width>0</width>
+            <width>100</width>
             <height>20</height>
            </size>
           </property>
@@ -129,7 +129,7 @@ the negated value for 'Under Tolerance'.</string>
          <widget class="Gui::QuantitySpinBox" name="qsbUndertolerance">
           <property name="minimumSize">
            <size>
-            <width>0</width>
+            <width>100</width>
             <height>20</height>
            </size>
           </property>
@@ -165,7 +165,7 @@ by negative value of 'Over Tolerance'.</string>
         <item row="0" column="0">
          <widget class="QLabel" name="label_11">
           <property name="text">
-           <string>Format Specifier:</string>
+           <string>Format:</string>
           </property>
          </widget>
         </item>
@@ -190,7 +190,7 @@ be used instead of the dimension value</string>
         <item row="2" column="0">
          <widget class="QLabel" name="label">
           <property name="text">
-           <string>OverTolerance Format Specifier:</string>
+           <string>Over tolerance format:</string>
           </property>
          </widget>
         </item>
@@ -204,7 +204,7 @@ be used instead of the dimension value</string>
         <item row="3" column="0">
          <widget class="QLabel" name="label_12">
           <property name="text">
-           <string>UnderTolerance Format Specifier:</string>
+           <string>Under tolerance format:</string>
           </property>
          </widget>
         </item>
@@ -238,7 +238,7 @@ be used instead of the dimension value</string>
      <layout class="QVBoxLayout" name="verticalLayout_3">
       <item>
        <layout class="QGridLayout" name="gridLayout_3">
-        <item row="0" column="0">
+        <item row="0" column="0" colspan="2">
          <widget class="QCheckBox" name="cbArrowheads">
           <property name="toolTip">
            <string>Reverses usual direction of dimension line terminators</string>
@@ -286,7 +286,7 @@ be used instead of the dimension value</string>
           </property>
           <property name="minimumSize">
            <size>
-            <width>0</width>
+            <width>100</width>
             <height>20</height>
            </size>
           </property>

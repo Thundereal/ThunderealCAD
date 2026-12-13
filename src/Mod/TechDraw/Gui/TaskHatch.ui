@@ -46,7 +46,7 @@
         <item row="0" column="1">
          <widget class="Gui::FileChooser" name="fcFile">
           <property name="sizePolicy">
-           <sizepolicy hsizetype="MinimumExpanding" vsizetype="Preferred">
+           <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
             <horstretch>0</horstretch>
             <verstretch>0</verstretch>
            </sizepolicy>
@@ -77,7 +77,7 @@
           </property>
           <property name="minimumSize">
            <size>
-            <width>0</width>
+            <width>100</width>
             <height>26</height>
            </size>
           </property>

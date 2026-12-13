@@ -122,6 +122,12 @@
         </item>
         <item row="0" column="2">
          <widget class="Gui::QuantitySpinBox" name="dsbX">
+          <property name="minimumSize">
+           <size>
+            <width>100</width>
+            <height>0</height>
+           </size>
+          </property>
           <property name="alignment">
            <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
           </property>
@@ -145,6 +151,12 @@
         </item>
         <item row="1" column="2">
          <widget class="Gui::QuantitySpinBox" name="dsbY">
+          <property name="minimumSize">
+           <size>
+            <width>100</width>
+            <height>0</height>
+           </size>
+          </property>
           <property name="alignment">
            <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
           </property>

@@ -7293,6 +7293,59 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertEqual(doc.RedoNames, [])
         self.assertEqual(doc.UndoNames, ["taller"])
 
+    def testAWriteOutsideAnyStepInTheWayIsNamedByWhatItChanged(self):
+        # Register 445: a write outside any step stands in the way of an
+        # older step's undo. getStepsInTheWay() keeps the step it came
+        # after (id, name, group, author: what the undo takes with it) and
+        # adds what the write changed, in the user's words: the object's
+        # Label, the property as the property editor shows it, a hidden
+        # one as "a hidden setting of", never the internal name. Each comes
+        # with the raw (object, property). A user's step that is itself in
+        # the way changed nothing outside a step: it has none.
+        doc = self.track(FreeCAD.newDocument("ImplicitInTheWay"))
+        doc.UndoMode = 1
+        obj = doc.addObject("App::FeatureTest", "Feature")
+        obj.Label = "Bracket"
+        obj.addProperty("App::PropertyInteger", "SecretCount", "Base", "", 0, False, True)
+        doc.recompute()
+        doc.openTransaction("first")
+        obj.Integer = 10
+        obj.SecretCount = 1
+        obj.Float = 1.5
+        doc.commitTransaction()
+        doc.openTransaction("after")
+        obj.Float = 2.5
+        doc.commitTransaction()
+        doc.openTransaction("late write")
+        obj.String = "late"
+        doc.commitTransaction()
+        # outside any step
+        obj.Integer = 20
+        obj.SecretCount = 2
+        first = [s[0] for s in doc.getUndoSteps() if s[1] == "first"]
+        self.assertEqual(len(first), 1, doc.getUndoSteps())
+        self.assertFalse(doc.undoSteps(first))
+        self.assertEqual(obj.Integer, 20)
+        steps = doc.getStepsInTheWay()
+        self.assertEqual([s[1] for s in steps], ["late write", "after"], steps)
+        self.assertTrue(all(len(s) == 5 for s in steps), steps)
+        late, after = steps
+        self.assertEqual(late[3], "")
+        self.assertEqual(
+            sorted(c[0] for c in late[4]),
+            ["Integer of Bracket", "a hidden setting of Bracket"],
+        )
+        self.assertEqual(
+            sorted((c[1], c[2]) for c in late[4]),
+            [("Feature", "Integer"), ("Feature", "SecretCount")],
+        )
+        for c in late[4]:
+            self.assertNotIn("SecretCount", c[0])
+        self.assertEqual(list(after[4]), [])
+        # Undone with them, as before: by the steps' ids
+        self.assertTrue(doc.undoSteps(first + [late[0], after[0]]))
+        self.assertEqual(obj.Integer, 4711)
+
     def testImplicitStepsWithoutALog(self):
         # docs/MultiViewEdit.md sec 12.2 rule 7: a document with no log --
         # a temporary one keeps none -- records implicit steps too. They go

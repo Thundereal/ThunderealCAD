@@ -2596,10 +2596,11 @@ fc_add_gui_test(GuiSketchLineAngleLabelsGL_tests_run
 fc_add_gui_test(GuiSketchDistanceLabelExtensionGL_tests_run
                 sketch-distance-label-extension.py
                 --timeout 200)
-set_tests_properties(GuiSketchLineAngleLabelsGL_tests_run
-                     GuiSketchDistanceLabelExtensionGL_tests_run
-                     PROPERTIES ENVIRONMENT
-                     "FC_BUILD=${CMAKE_BINARY_DIR};GT_RENDER_CACHE=0")
+# APPEND: fc_add_gui_test's FC_BUILD, GT_LOCK_WAIT and GT_HELD_EXIT stay (a
+# plain ENVIRONMENT replaces them, and a held row then fails with 4)
+set_property(TEST GuiSketchLineAngleLabelsGL_tests_run
+             GuiSketchDistanceLabelExtensionGL_tests_run
+             APPEND PROPERTY ENVIRONMENT "GT_RENDER_CACHE=0")
 
 # Fit All in a sketch. An empty sketch gives it nothing to frame: the fit
 # went to the origin point, a hundred and fifty times closer than a new
@@ -3866,8 +3867,8 @@ fc_add_gui_test(GuiPreselTipClearOfPanels_tests_run
 fc_add_gui_test(GuiHighlightLineMatrixEngine_tests_run
                 highlight-line-matrix.py
                 --timeout 300)
-set_tests_properties(GuiHighlightLineMatrixEngine_tests_run PROPERTIES ENVIRONMENT
-                     "FC_BUILD=${CMAKE_BINARY_DIR};GT_RENDER_TYPE=bgfx - OpenGL;GT_AA=3")
+set_property(TEST GuiHighlightLineMatrixEngine_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_RENDER_TYPE=bgfx - OpenGL;GT_AA=3")
 # And on the backend the platform draws with by default -- Metal on macOS,
 # Direct3D 11 on Windows -- which the leg above, OpenGL by name, never
 # measures there. On Linux the default is OpenGL: this leg runs the one
@@ -3875,13 +3876,13 @@ set_tests_properties(GuiHighlightLineMatrixEngine_tests_run PROPERTIES ENVIRONME
 fc_add_gui_test(GuiHighlightLineMatrixDefault_tests_run
                 highlight-line-matrix.py
                 --timeout 300)
-set_tests_properties(GuiHighlightLineMatrixDefault_tests_run PROPERTIES ENVIRONMENT
-                     "FC_BUILD=${CMAKE_BINARY_DIR};GT_RENDER_TYPE=Default;GT_AA=3")
+set_property(TEST GuiHighlightLineMatrixDefault_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_RENDER_TYPE=Default;GT_AA=3")
 fc_add_gui_test(GuiHighlightLineMatrixLegacy_tests_run
                 highlight-line-matrix.py
                 --timeout 300)
-set_tests_properties(GuiHighlightLineMatrixLegacy_tests_run PROPERTIES ENVIRONMENT
-                     "FC_BUILD=${CMAKE_BINARY_DIR};GT_RENDER_TYPE=Legacy;GT_AA=3")
+set_property(TEST GuiHighlightLineMatrixLegacy_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_RENDER_TYPE=Legacy;GT_AA=3")
 
 # The navigation cube's axes are drawn over the cube's faces, where they ran
 # behind them from most directions, and the corner coordinate system is off
@@ -4161,16 +4162,15 @@ fc_add_gui_test(GuiRendererPrintsToLog_tests_run renderer-prints-to-log.py --tim
 # gnome-shell is missing or does not come up.
 fc_add_gui_test(GuiWaylandDesktopGL_tests_run wayland-desktop-gl.py --timeout 180)
 fc_add_gui_test(GuiWaylandAskedES_tests_run wayland-desktop-gl.py --timeout 180)
-set_tests_properties(GuiWaylandAskedES_tests_run PROPERTIES
-    ENVIRONMENT "FC_BUILD=${CMAKE_BINARY_DIR};QT_OPENGL=es2")
+set_property(TEST GuiWaylandAskedES_tests_run APPEND PROPERTY ENVIRONMENT "QT_OPENGL=es2")
 # On a Wayland session with an X server beside it (`# gui-test: wayland-session`,
 # Xvfb standing in for Xwayland) the program takes xcb by itself; an explicit
 # QT_QPA_PLATFORM=wayland keeps it native.
 fc_add_gui_test(GuiWaylandSessionTakesXcb_tests_run wayland-session-takes-xcb.py --timeout 180)
 fc_add_gui_test(GuiWaylandSessionAskedWayland_tests_run wayland-session-takes-xcb.py
                 --timeout 180)
-set_tests_properties(GuiWaylandSessionAskedWayland_tests_run PROPERTIES
-    ENVIRONMENT "FC_BUILD=${CMAKE_BINARY_DIR};QT_QPA_PLATFORM=wayland")
+set_property(TEST GuiWaylandSessionAskedWayland_tests_run APPEND PROPERTY ENVIRONMENT
+             "QT_QPA_PLATFORM=wayland")
 # FreeCAD's parentless tool tip windows -- NotificationBox's label and
 # Gui::TipLabel -- show natively, each with the window that asked (a second
 # top-level, a floating dock, else the main window) as transient parent; a

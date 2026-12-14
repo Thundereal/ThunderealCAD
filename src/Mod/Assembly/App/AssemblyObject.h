@@ -762,6 +762,9 @@ private:
     std::vector<std::string> lastConflictingJoints;
     std::vector<std::string> lastPartialRedundantJoints;
     std::vector<std::string> lastMalformedJoints;
+    // Joints solve() leaves out of the model: set only for the second pass
+    // of a solve whose conflict took in a malformed joint (register 436)
+    std::vector<std::string> solveLeavingOut;
 };
 
 }  // namespace Assembly

@@ -54,6 +54,7 @@
 #include <Gui/Action.h>
 #include <Gui/Application.h>
 #include <Gui/Command.h>
+#include <Gui/Control.h>
 #include <Gui/Document.h>
 #include <Gui/MainWindow.h>
 #include <Gui/MDIView.h>
@@ -169,6 +170,15 @@ QIcon DrawGuiUtil::iconForLine(size_t lineNumber, TechDraw::LineGenerator* gener
 //===========================================================================
 
 //find a page in Selection, Document or CurrentWindow.
+void DrawGuiUtil::showCreationDialog(Gui::TaskView::TaskDialog* dlg)
+{
+    if (!dlg) {
+        return;
+    }
+    dlg->setEditLike(true);
+    Gui::Control().showDialog(dlg);
+}
+
 namespace
 {
 

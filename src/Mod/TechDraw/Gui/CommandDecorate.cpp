@@ -146,7 +146,7 @@ void CmdTechDrawHatch::activated(int iMsg)
     // dialog to fill in hatch values: it holds the creation's transaction,
     // which its OK commits and its Cancel aborts -- not committed here, under
     // it (register 396)
-    Gui::Control().showDialog(new TaskDlgHatch(partFeat, subNames));
+    DrawGuiUtil::showCreationDialog(new TaskDlgHatch(partFeat, subNames));
 }
 
 bool CmdTechDrawHatch::isActive()
@@ -212,7 +212,7 @@ void CmdTechDrawGeometricHatch::activated(int iMsg)
     // dialog to fill in hatch values: it holds this command's transaction,
     // which its OK commits and its Cancel aborts -- not committed here, under
     // it (register 396)
-    Gui::Control().showDialog(new TaskDlgGeomHatch(geomhatch, hvp, true));
+    DrawGuiUtil::showCreationDialog(new TaskDlgGeomHatch(geomhatch, hvp, true));
     updateActive();
 }
 

@@ -2193,7 +2193,7 @@ void CmdTechDrawExtensionCustomizeFormat::activated(int iMsg)
     auto object = selected[0].getObject();
     if (object->isDerivedFrom(TechDraw::DrawViewDimension::getClassTypeId()) ||
         object->isDerivedFrom(TechDraw::DrawViewBalloon::getClassTypeId()))
-        Gui::Control().showDialog(new TaskDlgCustomizeFormat(object));
+        DrawGuiUtil::showCreationDialog(new TaskDlgCustomizeFormat(object));
 }
 
 bool CmdTechDrawExtensionCustomizeFormat::isActive()

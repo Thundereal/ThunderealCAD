@@ -94,6 +94,19 @@ public:
     /// The role of the button Esc presses: rejecting by default
     QDialogButtonBox::ButtonRole roleOnEscape {QDialogButtonBox::RejectRole};
 
+    /** A command's panel that works as an edit without being one -- one that
+     * makes or changes an object, as TechDraw's do. Escape treats it as an
+     * edit's: it ends nothing and the status bar says what does, unless
+     * "Escape ends the edit" is ticked; End edit (Shift+Esc) ends it with
+     * OK, its changes kept. Off by default.
+     */
+    void setEditLike(bool on) {
+        editLike = on;
+    }
+    bool isEditLike() const {
+        return editLike;
+    }
+
     /// Defines whether a task dialog must be closed if the document changed the
     /// active transaction.
     void setAutoCloseOnTransactionChange(bool on) {
@@ -258,6 +271,7 @@ private:
     bool autoCloseResetEdit {false};
     bool autoCloseDeletedDocument {false};
     bool autoCloseClosedView {false};
+    bool editLike {false};
 
     friend class TaskDialogAttorney;
 };

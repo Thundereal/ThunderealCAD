@@ -30,6 +30,7 @@
 #include "Application.h"
 #include "Command.h"
 #include "Document.h"
+#include "MDIView.h"
 #include "MainWindow.h"
 #include "View3DInventor.h"
 #include "View3DInventorViewer.h"
@@ -95,9 +96,32 @@ void EscapeEndsEditNotice::offer(View3DInventorViewer* viewer)
     getMainWindow()->showMessage(text());
 }
 
-void EscapeEndsEditNotice::offerInActiveView(const char* docName)
+void EscapeEndsEditNotice::offerIn(MDIView* view, bool editLike)
 {
-    auto view = qobject_cast<View3DInventor*>(getMainWindow()->activeWindow());
+    if (ViewParams::getEscapeEndsEdit()) {
+        return;
+    }
+    if (!editLike) {
+        if (auto view3d = qobject_cast<View3DInventor*>(view)) {
+            offer(view3d->getViewer());
+            return;
+        }
+        Document* doc = view ? view->getGuiDocument() : nullptr;
+        if (!doc || !doc->editViewProviderIn(view)) {
+            return;
+        }
+    }
+    // The action message: the same text again only restarts its timer
+    getMainWindow()->showMessage(text());
+}
+
+void EscapeEndsEditNotice::offerInActiveView(const char* docName, bool editLike)
+{
+    MDIView* view = getMainWindow()->activeWindow();
+    if (editLike) {
+        offerIn(view, true);
+        return;
+    }
     if (!view || !view->getGuiDocument()) {
         return;
     }
@@ -106,5 +130,5 @@ void EscapeEndsEditNotice::offerInActiveView(const char* docName)
         && std::string(view->getGuiDocument()->getDocument()->getName()) != docName) {
         return;
     }
-    offer(view->getViewer());
+    offerIn(view);
 }

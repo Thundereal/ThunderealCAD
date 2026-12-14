@@ -28,6 +28,7 @@
 namespace Gui
 {
 
+class MDIView;
 class View3DInventorViewer;
 
 /** What a plain Escape in an edit says when it cancels nothing.
@@ -54,9 +55,15 @@ class GuiExport EscapeEndsEditNotice
 public:
     /// Escape ended no edit in `viewer`'s and cancelled nothing: say so
     static void offer(View3DInventorViewer* viewer);
+    /// Escape ended no edit running in `view` -- a 3D view, or a view an
+    /// edit runs in of its own, a TechDraw page -- and cancelled nothing; or
+    /// `editLike` (TaskView::TaskDialog::setEditLike), a panel working as
+    /// an edit there: say so
+    static void offerIn(MDIView* view, bool editLike = false);
     /// Escape came through the task panel of an edit of `docName`: the
-    /// active view, if it is that document's and in edit.
-    static void offerInActiveView(const char* docName);
+    /// active view, if it is that document's and in edit; with `editLike`,
+    /// the panel works as an edit, and is said of in any view.
+    static void offerInActiveView(const char* docName, bool editLike = false);
 
     /// The message. Every name in it is the one the user sees, through the
     /// same translation as where it is shown: the checkbox's text and its

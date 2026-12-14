@@ -123,14 +123,28 @@ struct UndoStep
     std::shared_ptr<const Actor> authorActor {};
     /// What a write outside any step after this one changed, where that
     /// write stands in an undo's way (Document::stepsInTheWay(), register
-    /// 445): one per object and property, in the user's words -- the
-    /// object's Label and the property as the property editor shows it --
-    /// with the object's name and the property's
+    /// 445): one per object and property, with the object's name and the
+    /// property's
     struct Change
     {
+        /// In the user's words, as Python's getStepsInTheWay() gives it:
+        /// "<property> of <Label>" with the property's name split at its
+        /// capitals (App cannot strip a group's prefix as the property
+        /// editor does: the box and a served client name it by the
+        /// editor's naming, from \a named), a known internal property by
+        /// what it is for, any other hidden one "a hidden setting of
+        /// <Label>"
         std::string text;
         std::string object;
         std::string property;
+        /// "obj", or "view" for a property of the object's view
+        std::string kind;
+        /// The object's Label
+        std::string label;
+        /// Whether \a text names the property, "<property> of <Label>",
+        /// and with " (display)" when \a display
+        bool named {false};
+        bool display {false};
     };
     std::vector<Change> changed {};
     /// Whether the step itself stands in the way, and not only what was

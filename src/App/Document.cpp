@@ -2489,8 +2489,10 @@ std::vector<UndoStep> Document::getAvailableRedoSteps() const
     return out;
 }
 
-/// A property's name as the property editor shows it: a space before each
-/// capital that starts a word (PropertyItem::setPropertyName)
+/// A property's name split as the property editor splits it: a space
+/// before each capital that starts a word (PropertyItem::setPropertyName).
+/// Python's text only: the editor's own naming, which also strips a
+/// group's prefix, names it in the box and a served client.
 static std::string editorName(const std::string& name)
 {
     std::string out;
@@ -2516,6 +2518,7 @@ static UndoStep::Change describeChange(const Document& doc,
     const auto& [kind, id, prop] = key;
     UndoStep::Change c;
     c.property = prop;
+    c.kind = kind;
     const DocumentObject* obj = doc.getObjectByID(id);
     if (!obj || !obj->isAttachedToDocument()) {
         c.text = "a setting of an object deleted since";
@@ -2523,6 +2526,7 @@ static UndoStep::Change describeChange(const Document& doc,
     }
     c.object = obj->getNameInDocument();
     const std::string label = obj->Label.getStrValue();
+    c.label = label;
     static const std::map<std::string, const char*> known {
         {"TempoVis", "the display state of "},
         {"Visibility", "the visibility of "},
@@ -2542,9 +2546,12 @@ static UndoStep::Change describeChange(const Document& doc,
         c.text = "a hidden setting of " + label;
         return c;
     }
+    c.named = true;
     c.text = editorName(prop) + " of " + label;
-    if (view && obj->getPropertyByName(prop.c_str()))
+    if (view && obj->getPropertyByName(prop.c_str())) {
+        c.display = true;
         c.text += " (display)";
+    }
     return c;
 }
 

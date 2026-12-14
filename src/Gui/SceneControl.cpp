@@ -1310,7 +1310,8 @@ QJsonObject viewVisibilityOp(const QJsonObject &req, const std::string &boundDoc
 /// The steps an undo or a redo of the asker lists, each with its id and the
 /// group of an edit it is one of (docs/MultiViewEdit.md sec 12.11): what a
 /// client's list shows a group by
-QJsonArray stepList(const std::vector<App::UndoStep>& steps)
+QJsonArray stepList(const std::vector<App::UndoStep>& steps,
+                     const App::Document* doc = nullptr)
 {
     QJsonArray out;
     for (const auto& s : steps) {
@@ -1326,10 +1327,11 @@ QJsonArray stepList(const std::vector<App::UndoStep>& steps)
         // object and property
         if (!s.changed.empty()) {
             QJsonArray changed;
-            for (const auto& c : s.changed) {
+            for (std::size_t i = 0; i < s.changed.size(); ++i) {
+                const auto& c = s.changed[i];
                 QJsonObject one;
                 one[QLatin1String("text")] = QString::fromUtf8(c.text.c_str());
-                one[QLatin1String("line")] = Gui::Document::changedLine(s.name, s.author, c.text);
+                one[QLatin1String("line")] = Gui::Document::changedLine(doc, s, i);
                 one[QLatin1String("object")] = QString::fromUtf8(c.object.c_str());
                 one[QLatin1String("property")] = QString::fromUtf8(c.property.c_str());
                 changed.append(one);
@@ -1369,7 +1371,7 @@ QJsonObject refusalReply(const QJsonValue& id, App::Document* doc, const QString
     QJsonObject reply = errorReply(id, "InTheWay", QString::fromStdString(why));
     reply[QLatin1String("doc")] = QString::fromUtf8(doc->getName());
     reply[QLatin1String("what")] = what;
-    reply[QLatin1String("steps")] = stepList(inTheWay);
+    reply[QLatin1String("steps")] = stepList(inTheWay, doc);
     reply[QLatin1String("keepable")] = why.find("links to") == std::string::npos
         && why.find("would no longer resolve") == std::string::npos;
     return reply;

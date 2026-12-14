@@ -196,6 +196,10 @@ public:
     QString propertyName() const;
     void setPropertyName(QString name, QString realName=QString());
     void setPropertyName(const App::Property &prop);
+    /// A property's name as the property editor shows it, translated: its
+    /// group's prefix left out and a space before each word (register 445:
+    /// what an undo refused for a write outside any step names)
+    static QString displayName(const App::Property &prop);
     void setPropertyValue(const QString&);
     virtual QVariant data(int column, int role) const;
     virtual QVariant childData(const PropertyItem *child, int column, int role) const;

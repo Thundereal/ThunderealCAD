@@ -280,7 +280,9 @@ undo takes it with. 'changed' says what such writes changed, one
 (text, object, property) per object and property: 'text' in the user's
 words ("Length of Box", "the display state of Sketch", "a hidden setting
 of Box"), 'object' the object's name, 'property' the property's. Empty
-for a step that is in the way itself.</UserDocu>
+for a step that is in the way itself. The property's name in 'text' is
+split at its capitals only; the undo box and a served client name it as
+the property editor does, a group's prefix left out.</UserDocu>
       </Documentation>
     </Methode>
     <Methode Name="undoSteps">

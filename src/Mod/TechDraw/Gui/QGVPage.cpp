@@ -32,6 +32,7 @@
 #include <QBitmap>
 #include <QContextMenuEvent>
 #include <QLabel>
+#include <QPointer>
 #include <QHideEvent>
 #include <QMouseEvent>
 #include <QPaintEvent>
@@ -816,21 +817,24 @@ void QGVPage::drawVgPreview(QPainter* painter)
     if (cacheMode() != QGraphicsView::CacheNone
         || !(optimizationFlags() & QGraphicsView::IndirectPainting)
         || !m_vgSceneConnection) {
+        // the scene is the page's view provider's, deleted with it (493):
+        // held for the next turn by a guarded pointer
+        QPointer<QGSPage> scene(m_scene);
         QMetaObject::invokeMethod(
             this,
-            [this]() {
+            [this, scene]() {
                 if (!m_vgPage)
                     return;
                 setCacheMode(QGraphicsView::CacheNone);
                 resetCachedContent();
                 setOptimizationFlag(QGraphicsView::IndirectPainting, true);
-                if (!m_vgSceneConnection && m_scene)
+                if (!m_vgSceneConnection && scene)
                     m_vgSceneConnection =
-                        connect(m_scene, &QGraphicsScene::changed, this,
+                        connect(scene, &QGraphicsScene::changed, this,
                                 &QGVPage::vgSceneChanged);
-                if (!m_vgSelectionConnection && m_scene)
+                if (!m_vgSelectionConnection && scene)
                     m_vgSelectionConnection =
-                        connect(m_scene, &QGraphicsScene::selectionChanged, this,
+                        connect(scene, &QGraphicsScene::selectionChanged, this,
                                 &QGVPage::vgSelectionChanged);
                 viewport()->update();
             },

@@ -2220,6 +2220,13 @@ fc_add_gui_test(GuiSketchAxesReach_tests_run
                 sketch-axes-reach.py
                 --timeout 150)
 
+# A sketch in edit keeps the view's near and far planes to what it shows:
+# the axes count only as far as the view can see them, in orthographic and
+# perspective, zoomed out and near the horizon (register 472).
+fc_add_gui_test(GuiSketchEditDepthRange_tests_run
+                sketch-edit-depth-range.py
+                --timeout 240)
+
 # A sketch's face lying on a solid's face is the one drawn and the one
 # picked: its view is a coplanar overlay, with a polygon offset in front
 # of an ordinary face and the win of a depth tie in the pick (upstream

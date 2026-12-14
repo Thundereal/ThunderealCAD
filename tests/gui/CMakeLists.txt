@@ -5691,3 +5691,12 @@ fc_add_gui_test(GuiTdPickByKind_tests_run
 fc_add_gui_test(GuiTdSectionLineDragSnaps_tests_run
                 td-section-line-drag-snaps.py
                 --timeout 300)
+
+# TechDraw's panels take Escape as PartDesign's do: the dimension's edit and
+# the 2-point Cosmetic Line panel, in the panel and on the page -- a plain
+# Escape keeps the panel and the status bar says what ends it, Shift+Esc ends
+# it keeping the change; "Escape ends the edit" ticked, Escape cancels in the
+# panel and ends keeping the change on the page (465)
+fc_add_gui_test(GuiTdPanelsEscLikePd_tests_run
+                td-panels-esc-like-pd.py
+                --timeout 400)

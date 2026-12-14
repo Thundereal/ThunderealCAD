@@ -142,7 +142,7 @@ void CmdTechDrawHatch::activated(int iMsg)
 
 
     // dialog to fill in hatch values
-    Gui::Control().showDialog(new TaskDlgHatch(partFeat, subNames));
+    DrawGuiUtil::showCreationDialog(new TaskDlgHatch(partFeat, subNames));
 
     updateActive();
     commitCommand();
@@ -207,7 +207,7 @@ void CmdTechDrawGeometricHatch::activated(int iMsg)
     }
 
     // dialog to fill in hatch values
-    Gui::Control().showDialog(new TaskDlgGeomHatch(geomhatch, hvp, true));
+    DrawGuiUtil::showCreationDialog(new TaskDlgGeomHatch(geomhatch, hvp, true));
 
     updateActive();
     commitCommand();

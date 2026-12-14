@@ -589,7 +589,7 @@ void CmdTechDrawActiveView::activated(int iMsg)
         return;
     }
     std::string PageName = page->getNameInDocument();
-    Gui::Control().showDialog(new TaskDlgActiveView(page));
+    DrawGuiUtil::showCreationDialog(new TaskDlgActiveView(page));
 }
 
 bool CmdTechDrawActiveView::isActive() { return DrawGuiUtil::needPage(this, true); }
@@ -743,7 +743,7 @@ void execSimpleSection(Gui::Command* cmd)
     }
 
     TechDraw::DrawViewPart* dvp = static_cast<TechDraw::DrawViewPart*>(*baseObj.begin());
-    Gui::Control().showDialog(new TaskDlgSectionView(dvp));
+    DrawGuiUtil::showCreationDialog(new TaskDlgSectionView(dvp));
 
     cmd->updateActive();//ok here since dialog doesn't call doc.recompute()
     cmd->commitCommand();
@@ -871,7 +871,7 @@ void execComplexSection(Gui::Command* cmd)
         return;
     }
 
-    Gui::Control().showDialog(
+    DrawGuiUtil::showCreationDialog(
         new TaskDlgComplexSection(page, baseView, shapes, xShapes, profileObject, profileSubs));
 }
 
@@ -905,7 +905,7 @@ void CmdTechDrawDetailView::activated(int iMsg)
     }
     TechDraw::DrawViewPart* dvp = static_cast<TechDraw::DrawViewPart*>(*(baseObj.begin()));
 
-    Gui::Control().showDialog(new TaskDlgDetail(dvp));
+    DrawGuiUtil::showCreationDialog(new TaskDlgDetail(dvp));
 }
 
 bool CmdTechDrawDetailView::isActive()
@@ -1020,7 +1020,7 @@ void CmdTechDrawProjectionGroup::activated(int iMsg)
     commitCommand();
 
     // create the rest of the desired views
-    Gui::Control().showDialog(new TaskDlgProjGroup(multiView, true));
+    DrawGuiUtil::showCreationDialog(new TaskDlgProjGroup(multiView, true));
 }
 
 bool CmdTechDrawProjectionGroup::isActive()
@@ -1729,7 +1729,7 @@ void CmdTechDrawProjectShape::activated(int iMsg)
     Q_UNUSED(iMsg);
     Gui::TaskView::TaskDialog* dlg = Gui::Control().activeDialog();
     if (!dlg) {
-        Gui::Control().showDialog(new TaskDlgProjection());
+        DrawGuiUtil::showCreationDialog(new TaskDlgProjection());
     }
 }
 

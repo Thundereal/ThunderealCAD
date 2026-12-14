@@ -228,6 +228,11 @@ protected:
     void createStandardCursors(double dpr);
 
 private:
+    /// Escape on the page in its edit, or under a panel working as one
+    /// (register 465): says what ends it, or ends it keeping the changes
+    /// with "Escape ends the edit" ticked. False with neither.
+    bool escapeInEdit();
+
     RendererType m_renderer;
 
     bool drawBkg;

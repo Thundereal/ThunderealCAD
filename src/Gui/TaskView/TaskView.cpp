@@ -122,10 +122,13 @@ QString titleOf(const Gui::TaskView::TaskInfo &info)
     return Gui::TaskView::TaskView::tr("Task panel");
 }
 
-/// Whether \a dialog is an edit's: its document is in edit. A dialog
-/// with no document, or of one that is not editing, is a plain task.
+/// Whether \a dialog is an edit's: its document is in edit, or it works
+/// as one (TaskDialog::setEditLike). A dialog with no document, or of one
+/// that is not editing, is a plain task.
 bool isEditDialog(const Gui::TaskView::TaskDialog *dialog)
 {
+    if (dialog->isEditLike())
+        return true;
     Gui::Document *doc = Gui::Application::Instance->getDocument(
         dialog->getDocumentName().c_str());
     return doc && doc->getInEdit();
@@ -678,7 +681,8 @@ void TaskView::pageKeyPress(TaskPage *page, QKeyEvent* ke)
         else if (ke->key() == Qt::Key_Escape && ActiveDialog->isEscapeButtonEnabled()) {
             // An edit's dialog, which Escape no longer ends (above): say
             // what does, in the edit's view
-            EscapeEndsEditNotice::offerInActiveView(ActiveDialog->getDocumentName().c_str());
+            EscapeEndsEditNotice::offerInActiveView(ActiveDialog->getDocumentName().c_str(),
+                                                    ActiveDialog->isEditLike());
         }
     }
 }

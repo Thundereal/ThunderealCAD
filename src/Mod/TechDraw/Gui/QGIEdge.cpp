@@ -39,6 +39,7 @@
 #include <Mod/TechDraw/App/DrawViewPart.h>
 
 #include "QGIEdge.h"
+#include "DrawGuiUtil.h"
 #include "PreferencesGui.h"
 #include "TaskLineDecor.h"
 #include "QGIView.h"
@@ -117,7 +118,7 @@ void QGIEdge::mouseDoubleClickEvent(QGraphicsSceneMouseEvent *event)
         TechDraw::DrawViewPart *baseFeat = static_cast<TechDraw::DrawViewPart *>(parent->getViewObject());
         std::vector<std::string> edgeName(1, DrawUtil::makeGeomName("Edge", getProjIndex()));
 
-        Gui::Control().showDialog(new TaskDlgLineDecor(baseFeat, edgeName));
+        DrawGuiUtil::showCreationDialog(new TaskDlgLineDecor(baseFeat, edgeName));
     }
 }
 

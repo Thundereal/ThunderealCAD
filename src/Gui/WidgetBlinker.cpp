@@ -8,9 +8,13 @@
 
 #include <QAbstractButton>
 #include <QAbstractItemView>
+#include <QApplication>
 #include <QComboBox>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMouseEvent>
+#include <QPointer>
+#include <QTimer>
 #include <QTimerEvent>
 #include <QVariant>
 #include <QWidget>
@@ -27,6 +31,153 @@ std::set<WidgetBlinker*>& blinkers()
     static std::set<WidgetBlinker*> all;
     return all;
 }
+
+/// Whether `w` is in a view -- a 3D view, a TechDraw page -- and not in a
+/// task panel, a dock or a menu
+bool inView(QObject* o)
+{
+    for (auto w = qobject_cast<QWidget*>(o); w; w = w->parentWidget()) {
+        if (w->inherits("Gui::MDIView")) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** A right or a middle click in a view ends the waiting of the armed
+ * widgets, as Esc does; a drag with either -- a pan, a rotation -- keeps
+ * it (register 468, the user: "support exit re-attach mode with non-left
+ * mouse button click too, but only if not dragging. Do the same for
+ * PartDesign selection mode"). The press is a click while the pointer stays
+ * within Qt's drag distance of it until the release. The events go on to
+ * the view untouched; only the context menu of that right press, started
+ * in a view while a widget was armed, is not opened -- a right click in the
+ * tree or a panel is as ever. The filter exists, on the application, only
+ * while a widget is armed: follow() makes it and takes it away as the
+ * blinkers change, and it takes itself away when a widget is hidden -- a
+ * panel closing, a document going -- and none is armed any more.
+ */
+class ClickEndsArmed: public QObject
+{
+public:
+    /// On while a widget of a blinker is armed, off otherwise
+    static void follow()
+    {
+        if (!qApp) {
+            return;
+        }
+        QPointer<ClickEndsArmed>& f = instance();
+        const bool armed = WidgetBlinker::anyArmed();
+        if (armed && !f) {
+            f = new ClickEndsArmed(qApp);
+            f->setObjectName(QStringLiteral("ClickEndsArmed"));
+            qApp->installEventFilter(f);
+        }
+        else if (!armed && f && f->button == Qt::NoButton && !f->noMenu) {
+            f->off();
+        }
+    }
+
+private:
+    /// The filter, there only while it is on the application
+    static QPointer<ClickEndsArmed>& instance()
+    {
+        static QPointer<ClickEndsArmed> filter;
+        return filter;
+    }
+
+    void off()
+    {
+        qApp->removeEventFilter(this);
+        instance() = nullptr;
+        setObjectName(QString());  // gone by name now, by memory at the next turn
+        deleteLater();
+    }
+
+protected:
+    explicit ClickEndsArmed(QObject* parent)
+        : QObject(parent)
+    {}
+
+    bool eventFilter(QObject* o, QEvent* e) override
+    {
+        // nothing armed any more -- the panel closed or the document went,
+        // hiding the armed widget -- and no click of ours under way: off
+        if (button == Qt::NoButton && !noMenu
+            && (e->type() == QEvent::Hide || e->type() == QEvent::MouseButtonPress
+                || e->type() == QEvent::MouseMove)
+            && !WidgetBlinker::anyArmed()) {
+            off();
+            return false;
+        }
+        switch (e->type()) {
+            case QEvent::MouseButtonPress: {
+                auto me = static_cast<QMouseEvent*>(e);
+                if (button == Qt::NoButton) {
+                    noMenu = false;
+                }
+                if ((me->button() == Qt::RightButton || me->button() == Qt::MiddleButton)
+                    && button == Qt::NoButton && inView(o) && WidgetBlinker::anyArmed()) {
+                    button = me->button();
+                    pressAt = me->globalPosition().toPoint();
+                    dragged = false;
+                    menuEaten = false;
+                }
+                break;
+            }
+            case QEvent::MouseMove: {
+                auto me = static_cast<QMouseEvent*>(e);
+                if (button != Qt::NoButton
+                    && (me->globalPosition().toPoint() - pressAt).manhattanLength()
+                        >= QApplication::startDragDistance()) {
+                    dragged = true;
+                }
+                break;
+            }
+            case QEvent::MouseButtonRelease: {
+                auto me = static_cast<QMouseEvent*>(e);
+                if (button != Qt::NoButton && me->button() == button) {
+                    const bool click = !dragged
+                        && (me->globalPosition().toPoint() - pressAt).manhattanLength()
+                            < QApplication::startDragDistance();
+                    // where the menu comes after the release (Windows), not
+                    // at the press (macOS, X11): not for this press either
+                    noMenu = button == Qt::RightButton && !menuEaten;
+                    button = Qt::NoButton;
+                    if (click) {
+                        // after the release has gone where it goes
+                        QTimer::singleShot(0, [] {
+                            WidgetBlinker::escapeArmed();
+                            follow();
+                        });
+                    }
+                }
+                break;
+            }
+            case QEvent::ContextMenu:
+                // only the menu of our right press, in a view
+                if (inView(o) && (noMenu || button == Qt::RightButton)) {
+                    noMenu = false;
+                    menuEaten = button == Qt::RightButton;
+                    QTimer::singleShot(0, [] { follow(); });
+                    return true;
+                }
+                break;
+            default:
+                break;
+        }
+        return false;
+    }
+
+private:
+    Qt::MouseButton button = Qt::NoButton;
+    QPoint pressAt;
+    bool dragged = false;
+    /// the right press just released: no menu for it
+    bool noMenu = false;
+    /// the menu of the right press under way was not opened already
+    bool menuEaten = false;
+};
 }  // namespace
 
 WidgetBlinker::WidgetBlinker(QObject* parent)
@@ -38,6 +189,7 @@ WidgetBlinker::WidgetBlinker(QObject* parent)
 WidgetBlinker::~WidgetBlinker()
 {
     blinkers().erase(this);
+    ClickEndsArmed::follow();
 }
 
 void WidgetBlinker::add(QWidget* widget, const QString& altText,
@@ -74,6 +226,7 @@ void WidgetBlinker::add(QWidget* widget, const QString& altText,
     info.altText = altText;
     info.index = index;
     info.onEscape = std::move(onEscape);
+    ClickEndsArmed::follow();
     if (timerId == 0) {
         timerId = startTimer(500);
     }
@@ -118,6 +271,7 @@ void WidgetBlinker::remove(QWidget* widget)
         }
         widgets.erase(it);
     }
+    ClickEndsArmed::follow();
 }
 
 bool WidgetBlinker::contains(QWidget* widget) const
@@ -154,6 +308,7 @@ bool WidgetBlinker::escapeArmed()
     for (auto& call : calls) {
         call();
     }
+    ClickEndsArmed::follow();
     return !calls.empty();
 }
 

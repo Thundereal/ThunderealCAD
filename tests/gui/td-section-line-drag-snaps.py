@@ -22,8 +22,9 @@ with the page renderer off and then on, by mouse events through the view:
   - a drag that ends on a vertex: the vertex highlighted during the drag,
     the hints there; released, the section's origin lies on the vertex
     (across the line, within 1e-6 mm);
-  - after the release: the hints gone, nothing highlighted; the pointer
-    moved out of the base view, the dots hidden;
+  - after the release: the hints gone; the pointer moved out of the base
+    view, the dots hidden and nothing highlighted (until it leaves, a
+    vertex shown under it may be hovered, as any shown vertex is);
   - the same motion with Alt held: the line ends at the pointer, not at the
     vertex;
   - both drags go sideways as well (from the line's middle to a corner):
@@ -283,8 +284,13 @@ def leg(tag, doc, page, view, sec):
           abs(o.y - want_y) < 1e-6, "origin %s, the vertex's y %s" % (o, want_y))
     check("%s: a snapped drag that goes sideways too moves the line across only" % tag,
           abs(o.x - 10.0) < 1e-6 and abs(o.z - 10.0) < 1e-6, "origin %s" % o)
-    hints, pre = hint_text(), preselected()
+    hints = hint_text()
     away()
+    # read once the pointer has left: until then a vertex shown under it
+    # may take the hover again, as any shown vertex does (469: Qt re-hovers
+    # the topmost item under a still pointer when the release redraws the
+    # page around it)
+    pre = preselected()
     check("%s: after the release: dots hidden, hints gone, nothing highlighted" % tag,
           shown(view) == 0 and "snapped" not in hints and pre[1] == "",
           "shown %d, hint %r, preselected %s" % (shown(view), hints[:40], pre))

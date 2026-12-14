@@ -1252,6 +1252,11 @@ fc_add_gui_test(GuiTdShortenShortensACentreLine_tests_run td-shorten-shortens-a-
 fc_add_gui_test(GuiTdRestoreLinesMakesAnUndoStep_tests_run td-restore-lines-makes-an-undo-step.py
                 --timeout 240)
 
+# register 466: Shorten Line stops before a centre line or a cosmetic line
+# would have no length, and says so
+fc_add_gui_test(GuiTdShortenStopsBeforeZeroLength_tests_run td-shorten-stops-before-zero-length.py
+                --timeout 300)
+
 # The page renderer shows every change of selection: a second element of a
 # view already selected, one of two taken away, cleared, moved to another
 # view (only those two fed again), from the tree and by a click; by default

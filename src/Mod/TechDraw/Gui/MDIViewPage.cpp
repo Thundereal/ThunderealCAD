@@ -774,9 +774,12 @@ void MDIViewPage::refreshSelectedFrames()
             return;
         }
         self->m_frameRefreshPending = false;
-        // Its document closed since (the page view is deleted later): the
-        // items' objects are gone, and the view provider with them
-        if (!self->getGuiDocument() || !self->m_scene || self->m_vpPage->getFrameState()) {
+        // Its page gone since (an undo of its making, a delete: the view
+        // provider is deleted at once, this view later), or its document
+        // closed: the items' objects are gone, and the view provider with
+        // them
+        if (!self->m_vpPage || !self->getGuiDocument() || !self->m_scene
+            || self->m_vpPage->getFrameState()) {
             return;
         }
         for (QGIView* view : self->m_scene->getViews()) {
@@ -788,6 +791,12 @@ void MDIViewPage::refreshSelectedFrames()
             page->vgFrameStatesChanged();
         }
     });
+}
+
+void MDIViewPage::forgetViewProvider()
+{
+    m_vpPage = nullptr;
+    detachSelection();
 }
 
 void MDIViewPage::onSelectionChanged(const Gui::SelectionChanges& msg)

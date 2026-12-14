@@ -112,9 +112,14 @@ public:
     void setDocumentName(const std::string&);
 
     PyObject* getPyObject() override;
-    TechDraw::DrawPage * getPage() { return m_vpPage->getDrawPage(); }
+    TechDraw::DrawPage * getPage() { return m_vpPage ? m_vpPage->getDrawPage() : nullptr; }
 
     ViewProviderPage* getViewProviderPage() {return m_vpPage;}
+    /// The page's view provider is going (an undo of the page's making, a
+    /// delete): this view, deleted later by the main window, keeps no
+    /// pointer to it, hears no more selection, and a frame refresh waiting
+    /// for the next turn does nothing (register 493)
+    void forgetViewProvider();
 
     void setTabText(std::string tabText);
 

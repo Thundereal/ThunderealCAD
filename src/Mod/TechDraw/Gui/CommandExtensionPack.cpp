@@ -74,6 +74,30 @@ using namespace TechDraw;
 using DU = DrawUtil;
 
 
+namespace
+{
+// A centre line or a cosmetic edge changed where it stands is a change the
+// open transaction never sees, so Undo cannot take it back: change a clone,
+// set the list with it, and delete the old line after -- the transaction
+// copies the list as it is set (register 431).
+template<typename Line, typename ListProperty>
+void editLine(ListProperty& lines, const std::string& tag, void (*edit)(Line*))
+{
+    std::vector<Line*> values = lines.getValues();
+    for (auto& value : values) {
+        if (value->getTagAsString() == tag) {
+            Line* old = value;
+            value = old->clone();
+            edit(value);
+            lines.setValues(values);
+            delete old;
+            return;
+        }
+    }
+}
+}  // namespace
+
+
 namespace TechDrawGui
 {
 //TechDraw::LineFormat activeAttributes; // container holding global line attributes
@@ -789,11 +813,19 @@ void CmdTechDrawExtensionChangeLineAttributes::activated(int iMsg)
             if (baseGeo->getCosmetic()) {
                 if (baseGeo->source() == 1) {
                     TechDraw::CosmeticEdge* cosEdgeTag = objFeat->getCosmeticEdgeBySelection(name);
-                    _setLineAttributes(cosEdgeTag);
+                    if (cosEdgeTag) {
+                        editLine<TechDraw::CosmeticEdge>(
+                            objFeat->CosmeticEdges, cosEdgeTag->getTagAsString(),
+                            [](TechDraw::CosmeticEdge* line) { _setLineAttributes(line); });
+                    }
                 }
                 else if (baseGeo->source() == 2) {
                     TechDraw::CenterLine* centerLineTag = objFeat->getCenterLineBySelection(name);
-                    _setLineAttributes(centerLineTag);
+                    if (centerLineTag) {
+                        editLine<TechDraw::CenterLine>(
+                            objFeat->CenterLines, centerLineTag->getTagAsString(),
+                            [](TechDraw::CenterLine* line) { _setLineAttributes(line); });
+                    }
                 }
             }
         }
@@ -1493,7 +1525,6 @@ void execExtendShortenLine(Gui::Command* cmd, bool extend)
                     Base::Vector3d P0 = genLine->points.at(0);
                     Base::Vector3d P1 = genLine->points.at(1);
                     bool isCenterLine = false;
-                    TechDraw::CenterLine* centerEdge = nullptr;
                     if (baseGeo->getCosmetic()) {
                         std::string uniTag = baseGeo->getCosmeticTag();
                         int oldStyle = 1;
@@ -1510,7 +1541,6 @@ void execExtendShortenLine(Gui::Command* cmd, bool extend)
                         }
                         else if (baseGeo->source() == 2) {
                             isCenterLine = true;
-                            centerEdge = objFeat->getCenterLine(uniTag);
                         }
                         double scale = objFeat->getScale();
                         Base::Vector3d direction = (P1 - P0).Normalize();
@@ -1527,7 +1557,10 @@ void execExtendShortenLine(Gui::Command* cmd, bool extend)
                         startPt.y = -startPt.y;
                         endPt.y = -endPt.y;
                         if (isCenterLine) {
-                            centerEdge->m_extendBy += activeDimAttributes.getLineStretch();
+                            editLine<TechDraw::CenterLine>(
+                                objFeat->CenterLines, uniTag, [](TechDraw::CenterLine* line) {
+                                    line->m_extendBy += activeDimAttributes.getLineStretch();
+                                });
                             objFeat->refreshCLGeoms();
                         }
                         else {

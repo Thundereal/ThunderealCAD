@@ -88,6 +88,10 @@ class TechDrawGuiExport DrawGuiUtil {
     /// all -- is the entry's, not the group's (registers 619, 627)
     static Gui::Command* commandNamed(const char* name, Gui::Command* fallback = nullptr);
     static bool needView(Gui::Command* cmd, bool partOnly = true);
+    //! The part view a document object is or is on: the view itself, or a
+    //! dimension, balloon, leader, annotation, weld symbol or hatch of one.
+    //! Null for anything else.
+    static TechDraw::DrawViewPart* viewPartOf(App::DocumentObject* obj);
     static void dumpRectF(const char* text, const QRectF& r);
     static void dumpPointF(const char* text, const QPointF& p);
     static std::pair<Base::Vector3d, Base::Vector3d> get3DDirAndRot();

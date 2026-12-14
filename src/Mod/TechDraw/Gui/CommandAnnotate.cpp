@@ -1455,40 +1455,37 @@ void CmdTechDrawDecorateLine::activated(int iMsg)
         return;
     }
 
-    std::vector<Gui::SelectionObject> selection = getSelection().getSelectionEx();
-    TechDraw::DrawViewPart* baseFeat = nullptr;
-    if (selection.empty()) {
+    // every view picked, or picked on -- the view itself, an element of it,
+    // a dimension or another annotation on it -- in the order picked, each
+    // with the edges picked on it
+    std::vector<std::pair<TechDraw::DrawViewPart*, std::vector<std::string>>> views;
+    for (auto& sel : getSelection().getSelectionEx()) {
+        TechDraw::DrawViewPart* view = DrawGuiUtil::viewPartOf(sel.getObject());
+        if (!view) {
+            continue;
+        }
+        auto it = std::find_if(views.begin(), views.end(),
+                               [view](const auto& v) { return v.first == view; });
+        if (it == views.end()) {
+            views.emplace_back(view, std::vector<std::string>());
+            it = views.end() - 1;
+        }
+        if (sel.getObject() != view) {
+            continue;
+        }
+        for (auto& s : sel.getSubNames()) {
+            if (!s.empty() && DrawUtil::getGeomTypeFromName(s) == "Edge") {
+                it->second.push_back(s);
+            }
+        }
+    }
+    if (views.empty()) {
         QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong Selection"),
-                                QObject::tr("You must select a View and/or lines."));
+                             QObject::tr("Select a view, or anything on one."));
         return;
     }
 
-    baseFeat =  dynamic_cast<TechDraw::DrawViewPart *>(selection[0].getObject());
-    if (!baseFeat) {
-        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong Selection"),
-                                QObject::tr("No View in Selection."));
-        return;
-    }
-
-    std::vector<std::string> subNames;
-
-    std::vector<Gui::SelectionObject>::iterator itSel = selection.begin();
-    for (; itSel != selection.end(); itSel++)  {
-        if ((*itSel).getObject()->isDerivedFrom(TechDraw::DrawViewPart::getClassTypeId())) {
-            baseFeat = static_cast<TechDraw::DrawViewPart*> ((*itSel).getObject());
-            subNames = (*itSel).getSubNames();
-        }
-    }
-    std::vector<std::string> edgeNames;
-    for (auto& s: subNames) {
-        std::string geomType = DrawUtil::getGeomTypeFromName(s);
-        if (geomType == "Edge") {
-            edgeNames.push_back(s);
-        }
-    }
-
-    DrawGuiUtil::showCreationDialog(new TaskDlgLineDecor(baseFeat,
-                                                   edgeNames));
+    DrawGuiUtil::showCreationDialog(new TaskDlgLineDecor(views));
     updateActive();
     Gui::Selection().clearSelection();
 }

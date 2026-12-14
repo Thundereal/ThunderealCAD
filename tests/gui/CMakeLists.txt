@@ -1263,6 +1263,11 @@ fc_add_gui_test(GuiTdRestoreLinesMakesAnUndoStep_tests_run td-restore-lines-make
 fc_add_gui_test(GuiTdShortenStopsBeforeZeroLength_tests_run td-shorten-stops-before-zero-length.py
                 --timeout 300)
 
+# register 467: Extend Line and Shorten Line on a centre line through two
+# points work the same with Flip set
+fc_add_gui_test(GuiTdFlippedCentreLineExtends_tests_run td-flipped-centre-line-extends.py
+                --timeout 240)
+
 # The page renderer shows every change of selection: a second element of a
 # view already selected, one of two taken away, cleared, moved to another
 # view (only those two fed again), from the tree and by a click; by default

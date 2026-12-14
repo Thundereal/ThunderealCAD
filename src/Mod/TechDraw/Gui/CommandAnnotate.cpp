@@ -29,15 +29,21 @@
 # include <sstream>
 #endif
 
+#include <QMdiArea>
+#include <QMdiSubWindow>
+
+#include <App/Application.h>
 #include <App/DocumentObject.h>
 #include <Gui/Action.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/CommandT.h>
 #include <Gui/Control.h>
+#include <Gui/Document.h>
 #include <Gui/MainWindow.h>
 #include <Gui/Selection.h>
 #include <Gui/SelectionObject.h>
+#include <Gui/ViewArea.h>
 #include <Gui/ViewProvider.h>
 #include <Mod/TechDraw/App/Cosmetic.h>
 #include <Mod/TechDraw/App/Geometry.h>
@@ -50,6 +56,7 @@
 #include <Mod/TechDraw/App/DrawUtil.h>
 
 #include "DrawGuiUtil.h"
+#include "MDIViewPage.h"
 #include "QGIView.h"
 #include "TaskCenterLine.h"
 #include "TaskCosmeticLine.h"
@@ -294,6 +301,25 @@ bool CmdTechDrawCosmeticVertexGroup::isActive()
 // TechDraw_CosmeticVertex
 //===========================================================================
 
+// A page view shown on the screen in a cell of a split view: the split's
+// tab is the one in front of the main window, or the split floats on its
+// own. A tab behind keeps its widgets visible to Qt, so visibility alone
+// does not tell.
+static bool shownInCell(MDIViewPage* view)
+{
+    Gui::ViewArea* area = Gui::ViewArea::areaOf(view);
+    if (!area || !view->isVisible()) {
+        return false;
+    }
+    QMdiArea* mdi = Gui::getMainWindow()->getMdiArea();
+    for (QMdiSubWindow* sub : mdi->subWindowList()) {
+        if (sub->widget() == area) {
+            return sub == mdi->currentSubWindow();
+        }
+    }
+    return area->isVisible();
+}
+
 // The cosmetic point mode on the page, or off again: no task panel and no
 // view to select first -- a click adds a point to the view under it,
 // snapped to what the page highlights there (QGVPage::startPointMode,
@@ -305,7 +331,39 @@ void execCosmeticVertex(Gui::Command* cmd)
             QObject::tr("Close the task panel to add cosmetic points"), 4000);
         return;
     }
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd);
+    // No page view in front and exactly one shown -- in a cell of a split
+    // view on the screen, beside the 3D view, say: that page, its view made
+    // the active one, with nothing asked (register 463). A page in a tab
+    // behind is not shown. Otherwise the page is found as ever -- the one
+    // in front, or the chooser for several.
+    TechDraw::DrawPage* page = nullptr;
+    Gui::MainWindow* main = Gui::getMainWindow();
+    if (!dynamic_cast<MDIViewPage*>(main->activeWindow())) {
+        MDIViewPage* only = nullptr;
+        int open = 0;
+        for (App::Document* adoc : App::GetApplication().getDocuments()) {
+            Gui::Document* gdoc = Gui::Application::Instance->getDocument(adoc);
+            if (!gdoc) {
+                continue;
+            }
+            for (Gui::MDIView* v : gdoc->getMDIViewsOfType(MDIViewPage::getClassTypeId())) {
+                auto mvp = static_cast<MDIViewPage*>(v);
+                if (shownInCell(mvp)) {
+                    only = mvp;
+                    ++open;
+                }
+            }
+        }
+        if (open == 1 && only->getViewProviderPage()) {
+            page = only->getViewProviderPage()->getDrawPage();
+            if (page) {
+                main->setActiveWindow(only);
+            }
+        }
+    }
+    if (!page) {
+        page = DrawGuiUtil::findPage(cmd);
+    }
     if (!page) {
         return;
     }

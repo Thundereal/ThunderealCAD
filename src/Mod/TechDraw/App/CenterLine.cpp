@@ -1004,10 +1004,14 @@ std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints2Points(const
     Base::Vector3d p1 = mid + clDir * (length / 2.0);
     Base::Vector3d p2 = mid - clDir * (length / 2.0);
 
-    if (flip) {                   //is flip relevant to 2 point???
+    if (flip) {
+        // the ends swapped, and the way out from them with them: the reach
+        // below is added outward, or a flipped line was shortened by Extend
+        // Line (register 467)
         Base::Vector3d temp = p1;
         p1 = p2;
         p2 = temp;
+        clDir = -clDir;
     }
 
     //extend

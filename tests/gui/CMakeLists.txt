@@ -1236,6 +1236,11 @@ fc_add_gui_test(GuiTechDrawPageBackendSingleDrawDocksAndBottomOverlay_tests_run
 set_property(TEST GuiTechDrawPageBackendSingleDrawDocksAndBottomOverlay_tests_run APPEND
              PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/techdraw-page-docks-and-bottom-overlay.user.cfg")
+
+# register 431: Change Line Attributes and Extend/Shorten Line on a centre
+# line and a cosmetic line each make one undo step, and one undo restores
+fc_add_gui_test(GuiTdLineCommandsMakeAnUndoStep_tests_run td-line-commands-make-an-undo-step.py
+                --timeout 240)
 # The page renderer shows every change of selection: a second element of a
 # view already selected, one of two taken away, cleared, moved to another
 # view (only those two fed again), from the tree and by a click; by default

@@ -140,6 +140,8 @@ protected:
     void dumpPath(const char* text, QPainterPath path);
     void removePrimitives();
     void removeDecorations();
+    /// After a redraw, selects the new items of what Gui::Selection holds of this view
+    void selectWhatSelectionHolds();
     bool prefFaceEdges();
     bool prefPrintCenters();
 

@@ -12,6 +12,13 @@
     <FCParamGroup Name="BaseApp">
       <FCParamGroup Name="MainWindow">
         <FCParamGroup Name="DockWindows">
+          <!-- These four panels are also what the light and dark themes put
+               in place when applied (OverlayLayout in their .cfg, register
+               477): this file is the one definition of the overlay layout, and
+               a change of the sizes is made here only. A panel holding more
+               than one dock window names each one's size in Sizes, never all
+               of them 0: a profile whose Sizes were all 0 showed every bottom
+               panel side by side (register 484). -->
           <FCParamGroup Name="OverlayLeft">
             <FCText Name="Widgets">Tree view,Property view,</FCText>
             <FCText Name="Sizes">220,220</FCText>

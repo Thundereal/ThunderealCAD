@@ -55,6 +55,15 @@ def pump(seconds):
     QtCore.QTimer.singleShot(int(seconds * 1000), loop.quit)
     loop.exec()
 
+def dock_all():
+    """The light and dark themes come with the overlay on (register 477): every
+    panel emptied and not see-through, the dock windows docked -- the start this
+    test was written from"""
+    for panel in ("OverlayLeft", "OverlayRight", "OverlayTop", "OverlayBottom"):
+        group = FreeCAD.ParamGet("User parameter:BaseApp/MainWindow/DockWindows/" + panel)
+        group.SetBool("Transparent", False)
+        group.SetString("Widgets", "")
+
 
 def mw():
     return FreeCADGui.getMainWindow()
@@ -147,6 +156,8 @@ def run():
     try:
         if not check("the Light theme applies", FreeCADGui.applyTheme("Light")):
             return
+        dock_all()
+        pump(1.5)
         mw().resize(1500, 950)
         pump(1.0)
         sheet = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/MainWindow").GetString(

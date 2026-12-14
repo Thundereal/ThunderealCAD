@@ -277,12 +277,19 @@ Redo up to the step with id 'id', that one included, as undoTo().</UserDocu>
     </Methode>
     <Methode Name="getStepsInTheWay">
       <Documentation>
-        <UserDocu>getStepsInTheWay() -> list of (id, name, group, author)
+        <UserDocu>getStepsInTheWay() -> list of (id, name, group, author, changed)
 
 The steps on the undo stack that stand in the way of the undo just refused
 (docs/MultiViewEdit.md sec 12.11): one that changed since a property the step
 undone set, linked to an object it made, or set a reference its undo would
-break. 'author' is empty for one's own step.</UserDocu>
+break. 'author' is empty for one's own step.
+
+A write outside any step is listed under the step it came after, which an
+undo takes it with. 'changed' says what such writes changed, one
+(text, object, property) per object and property: 'text' in the user's
+words ("Length of Box", "the display state of Sketch", "a hidden setting
+of Box"), 'object' the object's name, 'property' the property's. Empty
+for a step that is in the way itself.</UserDocu>
       </Documentation>
     </Methode>
     <Methode Name="undoSteps">

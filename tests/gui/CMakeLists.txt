@@ -5264,3 +5264,15 @@ set_property(TEST GuiParamImportKeepsKeys_tests_run APPEND PROPERTY ENVIRONMENT
 # 4.5 to 1 against its face in Classic, Light and Dark, and with a palette
 # whose Window is light under white text (the Dark look on Linux, 576)
 fc_add_gui_test(GuiTdCompassDialLooks_tests_run td-compass-dial-looks.py --timeout 240)
+
+# register 477: the light and dark themes come with the overlay on and Classic
+# with it off, laid out at once; a pack saved with the main window layout
+# carries the overlay; the Auto theme following the desktop leaves the user's
+# layout as it is
+fc_add_gui_test(GuiThemePacksCarryOverlayLayout_tests_run theme-packs-carry-overlay-layout.py
+                --timeout 240)
+fc_add_gui_test(GuiThemePacksCarryOverlayLayoutAuto_tests_run theme-packs-carry-overlay-layout.py
+                --timeout 180)
+set_property(TEST GuiThemePacksCarryOverlayLayoutAuto_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_MODE=auto"
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/theme-packs-carry-overlay-layout-auto.user.cfg")

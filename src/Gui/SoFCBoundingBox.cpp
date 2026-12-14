@@ -30,6 +30,8 @@
 # include <Inventor/actions/SoGLRenderAction.h>
 # include <Inventor/elements/SoLazyElement.h>
 #include <Inventor/elements/SoModelMatrixElement.h>
+# include <Inventor/elements/SoViewVolumeElement.h>
+# include <Inventor/SbLine.h>
 # include <Inventor/misc/SoState.h>
 # include <Inventor/actions/SoActions.h>
 # include <Inventor/nodes/SoText2.h>
@@ -307,6 +309,117 @@ void SoSkipBoundingGroup::getBoundingBox(SoGetBoundingBoxAction *action)
     if (mode.getValue() == INCLUDE_BBOX
             && SoSkipBoundingBoxElement::get(action->getState()) == INCLUDE_BBOX)
         inherited::getBoundingBox(action);
+}
+
+// ---------------------------------------------------------------
+
+SO_NODE_SOURCE(SoViewBoundedPlaneGroup)
+
+SoViewBoundedPlaneGroup::SoViewBoundedPlaneGroup()
+{
+    SO_NODE_CONSTRUCTOR(SoViewBoundedPlaneGroup);
+
+    SO_NODE_ADD_FIELD(planeZ, (0.0f));
+    SO_NODE_ADD_FIELD(reach, (1e7f));
+}
+
+SoViewBoundedPlaneGroup::~SoViewBoundedPlaneGroup() = default;
+
+void SoViewBoundedPlaneGroup::initClass()
+{
+    SO_NODE_INIT_CLASS(SoViewBoundedPlaneGroup, SoSkipBoundingGroup, "SoSkipBoundingGroup");
+}
+
+void SoViewBoundedPlaneGroup::getBoundingBox(SoGetBoundingBoxAction *action)
+{
+    SoState *state = action->getState();
+    if (mode.getValue() != INCLUDE_BBOX
+            || SoSkipBoundingBoxElement::get(state) != INCLUDE_BBOX)
+        return;
+
+    // A camera traversed before us sets the view volume; the element's
+    // default carries no node.
+    auto viewElement = static_cast<const SoViewVolumeElement *>(
+        state->getConstElement(SoViewVolumeElement::getClassStackIndex()));
+    if (!viewElement || viewElement->getNodeId() == 0) {
+        SoGroup::getBoundingBox(action);
+        return;
+    }
+
+    const SbViewVolume &volume = SoViewVolumeElement::get(state);
+    const SbMatrix toLocal = SoModelMatrixElement::get(state).inverse();
+    const bool perspective = volume.getProjectionType() == SbViewVolume::PERSPECTIVE;
+    SbVec3f eye;
+    toLocal.multVecMatrix(volume.getProjectionPoint(), eye);
+
+    const float z = planeZ.getValue();
+    const float far = reach.getValue();
+    auto clamped = [&](SbVec3f p) {
+        p[0] = std::max(-far, std::min(far, p[0]));
+        p[1] = std::max(-far, std::min(far, p[1]));
+        p[2] = z;
+        return p;
+    };
+
+    // Each corner of the screen: where its sight line meets the plane. A
+    // line that runs along it, or meets it behind the eye, looks past the
+    // horizon: it goes on along the plane instead, as far as reach.
+    struct Corner {
+        SbVec3f point;
+        bool hit;
+    };
+    std::vector<Corner> found;
+    const SbVec2f corners[4] = {SbVec2f(0, 0), SbVec2f(1, 0), SbVec2f(0, 1), SbVec2f(1, 1)};
+    for (const auto &corner : corners) {
+        SbLine world;
+        volume.projectPointToLine(corner, world);
+        SbLine local;
+        toLocal.multLineMatrix(world, local);
+        SbVec3f from = perspective ? eye : local.getPosition();
+        SbVec3f dir = local.getDirection();
+        if (std::fabs(dir[2]) > 1e-9f) {
+            float t = (z - from[2]) / dir[2];
+            if (!perspective || t > 0.0f) {
+                found.push_back({clamped(from + dir * t), true});
+                continue;
+            }
+        }
+        SbVec3f along(dir[0], dir[1], 0.0f);
+        if (along.normalize() > 0.0f)
+            found.push_back({clamped(SbVec3f(from[0], from[1], z) + along * far), false});
+    }
+
+    // In perspective Coin keeps the near plane within a fixed ratio of the
+    // far one: the plane seen out to the horizon would put the near plane
+    // past everything close by. There it counts no further than a thousand
+    // times the nearest point of it the view sees -- past that the axes
+    // are within pixels of the horizon. A view whose corners all look over
+    // the horizon sees none of the plane.
+    if (perspective) {
+        float nearest = -1.0f;
+        for (const auto &c : found) {
+            if (c.hit) {
+                float d = (c.point - eye).length();
+                if (nearest < 0.0f || d < nearest)
+                    nearest = d;
+            }
+        }
+        if (nearest < 0.0f)
+            return;
+        const float limit = 1000.0f * nearest;
+        for (auto &c : found) {
+            SbVec3f offset = c.point - eye;
+            float d = offset.length();
+            if (d > limit)
+                c.point = clamped(eye + offset * (limit / d));
+        }
+    }
+
+    SbBox3f box;
+    for (const auto &c : found)
+        box.extendBy(c.point);
+    if (!box.isEmpty())
+        action->extendBy(box);
 }
 
 

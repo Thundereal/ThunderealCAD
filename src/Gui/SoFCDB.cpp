@@ -182,6 +182,7 @@ void Gui::SoFCDB::init()
     SoFCCapturedModeElement         ::initClass();
     SoFCDisplayMode                 ::initClass();
     SoSkipBoundingGroup             ::initClass();
+    SoViewBoundedPlaneGroup         ::initClass();
     SoSkipBoundingBoxElement        ::initClass();
     SoTextLabel                     ::initClass();
     SoDatumLabel                    ::initClass();

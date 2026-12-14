@@ -4625,3 +4625,10 @@ fc_add_gui_test(GuiTdPickByKind_tests_run
 fc_add_gui_test(GuiTdSectionLineDragSnaps_tests_run
                 td-section-line-drag-snaps.py
                 --timeout 300)
+
+# The page's frames hidden, a view shows its vertex dots and centre marks
+# while the pointer is in its region -- not its frame or label -- on Qt's
+# page and the page renderer's; a selected view keeps them (469)
+fc_add_gui_test(GuiTdViewDotsUnderPointer_tests_run
+                td-view-dots-under-pointer.py
+                --timeout 300)

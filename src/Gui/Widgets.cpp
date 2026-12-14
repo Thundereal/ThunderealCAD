@@ -53,6 +53,9 @@
 #include <QGuiApplication>
 #include <QMovie>
 #include <QWindow>
+#include <QCursor>
+#include <QPointer>
+#include <QScreen>
 
 #include <Base/Tools.h>
 #include <Base/Exception.h>
@@ -1522,6 +1525,165 @@ QString Gui::wrapToolTip(const QString &text, bool plain)
         out << rest;
     }
     return out.join(QLatin1Char('\n'));
+}
+
+// ----------------------------------------------------------------------
+
+namespace {
+
+// The widest line of a tooltip, in characters of its font: wrapToolTip()'s
+// measure
+constexpr int TipLineChars = 70;
+
+/**
+ * Wraps every plain-text tooltip at show time, whatever asked for it: a
+ * widget's toolTip, an item view's ToolTipRole, an action in a menu or a
+ * tool bar, a graphics item, Python. They all end in QToolTip::showText(),
+ * which shows the text in Qt's one QTipLabel, so this watches that label
+ * (and Gui's own TipLabel) and nothing else.
+ *
+ * The label's text is left as given, and only its layout changes: word wrap
+ * on, the width cut to TipLineChars. QTipLabel::tipChanged() compares the
+ * text showText() is called with to the label's text() (Qt 6.11.2
+ * qtooltip.cpp:368); a rewritten text would count every mouse move over an
+ * item view as a new tip, re-placed at the cursor. Word wrap breaks at
+ * spaces only, so a path with none stays one line; wrapToolTip() callers
+ * break those themselves.
+ *
+ * When, in Qt 6.11.2:
+ * - A new tip is sized and placed while hidden (QTipLabel's constructor,
+ *   then placeTip(), showText() :444-447), so the first event that can act
+ *   is Show -- after placement. It is wrapped there and moved back to the
+ *   side of the cursor Qt chose, inside the screen. show_helper() sends
+ *   Show before show_sys() maps the window (qwidget.cpp:8128-8131), so the
+ *   unwrapped size is never painted.
+ * - A visible tip given a new text is resized by reuseTip() (Resize, sent
+ *   at once on a visible window), then placed (showText() :425-427): it is
+ *   wrapped at that Resize and Qt places the wrapped size.
+ * - A Resize while the tip is hidden is the pending one, sent by
+ *   show_helper() or by grab(); it is left alone (see
+ *   installToolTipWrapping() for grab()).
+ */
+class ToolTipWrapping: public QObject
+{
+public:
+    using QObject::QObject;
+
+    bool eventFilter(QObject* o, QEvent* e) override
+    {
+        const auto type = e->type();
+        if ((type != QEvent::Show && type != QEvent::Resize) || busy || !o->isWidgetType()) {
+            return false;
+        }
+        auto* widget = static_cast<QWidget*>(o);
+        if (widget->windowType() != Qt::ToolTip) {
+            return false;
+        }
+        auto* label = qobject_cast<QLabel*>(widget);
+        if (!label || (type == QEvent::Resize && !label->isVisible())) {
+            return false;
+        }
+        Base::StateLocker guard(busy);
+        wrap(label, type == QEvent::Show);
+        return false;
+    }
+
+private:
+    static void wrap(QLabel* label, bool anchor)
+    {
+        const QString text = label->text();
+        if (text.isEmpty() || label->textFormat() == Qt::RichText
+            || label->textFormat() == Qt::MarkdownText
+            || (label->textFormat() == Qt::AutoText && Qt::mightBeRichText(text))) {
+            return;
+        }
+        const QFontMetrics fm(label->font());
+        const int limit = TipLineChars * fm.horizontalAdvance(QLatin1Char('x'));
+        if (limit <= 0) {
+            return;  // no font to measure with
+        }
+        int widest = 0;
+        int longestWord = 0;
+        for (const QString& line : text.split(QLatin1Char('\n'))) {
+            widest = std::max(widest, fm.horizontalAdvance(line));
+            for (const QString& word : line.split(QLatin1Char(' '), Qt::SkipEmptyParts)) {
+                longestWord = std::max(longestWord, fm.horizontalAdvance(word));
+            }
+        }
+        if (widest <= limit) {
+            return;  // fits, or wrapped already
+        }
+        const QRect before = label->geometry();
+        // What the label adds around its text: margins, indent, frame. Its
+        // size hint unwrapped -- Qt wraps a tip wider than the screen itself
+        // (QTipLabel::updateSize()), and a wrapped hint is narrower than
+        // the text
+        label->setWordWrap(false);
+        const int around = std::max(0, label->sizeHint().width() - widest);
+        label->setWordWrap(true);
+        const int width = std::max(limit, longestWord) + around;
+        const QSize size(width, label->heightForWidth(width));
+        if (!anchor) {
+            label->resize(size);
+            return;
+        }
+        // Keep the side of the cursor placeTip() chose: right of it unless
+        // the tip had to go left, below unless it had to go above
+        const QPoint cursor = QCursor::pos();
+        QRect after(before.topLeft(), size);
+        if (before.right() < cursor.x()) {
+            after.moveRight(before.right());
+        }
+        if (before.bottom() < cursor.y()) {
+            after.moveBottom(before.bottom());
+        }
+        if (const QScreen* screen = label->screen()) {
+            const QRect area = screen->geometry();
+            if (after.bottom() > area.bottom()) {
+                // placeTip()'s flip: above the cursor
+                after.moveBottom(std::min(area.bottom(), cursor.y() - 4));
+            }
+            if (after.right() > area.right()) {
+                after.moveRight(area.right());
+            }
+            if (after.top() < area.top()) {
+                after.moveTop(area.top());
+            }
+            if (after.left() < area.left()) {
+                after.moveLeft(area.left());
+            }
+        }
+        label->setGeometry(after);
+    }
+
+    bool busy = false;
+};
+
+}  // namespace
+
+void Gui::installToolTipWrapping()
+{
+    static QPointer<QObject> installed;
+    if (installed || !qApp) {
+        return;
+    }
+    // A fading or rolling tip is drawn from widget->grab(), into a window
+    // sized from the tip as Qt placed it, before the tip's own Show:
+    // QAlphaWidget::run (qeffects.cpp:138-141) and QRollEffect's constructor
+    // (:371-387). grab() sends the tip's pending Resize (qwidget.cpp:5437).
+    // Wrapped there, the fade's front image would be taller than its back
+    // image, and alphaBlend() walks the front image's rows over the back
+    // one's buffer (qeffects.cpp:278-302) -- an out-of-bounds read; left
+    // alone there, the tip jumps to its wrapped size when the effect ends.
+    // So the roll is off everywhere, and the fade off but on Windows, where
+    // it shows the tip itself at opacity 0 (qeffects.cpp:125-128), through
+    // Show, which wraps it first.
+    QApplication::setEffectEnabled(Qt::UI_AnimateTooltip, false);
+#ifndef Q_OS_WIN
+    QApplication::setEffectEnabled(Qt::UI_FadeTooltip, false);
+#endif
+    installed = new ToolTipWrapping(qApp);
+    qApp->installEventFilter(installed);
 }
 
 // ----------------------------------------------------------------------

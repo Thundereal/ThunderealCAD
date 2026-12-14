@@ -1258,6 +1258,9 @@ fc_add_gui_test(GuiTdRestoreLinesMakesAnUndoStep_tests_run td-restore-lines-make
 # and from the docks-and-bottom-overlay profile above (register 403).
 fc_add_gui_test(GuiTdVgSelectionRefeeds_tests_run td-vg-selection-refeeds.py
                 --timeout 300)
+# register 416: a selected vertex stays lit when its view recomputes, Qt and the page renderer
+fc_add_gui_test(GuiTdSelectedVertexKeepsHighlight_tests_run td-selected-vertex-keeps-highlight.py
+                --timeout 240)
 fc_add_gui_test(GuiTdVgSelectionRefeedsDocksAndBottomOverlay_tests_run
                 td-vg-selection-refeeds.py --timeout 300)
 set_property(TEST GuiTdVgSelectionRefeedsDocksAndBottomOverlay_tests_run APPEND PROPERTY

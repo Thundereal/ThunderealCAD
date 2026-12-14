@@ -663,6 +663,20 @@ std::function<std::string()>& viewState()
     return state;
 }
 
+/// An object's request for one job, asked when the job is made, and given
+/// to the object in the worker (setJobHints)
+std::function<std::string(const DocumentObject&)>& jobHint()
+{
+    static std::function<std::string(const DocumentObject&)> hint;
+    return hint;
+}
+
+std::function<void(DocumentObject&, const std::string&)>& takeJobHint()
+{
+    static std::function<void(DocumentObject&, const std::string&)> take;
+    return take;
+}
+
 /// How a job taken back for a fake says so, and that the code is the
 /// install's (docs/WorkerProcess.md sec 72, 73)
 constexpr const char* FakedPrefix = "a stand-in was used: ";
@@ -921,7 +935,29 @@ WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
             e.ReportException();
         }
     }
+    // What each object was asked beside its values, for this job only
+    // (setJobHints): given before the recompute, taken back after it
+    std::vector<DocumentObject*> hinted;
+    if (auto& take = takeJobHint()) {
+        auto asked = inputs.find("hints");
+        if (asked != inputs.end() && asked->is_object()) {
+            for (auto& [name, hint] : asked->items()) {
+                auto obj = doc->getObject(name.c_str());
+                if (obj && hint.is_string()) {
+                    take(*obj, hint.get<std::string>());
+                    hinted.push_back(obj);
+                }
+            }
+        }
+    }
     doc->recompute(objs);
+    if (auto& take = takeJobHint()) {
+        for (auto obj : hinted) {
+            if (obj->isAttachedToDocument()) {
+                take(*obj, std::string());
+            }
+        }
+    }
     const double seconds = now() - began;
     if (auto why = recorder.why(); !why.empty()) {
         return unfit(why);
@@ -1250,6 +1286,13 @@ void WorkerRecompute::noteFaked(const std::string& what)
 void WorkerRecompute::setViewState(std::function<std::string()> state)
 {
     viewState() = std::move(state);
+}
+
+void WorkerRecompute::setJobHints(std::function<std::string(const DocumentObject&)> hint,
+                                  std::function<void(DocumentObject&, const std::string&)> take)
+{
+    jobHint() = std::move(hint);
+    takeJobHint() = std::move(take);
 }
 
 void WorkerRecompute::noteViewWrite(const std::string& what)
@@ -3574,8 +3617,15 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
         json touchedProps = json::object();
         json display = json::object();
         json numbers = json::object();
+        json hints = json::object();
         for (auto obj : part) {
             names.emplace_back(obj->getNameInDocument());
+            if (auto& hint = jobHint()) {
+                std::string asked = hint(*obj);
+                if (!asked.empty()) {
+                    hints[obj->getNameInDocument()] = std::move(asked);
+                }
+            }
             if (wouldRun(*obj)) {
                 s.info.wouldRunHere.emplace_back(obj->getNameInDocument());
             }
@@ -3637,7 +3687,8 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
                            {"contentIds", contentIds},
                            {"refused", refused},
                            {"numbers", numbers},
-                           {"view", view}}
+                           {"view", view},
+                           {"hints", hints}}
                          .dump();
         job.done = [name, slot](WorkerPool::Result& r) { done(name, *slot, r); };
         return job;

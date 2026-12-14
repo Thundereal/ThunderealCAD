@@ -7632,3 +7632,42 @@ messages panel once, from `onUndoRedoFinished()`; a drag's writes come
 before its step opens, so its undo puts the placements back and keeps the
 status the joints give. Tests: `AssemblyTests.TestSolveStatusByWorker`,
 `GuiAssemblyEditSolveBooksNothing`, `GuiAssemblyUndoTellsSolverPanel`.
+
+## 115. A request that lives one job: the hint hooks (2026-12-14)
+
+What a worker's recompute knows of an object is its values: the copy is
+the document as saved, and what comes back is what execute() wrote (sec
+114). Some requests made of an object are neither. TechDraw's Redraw Page
+draws the page's views even while the page holds (KeepUpdated off): the
+page says so to its views with a flag of its own, `forceRedraw`, and a view
+made again after its part view is told so by `overrideKeepUpdated`. Neither
+is a property. A view whose recompute is handed to a worker -- one whose
+recompute reaches an object that once crashed a worker (sec 37) -- was
+recomputed on a copy whose page holds, drew nothing, and Redraw Page did
+nothing (register 482).
+
+`WorkerRecompute::setJobHints(hint, take)` carries such a request with the
+job, for that job only:
+
+- `hint(obj)` is asked of each object as a job is made. A non-empty string
+  goes with the job, in its inputs as `"hints": {name: string}`.
+- In the worker, `take(obj, string)` is given each object's string before
+  the recompute and an empty string after it, so nothing of the request is
+  left on the copy for the next job.
+
+It is not a property: nothing of it is saved, it makes no undo step, and a
+value written for it would be sent like any other and outlive the job.
+The hooks are a module's own, set when it loads, for its own objects; the
+worker loads the module as its copy is restored. TechDraw's: `"redraw"`
+for a view whose page has `forceRedraw` set or that has
+`overrideKeepUpdated` set, taken in the worker as `overrideKeepUpdated`,
+which `DrawView::keepUpdated()` reads first and the view's execute()
+clears. A job from a process without the hooks has no `"hints"`, and a
+worker without them ignores it: the view draws as its copy's page says,
+as before.
+
+Checked by `GuiTdKeepUpdatedBackOnRedrawsByWorker` (tests/gui/
+td-keep-updated-back-on-redraws.py, GT_MODE=redraw-worker): an object
+that reads the view crashed a worker once and was mended, so the view's
+recompute is handed to a worker; with the page held, Redraw Page draws
+the model as it is, and the drawing is the worker's.

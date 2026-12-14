@@ -242,6 +242,18 @@ public:
      */
     static void setViewState(std::function<std::string()> state);
 
+    /** A request that lives one job (docs/WorkerProcess.md sec 115): what
+     * an object is asked here beside its values -- TechDraw's Redraw Page,
+     * which draws a view its page holds -- that no property says, so the
+     * copy has no way to know it. `hint` is asked of each object a job
+     * recomputes as the job is made; a non-empty answer goes with the job,
+     * and in the worker `take` is given it before the recompute and an
+     * empty string after it, so nothing of it is left for the next job.
+     * Set by a module for its own objects; either may be empty for none
+     */
+    static void setJobHints(std::function<std::string(const DocumentObject&)> hint,
+                            std::function<void(DocumentObject&, const std::string&)> take);
+
     /// Started, made, put in, dropped
     static fastsignals::signal<void(const Document&)> signalChanged;
 };

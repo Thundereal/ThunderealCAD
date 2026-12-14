@@ -1913,6 +1913,13 @@ fc_add_gui_test(GuiPdPickEscEndsSelecting_tests_run
                 pd-pick-esc-ends-selecting.py
                 --timeout 300)
 
+# A right or middle click in a view ends a pick's waiting, as Esc does; a
+# drag with either keeps it: TechDraw's Reattach on the page, a PartDesign
+# dress-up's Add in the 3D view; a right click in the tree as ever (468)
+fc_add_gui_test(GuiPickClickEndsSelecting_tests_run
+                pick-click-ends-selecting.py
+                --timeout 300)
+
 # The other PartDesign pick buttons -- the dress-up "Toggle mode" checkbox,
 # the Draft's plane and pull direction, the ShapeBinder's -- blink while
 # they wait and Esc ends them (register 369).

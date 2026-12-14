@@ -4973,3 +4973,18 @@ fc_add_gui_test(GuiCustomFeatureAppearance_tests_run
 fc_add_gui_test(GuiTdFillTemplateFieldsOpens_tests_run
                 td-fill-template-fields-opens.py
                 --timeout 300)
+
+# register 482: Keep Updated switched back on, and Redraw Page, draw the
+# model as it is now -- here, by the Recompute command in a worker, and with
+# the view's own recompute in a worker (docs/WorkerProcess.md sec 115);
+# register 483: Insert Default Page's undo step has the command's name
+fc_add_gui_test(GuiTdKeepUpdatedBackOnRedraws_tests_run td-keep-updated-back-on-redraws.py
+                --timeout 240)
+fc_add_gui_test(GuiTdKeepUpdatedBackOnRedrawsWorker_tests_run td-keep-updated-back-on-redraws.py
+                --timeout 300)
+set_property(TEST GuiTdKeepUpdatedBackOnRedrawsWorker_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_MODE=worker")
+fc_add_gui_test(GuiTdKeepUpdatedBackOnRedrawsByWorker_tests_run td-keep-updated-back-on-redraws.py
+                --timeout 300)
+set_property(TEST GuiTdKeepUpdatedBackOnRedrawsByWorker_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_MODE=redraw-worker")

@@ -4191,6 +4191,11 @@ fc_add_gui_test(GuiWorkbenchSwitchNoWidgetLeak_tests_run workbench-switch-no-wid
 fc_add_gui_test(GuiStartThumbnailsLeaveNoTemp_tests_run start-thumbnails-leave-no-temp.py
                 --timeout 300)
 
+# register 473: the Start page shows a .TStd document's details and thumbnail
+# as it shows an .FCStd's
+fc_add_gui_test(GuiStartPageShowsTStdThumbnails_tests_run start-page-shows-tstd-thumbnails.py
+                --timeout 240)
+
 # Seven scripts that ran only when someone remembered them, registered so the
 # suite runs them (2026-11-30). The first six hold only on the offscreen
 # platform -- they move the pointer or ask who has the focus -- and say SKIP

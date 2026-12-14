@@ -4944,3 +4944,10 @@ fc_add_gui_test(GuiServeCloseFreesServedRoot_tests_run
 fc_add_gui_test(GuiCustomFeatureAppearance_tests_run
                 custom-feature-appearance.py
                 --timeout 400)
+
+# Update template fields opens its dialog: each row ticked as the file means,
+# the document's data offered, OK writing the ticked rows into the template's
+# fields; it raised a TypeError on PySide6 6.11 before (register 486)
+fc_add_gui_test(GuiTdFillTemplateFieldsOpens_tests_run
+                td-fill-template-fields-opens.py
+                --timeout 300)

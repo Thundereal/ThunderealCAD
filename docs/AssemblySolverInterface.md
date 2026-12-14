@@ -1308,9 +1308,12 @@ Deviations:
    the equations kept. `AssemblyObject` adds 6 for each part left out of the
    model (not connected to ground), which gives today's number.
 4. **The malformed check stays in the builder.** Those joints are found from
-   the document and never reach the model, so a session cannot see them;
-   `Diagnostics::malformed` is merged when a backend reports it. Ondsel
-   reports none.
+   the document; `Diagnostics::malformed` is merged when a backend reports
+   it. Ondsel reports none. A joint with both ends on one part never reaches
+   the model (`getJoints()` drops it). One whose element no longer resolves
+   does reach it; when it conflicts, the
+   solve is run again without it (sec 6.28, corrected 2026-12-14: this item
+   said no malformed joint reaches the model).
 5. **A status query with nothing solved returns after its on-demand solve.**
    Before, the outer `updateSolveStatus` went on to scan the system the
    inner solve had already scanned, subtracting every equation from the DoF
@@ -3743,6 +3746,65 @@ a pass of its own -- and a fresh start of the timer clears a stale request.
 Test: TestGuiCommands.test_tree_keeps_up_with_steady_changes, a property
 changed every 20 ms while a new object waits for its item (fails on the
 code before).
+
+### 6.28 As built: a solve that meets conflicting joints is a failed one (2026-12-14)
+
+Register 436 (found by opwin). Two boxes, the second grounded, a fixed
+joint and a second fixed joint at another place: the two conflict. The
+solver usually fails to converge on them. For some starting placements,
+though -- a step of 1e-13 mm away from one that fails -- it converges on
+the equations it keeps once the conflicting ones are dropped, and
+`AssemblyObject::solve()` took that as solved: `SolverStatus` 0 while the
+analysis named both joints conflicting, and the placements written, Box
+moved 12-17 mm to a place that satisfies neither joint as built. The next
+solve, starting there, failed. So the status seemed to depend on the solve
+before -- after a reopen, opwin saw "solved" and then "failed" -- but
+nothing of that solve carried over except the round-off it left in the
+placements: a file saved once and the same saved again differ by 1e-17,
+every solve makes a fresh session, and the solver-state properties are not
+saved. Over 100 random nudges of 1e-14..1e-8 mm, 6 reached the converged
+path.
+
+Now a solve that converged asks the session's analysis before it writes
+anything. If the analysis names a conflicting joint, the solve ends as a
+failed one: `SolverStatus` -1, no placement written (the parts stay where
+they were), and a warning, "the solve met conflicting joints (...);
+nothing moved". Joints that are redundant but consistent -- the same fixed
+joint twice -- are not conflicting and solve and move as before. A worker
+solves the same way, so its result puts in no placement either.
+
+A conflict that takes in a malformed joint (`SolverMalformed`: an element
+that no longer resolves; sec 6.6 item 4) is not by itself a failed solve.
+In `test_malformed` the revolute on `Face99` fights the good revolute, and
+the analysis lists both conflicting. The solve is then run once more with
+every malformed joint left out, with a warning, "a conflict took in
+malformed joints (...); solving again without them". What that second
+solve gives stands: here the good revolute solves and moves (status 0, no
+conflict listed, the joint still listed malformed), as it did before this
+change. If the joints that remain still conflict, that solve fails like
+any other: -1, nothing moved. Dropping a malformed joint never hides a
+conflict between good ones.
+
+The degrees of freedom a failed solve reports are what the analysis says
+at the point the solver stopped. They are not meaningful: here they are 0
+or 1 depending on the same round-off. Since a failed solve no longer moves
+anything, they no longer feed the next solve.
+
+Tests: `AssemblyTests.TestConflictingSolve` replays 26 starting placements
+(six measured, twenty from a seeded draw) here, by a worker and after a
+reopen that converts the joints to the C++ joint; each must end at -1 with
+Box unmoved, and here and by a worker at least one must reach the
+converged path (Linux: 7, 3 and 1 of 26). A redundant pair still solves
+and moves, here and by a worker. `TestJoints.TestSolveStatus.test_conflicting`
+(a revolute and a ball 5 mm along its axis) asserted the old way -- solved,
+B on one of the two points -- and now asserts -1 with B unmoved;
+`test_malformed` keeps its assertion that the good joint still solves.
+`test_malformed_does_not_hide_a_conflict` builds the revolute, the ball 5
+mm off and a lost-face ball 9 mm off: the first solve converges with the
+lost-face ball among the conflicting joints, the second meets the other
+two, and the solve fails with B unmoved. Had the conflict been excused
+for the malformed joint's sake, B moved (measured: FAIL, "B at (3.15,
+-0.74, 9.17)").
 
 ### 6.4 Where Python must change
 

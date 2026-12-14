@@ -4903,3 +4903,10 @@ fc_add_gui_test(GuiTdEditHeldStepKeptPastACopy_tests_run
 fc_add_gui_test(GuiExitWithQueuedDeletes_tests_run
                 exit-with-queued-deletes.py
                 --timeout 600)
+
+# Update template fields opens its dialog: each row ticked as the file means,
+# the document's data offered, OK writing the ticked rows into the template's
+# fields; it raised a TypeError on PySide6 6.11 before (register 486)
+fc_add_gui_test(GuiTdFillTemplateFieldsOpens_tests_run
+                td-fill-template-fields-opens.py
+                --timeout 300)

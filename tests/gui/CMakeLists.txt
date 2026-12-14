@@ -1062,6 +1062,11 @@ fc_add_gui_test(GuiViewCloseActiveDetached_tests_run
 fc_add_gui_test(GuiSketchEditTwoViews_tests_run sketch-edit-two-views.py
                 --timeout 240)
 
+# A Cancel refused for writes outside any step names each by what it
+# changed, the property as the property editor shows it (register 445).
+fc_add_gui_test(GuiUndoInTheWayNamesAWrite_tests_run undo-in-the-way-names-a-write.py
+                --timeout 180)
+
 # TechDraw edits one per page, beside a 3D view's (entry 232, the TechDraw
 # round): Cancel of one takes back its own steps only.
 fc_add_gui_test(GuiTdEditTwoPages_tests_run td-edit-two-pages.py

@@ -1557,10 +1557,20 @@ void execExtendShortenLine(Gui::Command* cmd, bool extend)
                         startPt.y = -startPt.y;
                         endPt.y = -endPt.y;
                         if (isCenterLine) {
-                            editLine<TechDraw::CenterLine>(
-                                objFeat->CenterLines, uniTag, [](TechDraw::CenterLine* line) {
-                                    line->m_extendBy += activeDimAttributes.getLineStretch();
-                                });
+                            // Shorten takes the stretch off, as it moves a cosmetic
+                            // line's ends in (register 461)
+                            if (extend) {
+                                editLine<TechDraw::CenterLine>(
+                                    objFeat->CenterLines, uniTag, [](TechDraw::CenterLine* line) {
+                                        line->m_extendBy += activeDimAttributes.getLineStretch();
+                                    });
+                            }
+                            else {
+                                editLine<TechDraw::CenterLine>(
+                                    objFeat->CenterLines, uniTag, [](TechDraw::CenterLine* line) {
+                                        line->m_extendBy -= activeDimAttributes.getLineStretch();
+                                    });
+                            }
                             objFeat->refreshCLGeoms();
                         }
                         else {

@@ -4611,6 +4611,14 @@ fc_add_gui_test(GuiTdCosmeticPointMode_tests_run
                 td-cosmetic-point-mode.py
                 --timeout 300)
 
+# Add Cosmetic Vertex with the 3D view active and one page shown in a cell of
+# the split view, another in a tab behind: that page's view made the active
+# one, the point mode on, no page asked; two shown or none, the page chooser
+# as before (463)
+fc_add_gui_test(GuiTdCosmeticVertexOnePageShown_tests_run
+                td-cosmetic-vertex-one-page-shown.py
+                --timeout 300)
+
 # On a TechDraw page the pointer highlights and picks a point, then an edge,
 # a leader line or arrow, a label, a face; the nearest of a kind. Off (the
 # preference PickByKind), the item drawn on top, as before; a label over an

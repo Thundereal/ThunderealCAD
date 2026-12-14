@@ -58,6 +58,7 @@
 #include "Tree.h"
 #include "View3DInventorViewer.h"
 #include "ViewParams.h"
+#include "WidgetBlinker.h"
 
 using namespace Gui;
 
@@ -1802,6 +1803,12 @@ SbBool NavigationStyle::isPopupMenuEnabled() const
 void NavigationStyle::openPopupMenu(const SbVec2s& position)
 {
     if (this->menuActive) {
+        return;
+    }
+    // A pick button waits (a dress-up's Toggle mode): the right click ends
+    // its waiting instead, and a right drag keeps it, neither with the menu
+    // (register 468; WidgetBlinker's click watcher)
+    if (WidgetBlinker::anyArmed()) {
         return;
     }
     Base::StateLocker guard(this->menuActive);

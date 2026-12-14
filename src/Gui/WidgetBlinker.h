@@ -36,6 +36,9 @@ namespace Gui
  * mode, does ESC cancel's the mode. Add that if not"). The panel stays, and
  * a second Esc does what a plain one does.
  *
+ * A right or a middle click in a view ends the waiting the same way; a
+ * drag with either (a pan, a rotation) keeps it (register 468).
+ *
  * Moved from PartDesign's TaskFeatureParameters, which forwards to it, so
  * that the panels of other workbenches (TechDraw's Reattach) blink the same.
  */

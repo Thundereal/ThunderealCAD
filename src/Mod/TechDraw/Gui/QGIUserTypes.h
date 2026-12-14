@@ -41,6 +41,7 @@ QGIDimLines: 175
 QGIHighlight: 176
 QGIGhostHighlight: 177
 QGIBreakLine: 178
+LineHoverPath: 179 (TaskLineDecor: the list's hover drawing)
 QGICaption: 180
 QGIViewImage: 200
 QGCustomImage: 201

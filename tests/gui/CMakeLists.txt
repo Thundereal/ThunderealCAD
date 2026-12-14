@@ -4930,3 +4930,10 @@ fc_add_gui_test(GuiExitWithQueuedDeletes_tests_run
 fc_add_gui_test(GuiServeCloseFreesServedRoot_tests_run
                 serve-close-frees-served-root.py
                 --timeout 300)
+
+# A Part::CustomFeature given a look is drawn in it: red through ShapeColor or
+# ShapeAppearance, before the shape or after, read back red, through undo and
+# redo and a save; a plain Part::Feature the same (register 418)
+fc_add_gui_test(GuiCustomFeatureAppearance_tests_run
+                custom-feature-appearance.py
+                --timeout 400)

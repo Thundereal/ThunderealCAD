@@ -1,4 +1,4 @@
-"""Update template fields opens its dialog and fills the title block (486).
+"""Update template fields opens its dialog and fills the title block (486, 487, 488).
 
 TechDraw > Page > Update template fields raised a TypeError before its dialog
 showed: the dialog ticked each row with setChecked(Qt.Checked), and PySide6
@@ -10,12 +10,21 @@ A4_LandscapeTD.svg, page scale 1:2; Insert View; the document's Created by and
 Comment set; then the command):
   - the dialog opens, titled for the page ("Fill Template Fields in Page");
   - it has a row for each template field the file maps (Designed_by_Name,
-    FC-SC, FC-Title, FC-Date), each row's Update box ticked, and Update All
-    ticked, as the file means them to start;
+    FC-SC, FC-Title, Subtitle, FC-Date), each row's Update box ticked, and
+    Update All ticked, as the file means them to start;
   - the new texts offered: the document's Created by, the view's scale as
-    "1 : 2", the document's label;
+    "1 : 2", the document's label, the document's comment for Subtitle (487:
+    the data file's "subtitle" had a space before its quote, and csv read it
+    as a name with quotes in it, so Subtitle had no row);
   - OK writes the ticked rows into the template's fields; and a row unticked
     first is left as it was.
+Then the page's template changed to A4_Landscape_ISO7200TD.svg and the command
+pressed again (488: the field names of a press were kept in a list of the
+module's, never emptied, and OK wrote each row into the name at the row's
+place in it -- the first press's names):
+  - the dialog has a row for each field the new template maps (AUTHOR_NAME,
+    DRAWING_TITLE, FC-DATE, FC-SC, FreeCAD_DRAWING);
+  - OK writes them into those fields, and adds no field the template lacks.
 """
 import os
 import time
@@ -103,6 +112,7 @@ def run():
         doc = FreeCAD.newDocument("Bracket")
         doc.UndoMode = 1
         doc.CreatedBy = "A. Designer"
+        doc.Comment = "Bracket, machined"
         box = doc.addObject("Part::Box", "Box")
         page = doc.addObject("TechDraw::DrawPage", "Page")
         tmpl = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
@@ -131,7 +141,7 @@ def run():
             return
         settle(0.5)
 
-        expect = ["Designed_by_Name", "FC-Date", "FC-SC", "FC-Title"]
+        expect = ["Designed_by_Name", "FC-Date", "FC-SC", "FC-Title", "Subtitle"]
         before = dict(tmpl.EditableTexts)
         UNTICK[:] = ["FC-Date"]
         got = press()
@@ -150,6 +160,8 @@ def run():
         check("Scale offers the view's scale", t.get("FC-SC") == "1 : 2", t.get("FC-SC"))
         check("Title offers the document's label", t.get("FC-Title") == doc.Label,
               t.get("FC-Title"))
+        check("Subtitle offers the document's comment", t.get("Subtitle") == "Bracket, machined",
+              t.get("Subtitle"))
         after = dict(tmpl.EditableTexts)
         written = {k: after[k] for k in after if before.get(k) != after[k]}
         check("OK writes the ticked rows into the template",
@@ -158,6 +170,29 @@ def run():
               written)
         check("the row unticked first is left as it was",
               after.get("FC-Date") == before.get("FC-Date"), after.get("FC-Date"))
+
+        # a second press, the page now on another template
+        tmpl.Template = os.path.join(FreeCAD.getResourceDir(), "Mod", "TechDraw", "Templates",
+                                     "A4_Landscape_ISO7200TD.svg")
+        doc.recompute()
+        settle(1.0)
+        before = dict(tmpl.EditableTexts)
+        UNTICK[:] = []
+        got = press()
+        if not check("a second press opens the dialog again", got is not None):
+            note("DONE")
+            return
+        expect = ["AUTHOR_NAME", "DRAWING_TITLE", "FC-DATE", "FC-SC", "FreeCAD_DRAWING"]
+        check("its rows are the new template's fields", sorted(got["rows"]) == expect,
+              sorted(got["rows"]))
+        after = dict(tmpl.EditableTexts)
+        written = {k: after[k] for k in after if before.get(k) != after.get(k)}
+        check("OK writes them into the new template's own fields",
+              after.get("AUTHOR_NAME") == "A. Designer" and after.get("FC-SC") == "1 : 2"
+              and after.get("DRAWING_TITLE") == doc.Label
+              and after.get("FreeCAD_DRAWING") == "Bracket, machined", written)
+        check("and adds no field the template lacks", sorted(after) == sorted(before),
+              sorted(set(after) - set(before)))
         note("DONE")
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

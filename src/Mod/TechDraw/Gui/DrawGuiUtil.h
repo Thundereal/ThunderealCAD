@@ -52,6 +52,9 @@ class LineGenerator;
 namespace Gui {
 class ActionGroup;
 class Command;
+namespace TaskView {
+class TaskDialog;
+}
 }
 
 namespace TechDrawGui
@@ -63,6 +66,12 @@ class TechDrawGuiExport DrawGuiUtil {
     Q_DECLARE_TR_FUNCTIONS(TechDrawGui::DrawGuiUtil)
     public:
     static TechDraw::DrawPage* findPage(Gui::Command* cmd, bool findAny = false);
+    /** Show a command's panel that makes or changes something: it works
+     * as an edit (Gui::TaskView::TaskDialog::setEditLike) -- Escape ends
+     * nothing and says what does, End edit (Shift+Esc) ends it with OK --
+     * as an edit's panel does, and as PartDesign's do.
+     */
+    static void showCreationDialog(Gui::TaskView::TaskDialog* dlg);
 
     static bool isDraftObject(App::DocumentObject* obj);
     static bool isArchObject(App::DocumentObject* obj);

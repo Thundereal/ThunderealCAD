@@ -138,7 +138,7 @@ void CmdTechDrawLeaderLine::activated(int iMsg)
             return;
     }
 
-    Gui::Control().showDialog(new TechDrawGui::TaskDlgLeaderLine(baseFeat,
+    DrawGuiUtil::showCreationDialog(new TechDrawGui::TaskDlgLeaderLine(baseFeat,
                                                                  page));
     updateActive();
     Gui::Selection().clearSelection();
@@ -190,7 +190,7 @@ void CmdTechDrawRichTextAnnotation::activated(int iMsg)
         baseFeat =  dynamic_cast<TechDraw::DrawView *>(selection[0].getObject());
     }
 
-    Gui::Control().showDialog(new TaskDlgRichAnno(baseFeat,
+    DrawGuiUtil::showCreationDialog(new TaskDlgRichAnno(baseFeat,
                                                   page));
     updateActive();
     Gui::Selection().clearSelection();
@@ -767,7 +767,7 @@ void execCenterLine(Gui::Command* cmd)
         return;
     }
     if (!faceNames.empty()) {
-        Gui::Control().showDialog(new TaskDlgCenterLine(baseFeat,
+        DrawGuiUtil::showCreationDialog(new TaskDlgCenterLine(baseFeat,
                                                         page,
                                                         faceNames,
                                                         false));
@@ -782,7 +782,7 @@ void execCenterLine(Gui::Command* cmd)
                              QObject::tr("Selection is not a CenterLine."));
             return;
         }
-        Gui::Control().showDialog(new TaskDlgCenterLine(baseFeat,
+        DrawGuiUtil::showCreationDialog(new TaskDlgCenterLine(baseFeat,
                                                         page,
                                                         edgeNames.front(),
                                                         true));
@@ -842,7 +842,7 @@ void exec2LineCenterLine(Gui::Command* cmd)
     }
 
     if (selectedEdges.size() == 2) {
-        Gui::Control().showDialog(new TaskDlgCenterLine(dvp,
+        DrawGuiUtil::showCreationDialog(new TaskDlgCenterLine(dvp,
                                                         page,
                                                         selectedEdges,
                                                         false));
@@ -853,7 +853,7 @@ void exec2LineCenterLine(Gui::Command* cmd)
                              QObject::tr("Selection is not a CenterLine."));
             return;
         }
-        Gui::Control().showDialog(new TaskDlgCenterLine(dvp,
+        DrawGuiUtil::showCreationDialog(new TaskDlgCenterLine(dvp,
                                                 page,
                                                 selectedEdges.front(),
                                                 true));
@@ -954,7 +954,7 @@ void exec2PointCenterLine(Gui::Command* cmd)
         return;
     }
     if (!vertexNames.empty() && (vertexNames.size() == 2)) {
-        Gui::Control().showDialog(new TaskDlgCenterLine(baseFeat,
+        DrawGuiUtil::showCreationDialog(new TaskDlgCenterLine(baseFeat,
                                                         page,
                                                         vertexNames,
                                                         false));
@@ -966,7 +966,7 @@ void exec2PointCenterLine(Gui::Command* cmd)
             return;
         }
 
-        Gui::Control().showDialog(new TaskDlgCenterLine(baseFeat,
+        DrawGuiUtil::showCreationDialog(new TaskDlgCenterLine(baseFeat,
                                                         page,
                                                         edgeNames.front(),
                                                         false));
@@ -1087,7 +1087,7 @@ void execLine2Points(Gui::Command* cmd)
             return;
         }
 
-        Gui::Control().showDialog(new TaskDlgCosmeticLine(baseFeat,
+        DrawGuiUtil::showCreationDialog(new TaskDlgCosmeticLine(baseFeat,
                                                           edgeNames.front()));
         return;
     }
@@ -1123,7 +1123,7 @@ void execLine2Points(Gui::Command* cmd)
         return;
     }
 
-    Gui::Control().showDialog(new TaskDlgCosmeticLine(baseFeat,
+    DrawGuiUtil::showCreationDialog(new TaskDlgCosmeticLine(baseFeat,
                                                       points,
                                                       is3d));
 }
@@ -1232,7 +1232,7 @@ void execCosmeticCircle(Gui::Command* cmd)
             return;
         }
 
-        Gui::Control().showDialog(new TaskDlgCosmeticCircle(baseFeat,
+        DrawGuiUtil::showCreationDialog(new TaskDlgCosmeticCircle(baseFeat,
                                                           edgeNames.front()));
         return;
     }
@@ -1273,7 +1273,7 @@ void execCosmeticCircle(Gui::Command* cmd)
         centerIs3d = is3d.front();
     }
 
-    Gui::Control().showDialog(new TaskDlgCosmeticCircle(baseFeat,
+    DrawGuiUtil::showCreationDialog(new TaskDlgCosmeticCircle(baseFeat,
                                                       points.front(),
                                                       centerIs3d));
 }
@@ -1487,7 +1487,7 @@ void CmdTechDrawDecorateLine::activated(int iMsg)
         }
     }
 
-    Gui::Control().showDialog(new TaskDlgLineDecor(baseFeat,
+    DrawGuiUtil::showCreationDialog(new TaskDlgLineDecor(baseFeat,
                                                    edgeNames));
     updateActive();
     Gui::Selection().clearSelection();
@@ -1613,10 +1613,10 @@ void CmdTechDrawWeldSymbol::activated(int iMsg)
     }
     if (!leaders.empty()) {
         leadFeat = static_cast<TechDraw::DrawLeaderLine*> (leaders.front());
-        Gui::Control().showDialog(new TaskDlgWeldingSymbol(leadFeat));
+        DrawGuiUtil::showCreationDialog(new TaskDlgWeldingSymbol(leadFeat));
     } else if (!welds.empty()) {
         weldFeat = static_cast<TechDraw::DrawWeldSymbol*> (welds.front());
-        Gui::Control().showDialog(new TaskDlgWeldingSymbol(weldFeat));
+        DrawGuiUtil::showCreationDialog(new TaskDlgWeldingSymbol(weldFeat));
     }
     updateActive();
     Gui::Selection().clearSelection();
@@ -1664,7 +1664,7 @@ void CmdTechDrawSurfaceFinishSymbols::activated(int iMsg)
         QMessageBox::warning(Gui::getMainWindow(), QObject::tr("SurfaceFinishSymbols"), QObject::tr("No object selected"));
         return;
     }
-    Gui::Control().showDialog(new TechDrawGui::TaskDlgSurfaceFinishSymbols(objFeat));
+    DrawGuiUtil::showCreationDialog(new TechDrawGui::TaskDlgSurfaceFinishSymbols(objFeat));
 }
 
 bool CmdTechDrawSurfaceFinishSymbols::isActive()

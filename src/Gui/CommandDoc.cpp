@@ -2214,27 +2214,55 @@ StdCmdResetEdit::StdCmdResetEdit()
     eType         = ForEdit;
 }
 
-/// The current view's document, if that view is the one an edit runs in.
+/// The current view's document, if an edit runs in that view: a 3D view
+/// in edit, or a view an edit runs in of its own, a TechDraw page
 static Gui::Document *editingDocumentOfCurrentView()
 {
-    auto view = Base::freecad_dynamic_cast<Gui::View3DInventor>(
-        Gui::getMainWindow()->activeWindow());
-    if (!view || !view->getViewer()->isEditingViewProvider())
+    Gui::MDIView* view = Gui::getMainWindow()->activeWindow();
+    Gui::Document* doc = view ? view->getGuiDocument() : nullptr;
+    if (!doc)
         return nullptr;
-    return view->getGuiDocument();
+    if (auto view3d = Base::freecad_dynamic_cast<Gui::View3DInventor>(view))
+        return view3d->getViewer()->isEditingViewProvider() ? doc : nullptr;
+    return doc->editViewProviderIn(view) ? doc : nullptr;
+}
+
+/// The current task panel, if it works as an edit without being one
+/// (TaskView::TaskDialog::setEditLike)
+static Gui::TaskView::TaskDialog *editLikeDialog()
+{
+    Gui::TaskView::TaskDialog* dlg = Gui::Control().activeDialog();
+    return dlg && dlg->isEditLike() ? dlg : nullptr;
 }
 
 void StdCmdResetEdit::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
     Gui::Document* doc = editingDocumentOfCurrentView();
-    if (!doc)
+    if (!doc) {
+        // A panel working as an edit ends as an edit does, its changes
+        // kept: with OK. An OK the panel refuses leaves it open.
+        if (Gui::TaskView::TaskDialog* dlg = editLikeDialog())
+            Gui::Control().accept(dlg->owner());
         return;
+    }
+    Gui::MDIView* view = Gui::getMainWindow()->activeWindow();
+    auto view3d = Base::freecad_dynamic_cast<Gui::View3DInventor>(view);
+    if (!view3d) {
+        // An edit running in a view of its own -- a TechDraw page -- ends
+        // with its panel's OK, its changes kept as when the next edit
+        // starts; an OK the panel refuses (its input not valid) leaves it
+        // in edit, and the panel says why. With no panel, it ends.
+        if (Gui::TaskView::TaskDialog* dlg = Gui::Control().activeDialog(Gui::TaskOwner(view)))
+            Gui::Control().accept(dlg->owner());
+        else
+            doc->resetEditIn(view);
+        return;
+    }
     // Not under a held mouse button: the edit's dragger may still hold it
     // (the Coin bug ViewProvider's Escape handler keeps away from), so the
     // edit stays and says why, as the plain Escape that ended edits did.
-    auto view = static_cast<Gui::View3DInventor*>(Gui::getMainWindow()->activeWindow());
-    if (view->getViewer()->isMouseButtonDown()) {
+    if (view3d->getViewer()->isMouseButtonDown()) {
         FC_WARN("Please release all mouse buttons before exiting editing");
         return;
     }
@@ -2245,7 +2273,7 @@ void StdCmdResetEdit::activated(int iMsg)
 
 bool StdCmdResetEdit::isActive()
 {
-    return editingDocumentOfCurrentView() != nullptr;
+    return editingDocumentOfCurrentView() != nullptr || editLikeDialog() != nullptr;
 }
 
 //======================================================================

@@ -49,6 +49,8 @@
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
+#include <Gui/Control.h>
+#include <Gui/EscapeEndsEditNotice.h>
 #include <Gui/InputHint.h>
 #include <Gui/Document.h>
 #include <Gui/MainWindow.h>
@@ -1347,15 +1349,54 @@ void QGVPage::wheelEvent(QWheelEvent* event)
 
 void QGVPage::keyPressEvent(QKeyEvent* event)
 {
-    if (m_pointMode && event->key() == Qt::Key_Escape) {
-        endPointMode();
-        event->accept();
-        return;
+    // Escape cancels what is under way on the page, the innermost first:
+    // the point mode, a balloon being placed; then this page's edit or a
+    // panel working as one, which it ends only where the user asked for
+    // that (register 465), and otherwise as ever
+    if (event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier) {
+        if (m_pointMode) {
+            endPointMode();
+            event->accept();
+            return;
+        }
+        if (balloonPlacing) {
+            cancelBalloonPlacing();
+            event->accept();
+            return;
+        }
+        if (escapeInEdit()) {
+            event->accept();
+            return;
+        }
     }
     m_navStyle->handleKeyPressEvent(event);
     if (!event->isAccepted()) {
         QGraphicsView::keyPressEvent(event);
     }
+}
+
+bool QGVPage::escapeInEdit()
+{
+    // This page's edit, or a panel working as an edit here (a command's that
+    // makes or changes something, Gui::TaskView::TaskDialog::setEditLike)
+    Gui::MDIView* view = m_parentMDI;
+    Gui::Document* gdoc = view ? view->getGuiDocument() : nullptr;
+    const bool edit = gdoc && gdoc->editViewProviderIn(view);
+    Gui::TaskView::TaskDialog* dlg = view ? Gui::Control().activeDialog(Gui::TaskOwner(view))
+                                          : nullptr;
+    const bool editLike = dlg && dlg->isEditLike();
+    if (!edit && !editLike) {
+        return false;
+    }
+    if (!Gui::ViewParams::getEscapeEndsEdit()) {
+        // As in PartDesign: Escape ends nothing, and says what does
+        Gui::EscapeEndsEditNotice::offerIn(view, !edit);
+        return true;
+    }
+    // "Escape ends the edit" ticked: here, on the page, it ends keeping the
+    // changes, as End edit does -- the panel's OK; in the panel it cancels
+    Gui::Application::Instance->commandManager().runCommandByName("Std_ResetEdit");
+    return true;
 }
 
 void QGVPage::keyReleaseEvent(QKeyEvent* event)

@@ -1204,8 +1204,9 @@ void QGVPage::paintEvent(QPaintEvent* event)
 
 void QGVPage::contextMenuEvent(QContextMenuEvent* event)
 {
-    if (m_pointModeEndedByRightClick) {
-        // the right click that ended the point mode: no menu for it
+    if (m_pointModeEndedByRightClick || m_pointMode) {
+        // the right click that ended the point mode, or a right press or
+        // drag in it: no menu for it
         m_pointModeEndedByRightClick = false;
         event->accept();
         return;
@@ -1336,16 +1337,23 @@ void QGVPage::leaveEvent(QEvent* event)
 void QGVPage::mousePressEvent(QMouseEvent* event)
 {
     if (m_pointMode) {
-        // the left button adds, the right one ends; the middle one
-        // navigates as ever
+        // the left button adds. The right and the middle one end it, as a
+        // click: a drag with either pans, as it would without the mode,
+        // and the mode stays (register 464). Which it was is known at the
+        // release.
         if (event->button() == Qt::LeftButton) {
             pointModeAdd(event);
             event->accept();
             return;
         }
+        if (event->button() == Qt::RightButton || event->button() == Qt::MiddleButton) {
+            m_pointModeEndButton = event->button();
+            m_pointModeEndPress = event->pos();
+            m_pointModeEndDragged = false;
+        }
         if (event->button() == Qt::RightButton) {
-            m_pointModeEndedByRightClick = true;
-            endPointMode();
+            // to the navigation only: no item takes a right press here
+            m_navStyle->handleMousePressEvent(event);
             event->accept();
             return;
         }
@@ -1434,6 +1442,11 @@ void QGVPage::mouseMoveEvent(QMouseEvent* event)
 {
     if (m_pointMode) {
         pointModeAim(event->pos());
+        if (m_pointModeEndButton != Qt::NoButton
+            && (event->pos() - m_pointModeEndPress).manhattanLength()
+                >= QApplication::startDragDistance()) {
+            m_pointModeEndDragged = true;
+        }
     }
     m_navStyle->handleMouseMoveEvent(event);
     steeredMove(event);
@@ -1441,9 +1454,28 @@ void QGVPage::mouseMoveEvent(QMouseEvent* event)
 
 void QGVPage::mouseReleaseEvent(QMouseEvent* event)
 {
-    if ((m_pointMode && event->button() == Qt::LeftButton)
-        || (m_pointModeEndedByRightClick && event->button() == Qt::RightButton)) {
+    if (m_pointMode && event->button() == Qt::LeftButton) {
         // the release of a click the point mode took
+        event->accept();
+        return;
+    }
+    if (m_pointMode && event->button() == m_pointModeEndButton) {
+        // A right or middle press let go: a click ends the mode, a drag
+        // was a pan, which the navigation ends here
+        const Qt::MouseButton button = m_pointModeEndButton;
+        const bool click = !m_pointModeEndDragged
+            && (event->pos() - m_pointModeEndPress).manhattanLength()
+                < QApplication::startDragDistance();
+        m_pointModeEndButton = Qt::NoButton;
+        m_navStyle->handleMouseReleaseEvent(event);
+        if (button == Qt::MiddleButton) {
+            QGraphicsView::mouseReleaseEvent(event);
+        }
+        if (click) {
+            m_pointModeEndedByRightClick = button == Qt::RightButton;
+            endPointMode();
+        }
+        resetCursor();
         event->accept();
         return;
     }
@@ -1640,6 +1672,8 @@ void QGVPage::startPointMode()
     }
     m_pointMode = true;
     m_pointModeEndedByRightClick = false;
+    m_pointModeEndButton = Qt::NoButton;
+    m_pointModeEndDragged = false;
     resetCursor();
     pointModeHints();
     // Another command that changes the document, or edits, ends the mode:
@@ -1710,7 +1744,7 @@ void QGVPage::pointModeHints()
     Gui::getMainWindow()->showHints({
         {tr("%1 add a point, snapped to the highlighted point or edge"), {UI::MouseLeft}},
         {tr("%1 add it exactly at the pointer"), {{PageSnap::freeKey(), UI::MouseLeft}}},
-        {tr("%1 or %2 finish"), {UI::KeyEscape, UI::MouseRight}},
+        {tr("%1, %2 or %3 finish"), {UI::KeyEscape, UI::MouseRight, UI::MouseMiddle}},
     });
 }
 

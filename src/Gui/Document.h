@@ -52,6 +52,7 @@ class FileBlobManager;
 class SubObjectT;
 class Property;
 class Transaction;
+struct UndoStep;
 struct UndoView;
 }
 
@@ -542,14 +543,15 @@ public:
      * taken back. False when an undo was refused.
      */
     bool undoOwnSteps(const std::vector<int>& tids);
-    /** The line an undo refused for a write outside any step says of it
-     * (register 445): "Changed after '<step>', outside any step: <what>",
-     * \a what in the user's words (App::UndoStep::Change), with ", by
-     * <author>" for another user's. The box's line, and a served
-     * client's (SceneControl).
+    /** The line an undo refused for a write outside any step says of
+     * change \a i of \a step (App::Document::stepsInTheWay(), register
+     * 445): "Changed after '<step>', outside any step: <what>", with ", by
+     * <author>" for another user's. A property named is named as the
+     * property editor shows it (PropertyItem::displayName). The box's
+     * line, and a served client's (SceneControl).
      */
-    static QString changedLine(const std::string& step, const std::string& author,
-                               const std::string& what);
+    static QString changedLine(const App::Document* doc, const App::UndoStep& step,
+                               std::size_t i);
     /** The undo steps of \a vp's edit here, in the order they were
      * opened: those opened while an EditStepScope of it stood, or with
      * none, in the view its edit runs in; and those that changed the object

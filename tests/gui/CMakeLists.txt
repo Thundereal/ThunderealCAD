@@ -4988,3 +4988,12 @@ fc_add_gui_test(GuiTdKeepUpdatedBackOnRedrawsByWorker_tests_run td-keep-updated-
                 --timeout 300)
 set_property(TEST GuiTdKeepUpdatedBackOnRedrawsByWorker_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_MODE=redraw-worker")
+
+# A page's making undone while its view has a frame refresh waiting: the
+# refresh no longer reads the page's freed view provider (493). Freed
+# memory is scribbled over, so a read of it crashes every time.
+fc_add_gui_test(GuiTdPageUndoWithFrameRefresh_tests_run
+                td-page-undo-with-frame-refresh.py
+                --timeout 240)
+set_property(TEST GuiTdPageUndoWithFrameRefresh_tests_run APPEND PROPERTY ENVIRONMENT
+             "MallocScribble=1" "MALLOC_PERTURB_=85")

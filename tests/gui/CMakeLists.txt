@@ -6020,3 +6020,8 @@ fc_add_gui_test(GuiTdAreaLeaderLabelSide_tests_run
 fc_add_gui_test(GuiTdSteerLeavesWhatItSwitchesOff_tests_run
                 td-steer-leaves-what-it-switches-off.py
                 --timeout 300)
+# Change Appearance of Lines: a list of all the view's edges, hover shows,
+# a page click checks, one undo step, kept across a recompute (485, 393)
+fc_add_gui_test(GuiTdDecorateLineList_tests_run
+                td-decorate-line-list.py
+                --timeout 600)

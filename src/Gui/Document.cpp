@@ -7139,6 +7139,17 @@ bool Document::undoWithThem(std::vector<int> own, const std::vector<int>& with)
     return false;
 }
 
+QString Document::changedLine(const std::string& step, const std::string& author,
+                             const std::string& what)
+{
+    QString line = QObject::tr("Changed after '%1', outside any step: %2")
+                       .arg(QCoreApplication::translate("Command", step.c_str()),
+                            QString::fromUtf8(what.c_str()));
+    if (!author.empty())
+        line = QObject::tr("%1, by %2").arg(line, QString::fromUtf8(author.c_str()));
+    return line;
+}
+
 bool Document::resolveInTheWay(const std::vector<int>& own, const QString& refused,
                                const std::string& why, const std::function<bool()>& keepTheirs,
                                bool cancel)
@@ -7157,7 +7168,12 @@ bool Document::resolveInTheWay(const std::vector<int>& own, const QString& refus
             if (!others.contains(who))
                 others << who;
         }
-        lines << QStringLiteral("  ") + line;
+        // the step, where it is in the way itself; and what writes outside
+        // any step after it changed, one line each (register 445)
+        if (s.itself)
+            lines << QStringLiteral("  ") + line;
+        for (const auto& c : s.changed)
+            lines << QStringLiteral("  ") + changedLine(s.name, s.author, c.text);
     }
     // What is only properties set again since may be kept as they are; a
     // link or a reference made since may not

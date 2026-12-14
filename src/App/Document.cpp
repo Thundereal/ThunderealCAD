@@ -296,6 +296,16 @@ bool Document::checkOnCycle()
     return false;
 }
 
+/// Rows that stand in an undo's way, each with the (kind, id, property)
+/// of it that does (register 445: what stepsInTheWay() names)
+using InTheWayRows = std::map<int64_t, std::set<std::tuple<std::string, long, std::string>>>;
+
+static void addInTheWay(InTheWayRows& to, const InTheWayRows& from)
+{
+    for (const auto& kv : from)
+        to[kv.first].insert(kv.second.begin(), kv.second.end());
+}
+
 struct Document::ColdRevert
 {
     TransactionLog::Revert log;
@@ -325,8 +335,9 @@ struct Document::ColdRevert
     std::set<long> touched;
     /// The rows after it that stand in its way (docs/MultiViewEdit.md sec
     /// 12.11): one that changed a property it set since, one that linked
-    /// to an object it made, or made a reference its undo would break.
-    std::set<int64_t> inTheWay;
+    /// to an object it made, or made a reference its undo would break --
+    /// each with the (kind, id, property) it did that in.
+    InTheWayRows inTheWay;
 };
 
 namespace {
@@ -916,7 +927,7 @@ using PropKey = std::tuple<std::string, long, std::string>;
 std::string checkSelective(TransactionLog& log, int64_t seq, const std::vector<LogOp>& ops,
                            const std::set<int64_t>* together = nullptr,
                            std::set<PropKey>* conflicted = nullptr,
-                           std::set<int64_t>* inTheWay = nullptr)
+                           InTheWayRows* inTheWay = nullptr)
 {
     // The state each property is left in by the row: its last op's after,
     // or "gone" for a dynamic property it removed.
@@ -972,7 +983,7 @@ std::string checkSelective(TransactionLog& log, int64_t seq, const std::vector<L
             if (conflicted)
                 conflicted->insert(kv.first);
             if (inTheWay)
-                inTheWay->insert(later.txn);
+                (*inTheWay)[later.txn].insert(kv.first);
         }
     }
     return why.str();
@@ -1084,7 +1095,7 @@ std::string Document::linksMadeSince(TransactionLog& log, int64_t seq, ColdRever
                                                 revert.together);
                 if (!row)
                     continue;
-                revert.inTheWay.insert(row);
+                revert.inTheWay[row].emplace("obj", in->getID(), prop->getName());
                 why << " " << prop->getName() << " of id " << in->getID() << " links to id "
                     << cid << ", made by it, since row " << row << ";";
             }
@@ -1198,7 +1209,7 @@ bool Document::_prepareRevert(int64_t seq, const std::string& name, ColdRevert& 
     }
     if (!why.str().empty()) {
         d->undoRefusal = why.str();
-        d->undoInTheWay.insert(revert.inTheWay.begin(), revert.inTheWay.end());
+        addInTheWay(d->undoInTheWay, revert.inTheWay);
         if (revert.quiet)
             FC_LOG("Cannot revert '" << name << "' of " << getName() << " from the log:"
                    << why.str());
@@ -1514,7 +1525,7 @@ bool Document::undoLogged(const std::vector<int64_t>& seqs, UndoConflicts confli
         // written, and each one that is in the way is named -- and kept,
         // for stepsInTheWay() (an edit's Cancel, sec 12.11).
         std::string all;
-        std::set<int64_t> inTheWay;
+        InTheWayRows inTheWay;
         for (auto it = rows.rbegin(); it != rows.rend(); ++it) {
             const std::string why = checkSelective(*log, *it, log->store().ops(*it), &rows,
                                                    nullptr, &inTheWay);
@@ -1616,7 +1627,7 @@ bool Document::undoLogged(const std::vector<int64_t>& seqs, UndoConflicts confli
                                                 several ? &rows : nullptr);
                 if (!row)
                     continue;
-                revert.inTheWay.insert(row);
+                revert.inTheWay[row].emplace("obj", std::get<0>(r), std::get<1>(r));
                 broken << " " << std::get<2>(r) << " of id " << std::get<0>(r)
                        << " would no longer resolve, set since by row " << row << ";";
             }
@@ -1627,7 +1638,7 @@ bool Document::undoLogged(const std::vector<int64_t>& seqs, UndoConflicts confli
             if (!d->activeUndoTransaction)
                 signalAbortTransaction(*this);
             d->undoRefusal = broken.str();
-            d->undoInTheWay.insert(revert.inTheWay.begin(), revert.inTheWay.end());
+            addInTheWay(d->undoInTheWay, revert.inTheWay);
             return false;
         }
     }
@@ -1791,7 +1802,7 @@ bool Document::_revertStep(bool undo, Transaction* step)
                                             nullptr);
             if (!row)
                 continue;
-            revert.inTheWay.insert(row);
+            revert.inTheWay[row].emplace("obj", std::get<0>(r), std::get<1>(r));
             broken << " " << std::get<2>(r) << " of id " << std::get<0>(r)
                    << " would no longer resolve, set since by row " << row << ";";
         }
@@ -1810,7 +1821,7 @@ bool Document::_revertStep(bool undo, Transaction* step)
         _deleteTransaction(inverse);
         signalAbortTransaction(*this);
         d->undoRefusal = broken.str();
-        d->undoInTheWay.insert(revert.inTheWay.begin(), revert.inTheWay.end());
+        addInTheWay(d->undoInTheWay, revert.inTheWay);
         return false;
     }
     {
@@ -2478,17 +2489,82 @@ std::vector<UndoStep> Document::getAvailableRedoSteps() const
     return out;
 }
 
+/// A property's name as the property editor shows it: a space before each
+/// capital that starts a word (PropertyItem::setPropertyName)
+static std::string editorName(const std::string& name)
+{
+    std::string out;
+    bool upper = false;
+    for (char c : name) {
+        const bool isUpper = c >= 'A' && c <= 'Z';
+        if (isUpper && !out.empty() && !upper && out.back() != ' ')
+            out += ' ';
+        upper = isUpper;
+        out += c;
+    }
+    return out;
+}
+
+/// What a write outside any step changed, in the user's words (register
+/// 445): the object's Label, the property as the property editor shows it,
+/// "(display)" only for a view's property the object has one of by that
+/// name too. A hidden or internal one is said by what it is for, when it is
+/// a known one, else "a hidden setting of"; never by its internal name.
+static UndoStep::Change describeChange(const Document& doc,
+                                       const std::tuple<std::string, long, std::string>& key)
+{
+    const auto& [kind, id, prop] = key;
+    UndoStep::Change c;
+    c.property = prop;
+    const DocumentObject* obj = doc.getObjectByID(id);
+    if (!obj || !obj->isAttachedToDocument()) {
+        c.text = "a setting of an object deleted since";
+        return c;
+    }
+    c.object = obj->getNameInDocument();
+    const std::string label = obj->Label.getStrValue();
+    static const std::map<std::string, const char*> known {
+        {"TempoVis", "the display state of "},
+        {"Visibility", "the visibility of "},
+        {"ExpressionEngine", "the expressions of "},
+    };
+    auto it = known.find(prop);
+    if (it != known.end()) {
+        c.text = it->second + label;
+        return c;
+    }
+    const bool view = kind == "view";
+    const PropertyContainer* owner = obj;
+    if (view)
+        owner = viewResolver() ? viewResolver()(obj) : nullptr;
+    const Property* p = owner ? owner->getPropertyByName(prop.c_str()) : nullptr;
+    if (!p || p->testStatus(Property::Hidden) || (owner->getPropertyType(p) & Prop_Hidden)) {
+        c.text = "a hidden setting of " + label;
+        return c;
+    }
+    c.text = editorName(prop) + " of " + label;
+    if (view && obj->getPropertyByName(prop.c_str()))
+        c.text += " (display)";
+    return c;
+}
+
 std::vector<UndoStep> Document::stepsInTheWay() const
 {
     // The rows the last undo refused for (sec 12.11), as the steps on the
-    // undo stack that made them, whoever's
+    // undo stack that made them, whoever's. An implicit row -- a write
+    // outside any step -- is listed under the user's step it came after,
+    // which an undo takes it with, and named by what it changed (register
+    // 445): one entry per object and property.
     std::vector<UndoStep> out;
     if (d->undoInTheWay.empty())
         return out;
     const auto actor = ActorScope::current();
     for (auto it = mUndoTransactions.rbegin(); it != mUndoTransactions.rend(); ++it) {
         const Transaction* step = *it;
-        if (!step->LogSeq || !d->undoInTheWay.count(step->LogSeq))
+        if (!step->LogSeq)
+            continue;
+        auto row = d->undoInTheWay.find(step->LogSeq);
+        if (row == d->undoInTheWay.end())
             continue;
         // an implicit row stands for the user's step it rides on
         auto user = it;
@@ -2497,16 +2573,33 @@ std::vector<UndoStep> Document::stepsInTheWay() const
         if (user == mUndoTransactions.rend())
             continue;
         const Transaction* owner = *user;
-        if (std::find_if(out.begin(), out.end(),
-                         [owner](const UndoStep& s) { return s.id == owner->getID(); })
-                != out.end())
-            continue;
-        UndoStep s {owner->getID(), owner->Name, owner->Group};
-        if (!sameUser(owner->Author.get(), actor.get())) {
-            s.author = owner->Author ? owner->Author->name : std::string("host");
-            s.authorActor = owner->Author;
+        auto s = std::find_if(out.begin(), out.end(),
+                              [owner](const UndoStep& s) { return s.id == owner->getID(); });
+        if (s == out.end()) {
+            UndoStep added {owner->getID(), owner->Name, owner->Group};
+            added.itself = false;
+            if (!sameUser(owner->Author.get(), actor.get())) {
+                added.author = owner->Author ? owner->Author->name : std::string("host");
+                added.authorActor = owner->Author;
+            }
+            out.push_back(std::move(added));
+            s = std::prev(out.end());
         }
-        out.push_back(std::move(s));
+        // what an implicit row did is said; one with nothing to say stands
+        // as its step, as before
+        if (!step->Implicit || row->second.empty()) {
+            s->itself = true;
+            continue;
+        }
+        for (const auto& key : row->second) {
+            UndoStep::Change c = describeChange(*this, key);
+            const bool listed =
+                std::any_of(s->changed.begin(), s->changed.end(), [&](const UndoStep::Change& o) {
+                    return o.object == c.object && o.property == c.property;
+                });
+            if (!listed)
+                s->changed.push_back(std::move(c));
+        }
     }
     return out;
 }

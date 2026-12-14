@@ -660,12 +660,13 @@ class BIM_ProjectManager:
             QtGui.QApplication.activeWindow(),
             translate("BIM", "Save Template File"),
             None,
-            "FreeCAD file (*.FCStd)",
+            "FreeCAD file (%s)" % FreeCAD.documentFilePattern(),
         )
         if filename:
             filename = filename[0]
-            if not filename.lower().endswith(".FCStd"):
-                filename += ".FCStd"
+            if not FreeCAD.isDocumentFile(filename):
+                # the extension a new document is saved with, the pattern's first
+                filename += FreeCAD.documentFilePattern().split()[0][1:]
             d.saveCopy(filename)
             FreeCAD.Console.PrintMessage(translate("BIM", "Template saved successfully") + "\n")
             self.reject()
@@ -681,7 +682,7 @@ class BIM_ProjectManager:
             QtGui.QApplication.activeWindow(),
             translate("BIM", "Open Template File"),
             None,
-            "FreeCAD file (*.FCStd)",
+            "FreeCAD file (%s)" % FreeCAD.documentFilePattern(),
         )
         if filename:
             filename = filename[0]

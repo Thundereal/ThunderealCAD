@@ -439,10 +439,14 @@ class Arch_Window:
                                 for subfile in os.listdir(subdir):
                                     if os.path.isfile(
                                         subdir + "/" + subfile
-                                    ) and subfile.lower().endswith(".fcstd"):
+                                    ) and FreeCAD.isDocumentFile(subfile):
                                         self.librarypresets.append(
                                             [
-                                                wtype + " - " + subtype + " - " + subfile[:-6],
+                                                wtype
+                                                + " - "
+                                                + subtype
+                                                + " - "
+                                                + os.path.splitext(subfile)[0],
                                                 subdir + "/" + subfile,
                                             ]
                                         )
@@ -577,7 +581,7 @@ class Arch_Window:
                 # From Library
                 self.im.hide()
                 path = self.librarypresets[i - len(WindowPresets)][1]
-                if path.lower().endswith(".fcstd"):
+                if FreeCAD.isDocumentFile(path):
                     try:
                         import tempfile
                         import zipfile

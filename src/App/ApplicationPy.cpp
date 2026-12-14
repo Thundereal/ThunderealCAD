@@ -106,6 +106,8 @@ PyObject* workerFakedPy(PyObject* self, PyObject* args);
 PyObject* workerViewWritePy(PyObject* self, PyObject* args);
 PyObject* propertyValuePy(PyObject* self, PyObject* args);
 PyObject* propertyXmlPy(PyObject* self, PyObject* args);
+PyObject* isDocumentFilePy(PyObject* self, PyObject* args);
+PyObject* documentFilePatternPy(PyObject* self, PyObject* args);
 }
 
 PyMethodDef Application::Methods[] = {
@@ -255,6 +257,15 @@ PyMethodDef Application::Methods[] = {
     {"_propertyXml", (PyCFunction) propertyXmlPy, METH_VARARGS,
      "_propertyXml(type, value) -> str: the <Property> element a property of that\n"
      "type saves holding value"},
+    {"isDocumentFile", (PyCFunction) isDocumentFilePy, METH_VARARGS,
+     "isDocumentFile(path) -> bool\n\n"
+     "Whether path names a FreeCAD document file by its extension:\n"
+     ".FCStd, or .TStd, this build's own format. Any case."},
+    {"documentFilePattern", (PyCFunction) documentFilePatternPy, METH_VARARGS,
+     "documentFilePattern() -> str\n\n"
+     "The file name pattern of a FreeCAD document for a file dialog's\n"
+     "filter, the extension a new document is saved with first:\n"
+     "'*.TStd *.FCStd'."},
     {"getDocument",    (PyCFunction) Application::sGetDocument, METH_VARARGS,
      "getDocument(string) -> object\n\n"
      "Get a document by its name or raise an exception\n"
@@ -902,6 +913,27 @@ PyObject* propertyValuePy(PyObject * /*self*/, PyObject *args)
         prop->Restore(reader);
         return prop->getPyObject();
     }PY_CATCH;
+}
+
+// What a FreeCAD document file is, for a module's check of a file name and
+// its file dialogs: App::Document's own, never a list of its own (register 473)
+PyObject* isDocumentFilePy(PyObject* /*self*/, PyObject* args)
+{
+    char* path = nullptr;
+    if (!PyArg_ParseTuple(args, "et", "utf-8", &path)) {
+        return nullptr;
+    }
+    std::string file(path);
+    PyMem_Free(path);
+    return Py::new_reference_to(Py::Boolean(Document::isDocumentFile(file)));
+}
+
+PyObject* documentFilePatternPy(PyObject* /*self*/, PyObject* args)
+{
+    if (!PyArg_ParseTuple(args, "")) {
+        return nullptr;
+    }
+    return Py::new_reference_to(Py::String(Document::documentFilePattern()));
 }
 
 PyObject* propertyXmlPy(PyObject * /*self*/, PyObject *args)

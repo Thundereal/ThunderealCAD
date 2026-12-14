@@ -20,7 +20,11 @@ FC_BUILD and what the test registers.
 Rules it keeps, as the Windows suite does:
 
 - strictly one test at a time, and one run of this script at a time for the
-  account (a lock in the temporary folder): every test is a whole FreeCAD;
+  account: every test is a whole FreeCAD. The lock is the GUI lock
+  scripts/gui-test.sh takes (GT_LOCK_FILE, /var/tmp/gui-test-registered.<uid>.lock),
+  held EXCLUSIVE for the whole column, so no ctest GUI row of the account runs
+  beside it; its runs are told so (GT_LOCK_HELD=1). A hold (GT_HOLD_FILE) whose
+  token GT_HOLD_TOKEN does not name stops it before anything runs, exit 4;
 - every test in a home of its own -- gui-test.sh makes it, under <out>/<name>;
 - the registration wins over the caller's environment for a key it registers,
   but never for the keys that point a run at another profile (the suite's
@@ -235,11 +239,35 @@ def given_text(pairs):
     return " ".join("%s=%s" % kv for kv in pairs) if pairs else "nothing registered"
 
 
+def hold_path():
+    return os.environ.get("GT_HOLD_FILE") or "/var/tmp/gui-test-registered.%d.hold" % os.getuid()
+
+
+def hold_owner():
+    """The owner a hold names when one stands against this run (its first
+    line, \"\" for none), else None: no hold, or one whose token
+    GT_HOLD_TOKEN names -- gui-test.sh's rule"""
+    path = hold_path()
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path) as f:
+            owner = f.readline().strip()
+    except OSError:
+        owner = ""
+    token = os.environ.get("GT_HOLD_TOKEN", "")
+    if token and token == owner:
+        return None
+    return owner
+
+
 def run_one(args, name, script, timeout, pairs, base_env):
     work = os.path.join(args.out, name)
     log = os.path.join(args.out, name + ".log")
     env = dict(base_env)
     env.update(pairs)
+    # the column holds the GUI lock: the run must not wait for it
+    env["GT_LOCK_HELD"] = "1"
     # ctest's own limit for the test (tests/gui/CMakeLists.txt): the
     # launcher's and a minute, no less than 600
     ceiling = max(600, timeout + 60)
@@ -372,16 +400,28 @@ def main():
             print("SETUP: gui-test.sh cannot run here, nothing was run -- missing: "
                   + "; ".join(missing))
             return 2
+        held = hold_owner()
+        if held is not None:
+            print("held: %s (%s): nothing was run" % (hold_path(), held or "no owner named"))
+            return 4
         os.makedirs(args.out, exist_ok=True)
-        lock_path = os.path.join(tempfile.gettempdir(),
-                                 "gui-test-registered.%d.lock" % os.getuid())
+        # The GUI lock gui-test.sh takes (shared, per run): exclusive here, for
+        # the column -- a ctest's GUI rows wait for it, and it for them
+        lock_path = os.environ.get("GT_LOCK_FILE") or os.path.join(
+            "/var/tmp" if os.path.isdir("/var/tmp") else tempfile.gettempdir(),
+            "gui-test-registered.%d.lock" % os.getuid())
         lock = open(lock_path, "w")
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
-            print("another gui-test-registered.py run holds %s: one FreeCAD at a time"
+            print("another run holds the GUI lock %s: one FreeCAD at a time"
                   % lock_path)
             return 2
+        # a hold made while the lock was being had
+        held = hold_owner()
+        if held is not None:
+            print("held: %s (%s): nothing was run" % (hold_path(), held or "no owner named"))
+            return 4
         with open(os.path.join(args.out, "header.txt"), "w") as f:
             f.write("\n".join(head) + "\n")
         print("\n".join(head), flush=True)

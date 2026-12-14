@@ -321,7 +321,6 @@ QGVPage::~QGVPage()
     }
     if (m_pointMode) {
         Gui::getMainWindow()->hideHints();
-        QGIView::setAimed(nullptr);
     }
     delete bkgBrush;
     delete m_navStyle;
@@ -851,7 +850,7 @@ void QGVPage::drawVgPreview(QPainter* painter)
             PageFeed::pagePosition(dv, pageX, pageY);
             const bool framesNow =
                 m_vgFramesChanged && dynamic_cast<TechDraw::DrawViewPart*>(dv)
-                && (QGIView::frameStateOf(dv) ? 1 : 0) != v.second.fedFrames;
+                && (QGIView::dotsShownOf(dv) ? 1 : 0) != v.second.fedFrames;
             if ((float)pageX != v.second.fedX
                 || (float)pageY != v.second.fedY
                 || visNow != v.second.fedVisible
@@ -936,7 +935,7 @@ void QGVPage::drawVgPreview(QPainter* painter)
             m_vgState.erase(name);
             ++m_vgViewFeeds;
             ++m_vgGeometryFeeds;
-            it->second.fedFrames = QGIView::frameStateOf(dv) ? 1 : 0;
+            it->second.fedFrames = QGIView::dotsShownOf(dv) ? 1 : 0;
             double pageX = 0.0, pageY = 0.0;
             PageFeed::pagePosition(dv, pageX, pageY);
             it->second.fedX = (float)pageX;
@@ -1330,6 +1329,11 @@ void QGVPage::enterEvent(QEnterEvent* event)
 
 void QGVPage::leaveEvent(QEvent* event)
 {
+    // the pointer out of the page: no view is aimed at -- but a drag keeps
+    // the view it began in, the mouse grabbed past the page's edge
+    if (!(scene() && scene()->mouseGrabberItem())) {
+        aim(nullptr);
+    }
     m_navStyle->handleLeaveEvent(event);
     QGraphicsView::leaveEvent(event);
 }
@@ -1440,8 +1444,8 @@ void QGVPage::steeredMove(QMouseEvent* event)
 
 void QGVPage::mouseMoveEvent(QMouseEvent* event)
 {
+    aimAt(event->pos());
     if (m_pointMode) {
-        pointModeAim(event->pos());
         if (m_pointModeEndButton != Qt::NoButton
             && (event->pos() - m_pointModeEndPress).manhattanLength()
                 >= QApplication::startDragDistance()) {
@@ -1481,6 +1485,9 @@ void QGVPage::mouseReleaseEvent(QMouseEvent* event)
     }
     m_navStyle->handleMouseReleaseEvent(event);
     QGraphicsView::mouseReleaseEvent(event);
+    // a drag let go, the mouse no longer held: the view the pointer is in
+    // now (let go past the page's edge, the leave Qt sends next clears it)
+    aimAt(event->pos());
     resetCursor();
 }
 
@@ -1698,11 +1705,6 @@ void QGVPage::startPointMode()
             }
             return true;
         });
-    // the view already under the pointer, before it moves
-    const QPoint at = viewport()->mapFromGlobal(QCursor::pos());
-    if (viewport()->rect().contains(at)) {
-        pointModeAim(at);
-    }
 }
 
 void QGVPage::endPointMode()
@@ -1733,9 +1735,6 @@ void QGVPage::finishPointMode(bool fromCallback)
     }
     Gui::getMainWindow()->hideHints();
     resetCursor();
-    if (QGIView::setAimed(nullptr)) {
-        refreshAimedFrames();
-    }
 }
 
 void QGVPage::pointModeHints()
@@ -1748,28 +1747,76 @@ void QGVPage::pointModeHints()
     });
 }
 
-void QGVPage::refreshAimedFrames()
+void QGVPage::aimAt(const QPoint& viewportPos)
 {
-    if (MDIViewPage* mdi = m_vpPage ? m_vpPage->getMDIViewPage() : nullptr) {
-        mdi->refreshSelectedFrames();
+    TechDraw::DrawView* view = nullptr;
+    if (m_vpPage && !m_vpPage->getFrameState()) {
+        // a drag has the mouse -- a section line, a view: the view it began
+        // in keeps its dots, wherever the pointer goes meanwhile
+        if (scene() && scene()->mouseGrabberItem()) {
+            return;
+        }
+        const QPointF at = mapToScene(viewportPos);
+        QGIViewPart* found = nullptr;
+        double foundArea = 0.0;
+        for (QGIViewPart* part : QGIViewPart::all()) {
+            if (part->scene() != scene() || !part->isVisible()) {
+                continue;
+            }
+            const QRectF area = part->mapRectToScene(part->region());
+            if (!area.contains(at)) {
+                continue;
+            }
+            const double size = area.width() * area.height();
+            if (!found || size < foundArea) {
+                found = part;
+                foundArea = size;
+            }
+        }
+        view = found ? found->getViewObject() : nullptr;
     }
+    aim(view);
 }
 
-void QGVPage::pointModeAim(const QPoint& viewportPos)
+void QGVPage::aim(TechDraw::DrawView* view)
 {
-    QGIViewPart* item = PageSnap::viewAt(scene(), mapToScene(viewportPos));
-    TechDraw::DrawView* view = item ? item->getViewObject() : nullptr;
-    if (QGIView::setAimed(view)) {
-        // A dot of the view left behind keeps its preselection when it
-        // hides (no hover-leave comes for a hidden item): let go of it
-        const Gui::SelectionChanges& pre = Gui::Selection().getPreselection();
-        if (pre.pObjectName && *pre.pObjectName
-            && (!view || !view->isAttachedToDocument()
-                || std::strcmp(pre.pObjectName, view->getNameInDocument()) != 0)) {
-            Gui::Selection().rmvPreselect();
+    // the view aimed at so far, on this page
+    std::vector<QGIViewPart*> flip;
+    for (QGIViewPart* part : QGIViewPart::all()) {
+        if (part->scene() == scene() && QGIView::isAimed(part->getViewObject())) {
+            flip.push_back(part);
         }
-        refreshAimedFrames();
     }
+    if (!QGIView::setAimed(view)) {
+        return;
+    }
+    // A dot of the view left behind keeps its preselection when it hides
+    // (no hover-leave comes for a hidden item): let go of it -- of a dot of
+    // that view only, not of a dimension or a label the pointer is on
+    const Gui::SelectionChanges& pre = Gui::Selection().getPreselection();
+    if (pre.pObjectName && pre.pSubName && std::strncmp(pre.pSubName, "Vertex", 6) == 0) {
+        for (QGIViewPart* part : flip) {
+            TechDraw::DrawView* left = part->getViewObject();
+            if (left && left->isAttachedToDocument()
+                && std::strcmp(pre.pObjectName, left->getNameInDocument()) == 0) {
+                Gui::Selection().rmvPreselect();
+                break;
+            }
+        }
+    }
+    // The two views' dots shown and hidden now, before this move's hover:
+    // a dot under the pointer as it comes into a view is hovered at once,
+    // not at the next move. Only these two; the page renderer feeds again
+    // the views whose dots changed.
+    for (QGIViewPart* part : QGIViewPart::all()) {
+        if (part->scene() == scene() && view && part->getViewObject() == view) {
+            flip.push_back(part);
+        }
+    }
+    for (QGIViewPart* part : flip) {
+        part->drawBorder();
+    }
+    vgFrameStatesChanged();
 }
 
 void QGVPage::pointModeAdd(QMouseEvent* event)

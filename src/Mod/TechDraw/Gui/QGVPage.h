@@ -177,8 +177,8 @@ public:
 
     /// The cosmetic point mode (TechDraw_CosmeticVertex, register 427): each
     /// left click adds a cosmetic vertex to the view under it, snapped to
-    /// what the page highlights there (PageSnap); the view under the pointer
-    /// shows its dots and centre marks meanwhile (QGIView::setAimed). It
+    /// what the page highlights there (PageSnap); the view the pointer is in
+    /// shows its dots and centre marks, as ever (aimAt()). It
     /// goes on until Esc, a right click, the command again, another command
     /// that changes the document, or the page hidden.
     void startPointMode();
@@ -376,13 +376,19 @@ private:
     std::vector<QGraphicsItem*> m_hoverChain;
     // the command callback that ends it when another command runs
     int m_pointModeCallback = -1;
-    void pointModeAim(const QPoint& viewportPos);
+    /// With the page's frames hidden, the view whose region the pointer at
+    /// \a viewportPos is in shows its dots (QGIView::setAimed, register
+    /// 469); the innermost where regions overlap. Kept while a drag has
+    /// the mouse, a section line's say: the view it began in.
+    void aimAt(const QPoint& viewportPos);
+    /// \a view aimed at, null none: the dots of it and of the view aimed
+    /// at before shown and hidden at once
+    void aim(TechDraw::DrawView* view);
     void pointModeAdd(QMouseEvent* event);
     void pointModeHints();
     // ends the mode; from a command callback the callback is unregistered
     // a turn later (CommandManager is walking its callbacks then)
     void finishPointMode(bool fromCallback);
-    void refreshAimedFrames();
 };
 
 }// namespace TechDrawGui

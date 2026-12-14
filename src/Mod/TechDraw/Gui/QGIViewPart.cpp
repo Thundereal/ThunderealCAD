@@ -79,6 +79,20 @@ using namespace TechDrawGui;
 using namespace std;
 using DU = DrawUtil;
 
+namespace
+{
+std::set<QGIViewPart*>& allParts()
+{
+    static std::set<QGIViewPart*> parts;
+    return parts;
+}
+}  // namespace
+
+const std::set<QGIViewPart*>& QGIViewPart::all()
+{
+    return allParts();
+}
+
 #define GEOMETRYEDGE 0
 #define COSMETICEDGE 1
 #define CENTERLINE 2
@@ -98,10 +112,12 @@ QGIViewPart::QGIViewPart()
     showSection = false;
     m_pathBuilder = new PathBuilder(this);
     m_dashedLineGenerator = new LineGenerator();
+    allParts().insert(this);
 }
 
 QGIViewPart::~QGIViewPart()
 {
+    allParts().erase(this);
     tidy();
     delete m_pathBuilder;
     delete m_dashedLineGenerator;
@@ -226,7 +242,7 @@ void QGIViewPart::drawViewPart()
 
     drawAllEdges();
 
-    m_vertexFrames = getFrameState() ? 1 : 0;
+    m_vertexFrames = dotsShownOf(getViewObject()) ? 1 : 0;
     drawAllVertexes();
 }
 
@@ -236,13 +252,14 @@ void QGIViewPart::drawBorder()
     if (m_vertexFrames < 0 || !getViewObject() || !getViewProvider(getViewObject())) {
         return;
     }
-    const int framesNow = getFrameState() ? 1 : 0;
+    const int framesNow = dotsShownOf(getViewObject()) ? 1 : 0;
     if (framesNow == m_vertexFrames) {
         return;
     }
-    // The dots and centre marks shown or hidden, never made again here: a
-    // view's frame flips with its selection (frames hidden: a view shows
-    // its frame while anything of it is selected), and a scene clearing its
+    // The dots and centre marks shown or hidden, never made again here: they
+    // flip with the view's selection (frames hidden: a view shows its frame
+    // while anything of it is selected) and with the pointer going in or out
+    // of it (register 469), and a scene clearing its
     // selection walks a copy of what was selected -- a dot of this view
     // freed by the view's deselect was still in that copy, and its turn
     // came after (register 415). Hiding a selected dot deselects it.
@@ -601,7 +618,7 @@ bool QGIViewPart::showThisEdge(BaseGeomPtr geom)
 }
 
 // A vertex dot is made for every vertex but in a coarse view; it shows while
-// the view's frame does. Made whatever the frame, so a frame flipping with
+// the view's frame does or the pointer is in the view (dotsShownOf()). Made whatever the frame, so a frame flipping with
 // the selection only shows or hides it (drawBorder(), register 415)
 bool QGIViewPart::vertexMade()
 {
@@ -613,11 +630,11 @@ bool QGIViewPart::vertexMade()
 
 bool QGIViewPart::vertexShown()
 {
-    return getFrameState();
+    return dotsShownOf(getViewObject());
 }
 
 // An arc's centre mark is made where the view asks for them; it shows while
-// the view's frame does, or always with Print Center Marks
+// the view's dots do, or always with Print Center Marks
 bool QGIViewPart::centerMarkMade()
 {
     // dvp and vp already validated
@@ -628,7 +645,7 @@ bool QGIViewPart::centerMarkMade()
 
 bool QGIViewPart::centerMarkShown()
 {
-    return getFrameState() || prefPrintCenters();
+    return dotsShownOf(getViewObject()) || prefPrintCenters();
 }
 
 bool QGIViewPart::formatGeomFromCosmetic(std::string cTag, QGIEdge* item)

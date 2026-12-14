@@ -2,10 +2,12 @@
 """A section line dragged shows its base view's dots and snaps to them.
 
 Register 428, the user's design. With the page's frames hidden, a section
-line being dragged has its base view show its vertex dots and centre marks,
-as a view with something of it selected does -- the same items shown and
-hidden, never made again or freed (register 415) -- and hidden again when
-the drag ends. The drag snaps to what the page highlights under the
+line being dragged has its base view show its vertex dots and centre marks
+-- the same items shown and hidden, never made again or freed (register
+415). Since register 469 that is the page's own rule, with nothing of the
+line's: a view shows its dots while the pointer is in it, and a drag keeps
+the view it began in, wherever the pointer goes; the pointer moved out of
+the view after the drag, they are hidden. The drag snaps to what the page highlights under the
 pointer: the line is put across, along the section's normal, so the
 section's plane passes exactly through the highlighted vertex (an edge: its
 point nearest the pointer); Alt held, it moves freely, as before. A drag
@@ -15,13 +17,13 @@ status bar's hints say so.
 
 Claims, a box's top view at 2:1 with a section across it, frames hidden,
 with the page renderer off and then on, by mouse events through the view:
-  - at rest the base view's dots are hidden;
+  - at rest, the pointer outside the base view, its dots are hidden;
   - during a drag they are shown, and they are the items made before;
   - a drag that ends on a vertex: the vertex highlighted during the drag,
     the hints there; released, the section's origin lies on the vertex
     (across the line, within 1e-6 mm);
-  - after the release: the dots hidden, the hints gone, nothing
-    highlighted;
+  - after the release: the hints gone, nothing highlighted; the pointer
+    moved out of the base view, the dots hidden;
   - the same motion with Alt held: the line ends at the pointer, not at the
     vertex;
   - both drags go sideways as well (from the line's middle to a corner):
@@ -29,8 +31,8 @@ with the page renderer off and then on, by mouse events through the view:
     x and z as before, so the line is drawn across the middle of the view
     as it was, not slid along itself (its ends are the origin +- half the
     view's size);
-  - Esc during a drag: the origin as before, the dots hidden, the hints
-    gone;
+  - Esc during a drag: the origin as before, the hints gone; the pointer
+    moved out, the dots hidden;
   - with the page's frames shown, a drag changes no dot's visibility.
 """
 import os
@@ -152,6 +154,13 @@ def esc():
         QtWidgets.QApplication.sendEvent(w, QtGui.QKeyEvent(kind, Qt.Key_Escape, Qt.NoModifier))
 
 
+def away():
+    """the pointer out of the page (zoomed in, the base view fills it):
+    register 469, its dots show while the pointer is in it"""
+    QtWidgets.QApplication.sendEvent(page_view(), QtCore.QEvent(QtCore.QEvent.Leave))
+    settle(1.0)
+
+
 def drag(to_scene, mods=Qt.NoModifier, abort=False, during=None):
     """press the line, move in steps to `to_scene`, call `during`, release
     (or Esc)"""
@@ -245,6 +254,7 @@ def leg(tag, doc, page, view, sec):
     for d in dots(view):
         d.setData(MARK_KEY, "made before")
     made = len(dots(view))
+    away()
     check("%s: frames hidden, at rest: the base view's dots are hidden" % tag,
           made > 0 and shown(view) == 0, "%d made, %d shown" % (made, shown(view)))
 
@@ -273,9 +283,11 @@ def leg(tag, doc, page, view, sec):
           abs(o.y - want_y) < 1e-6, "origin %s, the vertex's y %s" % (o, want_y))
     check("%s: a snapped drag that goes sideways too moves the line across only" % tag,
           abs(o.x - 10.0) < 1e-6 and abs(o.z - 10.0) < 1e-6, "origin %s" % o)
+    hints, pre = hint_text(), preselected()
+    away()
     check("%s: after the release: dots hidden, hints gone, nothing highlighted" % tag,
-          shown(view) == 0 and "snapped" not in hint_text() and preselected()[1] == "",
-          "shown %d, hint %r, preselected %s" % (shown(view), hint_text()[:40], preselected()))
+          shown(view) == 0 and "snapped" not in hints and pre[1] == "",
+          "shown %d, hint %r, preselected %s" % (shown(view), hints[:40], pre))
 
     # Alt held: free, at the pointer
     sec.SectionOrigin = V(10, 14, 10)
@@ -298,6 +310,7 @@ def leg(tag, doc, page, view, sec):
     settle(2.5)
     before = V(sec.SectionOrigin)
     seen, _ = drag(target, abort=True, during=during)
+    away()
     check("%s: Esc during a drag: the origin as before, dots hidden, hints gone" % tag,
           (sec.SectionOrigin - before).Length < 1e-9 and shown(view) == 0
           and "snapped" not in hint_text() and seen[0] > 0,

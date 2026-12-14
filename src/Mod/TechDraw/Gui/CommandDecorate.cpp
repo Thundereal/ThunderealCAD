@@ -115,7 +115,9 @@ void CmdTechDrawHatch::activated(int iMsg)
     }
 
     if (removeOld) {
-        openCommand(QT_TRANSLATE_NOOP("Command", "Remove old Hatch"));
+        // the panel's creation step opens inside this one and takes its name:
+        // a replace is a hatch made, named as one made on a bare face (478)
+        openCommand(QT_TRANSLATE_NOOP("Command", "Create Hatch"));
         std::vector<std::pair< int, TechDraw::DrawHatch*> > toRemove;
         for (auto& h: hatchObjs) {             //all the hatch objects for selected DVP
             std::vector<std::string> hatchSubs = h->Source.getSubValues();

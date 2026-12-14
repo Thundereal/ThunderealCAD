@@ -101,6 +101,7 @@ from AssemblyTests.TestReplaceComponent import TestReplaceComponent
 from AssemblyTests.TestFlexibleSubAssembly import TestFlexibleSubAssembly
 from AssemblyTests.TestWorkerCatchUp import TestWorkerCatchUp
 from AssemblyTests.TestSolveStatusByWorker import TestSolveStatusByWorker, TestSolveStatusKept
+from AssemblyTests.TestConflictingSolve import TestConflictingSolve
 
 # Use the modules so that code checkers don't complain (flake8)
 True if TestCore else False

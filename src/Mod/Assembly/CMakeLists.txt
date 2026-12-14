@@ -76,6 +76,7 @@ SET(AssemblyTests_SRCS
     AssemblyTests/TestCore.py
     AssemblyTests/TestWorkerCatchUp.py
     AssemblyTests/TestSolveStatusByWorker.py
+    AssemblyTests/TestConflictingSolve.py
     AssemblyTests/TestInterference.py
     AssemblyTests/TestMassProperties.py
     AssemblyTests/TestDynamics.py

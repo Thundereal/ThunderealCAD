@@ -516,7 +516,7 @@ void TaskLineDecor::refreshRows()
         QString kind;
         bool shown = true;
         if (geom->getCosmetic()) {
-            kind = geom->source() == SourceType::CENTERLINE ? tr("centre line") : tr("cosmetic line");
+            kind = geom->source() == SourceType::CENTERLINE ? tr("center line") : tr("cosmetic line");
         }
         else {
             kind = geom->getHlrVisible() ? tr("visible edge") : tr("hidden edge");

@@ -375,6 +375,11 @@ private:
     bool m_pointMode = false;
     // the right click that ended it: its context menu is not shown
     bool m_pointModeEndedByRightClick = false;
+    // a right or middle press in the point mode: a click ends the mode, a
+    // drag past the drag distance pans and keeps it (register 464)
+    Qt::MouseButton m_pointModeEndButton = Qt::NoButton;
+    QPoint m_pointModeEndPress;
+    bool m_pointModeEndDragged = false;
 
     // The page's pick order (PagePick, register 442): a move's hover and a
     // press go to the item the order picks under the pointer.

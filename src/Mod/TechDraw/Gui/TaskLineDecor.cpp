@@ -311,34 +311,34 @@ void TaskRestoreLines::initUi()
 
 void TaskRestoreLines::onAllPressed()
 {
-//    Base::Console().Message("TRL::onAllPressed()\n");
-    onGeometryPressed();
-    onCosmeticPressed();
-    onCenterPressed();
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Restore invisible lines"));
+    restoreInvisibleLines();
+    Gui::Command::commitCommand();
+    initUi();
 }
 
 void TaskRestoreLines::onGeometryPressed()
 {
-//    Base::Console().Message("TRL::onGeometryPressed()\n");
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Restore invisible lines"));
     restoreInvisibleGeoms();
-    ui->l_Geometry->setText(QString::number(0));
-    ui->l_All->setText(QString::number(countInvisibleLines()));
+    Gui::Command::commitCommand();
+    initUi();
 }
 
 void TaskRestoreLines::onCosmeticPressed()
 {
-//    Base::Console().Message("TRL::onCosmeticPressed()\n");
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Restore invisible lines"));
     restoreInvisibleCosmetics();
-    ui->l_Cosmetic->setText(QString::number(0));
-    ui->l_All->setText(QString::number(countInvisibleLines()));
+    Gui::Command::commitCommand();
+    initUi();
 }
 
 void TaskRestoreLines::onCenterPressed()
 {
-//    Base::Console().Message("TRL::onCenterPressed()\n");
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Restore invisible lines"));
     restoreInvisibleCenters();
-    ui->l_Center->setText(QString::number(0));
-    ui->l_All->setText(QString::number(countInvisibleLines()));
+    Gui::Command::commitCommand();
+    initUi();
 }
 
 int TaskRestoreLines::countInvisibleLines()
@@ -393,39 +393,70 @@ void TaskRestoreLines::restoreInvisibleLines()
     restoreInvisibleCenters();
 }
 
+// The lines are shown on copies and the list set with them: a line changed where it stands
+// is already changed in the copy the undo step takes of the list as it is set.
 void TaskRestoreLines::restoreInvisibleGeoms()
 {
-    const std::vector<TechDraw::GeomFormat*> geoms = m_partFeat->GeomFormats.getValues();
+    std::vector<TechDraw::GeomFormat*> geoms = m_partFeat->GeomFormats.getValues();
+    std::vector<TechDraw::GeomFormat*> shown;
     for (auto& g : geoms) {
         if (!g->m_format.m_visible) {
+            g = g->clone();
             g->m_format.m_visible = true;
+            shown.push_back(g);
         }
     }
+    if (shown.empty()) {
+        return;
+    }
+    // the list keeps copies of its own and frees the ones it had
     m_partFeat->GeomFormats.setValues(geoms);
+    for (auto g : shown) {
+        delete g;
+    }
     m_parent->apply(false);                   //don't undo the work we just did
 }
 
 void TaskRestoreLines::restoreInvisibleCosmetics()
 {
-    const std::vector<TechDraw::CosmeticEdge*> cosmos = m_partFeat->CosmeticEdges.getValues();
+    std::vector<TechDraw::CosmeticEdge*> cosmos = m_partFeat->CosmeticEdges.getValues();
+    std::vector<TechDraw::CosmeticEdge*> replaced;
     for (auto& c : cosmos) {
         if (!c->m_format.m_visible) {
+            replaced.push_back(c);
+            c = c->clone();
             c->m_format.m_visible = true;
         }
     }
+    if (replaced.empty()) {
+        return;
+    }
+    // the list takes the copies as they are; the lines they replace are freed here
     m_partFeat->CosmeticEdges.setValues(cosmos);
+    for (auto c : replaced) {
+        delete c;
+    }
     m_parent->apply(false);                   //don't undo the work we just did
 }
 
 void TaskRestoreLines::restoreInvisibleCenters()
 {
-    const std::vector<TechDraw::CenterLine*> centers = m_partFeat->CenterLines.getValues();
+    std::vector<TechDraw::CenterLine*> centers = m_partFeat->CenterLines.getValues();
+    std::vector<TechDraw::CenterLine*> replaced;
     for (auto& c : centers) {
         if (!c->m_format.m_visible) {
+            replaced.push_back(c);
+            c = c->clone();
             c->m_format.m_visible = true;
         }
     }
+    if (replaced.empty()) {
+        return;
+    }
     m_partFeat->CenterLines.setValues(centers);
+    for (auto c : replaced) {
+        delete c;
+    }
     m_parent->apply(false);                   //don't undo the work we just did
 }
 

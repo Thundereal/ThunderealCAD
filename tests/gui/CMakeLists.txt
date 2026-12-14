@@ -1236,6 +1236,21 @@ fc_add_gui_test(GuiTechDrawPageBackendSingleDrawDocksAndBottomOverlay_tests_run
 set_property(TEST GuiTechDrawPageBackendSingleDrawDocksAndBottomOverlay_tests_run APPEND
              PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/techdraw-page-docks-and-bottom-overlay.user.cfg")
+# register 482: Keep Updated switched back on, and Redraw Page, draw the
+# model as it is now -- here, by the Recompute command in a worker, and with
+# the view's own recompute in a worker (docs/WorkerProcess.md sec 115);
+# register 483: Insert Default Page's undo step has the command's name
+fc_add_gui_test(GuiTdKeepUpdatedBackOnRedraws_tests_run td-keep-updated-back-on-redraws.py
+                --timeout 240)
+fc_add_gui_test(GuiTdKeepUpdatedBackOnRedrawsWorker_tests_run td-keep-updated-back-on-redraws.py
+                --timeout 300)
+set_property(TEST GuiTdKeepUpdatedBackOnRedrawsWorker_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_MODE=worker")
+fc_add_gui_test(GuiTdKeepUpdatedBackOnRedrawsByWorker_tests_run td-keep-updated-back-on-redraws.py
+                --timeout 300)
+set_property(TEST GuiTdKeepUpdatedBackOnRedrawsByWorker_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_MODE=redraw-worker")
+
 # The page renderer shows every change of selection: a second element of a
 # view already selected, one of two taken away, cleared, moved to another
 # view (only those two fed again), from the tree and by a click; by default

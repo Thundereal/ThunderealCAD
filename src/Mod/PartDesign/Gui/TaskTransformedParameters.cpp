@@ -64,6 +64,7 @@
 #include <Gui/DlgPropertyLink.h>
 #include <Gui/Placement.h>
 #include <Gui/WaitCursor.h>
+#include <Gui/WidgetBlinker.h>
 #include <Gui/MetaTypes.h>
 
 #include <Mod/Part/Gui/PartParams.h>
@@ -560,25 +561,47 @@ void TaskTransformedParameters::setupBaseUI() {
     Base::connect(linkEditor, &DlgPropertyLink::linkChanged, this, &TaskTransformedParameters::originalSelectionChanged);
 }
 
+std::vector<PartDesignGui::RefoundReference> TaskTransformedParameters::listedRefound() const
+{
+    std::vector<PartDesignGui::RefoundReference> listed;
+    if (auto pcTransformed = getObject()) {
+        const auto &objs = pcTransformed->OriginalSubs.getValues();
+        const auto &subs = pcTransformed->OriginalSubs.getSubValues();
+        for (const auto &found : refound) {
+            for (std::size_t i = 0; i < objs.size() && i < subs.size(); ++i) {
+                if (objs[i] == found.object && subs[i] == found.now) {
+                    listed.push_back(found);
+                    break;
+                }
+            }
+        }
+    }
+    return listed;
+}
+
+QStringList TaskTransformedParameters::guessedNote() const
+{
+    return PartDesignGui::refoundSaid(listedRefound());
+}
+
+void TaskTransformedParameters::guessMarkChanged()
+{
+    auto pcTransformed = getObject();
+    const char *error = pcTransformed && pcTransformed->isError()
+        ? pcTransformed->getStatusString() : nullptr;
+    if (!PartDesignGui::isGuessedError(error))
+        return;
+    slotDiagnosis(QStringLiteral("<font color='red'>%1<br/>%2</font>")
+                          .arg(PartDesignGui::errorHeader(error),
+                               QString::fromUtf8(error).toHtmlEscaped()));
+}
+
 void TaskTransformedParameters::slotDiagnosis(QString msg)
 {
     if(labelMessage) {
         // under it, what was found again by name while the feature has it
         // (refound)
-        std::vector<PartDesignGui::RefoundReference> listed;
-        if (auto pcTransformed = getObject()) {
-            const auto &objs = pcTransformed->OriginalSubs.getValues();
-            const auto &subs = pcTransformed->OriginalSubs.getSubValues();
-            for (const auto &found : refound) {
-                for (std::size_t i = 0; i < objs.size() && i < subs.size(); ++i) {
-                    if (objs[i] == found.object && subs[i] == found.now) {
-                        listed.push_back(found);
-                        break;
-                    }
-                }
-            }
-        }
-        const QString note = PartDesignGui::refoundNote(listed);
+        const QString note = PartDesignGui::refoundNote(listedRefound());
         if (!note.isEmpty()) {
             if (!msg.isEmpty())
                 msg += QStringLiteral("<br/>");
@@ -836,8 +859,24 @@ App::DocumentObject* TaskTransformedParameters::getSketchObject() const {
     return feature ? feature->getSketchObject() : nullptr;
 }
 
+void TaskTransformedParameters::blinkWhileSelecting(QComboBox *combo)
+{
+    if (!blinker)
+        blinker = new Gui::WidgetBlinker(this);
+    if (blinking && blinking != combo)
+        blinker->remove(blinking);
+    blinking = combo;
+    blinker->add(combo, tr("Selecting"), [this]() {
+        exitSelectionMode();
+        onPickEscaped();
+    });
+}
+
 void TaskTransformedParameters::exitSelectionMode()
 {
+    if (blinker && blinking)
+        blinker->remove(blinking);
+    blinking = nullptr;
     try {
         selectionMode = none;
         Gui::Selection().rmvSelectionGate();

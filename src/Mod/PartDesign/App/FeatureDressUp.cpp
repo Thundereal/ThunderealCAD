@@ -333,6 +333,26 @@ App::DocumentObjectExecReturn *DressUp::failedEdgesError(const char *what,
     return new App::DocumentObjectExecReturn(why);
 }
 
+App::DocumentObjectExecReturn *DressUp::missingEdgesError(const char *what,
+                                                          const std::vector<std::string> &names)
+{
+    if (names.empty())
+        return nullptr;
+    // A recompute takes no guess for a reference that is gone, it says
+    // which and that it is missing; the guess is the panel's, on edit (the
+    // user, 2026-12-13)
+    std::string why = what;
+    why += names.size() == 1 ? ": missing reference" : ": missing references";
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        why += i ? ", " : " ";
+        const char *name = names[i].c_str();
+        if (boost::starts_with(name, Data::missingPrefix()))
+            name += Data::missingPrefix().size();
+        why += name;
+    }
+    return new App::DocumentObjectExecReturn(why);
+}
+
 short DressUp::mustExecute() const
 {
     if (Base.getValue() && Base.getValue()->isTouched())

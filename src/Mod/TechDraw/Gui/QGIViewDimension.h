@@ -59,13 +59,14 @@ class QGIViewDimension;
 class QGCustomSvg;
 class ViewProviderDimension;
 
-class QGIDatumLabel : public QGraphicsObject
+class QGIDatumLabel : public QGraphicsObject, public HoverHolder
 {
 Q_OBJECT
 
 public:
     QGIDatumLabel();
     ~QGIDatumLabel() override = default;
+    bool holdsHover() const override { return m_hasHover; }
 
     enum {Type = QGraphicsItem::UserType + 107};
     int type() const override { return Type;}
@@ -133,6 +134,8 @@ protected:
 
 private:
     bool verticalSep;
+    //! the pointer over it (HoverHolder)
+    bool m_hasHover = false;
     std::vector<int> seps;
 
     QGIViewDimension* parent;
@@ -207,6 +210,8 @@ public:
     TechDraw::DrawViewDimension* getDimFeat() { return dvDimension; }
 
     void setPreselect(bool enable) override;
+    //! its own hover, or its view's (QGIView)
+    bool holdsHover() const override { return hasHover || QGIView::holdsHover(); }
 
 public Q_SLOTS:
     void onPrettyChanged(int state);

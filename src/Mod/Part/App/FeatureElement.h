@@ -75,6 +75,9 @@ public:
     /// The target is not loaded now (a link to a closed or missing
     /// document): the copy is kept, and serves its users until it is back
     App::PropertyBool Unresolved;
+    /// What Target was when the Elements panel found it again by its naming
+    /// history; the element stays in error until OK there clears it
+    App::PropertyString FoundOnEdit;
     /// A vertex placing the frame's origin on the geometry: a direct child of
     /// the container and the subname to the vertex, or to a circle or an
     /// ellipse for its centre (a face's hole, as upstream's joint picks it).
@@ -163,14 +166,34 @@ public:
     bool updateVertexOffset(const TopoShape &geometry);
     /// The vertex in the container's coordinate system, when Vertex is one
     bool getVertexPoint(Base::Vector3d &point) const;
+    /** The naming history's first answer for a reference whose name names
+     * nothing now: the full subname to take, or empty. For the edit panel,
+     * where the user sees it and decides; a recompute takes an answer only
+     * when it is the one answer.
+     */
+    static std::string findByHistory(const App::PropertyLinkSub &prop);
+    /** What the naming history traces a missing element to: the subname,
+     * the path to the geometry in front, of each element of its best
+     * answer. None when \a sub is not marked missing or \a shadow, the
+     * reference's mapped name, is no mapped name. One answer is the element
+     * followed (repair(), a Python joint's execute); several are a guess.
+     */
+    static std::vector<std::string>
+    historyAnswers(App::DocumentObject *obj, const std::string &sub, const std::string &shadow);
+    /// The error for a reference neither its name nor its copy's geometry
+    /// finds: which, that it is missing, and what to do
+    static std::string missingTarget(const App::PropertyLinkSub &prop, const TopoShape &copy);
 
 private:
     void touchGroups();
     /** Find the geometry of Target or Vertex again
      * (docs/AssemblyObjectModel.md sec 4.5): where its name names nothing
-     * now, by the naming history, then by a search for its copy; where the
-     * component is replaced, by the search alone. A path through labels is
-     * the link's own.
+     * now, by the naming history where it traces the name to exactly one
+     * element, which is the name followed; then, and where the component
+     * is replaced, by a search for its copy, taken only where one element
+     * has it. Several answers are a guess a recompute does not take (the
+     * user, 2026-12-13); the edit panel offers the first (findByHistory()).
+     * A path through labels is the link's own.
      *
      * @return true when the link was changed
      */

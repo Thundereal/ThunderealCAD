@@ -270,6 +270,7 @@ struct EditData {
     PointsCoordinate(0),
     CurvesCoordinate(0),
     RootCrossCoordinate(0),
+    RootCrossGroup(nullptr),
     EditCurvesCoordinate(0),
     EditMarkersCoordinate(0),
     SelectedCurveSet(0),
@@ -549,6 +550,7 @@ struct EditData {
     SoCoordinate3 *PointsCoordinate;
     SoCoordinate3 *CurvesCoordinate;
     SoCoordinate3 *RootCrossCoordinate;
+    Gui::SoViewBoundedPlaneGroup *RootCrossGroup;
     SoCoordinate3 *EditCurvesCoordinate;
     SoCoordinate3 *EditMarkersCoordinate;
     /// What a curve is drawn as (upstream's sub layers): each has a line
@@ -5181,6 +5183,18 @@ bool ViewProviderSketch::doubleClicked(void)
     return true;
 }
 
+QString ViewProviderSketch::datumValueText(const Constraint *constraint, QString *unit)
+{
+    double factor;
+    std::string unitStr;
+    QString text = QString::fromStdString(
+        constraint->getPresentationValue().getUserString(factor, unitStr));
+    if (unit) {
+        *unit = QString::fromStdString(unitStr);
+    }
+    return text;
+}
+
 QString ViewProviderSketch::getPresentationString(const Constraint *constraint)
 {
     Base::Reference<ParameterGrp>   hGrpSketcher; // param group that includes HideUnits and ShowDimensionalName option
@@ -5192,7 +5206,6 @@ QString ViewProviderSketch::getPresentationString(const Constraint *constraint)
     QString                         unitStr;  // the actual unit string
     QString                         baseUnitStr; // the expected base unit string
     QString                         formatStr; // the user defined format for the representation string
-    double                          factor; // unit scaling factor, currently not used
     Base::UnitSystem                unitSys; // current unit system
 
     if(!constraint->isActive)
@@ -5211,10 +5224,7 @@ QString ViewProviderSketch::getPresentationString(const Constraint *constraint)
     nameStr = QString::fromStdString(constraint->Name);
 
     // Get the current value string including units
-    std::string unitStrStd;
-    valueStr = QString::fromStdString(
-        constraint->getPresentationValue().getUserString(factor, unitStrStd));
-    unitStr = QString::fromStdString(unitStrStd);
+    valueStr = datumValueText(constraint, &unitStr);
 
     // Hide units if user has requested it, is being displayed in the base
     // units, and the schema being used has a clear base unit in the first
@@ -7431,7 +7441,9 @@ void ViewProviderSketch::draw(bool temp /*=false*/, bool rebuildinformationlayer
     // decades out to ten kilometres. A single line that long would have its ends eight
     // orders of magnitude past what a close view shows, beyond what single precision can
     // interpolate; with a decade step, the piece a view cuts has its ends within a factor of
-    // ten. They stay out of the bounding box (the SoSkipBoundingGroup above them).
+    // ten. In a bounding box they count only as far as the view in hand can see them (the
+    // SoViewBoundedPlaneGroup above them): counted whole, they set the near and far planes
+    // ten kilometres apart (register 472); left out, the planes would cut them.
     {
         static const std::vector<float> reach = [] {
             std::vector<float> steps;
@@ -7453,6 +7465,8 @@ void ViewProviderSketch::draw(bool temp /*=false*/, bool rebuildinformationlayer
             cross[count + k].setValue(0.0f, reach[k], zCross);
         }
         edit->RootCrossCoordinate->point.finishEditing();
+        edit->RootCrossGroup->planeZ = zCross;
+        edit->RootCrossGroup->reach = reach.back();
     }
 
     // Render Constraints ===================================================
@@ -10043,7 +10057,8 @@ void ViewProviderSketch::createEditInventorNodes(void)
     selCurvesRoot->addChild(edit->PreSelectedCurveSet);
 
     // stuff for the RootCross lines +++++++++++++++++++++++++++++++++++++++
-    SoGroup* crossRoot = new Gui::SoSkipBoundingGroup;
+    auto crossRoot = new Gui::SoViewBoundedPlaneGroup;
+    edit->RootCrossGroup = crossRoot;
     edit->pickStyleAxes = new SoPickStyle();
     edit->pickStyleAxes->style = SoPickStyle::SHAPE;
     crossRoot->addChild(edit->pickStyleAxes);

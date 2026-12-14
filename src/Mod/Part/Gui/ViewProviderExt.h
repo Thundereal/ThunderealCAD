@@ -23,6 +23,7 @@
 #ifndef PARTGUI_VIEWPROVIDERPARTEXT_H
 #define PARTGUI_VIEWPROVIDERPARTEXT_H
 
+#include <tuple>
 #include <array>
 #include <map>
 #include <memory>
@@ -323,6 +324,23 @@ public:
     /// kind of view provider adds -- as the nodes hold them, which need not
     /// be what the properties say
     virtual void getDrawnColors(std::map<std::string, std::vector<App::Color>> &colors) const;
+    /// For testing: the order in which a drain would claim this compound's
+    /// distinct leaves (claimInstancedLeaves, run dry): (faces, on screen,
+    /// instances) per leaf. Submits nothing, changes nothing.
+    std::vector<std::tuple<int, bool, int>> leafClaimOrder();
+    /// Is the view showing its old picture while the mesh of its new shape
+    /// is made by the mesh workers (register 298 step 2)?
+    bool isRebuildPending() const;
+    /// If the pending rebuild's mesh has landed: the cue comes off, the view
+    /// is pickable again, and it is built from the new shape. False while
+    /// the mesh is still being made.
+    bool landRebuildPending();
+    /// The materials a wash takes: faces, lines, points.
+    enum WashWhich { WashFaces = 1, WashLines = 2, WashPoints = 4, WashAll = 7 };
+    /// Draw the pending cue -- the old picture faded toward grey and
+    /// see-through -- on the materials \a which names, or take it off
+    /// again (all of them).
+    void washRebuildPending(bool on, int which = WashAll);
 
     void enableFullSelectionHighlight(bool face=true, bool line=true, bool point=true);
 
@@ -539,6 +557,27 @@ protected:
     /// shape or environment does not qualify -- the caller then runs the
     /// flattened build exactly as before.
     bool buildInstanced();
+    /// A drain build the instanced build would take: hand the distinct
+    /// leaves whose resident mesh does not answer the build's ask to the
+    /// pre-mesh as claims, those on screen first. True when a claim is in
+    /// flight, and the build parks (register 298 step 3). With \a dryRun,
+    /// for tests: nothing is submitted and no leaf is skipped for a mesh
+    /// it holds; the claims' order goes there, as (faces, on screen,
+    /// instances) per distinct leaf.
+    bool claimInstancedLeaves(std::vector<std::tuple<int, bool, int>>* dryRun = nullptr,
+                              double minMs = 0.0);
+    /// May a rebuild outside a document's load hand its mesh to the mesh
+    /// workers and keep the old picture (register 298 step 2)?
+    bool rebuildMayClaim() const;
+    /// Show the old picture, unpickable, until the claimed mesh lands.
+    void enterRebuildPending();
+    /// The new shape's colours, applied: updateColors() and the colour
+    /// arrays told again. At once after a build; after the landing's
+    /// build when the rebuild went pending (colorsAtLanding).
+    void applyNewShapeColors();
+    /// A colour applied while the rebuild is pending and the old picture
+    /// washed: washed too, the wash's own applies apart.
+    void rewashIfPending(int which);
     /// Cheap pre-check whether the current shape could instance at all
     /// (environment gate + compound) -- used to schedule lazy rebuilds on
     /// color-divergence transitions.
@@ -902,7 +941,11 @@ protected:
         /// mesh still not answering this same ask meshes as it always did,
         /// rather than claiming again for ever; a new ask -- a Deviation
         /// changed meanwhile -- claims again. Reset with the rest on rebind:
-        /// a new shape has claimed nothing.
+        /// a new shape has claimed nothing. A drain build the instanced
+        /// build takes records its claim for the leaves here too, as the
+        /// sum of the leaves' asks (claimInstancedLeaves): the two never
+        /// claim for one build -- a shape the instanced build refuses
+        /// claims no leaf, one it takes never reaches the flat claim.
         double drainClaimDeflection = 0.0;
         /// Which rebuild owns the display arrays. Bumped by every
         /// updateVisual that reaches its fill and by every decimation
@@ -947,6 +990,11 @@ protected:
                                 double &xMax, double &yMax, double &zMax);
     /// Whether the appearance properties are names over the object's
     bool appearanceBound = false;
+    /// A rebuild went pending before the new shape's colours were applied:
+    /// applied over the old picture they touched its face set, and the
+    /// render cache rebuilt every triangle of it on the edit's first frame
+    /// (register 298 step 2). The landing applies them.
+    bool colorsAtLanding = false;
     /// Taking the object's values: no write of them goes back to it
     bool mirroringAppearance = false;
     /// What a derived kind of view provider gave itself in its constructor,

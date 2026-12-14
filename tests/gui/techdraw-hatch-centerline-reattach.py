@@ -1,4 +1,4 @@
-"""A hatch's face and a centre line's face found again by name alone are taken on their edit, said, and can be reattached.
+"""A hatch's face and a centre line's face found again by name alone are guessed on their edit, said, accepted by OK, and can be reattached.
 
 The reporter, 2026-11-26, on dimensions first and then: "yes, cover hatches
 and centre lines too" -- in a recompute a reference moves only where the
@@ -7,13 +7,20 @@ with the amber warning, Cancel restoring it, and the panel can reattach.
 
 Two boxes seen from above: two faces, of 100 and of 200. A hatch and a face
 centre line on Face0; each moved to Face1 with Face0's name and a saved
-geometry that is nothing in the view. Claims, for each:
-  - the recompute leaves it on Face1;
-  - its edit's panel takes Face0 by its name and says so in amber, the row
-    marked;
-  - Cancel puts it back on Face1;
-  - edited again, Reattach with the row selected and Face0 picked in the
-    view puts it on Face0, and OK keeps it.
+geometry that is nothing in the view. Register 449 ruled: "guess/fallback
+only happen on edit. Cancel just revert back to before editing state", the
+guess shown as its result while the edit is open. Claims, for each:
+  - the recompute leaves it on Face1 (the hatch drawn there);
+  - its edit's panel guesses Face0 by its name, changing nothing -- the
+    reference on Face1 -- and says so in red under "Reference guessed", not
+    repeating the recompute's error (the user), the row showing the guess;
+    the hatch is drawn on Face0 while the edit is open;
+  - Cancel: on Face1, what was saved of it as it was, the hatch drawn there;
+  - edited again, OK accepts the guess: on Face0 (the hatch drawn there);
+  - edited again, Reattach with the row selected and Face1 picked in the view
+    puts it on Face1, and OK keeps it.
+The centre line is not drawn on its guess yet (register 453): only the
+reference, the panel and OK are claimed for it.
 
 Runs on the hidden desktop (scripts/gui-test.cmd).
 """
@@ -25,7 +32,7 @@ import traceback
 import FreeCAD
 import FreeCADGui
 import Part
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -127,15 +134,69 @@ def reattach(p, doc, view, sub, how):
 def said(p, how):
     label = p.findChild(QtWidgets.QLabel, "lMessage")
     text = label.text() if label is not None else ""
-    check("%s: the panel says it, in amber" % how,
-          label is not None and label.isVisible() and "Found again by name" in text
-          and "#b07000" in text, text)
+    check("%s: the panel says it, in red, under \"Reference guessed\", and does not repeat the "
+          "recompute's error" % how,
+          label is not None and label.isVisible() and "Reference guessed" in text
+          and "Guessed when this edit opened: Face0, the element that has the old name now"
+          in text and "color='red'" in text and "Recompute failed" not in text, text)
     lw = p.findChild(QtWidgets.QListWidget, "lwReferences")
     row = lw.item(0) if lw is not None and lw.count() else None
-    check("%s: the row marked" % how,
+    check("%s: the row shows the guess" % how,
           row is not None and row.text() == "Face0"
-          and row.foreground().color().name() == "#b07000",
+          and row.foreground().color().name() == "#e01b1b",
           (row.text(), row.foreground().color().name()) if row is not None else None)
+
+
+REZ = 10.0
+
+
+def page_view():
+    for w in mw().findChildren(QtWidgets.QGraphicsView):
+        if w.isVisible() and w.metaObject().className() == "TechDrawGui::QGVPage":
+            return w
+    return None
+
+
+def face_rect(view, index):
+    """the middle of face `index` on the page, in scene units: its edges kept out"""
+    bb = view.getFaceByIndex(index).BoundBox
+    k = float(view.Scale)
+    x0, x1 = REZ * (view.X + bb.XMin * k), REZ * (view.X + bb.XMax * k)
+    y0, y1 = -REZ * (view.Y + bb.YMax * k), -REZ * (view.Y + bb.YMin * k)
+    w, h = x1 - x0, y1 - y0
+    return QtCore.QRectF(x0 + 0.25 * w, y0 + 0.25 * h, 0.5 * w, 0.5 * h)
+
+
+def ink(view, shot):
+    """(pixels drawn in the middle of Face0, of Face1): a hatched face has many"""
+    gv = page_view()
+    rects = [face_rect(view, 0), face_rect(view, 1)]
+    whole = rects[0].united(rects[1]).adjusted(-60, -60, 60, 60)
+    gv.fitInView(whole, QtCore.Qt.KeepAspectRatio)
+    settle(0.8)
+    port = gv.viewport()
+    port.repaint()
+    settle(0.3)
+    img = port.grab().toImage()
+    img.save(os.path.join(OUT, shot + ".png"))
+    out = []
+    for r in rects:
+        tl, br = gv.mapFromScene(r.topLeft()), gv.mapFromScene(r.bottomRight())
+        n = 0
+        for y in range(min(tl.y(), br.y()), max(tl.y(), br.y()) + 1):
+            for x in range(min(tl.x(), br.x()), max(tl.x(), br.x()) + 1):
+                if 0 <= x < img.width() and 0 <= y < img.height():
+                    c = QtGui.QColor(img.pixel(x, y))
+                    if min(c.red(), c.green(), c.blue()) < 200:
+                        n += 1
+        out.append(n)
+    return tuple(out)
+
+
+def on(counts, index):
+    """drawn on face `index`, not on the other"""
+    mine, other = counts[index], counts[1 - index]
+    return mine > 50 and mine > 5 * other
 
 
 def hatch_round(doc, view):
@@ -151,19 +212,24 @@ def hatch_round(doc, view):
     hatch.SavedGeometry = [NOWHERE]
     doc.commitTransaction()
     again(doc, view)
-    check("hatch: the recompute leaves it on Face1", list(hatch.Source[1]) == ["Face1"],
-          hatch.Source[1])
+    drawn = ink(view, "hatch-before")
+    check("hatch: the recompute leaves it on Face1, drawn there",
+          list(hatch.Source[1]) == ["Face1"] and on(drawn, 1), (hatch.Source[1], drawn))
 
     hatch.ViewObject.doubleClicked()
     settle(2)
     p = panel("TechDrawGui::TaskHatch")
     if not check("hatch: its panel open", p is not None):
         return
-    check("hatch: the edit takes Face0 by its name", list(hatch.Source[1]) == ["Face0"],
-          hatch.Source[1])
+    check("hatch: the edit guesses Face0 by its name, changing nothing: on Face1",
+          list(hatch.Source[1]) == ["Face1"], hatch.Source[1])
     said(p, "hatch")
+    drawn = ink(view, "hatch-in-edit")
+    check("hatch: drawn on the guess, Face0, while the edit is open", on(drawn, 0), drawn)
     check("hatch: Cancel pressed", press(QtWidgets.QDialogButtonBox.Cancel))
-    check("hatch: Cancel puts it back on Face1", list(hatch.Source[1]) == ["Face1"], hatch.Source[1])
+    drawn = ink(view, "hatch-cancelled")
+    check("hatch: Cancel leaves it on Face1, drawn there", list(hatch.Source[1]) == ["Face1"]
+          and on(drawn, 1), (hatch.Source[1], drawn))
     check("hatch: and what was saved of it", list(hatch.SavedGeometry) == [NOWHERE],
           list(hatch.SavedGeometry))
 
@@ -172,7 +238,18 @@ def hatch_round(doc, view):
     p = panel("TechDrawGui::TaskHatch")
     if not check("hatch: its panel open again", p is not None):
         return
-    # taken by name again on opening; Reattach to Face1 and back proves the pick
+    check("hatch: OK pressed", press(QtWidgets.QDialogButtonBox.Ok))
+    doc.recompute()
+    settle(2)
+    drawn = ink(view, "hatch-accepted")
+    check("hatch: OK accepts the guess: on Face0, drawn there",
+          list(hatch.Source[1]) == ["Face0"] and on(drawn, 0), (hatch.Source[1], drawn))
+
+    hatch.ViewObject.doubleClicked()
+    settle(2)
+    p = panel("TechDrawGui::TaskHatch")
+    if not check("hatch: its panel open for Reattach", p is not None):
+        return
     if reattach(p, doc, view, "Face1", "hatch"):
         check("hatch: Reattach puts it on the face picked", list(hatch.Source[1]) == ["Face1"],
               hatch.Source[1])
@@ -221,16 +298,24 @@ def centreline_round(doc, view):
     if not check("centre line: its panel open", p is not None):
         return
     cl = view.getCenterLine(tag)
-    check("centre line: the edit takes Face0 by its name", list(cl.Faces) == ["Face0"],
-          list(cl.Faces))
+    check("centre line: the edit guesses Face0 by its name, changing nothing: on Face1",
+          list(cl.Faces) == ["Face1"], list(cl.Faces))
     said(p, "centre line")
     check("centre line: Cancel pressed", press(QtWidgets.QDialogButtonBox.Cancel))
     cl = view.getCenterLine(tag)
-    check("centre line: Cancel puts it back on Face1", list(cl.Faces) == ["Face1"],
+    check("centre line: Cancel leaves it on Face1", list(cl.Faces) == ["Face1"],
           list(cl.Faces))
 
     p = edit()
     if not check("centre line: its panel open again", p is not None):
+        return
+    check("centre line: OK pressed", press(QtWidgets.QDialogButtonBox.Ok))
+    cl = view.getCenterLine(tag)
+    check("centre line: OK accepts the guess: on Face0", list(cl.Faces) == ["Face0"],
+          list(cl.Faces))
+
+    p = edit()
+    if not check("centre line: its panel open for Reattach", p is not None):
         return
     if reattach(p, doc, view, "Face1", "centre line"):
         cl = view.getCenterLine(tag)
@@ -244,6 +329,10 @@ def centreline_round(doc, view):
 
 
 def run():
+    # the page drawn by Qt, whose picture a grab reads (ink())
+    vg = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
+    state["vg"] = vg.GetBool("PageRendererVg", False)
+    vg.SetBool("PageRendererVg", False)
     try:
         doc, page, view = setup()
         check("two faces in the view", len(view.getFaceNames()) == 2, len(view.getFaceNames()))
@@ -259,6 +348,8 @@ def finish():
     if state["done"]:
         return
     state["done"] = True
+    FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General").SetBool(
+        "PageRendererVg", state.get("vg", False))
     try:
         FreeCADGui.Control.closeDialog()
     except Exception:

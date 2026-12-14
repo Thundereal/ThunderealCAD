@@ -52,7 +52,8 @@
 #include "QGIView.h"
 #include "TaskCenterLine.h"
 #include "TaskCosmeticLine.h"
-#include "TaskCosVertex.h"
+#include "QGVPage.h"
+#include "ViewProviderPage.h"
 #include "TaskLeaderLine.h"
 #include "TaskLineDecor.h"
 #include "TaskRichAnno.h"
@@ -305,28 +306,33 @@ bool CmdTechDrawCosmeticVertexGroup::isActive()
 // TechDraw_CosmeticVertex
 //===========================================================================
 
+// The cosmetic point mode on the page, or off again: no task panel and no
+// view to select first -- a click adds a point to the view under it,
+// snapped to what the page highlights there (QGVPage::startPointMode,
+// register 427). A task panel open says so in the status bar.
 void execCosmeticVertex(Gui::Command* cmd)
 {
-//    Base::Console().Message("execCosmeticVertex()\n");
+    if (Gui::Control().activeDialog()) {
+        Gui::getMainWindow()->showMessage(
+            QObject::tr("Close the task panel to add cosmetic points"), 4000);
+        return;
+    }
     TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd);
     if (!page) {
         return;
     }
-
-    std::vector<App::DocumentObject*> shapes = cmd->getSelection().
-                                       getObjectsOfType(TechDraw::DrawViewPart::getClassTypeId());
-    if (shapes.empty()) {
-        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
-            QObject::tr("No DrawViewPart objects in this selection"));
+    auto vpp = dynamic_cast<ViewProviderPage*>(
+        Gui::Application::Instance->getViewProvider(page));
+    QGVPage* view = vpp ? vpp->getQGVPage() : nullptr;
+    if (!view) {
         return;
     }
-
-    //shapes not empty and only contains dvp
-    TechDraw::DrawViewPart* baseFeat = nullptr;
-    baseFeat =  dynamic_cast<TechDraw::DrawViewPart*>((*shapes.begin()));
-
-    Gui::Control().showDialog(new TaskDlgCosVertex(baseFeat,
-                                                   page));
+    if (view->isPointMode()) {
+        view->endPointMode();
+    }
+    else {
+        view->startPointMode();
+    }
 }
 
 void execMidpoints(Gui::Command* cmd)
@@ -400,37 +406,7 @@ CmdTechDrawCosmeticVertex::CmdTechDrawCosmeticVertex()
 void CmdTechDrawCosmeticVertex::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
-    Gui::TaskView::TaskDialog *dlg = Gui::Control().activeDialog();
-    if (dlg) {
-        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Task In Progress"),
-            QObject::tr("Close active task dialog and try again."));
-        return;
-    }
-
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this);
-    if (!page) {
-        return;
-    }
-
-    std::vector<App::DocumentObject*> shapes = getSelection().
-                                       getObjectsOfType(TechDraw::DrawViewPart::getClassTypeId());
-    if (shapes.empty()) {
-        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
-            QObject::tr("No DrawViewPart objects in this selection"));
-        return;
-    }
-
-    TechDraw::DrawViewPart* baseFeat = nullptr;
-    baseFeat =  dynamic_cast<TechDraw::DrawViewPart*>((*shapes.begin()));
-    if (!baseFeat) {
-        Base::Console().Message("CMD::CosmeticVertex - 1st shape is not DVP.  WTF?\n");
-        return;
-    }
-
-    Gui::Control().showDialog(new TaskDlgCosVertex(baseFeat,
-                                                   page));
-    updateActive();
-    Gui::Selection().clearSelection();
+    execCosmeticVertex(this);
 }
 
 bool CmdTechDrawCosmeticVertex::isActive()

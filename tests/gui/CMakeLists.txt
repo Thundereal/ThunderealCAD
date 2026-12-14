@@ -629,6 +629,11 @@ fc_add_gui_test(GuiDressUpMovedReference_tests_run dressup-moved-reference.py
 # that answers, one that holds a single element only where one does.
 fc_add_gui_test(GuiPdRefoundReferences_tests_run pd-refound-references.py
                 --timeout 300)
+# What a panel guessed when it opened keeps the feature in error until OK,
+# through a change in the panel, a recompute by the workers and a save; OK
+# clears it, Cancel puts the reference back; a recompute never guesses.
+fc_add_gui_test(GuiPdGuessOnEdit_tests_run pd-guess-on-edit.py
+                --timeout 300)
 
 # Entry 214, a crash on stage28: a group typed into a fillet's Group cell
 # filled the list anew inside Qt's commit of it, the row deleted under the
@@ -681,10 +686,30 @@ fc_add_gui_test(GuiTechDrawDimensionReattach_tests_run techdraw-dimension-reatta
                 --timeout 200)
 fc_add_gui_test(GuiTechDrawHatchCenterLineReattach_tests_run techdraw-hatch-centerline-reattach.py
                 --timeout 200)
+# The hatch panels make the undo steps the other TechDraw edits make (each
+# change a step, or one with EditStepEachChange off; a creation one), and
+# Cancel leaves nothing of them (register 396).
+fc_add_gui_test(GuiTdHatchPanelStepsAndCancel_tests_run td-hatch-panel-steps-and-cancel.py
+                --timeout 400)
+# The Geometric Hatch command makes a geometric hatch (register 401), and its
+# creation is one step that Cancel leaves nothing of (396).
+fc_add_gui_test(GuiTdGeometricHatchCommand_tests_run td-geometric-hatch-command.py
+                --timeout 300)
 # Reattach with one reference and none selected takes that one, no box;
 # with several the box asks which (register 305)
 fc_add_gui_test(GuiTdDimensionReattachOneRow_tests_run td-dimension-reattach-one-row.py
                 --timeout 200)
+
+# Reattach shows that it waits -- blinking, the page's cross, the element
+# marked, the hints -- walks the rows selected or all, and Esc ends it
+# (register 369).
+fc_add_gui_test(GuiTdReattachArmedFeedback_tests_run td-reattach-armed-feedback.py
+                --timeout 400)
+# Reattach on a dimension gathers its picks into a new set, put on the
+# references once it makes the dimension; armed, the view's vertex dots show
+# with the frames off (the user, 2026-12-13)
+fc_add_gui_test(GuiTdDimensionReattachGatherSet_tests_run td-dimension-reattach-gather-set.py
+                --timeout 500)
 # A double click on a TechDraw object while another is in edit ends that
 # edit and starts its own; a command's task is asked about (register 315)
 fc_add_gui_test(GuiTdDoubleClickSwitchesEdit_tests_run td-double-click-switches-edit.py
@@ -1099,6 +1124,12 @@ fc_add_gui_test(GuiTdDimensionKeptByNumber_tests_run
 fc_add_gui_test(GuiTdDimensionKeptByNumberMismatch_tests_run
                 td-dimension-kept-by-number-mismatch.py
                 --timeout 600)
+# A dimension whose reference is missing is not guessed at a recompute; its edit
+# guesses, draws it measured from the guess in red, OK accepts it, Cancel puts
+# back the state before the edit (register 449).
+fc_add_gui_test(GuiTdFallbackMeasuredInEdit_tests_run
+                td-dimension-fallback-measured-in-edit.py
+                --timeout 600)
 # A dimension in error keeps its last good drawing, in the error colour, and
 # stays selectable, draggable and editable; with nothing to draw it from, a
 # "?"; saved and opened the same; repointed, valid and drawn as ever in one
@@ -1236,12 +1267,26 @@ fc_add_gui_test(GuiTechDrawPageBackendSingleDrawDocksAndBottomOverlay_tests_run
 set_property(TEST GuiTechDrawPageBackendSingleDrawDocksAndBottomOverlay_tests_run APPEND
              PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/techdraw-page-docks-and-bottom-overlay.user.cfg")
+
+# register 431: Change Line Attributes and Extend/Shorten Line on a centre
+# line and a cosmetic line each make one undo step, and one undo restores
+fc_add_gui_test(GuiTdLineCommandsMakeAnUndoStep_tests_run td-line-commands-make-an-undo-step.py
+                --timeout 240)
+
+# register 461: Shorten Line shortens and Extend Line extends, on a centre
+# line and on a cosmetic line
+fc_add_gui_test(GuiTdShortenShortensACentreLine_tests_run td-shorten-shortens-a-centre-line.py
+                --timeout 240)
+
 # The page renderer shows every change of selection: a second element of a
 # view already selected, one of two taken away, cleared, moved to another
 # view (only those two fed again), from the tree and by a click; by default
 # and from the docks-and-bottom-overlay profile above (register 403).
 fc_add_gui_test(GuiTdVgSelectionRefeeds_tests_run td-vg-selection-refeeds.py
                 --timeout 300)
+# register 416: a selected vertex stays lit when its view recomputes, Qt and the page renderer
+fc_add_gui_test(GuiTdSelectedVertexKeepsHighlight_tests_run td-selected-vertex-keeps-highlight.py
+                --timeout 240)
 fc_add_gui_test(GuiTdVgSelectionRefeedsDocksAndBottomOverlay_tests_run
                 td-vg-selection-refeeds.py --timeout 300)
 set_property(TEST GuiTdVgSelectionRefeedsDocksAndBottomOverlay_tests_run APPEND PROPERTY
@@ -1892,6 +1937,39 @@ fc_add_gui_test(GuiPdValuesInView_tests_run
                 pd-values-in-view.py
                 --timeout 300)
 
+# A PartDesign pick button blinks "Selecting" while it waits, and a second
+# press ends it: the guard for its blinking moved into Gui::WidgetBlinker
+# (register 369, TechDraw's Reattach blinking the same).
+fc_add_gui_test(GuiPdPickButtonBlinks_tests_run
+                pd-pick-button-blinks.py
+                --timeout 180)
+
+# Esc ends a PartDesign pick button's selecting, the panel and the edit
+# going on; a second Esc is a plain one (register 369).
+fc_add_gui_test(GuiPdPickEscEndsSelecting_tests_run
+                pd-pick-esc-ends-selecting.py
+                --timeout 300)
+
+# A right or middle click in a view ends a pick's waiting, as Esc does; a
+# drag with either keeps it: TechDraw's Reattach on the page, a PartDesign
+# dress-up's Add in the 3D view; a right click in the tree as ever (468)
+fc_add_gui_test(GuiPickClickEndsSelecting_tests_run
+                pick-click-ends-selecting.py
+                --timeout 300)
+
+# The other PartDesign pick buttons -- the dress-up "Toggle mode" checkbox,
+# the Draft's plane and pull direction, the ShapeBinder's -- blink while
+# they wait and Esc ends them (register 369).
+fc_add_gui_test(GuiPdPickBlinkMore_tests_run
+                pd-pick-blink-more.py
+                --timeout 400)
+
+# A pattern's or a Mirrored's "Select reference..." blinks while it waits,
+# and Esc ends it, the list's own Esc first (register 369).
+fc_add_gui_test(GuiPdPickComboReference_tests_run
+                pd-pick-combo-reference.py
+                --timeout 400)
+
 # A dimension's drawing follows its constraint under the bgfx renderer: the
 # label's companion shapes feed the capture, and nothing told it they had
 # changed, so a changed value kept its old number at the old place.
@@ -2220,6 +2298,13 @@ fc_add_gui_test(GuiSketchAxesReach_tests_run
                 sketch-axes-reach.py
                 --timeout 150)
 
+# A sketch in edit keeps the view's near and far planes to what it shows:
+# the axes count only as far as the view can see them, in orthographic and
+# perspective, zoomed out and near the horizon (register 472).
+fc_add_gui_test(GuiSketchEditDepthRange_tests_run
+                sketch-edit-depth-range.py
+                --timeout 240)
+
 # A sketch's face lying on a solid's face is the one drawn and the one
 # picked: its view is a coplanar overlay, with a polygon offset in front
 # of an ordinary face and the win of a depth tie in the pick (upstream
@@ -2383,6 +2468,12 @@ fc_add_gui_test(GuiSketchDisplaySettings_tests_run
 fc_add_gui_test(GuiSketchDatumInPlace_tests_run
                 sketch-datum-in-place.py
                 --timeout 180)
+
+# A dimension's value box opens on the number its label shows, at the label
+# and in the dialog; applied untyped it changes nothing (register 475).
+fc_add_gui_test(GuiSketchDatumBoxShowsLabelDigits_tests_run
+                sketch-datum-box-shows-label-digits.py
+                --timeout 240)
 
 # The same from a served client: a dimensional command is on the browser's
 # list, its value box travels in the "onview" push and is typed into with
@@ -2839,6 +2930,21 @@ fc_add_gui_test(GuiDrainWaitsForPreMesh_tests_run drain-waits-for-premesh.py
 # was 0.35-0.75 s; 6 of 15 -> 15 of 15, gaps 0.12-0.20 s.
 fc_add_gui_test(GuiDrainMeshesNothingItself_tests_run drain-meshes-nothing-itself.py
                 --timeout 300)
+# The same with Nest as two sub-compounds, [[A, B], [A moved, C]], which the
+# instanced build takes since register 300 (GT_NEST=nested).
+fc_add_gui_test(GuiDrainMeshesNothingItselfNested_tests_run drain-meshes-nothing-itself.py
+                --timeout 300)
+set_property(TEST GuiDrainMeshesNothingItselfNested_tests_run APPEND PROPERTY
+             ENVIRONMENT "GT_NEST=nested")
+# A compound of compounds is built instanced, its element names on the right
+# leaf (register 300): the leaves were collected last sub-compound first, so
+# any compound with a sub-compound that was not its last child failed the
+# contiguity check and was built flat. Seven cases against the flat build:
+# the numbering by leaf, instanced, bounding box and camera, picks inside
+# every face not seen edge-on, pictures plain / per-face colours, where the
+# highlight is. 59 of 64 (the five 'built instanced') -> 64 of 64.
+fc_add_gui_test(GuiShapeInstancingNested_tests_run shape-instancing-nested.py
+                --timeout 600)
 # A drain claim's ends (docs/DocumentLoad.md sec 18.21): the document
 # closed, the object deleted, recomputed to a new shape, Deviation changed,
 # the helper killed, each 50 ms after the claim went out. 3 of 8 -> 14 of 14.
@@ -2847,6 +2953,17 @@ fc_add_gui_test(GuiDrainClaimStaleness_tests_run drain-claim-staleness.py
 # A shape that killed its mesh helper is not meshed here by the mesh levels
 # nor kills another helper: one death, no mesh made here (register 425)
 fc_add_gui_test(GuiKilledShapeLevelTwins_tests_run killed-shape-level-twins.py
+                --timeout 400)
+# The same ends with an instanced compound's leaves claimed (register 298
+# step 3): Nest is [[A, B], [A moved]] (GT_NEST=nested)
+fc_add_gui_test(GuiDrainClaimStalenessNested_tests_run drain-claim-staleness.py
+                --timeout 400)
+set_property(TEST GuiDrainClaimStalenessNested_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_NEST=nested")
+# The drain claims an instanced compound's distinct leaves and meshes none of
+# them itself; a leaf two objects share is claimed once; the claims go on
+# screen first, judged against every visible 3D view (register 298 step 3)
+fc_add_gui_test(GuiDrainClaimsInstancedLeaves_tests_run drain-claims-instanced-leaves.py
                 --timeout 400)
 # A GUI-thread wait on the mesh workers lets the GIL go (WorkerProcess.md
 # sec 110): an open from Python with ProgressiveLoad off, a Python console
@@ -2875,6 +2992,16 @@ set_property(TEST GuiDrainClaimQuitClose_tests_run APPEND PROPERTY ENVIRONMENT
 fc_add_gui_test(GuiDrainClaimQuitStdQuit_tests_run drain-claim-quit.py --timeout 300)
 set_property(TEST GuiDrainClaimQuitStdQuit_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_QUIT_HOW=quit")
+# An edit's slow rebuild keeps the old picture until its mesh lands: faded
+# after the cue delay, unpickable (click, preselection, box), the tree still
+# selecting; quick edits as before; superseded, saved and deleted while
+# pending (register 298 step 2)
+fc_add_gui_test(GuiEditRebuildPending_tests_run edit-rebuild-pending.py
+                --timeout 600)
+# Std_Quit with an instanced compound's leaves claimed (register 298 step 3)
+fc_add_gui_test(GuiDrainClaimQuitStdQuitNested_tests_run drain-claim-quit.py --timeout 300)
+set_property(TEST GuiDrainClaimQuitStdQuitNested_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_QUIT_HOW=quit" "GT_NEST=nested")
 fc_add_gui_test(GuiDrainClaimQuitCtrlQ_tests_run drain-claim-quit.py --timeout 300)
 set_property(TEST GuiDrainClaimQuitCtrlQ_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_QUIT_HOW=ctrlq")
@@ -4529,6 +4656,13 @@ fc_add_gui_test(GuiAssemblyEditSolveBooksNothing_tests_run assembly-edit-solve-b
 fc_add_gui_test(GuiPartElementsCancelAborts_tests_run part-elements-cancel-aborts.py
                 --timeout 300)
 
+# An element whose target is missing is found again by its naming history
+# only when the Elements panel opens: red until OK (with the workers on, and
+# in a copy saved meanwhile), OK one step that clears it, Cancel back to
+# missing (the user, 2026-12-13: a recompute never guesses).
+fc_add_gui_test(GuiPartElementsRefound_tests_run part-elements-refound.py
+                --timeout 300)
+
 # A file written headless, opened in the GUI: its string table joins the
 # one the GUI began, each shape's table is the document's, and the cut's
 # faces walk back through their history (docs/Testing.md sec 4 says what
@@ -4661,6 +4795,17 @@ fc_add_gui_test(GuiSketchLabelDragAbort_tests_run
 # OK in a section's panel does not abort on a section named otherwise
 # (register 316)
 fc_add_gui_test(GuiTdSectionOkOtherName_tests_run td-section-ok-other-name.py
+                --timeout 200)
+
+# A section is labelled from its identifier, the panel offering the first
+# letter no section or detail uses; no empty dash, and a label the user gave
+# kept when the identifier changes
+fc_add_gui_test(GuiTdSectionAutoLabel_tests_run td-section-auto-label.py
+                --timeout 200)
+
+# Every TechDraw task panel fits the task view's usual width: under the
+# larger of 300 px and PartDesign's Pad panel
+fc_add_gui_test(GuiTdTaskPanelWidth_tests_run td-task-panel-width.py
                 --timeout 200)
 
 # The transaction panel's graph pane repaints a row's band past its lanes
@@ -4857,3 +5002,62 @@ fc_add_gui_test(GuiTdPageNavigationSettings_tests_run
 fc_add_gui_test(GuiHintIcons_tests_run
                 gui-hint-icons.py
                 --timeout 200)
+
+# Add Cosmetic Vertex is a point mode on the page: no task panel, no view to
+# select first; a click adds a point to the view under it, snapped to the
+# highlighted vertex, centre mark or edge, Alt for exactly at the click; the
+# view under the pointer shows its dots meanwhile, the same items; Esc, a
+# right click, the command again or another command ends it (427)
+fc_add_gui_test(GuiTdCosmeticPointMode_tests_run
+                td-cosmetic-point-mode.py
+                --timeout 300)
+
+# On a TechDraw page the pointer highlights and picks a point, then an edge,
+# a leader line or arrow, a label, a face; the nearest of a kind. Off (the
+# preference PickByKind), the item drawn on top, as before; a label over an
+# edge is grabbed beside it; a drag keeps its item (442)
+fc_add_gui_test(GuiTdPickByKind_tests_run
+                td-pick-by-kind.py
+                --timeout 300)
+
+# A section line dragged, the page's frames hidden: its base view shows its
+# dots meanwhile, the same items; the drag snaps the line across onto the
+# highlighted vertex or edge, Alt for a free move; Esc puts it back (428)
+fc_add_gui_test(GuiTdSectionLineDragSnaps_tests_run
+                td-section-line-drag-snaps.py
+                --timeout 300)
+
+# A corner handle or a border closes a whole row or column: a neighbour's
+# past its minimum, a view's own dragged across it, and from the border's
+# menu (register 439)
+fc_add_gui_test(GuiViewCloseWholeRowOrColumn_tests_run
+                view-close-whole-row-or-column.py
+                --timeout 400)
+
+# A corner handle's outward drag acts on the neighbour across its border only:
+# past a neighbouring column it closes that column, and never carves a new view
+# from the view after it (443)
+fc_add_gui_test(GuiViewDragStaysWithNeighbour_tests_run
+                view-drag-stays-with-neighbour.py
+                --timeout 400)
+
+# A Part::CustomFeature given a look is drawn in it: red through ShapeColor or
+# ShapeAppearance, before the shape or after, read back red, through undo and
+# redo and a save; a plain Part::Feature the same (register 418)
+fc_add_gui_test(GuiCustomFeatureAppearance_tests_run
+                custom-feature-appearance.py
+                --timeout 400)
+
+# An item the pick order switches off under the pointer is told the pointer
+# left it, however it came to be hovered -- a dimension hovered by Qt's replay
+# after a redraw stayed lit with nothing under the pointer (stage 12f)
+fc_add_gui_test(GuiTdSteerLeavesWhatItSwitchesOff_tests_run
+                td-steer-leaves-what-it-switches-off.py
+                --timeout 300)
+
+# The page's frames hidden, a view shows its vertex dots and centre marks
+# while the pointer is in its region -- not its frame or label -- on Qt's
+# page and the page renderer's; a selected view keeps them (469)
+fc_add_gui_test(GuiTdViewDotsUnderPointer_tests_run
+                td-view-dots-under-pointer.py
+                --timeout 300)

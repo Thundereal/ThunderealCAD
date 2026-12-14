@@ -31,6 +31,8 @@
 
 #include <Base/Parameter.h>
 
+#include "HoverHolder.h"
+
 QT_BEGIN_NAMESPACE
 class QPainter;
 class QStyleOptionGraphicsItem;
@@ -39,7 +41,7 @@ QT_END_NAMESPACE
 namespace TechDrawGui
 {
 
-class TechDrawGuiExport QGIPrimPath : public QGraphicsItem
+class TechDrawGuiExport QGIPrimPath : public QGraphicsItem, public HoverHolder
 {
     using inherited = QGraphicsItem;
 public:
@@ -79,6 +81,7 @@ public:
     void setFillOverride(bool b) { m_fillOverride = b; }
 
     bool hasHover() const { return m_hasHover; }
+    bool holdsHover() const override { return m_hasHover; }
     /// Drawn in the preselect or the select colours right now. Asked by
     /// the 2D page feed (PageFeed::feedViewState): a page the backend
     /// draws alone holds these items in their normal colours, from App
@@ -94,6 +97,11 @@ public:
     static QPainterPath shapeFromPath(const QPainterPath &path, const QPen &pen, bool filled=true);
 
     virtual void setPreselect(bool enable);
+    /// Drawn in the preselect colour until unmarked, whatever the pointer
+    /// does: the element a panel waits to replace (Reattach, register 369).
+    /// Display only -- the selection is not touched.
+    void setMarked(bool on);
+    bool isMarked() const { return m_marked; }
     virtual void setTools() const;
 
     /// The pen/brush paint() would use right now (setTools() applied):
@@ -142,6 +150,7 @@ protected:
 
     bool m_fillOverride;
     bool m_hasHover = false;
+    bool m_marked = false;
     /// set by setPrettyPre/Sel, cleared by every setPrettyNormal
     bool m_pretty = false;
 

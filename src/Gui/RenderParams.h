@@ -220,6 +220,30 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
+    /// Accessor for parameter PendingRebuildClaimMs
+    ///
+    /// How long, in milliseconds, a shape's display mesh is expected to take before a rebuild after an edit hands it to the mesh workers. Until it is ready the old picture stays in the view; quicker meshes are made at once, as before.
+    static long getPendingRebuildClaimMs();
+    static const long & defaultPendingRebuildClaimMs();
+    static void removePendingRebuildClaimMs();
+    static void setPendingRebuildClaimMs(const long &v);
+    static const char *docPendingRebuildClaimMs();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
+    /// Accessor for parameter PendingRebuildWashMs
+    ///
+    /// How long, in milliseconds, after an edit an old picture waiting for its new mesh keeps its usual look. After that it is drawn faded toward grey and see-through until the new mesh is ready. It cannot be picked in the view from the moment of the edit, whatever this delay; the tree still selects the object.
+    static long getPendingRebuildWashMs();
+    static const long & defaultPendingRebuildWashMs();
+    static void removePendingRebuildWashMs();
+    static void setPendingRebuildWashMs(const long &v);
+    static const char *docPendingRebuildWashMs();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
     /// Accessor for parameter MeshSkipRedundant
     ///
     /// Check whether a shape is already tessellated the way a rebuild wants

@@ -578,8 +578,10 @@ class TestSketch3D(unittest.TestCase):
         self.assertOnCylinder(sk.Geometry[c], 5)
 
     def testUnbuiltReferenceKeepsTheIdsAfterIt(self):
-        # A reference whose element is gone keeps its geometry as it was, so the ones
-        # after it keep their ids and their constraints stay on them.
+        # A reference whose element is gone keeps its place, so the ones after it keep
+        # their ids and their constraints stay on them -- but the sketch is not solved
+        # on what the gone element was: it is missing, and the sketch says so (the
+        # user, 2026-12-13: a recompute never guesses).
         feat = self.doc.addObject("Part::Feature", "F")
         feat.Shape = Part.makeBox(10, 10, 10)
         other = self.doc.addObject("Part::Feature", "G")
@@ -590,16 +592,34 @@ class TestSketch3D(unittest.TestCase):
         second = sk.addExternal(other, "Vertex1")
         p = sk.addGeometry(Part.Point(V(1, 2, 3)))
         sk.addConstraint(Sketcher.Constraint("Coincident", p, 1, second, 1))
+        self.doc.recompute()
+        self.assertTrue(sk.isValid(), sk.getStatusString())
         feat.Shape = Part.makeSphere(3)  # no Edge12 now
         other.Shape = Part.Vertex(V(31, 0, 0))
+        # A label as a message shows it: quoted, trimmed of spaces and a
+        # trailing " -"
+        feat.Label = " F -"
         self.doc.recompute()
         self.assertEqual(len(sk.ExternalGeo), 2)
         self.assertEqual(sk.Malformed, [])
-        g = sk.Geometry[p]
-        self.assertVector(V(g.X, g.Y, g.Z), V(31, 0, 0))
         self.assertEqual(first, -7)
+        # In error, naming the reference, saying it is missing and what to do
+        self.assertIn("Invalid", sk.State)
+        why = sk.getStatusString()
+        self.assertIn('Edge12 of "F" is missing', why)
+        self.assertIn("missing", why)
+        self.assertIn("pick it again", why)
+        # Not solved on the kept geometry: the point is where the last solve put it
+        g = sk.Geometry[p]
+        self.assertVector(V(g.X, g.Y, g.Z), V(30, 0, 0))
         with self.assertRaises(ValueError):
             sk.addExternal(feat, "Edge12")  # never built: refused
+        # Back: solved again, the error gone
+        feat.Shape = Part.makeBox(10, 10, 10)
+        self.doc.recompute()
+        self.assertTrue(sk.isValid(), sk.getStatusString())
+        g = sk.Geometry[p]
+        self.assertVector(V(g.X, g.Y, g.Z), V(31, 0, 0))
 
     # -- S3e: G1 / G2 to model edges --------------------------------------------------
 

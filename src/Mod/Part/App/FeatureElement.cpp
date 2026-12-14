@@ -51,6 +51,56 @@ using namespace Part;
 
 /// The shape of the first link of a link property, at its object's
 /// placement in the object's parent
+/// A user's label as a message shows it: quoted, without the spaces around it
+/// or a trailing " -"
+static std::string quotedLabel(const App::DocumentObject *obj)
+{
+    std::string label = obj ? obj->Label.getValue() : "";
+    auto trim = [](std::string &s) {
+        const auto first = s.find_first_not_of(" \t");
+        const auto last = s.find_last_not_of(" \t");
+        s = first == std::string::npos ? std::string() : s.substr(first, last - first + 1);
+    };
+    trim(label);
+    if (label.size() >= 2 && label.compare(label.size() - 2, 2, " -") == 0) {
+        label.resize(label.size() - 2);
+        trim(label);
+    }
+    return "\"" + label + "\"";
+}
+
+/// What a link refers to as the user sees it: 'Face6 of "Body"' -- the
+/// element without the missing marker, of the object that has it
+static std::string referenceText(const App::PropertyLinkSub &prop)
+{
+    auto obj = prop.getValue();
+    const auto &subs = prop.getSubValues();
+    const std::string sub = subs.empty() ? std::string() : subs.front();
+    const char *element = Data::findElementName(sub.c_str());
+    if (!obj || !element || !*element)
+        return quotedLabel(obj);
+    const std::string prefix(sub.c_str(), element - sub.c_str());
+    auto owner = prefix.empty() ? obj : obj->getSubObject(prefix.c_str());
+    if (Data::hasMissingElement(element))
+        element += Data::missingPrefix().size();
+    return std::string(element) + " of " + quotedLabel(owner ? owner : obj);
+}
+
+/// The kind of the one element of \a shape, for a message
+static const char *kindOf(const TopoDS_Shape &s, bool plural = false)
+{
+    switch (s.IsNull() ? TopAbs_SHAPE : s.ShapeType()) {
+        case TopAbs_FACE:
+            return plural ? "faces" : "face";
+        case TopAbs_EDGE:
+            return plural ? "edges" : "edge";
+        case TopAbs_VERTEX:
+            return plural ? "vertices" : "vertex";
+        default:
+            return plural ? "elements" : "element";
+    }
+}
+
 static TopoShape linkedShape(const App::PropertyLinkSub &prop)
 {
     auto obj = prop.getValue();
@@ -173,6 +223,11 @@ Element::Element()
             "ellipse for its centre; Offset follows it");
     ADD_PROPERTY_TYPE(VertexPosition, (Base::Vector3d()), "Element", App::Prop_Hidden,
             "Where Vertex was in the geometry's frame when Offset last followed it");
+    ADD_PROPERTY_TYPE(FoundOnEdit, (""), "Element", App::Prop_Hidden,
+            "What Target was when the Elements panel found it again by its naming\n"
+            "history: the element stays in error, saying so, until OK in the panel\n"
+            "clears this. Saved, so that a file saved meanwhile, and a recompute by\n"
+            "a worker, keep the error");
     // The links copy geometry and place nothing: Global scope keeps them out
     // of the coordinate-system checks and of what moves with what
     Target.setScope(App::LinkScope::Global);
@@ -283,9 +338,21 @@ App::DocumentObjectExecReturn *Element::execute()
     if (shape.isNull()) {
         if (takeWholeObject(this, Target))
             return App::DocumentObject::StdReturn;
-        return new App::DocumentObjectExecReturn("Target not found");
+        return new App::DocumentObjectExecReturn(missingTarget(Target, Shape.getShape()));
     }
     setCopy(this, shape);
+    // Found again by the naming history when the Elements panel opened: the
+    // geometry is shown, but the element stays in error until the user's OK
+    // (the user, 2026-12-13: the red stays, OK recomputes and clears it)
+    if (!FoundOnEdit.getStrValue().empty()) {
+        // "the old Face6": the element alone, without a path to it
+        const char *was = Data::findElementName(FoundOnEdit.getValue());
+        return new App::DocumentObjectExecReturn(
+            "Guessed when this edit opened: " + referenceText(Target) + ", one of the "
+            + kindOf(singleSubShape(shape.getShape()), true) + " the old "
+            + (was && *was ? was : FoundOnEdit.getValue())
+            + " became. Check it carefully: OK keeps it, Cancel leaves it missing.");
+    }
     // The vertex is repaired as the target is: where its name names nothing
     // now, or where the component it is on is replaced
     const bool vertexReplaced = replaced && Vertex.getValue() == Target.getValue();
@@ -298,7 +365,7 @@ App::DocumentObjectExecReturn *Element::execute()
             repair(Vertex, vertexCopy, vertexReplaced);
     }
     if (!updateVertexOffset(shape))
-        return new App::DocumentObjectExecReturn("Vertex not found");
+        return new App::DocumentObjectExecReturn(missingTarget(Vertex, vertexCopy));
     return App::DocumentObject::StdReturn;
 }
 
@@ -362,6 +429,41 @@ bool Element::updateVertexOffset(const TopoShape &geometry)
     return true;
 }
 
+std::vector<std::string>
+Element::historyAnswers(App::DocumentObject *obj, const std::string &sub, const std::string &shadow)
+{
+    std::vector<std::string> res;
+    if (!obj)
+        return res;
+    const char *element = Data::findElementName(sub.c_str());
+    if (!element || !*element || !Data::hasMissingElement(element))
+        return res;
+    const char *mapped = Data::findElementName(shadow.c_str());
+    if (!mapped || !Data::isMappedElement(mapped))
+        return res;
+    const std::string prefix(sub.c_str(), element - sub.c_str());
+    auto sobj = obj->getSubObject(prefix.c_str());
+    auto geo = sobj ? sobj->getLinkedObject(true) : nullptr;
+    if (!geo)
+        return res;
+    for (const auto &related : Feature::getRelatedElements(geo, mapped)) {
+        std::string found = prefix;
+        related.index.appendToStringBuffer(found);
+        res.push_back(std::move(found));
+    }
+    return res;
+}
+
+/// What the naming history says the missing element of \a prop became
+static std::vector<std::string> propertyHistoryAnswers(const App::PropertyLinkSub &prop)
+{
+    const auto &subs = prop.getSubValues();
+    const auto &shadows = prop.getShadowSubs();
+    if (subs.empty() || shadows.empty())
+        return {};
+    return Element::historyAnswers(prop.getValue(), subs.front(), shadows.front().first);
+}
+
 bool Element::repair(App::PropertyLinkSub &prop, const TopoShape &copyShape, bool replaced)
 {
     auto obj = prop.getValue();
@@ -378,32 +480,27 @@ bool Element::repair(App::PropertyLinkSub &prop, const TopoShape &copyShape, boo
     const bool missing = Data::hasMissingElement(element);
 
     std::string found;
-    const char *how = nullptr;
-    // The naming history: what the element the name had became
-    const auto &shadows = prop.getShadowSubs();
-    const char *mapped = shadows.empty() ? nullptr
-        : Data::findElementName(shadows.front().first.c_str());
-    if (missing && mapped && Data::isMappedElement(mapped)) {
-        auto sobj = obj->getSubObject(prefix.c_str());
-        auto geo = sobj ? sobj->getLinkedObject(true) : nullptr;
-        auto related = geo ? Feature::getRelatedElements(geo, mapped)
-                           : QVector<Data::MappedElement>();
-        if (!related.isEmpty()) {
-            related.front().index.appendToStringBuffer(found);
-            how = "its naming history";
-        }
+    const char *how = "its naming history";
+    // The naming history: what the element the name had became. Traced to
+    // exactly one element, that is its name followed (the user,
+    // 2026-12-13); several answers are a guess a recompute never takes --
+    // the edit panel offers the first, findByHistory()
+    if (missing) {
+        const auto answers = propertyHistoryAnswers(prop);
+        if (answers.size() == 1)
+            found = answers.front().substr(prefix.size());
     }
-    // The geometry: where the copy is, in what the target is now
+    // The geometry: where the copy is, in what the target is now -- the one
+    // element that has it, not one of two copies
     if (found.empty()) {
+        how = "its geometry";
         const TopoDS_Shape copy = singleSubShape(copyShape.getShape());
         std::vector<std::string> names;
         if (!copy.IsNull())
             Feature::getTopoShape(obj, prefix.c_str(), false).searchSubShape(TopoShape(copy),
                                                                              &names);
-        if (!names.empty()) {
+        if (names.size() == 1)
             found = names.front();
-            how = "its geometry";
-        }
     }
     if (found.empty() || (!missing && found == element)) {
         if (replaced && found.empty())
@@ -419,11 +516,29 @@ bool Element::repair(App::PropertyLinkSub &prop, const TopoShape &copyShape, boo
     return true;
 }
 
+std::string Element::findByHistory(const App::PropertyLinkSub &prop)
+{
+    const auto answers = propertyHistoryAnswers(prop);
+    return answers.empty() ? std::string() : answers.front();
+}
+
+std::string Element::missingTarget(const App::PropertyLinkSub &prop, const TopoShape &copy)
+{
+    return std::string(prop.getName()) + " " + referenceText(prop) + " is missing: no "
+        + kindOf(singleSubShape(copy.getShape()))
+        + " has its name or the geometry it had. Pick it again: right-click the "
+          "element, Edit elements..., then Replace";
+}
+
 void Element::onChanged(const App::Property *prop)
 {
     // What the target is may decide where the element is shown: a body
     // shows it under the solid body of its target feature
     if (prop == &Target && isEditing(this)) {
+        // Set by hand: no longer what the panel found again (the panel sets
+        // FoundOnEdit after Target)
+        if (!FoundOnEdit.getStrValue().empty())
+            FoundOnEdit.setValue("");
         syncResolved(_Resolved, Target);
         if (auto owner = dynamic_cast<App::AuxGroupOwner*>(getContainer()))
             owner->onElementsChanged();
@@ -599,10 +714,22 @@ App::DocumentObjectExecReturn *ElementBinding::execute()
     if (!shape.isNull() && Unresolved.getValue())
         Unresolved.setValue(false);
     syncResolved(_Resolved, Element);
+    // The element bound is in error -- its target missing: its copy is where
+    // a gone face was, and taking it would be a guess (the user, 2026-12-13).
+    // A copy serves a component not loaded only (keepUnresolved above).
+    auto bound = Base::freecad_dynamic_cast<Part::Element>(resolvedObject(Element));
+    if (!bound)
+        bound = Base::freecad_dynamic_cast<Part::Element>(Element.getValue());
+    if (bound && bound->isError() && !bound->Detach.getValue()
+        && !bound->Unresolved.getValue()) {
+        return new App::DocumentObjectExecReturn(
+            "The element it binds, " + quotedLabel(bound)
+            + ", is in error: " + bound->getStatusString());
+    }
     if (shape.isNull()) {
         if (takeWholeObject(this, Element))
             return App::DocumentObject::StdReturn;
-        return new App::DocumentObjectExecReturn("Element not found");
+        return new App::DocumentObjectExecReturn(Element::missingTarget(Element, Shape.getShape()));
     }
     setCopy(this, shape);
     return App::DocumentObject::StdReturn;

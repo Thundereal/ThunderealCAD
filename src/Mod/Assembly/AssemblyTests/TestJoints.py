@@ -989,16 +989,17 @@ class TestSolveStatus(JointTestBase):
         ball = self.joint(
             "Ball", (g, ["Face6"]), self.JCS_G.multiply(plc(0, 0, 5)), (b, ["Face5"]), self.JCS_B
         )
-        status = self.solve()
+        start = App.Placement(b.Placement)
+        self.doc.recompute()
+        self.assertEqual(self.assembly.solve(), -1)
+        status = self.assembly.getSolveStatus()
         self.assertEqual(len(status["Conflicting"]), 1)
         self.assertIn(status["Conflicting"][0], (rev.Name, ball.Name))
         self.assertIn(status["Conflicting"][0], status["Redundant"])
-        # The solve still converged on the equations it kept: B's JCS sits on
-        # one of the two points, not between them.
-        pb = self.jcs(rev, 2).Base
-        on_rev = (pb - self.jcs(rev, 1).Base).Length < TOL
-        on_ball = (pb - self.jcs(ball, 1).Base).Length < TOL
-        self.assertTrue(on_rev != on_ball, "B at %s" % pb)
+        # No placement satisfies both joints, so the solve fails and nothing
+        # moves, though the solver converged on the equations it kept
+        # (register 436, docs/AssemblySolverInterface.md sec 6.28).
+        self.assertTrue(b.Placement.isSame(start, 1e-9), "B at %s" % b.Placement)
 
     def test_malformed(self):
         g, b = self.ground_and_mover()
@@ -1011,6 +1012,39 @@ class TestSolveStatus(JointTestBase):
         # The good joint still solved.
         p1, p2 = self.jcs(good, 1), self.jcs(good, 2)
         self.assertVecClose(p1.Base, p2.Base)
+
+    def test_malformed_does_not_hide_a_conflict(self):
+        # A conflict that takes in a malformed joint is solved again without
+        # it; a true conflict between the good joints that remain still fails
+        # the solve, and nothing moves (register 436). Here the first pass
+        # converges with the lost-face ball among the conflicting joints, the
+        # second meets the revolute and the good ball, 5 mm apart.
+        heard = []
+
+        def observer(notifier, message, level):
+            if "solving again without them" in message:
+                heard.append(message)
+
+        App.Console.AttachObserver(observer)
+        self.addCleanup(App.Console.DetachObserver, observer)
+        g, b = self.ground_and_mover()
+        rev = self.joint("Revolute", (g, ["Face6"]), self.JCS_G, (b, ["Face5"]), self.JCS_B)
+        ball = self.joint(
+            "Ball", (g, ["Face6"]), self.JCS_G.multiply(plc(0, 0, 5)), (b, ["Face5"]), self.JCS_B
+        )
+        lost_face = self.joint(
+            "Ball", (g, ["Face6"]), self.JCS_G.multiply(plc(0, 0, 9)), (b, ["Face99"]), self.JCS_B
+        )
+        start = App.Placement(b.Placement)
+        self.doc.recompute()
+        self.assertTrue(b.Placement.isSame(start, 1e-9), "B at %s" % b.Placement)
+        self.assertEqual(self.assembly.solve(), -1)
+        self.assertTrue(b.Placement.isSame(start, 1e-9), "B at %s" % b.Placement)
+        self.assertTrue(heard, "the solve never took the malformed joint out: nothing tested")
+        status = self.assembly.getSolveStatus()
+        self.assertEqual(status["Malformed"], [lost_face.Name])
+        self.assertTrue(status["Conflicting"])
+        self.assertTrue(set(status["Conflicting"]) <= {rev.Name, ball.Name}, status["Conflicting"])
 
     def test_incomplete_is_not_malformed(self):
         g, b = self.ground_and_mover()

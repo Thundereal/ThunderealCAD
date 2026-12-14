@@ -23,6 +23,7 @@
 #ifndef DRAWINGGUI_QGRAPHICSITEMVIEWPART_H
 #define DRAWINGGUI_QGRAPHICSITEMVIEWPART_H
 
+#include <set>
 #include <unordered_map>
 #include <Mod/TechDraw/TechDrawGlobal.h>
 
@@ -59,6 +60,11 @@ public:
 
     explicit QGIViewPart();
     ~QGIViewPart() override;
+
+    /// Every part view that exists, on any page: what the page looks
+    /// through for the view the pointer is in (QGVPage::aimAt), without
+    /// walking all the scene's items at each move
+    static const std::set<QGIViewPart*>& all();
 
     enum {Type = QGraphicsItem::UserType + 102};
     int type() const override { return Type;}
@@ -140,6 +146,8 @@ protected:
     void dumpPath(const char* text, QPainterPath path);
     void removePrimitives();
     void removeDecorations();
+    /// After a redraw, selects the new items of what Gui::Selection holds of this view
+    void selectWhatSelectionHolds();
     bool prefFaceEdges();
     bool prefPrintCenters();
 

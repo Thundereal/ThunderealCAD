@@ -100,6 +100,9 @@ public:
         App::ObjectIdentifier path;
         /// The expression bound there now, without the '=', or empty
         QString expression;
+        /// The number as the value's label shows it, which the line opens
+        /// on; empty: the line formats value itself
+        QString text;
         /// -1 for no toggle, 0 a reference, 1 driving
         int driving = -1;
         /// A value that can be stated in either of two measures (a circle's

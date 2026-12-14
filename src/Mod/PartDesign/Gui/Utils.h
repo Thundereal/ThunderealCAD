@@ -140,6 +140,34 @@ QColor refoundColor();
 QString refoundTip(const std::string &was, bool byPlace = false);
 /// What a panel's line says of those it found, empty for none
 QString refoundNote(const std::vector<RefoundReference> &found);
+/// Each of those it found as the line says it ("Edge8 is now Edge10")
+QStringList refoundSaid(const std::vector<RefoundReference> &found);
+
+/** A panel, or a part of one, that found references again by name when
+ * its edit opened (the user, 2026-12-13): while it has them the feature is
+ * in error, saying what was guessed (guessedError()), whatever recomputes
+ * it, until OK recomputes it as usual; Cancel puts the references back.
+ * TaskDlgFeatureParameters finds them among its panels and their widgets.
+ */
+class GuessedReferences
+{
+public:
+    virtual ~GuessedReferences() = default;
+    /// Each guess still taken, as refoundSaid() says it; empty for none
+    virtual QStringList guessedNote() const = 0;
+    /// The feature's error was set to say so: shown where the panel shows
+    /// its errors
+    virtual void guessMarkChanged() {}
+};
+/// The feature's error while guesses are taken (\a said, as
+/// GuessedReferences::guessedNote() says them); empty for none
+QString guessedError(const QStringList &said);
+/// Whether a feature's error is guessedError()'s
+bool isGuessedError(const char *error);
+/// The header a panel shows over a feature's error: "Reference guessed"
+/// or "References guessed" for guessedError()'s, as it says one guess or
+/// more, "Recompute failed" otherwise
+QString errorHeader(const char *error);
 /// Their elements selected in the view, on the features they are of: in
 /// place of the selection, or added to it
 void selectRefound(const std::vector<RefoundReference> &found, bool add = false);

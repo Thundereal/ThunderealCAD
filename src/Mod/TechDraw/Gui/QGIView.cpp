@@ -24,6 +24,8 @@
 #ifndef _PreComp_
 # include <algorithm>
 # include <cmath>
+# include <map>
+# include <string>
 # include <QGraphicsSceneHoverEvent>
 # include <QGraphicsSceneMouseEvent>
 # include <QPainter>
@@ -666,6 +668,7 @@ void QGIView::drawBorder()
         return;
 
     drawCaption();   //always draw caption
+    m_regionValid = false;
 
     auto vp = static_cast<ViewProviderDrawingView*>(getViewProvider(getViewObject()));
     if (!getFrameState() && !vp->KeepLabel.getValue()) {
@@ -993,6 +996,11 @@ void QGIView::removeChild(QGIView* child)
     }
 }
 
+namespace
+{
+bool frameHeld(TechDraw::DrawView* dv);
+}
+
 bool QGIView::getFrameState()
 {
     return frameStateOf(getViewObject());
@@ -1010,7 +1018,7 @@ bool QGIView::frameStateOf(TechDraw::DrawView* dv)
     ViewProviderPage* vpp = dynamic_cast<ViewProviderPage*>(vp);
     if (!vpp) return true;
 
-    if (vpp->getFrameState()) {
+    if (vpp->getFrameState() || frameHeld(dv)) {
         return true;
     }
     // Frames hidden: a view shows its frame, and its label, while anything
@@ -1024,6 +1032,56 @@ bool QGIView::frameStateOf(TechDraw::DrawView* dv)
     return selectionInside(dv);
 }
 
+bool QGIView::dotsShownOf(TechDraw::DrawView* dv)
+{
+    return frameStateOf(dv) || isAimed(dv);
+}
+
+QRectF QGIView::region() const
+{
+    if (!m_regionValid) {
+        // the content, and every vertex dot shown or not -- the region must
+        // not shrink as they hide -- with the margin the frame is drawn at
+        QRectF area = customChildrenBoundingRect();
+        for (QGraphicsItem* child : childItems()) {
+            if (child->type() == QGraphicsItem::UserType + 105) {  // QGIVertex
+                area = area.united(mapFromItem(child, child->boundingRect()).boundingRect());
+            }
+        }
+        m_region = area.adjusted(-2.0, -2.0, 2.0, 2.0);
+        m_regionValid = true;
+    }
+    return m_region;
+}
+
+namespace
+{
+// the aimed view by its names: nothing to dangle when it is deleted
+std::string aimedDoc;
+std::string aimedObj;
+}  // namespace
+
+bool QGIView::setAimed(TechDraw::DrawView* dv)
+{
+    std::string doc, obj;
+    if (dv && dv->isAttachedToDocument()) {
+        doc = dv->getDocument()->getName();
+        obj = dv->getNameInDocument();
+    }
+    if (doc == aimedDoc && obj == aimedObj) {
+        return false;
+    }
+    aimedDoc = doc;
+    aimedObj = obj;
+    return true;
+}
+
+bool QGIView::isAimed(const TechDraw::DrawView* dv)
+{
+    return dv && !aimedObj.empty() && dv->isAttachedToDocument()
+        && aimedObj == dv->getNameInDocument() && aimedDoc == dv->getDocument()->getName();
+}
+
 /// The view a selected object belongs to for its frame: a dimension's or a
 /// balloon's view, else the object itself
 static App::DocumentObject* frameOwner(App::DocumentObject* obj)
@@ -1035,6 +1093,69 @@ static App::DocumentObject* frameOwner(App::DocumentObject* obj)
         obj = balloon->SourceView.getValue();
     }
     return obj;
+}
+
+namespace
+{
+/// The views whose frames are held shown (QGIView::holdFrame()), by full
+/// name, with how many hold each
+std::map<std::string, int>& heldFrames()
+{
+    static std::map<std::string, int> held;
+    return held;
+}
+
+bool frameHeld(TechDraw::DrawView* dv)
+{
+    if (heldFrames().empty() || !dv || !dv->isAttachedToDocument()) {
+        return false;
+    }
+    return heldFrames().count(dv->getFullName()) > 0;
+}
+}  // namespace
+
+void QGIView::holdFrame(const std::string& fullName, bool on)
+{
+    if (fullName.empty()) {
+        return;
+    }
+    auto& held = heldFrames();
+    if (on) {
+        ++held[fullName];
+    }
+    else {
+        auto it = held.find(fullName);
+        if (it == held.end()) {
+            return;
+        }
+        if (--it->second > 0) {
+            return;
+        }
+        held.erase(it);
+    }
+    // The view redrawn for it, if it is still there: its frame and label,
+    // its dots and centre marks (drawBorder()), and the page renderer's
+    // dots, which follow the frame (register 373)
+    App::DocumentObject* obj = nullptr;
+    const std::string::size_type hash = fullName.find('#');
+    if (hash != std::string::npos) {
+        if (App::Document* doc =
+                App::GetApplication().getDocument(fullName.substr(0, hash).c_str())) {
+            obj = doc->getObject(fullName.substr(hash + 1).c_str());
+        }
+    }
+    auto dv = dynamic_cast<TechDraw::DrawView*>(obj);
+    TechDraw::DrawPage* page = dv ? dv->findParentPage() : nullptr;
+    Gui::Document* gdoc = page ? Gui::Application::Instance->getDocument(page->getDocument())
+                               : nullptr;
+    auto vpp = gdoc ? dynamic_cast<ViewProviderPage*>(gdoc->getViewProvider(page)) : nullptr;
+    QGSPage* scene = vpp ? vpp->getQGSPage() : nullptr;
+    if (QGIView* view = scene ? scene->findQViewForDocObj(dv) : nullptr) {
+        view->drawBorder();
+    }
+    if (QGVPage* graphics = vpp ? vpp->getQGVPage() : nullptr) {
+        graphics->vgFrameStatesChanged();
+    }
 }
 
 bool QGIView::selectionInside(TechDraw::DrawView* dv)

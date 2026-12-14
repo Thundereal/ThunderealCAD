@@ -53,6 +53,7 @@ void DlgPrefsTechDrawAdvancedImp::saveSettings()
     ui->cbFuseBeforeSection->onSave();
     ui->pdsbEdgeFuzz->onSave();
     ui->pdsbMarkFuzz->onSave();
+    ui->cbPickByKind->onSave();
     ui->sbMaxTiles->onSave();
     ui->sbMaxPat->onSave();
     ui->cbReportProgress->onSave();
@@ -72,6 +73,7 @@ void DlgPrefsTechDrawAdvancedImp::loadSettings()
     ui->cbFuseBeforeSection->onRestore();
     ui->pdsbEdgeFuzz->onRestore();
     ui->pdsbMarkFuzz->onRestore();
+    ui->cbPickByKind->onRestore();
     ui->sbMaxTiles->onRestore();
     ui->sbMaxPat->onRestore();
     ui->cbReportProgress->onRestore();

@@ -2706,6 +2706,8 @@ int Document::_openTransaction(const char* name, int id, bool implicit)
         // Made in the view its input went to (docs/MultiViewEdit.md sec 12.9)
         d->activeUndoTransaction->View =
             GetApplication().getStepView(d->activeUndoTransaction->getID());
+        d->activeUndoTransaction->Discrete =
+            GetApplication().isStepDiscrete(d->activeUndoTransaction->getID());
         mUndoMap[d->activeUndoTransaction->getID()] = d->activeUndoTransaction;
         id = d->activeUndoTransaction->getID();
 
@@ -3062,6 +3064,13 @@ void Document::_commitTransaction(bool notify)
     }
 }
 
+void Document::_markStepDiscrete(int id)
+{
+    auto it = mUndoMap.find(id);
+    if (it != mUndoMap.end() && it->second)
+        it->second->Discrete = true;
+}
+
 bool Document::_coalesceStep(Transaction* later)
 {
     // docs/TransactionLogJournal.md sec 37.4 P4: a spinbox, a Python loop -- one
@@ -3105,9 +3114,11 @@ bool Document::_coalesceStep(Transaction* later)
         implicitRows.insert(step->LogSeq);
     }
     // Plain user steps both, by one author, under one name.
+    // A discrete step -- one deliberate gesture, a click that placed
+    // something -- folds with nothing, either way.
     auto plain = [](const Transaction* t) {
         return !t->Implicit && t->LogKind.empty() && !t->Inverts && !t->MergeFrom
-            && t->LogScript.empty();
+            && t->LogScript.empty() && !t->Discrete;
     };
     if (!plain(prev) || !plain(later) || prev->Origin != later->Origin
             || prev->Author.get() != later->Author.get() || prev->Name != later->Name

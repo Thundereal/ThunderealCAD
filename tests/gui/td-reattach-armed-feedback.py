@@ -258,11 +258,16 @@ def marked_pixels(page, grab=False):
         for x in range(img.width()):
             c = img.pixelColor(x, y)
             # the colour, or it blended into the paper by antialiasing:
-            # along the line from white to it
+            # along the line from white to it, with its hue -- red less
+            # green as the colour's, at that blend. Windows draws text with
+            # subpixel antialiasing: a black label's strokes have orange
+            # edges, (255, 219, 143), near that line in red and green each,
+            # but not in their difference
             r, g, b = c.red(), c.green(), c.blue()
             t = (255 - b) / max(1, 255 - b0)
             if t > 0.35 and abs(r - (255 - t * (255 - r0))) < 30 \
-                    and abs(g - (255 - t * (255 - g0))) < 30:
+                    and abs(g - (255 - t * (255 - g0))) < 30 \
+                    and abs((r - g) - t * (r0 - g0)) < 12:
                 n += 1
     return n
 

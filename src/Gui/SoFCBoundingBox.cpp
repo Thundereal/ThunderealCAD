@@ -353,10 +353,10 @@ void SoViewBoundedPlaneGroup::getBoundingBox(SoGetBoundingBoxAction *action)
     toLocal.multVecMatrix(volume.getProjectionPoint(), eye);
 
     const float z = planeZ.getValue();
-    const float far = reach.getValue();
+    const float reachLimit = reach.getValue();
     auto clamped = [&](SbVec3f p) {
-        p[0] = std::max(-far, std::min(far, p[0]));
-        p[1] = std::max(-far, std::min(far, p[1]));
+        p[0] = std::max(-reachLimit, std::min(reachLimit, p[0]));
+        p[1] = std::max(-reachLimit, std::min(reachLimit, p[1]));
         p[2] = z;
         return p;
     };
@@ -386,7 +386,7 @@ void SoViewBoundedPlaneGroup::getBoundingBox(SoGetBoundingBoxAction *action)
         }
         SbVec3f along(dir[0], dir[1], 0.0f);
         if (along.normalize() > 0.0f)
-            found.push_back({clamped(SbVec3f(from[0], from[1], z) + along * far), false});
+            found.push_back({clamped(SbVec3f(from[0], from[1], z) + along * reachLimit), false});
     }
 
     // In perspective Coin keeps the near plane within a fixed ratio of the

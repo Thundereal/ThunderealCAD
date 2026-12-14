@@ -248,8 +248,9 @@ struct DocumentP
     /// undo or redo of a part of it (docs/MultiViewEdit.md sec 12.11)
     int runStopAt {0};
     /// The rows the last undo was refused for that stand in its way
-    /// (docs/MultiViewEdit.md sec 12.11): what Document::stepsInTheWay() lists
-    std::set<int64_t> undoInTheWay;
+    /// (docs/MultiViewEdit.md sec 12.11): what Document::stepsInTheWay() lists,
+    /// each with what of it does -- (kind, id, property)
+    std::map<int64_t, std::set<std::tuple<std::string, long, std::string>>> undoInTheWay;
     /// What a step taken from the log does with a property changed since:
     /// Document::UndoConflicts, Refuse but under undoKeepingTheirs()
     int runConflicts {0};

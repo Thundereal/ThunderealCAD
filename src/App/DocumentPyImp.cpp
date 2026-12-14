@@ -771,9 +771,13 @@ PyObject* DocumentPy::getStepsInTheWay(PyObject* args)
     PY_TRY {
         Py::List list;
         for (const auto& s : getDocumentPtr()->stepsInTheWay()) {
+            Py::List changed;
+            for (const auto& c : s.changed)
+                changed.append(Py::TupleN(Py::String(c.text), Py::String(c.object),
+                                          Py::String(c.property)));
             list.append(Py::TupleN(Py::Long(s.id), Py::String(s.name),
                                    Py::Long(static_cast<long long>(s.group)),
-                                   Py::String(s.author)));
+                                   Py::String(s.author), changed));
         }
         return Py::new_reference_to(list);
     } PY_CATCH;

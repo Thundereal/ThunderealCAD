@@ -1321,6 +1321,22 @@ QJsonArray stepList(const std::vector<App::UndoStep>& steps)
             o[QLatin1String("group")] = double(s.group);
         if (!s.author.empty())
             o[QLatin1String("author")] = QString::fromUtf8(s.author.c_str());
+        // what writes outside any step after it changed, where they stand
+        // in an undo's way (register 445): the box's words, and the raw
+        // object and property
+        if (!s.changed.empty()) {
+            QJsonArray changed;
+            for (const auto& c : s.changed) {
+                QJsonObject one;
+                one[QLatin1String("text")] = QString::fromUtf8(c.text.c_str());
+                one[QLatin1String("line")] = Gui::Document::changedLine(s.name, s.author, c.text);
+                one[QLatin1String("object")] = QString::fromUtf8(c.object.c_str());
+                one[QLatin1String("property")] = QString::fromUtf8(c.property.c_str());
+                changed.append(one);
+            }
+            o[QLatin1String("changed")] = changed;
+            o[QLatin1String("itself")] = s.itself;
+        }
         out.append(o);
     }
     return out;

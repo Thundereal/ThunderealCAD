@@ -121,6 +121,21 @@ struct UndoStep
     std::string author {};
     /// And that user, null for the desktop's (when \a author is set)
     std::shared_ptr<const Actor> authorActor {};
+    /// What a write outside any step after this one changed, where that
+    /// write stands in an undo's way (Document::stepsInTheWay(), register
+    /// 445): one per object and property, in the user's words -- the
+    /// object's Label and the property as the property editor shows it --
+    /// with the object's name and the property's
+    struct Change
+    {
+        std::string text;
+        std::string object;
+        std::string property;
+    };
+    std::vector<Change> changed {};
+    /// Whether the step itself stands in the way, and not only what was
+    /// written after it outside any step (Document::stepsInTheWay())
+    bool itself {true};
 };
 
 /// The document class

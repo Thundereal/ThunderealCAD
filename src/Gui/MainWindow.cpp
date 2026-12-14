@@ -491,6 +491,11 @@ MainWindow::MainWindow(QWidget * parent, Qt::WindowFlags f)
         warmSurface->hide();
     }
 
+    // Every plain-text tooltip wrapped at show time (register 471): here,
+    // where both ways a GUI starts -- the FreeCAD binary and
+    // FreeCADGui.showMainWindow() -- pass, before any tip is shown.
+    installToolTipWrapping();
+
     // The same trick, for Route D (docs/DeviceAdoption.md): a hidden
     // 1x1 QRhiWidget so that Qt builds this window's QRhi HERE, before
     // any 3D view exists. bgfx::init happens once per process, so

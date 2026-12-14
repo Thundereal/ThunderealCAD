@@ -339,7 +339,7 @@ class TaskAssemblyInsertLink(QtCore.QObject):
             None,
             "Select FreeCAD documents to import parts from",
             "",
-            "Supported Formats (*.FCStd *.fcstd *.TStd *.tstd);;All files (*)",
+            "Supported Formats (%s);;All files (*)" % App.documentFilePattern(),
         )
 
         for filename in selected_files:
@@ -350,7 +350,7 @@ class TaskAssemblyInsertLink(QtCore.QObject):
             )
 
             if not import_doc_is_open:
-                if filename.lower().endswith((".fcstd", ".tstd")):
+                if App.isDocumentFile(filename):
                     App.openDocument(filename, True)
                     App.setActiveDocument(self.doc.Name)
                     self.buildPartList()

@@ -151,34 +151,27 @@ class ArchReference:
         if filename and self.reload and obj.ReferenceMode in ["Normal", "Transient"]:
             self.parts = self.getPartsList(obj)
             if self.parts:
-                if filename.lower().endswith(".fcstd"):
+                if FreeCAD.isDocumentFile(filename):
                     zdoc = zipfile.ZipFile(filename)
                     if zdoc:
                         pl = obj.Placement
                         self.shapes = []
                         if obj.Part:
                             if obj.Part in self.parts:
-                                if self.parts[obj.Part][1] in zdoc.namelist():
-                                    f = zdoc.open(self.parts[obj.Part][1])
-                                    shapedata = f.read()
-                                    f.close()
-                                    shapedata = shapedata.decode("utf8")
+                                shapedata = self.readPartShape(zdoc, self.parts[obj.Part])
+                                if shapedata is not None:
                                     shape = self.cleanShape(shapedata, obj, self.parts[obj.Part][2])
                                     self.shapes.append(shape)
                                     obj.Shape = shape
-                                else:
-                                    t = translate("Arch", "Part not found in file")
-                                    FreeCAD.Console.PrintError(t + "\n")
                         else:
                             for part in self.parts.values():
                                 if part[3]:
                                     # Do not include BuildingParts as their
                                     # shape is just a copy of their group:
                                     continue
-                                f = zdoc.open(part[1])
-                                shapedata = f.read()
-                                f.close()
-                                shapedata = shapedata.decode("utf8")
+                                shapedata = self.readPartShape(zdoc, part)
+                                if shapedata is None:
+                                    continue
                                 shape = self.cleanShape(shapedata, obj)
                                 self.shapes.append(shape)
                             if self.shapes:
@@ -316,7 +309,7 @@ class ArchReference:
             filename = obj.File
         if not filename:
             return None
-        if not filename.lower().endswith(".fcstd"):
+        if not FreeCAD.isDocumentFile(filename):
             if not filename.lower().endswith(".ifc"):
                 if not filename.lower().endswith(".dxf"):
                     return None
@@ -347,7 +340,7 @@ class ArchReference:
         filename = self.getFile(obj, filename)
         if not filename:
             return None
-        if filename.lower().endswith(".fcstd"):
+        if FreeCAD.isDocumentFile(filename):
             return self.getPartsListFCSTD(obj, filename)
         elif filename.lower().endswith(".ifc"):
             return self.getPartsListIFC(obj, filename)
@@ -383,6 +376,7 @@ class ArchReference:
 
         parts = {}
         materials = {}
+        stored = False  # a shape kept in the file's blob store, by its hash
         zdoc = zipfile.ZipFile(filename)
         with zdoc.open("Document.xml") as docf:
             name = None
@@ -413,6 +407,9 @@ class ArchReference:
                     if n:
                         part = n[0]
                         writemode = False
+                elif writemode and "<Part" in line and "hash=" in line:
+                    stored = True
+                    writemode = False
                 elif '<Property name="MaterialsTable" type="App::PropertyMap"' in line:
                     writemode = True
                 elif writemode and "<Item key=" in line:
@@ -431,6 +428,79 @@ class ArchReference:
                     materials = {}
                     is_buildingpart = False
                     writemode = False
+        if stored:
+            # written by this build: its shapes are in the blob store, compressed in
+            # ways only FreeCAD's own loader reads
+            return self.readDocumentParts(filename)
+        return parts
+
+    def readPartShape(self, zdoc, part):
+        """The BREP text of a part of the parts list: read by readDocumentParts(), or
+        the file the part names in the zip. None, said in the report, if neither"""
+
+        if len(part) > 4:
+            return part[4]
+        if part[1] in zdoc.namelist():
+            with zdoc.open(part[1]) as f:
+                return f.read().decode("utf8")
+        t = translate("Arch", "Part not found in file")
+        FreeCAD.Console.PrintError(t + "\n")
+        return None
+
+    def readDocumentParts(self, filename):
+        """The Part-based objects of a FreeCAD document, read through FreeCAD's own
+        loader: every way a shape is kept in the file (compressed, shared, in a pack)
+        is its business. Each entry is [label, None, materials, is_buildingpart, BREP
+        text, colours]. The document is opened hidden and closed again; one already
+        open is used as it is and left open. Nothing is recomputed or written, and
+        the active document stays the active one. Empty, said in the report, if the
+        document cannot be read."""
+
+        import Part
+
+        parts = {}
+        opened = None
+        doc = None
+        for d in FreeCAD.listDocuments().values():
+            if d.FileName and os.path.exists(d.FileName) and os.path.samefile(d.FileName, filename):
+                doc = d
+                break
+        active = FreeCAD.ActiveDocument
+        try:
+            if doc is None:
+                doc = opened = FreeCAD.openDocument(filename, True)
+            for o in doc.Objects:
+                if o.getTypeIdOfProperty("Shape") != "Part::PropertyPartShape":
+                    continue
+                if o.Shape.isNull():
+                    continue
+                proxy = getattr(o, "Proxy", None)
+                is_buildingpart = type(proxy).__name__ == "BuildingPart"
+                materials = dict(getattr(o, "MaterialsTable", {}) or {})
+                colors = []
+                vobj = getattr(o, "ViewObject", None)
+                if vobj is not None and hasattr(vobj, "ShapeAppearance"):
+                    colors = list(vobj.ShapeAppearance)
+                parts[o.Name] = [
+                    o.Label,
+                    None,
+                    materials,
+                    is_buildingpart,
+                    o.Shape.exportBrepToString(),
+                    colors,
+                ]
+        except Exception:
+            parts = {}
+        finally:
+            if opened is not None:
+                FreeCAD.closeDocument(opened.Name)
+            if active is not None and FreeCAD.ActiveDocument != active:
+                FreeCAD.setActiveDocument(active.Name)
+        if not parts:
+            # the file names shapes, and none could be read: a damaged file opens
+            # in part, with nothing of its own to say why
+            t = translate("Arch", "Could not read the parts of {}").format(filename)
+            FreeCAD.Console.PrintError(t + "\n")
         return parts
 
     def getIfcFile(self, filename):
@@ -452,7 +522,7 @@ class ArchReference:
         filename = self.getFile(obj)
         if not filename:
             return []
-        if not filename.lower().endswith(".fcstd"):
+        if not FreeCAD.isDocumentFile(filename):
             return []
         if not getattr(self, "parts", {}):
             return []
@@ -480,6 +550,9 @@ class ArchReference:
         return totalcolors
 
     def _getColorsPart(self, filename, part):
+        read = getattr(self, "parts", {}).get(part)
+        if read is not None and len(read) > 5:
+            return read[5]
         zdoc = zipfile.ZipFile(filename)
         if not "GuiDocument.xml" in zdoc.namelist():
             return []
@@ -978,7 +1051,7 @@ class ArchReferenceTaskPanel:
         loc = QtCore.QDir.homePath()
         if self.obj.File:
             loc = os.path.dirname(self.obj.File)
-        filters = "*.FCStd *.dxf"
+        filters = FreeCAD.documentFilePattern() + " *.dxf"
         # enable IFC support if NativeIFC is present
         try:
             from nativeifc import ifc_tools
@@ -1010,7 +1083,7 @@ class ArchReferenceTaskPanel:
     def openFile(self):
 
         if self.obj.File:
-            if self.obj.File.lower().endswith(".fcstd"):
+            if FreeCAD.isDocumentFile(self.obj.File):
                 FreeCAD.openDocument(self.obj.File)
             else:
                 FreeCAD.loadFile(self.obj.File)

@@ -6562,6 +6562,31 @@ bool Document::isDocumentExtension(const std::string& ext)
     return boost::iequals(ext, "FCStd") || boost::iequals(ext, "TStd");
 }
 
+std::vector<std::string> Document::documentExtensions()
+{
+    std::vector<std::string> exts {getFileExtension(getCurrentSchemaVersion())};
+    for (const char* ext : {"TStd", "FCStd"}) {
+        if (!boost::iequals(exts.front(), ext)) {
+            exts.emplace_back(ext);
+        }
+    }
+    return exts;
+}
+
+std::string Document::documentFilePattern()
+{
+    std::string pattern;
+    for (const auto& ext : documentExtensions()) {
+        pattern += (pattern.empty() ? "*." : " *.") + ext;
+    }
+    return pattern;
+}
+
+bool Document::isDocumentFile(const std::string& path)
+{
+    return isDocumentExtension(Base::FileInfo(path).extension());
+}
+
 std::string Document::fileNameForSchema(const std::string& file, long schema)
 {
     const std::string ext = Base::FileInfo(file).extension();

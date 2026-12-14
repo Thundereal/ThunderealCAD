@@ -2418,6 +2418,12 @@ fc_add_gui_test(GuiSketchDatumInPlace_tests_run
                 sketch-datum-in-place.py
                 --timeout 180)
 
+# A dimension's value box opens on the number its label shows, at the label
+# and in the dialog; applied untyped it changes nothing (register 475).
+fc_add_gui_test(GuiSketchDatumBoxShowsLabelDigits_tests_run
+                sketch-datum-box-shows-label-digits.py
+                --timeout 240)
+
 # The same from a served client: a dimensional command is on the browser's
 # list, its value box travels in the "onview" push and is typed into with
 # key frames, and the host shows no modal dialog.

@@ -1851,6 +1851,31 @@ one SETUP line and exit 2, not a row of failures. A test with a verdict in
 macOS the tests draw on the logged-in screen (`gui-test.sh`), so it is a run
 to start on purpose, not a step of a plain `ctest`.
 
+**The GUI lock and holds** (2026-12-14). A whole-tree `ctest` runs every
+registered GUI row too, which once ran six rounds at a time beside another
+session's gate that had agreed to have the box to itself, because only a
+private script honoured the agreement. Now `scripts/gui-test.sh` takes the
+account's GUI lock (`GT_LOCK_FILE`, default
+`/var/tmp/gui-test-registered.<uid>.lock`) SHARED for each run, so ctest's
+rows still run side by side, while a gate holds it EXCLUSIVE --
+`scripts/gui-test-registered.py` does for its whole column and tells its
+runs (`GT_LOCK_HELD=1`); a script of one's own that holds it must say the
+same, or its run waits for it. A run waits for the lock at most
+`GT_LOCK_WAIT` seconds (3600; a ctest row 1800, added to its TIMEOUT) and
+then exits 3 having started nothing. `GT_LOCK_EXCLUSIVE=1` makes one run
+take it exclusive. For longer than a run, a session reserves the GUI with a
+hold: a file (`GT_HOLD_FILE`, default `/var/tmp/gui-test-registered.<uid>.hold`)
+whose first line is the owner's token. While it exists, a run whose
+`GT_HOLD_TOKEN` is not that token starts nothing and exits 4 -- 77 for a
+ctest row (`GT_HELD_EXIT`), a skip that says "held" -- and the registered
+runner exits 4 before its first test. The hold is read again once the lock
+is had. No `flock(1)` (macOS by default): no lock, said in one line, as
+before. `scripts/gui-test.cmd` (Windows) has neither.
+
+    echo occt-batch-e > /var/tmp/gui-test-registered.$(id -u).hold   # reserve
+    GT_HOLD_TOKEN=occt-batch-e scripts/gui-test.sh t.py out           # owner runs
+    rm /var/tmp/gui-test-registered.$(id -u).hold                     # release
+
 **The Safari leg of the browser console** is macOS-only and takes no browser
 tooling at all -- no puppeteer, no Chrome, no WebDriver. `open -a Safari`
 opens the same gate page the C4 driver does, the page drives the panel itself

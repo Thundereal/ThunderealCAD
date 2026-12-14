@@ -128,6 +128,48 @@ if [ -z "${HOME:-}" ]; then
 fi
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 RUN="$REPO/.conda/run.sh"
+# The GUI lock: what one session's runs and another's agree on, so a gate
+# that needs the box to itself is not run beside someone's ctest. A gate
+# holds the lock EXCLUSIVE -- scripts/gui-test-registered.py does, for its
+# whole column -- and every run of this script takes it SHARED: ctest's GUI
+# rows still run side by side with each other, but queue behind a gate, and
+# a gate waits for the rows that were running when it asked. GT_LOCK_HELD=1:
+# the caller holds the lock already (gui-test-registered.py sets it for its
+# runs). GT_LOCK_EXCLUSIVE=1: this run takes it exclusive itself. A run that
+# cannot have it within GT_LOCK_WAIT seconds (default 3600) exits 3 having
+# started nothing. Without flock(1) -- macOS by default -- no lock, as before.
+#
+# A hold reserves the GUI for one session for longer than a run (its gate
+# of many): while the file GT_HOLD_FILE exists, a run starts nothing and
+# exits 4, "held" (GT_HELD_EXIT: ctest's rows say 77, a skip with the
+# reason) -- unless GT_HOLD_TOKEN equals the file's first line, the token its
+# owner wrote there. A hold is looked at again once the lock is had, so one
+# made while a run waited holds that run too.
+GT_LOCK_FILE=${GT_LOCK_FILE:-/var/tmp/gui-test-registered.$(id -u).lock}
+GT_HOLD_FILE=${GT_HOLD_FILE:-/var/tmp/gui-test-registered.$(id -u).hold}
+if [ -e "$GT_HOLD_FILE" ]; then
+    HOLD_OWNER=
+    read -r HOLD_OWNER < "$GT_HOLD_FILE" 2> /dev/null || true
+    if [ -z "${GT_HOLD_TOKEN:-}" ] || [ "$GT_HOLD_TOKEN" != "$HOLD_OWNER" ]; then
+        echo "SKIP gui-test: held: $GT_HOLD_FILE (${HOLD_OWNER:-no owner named}): nothing started"
+        exit "${GT_HELD_EXIT:-4}"
+    fi
+fi
+if [ -z "${GT_LOCK_HELD:-}" ]; then
+    if command -v flock > /dev/null 2>&1; then
+        LOCK_MODE=-s
+        [ "${GT_LOCK_EXCLUSIVE:-0}" != 0 ] && LOCK_MODE=-x
+        if ! flock -n $LOCK_MODE "$GT_LOCK_FILE" true 2> /dev/null; then
+            echo "gui-test: $GT_LOCK_FILE is held by another run;" \
+                 "waiting for it (at most ${GT_LOCK_WAIT:-3600} s)"
+        fi
+        # flock holds the lock for the whole run; -o: what the run starts
+        # does not, so a FreeCAD left behind cannot keep it
+        GT_LOCK_HELD=1 exec flock $LOCK_MODE -o -E 3 -w "${GT_LOCK_WAIT:-3600}" \
+            "$GT_LOCK_FILE" "$BASH" "$0" "$@"
+    fi
+    echo "gui-test: no flock(1) here: this run takes no GUI lock"
+fi
 # The standard build, the one every test run uses (CLAUDE.md,
 # docs/DevEnvironment.md); FC_BUILD repoints at another tree. Under ctest
 # FC_BUILD is the test's own tree, set per test (tests/gui/CMakeLists.txt), so

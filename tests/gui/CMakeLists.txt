@@ -50,8 +50,14 @@ function(fc_add_gui_test name script)
     endif()
     # A test that ends with SKIP lines and nothing else -- it said why it
     # could not run -- is counted as skipped, not passed (gui-test.sh exits 77)
+    # -- and so is one a hold stopped (GT_HELD_EXIT). The time a row may queue
+    # behind another session's gate for the GUI lock (GT_LOCK_WAIT, see
+    # scripts/gui-test.sh) is added to its limit: the run's own --timeout
+    # still bounds FreeCAD.
+    set(_queue 1800)
+    math(EXPR _limit "${_limit} + ${_queue}")
     set_tests_properties(${name} PROPERTIES
-        ENVIRONMENT "FC_BUILD=${CMAKE_BINARY_DIR}"
+        ENVIRONMENT "FC_BUILD=${CMAKE_BINARY_DIR};GT_LOCK_WAIT=${_queue};GT_HELD_EXIT=77"
         TIMEOUT ${_limit}
         SKIP_RETURN_CODE 77)
 endfunction()

@@ -768,6 +768,19 @@ int AssemblyObject::solve(bool enableRedo)
     }
 
     std::vector<App::DocumentObject*> joints = getJoints();
+    if (!solveLeavingOut.empty()) {
+        // The second pass of a solve whose conflict took in a malformed
+        // joint (below)
+        joints.erase(std::remove_if(joints.begin(),
+                                    joints.end(),
+                                    [this](App::DocumentObject* joint) {
+                                        return std::find(solveLeavingOut.begin(),
+                                                         solveLeavingOut.end(),
+                                                         joint->getNameInDocument())
+                                            != solveLeavingOut.end();
+                                    }),
+                     joints.end());
+    }
 
     removeUnconnectedJoints(joints, groundedObjs);
 
@@ -791,6 +804,70 @@ int AssemblyObject::solve(bool enableRedo)
         lastSolverStatus = -1;
         updateSolveStatus();
         return -1;
+    }
+    // Converged only on the equations kept once the conflicting ones were
+    // dropped: no placement it holds satisfies the joints as built, and
+    // whether it converges at all hangs on round-off in where the parts
+    // start. A failed solve, the parts left where they are (register 436;
+    // docs/AssemblySolverInterface.md sec 6.28). A conflict that takes in a
+    // malformed joint is solved again without the malformed joints: if the
+    // rest solve, so does this; if they still conflict, it fails. The
+    // malformed joints are reported as malformed either way.
+    if (session) {
+        const Solver::Diagnostics diagnostics = session->analyse();
+        if (diagnostics.known & Solver::Diagnostics::KnownConflicting) {
+            std::vector<std::string> malformed = lastMalformedJoints;
+            if (diagnostics.known & Solver::Diagnostics::KnownMalformed) {
+                for (Solver::Id id : diagnostics.malformed) {
+                    std::string name = jointNameOf(id);
+                    if (!name.empty()) {
+                        appendUnique(malformed, name);
+                    }
+                }
+            }
+            std::vector<std::string> conflicting;
+            bool takesMalformed = false;
+            for (Solver::Id id : diagnostics.conflicting) {
+                std::string name = jointNameOf(id);
+                if (name.empty()) {
+                    continue;
+                }
+                if (std::find(malformed.begin(), malformed.end(), name) != malformed.end()) {
+                    takesMalformed = true;
+                }
+                appendUnique(conflicting, name);
+            }
+            if (takesMalformed && solveLeavingOut.empty()) {
+                std::string names;
+                for (const auto& name : malformed) {
+                    names += (names.empty() ? "" : ", ") + name;
+                }
+                FC_WARN(getFullName() << ": a conflict took in malformed joints (" << names
+                                      << "); solving again without them");
+                solveLeavingOut = malformed;
+                int status = -1;
+                try {
+                    status = solve(enableRedo);
+                }
+                catch (...) {
+                    solveLeavingOut.clear();
+                    throw;
+                }
+                solveLeavingOut.clear();
+                return status;
+            }
+            if (!conflicting.empty()) {
+                std::string names;
+                for (const auto& name : conflicting) {
+                    names += (names.empty() ? "" : ", ") + name;
+                }
+                FC_WARN(getFullName() << ": the solve met conflicting joints (" << names
+                                      << "); nothing moved");
+                lastSolverStatus = -1;
+                updateSolveStatus();
+                return -1;
+            }
+        }
     }
     lastSolverStatus = 0;
 

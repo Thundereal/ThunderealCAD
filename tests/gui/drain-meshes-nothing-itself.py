@@ -14,19 +14,23 @@ compound held the GUI thread for 0.8 to 1.0 s at each open, the whole of the
 open's longest gap.
 
 And whatever the pre-mesh did not take for any reason, the drain meshed
-itself. "Nest" is such a shape: a compound of two compounds, a plate
-repeated across them. It qualifies for the instanced build by its shape,
-so the pre-mesh leaves it, but the build refuses it (its leaves come out
-of the walk in an order that is not the element numbering's) and builds
-it flat. Now a drain build that would mesh hands its shape to the
+itself. "Nest" is such a shape: a compound of plates, one repeated, and one
+face of the repeated plate. It qualifies for the instanced build by its
+shape, so the pre-mesh leaves it, but the build refuses it (the loose face
+is numbered inside its plate already, so the leaves' numbering is not
+contiguous) and builds it flat. With GT_NEST=nested (its own row) Nest is
+the same plates in two sub-compounds, [[first, 21], [first moved, 22]]: 4
+leaves, 3 distinct. The instanced build refused that too until register
+300; since, it takes it and meshes its leaves on the GUI thread until they
+are claimed as well, so that row states the drain's truth for such a shape. Now a drain build that would mesh hands its shape to the
 pre-mesh as a claim of its own and parks until the mesh has landed.
 
 What is done: three files are made by a headless FreeCADCmd, so that no view
 has meshed anything they hold, of four plates -- one face with GT_HOLES
 round holes, extruded, 486 faces and about a second to mesh, under the face
 count at which a shape takes the stand-in path instead -- "Pair", a
-Part::Feature holding a compound of two more such plates, "Nest" (four
-leaves of three smaller plates, 624 faces) and ten spheres. They are
+Part::Feature holding a compound of two more such plates, "Nest" (five
+leaves: three smaller plates, one twice, and a face of it; 624 faces) and ten spheres. They are
 opened one after another in one process, the first to warm up, the last
 with Workers/MeshInWorker off; fresh files every time, because a parse is
 kept for a while under the hash of a file's bytes
@@ -43,9 +47,13 @@ count of calls by what was meshed and the drain's own lines:
   - the pre-mesh meshed Pair and Nest: a call "a shape pre-meshed at an
     open" for each of the document's distinct shapes;
   - the GUI thread was not held: a 5 ms timer, from openDocument's return
-    to the drain's end, saw no gap longer than 0.3 s or the open itself,
-    whichever is longer (the open is the GUI thread's own work, and says
-    how loaded the box is);
+    to the drain's end, saw no gap longer than GAP_RATIO times the same
+    load's open (the open is the GUI thread's own work, and says how loaded
+    the box is). Measured: the longest gap is 1.1 to 1.6 times the open
+    when the drain meshes nothing, a load whose open was slow included
+    (0.331 / 0.261 s), and 4.0 to 7.6 times when the drain meshes on the GUI
+    thread (the nested Nest on register 300's build: 1.15-1.19 s against
+    opens of 0.15-0.30 s);
   - every visual is built at the end;
   - the meshes are the same with MeshInWorker on and off (Part.meshDigest
     of each object's shape, the last two loads).
@@ -71,12 +79,19 @@ PLATES = 4
 HOLES = int(os.environ.get("GT_HOLES", "480"))
 SPHERES = 10
 NEST_HOLES = int(os.environ.get("GT_NEST_HOLES", "150"))
+# "loose-face": Nest's plates and a loose face of the repeated one, which the
+# instanced build refuses (the drain claims it); "nested": the same plates
+# in two sub-compounds, [[first, 21], [first moved, 22]], which the
+# instanced build takes since register 300 and meshes on the GUI thread
+# until its leaves are claimed too (step 3)
+NEST = os.environ.get("GT_NEST", "loose-face")
 LOADS = 4
 # The plates, Pair, Nest and the spheres
 COUNT = PLATES + 2 + SPHERES
 # What the pre-mesh has to mesh: each plate, Pair, Nest, each sphere
 DISTINCT = PLATES + 2 + SPHERES
-GAP = 0.3
+# the longest gap allowed, in the same load's opens (see the docstring)
+GAP_RATIO = 2.5
 VIEW = "a shape a view shows"
 PREMESH = "a shape pre-meshed at an open"
 
@@ -88,6 +103,7 @@ import FreeCAD, Part
 
 HOLES = %d
 NEST_HOLES = %d
+NEST = %r
 
 
 def plate(index, load, holes=HOLES):
@@ -123,13 +139,21 @@ for load in range(%d):
     pair = doc.addObject("Part::Feature", "Pair")
     pair.Shape = wrap(Part.makeCompound([plate(10, shapes), plate(11, shapes)]))
     pair.Placement.Base = FreeCAD.Vector(-500, 0, 0)
-    # a plate repeated (one TShape, two placements) in two sub-compounds
+    # a plate repeated (one TShape, two placements), and one face of it
+    # loose: the instanced build's predicate takes it, its contiguity
+    # check refuses it (the face is numbered inside the plate already)
     first = plate(20, shapes, NEST_HOLES)
     nest = doc.addObject("Part::Feature", "Nest")
-    nest.Shape = wrap(Part.makeCompound([
-        Part.makeCompound([first, plate(21, shapes, NEST_HOLES)]),
-        Part.makeCompound([first.translated(FreeCAD.Vector(0, 0, 10)),
-                           plate(22, shapes, NEST_HOLES)])]))
+    if NEST == "nested":
+        nest.Shape = wrap(Part.makeCompound([
+            Part.makeCompound([first, plate(21, shapes, NEST_HOLES)]),
+            Part.makeCompound([first.translated(FreeCAD.Vector(0, 0, 10)),
+                               plate(22, shapes, NEST_HOLES)])]))
+    else:
+        nest.Shape = wrap(Part.makeCompound([
+            first, plate(21, shapes, NEST_HOLES),
+            first.translated(FreeCAD.Vector(0, 0, 10)), plate(22, shapes, NEST_HOLES),
+            first.Faces[0]]))
     nest.Placement.Base = FreeCAD.Vector(-1000, 0, 0)
     for i in range(%d):
         obj = doc.addObject("Part::Feature", "S%%d" %% i)
@@ -274,7 +298,7 @@ def verdict():
                   run["calls"].get(PREMESH, 0) >= DISTINCT,
                   "%d calls '%s' for %d shapes" % (run["calls"].get(PREMESH, 0), PREMESH,
                                                    DISTINCT))
-            bound = max(GAP, run["open"])
+            bound = GAP_RATIO * run["open"]
             check(tag + "the GUI thread was not held", run["gap"] <= bound,
                   "longest gap %.3f s, bound %.3f s (the open %.3f s)"
                   % (run["gap"], bound, run["open"]))
@@ -323,7 +347,7 @@ def build():
         from freecad import hiddenprocess
         script = os.path.join(OUT, "make_drain_files.py")
         with open(script, "w", encoding="utf-8") as f:
-            f.write(MAKER % (HOLES, NEST_HOLES, LOADS, LOADS - 2, PLATES, SPHERES, PATH))
+            f.write(MAKER % (HOLES, NEST_HOLES, NEST, LOADS, LOADS - 2, PLATES, SPHERES, PATH))
         cmd = FreeCAD.ConfigGet("ExeName") + "Cmd"
         exe = os.path.join(FreeCAD.getHomePath(), "bin", cmd + ".exe")
         if not os.path.exists(exe):

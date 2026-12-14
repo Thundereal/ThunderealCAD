@@ -2205,6 +2205,8 @@ public:
     void afterImport(App::DocumentObject *obj);
 
     friend class Application;
+    /// Application::markStepDiscrete() on this document's transaction \a id
+    void _markStepDiscrete(int id);
     /// because of transaction handling
     friend class TransactionalObject;
     friend class DocumentObject;

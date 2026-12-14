@@ -39,6 +39,11 @@ namespace App
 class DocumentObject;
 }
 
+namespace Gui
+{
+class EditSteps;
+}
+
 namespace TechDrawGui
 {
 class ViewProviderHatch;
@@ -72,9 +77,10 @@ protected:
 
     void setUiPrimary();
     void setUiEdit();
+    /// The boxes' changes listened to, once they are filled
+    void connectChanges();
 
     void saveHatchState();
-    void restoreHatchState();
     void getParameters();
 
 private:
@@ -92,16 +98,24 @@ private:
     std::string m_saveFile;
     double m_saveScale;
     App::Color m_saveColor;
-    std::vector<std::string> m_saveSubs;
-    std::vector<std::string> m_saveNames;
-    std::vector<std::string> m_saveGeometry;
     double m_saveRotation;
     Base::Vector3d m_saveOffset;
+
+    /// An edit's changes: each a step of its own, or the edit one held to OK,
+    /// as the other TechDraw edits (register 396); null for a creation, which
+    /// is one transaction held to OK ("Create Hatch") whatever the setting
+    Gui::EditSteps* m_steps = nullptr;
 
     /// The faces listed, with Reattach; what was found by name alone taken
     /// once the panel is up (the reporter, 2026-11-26)
     void addReferences();
     void takeByName();
+    /// The guesses left handed to the hatch for the page to draw
+    void showGuesses();
+    /// OK's: the guesses left written into Source
+    void acceptGuesses();
+    /// The hatch drawn on its Source again
+    void dropGuesses();
     TaskReferenceList* m_refs = nullptr;
 };
 

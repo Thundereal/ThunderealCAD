@@ -54,6 +54,14 @@ def check(name, cond, detail=""):
     return cond
 
 
+def guessed(obj):
+    """In error as a panel's guess leaves it until OK (the user, 2026-12-13):
+    made with what was guessed, and saying so"""
+    return "Invalid" in obj.State and obj.getStatusString().startswith(
+        "Guessed when this edit opened:"
+    )
+
+
 def pump(turns=30):
     for _ in range(turns):
         QtWidgets.QApplication.processEvents()
@@ -165,12 +173,15 @@ def run():
         items = rows(tree())
         row = items[0] if len(items) == 1 else None
         check(
-            "its panel finds the edge again by name: no missing row, the fillet made",
+            "its panel finds the edge again by name: no missing row, the fillet made, in "
+            "error as guessed until OK",
             row is not None
             and row.text(0) == whole
             and fillet.Base[1] == [whole]
-            and "Invalid" not in fillet.State,
-            ([i.text(0) for i in items], whole, fillet.Base[1], fillet.State),
+            and guessed(fillet)
+            and not fillet.Shape.isNull(),
+            ([i.text(0) for i in items], whole, fillet.Base[1], fillet.State,
+             fillet.getStatusString()),
         )
         check(
             "the row is marked, its tip saying what it was",
@@ -252,9 +263,13 @@ def run():
         picked = selection()
         subs = sorted(sub.rsplit(".", 1)[-1] for sub in (picked[0][1] if len(picked) == 1 else []))
         check(
-            "two edges answer for the one, the edge's two halves: both taken, the fillet made",
-            len(halves) == 2 and sorted(names) == halves and "Invalid" not in second.State,
-            (names, halves, second.State),
+            "two edges answer for the one, the edge's two halves: both taken, the fillet "
+            "made, in error as guessed until OK",
+            len(halves) == 2
+            and sorted(names) == halves
+            and guessed(second)
+            and not second.Shape.isNull(),
+            (names, halves, second.State, second.getStatusString()),
         )
         check(
             "both rows are marked, saying what they were",

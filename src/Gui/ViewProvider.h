@@ -28,6 +28,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <functional>
 #include <vector>
 #include <QIcon>
 #include <QPixmap>
@@ -99,6 +100,10 @@ enum ViewStatus {
     /// said to be a change of the object's view, which is what a served
     /// document publishes for (docs/TransactionLogJournal.md sec 32.24)
     HostOnlyView = 7,
+    /// The view is waiting for a mesh the workers are making for its new
+    /// shape, showing the old one meanwhile (register 298 step 2): nothing
+    /// of it may be picked, by a click, the mouse or a box
+    RebuildPending = 8,
 };
 
 
@@ -153,6 +158,11 @@ public:
     /// representation -- the attempt, and the per-solid instance wiring
     /// when it succeeds.
     static std::chrono::duration<double> VisualInstanceTime;
+    /// Called with true before a picture of a document is drawn for its
+    /// file (the thumbnail a save writes) and with false after: a cue a
+    /// view draws for the moment only -- the faded old picture of a shape
+    /// waiting for its mesh (register 298 step 2) -- is taken off for it
+    static std::vector<std::function<void(bool)>>& fileDrawHooks();
     /// Of VisualBuildTime, the share spent re-applying the per-element
     /// colors after the fill (the setHighlighted* epilogue): array
     /// writes proportional to the element count, and the trigger for

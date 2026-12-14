@@ -80,6 +80,31 @@ PyObject *ViewProviderPartExtPy::getDrawnColors(PyObject *args) const {
     return Py::new_reference_to(dict);
 }
 
+PyObject* ViewProviderPartExtPy::isRebuildPending(PyObject* args) const
+{
+    if (!PyArg_ParseTuple(args, "")) {
+        return nullptr;
+    }
+    return Py::new_reference_to(Py::Boolean(getViewProviderPartExtPtr()->isRebuildPending()));
+}
+
+PyObject* ViewProviderPartExtPy::leafClaimOrder(PyObject* args)
+{
+    if (!PyArg_ParseTuple(args, "")) {
+        return nullptr;
+    }
+    PY_TRY
+    {
+        const auto order = getViewProviderPartExtPtr()->leafClaimOrder();
+        Py::List list;
+        for (const auto& [faces, onScreen, instances] : order) {
+            list.append(Py::TupleN(Py::Long(faces), Py::Boolean(onScreen), Py::Long(instances)));
+        }
+        return Py::new_reference_to(list);
+    }
+    PY_CATCH
+}
+
 PyObject *ViewProviderPartExtPy::enableFullSelectionHighlight(PyObject *args) {
     PyObject *face = Py_True;
     PyObject *line = Py_True;

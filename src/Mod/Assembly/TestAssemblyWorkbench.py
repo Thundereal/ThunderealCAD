@@ -97,10 +97,12 @@ from AssemblyTests.TestMultiplyJoint import TestMultiplyJoint
 from AssemblyTests.TestFreeze import TestFreeze
 from AssemblyTests.TestAssemblyExport import TestAssemblyExport
 from AssemblyTests.TestUnloadedChild import TestUnloadedChild
+from AssemblyTests.TestBrokenReference import TestBrokenReference
 from AssemblyTests.TestReplaceComponent import TestReplaceComponent
 from AssemblyTests.TestFlexibleSubAssembly import TestFlexibleSubAssembly
 from AssemblyTests.TestWorkerCatchUp import TestWorkerCatchUp
 from AssemblyTests.TestSolveStatusByWorker import TestSolveStatusByWorker, TestSolveStatusKept
+from AssemblyTests.TestConflictingSolve import TestConflictingSolve
 
 # Use the modules so that code checkers don't complain (flake8)
 True if TestCore else False
@@ -170,6 +172,7 @@ True if TestMultiplyJoint else False
 True if TestFreeze else False
 True if TestAssemblyExport else False
 True if TestUnloadedChild else False
+True if TestBrokenReference else False
 True if TestReplaceComponent else False
 True if TestFlexibleSubAssembly else False
 

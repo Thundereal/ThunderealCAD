@@ -270,6 +270,7 @@ struct EditData {
     PointsCoordinate(0),
     CurvesCoordinate(0),
     RootCrossCoordinate(0),
+    RootCrossGroup(nullptr),
     EditCurvesCoordinate(0),
     EditMarkersCoordinate(0),
     SelectedCurveSet(0),
@@ -549,6 +550,7 @@ struct EditData {
     SoCoordinate3 *PointsCoordinate;
     SoCoordinate3 *CurvesCoordinate;
     SoCoordinate3 *RootCrossCoordinate;
+    Gui::SoViewBoundedPlaneGroup *RootCrossGroup;
     SoCoordinate3 *EditCurvesCoordinate;
     SoCoordinate3 *EditMarkersCoordinate;
     /// What a curve is drawn as (upstream's sub layers): each has a line
@@ -7431,7 +7433,9 @@ void ViewProviderSketch::draw(bool temp /*=false*/, bool rebuildinformationlayer
     // decades out to ten kilometres. A single line that long would have its ends eight
     // orders of magnitude past what a close view shows, beyond what single precision can
     // interpolate; with a decade step, the piece a view cuts has its ends within a factor of
-    // ten. They stay out of the bounding box (the SoSkipBoundingGroup above them).
+    // ten. In a bounding box they count only as far as the view in hand can see them (the
+    // SoViewBoundedPlaneGroup above them): counted whole, they set the near and far planes
+    // ten kilometres apart (register 472); left out, the planes would cut them.
     {
         static const std::vector<float> reach = [] {
             std::vector<float> steps;
@@ -7453,6 +7457,8 @@ void ViewProviderSketch::draw(bool temp /*=false*/, bool rebuildinformationlayer
             cross[count + k].setValue(0.0f, reach[k], zCross);
         }
         edit->RootCrossCoordinate->point.finishEditing();
+        edit->RootCrossGroup->planeZ = zCross;
+        edit->RootCrossGroup->reach = reach.back();
     }
 
     // Render Constraints ===================================================
@@ -10043,7 +10049,8 @@ void ViewProviderSketch::createEditInventorNodes(void)
     selCurvesRoot->addChild(edit->PreSelectedCurveSet);
 
     // stuff for the RootCross lines +++++++++++++++++++++++++++++++++++++++
-    SoGroup* crossRoot = new Gui::SoSkipBoundingGroup;
+    auto crossRoot = new Gui::SoViewBoundedPlaneGroup;
+    edit->RootCrossGroup = crossRoot;
     edit->pickStyleAxes = new SoPickStyle();
     edit->pickStyleAxes->style = SoPickStyle::SHAPE;
     crossRoot->addChild(edit->pickStyleAxes);

@@ -47,6 +47,7 @@
 
 #include "DrawGuiUtil.h"
 #include "TaskComplexSection.h"
+#include "TaskSectionView.h"
 #include "ui_TaskComplexSection.h"
 
 
@@ -145,6 +146,11 @@ void TaskComplexSection::setUiPrimary()
         ui->cmbScaleType->setCurrentIndex(Preferences::scaleType());
     }
     ui->cmbStrategy->setCurrentIndex(0);
+    // the first identifier no section or detail of the document has
+    if (m_page) {
+        ui->leSymbol->setText(QString::fromStdString(
+            TechDraw::DrawViewSection::nextFreeSymbol(m_page->getDocument())));
+    }
 
     setUiCommon();
 
@@ -574,12 +580,8 @@ void TaskComplexSection::createComplexSection()
         // section labels (Section A-A) are not unique, and are not the same as the object name (SectionView)
         // we pluck the generated suffix from the object name and append it to "Section" to generate
         // unique Labels
-        QString qTemp = ui->leSymbol->text();
-        std::string temp = Base::Tools::toStdString(qTemp);
-        Gui::cmdAppObjectArgs(m_section, "SectionSymbol = '%s'", temp);
-        Gui::cmdAppObjectArgs(m_section, "Label = '%s'", makeSectionLabel(qTemp));
-        Gui::cmdAppObjectArgs(m_section, "translateLabel('DrawViewSection', 'Section', '%s')",
-                makeSectionLabel(qTemp));
+        TaskSectionView::applyIdentifier(m_section,
+                                         Base::Tools::toStdString(ui->leSymbol->text()));
 
         Gui::cmdAppObjectArgs(m_section, "Scale = %0.6f", ui->sbScale->value());
         int scaleType = ui->cmbScaleType->currentIndex();
@@ -635,12 +637,8 @@ void TaskComplexSection::updateComplexSection()
 
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Edit SectionView"));
     if (m_section) {
-        QString qTemp = ui->leSymbol->text();
-        std::string temp = Base::Tools::toStdString(qTemp);
-        Gui::cmdAppObjectArgs(m_section, "SectionSymbol = '%s'", temp.c_str());
-        Gui::cmdAppObjectArgs(m_section, "Label = '%s'", makeSectionLabel(qTemp));
-        Gui::cmdAppObjectArgs(m_section, "translateLabel('DrawViewSection', 'Section', '%s')",
-                makeSectionLabel(qTemp));
+        TaskSectionView::applyIdentifier(m_section,
+                                         Base::Tools::toStdString(ui->leSymbol->text()));
         if (m_scaleEdited) {
             // user has changed the scale
             Gui::cmdAppObjectArgs(m_section, "Scale = %0.7f", ui->sbScale->value());
@@ -674,20 +672,6 @@ void TaskComplexSection::updateComplexSection()
         Gui::cmdAppObjectArgs(m_section, "Rotation = %.6f", rotation);
     }
     Gui::Command::commitCommand();
-}
-
-std::string TaskComplexSection::makeSectionLabel(QString symbol)
-{
-    const std::string objectName{QT_TR_NOOP("ComplexSection")};
-    // As TaskSectionView::makeSectionLabel: no suffix on a name made
-    // otherwise, rather than an abort on a shorter one (register 316)
-    std::string uniqueSuffix;
-    if (m_sectionName.compare(0, objectName.length(), objectName) == 0) {
-        uniqueSuffix = m_sectionName.substr(objectName.length());
-    }
-    std::string uniqueLabel = "Section" + uniqueSuffix;
-    std::string temp = Base::Tools::toStdString(symbol);
-    return ( uniqueLabel + " " + temp + " - " + temp );
 }
 
 void TaskComplexSection::failNoObject(void)

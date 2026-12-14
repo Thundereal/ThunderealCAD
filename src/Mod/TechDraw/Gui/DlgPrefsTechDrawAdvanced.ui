@@ -523,6 +523,25 @@ can be a performance penalty in complex models.</string>
           </property>
          </widget>
         </item>
+        <item row="11" column="0">
+         <widget class="Gui::PrefCheckBox" name="cbPickByKind">
+          <property name="toolTip">
+           <string>When several things lie under the pointer on a page, highlights and picks a point first (vertex, cosmetic vertex or centre mark), then an edge, then a leader line or arrow, then a label (dimension text, balloon or annotation), then a face; the nearest of one kind. A label over an edge is then grabbed beside the edge, not on it. Turn off to pick what is drawn on top. Applies at once.</string>
+          </property>
+          <property name="text">
+           <string>Pick Points First</string>
+          </property>
+          <property name="checked">
+           <bool>true</bool>
+          </property>
+          <property name="prefEntry" stdset="0">
+           <cstring>PickByKind</cstring>
+          </property>
+          <property name="prefPath" stdset="0">
+           <cstring>Mod/TechDraw/General</cstring>
+          </property>
+         </widget>
+        </item>
        </layout>
       </item>
      </layout>

@@ -41,6 +41,7 @@
 #include <App/Application.h>
 #include <App/Datums.h>
 #include <App/Document.h>
+#include <App/ElementNamingUtils.h>
 #include <App/ObjectIdentifier.h>
 #include <App/RecomputeHook.h>
 #include <Base/Console.h>
@@ -60,6 +61,40 @@ PROPERTY_SOURCE_WITH_EXTENSIONS(Sketcher::Sketch3DObject, Part::Feature)
 
 namespace
 {
+
+/// A user's label as a message shows it: quoted, without the spaces around it
+/// or a trailing " -"
+std::string quotedLabel(const App::DocumentObject* obj)
+{
+    std::string label = obj ? obj->Label.getValue() : "";
+    auto trim = [](std::string& s) {
+        const auto first = s.find_first_not_of(" \t");
+        const auto last = s.find_last_not_of(" \t");
+        s = first == std::string::npos ? std::string() : s.substr(first, last - first + 1);
+    };
+    trim(label);
+    if (label.size() >= 2 && label.compare(label.size() - 2, 2, " -") == 0) {
+        label.resize(label.size() - 2);
+        trim(label);
+    }
+    return "\"" + label + "\"";
+}
+
+/// A reference as the user sees it: 'Edge12 of "F"' -- the element, of the
+/// object that has it
+std::string referenceText(App::DocumentObject* obj, const std::string& sub)
+{
+    const char* element = Data::findElementName(sub.c_str());
+    if (!element || !*element) {
+        return quotedLabel(obj);
+    }
+    const std::string prefix(sub.c_str(), element - sub.c_str());
+    auto owner = prefix.empty() ? obj : obj->getSubObject(prefix.c_str());
+    if (Data::hasMissingElement(element)) {
+        element += Data::missingPrefix().size();
+    }
+    return std::string(element) + " of " + quotedLabel(owner ? owner : obj);
+}
 
 Part::GeomPlane* makePlane(const gp_Dir& normal, const gp_Dir& xdir)
 {
@@ -867,7 +902,38 @@ App::DocumentObjectExecReturn* Sketch3DObject::execute()
     catch (const Base::Exception& e) {
         return new App::DocumentObjectExecReturn(e.what());
     }
-    rebuildExternalGeometry();
+    // A reference whose element is gone keeps its place, so the ids after it
+    // stay where the constraints have them, but the sketch is not solved on
+    // what the element was: a recompute never guesses (the user, 2026-12-13).
+    // The reference is missing, and the sketch says which and what to do.
+    const auto unbuilt = rebuildExternalGeometry();
+    if (!unbuilt.empty()) {
+        const auto& objs = ExternalGeometry.getValues();
+        const auto& subs = ExternalGeometry.getSubValues();
+        std::ostringstream why;
+        for (std::size_t i : unbuilt) {
+            if (i >= objs.size() || !objs[i]) {
+                continue;
+            }
+            const std::string ref =
+                referenceText(objs[i], i < subs.size() ? subs[i] : std::string());
+            bool gone = true;
+            try {
+                gone = Part::Feature::getTopoShape(objs[i], subs[i].c_str(), true).isNull();
+            }
+            catch (const Base::Exception&) {
+            }
+            why << (why.tellp() > 0 ? "; " : "") << "external reference " << ref
+                << (gone ? " is missing: its element is gone"
+                         : " cannot be used: it is not a point, an edge or a face");
+        }
+        if (why.tellp() > 0) {
+            why << ". Edit the 3D sketch and pick it again, or delete it";
+            std::string text = why.str();
+            text[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(text[0])));
+            return new App::DocumentObjectExecReturn(text, this);
+        }
+    }
     std::ostringstream ss;
     auto list = [&](const char* what, const std::vector<int>& v) {
         ss << what;

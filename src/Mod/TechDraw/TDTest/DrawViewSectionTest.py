@@ -106,5 +106,38 @@ class DrawViewSectionTest(unittest.TestCase):
         self.assertIn("does not meet the shape", section.getStatusString())
 
 
+    def testTheLabelFollowsTheIdentifier(self):
+        """A section is labelled from its identifier, "Section A - A", with the
+        number its name carries; without one, just "Section005" -- it was
+        "Section005  - ", an empty dash. A changed identifier relabels a
+        section while its label is still a made one (its name, or one made
+        from the identifier before, the empty-dash form included); a label
+        the user gave it is kept"""
+        doc = FreeCAD.ActiveDocument
+        section = doc.addObject("TechDraw::DrawViewSection", "SectionView005")
+        self.page.addView(section)
+        self.assertEqual(section.Label, "SectionView005")
+
+        section.SectionSymbol = "A"
+        self.assertEqual(section.Label, "Section005 A - A")
+        section.SectionSymbol = "B"
+        self.assertEqual(section.Label, "Section005 B - B")
+        section.SectionSymbol = ""
+        self.assertEqual(section.Label, "Section005")
+
+        section.Label = "Section005  - "
+        section.SectionSymbol = "C"
+        self.assertEqual(section.Label, "Section005 C - C")
+
+        section.Label = "Front cut"
+        section.SectionSymbol = "D"
+        self.assertEqual(section.Label, "Front cut")
+        self.assertEqual(section.SectionSymbol, "D")
+
+        complexSection = doc.addObject("TechDraw::DrawComplexSection", "ComplexSection002")
+        self.page.addView(complexSection)
+        complexSection.SectionSymbol = "E"
+        self.assertEqual(complexSection.Label, "Section002 E - E")
+
 if __name__ == "__main__":
     unittest.main()

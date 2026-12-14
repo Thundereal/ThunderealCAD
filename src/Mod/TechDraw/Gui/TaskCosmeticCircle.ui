@@ -104,6 +104,12 @@
      </item>
      <item row="0" column="1">
       <widget class="Gui::QuantitySpinBox" name="qsbCenterX">
+       <property name="minimumSize">
+        <size>
+         <width>100</width>
+         <height>0</height>
+        </size>
+       </property>
        <property name="alignment">
         <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
        </property>
@@ -121,6 +127,12 @@
      </item>
      <item row="1" column="1">
       <widget class="Gui::QuantitySpinBox" name="qsbCenterY">
+       <property name="minimumSize">
+        <size>
+         <width>100</width>
+         <height>0</height>
+        </size>
+       </property>
        <property name="alignment">
         <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
        </property>
@@ -138,6 +150,12 @@
      </item>
      <item row="2" column="1">
       <widget class="Gui::QuantitySpinBox" name="qsbCenterZ">
+       <property name="minimumSize">
+        <size>
+         <width>100</width>
+         <height>0</height>
+        </size>
+       </property>
        <property name="alignment">
         <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
        </property>
@@ -159,6 +177,12 @@
      </item>
      <item row="0" column="1">
       <widget class="Gui::QuantitySpinBox" name="qsbRadius">
+       <property name="minimumSize">
+        <size>
+         <width>100</width>
+         <height>0</height>
+        </size>
+       </property>
        <property name="alignment">
         <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
        </property>
@@ -183,6 +207,12 @@
      </item>
      <item row="2" column="1">
       <widget class="Gui::QuantitySpinBox" name="qsbEndAngle">
+       <property name="minimumSize">
+        <size>
+         <width>100</width>
+         <height>0</height>
+        </size>
+       </property>
        <property name="toolTip">
         <string>End angle (conventional) of arc in degrees.</string>
        </property>
@@ -203,6 +233,12 @@
      </item>
      <item row="1" column="1">
       <widget class="Gui::QuantitySpinBox" name="qsbStartAngle">
+       <property name="minimumSize">
+        <size>
+         <width>100</width>
+         <height>0</height>
+        </size>
+       </property>
        <property name="toolTip">
         <string>Start angle (conventional) of arc in degrees. </string>
        </property>

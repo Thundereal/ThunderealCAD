@@ -1264,8 +1264,12 @@ void ObjectIdentifier::getDepStructural(
     if(result.propertyType == PseudoNone)
         _addPropertyDep(deps,lastObj,result.resolvedProperty,
                 result.resolvedProperty->getName());
+#ifndef FC_EXPR_IMAGE
+    // The image's objects have no ViewObject property: there a ViewObject
+    // path depends on the whole object, as every pseudo-property does
     else if(result.propertyType == PseudoViewObject)
         _addPropertyDep(deps,lastObj,&lastObj->ViewObject,lastObj->ViewObject.getName());
+#endif
     else
         _addPropertyDep(deps,lastObj,nullptr,nullptr);
 
@@ -2228,6 +2232,9 @@ Py::Object ObjectIdentifier::access(const ResolveResults &result,
     }
     if(ptype == PseudoNone)
         setPropDep(lastObj, result.resolvedProperty, result.resolvedProperty->getName());
+#ifndef FC_EXPR_IMAGE
+    // In the image, a dependency on the whole object, as for the other
+    // pseudo-properties: its objects have no ViewObject property
     else if(ptype == PseudoViewObject)
         // What is read is the object's view, and the object has a property
         // for it, touched on every view change (ViewProviderDocumentObject::
@@ -2235,6 +2242,7 @@ Py::Object ObjectIdentifier::access(const ResolveResults &result,
         // name stays a pseudo-property for the read itself and for the
         // listings that offer it.
         setPropDep(lastObj, &lastObj->ViewObject, lastObj->ViewObject.getName());
+#endif
     else
         setPropDep(lastObj,nullptr,nullptr);
     lastObj = nullptr;

@@ -35,6 +35,8 @@
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
 #include <Gui/CommandT.h>
+#include <Gui/Document.h>
+#include <Gui/EditSteps.h>
 #include <Gui/ViewProvider.h>
 #include <Mod/TechDraw/App/DrawGeomHatch.h>
 #include <Mod/TechDraw/App/DrawView.h>
@@ -63,9 +65,16 @@ TaskGeomHatch::TaskGeomHatch(TechDraw::DrawGeomHatch* inHatch, TechDrawGui::View
     getParameters();
     initUi();
     if (!m_createMode) {
+        // Each change a step of its own, or the edit one held to OK, as the
+        // other TechDraw edits take them; Cancel takes them back (register 396)
+        m_steps = new Gui::EditSteps(m_Vp, this);
+        if (!m_steps->isOn()) {
+            m_Vp->getDocument()->openCommand(
+                QT_TRANSLATE_NOOP("Command", "Edit geometric hatch"));
+        }
         addReferences();
-        // once the dialog has opened its transaction ("Edit hatch"), which
-        // Cancel aborts
+        // once the edit is up, so the change is the edit's: its step, or in
+        // the transaction it holds
         QTimer::singleShot(0, this, [this]() { takeByName(); });
     }
 }
@@ -82,10 +91,13 @@ void TaskGeomHatch::addReferences()
     m_refs = new TaskReferenceList(
         dvp, QStringList {QStringLiteral("Face")},
         [hatch]() { return hatch->Source.getSubValues(); },
-        [hatch, dvp](int index, const std::string& subName) {
+        [this, hatch, dvp](int index, const std::string& subName) {
             std::vector<std::string> subs = hatch->Source.getSubValues();
             if (index < 0 || index >= int(subs.size())) {
                 return false;
+            }
+            if (m_steps && m_steps->isOn()) {
+                m_steps->step();
             }
             subs.at(index) = subName;
             hatch->Source.setValue(dvp, subs);
@@ -97,6 +109,7 @@ void TaskGeomHatch::addReferences()
             return std::string(status ? status : "");
         },
         box);
+    m_refs->setMissing([hatch]() { return hatch->findMissing(); });
     boxLayout->addWidget(m_refs);
     if (auto vbox = qobject_cast<QBoxLayout*>(layout())) {
         vbox->insertWidget(0, box);
@@ -105,18 +118,64 @@ void TaskGeomHatch::addReferences()
 
 void TaskGeomHatch::takeByName()
 {
-    if (!m_hatch || m_hatch->findByName().empty()) {
+    // guessed, not taken: nothing changes until OK writes it (register 449)
+    if (!m_hatch || !m_refs) {
         return;
     }
-    std::vector<TechDraw::ReferenceNameMatch> taken = m_hatch->repointByName();
-    Gui::Command::updateActive();
-    for (auto& found : taken) {
-        Base::Console().Warning("%s: face %s taken by its name, now %s; check it, then OK keeps "
-                                "it, Cancel leaves the face as it was\n",
-                                m_hatch->Label.getValue(), found.was.c_str(), found.now.c_str());
+    std::vector<TechDraw::ReferenceNameMatch> guesses = m_hatch->findByName();
+    if (guesses.empty()) {
+        return;
     }
+    for (auto& guess : guesses) {
+        Base::Console().Warning("%s: face %s guessed to be %s by its name for this edit; check "
+                                "it: OK accepts it, Cancel leaves the face as it was\n",
+                                m_hatch->Label.getValue(), guess.was.c_str(), guess.now.c_str());
+    }
+    m_refs->setGuessesChanged([this]() { showGuesses(); });
+    m_refs->setGuesses(guesses, true);
+    showGuesses();
+}
+
+void TaskGeomHatch::showGuesses()
+{
+    if (!m_hatch) {
+        return;
+    }
+    std::map<int, std::string> guess;
     if (m_refs) {
-        m_refs->setRefound(taken);
+        for (auto& g : m_refs->guesses()) {
+            guess[g.index] = g.now;
+        }
+    }
+    if (guess != m_hatch->editGuess()) {
+        m_hatch->setEditGuess(guess);
+        if (auto dv = dynamic_cast<TechDraw::DrawView*>(m_source)) {
+            dv->requestPaint();
+        }
+    }
+}
+
+void TaskGeomHatch::acceptGuesses()
+{
+    if (!m_refs || m_refs->guesses().empty()) {
+        return;
+    }
+    // written through the replacer: the edit's step, or in its transaction
+    m_refs->acceptGuesses();
+    if (m_steps && m_steps->isOn()) {
+        App::Document* doc = m_hatch->getDocument();
+        int tid = 0;
+        App::GetApplication().getActiveTransaction(&tid, doc);
+        if (tid) {
+            doc->renameTransaction(QT_TRANSLATE_NOOP("Command", "Accept guessed reference"), tid);
+        }
+    }
+}
+
+void TaskGeomHatch::dropGuesses()
+{
+    if (m_hatch && !m_hatch->editGuess().empty()) {
+        m_hatch->setEditGuess({});
     }
 }
 
@@ -212,32 +271,55 @@ void TaskGeomHatch::onColorChanged()
 
 bool TaskGeomHatch::accept()
 {
-//    Base::Console().Message("TGH::accept()\n");
-    updateValues();
-    Gui::cmdGuiDocument(m_hatch, "resetEdit()");
-    Gui::Command::updateActive();
     TechDraw::DrawView* dv = static_cast<TechDraw::DrawView*>(m_source);
+    if (!m_steps) {
+        // a creation: the values in its transaction, the one step committed
+        updateValues();
+        Gui::Command::updateActive();
+        Gui::Command::commitCommand();
+        Gui::cmdGuiDocument(m_hatch, "resetEdit()");
+        dv->requestPaint();
+        return true;
+    }
+    // an edit: its changes are made as they come -- nothing set again here,
+    // which would be a step of its own; a guess left is accepted
+    acceptGuesses();
+    dropGuesses();
+    if (m_steps->isOn()) {
+        m_steps->close();
+        Gui::Command::updateActive();
+        m_steps->endEdit();
+    }
+    else {
+        Gui::Document* doc = m_Vp->getDocument();
+        Gui::Command::updateActive();
+        Gui::Command::commitCommand();
+        doc->resetEdit();
+    }
     dv->requestPaint();
     return true;
 }
 
 bool TaskGeomHatch::reject()
 {
-    if (getCreateMode()) {
-        std::string HatchName = m_hatch->getNameInDocument();
-        Gui::cmdAppDocumentArgs(m_hatch->getDocument(), "removeObject('%s')", HatchName);
-        Gui::cmdGuiDocument(m_hatch, "resetEdit()");
-        m_source->touch();
-        m_source->getDocument()->recompute();
-    } else {
-        m_hatch->FilePattern.setValue(m_origFile);
-        m_hatch->NamePattern.setValue(m_origName);
-        m_hatch->ScalePattern.setValue(m_origScale);
-        m_hatch->PatternRotation.setValue(m_origRotation);
-        m_hatch->PatternOffset.setValue(m_origOffset);
-        m_Vp->ColorPattern.setValue(m_origColor);
-        m_Vp->WeightPattern.setValue(m_origWeight);
+    if (!m_steps) {
+        // a creation: aborted, the hatch it made gone with it
+        App::Document* doc = m_source->getDocument();
+        Gui::Command::abortCommand();
+        Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
+        doc->recompute();
+        return false;
     }
+    // an edit: a guess dropped (it changed nothing), its own steps taken back,
+    // or the transaction it holds aborted -- and the view drawn again as it is
+    dropGuesses();
+    if (!m_steps->reject()) {
+        Gui::Document* doc = m_Vp->getDocument();
+        doc->abortCommand();
+        doc->resetEdit();
+    }
+    Gui::Command::updateActive();
+    static_cast<TechDraw::DrawView*>(m_source)->requestPaint();
     return false;
 }
 
@@ -325,7 +407,8 @@ void TaskDlgGeomHatch::update()
 //==== calls from the TaskView ===============================================================
 void TaskDlgGeomHatch::open()
 {
-    App::GetApplication().setActiveTransaction("Edit hatch",true);
+    // the panel holds the transaction: an edit's steps, or the creation's
+    // (register 396)
 }
 
 void TaskDlgGeomHatch::clicked(int i)
@@ -336,14 +419,12 @@ void TaskDlgGeomHatch::clicked(int i)
 bool TaskDlgGeomHatch::accept()
 {
     widget->accept();
-    App::GetApplication().closeActiveTransaction();
     return true;
 }
 
 bool TaskDlgGeomHatch::reject()
 {
     widget->reject();
-    App::GetApplication().closeActiveTransaction(true);
     return true;
 }
 

@@ -160,6 +160,9 @@ void TaskSectionView::setUiPrimary()
 
     Base::Vector3d origin = m_base->getOriginalCentroid();
     setUiCommon(origin);
+    // the first identifier no section or detail of the document has
+    ui->leSymbol->setText(QString::fromStdString(
+        TechDraw::DrawViewSection::nextFreeSymbol(m_base->getDocument())));
 
     m_compass->setDialAngle(0.0);
     m_viewDirectionWidget->setValueNoNotify(Base::Vector3d(1.0, 0.0, 0.0));
@@ -524,12 +527,7 @@ TechDraw::DrawViewSection* TaskSectionView::createSectionView(void)
         // section labels (Section A-A) are not unique, and are not the same as the object name (SectionView)
         // we pluck the generated suffix from the object name and append it to "Section" to generate
         // unique Labels
-        QString qTemp = ui->leSymbol->text();
-        std::string temp = Base::Tools::toStdString(qTemp);
-        Gui::cmdAppObjectArgs(m_section, "SectionSymbol = '%s'", temp);
-
-        Gui::cmdAppObjectArgs(m_section, "Label = '%s'",makeSectionLabel(qTemp));
-        Gui::cmdAppObjectArgs(m_section, "translateLabel('DrawViewSection', 'Section', '%s')", makeSectionLabel(qTemp));
+        applyIdentifier(m_section, Base::Tools::toStdString(ui->leSymbol->text()));
 
 
         Gui::cmdAppObjectArgs(page, "addView(%s)", Gui::Command::getObjectCmd(m_section));
@@ -590,11 +588,7 @@ void TaskSectionView::updateSectionView()
                            ui->sbOrgX->value().getValue(),
                            ui->sbOrgY->value().getValue(),
                            ui->sbOrgZ->value().getValue());
-        QString qTemp    = ui->leSymbol->text();
-        std::string temp = Base::Tools::toStdString(qTemp);
-        Gui::cmdAppObjectArgs(m_section, "SectionSymbol = '%s'", temp);
-        Gui::cmdAppObjectArgs(m_section, "Label = '%s'", makeSectionLabel(qTemp));
-        Gui::cmdAppObjectArgs(m_section, "translateLabel('DrawViewSection', 'Section', '%s')", makeSectionLabel(qTemp));
+        applyIdentifier(m_section, Base::Tools::toStdString(ui->leSymbol->text()));
 
         if (m_scaleEdited) {
             // user has changed the scale
@@ -627,20 +621,21 @@ void TaskSectionView::updateSectionView()
     setUiEdit();
 }
 
-std::string TaskSectionView::makeSectionLabel(QString symbol)
+void TaskSectionView::applyIdentifier(TechDraw::DrawViewSection* section,
+                                      const std::string& symbol)
 {
-    const std::string objectName("SectionView");
-    // The suffix getUniqueObjectName() put after the command's prefix. A
-    // section named otherwise -- made from Python, by another workbench --
-    // has none; cut there, a shorter name threw std::out_of_range,
-    // uncaught, and OK aborted the process (register 316)
-    std::string uniqueSuffix;
-    if (m_sectionName.compare(0, objectName.length(), objectName) == 0) {
-        uniqueSuffix = m_sectionName.substr(objectName.length());
+    if (!section) {
+        return;
     }
-    std::string uniqueLabel = "Section" + uniqueSuffix;
-    std::string temp = Base::Tools::toStdString(symbol);
-    return ( uniqueLabel + " " + temp + " - " + temp );
+    // asked before the change: the section relabels itself from a made label
+    // (DrawViewSection::onChanged), and the empty-dash "Section001  - " of an
+    // older panel is made again here when the identifier stays as it was
+    const bool made = section->isAutoLabel(section->SectionSymbol.getValue());
+    Gui::cmdAppObjectArgs(section, "SectionSymbol = %s", Base::Tools::pythonLiteral(symbol));
+    const std::string label = section->makeAutoLabel(symbol);
+    if (made && label != section->Label.getValue()) {
+        Gui::cmdAppObjectArgs(section, "Label = %s", Base::Tools::pythonLiteral(label));
+    }
 }
 
 void TaskSectionView::failNoObject(void)

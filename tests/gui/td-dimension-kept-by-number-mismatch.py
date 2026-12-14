@@ -13,7 +13,8 @@ command: Riser's number is now the 6 mm riser of the step below, and no
 edge has the geometry it was made on. Claims, with the recompute here
 (threaded makings and MakeInline) and by workers:
   - Riser is in error, its status says why and what to do, it is marked
-    (KeptByNumber), the page draws it in the error style: its last good
+    missing (MissingReferences, register 449: nothing guessed in a recompute), the page
+    draws it in the error style: its last good
     drawing, the riser's number, no reference error flag (304);
   - nothing else held up: Outer follows its edge by its geometry, Top and
     both views are valid and drawn with their numbers, a worker's result
@@ -43,8 +44,13 @@ V = FreeCAD.Vector
 MADE = V(20, 5, 5)  # through all three steps
 OUTSIDE = V(20, 35, 5)  # past the block on the kept side: the cut leaves nothing
 ELSEWHERE = V(20, 15, 5)  # past the top step
-SAID = "by its number alone"
-REMEDY = "re-pick the element, or put the section plane back"
+SAID = "is missing"
+REMEDY = ("Edit the dimension to check a guessed element or pick the right one, or put the "
+          "section plane back.")
+# the words the user approved on 2026-12-13: the view's Label quoted, the view and the element
+# said once, no "Not measured"
+MISSING_SAID = ('DistanceY dimension on %s of "Section": the element it was made on is missing '
+                "(neither its name nor its shape is found). " + REMEDY)
 # QGraphicsItem types (TechDrawGui): the dimension, its label, the label's
 # text, its lines, the reference error flag
 DIMENSION = QtWidgets.QGraphicsItem.UserType + 106
@@ -210,7 +216,7 @@ def value(dim):
 
 
 def state(dim):
-    return ("Invalid" in dim.State, list(dim.KeptByNumber), dim.getLateWarnings())
+    return ("Invalid" in dim.State, list(dim.MissingReferences), dim.getLateWarnings())
 
 
 def build(path):
@@ -314,6 +320,8 @@ def scenario(tag, inline, workers, boxes):
     status = doc.Riser.getStatusString()
     check("... its status says why and what to do", SAID in status and REMEDY in status,
           status)
+    check("... in the words approved", status == MISSING_SAID % subs["Riser"],
+          (status, MISSING_SAID % subs["Riser"]))
     got = drawn(doc, "Riser")
     check("... the page draws it in the error style, its last good drawing", in_error_style(got),
           got)

@@ -19,9 +19,11 @@ by the recompute alone: here (the reference), then by a worker.
 Each step's status differs from the one before, so a status left from
 before shows. The last step changes no joint's suppression: it reaches the
 solve by a changed joint alone. The degrees of freedom after the failed
-solve are not compared: they depend on the solve before it in the same
-session (the first solve after an open says 1, a later one 0), and a
-worker's solve is always the first in its copy. And the frames: the
+solve are not compared: a failed solve's are what the analysis says where
+the solver stopped, and they hang on round-off in where the parts start --
+a step of 1e-13 mm turns 0 into 1 (register 436; TestConflictingSolve) --
+and a worker's copy starts from the placements as saved, whose round-off
+differs. Nothing else of the solve before carries over. And the frames: the
 grounded box made longer moves the joints' frames and the other box; by a
 worker they are what they are here.
 """

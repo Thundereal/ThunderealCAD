@@ -25,6 +25,7 @@
 
 #include <Inventor/actions/SoAction.h>
 #include <Inventor/fields/SoSFBool.h>
+#include <Inventor/fields/SoSFFloat.h>
 #include <Inventor/fields/SoSFVec3f.h>
 #include <Inventor/nodes/SoCoordinate3.h>
 #include <Inventor/nodes/SoIndexedLineSet.h>
@@ -101,6 +102,34 @@ public:
 
 protected:
     ~SoSkipBoundingGroup() override;
+};
+
+/**
+ * A group whose children lie in one plane and reach far past anything a
+ * view shows -- a sketch's axes, ten kilometres either way. It counts in
+ * a bounding box only as the part of its plane (local z = planeZ, no
+ * further than reach from the origin) that the camera in the action's
+ * state can see, so the near and far planes Coin sets from the scene's box
+ * follow the view, not the ten kilometres; a fit, which asks for exclusion,
+ * leaves it out as SoSkipBoundingGroup does. With no camera in the state
+ * it counts its children as they are.
+ */
+class GuiExport SoViewBoundedPlaneGroup : public SoSkipBoundingGroup {
+    using inherited = SoSkipBoundingGroup;
+
+    SO_NODE_HEADER(Gui::SoViewBoundedPlaneGroup);
+
+public:
+    static void initClass();
+    SoViewBoundedPlaneGroup();
+
+    SoSFFloat planeZ;
+    SoSFFloat reach;
+
+    void getBoundingBox(SoGetBoundingBoxAction *action) override;
+
+protected:
+    ~SoViewBoundedPlaneGroup() override;
 };
 
 class GuiExport SoSkipBoundingBoxElement: public SoInt32Element {

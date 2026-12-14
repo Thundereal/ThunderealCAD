@@ -987,7 +987,8 @@ translateMaterial(const CoinMaterial & m, int selId, bool highlight,
     // the outermost alone); a priority adds 1000 + priority on top, so
     // any more than 1 is a priority's order, and they sort as GL's do.
     res.ontoplayer = m.annotation > 1 ? m.annotation : 0;
-    res.unpickable = m.selectstyle == CoinMaterial::Unpickable;
+    res.unpickable = m.selectstyle == CoinMaterial::Unpickable
+        || m.selectstyle == CoinMaterial::ForcedUnpickable;
     // Under an SoFCPathAnnotation with pickThrough: a datum's copy, which
     // the desktop picks through a face. The point mark is said per draw,
     // where the shape is known.

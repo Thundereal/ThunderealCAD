@@ -4075,6 +4075,16 @@ void View3DInventorViewer::setSceneGraph(SoNode* root)
 void View3DInventorViewer::savePicture(int width, int height, int sample, const QColor& bg, QImage& img,
                                        bool waitComplete) const
 {
+    // What is drawn for the moment only -- the cue on a pending rebuild
+    // (register 298 step 2) -- is not drawn into the file, as with a
+    // document's thumbnail; a rebuild that lands meanwhile is pictured new
+    struct FileDraw {
+        FileDraw() { for (auto& hook : ViewProvider::fileDrawHooks()) hook(true); }
+        ~FileDraw() { for (auto& hook : ViewProvider::fileDrawHooks()) hook(false); }
+        FileDraw(const FileDraw&) = delete;
+        FileDraw& operator=(const FileDraw&) = delete;
+    } fileDraw;
+
     // An external render backend draws the scene from its own feeds into
     // its own targets; the Coin scene graph it was fed from renders to
     // nothing. Every route below would therefore return the frame with the
@@ -9940,6 +9950,11 @@ static std::vector<std::string> getBoxSelection(const Base::Vector3d *dir,
     std::vector<std::string> ret;
     auto obj = vp->getObject();
     if(!obj || !obj->getNameInDocument())
+        return ret;
+    // A view showing an old picture while its new mesh is made takes no
+    // part in a box or lasso selection, as it takes none in a click
+    // (register 298 step 2)
+    if (vp->testStatus(Gui::RebuildPending))
         return ret;
 
     // DO NOT check this view object Visibility, let the caller do this. Because

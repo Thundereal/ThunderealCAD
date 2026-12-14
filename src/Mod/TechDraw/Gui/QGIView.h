@@ -25,6 +25,8 @@
 
 #include <Mod/TechDraw/TechDrawGlobal.h>
 
+#include <string>
+
 #include <fastsignals/signal.h>
 
 #include <QColor>
@@ -40,6 +42,8 @@
 
 #include <Base/Parameter.h>
 #include <Base/Vector3D.h>
+
+#include "HoverHolder.h"
 
 QT_BEGIN_NAMESPACE
 class QGraphicsScene;
@@ -76,7 +80,7 @@ class QGCustomImage;
 class QGTracker;
 class QGIVertex;
 
-class TechDrawGuiExport  QGIView : public QObject, public QGraphicsItemGroup
+class TechDrawGuiExport  QGIView : public QObject, public QGraphicsItemGroup, public HoverHolder
 {
     using inherited = QGraphicsItemGroup;
     Q_OBJECT
@@ -128,6 +132,22 @@ public:
     /// view -- is selected: with the page's frames hidden, its frame shows
     /// then (getFrameState(), docs/HandsOnQueue.md entry 155)
     static bool selectionInside(TechDraw::DrawView* dv);
+    /// The view the user is aiming at -- the view under the pointer in the
+    /// cosmetic point mode, the base view of a section line being dragged:
+    /// with the page's frames hidden it shows its frame, dots and centre
+    /// marks as a selected view does, so they can be highlighted and
+    /// snapped to (registers 427, 428). One at a time; null clears it.
+    /// Whether it changed.
+    static bool setAimed(TechDraw::DrawView* dv);
+    static bool isAimed(const TechDraw::DrawView* dv);
+    /** \a dv's frame, with its vertex dots, shown as if the page's frames
+     * were on while \a on, whatever the selection: a pick that waits on the
+     * view's elements (ReattachPicker), which a dot not shown leaves
+     * unpickable. \a fullName is the view's DocumentObject::getFullName(),
+     * so that a hold can be let go of with the view gone. Counted: each
+     * hold let go of once. Redraws the view's frame and dots.
+     */
+    static void holdFrame(const std::string& fullName, bool on);
 
     /// The document, object and element a scene item stands for, as a click
     /// on it selects them: a view, an edge, vertex or face of one ("Edge3"),
@@ -216,6 +236,7 @@ public:
     void mouseReleaseEvent(QGraphicsSceneMouseEvent *event) override;
 
     virtual void setPreselect(bool enable=true);
+    bool holdsHover() const override { return m_hasHover; }
 
 public Q_SLOTS:
     virtual void onSourceChange(TechDraw::DrawView* newParent);

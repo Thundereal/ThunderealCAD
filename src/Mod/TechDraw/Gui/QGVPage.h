@@ -165,7 +165,13 @@ public:
     void setBalloonCursorPos(QPoint pos) { balloonCursorPos = pos; }
 
     void activateCursor(QCursor cursor);
+    /// The cursor the page goes back to: the arrow, or the cross while a
+    /// panel waits for an element picked on it (setPickCursor)
     void resetCursor();
+    /// A panel waits for an element picked on the page (Reattach, register
+    /// 369): the cross, kept through pans, zooms and clicks
+    void setPickCursor(bool on);
+    bool hasPickCursor() const { return m_pickCursor; }
     void setPanCursor();
     void setZoomCursor();
 
@@ -174,6 +180,16 @@ public:
     void centerOnPage();
 
     TechDraw::DrawView* getBalloonParent() { return m_balloonParent; }
+
+    /// The cosmetic point mode (TechDraw_CosmeticVertex, register 427): each
+    /// left click adds a cosmetic vertex to the view under it, snapped to
+    /// what the page highlights there (PageSnap); the view under the pointer
+    /// shows its dots and centre marks meanwhile (QGIView::setAimed). It
+    /// goes on until Esc, a right click, the command again, another command
+    /// that changes the document, or the page hidden.
+    void startPointMode();
+    void endPointMode();
+    bool isPointMode() const { return m_pointMode; }
 
     void zoomIn();
     void zoomOut();
@@ -194,6 +210,7 @@ protected:
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
+    void mouseDoubleClickEvent(QMouseEvent* event) override;
     void focusOutEvent(QFocusEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     void keyReleaseEvent(QKeyEvent* event) override;
@@ -230,6 +247,7 @@ private:
 
     QGSPage* m_scene;
     bool balloonPlacing;
+    bool m_pickCursor = false;
     QLabel* balloonCursor;
     QPoint balloonCursorPos;
     QPoint balloonHotspot;
@@ -342,6 +360,34 @@ private:
     QOpenGLTextureBlitter* m_vgBlitter = nullptr;
     bool m_vgWarmupTried = false;
     bool m_vgCompositeLogged = false;
+
+    // the cosmetic point mode (startPointMode())
+    bool m_pointMode = false;
+    // the right click that ended it: its context menu is not shown
+    bool m_pointModeEndedByRightClick = false;
+    // a right or middle press in the point mode: a click ends the mode, a
+    // drag past the drag distance pans and keeps it (register 464)
+    Qt::MouseButton m_pointModeEndButton = Qt::NoButton;
+    QPoint m_pointModeEndPress;
+    bool m_pointModeEndDragged = false;
+
+    // The page's pick order (PagePick, register 442): a move's hover and a
+    // press go to the item the order picks under the pointer.
+    void steeredMove(QMouseEvent* event);
+    void steeredPress(QMouseEvent* event, bool doubleClick);
+    /// what Qt hovered at the last move -- the leaf and its ancestors that
+    /// take hover -- compared by address only, never followed: an item
+    /// switched off for a move is left by us, as Qt would drop it unleft
+    std::vector<QGraphicsItem*> m_hoverChain;
+    // the command callback that ends it when another command runs
+    int m_pointModeCallback = -1;
+    void pointModeAim(const QPoint& viewportPos);
+    void pointModeAdd(QMouseEvent* event);
+    void pointModeHints();
+    // ends the mode; from a command callback the callback is unregistered
+    // a turn later (CommandManager is walking its callbacks then)
+    void finishPointMode(bool fromCallback);
+    void refreshAimedFrames();
 };
 
 }// namespace TechDrawGui

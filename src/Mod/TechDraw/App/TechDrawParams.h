@@ -288,6 +288,18 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
+    /// Accessor for parameter PickByKind
+    ///
+    /// When several things lie under the pointer on a page, highlights and picks a point first (vertex, cosmetic vertex or centre mark), then an edge, then a leader line or arrow, then a label (dimension text, balloon or annotation), then a face; the nearest of one kind. A label over an edge is then grabbed beside the edge, not on it. Turn off to pick what is drawn on top. Applies at once.
+    static bool getPickByKind();
+    static const bool & defaultPickByKind();
+    static void removePickByKind();
+    static void setPickByKind(const bool &v);
+    static const char *docPickByKind();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
     /// Accessor for parameter NewFaceFinder
     ///
     /// Use the newer algorithm to find the faces of a view. Takes effect

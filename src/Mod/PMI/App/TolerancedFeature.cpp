@@ -343,8 +343,11 @@ App::DocumentObjectExecReturn* TolerancedFeature::execute()
             continue;
         }
 
-        // 2. By history: the elements made from the one referred to
+        // 2. By history: the one element made from the one referred to. The
+        // naming history tracing it to exactly one element is its name
+        // followed (the user, 2026-12-13); none, or several, is no answer.
         std::vector<std::string> found;
+        const char* how = "history";
         if (obj && !mapped.empty()) {
             for (auto& rel : Part::Feature::getRelatedElements(obj, mapped.c_str())) {
                 std::string s = rel.index.toString();
@@ -352,23 +355,28 @@ App::DocumentObjectExecReturn* TolerancedFeature::execute()
                     found.push_back(s);
                 }
             }
-        }
-        const char* how = "history";
-
-        // 3. By geometry: an element of the part on the same surface,
-        // curve or point
-        if (found.empty() && obj && !saved.IsNull()) {
-            Primitive want = Geom::ofElement(saved);
-            if (want.type != Primitive::None) {
-                auto whole = Part::Feature::getTopoShape(obj);
-                auto all = Geom::elements(whole.getShape(), type.c_str());
-                for (std::size_t j = 0; j < all.size(); ++j) {
-                    if (Geom::sameSurface(want, Geom::ofElement(all[j]))) {
-                        found.push_back(type + std::to_string(j + 1));
-                    }
-                }
+            if (found.size() != 1) {
+                found.clear();
             }
+        }
+
+        // 3. By geometry: the one element of the part that is the element
+        // referred to -- the same shape, not merely on the same surface. A
+        // recompute never guesses (the user, 2026-12-13): not a face on the
+        // same plane, not one of two copies; otherwise the reference is
+        // missing, below.
+        if (found.empty() && obj && !saved.IsNull()) {
             how = "geometry";
+            std::vector<std::string> exact;
+            try {
+                Part::Feature::getTopoShape(obj).searchSubShape(Part::TopoShape(saved), &exact);
+            }
+            catch (const Base::Exception&) {
+                exact.clear();
+            }
+            if (exact.size() == 1 && typeOf(exact.front()) == type) {
+                found = std::move(exact);
+            }
         }
 
         std::vector<std::string> took;
@@ -389,7 +397,7 @@ App::DocumentObjectExecReturn* TolerancedFeature::execute()
             continue;
         }
 
-        // 4. Gone: kept, as it was, until reattached
+        // 4. Missing: kept, as it was, until picked again
         newObjs.push_back(obj);
         newSubs.push_back(sub);
         faces.push_back(saved);
@@ -422,7 +430,10 @@ App::DocumentObjectExecReturn* TolerancedFeature::execute()
         setState(Broken, "no faces, edges or points referred to");
     }
     else if (!broken.empty()) {
-        setState(Broken, "gone: " + join(broken));
+        setState(Broken,
+                 "missing: " + join(broken)
+                     + " -- no element has its name or the geometry it was made on; "
+                       "edit the feature and pick it again");
     }
     else if (!derived) {
         setState(Invalid, why);

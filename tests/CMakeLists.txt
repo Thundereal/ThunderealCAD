@@ -166,6 +166,13 @@ if(NOT WIN32)
              COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_test_sweep_test.sh
                      ${Python3_EXECUTABLE})
 endif()
+# Every GUI row keeps the GUI lock's keys (FC_BUILD, GT_LOCK_WAIT,
+# GT_HELD_EXIT=77, SKIP_RETURN_CODE 77): a row's own ENVIRONMENT set without
+# APPEND replaced them. Reads ctest --show-only: runs no GUI.
+add_test(NAME TestsGuiRowsKeepLockKeys_tests_run
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_rows_lock_keys_test.py
+                 ${CMAKE_CTEST_COMMAND} ${CMAKE_BINARY_DIR})
 # The browser GUI tests' stale-viewer check (scripts/wasm-viewer-source.py),
 # on a git tree of its own: builds nothing, runs no browser
 add_test(NAME WasmViewerSource_tests_run

@@ -861,8 +861,8 @@ int AssemblyObject::solve(bool enableRedo)
                 for (const auto& name : conflicting) {
                     names += (names.empty() ? "" : ", ") + name;
                 }
-                FC_WARN(getFullName() << ": the solve met conflicting joints (" << names
-                                      << "); nothing moved");
+                FC_WARN(getFullName()
+                        << ": the solve met conflicting joints (" << names << "); nothing moved");
                 lastSolverStatus = -1;
                 updateSolveStatus();
                 return -1;

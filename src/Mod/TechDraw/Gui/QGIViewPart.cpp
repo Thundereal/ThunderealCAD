@@ -38,6 +38,7 @@
 #include <Base/Vector3D.h>
 #include <Gui/Application.h>
 #include <Gui/Command.h>
+#include <Gui/Selection.h>
 #include <Gui/ViewProvider.h>
 #include <Mod/TechDraw/App/CenterLine.h>
 #include <Mod/TechDraw/App/Cosmetic.h>
@@ -196,6 +197,47 @@ void QGIViewPart::draw()
     //this is old C/L
     drawCenterLines(true);//have to draw centerlines after border to get size correct.
     drawAllSectionLines();//same for section lines
+    selectWhatSelectionHolds();
+}
+
+//! The redraw made the view's vertex, edge and face items again
+//! (removePrimitives(), the scene's selection blocked, so the selection kept
+//! them): the new items of what the selection still holds are selected, or a
+//! selected vertex lost its highlight on the page when its view recomputed
+//! (register 416).
+void QGIViewPart::selectWhatSelectionHolds()
+{
+    auto viewPart = dynamic_cast<TechDraw::DrawViewPart*>(getViewObject());
+    if (!viewPart || !viewPart->isAttachedToDocument()) {
+        return;
+    }
+    std::vector<std::string> subs;
+    for (auto& sel : Gui::Selection().getSelectionEx(viewPart->getDocument()->getName())) {
+        if (sel.getObject() != viewPart) {
+            continue;
+        }
+        for (auto& sub : sel.getSubNames()) {
+            if (!sub.empty()) {
+                subs.push_back(sub);
+            }
+        }
+    }
+    if (subs.empty()) {
+        return;
+    }
+    MDIViewPage* mdi = getMDIViewPage();
+    if (mdi) {
+        mdi->blockSceneSelection(true);
+    }
+    for (auto& sub : subs) {
+        QGraphicsItem* item = getQGISubItemByName(sub);
+        if (item && !item->isSelected()) {
+            item->setSelected(true);
+        }
+    }
+    if (mdi) {
+        mdi->blockSceneSelection(false);
+    }
 }
 
 void QGIViewPart::drawViewPart()

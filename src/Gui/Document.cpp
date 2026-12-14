@@ -111,6 +111,7 @@
 #include "ViewVisibility.h"
 #include "ViewProviderShaderObject.h"
 #include "WaitCursor.h"
+#include "propertyeditor/PropertyItem.h"
 
 
 FC_LOG_LEVEL_INIT("Gui", true, true)
@@ -7179,14 +7180,26 @@ bool Document::undoWithThem(std::vector<int> own, const std::vector<int>& with)
     return false;
 }
 
-QString Document::changedLine(const std::string& step, const std::string& author,
-                             const std::string& what)
+QString Document::changedLine(const App::Document* doc, const App::UndoStep& step,
+                             std::size_t i)
 {
+    const auto& c = step.changed.at(i);
+    QString what = QString::fromUtf8(c.text.c_str());
+    const App::DocumentObject* obj =
+        c.named && doc ? doc->getObject(c.object.c_str()) : nullptr;
+    const App::PropertyContainer* owner = obj;
+    if (obj && c.kind == "view")
+        owner = Application::Instance->getViewProvider(obj);
+    if (const App::Property* prop = owner ? owner->getPropertyByName(c.property.c_str()) : nullptr) {
+        const QString name = PropertyEditor::PropertyItem::displayName(*prop);
+        const QString label = QString::fromUtf8(c.label.c_str());
+        what = c.display ? QObject::tr("%1 of %2 (display)").arg(name, label)
+                         : QObject::tr("%1 of %2").arg(name, label);
+    }
     QString line = QObject::tr("Changed after '%1', outside any step: %2")
-                       .arg(QCoreApplication::translate("Command", step.c_str()),
-                            QString::fromUtf8(what.c_str()));
-    if (!author.empty())
-        line = QObject::tr("%1, by %2").arg(line, QString::fromUtf8(author.c_str()));
+                       .arg(QCoreApplication::translate("Command", step.name.c_str()), what);
+    if (!step.author.empty())
+        line = QObject::tr("%1, by %2").arg(line, QString::fromUtf8(step.author.c_str()));
     return line;
 }
 
@@ -7212,8 +7225,8 @@ bool Document::resolveInTheWay(const std::vector<int>& own, const QString& refus
         // any step after it changed, one line each (register 445)
         if (s.itself)
             lines << QStringLiteral("  ") + line;
-        for (const auto& c : s.changed)
-            lines << QStringLiteral("  ") + changedLine(s.name, s.author, c.text);
+        for (std::size_t i = 0; i < s.changed.size(); ++i)
+            lines << QStringLiteral("  ") + changedLine(doc, s, i);
     }
     // What is only properties set again since may be kept as they are; a
     // link or a reference made since may not

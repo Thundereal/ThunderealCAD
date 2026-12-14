@@ -613,15 +613,10 @@ QString PropertyItem::propertyName() const
     return propName;
 }
 
-void PropertyItem::setPropertyName(QString name, QString realName)
+/// A name as the property editor shows it: a space before each capital
+/// that starts a word, none inside a run of capitals
+static QString spacedName(const QString& name)
 {
-    if(realName.size())
-        propName = realName;
-    else
-        propName = name;
-
-    setObjectName(propName);
-
     QString display;
     bool upper = false;
     for (auto && i : name) {
@@ -636,8 +631,44 @@ void PropertyItem::setPropertyName(QString name, QString realName)
         upper = i.isUpper();
         display += i;
     }
+    return display;
+}
 
-    propName = display;
+/// A property's name without its group's: <group_name>_<name> is shown as
+/// <name>, _<group_name>_<name> as _<name>
+static QString strippedName(const App::Property &prop)
+{
+    QString propName = QString::fromUtf8(prop.getName());
+    const char *group = prop.getGroup();
+    if(!group)
+        group = "Base";
+    // The group's name as shown, without its rank
+    QString prefix = QString::fromStdString(Gui::propertyGroupDisplayName(group));
+    prefix.replace(QStringLiteral(" "), QString());
+    prefix += QStringLiteral("_");;
+    if(propName.size() > prefix.size()) {
+        if(propName.startsWith(prefix)) {
+            // For property name with format <group_name>_<name>, it will be displayed as <name>
+            return propName.right(propName.size()-prefix.size());
+        } else if(propName.startsWith(QStringLiteral("_"))
+                    && QStringView(propName).mid(1, prefix.size()) == prefix) {
+            // For property name with format _<group_name>_<name>, it will be displayed as _<name>
+            return QStringLiteral("_") + propName.right(propName.size() - 1 - prefix.size());
+        }
+    }
+    return propName;
+}
+
+void PropertyItem::setPropertyName(QString name, QString realName)
+{
+    if(realName.size())
+        propName = realName;
+    else
+        propName = name;
+
+    setObjectName(propName);
+
+    propName = spacedName(name);
 
     QString str = QApplication::translate("App::Property", propName.toUtf8());
     displayText = str;
@@ -647,27 +678,20 @@ void PropertyItem::setPropertyName(const App::Property &prop) {
     const char *name = prop.getName();
     if(!name || !name[0])
         return;
-    const char *group = prop.getGroup();
-    if(!group)
-        group = "Base";
     QString propName = QString::fromUtf8(name);
-    // The group's name as shown, without its rank
-    QString prefix = QString::fromStdString(Gui::propertyGroupDisplayName(group));
-    prefix.replace(QStringLiteral(" "), QString());
-    prefix += QStringLiteral("_");;
-    if(propName.size() > prefix.size()) {
-        if(propName.startsWith(prefix)) {
-            // For property name with format <group_name>_<name>, it will be displayed as <name>
-            setPropertyName(propName.right(propName.size()-prefix.size()), propName);
-            return;
-        } else if(propName.startsWith(QStringLiteral("_"))
-                    && QStringView(propName).mid(1, prefix.size()) == prefix) {
-            // For property name with format _<group_name>_<name>, it will be displayed as _<name>
-            setPropertyName(QStringLiteral("_") + propName.right(propName.size() - 1 - prefix.size()), propName);
-            return;
-        }
-    }
-    setPropertyName(propName);
+    QString shown = strippedName(prop);
+    if (shown != propName)
+        setPropertyName(shown, propName);
+    else
+        setPropertyName(propName);
+}
+
+QString PropertyItem::displayName(const App::Property &prop)
+{
+    const char *name = prop.getName();
+    if(!name || !name[0])
+        return QString();
+    return QApplication::translate("App::Property", spacedName(strippedName(prop)).toUtf8());
 }
 
 

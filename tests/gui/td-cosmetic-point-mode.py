@@ -11,7 +11,9 @@ While the mode is on, the view under the pointer shows its vertex dots and
 centre marks (the page's frames hidden), as a selected view does -- the same
 items, shown and hidden, never made or freed (register 415). The mode ends
 on Esc, a right click (no context menu), the command again, or another
-command that changes the document.
+command that changes the document. Register 464, the user: a right or a
+middle button ends it only as a click; pressed, dragged past Qt's drag
+distance and let go, it pans, and the mode stays.
 
 Claims, by real clicks and moves through the window, with the page's frames
 off, with the page renderer off and then on:
@@ -32,6 +34,8 @@ off, with the page renderer off and then on:
   - the preselection's own status text does not wipe the hints;
   - Esc ends the mode: the hints go, the dots hide; so do a right click
     (and no context menu opens) and the command pressed again;
+  - a right and a middle press, dragged and let go: the mode stays, no
+    context menu opens; a middle click without moving ends it;
   - another command that changes the document (a length dimension of a
     selected edge) ends it, and the dimension is made;
   - with the mode on, a vertex of the aimed view selected and the selection
@@ -238,6 +242,27 @@ def click(scene_pt, mods=Qt.NoModifier, button=Qt.LeftButton, wait=0.8):
     STATE["said"] = status_text()
     QtTest.QTest.mouseRelease(win(), button, mods, p)
     settle(wait)
+
+
+def drag(scene_pt, button, dx=60, dy=40):
+    """press, move in steps past the drag distance with the button held,
+    let go there"""
+    p = at_window(scene_pt)
+    QtTest.QTest.mousePress(win(), button, Qt.NoModifier, p)
+    settle(0.05)
+    steps = 6
+    for i in range(1, steps + 1):
+        QtTest.QTest.mouseMove(win(), p + QtCore.QPoint(dx * i // steps, dy * i // steps))
+        settle(0.05)
+    QtTest.QTest.mouseRelease(win(), button, Qt.NoModifier, p + QtCore.QPoint(dx, dy))
+    settle(0.8)
+
+
+def no_popup():
+    popup = QtWidgets.QApplication.activePopupWidget()
+    if popup is not None:
+        popup.close()
+    return popup
 
 
 def preselected():
@@ -565,6 +590,32 @@ def leg(tag, doc, page, front, top):
     check("%s: a right click ends the mode, and opens no menu" % tag,
           not mode_on() and popup is None and shown(front) == 0,
           "hint %r, popup %s" % (hint_text()[:40], popup))
+
+    # a pan by the right or the middle button keeps it; a middle click
+    # without moving ends it (464)
+    for name, button in (("right", Qt.RightButton), ("middle", Qt.MiddleButton)):
+        run_cmd("TechDraw_CosmeticVertex")
+        move(inside_front)
+        on = mode_on()
+        drag(inside_front, button)
+        popup = no_popup()
+        check("%s: a %s press dragged and let go keeps the mode, and opens no menu"
+              % (tag, name), on and mode_on() and popup is None,
+              "on before %s, after %s, popup %s" % (on, mode_on(), popup))
+        if mode_on():
+            QtTest.QTest.keyClick(gv, Qt.Key_Escape)
+            settle(0.5)
+    run_cmd("TechDraw_CosmeticVertex")
+    move(inside_front)
+    click(inside_front, button=Qt.MiddleButton)
+    settle(0.5)
+    popup = no_popup()
+    check("%s: a middle click without moving ends the mode" % tag,
+          not mode_on() and popup is None and shown(front) == 0,
+          "hint %r, popup %s, shown %d" % (hint_text()[:40], popup, shown(front)))
+    if mode_on():
+        QtTest.QTest.keyClick(gv, Qt.Key_Escape)
+        settle(0.5)
 
     # the command again ends it
     run_cmd("TechDraw_CosmeticVertex")

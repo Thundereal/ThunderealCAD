@@ -1559,9 +1559,9 @@ void PageFeed::feedViewPart(TechDraw::DrawViewPart* dvp, Page2D& out,
             vpp = dynamic_cast<ViewProviderPage*>(gdoc->getViewProvider(page));
     }
     // the view's own frame state: the page's, or with the page's frames
-    // hidden whether anything of it is selected -- as Qt draws its dots
-    // and marks (register 373)
-    const bool frames = !vpp || QGIView::frameStateOf(dvp);
+    // hidden whether anything of it is selected or the pointer is in it --
+    // as Qt draws its dots and marks (registers 373, 469)
+    const bool frames = !vpp || QGIView::dotsShownOf(dvp);
 
     // Per-view Visibility: a hidden view feeds nothing, and everything
     // it ever fed is swept so toggling it clears the retained page

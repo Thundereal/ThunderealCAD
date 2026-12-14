@@ -7,9 +7,10 @@ the status bar -- in which each left click adds a cosmetic vertex to the
 view under it, snapped to what the page highlights there: a vertex or a
 centre mark exactly, an edge at its point nearest the click; with Alt held,
 or nothing highlighted, exactly at the click. Each point is one undo step.
-While the mode is on, the view under the pointer shows its vertex dots and
-centre marks (the page's frames hidden), as a selected view does -- the same
-items, shown and hidden, never made or freed (register 415). The mode ends
+The view under the pointer shows its vertex dots and centre marks (the
+page's frames hidden) -- the same items, shown and hidden, never made or
+freed (register 415); since register 469 that is the page's rule, the mode
+on or not. The mode ends
 on Esc, a right click (no context menu), the command again, or another
 command that changes the document. Register 464, the user: a right or a
 middle button ends it only as a click; pressed, dragged past Qt's drag
@@ -32,8 +33,9 @@ off, with the page renderer off and then on:
     steps;
   - a click outside every view adds nothing, and the status bar says so;
   - the preselection's own status text does not wipe the hints;
-  - Esc ends the mode: the hints go, the dots hide; so do a right click
-    (and no context menu opens) and the command pressed again;
+  - Esc ends the mode: the hints go; the pointer moved out of the views,
+    the dots hide (register 469: they show while it is in one); so do a
+    right click (and no context menu opens) and the command pressed again;
   - a right and a middle press, dragged and let go: the mode stays, no
     context menu opens; a middle click without moving ends it;
   - another command that changes the document (a length dimension of a
@@ -217,6 +219,13 @@ def at_window(scene_pt):
     return mw().mapFromGlobal(gv.viewport().mapToGlobal(gv.mapFromScene(scene_pt)))
 
 
+def away(gv):
+    """the pointer out of the page: since register 469 a view shows its
+    dots while the pointer is in it, the mode on or not"""
+    QtWidgets.QApplication.sendEvent(gv, QtCore.QEvent(QtCore.QEvent.Leave))
+    settle(0.6)
+
+
 def move(scene_pt):
     """the pointer onto a point of the page, in two steps as a hand moves,
     so the item under it takes the hover"""
@@ -377,7 +386,9 @@ def leg(tag, doc, page, front, top):
     for d in dots(front) + dots(top):
         d.setData(MARK_KEY, "made before")
     made = (len(dots(front)), len(dots(top)))
-    check("%s: frames hidden, nothing selected: no dots shown" % tag,
+    away(gv)
+    check("%s: frames hidden, nothing selected, the pointer out of the views: "
+          "no dots shown" % tag,
           shown(front) == 0 and shown(top) == 0, "shown %d, %d of %s" % (
               shown(front), shown(top), made))
 
@@ -574,9 +585,11 @@ def leg(tag, doc, page, front, top):
     # Esc ends it
     QtTest.QTest.keyClick(gv, Qt.Key_Escape)
     settle(0.8)
-    check("%s: Esc ends the mode: the hints go, the dots hide, the pointer is an arrow" % tag,
-          not mode_on() and shown(front) == 0 and shown(top) == 0
-          and gv.viewport().cursor().shape() != Qt.CrossCursor,
+    ended, cursor = not mode_on(), gv.viewport().cursor().shape()
+    away(gv)
+    check("%s: Esc ends the mode: the hints go, the pointer is an arrow; moved out of the "
+          "views, the dots hide" % tag,
+          ended and shown(front) == 0 and shown(top) == 0 and cursor != Qt.CrossCursor,
           "hint %r, shown %d, %d" % (hint_text()[:40], shown(front), shown(top)))
 
     # a right click ends it, with no context menu
@@ -587,8 +600,10 @@ def leg(tag, doc, page, front, top):
     popup = QtWidgets.QApplication.activePopupWidget()
     if popup is not None:
         popup.close()
+    ended = not mode_on()
+    away(gv)
     check("%s: a right click ends the mode, and opens no menu" % tag,
-          not mode_on() and popup is None and shown(front) == 0,
+          ended and popup is None and shown(front) == 0,
           "hint %r, popup %s" % (hint_text()[:40], popup))
 
     # a pan by the right or the middle button keeps it; a middle click
@@ -610,8 +625,10 @@ def leg(tag, doc, page, front, top):
     click(inside_front, button=Qt.MiddleButton)
     settle(0.5)
     popup = no_popup()
+    ended = not mode_on()
+    away(gv)
     check("%s: a middle click without moving ends the mode" % tag,
-          not mode_on() and popup is None and shown(front) == 0,
+          ended and popup is None and shown(front) == 0,
           "hint %r, popup %s, shown %d" % (hint_text()[:40], popup, shown(front)))
     if mode_on():
         QtTest.QTest.keyClick(gv, Qt.Key_Escape)

@@ -346,6 +346,29 @@ if(TARGET FreeCADGui)
     add_test(NAME DragAbort_tests_run
              COMMAND DragAbort_tests_run)
 
+    # Every plain-text tooltip wrapped at show time (register 471,
+    # Gui::installToolTipWrapping()): tips shown directly, by an item view
+    # and by a tool bar action, rich text and fitting text left alone, a
+    # tip shown again in place, under the offscreen platform.
+    add_executable(ToolTipWrap_tests_run
+                   ${CMAKE_CURRENT_SOURCE_DIR}/ToolTipWrap.cpp)
+    target_include_directories(ToolTipWrap_tests_run PRIVATE
+        ${CMAKE_SOURCE_DIR}
+        ${CMAKE_SOURCE_DIR}/src
+        ${CMAKE_BINARY_DIR}/src
+        ${Python3_INCLUDE_DIRS}
+        ${XercesC_INCLUDE_DIRS}
+        ${COIN3D_INCLUDE_DIRS}
+        ${Boost_INCLUDE_DIRS})
+    target_link_libraries(ToolTipWrap_tests_run
+                          gtest_main FreeCADGui FreeCADApp FreeCADBase
+                          ${QtCore_LIBRARIES} ${QtWidgets_LIBRARIES} ${QtTest_LIBRARIES})
+    # A font to measure with: the offscreen platform may find none
+    target_compile_definitions(ToolTipWrap_tests_run PRIVATE
+        FC_TEST_FONT="${CMAKE_SOURCE_DIR}/src/Mod/TechDraw/Gui/Resources/fonts/osifont-lgpl3fe.ttf")
+    add_test(NAME ToolTipWrap_tests_run
+             COMMAND ToolTipWrap_tests_run)
+
     # The expression editor (src/Gui/ExpressionEditorView.h): the text
     # form's parse, and its dump and apply over a live document, the line
     # diff, and the formats the expression highlighter gives. A highlighter

@@ -568,6 +568,17 @@ GuiExport QString wrapToolTip(const QString &text, bool plain = false);
 GuiExport QString wrapDocToolTip(const QString &doc);
 
 /**
+ * Wraps every plain-text tooltip at show time, whatever shows it -- a
+ * widget's toolTip, an item view's ToolTipRole, an action in a menu or a
+ * tool bar, Python -- some 70 characters wide, as wrapToolTip() measures.
+ * The tip's text is left as given and only laid out with word wrap; rich
+ * text and text that fits are left alone, so wrapToolTip()'s callers are
+ * not wrapped twice. Turns off Qt's tooltip roll effect, and the fade but
+ * on Windows (see the definition). Once, at GUI start (register 471).
+ */
+GuiExport void installToolTipWrapping();
+
+/**
  * The first sentence of documentation text, for a one-line row such as the
  * omni search's: line breaks read as spaces, up to the first ". " that does
  * not end "e.g." or "i.e.", the whole text when there is none. Longer than

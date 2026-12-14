@@ -35,6 +35,7 @@
 #include <Base/FileInfo.h>
 #include "DisplayedFilesModel.h"
 #include <App/Application.h>
+#include <App/Document.h>
 #include <App/ProjectFile.h>
 
 using namespace Start;
@@ -135,7 +136,8 @@ FileStats getFileInfo(const std::string& path)
     FileStats result;
     Base::FileInfo file(path);
     bool isDirectoryProject = isProjectDirectory(path);
-    if (file.hasExtension("FCStd") || isDirectoryProject) {
+    // .FCStd, and .TStd, this fork's own format (register 473)
+    if (App::Document::isDocumentExtension(file.extension()) || isDirectoryProject) {
         result = fileInfoFromFreeCADFile(path);
     }
     else {
@@ -271,7 +273,7 @@ void DisplayedFilesModel::addFile(const QString& filePath)
         return;
     }
     _fileInfoCache.emplace_back(getFileInfo(filePath.toStdString()));
-    if (isDirectoryProject || qfi.completeSuffix() == QLatin1String("FCStd")) {
+    if (isDirectoryProject || App::Document::isDocumentExtension(qfi.suffix().toStdString())) {
         auto thumbnail = loadFCStdThumbnail(filePath.toStdString());
         if (!thumbnail.isEmpty()) {
             _imageCache.insert(filePath, thumbnail);

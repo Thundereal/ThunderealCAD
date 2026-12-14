@@ -117,7 +117,7 @@ void CmdTechDrawPageDefault::activated(int iMsg)
     QFileInfo tfi(templateFileName);
     if (tfi.isReadable()) {
         Gui::WaitCursor wc;
-        openCommand(QT_TRANSLATE_NOOP("Command", "Drawing create page"));
+        openCommand(QT_TRANSLATE_NOOP("Command", "Insert Default Page"));
         doCommand(Doc, "App.activeDocument().addObject('TechDraw::DrawPage', '%s')",
                   PageName.c_str());
         doCommand(Doc, "App.activeDocument().%s.translateLabel('DrawPage', 'Page', '%s')",
@@ -193,7 +193,7 @@ void CmdTechDrawPageTemplate::activated(int iMsg)
     QFileInfo tfi(templateFileName);
     if (tfi.isReadable()) {
         Gui::WaitCursor wc;
-        openCommand(QT_TRANSLATE_NOOP("Command", "Drawing create page"));
+        openCommand(QT_TRANSLATE_NOOP("Command", "Insert Page using Template"));
         doCommand(Doc, "App.activeDocument().addObject('TechDraw::DrawPage', '%s')",
                   PageName.c_str());
         doCommand(Doc, "App.activeDocument().%s.translateLabel('DrawPage', 'Page', '%s')",

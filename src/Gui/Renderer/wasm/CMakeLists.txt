@@ -63,6 +63,15 @@ add_library(vg-renderer STATIC
 )
 target_include_directories(vg-renderer PUBLIC ${FC_VG}/include)
 target_link_libraries(vg-renderer PUBLIC bx bgfx)
+# Glyph and image UVs as floats, not int16 (register 460). The atlas
+# is a power of two wide, so a texel corner x/W is exact in float and
+# a snapped glyph's samples land on texel centres; stored as
+# (int16_t)(x/W * 32767) they sat up to W/32767 texel off them, and how
+# an adapter rounds that small bilinear weight decided whether a text
+# moved by a whole device pixel draws the same: on NVIDIA it did not
+# (GuiTdPageTextSnappedDpr2's shimmer).
+# PUBLIC: uv_t is in vg.h, so every TU including it must agree.
+target_compile_definitions(vg-renderer PUBLIC VG_CONFIG_UV_INT16=0)
 target_compile_definitions(vg-renderer PRIVATE
     BGFX_PLATFORM_SUPPORTS_DXBC=0
     BGFX_PLATFORM_SUPPORTS_DXIL=0)

@@ -129,6 +129,15 @@ if (BUILD_BGFX)
     # inherits bx's PUBLIC BX_CONFIG_DEBUG define, without which bx
     # headers refuse to compile.
     target_link_libraries(vg-renderer PUBLIC bx bgfx)
+    # Glyph and image UVs as floats, not int16 (register 460). The atlas
+    # is a power of two wide, so a texel corner x/W is exact in float and
+    # a snapped glyph's samples land on texel centres; stored as
+    # (int16_t)(x/W * 32767) they sat up to W/32767 texel off them, and how
+    # an adapter rounds that small bilinear weight decided whether a text
+    # moved by a whole device pixel draws the same: on NVIDIA it did not
+    # (GuiTdPageTextSnappedDpr2's shimmer).
+    # PUBLIC: uv_t is in vg.h, so every TU including it must agree.
+    target_compile_definitions(vg-renderer PUBLIC VG_CONFIG_UV_INT16=0)
     # The embedded shaders are baked by vg-renderer/src/shaders/rebake.sh
     # and carry every profile bgfx bakes for its own, Direct3D included
     # since 2026-09-06 -- so nothing overrides embedded_shader.h's

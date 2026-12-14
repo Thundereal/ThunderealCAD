@@ -4164,6 +4164,11 @@ fc_add_gui_test(GuiStartThumbnailsLeaveNoTemp_tests_run start-thumbnails-leave-n
 fc_add_gui_test(GuiStartPageShowsTStdThumbnails_tests_run start-page-shows-tstd-thumbnails.py
                 --timeout 240)
 
+# register 473: a BIM reference to a document this build wrote, .TStd and
+# .FCStd alike, shows its parts and colours, read through FreeCAD's own loader
+fc_add_gui_test(GuiBimReferenceReadsOwnFiles_tests_run bim-reference-reads-own-files.py
+                --timeout 300)
+
 # Seven scripts that ran only when someone remembered them, registered so the
 # suite runs them (2026-11-30). The first six hold only on the offscreen
 # platform -- they move the pointer or ask who has the focus -- and say SKIP

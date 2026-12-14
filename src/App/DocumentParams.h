@@ -370,8 +370,8 @@ public:
     /// Accessor for parameter DedupCongruentShapes
     ///
     /// Store one shape file for parts that are the same shape in different
-    /// places, and record the motion between them. Parts are merged only
-    /// after the motion has been checked sub-shape by sub-shape.
+    /// places, with each copy's relative placement. Parts are merged only
+    /// after that placement has been checked sub-shape by sub-shape.
     static bool getDedupCongruentShapes();
     static const bool & defaultDedupCongruentShapes();
     static void removeDedupCongruentShapes();

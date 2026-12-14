@@ -694,6 +694,10 @@ fc_add_gui_test(GuiTechDrawHatchCenterLineReattach_tests_run techdraw-hatch-cent
 # Cancel leaves nothing of them (register 396).
 fc_add_gui_test(GuiTdHatchPanelStepsAndCancel_tests_run td-hatch-panel-steps-and-cancel.py
                 --timeout 400)
+# A hatch replaced and then cancelled leaves the old hatch on its face, and
+# replaced and kept is one step named as any hatch made (registers 476, 478).
+fc_add_gui_test(GuiTdHatchReplaceCancelKeepsOld_tests_run td-hatch-replace-cancel-keeps-old.py
+                --timeout 300)
 # The Geometric Hatch command makes a geometric hatch (register 401), and its
 # creation is one step that Cancel leaves nothing of (396).
 fc_add_gui_test(GuiTdGeometricHatchCommand_tests_run td-geometric-hatch-command.py

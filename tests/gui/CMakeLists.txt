@@ -4903,3 +4903,12 @@ fc_add_gui_test(GuiTdEditHeldStepKeptPastACopy_tests_run
 fc_add_gui_test(GuiExitWithQueuedDeletes_tests_run
                 exit-with-queued-deletes.py
                 --timeout 600)
+
+# A page's making undone while its view has a frame refresh waiting: the
+# refresh no longer reads the page's freed view provider (493). Freed
+# memory is scribbled over, so a read of it crashes every time.
+fc_add_gui_test(GuiTdPageUndoWithFrameRefresh_tests_run
+                td-page-undo-with-frame-refresh.py
+                --timeout 240)
+set_property(TEST GuiTdPageUndoWithFrameRefresh_tests_run APPEND PROPERTY ENVIRONMENT
+             "MallocScribble=1" "MALLOC_PERTURB_=85")

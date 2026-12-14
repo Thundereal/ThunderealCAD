@@ -3455,20 +3455,28 @@ public:
 
         dedupPCurves = new QCheckBox(QObject::tr("2D curves"), this);
         dedupPCurves->setToolTip(QObject::tr(
-                    "Store each 2D curve once, and leave out the ones loading "
-                    "computes again. Same shape, and the file still opens "
-                    "anywhere."));
+                    "Saves the 2D curve of each edge on its face only once, and "
+                    "skips the ones FreeCAD rebuilds when it opens the file. "
+                    "The shapes come back exactly the same, and any FreeCAD "
+                    "version opens the file. Leave it on; there is little "
+                    "reason to turn it off."));
         dedupCongruent = new QCheckBox(QObject::tr("Repeated parts"), this);
         dedupCongruent->setToolTip(QObject::tr(
-                    "Store one copy of parts that are the same shape in "
-                    "different places, with the motion between them recorded. "
-                    "Merged only once that motion has been checked."));
+                    "Saves one copy of a part that appears several times, such "
+                    "as the same bolt in twenty places, with each copy's "
+                    "relative placement. A copy is shared only after it has "
+                    "been checked to match exactly; a mirrored or slightly "
+                    "different part is saved in full. Smaller files for models "
+                    "with many identical parts, and any FreeCAD version opens "
+                    "them. Leave it on."));
         dedupGeometry = new QCheckBox(QObject::tr("Shared geometry"), this);
         dedupGeometry->setToolTip(QObject::tr(
-                    "Let a part name surfaces and curves another part already "
-                    "stores, saving about half of those tables. Off by "
-                    "default: it makes one part depend on the other part's "
-                    "file being there."));
+                    "Lets a part reuse surfaces and curves another part of the "
+                    "same document already saves, instead of saving them again. "
+                    "Files get noticeably smaller, but if the other part's saved "
+                    "shape is lost or damaged, this part's shape is lost too. "
+                    "Off by default; turn it on when file size matters more "
+                    "than that risk."));
         dedupPCurves->setChecked(App::DocumentParams::getDedupShapePCurves());
         dedupCongruent->setChecked(App::DocumentParams::getDedupCongruentShapes());
         dedupGeometry->setChecked(App::DocumentParams::getDedupCrossFileGeometry());

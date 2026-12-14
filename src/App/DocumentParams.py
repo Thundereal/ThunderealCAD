@@ -217,8 +217,8 @@ Params = [
             'fork; ignored without it.'),
     # The long form, kept here; the documentation shown is the short one below.
     # Store one file for parts that are the same shape in different
-    # places, and record the motion between them instead of writing the
-    # geometry again.
+    # places, and record each copy's relative placement instead of writing
+    # the geometry again.
     #
     # Content addressing already shares parts whose bytes match, which
     # an exporter that bakes each placement into the coordinates
@@ -229,8 +229,8 @@ Params = [
     # in full rather than merged.
     ParamBool('DedupCongruentShapes', True,
         doc="Store one shape file for parts that are the same shape in different\n"
-            "places, and record the motion between them. Parts are merged only\n"
-            "after the motion has been checked sub-shape by sub-shape."),
+            "places, with each copy's relative placement. Parts are merged only\n"
+            "after that placement has been checked sub-shape by sub-shape."),
     # The long form, kept here; the documentation shown is the short one below.
     # Let a shape file name the surfaces and curves another shape file
     # already holds instead of writing its own copy of them.

@@ -43,6 +43,11 @@ public:
 protected:
     void onChanged(const App::Property* prop) override;
     std::map<const App::Property*, Gui::ViewProvider*> propView;
+
+private:
+    /// Copy into `view` what this one holds under the same names: every
+    /// property, or the looks alone
+    void handOn(Gui::ViewProvider* view, bool looksOnly);
 };
 
 using ViewProviderPython = Gui::ViewProviderPythonFeatureT<ViewProviderPart>;

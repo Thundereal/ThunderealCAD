@@ -4313,6 +4313,14 @@ Part::Feature *ViewProviderPartExt::appearanceStore() const
 {
     if(!shapePropName.empty() && shapePropName != "Shape")
         return nullptr;
+    // A part of another view's drawing (Gui::SecondaryView) is no owner of
+    // the object's looks: the view it is part of is, and hands them on
+    // (ViewProviderCustom). Bound as well, it gave the object its kind's
+    // default look when attached and was never told of a change, which
+    // reaches the object's own view alone: a Part::CustomFeature given red
+    // was drawn in the default colour (register 418)
+    if(testStatus(Gui::SecondaryView))
+        return nullptr;
     auto feat = Base::freecad_dynamic_cast<Part::Feature>(pcObject);
     return feat && feat->getNameInDocument() ? feat : nullptr;
 }

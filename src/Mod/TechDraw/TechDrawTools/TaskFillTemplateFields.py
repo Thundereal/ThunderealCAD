@@ -86,8 +86,6 @@ else:
     )
     App.Console.PrintError(file_path + errorMsg + "\n")
 
-keyLst = []
-
 
 class TaskFillTemplateFields:
     def __init__(self):
@@ -142,6 +140,8 @@ class TaskFillTemplateFields:
                 updateTxt = (
                     "                                                       ==>>"
                 )
+                # this page's field names, in the order of its rows
+                self.keyLst = []
                 self.checkBoxList = []
                 self.lineTextList = []
                 for key, value in self.texts.items():
@@ -159,7 +159,7 @@ class TaskFillTemplateFields:
                         self.s1.setText(App.ActiveDocument.CreatedBy)
                         self.la.addWidget(self.s1, 0, 3)
                         self.cb1.setObjectName(key)
-                        keyLst.append(self.cb1.objectName())
+                        self.keyLst.append(self.cb1.objectName())
                         self.checkBoxList.append(self.cb1)
                         self.lineTextList.append(self.s1)
                         self.cb1.clicked.connect(self.on_cb1_clicked)
@@ -175,7 +175,7 @@ class TaskFillTemplateFields:
                         self.s2 = QtGui.QLineEdit()
                         self.la.addWidget(self.s2, 1, 3)
                         self.cb2.setObjectName(key)
-                        keyLst.append(self.cb2.objectName())
+                        self.keyLst.append(self.cb2.objectName())
                         self.checkBoxList.append(self.cb2)
                         self.lineTextList.append(self.s2)
                         self.cb2.clicked.connect(self.on_cb2_clicked)
@@ -196,7 +196,7 @@ class TaskFillTemplateFields:
                         self.la.addWidget(self.s3, 2, 3)
                         self.s3.setText(App.ActiveDocument.Label)
                         self.cb3.setObjectName(key)
-                        keyLst.append(self.cb3.objectName())
+                        self.keyLst.append(self.cb3.objectName())
                         self.checkBoxList.append(self.cb3)
                         self.lineTextList.append(self.s3)
                         self.cb3.clicked.connect(self.on_cb3_clicked)
@@ -213,7 +213,7 @@ class TaskFillTemplateFields:
                         self.la.addWidget(self.s4, 3, 3)
                         self.s4.setText(App.ActiveDocument.Comment)
                         self.cb4.setObjectName(key)
-                        keyLst.append(self.cb4.objectName())
+                        self.keyLst.append(self.cb4.objectName())
                         self.checkBoxList.append(self.cb4)
                         self.lineTextList.append(self.s4)
                         self.cb4.clicked.connect(self.on_cb4_clicked)
@@ -230,7 +230,7 @@ class TaskFillTemplateFields:
                         self.la.addWidget(self.s5, 4, 3)
                         self.s5.setText(App.ActiveDocument.Company)
                         self.cb5.setObjectName(key)
-                        keyLst.append(self.cb5.objectName())
+                        self.keyLst.append(self.cb5.objectName())
                         self.checkBoxList.append(self.cb5)
                         self.lineTextList.append(self.s5)
                         self.cb5.clicked.connect(self.on_cb5_clicked)
@@ -247,7 +247,7 @@ class TaskFillTemplateFields:
                         self.la.addWidget(self.s6, 5, 3)
                         self.s6.setText(App.ActiveDocument.License)
                         self.cb6.setObjectName(key)
-                        keyLst.append(self.cb6.objectName())
+                        self.keyLst.append(self.cb6.objectName())
                         self.checkBoxList.append(self.cb6)
                         self.lineTextList.append(self.s6)
                         self.cb6.clicked.connect(self.on_cb6_clicked)
@@ -263,7 +263,7 @@ class TaskFillTemplateFields:
                         self.s7 = QtGui.QLineEdit()
                         self.la.addWidget(self.s7, 6, 3)
                         self.cb7.setObjectName(key)
-                        keyLst.append(self.cb7.objectName())
+                        self.keyLst.append(self.cb7.objectName())
                         self.checkBoxList.append(self.cb7)
                         self.lineTextList.append(self.s7)
                         self.cb7.clicked.connect(self.on_cb7_clicked)
@@ -309,7 +309,7 @@ class TaskFillTemplateFields:
                         self.s8 = QtGui.QLineEdit()
                         self.la.addWidget(self.s8, 7, 3)
                         self.cb8.setObjectName(key)
-                        keyLst.append(self.cb8.objectName())
+                        self.keyLst.append(self.cb8.objectName())
                         self.checkBoxList.append(self.cb8)
                         self.lineTextList.append(self.s8)
                         self.cb8.clicked.connect(self.on_cb8_clicked)
@@ -342,7 +342,7 @@ class TaskFillTemplateFields:
                                     date.today().year,
                                 )
                             )
-                if len(keyLst) > 1:
+                if len(self.keyLst) > 1:
                     self.cbAll = QtGui.QCheckBox(
                         QtCore.QT_TRANSLATE_NOOP(
                             "TechDraw_FillTemplateFields",
@@ -353,7 +353,7 @@ class TaskFillTemplateFields:
                     self.la.addWidget(self.cbAll, 8, 1)
                     self.cbAll.clicked.connect(self.on_cbAll_clicked)
 
-                if len(keyLst) > 0:
+                if len(self.keyLst) > 0:
                     self.okbox = QtGui.QDialogButtonBox(self.dialog)
                     self.okbox.setOrientation(QtCore.Qt.Horizontal)
 
@@ -459,7 +459,7 @@ class TaskFillTemplateFields:
         i = 0
         for cb in self.checkBoxList:
             if cb.isChecked():
-                self.texts[keyLst[i]] = self.lineTextList[i].text()
+                self.texts[self.keyLst[i]] = self.lineTextList[i].text()
             i += 1
         self.page.Template.EditableTexts = self.texts
         self.close()

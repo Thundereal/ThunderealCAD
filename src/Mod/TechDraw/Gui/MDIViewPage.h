@@ -130,8 +130,9 @@ public:
 
     /// With the page's frames hidden, the views' frames laid out again a
     /// turn after the selection changed: a view shows its frame while
-    /// anything of it is selected (QGIView::getFrameState, entry 155), or
-    /// while it is aimed at (QGIView::setAimed, registers 427 and 428)
+    /// anything of it is selected (QGIView::getFrameState, entry 155); and
+    /// a view's dots, shown while the pointer is in it (QGIView::setAimed,
+    /// register 469)
     void refreshSelectedFrames();
 
 public Q_SLOTS:

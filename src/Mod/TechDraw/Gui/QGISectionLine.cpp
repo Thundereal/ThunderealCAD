@@ -352,12 +352,8 @@ void QGISectionLine::snapDragStart()
     m_snapDoc.clear();
     m_snapObj.clear();
     m_snapSub.clear();
-    auto base = dynamic_cast<QGIViewPart*>(parentItem());
-    if (base && QGIView::setAimed(base->getViewObject())) {
-        if (MDIViewPage* mdi = base->getMDIViewPage()) {
-            mdi->refreshSelectedFrames();
-        }
-    }
+    // the base view keeps its dots meanwhile: the drag began in it, and the
+    // page keeps a drag's view aimed at (QGVPage::aimAt, register 469)
     using UI = Gui::InputHint::UserInput;
     Gui::getMainWindow()->showHints({
         {QObject::tr("%1 move the section line, snapped to the highlighted point or edge"),
@@ -442,12 +438,6 @@ void QGISectionLine::snapDragEnd()
     m_snapDrag = false;
     snapPreselect(nullptr, QPointF());
     Gui::getMainWindow()->hideHints();
-    auto base = dynamic_cast<QGIViewPart*>(parentItem());
-    if (QGIView::setAimed(nullptr) && base) {
-        if (MDIViewPage* mdi = base->getMDIViewPage()) {
-            mdi->refreshSelectedFrames();
-        }
-    }
 }
 
 void QGISectionLine::draw()

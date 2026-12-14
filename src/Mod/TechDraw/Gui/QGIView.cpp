@@ -666,6 +666,7 @@ void QGIView::drawBorder()
         return;
 
     drawCaption();   //always draw caption
+    m_regionValid = false;
 
     auto vp = static_cast<ViewProviderDrawingView*>(getViewProvider(getViewObject()));
     if (!getFrameState() && !vp->KeepLabel.getValue()) {
@@ -1021,7 +1022,29 @@ bool QGIView::frameStateOf(TechDraw::DrawView* dv)
     // projection group's other views keep theirs hidden (entry 204, the user
     // 2026-10-21: "I want only the the owner view show its frame"; "there is
     // no group frame")
-    return isAimed(dv) || selectionInside(dv);
+    return selectionInside(dv);
+}
+
+bool QGIView::dotsShownOf(TechDraw::DrawView* dv)
+{
+    return frameStateOf(dv) || isAimed(dv);
+}
+
+QRectF QGIView::region() const
+{
+    if (!m_regionValid) {
+        // the content, and every vertex dot shown or not -- the region must
+        // not shrink as they hide -- with the margin the frame is drawn at
+        QRectF area = customChildrenBoundingRect();
+        for (QGraphicsItem* child : childItems()) {
+            if (child->type() == QGraphicsItem::UserType + 105) {  // QGIVertex
+                area = area.united(mapFromItem(child, child->boundingRect()).boundingRect());
+            }
+        }
+        m_region = area.adjusted(-2.0, -2.0, 2.0, 2.0);
+        m_regionValid = true;
+    }
+    return m_region;
 }
 
 namespace

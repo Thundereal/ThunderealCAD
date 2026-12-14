@@ -128,14 +128,23 @@ public:
     /// view -- is selected: with the page's frames hidden, its frame shows
     /// then (getFrameState(), docs/HandsOnQueue.md entry 155)
     static bool selectionInside(TechDraw::DrawView* dv);
-    /// The view the user is aiming at -- the view under the pointer in the
-    /// cosmetic point mode, the base view of a section line being dragged:
-    /// with the page's frames hidden it shows its frame, dots and centre
-    /// marks as a selected view does, so they can be highlighted and
-    /// snapped to (registers 427, 428). One at a time; null clears it.
-    /// Whether it changed.
+    /// The view the pointer is in -- inside its region(), held while a drag
+    /// has the mouse (QGVPage::aimAt): with the page's frames hidden it
+    /// shows its dots and centre marks, not its frame or label, so they can
+    /// be seen, highlighted and snapped to anywhere -- the cosmetic point
+    /// mode, a section line's drag -- with nothing of their own (register
+    /// 469). One at a time; null clears it. Whether it changed.
     static bool setAimed(TechDraw::DrawView* dv);
     static bool isAimed(const TechDraw::DrawView* dv);
+    /// Whether \a dv's dots and centre marks show: its frame state
+    /// (frameStateOf()), or the pointer in it (setAimed()). What Qt and
+    /// the page renderer show them by.
+    static bool dotsShownOf(TechDraw::DrawView* dv);
+    /// The view's region in its own coordinates: the rectangle its frame is
+    /// drawn at but for the label -- its drawn content and vertex dots, and
+    /// the frame's margin -- whether the frame shows or not. Worked out
+    /// again after drawBorder() ran.
+    QRectF region() const;
 
     /// The document, object and element a scene item stands for, as a click
     /// on it selects them: a view, an edge, vertex or face of one ("Edge3"),
@@ -303,6 +312,8 @@ private:
     double m_lockHeight;
     int m_zOrder;
     bool m_hasHover = false;
+    mutable QRectF m_region;  ///< region(), while m_regionValid
+    mutable bool m_regionValid = false;
 
     /// Whether the content is drawn at a point of the view (contains())
     bool opaqueAt(const QPointF& point) const;

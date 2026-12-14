@@ -184,6 +184,8 @@ private:
     Sketcher::Constraint* Constr;
     int ConstrNbr;
     bool success;
+    /// What the value box opened on: OK on it untyped changes nothing
+    QString startText;
     std::unique_ptr<Ui_InsertDatum> ui_ins_datum;
 
 private Q_SLOTS:

@@ -192,8 +192,15 @@ int EditDatumDialog::exec(bool atCursor)
         }
 
         init_val.setValue(datum);
+        // The box shows the number as the label does, in the label's format
+        // (register 475); OK on that text, untyped, keeps the value whole.
+        init_val.setFormat(Constr->getPresentationValue().getFormat());
+        // The box's own decimals (a preference sub-entry, restored with its
+        // parameter path) would override that format: the value's decides.
+        ui_ins_datum->labelEdit->setDecimals(-1);
 
         ui_ins_datum->labelEdit->setValue(init_val);
+        startText = ui_ins_datum->labelEdit->text();
         ui_ins_datum->labelEdit->pushToHistory();
         ui_ins_datum->labelEdit->selectNumber();
         ui_ins_datum->labelEdit->bind(sketch->Constraints.createPath(ConstrNbr));
@@ -265,6 +272,10 @@ void EditDatumDialog::accepted()
             if (!ui_ins_datum->cbDriving->isChecked()) {
                 if (ui_ins_datum->labelEdit->hasExpression()) {
                     ui_ins_datum->labelEdit->apply();
+                }
+                else if (ui_ins_datum->labelEdit->text() == startText) {
+                    // untyped: the box shows the value rounded to the
+                    // label's digits, which is not what to write back
                 }
                 else {
                     performAutoScale(newDatum);
@@ -698,6 +709,8 @@ void DatumEditSession::show(int index)
         target.value = Base::toDegrees<double>(target.value);
     }
     target.unit = datumUnit(constraint);
+    // the box opens on the label's own number (register 475)
+    target.text = ViewProviderSketch::datumValueText(constraint);
     target.path = sketch->Constraints.createPath(index);
     if (auto info = sketch->getExpression(target.path); info.expression) {
         target.expression = QString::fromStdString(info.expression->toString());

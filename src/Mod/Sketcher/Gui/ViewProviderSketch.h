@@ -156,6 +156,10 @@ public:
     //@{
     /// The label of a dimensional constraint in the edit graph, or null.
     Gui::SoDatumLabel* getConstraintDatumLabel(int constraintId) const;
+    /// A dimension's value as its label shows it, with its unit: what an
+    /// entry box for it opens on, so the two cannot differ. The unit's text
+    /// goes to unit, if given.
+    static QString datumValueText(const Sketcher::Constraint *constraint, QString *unit = nullptr);
     /// The view an event of this edit is being handled in.
     Gui::ViewerContext* getEditViewer() const
     {

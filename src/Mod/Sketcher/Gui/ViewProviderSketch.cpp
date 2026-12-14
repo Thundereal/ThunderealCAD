@@ -5183,6 +5183,18 @@ bool ViewProviderSketch::doubleClicked(void)
     return true;
 }
 
+QString ViewProviderSketch::datumValueText(const Constraint *constraint, QString *unit)
+{
+    double factor;
+    std::string unitStr;
+    QString text = QString::fromStdString(
+        constraint->getPresentationValue().getUserString(factor, unitStr));
+    if (unit) {
+        *unit = QString::fromStdString(unitStr);
+    }
+    return text;
+}
+
 QString ViewProviderSketch::getPresentationString(const Constraint *constraint)
 {
     Base::Reference<ParameterGrp>   hGrpSketcher; // param group that includes HideUnits and ShowDimensionalName option
@@ -5194,7 +5206,6 @@ QString ViewProviderSketch::getPresentationString(const Constraint *constraint)
     QString                         unitStr;  // the actual unit string
     QString                         baseUnitStr; // the expected base unit string
     QString                         formatStr; // the user defined format for the representation string
-    double                          factor; // unit scaling factor, currently not used
     Base::UnitSystem                unitSys; // current unit system
 
     if(!constraint->isActive)
@@ -5213,10 +5224,7 @@ QString ViewProviderSketch::getPresentationString(const Constraint *constraint)
     nameStr = QString::fromStdString(constraint->Name);
 
     // Get the current value string including units
-    std::string unitStrStd;
-    valueStr = QString::fromStdString(
-        constraint->getPresentationValue().getUserString(factor, unitStrStd));
-    unitStr = QString::fromStdString(unitStrStd);
+    valueStr = datumValueText(constraint, &unitStr);
 
     // Hide units if user has requested it, is being displayed in the base
     // units, and the schema being used has a clear base unit in the first

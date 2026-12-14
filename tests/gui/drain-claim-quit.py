@@ -27,8 +27,9 @@ GT_QUIT_HOW picks the case, one per process:
   exit   -- QCoreApplication.exit, as a script's exit;
   quit   -- Std_Quit (File > Exit);
   close  -- the main window's close (its X);
-  ctrlq  -- Ctrl+Q into the main window, through the shortcut map;
-  none   -- Std_Quit during a drain with no claim (PreMeshOnLoad off: the
+  ctrlq  -- Ctrl+Q into the main window, through the shortcut map; a skip
+            on Windows, where Std_Quit has no key;
+  none  -- Std_Quit during a drain with no claim (PreMeshOnLoad off: the
             drain meshes on the GUI thread, between its slices the quit
             comes).
 
@@ -374,4 +375,12 @@ def build():
         finish()
 
 
-QtCore.QTimer.singleShot(1500, build)
+if HOW == "ctrlq" and os.name == "nt":
+    # Std_Quit's key is QKeySequence::Quit, which Qt leaves empty on
+    # Windows: Ctrl+Q quits nothing there, and Alt+F4, its quit, is the
+    # window's close, which the "close" row claims
+    note("SKIP Std_Quit has no key on Windows (QKeySequence::Quit is empty there); "
+         "the window close is GuiDrainClaimQuitClose's")
+    QtCore.QTimer.singleShot(0, finish)
+else:
+    QtCore.QTimer.singleShot(1500, build)

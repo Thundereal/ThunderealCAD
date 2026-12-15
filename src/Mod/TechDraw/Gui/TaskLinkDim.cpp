@@ -28,6 +28,7 @@
 
 #include <App/Document.h>
 #include <App/DocumentObject.h>
+#include <App/ElementNamingUtils.h>
 #include <Base/Console.h>
 
 #include <Gui/Application.h>
@@ -66,10 +67,11 @@ TaskLinkDim::TaskLinkDim(std::vector<App::DocumentObject*> parts, std::vector<st
     loadAvailDims();
 
     ui->leFeature1->setText(QString::fromStdString(parts.at(0)->getNameInDocument()));
-    ui->leGeometry1->setText(QString::fromStdString(subs.at(0)));
+    // the name the user picked, not the element's mapped name (register 509)
+    ui->leGeometry1->setText(QString::fromStdString(Data::oldElementName(subs.at(0).c_str())));
 
     if (subs.size() > 1) {
-        ui->leGeometry2->setText(QString::fromStdString(subs.at(1)));
+        ui->leGeometry2->setText(QString::fromStdString(Data::oldElementName(subs.at(1).c_str())));
         if (parts.at(0)->getNameInDocument() != parts.at(1)->getNameInDocument()) {
             ui->leFeature2->setText(QString::fromStdString(parts.at(1)->getNameInDocument()));
         } else {
@@ -232,7 +234,11 @@ void TaskLinkDim::onCurrentItemChanged(QTreeWidgetItem* current, QTreeWidgetItem
 
 bool TaskLinkDim::accept()
 {
+    // the link is the user's change: one undo step, and none from Cancel, which
+    // writes nothing (register 508)
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Link Dimension to 3D Geometry"));
     updateDims();
+    Gui::Command::commitCommand();
     return true;
 }
 

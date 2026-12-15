@@ -24,6 +24,8 @@
 
 #include "PreCompiled.h"
 
+#include <Mod/TechDraw/App/TechDrawParams.h>
+
 #include <Base/Tools.h>
 
 #include "DlgPrefsTechDrawDimensionsImp.h"
@@ -67,6 +69,9 @@ void DlgPrefsTechDrawDimensionsImp::saveSettings()
     ui->pdsbGapISO->onSave();
     ui->pdsbGapASME->onSave();
     ui->pdsbLineSpacingFactorISO->onSave();
+    ui->cbSnapDims->onSave();
+    ui->dsbSnapTextFactor->onSave();
+    ui->dsbSnapChainFactor->onSave();
 }
 
 void DlgPrefsTechDrawDimensionsImp::loadSettings()
@@ -100,6 +105,12 @@ void DlgPrefsTechDrawDimensionsImp::loadSettings()
     ui->pdsbGapISO->onRestore();
     ui->pdsbGapASME->onRestore();
     ui->pdsbLineSpacingFactorISO->onRestore();
+    ui->cbSnapDims->setChecked(TechDraw::TechDrawParams::defaultSnapDimensions());
+    ui->cbSnapDims->onRestore();
+    ui->dsbSnapTextFactor->setValue(TechDraw::TechDrawParams::defaultSnapDimensionsTextFactor());
+    ui->dsbSnapTextFactor->onRestore();
+    ui->dsbSnapChainFactor->setValue(TechDraw::TechDrawParams::defaultSnapDimensionsChainFactor());
+    ui->dsbSnapChainFactor->onRestore();
 
 }
 

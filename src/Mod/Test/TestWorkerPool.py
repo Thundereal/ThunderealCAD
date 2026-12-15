@@ -2223,6 +2223,9 @@ class TestWorkerPool(unittest.TestCase):
             except ImportError:
                 pass
             holders = _holdersOf(path, pid)
+            if holders is None:
+                self.skipTest("nothing here says which processes hold a file: no Restart "
+                              "Manager, no /proc, no lsof")
             self.assertEqual(holders, [], "children holding the file: %s" % holders)
         finally:
             _closeInheritable(handle)
@@ -2268,7 +2271,9 @@ def _closeInheritable(handle):
 def _holdersOf(path, pid):
     """The processes other than this one holding `path` open: every one the
     Restart Manager names on Windows; elsewhere, `pid` if one of its
-    descriptors is the file (Linux; nothing to look in on macOS)"""
+    descriptors is the file -- read from /proc on Linux, from lsof on
+    macOS. None where there is no way to tell, which is no answer: the test
+    skips rather than pass on nothing looked at"""
     if sys.platform == "win32":
         import ctypes
         from ctypes import wintypes
@@ -2303,17 +2308,28 @@ def _holdersOf(path, pid):
                           if infos[i].process.pid != os.getpid())
         finally:
             rm.RmEndSession(session)
-    fds = "/proc/%d/fd" % pid
-    if not os.path.isdir(fds):
-        return []
     real = os.path.realpath(path)
-    for fd in os.listdir(fds):
-        try:
-            if os.path.realpath(os.path.join(fds, fd)) == real:
+    fds = "/proc/%d/fd" % pid
+    if os.path.isdir(fds):
+        for fd in os.listdir(fds):
+            try:
+                if os.path.realpath(os.path.join(fds, fd)) == real:
+                    return [pid]
+            except OSError:
+                pass
+        return []
+    lsof = shutil.which("lsof") or ("/usr/sbin/lsof" if os.path.exists("/usr/sbin/lsof") else None)
+    if lsof:
+        import subprocess
+
+        # -Fn: one "n<name>" line per open file of the process
+        out = subprocess.run([lsof, "-n", "-P", "-p", str(pid), "-Fn"], capture_output=True,
+                             text=True).stdout
+        for line in out.splitlines():
+            if line.startswith("n") and os.path.realpath(line[1:]) == real:
                 return [pid]
-        except OSError:
-            pass
-    return []
+        return []
+    return None
 
 
 class TestWorkerRecompute(unittest.TestCase):

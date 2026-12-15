@@ -5069,3 +5069,10 @@ fc_add_gui_test(GuiTdDimsMeasureAlongEdge_tests_run
 # takes it away and nothing else; an unchanged re-edit OK makes none
 fc_add_gui_test(GuiTdSectionPanelCancelAndNames_tests_run td-section-panel-cancel-and-names.py
                 --timeout 240)
+
+# A broken view whose break is a straight edge draws its break lines with
+# each Break Line Type, and setting the type raises nothing; projectEdge cast
+# the projection's compound to an edge before (register 529)
+fc_add_gui_test(GuiTdBrokenViewEdgeBreak_tests_run
+                td-broken-view-edge-break.py
+                --timeout 300)

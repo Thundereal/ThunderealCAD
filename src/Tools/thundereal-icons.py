@@ -686,7 +686,9 @@ def write_techdraw_logo():
     face is hidden without cutting the drawing into slivers that would print
     as smears at 9 mm. A 0.25 mm line keeps the bar's bottom face, half a
     millimetre deep, open. TechDraw's build swaps these paths into each
-    template's freecad-logo group when THUNDEREAL_IDENTITY is on."""
+    template's freecad-logo group, and in place of the F and the gear the
+    other templates draw, when THUNDEREAL_IDENTITY is on
+    (src/Mod/TechDraw/Branding/BrandTemplates.cmake)."""
     s = TD_LOGO_HEIGHT / 58.5
     t = QtGui.QTransform()
     t.translate(*TD_LOGO_CENTRE)

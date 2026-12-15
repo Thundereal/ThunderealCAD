@@ -63,9 +63,11 @@
 #include <Mod/TechDraw/App/DrawViewPart.h>
 #include <Mod/TechDraw/App/DrawViewSection.h>
 #include <Mod/TechDraw/App/DrawWeldSymbol.h>
+#include <Mod/TechDraw/App/TechDrawParams.h>
 
 #include "QGIView.h"
 #include "MDIViewPage.h"
+#include "PageSnap.h"
 #include "PreferencesGui.h"
 #include "QGCustomBorder.h"
 #include "QGCustomClip.h"
@@ -210,6 +212,9 @@ QVariant QGIView::itemChange(GraphicsItemChange change, const QVariant &value)
             }
         } else {
             Gui::ViewProvider *vp = getViewProvider(viewObj);
+            if (m_snapDrag && !m_snapFree) {
+                snapPosition(newPos);
+            }
             if (vp && !vp->isRestoring()) {
                 viewObj->setPosition(Rez::appX(newPos.x()), Rez::appX(-newPos.y()));
             }
@@ -289,6 +294,88 @@ void QGIView::dragFinished()
     }
 }
 
+//! Align this view with another while it is dragged (a port of upstream's
+//! QGIView::snapPosition, 45332a275c): when the smaller of its horizontal
+//! and vertical distances to another view's place is within the View
+//! Snapping Factor of that view's size, that coordinate becomes the other
+//! view's. newPosition is in this item's parent's coordinates: the scene's,
+//! or a projection group's.
+void QGIView::snapPosition(QPointF& newPosition)
+{
+    if (!TechDraw::TechDrawParams::getSnapViews()) {
+        return;
+    }
+    TechDraw::DrawView* feature = getViewObject();
+    if (!feature || !feature->snapsToPosition()) {
+        return;
+    }
+    auto dvp = dynamic_cast<TechDraw::DrawViewPart*>(feature);
+    if (dvp && !dvp->hasGeometry()) {
+        // too early: its lines are not made yet
+        return;
+    }
+    ViewProviderPage* vpPage = getViewProviderPage(feature);
+    QGSPage* scenePage = vpPage ? vpPage->getQGSPage() : nullptr;
+    if (!scenePage) {
+        return;
+    }
+
+    QPointF newScenePos = newPosition;
+    if (parentItem()) {
+        newScenePos = parentItem()->mapToScene(newPosition);
+    }
+
+    double snapFactor = TechDraw::TechDrawParams::getSnapLimitFactor();
+    for (QGIView* view : scenePage->getViews()) {
+        if (view == this) {
+            continue;
+        }
+        QPointF viewScenePos = view->scenePos();
+        auto viewDvp = dynamic_cast<TechDraw::DrawViewPart*>(view->getViewObject());
+        if (viewDvp && isProjGroupItem(viewDvp)) {
+            viewScenePos = DrawUtil::toQPointF(projItemPagePos(viewDvp));
+            viewScenePos = DrawUtil::invertY(Rez::guiX(viewScenePos));
+        }
+
+        double xwindow = view->boundingRect().width() * snapFactor;
+        double ywindow = view->boundingRect().height() * snapFactor;
+        double xerror = std::fabs(newScenePos.x() - viewScenePos.x());
+        double yerror = std::fabs(newScenePos.y() - viewScenePos.y());
+
+        // the smaller of the two errors decides, if within its window
+        if (xerror <= yerror && xerror <= xwindow) {
+            newScenePos.setX(viewScenePos.x());
+        }
+        else if (yerror < xerror && yerror <= ywindow) {
+            newScenePos.setY(viewScenePos.y());
+        }
+        else {
+            continue;
+        }
+        newPosition = parentItem() ? parentItem()->mapFromScene(newScenePos) : newScenePos;
+        return;
+    }
+}
+
+//! true if the view is one of a projection group's
+bool QGIView::isProjGroupItem(TechDraw::DrawViewPart* item)
+{
+    auto dpgi = dynamic_cast<TechDraw::DrawProjGroupItem*>(item);
+    return dpgi && dpgi->getPGroup();
+}
+
+//! a projection group item's place on the page: its group's plus its own
+Base::Vector3d QGIView::projItemPagePos(TechDraw::DrawViewPart* item)
+{
+    auto dpgi = dynamic_cast<TechDraw::DrawProjGroupItem*>(item);
+    TechDraw::DrawProjGroup* group = dpgi ? dpgi->getPGroup() : nullptr;
+    if (!group) {
+        return Base::Vector3d(0, 0, 0);
+    }
+    return Base::Vector3d(group->X.getValue() + dpgi->X.getValue(),
+                          group->Y.getValue() + dpgi->Y.getValue(), 0);
+}
+
 void QGIView::mousePressEvent(QGraphicsSceneMouseEvent * event)
 {
 //    Base::Console().Message("QGIV::mousePressEvent() - %s\n", getViewName());
@@ -325,7 +412,12 @@ void QGIView::mouseMoveEvent(QGraphicsSceneMouseEvent * event)
         }
         openDragStep();
     }
+    // a view dragged alone snaps into line with others, unless the free key
+    // is held; views moved together keep their places to each other
+    m_snapDrag = (event->buttons() & Qt::LeftButton) && m_dragStarts.size() == 1;
+    m_snapFree = PageSnap::isFree(event->modifiers());
     inherited::mouseMoveEvent(event);
+    m_snapDrag = false;
 }
 
 QGIView::~QGIView()

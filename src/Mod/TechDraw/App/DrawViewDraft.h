@@ -57,6 +57,8 @@ public:
     //@{
     /// recalculate the Feature
     App::DocumentObjectExecReturn *execute() override;
+    /// snaps into line with other views while dragged, unlike a symbol
+    bool snapsToPosition() const override { return true; }
     //@}
 
     /// returns the type name of the ViewProvider

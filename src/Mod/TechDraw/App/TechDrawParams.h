@@ -512,6 +512,36 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
+    /// Accessor for parameter SnapLimitFactor
+    ///
+    /// How close a dragged view must come to lining up with another view
+    /// before it snaps into line, as a fraction of the other view's size
+    /// (0.05: within 5 percent of its width or height). 0 to 1; raise it
+    /// to snap from farther away. Read during each drag.
+    static double getSnapLimitFactor();
+    static const double & defaultSnapLimitFactor();
+    static void removeSnapLimitFactor();
+    static void setSnapLimitFactor(const double &v);
+    static const char *docSnapLimitFactor();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
+    /// Accessor for parameter SnapViews
+    ///
+    /// A view dragged on the page snaps into line with another view,
+    /// level or above it, and a section view onto the line from its base
+    /// view. Hold Alt while dragging to place it freely. Read during each
+    /// drag.
+    static bool getSnapViews();
+    static const bool & defaultSnapViews();
+    static void removeSnapViews();
+    static void setSnapViews(const bool &v);
+    static const char *docSnapViews();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
     /// Accessor for parameter TemplateDotSize
     ///
     /// Size in mm of the click boxes that mark the editable texts of a
@@ -840,6 +870,50 @@ public:
     static void removeShowUnits();
     static void setShowUnits(const bool &v);
     static const char *docShowUnits();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
+    /// Accessor for parameter SnapDimensions
+    ///
+    /// The text of a new straight dimension snaps, while dragged, to the
+    /// middle of its line and into line with parallel dimensions. Sets
+    /// each new dimension's Allow Snap; hold Alt while dragging to place
+    /// the text freely.
+    static bool getSnapDimensions();
+    static const bool & defaultSnapDimensions();
+    static void removeSnapDimensions();
+    static void setSnapDimensions(const bool &v);
+    static const char *docSnapDimensions();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
+    /// Accessor for parameter SnapDimensionsChainFactor
+    ///
+    /// How close a dragged dimension text must come to lining up with a
+    /// parallel dimension, or to one stacking distance from it, before it
+    /// snaps there, as a fraction of the stacking distance. 0 to 1; read
+    /// during each drag.
+    static double getSnapDimensionsChainFactor();
+    static const double & defaultSnapDimensionsChainFactor();
+    static void removeSnapDimensionsChainFactor();
+    static void setSnapDimensionsChainFactor(const double &v);
+    static const char *docSnapDimensionsChainFactor();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
+    /// Accessor for parameter SnapDimensionsTextFactor
+    ///
+    /// How close a dragged dimension text must come to the middle of its
+    /// line before it snaps there, as a fraction of the stacking distance.
+    /// 0 to 1; read during each drag.
+    static double getSnapDimensionsTextFactor();
+    static const double & defaultSnapDimensionsTextFactor();
+    static void removeSnapDimensionsTextFactor();
+    static void setSnapDimensionsTextFactor(const double &v);
+    static const char *docSnapDimensionsTextFactor();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)

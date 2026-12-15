@@ -1268,6 +1268,11 @@ fc_add_gui_test(GuiTdShortenStopsBeforeZeroLength_tests_run td-shorten-stops-bef
 fc_add_gui_test(GuiTdFlippedCentreLineExtends_tests_run td-flipped-centre-line-extends.py
                 --timeout 240)
 
+# register 511: a new spreadsheet view shows the sheet's cells as far as they
+# are used
+fc_add_gui_test(GuiTdSpreadsheetViewTakesUsedRange_tests_run
+                td-spreadsheet-view-takes-used-range.py --timeout 180)
+
 # The page renderer shows every change of selection: a second element of a
 # view already selected, one of two taken away, cleared, moved to another
 # view (only those two fed again), from the tree and by a click; by default

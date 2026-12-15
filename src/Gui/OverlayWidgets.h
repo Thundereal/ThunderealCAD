@@ -33,6 +33,7 @@
 #include <QDockWidget>
 #include <QSplitter>
 #include <QPointer>
+#include <set>
 #include <QLayout>
 #include <QMenu>
 
@@ -375,6 +376,9 @@ protected:
 
 protected:
     void onCurrentChanged(int index);
+    /// Give the dock at \a index the panel's whole length and the others
+    /// none. False, with nothing done, while the panel has no room laid out.
+    bool layOutAsTabs(int index);
     void onTabMoved(int from, int to);
     void onRepaint();
     void onAnimationStateChanged();
@@ -443,6 +447,20 @@ private:
     bool _fitting = false;
     bool _fitQueued = false;
     bool _saving = false;
+    /// Tabs asked for -- by Sizes that name no size, or a tab picked -- while
+    /// the panel had no room: laid out once it has (register 484)
+    bool _tabsPending = false;
+    /// The sizes stored by dock name (Widgets with Sizes, register 484):
+    /// given to the docks by name, those that come after the restore too;
+    /// empty when the stored list names no size
+    std::map<QString, int> _storedSizes;
+    /// Docks named at the first restore that are still to be made: no save
+    /// until they are all in (register 484)
+    std::set<QString> _pendingDocks;
+    /// Whether restore() ran once: only the first waits for docks to come
+    bool _restored = false;
+    /// _storedSizes in the splitter's order, 0 for a dock it does not name
+    QList<int> storedSizes() const;
 
     // NOLINTBEGIN
     static OverlayDragFrame *_DragFrame;

@@ -31,6 +31,7 @@
 # include <Inventor/actions/SoPickAction.h>
 # include <Inventor/actions/SoGetBoundingBoxAction.h>
 # include <Inventor/actions/SoGetPrimitiveCountAction.h>
+# include <Inventor/elements/SoFocalDistanceElement.h>
 # include <Inventor/elements/SoModelMatrixElement.h>
 # include <Inventor/elements/SoViewingMatrixElement.h>
 # include <Inventor/elements/SoViewportRegionElement.h>
@@ -89,6 +90,15 @@ SoAutoZoomTranslation::SoAutoZoomTranslation()
     SO_NODE_ADD_FIELD(pixelScale, (0.0f));
     SO_NODE_ADD_FIELD(datumFlip, (FALSE));
     SO_NODE_ADD_FIELD(flipNormal, (SbVec3f(0.f, 0.f, 1.f)));
+    SO_NODE_ADD_FIELD(anchor, (NONE));
+    SO_NODE_DEFINE_ENUM_VALUE(Anchor, NONE);
+    SO_NODE_DEFINE_ENUM_VALUE(Anchor, PIXEL);
+    SO_NODE_DEFINE_ENUM_VALUE(Anchor, POINT);
+    SO_NODE_SET_SF_ENUM_TYPE(anchor, Anchor);
+    SO_NODE_ADD_FIELD(anchorPixel, (SbVec2f(0.f, 0.f)));
+    SO_NODE_ADD_FIELD(anchorPoint, (SbVec3f(0.f, 0.f, 0.f)));
+    SO_NODE_ADD_FIELD(anchorOffset, (SbVec2f(0.f, 0.f)));
+    SO_NODE_ADD_FIELD(anchorDepth, (1.0f));
     //SO_NODE_ADD_FIELD(abPos, (SbVec3f(0.f,0.f,0.f)));
 }
 
@@ -98,11 +108,81 @@ void SoAutoZoomTranslation::GLRender(SoGLRenderAction * action)
     inherited::GLRender(action);
 }
 
+SbVec3f SoAutoZoomTranslation::anchorWorldPoint(const SbViewVolume& vv, float width,
+                                                float height, float focal, int kind,
+                                                const SbVec2f& pixel, const SbVec3f& point,
+                                                const SbVec2f& offset)
+{
+    const SbVec3f dir = vv.getProjectionDirection();
+    if (width <= 0.f || height <= 0.f)
+        return kind == POINT ? point : vv.getProjectionPoint() + dir * focal;
+    SbVec2f norm;
+    float depth = focal;
+    if (kind == POINT) {
+        // where the view shows the point, moved by the offset, at its depth
+        SbVec3f screen;
+        vv.projectToScreen(point, screen);
+        norm.setValue(screen[0] + offset[0] / width, screen[1] + offset[1] / height);
+        depth = (point - vv.getProjectionPoint()).dot(dir);
+    }
+    else {
+        // device pixels from the top left; the pixel's centre
+        norm.setValue((pixel[0] + 0.5f) / width, 1.f - (pixel[1] + 0.5f) / height);
+    }
+    return vv.getPlanePoint(depth, norm);
+}
+
+SbMatrix SoAutoZoomTranslation::anchorMatrix(const SbViewVolume& vv, const SbVec3f& at)
+{
+    // Facing the viewer: local X the screen's right, Y its up, Z toward the
+    // viewer -- the rows of a row-vector matrix
+    SbVec3f back = -vv.getProjectionDirection();
+    SbVec3f up = vv.getViewUp();
+    SbVec3f right = up.cross(back);
+    right.normalize();
+    up = back.cross(right);
+    up.normalize();
+    back.normalize();
+    return SbMatrix(right[0], right[1], right[2], 0.f,
+                    up[0], up[1], up[2], 0.f,
+                    back[0], back[1], back[2], 0.f,
+                    at[0], at[1], at[2], 1.f);
+}
+
+bool SoAutoZoomTranslation::anchoredMatrix(SoAction* action, SbMatrix& matrix) const
+{
+    const int kind = anchor.getValue();
+    if (kind == NONE)
+        return false;
+    SoState* state = action->getState();
+    if (!state->isElementEnabled(SoViewVolumeElement::getClassStackIndex())
+        || !state->isElementEnabled(SoViewportRegionElement::getClassStackIndex()))
+        return false;
+    const SbViewVolume& vv = SoViewVolumeElement::get(state);
+    const SbVec2s size = SoViewportRegionElement::get(state).getViewportSizePixels();
+    // The camera's own focal distance where the action carries it; the one
+    // laid out with where it does not (a matrix action)
+    const float focal =
+        state->isElementEnabled(SoFocalDistanceElement::getClassStackIndex())
+            ? SoFocalDistanceElement::get(state)
+            : anchorDepth.getValue();
+    const SbVec3f at = anchorWorldPoint(vv, size[0], size[1], focal, kind,
+                                        anchorPixel.getValue(), anchorPoint.getValue(),
+                                        anchorOffset.getValue());
+    matrix = anchorMatrix(vv, at);
+    return true;
+}
+
 // Doc in superclass.
 void SoAutoZoomTranslation::doAction(SoAction * action)
 {
-    float sf = this->getScaleFactor(action);
     auto state = action->getState();
+    SbMatrix anchored;
+    if (anchoredMatrix(action, anchored)) {
+        SoModelMatrixElement::set(state, this, anchored);
+        return;
+    }
+    float sf = this->getScaleFactor(action);
     SbRotation r,so;
     SbVec3f s,t;
     SbMatrix matrix = SoModelMatrixElement::get(action->getState()); // clazy:exclude=rule-of-two-soft
@@ -172,9 +252,14 @@ void SoAutoZoomTranslation::datumFlips(const float x[2], const float y[2], float
 
 void SoAutoZoomTranslation::getMatrix(SoGetMatrixAction * action)
 {
-    float sf = this->getScaleFactor(action);
-
     SbMatrix &m = action->getMatrix();
+    SbMatrix anchored;
+    if (anchoredMatrix(action, anchored)) {
+        m = anchored;
+        action->getInverse() = m.inverse();
+        return;
+    }
+    float sf = this->getScaleFactor(action);
 
     SbRotation r,so;
     SbVec3f s,t;

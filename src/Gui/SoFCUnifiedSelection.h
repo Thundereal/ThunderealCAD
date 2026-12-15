@@ -28,7 +28,11 @@
 #include <memory>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
+#include <vector>
 
+#include <Inventor/SbXfBox3f.h>
+#include <Inventor/caches/SoBoundingBoxCache.h>
 #include <Inventor/actions/SoSubAction.h>
 #include <Inventor/elements/SoLazyElement.h>
 #include <Inventor/fields/SoSFBool.h>
@@ -113,6 +117,63 @@ public:
      * this where it adds and removes a root, and says who did.
      */
     static int boundingBoxWalks();
+
+    /** Where a bounding box pass over the scene this root heads hands the
+     * box of each of its children, while one is set: what a view's near
+     * and far planes are fitted from when the whole scene reaches past the
+     * view's sides, and so has to be cut to them object by object
+     * (register 472).
+     *
+     * Only the auto clipping's pass splits -- the one over the view's own
+     * render manager's scene, which answers for every view -- and it then
+     * neither reads nor builds this root's own box cache. Set and reset
+     * around one action's apply, on the GUI thread.
+     *
+     * The sink keeps what it was given, and the next split takes again
+     * only the boxes that no longer hold: a child's box is kept with a
+     * bounding box cache of its own, which records what the box depended
+     * on -- the camera's view volume, for one sized to the screen -- the
+     * way a separator's does, and is taken again when that cache no
+     * longer matches the state, or the child's node id changed. A
+     * recompute of one object of a thousand re-boxes that one.
+     *
+     * Checking a thousand caches on every frame of a camera move costs a
+     * millisecond, and only a box that depends on the view can go stale
+     * without its node id moving -- any other change below it notifies.
+     * So a box is marked when it is taken, by asking its cache whether
+     * another camera would spoil it, and a split checks the marked ones
+     * alone.
+     */
+    struct ChildBoxes {
+        struct Entry {
+            SoNode *node = nullptr;  ///< compared, never followed
+            SbUniqueId id = 0;       ///< the child's node id when its box was taken
+            bool separate = false;   ///< a separator: its state goes no further
+            bool empty = true;       ///< no box
+            /// whether its cache depends on the camera or the viewport
+            bool viewDependent = false;
+            /// the box's corners in the root's space, indexed by bit:
+            /// 1 x max, 2 y max, 4 z max; and a sphere holding them
+            SbVec3f corners[8];
+            SbVec3f center;
+            float radius = 0.0f;
+            /// what the box depended on; null for a child that is not a
+            /// separator, which is walked every time
+            std::shared_ptr<SoBoundingBoxCache> cache;
+        };
+        /// one per child of the root, in child order
+        std::vector<Entry> boxes;
+        /// the root's node id after the last split, and whether any box
+        /// then depended on the view: while the id stands and none does,
+        /// there is nothing a split could change
+        SbUniqueId rootId = 0;
+        bool anyViewDependent = false;
+        bool current(const SoNode *root) const
+        {
+            return rootId == root->getNodeId() && !anyViewDependent;
+        }
+    };
+    static void setChildBoxSink(ChildBoxes *sink);
 
     enum HighlightModes {
         AUTO, ON, OFF
@@ -307,6 +368,9 @@ protected:
     class Private;
     friend class Private;
     Private * pimpl;
+
+private:
+    void getChildBoxes(SoGetBoundingBoxAction *action, ChildBoxes &sink);
 };
 
 

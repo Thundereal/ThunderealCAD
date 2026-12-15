@@ -62,14 +62,16 @@ class CommandAxoLengthDimension:
         """Run the following code when the command is activated (button press)."""
         vertexes = []
         edges = []
-        if Utils.getSelEdges(2):
-            edges = Utils.getSelEdges(2)
-            vertexes = Utils.getSelVertexes(0)
-
-        if len(vertexes)<2:
+        if not Utils.getSelEdges(2):
+            return
+        edges = Utils.getSelEdges(2)
+        vertexes = Utils.getSelVertexes(0)
+        # the first edge measured along itself, unless two vertexes say otherwise
+        byEdge = len(vertexes) < 2
+        if byEdge:
             vertexes.append(edges[0].Vertexes[0])
             vertexes.append(edges[0].Vertexes[1])
-            
+
         view = Utils.getSelView()
 
         StartPt, EndPt = edges[1].Vertexes[0].Point, edges[1].Vertexes[1].Point
@@ -79,24 +81,42 @@ class CommandAxoLengthDimension:
         xAxis = App.Vector(1,0,0)
         extAngle = degrees(extLineVec.getAngle(xAxis))
         lineAngle = degrees(dimLineVec.getAngle(xAxis))
-        
+
         if extLineVec.y < 0.0:
             extAngle = 180-extAngle
         if dimLineVec.y < 0.0:
             lineAngle = 180-lineAngle
-        if abs(extAngle-lineAngle)>0.1:
-            distanceDim=TechDraw.makeDistanceDim(view,'Distance',vertexes[0].Point,vertexes[1].Point)
-            distanceDim.AngleOverride = True
-            distanceDim.LineAngle = lineAngle
-            distanceDim.ExtensionAngle = extAngle
-            distanceDim.X = (vertexes[0].Point.x+vertexes[1].Point.x)/2
-            distanceDim.Y = (vertexes[0].Point.y+vertexes[1].Point.y)/2
-            distanceDim.recompute()
+        if abs(extAngle-lineAngle) <= 0.1:
+            # 505: said, not silently nothing
+            Utils.displayMessage(
+                QT_TRANSLATE_NOOP("TechDraw_AxoLengthDimension", "Incorrect Selection"),
+                QT_TRANSLATE_NOOP("TechDraw_AxoLengthDimension",
+                                  "Select two edges that are not parallel: the first gives "
+                                  "the dimension's direction and length, the second the "
+                                  "direction of its extension lines."))
+            return
+        distanceDim=TechDraw.makeDistanceDim(view,'Distance',vertexes[0].Point,vertexes[1].Point)
+        distanceDim.AngleOverride = True
+        distanceDim.LineAngle = lineAngle
+        distanceDim.ExtensionAngle = extAngle
+        distanceDim.X = (vertexes[0].Point.x+vertexes[1].Point.x)/2
+        distanceDim.Y = (vertexes[0].Point.y+vertexes[1].Point.y)/2
+        distanceDim.recompute()
 
+        # 504: the edge's true length in the model, measured at each
+        # recompute and formatted as every dimension is
+        source = self._source3d(view, self._firstEdgeName()) if byEdge else None
+        if source:
+            distanceDim.MeasureType = "True"
+            distanceDim.References3D = [source]
+            distanceDim.Label = distanceDim.Label.replace('Dimension','Dimension3D')
+        else:
+            # nothing in the model to measure (two vertexes picked, or an edge
+            # with no source): the length worked out from the view, as before
             (px,py,pz) = Utils.getCoordinateVectors(view)
             arrowTips = distanceDim.getArrowPositions()
             value2D = (arrowTips[1].sub(arrowTips[0])).Length
-            value3D = 1.0 
+            value3D = 1.0
             if self._checkParallel(px,dimLineVec):
                 value3D = value2D/px.Length
             elif self._checkParallel(py,dimLineVec):
@@ -109,9 +129,47 @@ class CommandAxoLengthDimension:
                 distanceDim.Label = distanceDim.Label.replace('Dimension','Dimension3D')
                 distanceDim.FormatSpec = fomatted3DValue
 
-            distanceDim.recompute()
-            view.requestPaint()
+        distanceDim.recompute()
+        view.requestPaint()
         Gui.Selection.clearSelection()
+
+    def _firstEdgeName(self):
+        """the first edge picked, by its name on the view"""
+        for sel in Gui.Selection.getSelectionEx():
+            for name in sel.SubElementNames:
+                if name.startswith("Edge"):
+                    return name
+        return ""
+
+    def _source3d(self, view, edgeName):
+        """(source object, its edge name) that a projected edge comes from"""
+        if not edgeName.startswith("Edge"):
+            return None
+        try:
+            index = int(edgeName[4:])
+            names = view.getEdgeNames()
+        except Exception:
+            return None
+        if index >= len(names) or not names[index][1]:
+            return None
+        # the source element's mapped name, the projection's own tag
+        # (";:H<hex>,E") after it
+        mapped = names[index][1]
+        tag = mapped.rfind(";:H")
+        if tag >= 0:
+            mapped = mapped[:tag]
+        for src in list(view.Source) + list(getattr(view, "XSource", [])):
+            try:
+                count = len(src.Shape.Edges)
+            except Exception:
+                continue
+            for i in range(1, count + 1):
+                try:
+                    if src.Shape.getElementMappedName("Edge%d" % i) == mapped:
+                        return (src, "Edge%d" % i)
+                except Exception:
+                    break
+        return None
 
     def IsActive(self):
         """Return True when the command should be active or False when it should be disabled (greyed)."""

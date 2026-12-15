@@ -39,6 +39,7 @@
 
 #include "RemeshGmsh.h"
 #include "ui_RemeshGmsh.h"
+#include <Base/ChildProcess.h>
 
 
 using namespace MeshGui;
@@ -189,6 +190,7 @@ void GmshWidget::accept()
              << inpFile
              << QStringLiteral("-o")
              << outFile;
+        Base::inheritOnlyOwnHandles(d->gmsh);
         d->gmsh.start(proc, args);
 
         d->time.start();

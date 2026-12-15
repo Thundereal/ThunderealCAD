@@ -34,6 +34,7 @@
 #include <bx/math.h>
 
 #include "BGFXRenderer.h"
+#include "ScreenAnchor.h"
 #include "FrameImageConsumer.h"
 #include "FrameStreamWire.h"
 #include "Page2D.h"
@@ -1272,20 +1273,53 @@ static bx::Vec3 toWorld(const Render::DrawCall &dc, const float *pos)
 /// captured geometry is at the size of the view that captured it, not
 /// where this viewer draws it. A billboard keeps toWorld (labels, which
 /// pickLabelDraw places).
+/// The matrix the backend places \a dc's autozoom chain at before the
+/// deepest entry's own sizing (setDrawTransform, BGFXRendererP.h): each
+/// entry's matrix taking the place of the one before, one relative to the
+/// entry before multiplied on, and a screen anchor resolved against this
+/// viewer's camera at its orbit distance (register 470).
+static void azChainMatrix(const Render::DrawCall &dc, float m[16])
+{
+    bx::mtxIdentity(m);
+    float V[16], P[16];
+    bool camera = false;
+    for (const auto &entry : dc.material.autozoom) {
+        if (entry.anchor != 0) {
+            if (!camera) {
+                buildCamera(V, P);
+                camera = true;
+            }
+            Render::anchorMatrix(entry, V, P, vpH(), s_dist, m);
+        }
+        else if (entry.relative) {
+            if (!entry.identity) {
+                float t[16];
+                bx::mtxMul(t, entry.matrix, m);
+                std::memcpy(m, t, sizeof(t));
+            }
+        }
+        else if (entry.resetmatrix && entry.identity)
+            bx::mtxIdentity(m);
+        else if (!entry.identity)
+            std::memcpy(m, entry.matrix, 16 * sizeof(float));
+    }
+}
+
 static bx::Vec3 toWorldAz(const Render::DrawCall &dc, const float *pos)
 {
     const auto &az = dc.material.autozoom;
     if (az.empty() || az.back().billboard)
         return toWorld(dc, pos);
     float m[16];
-    bx::mtxIdentity(m);
-    for (const auto &entry : az) {
-        if (entry.resetmatrix && entry.identity)
-            bx::mtxIdentity(m);
-        else if (!entry.identity)
-            std::memcpy(m, entry.matrix, sizeof(m));
-    }
+    azChainMatrix(dc, m);
     const auto &e = az.back();
+    if (e.anchor != 0) {
+        // placed whole by its anchor, at scale 1
+        bx::Vec3 p(pos[0], pos[1], pos[2]);
+        if (!dc.identity)
+            p = bx::mul(p, dc.model);
+        return bx::mul(p, m);
+    }
     float sf = e.scaleFactor == 0.0f ? 1.0f : e.scaleFactor * autoZoomScaleForOrbit();
     if (e.pixelscale > 0.0f) {
         const CamFrame f = camFrame();
@@ -5545,6 +5579,9 @@ static void mainLoop()
     // view (AutoZoomEntry::pixelscale), so this is what the plain,
     // fraction-of-the-view entries get, as they do on the desktop.
     s_renderer->setAutoZoomScale(autoZoomScaleForOrbit());
+    // Where a label anchored at a pixel stands: this viewer's orbit
+    // distance, its camera's focal distance (register 470)
+    s_renderer->setFocalDistance(s_dist);
     QColor bg((s_snap.clearColor >> 24) & 0xff,
               (s_snap.clearColor >> 16) & 0xff,
               (s_snap.clearColor >> 8) & 0xff);
@@ -6167,10 +6204,7 @@ static bool pickLabelDraw(const Render::DrawCall &d, float px, float py)
         return false;
     const auto &entry = az.back();
     float m[16];
-    if (entry.identity)
-        bx::mtxIdentity(m);
-    else
-        std::memcpy(m, entry.matrix, sizeof(m));
+    azChainMatrix(d, m);
     const CamFrame f = camFrame();
     const bx::Vec3 fwd = bx::normalize(bx::sub(f.at, f.eye));
     const float aspect = vpH() > 0.0f ? vpW() / vpH() : 1.0f;

@@ -96,13 +96,22 @@ void DrawViewClip::removeView(DrawView *view)
     std::vector<App::DocumentObject *> currViews = Views.getValues();
     std::vector<App::DocumentObject *> newViews;
     std::vector<App::DocumentObject*>::iterator it = currViews.begin();
+    bool wasIn = false;
     for (; it != currViews.end(); it++) {
         std::string viewName = view->getNameInDocument();
         if (viewName.compare((*it)->getNameInDocument()) != 0) {
             newViews.push_back((*it));
+        } else {
+            wasIn = true;
         }
     }
     Views.setValues(newViews);
+    if (wasIn) {
+        // in the clip, X and Y are from the clip's middle (see addView); on the
+        // page they are page coordinates again, so the view stays where it is
+        view->X.setValue(X.getValue() + view->X.getValue());
+        view->Y.setValue(Y.getValue() + view->Y.getValue());
+    }
 }
 
 App::DocumentObjectExecReturn *DrawViewClip::execute()

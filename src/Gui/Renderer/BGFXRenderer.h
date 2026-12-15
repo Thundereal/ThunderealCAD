@@ -123,6 +123,8 @@ public:
     virtual uint64_t publishedVersion() const override;
     virtual bool boundBox(float &xmin, float &ymin, float &zmin,
                           float &xmax, float &ymax, float &zmax) override;
+    bool ownBounds(const float *viewMatrix, const float *projMatrix,
+                   float bmin[3], float bmax[3]) override;
     virtual bool animating() const override;
     virtual void setFramePipelined(bool on) override;
     virtual bool frameTrails() const override;
@@ -169,6 +171,7 @@ public:
     virtual void setPreselConfig(const PreselHighlightConfig &config) override;
     virtual void setSelConfig(const PreselHighlightConfig &config) override;
     virtual void setAutoZoomScale(float scale) override;
+    void setFocalDistance(float distance) override;
     virtual void setHatchImage(const void *data, int nc,
                                int width, int height) override;
     virtual bool needsRedraw() const override;

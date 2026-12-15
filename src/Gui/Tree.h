@@ -194,6 +194,7 @@ public:
     static Gui::Document *selectedDocument();
 
     void startDragging();
+    void cancelDragging();
 
     void resetItemSearch();
     /** Prepare an item search and return the object that anchors it.

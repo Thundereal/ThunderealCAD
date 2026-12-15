@@ -45,6 +45,10 @@
 #include <Gui/SoFCUnifiedSelection.h>
 #include <Gui/ViewerContext.h>
 #include <Gui/ViewParams.h>
+#include <Gui/Inventor/SoAutoZoomTranslation.h>
+#include <cmath>
+#include <Inventor/SoRenderManager.h>
+#include <Inventor/nodes/SoCamera.h>
 
 #include <Base/Console.h>
 #include "EditableDatumLabel.h"
@@ -160,6 +164,9 @@ EditableDatumLabel::~EditableDatumLabel()
 {
     forgetViewer(true);
     transform->unref();
+    if (anchorNode) {
+        anchorNode->unref();
+    }
     clickCallback->removeEventCallback(SoMouseButtonEvent::getClassTypeId(), eventCallback, this);
     clickCallback->removeEventCallback(SoLocation2Event::getClassTypeId(), eventCallback, this);
     clickCallback->unref();
@@ -451,11 +458,72 @@ void EditableDatumLabel::positionSpinbox()
     spinBox->move(pxCoord);
 }
 
+Gui::SoAutoZoomTranslation* EditableDatumLabel::ensureAnchor()
+{
+    if (!anchorNode) {
+        anchorNode = new Gui::SoAutoZoomTranslation;
+        anchorNode->ref();
+        // in place of the transform's placement, which stays identity
+        transform->translation.setValue(0.f, 0.f, 0.f);
+        transform->rotation.setValue(SbRotation::identity());
+        root->insertChild(anchorNode, root->findChild(transform) + 1);
+    }
+    return anchorNode;
+}
+
+void EditableDatumLabel::setPixelAnchor(const SbVec2f& pixel, float depth)
+{
+    auto node = ensureAnchor();
+    if (node->anchor.getValue() != Gui::SoAutoZoomTranslation::PIXEL) {
+        node->anchor = Gui::SoAutoZoomTranslation::PIXEL;
+    }
+    if (node->anchorPixel.getValue() != pixel) {
+        node->anchorPixel = pixel;
+    }
+    // Only where a view has no focal distance of its own; rewriting it on
+    // every zoom would tell the backend of a change it draws no different
+    if (node->anchorDepth.getValue() <= 0.f || std::abs(node->anchorDepth.getValue() - depth)
+            > 0.5f * std::max(std::abs(depth), 1e-6f)) {
+        node->anchorDepth = depth;
+    }
+}
+
+void EditableDatumLabel::setPointAnchor(const SbVec3f& point, const SbVec2f& offset)
+{
+    auto node = ensureAnchor();
+    if (node->anchor.getValue() != Gui::SoAutoZoomTranslation::POINT) {
+        node->anchor = Gui::SoAutoZoomTranslation::POINT;
+    }
+    if (node->anchorPoint.getValue() != point) {
+        node->anchorPoint = point;
+    }
+    if (node->anchorOffset.getValue() != offset) {
+        node->anchorOffset = offset;
+    }
+}
+
 SbVec3f EditableDatumLabel::getTextCenterPoint() const
 {
     //Here we need the 3d point and not the 2d point as are the SoLabel points.
     // First we get the 2D point (on the sketch/image plane) of the middle of the text label.
     SbVec3f point2D = (anchorLabel ? anchorLabel : label)->getLabelTextCenter();
+    // An anchored label stands where its anchor is in the view as it is now
+    if (anchorNode && anchorNode->anchor.getValue() != Gui::SoAutoZoomTranslation::NONE
+        && viewer && viewer->getSoRenderManager()) {
+        SoRenderManager* manager = viewer->getSoRenderManager();
+        if (SoCamera* camera = manager->getCamera()) {
+            const SbViewportRegion& vp = manager->getViewportRegion();
+            const SbVec2s size = vp.getViewportSizePixels();
+            const SbViewVolume vv = camera->getViewVolume(vp.getViewportAspectRatio());
+            const SbVec3f at = Gui::SoAutoZoomTranslation::anchorWorldPoint(
+                vv, size[0], size[1], camera->focalDistance.getValue(),
+                anchorNode->anchor.getValue(), anchorNode->anchorPixel.getValue(),
+                anchorNode->anchorPoint.getValue(), anchorNode->anchorOffset.getValue());
+            SbVec3f world;
+            Gui::SoAutoZoomTranslation::anchorMatrix(vv, at).multVecMatrix(point2D, world);
+            return world;
+        }
+    }
     // Get the translation and rotation values from the transform
     SbVec3f translation = transform->translation.getValue();
     SbRotation rotation = transform->rotation.getValue();
@@ -691,7 +759,12 @@ void EditableDatumLabel::setFocus()
 
 void EditableDatumLabel::setPoints(SbVec3f p1, SbVec3f p2)
 {
-    label->setPoints(p1, p2);
+    // Written only when they move: a write notifies, and an on-view label
+    // placed again where it stands would have the backend take the edit's
+    // labels again on every camera step (register 470)
+    if (label->pnts.getNum() != 2 || label->pnts[0] != p1 || label->pnts[1] != p2) {
+        label->setPoints(p1, p2);
+    }
     //TODO: here the position of the spinbox is not going to be center of p1, p2 because the point given by getTextCenterPoint
     // is not updated yet. it will be only on redraw so it is actually positioning on previous position.
 

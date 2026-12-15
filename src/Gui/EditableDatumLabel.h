@@ -46,6 +46,7 @@ class Placement;
 }
 
 namespace Gui {
+class SoAutoZoomTranslation;
 
 class ViewerContext;
 
@@ -88,6 +89,21 @@ public:
     double getValue() const;
     void setSpinboxValue(double val, const Base::Unit& unit = Base::Unit::Length);
     void setPlacement(const Base::Placement& plc);
+    /** Stand at a screen anchor (register 470), facing the viewer at scale
+     * 1, resolved against the view the label is drawn in on every frame --
+     * the render backend's included -- instead of at a world point made
+     * through one camera, which the backend drew a frame late. From then on
+     * the placement above does not move the label.
+     *
+     * setPixelAnchor: at \a pixel, device pixels from the viewport's top
+     * left, at the camera's focal distance (\a depth where a view has
+     * none). setPointAnchor: at the world \a point as the view shows it,
+     * moved by \a offset device pixels (x right, y up). A field is written
+     * only when its value changes, so placing a label where it already
+     * stands changes nothing the backend has to be told.
+     */
+    void setPixelAnchor(const SbVec2f& pixel, float depth);
+    void setPointAnchor(const SbVec3f& point, const SbVec2f& offset);
     void setColor(SbColor color);
     /// A border round the number and its lines, width pixels in color; 0 for none
     void setOutline(SbColor color, float width);
@@ -244,6 +260,9 @@ private:
     /// the label it hung before.
     SoGroup* hungUnder = nullptr;
     SoTransform* transform;
+    /// The screen anchor, after the transform, once the label has one
+    Gui::SoAutoZoomTranslation* anchorNode = nullptr;
+    Gui::SoAutoZoomTranslation* ensureAnchor();
     ViewerContext* viewer;
     QuantitySpinBox* spinBox;
     SoNodeSensor* cameraSensor;

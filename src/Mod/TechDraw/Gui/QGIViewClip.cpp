@@ -148,9 +148,18 @@ void QGIViewClip::drawClip()
         if (qv) {
             std::string qvName = std::string(qv->getViewName());
             if (std::find(childNames.begin(), childNames.end(), qvName) == childNames.end()) {
+                // removeFromGroup keeps the item where it was on screen, and a
+                // move writes the item's place back to X and Y. Write nothing:
+                // put the item at its own X and Y, which DrawViewClip::removeView
+                // has made page coordinates, or an Undo has put back.
+                qv->blockPositionWriteBack(true);
                 m_cliparea->removeFromGroup(qv);
                 removeFromGroup(qv);
                 qv->isInnerView(false);
+                if (auto feat = qv->getViewObject()) {
+                    qv->setPosition(Rez::guiX(feat->X.getValue()), Rez::guiX(feat->Y.getValue()));
+                }
+                qv->blockPositionWriteBack(false);
 //                qv->toggleBorder(true);
             }
         }

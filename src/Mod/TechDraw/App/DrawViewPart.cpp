@@ -2697,8 +2697,14 @@ BaseGeomPtr DrawViewPart::projectEdge(const TopoDS_Edge& e) const
     BRepAlgo_NormalProjection projector(paper);
     projector.Add(e);
     projector.Build();
-    TopoDS_Shape s = projector.Projection();
-    return BaseGeom::baseFactory(TopoDS::Edge(s));
+    // The projection is a compound, never an edge. A straight edge projects to
+    // one edge, or to none when it runs along the view direction: the first edge
+    // is the whole of it, and with none there is nothing to return.
+    TopExp_Explorer expl(projector.Projection(), TopAbs_EDGE);
+    if (!expl.More()) {
+        return nullptr;
+    }
+    return BaseGeom::baseFactory(TopoDS::Edge(expl.Current()));
 }
 
 bool DrawViewPart::waitingForResult() const

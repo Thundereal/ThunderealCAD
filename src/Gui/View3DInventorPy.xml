@@ -772,6 +772,22 @@ Return all views that are bound to this view.
         <UserDocu>getCornerCrossSize(): Returns current corner axis cross size</UserDocu>
       </Documentation>
     </Methode>
+    <Methode Name="_frameClipLog">
+      <Documentation>
+        <UserDocu>_frameClipLog([on]) -> None or list of dict
+
+For testing (register 472): the near and far planes each frame of this view
+was drawn with. _frameClipLog(True) clears the log and starts it,
+_frameClipLog(False) stops it, and _frameClipLog() returns the frames logged,
+oldest first, at most the last 1024. Each is a dict: 'position' (x, y, z) and
+'orientation' (a quaternion, x, y, z, w) of the camera; 'orthographic';
+'backend', whether the render backend drew the frame, with 'backendNear' and
+'backendFar', the planes its projection was built from; and 'coinNear' and
+'coinFar', the camera's planes after the Coin pass drew over it; 'fitLevel',
+how the view fitted them (0 the whole scene's box, 1 a box per child of the
+scene root, -1 no fit ran) and 'fitMicros', the time the fit took.</UserDocu>
+      </Documentation>
+    </Methode>
     <CustomAttributes />
     <ClassDeclarations>
 private:

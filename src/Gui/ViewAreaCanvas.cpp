@@ -759,6 +759,9 @@ void ViewAreaCanvas::paintGL()
         // The camera is read against the CELL's aspect, not the
         // canvas's: each sub-view is a viewport of its own.
         SbViewportRegion vp(short(r.width()), short(r.height()));
+        // Its near and far planes for this camera and this cell, before
+        // they are read (View3DInventorViewer::fitClippingPlanes).
+        viewer->fitClippingPlanes(vp);
         SbViewVolume vol = getMappedViewVolume(cam, vp.getViewportAspectRatio());
         mats.emplace_back();
         mats.emplace_back();
@@ -849,6 +852,11 @@ void ViewAreaCanvas::paintGL()
         // the SAME list, in the same order, the traversal captured
         // under, so the backend's interestBits mapping lines up.
         _renderer->setCaptureInterest(feeder->captureInterestTable());
+        // Where a label anchored at a pixel stands (register 470): the
+        // feeder's camera's focal distance, one for the canvas -- the
+        // cells are drawn by one call
+        if (SoCamera *cam = feeder->getSoRenderManager()->getCamera())
+            _renderer->setFocalDistance(cam->focalDistance.getValue());
         _renderer->prepareSubViews(col, subs.data(), int(subs.size()));
         drawn = _renderer->renderSubViews(col, subs.data(), int(subs.size()));
     }

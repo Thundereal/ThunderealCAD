@@ -318,6 +318,7 @@ add_custom_target(TechDraw_BrandTemplates ALL
             -DOUT=${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_DATADIR}/Mod/TechDraw/Templates
             -DLOGO=${CMAKE_SOURCE_DIR}/src/Mod/TechDraw/Branding/thundereal-logo.svg
             -DBRAND=${THUNDEREAL_IDENTITY}
+            -DAPP_NAME=${FREECAD_APP_NAME}
             -P ${CMAKE_SOURCE_DIR}/src/Mod/TechDraw/Branding/BrandTemplates.cmake
     VERBATIM
 )

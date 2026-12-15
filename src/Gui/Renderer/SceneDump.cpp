@@ -400,7 +400,14 @@ const uint32_t kMagic = 0x46435344;  // 'FCSD'
 //     its centre (bit 1). A browser that picks for itself reads both. An
 //     older snapshot has none, which reads as neither -- the pick it had.
 //     The material chunk carries it, so kChunkVersion moves with it.
-const uint32_t kVersion = 91;
+// 92: an autozoom entry carries its screen anchor after its pixel scale
+//     (AutoZoomEntry::anchor, and for one its pixel, point, offset and
+//     depth), and says whether it is relative to the entry before it: an
+//     on-view label placed by the viewer that draws it, every frame
+//     (register 470). An older snapshot has none, which reads as no anchor
+//     -- the placement it had. The material chunk carries it, so
+//     kChunkVersion moves with it.
+const uint32_t kVersion = 92;
 
 /// Layout revision of the out-of-band chunks (mesh, material, shader,
 /// group manifest). Written as the first field of each chunk, so it is
@@ -466,7 +473,28 @@ const uint32_t kVersion = 91;
 /// 25: a material chunk carries pick (v91) after unpickable. Appended;
 ///     the bump retires older cached chunks, which would answer "neither
 ///     picked through nor a point" forever.
-const uint32_t kChunkVersion = 25;
+/// 26: a material chunk's autozoom entries carry their screen anchor
+///     (v92). The bytes moved.
+const uint32_t kChunkVersion = 26;
+
+/// The chunk version a snapshot of file version \a version carries. The one
+/// before this build's still reads (register 470): a v91 snapshot's chunks
+/// are version 25, and the only bytes v92 moved -- an autozoom entry's
+/// screen anchor -- are read by the file version, so nothing of it is
+/// misread. Older than that is refused, as it always was.
+uint32_t chunkVersionOf(uint32_t version)
+{
+    return version == 91 ? 25u : kChunkVersion;
+}
+
+/// For testing: the file version saveSceneSnapshot writes, kVersion unless
+/// a test asks for the one before (setSnapshotWriteVersionForTest)
+uint32_t s_writeVersion = 0;
+
+uint32_t writeVersion()
+{
+    return s_writeVersion ? s_writeVersion : kVersion;
+}
 
 /// Bytes per vertex of MeshData::materials, whose layout Renderer.h
 /// documents. Named here because the stride is what a reader of an
@@ -664,7 +692,7 @@ void setIdentity(float m[16])
 /// the same geometry byte for byte).
 void writeMeshChunk(Writer &w, const MeshData &m)
 {
-    w.u32(kChunkVersion);
+    w.u32(chunkVersionOf(writeVersion()));
     w.i32(m.numVertices);
     // Bit 16 is the odd one out: the lower four say a payload follows,
     // this one is the producer's classification and carries no bytes
@@ -877,7 +905,7 @@ using OwnedMeshData = Render::ParsedMeshChunk;
 /// from either the stream itself or a separately fetched chunk.
 void readMeshChunk(Reader &r, OwnedMeshData *mesh, uint32_t version)
 {
-    if (version >= 32 && r.u32() != kChunkVersion) {
+    if (version >= 32 && r.u32() != chunkVersionOf(version)) {
         // Only reachable from a cache that outlived the build that
         // wrote it; the caller drops the entry and refetches.
         r.ok = false;
@@ -1891,6 +1919,16 @@ void writeMaterial(Writer &w, const Material &m, const RefWriter &refs)
         w.b(az.datumFlip);  // v8
         w.floats(az.normal, 3);  // v8
         w.f(az.pixelscale);  // v79
+        if (writeVersion() >= 92) {
+            w.i32(az.anchor);    // v92
+            w.b(az.relative);    // v92
+            if (az.anchor != 0) {
+                w.floats(az.anchorPixel, 2);
+                w.floats(az.anchorPoint, 3);
+                w.floats(az.anchorOffset, 2);
+                w.f(az.anchorDepth);
+            }
+        }
     }
     w.u8(m.numclipplanes);
     w.b(m.clipconcave);
@@ -2120,6 +2158,17 @@ void readMaterial(Reader &r, Material &m, const RefReader &refs,
             r.floats(az.normal, 3);
         }
         az.pixelscale = version >= 79 ? r.f() : 0.0f;
+        // v92: the screen anchor; none before it
+        if (version >= 92) {
+            az.anchor = r.i32();
+            az.relative = r.b();
+            if (az.anchor != 0) {
+                r.floats(az.anchorPixel, 2);
+                r.floats(az.anchorPoint, 3);
+                r.floats(az.anchorOffset, 2);
+                az.anchorDepth = r.f();
+            }
+        }
     }
     m.numclipplanes = r.u8();
     m.clipconcave = r.b();
@@ -3296,7 +3345,7 @@ static bool saveSnapshotFp(FILE *fp, const SceneSnapshot &snap)
     Writer w;
     w.fp = fp;
     w.u32(kMagic);
-    w.u32(kVersion);
+    w.u32(writeVersion());
 
     // v33: which of the two layouts follows. Having somewhere to hand
     // chunks is what decides it — a bundled capture has nowhere, and
@@ -3527,7 +3576,7 @@ static bool saveSnapshotFp(FILE *fp, const SceneSnapshot &snap)
         for (const auto &ov : snap.overlays)
             collect(ov.draws);
         w.u8(0);
-        w.u32(kChunkVersion);
+        w.u32(chunkVersionOf(writeVersion()));
         w.u32(uint32_t(table.size()));
         for (const auto &bytes : table)
             w.raw(bytes.data(), bytes.size());
@@ -3816,7 +3865,7 @@ void loadMonolithicTables(Reader &r, SceneSnapshot &snap, uint32_t version,
         }
         // The table is the same chunk either way, so it carries the
         // same version field (v32) inline as it did as a blob.
-        if (version >= 32 && r.u32() != kChunkVersion)
+        if (version >= 32 && r.u32() != chunkVersionOf(version))
             r.ok = false;
         uint32_t nmat = r.u32();
         if (!r.ok || nmat > 0x1000000u)
@@ -5046,4 +5095,9 @@ uint64_t Render::materialIdentity(const Material &m)
         h *= 1099511628211ULL;
     }
     return h;
+}
+
+void Render::setSnapshotWriteVersionForTest(uint32_t version)
+{
+    s_writeVersion = (version == 91 || version == kVersion) ? version : 0;
 }

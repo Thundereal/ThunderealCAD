@@ -23,13 +23,16 @@
 #ifndef GUI_SOAUTOZOOMTRANSLATION_H
 #define GUI_SOAUTOZOOMTRANSLATION_H
 
+#include <Inventor/SbMatrix.h>
+#include <Inventor/SbViewVolume.h>
 #include <Inventor/fields/SoSFBool.h>
+#include <Inventor/fields/SoSFEnum.h>
 #include <Inventor/fields/SoSFFloat.h>
+#include <Inventor/fields/SoSFVec2f.h>
 #include <Inventor/fields/SoSFVec3f.h>
 #include <Inventor/nodes/SoTransformation.h>
 #include <FCGlobal.h>
 
-class SbMatrix;
 
 
 namespace Gui {
@@ -67,6 +70,38 @@ public:
     SoSFBool datumFlip;
     SoSFVec3f flipNormal;
 
+    /** A screen anchor (register 470): where the geometry below stands is
+     * resolved against the view it is drawn in, on every traversal and in
+     * the render backend's every frame, instead of being a world point made
+     * through the camera of an earlier frame. With an anchor the node places
+     * the geometry facing the viewer at scale 1 -- the model matrix replaced
+     * whole -- and the scale fields above do not apply.
+     *
+     * PIXEL: at anchorPixel, device pixels from the viewport's top left, at
+     * the camera's focal distance (anchorDepth where an action has none).
+     * POINT: at the world point anchorPoint as the view shows it, moved by
+     * anchorOffset device pixels (x right, y up), at that point's depth.
+     */
+    enum Anchor { NONE, PIXEL, POINT };
+    SoSFEnum anchor;
+    SoSFVec2f anchorPixel;
+    SoSFVec3f anchorPoint;
+    SoSFVec2f anchorOffset;
+    SoSFFloat anchorDepth;
+
+    /** The world point an anchor stands at in the view \a vv, a viewport
+     * of \a width x \a height device pixels, the camera's focal distance
+     * \a focal (an anchor's anchorDepth where unknown). The one resolution
+     * every user of an anchor shares: this node, the render backend
+     * (BGFXRendererP.h, setDrawTransform) and the browser viewer keep the
+     * same arithmetic. */
+    static SbVec3f anchorWorldPoint(const SbViewVolume& vv, float width, float height,
+                                    float focal, int kind, const SbVec2f& pixel,
+                                    const SbVec3f& point, const SbVec2f& offset);
+    /// The model matrix of an anchored node in \a vv: facing the viewer,
+    /// scale 1, its origin at \a at
+    static SbMatrix anchorMatrix(const SbViewVolume& vv, const SbVec3f& at);
+
 protected:
     ~SoAutoZoomTranslation() override = default;
     void doAction(SoAction * action) override;
@@ -77,6 +112,8 @@ protected:
     void callback(SoCallbackAction * action) override;
     void pick(SoPickAction * action) override;
     float getScaleFactor(SoAction*) const;
+    /// The anchored model matrix for the action's view, or false for none
+    bool anchoredMatrix(SoAction* action, SbMatrix& matrix) const;
     /// Mirror \a m's local X and Y to read upright in the view \a v
     void flip(SbMatrix& m, const SbMatrix& v) const;
 

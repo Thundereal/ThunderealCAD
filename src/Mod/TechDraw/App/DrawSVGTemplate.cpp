@@ -199,17 +199,29 @@ void DrawSVGTemplate::extractTemplateAttributes(QDomDocument& templateDocument)
     quantity = Base::Quantity::parse(str.toStdString());
     quantity.setUnit(Base::Unit::Length);
 
-    Width.setValue(quantity.getValue());
+    const double width = quantity.getValue();
 
     str = docElement.attribute(QStringLiteral("height"));
     quantity = Base::Quantity::parse(str.toStdString());
     quantity.setUnit(Base::Unit::Length);
 
-    Height.setValue(quantity.getValue());
+    const double height = quantity.getValue();
+    const int orientation = width / height >= 1. ? 1 : 0;
 
-    bool isLandscape = getWidth() / getHeight() >= 1.;
-
-    Orientation.setValue(isLandscape ? 1 : 0);
+    // Each set only when it changes: a set of the same value is no change,
+    // but it goes into whatever transaction is open -- every redraw of the
+    // template runs this (processTemplate), so a print or an export left a
+    // step of its own, and a redraw outside one marked the document
+    // modified (register 496)
+    if (Width.getValue() != width) {
+        Width.setValue(width);
+    }
+    if (Height.getValue() != height) {
+        Height.setValue(height);
+    }
+    if (Orientation.getValue() != orientation) {
+        Orientation.setValue(orientation);
+    }
 }
 
 // load the included template file as a QDomDocument

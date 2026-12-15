@@ -137,7 +137,13 @@ void TaskSectionView::init()
 {
     m_param = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Mod/TechDraw/General");
     ui->cbLiveUpdate->setChecked(m_param->GetBool("SectionLiveUpdate", true));
-    setupTransaction();
+    // A new section's step opens with its first change: here, inside the
+    // command that opened the panel, it was the command's own, committed as
+    // the command ended, and the panel's id then named a closed step
+    // (register 514)
+    if (!m_createMode) {
+        setupTransaction();
+    }
     m_timer.setSingleShot(true);
     connect(&m_timer, &QTimer::timeout, this, [this]{apply(true);});
 }
@@ -691,17 +697,31 @@ void TaskSectionView::setupTransaction() {
         return;
     }
     int tid = 0;
-    const char *name = App::GetApplication().getActiveTransaction(&tid);
+    App::GetApplication().getActiveTransaction(&tid);
     if(tid && tid == m_transactionID)
         return;
 
-    std::string n(QT_TRANSLATE_NOOP("Command", "Edit "));
-    n += m_sectionName;
-    if(!name || n != name)
-        App::GetApplication().setActiveTransaction(n.c_str());
+    // One step for the panel, named for what it does from the start -- the
+    // section has no name yet when a new one's panel opens -- and its own id
+    // kept, the one the panel's Cancel undoes. The id read before the step
+    // was opened was the step before it: Cancel undid one step too many, or
+    // none of its own (registers 514, 515)
+    std::string n;
+    if (m_createMode) {
+        n = QT_TRANSLATE_NOOP("Command", "Create Section View");
+    }
+    else {
+        n = QT_TRANSLATE_NOOP("Command", "Edit ");
+        n += m_section ? m_section->Label.getValue() : m_sectionName;
+    }
+    int opened = App::GetApplication().setActiveTransaction(n.c_str());
+    if (!opened) {
+        // a command's step, renamed, rather than a new one
+        App::GetApplication().getActiveTransaction(&opened);
+    }
 
     if(!m_transactionID)
-        m_transactionID = tid;
+        m_transactionID = opened;
 }
 
 
@@ -710,7 +730,11 @@ void TaskSectionView::setupTransaction() {
 bool TaskSectionView::accept()
 {
     //    Base::Console().Message("TSV::accept()\n");
-    apply(true);
+    // Only what is still to be applied: everything again, unchanged, was an
+    // undo step of an OK that changed nothing (register 515)
+    if (m_timer.isActive() || m_applyDeferred > 0 || !m_section) {
+        apply(true);
+    }
     if (m_steps && m_steps->isOn()) {
         // This edit, of the several there may be
         m_steps->close();

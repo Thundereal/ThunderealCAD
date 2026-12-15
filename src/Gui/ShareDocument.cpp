@@ -80,6 +80,7 @@
 #include "SceneServeSource.h"
 #include "View3DInventor.h"
 #include "View3DInventorViewer.h"
+#include <Base/ChildProcess.h>
 
 using namespace Gui;
 
@@ -1948,6 +1949,7 @@ public:
             publicOrigin.clear();
             ShareDocumentManager::instance().refreshUi();
         });
+        Base::inheritOnlyOwnHandles(*tunnel);
         tunnel->start(bin,
                       {QStringLiteral("tunnel"), QStringLiteral("--url"),
                        QStringLiteral("http://localhost:%1").arg(port)});

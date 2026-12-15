@@ -1213,7 +1213,7 @@ void CmdTechDrawClipGroup::activated(int iMsg)
     Gui::cmdAppDocument(page, std::ostringstream() <<
             "addObject('TechDraw::DrawViewClip','" << FeatName << "')");
     auto feat = page->getDocument()->getObject(FeatName.c_str());
-    Gui::cmdAppObjectArgs(page, "addView(%s))", getObjectCmd(feat));
+    Gui::cmdAppObjectArgs(page, "addView(%s)", getObjectCmd(feat));
     updateActive();
     commitCommand();
 }

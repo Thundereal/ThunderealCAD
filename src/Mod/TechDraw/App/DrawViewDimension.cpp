@@ -41,6 +41,7 @@
 # include <Standard_Failure.hxx>
 # include <BRep_Tool.hxx>
 # include <BRepAdaptor_Curve.hxx>
+# include <GCPnts_AbscissaPoint.hxx>
 # include <BRepBuilderAPI_MakeEdge.hxx>
 # include <BRepBuilderAPI_MakeVertex.hxx>
 # include <BRepExtrema_DistShapeShape.hxx>
@@ -257,6 +258,11 @@ DrawViewDimension::DrawViewDimension()
     ADD_PROPERTY(Type, ((long)0));
     MeasureType.setEnums(MeasureTypeEnums);
     ADD_PROPERTY(MeasureType, ((long)1));//Projected (or True) measurement
+    ADD_PROPERTY_TYPE(MeasureAlongEdge, (false), "", App::Prop_None,
+                      "For a distance on one edge: its length along the edge, as the length of "
+                      "an arc, instead of the straight distance between its ends. With the "
+                      "measurement True, the length of the edge in the model. Off: the "
+                      "straight distance.");
     ADD_PROPERTY_TYPE(TheoreticalExact, (false), "", App::Prop_None,
                       "If theoretical exact (basic) dimension");
     ADD_PROPERTY_TYPE(EqualTolerance, (true), "", App::Prop_None,
@@ -1155,9 +1161,64 @@ double DrawViewDimension::getDimValue()
 
 //! the value of the points measured last (m_linearPoints, m_arcPoints,
 //! m_anglePoints), in the view's units, before signedValue()
+double DrawViewDimension::alongEdgeLength() const
+{
+    const std::vector<std::string>& subs = References2D.getSubValues();
+    if (subs.size() != 1 || DrawUtil::getGeomTypeFromName(subs.front()) != "Edge") {
+        return -1.0;
+    }
+    DrawViewPart* dvp = getViewPart();
+    if (!dvp) {
+        return -1.0;
+    }
+    BaseGeomPtr geom = dvp->getGeomByIndex(DrawUtil::getIndexFromName(subs.front()));
+    if (!geom) {
+        return -1.0;
+    }
+    try {
+        BRepAdaptor_Curve curve(geom->getOCCEdge());
+        return GCPnts_AbscissaPoint::Length(curve);
+    }
+    catch (Standard_Failure&) {
+        return -1.0;
+    }
+}
+
+bool DrawViewDimension::measuresAlongArc() const
+{
+    if (!MeasureAlongEdge.getValue() || !Type.isValue("Distance")) {
+        return false;
+    }
+    const std::vector<std::string>& subs = References2D.getSubValues();
+    DrawViewPart* dvp = getViewPart();
+    if (subs.size() != 1 || DrawUtil::getGeomTypeFromName(subs.front()) != "Edge" || !dvp) {
+        return false;
+    }
+    BaseGeomPtr geom = dvp->getGeomByIndex(DrawUtil::getIndexFromName(subs.front()));
+    if (!geom || geom->getOCCEdge().IsNull()) {
+        return false;
+    }
+    // a curve's type, not GeometryUtils::isLine: that one reads a B-spline
+    // and throws on a circle
+    try {
+        return BRepAdaptor_Curve(geom->getOCCEdge()).GetType() != GeomAbs_Line;
+    }
+    catch (Standard_Failure&) {
+        return false;
+    }
+}
+
 double DrawViewDimension::projectedValue()
 {
     double result = 0.0;
+    if (Type.isValue("Distance") && MeasureAlongEdge.getValue()) {
+        // the edge's length along it -- an arc's, swept past 180 deg too --
+        // not the chord between its ends (502)
+        const double along = alongEdgeLength();
+        if (along >= 0.0) {
+            return along / getViewPart()->getScale();
+        }
+    }
     if (Type.isValue("Distance") || Type.isValue("DistanceX") || Type.isValue("DistanceY")) {
         pointPair pts = m_linearPoints;
         auto dbv = dynamic_cast<DrawBrokenView*>(getViewPart());
@@ -3318,6 +3379,10 @@ std::string DrawViewDimension::getPrefixForDimType() const
     }
     else if (Type.isValue("Diameter")) {
         return std::string(Preferences::getPreferenceGroup("Dimensions")->GetASCII("DiameterSymbol", TechDraw::TechDrawParams::defaultDiameterSymbol().c_str()));// Diameter symbol
+    }
+    else if (measuresAlongArc()) {
+        // the arc's length: the arc symbol, U+25E0 (502)
+        return "\xE2\x97\xA0 ";
     }
 
     return "";

@@ -79,6 +79,10 @@ public:
      * while the on-top entries stay the same and until refreshGroupOnTop().
      */
     void extendByOnTop(SoGetBoundingBoxAction *action);
+    /// Those bounds alone, invalid when nothing is shown on top -- for the
+    /// view's near/far fit, which cuts them to the view's sides on their
+    /// own (View3DInventorViewer::fitClippingPlanes).
+    Base::BoundBox3d getOnTopBounds();
 
     SoGroup *getAuxRoot() const;
     SoSwitch *getGroupOnTopSwitch() const;

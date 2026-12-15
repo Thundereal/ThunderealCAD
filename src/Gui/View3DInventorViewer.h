@@ -36,6 +36,7 @@
 
 #include <Inventor/SbRotation.h>
 #include <Inventor/SbTime.h>
+#include <Inventor/SbVec3f.h>
 #include <Inventor/nodes/SoEventCallback.h>
 #include <Inventor/nodes/SoSwitch.h>
 
@@ -776,6 +777,52 @@ public:
     /// the cached-image rubber-band optimization) must keep Native
     /// rendering so backend frames — and their overlay feeds — stay live.
     bool hasExternalRenderer() const;
+
+    /** Fit the camera's near and far planes to what it sees, for a frame
+     * about to be drawn into a viewport like \a vp (register 472).
+     *
+     * Coin's auto clipping is off for this viewer: it fitted the planes
+     * only inside its own pass, after the render backend had already drawn
+     * the frame with the planes of the frame before, and it fitted them to
+     * the whole scene's box, so anything far out to a side of the view
+     * widened the depth range for all that is in it. This fits once, ahead
+     * of both, to the scene cut to the view's four side planes -- the whole
+     * box when it lies within them, else the box of each child of the
+     * scene root, and the backend's own ground laid out for this camera --
+     * with Coin's margin and near-plane rules. Both drawers and pick then
+     * read the same fields.
+     *
+     * renderScene() calls it for its own frame; a ViewArea canvas calls
+     * it for each cell before it reads the cell's camera.
+     */
+    void fitClippingPlanes(const SbViewportRegion &vp);
+
+    /// For testing (register 472): the near and far planes each frame was
+    /// drawn with, and the camera they were drawn for. backendNear/Far are
+    /// what the render backend's projection was built from (backend false
+    /// when it drew nothing that frame), coinNear/Far what the Coin pass
+    /// over it used.
+    struct FrameClip {
+        SbVec3f position;
+        SbRotation orientation;
+        bool orthographic = false;
+        bool backend = false;
+        float backendNear = 0.0f;
+        float backendFar = 0.0f;
+        float coinNear = 0.0f;
+        float coinFar = 0.0f;
+        /// how the frame's fit went: 0 the whole scene's box, 1 a box per
+        /// child of the scene root, -1 no fit ran
+        int fitLevel = -1;
+        /// the fit's own time, in microseconds
+        double fitMicros = 0.0;
+    };
+    /// For testing: start (clearing it) or stop the per-frame log.
+    void setFrameClipLog(bool on);
+    /// For testing: the frames logged since setFrameClipLog(true), oldest
+    /// first, at most the last 1024.
+    std::vector<FrameClip> getFrameClipLog() const;
+
     /// The active external render backend, null when none — the
     /// frame-capture Python API (saveRenderDump/getRenderStats) arms
     /// one-shot readbacks on it (docs/RenderDebug.md §4).

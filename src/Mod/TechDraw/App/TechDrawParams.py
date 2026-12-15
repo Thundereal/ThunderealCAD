@@ -202,6 +202,18 @@ Params = [
         doc = "Keep each view's projected geometry in the document so that\n"
               "reopening it does not project again. Off makes pages rebuild when\n"
               "opened and keeps files smaller."),
+    ParamFloat('SnapLimitFactor', 0.05, subpath='General',
+        title = "View Snapping Factor",
+        doc = "How close a dragged view must come to lining up with another view\n"
+              "before it snaps into line, as a fraction of the other view's size\n"
+              "(0.05: within 5 percent of its width or height). 0 to 1; raise it\n"
+              "to snap from farther away. Read during each drag."),
+    ParamBool('SnapViews', True, subpath='General',
+        title = "Snap View Alignment",
+        doc = "A view dragged on the page snaps into line with another view,\n"
+              "level or above it, and a section view onto the line from its base\n"
+              "view. Hold Alt while dragging to place it freely. Read during each\n"
+              "drag."),
     ParamFloat('TemplateDotSize', 5.0, subpath='General',
         title = "Template Dot Size",
         doc = "Size in mm of the click boxes that mark the editable texts of a\n"
@@ -321,6 +333,23 @@ Params = [
         title = "Show Units",
         doc = "Append the unit to dimension values. Takes effect when dimensions\n"
               "are recomputed."),
+    ParamBool('SnapDimensions', True, subpath='Dimensions',
+        title = "Snap Dimensions",
+        doc = "The text of a new straight dimension snaps, while dragged, to the\n"
+              "middle of its line and into line with parallel dimensions. Sets\n"
+              "each new dimension's Allow Snap; hold Alt while dragging to place\n"
+              "the text freely."),
+    ParamFloat('SnapDimensionsChainFactor', 0.2, subpath='Dimensions',
+        title = "Dimension Chain Snapping Factor",
+        doc = "How close a dragged dimension text must come to lining up with a\n"
+              "parallel dimension, or to one stacking distance from it, before it\n"
+              "snaps there, as a fraction of the stacking distance. 0 to 1; read\n"
+              "during each drag."),
+    ParamFloat('SnapDimensionsTextFactor', 0.4, subpath='Dimensions',
+        title = "Dimension Text Snapping Factor",
+        doc = "How close a dragged dimension text must come to the middle of its\n"
+              "line before it snaps there, as a fraction of the stacking distance.\n"
+              "0 to 1; read during each drag."),
     ParamFloat('SymbolSize', 64.0, subpath='Dimensions',
         title = "Symbol Size",
         doc = "Nominal size of the welding symbol pictures; the supplied symbols\n"

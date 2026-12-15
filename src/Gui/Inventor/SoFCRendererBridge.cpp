@@ -1252,10 +1252,29 @@ translateMaterial(const CoinMaterial & m, int selId, bool highlight,
     // replays them per frame (GL: setupMatrix runs the nodes' GLRender).
     if (m.autozoom.getNum()) {
         res.autozoom.reserve(m.autozoom.getNum());
+        bool afterAnchor = false;
         for (const auto & info : m.autozoom.getData()) {
             res.autozoom.emplace_back();
             Render::Material::AutoZoomEntry & entry = res.autozoom.back();
             auto node = info.cast<SoAutoZoomTranslation>();
+            // A screen anchor (register 470): resolved by the backend per
+            // frame; what follows it is relative to where it stands
+            entry.relative = afterAnchor;
+            entry.anchor = node->anchor.getValue();
+            if (entry.anchor != SoAutoZoomTranslation::NONE) {
+                afterAnchor = true;
+                const SbVec2f & px = node->anchorPixel.getValue();
+                const SbVec3f & pt = node->anchorPoint.getValue();
+                const SbVec2f & off = node->anchorOffset.getValue();
+                entry.anchorPixel[0] = px[0];
+                entry.anchorPixel[1] = px[1];
+                entry.anchorPoint[0] = pt[0];
+                entry.anchorPoint[1] = pt[1];
+                entry.anchorPoint[2] = pt[2];
+                entry.anchorOffset[0] = off[0];
+                entry.anchorOffset[1] = off[1];
+                entry.anchorDepth = node->anchorDepth.getValue();
+            }
             entry.scaleFactor = node->scaleFactor.getValue();
             entry.billboard = node->billboard.getValue();
             entry.pixelscale = node->pixelScale.getValue();

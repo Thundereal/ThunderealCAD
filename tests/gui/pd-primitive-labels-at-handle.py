@@ -106,6 +106,43 @@ def labels():
     return out
 
 
+def anchored_point(root):
+    """Where a label stands, in world coordinates, from its root (register
+    470): its screen anchor -- the AutoZoom node after its transform --
+    resolved against the view as it is now; for a label placed by its
+    transform, that transform's point"""
+    from pivy import coin
+
+    transform = None
+    for i in range(root.getNumChildren()):
+        child = root.getChild(i)
+        if transform is None and child.isOfType(coin.SoTransform.getClassTypeId()):
+            transform = child
+            continue
+        field = child.getField("anchor") if transform is not None else None
+        if field is None:
+            continue
+        kind = str(field.get()).strip()
+        if kind == "PIXEL":
+            v = child.getField("anchorPixel").getValue()
+            px = (v[0], v[1])
+            height = view().getSize()[1]
+            x, y = int(round(px[0])), int(round(height - 1 - px[1]))
+        elif kind == "POINT":
+            v = child.getField("anchorPoint").getValue()
+            pt = (v[0], v[1], v[2])
+            v = child.getField("anchorOffset").getValue()
+            off = (v[0], v[1])
+            sx, sy = view().getPointOnViewport(FreeCAD.Vector(*pt))[:2]
+            x, y = int(round(sx + off[0])), int(round(sy + off[1]))
+        else:
+            break
+        return view().getPoint(x, y)
+    if transform is not None:
+        return FreeCAD.Vector(*transform.translation.getValue().getValue())
+    return None
+
+
 def label_spot():
     """Where the one shown label stands, in global pixels: its transform's
     point on the screen"""
@@ -117,17 +154,14 @@ def label_spot():
     for p in found.getPaths():
         if not shown(p) or is_step(p.getTail()):
             continue
-        parent = p.getNode(p.getLength() - 2)
-        for i in range(p.getIndex(p.getLength() - 1) - 1, -1, -1):
-            child = parent.getChild(i)
-            if child.isOfType(coin.SoTransform.getClassTypeId()):
-                t = child.translation.getValue().getValue()
-                sx, sy = view().getPointOnScreen(FreeCAD.Vector(*t))[:2]
-                vp = viewer_widget()
-                vp = vp.viewport() if hasattr(vp, "viewport") else vp
-                ratio = vp.devicePixelRatioF()
-                g = vp.mapToGlobal(QtCore.QPoint(int(sx / ratio), int(vp.height() - sy / ratio)))
-                return (g.x(), g.y())
+        point = anchored_point(p.getNode(p.getLength() - 2))
+        if point is not None:
+            sx, sy = view().getPointOnScreen(point)[:2]
+            vp = viewer_widget()
+            vp = vp.viewport() if hasattr(vp, "viewport") else vp
+            ratio = vp.devicePixelRatioF()
+            g = vp.mapToGlobal(QtCore.QPoint(int(sx / ratio), int(vp.height() - sy / ratio)))
+            return (g.x(), g.y())
     return None
 
 

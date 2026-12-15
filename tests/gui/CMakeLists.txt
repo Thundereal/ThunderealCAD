@@ -50,8 +50,14 @@ function(fc_add_gui_test name script)
     endif()
     # A test that ends with SKIP lines and nothing else -- it said why it
     # could not run -- is counted as skipped, not passed (gui-test.sh exits 77)
+    # -- and so is one a hold stopped (GT_HELD_EXIT). The time a row may queue
+    # behind another session's gate for the GUI lock (GT_LOCK_WAIT, see
+    # scripts/gui-test.sh) is added to its limit: the run's own --timeout
+    # still bounds FreeCAD.
+    set(_queue 1800)
+    math(EXPR _limit "${_limit} + ${_queue}")
     set_tests_properties(${name} PROPERTIES
-        ENVIRONMENT "FC_BUILD=${CMAKE_BINARY_DIR}"
+        ENVIRONMENT "FC_BUILD=${CMAKE_BINARY_DIR};GT_LOCK_WAIT=${_queue};GT_HELD_EXIT=77"
         TIMEOUT ${_limit}
         SKIP_RETURN_CODE 77)
 endfunction()
@@ -1348,6 +1354,10 @@ fc_add_gui_test(GuiThemePacksCarryOverlayLayoutAuto_tests_run theme-packs-carry-
 set_property(TEST GuiThemePacksCarryOverlayLayoutAuto_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_MODE=auto"
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/theme-packs-carry-overlay-layout-auto.user.cfg")
+
+# register 516: a face's svg hatch leaves its holes empty
+fc_add_gui_test(GuiTdHatchLeavesHolesEmpty_tests_run td-hatch-leaves-holes-empty.py
+                --timeout 180)
 
 # The page renderer shows every change of selection: a second element of a
 # view already selected, one of two taken away, cleared, moved to another
@@ -2726,10 +2736,11 @@ fc_add_gui_test(GuiSketchLineAngleLabelsGL_tests_run
 fc_add_gui_test(GuiSketchDistanceLabelExtensionGL_tests_run
                 sketch-distance-label-extension.py
                 --timeout 200)
-set_tests_properties(GuiSketchLineAngleLabelsGL_tests_run
-                     GuiSketchDistanceLabelExtensionGL_tests_run
-                     PROPERTIES ENVIRONMENT
-                     "FC_BUILD=${CMAKE_BINARY_DIR};GT_RENDER_CACHE=0")
+# APPEND: fc_add_gui_test's FC_BUILD, GT_LOCK_WAIT and GT_HELD_EXIT stay (a
+# plain ENVIRONMENT replaces them, and a held row then fails with 4)
+set_property(TEST GuiSketchLineAngleLabelsGL_tests_run
+             GuiSketchDistanceLabelExtensionGL_tests_run
+             APPEND PROPERTY ENVIRONMENT "GT_RENDER_CACHE=0")
 
 # Fit All in a sketch. An empty sketch gives it nothing to frame: the fit
 # went to the origin point, a hundred and fifty times closer than a new
@@ -4045,8 +4056,8 @@ fc_add_gui_test(GuiPreselTipClearOfPanels_tests_run
 fc_add_gui_test(GuiHighlightLineMatrixEngine_tests_run
                 highlight-line-matrix.py
                 --timeout 300)
-set_tests_properties(GuiHighlightLineMatrixEngine_tests_run PROPERTIES ENVIRONMENT
-                     "FC_BUILD=${CMAKE_BINARY_DIR};GT_RENDER_TYPE=bgfx - OpenGL;GT_AA=3")
+set_property(TEST GuiHighlightLineMatrixEngine_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_RENDER_TYPE=bgfx - OpenGL;GT_AA=3")
 # And on the backend the platform draws with by default -- Metal on macOS,
 # Direct3D 11 on Windows -- which the leg above, OpenGL by name, never
 # measures there. On Linux the default is OpenGL: this leg runs the one
@@ -4054,13 +4065,13 @@ set_tests_properties(GuiHighlightLineMatrixEngine_tests_run PROPERTIES ENVIRONME
 fc_add_gui_test(GuiHighlightLineMatrixDefault_tests_run
                 highlight-line-matrix.py
                 --timeout 300)
-set_tests_properties(GuiHighlightLineMatrixDefault_tests_run PROPERTIES ENVIRONMENT
-                     "FC_BUILD=${CMAKE_BINARY_DIR};GT_RENDER_TYPE=Default;GT_AA=3")
+set_property(TEST GuiHighlightLineMatrixDefault_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_RENDER_TYPE=Default;GT_AA=3")
 fc_add_gui_test(GuiHighlightLineMatrixLegacy_tests_run
                 highlight-line-matrix.py
                 --timeout 300)
-set_tests_properties(GuiHighlightLineMatrixLegacy_tests_run PROPERTIES ENVIRONMENT
-                     "FC_BUILD=${CMAKE_BINARY_DIR};GT_RENDER_TYPE=Legacy;GT_AA=3")
+set_property(TEST GuiHighlightLineMatrixLegacy_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_RENDER_TYPE=Legacy;GT_AA=3")
 
 # The navigation cube's axes are drawn over the cube's faces, where they ran
 # behind them from most directions, and the corner coordinate system is off
@@ -4340,16 +4351,15 @@ fc_add_gui_test(GuiRendererPrintsToLog_tests_run renderer-prints-to-log.py --tim
 # gnome-shell is missing or does not come up.
 fc_add_gui_test(GuiWaylandDesktopGL_tests_run wayland-desktop-gl.py --timeout 180)
 fc_add_gui_test(GuiWaylandAskedES_tests_run wayland-desktop-gl.py --timeout 180)
-set_tests_properties(GuiWaylandAskedES_tests_run PROPERTIES
-    ENVIRONMENT "FC_BUILD=${CMAKE_BINARY_DIR};QT_OPENGL=es2")
+set_property(TEST GuiWaylandAskedES_tests_run APPEND PROPERTY ENVIRONMENT "QT_OPENGL=es2")
 # On a Wayland session with an X server beside it (`# gui-test: wayland-session`,
 # Xvfb standing in for Xwayland) the program takes xcb by itself; an explicit
 # QT_QPA_PLATFORM=wayland keeps it native.
 fc_add_gui_test(GuiWaylandSessionTakesXcb_tests_run wayland-session-takes-xcb.py --timeout 180)
 fc_add_gui_test(GuiWaylandSessionAskedWayland_tests_run wayland-session-takes-xcb.py
                 --timeout 180)
-set_tests_properties(GuiWaylandSessionAskedWayland_tests_run PROPERTIES
-    ENVIRONMENT "FC_BUILD=${CMAKE_BINARY_DIR};QT_QPA_PLATFORM=wayland")
+set_property(TEST GuiWaylandSessionAskedWayland_tests_run APPEND PROPERTY ENVIRONMENT
+             "QT_QPA_PLATFORM=wayland")
 # FreeCAD's parentless tool tip windows -- NotificationBox's label and
 # Gui::TipLabel -- show natively, each with the window that asked (a second
 # top-level, a floating dock, else the main window) as transient parent; a
@@ -4884,6 +4894,21 @@ fc_add_gui_test(GuiTdDragLeavesOneUndoStep_tests_run
 # moved with it; a click is none (register 329)
 fc_add_gui_test(GuiTdViewDragNamedStep_tests_run td-view-drag-named-step.py --timeout 300)
 
+# A dragged TechDraw view snaps into line with another view; Alt, the
+# preference off, symbols, projection group views and typed X/Y do not;
+# one "Drag view" step, also with a recompute pending (540)
+fc_add_gui_test(GuiTdSnapViews_tests_run td-snap-views.py --timeout 300)
+
+# A dragged section view snaps onto the line from its base view, on the
+# arrows' side; Alt and the back side do not; Esc and a right press put
+# it back at the press (540)
+fc_add_gui_test(GuiTdSnapSections_tests_run td-snap-sections.py --timeout 300)
+
+# A dragged dimension text snaps to its line's middle and into line with a
+# parallel dimension; Alt, Allow Snap off and typed X/Y do not; Esc and a
+# right press put it back at the press (540)
+fc_add_gui_test(GuiTdSnapDims_tests_run td-snap-dims.py --timeout 300)
+
 # Esc, or another mouse button, aborts a drag of a TechDraw view -- a part
 # view, a selection, a projection group's view, a leader: X/Y, the drawn
 # place, the undo list as at the press (docs/DragAbort.md rows 1-3,
@@ -5248,3 +5273,116 @@ fc_add_gui_test(GuiTdPageUndoWithFrameRefresh_tests_run
                 --timeout 240)
 set_property(TEST GuiTdPageUndoWithFrameRefresh_tests_run APPEND PROPERTY ENVIRONMENT
              "MallocScribble=1" "MALLOC_PERTURB_=85")
+
+# register 495: opening a document whose Document.xml is cut short says so
+# in a box, and the application goes on
+fc_add_gui_test(GuiOpenDamagedDocumentSaysSo_tests_run open-damaged-document-says-so.py
+                --timeout 180)
+
+# register 506: Insert Landmark Dimension's refusal says plainly what to
+# select, under the title the other dimension commands use
+fc_add_gui_test(GuiTdLandmarkRefusalSaysWhatToSelect_tests_run
+                td-landmark-refusal-says-what-to-select.py --timeout 180)
+
+# registers 508, 509: Link Dimension to 3D Geometry is one undo step, Cancel
+# none, and its panel names the edge plainly
+fc_add_gui_test(GuiTdLinkDimensionUndoAndNames_tests_run td-link-dimension-undo-and-names.py
+                --timeout 240)
+
+# Printing or exporting TechDraw pages changes nothing in the document (no
+# undo step, not modified, frames and template marks as they were, also when
+# the file cannot be written); the PDF's contents page names each page's
+# document; an SVG's template group is named after the template (496-498)
+fc_add_gui_test(GuiTdPrintExportTouchNothing_tests_run
+                td-print-export-touch-nothing.py
+                --timeout 400)
+
+# Arc Length and Axonometric length dimensions measure the model (an edge
+# along its curve, projected or True), and the extension dimension commands
+# say what to select (502-507)
+fc_add_gui_test(GuiTdDimsMeasureAlongEdge_tests_run
+                td-dims-measure-along-edge.py
+                --timeout 400)
+
+# registers 514, 515: a new section view is one named undo step; its Cancel
+# takes it away and nothing else; an unchanged re-edit OK makes none
+fc_add_gui_test(GuiTdSectionPanelCancelAndNames_tests_run td-section-panel-cancel-and-names.py
+                --timeout 240)
+
+# A broken view whose break is a straight edge draws its break lines with
+# each Break Line Type, and setting the type raises nothing; projectEdge cast
+# the projection's compound to an edge before (register 529)
+fc_add_gui_test(GuiTdBrokenViewEdgeBreak_tests_run
+                td-broken-view-edge-break.py
+                --timeout 300)
+
+# The drawing templates the program ships carry Thundereal's mark, not
+# FreeCAD's: no logo paths and no "FreeCAD" text on the sheet, the mark in
+# each template that had the logo, and a new default page showing it in the
+# logo's box (register 528)
+fc_add_gui_test(GuiTdTemplatesThunderealMark_tests_run
+                td-templates-thundereal-mark.py
+                --timeout 300)
+
+# Insert Clip Group puts the clip on the page, Add View to Clip Group puts a
+# view in it and Remove takes it out; the clip never reached the page before,
+# its addView line having a parenthesis too many (register 534)
+fc_add_gui_test(GuiTdClipGroupOnPage_tests_run
+                td-clip-group-on-page.py
+                --timeout 300)
+
+# Share View and Move View are each one named undo step and Cancel opens
+# none; both ran their move with no transaction open, so the next Undo took
+# back the step before it (register 536)
+fc_add_gui_test(GuiTdShareMoveViewUndo_tests_run
+                td-share-move-view-undo.py
+                --timeout 300)
+
+# Dragging a view onto a clip in the tree puts it in the clip, dragging it
+# out takes it out; the clip's view provider had neither (register 539)
+fc_add_gui_test(GuiTdClipTreeDragDrop_tests_run
+                td-clip-tree-drag-drop.py
+                --timeout 300)
+
+# A drag in the tree aborts on Esc or another mouse button, as every drag
+# does (docs/DragAbort.md; register 545)
+fc_add_gui_test(GuiTreeDragAbort_tests_run
+                tree-drag-abort.py
+                --timeout 300)
+
+# A save while the level ladder meshes in helpers goes through: a child
+# started during the save no longer takes a handle to its temporary file,
+# whose rename onto the project file it refused on Windows (register 547)
+fc_add_gui_test(GuiSaveWhileHelpersStart_tests_run
+                save-while-helpers-start.py
+                --timeout 400)
+
+# Std_Restart closes the program and starts it again, through the detached
+# start that gives a child its own pipes and nothing else (register 547)
+fc_add_gui_test(GuiRestartRelaunches_tests_run
+                restart-relaunches.py
+                --timeout 300)
+
+# Every frame's near and far planes hold what that frame's camera sees: an
+# animated quarter turn, the start of a sketch edit's turn, and a large object
+# out of view to the side not widening the depth range (register 472). With
+# the platform's own backend, and with Coin alone as the control.
+fc_add_gui_test(GuiViewClipPlanesCurrentCamera_tests_run
+                view-clip-planes-current-camera.py
+                --timeout 300)
+fc_add_gui_test(GuiViewClipPlanesCurrentCameraLegacy_tests_run
+                view-clip-planes-current-camera.py
+                --timeout 300)
+set_property(TEST GuiViewClipPlanesCurrentCameraLegacy_tests_run APPEND PROPERTY
+
+# An on-view value's label stays where it belongs on the first frame of a
+# camera move: the top row's and a handle's, after a zoom and a pan. With the
+# platform's own backend, and with Coin alone as the control (register 470)
+fc_add_gui_test(GuiOnViewLabelsFollowTheCamera_tests_run
+                on-view-labels-follow-the-camera.py
+                --timeout 400)
+fc_add_gui_test(GuiOnViewLabelsFollowTheCameraLegacy_tests_run
+                on-view-labels-follow-the-camera.py
+                --timeout 400)
+set_property(TEST GuiOnViewLabelsFollowTheCameraLegacy_tests_run APPEND PROPERTY
+             ENVIRONMENT "GT_RENDER_TYPE=Legacy")

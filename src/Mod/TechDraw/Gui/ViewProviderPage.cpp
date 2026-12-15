@@ -60,6 +60,7 @@
 #include "MDIViewPage.h"
 #include "PreferencesGui.h"
 #include "QGITemplate.h"
+#include "TemplateTextField.h"
 #include "QGSPage.h"
 #include "QGVPage.h"
 #include "ViewProviderPageExtension.h"
@@ -528,7 +529,73 @@ std::vector<App::DocumentObject*> ViewProviderPage::claimChildren(void) const
 
 bool ViewProviderPage::isShow(void) const { return true; }
 
-bool ViewProviderPage::getFrameState() { return ShowFrames.getValue(); }
+bool ViewProviderPage::getFrameState()
+{
+    // a print or export draws the page without them (RenderWithoutFrames)
+    return !m_renderWithoutFrames && ShowFrames.getValue();
+}
+
+ViewProviderPage::RenderWithoutFrames::RenderWithoutFrames(ViewProviderPage* vp)
+    : m_vp(vp)
+    , m_was(vp->m_renderWithoutFrames)
+    , m_marks(vp->templateMarks())
+{
+    m_vp->m_renderWithoutFrames = true;
+    m_vp->setTemplateMarkers(false);
+    // the page renderer's dots and centre marks follow (register 373)
+    if (m_vp->m_graphicsView) {
+        m_vp->m_graphicsView->vgFrameStatesChanged();
+    }
+}
+
+ViewProviderPage::RenderWithoutFrames::~RenderWithoutFrames()
+{
+    m_vp->m_renderWithoutFrames = m_was;
+    m_vp->setTemplateMarks(m_marks);
+    if (m_vp->m_graphicsView) {
+        m_vp->m_graphicsView->vgFrameStatesChanged();
+    }
+}
+
+std::vector<bool> ViewProviderPage::templateMarks()
+{
+    std::vector<bool> shown;
+    App::DocumentObject* feat = getDrawPage() ? getDrawPage()->Template.getValue() : nullptr;
+    auto vpt = feat ? dynamic_cast<ViewProviderTemplate*>(
+                          Gui::Application::Instance->getViewProvider(feat))
+                    : nullptr;
+    QGITemplate* qt = vpt ? vpt->getQTemplate() : nullptr;
+    if (qt) {
+        for (auto field : qt->getTextFields()) {
+            shown.push_back(field && field->isVisible());
+        }
+    }
+    return shown;
+}
+
+void ViewProviderPage::setTemplateMarks(const std::vector<bool>& shown)
+{
+    App::DocumentObject* feat = getDrawPage() ? getDrawPage()->Template.getValue() : nullptr;
+    auto vpt = feat ? dynamic_cast<ViewProviderTemplate*>(
+                          Gui::Application::Instance->getViewProvider(feat))
+                    : nullptr;
+    QGITemplate* qt = vpt ? vpt->getQTemplate() : nullptr;
+    if (!qt) {
+        return;
+    }
+    const std::vector<TemplateTextField*> fields = qt->getTextFields();
+    if (fields.size() != shown.size()) {
+        // the template was made again meanwhile: as the frames say
+        setTemplateMarkers(getFrameState());
+        return;
+    }
+    for (size_t i = 0; i < fields.size(); i++) {
+        if (fields[i]) {
+            fields[i]->setVisible(shown[i]);
+        }
+    }
+    qt->updateView(true);
+}
 
 // The printer and the exporter, which switch frames off around a render and
 // draw the views themselves: no refresh of the page for it

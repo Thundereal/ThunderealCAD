@@ -123,26 +123,9 @@ bool BGFXRenderer::Private::render(const QColor &col,
     // its matrices for the draw path, and boundBox() -- asked outside
     // any frame -- has to build the same quad this frame does.
     if (viewMatrix && projMatrix) {
-        const float *V = reinterpret_cast<const float *>(viewMatrix);
-        const float *P = reinterpret_cast<const float *>(projMatrix);
-        // The eye in world space: the view matrix is rigid, so its
-        // inverse translation is -R^T t.
-        for (int c = 0; c < 3; ++c) {
-            groundCam.pos[c] = -(V[4 * c] * V[12]
-                               + V[4 * c + 1] * V[13]
-                               + V[4 * c + 2] * V[14]);
-        }
-        // The view's -Z in world space: the rotation is orthonormal, so
-        // its transpose maps the view axis back out.
-        groundCam.dir[0] = -V[2];
-        groundCam.dir[1] = -V[6];
-        groundCam.dir[2] = -V[10];
-        // proj[1][1] and the perspective test, in the fed matrices'
-        // column-major layout (the same test fc_prepass_read.sh makes
-        // in the shaders).
-        groundCam.projY = P[5];
-        groundCam.perspective = P[11] != 0.0f;
-        groundCam.valid = true;
+        groundCam = Render::GroundCamera::fromMatrices(
+                reinterpret_cast<const float *>(viewMatrix),
+                reinterpret_cast<const float *>(projMatrix));
     }
 
     if (_deinit)

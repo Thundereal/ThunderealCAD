@@ -56,6 +56,11 @@ public:
 
     bool canDelete(App::DocumentObject* obj) const override;
 
+    // A view dragged out of the clip in the tree leaves it; one dropped on
+    // it joins it (moving to the clip's page first when it is on another).
+    void dragObject(App::DocumentObject* docObj) override;
+    void dropObject(App::DocumentObject* docObj) override;
+
 };
 } // namespace TechDrawGui
 

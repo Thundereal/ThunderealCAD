@@ -1851,6 +1851,63 @@ one SETUP line and exit 2, not a row of failures. A test with a verdict in
 macOS the tests draw on the logged-in screen (`gui-test.sh`), so it is a run
 to start on purpose, not a step of a plain `ctest`.
 
+**The GUI lock and holds** (2026-12-14). A whole-tree `ctest` runs every
+registered GUI row too, which once ran six rounds at a time beside another
+session's gate that had agreed to have the box to itself, because only a
+private script honoured the agreement. Now `scripts/gui-test.sh` takes the
+account's GUI lock (`GT_LOCK_FILE`, default
+`/var/tmp/gui-test-registered.<uid>.lock`) SHARED for each run, so ctest's
+rows still run side by side, while a gate holds it EXCLUSIVE --
+`scripts/gui-test-registered.py` does for its whole column and tells its
+runs (`GT_LOCK_HELD=1`); a script of one's own that holds it must say the
+same, or its run waits for it. A run waits for the lock at most
+`GT_LOCK_WAIT` seconds (3600; a ctest row 1800, added to its TIMEOUT) and
+then exits 3 having started nothing. `GT_LOCK_EXCLUSIVE=1` makes one run
+take it exclusive. For longer than a run, a session reserves the GUI with a
+hold: a file (`GT_HOLD_FILE`, default `/var/tmp/gui-test-registered.<uid>.hold`)
+whose first line is the owner's token. While it exists, a run whose
+`GT_HOLD_TOKEN` is not that token starts nothing and exits 4 -- 77 for a
+ctest row (`GT_HELD_EXIT`), a skip that says "held" -- and the registered
+runner exits 4 before its first test. The hold is read again once the lock
+is had. No `flock(1)` (macOS by default): no lock, said in one line, as
+before. `scripts/gui-test.cmd` (Windows) has neither.
+
+A hold is taken only where there is none, and let go only by its owner:
+`set -C` makes the `>` fail when the file exists, so two sessions never both
+believe they hold the box, and the release reads the first line before it
+removes anything.
+
+    H=/var/tmp/gui-test-registered.$(id -u).hold
+    (set -C; printf 'occt-batch-e\npid %s host %s start %s\n' \
+        $$ "$(hostname)" "$(date +%FT%T)" > "$H") || cat "$H"   # reserve, or who has it
+    GT_HOLD_TOKEN=occt-batch-e scripts/gui-test.sh t.py out      # owner runs
+    [ "$(head -1 "$H")" = occt-batch-e ] && rm "$H"               # release, if still ours
+
+A hold whose owner's process is gone (the pid on its second line) is stale:
+it is removed by its owner, or by whoever coordinates the sessions -- never
+by a session that merely finds it in its way. A ctest run under a hold
+reports its skip count with its pass and fail counts: a held GUI row is a
+skip, and "100% passed" with 300 skips is not a GUI run.
+
+The lock alone does not keep a long gate's box to itself. `flock(2)` is not
+fair: while ctest at `-j N` keeps starting GUI rows, each taking the lock
+SHARED, there is nearly always one holding it, and a gate waiting for it
+EXCLUSIVE can wait indefinitely. A gate that needs the box for hours sets a
+hold first, and takes the lock once the rows already running have ended.
+
+A row that adds keys of its own to its ENVIRONMENT appends them --
+`set_property(TEST ... APPEND PROPERTY ENVIRONMENT "KEY=value")`; a plain
+`set_tests_properties(... PROPERTIES ENVIRONMENT ...)` replaces the lock's
+keys `fc_add_gui_test()` gave it, and the row then fails under a hold
+(exit 4) instead of skipping. `TestsGuiRowsKeepLockKeys_tests_run` reads
+every GUI row's properties (`ctest --show-only=json-v1`) and fails for one
+without them.
+
+`scripts/gui-test-lock-check.sh` proves the lock and the holds with rows of
+its own lock file and hold file, but holds the account's REAL lock
+exclusive for its whole length (it runs FreeCAD several times): it is run
+by hand, when the box is free, and is no ctest row.
+
 **The Safari leg of the browser console** is macOS-only and takes no browser
 tooling at all -- no puppeteer, no Chrome, no WebDriver. `open -a Safari`
 opens the same gate page the C4 driver does, the page drives the panel itself

@@ -35,6 +35,7 @@
 #include "SceneDump.h"
 #include "MeshSource.h"
 #include "SceneLadder.h"
+#include "ScreenAnchor.h"
 #include "ProxyHierarchy.h"
 #include "ProxyStore.h"
 #include "CullBenefit.h"
@@ -4238,6 +4239,16 @@ struct GpuTextureArray
     }
 };
 
+/// The scene camera's focal distance for the frame being drawn, which a
+/// screen anchor at a pixel stands at (register 470): fed each frame
+/// (Renderer::setFocalDistance), 0 where no camera stated one -- a served
+/// capture's -- where an anchor stands at the depth it was laid out with.
+inline float &anchorFocalDistance()
+{
+    static float focal = 0.0f;
+    return focal;
+}
+
 // Set the effective model transform of a draw. Plain draws use
 // DrawCall::model as-is; autozoom draws replay the material's autozoom
 // chain per frame like the GL renderer's setupMatrix: accumulate each
@@ -4278,7 +4289,23 @@ inline void setDrawTransform(const Render::DrawCall &draw,
         // — e.g. a SoTextImage glyph companion placed under a node that
         // already carries its own autozoom (ViewProviderDatumCS), where the
         // former mtxMul double-counted the shared prefix.
-        if (entry.resetmatrix && entry.identity)
+        // A screen anchor (register 470) places the draw whole, against the
+        // view it is drawn with -- the main scene's, or an overlay drawn
+        // with the scene camera. What follows it multiplies on.
+        if (entry.anchor != 0 && viewMatrix && projMatrix && viewportHeight > 0.f
+                && (!overlayAnchor || overlayAnchor->sceneCamera)) {
+            Render::anchorMatrix(entry, viewMatrix, projMatrix, viewportHeight,
+                                 anchorFocalDistance(), m);
+            continue;
+        }
+        if (entry.relative) {
+            if (!entry.identity) {
+                float tmp[16];
+                bx::mtxMul(tmp, entry.matrix, m);
+                std::memcpy(m, tmp, sizeof(m));
+            }
+        }
+        else if (entry.resetmatrix && entry.identity)
             bx::mtxIdentity(m);
         else if (!entry.identity)
             std::memcpy(m, entry.matrix, sizeof(m));

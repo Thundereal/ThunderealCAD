@@ -55,6 +55,9 @@ public:
     App::PropertyBool         AutoHorizontal;
 
     short mustExecute() const override;
+    /// does not snap into line with other views while dragged: its place
+    /// follows what it is attached to, or is its own (upstream 558659d117)
+    bool snapsToPosition() const override { return false; }
     App::DocumentObjectExecReturn *execute() override;
 
     const char* getViewProviderName() const override {

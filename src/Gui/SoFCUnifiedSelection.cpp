@@ -71,6 +71,13 @@
 #include <Inventor/annex/FXViz/elements/SoShadowStyleElement.h>
 #include <Inventor/SbDPLine.h>
 #include <Inventor/caches/SoCache.h>
+#include <Inventor/elements/SoLocalBBoxMatrixElement.h>
+#include <Inventor/elements/SoFocalDistanceElement.h>
+#include <Inventor/elements/SoProjectionMatrixElement.h>
+#include <Inventor/elements/SoViewingMatrixElement.h>
+#include <Inventor/elements/SoViewportRegionElement.h>
+#include <Inventor/elements/SoViewVolumeElement.h>
+#include <Inventor/nodes/SoInfo.h>
 
 #ifdef FC_OS_MACOSX
 # include <OpenGL/gl.h>
@@ -536,6 +543,12 @@ void SoFCUnifiedSelection::setExternalRenderer(Render::Renderer *renderer,
 }
 
 static int _BoundingBoxWalks;
+static SoFCUnifiedSelection::ChildBoxes *_ChildBoxSink;
+
+void SoFCUnifiedSelection::setChildBoxSink(ChildBoxes *sink)
+{
+    _ChildBoxSink = sink;
+}
 
 void SoFCUnifiedSelection::getBoundingBox(SoGetBoundingBoxAction * action)
 {
@@ -570,13 +583,159 @@ void SoFCUnifiedSelection::getBoundingBox(SoGetBoundingBoxAction * action)
     // any view names (docs/CoinRetirement.md 5.25).
     SoState *state = action->getState();
     state->push();
-    pimpl->applyVisibility(state, pimpl->isClipPass(action)
+    const bool clipPass = pimpl->isClipPass(action);
+    pimpl->applyVisibility(state, clipPass
                                   ? SoFCVisibilityElement::Superset
                                   : SoFCVisibilityElement::Exact);
     ++_BoundingBoxWalks;
-    inherited::getBoundingBox(action);
+    if (clipPass && _ChildBoxSink && action->getCurPathCode() == SoAction::NO_PATH)
+        getChildBoxes(action, *_ChildBoxSink);
+    else
+        inherited::getBoundingBox(action);
     --_BoundingBoxWalks;
     state->pop();
+}
+
+// Whether \a cache, just taken in \a state, would no longer hold under
+// another camera or viewport: the elements a camera sets in a bounding box
+// pass (SoCamera::doAction) set again by a node of their own, and the
+// viewport's and the focal distance's to other values. A box sized to the
+// screen reads one of them; a cache that read none still matches.
+static bool dependsOnView(SoState *state, const SoBoundingBoxCache &cache)
+{
+    static SoInfo *other = [] {
+        auto node = new SoInfo;
+        node->ref();
+        return node;
+    }();
+    state->push();
+    if (state->isElementEnabled(SoViewVolumeElement::getClassStackIndex()))
+        SoViewVolumeElement::set(state, other, SoViewVolumeElement::get(state));
+    if (state->isElementEnabled(SoProjectionMatrixElement::getClassStackIndex()))
+        SoProjectionMatrixElement::set(state, other, SoProjectionMatrixElement::get(state));
+    if (state->isElementEnabled(SoViewingMatrixElement::getClassStackIndex()))
+        SoViewingMatrixElement::set(state, other, SoViewingMatrixElement::get(state));
+    if (state->isElementEnabled(SoFocalDistanceElement::getClassStackIndex()))
+        SoFocalDistanceElement::set(state, other, SoFocalDistanceElement::get(state) + 1.0f);
+    if (state->isElementEnabled(SoViewportRegionElement::getClassStackIndex())) {
+        const SbViewportRegion &vp = SoViewportRegionElement::get(state);
+        const SbVec2s size = vp.getWindowSize();
+        SoViewportRegionElement::set(state, SbViewportRegion(short(size[0] + 1), short(size[1] + 1)));
+    }
+    const bool dependent = !cache.isValid(state);
+    state->pop();
+    return dependent;
+}
+
+void SoFCUnifiedSelection::getChildBoxes(SoGetBoundingBoxAction *action, ChildBoxes &sink)
+{
+    // SoSeparator::getBoundingBox without its cache, one child at a time:
+    // the state each child sees is the one the separator gives it. What
+    // this pass hands back as a whole is not read -- the boxes are -- so
+    // it is left as it was.
+    //
+    // A separator child's box is taken under a bounding box cache of its
+    // own, opened the way SoSeparator opens its: the child's caches below
+    // record into it what their answer depends on. Next time, while the
+    // child's node id stands, that cache still matches the state and
+    // nothing before it that reaches past itself changed, the box holds
+    // and the child is not walked. A cache that does not depend on the
+    // view is not even checked: what else it reads comes from above this
+    // root and stands for the clip pass (the visibility it pushes, every
+    // view's), or from a child before it, which the state check covers,
+    // and a change below it moves its node id.
+    const int count = getNumChildren();
+    auto &entries = sink.boxes;
+    bool inPlace = int(entries.size()) == count;
+    for (int i = 0; inPlace && i < count; ++i)
+        inPlace = entries[i].node == getChild(i);
+    if (!inPlace) {
+        // children added, removed or moved: carry over what each still has
+        std::unordered_map<SoNode*, size_t> index;
+        for (size_t k = 0; k < entries.size(); ++k)
+            index.emplace(entries[k].node, k);
+        std::vector<ChildBoxes::Entry> moved(count);
+        for (int i = 0; i < count; ++i) {
+            SoNode *child = getChild(i);
+            auto it = index.find(child);
+            if (it != index.end())
+                moved[i] = std::move(entries[it->second]);
+            else
+                moved[i].id = 0;  // never a node's: boxed below
+            moved[i].node = child;
+            moved[i].separate = child->isOfType(SoSeparator::getClassTypeId());
+        }
+        entries = std::move(moved);
+    }
+
+    SoState *state = action->getState();
+    const SbXfBox3f outer = action->getXfBoundingBox();
+    bool stateMoved = false;
+    bool anyViewDependent = false;
+    const bool caching = state->isElementEnabled(SoCacheElement::getClassStackIndex());
+    state->push();
+    SoLocalBBoxMatrixElement::makeIdentity(state);
+    for (int i = 0; i < count; ++i) {
+        auto &e = entries[i];
+        SoNode *child = e.node;
+        const SbUniqueId id = child->getNodeId();
+        if (e.separate && e.cache && e.id == id && !stateMoved
+                && (!e.viewDependent || e.cache->isValid(state))) {
+            anyViewDependent = anyViewDependent || e.viewDependent;
+            continue;
+        }
+        if (!e.separate && e.id != id && child->affectsState())
+            stateMoved = true;
+        std::shared_ptr<SoBoundingBoxCache> cache;
+        SbBool storedInvalid = FALSE;
+        if (e.separate && caching) {
+            // as SoSeparator::getBoundingBox: a cache of its own, set at a
+            // depth of its own for the child to record into
+            state->push();
+            storedInvalid = SoCacheElement::setInvalid(FALSE);
+            auto raw = new SoBoundingBoxCache(state);
+            raw->ref();
+            cache.reset(raw, [](SoBoundingBoxCache *c) { c->unref(); });
+            SoCacheElement::set(state, raw);
+        }
+        action->getXfBoundingBox().makeEmpty();
+        children->traverse(action, i);
+        const SbXfBox3f box = action->getXfBoundingBox();
+        e.viewDependent = false;
+        if (cache) {
+            cache->set(box, FALSE, SbVec3f(0.0f, 0.0f, 0.0f));
+            state->pop();
+            SoCacheElement::setInvalid(storedInvalid);
+            e.viewDependent = dependsOnView(state, *cache);
+        }
+        anyViewDependent = anyViewDependent || e.viewDependent;
+        e.id = id;
+        e.cache = std::move(cache);
+        e.empty = box.isEmpty();
+        if (!e.empty) {
+            // The box before its transform: SbXfBox3f hides these as
+            // misleading, and they are what the transform is applied to.
+            const SbBox3f &local = box;
+            const SbVec3f &lo = local.getMin();
+            const SbVec3f &hi = local.getMax();
+            const SbMatrix &m = box.getTransform();
+            SbBox3f world;
+            for (int k = 0; k < 8; ++k) {
+                SbVec3f p((k & 1) ? hi[0] : lo[0], (k & 2) ? hi[1] : lo[1],
+                          (k & 4) ? hi[2] : lo[2]);
+                m.multVecMatrix(p, e.corners[k]);
+                world.extendBy(e.corners[k]);
+            }
+            e.center = world.getCenter();
+            e.radius = 0.0f;
+            for (const auto &c : e.corners)
+                e.radius = std::max(e.radius, (c - e.center).length());
+        }
+    }
+    state->pop();
+    sink.rootId = getNodeId();
+    sink.anyViewDependent = anyViewDependent;
+    action->getXfBoundingBox() = outer;
 }
 
 int SoFCUnifiedSelection::boundingBoxWalks()

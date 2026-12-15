@@ -3116,7 +3116,7 @@ QRegion OverlayManager::covered(const QWidget *widget) const
 QVector<QRect> OverlayManager::coverRects(const QWidget *widget, bool taskContent) const
 {
     QVector<QRect> rects = dockRects(widget, taskContent);
-    if (!widget)
+    if (!widget || OverlayTabWidget::tearingDown())
         return rects;
     for (QWidget *cover : d->covers) {
         if (!cover->isVisible() || cover->window() != widget->window())
@@ -3179,7 +3179,8 @@ static bool taskContent(OverlayTabWidget *tabWidget, QVector<QRect> &content)
 static QVector<QRect> dockRects(const QWidget *widget, bool taskContent)
 {
     QVector<QRect> rects;
-    if (!widget)
+    // the overlays half gone at the end: nothing to ask them (register 500)
+    if (!widget || OverlayTabWidget::tearingDown())
         return rects;
     for (OverlayTabWidget *tabWidget : _Overlays) {
         // Not asked whether it isOverlaid(): that is its see-through look,

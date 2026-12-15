@@ -35,6 +35,8 @@
 # include <QStackedWidget>
 # include <QTimer>
 # include <QComboBox>
+# include <QDockWidget>
+# include <QScrollBar>
 #endif
 
 #include <optional>
@@ -67,6 +69,8 @@
 #include <Gui/QSint/actionpanel/taskgroup_p.h>
 #include <Gui/QSint/actionpanel/taskheader_p.h>
 #include <Gui/QSint/actionpanel/freecadscheme.h>
+
+FC_LOG_LEVEL_INIT("TaskView", true, true)
 
 
 using namespace Gui::TaskView;
@@ -383,8 +387,9 @@ TaskPage::TaskPage(QWidget *parent)
     this->scrollarea->setWidget(panel);
     this->scrollarea->setWidgetResizable(true);
     this->scrollarea->setMinimumWidth(200);
-    // The task view does not ask its dock for room: what does not fit is
-    // scrolled. That was never written down anywhere. QScrollArea takes
+    // The task view asks its dock for the room its page needs across
+    // (TaskView::contentWidth(), registers 480 and 501); what does not fit
+    // DOWN is scrolled. QScrollArea takes
     // its size hint from its widget the FIRST time it is asked and keeps
     // it, and the one panel every dialog used to share was first asked at
     // start-up, empty. A page asked with its dialog's content in it would
@@ -706,17 +711,115 @@ void TaskView::adjustMinimumSizeHint()
         area = info->page->scrollarea;
     QSize ms = area->minimumSizeHint();
     area->setMinimumWidth(ms.width());
+    // The dock's width before it reads the new least width: the main window's
+    // layout widens it to that on its own, before fitDock() runs, which then
+    // found the dock as wide as the need and kept no width to go back to
+    // (logged: need 384, now 384, no user width; after the edit 431 stayed)
+    int before = 0;
+    for (QWidget *w = parentWidget(); w; w = w->parentWidget()) {
+        if (auto dock = qobject_cast<QDockWidget*>(w)) {
+            before = dock->width();
+            break;
+        }
+    }
+    // what holds the task view reads its least width again: a dock, an
+    // overlay (OverlayTabWidget::fitAcross)
+    updateGeometry();
+    fitDock(before);
+}
+
+int TaskView::contentWidth() const
+{
+    const QScrollArea *area = scrollarea;
+    const QWidget *panel = taskPanel;
+    if (const TaskInfo *info = currentTaskInfo()) {
+        area = info->page->scrollarea;
+        panel = info->page->panel;
+    }
+    if (!area || !panel)
+        return 0;
+    int need = panel->minimumSizeHint().width() + 2 * area->frameWidth()
+        + area->verticalScrollBar()->sizeHint().width();
+    const QMargins m = layout->contentsMargins();
+    need += m.left() + m.right();
+    if (auto mw = getMainWindow())
+        need = std::min(need, mw->width() / 2);
+    return need;
+}
+
+void TaskView::fitDock(int before)
+{
+    QDockWidget *dock = nullptr;
+    for (QWidget *w = parentWidget(); w && !dock; w = w->parentWidget())
+        dock = qobject_cast<QDockWidget*>(w);
+    auto mw = getMainWindow();
+    // docked only: an overlay fits its own across (OverlayTabWidget), and a
+    // floating dock is the user's window
+    if (!dock || !mw || dock->isFloating() || dock->parentWidget() != mw
+            || mw->dockWidgetArea(dock) == Qt::NoDockWidgetArea)
+        return;
+    const Qt::DockWidgetArea area = mw->dockWidgetArea(dock);
+    if (area != Qt::LeftDockWidgetArea && area != Qt::RightDockWidgetArea)
+        return;
+    const int need = contentWidth() + (dock->width() - width());
+    const int now = dock->width();
+    // The dock lands near the width asked of resizeDocks(), not on it (the
+    // main window's layout rounds and shares): a few pixels off is still the
+    // width it was widened to, not one the user dragged it to
+    constexpr int slack = 8;
+    bool untouched = dockWidenedTo && std::abs(now - dockWidenedTo) <= slack;
+    FC_LOG("fitDock need " << need << " now " << now << " before " << before
+           << " user " << dockUserWidth
+           << " widened to " << dockWidenedTo << (untouched ? " untouched" : ""));
+    if (dockWidenedTo && untouched)
+        dockWidenedTo = now;
+    // Widened already by the layout, or to be: the user's width is the one
+    // the dock had before the need grew -- the width it had when last seen
+    // with nothing widened, or, failing that, its width before this change
+    if (!dockUserWidth && need >= now - slack) {
+        const int user = dockSeenWidth > 0 ? dockSeenWidth : before;
+        if (user > 0 && user < std::max(need, now) - slack) {
+            dockUserWidth = user;
+            dockWidenedTo = std::max(need, now);
+            untouched = true;
+        }
+    }
+    // nothing widened and room to spare: the width is the user's
+    if (!dockUserWidth && need < now - slack)
+        dockSeenWidth = now;
+    if (need > now) {
+        if (!dockUserWidth)
+            dockUserWidth = now;
+        dockWidenedTo = need;
+        mw->resizeDocks({dock}, {need}, Qt::Horizontal);
+    }
+    else if (dockUserWidth) {
+        if (dockWidenedTo && !untouched) {
+            // dragged since: the user's width now
+            dockUserWidth = 0;
+            dockWidenedTo = 0;
+            return;
+        }
+        // back toward the user's width, as far as the need lets it
+        const int back = std::max(dockUserWidth, need);
+        if (back < now)
+            mw->resizeDocks({dock}, {back}, Qt::Horizontal);
+        if (back <= dockUserWidth) {
+            dockUserWidth = 0;
+            dockWidenedTo = 0;
+        }
+        else
+            dockWidenedTo = back;
+    }
 }
 
 QSize TaskView::minimumSizeHint() const
 {
     QSize ms = inherited::minimumSizeHint();
-    // int spacing = 0;
-    // if (QLayout* layout = taskPanel->layout()) {
-    //     spacing = 2 * layout->spacing();
-    // }
-    //
-    // ms.setWidth(taskPanel->minimumSizeHint().width() + spacing);
+    // As wide as the page shown needs (registers 480, 501): its scroll
+    // area's fixed least width alone was 200 whatever the panel held, and a
+    // panel's labels and buttons were cut at that
+    ms.setWidth(std::max(ms.width(), contentWidth()));
     return ms;
 }
 

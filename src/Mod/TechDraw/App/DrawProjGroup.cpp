@@ -144,7 +144,9 @@ void DrawProjGroup::onChanged(const App::Property* prop)
     if (prop == &ScaleType) {
         if (ScaleType.isValue("Page")) {
             double newScale = page->Scale.getValue();
-            if (std::abs(getScale() - newScale) > FLT_EPSILON) {
+            // Scale itself: getScale() is already the page's for type Page, so the
+            // group and its views kept a custom scale (register 510)
+            if (std::abs(Scale.getValue() - newScale) > FLT_EPSILON) {
                 Scale.setValue(newScale);
                 updateChildrenScale();
             }

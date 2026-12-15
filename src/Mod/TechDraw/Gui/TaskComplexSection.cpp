@@ -112,6 +112,10 @@ TaskComplexSection::TaskComplexSection(TechDraw::DrawComplexSection* complexSect
     m_sectionName = m_section->getNameInDocument();
     m_doc = m_section->getDocument();
     m_page = m_section->findParentPage();
+    // port of upstream 4e4d16795c
+    if (!m_page) {
+        THROWM(Base::RuntimeError, "TaskComplexSection - Parent page not found")
+    }
     m_savePageName = m_page->getNameInDocument();
 
     m_baseView = dynamic_cast<TechDraw::DrawViewPart*>(m_section->BaseView.getValue());

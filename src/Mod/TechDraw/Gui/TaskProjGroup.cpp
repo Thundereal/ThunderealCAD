@@ -126,6 +126,11 @@ TaskProjGroup::TaskProjGroup(TechDraw::DrawProjGroup* featView, bool mode) :
     ui->sbYSpacing->setUnit(Base::Unit::Length);
 
     m_page = multiView->findParentPage();
+    // a group on no page: fail the edit, not dereference its page (port of
+    // upstream 030b4a29d6)
+    if (!m_page) {
+        THROWM(Base::RuntimeError, "TaskProjGroup - Parent page not found")
+    }
     Gui::Document* activeGui = Gui::Application::Instance->getDocument(m_page->getDocument());
     Gui::ViewProvider* vp = activeGui->getViewProvider(m_page);
     ViewProviderPage* dvp = static_cast<ViewProviderPage*>(vp);

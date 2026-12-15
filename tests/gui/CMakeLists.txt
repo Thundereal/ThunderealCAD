@@ -5581,3 +5581,8 @@ fc_add_gui_test(GuiPanelsMenuSameTitle_tests_run panels-menu-same-title.py --tim
 # (register 343).
 fc_add_gui_test(GuiTxnListScales_tests_run txn-list-scales.py
                 --timeout 600)
+# A save of the document's own file through App clears the modified mark;
+# saveCopy, a log snapshot and an auto-save leave it (520)
+fc_add_gui_test(GuiAppSaveClearsModified_tests_run
+                app-save-clears-modified.py
+                --timeout 300)

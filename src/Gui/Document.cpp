@@ -31,6 +31,8 @@
 # include <mutex>
 # include <optional>
 # include <QApplication>
+# include <QPointer>
+# include <QThread>
 # include <QCheckBox>
 # include <QFileInfo>
 # include <QHBoxLayout>
@@ -507,6 +509,7 @@ struct DocumentP
     Connection connectRenObject;
     AdvancedConnection connectActObject;
     Connection connectSaveDocument;
+    Connection connectFinishSave;
     Connection connectCollectFiles;
     Connection connectRestDocument;
     Connection connectStartLoadDocument;
@@ -602,6 +605,35 @@ Document::Document(App::Document* pcDocument,Application * app)
         (d->connectActObject, false);
     d->connectSaveDocument = pcDocument->signalSaveDocument.connect
         (std::bind(&Gui::Document::Save, this, sp::_1));
+    // A save of the document's own file, however it was asked for -- the
+    // Save command, or App's save() from Python, a macro, an addon -- leaves
+    // nothing unsaved: the mark goes. A copy written elsewhere (saveCopy), a
+    // version's file, an auto-save or a log snapshot (these last two emit
+    // nothing) leave it as it was (register 520).
+    d->connectFinishSave = pcDocument->signalFinishSave.connect(
+        [this](const App::Document& doc, const std::string& file) {
+            if (file.empty() || file != doc.FileName.getStrValue()) {
+                return;
+            }
+            // the mark is on the views: on the GUI's thread
+            if (QThread::currentThread() == qApp->thread()) {
+                setModified(false);
+            }
+            else {
+                QPointer<QObject> guard(getMainWindow());
+                const std::string name = doc.getName();
+                QMetaObject::invokeMethod(
+                    qApp,
+                    [guard, name]() {
+                        auto gdoc = guard ? Application::Instance->getDocument(name.c_str())
+                                          : nullptr;
+                        if (gdoc) {
+                            gdoc->setModified(false);
+                        }
+                    },
+                    Qt::QueuedConnection);
+            }
+        });
     d->connectCollectFiles = pcDocument->signalCollectFiles.connect
         (std::bind(&Gui::Document::collectFiles, this, sp::_1, sp::_2));
     d->connectRestDocument = pcDocument->signalRestoreDocument.connect
@@ -761,6 +793,7 @@ Document::~Document()
     d->connectRenObject.disconnect();
     d->connectActObject.disconnect();
     d->connectSaveDocument.disconnect();
+    d->connectFinishSave.disconnect();
     d->connectCollectFiles.disconnect();
     d->connectRestDocument.disconnect();
     d->connectStartLoadDocument.disconnect();

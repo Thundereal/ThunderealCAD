@@ -5276,3 +5276,22 @@ fc_add_gui_test(GuiThemePacksCarryOverlayLayoutAuto_tests_run theme-packs-carry-
 set_property(TEST GuiThemePacksCarryOverlayLayoutAuto_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_MODE=auto"
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/theme-packs-carry-overlay-layout-auto.user.cfg")
+
+# An overlay panel's stored Sizes (register 484): all 0 is read as tabs, one
+# dock shown, and the panel stores no Sizes while it has no room laid out; a
+# split that names a size -- the Overlay preset's 652,652,0 and 220,220, the
+# user's own -- is kept. Each from a seeded profile (GT_SEED_CFG).
+fc_add_gui_test(GuiOverlaySizesAllZero_tests_run overlay-stored-sizes.py --timeout 180)
+set_property(TEST GuiOverlaySizesAllZero_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_KIND=zero"
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/overlay-sizes-all-zero.user.cfg")
+fc_add_gui_test(GuiOverlaySizesPreset_tests_run overlay-stored-sizes.py --timeout 180)
+set_property(TEST GuiOverlaySizesPreset_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_KIND=preset"
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/overlay-sizes-preset.user.cfg")
+fc_add_gui_test(GuiOverlaySizesOrder_tests_run overlay-stored-sizes.py --timeout 180)
+set_property(TEST GuiOverlaySizesOrder_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_KIND=order"
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/overlay-sizes-order.user.cfg")
+fc_add_gui_test(GuiOverlaySizesAtRunTime_tests_run overlay-stored-sizes.py --timeout 180)
+set_property(TEST GuiOverlaySizesAtRunTime_tests_run APPEND PROPERTY ENVIRONMENT "GT_KIND=runtime")

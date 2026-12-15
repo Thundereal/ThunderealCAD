@@ -96,6 +96,13 @@ DimensionGeometryType isValidMultiEdge3d(DrawViewPart* dvp, ReferenceVector refs
 DimensionGeometryType isValidSingleEdge3d(DrawViewPart* dvp, ReferenceEntry ref);
 DimensionGeometryType isValidHybrid3d(DrawViewPart* dvp, ReferenceVector refs);
 
+//! The face an area dimension measures, from what getReferencesFromSelection()
+//! read: a face of the view, else a face of the model, measured as it is. Only
+//! faces may be picked; with more than one, the first, said in the report view
+//! (upstream e8e5fc79ea). False, and \a message set, where there is none.
+bool pickAreaFace(const ReferenceVector& references2d, const ReferenceVector& references3d,
+                  ReferenceVector& face2d, ReferenceVector& face3d, std::string& message);
+
 long int mapGeometryTypeToDimType(long int dimType, DimensionGeometryType geometry2d,
                                                  DimensionGeometryType geometry3d);
 }

@@ -30,6 +30,7 @@
 
 #ifndef _PreComp_
 # include <cmath>
+# include <iomanip>
 
 # include <QGraphicsScene>
 # include <QGraphicsSceneMouseEvent>
@@ -39,6 +40,10 @@
 # include <QSvgGenerator>
 #endif
 
+#include <BRepClass_FaceClassifier.hxx>
+#include <QApplication>
+#include <TopoDS_Face.hxx>
+
 #include <App/Application.h>
 #include <Base/Console.h>
 #include <Base/Parameter.h>
@@ -46,6 +51,7 @@
 #include <Gui/Application.h>
 #include <Gui/CommandT.h>
 #include <Gui/DragAbort.h>
+#include <Mod/TechDraw/App/ArrowPropEnum.h>
 #include <Mod/TechDraw/App/DrawUtil.h>
 #include <Mod/TechDraw/App/DrawViewDimension.h>
 #include <Mod/TechDraw/App/DrawViewPart.h>
@@ -634,6 +640,121 @@ void QGIDatumLabel::setColor(QColor color)
 }
 
 //**************************************************************
+QGIAreaLeaderHandle::QGIAreaLeaderHandle()
+{
+    setFlag(ItemIsMovable, false);    // it moves itself, alone
+    setFlag(ItemIsSelectable, false); // a press keeps the dimension selected
+    setAcceptedMouseButtons(Qt::LeftButton);
+    setAcceptHoverEvents(false);
+    setZValue(ZVALUE::DIMENSION + 1);
+    hide();
+}
+
+QGIAreaLeaderHandle::~QGIAreaLeaderHandle()
+{
+    Gui::DragAbort::end(m_dragToken);
+}
+
+QRectF QGIAreaLeaderHandle::boundingRect() const
+{
+    // a square 2 mm across, centred on the leader's end
+    const double half = Rez::guiX(1.0);
+    const double pen = m_lineWidth / 2.0;
+    return {-half - pen, -half - pen, 2.0 * (half + pen), 2.0 * (half + pen)};
+}
+
+void QGIAreaLeaderHandle::paint(QPainter* painter, const QStyleOptionGraphicsItem* option,
+                                QWidget* widget)
+{
+    Q_UNUSED(option);
+    Q_UNUSED(widget);
+    const double half = Rez::guiX(1.0);
+    QPen pen(m_color);
+    pen.setWidthF(m_lineWidth);
+    painter->setPen(pen);
+    painter->setBrush(Qt::NoBrush);
+    painter->drawRect(QRectF(-half, -half, 2.0 * half, 2.0 * half));
+}
+
+void QGIAreaLeaderHandle::place(const QPointF& centre)
+{
+    if (pos() != centre) {
+        setPos(centre);
+    }
+}
+
+void QGIAreaLeaderHandle::mousePressEvent(QGraphicsSceneMouseEvent* event)
+{
+    if (event->button() != Qt::LeftButton) {
+        event->ignore();
+        return;
+    }
+    Gui::DragAbort::end(m_dragToken);
+    m_dragToken = 0;
+    m_pressed = true;
+    m_dragging = false;
+    m_dragStart = pos();
+    event->accept();
+}
+
+void QGIAreaLeaderHandle::mouseMoveEvent(QGraphicsSceneMouseEvent* event)
+{
+    if (!m_pressed) {
+        event->ignore();
+        return;
+    }
+    if (!m_dragging) {
+        const QPoint moved = event->screenPos() - event->buttonDownScreenPos(Qt::LeftButton);
+        if (moved.manhattanLength() < QApplication::startDragDistance()) {
+            return;
+        }
+        // a drag from here: Esc or another mouse button aborts it
+        // (docs/DragAbort.md)
+        m_dragging = true;
+        Gui::DragAbort::Drag drag;
+        drag.button = Qt::LeftButton;
+        drag.abort = [this] { abortDrag(); };
+        drag.name = "TechDraw area leader point";
+        drag.owner = this;
+        m_dragToken = Gui::DragAbort::begin(std::move(drag));
+    }
+    setPos(parentItem() ? parentItem()->mapFromScene(event->scenePos()) : event->scenePos());
+    Q_EMIT dragging();
+}
+
+void QGIAreaLeaderHandle::mouseReleaseEvent(QGraphicsSceneMouseEvent* event)
+{
+    if (!m_pressed) {
+        event->ignore();
+        return;
+    }
+    const bool dragged = m_dragging;
+    m_pressed = false;
+    m_dragging = false;
+    Gui::DragAbort::end(m_dragToken);
+    m_dragToken = 0;
+    event->accept();
+    if (dragged) {
+        Q_EMIT dragFinished();
+    }
+}
+
+//! back where it was at the press, let go of; the release is Gui::DragAbort's
+void QGIAreaLeaderHandle::abortDrag()
+{
+    m_dragToken = 0;
+    m_pressed = false;
+    m_dragging = false;
+    setPos(m_dragStart);
+    if (scene()) {
+        if (QGraphicsItem* grabber = scene()->mouseGrabberItem()) {
+            grabber->ungrabMouse();
+        }
+    }
+    Q_EMIT dragAborted();
+}
+
+//**************************************************************
 QGIViewDimension::QGIViewDimension() : dvDimension(nullptr), hasHover(false), m_lineWidth(0.0)
 {
     setHandlesChildEvents(false);
@@ -667,6 +788,15 @@ QGIViewDimension::QGIViewDimension() : dvDimension(nullptr), hasHover(false), m_
     QObject::connect(datumLabel, &QGIDatumLabel::dragging, this, &QGIViewDimension::datumLabelDragged);
 
     QObject::connect(datumLabel, &QGIDatumLabel::dragFinished, this, &QGIViewDimension::datumLabelDragFinished);
+
+    m_leaderHandle = new QGIAreaLeaderHandle();
+    m_leaderHandle->setParentItem(this);
+    QObject::connect(m_leaderHandle, &QGIAreaLeaderHandle::dragging, this,
+                     &QGIViewDimension::leaderHandleDragged);
+    QObject::connect(m_leaderHandle, &QGIAreaLeaderHandle::dragFinished, this,
+                     &QGIViewDimension::leaderHandleDragFinished);
+    QObject::connect(m_leaderHandle, &QGIAreaLeaderHandle::dragAborted, this,
+                     &QGIViewDimension::leaderHandleDragAborted);
 
     QObject::connect(datumLabel, &QGIDatumLabel::selected, this, &QGIViewDimension::select);
 
@@ -790,6 +920,35 @@ arcPoints QGIViewDimension::arcPointsOf(TechDraw::DrawViewDimension* dimension) 
 anglePoints QGIViewDimension::anglePointsOf(TechDraw::DrawViewDimension* dimension) const
 {
     return m_drawnInError && m_lastDrawn ? m_lastDrawn->angle : dimension->getAnglePoints();
+}
+
+areaPoint QGIViewDimension::areaPointOf(TechDraw::DrawViewDimension* dimension) const
+{
+    return m_drawnInError && m_lastDrawn ? m_lastDrawn->area : dimension->getAreaPoint();
+}
+
+//! on the face's material, holes left out; a dimension measuring a face of
+//! the model has no face drawn, and any point will do
+bool QGIViewDimension::onAreaFace(TechDraw::DrawViewDimension* dimension,
+                                  const Base::Vector2d& point) const
+{
+    const TechDraw::ReferenceVector refs = dimension->getReferences2d();
+    TechDraw::DrawViewPart* view = dimension->getViewPart();
+    if (refs.empty() || !view || refs.front().getSubName().empty()) {
+        return true;
+    }
+    try {
+        const TopoDS_Face face = view->getFaceWithHoles(refs.front().getSubName());
+        if (face.IsNull()) {
+            return true;
+        }
+        BRepClass_FaceClassifier classifier(face, gp_Pnt(point.x, -point.y, 0.0),
+                                            Precision::Confusion());
+        return classifier.State() == TopAbs_IN || classifier.State() == TopAbs_ON;
+    }
+    catch (const Base::Exception&) {
+        return true;
+    }
 }
 
 //! The error colour stands in for the normal one alone: selected and
@@ -1016,6 +1175,45 @@ void QGIViewDimension::datumLabelDragged(bool ctrl)
     draw();
 }
 
+void QGIViewDimension::leaderHandleDragged()
+{
+    draw();
+}
+
+//! one step for the drag: the leader ends where the handle was let go of
+void QGIViewDimension::leaderHandleDragFinished()
+{
+    auto dim = dynamic_cast<TechDraw::DrawViewDimension*>(getViewObject());
+    const bool moved = m_leaderEndValid;
+    m_leaderEndValid = false;
+    if (!dim || !moved) {
+        draw();
+        return;
+    }
+    // stored as upstream stores it: the frame of the face's centre
+    const Base::Vector3d point(m_leaderEnd.x, -m_leaderEnd.y, 0.0);
+    if (dim->UseAreaLeaderPoint.getValue()
+        && point.IsEqual(dim->AreaLeaderPoint.getValue(), Precision::Confusion())) {
+        draw();
+        return;
+    }
+    DragStepOwner owner(dim);
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Move area leader point"));
+    Gui::cmdAppObject(dim, "UseAreaLeaderPoint = True");
+    Gui::cmdAppObject(dim, std::ostringstream() << std::setprecision(12)
+                               << "AreaLeaderPoint = App.Vector(" << point.x << ", " << point.y
+                               << ", 0)");
+    Gui::Command::updateActive();
+    Gui::Command::commitCommand();
+    draw();
+}
+
+void QGIViewDimension::leaderHandleDragAborted()
+{
+    m_leaderEndValid = false;
+    draw();
+}
+
 void QGIViewDimension::datumLabelDragFinished()
 {
     auto dim(dynamic_cast<TechDraw::DrawViewDimension*>(getViewObject()));
@@ -1117,6 +1315,9 @@ void QGIViewDimension::draw()
         else if (strcmp(dimType, "Angle") == 0 || strcmp(dimType, "Angle3Pt") == 0) {
             drawAngle(dim, vp);
         }
+        else if (strcmp(dimType, "Area") == 0) {
+            drawArea(dim, vp);
+        }
         else {
             Base::Console().Error("QGIVD::draw - this DimensionType is unknown: %s\n", dimType);
         }
@@ -1126,6 +1327,8 @@ void QGIViewDimension::draw()
         dimLines->setPath(QPainterPath());
         drawArrows(0, nullptr, nullptr, false);
     }
+
+    updateLeaderHandle();
 
     // reset the colors
     if (hasHover) {
@@ -1605,7 +1808,7 @@ void QGIViewDimension::resetArrows() const
 }
 
 void QGIViewDimension::drawArrows(int count, const Base::Vector2d positions[], double angles[],
-                                  bool flipped) const
+                                  bool flipped, bool forcePoint) const
 {
     const int arrowCount = 2;
     QGIArrow* arrows[arrowCount] = {aHead1, aHead2};
@@ -1625,13 +1828,14 @@ void QGIViewDimension::drawArrows(int count, const Base::Vector2d positions[], d
             continue;
         }
 
-        arrow->setStyle(QGIArrow::getPrefArrowStyle());
+        const int style = forcePoint ? int(TechDraw::ArrowType::DOT) : QGIArrow::getPrefArrowStyle();
+        arrow->setStyle(style);
         auto vp = static_cast<ViewProviderDimension*>(getViewProvider(getViewObject()));
         auto arrowSize = vp->Arrowsize.getValue();
         arrow->setSize(arrowSize);
         arrow->setFlipped(flipped);
 
-        if (QGIArrow::getPrefArrowStyle() != 7) {// if not "None"
+        if (style != 7) {// if not "None"
             arrow->draw();
             arrow->show();
         }
@@ -1753,7 +1957,7 @@ void QGIViewDimension::drawDimensionLine(QPainterPath& painterPath,
                                          const Base::Vector2d& targetPoint, double lineAngle,
                                          double startPosition, double jointPosition,
                                          const Base::BoundBox2d& labelRectangle, int arrowCount,
-                                         int standardStyle, bool flipArrows) const
+                                         int standardStyle, bool flipArrows, bool forcePoint) const
 {
     // Keep the convention start position <= 0
     jointPosition *= normalizeStartPosition(startPosition, lineAngle);
@@ -1773,7 +1977,7 @@ void QGIViewDimension::drawDimensionLine(QPainterPath& painterPath,
     arrowAngles[0] = lineAngle;
     arrowAngles[1] = lineAngle + M_PI;
 
-    drawArrows(arrowCount, arrowPositions, arrowAngles, flipArrows);
+    drawArrows(arrowCount, arrowPositions, arrowAngles, flipArrows, forcePoint);
 }
 
 void QGIViewDimension::drawDimensionArc(QPainterPath& painterPath, const Base::Vector2d& arcCenter,
@@ -2668,6 +2872,98 @@ void QGIViewDimension::drawDiameter(TechDraw::DrawViewDimension* dimension,
     }
 }
 
+//! upstream e33c983614: a leader from the face -- its middle, or the point
+//! the user dragged it to -- to the label, ending in a dot on the face
+void QGIViewDimension::drawArea(TechDraw::DrawViewDimension* dimension,
+                                ViewProviderDimension* viewProvider) const
+{
+    Base::BoundBox2d labelRectangle(
+        fromQtGui(mapRectFromItem(datumLabel, datumLabel->boundingRect())));
+    const areaPoint area = areaPointOf(dimension);
+    // a point of the face: its centre where that is on it (DrawViewDimension's
+    // areaPoint::onFace), not upstream's centre, which may be in a hole
+    Base::Vector2d leaderEnd = fromQtApp(dimension->UseAreaLeaderPoint.getValue()
+                                             ? dimension->AreaLeaderPoint.getValue()
+                                             : area.onFace);
+    if (m_leaderHandle->isDragging()) {
+        if (!m_leaderEndValid) {
+            m_leaderEnd = leaderEnd;
+            m_leaderEndValid = true;
+        }
+        const QPointF at = m_leaderHandle->pos();
+        const Base::Vector2d dragged(Rez::appX(at.x()), -Rez::appX(at.y()));
+        if (onAreaFace(dimension, dragged)) {
+            m_leaderEnd = dragged;
+        }
+        else {
+            // off the face: it stays at the last point on it
+            m_leaderHandle->place(toQtGui(m_leaderEnd));
+        }
+        leaderEnd = m_leaderEnd;
+    }
+    else {
+        m_leaderHandle->place(toQtGui(leaderEnd));
+    }
+
+    drawAreaExecutive(leaderEnd, labelRectangle, viewProvider->StandardAndStyle.getValue(),
+                      viewProvider->FlipArrowheads.getValue());
+}
+
+void QGIViewDimension::drawAreaExecutive(const Base::Vector2d& leaderEnd,
+                                         const Base::BoundBox2d& labelRectangle,
+                                         int standardStyle, bool flipArrow) const
+{
+    QPainterPath areaPath;
+    const Base::Vector2d labelCenter(labelRectangle.GetCenter());
+    double labelAngle = 0.0;
+    const bool forcePoint = true;
+
+    if (standardStyle == ViewProviderDimension::STD_STYLE_ISO_REFERENCING
+        || standardStyle == ViewProviderDimension::STD_STYLE_ASME_REFERENCING) {
+        // the value stays horizontal, on a reference line
+        const bool left = labelCenter.x < leaderEnd.x;
+        const Base::Vector2d jointDirection =
+            (standardStyle == ViewProviderDimension::STD_STYLE_ISO_REFERENCING
+                 ? getIsoRefJointPoint(labelRectangle, left)
+                 : getAsmeRefJointPoint(labelRectangle, left))
+            - leaderEnd;
+        drawDimensionLine(areaPath, leaderEnd, jointDirection.Angle(), 0.0,
+                          jointDirection.Length(), labelRectangle, 1, standardStyle, flipArrow,
+                          forcePoint);
+        const Base::Vector2d outsetPoint(
+            standardStyle == ViewProviderDimension::STD_STYLE_ISO_REFERENCING
+                ? getIsoRefOutsetPoint(labelRectangle, left)
+                : getAsmeRefOutsetPoint(labelRectangle, left));
+        areaPath.moveTo(toQtGui(outsetPoint));
+        areaPath.lineTo(toQtGui(leaderEnd + jointDirection));
+    }
+    else if (standardStyle == ViewProviderDimension::STD_STYLE_ISO_ORIENTED) {
+        // the label may turn, so no reference line is needed
+        double lineAngle;
+        const double devAngle = computeLineAndLabelAngles(
+            leaderEnd, labelCenter, labelRectangle.Height() * 0.5 + getIsoDimensionLineSpacing(),
+            lineAngle, labelAngle);
+        lineAngle = lineAngle - M_PI;
+        const double labelPosition = -cos(devAngle) * ((labelCenter - leaderEnd).Length());
+        drawDimensionLine(areaPath, leaderEnd, lineAngle, 0.0, labelPosition, labelRectangle, 1,
+                          standardStyle, flipArrow, forcePoint);
+    }
+    else if (standardStyle == ViewProviderDimension::STD_STYLE_ASME_INLINED) {
+        // the value stays horizontal and may split the leader
+        const Base::Vector2d labelDirection(labelCenter - leaderEnd);
+        drawDimensionLine(areaPath, leaderEnd, labelDirection.Angle(), 0.0,
+                          labelDirection.Length(), labelRectangle, 1, standardStyle, flipArrow,
+                          forcePoint);
+    }
+    else {
+        Base::Console().Error("QGIVD::drawAreaExecutive - this Standard&Style is not supported: %d\n",
+                              standardStyle);
+    }
+
+    datumLabel->setRotation(toQtDeg(labelAngle));
+    dimLines->setPath(areaPath);
+}
+
 void QGIViewDimension::drawAngle(TechDraw::DrawViewDimension* dimension,
                                  ViewProviderDimension* viewProvider) const
 {
@@ -2934,6 +3230,18 @@ Base::Vector3d QGIViewDimension::findIsoExt(Base::Vector3d dir) const
     return Base::Vector3d(1, 0, 0);
 }
 
+//! an area dimension's leader end, to drag, while the dimension or its label
+//! is selected -- the label alone is, for a dimension the command just made
+void QGIViewDimension::updateLeaderHandle()
+{
+    auto dim = dynamic_cast<TechDraw::DrawViewDimension*>(getViewObject());
+    const bool shown = dim && dim->Type.isValue("Area") && !m_drawnInError
+        && (m_leaderHandle->isDragging() || isSelected() || datumLabel->isSelected());
+    m_leaderHandle->setLineWidth(m_lineWidth);
+    m_leaderHandle->setColor(datumLabel->getDimText()->defaultTextColor());
+    m_leaderHandle->setVisible(shown);
+}
+
 void QGIViewDimension::onPrettyChanged(int state)
 {
     //    Base::Console().Message("QGIVD::onPrettyChange(%d)\n", state);
@@ -2946,6 +3254,7 @@ void QGIViewDimension::onPrettyChanged(int state)
     else {//if state = SEL
         setPrettySel();
     }
+    updateLeaderHandle();
 }
 
 // The label's text with the arrows and the lines: a tree hover (MDIViewPage's

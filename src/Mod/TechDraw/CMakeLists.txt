@@ -103,12 +103,15 @@ INSTALL(
         PATTERN "*.svg*"
 )
 
-# The templates whose title block carries the logo are installed again, over
-# the ones above, from the copies App/ wrote with Thundereal's logo.
+# The templates whose title block carries the logo or FreeCAD's name are
+# installed again, over the ones above, from the copies App/ wrote with
+# Thundereal's (Branding/BrandTemplates.cmake picks the same ones).
 if(THUNDEREAL_IDENTITY)
     file(GLOB TechDraw_Templates ${CMAKE_CURRENT_SOURCE_DIR}/Templates/*.svg)
     foreach(template ${TechDraw_Templates})
-        file(STRINGS ${template} logo REGEX "<g id=\"freecad-logo\"" LIMIT_COUNT 1)
+        file(STRINGS ${template} logo
+             REGEX "<g id=\"freecad-logo\"|d=\"m-161\\.05 23\\.812|<t(span|ext)[^>]*>[^<]*FreeCAD"
+             LIMIT_COUNT 1)
         if(logo)
             get_filename_component(name ${template} NAME)
             INSTALL(

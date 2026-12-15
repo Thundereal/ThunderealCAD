@@ -4957,3 +4957,15 @@ fc_add_gui_test(GuiCustomFeatureAppearance_tests_run
 fc_add_gui_test(GuiTdFillTemplateFieldsOpens_tests_run
                 td-fill-template-fields-opens.py
                 --timeout 300)
+
+# An on-view value's label stays where it belongs on the first frame of a
+# camera move: the top row's and a handle's, after a zoom and a pan. With the
+# platform's own backend, and with Coin alone as the control (register 470)
+fc_add_gui_test(GuiOnViewLabelsFollowTheCamera_tests_run
+                on-view-labels-follow-the-camera.py
+                --timeout 400)
+fc_add_gui_test(GuiOnViewLabelsFollowTheCameraLegacy_tests_run
+                on-view-labels-follow-the-camera.py
+                --timeout 400)
+set_property(TEST GuiOnViewLabelsFollowTheCameraLegacy_tests_run APPEND PROPERTY
+             ENVIRONMENT "GT_RENDER_TYPE=Legacy")

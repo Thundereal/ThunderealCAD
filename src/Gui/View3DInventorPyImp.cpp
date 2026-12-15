@@ -3031,3 +3031,34 @@ PyObject* View3DInventorPy::getCornerCrossSize(PyObject *args)
     int size = getView3DInventorPtr()->getViewer()->getFeedbackSize();
     return Py::new_reference_to(Py::Int(size));
 }
+
+PyObject* View3DInventorPy::_frameClipLog(PyObject *args)
+{
+    PyObject *on = nullptr;
+    if (!PyArg_ParseTuple(args, "|O!", &PyBool_Type, &on))
+        return nullptr;
+    auto viewer = getView3DInventorPtr()->getViewer();
+    if (on) {
+        viewer->setFrameClipLog(PyObject_IsTrue(on) != 0);
+        Py_Return;
+    }
+    Py::List list;
+    for (const auto &frame : viewer->getFrameClipLog()) {
+        Py::Dict entry;
+        const SbVec3f &pos = frame.position;
+        entry.setItem("position", Py::TupleN(Py::Float(pos[0]), Py::Float(pos[1]),
+                                             Py::Float(pos[2])));
+        float q[4];
+        frame.orientation.getValue(q[0], q[1], q[2], q[3]);
+        entry.setItem("orientation", Py::TupleN(Py::Float(q[0]), Py::Float(q[1]),
+                                                Py::Float(q[2]), Py::Float(q[3])));
+        entry.setItem("orthographic", Py::Boolean(frame.orthographic));
+        entry.setItem("backend", Py::Boolean(frame.backend));
+        entry.setItem("backendNear", Py::Float(frame.backendNear));
+        entry.setItem("backendFar", Py::Float(frame.backendFar));
+        entry.setItem("coinNear", Py::Float(frame.coinNear));
+        entry.setItem("coinFar", Py::Float(frame.coinFar));
+        list.append(entry);
+    }
+    return Py::new_reference_to(list);
+}

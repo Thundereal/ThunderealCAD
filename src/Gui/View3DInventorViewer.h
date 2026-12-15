@@ -36,6 +36,7 @@
 
 #include <Inventor/SbRotation.h>
 #include <Inventor/SbTime.h>
+#include <Inventor/SbVec3f.h>
 #include <Inventor/nodes/SoEventCallback.h>
 #include <Inventor/nodes/SoSwitch.h>
 
@@ -776,6 +777,28 @@ public:
     /// the cached-image rubber-band optimization) must keep Native
     /// rendering so backend frames — and their overlay feeds — stay live.
     bool hasExternalRenderer() const;
+
+    /// For testing (register 472): the near and far planes each frame was
+    /// drawn with, and the camera they were drawn for. backendNear/Far are
+    /// what the render backend's projection was built from (backend false
+    /// when it drew nothing that frame), coinNear/Far what the Coin pass
+    /// over it used.
+    struct FrameClip {
+        SbVec3f position;
+        SbRotation orientation;
+        bool orthographic = false;
+        bool backend = false;
+        float backendNear = 0.0f;
+        float backendFar = 0.0f;
+        float coinNear = 0.0f;
+        float coinFar = 0.0f;
+    };
+    /// For testing: start (clearing it) or stop the per-frame log.
+    void setFrameClipLog(bool on);
+    /// For testing: the frames logged since setFrameClipLog(true), oldest
+    /// first, at most the last 1024.
+    std::vector<FrameClip> getFrameClipLog() const;
+
     /// The active external render backend, null when none — the
     /// frame-capture Python API (saveRenderDump/getRenderStats) arms
     /// one-shot readbacks on it (docs/RenderDebug.md §4).

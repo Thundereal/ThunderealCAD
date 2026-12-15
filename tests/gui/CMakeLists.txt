@@ -5123,3 +5123,16 @@ fc_add_gui_test(GuiSaveWhileHelpersStart_tests_run
 fc_add_gui_test(GuiRestartRelaunches_tests_run
                 restart-relaunches.py
                 --timeout 300)
+
+# Every frame's near and far planes hold what that frame's camera sees: an
+# animated quarter turn, the start of a sketch edit's turn, and a large object
+# out of view to the side not widening the depth range (register 472). With
+# the platform's own backend, and with Coin alone as the control.
+fc_add_gui_test(GuiViewClipPlanesCurrentCamera_tests_run
+                view-clip-planes-current-camera.py
+                --timeout 300)
+fc_add_gui_test(GuiViewClipPlanesCurrentCameraLegacy_tests_run
+                view-clip-planes-current-camera.py
+                --timeout 300)
+set_property(TEST GuiViewClipPlanesCurrentCameraLegacy_tests_run APPEND PROPERTY
+             ENVIRONMENT "GT_RENDER_TYPE=Legacy")

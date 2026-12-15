@@ -106,6 +106,7 @@
 #endif
 
 #include <cstring>
+#include <deque>
 #include <Inventor/SbImage.h>
 #include <Inventor/sensors/SoTimerSensor.h>
 #include <Inventor/SoEventManager.h>
@@ -781,6 +782,11 @@ struct View3DInventorViewer::Private
     // can invalidate a Coin cache. docs/CoinRetirement.md sec 1c.
     CoinPtr<SoCallback> rendererBoundsNode;
     static void rendererBoundsCB(void *ud, SoAction *action);
+
+    // For testing (register 472): the planes each frame was drawn with.
+    // Off unless a test turns it on; then one entry per renderScene().
+    bool frameClipLogOn = false;
+    std::deque<View3DInventorViewer::FrameClip> frameClipLog;
     void addRendererBoundsNode();
 
     // Redraw throttle for a document being filled by a live operation. The
@@ -5270,6 +5276,18 @@ bool View3DInventorViewer::hasExternalRenderer() const
     return _pimpl->renderer != nullptr;
 }
 
+void View3DInventorViewer::setFrameClipLog(bool on)
+{
+    _pimpl->frameClipLogOn = on;
+    if (on)
+        _pimpl->frameClipLog.clear();
+}
+
+std::vector<View3DInventorViewer::FrameClip> View3DInventorViewer::getFrameClipLog() const
+{
+    return {_pimpl->frameClipLog.begin(), _pimpl->frameClipLog.end()};
+}
+
 Render::Renderer *View3DInventorViewer::getExternalRenderer() const
 {
     return _pimpl->renderer.get();
@@ -7198,6 +7216,12 @@ void View3DInventorViewer::renderScene()
 
     bool externalRendered = false;
     SoCamera* cam = getSoRenderManager()->getCamera();
+    FrameClip frameClip;
+    if (_pimpl->frameClipLogOn && cam) {
+        frameClip.position = cam->position.getValue();
+        frameClip.orientation = cam->orientation.getValue();
+        frameClip.orthographic = cam->isOfType(SoOrthographicCamera::getClassTypeId());
+    }
     if (_pimpl->canvasResidue) {
         // One cell of a ViewArea unified canvas (docs/SplitViews.md sec
         // 13). The canvas already ran the backend pass for every cell of
@@ -7285,6 +7309,11 @@ void View3DInventorViewer::renderScene()
                 this->isAnimating() || _pimpl->renderer->animating());
         externalRendered =
             _pimpl->renderer->render(col, &viewMat.getValue(), &projMat.getValue());
+        if (_pimpl->frameClipLogOn) {
+            frameClip.backend = externalRendered;
+            frameClip.backendNear = vol.getNearDist();
+            frameClip.backendFar = vol.getNearDist() + vol.getDepth();
+        }
         _pimpl->framePacer.end(_pimpl->renderer.get(), externalRendered);
         if (externalRendered) {
             const uint64_t n = _pimpl->renderer->completeFrames();
@@ -7382,6 +7411,14 @@ void View3DInventorViewer::renderScene()
                              QObject::tr("Not enough memory available to display the data."));
     }
     outCoin.stop();
+    if (_pimpl->frameClipLogOn && cam) {
+        // After the pass: Coin fits its planes inside it, ahead of drawing.
+        frameClip.coinNear = cam->nearDistance.getValue();
+        frameClip.coinFar = cam->farDistance.getValue();
+        _pimpl->frameClipLog.push_back(frameClip);
+        if (_pimpl->frameClipLog.size() > 1024)
+            _pimpl->frameClipLog.pop_front();
+    }
     SoDatumLabel::SuppressGLRender = false;
     SoFCRenderCacheManager::SuppressImageGLRender = false;
     SoFCEditingRoot::SuppressGLRender = false;

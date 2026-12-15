@@ -5084,3 +5084,9 @@ fc_add_gui_test(GuiTdBrokenViewEdgeBreak_tests_run
 fc_add_gui_test(GuiTdTemplatesThunderealMark_tests_run
                 td-templates-thundereal-mark.py
                 --timeout 300)
+
+# A drag in the tree aborts on Esc or another mouse button, as every drag
+# does (docs/DragAbort.md; register 545)
+fc_add_gui_test(GuiTreeDragAbort_tests_run
+                tree-drag-abort.py
+                --timeout 300)

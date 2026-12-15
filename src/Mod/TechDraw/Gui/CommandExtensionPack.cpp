@@ -136,6 +136,12 @@ void execHoleCircle(Gui::Command* cmd)
         int GeoId = TechDraw::DrawUtil::getIndexFromName(Name);
         std::string GeoType = TechDraw::DrawUtil::getGeomTypeFromName(Name);
         TechDraw::BaseGeomPtr geom = objFeat->getGeomByIndex(GeoId);
+        // a stale selection names an edge the view no longer has (port of
+        // upstream a9e5df01f1, which guards the circle centre lines; the hole
+        // circle had the same dereference)
+        if (!geom) {
+            continue;
+        }
         if (GeoType == "Edge") {
             if (geom->getGeomType() == TechDraw::CIRCLE || geom->getGeomType() == TechDraw::ARCOFCIRCLE) {
                 TechDraw::CirclePtr cgen = std::static_pointer_cast<TechDraw::Circle>(geom);
@@ -226,6 +232,12 @@ void execCircleCenterLines(Gui::Command* cmd)
     for (const std::string& Name : SubNames) {
         int GeoId = TechDraw::DrawUtil::getIndexFromName(Name);
         TechDraw::BaseGeomPtr geom = objFeat->getGeomByIndex(GeoId);
+        // a stale selection names an edge the view no longer has (port of
+        // upstream a9e5df01f1, which guards the circle centre lines; the hole
+        // circle had the same dereference)
+        if (!geom) {
+            continue;
+        }
         std::string GeoType = TechDraw::DrawUtil::getGeomTypeFromName(Name);
         if (GeoType == "Edge") {
             if (geom->getGeomType() == TechDraw::CIRCLE || geom->getGeomType() == TechDraw::ARCOFCIRCLE) {

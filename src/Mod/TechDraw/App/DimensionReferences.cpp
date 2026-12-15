@@ -56,14 +56,25 @@ TopoDS_Shape ReferenceEntry::getGeometry() const
             gType = geomType();
             if (gType == "Vertex") {
                 auto vgeom = dvp->getVertex(getSubName());
+                // a corrupt reference names an element the view lacks
+                // (port of upstream d611611055)
+                if (!vgeom) {
+                    return {};
+                }
                 return vgeom->getOCCVertex();
             }
             if (gType == "Edge") {
                 auto egeom = dvp->getEdge(getSubName());
+                if (!egeom) {
+                    return {};
+                }
                 return egeom->getOCCEdge();
             }
             if (gType == "Face") {
                 auto fgeom = dvp->getFace(getSubName());
+                if (!fgeom) {
+                    return {};
+                }
                 return fgeom->toOccFace();
             }
         }

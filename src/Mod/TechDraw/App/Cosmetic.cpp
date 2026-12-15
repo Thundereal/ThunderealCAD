@@ -144,7 +144,10 @@ CosmeticEdge::CosmeticEdge(const Base::Vector3d& pt1, const Base::Vector3d& pt2)
 }
 
 //                                                       🠓 returns TechDraw::BaseGeomPtr
-CosmeticEdge::CosmeticEdge(const TopoDS_Edge& e) : CosmeticEdge(TechDraw::BaseGeom::baseFactory(e))
+// A cosmetic edge is drawn as given, however long: not validated like a
+// projected edge, which refused one past 10 m and left a null geometry that
+// crashed (port of upstream 131956e201)
+CosmeticEdge::CosmeticEdge(const TopoDS_Edge& e) : CosmeticEdge(TechDraw::BaseGeom::baseFactory(e, true))
 {
 }
 
@@ -210,7 +213,7 @@ TechDraw::BaseGeomPtr CosmeticEdge::scaledGeometry(const double scale)
     TopoDS_Edge e = m_geometry->getOCCEdge();
     TopoDS_Shape s = ShapeUtils::scaleShape(e, scale);
     TopoDS_Edge newEdge = TopoDS::Edge(s);
-    TechDraw::BaseGeomPtr newGeom = TechDraw::BaseGeom::baseFactory(newEdge);
+    TechDraw::BaseGeomPtr newGeom = TechDraw::BaseGeom::baseFactory(newEdge, true);
     newGeom->setClassOfEdge(ecHARD);
     newGeom->setHlrVisible( true);
     newGeom->setCosmetic(true);
@@ -229,7 +232,7 @@ TechDraw::BaseGeomPtr CosmeticEdge::scaledAndRotatedGeometry(const double scale,
     s = ShapeUtils::rotateShape(s, gp_Ax2(), rotDegrees);
     s = ShapeUtils::mirrorShape(s);
     TopoDS_Edge newEdge = TopoDS::Edge(s);
-    TechDraw::BaseGeomPtr newGeom = TechDraw::BaseGeom::baseFactory(newEdge);
+    TechDraw::BaseGeomPtr newGeom = TechDraw::BaseGeom::baseFactory(newEdge, true);
     newGeom->setClassOfEdge(ecHARD);
     newGeom->setHlrVisible( true);
     newGeom->setCosmetic(true);
@@ -248,7 +251,7 @@ TechDraw::BaseGeomPtr CosmeticEdge::makeCanonicalLine(DrawViewPart* dvp, Base::V
     gp_Pnt gStart  = DU::togp_Pnt(cStart);
     gp_Pnt gEnd    = DU::togp_Pnt(cEnd);
     TopoDS_Edge edge = BRepBuilderAPI_MakeEdge(gStart, gEnd);
-    return TechDraw::BaseGeom::baseFactory(edge)->inverted();
+    return TechDraw::BaseGeom::baseFactory(edge, true)->inverted();
 }
 
 std::string CosmeticEdge::toString() const

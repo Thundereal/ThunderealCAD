@@ -295,7 +295,13 @@ DrawDimHelper::minMax3d(DrawViewPart* dvp, ReferenceVector references, int direc
     TopoDS_Compound comp;
     builder.MakeCompound(comp);
     for (auto& ref : references) {
-        builder.Add(comp, ref.getGeometry());
+        // a reference whose element is gone has no geometry (port of upstream
+        // 6b84b65841)
+        TopoDS_Shape tempGeom = ref.getGeometry();
+        if (tempGeom.IsNull()) {
+            continue;
+        }
+        builder.Add(comp, tempGeom);
     }
     Base::Vector3d centroid = dvp->getOriginalCentroid();
     //the references are bare geometry, so there is no element map to carry here

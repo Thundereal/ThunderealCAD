@@ -50,5 +50,6 @@ FreeCAD.__unit_test__ += [
     "UserPaths",
     "CrashHandlerBound",
     "CrashExit",
+    "TruncatedDocument",
     "PyCxxExceptions",
 ]

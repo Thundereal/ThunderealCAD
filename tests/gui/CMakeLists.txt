@@ -1236,6 +1236,11 @@ fc_add_gui_test(GuiTechDrawPageBackendSingleDrawDocksAndBottomOverlay_tests_run
 set_property(TEST GuiTechDrawPageBackendSingleDrawDocksAndBottomOverlay_tests_run APPEND
              PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/techdraw-page-docks-and-bottom-overlay.user.cfg")
+# registers 508, 509: Link Dimension to 3D Geometry is one undo step, Cancel
+# none, and its panel names the edge plainly
+fc_add_gui_test(GuiTdLinkDimensionUndoAndNames_tests_run td-link-dimension-undo-and-names.py
+                --timeout 240)
+
 # The page renderer shows every change of selection: a second element of a
 # view already selected, one of two taken away, cleared, moved to another
 # view (only those two fed again), from the tree and by a click; by default

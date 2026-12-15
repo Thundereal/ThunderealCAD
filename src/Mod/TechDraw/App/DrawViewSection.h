@@ -204,6 +204,9 @@ public:
     Part::TopoShape getCutShapeRaw() const { return m_cutShapeRaw; }
     //! the cut result as it came out of the boolean, one piece per source solid
     Part::TopoShape getCutPieces() const { return m_cutPieces; }
+    /// the centre of the cut pieces, in 3D (for snapping onto the base view's
+    /// line, upstream e852052df8)
+    Base::Vector3d getCutCentroid() const;
     //! the tool the last cut used, with the names its faces carry.  Empty
     //! until a cut has run, and for an aligned complex section, which cuts
     //! with a tool of its own.

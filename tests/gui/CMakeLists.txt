@@ -5097,3 +5097,10 @@ fc_add_gui_test(GuiTreeDragAbort_tests_run
 fc_add_gui_test(GuiTdClipGroupOnPage_tests_run
                 td-clip-group-on-page.py
                 --timeout 300)
+
+# Share View and Move View are each one named undo step and Cancel opens
+# none; both ran their move with no transaction open, so the next Undo took
+# back the step before it (register 536)
+fc_add_gui_test(GuiTdShareMoveViewUndo_tests_run
+                td-share-move-view-undo.py
+                --timeout 300)

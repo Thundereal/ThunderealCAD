@@ -147,9 +147,24 @@ def calls():
 
 def helpers():
     """The live child processes of this one: the mesh helpers, once the
-    file's maker is gone."""
-    pids = []
+    file's maker is gone. Read from /proc where there is one (Linux), else
+    from the process table (macOS, register 531)."""
     task = "/proc/%d/task" % os.getpid()
+    if not os.path.isdir(task):
+        import subprocess
+        # ps is a child of this process too while it lists: not a helper
+        proc = subprocess.Popen(["ps", "-A", "-o", "pid=,ppid=,stat="],
+                                stdout=subprocess.PIPE, text=True)
+        out = proc.communicate()[0]
+        me = os.getpid()
+        live = []
+        for line in out.splitlines():
+            parts = line.split()
+            if (len(parts) >= 3 and parts[1] == str(me) and int(parts[0]) != proc.pid
+                    and not parts[2].startswith("Z")):
+                live.append(int(parts[0]))
+        return live
+    pids = []
     for tid in os.listdir(task):
         try:
             with open(os.path.join(task, tid, "children")) as f:

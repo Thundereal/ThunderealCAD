@@ -1082,6 +1082,16 @@ void OverlayTabWidget::restore(ParameterGrp::handle handle)
     if (!parentWidget())
         return;
     std::string widgets = handle->GetASCII("Widgets","");
+    // At the first restore -- the program starting -- most docks named are
+    // still to be made: they come one by one after it, and each saved the
+    // panel as it stood, so the stored split was written over before the
+    // restore at the end of the start read it back (register 484: restore
+    // 700,300,0, then save 0, 0,0, 0,594,0, 0,0,612, then restore 0,0,612).
+    // No save while a dock named then is still to come; a later restore (a
+    // reload) waits for none, so a dock that is never made holds nothing up.
+    const bool first = !_restored;
+    _restored = true;
+    _pendingDocks.clear();
     for(auto &name : QString::fromUtf8(widgets.c_str()).split(QLatin1Char(','))) {
         if(name.isEmpty())
             continue;
@@ -1089,6 +1099,8 @@ void OverlayTabWidget::restore(ParameterGrp::handle handle)
         auto dock = getMainWindow()->findChild<QDockWidget*>(name);
         if(dock)
             addWidget(dock, dock->windowTitle());
+        else if (first)
+            _pendingDocks.insert(name);
     }
     int width = handle->GetInt("Width", 0);
     int height = handle->GetInt("Height", 0);
@@ -1129,28 +1141,66 @@ void OverlayTabWidget::restore(ParameterGrp::handle handle)
     setTransparent(handle->GetBool("Transparent", false));
 
     _sizemap.clear();
+    // Sizes are the docks' named in Widgets, in that order: a dock named
+    // there that did not exist yet joined the splitter later, at its end, so
+    // the splitter's order is not Widgets' and a size by index went to
+    // another dock (register 484). Kept by name, for a dock that comes later.
     std::string savedSizes = handle->GetASCII("Sizes","");
-    QList<int> sizes;
-    int idx = 0;
-    for(auto &size : QString::fromUtf8(savedSizes.c_str()).split(QLatin1Char(','))) {
-        sizes.append(size.toInt());
-        _sizemap[dockWidget(idx++)] = sizes.back();
+    const QStringList names = QString::fromUtf8(widgets.c_str()).split(QLatin1Char(','));
+    const QStringList sizeList = QString::fromUtf8(savedSizes.c_str()).split(QLatin1Char(','));
+    _storedSizes.clear();
+    bool sized = false;
+    for (int i = 0, n = 0; i < names.size(); ++i) {
+        if (names[i].isEmpty())
+            continue;
+        const int size = n < sizeList.size() ? sizeList[n].toInt() : 0;
+        ++n;
+        _storedSizes[names[i]] = size;
+        sized = sized || size > 0;
     }
+    if (!sized)
+        _storedSizes.clear();
+    QList<int> sizes = storedSizes();
 
     FC_LOG("restore " << objectName().toUtf8().constData() << " " << savedSizes);
 
-    getSplitter()->setSizes(sizes);
+    // Sizes that name no size -- all 0, or none stored -- are the panel's
+    // tabs: one dock shown, the current tab's (register 484). Set as they
+    // were, the splitter shared the panel among all its docks once it had
+    // room. A split that names a size is the user's own (the Overlay preset's
+    // 652,652,0) and is set as it is.
+    bool healed = false;
+    _tabsPending = false;
+    if (sized) {
+        getSplitter()->setSizes(sizes);
+        for (int i = 0; i < sizes.size(); ++i)
+            _sizemap[dockWidget(i)] = sizes[i];
+    }
+    else if (count() > 0) {
+        healed = layOutAsTabs(currentIndex());
+        _tabsPending = !healed;
+    }
     hGrp = handle;
+    // what was stored is put right at once, not at the next tab picked
+    if (healed)
+        saveTabs();
 }
 
 void OverlayTabWidget::saveTabs()
 {
-    if(!hGrp)
+    if(!hGrp || !_pendingDocks.empty())
         return;
 
     std::ostringstream os, os2;
     _sizemap.clear();
     auto sizes = splitter->sizes();
+    // A splitter with no room laid out -- the panel not yet shown, or
+    // hidden -- has every size 0, which is no layout of the user's: stored,
+    // it showed every dock at once at the next start (register 484). The
+    // Sizes stored stay as they are then.
+    int room = 0;
+    for (int s : sizes)
+        room += std::max(s, 0);
     bool first = true;
     for(int i=0,c=splitter->count(); i<c; ++i) {
         auto dock = dockWidget(i);
@@ -1166,10 +1216,42 @@ void OverlayTabWidget::saveTabs()
         }
         _sizemap[dock] = sizes[i];
     }
+    // Widgets and Sizes are written together, always: Sizes are the docks'
+    // of Widgets, in that order. With no room laid out, the sizes are the ones
+    // stored, by name, in the new order -- the Widgets written alone, in the
+    // order the docks came in at the start, paired the old sizes with other
+    // docks (register 484)
+    // No room and nothing stored: nothing to say yet. Written as zeros, the
+    // next start showed every dock at once (g1pro: "0,0,0,0" after
+    // Std_DockOverlayAll on a fresh home)
+    if (room <= 0 && !sizes.isEmpty() && _storedSizes.empty())
+        return;
+    if (room <= 0 && !sizes.isEmpty()) {
+        const QList<int> kept = storedSizes();
+        std::ostringstream os3;
+        bool firstKept = true;
+        for (int i = 0, c = splitter->count(); i < c; ++i) {
+            auto dock = dockWidget(i);
+            if (!dock || dock->objectName().isEmpty())
+                continue;
+            os3 << (firstKept ? "" : ",") << (i < kept.size() ? kept[i] : 0);
+            firstKept = false;
+        }
+        os2.str(os3.str());
+    }
     Base::StateLocker lock(_saving);
     hGrp->SetASCII("Widgets", os.str().c_str());
     hGrp->SetASCII("Sizes", os2.str().c_str());
-    FC_LOG("save " << objectName().toUtf8().constData() << " " << os2.str());
+    if (room > 0) {
+        _storedSizes.clear();
+        for (int i = 0, c = splitter->count(); i < c; ++i) {
+            auto dock = dockWidget(i);
+            if (dock && !dock->objectName().isEmpty() && i < sizes.size())
+                _storedSizes[dock->objectName()] = sizes[i];
+        }
+    }
+    FC_LOG("save " << objectName().toUtf8().constData() << " " << os2.str()
+                   << (room > 0 || sizes.isEmpty() ? "" : " (no room: the stored sizes)"));
 }
 
 void OverlayTabWidget::onTabMoved(int from, int to)
@@ -1950,8 +2032,24 @@ void OverlayTabWidget::addWidget(QDockWidget *dock, const QString &title)
     // manager's next turn (docs/HandsOnQueue.md entry 69).
     touch();
 
+    // A dock named in the stored Widgets that comes after the restore: the
+    // stored split given again by name, its size with it, before it is saved
+    _pendingDocks.erase(dock->objectName());
+    if (_storedSizes.count(dock->objectName()))
+        splitter->setSizes(storedSizes());
     saveTabs();
     fitMembers();
+}
+
+QList<int> OverlayTabWidget::storedSizes() const
+{
+    QList<int> sizes;
+    for (int i = 0, c = splitter->count(); i < c; ++i) {
+        auto dock = qobject_cast<QDockWidget*>(splitter->widget(i));
+        auto it = dock ? _storedSizes.find(dock->objectName()) : _storedSizes.end();
+        sizes.append(it != _storedSizes.end() ? it->second : 0);
+    }
+    return sizes;
 }
 
 int OverlayTabWidget::dockWidgetIndex(QDockWidget *dock) const
@@ -2005,6 +2103,9 @@ void OverlayTabWidget::removeWidget(QDockWidget *dock, QDockWidget *lastDock)
 void OverlayTabWidget::resizeEvent(QResizeEvent *ev)
 {
     QTabWidget::resizeEvent(ev);
+    // Tabs asked for before the panel had room: laid out now, and stored
+    if (_tabsPending && layOutAsTabs(currentIndex()))
+        saveTabs();
     if (_state <= State::Normal)
         timer.start(10);
 }
@@ -2107,21 +2208,29 @@ void OverlayTabWidget::onSplitterResize(int index)
     saveTabs();
 }
 
+bool OverlayTabWidget::layOutAsTabs(int index)
+{
+    auto sizes = splitter->sizes();
+    const int size = splitter->orientation() == Qt::Vertical
+        ? height() - tabBar()->height()
+        : width() - tabBar()->width();
+    if (size <= 0 || sizes.isEmpty())
+        return false;
+    int i = 0;
+    for (auto& s : sizes)
+        s = i++ == index ? size : 0;
+    splitter->setSizes(sizes);
+    _tabsPending = false;
+    return true;
+}
+
 void OverlayTabWidget::onCurrentChanged(int index)
 {
     setState(State::Showing);
 
-    auto sizes = splitter->sizes();
-    int i=0;
-    int size = splitter->orientation()==Qt::Vertical ? 
-                    height()-tabBar()->height() : width()-tabBar()->width();
-    for(auto &s : sizes) {
-        if(i++ == index)
-            s = size;
-        else
-            s = 0;
-    }
-    splitter->setSizes(sizes);
+    // With no room yet, laid out once there is (resizeEvent)
+    if (!layOutAsTabs(index))
+        _tabsPending = true;
     onSplitterResize(index);
     saveTabs();
 }

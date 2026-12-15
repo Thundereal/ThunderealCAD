@@ -1046,6 +1046,38 @@ private:
 
     QList<QLayoutItem*> _items;
 };
+
+/// The panes' splitter: its least size along is one pane's, the largest's,
+/// not all of them together. Its panes fold (childrenCollapsible), so it never
+/// needs every one: QSplitter's own sum of the two lists and the value pane --
+/// 278 of the 444 docked, with their scroll bars -- was the panel's least
+/// height, and an overlay 210 high could not hold it (register 484).
+class PaneSplitter: public QSplitter
+{
+public:
+    using QSplitter::QSplitter;
+
+    QSize minimumSizeHint() const override
+    {
+        QSize least = QSplitter::minimumSizeHint();
+        if (!childrenCollapsible())
+            return least;
+        const bool vertical = orientation() == Qt::Vertical;
+        int one = 0;
+        for (int i = 0; i < count(); ++i) {
+            const QWidget* pane = widget(i);
+            if (!pane || pane->isHidden())
+                continue;
+            const QSize m = pane->minimumSizeHint().expandedTo(pane->minimumSize());
+            one = std::max(one, vertical ? m.height() : m.width());
+        }
+        if (vertical)
+            least.setHeight(std::min(least.height(), one));
+        else
+            least.setWidth(std::min(least.width(), one));
+        return least;
+    }
+};
 }  // namespace
 
 class Gui::DockWnd::TransactionDiffBar: public QWidget, public Gui::SelectionObserver
@@ -1984,7 +2016,7 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     _requests->hide();
     layout->addWidget(_requests);
 
-    auto splitter = new QSplitter(Qt::Vertical, this);
+    auto splitter = new PaneSplitter(Qt::Vertical, this);
     layout->addWidget(splitter, 1);
     _panes = splitter;
     // The op selected, before against after, in the 3D view (sec 32.9)

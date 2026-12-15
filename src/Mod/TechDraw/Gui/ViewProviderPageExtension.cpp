@@ -88,6 +88,12 @@ void ViewProviderPageExtension::dropObject(App::DocumentObject* docObj)
     }
     if (docObj->isDerivedFrom(TechDraw::DrawView::getClassTypeId())) {
         auto dv = static_cast<TechDraw::DrawView*>(docObj);
+        auto page = getViewProviderPage()->getDrawPage();
+        if (dv->findParentPage() == page) {
+            // already on this page (dragged out of a clip, say): leave it
+            // where it is rather than take it off and centre it again
+            return;
+        }
         if (dv->findParentPage()) {
             dv->findParentPage()->removeView(dv);
         }

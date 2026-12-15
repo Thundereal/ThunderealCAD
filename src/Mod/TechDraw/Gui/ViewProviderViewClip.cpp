@@ -31,6 +31,8 @@
 #endif
 
 #include <App/DocumentObject.h>
+#include <Mod/TechDraw/App/DrawPage.h>
+#include <Mod/TechDraw/App/DrawProjGroupItem.h>
 #include "ViewProviderViewClip.h"
 
 using namespace TechDrawGui;
@@ -103,4 +105,38 @@ TechDraw::DrawViewClip* ViewProviderViewClip::getViewObject() const
 TechDraw::DrawViewClip* ViewProviderViewClip::getObject() const
 {
     return getViewObject();
+}
+
+// Restored from upstream dfb4afb3af ("Enable drag and drop to and from clip
+// groups", 2024-03-20), as 26.3 has it; it never reached this tree.
+void ViewProviderViewClip::dragObject(App::DocumentObject* docObj)
+{
+    auto dv = dynamic_cast<TechDraw::DrawView*>(docObj);
+    if (!dv) {
+        return;
+    }
+    getObject()->removeView(dv);
+}
+
+void ViewProviderViewClip::dropObject(App::DocumentObject* docObj)
+{
+    // a projection group's item belongs to its group, not to a clip
+    auto dpgi = dynamic_cast<TechDraw::DrawProjGroupItem*>(docObj);
+    if (dpgi && dpgi->getPGroup()) {
+        return;
+    }
+    auto dv = dynamic_cast<TechDraw::DrawView*>(docObj);
+    if (!dv) {
+        return;
+    }
+    TechDraw::DrawPage* pageClip = getObject()->findParentPage();
+    TechDraw::DrawPage* pageView = dv->findParentPage();
+    if (!pageClip || !pageView) {
+        return;
+    }
+    if (pageClip != pageView) {
+        pageView->removeView(dv);
+        pageClip->addView(dv);
+    }
+    getObject()->addView(dv);
 }

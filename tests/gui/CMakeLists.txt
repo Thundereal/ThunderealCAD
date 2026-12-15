@@ -4903,3 +4903,10 @@ fc_add_gui_test(GuiTdEditHeldStepKeptPastACopy_tests_run
 fc_add_gui_test(GuiExitWithQueuedDeletes_tests_run
                 exit-with-queued-deletes.py
                 --timeout 600)
+
+# Arc Length and Axonometric length dimensions measure the model (an edge
+# along its curve, projected or True), and the extension dimension commands
+# say what to select (502-507)
+fc_add_gui_test(GuiTdDimsMeasureAlongEdge_tests_run
+                td-dims-measure-along-edge.py
+                --timeout 400)

@@ -211,6 +211,7 @@
 #include "WorkbenchManager.h"
 #include "WorkbenchManipulator.h"
 #include "WidgetFactory.h"
+#include <Base/ChildProcess.h>
 
 
 using namespace Gui;
@@ -4066,7 +4067,11 @@ bool Application::checkRestart() {
         return false;
     if (_RestartMode == RestartReset)
         Base::FileInfo(_AppConf).deleteFile();
-    QProcess::startDetached(_AppPath, _AppArgs);
+    QProcess restart;
+    restart.setProgram(_AppPath);
+    restart.setArguments(_AppArgs);
+    Base::inheritOnlyOwnHandles(restart);
+    restart.startDetached();
     _AppPath.clear();
     return true;
 }

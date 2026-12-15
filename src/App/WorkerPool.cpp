@@ -135,6 +135,7 @@
 #include "WorkerPool.h"
 #include "WriteScope.h"
 #include <App/WorkerParams.h>
+#include <Base/ChildProcess.h>
 
 FC_LOG_LEVEL_INIT("Workers", true, true)
 
@@ -1073,6 +1074,7 @@ private:
         args << QStringLiteral("-u") << QString::fromStdString(user) << QStringLiteral("-s")
              << QString::fromStdString(system) << QStringLiteral("-c")
              << QStringLiteral("from freecad import worker; worker.serve()");
+        Base::inheritOnlyOwnHandles(*proc);
         proc->start(QString::fromStdString(exe), args);
         if (!proc->waitForStarted(10000)) {
             FC_LOG("cannot start a standing worker: " << exe);
@@ -3316,6 +3318,7 @@ bool WorkerPool::Private::spawn()
                          Depth guard(*this);
                          finished(*raw);
                      });
+    Base::inheritOnlyOwnHandles(*process);
     process->start(QString::fromStdString(program), args);
     if (!process->waitForStarted(10000)) {
         reason = "cannot start " + program;

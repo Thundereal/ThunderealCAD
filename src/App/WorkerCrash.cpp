@@ -93,6 +93,7 @@
 #include "Application.h"
 #include "WorkerCrash.h"
 #include <App/WorkerParams.h>
+#include <Base/ChildProcess.h>
 
 using namespace App;
 
@@ -972,6 +973,7 @@ std::string runTool(const QString& program, const QStringList& args)
 {
     QProcess p;
     p.setProcessChannelMode(QProcess::SeparateChannels);
+    Base::inheritOnlyOwnHandles(p);
     p.start(program, args);
     if (!p.waitForStarted(5000)) {
         return {};

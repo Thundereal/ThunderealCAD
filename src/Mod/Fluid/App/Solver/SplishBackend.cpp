@@ -20,6 +20,7 @@
 
 #include "SplishBackend.h"
 #include "SplishCase.h"
+#include <Base/ChildProcess.h>
 
 using namespace Fluid::Solver;
 namespace fs = std::filesystem;
@@ -56,6 +57,7 @@ std::string versionOf(const std::string& program)
     }
     QProcess process;
     process.setProcessChannelMode(QProcess::MergedChannels);
+    Base::inheritOnlyOwnHandles(process);
     process.start(QString::fromStdString(program), QStringList() << QStringLiteral("--version"));
     if (!process.waitForStarted(10000) || !process.waitForFinished(20000)) {
         process.kill();
@@ -200,6 +202,7 @@ public:
         QProcess process;
         process.setProcessChannelMode(QProcess::MergedChannels);
         process.setWorkingDirectory(QString::fromStdString(folder.string()));
+        Base::inheritOnlyOwnHandles(process);
         process.start(QString::fromStdString(runner.program),
                       QStringList() << QString::fromStdString(folder.string()));
         if (!process.waitForStarted(10000)) {

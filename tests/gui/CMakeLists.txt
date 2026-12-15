@@ -1273,6 +1273,11 @@ fc_add_gui_test(GuiTdFlippedCentreLineExtends_tests_run td-flipped-centre-line-e
 fc_add_gui_test(GuiTdSpreadsheetViewTakesUsedRange_tests_run
                 td-spreadsheet-view-takes-used-range.py --timeout 180)
 
+# register 512: a new projection group is one undo step, and an unchanged OK
+# makes none
+fc_add_gui_test(GuiTdProjectionGroupUndoSteps_tests_run td-projection-group-undo-steps.py
+                --timeout 240)
+
 # The page renderer shows every change of selection: a second element of a
 # view already selected, one of two taken away, cleared, moved to another
 # view (only those two fed again), from the tree and by a click; by default

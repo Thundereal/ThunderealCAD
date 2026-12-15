@@ -2194,6 +2194,127 @@ class TestWorkerPool(unittest.TestCase):
             self.assertTrue(gone, pid)
         self.doc = App.newDocument("WorkerPool")  # for tearDown
 
+    def testAWorkerStartedWhileAFileIsOpenHoldsNoHandleToIt(self):
+        """A worker or a service helper started while this process has a file
+        open holds no handle to it: a child is given its own pipes and
+        nothing else. On Windows a child started with handle inheritance on
+        took every inheritable handle open at that moment -- a save's
+        temporary file among them, which the C runtime opens inheritable --
+        and held it while it lived, so the save's rename onto the project
+        file was refused for as long (register 547). The file is opened the
+        way the C runtime opens one, inheritable"""
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = os.path.join(folder, "held.bin")
+        handle = _openInheritable(path)
+        try:
+            spawned = self.pool.info()["Spawned"]
+            self.assertTrue(self.pool.start(), self.pool.info()["Reason"])
+            job = self.submit("test.echo")
+            self.assertTrue(self.pool.wait(120), self.pool.info())
+            pid = self.pool.result(job)["Output"]["Pid"]
+            # the instrument: a worker was started while the file was open
+            self.assertGreater(self.pool.info()["Spawned"], spawned, self.pool.info())
+            try:
+                import Part
+
+                # a service helper, started now if none is running
+                Part.meshShape(Part.makeBox(1, 1, 1), 0.1, 0.5)
+            except ImportError:
+                pass
+            holders = _holdersOf(path, pid)
+            self.assertEqual(holders, [], "children holding the file: %s" % holders)
+        finally:
+            _closeInheritable(handle)
+        moved = path + ".moved"
+        os.rename(path, moved)
+        self.assertTrue(os.path.exists(moved))
+
+
+def _openInheritable(path):
+    """A file open for writing, inheritable by a child started now: what the
+    C runtime hands a save (Windows), or a descriptor without close-on-exec
+    (elsewhere)"""
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        class SecurityAttributes(ctypes.Structure):
+            _fields_ = [("nLength", wintypes.DWORD), ("lpSecurityDescriptor", ctypes.c_void_p),
+                        ("bInheritHandle", wintypes.BOOL)]
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateFileW.restype = ctypes.c_void_p
+        sa = SecurityAttributes(ctypes.sizeof(SecurityAttributes), None, True)
+        # GENERIC_WRITE, shared for reading, CREATE_ALWAYS, normal
+        handle = kernel32.CreateFileW(path, 0x40000000, 1, ctypes.byref(sa), 2, 0x80, None)
+        if handle in (None, ctypes.c_void_p(-1).value):
+            raise OSError(ctypes.get_last_error(), "CreateFileW", path)
+        return handle
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC)
+    os.set_inheritable(fd, True)
+    return fd
+
+
+def _closeInheritable(handle):
+    if sys.platform == "win32":
+        import ctypes
+
+        ctypes.WinDLL("kernel32").CloseHandle(ctypes.c_void_p(handle))
+    else:
+        os.close(handle)
+
+
+def _holdersOf(path, pid):
+    """The processes other than this one holding `path` open: every one the
+    Restart Manager names on Windows; elsewhere, `pid` if one of its
+    descriptors is the file (Linux; nothing to look in on macOS)"""
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        rm = ctypes.WinDLL("rstrtmgr")
+
+        class UniqueProcess(ctypes.Structure):
+            _fields_ = [("pid", wintypes.DWORD), ("start", wintypes.FILETIME)]
+
+        class ProcessInfo(ctypes.Structure):
+            _fields_ = [("process", UniqueProcess), ("app", ctypes.c_wchar * 256),
+                        ("service", ctypes.c_wchar * 64), ("type", ctypes.c_int),
+                        ("status", wintypes.ULONG), ("session", wintypes.DWORD),
+                        ("restartable", wintypes.BOOL)]
+
+        session = wintypes.DWORD()
+        key = ctypes.create_unicode_buffer(64)
+        if rm.RmStartSession(ctypes.byref(session), 0, key):
+            raise OSError("RmStartSession")
+        try:
+            files = (ctypes.c_wchar_p * 1)(path)
+            if rm.RmRegisterResources(session, 1, files, 0, None, 0, None):
+                raise OSError("RmRegisterResources")
+            needed = wintypes.UINT(0)
+            count = wintypes.UINT(32)
+            infos = (ProcessInfo * 32)()
+            reasons = wintypes.DWORD()
+            if rm.RmGetList(session, ctypes.byref(needed), ctypes.byref(count), infos,
+                            ctypes.byref(reasons)):
+                raise OSError("RmGetList")
+            return sorted(infos[i].process.pid for i in range(count.value)
+                          if infos[i].process.pid != os.getpid())
+        finally:
+            rm.RmEndSession(session)
+    fds = "/proc/%d/fd" % pid
+    if not os.path.isdir(fds):
+        return []
+    real = os.path.realpath(path)
+    for fd in os.listdir(fds):
+        try:
+            if os.path.realpath(os.path.join(fds, fd)) == real:
+                return [pid]
+        except OSError:
+            pass
+    return []
+
 
 class TestWorkerRecompute(unittest.TestCase):
     """A recompute made by a worker, the pool's second client

@@ -4957,3 +4957,10 @@ fc_add_gui_test(GuiCustomFeatureAppearance_tests_run
 fc_add_gui_test(GuiTdFillTemplateFieldsOpens_tests_run
                 td-fill-template-fields-opens.py
                 --timeout 300)
+
+# A save while the level ladder meshes in helpers goes through: a child
+# started during the save no longer takes a handle to its temporary file,
+# whose rename onto the project file it refused on Windows (register 547)
+fc_add_gui_test(GuiSaveWhileHelpersStart_tests_run
+                save-while-helpers-start.py
+                --timeout 400)

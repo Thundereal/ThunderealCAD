@@ -70,6 +70,7 @@
 #include <QCoreApplication>
 #include <QStringList>
 
+#include <limits>
 #include <numbers>
 
 #include <Base/BoundBox.h>
@@ -559,7 +560,11 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakBoundsFromSketch(
 }
 
 
-//! extract the boundary of the break lines from an edge
+//! extract the boundary of the break lines from an edge (3d coords) and map to this
+//! broken view.  used in making break lines.
+//! An edge marks the stretch left out, from one end to the other, but says nothing
+//! of how long the break lines are: they cross the shape, centred on it, and reach
+//! past it by half the gap on each side.
 std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakBoundsFromEdge(const App::DocumentObject& breakObj) const
 {
     TopoDS_Shape locShape = ShapeExtractor::getLocatedShape(&breakObj).getShape();
@@ -567,37 +572,48 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakBoundsFromEdge(co
         return {Base::Vector3d(), Base::Vector3d()};
     }
 
-    auto edge = projectEdge(TopoDS::Edge(locShape));
-    auto start = edge->getStartPoint();
-    auto end = edge->getEndPoint();
-    Base::Vector3d direction = end - start;
-    double length = direction.Length();
-    direction.Normalize();
-    Base::Vector3d stdX{1.0, 0.0, 0.0};
-    Base::Vector3d stdY{0.0, 1.0, 0.0};
-    if (DU::fpCompare(fabs(direction.Dot(stdX)), 1.0, EWTOLERANCE) ) {
-        double left = std::min(start.x, end.x);
-        double right = std::max(start.x, end.x);
-        // not wild about this for top/bottom
-        double top = start.y + length;
-        double bottom = start.y - length;
-        Base::Vector3d topLeft{left, top, 0.0};
-        Base::Vector3d bottomRight{right, bottom, 0.0};
-        return{topLeft, bottomRight};
-    }
+    std::pair<Base::Vector3d, Base::Vector3d> breakPoints = breakPointsFromObj(breakObj);
+    Base::Vector3d center = (breakPoints.first + breakPoints.second) / 2;
+    Base::Vector3d breakDir = directionFromObj(breakObj);
+    breakDir.Normalize();
+    Base::Vector3d perpDir = makePerpendicular(breakDir);
+    perpDir.Normalize();
 
-    if (!DU::fpCompare(fabs(direction.Dot(stdY)), 1.0, EWTOLERANCE) ) {
-        Base::Console().message("DBV::breakBoundsFromEdge - direction is neither X nor Y\n");
-        // TODO: throw? return nonsense?
+    double across = 0.0;
+    TopoDS_Shape shape = getSourceShape().getShape();
+    if (!shape.IsNull()) {
+        Bnd_Box box;
+        BRepBndLib::Add(shape, box);
+        if (!box.IsVoid()) {
+            double xMin, yMin, zMin, xMax, yMax, zMax;
+            box.Get(xMin, yMin, zMin, xMax, yMax, zMax);
+            double low = std::numeric_limits<double>::max();
+            double high = -low;
+            for (double x : {xMin, xMax}) {
+                for (double y : {yMin, yMax}) {
+                    for (double z : {zMin, zMax}) {
+                        double along = Base::Vector3d(x, y, z).Dot(perpDir);
+                        low = std::min(low, along);
+                        high = std::max(high, along);
+                    }
+                }
+            }
+            across = high - low;
+            // centred on the shape across the break, wherever the edge runs
+            center += perpDir * ((low + high) / 2 - center.Dot(perpDir));
+        }
     }
+    double lineLength = across + Gap.getValue();
 
-    double left = start.x - length;
-    double right = start.x + length;
-    double bottom = std::min(start.y, end.y);
-    double top = std::max(start.y, end.y);
-    Base::Vector3d topLeft{left, top, 0.0};
-    Base::Vector3d bottomRight{right, bottom, 0.0};
-    return{topLeft, bottomRight};
+    Base::Vector3d ptOnLine0 = center + breakDir * removedLengthFromObj(breakObj) / 2;
+    Base::Vector3d ptOnLine1 = center - breakDir * removedLengthFromObj(breakObj) / 2;
+    Base::Vector3d corner0 = ptOnLine0 - perpDir * lineLength / 2;
+    Base::Vector3d corner1 = ptOnLine1 + perpDir * lineLength / 2;
+    corner0 = mapPoint3dToView(corner0);
+    corner1 = mapPoint3dToView(corner1);
+
+    // these are unscaled, unrotated points
+    return {corner0, corner1};
 }
 
 //! calculate the unscaled length of the breakline
@@ -657,11 +673,14 @@ double DrawBrokenView::breaklineLengthFromSketch(const App::DocumentObject& brea
 double DrawBrokenView::breaklineLengthFromEdge(const App::DocumentObject& breakObj) const
 {
     TopoDS_Shape locShape = ShapeExtractor::getLocatedShape(&breakObj).getShape();
-    if (!locShape.IsNull() && locShape.ShapeType() != TopAbs_EDGE) {
+    if (locShape.IsNull() || locShape.ShapeType() != TopAbs_EDGE) {
         return 0.0;
     }
     // the breakline could be very long.  do we need a max breakline length?
     auto edge = projectEdge(TopoDS::Edge(locShape));
+    if (!edge) {
+        return 0.0;
+    }
     auto start = edge->getStartPoint();
     auto end = edge->getEndPoint();
     return (end - start).Length();

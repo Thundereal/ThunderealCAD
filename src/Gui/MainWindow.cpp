@@ -891,7 +891,8 @@ void MainWindow::initDockWindows(bool show)
                 }
                 pcComboView = new ComboView(enable, 0, getMainWindow());
                 pcComboView->setObjectName(QStringLiteral(QT_TRANSLATE_NOOP("QDockWidget","Combo View")));
-                pcComboView->setMinimumWidth(150);
+                // its least width is its minimumSizeHint(): at least 150, and
+                // what its task panel needs (registers 480, 501)
                 widget = pcComboView;
                 return widget;
             });

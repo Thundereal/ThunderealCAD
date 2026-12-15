@@ -80,6 +80,10 @@ public:
     ~ComboView() override;
 
     Gui::TaskView::TaskView *getTaskPanel(){return taskPanel;}
+
+    /// At least 150 wide, and as wide as its task panel needs (registers
+    /// 480, 501): a fixed least width of 150 hid what the panel asked for
+    QSize minimumSizeHint() const override;
     QTabWidget* getTabPanel() const { return tabs;}
 
 

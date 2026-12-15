@@ -89,6 +89,13 @@ ComboView::ComboView(bool showModel, Gui::Document* pcDocument, QWidget *parent)
     //tabs->addTab(projectView, tr("Project"));
 }
 
+QSize ComboView::minimumSizeHint() const
+{
+    QSize ms = DockWindow::minimumSizeHint();
+    ms.setWidth(std::max(ms.width(), 150));
+    return ms;
+}
+
 ComboView::~ComboView()
 {
 }

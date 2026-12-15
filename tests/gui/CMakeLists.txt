@@ -1258,6 +1258,10 @@ fc_add_gui_test(GuiTdShortenShortensACentreLine_tests_run td-shorten-shortens-a-
 fc_add_gui_test(GuiTdRestoreLinesMakesAnUndoStep_tests_run td-restore-lines-makes-an-undo-step.py
                 --timeout 240)
 
+# 543, ports of upstream's no-parent-page series: a TechDraw panel opened for a view
+# on no page fails cleanly
+fc_add_gui_test(GuiTdPortNoParentPage_tests_run td-port-no-parent-page.py --timeout 180)
+
 # The page renderer shows every change of selection: a second element of a
 # view already selected, one of two taken away, cleared, moved to another
 # view (only those two fed again), from the tree and by a click; by default

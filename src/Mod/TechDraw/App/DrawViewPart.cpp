@@ -1739,6 +1739,16 @@ TechDraw::FacePtr DrawViewPart::getFace(std::string faceName) const
 }
 
 
+TopoDS_Face DrawViewPart::getFaceWithHoles(const std::string& faceName) const
+{
+    const std::vector<TechDraw::FacePtr> faces = getFaceGeometry();
+    const int index = DrawUtil::getIndexFromName(faceName);
+    if (index < 0 || std::size_t(index) >= faces.size()) {
+        THROWM(Base::IndexError, "DVP::getFaceWithHoles - Face not found.")
+    }
+    return GeometryUtils::faceWithHoles(faces, std::size_t(index));
+}
+
 //! the name the element subName refers to carries, or nothing
 std::string DrawViewPart::getGeometryName(const std::string& subName) const
 {

@@ -256,3 +256,15 @@ void arcPoints::dump(const std::string& text) const
                             DrawUtil::formatVector(arcEnds.second()).c_str());
     Base::Console().Message("arcPoints - midArc: %s\n", DrawUtil::formatVector(midArc).c_str());
 }
+
+void areaPoint::invertY()
+{
+    center = DU::invertY(center);
+}
+
+void areaPoint::dump(const std::string& text) const
+{
+    Base::Console().Message("areaPoint - %s\n", text.c_str());
+    Base::Console().Message("areaPoint - area: %.3f actual: %.3f center: %s\n", area, actualArea,
+                            DrawUtil::formatVector(center).c_str());
+}

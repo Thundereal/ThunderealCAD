@@ -23,7 +23,11 @@ below View's line -- a symbol at (100, 52) and a projection group at (230,
   - the Top view dragged one millimetre: it moves the millimetre;
   - View and Other both selected, Other dragged: both moved by the drag;
   - Box changed, no recompute (one pending), Other dragged: snapped, one
-    step.
+    step;
+  - Esc, and a right press, during a drag that has snapped Other (the
+    drag abort, docs/DragAbort.md): X/Y and the drawn place as at the
+    press -- not the snapped place --, nothing to undo, nothing touched,
+    not modified; no menu.
 """
 import os
 import traceback
@@ -437,6 +441,103 @@ def judge_pending():
     check("... in one 'Drag view' step",
           len(a["undo"]) == len(STATE["b"]["undo"]) + 1 and a["undo"][:1] == ["Drag view"],
           a["undo"][:2])
+
+
+def esc():
+    """as the shortcut map sends it: the override, then the key, to the
+    widget with the focus"""
+    w = QtWidgets.QApplication.focusWidget() or page_view()
+    over = QtGui.QKeyEvent(QtCore.QEvent.ShortcutOverride, QtCore.Qt.Key_Escape,
+                           QtCore.Qt.NoModifier)
+    over.ignore()
+    QtWidgets.QApplication.sendEvent(w, over)
+    for kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
+        QtWidgets.QApplication.sendEvent(
+            w, QtGui.QKeyEvent(kind, QtCore.Qt.Key_Escape, QtCore.Qt.NoModifier))
+
+
+def close_popup():
+    popup = QtWidgets.QApplication.activePopupWidget()
+    if popup is not None:
+        STATE["menu_shown"] = True
+        popup.close()
+
+
+def state_of(name):
+    """X/Y, where it is drawn, the undo list, what is touched, the flag"""
+    it = view_item(name)
+    drawn = (round(it.scenePos().x(), 1), round(it.scenePos().y(), 1)) if it else None
+    return {"xy": xy(name), "drawn": drawn, "undo": list(doc().UndoNames),
+            "touched": sorted(o.Name for o in doc().Objects if "Touched" in o.State),
+            "modified": gdoc().Modified}
+
+
+def abort_after_snap(how):
+    """Other pressed, dragged sideways until it has snapped onto View's line,
+    then Esc or a right press, more moves, the release"""
+    select_only([])
+    doc().recompute()
+    path = os.path.join(OUT, DOC + ".FCStd")
+    if not doc().FileName:
+        doc().saveAs(path)
+    gdoc().save()
+    STATE["before"] = state_of("Other")
+    it = view_item("Other")
+    p = page_view().mapFromScene(press_point(it))
+    mouse(QtCore.QEvent.MouseMove, p, QtCore.Qt.NoButton, QtCore.Qt.NoButton)
+    mouse(QtCore.QEvent.MouseButtonPress, p, L, L)
+    for i in range(1, 11):
+        mouse(QtCore.QEvent.MouseMove, QtCore.QPoint(p.x() - 6 * i, p.y()), QtCore.Qt.NoButton, L)
+    STATE["mid"] = (round(it.scenePos().y(), 1), round(view_item("View").scenePos().y(), 1))
+    q = QtCore.QPoint(p.x() - 60, p.y())
+    if how == "Esc":
+        esc()
+    else:
+        R = QtCore.Qt.RightButton
+        mouse(QtCore.QEvent.MouseButtonPress, q, R, L | R)
+        QtCore.QTimer.singleShot(400, close_popup)
+        menu = QtGui.QContextMenuEvent(QtGui.QContextMenuEvent.Mouse, q,
+                                       page_view().viewport().mapToGlobal(q))
+        QtWidgets.QApplication.sendEvent(page_view().viewport(), menu)
+        mouse(QtCore.QEvent.MouseButtonRelease, q, R, L)
+    for i in range(11, 15):
+        mouse(QtCore.QEvent.MouseMove, QtCore.QPoint(p.x() - 6 * i, p.y()), QtCore.Qt.NoButton, L)
+    mouse(QtCore.QEvent.MouseButtonRelease, QtCore.QPoint(p.x() - 84, p.y()), L,
+          QtCore.Qt.NoButton)
+
+
+def judge_abort(how):
+    before, after = STATE["before"], state_of("Other")
+    check("%s after a snap: the drag had snapped Other onto View's line first" % how,
+          STATE["mid"][0] == STATE["mid"][1], STATE["mid"])
+    changed = [(k, before[k], after[k]) for k in before if before[k] != after[k]]
+    check("%s after a snap aborts: X/Y and the drawn place as at the press, nothing to "
+          "undo, nothing touched, not modified" % how, not changed, changed)
+    if how == "right":
+        check("no menu after the right button",
+              QtWidgets.QApplication.activePopupWidget() is None
+              and not STATE.pop("menu_shown", False))
+
+
+# 9. Esc, then a right press, after a snap
+@step(1000)
+def esc_after_snap():
+    abort_after_snap("Esc")
+
+
+@step(1500)
+def judge_esc_after_snap():
+    judge_abort("Esc")
+
+
+@step(1000)
+def right_after_snap():
+    abort_after_snap("right")
+
+
+@step(1500)
+def judge_right_after_snap():
+    judge_abort("right")
 
 
 def finish():

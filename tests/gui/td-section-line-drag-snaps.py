@@ -15,13 +15,24 @@ holds the mouse, so the page's hover does not reach the dots: the line
 highlights what is under the pointer itself. While it is dragged the
 status bar's hints say so.
 
-Claims, a box's top view at 2:1 with a section across it, frames hidden,
-with the page renderer off and then on, by mouse events through the view:
+Since register 489 the drag does not snap where the section's plane would
+only touch the part -- a vertex or an edge on the base view's outline across
+the line: the section there cut nothing and failed, and the Report view it
+popped up resized the page under the pointer. There the line stays where
+the pointer puts it.
+
+Claims, the top view at 2:1 of a box with a notch cut from its front (so
+the notch's back corners are vertices inside the outline), a section across
+it, frames hidden, with the page renderer off and then on, by mouse events
+through the view:
   - at rest, the pointer outside the base view, its dots are hidden;
   - during a drag they are shown, and they are the items made before;
-  - a drag that ends on a vertex: the vertex highlighted during the drag,
-    the hints there; released, the section's origin lies on the vertex
-    (across the line, within 1e-6 mm);
+  - a drag that ends on a vertex inside the outline (the notch's): the
+    vertex highlighted during the drag, the hints there; released, the
+    section's origin lies on the vertex (across the line, within 1e-6 mm);
+  - a drag that ends on a vertex of the outline (a front corner), and one on
+    an edge of it (the front edge): nothing highlighted, the line ends at
+    the pointer, and the section is made, not failed;
   - after the release: the hints gone; the pointer moved out of the base
     view, the dots hidden and nothing highlighted (until it leaves, a
     vertex shown under it may be hovered, as any shown vertex is);
@@ -193,6 +204,14 @@ def make():
     doc = FreeCAD.newDocument("SectionSnap")
     box = doc.addObject("Part::Box", "Box")
     box.Length = box.Width = box.Height = 20
+    # a notch from the front, through: its back corners (y 6) lie inside the
+    # outline across the section line, its front ones (y 0) on it
+    notch = doc.addObject("Part::Box", "Notch")
+    notch.Length, notch.Width, notch.Height = 8, 7, 30
+    notch.Placement.Base = V(6, -1, -5)
+    body = doc.addObject("Part::Cut", "Body")
+    body.Base = box
+    body.Tool = notch
     page = doc.addObject("TechDraw::DrawPage", "Page")
     tpl = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
     tpl.Template = os.path.join(FreeCAD.getResourceDir(), "Mod", "TechDraw", "Templates",
@@ -200,7 +219,7 @@ def make():
     page.Template = tpl
     view = doc.addObject("TechDraw::DrawViewPart", "View")
     page.addView(view)
-    view.Source = [box]
+    view.Source = [body]
     view.Direction = V(0, 0, 1)
     view.XDirection = V(1, 0, 0)
     view.ScaleType = "Custom"
@@ -209,7 +228,7 @@ def make():
     doc.recompute()
     sec = doc.addObject("TechDraw::DrawViewSection", "Section")
     page.addView(sec)
-    sec.Source = [box]
+    sec.Source = [body]
     sec.BaseView = view
     sec.ScaleType = "Custom"
     sec.Scale = SCALE
@@ -259,14 +278,29 @@ def leg(tag, doc, page, view, sec):
     check("%s: frames hidden, at rest: the base view's dots are hidden" % tag,
           made > 0 and shown(view) == 0, "%d made, %d shown" % (made, shown(view)))
 
-    # the corner of the base view to snap to: the dot farthest down the page
-    corner = max(dots(view), key=lambda d: d.pos().y() + d.pos().x() * 0.01)
-    corner_pos = QtCore.QPointF(corner.pos())
+    # the model's y of a dot: the view's centre is the box's (10, 10)
+    def model_y(d):
+        return 10.0 - d.pos().y() / (10.0 * SCALE)
+
+    # the vertex to snap to: inside the outline across the line (a back
+    # corner of the notch), the one farthest down the page
+    inner = [d for d in dots(view) if 0.5 < model_y(d) < 19.5]
+    corner = max(inner, key=lambda d: d.pos().y() + d.pos().x() * 0.01)
     corner_scene = corner.scenePos()
+    want_y = model_y(corner)
     corner = None
-    # the model's y of that corner: the view's centre is the box's (10, 10)
-    want_y = 10.0 - corner_pos.y() / (10.0 * SCALE)
     target = corner_scene + QtCore.QPointF(2.0, 1.5)
+    # a vertex of the outline: the front corner farthest right, aimed at
+    # from inside the part
+    outline = max(dots(view), key=lambda d: d.pos().y() * 100.0 + d.pos().x())
+    outline_y = model_y(outline)
+    outline_target = outline.scenePos() + QtCore.QPointF(-2.0, -1.5)
+    outline = None
+    # a point of the outline's front edge, left of the notch: model (3, 0),
+    # aimed at from inside the part
+    edge_target = base_item(view).mapToScene(
+        QtCore.QPointF((3.0 - 10.0) * 10.0 * SCALE, -(0.0 - 10.0) * 10.0 * SCALE)) \
+        + QtCore.QPointF(0.0, -1.0)
 
     def during():
         return (shown(view), len([d for d in dots(view) if d.data(MARK_KEY) == "made before"]),
@@ -294,6 +328,27 @@ def leg(tag, doc, page, view, sec):
     check("%s: after the release: dots hidden, hints gone, nothing highlighted" % tag,
           shown(view) == 0 and "snapped" not in hints and pre[1] == "",
           "shown %d, hint %r, preselected %s" % (shown(view), hints[:40], pre))
+
+    # the outline: no snap, the section made
+    for what, aim in (("a vertex of the outline", outline_target),
+                      ("an edge of the outline", edge_target)):
+        sec.SectionOrigin = V(10, 14, 10)
+        doc.recompute()
+        settle(2.5)
+        seen, end_scene = drag(aim, during=during)
+        settle(1.0)
+        o = sec.SectionOrigin
+        local = base_item(view).mapFromScene(end_scene)
+        at_pointer = 10.0 - local.y() / (10.0 * SCALE)
+        made = "Invalid" not in sec.State and len(sec.getVisibleEdges()) > 0
+        check("%s: a drag onto %s does not snap: nothing highlighted, the line at "
+              "the pointer, the section made" % (tag, what),
+              seen[2][1] == "" and abs(o.y - at_pointer) < 0.01
+              and abs(o.y - outline_y) > 0.04 and made,
+              "preselected %s, origin y %.4f, pointer %.4f, outline %.4f, state %s, "
+              "edges %d" % (seen[2], o.y, at_pointer, outline_y, sec.State,
+                            len(sec.getVisibleEdges())))
+        away()
 
     # Alt held: free, at the pointer
     sec.SectionOrigin = V(10, 14, 10)

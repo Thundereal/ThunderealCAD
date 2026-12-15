@@ -260,6 +260,7 @@ void arcPoints::dump(const std::string& text) const
 void areaPoint::invertY()
 {
     center = DU::invertY(center);
+    onFace = DU::invertY(onFace);
 }
 
 void areaPoint::dump(const std::string& text) const

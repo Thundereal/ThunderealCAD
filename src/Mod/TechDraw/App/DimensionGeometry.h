@@ -160,6 +160,9 @@ public:
     double area {0.0};          //!< inside the outer boundary, holes and all
     double actualArea {0.0};    //!< net of the holes
     Base::Vector3d center;
+    //! the point of the face nearest its centre, where the leader ends: the
+    //! centre of a face around a hole is in the hole, on nothing
+    Base::Vector3d onFace;
 };
 
 }   //end namespace TechDraw

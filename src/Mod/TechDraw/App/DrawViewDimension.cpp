@@ -43,6 +43,8 @@
 # include <BRepAdaptor_Curve.hxx>
 # include <BRepBuilderAPI_MakeEdge.hxx>
 # include <BRepBuilderAPI_MakeFace.hxx>
+# include <BRepClass_FaceClassifier.hxx>
+# include <BRepTools.hxx>
 # include <BRepGProp.hxx>
 # include <GProp_GProps.hxx>
 # include <ShapeAnalysis.hxx>
@@ -55,6 +57,7 @@
 # include <gp_Pnt.hxx>
 # include <gp_Pnt2d.hxx>
 # include <Geom_Plane.hxx>
+# include <Geom_Surface.hxx>
 # include <Geom2d_Curve.hxx>
 # include <Geom2dAPI_ProjectPointOnCurve.hxx>
 # include <Precision.hxx>
@@ -265,8 +268,9 @@ DrawViewDimension::DrawViewDimension()
                       "On: an area dimension's leader ends at Area Leader Point. "
                       "Off: it ends at the middle of the face.");
     ADD_PROPERTY_TYPE(AreaLeaderPoint, (Base::Vector3d(0, 0, 0)), "Area", App::Prop_None,
-                      "Where an area dimension's leader ends when Use Area Leader Point is on, "
-                      "in the view's millimetres from its centre.");
+                      "Where an area dimension's leader ends when Use Area Leader Point is on: "
+                      "millimetres on the drawing from the middle of the view, Y pointing down. "
+                      "Set by dragging the leader's end while the dimension is selected.");
 
     ADD_PROPERTY_TYPE(SavedGeometry, ()  ,"References",(App::PropertyType)(App::Prop_None),"Reference Geometry");
     SavedGeometry.setOrderRelevant(true);
@@ -1863,6 +1867,41 @@ anglePoints DrawViewDimension::getAnglePointsTwoEdges(ReferenceVector references
 //TODO: this makes assumptions about the order of references (p - v - p). is this checked somewhere?
 namespace
 {
+//! \a target where it is on the face, else the point of a grid over the
+//! face nearest it that is
+gp_Pnt pointOnFaceNear(const TopoDS_Face& face, const gp_Pnt& target)
+{
+    BRepClass_FaceClassifier here(face, target, Precision::Confusion());
+    if (here.State() == TopAbs_IN) {
+        return target;
+    }
+    double u0 = 0.0, u1 = 0.0, v0 = 0.0, v1 = 0.0;
+    BRepTools::UVBounds(face, u0, u1, v0, v1);
+    Handle(Geom_Surface) surface = BRep_Tool::Surface(face);
+    if (surface.IsNull()) {
+        return target;
+    }
+    const int cells = 32;
+    gp_Pnt best = target;
+    double nearest = -1.0;
+    for (int i = 1; i < cells; ++i) {
+        for (int j = 1; j < cells; ++j) {
+            const gp_Pnt2d uv(u0 + (u1 - u0) * i / cells, v0 + (v1 - v0) * j / cells);
+            BRepClass_FaceClassifier classifier(face, uv, Precision::Confusion());
+            if (classifier.State() != TopAbs_IN) {
+                continue;
+            }
+            const gp_Pnt point = surface->Value(uv.X(), uv.Y());
+            const double distance = point.Distance(target);
+            if (nearest < 0.0 || distance < nearest) {
+                nearest = distance;
+                best = point;
+            }
+        }
+    }
+    return best;
+}
+
 //! the net area of a face, its centre, and the area inside its outer wire
 TechDraw::areaPoint areaOfFace(const TopoDS_Face& face)
 {
@@ -1871,6 +1910,7 @@ TechDraw::areaPoint areaOfFace(const TopoDS_Face& face)
     BRepGProp::SurfaceProperties(face, props);
     pts.actualArea = std::fabs(props.Mass());
     pts.center = DrawUtil::toVector3d(props.CentreOfMass());
+    pts.onFace = DrawUtil::toVector3d(pointOnFaceNear(face, props.CentreOfMass()));
     pts.area = pts.actualArea;
     const TopoDS_Wire outer = ShapeAnalysis::OuterWire(face);
     if (!outer.IsNull()) {
@@ -1905,6 +1945,7 @@ areaPoint DrawViewDimension::getAreaParameters(ReferenceVector references)
         }
         areaPoint pts = areaOfFace(TopoDS::Face(geometry));
         pts.center = view->projectPoint(pts.center - view->getCurrentCentroid()) * view->getScale();
+        pts.onFace = view->projectPoint(pts.onFace - view->getCurrentCentroid()) * view->getScale();
         return pts;
     }
 

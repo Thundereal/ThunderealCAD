@@ -1258,6 +1258,11 @@ fc_add_gui_test(GuiTdShortenShortensACentreLine_tests_run td-shorten-shortens-a-
 fc_add_gui_test(GuiTdRestoreLinesMakesAnUndoStep_tests_run td-restore-lines-makes-an-undo-step.py
                 --timeout 240)
 
+# registers 514, 515: a new section view is one named undo step; its Cancel
+# takes it away and nothing else; an unchanged re-edit OK makes none
+fc_add_gui_test(GuiTdSectionPanelCancelAndNames_tests_run td-section-panel-cancel-and-names.py
+                --timeout 240)
+
 # The page renderer shows every change of selection: a second element of a
 # view already selected, one of two taken away, cleared, moved to another
 # view (only those two fed again), from the tree and by a click; by default

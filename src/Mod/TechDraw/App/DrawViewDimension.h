@@ -71,6 +71,8 @@ enum DimensionType {
     ~DrawViewDimension() override;
 
     App::PropertyEnumeration        MeasureType;           //True/Projected
+    //! a Distance on one edge measured along it, not between its ends (502)
+    App::PropertyBool               MeasureAlongEdge;
     App::PropertyLinkSubList        References2D;          //Points to Projection SubFeatures
     App::PropertyLinkSubList        References3D;          //Points to 3D Geometry SubFeatures
     App::PropertyEnumeration        Type;                  //DistanceX, DistanceY, Diameter, etc.
@@ -229,6 +231,12 @@ enum DimensionType {
     //! rest.
     void noteReferences(DrawViewPart* view, bool faces) const;
 
+public:
+    //! the symbol before the value its type has (R, a diameter, an arc's)
+    std::string getPrefixForDimType() const;
+    //! the preference's format, that symbol before it
+    std::string getDefaultFormatSpec(bool isToleranceFormat = false) const;
+
 protected:
     void handleChangedPropertyType(Base::XMLReader &, const char * , App::Property * ) override;
     void Restore(Base::XMLReader& reader) override;
@@ -238,8 +246,6 @@ protected:
     void syncFromSource();
     //! A tolerance or the basic flag edited here: written to Source
     void writeToSource(const App::Property* prop);
-    std::string getPrefixForDimType() const;
-    std::string getDefaultFormatSpec(bool isToleranceFormat = false) const;
     virtual pointPair getPointsOneEdge(ReferenceVector references);
     virtual pointPair getPointsTwoEdges(ReferenceVector references);
     virtual pointPair getPointsTwoVerts(ReferenceVector references);
@@ -370,6 +376,11 @@ private:
     TechDraw::VertexPtr refVertex(size_t iRef, int index) const;
     //! the value of the points measured last, before its sign (getDimValue())
     double projectedValue();
+    //! the referenced edge's length along its curve, in the view's units;
+    //! negative when the dimension is not on exactly one edge
+    double alongEdgeLength() const;
+    //! whether it measures one curved edge along its curve
+    bool measuresAlongArc() const;
     double signedValue(double value) const;
     //! Set while Source's values are being taken, so they are not written back
     bool m_syncing {false};

@@ -166,7 +166,7 @@ void execRadius(Gui::Command* cmd)
     bool result = _checkDrawViewPart(cmd);
     if (!result) {
         QMessageBox::warning(Gui::getMainWindow(),
-                             QObject::tr("Incorrect selection"),
+                             QObject::tr("Incorrect Selection"),
                              QObject::tr("No View of a Part in selection."));
         return;
     }
@@ -289,7 +289,7 @@ void execDiameter(Gui::Command* cmd)
     bool result = _checkDrawViewPart(cmd);
     if (!result) {
         QMessageBox::warning(Gui::getMainWindow(),
-                             QObject::tr("Incorrect selection"),
+                             QObject::tr("Incorrect Selection"),
                              QObject::tr("No View of a Part in selection."));
         return;
     }
@@ -412,7 +412,7 @@ void execDistance(Gui::Command* cmd)
     bool result = _checkDrawViewPart(cmd);
     if (!result) {
         QMessageBox::warning(Gui::getMainWindow(),
-                             QObject::tr("Incorrect selection"),
+                             QObject::tr("Incorrect Selection"),
                              QObject::tr("No View of a Part in selection."));
         return;
     }
@@ -505,7 +505,7 @@ void execDistanceX(Gui::Command* cmd)
     bool result = _checkDrawViewPart(cmd);
     if (!result) {
         QMessageBox::warning(Gui::getMainWindow(),
-                             QObject::tr("Incorrect selection"),
+                             QObject::tr("Incorrect Selection"),
                              QObject::tr("No View of a Part in selection."));
         return;
     }
@@ -596,7 +596,7 @@ void execDistanceY(Gui::Command* cmd)
     bool result = _checkDrawViewPart(cmd);
     if (!result) {
         QMessageBox::warning(Gui::getMainWindow(),
-                             QObject::tr("Incorrect selection"),
+                             QObject::tr("Incorrect Selection"),
                              QObject::tr("No View of a Part in selection."));
         return;
     }
@@ -685,7 +685,7 @@ void execAngle(Gui::Command* cmd)
     bool result = _checkDrawViewPart(cmd);
     if (!result) {
         QMessageBox::warning(Gui::getMainWindow(),
-                             QObject::tr("Incorrect selection"),
+                             QObject::tr("Incorrect Selection"),
                              QObject::tr("No View of a Part in selection."));
         return;
     }
@@ -774,7 +774,7 @@ void execAngle3Pt(Gui::Command* cmd)
     bool result = _checkDrawViewPart(cmd);
     if (!result) {
         QMessageBox::warning(Gui::getMainWindow(),
-                             QObject::tr("Incorrect selection"),
+                             QObject::tr("Incorrect Selection"),
                              QObject::tr("No View of a Part in selection."));
         return;
     }
@@ -1043,7 +1043,7 @@ void execExtent(Gui::Command* cmd, int direction)
     bool result = _checkDrawViewPart(cmd);
     if (!result) {
         QMessageBox::warning(Gui::getMainWindow(),
-                             QObject::tr("Incorrect selection"),
+                             QObject::tr("Incorrect Selection"),
                              QObject::tr("No View of a Part in selection."));
         return;
     }
@@ -1393,7 +1393,7 @@ bool _checkSelection(Gui::Command* cmd, unsigned maxObjs)
     std::vector<Gui::SelectionObject> selection = cmd->getSelection().getSelectionEx();
     if (selection.empty()) {
         QMessageBox::warning(Gui::getMainWindow(),
-                             QObject::tr("Incorrect selection"),
+                             QObject::tr("Incorrect Selection"),
                              QObject::tr("Select an object first"));
         return false;
     }
@@ -1401,7 +1401,7 @@ bool _checkSelection(Gui::Command* cmd, unsigned maxObjs)
     const std::vector<std::string> SubNames = selection[0].getSubNames();
     if (SubNames.size() > maxObjs) {
         QMessageBox::warning(Gui::getMainWindow(),
-                             QObject::tr("Incorrect selection"),
+                             QObject::tr("Incorrect Selection"),
                              QObject::tr("Too many objects selected"));
         return false;
     }
@@ -1410,7 +1410,7 @@ bool _checkSelection(Gui::Command* cmd, unsigned maxObjs)
         cmd->getDocument()->getObjectsOfType(TechDraw::DrawPage::getClassTypeId());
     if (pages.empty()) {
         QMessageBox::warning(Gui::getMainWindow(),
-                             QObject::tr("Incorrect selection"),
+                             QObject::tr("Incorrect Selection"),
                              QObject::tr("Create a page first."));
         return false;
     }

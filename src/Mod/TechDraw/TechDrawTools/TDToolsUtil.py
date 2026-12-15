@@ -58,7 +58,7 @@ def getSelView(nSel=0):
     Return selected view, otherwise return False
     '''
     if not Gui.Selection.getSelection():
-        displayMessage('TechDraw_Utils','No view selected')
+        displayMessage(QT_TRANSLATE_NOOP('TechDraw_Utils','Incorrect Selection'),'No view selected')
     else:
         view = Gui.Selection.getSelection()[nSel]
         return view
@@ -75,7 +75,7 @@ def getSelVertexes(nVertex=1, nSel=0):
     else:
         return False
     if not Gui.Selection.getSelectionEx():
-        displayMessage('TechDraw_Utils',
+        displayMessage(QT_TRANSLATE_NOOP('TechDraw_Utils','Incorrect Selection'),
                         QT_TRANSLATE_NOOP('TechDraw_Utils','No vertex selected'))
         return False
     objectList = Gui.Selection.getSelectionEx()[nSel].SubElementNames
@@ -86,7 +86,7 @@ def getSelVertexes(nVertex=1, nSel=0):
             vertexes.append(view.getVertexBySelection(objectString))
 
     if (len(vertexes) < nVertex):
-        displayMessage('TechDraw_Utils',
+        displayMessage(QT_TRANSLATE_NOOP('TechDraw_Utils','Incorrect Selection'),
                         QT_TRANSLATE_NOOP('TechDraw_Utils','Select at least ')+
                         str(nVertex)+
                         QT_TRANSLATE_NOOP('TechDraw_Utils',' vertexes'))
@@ -106,7 +106,7 @@ def getSelEdges(nEdge=1, nSel=0):
     else:
         return False
     if not Gui.Selection.getSelectionEx():
-        displayMessage('TechDraw_Utils',
+        displayMessage(QT_TRANSLATE_NOOP('TechDraw_Utils','Incorrect Selection'),
                         QT_TRANSLATE_NOOP('TechDraw_Utils','No edge selected'))
         return False
     objectList = Gui.Selection.getSelectionEx()[nSel].SubElementNames
@@ -117,7 +117,7 @@ def getSelEdges(nEdge=1, nSel=0):
             edges.append(view.getEdgeBySelection(objectString))
 
     if (len(edges) < nEdge):
-        displayMessage('TechDraw_Utils',
+        displayMessage(QT_TRANSLATE_NOOP('TechDraw_Utils','Incorrect Selection'),
                         QT_TRANSLATE_NOOP('TechDraw_Utils','Select at least ')+
                         str(nEdge)+
                         QT_TRANSLATE_NOOP('TechDraw_Utils',' edges'))

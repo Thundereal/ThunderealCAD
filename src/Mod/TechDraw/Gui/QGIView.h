@@ -173,6 +173,9 @@ public:
     inline qreal getY() { return y() * -1; }
     bool isInnerView() const { return m_innerView; }
     void isInnerView(bool state) { m_innerView = state; }
+    //! while set, moving the item does not write its place back to X and Y
+    //! (a collection handing the item over keeps it where it was on screen)
+    void blockPositionWriteBack(bool state) { m_blockWriteBack = state; }
     QGIViewClip* getClipGroup();
 
 
@@ -260,6 +263,7 @@ private:
 
     QHash<QString, QGraphicsItem*> alignHash;
     bool m_innerView;                                                  //View is inside another View
+    bool m_blockWriteBack{false};
     bool m_multiselectActivated;
     int m_dragStep = 0;     ///< the "Drag view" step this view's drag opened
     quint64 m_dragToken = 0;  ///< the drag's Gui::DragAbort registration

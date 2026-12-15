@@ -18,7 +18,8 @@ Claims, a part's view and a clip on a default page:
   - a drop onto the clip: the view is in the clip's Views, one undo step;
     Undo empties the clip and puts the view's X/Y back;
   - a drag out onto the page: the clip is empty, the view still on the page,
-    one undo step; Undo puts it back in the clip.
+    one undo step; Undo puts it back in the clip;
+  - the dragged-out view is where Remove from Clip Group puts it.
 """
 import os
 import time
@@ -50,6 +51,11 @@ def settle(seconds=0.3):
         if time.monotonic() >= end:
             break
         time.sleep(0.005)
+
+
+def where(tag, view, clip):
+    note("  at %s: view %s, %s; clip %s, %s; clip.Views %s" % (
+        tag, view.X.Value, view.Y.Value, clip.X.Value, clip.Y.Value, [o.Name for o in clip.Views]))
 
 
 def as_tree(doc, calls):
@@ -94,15 +100,19 @@ def run():
 
         check("the clip accepts the view", cvp.canDropObject(view) is True,
               cvp.canDropObject(view))
+        where("before the drop", view, clip)
         undo0 = len(doc.UndoNames)
         as_tree(doc, [lambda: cvp.dropObject(view)])
+        where("after the drop", view, clip)
         check("a drop onto the clip: the view is in the clip",
               [o.Name for o in clip.Views] == ["View"], [o.Name for o in clip.Views])
         check("and still on the page", view in page.Views, [o.Name for o in page.Views])
         added = doc.UndoNames[:len(doc.UndoNames) - undo0]
         check("one undo step", added == ["Drop object"], added)
+        where("before Undo of the drop", view, clip)
         FreeCADGui.runCommand("Std_Undo")
         settle(1.0)
+        where("after Undo of the drop", view, clip)
         check("Undo: the clip is empty and the view back at 60, 60",
               not clip.Views and (view.X.Value, view.Y.Value) == (60.0, 60.0),
               ([o.Name for o in clip.Views], view.X.Value, view.Y.Value))
@@ -111,6 +121,7 @@ def run():
         settle(1.0)
         check("Redo: in the clip again", [o.Name for o in clip.Views] == ["View"],
               [o.Name for o in clip.Views])
+        where("before the drag out", view, clip)
         undo0 = len(doc.UndoNames)
         as_tree(doc, [lambda: cvp.dragObject(view), lambda: pvp.dropObject(view)])
         check("a drag out of the clip onto the page: the clip is empty",
@@ -118,10 +129,21 @@ def run():
         check("and the view is on the page", view in page.Views, [o.Name for o in page.Views])
         added = doc.UndoNames[:len(doc.UndoNames) - undo0]
         check("one undo step", added == ["Drop object"], added)
+        dragged = (view.X.Value, view.Y.Value)
         FreeCADGui.runCommand("Std_Undo")
         settle(1.0)
         check("Undo: the view is in the clip again", [o.Name for o in clip.Views] == ["View"],
               [o.Name for o in clip.Views])
+
+        # the menu's way out, for comparison: the view should land in the same place
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(view)
+        where("before Remove", view, clip)
+        FreeCADGui.runCommand("TechDraw_ClipGroupRemove")
+        settle(1.0)
+        removed = (view.X.Value, view.Y.Value)
+        check("dragged out, the view is where Remove from Clip Group puts it",
+              not clip.Views and dragged == removed, (dragged, removed))
         note("DONE")
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

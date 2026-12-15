@@ -174,7 +174,7 @@ QVariant QGIView::itemChange(GraphicsItemChange change, const QVariant &value)
 {
     QPointF newPos(0.0, 0.0);
 //    Base::Console().Message("QGIV::itemChange(%d)\n", change);
-    if(change == ItemPositionChange && scene()) {
+    if(change == ItemPositionChange && scene() && !m_blockWriteBack) {
         newPos = value.toPointF();            //position within parent!
 
         TechDraw::DrawView *viewObj = getViewObject();

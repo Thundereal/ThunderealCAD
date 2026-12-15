@@ -51,6 +51,7 @@
 #include <Gui/Command.h>
 #include <Gui/Control.h>
 #include <Gui/EscapeEndsEditNotice.h>
+#include <Gui/WidgetBlinker.h>
 #include <Gui/InputHint.h>
 #include <Gui/Document.h>
 #include <Gui/MainWindow.h>
@@ -1306,6 +1307,12 @@ void QGVPage::keyPressEvent(QKeyEvent* event)
         }
         if (balloonPlacing) {
             cancelBalloonPlacing();
+            event->accept();
+            return;
+        }
+        // a panel's pick button waiting for an element of the page: Esc
+        // ends its waiting (register 369), before the edit's notice
+        if (Gui::WidgetBlinker::escapeArmed()) {
             event->accept();
             return;
         }

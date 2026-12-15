@@ -3901,6 +3901,19 @@ set_property(TEST GuiOverlayExitLight_tests_run APPEND PROPERTY ENVIRONMENT "GT_
 # laid-over scroll bars are placed clear of the overlays after it
 fc_add_gui_test(GuiOverlayExitRelay_tests_run overlay-exit-scroll-bars.py --timeout 240)
 set_property(TEST GuiOverlayExitRelay_tests_run APPEND PROPERTY ENVIRONMENT "GT_KIND=Relay")
+# Text in a see-through overlay reads over a TechDraw page (register 479): a
+# label, a check box's text, a group box title and a tab have the ground the
+# report view's lines have; with none, light ink stood on the page's white
+# sheet in Dark (1.14 on Windows). The Transaction log's panel and a
+# dimension's task panel, Dark and Light.
+fc_add_gui_test(GuiOverlayTextOverAPageDark_tests_run overlay-text-over-a-page.py --timeout 240)
+set_property(TEST GuiOverlayTextOverAPageDark_tests_run APPEND PROPERTY ENVIRONMENT "GT_KIND=Dark")
+fc_add_gui_test(GuiOverlayTextOverAPageLight_tests_run overlay-text-over-a-page.py --timeout 240)
+set_property(TEST GuiOverlayTextOverAPageLight_tests_run APPEND PROPERTY ENVIRONMENT "GT_KIND=Light")
+fc_add_gui_test(GuiOverlayTextOver3DDark_tests_run overlay-text-over-a-page.py --timeout 240)
+set_property(TEST GuiOverlayTextOver3DDark_tests_run APPEND PROPERTY ENVIRONMENT "GT_KIND=Dark3D")
+fc_add_gui_test(GuiOverlayTextOver3DLight_tests_run overlay-text-over-a-page.py --timeout 240)
+set_property(TEST GuiOverlayTextOver3DLight_tests_run APPEND PROPERTY ENVIRONMENT "GT_KIND=Light3D")
 # The Light and Dark packs switch the window to the custom title bar, and this
 # test runs through that switch: it is what guards the window being Qt's
 # active window again after it. On X11 it was not -- no overlaid panel had the

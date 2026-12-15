@@ -5117,3 +5117,9 @@ fc_add_gui_test(GuiTdClipTreeDragDrop_tests_run
 fc_add_gui_test(GuiSaveWhileHelpersStart_tests_run
                 save-while-helpers-start.py
                 --timeout 400)
+
+# Std_Restart closes the program and starts it again, through the detached
+# start that gives a child its own pipes and nothing else (register 547)
+fc_add_gui_test(GuiRestartRelaunches_tests_run
+                restart-relaunches.py
+                --timeout 300)

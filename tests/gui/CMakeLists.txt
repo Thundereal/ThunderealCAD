@@ -1236,6 +1236,11 @@ fc_add_gui_test(GuiTechDrawPageBackendSingleDrawDocksAndBottomOverlay_tests_run
 set_property(TEST GuiTechDrawPageBackendSingleDrawDocksAndBottomOverlay_tests_run APPEND
              PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/techdraw-page-docks-and-bottom-overlay.user.cfg")
+# register 506: Insert Landmark Dimension's refusal says plainly what to
+# select, under the title the other dimension commands use
+fc_add_gui_test(GuiTdLandmarkRefusalSaysWhatToSelect_tests_run
+                td-landmark-refusal-says-what-to-select.py --timeout 180)
+
 # The page renderer shows every change of selection: a second element of a
 # view already selected, one of two taken away, cleared, moved to another
 # view (only those two fed again), from the tree and by a click; by default

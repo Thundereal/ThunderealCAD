@@ -5168,3 +5168,7 @@ set_property(TEST GuiGizmoHandlesDrawnByCoinLegacy_tests_run APPEND PROPERTY
 fc_add_gui_test(GuiGizmoHandlesDrawnByCoin_tests_run
                 gizmo-handles-drawn-by-coin.py
                 --timeout 300)
+
+# 543, ports of upstream's no-parent-page series: a TechDraw panel opened for a view
+# on no page fails cleanly
+fc_add_gui_test(GuiTdPortNoParentPage_tests_run td-port-no-parent-page.py --timeout 180)

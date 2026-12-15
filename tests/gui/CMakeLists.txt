@@ -4957,3 +4957,9 @@ fc_add_gui_test(GuiCustomFeatureAppearance_tests_run
 fc_add_gui_test(GuiTdFillTemplateFieldsOpens_tests_run
                 td-fill-template-fields-opens.py
                 --timeout 300)
+
+# Dragging a view onto a clip in the tree puts it in the clip, dragging it
+# out takes it out; the clip's view provider had neither (register 539)
+fc_add_gui_test(GuiTdClipTreeDragDrop_tests_run
+                td-clip-tree-drag-drop.py
+                --timeout 300)

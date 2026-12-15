@@ -38,6 +38,11 @@
         <UserDocu>getAnglePoints() - returns list of points for angle Dimension</UserDocu>
       </Documentation>
     </Methode>
+    <Methode Name="getAreaPoints">
+      <Documentation>
+        <UserDocu>getAreaPoints() - returns [centre, area inside the outline, net area] for an area Dimension</UserDocu>
+      </Documentation>
+    </Methode>
     <Methode Name="getArrowPositions">
       <Documentation>
         <UserDocu>getArrowPositions() - returns list of locations or Dimension Arrowheads. Locations are in unscaled coordinates of parent View </UserDocu>

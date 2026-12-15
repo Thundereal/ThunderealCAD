@@ -112,6 +112,10 @@ public:
     // return the basic unit of measure for length in the current user schema.
     static std::string getBasicLengthUnit();
 
+    //! a unit text with each "^<n>" and "^-<n>" made superscript digits,
+    //! "mm^2" -> "mm" plus a superscript 2 (upstream 0e7460496e)
+    static std::string toUnicodeSuperscript(const std::string& str);
+
     // Python interface
     static PyMethodDef Methods[];
 

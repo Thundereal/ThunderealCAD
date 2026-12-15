@@ -1107,40 +1107,46 @@ void QGSPage::saveSvg(QString filename)
 
     Gui::Selection().clearSelection();
 
-    bool saveState = m_vpPage->getFrameState();
-    m_vpPage->setFrameState(false);
-    m_vpPage->setTemplateMarkers(false);
-    setExportingSvg(true);
+    {
+        // frames and the template's text marks off for the render, the
+        // document untouched, everything back however it ends (496)
+        ViewProviderPage::RenderWithoutFrames withoutFrames(m_vpPage);
 
-    // Here we temporarily hide the page template, because Qt would otherwise convert the SVG template
-    // texts into series of paths, making the later document edits practically unfeasible.
-    // We will insert the SVG template ourselves in the final XML postprocessing operation.
-    QGISVGTemplate* svgTemplate = dynamic_cast<QGISVGTemplate*>(pageTemplate);
-    bool templateVisible = false;
-    if (svgTemplate) {
-        templateVisible = svgTemplate->isVisible();
-        svgTemplate->hide();
-    }
+        // Here we temporarily hide the page template, because Qt would otherwise convert the SVG template
+        // texts into series of paths, making the later document edits practically unfeasible.
+        // We will insert the SVG template ourselves in the final XML postprocessing operation.
+        struct Exporting
+        {
+            QGSPage* scene;
+            QGISVGTemplate* svgTemplate;
+            bool templateVisible;
+            ~Exporting()
+            {
+                scene->setExportingSvg(false);
+                if (templateVisible && svgTemplate) {
+                    svgTemplate->show();
+                }
+            }
+        } exporting{this, dynamic_cast<QGISVGTemplate*>(pageTemplate), false};
+        setExportingSvg(true);
+        if (exporting.svgTemplate) {
+            exporting.templateVisible = exporting.svgTemplate->isVisible();
+            exporting.svgTemplate->hide();
+        }
 
-    refreshViews();
+        refreshViews();
 
-    double width = Rez::guiX(page->getPageWidth());
-    double height = Rez::guiX(page->getPageHeight());
-    QRectF sourceRect(0.0, -height, width, height);
-    QRectF targetRect(0.0, 0.0, width, height);
+        double width = Rez::guiX(page->getPageWidth());
+        double height = Rez::guiX(page->getPageHeight());
+        QRectF sourceRect(0.0, -height, width, height);
+        QRectF targetRect(0.0, 0.0, width, height);
 
-    Gui::Selection().clearSelection();
-    QPainter p;
+        Gui::Selection().clearSelection();
+        QPainter p;
 
-    p.begin(&svgGen);
-    render(&p, targetRect, sourceRect);//note: scene render, not item render!
-    p.end();
-
-    m_vpPage->setFrameState(saveState);
-    m_vpPage->setTemplateMarkers(saveState);
-    setExportingSvg(false);
-    if (templateVisible && svgTemplate) {
-        svgTemplate->show();
+        p.begin(&svgGen);
+        render(&p, targetRect, sourceRect);//note: scene render, not item render!
+        p.end();
     }
 
     refreshViews();
@@ -1211,9 +1217,15 @@ void QGSPage::postProcessXml(QTemporaryFile& temporaryFile, QString fileName, QS
 
                 // Insert the template into a new group with id set to template name
                 QDomElement templateGroup = exportDoc.createElement(QString::fromUtf8("g"));
-                Base::FileInfo fi(drawTemplate->PageResult.getValue());
+                // after the template's own file (A4_LandscapeTD), not the
+                // document's copy of it ("<uuid>.svg") (498)
+                std::string from = drawTemplate->Template.getValue();
+                if (from.empty()) {
+                    from = drawTemplate->PageResult.getValue();
+                }
+                Base::FileInfo fi(from);
                 templateGroup.setAttribute(QString::fromUtf8("id"),
-                                           QString::fromUtf8(fi.fileName().c_str()));
+                                           QString::fromUtf8(fi.fileNamePure().c_str()));
                 templateGroup.setAttribute(QString::fromUtf8("style"),
                                            QString::fromUtf8("stroke: none;"));
 

@@ -33,6 +33,7 @@
 #include <QPrintDialog>
 #include <QPrintPreviewDialog>
 #include <QPrinter>
+#include <QStringList>
 #endif
 
 #include <QPainterPath>
@@ -466,8 +467,19 @@ void PagePrinter::printBannerPage(QPrinter* printer, QPainter& painter, QPageLay
     painterFont.setPixelSize(fontSizePx);
     painter.setFont(painterFont);
 
-    //print a header
-    QString docLine = QObject::tr("Document Name: ") + QString::fromUtf8(doc->getName());
+    //print a header: the document, or the documents the pages come from
+    // (497: the first one's name alone read as every page's)
+    Q_UNUSED(doc);
+    QStringList docLabels;
+    for (auto& obj : docObjs) {
+        const QString label = QString::fromUtf8(obj->getDocument()->Label.getValue());
+        if (!docLabels.contains(label)) {
+            docLabels.append(label);
+        }
+    }
+    QString docLine = docLabels.size() == 1
+        ? QObject::tr("Document Name: ") + docLabels.front()
+        : QObject::tr("Documents: ") + docLabels.join(QStringLiteral(", "));
     int leftMargin = pageLayout.margins().left() * dpmm + 5 * dpmm; //layout margin + 5mm
     int verticalPos = pageLayout.margins().top() * dpmm + 20 * dpmm;//layout margin + 20mm
     int verticalSpacing = 2;                                        //double space
@@ -476,9 +488,11 @@ void PagePrinter::printBannerPage(QPrinter* printer, QPainter& painter, QPageLay
     //leave some blank space between document name and page entries
     verticalPos += 2 * verticalSpacing * fontSizePx;
     for (auto& obj : docObjs) {
-        //print a line for each page
-        QString pageLine = QString::fromUtf8(obj->getNameInDocument()) + QString::fromUtf8(" / ")
-            + QString::fromUtf8(obj->Label.getValue());
+        //print a line for each page: its document, its label, its name
+        QString pageLine = QString::fromUtf8(obj->getDocument()->Label.getValue())
+            + QStringLiteral(": ") + QString::fromUtf8(obj->Label.getValue())
+            + QStringLiteral(" (") + QString::fromUtf8(obj->getNameInDocument())
+            + QStringLiteral(")");
         painter.drawText(leftMargin, verticalPos, pageLine);
         verticalPos += verticalSpacing * fontSizePx;
     }
@@ -493,40 +507,40 @@ void PagePrinter::renderPage(ViewProviderPage* vpp, QPainter& painter, QRectF& s
     // a page nothing has shown yet has no items to print (QGSPage::populate)
     vpp->getQGSPage()->populate();
 
-    //turn off view frames for print
-    bool saveState = vpp->getFrameState();
-    vpp->setFrameState(false);
-    vpp->setTemplateMarkers(false);
+    {
+        // frames and the template's text marks off for the render, the
+        // document untouched, everything back however it ends (496)
+        ViewProviderPage::RenderWithoutFrames withoutFrames(vpp);
 
-    //scene might be drawn in light text.  we need to redraw in normal text.
-    bool saveLightOnDark = Preferences::lightOnDark();
-    if (Preferences::lightOnDark()) {
-        Preferences::lightOnDark(false);
-        vpp->getQGSPage()->redrawAllViews();
-    }
-
-    vpp->getQGSPage()->refreshViews();
-    if (onNativePrinter(painter)) {
-        // through PrintSafeEngine, which leaves out the pens and brushes
-        // that draw nothing and would make the printer rasterize the page
-        painter.save();
+        //scene might be drawn in light text.  we need to redraw in normal text.
+        struct LightOnDark
         {
-            PrintSafeDevice safe(&painter);
-            QPainter through(&safe);
-            through.setRenderHints(painter.renderHints());
-            vpp->getQGSPage()->render(&through, targetRect, sourceRect);
-            through.end();
+            bool was = Preferences::lightOnDark();
+            ~LightOnDark() { Preferences::lightOnDark(was); }
+        } lightOnDark;
+        if (lightOnDark.was) {
+            Preferences::lightOnDark(false);
+            vpp->getQGSPage()->redrawAllViews();
         }
-        painter.restore();
-    }
-    else {
-        vpp->getQGSPage()->render(&painter, targetRect, sourceRect);
-    }
 
-    // Reset
-    vpp->setFrameState(saveState);
-    vpp->setTemplateMarkers(saveState);
-    Preferences::lightOnDark(saveLightOnDark);
+        vpp->getQGSPage()->refreshViews();
+        if (onNativePrinter(painter)) {
+            // through PrintSafeEngine, which leaves out the pens and brushes
+            // that draw nothing and would make the printer rasterize the page
+            painter.save();
+            {
+                PrintSafeDevice safe(&painter);
+                QPainter through(&safe);
+                through.setRenderHints(painter.renderHints());
+                vpp->getQGSPage()->render(&through, targetRect, sourceRect);
+                through.end();
+            }
+            painter.restore();
+        }
+        else {
+            vpp->getQGSPage()->render(&painter, targetRect, sourceRect);
+        }
+    }
 
     vpp->getQGSPage()->refreshViews();
 }

@@ -24,6 +24,8 @@
 #ifndef DRAWINGGUI_VIEWPROVIDERPAGE_H
 #define DRAWINGGUI_VIEWPROVIDERPAGE_H
 
+#include <vector>
+
 #include <QObject>
 #include <QPointer>
 
@@ -128,6 +130,25 @@ public:
 
     bool getFrameState();
     void setFrameState(bool state);
+
+    /// A render of the page -- printed, exported to PDF or SVG -- with the
+    /// views' frames and the template's text marks hidden, and nothing of
+    /// the document touched: ShowFrames is not set (no undo step, no
+    /// change), and each text mark is put back as it was, also when the
+    /// render throws (register 496)
+    class TechDrawGuiExport RenderWithoutFrames
+    {
+    public:
+        explicit RenderWithoutFrames(ViewProviderPage* vp);
+        ~RenderWithoutFrames();
+        RenderWithoutFrames(const RenderWithoutFrames&) = delete;
+        RenderWithoutFrames& operator=(const RenderWithoutFrames&) = delete;
+
+    private:
+        ViewProviderPage* m_vp;
+        bool m_was;
+        std::vector<bool> m_marks;
+    };
     void toggleFrameState();
     void setTemplateMarkers(bool state);
     void refreshFrames();
@@ -157,6 +178,11 @@ private:
     bool m_finishingRestore = false;
     /// Inside setFrameState(): ShowFrames set without a refresh
     bool m_quietFrames = false;
+    /// A RenderWithoutFrames is on: the frames read as hidden
+    bool m_renderWithoutFrames = false;
+    /// the template's text marks, shown or not, in their order
+    std::vector<bool> templateMarks();
+    void setTemplateMarks(const std::vector<bool>& shown);
     // A Qt child of m_mdiView, deleted with it whichever way that goes
     QPointer<QGVPage> m_graphicsView;
     QGSPage* m_graphicsScene;

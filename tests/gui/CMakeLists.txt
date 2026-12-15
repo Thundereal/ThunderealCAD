@@ -4997,3 +4997,8 @@ fc_add_gui_test(GuiTdPageUndoWithFrameRefresh_tests_run
                 --timeout 240)
 set_property(TEST GuiTdPageUndoWithFrameRefresh_tests_run APPEND PROPERTY ENVIRONMENT
              "MallocScribble=1" "MALLOC_PERTURB_=85")
+
+# register 495: opening a document whose Document.xml is cut short says so
+# in a box, and the application goes on
+fc_add_gui_test(GuiOpenDamagedDocumentSaysSo_tests_run open-damaged-document-says-so.py
+                --timeout 180)

@@ -3490,8 +3490,11 @@ fc_add_gui_test(GuiTechDrawPageBackendLineWidths_tests_run
 # draws it, and does not shimmer as it moves: glyphs rasterised at their size
 # on the device, the text's origin on a whole device pixel (register 310)
 fc_add_gui_test(GuiTdPageTextSnapped_tests_run td-page-text-snapped.py --timeout 500)
-# the same at a device pixel ratio of 2
-fc_add_gui_test(GuiTdPageTextSnappedDpr2_tests_run td-page-text-snapped.py --timeout 500)
+# the same at a device pixel ratio of 2. Four times the pixels to grab and
+# read per offset: on Windows the run takes about 560 s whole, alone or at
+# 6 jobs, so a 500 s guard ended it after its last claim and failed a row
+# whose claims had all passed (register 518).
+fc_add_gui_test(GuiTdPageTextSnappedDpr2_tests_run td-page-text-snapped.py --timeout 800)
 set_property(TEST GuiTdPageTextSnappedDpr2_tests_run APPEND PROPERTY
              ENVIRONMENT "QT_SCALE_FACTOR=2")
 

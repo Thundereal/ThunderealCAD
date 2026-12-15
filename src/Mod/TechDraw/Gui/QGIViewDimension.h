@@ -163,6 +163,53 @@ private:
     quint64 m_dragToken = 0;   ///< the drag's Gui::DragAbort registration
 };
 
+//! An area dimension's leader end, shown while the dimension is selected and
+//! dragged to move it (upstream bab487435e's AreaLeaderPoint). It moves
+//! itself -- not a Qt movable item, which would take the selected label along
+//! -- and stays on the face. Nothing is written until the release; Esc or
+//! another button puts it back (docs/DragAbort.md).
+class QGIAreaLeaderHandle : public QGraphicsObject
+{
+    Q_OBJECT
+
+public:
+    QGIAreaLeaderHandle();
+    ~QGIAreaLeaderHandle() override;
+
+    enum {Type = QGraphicsItem::UserType + 181};
+    int type() const override { return Type; }
+
+    QRectF boundingRect() const override;
+    void paint(QPainter* painter, const QStyleOptionGraphicsItem* option,
+               QWidget* widget = nullptr) override;
+
+    //! placed by the dimension's drawing, telling no one
+    void place(const QPointF& centre);
+    bool isDragging() const { return m_dragging; }
+    void setColor(const QColor& color) { m_color = color; update(); }
+    void setLineWidth(double width) { m_lineWidth = width; update(); }
+
+Q_SIGNALS:
+    void dragging();
+    void dragFinished();
+    void dragAborted();
+
+protected:
+    void mousePressEvent(QGraphicsSceneMouseEvent* event) override;
+    void mouseMoveEvent(QGraphicsSceneMouseEvent* event) override;
+    void mouseReleaseEvent(QGraphicsSceneMouseEvent* event) override;
+
+private:
+    void abortDrag();
+
+    bool m_pressed = false;
+    bool m_dragging = false;
+    QPointF m_dragStart;
+    quint64 m_dragToken = 0;
+    QColor m_color;
+    double m_lineWidth = 1.0;
+};
+
 //*******************************************************************
 
 class TechDrawGuiExport QGIViewDimension : public QGIView
@@ -220,6 +267,9 @@ public Q_SLOTS:
     void onPrettyChanged(int state);
     void datumLabelDragged(bool ctrl);
     void datumLabelDragFinished();
+    void leaderHandleDragged();
+    void leaderHandleDragFinished();
+    void leaderHandleDragAborted();
     void select(bool state);
     void hover(bool state);
     void updateDim();
@@ -267,7 +317,9 @@ protected:
     void draw() override;
 
     void resetArrows() const;
-    void drawArrows(int count, const Base::Vector2d positions[], double angles[], bool flipped) const;
+    //! \a forcePoint: dots, whatever the arrow style (an area's leader end)
+    void drawArrows(int count, const Base::Vector2d positions[], double angles[], bool flipped,
+                    bool forcePoint = false) const;
 
     void drawSingleLine(QPainterPath &painterPath, const Base::Vector2d &lineOrigin, double lineAngle,
                         double startPosition, double endPosition) const;
@@ -280,7 +332,8 @@ protected:
 
     void drawDimensionLine(QPainterPath &painterPath, const Base::Vector2d &targetPoint, double lineAngle,
                            double startPosition, double jointPosition, const Base::BoundBox2d &labelRectangle,
-                           int arrowCount, int standardStyle, bool flipArrows) const;
+                           int arrowCount, int standardStyle, bool flipArrows,
+                           bool forcePoint = false) const;
     void drawDimensionArc(QPainterPath &painterPath, const Base::Vector2d &arcCenter, double arcRadius,
                           double endAngle, double startRotation, double jointAngle,
                           const Base::BoundBox2d &labelRectangle, int arrowCount,
@@ -300,6 +353,10 @@ protected:
     void drawRadius(TechDraw::DrawViewDimension *dimension, ViewProviderDimension *viewProvider) const;
     void drawDiameter(TechDraw::DrawViewDimension *dimension, ViewProviderDimension *viewProvider) const;
     void drawAngle(TechDraw::DrawViewDimension *dimension, ViewProviderDimension *viewProvider) const;
+    //! upstream e33c983614: a leader from a point of the face to the label
+    void drawArea(TechDraw::DrawViewDimension *dimension, ViewProviderDimension *viewProvider) const;
+    void drawAreaExecutive(const Base::Vector2d &leaderEnd, const Base::BoundBox2d &labelRectangle,
+                           int standardStyle, bool flipArrow) const;
 
     QVariant itemChange( GraphicsItemChange change,
                                  const QVariant &value ) override;
@@ -352,7 +409,16 @@ private:
     TechDraw::pointPair linearPoints(TechDraw::DrawViewDimension* dimension) const;
     TechDraw::arcPoints arcPointsOf(TechDraw::DrawViewDimension* dimension) const;
     TechDraw::anglePoints anglePointsOf(TechDraw::DrawViewDimension* dimension) const;
+    TechDraw::areaPoint areaPointOf(TechDraw::DrawViewDimension* dimension) const;
 
+    QGIAreaLeaderHandle* m_leaderHandle = nullptr;
+    //! the leader end while the handle is dragged: where the handle last was
+    //! on the face, in the frame of fromQtApp()
+    mutable Base::Vector2d m_leaderEnd;
+    mutable bool m_leaderEndValid = false;
+    //! whether \a point, in the frame of fromQtApp(), is on the face measured
+    bool onAreaFace(TechDraw::DrawViewDimension* dimension, const Base::Vector2d& point) const;
+    void updateLeaderHandle();
 };
 
 } // namespace MDIViewPageGui

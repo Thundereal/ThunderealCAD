@@ -63,6 +63,9 @@ public:
     App::PropertyDistance KinkLength;
 
     short mustExecute() const override;
+    /// does not snap into line with other views while dragged: its place
+    /// follows what it is attached to, or is its own (upstream 558659d117)
+    bool snapsToPosition() const override { return false; }
     /// Its view is still projecting its edges: made when they land
     /// (DrawViewPart::postHlrTasks; register 297)
     bool waitsForInputs() const override;

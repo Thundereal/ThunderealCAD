@@ -79,6 +79,8 @@ public:
     std::atomic<bool> ShowDetailMatting;
     std::atomic<bool> ShowSectionEdges;
     std::atomic<bool> StoreProjectedGeometry;
+    std::atomic<double> SnapLimitFactor;
+    std::atomic<bool> SnapViews;
     std::atomic<double> TemplateDotSize;
     std::atomic<double> VertexScale;
     std::atomic<double> gridSpacing;
@@ -104,6 +106,9 @@ public:
     std::atomic<double> GapASME;
     std::atomic<double> GapISO;
     std::atomic<bool> ShowUnits;
+    std::atomic<bool> SnapDimensions;
+    std::atomic<double> SnapDimensionsChainFactor;
+    std::atomic<double> SnapDimensionsTextFactor;
     std::atomic<double> SymbolSize;
     std::atomic<double> TileTextAdjust;
     std::atomic<double> TolSizeAdjust;
@@ -284,6 +289,10 @@ public:
         funcs["ShowSectionEdges"] = &TechDrawParamsP::updateShowSectionEdges;
         StoreProjectedGeometry = this->subHandles[0]->GetBool("StoreProjectedGeometry", true);
         funcs["StoreProjectedGeometry"] = &TechDrawParamsP::updateStoreProjectedGeometry;
+        SnapLimitFactor = this->subHandles[0]->GetFloat("SnapLimitFactor", 0.05);
+        funcs["SnapLimitFactor"] = &TechDrawParamsP::updateSnapLimitFactor;
+        SnapViews = this->subHandles[0]->GetBool("SnapViews", true);
+        funcs["SnapViews"] = &TechDrawParamsP::updateSnapViews;
         TemplateDotSize = this->subHandles[0]->GetFloat("TemplateDotSize", 5.0);
         funcs["TemplateDotSize"] = &TechDrawParamsP::updateTemplateDotSize;
         VertexScale = this->subHandles[0]->GetFloat("VertexScale", 3.0);
@@ -334,6 +343,12 @@ public:
         funcs["GapISO"] = &TechDrawParamsP::updateGapISO;
         ShowUnits = this->subHandles[2]->GetBool("ShowUnits", false);
         funcs["ShowUnits"] = &TechDrawParamsP::updateShowUnits;
+        SnapDimensions = this->subHandles[2]->GetBool("SnapDimensions", true);
+        funcs["SnapDimensions"] = &TechDrawParamsP::updateSnapDimensions;
+        SnapDimensionsChainFactor = this->subHandles[2]->GetFloat("SnapDimensionsChainFactor", 0.2);
+        funcs["SnapDimensionsChainFactor"] = &TechDrawParamsP::updateSnapDimensionsChainFactor;
+        SnapDimensionsTextFactor = this->subHandles[2]->GetFloat("SnapDimensionsTextFactor", 0.4);
+        funcs["SnapDimensionsTextFactor"] = &TechDrawParamsP::updateSnapDimensionsTextFactor;
         SymbolSize = this->subHandles[2]->GetFloat("SymbolSize", 64.0);
         funcs["SymbolSize"] = &TechDrawParamsP::updateSymbolSize;
         TileTextAdjust = this->subHandles[2]->GetFloat("TileTextAdjust", 0.75);
@@ -643,6 +658,14 @@ public:
         self->StoreProjectedGeometry = self->subHandles[0]->GetBool("StoreProjectedGeometry", true);
     }
     // Auto generated code (Tools/params_utils.py:define)
+    static void updateSnapLimitFactor(TechDrawParamsP *self) {
+        self->SnapLimitFactor = self->subHandles[0]->GetFloat("SnapLimitFactor", 0.05);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateSnapViews(TechDrawParamsP *self) {
+        self->SnapViews = self->subHandles[0]->GetBool("SnapViews", true);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTemplateDotSize(TechDrawParamsP *self) {
         self->TemplateDotSize = self->subHandles[0]->GetFloat("TemplateDotSize", 5.0);
     }
@@ -741,6 +764,18 @@ public:
     // Auto generated code (Tools/params_utils.py:define)
     static void updateShowUnits(TechDrawParamsP *self) {
         self->ShowUnits = self->subHandles[2]->GetBool("ShowUnits", false);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateSnapDimensions(TechDrawParamsP *self) {
+        self->SnapDimensions = self->subHandles[2]->GetBool("SnapDimensions", true);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateSnapDimensionsChainFactor(TechDrawParamsP *self) {
+        self->SnapDimensionsChainFactor = self->subHandles[2]->GetFloat("SnapDimensionsChainFactor", 0.2);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateSnapDimensionsTextFactor(TechDrawParamsP *self) {
+        self->SnapDimensionsTextFactor = self->subHandles[2]->GetFloat("SnapDimensionsTextFactor", 0.4);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateSymbolSize(TechDrawParamsP *self) {
@@ -1255,6 +1290,18 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
         .setDoc("Keep each view's projected geometry in the document so that\n"
 "reopening it does not project again. Off makes pages rebuild when\n"
 "opened and keeps files smaller."),
+    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "SnapLimitFactor", "SnapLimitFactor", App::ParamInfo::Float, 0.05)
+        .setTitle("View Snapping Factor")
+        .setDoc("How close a dragged view must come to lining up with another view\n"
+"before it snaps into line, as a fraction of the other view's size\n"
+"(0.05: within 5 percent of its width or height). 0 to 1; raise it\n"
+"to snap from farther away. Read during each drag."),
+    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "SnapViews", "SnapViews", App::ParamInfo::Bool, true)
+        .setTitle("Snap View Alignment")
+        .setDoc("A view dragged on the page snaps into line with another view,\n"
+"level or above it, and a section view onto the line from its base\n"
+"view. Hold Alt while dragging to place it freely. Read during each\n"
+"drag."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "TemplateDotSize", "TemplateDotSize", App::ParamInfo::Float, 5.0)
         .setTitle("Template Dot Size")
         .setDoc("Size in mm of the click boxes that mark the editable texts of a\n"
@@ -1362,6 +1409,23 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
         .setTitle("Show Units")
         .setDoc("Append the unit to dimension values. Takes effect when dimensions\n"
 "are recomputed."),
+    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Dimensions", "SnapDimensions", "SnapDimensions", App::ParamInfo::Bool, true)
+        .setTitle("Snap Dimensions")
+        .setDoc("The text of a new straight dimension snaps, while dragged, to the\n"
+"middle of its line and into line with parallel dimensions. Sets\n"
+"each new dimension's Allow Snap; hold Alt while dragging to place\n"
+"the text freely."),
+    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Dimensions", "SnapDimensionsChainFactor", "SnapDimensionsChainFactor", App::ParamInfo::Float, 0.2)
+        .setTitle("Dimension Chain Snapping Factor")
+        .setDoc("How close a dragged dimension text must come to lining up with a\n"
+"parallel dimension, or to one stacking distance from it, before it\n"
+"snaps there, as a fraction of the stacking distance. 0 to 1; read\n"
+"during each drag."),
+    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Dimensions", "SnapDimensionsTextFactor", "SnapDimensionsTextFactor", App::ParamInfo::Float, 0.4)
+        .setTitle("Dimension Text Snapping Factor")
+        .setDoc("How close a dragged dimension text must come to the middle of its\n"
+"line before it snaps there, as a fraction of the stacking distance.\n"
+"0 to 1; read during each drag."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Dimensions", "SymbolSize", "SymbolSize", App::ParamInfo::Float, 64.0)
         .setTitle("Symbol Size")
         .setDoc("Nominal size of the welding symbol pictures; the supplied symbols\n"
@@ -2730,6 +2794,68 @@ void TechDrawParams::removeStoreProjectedGeometry() {
 }
 
 // Auto generated code (Tools/params_utils.py:define)
+const char *TechDrawParams::docSnapLimitFactor() {
+    return QT_TRANSLATE_NOOP("TechDrawParams",
+"How close a dragged view must come to lining up with another view\n"
+"before it snaps into line, as a fraction of the other view's size\n"
+"(0.05: within 5 percent of its width or height). 0 to 1; raise it\n"
+"to snap from farther away. Read during each drag.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+double TechDrawParams::getSnapLimitFactor() {
+    return instance()->SnapLimitFactor.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const double & TechDrawParams::defaultSnapLimitFactor() {
+    const static double def = 0.05;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::setSnapLimitFactor(const double &v) {
+    instance()->subHandles[0]->SetFloat("SnapLimitFactor",v);
+    instance()->SnapLimitFactor = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::removeSnapLimitFactor() {
+    instance()->subHandles[0]->RemoveFloat("SnapLimitFactor");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *TechDrawParams::docSnapViews() {
+    return QT_TRANSLATE_NOOP("TechDrawParams",
+"A view dragged on the page snaps into line with another view,\n"
+"level or above it, and a section view onto the line from its base\n"
+"view. Hold Alt while dragging to place it freely. Read during each\n"
+"drag.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+bool TechDrawParams::getSnapViews() {
+    return instance()->SnapViews.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & TechDrawParams::defaultSnapViews() {
+    const static bool def = true;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::setSnapViews(const bool &v) {
+    instance()->subHandles[0]->SetBool("SnapViews",v);
+    instance()->SnapViews = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::removeSnapViews() {
+    instance()->subHandles[0]->RemoveBool("SnapViews");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docTemplateDotSize() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
 "Size in mm of the click boxes that mark the editable texts of a\n"
@@ -3459,6 +3585,98 @@ void TechDrawParams::setShowUnits(const bool &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeShowUnits() {
     instance()->subHandles[2]->RemoveBool("ShowUnits");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *TechDrawParams::docSnapDimensions() {
+    return QT_TRANSLATE_NOOP("TechDrawParams",
+"The text of a new straight dimension snaps, while dragged, to the\n"
+"middle of its line and into line with parallel dimensions. Sets\n"
+"each new dimension's Allow Snap; hold Alt while dragging to place\n"
+"the text freely.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+bool TechDrawParams::getSnapDimensions() {
+    return instance()->SnapDimensions.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & TechDrawParams::defaultSnapDimensions() {
+    const static bool def = true;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::setSnapDimensions(const bool &v) {
+    instance()->subHandles[2]->SetBool("SnapDimensions",v);
+    instance()->SnapDimensions = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::removeSnapDimensions() {
+    instance()->subHandles[2]->RemoveBool("SnapDimensions");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *TechDrawParams::docSnapDimensionsChainFactor() {
+    return QT_TRANSLATE_NOOP("TechDrawParams",
+"How close a dragged dimension text must come to lining up with a\n"
+"parallel dimension, or to one stacking distance from it, before it\n"
+"snaps there, as a fraction of the stacking distance. 0 to 1; read\n"
+"during each drag.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+double TechDrawParams::getSnapDimensionsChainFactor() {
+    return instance()->SnapDimensionsChainFactor.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const double & TechDrawParams::defaultSnapDimensionsChainFactor() {
+    const static double def = 0.2;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::setSnapDimensionsChainFactor(const double &v) {
+    instance()->subHandles[2]->SetFloat("SnapDimensionsChainFactor",v);
+    instance()->SnapDimensionsChainFactor = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::removeSnapDimensionsChainFactor() {
+    instance()->subHandles[2]->RemoveFloat("SnapDimensionsChainFactor");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *TechDrawParams::docSnapDimensionsTextFactor() {
+    return QT_TRANSLATE_NOOP("TechDrawParams",
+"How close a dragged dimension text must come to the middle of its\n"
+"line before it snaps there, as a fraction of the stacking distance.\n"
+"0 to 1; read during each drag.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+double TechDrawParams::getSnapDimensionsTextFactor() {
+    return instance()->SnapDimensionsTextFactor.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const double & TechDrawParams::defaultSnapDimensionsTextFactor() {
+    const static double def = 0.4;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::setSnapDimensionsTextFactor(const double &v) {
+    instance()->subHandles[2]->SetFloat("SnapDimensionsTextFactor",v);
+    instance()->SnapDimensionsTextFactor = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::removeSnapDimensionsTextFactor() {
+    instance()->subHandles[2]->RemoveFloat("SnapDimensionsTextFactor");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

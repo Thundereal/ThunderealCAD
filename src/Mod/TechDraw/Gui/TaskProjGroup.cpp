@@ -293,8 +293,16 @@ void TaskProjGroup::spacingChanged()
     if (blockUpdate) {
         return;
     }
-    multiView->spacingX.setValue(ui->sbXSpacing->value().getValue());
-    multiView->spacingY.setValue(ui->sbYSpacing->value().getValue());
+    // Only a value that differs: the boxes report the values they were given
+    // when their unit is set, and writing those back made an undo step of an
+    // unchanged OK (register 512)
+    double x = ui->sbXSpacing->value().getValue();
+    double y = ui->sbYSpacing->value().getValue();
+    if (x == multiView->spacingX.getValue() && y == multiView->spacingY.getValue()) {
+        return;
+    }
+    multiView->spacingX.setValue(x);
+    multiView->spacingY.setValue(y);
     Gui::Command::updateActive();
 }
 
@@ -524,6 +532,11 @@ bool TaskProjGroup::accept()
         return false;
 
     Gui::Command::updateActive();
+    if (m_createMode) {
+        // the new group and what the panel did to it: the command's one step
+        // (register 512)
+        Gui::Command::commitCommand();
+    }
     if (m_steps && m_steps->isOn()) {
         // This edit, of the several there may be
         m_steps->close();
@@ -625,7 +638,9 @@ void TaskDlgProjGroup::open()
     // if (!widget->getCreateMode())  {    //this is an edit session, start a transaction
     //     Gui::Command::openCommand("Edit Projection Group");
     // }
-    if (widget->holdsTransaction()) {
+    // A new group's panel goes on in the command's step, which its OK commits
+    // and its Cancel aborts, taking the group away (register 512)
+    if (widget->holdsTransaction() && !widget->getCreateMode()) {
         App::GetApplication().setActiveTransaction("Edit Projection Group", true);
     }
 }

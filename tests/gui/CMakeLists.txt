@@ -5045,3 +5045,11 @@ fc_add_gui_test(GuiTdLandmarkRefusalSaysWhatToSelect_tests_run
 # none, and its panel names the edge plainly
 fc_add_gui_test(GuiTdLinkDimensionUndoAndNames_tests_run td-link-dimension-undo-and-names.py
                 --timeout 240)
+
+# Printing or exporting TechDraw pages changes nothing in the document (no
+# undo step, not modified, frames and template marks as they were, also when
+# the file cannot be written); the PDF's contents page names each page's
+# document; an SVG's template group is named after the template (496-498)
+fc_add_gui_test(GuiTdPrintExportTouchNothing_tests_run
+                td-print-export-touch-nothing.py
+                --timeout 400)

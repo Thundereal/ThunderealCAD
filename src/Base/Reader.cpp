@@ -146,12 +146,16 @@ void Base::XMLReader::init(std::size_t bufsize) {
     catch (const XMLException& toCatch) {
         char* message = XMLString::transcode(toCatch.getMessage());
         cerr << "Exception message is: \n" << message << "\n";
+        noteFailure(message, static_cast<long>(toCatch.getSrcLine()));
         XMLString::release(&message);
+        _valid = false;
     }
     catch (const SAXParseException& toCatch) {
         char* message = XMLString::transcode(toCatch.getMessage());
         cerr << "Exception message is: \n" << message << "\n";
+        noteFailure(message, static_cast<long>(toCatch.getLineNumber()));
         XMLString::release(&message);
+        _valid = false;
     }
 #ifndef FC_DEBUG
     catch (...) {
@@ -309,8 +313,22 @@ void Base::XMLReader::serveEntry(Base::Reader& entry, Base::Persistence* object,
     _entrySink(name, std::move(bytes));
 }
 
+void Base::XMLReader::noteFailure(const std::string& what, long line)
+{
+    if (_failure.empty()) {
+        _failure = what.empty() ? std::string("the XML parser failed") : what;
+        _failureLine = line;
+    }
+}
+
 void Base::XMLReader::read()
 {
+    // The parser failed before: it cannot be asked again -- a read after its
+    // fatal error crashed in it (register 495). The same error, every time,
+    // until the reader is let go
+    if (!_failure.empty())
+        FC_READER_THROW(_failure);
+
     if(ReadType == EndDocument)
         FC_READER_THROW("End of document reached");
 
@@ -324,6 +342,7 @@ void Base::XMLReader::read()
         char* message = XMLString::transcode(toCatch.getMessage());
         std::string what = message;
         XMLString::release(&message);
+        noteFailure(what, static_cast<long>(toCatch.getSrcLine()));
         _FC_READER_THROW(Base::XMLBaseException, what);
     }
     catch (const SAXParseException& toCatch) {
@@ -331,6 +350,7 @@ void Base::XMLReader::read()
         char* message = XMLString::transcode(toCatch.getMessage());
         std::string what = message;
         XMLString::release(&message);
+        noteFailure(what, static_cast<long>(toCatch.getLineNumber()));
         FC_READER_THROW(what);
     }
     catch (...) {
@@ -916,6 +936,9 @@ void Base::XMLReader::error(const XERCES_CPP_NAMESPACE_QUALIFIER SAXParseExcepti
     // exception to abort the parsing
     cerr << "Error at file " << StrX(e.getSystemId()) << ", line " << e.getLineNumber() << ", char "
          << e.getColumnNumber() << "\n";
+    char* message = XMLString::transcode(e.getMessage());
+    noteFailure(message, static_cast<long>(e.getLineNumber()));
+    XMLString::release(&message);
     throw e;
 }
 
@@ -925,6 +948,9 @@ void Base::XMLReader::fatalError(const XERCES_CPP_NAMESPACE_QUALIFIER SAXParseEx
     // exception to abort the parsing
     cerr << "Fatal Error at file " << StrX(e.getSystemId()) << ", line " << e.getLineNumber()
          << ", char " << e.getColumnNumber() << "\n";
+    char* message = XMLString::transcode(e.getMessage());
+    noteFailure(message, static_cast<long>(e.getLineNumber()));
+    XMLString::release(&message);
     throw e;
 }
 
@@ -934,6 +960,9 @@ void Base::XMLReader::warning(const XERCES_CPP_NAMESPACE_QUALIFIER SAXParseExcep
     // exception to abort the parsing
     cerr << "Warning at file " << StrX(e.getSystemId()) << ", line " << e.getLineNumber()
          << ", char " << e.getColumnNumber() << "\n";
+    char* message = XMLString::transcode(e.getMessage());
+    noteFailure(message, static_cast<long>(e.getLineNumber()));
+    XMLString::release(&message);
     throw e;
 }
 

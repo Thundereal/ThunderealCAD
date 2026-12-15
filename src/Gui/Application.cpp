@@ -1188,9 +1188,17 @@ void Application::open(const char* FileName, const char* Module)
             getMainWindow()->appendRecentFile(filename);
             FileDialog::setWorkingDirectory(filename);
         }
-        catch (const Base::PyException& e){
+        catch (const Base::Exception& e){
             // Usually thrown if the file is invalid somehow
             e.ReportException();
+            // A document that cannot be read -- cut short, damaged -- is said
+            // where the user looks, not only in the report (register 495)
+            if (App::Document::isDocumentExtension(File.extension())) {
+                wc.restoreCursor();
+                QMessageBox::critical(getMainWindow(), QObject::tr("Cannot open the document"),
+                                      QString::fromUtf8(e.getMessage().c_str()));
+                wc.setWaitCursor();
+            }
         }
     }
     else {

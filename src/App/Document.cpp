@@ -8036,7 +8036,27 @@ void Document::restore (const char *filename,
         }
     }
 
-    restore(*_xmlReader, delaySignal, objNames);
+    // A Document.xml cut short or damaged: the parser failed, and whatever
+    // caught that along the way, the file cannot be read. A corrupt project
+    // file, which the open closes again (Application::openDocumentPrivate)
+    // rather than leave half made (register 495)
+    auto damaged = [&]() {
+        FC_THROWM(Base::FileException,
+                  "The file '" << fi.filePath() << "' is incomplete or damaged: its "
+                               << "Document.xml cannot be read past line "
+                               << _xmlReader->parseFailureLine() << " ("
+                               << _xmlReader->parseFailure() << ")");
+    };
+    try {
+        restore(*_xmlReader, delaySignal, objNames);
+    }
+    catch (...) {
+        if (_xmlReader->parseFailure().empty())
+            throw;
+        damaged();
+    }
+    if (!_xmlReader->parseFailure().empty())
+        damaged();
 
     // A save moves Document.xml in last (sec 38): another process's save that
     // came in while this read has changed its stamp, and what was read may

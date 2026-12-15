@@ -447,6 +447,15 @@ private:
     Yielded *yielded(QDockWidget *dock);
     bool _fitting = false;
     bool _fitQueued = false;
+    /** Across the overlay -- its width at the left or the right, its height
+     * at the top or the bottom (registers 480, 484): what its widest member
+     * needs (fitMembers()), the user's size, and the size shown while the
+     * need is more than the user's (0 while it is not). Shown, never saved.
+     */
+    int _acrossNeed = 0;
+    int _userAcross = 0;
+    int _shownAcross = 0;
+    QSize _userSize;
     bool _saving = false;
     /// Tabs asked for -- by Sizes that name no size, or a tab picked -- while
     /// the panel had no room: laid out once it has (register 484)

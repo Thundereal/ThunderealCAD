@@ -43,6 +43,11 @@
 # include <QToolTip>
 # include <QTreeView>
 # include <QScrollBar>
+# include <QCheckBox>
+# include <QGroupBox>
+# include <QLabel>
+# include <QLineEdit>
+# include <QRadioButton>
 #endif
 
 #include <QPainterPath>
@@ -1379,6 +1384,137 @@ void setStyleSheetIfChanged(QWidget *widget, const QString &sheet)
 }
 }
 
+namespace
+{
+/** The ground the report view's lines have, behind the text of a widget that
+ * paints none of its own -- a label, a check box's or a radio button's text,
+ * a group box's title, a tab's label, a read-only line edit -- in a
+ * see-through overlay (register 479). The overlays are see-through over any
+ * view because the items and the text views back their text
+ * (docs/HandsOnQueue.md entries 98 and 120); text with no ground stood on
+ * whatever lay under the panel, and over a TechDraw page in Dark that was
+ * light ink on the sheet's white (contrast 1.14). Painted before the widget
+ * paints itself, in its own paint event; gated as the report view's is, on
+ * the overlay look (WA_NoSystemBackground).
+ */
+class TextGround: public QObject
+{
+public:
+    static TextGround *instance()
+    {
+        static TextGround *one = new TextGround(qApp);
+        return one;
+    }
+
+    /// Whether \a widget shows text with no ground of its own
+    static bool wants(QWidget *widget)
+    {
+        if (qobject_cast<QLabel*>(widget) || qobject_cast<QCheckBox*>(widget)
+                || qobject_cast<QRadioButton*>(widget) || qobject_cast<QGroupBox*>(widget))
+            return true;
+        if (auto edit = qobject_cast<QLineEdit*>(widget))
+            return edit->isReadOnly();
+        // an overlay's own tab bar has its look from the overlay's style sheet
+        if (auto bar = qobject_cast<QTabBar*>(widget))
+            return !qobject_cast<OverlayTabWidget*>(bar->parentWidget());
+        return false;
+    }
+
+    static void set(QWidget *widget, bool on)
+    {
+        if (!wants(widget))
+            return;
+        widget->removeEventFilter(instance());
+        if (on)
+            widget->installEventFilter(instance());
+    }
+
+protected:
+    bool eventFilter(QObject *o, QEvent *ev) override
+    {
+        if (ev->type() != QEvent::Paint)
+            return false;
+        auto widget = qobject_cast<QWidget*>(o);
+        if (!widget || !widget->testAttribute(Qt::WA_NoSystemBackground))
+            return false;
+        QBrush ground = OverlayManager::overlayTextGround(QColor(), widget);
+        if (ground.style() == Qt::NoBrush)
+            return false;
+        // At least this opaque behind a text that has nothing else: at the
+        // overlay's 180, a dark ground over a page's white composed to a grey
+        // that left the light ink under a contrast of 4.5 (4.04 measured);
+        // the report view's lines keep the overlay's own (register 479)
+        constexpr int LeastAlpha = 200;
+        QColor colour = ground.color();
+        if (colour.alpha() < LeastAlpha) {
+            colour.setAlpha(LeastAlpha);
+            ground.setColor(colour);
+        }
+        QVector<QRect> rects;
+        textRects(widget, rects);
+        if (rects.isEmpty())
+            return false;
+        QPainter painter(widget);
+        for (const QRect &r : rects)
+            painter.fillRect(r.adjusted(-2, 0, 2, 0), ground);
+        return false;
+    }
+
+private:
+    using QObject::QObject;
+
+    static void textRects(QWidget *widget, QVector<QRect> &rects)
+    {
+        const QFontMetrics fm = widget->fontMetrics();
+        if (auto label = qobject_cast<QLabel*>(widget)) {
+            if (label->text().isEmpty())
+                return;
+            const QRect room = label->contentsRect().adjusted(
+                label->margin(), label->margin(), -label->margin(), -label->margin());
+            int flags = int(label->alignment());
+            if (label->wordWrap())
+                flags |= Qt::TextWordWrap;
+            rects.append(fm.boundingRect(room, flags, label->text()) & label->rect());
+        }
+        else if (auto button = qobject_cast<QAbstractButton*>(widget)) {
+            if (button->text().isEmpty())
+                return;
+            QStyleOptionButton opt;
+            opt.initFrom(button);
+            opt.text = button->text();
+            const auto element = qobject_cast<QRadioButton*>(button)
+                ? QStyle::SE_RadioButtonContents : QStyle::SE_CheckBoxContents;
+            const QRect room = button->style()->subElementRect(element, &opt, button);
+            rects.append(fm.boundingRect(room, Qt::AlignLeft | Qt::AlignVCenter, button->text())
+                         & button->rect());
+        }
+        else if (auto group = qobject_cast<QGroupBox*>(widget)) {
+            if (group->title().isEmpty())
+                return;
+            QStyleOptionGroupBox opt;
+            opt.initFrom(group);
+            opt.text = group->title();
+            opt.textAlignment = group->alignment();
+            opt.subControls = QStyle::SC_GroupBoxLabel;
+            if (group->isCheckable())
+                opt.subControls |= QStyle::SC_GroupBoxCheckBox;
+            rects.append(group->style()->subControlRect(QStyle::CC_GroupBox, &opt,
+                                                        QStyle::SC_GroupBoxLabel, group));
+        }
+        else if (auto bar = qobject_cast<QTabBar*>(widget)) {
+            for (int i = 0; i < bar->count(); ++i) {
+                if (!bar->tabText(i).isEmpty())
+                    rects.append(bar->tabRect(i));
+            }
+        }
+        else if (auto edit = qobject_cast<QLineEdit*>(widget)) {
+            if (!edit->text().isEmpty())
+                rects.append(edit->rect());
+        }
+    }
+};
+}  // namespace
+
 void OverlayTabWidget::_setOverlayMode(QWidget *widget, OverlayOption option)
 {
     if(!widget)
@@ -1466,6 +1602,7 @@ void OverlayTabWidget::_setOverlayMode(QWidget *widget, OverlayOption option)
         widget->setAttribute(Qt::WA_NoSystemBackground, option != OverlayOption::Disable);
         widget->setAttribute(Qt::WA_TranslucentBackground, option != OverlayOption::Disable);
     }
+    TextGround::set(widget, option != OverlayOption::Disable);
 }
 
 void OverlayTabWidget::setOverlayMode(QWidget *widget, OverlayOption option)

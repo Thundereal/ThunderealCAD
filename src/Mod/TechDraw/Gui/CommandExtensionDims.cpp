@@ -47,6 +47,8 @@
 # include <Mod/TechDraw/App/DrawUtil.h>
 # include <Mod/TechDraw/App/DrawViewPart.h>
 # include <Mod/TechDraw/App/Preferences.h>
+# include <Mod/TechDraw/App/Geometry.h>
+# include <Mod/Part/App/PartFeature.h>
 
 #include "DrawGuiUtil.h"
 #include "TaskCustomizeFormat.h"
@@ -82,6 +84,9 @@ namespace TechDrawGui {
         std::string startVertex,
         std::string endVertex,
         std::string dimType);
+    //! the extension commands' refusal of a selection they cannot use: the
+    //! core dimension commands' box, saying what to select (503, 505, 507)
+    void _refuseSelection(const QString& what);
     bool _checkSelection(Gui::Command* cmd,
         std::vector<Gui::SelectionObject>& selection,
         std::string message);
@@ -1213,6 +1218,12 @@ void execCreateHorizChainDimension(Gui::Command* cmd) {
     const std::vector<std::string> subNames = selection[0].getSubNames();
     std::vector<dimVertex> allVertexes;
     allVertexes = _getVertexInfo(objFeat, subNames);
+    if (allVertexes.size() < 2) {
+        // too few: said, nothing left behind (507)
+        Gui::Command::abortCommand();
+        _refuseSelection(QObject::tr("Select at least two vertices of a view."));
+        return;
+    }
     if (!allVertexes.empty() && allVertexes.size() > 1) {
         std::sort(allVertexes.begin(), allVertexes.end(), sortX);
         float yMaster = 0.0;
@@ -1280,6 +1291,12 @@ void execCreateVertChainDimension(Gui::Command* cmd) {
     const std::vector<std::string> subNames = selection[0].getSubNames();
     std::vector<dimVertex> allVertexes;
     allVertexes = _getVertexInfo(objFeat, subNames);
+    if (allVertexes.size() < 2) {
+        // too few: said, nothing left behind (507)
+        Gui::Command::abortCommand();
+        _refuseSelection(QObject::tr("Select at least two vertices of a view."));
+        return;
+    }
     if (!allVertexes.empty() && allVertexes.size() > 1) {
         std::sort(allVertexes.begin(), allVertexes.end(), sortY);
         float xMaster = 0.0;
@@ -1347,6 +1364,12 @@ void execCreateObliqueChainDimension(Gui::Command* cmd) {
     const std::vector<std::string> subNames = selection[0].getSubNames();
     std::vector<dimVertex> allVertexes, carrierVertexes;
     allVertexes = _getVertexInfo(objFeat, subNames);
+    if (allVertexes.size() < 2) {
+        // too few: said, nothing left behind (507)
+        Gui::Command::abortCommand();
+        _refuseSelection(QObject::tr("Select at least two vertices of a view."));
+        return;
+    }
     if (!allVertexes.empty() && allVertexes.size() > 1) {
         Base::Vector3d pMaster = allVertexes[0].point;
         Base::Vector3d dirMaster = pMaster - allVertexes[1].point;
@@ -1558,6 +1581,12 @@ void execCreateHorizCoordDimension(Gui::Command* cmd) {
     const std::vector<std::string> subNames = selection[0].getSubNames();
     std::vector<dimVertex> allVertexes;
     allVertexes = _getVertexInfo(objFeat, subNames);
+    if (allVertexes.size() < 2) {
+        // too few: said, nothing left behind (507)
+        Gui::Command::abortCommand();
+        _refuseSelection(QObject::tr("Select at least two vertices of a view."));
+        return;
+    }
     if (!allVertexes.empty() && allVertexes.size() > 1) {
         dimVertex firstVertex = allVertexes[0];
         dimVertex secondVertex = allVertexes[1];
@@ -1631,6 +1660,12 @@ void execCreateVertCoordDimension(Gui::Command* cmd) {
     const std::vector<std::string> subNames = selection[0].getSubNames();
     std::vector<dimVertex> allVertexes;
     allVertexes = _getVertexInfo(objFeat, subNames);
+    if (allVertexes.size() < 2) {
+        // too few: said, nothing left behind (507)
+        Gui::Command::abortCommand();
+        _refuseSelection(QObject::tr("Select at least two vertices of a view."));
+        return;
+    }
     if (!allVertexes.empty() && allVertexes.size() > 1) {
         dimVertex firstVertex = allVertexes[0];
         dimVertex secondVertex = allVertexes[1];
@@ -1706,6 +1741,12 @@ void execCreateObliqueCoordDimension(Gui::Command* cmd) {
     const std::vector<std::string> subNames = selection[0].getSubNames();
     std::vector<dimVertex> allVertexes, carrierVertexes;
     allVertexes = _getVertexInfo(objFeat, subNames);
+    if (allVertexes.size() < 2) {
+        // too few: said, nothing left behind (507)
+        Gui::Command::abortCommand();
+        _refuseSelection(QObject::tr("Select at least two vertices of a view."));
+        return;
+    }
     if (!allVertexes.empty() && allVertexes.size() > 1) {
         Base::Vector3d pMaster = allVertexes[0].point;
         Base::Vector3d dirMaster = pMaster - allVertexes[1].point;
@@ -1932,6 +1973,12 @@ void execCreateHorizChamferDimension(Gui::Command* cmd) {
     const std::vector<std::string> subNames = selection[0].getSubNames();
     std::vector<dimVertex> allVertexes;
     allVertexes = _getVertexInfo(objFeat, subNames);
+    if (allVertexes.size() < 2) {
+        // too few: said, nothing left behind (507)
+        Gui::Command::abortCommand();
+        _refuseSelection(QObject::tr("Select the two vertices of the chamfer."));
+        return;
+    }
     if (!allVertexes.empty() && allVertexes.size() > 1) {
         const auto Pi180 = 180.0 / M_PI;
         TechDraw::DrawViewDimension* dim;
@@ -2002,6 +2049,12 @@ void execCreateVertChamferDimension(Gui::Command* cmd) {
     const std::vector<std::string> subNames = selection[0].getSubNames();
     std::vector<dimVertex> allVertexes;
     allVertexes = _getVertexInfo(objFeat, subNames);
+    if (allVertexes.size() < 2) {
+        // too few: said, nothing left behind (507)
+        Gui::Command::abortCommand();
+        _refuseSelection(QObject::tr("Select the two vertices of the chamfer."));
+        return;
+    }
     if (!allVertexes.empty() && allVertexes.size() > 1) {
         const auto Pi180 = 180.0 / M_PI;
         TechDraw::DrawViewDimension* dim;
@@ -2177,55 +2230,87 @@ CmdTechDrawExtensionCreateLengthArc::CmdTechDrawExtensionCreateLengthArc()
 }
 
 void CmdTechDrawExtensionCreateLengthArc::activated(int iMsg) {
-    // create arc length dimension
+    // create arc length dimension: a distance measured along the arc, live
+    // (502), not a number typed into the dimension's text
     Q_UNUSED(iMsg);
     std::vector<Gui::SelectionObject> selection;
     TechDraw::DrawViewPart* objFeat;
     if (!_checkSelObjAndSubs(this, selection, objFeat, QT_TRANSLATE_NOOP("QObject","TechDraw Create Arc Length Dimension"))) {
         return;
     }
+    const std::vector<std::string> subNames = selection[0].getSubNames();
+    TechDraw::BaseGeomPtr geom;
+    if (subNames.size() == 1 && TechDraw::DrawUtil::getGeomTypeFromName(subNames[0]) == "Edge") {
+        geom = objFeat->getGeomByIndex(TechDraw::DrawUtil::getIndexFromName(subNames[0]));
+    }
+    if (!geom || (geom->getGeomType() != TechDraw::ARCOFCIRCLE
+                  && geom->getGeomType() != TechDraw::ARCOFELLIPSE)) {
+        _refuseSelection(QObject::tr("Select one arc."));
+        return;
+    }
 
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Create Arc Length Dim"));
-    const std::vector<std::string> subNames = selection[0].getSubNames();
-    int geoId = TechDraw::DrawUtil::getIndexFromName(subNames[0]);
-    TechDraw::BaseGeomPtr geom = objFeat->getGeomByIndex(geoId);
-    std::string geoType = TechDraw::DrawUtil::getGeomTypeFromName(subNames[0]);
-    if (geoType == "Edge" && geom->getGeomType() == TechDraw::ARCOFCIRCLE) {
-        TechDraw::AOCPtr arcTag = std::static_pointer_cast<TechDraw::AOC>(geom);
-        float radius = arcTag->radius;
-        Base::Vector3d centerPt = arcTag->center;
-        centerPt.y = -centerPt.y;
-        Base::Vector3d startPt = arcTag->startPnt;
-        startPt.y = -startPt.y;
-        Base::Vector3d endPt = arcTag->endPnt;
-        endPt.y = -endPt.y;
-        std::stringstream startName, endName, formatSpec;
-        double scale = objFeat->getScale();
-        Base::Vector3d cvPoint = CosmeticVertex::makeCanonicalPoint(objFeat, startPt);
-        std::string startVertTag = objFeat->addCosmeticVertex(cvPoint);
-        int startVertNumber = objFeat->add1CVToGV(startVertTag);
-        startName << "Vertex" << startVertNumber;
-        cvPoint = CosmeticVertex::makeCanonicalPoint(objFeat, endPt);
-        std::string endVertTag = objFeat->addCosmeticVertex(cvPoint);
-        int endVertNumber = objFeat->add1CVToGV(endVertTag);
-        endName << "Vertex" << endVertNumber;
-        TechDraw::DrawViewDimension* dim;
-        dim = _createLinDimension(this, objFeat, startName.str(), endName.str(), "Distance");
-        TechDraw::pointPair pp = dim->getLinearPoints();
-        Base::Vector3d mid = (pp.first() + pp.second()) / 2.0;
-        dim->X.setValue(mid.x);
-        dim->Y.setValue(-mid.y);
-        Base::Vector3d radVec1 = startPt - centerPt;
-        Base::Vector3d radVec2 = endPt - centerPt;
-        float alpha = acos((radVec1 * radVec2) / (radVec1.Length() * radVec2.Length()));
-        float arcLength = alpha * radius / scale;
-        dim->Arbitrary.setValue(true);
-        formatSpec << "◠ " << arcLength;
-        dim->FormatSpec.setValue(formatSpec.str());
-        objFeat->refreshCEGeoms();
-        objFeat->requestPaint();
-        getSelection().clearSelection();
+    TechDraw::DrawPage* page = objFeat->findParentPage();
+    std::string FeatName = getUniqueObjectName("Dimension");
+    Gui::cmdAppDocumentArgs(page, "addObject('TechDraw::DrawViewDimension', '%s')", FeatName);
+    auto dim = Base::freecad_dynamic_cast<TechDraw::DrawViewDimension>(
+        getDocument()->getObject(FeatName.c_str()));
+    if (!dim) {
+        Gui::Command::abortCommand();
+        return;
     }
+    dim->Type.setValue("Distance");
+    dim->References2D.setValues({objFeat}, {subNames[0]});
+    dim->MeasureAlongEdge.setValue(true);
+    // the arc in the model when it has one: its true length whatever the
+    // view's direction; else the arc as drawn (a cosmetic arc)
+    App::DocumentObject* source3d = nullptr;
+    std::string sub3d;
+    // the projected edge's source name is the source element's mapped name
+    // with the projection's own tag after it (";:H<hex>,E"): without it, the
+    // source shape's edge of that name
+    std::string name = geom->getSource3d();
+    const auto tag = name.rfind(";:H");
+    if (tag != std::string::npos) {
+        name.resize(tag);
+    }
+    if (!name.empty()) {
+        for (auto source : objFeat->getAllSources()) {
+            const Part::TopoShape shape = Part::Feature::getTopoShape(source);
+            const int count = shape.countSubShapes(TopAbs_EDGE);
+            for (int i = 1; i <= count && !source3d; i++) {
+                const Data::MappedName mapped =
+                    shape.getMappedName(Data::IndexedName::fromConst("Edge", i));
+                if (mapped && mapped.toString() == name) {
+                    source3d = source;
+                    sub3d = "Edge" + std::to_string(i);
+                }
+            }
+            if (source3d) {
+                break;
+            }
+        }
+    }
+    if (source3d) {
+        dim->MeasureType.setValue("True");
+        dim->References3D.setValues({source3d}, {sub3d});
+    }
+    else {
+        dim->MeasureType.setValue("Projected");
+    }
+    Gui::cmdAppObjectArgs(page, "addView(%s)", dim->getFullName(/*python*/true));
+    objFeat->touch();
+    dim->recomputeFeature();
+    // the preference's format, the arc symbol before it: set last, once the
+    // dimension is on its page and measured
+    dim->FormatSpec.setValue(dim->getDefaultFormatSpec());
+    dim->recomputeFeature();
+    TechDraw::pointPair pp = dim->getLinearPoints();
+    Base::Vector3d mid = (pp.first() + pp.second()) / 2.0;
+    dim->X.setValue(mid.x);
+    dim->Y.setValue(-mid.y);
+    objFeat->requestPaint();
+    getSelection().clearSelection();
     Gui::Command::updateActive();
     Gui::Command::commitCommand();
 }
@@ -2281,15 +2366,19 @@ namespace TechDrawGui {
     // internal helper routines
     //===========================================================================
 
+    void _refuseSelection(const QString& what)
+    {
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Incorrect Selection"), what);
+    }
+
     bool _checkSelection(Gui::Command* cmd,
         std::vector<Gui::SelectionObject>& selection,
         std::string message) {
         // check selection of getSelectionEx()
+        Q_UNUSED(message);
         selection = cmd->getSelection().getSelectionEx();
         if (selection.empty()) {
-            QMessageBox::warning(Gui::getMainWindow(),
-                QObject::tr(message.c_str()),
-                QObject::tr("Selection is empty"));
+            _refuseSelection(QObject::tr("Select what the tool works on first."));
             return false;
         }
         return true;
@@ -2303,9 +2392,7 @@ namespace TechDrawGui {
         if (_checkSelection(cmd, selection, message)) {
             objFeat = dynamic_cast<TechDraw::DrawViewPart*>(selection[0].getObject());
             if (!objFeat) {
-                QMessageBox::warning(Gui::getMainWindow(),
-                    QObject::tr(message.c_str()),
-                    QObject::tr("No object selected"));
+                _refuseSelection(QObject::tr("Select vertices or edges of a view."));
                 return false;
             }
         } else {
@@ -2323,9 +2410,7 @@ namespace TechDrawGui {
         if (_checkSelAndObj(cmd, selection, objFeat, message)) {
             auto subs = selection[0].getSubNames();
             if (subs.empty()) {
-                QMessageBox::warning(Gui::getMainWindow(),
-                    QObject::tr(message.c_str()),
-                    QObject::tr("No subelements selected"));
+                _refuseSelection(QObject::tr("Select vertices or edges of the view, not the view itself."));
                 return false;
             }
         } else {

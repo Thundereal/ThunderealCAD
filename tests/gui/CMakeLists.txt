@@ -4957,3 +4957,10 @@ fc_add_gui_test(GuiCustomFeatureAppearance_tests_run
 fc_add_gui_test(GuiTdFillTemplateFieldsOpens_tests_run
                 td-fill-template-fields-opens.py
                 --timeout 300)
+
+# Insert Clip Group puts the clip on the page, Add View to Clip Group puts a
+# view in it and Remove takes it out; the clip never reached the page before,
+# its addView line having a parenthesis too many (register 534)
+fc_add_gui_test(GuiTdClipGroupOnPage_tests_run
+                td-clip-group-on-page.py
+                --timeout 300)

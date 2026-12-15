@@ -4957,3 +4957,9 @@ fc_add_gui_test(GuiCustomFeatureAppearance_tests_run
 fc_add_gui_test(GuiTdFillTemplateFieldsOpens_tests_run
                 td-fill-template-fields-opens.py
                 --timeout 300)
+
+# A save of the document's own file through App clears the modified mark;
+# saveCopy, a log snapshot and an auto-save leave it (520)
+fc_add_gui_test(GuiAppSaveClearsModified_tests_run
+                app-save-clears-modified.py
+                --timeout 300)

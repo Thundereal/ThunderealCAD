@@ -1278,6 +1278,10 @@ fc_add_gui_test(GuiTdSpreadsheetViewTakesUsedRange_tests_run
 fc_add_gui_test(GuiTdProjectionGroupUndoSteps_tests_run td-projection-group-undo-steps.py
                 --timeout 240)
 
+# register 516: a face's svg hatch leaves its holes empty
+fc_add_gui_test(GuiTdHatchLeavesHolesEmpty_tests_run td-hatch-leaves-holes-empty.py
+                --timeout 180)
+
 # The page renderer shows every change of selection: a second element of a
 # view already selected, one of two taken away, cleared, moved to another
 # view (only those two fed again), from the tree and by a click; by default

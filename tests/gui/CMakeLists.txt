@@ -5060,3 +5060,8 @@ fc_add_gui_test(GuiTdPrintExportTouchNothing_tests_run
 fc_add_gui_test(GuiTdDimsMeasureAlongEdge_tests_run
                 td-dims-measure-along-edge.py
                 --timeout 400)
+
+# registers 514, 515: a new section view is one named undo step; its Cancel
+# takes it away and nothing else; an unchanged re-edit OK makes none
+fc_add_gui_test(GuiTdSectionPanelCancelAndNames_tests_run td-section-panel-cancel-and-names.py
+                --timeout 240)

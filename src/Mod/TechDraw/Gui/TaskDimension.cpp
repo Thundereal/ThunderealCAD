@@ -608,6 +608,29 @@ bool TaskDimension::reattach(int index, const std::string& sub)
     if (!dim) {
         return false;
     }
+    TechDraw::DrawViewPart* dvp = dim->getViewPart();
+    std::string sub(msg.pSubName);
+    std::string::size_type dot = sub.rfind('.');
+    if (dot != std::string::npos) {
+        sub = sub.substr(dot + 1);
+    }
+    const std::string kind = DrawUtil::getGeomTypeFromName(sub);
+    // an area dimension measures a face, the others edges and vertices
+    const bool area = dim->Type.isValue("Area");
+    const bool fits = area ? kind == "Face" : (kind == "Edge" || kind == "Vertex");
+    if (!dvp || dvp->getDocument() != dim->getDocument()
+        || std::string(msg.pDocName ? msg.pDocName : "") != dim->getDocument()->getName()
+        || std::string(msg.pObjectName) != dvp->getNameInDocument() || !fits) {
+        // not an element of the dimension's view: wait for one, and say so
+        // -- not silently (register 305)
+        const QString view =
+            dvp ? QString::fromUtf8(dvp->Label.getValue()) : tr("the dimension's view");
+        Gui::getMainWindow()->showMessage(area ? tr("Reattach: pick a face of %1").arg(view)
+                                               : tr("Reattach: pick an edge or a vertex of %1")
+                                                     .arg(view),
+                                          5000);
+        return;
+    const int index = item->data(Qt::UserRole).toInt();
     TechDraw::ReferenceVector refs = dim->getReferences2d();
     if (index < 0 || index >= int(refs.size())) {
         return false;

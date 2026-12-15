@@ -27,6 +27,8 @@
 #include <TopExp.hxx>
 #endif//#ifndef _PreComp_
 
+#include <QCoreApplication>
+
 #include <App/DocumentObject.h>
 #include <Base/Console.h>
 #include <Gui/Selection.h>
@@ -38,6 +40,57 @@
 
 using namespace TechDraw;
 using DU = DrawUtil;
+
+bool TechDraw::pickAreaFace(const ReferenceVector& references2d,
+                            const ReferenceVector& references3d, ReferenceVector& face2d,
+                            ReferenceVector& face3d, std::string& message)
+{
+    face2d.clear();
+    face3d.clear();
+    auto faces = [&message](const ReferenceVector& refs, ReferenceVector& picked) {
+        for (const auto& ref : refs) {
+            if (ref.getSubName().empty()) {
+                continue;    // the view alone, there for a model reference
+            }
+            if (DU::getGeomTypeFromName(ref.getSubName()) != "Face") {
+                message = QT_TRANSLATE_NOOP("TechDraw", "An area dimension measures a face: "
+                                                        "select one face, and nothing else.");
+                return false;
+            }
+            picked.push_back(ref);
+        }
+        return true;
+    };
+    ReferenceVector found2d;
+    ReferenceVector found3d;
+    if (!faces(references2d, found2d) || !faces(references3d, found3d)) {
+        return false;
+    }
+    ReferenceVector& found = found2d.empty() ? found3d : found2d;
+    if (found.empty()) {
+        message = QT_TRANSLATE_NOOP("TechDraw", "An area dimension measures a face: "
+                                                "select one face of a view.");
+        return false;
+    }
+    if (found.size() > 1) {
+        Base::Console().Warning("Area dimension: %d faces selected; it measures the first, %s\n",
+                                int(found.size()), found.front().getSubName().c_str());
+    }
+    if (&found == &found2d) {
+        face2d.push_back(found.front());
+    }
+    else {
+        // a model face: the view is the dimension's 2D reference, with no element
+        for (const auto& ref : references2d) {
+            if (ref.getSubName().empty()) {
+                face2d.push_back(ref);
+                break;
+            }
+        }
+        face3d.push_back(found.front());
+    }
+    return true;
+}
 
 TechDraw::DrawViewPart* TechDraw::getReferencesFromSelection(ReferenceVector& references2d,
                                                              ReferenceVector& references3d)

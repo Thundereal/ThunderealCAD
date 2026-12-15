@@ -315,6 +315,16 @@ protected:
 private:
     void triggerMinimumSizeHint();
     void adjustMinimumSizeHint();
+    /** What the page shown needs across: its panel's least width, the scroll
+     * area's frame and vertical bar, and the margins; no more than half the
+     * main window (registers 480, 501). A panel narrower than that cut its
+     * labels and its buttons' text.
+     */
+    int contentWidth() const;
+    /// Docked, the dock widened to contentWidth() while it needs it and back
+    /// to the user's width after (register 501); \a before is the dock's
+    /// width before the task view's least width changed
+    void fitDock(int before);
     TaskInfo *infoOf(const TaskDialog *dlg);
     TaskInfo *currentTaskInfo();
     /// The dialog an argument-less entry point acts on
@@ -404,6 +414,13 @@ protected:
     QBoxLayout *layout;
     QScrollArea *scrollarea;
     QTimer *timer;
+    /// fitDock(): the width the dock had before it was widened, 0 while it is
+    /// not, and the width it was widened to (a width dragged since is kept)
+    int dockUserWidth = 0;
+    int dockWidenedTo = 0;
+    /// fitDock(): the dock's width when last seen with nothing widened and
+    /// room to spare -- the user's width
+    int dockSeenWidth = 0;
 
     /// The open dialogs. One at most while ControlSingleton::exclusive().
     std::vector<TaskInfo> taskInfos;

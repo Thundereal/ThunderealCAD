@@ -1073,6 +1073,25 @@ void OverlayTabWidget::fitMembers()
         else
             yieldMinimum(dock);
     }
+
+    // Across the splitter, the overlay is as wide (or tall) as the widest
+    // member shown needs, while it needs more than the user's size
+    // (registers 480, 484): a task panel at 150 cut its OK and Cancel. Read
+    // as the member's minimum plus what the overlay has around its splitter.
+    int acrossNeed = 0;
+    for (int i = 0; i < splitter->count(); ++i) {
+        auto dock = qobject_cast<QDockWidget*>(splitter->widget(i));
+        if (!dock || dock->isHidden() || (i < sizes.size() && sizes[i] == 0))
+            continue;
+        const QSize minimum = memberMinimum(dock);
+        acrossNeed = std::max(acrossNeed, across ? minimum.height() : minimum.width());
+    }
+    if (acrossNeed > 0)
+        acrossNeed += across ? height() - splitter->height() : width() - splitter->width();
+    if (acrossNeed != _acrossNeed) {
+        _acrossNeed = acrossNeed;
+        OverlayManager::instance()->refresh();
+    }
 }
 
 void OverlayTabWidget::restore(ParameterGrp::handle handle)
@@ -2029,11 +2048,52 @@ void OverlayTabWidget::setRect(QRect rect)
         break;
     }
 
-    if(hGrp && rect.size() != rectOverlay.size()) {
-        Base::StateLocker lock(_saving);
-        hGrp->SetInt("Width", rect.width());
-        hGrp->SetInt("Height", rect.height());
+    // The user's size across, and the size shown: more while a member needs
+    // more (fitMembers(), registers 480 and 484), never more than half the
+    // view area for that, and never saved. The layout pass hands the shown
+    // size back as the size asked for: that is the user's size still. A size
+    // the user drags to is theirs, wider than the need too.
+    const bool sideways = dockArea == Qt::LeftDockWidgetArea
+        || dockArea == Qt::RightDockWidgetArea;
+    int asked = sideways ? rect.width() : rect.height();
+    if (_shownAcross && asked == _shownAcross && _userAcross > 0)
+        asked = _userAcross;
+    QSize userSize = rect.size();
+    if (sideways)
+        userSize.setWidth(asked);
+    else
+        userSize.setHeight(asked);
+    int shown = asked;
+    if (_acrossNeed > asked) {
+        const QSize area = getMainWindow()->getMdiArea()->size();
+        const int cap = (sideways ? area.width() : area.height()) / 2;
+        shown = std::max(asked, std::min(_acrossNeed, cap));
     }
+    _userAcross = asked;
+    _shownAcross = shown != asked ? shown : 0;
+    switch (dockArea) {
+    case Qt::LeftDockWidgetArea:
+        rect.setWidth(shown);
+        break;
+    case Qt::RightDockWidgetArea:
+        rect.setLeft(rect.right() + 1 - shown);
+        break;
+    case Qt::TopDockWidgetArea:
+        rect.setHeight(shown);
+        break;
+    case Qt::BottomDockWidgetArea:
+        rect.setTop(rect.bottom() + 1 - shown);
+        break;
+    default:
+        break;
+    }
+
+    if(hGrp && userSize != _userSize) {
+        Base::StateLocker lock(_saving);
+        hGrp->SetInt("Width", userSize.width());
+        hGrp->SetInt("Height", userSize.height());
+    }
+    _userSize = userSize;
     rectOverlay = rect;
 
     QPoint offset = getMainWindow()->getMdiArea()->pos();

@@ -35,6 +35,7 @@
 #include <QStringList>
 
 #include <TopoDS_Edge.hxx>
+#include <TopoDS_Face.hxx>
 #include <TopoDS_Wire.hxx>
 #include <gp_Trsf.hxx>
 
@@ -203,6 +204,8 @@ public:
     TechDraw::VertexPtr getVertex(std::string vertexName) const;
     TechDraw::BaseGeomPtr getEdge(std::string edgeName) const;
     TechDraw::FacePtr getFace(std::string faceName) const;
+    //! the face named with its holes cut out (GeometryUtils::faceWithHoles)
+    TopoDS_Face getFaceWithHoles(const std::string& faceName) const;
 
     //! The two directions of the bridge between a reference into this view --
     //! "Edge3", "Vertex2", "Face1" -- and the name the projected element

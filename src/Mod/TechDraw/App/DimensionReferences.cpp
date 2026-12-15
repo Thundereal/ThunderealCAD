@@ -71,11 +71,8 @@ TopoDS_Shape ReferenceEntry::getGeometry() const
                 return egeom->getOCCEdge();
             }
             if (gType == "Face") {
-                auto fgeom = dvp->getFace(getSubName());
-                if (!fgeom) {
-                    return {};
-                }
-                return fgeom->toOccFace();
+                // an area dimension's face, its holes cut out
+                return dvp->getFaceWithHoles(getSubName());
             }
         }
         catch (...) {
@@ -135,6 +132,14 @@ Part::TopoShape ReferenceEntry::asTopoShape() const
     if (geom.ShapeType() == TopAbs_EDGE) {
         TopoDS_Edge edge = TopoDS::Edge(geom);
         return asTopoShapeEdge(edge);
+    }
+    if (geom.ShapeType() == TopAbs_FACE) {
+        // an area dimension's face: unscaled as an edge is
+        if (is3d()) {
+            return {geom};
+        }
+        auto dvp = static_cast<TechDraw::DrawViewPart*>(getObject());
+        return {ShapeUtils::scaleShape(geom, 1.0 / dvp->getScale())};
     }
     THROWM(Base::RuntimeError, "Dimension Reference has unsupported geometry")
 }

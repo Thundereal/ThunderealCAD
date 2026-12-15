@@ -64,7 +64,8 @@ enum DimensionType {
     Radius,
     Diameter,
     Angle,
-    Angle3Pt
+    Angle3Pt,
+    Area
 };
 
     /// Constructor
@@ -92,6 +93,13 @@ enum DimensionType {
     App::PropertyBool               AngleOverride;
     App::PropertyAngle              LineAngle;
     App::PropertyAngle              ExtensionAngle;
+
+    //! an area dimension: the face's net area, its holes left out (true), or
+    //! the area inside its outer boundary (false)
+    App::PropertyBool               UseActualArea;
+    //! an area dimension's leader ends at AreaLeaderPoint, not at the face's centre
+    App::PropertyBool               UseAreaLeaderPoint;
+    App::PropertyVector             AreaLeaderPoint;
 
     Part::PropertyTopoShapeList     SavedGeometry;
     //! the name each reference's projected element carried when the reference
@@ -128,7 +136,8 @@ enum DimensionType {
             twoVertex,
             vertexEdge,
             threeVertex,
-            extent
+            extent,
+            oneFace
         };
 
 
@@ -196,6 +205,7 @@ enum DimensionType {
     virtual void setLinearPoints(pointPair newPair) { m_linearPoints = newPair; }
     arcPoints getArcPoints() { measured(); return m_arcPoints; }
     anglePoints getAnglePoints() { measured(); return m_anglePoints; }
+    areaPoint getAreaPoint() { measured(); return m_areaPoint; }
     bool leaderIntersectsArc(Base::Vector3d s, Base::Vector3d pointOnCircle);
 
     bool isMultiValueSchema() const;
@@ -222,6 +232,7 @@ enum DimensionType {
         pointPair linear;
         arcPoints arc;
         anglePoints angle;
+        areaPoint area;
         double value {0.0};
     };
     //! false where there is nothing to draw it from: 3D references, a
@@ -322,6 +333,10 @@ protected:
     void resetLinear();
     void resetAngular();
     void resetArc();
+    void resetArea();
+    //! an area dimension's face, as the view or, while lastGoodDrawing()
+    //! measures, the saved geometry has it
+    virtual areaPoint getAreaParameters(ReferenceVector references);
 
     bool okToProceed();
     void updateSavedGeometry();
@@ -394,6 +409,7 @@ private:
     pointPair   m_arrowPositions;
     arcPoints   m_arcPoints;
     anglePoints m_anglePoints;
+    areaPoint   m_areaPoint;
     bool        m_hasGeometry;
 
     friend class DimensionFormatter;

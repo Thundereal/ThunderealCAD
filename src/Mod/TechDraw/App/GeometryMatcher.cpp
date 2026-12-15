@@ -31,6 +31,8 @@
 #include <BRepAdaptor_Curve.hxx>
 #include <BRepBuilderAPI_MakeVertex.hxx>
 #include <BRepExtrema_DistShapeShape.hxx>
+#include <BRepGProp.hxx>
+#include <GProp_GProps.hxx>
 #include <BRepLProp_CLProps.hxx>
 #include <BRep_Tool.hxx>
 #include <gp_Circ.hxx>
@@ -94,7 +96,30 @@ bool GeometryMatcher::compareGeometry(Part::TopoShape shape1,  Part::TopoShape s
     if (geom1.ShapeType() == TopAbs_EDGE) {
         return compareEdges(geom1, geom2);
     }
+    if (geom1.ShapeType() == TopAbs_FACE) {
+        return compareFaces(geom1, geom2);
+    }
     return false;
+}
+
+//! the same face: the same area, centred at the same point. Upstream
+//! (e33c983614) compares the area alone, which takes one of two equal faces
+//! of a view for the other.
+bool GeometryMatcher::compareFaces(TopoDS_Shape& shape1, TopoDS_Shape& shape2)
+{
+    if (shape1.ShapeType() != TopAbs_FACE || shape2.ShapeType() != TopAbs_FACE) {
+        return false;
+    }
+    GProp_GProps props1;
+    GProp_GProps props2;
+    BRepGProp::SurfaceProperties(TopoDS::Face(shape1), props1);
+    BRepGProp::SurfaceProperties(TopoDS::Face(shape2), props2);
+    const double area1 = std::fabs(props1.Mass());
+    const double area2 = std::fabs(props2.Mass());
+    if (std::fabs(area1 - area2) > EWTOLERANCE * std::max(1.0, std::max(area1, area2))) {
+        return false;
+    }
+    return props1.CentreOfMass().Distance(props2.CentreOfMass()) < EWTOLERANCE;
 }
 
 bool GeometryMatcher::comparePoints(TopoDS_Shape &shape1,  TopoDS_Shape &shape2)

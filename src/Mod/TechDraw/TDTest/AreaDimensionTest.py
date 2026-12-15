@@ -71,13 +71,14 @@ class AreaDimensionTest(unittest.TestCase):
 
     def face_with_outer_area(self, view, outer):
         """the face whose outer boundary encloses so much, by trying each"""
-        for name in view.getFaceNames():
+        names = ["Face%d" % i for i in range(len(view.getFaceNames()))]
+        for name in names:
             dim = self.area(name, actual=False, view=view)
             value = dim.getRawValue()
             self.doc.removeObject(dim.Name)
             if abs(value - outer) < 0.01:
                 return name
-        self.fail("no face of outer area %s in %s" % (outer, view.getFaceNames()))
+        self.fail("no face of outer area %s among %s" % (outer, names))
 
     def testTheTypesEndWithAreaAsUpstreamHasThem(self):
         dim = self.doc.addObject("TechDraw::DrawViewDimension", "Dim")
@@ -114,13 +115,21 @@ class AreaDimensionTest(unittest.TestCase):
             Part.makeCylinder(4, 5, FreeCAD.Vector(30, 20, 0)))
         nested = self.doc.addObject("Part::Feature", "Nested")
         nested.Shape = Part.Compound([plate, island])
-        view = self.view_of(nested, "NestedView")
-        outer = self.face_with_outer_area(view, 2400.0)
-        self.assertAlmostEqual(self.area(outer, view=view).getRawValue(),
-                               2400.0 - 144.0 * math.pi, places=1)
-        ring = self.face_with_outer_area(view, 64.0 * math.pi)
-        self.assertAlmostEqual(self.area(ring, view=view).getRawValue(),
-                               48.0 * math.pi, places=1)
+        # the wire joiner gives a face its holes; the older finders, which a
+        # view read from an older file or from FreeCAD uses, give one wire a
+        # face and the holes are found among the other faces
+        for joiner in (True, False):
+            with self.subTest(UseWireJoiner=joiner):
+                view = self.view_of(nested, "NestedView")
+                view.UseWireJoiner = joiner
+                self.doc.recompute()
+                self.wait()
+                outer = self.face_with_outer_area(view, 2400.0)
+                self.assertAlmostEqual(self.area(outer, view=view).getRawValue(),
+                                       2400.0 - 144.0 * math.pi, places=1)
+                ring = self.face_with_outer_area(view, 64.0 * math.pi)
+                self.assertAlmostEqual(self.area(ring, view=view).getRawValue(),
+                                       48.0 * math.pi, places=1)
 
     def testTheDimensionStaysOnItsFaceWhenTheFacesAreRenumbered(self):
         other = self.doc.addObject("Part::Feature", "Two")
@@ -138,12 +147,12 @@ class AreaDimensionTest(unittest.TestCase):
         self.assertAlmostEqual(dim.getRawValue(), 200.0, places=2)
 
     def testSavedAndOpenedAgain(self):
-        dim = self.area("Face0", actual=False)
+        name = self.area("Face0", actual=False).Name
         path = os.path.join(tempfile.mkdtemp(), "area.FCStd")
         self.doc.saveAs(path)
         FreeCAD.closeDocument(self.doc.Name)
         self.doc = FreeCAD.openDocument(path)
-        dim = self.doc.getObject(dim.Name)
+        dim = self.doc.getObject(name)
         self.assertEqual(dim.Type, "Area")
         self.assertFalse(dim.UseActualArea)
         self.doc.recompute()

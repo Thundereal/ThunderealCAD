@@ -68,6 +68,8 @@ std::string DimensionFormatter::formatValue(const qreal value,
 //    Base::Console().Message("DF::formatValue() - %s isRestoring: %d\n",
 //                            m_dimension->getNameInDocument(), m_dimension->isRestoring());
     bool angularMeasure = false;
+    // upstream e33c983614, 0e7460496e: an area, in the schema's unit squared
+    const bool areaMeasure = m_dimension->Type.isValue("Area");
     QLocale loc;
 
     Base::Quantity asQuantity;
@@ -76,6 +78,8 @@ std::string DimensionFormatter::formatValue(const qreal value,
          (m_dimension->Type.isValue("Angle3Pt")) ) {
         angularMeasure = true;
         asQuantity.setUnit(Base::Unit::Angle);
+    } else if (areaMeasure) {
+        asQuantity.setUnit(Base::Unit::Area);
     } else {
         asQuantity.setUnit(Base::Unit::Length);
     }
@@ -132,6 +136,16 @@ std::string DimensionFormatter::formatValue(const qreal value,
         if (angularMeasure) {
             userVal = asQuantity.getValue();
             qBasicUnit = QString::fromUtf8("°");
+        } else if (areaMeasure) {
+            // the unit the schema shows this area in, "cm^2", and its size
+            double factor = 1.0;
+            std::string unitText;
+            asQuantity.getUserString(factor, unitText);
+            if (unitText.empty()) {
+                unitText = Base::UnitsApi::getBasicLengthUnit() + "^2";
+            }
+            userVal = asQuantity.getValue() / (factor != 0.0 ? factor : 1.0);
+            qBasicUnit = QString::fromStdString(Base::UnitsApi::toUnicodeSuperscript(unitText));
         } else {
             double convertValue = Base::Quantity::parse((QStringLiteral("1") + qBasicUnit).toStdString()).getValue();
             userVal = asQuantity.getValue() / convertValue;
@@ -174,7 +188,8 @@ std::string DimensionFormatter::formatValue(const qreal value,
             return Base::Tools::toStdString(formatPrefix) +
                      formattedValueString + "°" +
                      Base::Tools::toStdString(formatSuffix);
-        } else if (m_dimension->showUnits()){
+        } else if (m_dimension->showUnits() || areaMeasure) {
+            // an area always says its unit, as upstream's does: mm^2 or cm^2
             if (isDim && m_dimension->haveTolerance()) {
                 //unit will be included in tolerance so don't repeat it here
                 return Base::Tools::toStdString(formatPrefix) +
@@ -196,7 +211,7 @@ std::string DimensionFormatter::formatValue(const qreal value,
     } else if (partial == 2) {             // just the unit
         if (angularMeasure) {
             return Base::Tools::toStdString(qBasicUnit);
-        } else if (m_dimension->showUnits()) {
+        } else if (m_dimension->showUnits() || areaMeasure) {
             return Base::Tools::toStdString(qBasicUnit);
         } else {
             return "";

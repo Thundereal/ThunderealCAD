@@ -40,6 +40,9 @@
 # include <BRepLProp_CLProps.hxx>
 # include <BRepTools.hxx>
 # include <ShapeFix_Face.hxx>
+# include <BRepClass_FaceClassifier.hxx>
+# include <BRepGProp.hxx>
+# include <GProp_GProps.hxx>
 # include <GC_MakeArcOfCircle.hxx>
 # include <GC_MakeEllipse.hxx>
 # include <gce_MakeCirc.hxx>
@@ -1753,4 +1756,100 @@ bool GeometryUtils::isLine(TopoDS_Edge occEdge)
         return true;
     }
     return false;
+}
+
+namespace
+{
+//! a face filled by one wire, its area, and a point on the wire
+struct Outline
+{
+    TopoDS_Wire wire;
+    TopoDS_Face face;
+    double area {0.0};
+    gp_Pnt probe;
+};
+
+bool makeOutline(const TechDraw::FacePtr& face, Outline& outline)
+{
+    if (!face || face->wires.empty()) {
+        return false;
+    }
+    outline.wire = face->wires.front()->toOccWire();
+    if (outline.wire.IsNull()) {
+        return false;
+    }
+    BRepBuilderAPI_MakeFace filled(outline.wire, true);
+    if (!filled.IsDone()) {
+        return false;
+    }
+    outline.face = filled.Face();
+    GProp_GProps props;
+    BRepGProp::SurfaceProperties(outline.face, props);
+    outline.area = std::fabs(props.Mass());
+    TopExp_Explorer edges(outline.wire, TopAbs_EDGE);
+    if (!edges.More()) {
+        return false;
+    }
+    BRepAdaptor_Curve curve(TopoDS::Edge(edges.Current()));
+    outline.probe = curve.Value((curve.FirstParameter() + curve.LastParameter()) / 2.0);
+    return true;
+}
+
+bool inside(const Outline& outer, const Outline& inner)
+{
+    if (inner.area >= outer.area) {
+        return false;
+    }
+    BRepClass_FaceClassifier classifier(outer.face, inner.probe, EWTOLERANCE);
+    return classifier.State() == TopAbs_IN;
+}
+}// namespace
+
+TopoDS_Face GeometryUtils::faceWithHoles(const std::vector<FacePtr>& faces, std::size_t index)
+{
+    if (index >= faces.size() || !faces.at(index) || faces.at(index)->wires.empty()) {
+        return {};
+    }
+    const FacePtr& face = faces.at(index);
+    Outline big;
+    if (face->wires.size() > 1 || !makeOutline(face, big)) {
+        return face->toOccFace();
+    }
+
+    std::vector<Outline> candidates;
+    for (std::size_t i = 0; i < faces.size(); ++i) {
+        Outline other;
+        if (i != index && makeOutline(faces.at(i), other) && inside(big, other)) {
+            candidates.push_back(std::move(other));
+        }
+    }
+    // the first level only: a face in a hole is an island, not a hole
+    std::vector<const Outline*> holes;
+    for (const auto& candidate : candidates) {
+        bool nested = false;
+        for (const auto& other : candidates) {
+            if (&other != &candidate && inside(other, candidate)) {
+                nested = true;
+                break;
+            }
+        }
+        if (!nested) {
+            holes.push_back(&candidate);
+        }
+    }
+    if (holes.empty()) {
+        return face->toOccFace();
+    }
+
+    BRepBuilderAPI_MakeFace perforated(big.wire, true);
+    for (const Outline* hole : holes) {
+        perforated.Add(hole->wire);
+    }
+    if (!perforated.IsDone()) {
+        return face->toOccFace();
+    }
+    // a hole running the way the outline does is counted in, not cut out
+    ShapeFix_Face fix(perforated.Face());
+    fix.FixOrientation();
+    return fix.Face();
 }

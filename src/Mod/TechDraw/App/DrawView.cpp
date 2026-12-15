@@ -407,7 +407,10 @@ void DrawView::onChanged(const App::Property* prop)
         }
         if (ScaleType.isValue("Page")) {
             Scale.setStatus(App::Property::ReadOnly, true);
-            if(std::abs(page->Scale.getValue() - getScale()) > FLT_EPSILON) {
+            // Scale itself, not getScale(), which for a view of type Page is already
+            // the page's: they never differed, and Scale kept a custom value (register
+            // 510)
+            if(std::abs(page->Scale.getValue() - Scale.getValue()) > FLT_EPSILON) {
                Scale.setValue(page->Scale.getValue());
             }
         } else if ( ScaleType.isValue("Custom") ) {

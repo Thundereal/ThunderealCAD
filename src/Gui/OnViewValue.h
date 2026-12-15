@@ -33,6 +33,9 @@
 #include <QPointer>
 #include <QSize>
 #include <QString>
+
+#include <Inventor/SbVec2f.h>
+#include <Inventor/SbVec3f.h>
 #include <fastsignals/signal.h>
 
 #include <Base/Matrix.h>
@@ -350,11 +353,19 @@ private:
     /// not one an expression drives, never active, whose label stays where
     /// its place says
     bool atHandle(int index) const;
-    /// Where the label of the active value goes beside \a handle, in
-    /// viewport pixels, for a label text of size \a text; \a anchor when the
-    /// handle cannot say where it stands
-    SbVec2s handleLabelPixel(Gizmo* handle, const Base::Vector3d& anchor,
-                             const QSize& text) const;
+    /// Where the label of the active value goes beside \a handle, for a
+    /// label text of size \a text: the world point it stands off from -- the
+    /// handle's foot, or \a anchor when the handle cannot say where it
+    /// stands -- and how far, in device pixels (x right, y up); \a side the
+    /// way it stands off, whose change is a change of layout
+    struct HandleLabelAnchor
+    {
+        SbVec3f point;
+        SbVec2f offset;
+        int side = 0;
+    };
+    HandleLabelAnchor handleLabelAnchor(Gizmo* handle, const Base::Vector3d& anchor,
+                                        const QSize& text) const;
     /// activeHandleChanged() for the handle now named, if not told yet
     void announceHandle();
     void setupHandle(int index, Gizmo* handle);

@@ -92,6 +92,14 @@ struct OnViewValueSet::Entry
     /// The label's text size as last shown: in edit its text is blank, and
     /// placed by that the label moved, the edit box with it (entry 244)
     QSize shownSize;
+    /// What the label beside a handle was laid out for -- the handle, the
+    /// side it stands off on, the text's size -- and the offset that gave:
+    /// kept while those stand, so a camera move does not touch the label
+    /// (its anchor follows the view by itself, register 470)
+    Gizmo* laidHandle = nullptr;
+    int laidSide = 0;
+    QSize laidSize;
+    SbVec2f laidOffset;
 };
 
 namespace
@@ -157,14 +165,6 @@ Base::Quantity quantityOf(const QuantitySpinBox* box)
         }
     }
     return value;
-}
-
-/// The camera's turn as a placement's rotation: a plane facing the camera
-Base::Rotation facingCamera(SoCamera* camera)
-{
-    float q0 {}, q1 {}, q2 {}, q3 {};
-    camera->orientation.getValue().getValue(q0, q1, q2, q3);
-    return {q0, q1, q2, q3};
 }
 
 /** The edit's menu button (entry 173, docs/OnViewValueEditing.md 8.3): the
@@ -1121,8 +1121,9 @@ void OnViewValueSet::placeLabels()
     }
     const SbVec2s size = view->getViewportRegion().getViewportSizePixels();
     const double ratio = std::max(1.0, view->devicePixelRatio());
-    // Facing the camera, so that the text is upright on the screen
-    const Base::Rotation rotation = facingCamera(camera);
+    // Where a label at a pixel stands where a view has no focal distance of
+    // its own; each view's own is taken as it draws
+    const float focal = camera->focalDistance.getValue();
 
     // At the top middle: a value with no handle shown, and an active value
     // whose handles this view hides, as there is none to stand by (8.5)
@@ -1188,10 +1189,11 @@ void OnViewValueSet::placeLabels()
         const int side = menuButtonSide();
         const double mid = middle >= 0 ? middle : size[0] / ratio / 2.0;
         const double left = firstWidth > 0 ? mid + firstWidth / 2.0 + 8 : mid + side / 2.0 + 8;
-        const SbVec2s pixel(short((left + stepWidth / 2.0) * ratio),
-                            short(size[1] - int((below + TopMargin) * ratio)));
-        const SbVec3f p = view->getPointOnFocalPlane(pixel);
-        stepLabel->setPlacement(Base::Placement(Base::Vector3d(p[0], p[1], p[2]), rotation));
+        // A pixel from the top left, which the view resolves each frame
+        // (register 470)
+        stepLabel->setPixelAnchor(SbVec2f(float(int((left + stepWidth / 2.0) * ratio)),
+                                          float(int((below + TopMargin) * ratio))),
+                                  focal);
         stepLabel->setPoints(SbVec3f(0, 0, 0), SbVec3f(0, 0, 0));
     }
 
@@ -1201,14 +1203,18 @@ void OnViewValueSet::placeLabels()
         if (!entry->label) {
             continue;
         }
-        SbVec2s pixel;
         if (entry->hidden) {
             continue;
         }
         if (atTop(i)) {
-            // One under the other, from the top middle down
-            pixel = SbVec2s(middlePixel,
-                            short(size[1] - int((below + TopMargin + row * TopMargin) * ratio)));
+            // One under the other, from the top middle down: pixels from the
+            // top left, which the view resolves each frame (register 470)
+            entry->label->setPixelAnchor(
+                SbVec2f(float(middlePixel),
+                        float(int((below + TopMargin + row * TopMargin) * ratio))),
+                focal);
+            entry->label->setPoints(SbVec3f(0, 0, 0), SbVec3f(0, 0, 0));
+            entry->laidHandle = nullptr;
             ++row;
         }
         else {
@@ -1228,11 +1234,21 @@ void OnViewValueSet::placeLabels()
             if (!entry->label->isInEdit() || entry->shownSize.isEmpty()) {
                 entry->shownSize = labelTextSize(entry->label.get());
             }
-            pixel = handleLabelPixel(entry->handles[h], entry->anchors[h], entry->shownSize);
+            // At the handle's foot as the view shows it, off it by pixels;
+            // the offset laid out again only when the handle, the side it
+            // stands off on or the text changed (register 470)
+            const HandleLabelAnchor at =
+                handleLabelAnchor(entry->handles[h], entry->anchors[h], entry->shownSize);
+            if (entry->laidHandle != entry->handles[h] || entry->laidSide != at.side
+                || entry->laidSize != entry->shownSize) {
+                entry->laidHandle = entry->handles[h];
+                entry->laidSide = at.side;
+                entry->laidSize = entry->shownSize;
+                entry->laidOffset = at.offset;
+            }
+            entry->label->setPointAnchor(at.point, entry->laidOffset);
+            entry->label->setPoints(SbVec3f(0, 0, 0), SbVec3f(0, 0, 0));
         }
-        const SbVec3f p = view->getPointOnFocalPlane(pixel);
-        entry->label->setPlacement(Base::Placement(Base::Vector3d(p[0], p[1], p[2]), rotation));
-        entry->label->setPoints(SbVec3f(0, 0, 0), SbVec3f(0, 0, 0));
     }
 }
 
@@ -1252,20 +1268,24 @@ bool OnViewValueSet::atHandle(int index) const
     });
 }
 
-SbVec2s OnViewValueSet::handleLabelPixel(Gizmo* handle, const Base::Vector3d& anchor,
-                                         const QSize& text) const
+OnViewValueSet::HandleLabelAnchor
+OnViewValueSet::handleLabelAnchor(Gizmo* handle, const Base::Vector3d& anchor,
+                                  const QSize& text) const
 {
     const double ratio = std::max(1.0, view->devicePixelRatio());
     const auto toSb = [](const Base::Vector3d& v) {
         return SbVec3f(float(v.x), float(v.y), float(v.z));
     };
+    HandleLabelAnchor result;
     const std::optional<Gizmo::HandleBase> base =
         frame && handle ? handle->getHandleBase() : std::nullopt;
     if (!base) {
         // where the owner said the handle stands, up and to the right
-        const SbVec2s at = view->getPointOnViewport(toSb(anchor));
-        const int offset = int(HandleOffset * ratio);
-        return SbVec2s(short(at[0] + offset), short(at[1] + offset));
+        const float offset = float(int(HandleOffset * ratio));
+        result.point = toSb(anchor);
+        result.offset.setValue(offset, offset);
+        result.side = 16;
+        return result;
     }
     // The handle's foot as it stands now -- an arrow moves with its value --
     // and which way the handle reaches from it, on the screen
@@ -1309,7 +1329,13 @@ SbVec2s OnViewValueSet::handleLabelPixel(Gizmo* handle, const Base::Vector3d& an
     // middle as far out as its half size along that way, and the clearance
     const double half = (std::abs(nx) * text.width() + std::abs(ny) * text.height()) * ratio / 2.0;
     const double reach = half + HandleClearance * ratio * (base->radial ? 2.0 : 1.0);
-    return SbVec2s(short(at[0] + nx * reach), short(at[1] + ny * reach));
+    result.point = toSb(foot);
+    result.offset.setValue(float(int(nx * reach)), float(int(ny * reach)));
+    // The side it stands off on: which way along each axis, and how it was
+    // decided. A change of it is a change of layout; a turn within it is not
+    result.side = (nx >= 0 ? 1 : 0) | (ny >= 0 ? 2 : 0) | (base->radial ? 4 : 0)
+        | (length >= 4.0 ? 8 : 0);
+    return result;
 }
 
 void OnViewValueSet::announceHandle()

@@ -5038,6 +5038,7 @@ void View3DInventorViewer::renderToFramebuffer(QtGLFramebufferObject* fbo)
         _pimpl->renderer->setMainViewVisibility(objectVisibilities());
         _pimpl->renderer->setCaptureInterest(captureInterestTable());
         _pimpl->renderer->setBackground(_pimpl->backgroundFeed(col));
+        _pimpl->renderer->setFocalDistance(cam->focalDistance.getValue());
         externalRendered = _pimpl->renderer->renderOffscreen(
                 col, &viewMat.getValue(), &projMat.getValue(), width, height);
     }
@@ -7237,6 +7238,9 @@ void View3DInventorViewer::renderScene()
         _pimpl->renderer->setMainViewVisibility(objectVisibilities());
         _pimpl->renderer->setCaptureInterest(captureInterestTable());
         _pimpl->renderer->setBackground(_pimpl->backgroundFeed(col));
+        // Where a label anchored at a pixel stands: this camera's focal
+        // distance, not the one the last traversal saw (register 470)
+        _pimpl->renderer->setFocalDistance(cam->focalDistance.getValue());
         // The backend draws what the LAST traversal fed it. If that
         // publish deferred shapes under its capture budget (the
         // follow-up publish is scheduled below, after this frame), the

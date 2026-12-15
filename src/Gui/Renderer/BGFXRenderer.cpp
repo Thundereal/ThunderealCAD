@@ -1294,6 +1294,13 @@ void BGFXRenderer::setUserShaderConfig(const UserShaderConfig &config)
     }
 }
 
+void BGFXRenderer::setFocalDistance(float distance)
+{
+    // Read by the frame's setDrawTransform calls; set just ahead of it by
+    // the view about to draw (register 470)
+    anchorFocalDistance() = distance;
+}
+
 void BGFXRenderer::setAutoZoomScale(float scale)
 {
     if (pimpl->autozoomScale == scale)

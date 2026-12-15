@@ -382,11 +382,19 @@ int printMeshes(const char *path, uint64_t key)
             std::printf("  texture none\n");
         std::printf("  identity %d, autozoom %zu\n", int(draw.identity),
                     draw.material.autozoom.size());
-        for (const auto &az : draw.material.autozoom)
+        for (const auto &az : draw.material.autozoom) {
             std::printf("    scale %g identity %d reset %d billboard %d flip %d at %g %g %g\n",
                         az.scaleFactor, int(az.identity), int(az.resetmatrix),
                         int(az.billboard), int(az.datumFlip), az.matrix[12], az.matrix[13],
                         az.matrix[14]);
+            // the screen anchor (v92), where there is one
+            if (az.anchor != 0 || az.relative)
+                std::printf("    anchor %d relative %d pixel %g %g point %g %g %g offset %g %g"
+                            " depth %g\n",
+                            az.anchor, int(az.relative), az.anchorPixel[0], az.anchorPixel[1],
+                            az.anchorPoint[0], az.anchorPoint[1], az.anchorPoint[2],
+                            az.anchorOffset[0], az.anchorOffset[1], az.anchorDepth);
+        }
         for (int i = 0; i < mesh->numVertices; ++i) {
             const float *p = mesh->positions + i * 3;
             std::printf("  v%-3d %10.4f %10.4f %10.4f", i, p[0], p[1], p[2]);

@@ -604,6 +604,25 @@ struct Material {
         /// is the world-space plane normal used for the backfacing decision.
         bool datumFlip = false;
         float normal[3] = {0.f, 0.f, 1.f};
+        /// A screen anchor (SoAutoZoomTranslation::anchor, register 470):
+        /// 0 none, 1 a pixel (anchorPixel, device pixels from the viewport's
+        /// top left, at the camera's focal distance), 2 a world point
+        /// (anchorPoint) as the view shows it, moved by anchorOffset device
+        /// pixels (x right, y up). The backend resolves it against the view
+        /// it draws with, every frame; the entry's own matrix does not
+        /// place it, and its scale fields do not apply (facing the viewer,
+        /// scale 1). anchorDepth is the focal distance laid out with, for a
+        /// view that has none of its own.
+        int anchor = 0;
+        float anchorPixel[2] = {0.f, 0.f};
+        float anchorPoint[3] = {0.f, 0.f, 0.f};
+        float anchorOffset[2] = {0.f, 0.f};
+        float anchorDepth = 1.f;
+        /// The entry's matrix is relative to the entry before it -- set on
+        /// every entry after an anchored one, whose result the capture
+        /// started again from (identity) -- and multiplies onto it rather
+        /// than replacing it.
+        bool relative = false;
     };
     std::vector<AutoZoomEntry> autozoom;
 
@@ -1541,6 +1560,11 @@ public:
     /// Resolved from the traversal state each render like the
     /// hidden-line config, so it applies one frame late too.
     virtual void setAutoZoomScale(float scale) { (void)scale; }
+    /// The focal distance of the camera the next frame is drawn with: where
+    /// a screen anchor at a pixel stands (Material::AutoZoomEntry::anchor,
+    /// register 470). Fed with the frame's camera, ahead of render(); a
+    /// backend that has none uses the depth the anchor was laid out with.
+    virtual void setFocalDistance(float distance) { (void)distance; }
     /// Scene multisample (MSAA) sample count for the backend's own render
     /// target (0/1 = off). Backends that render into an offscreen buffer own
     /// their MSAA independently of the host GL context, so a preference change

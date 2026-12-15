@@ -202,6 +202,7 @@ SET(TDTest_SRCS
     TDTest/CosmeticReopenTest.py
     TDTest/WireJoinerFacesTest.py
     TDTest/ReferenceCentreTest.py
+    TDTest/AreaDimensionTest.py
     TDTest/DrawProjectionGroupTest.py
     TDTest/DrawViewAnnotationTest.py
     TDTest/DrawViewImageTest.py
@@ -229,6 +230,7 @@ SET(TDTestFile_SRCS
     TDTest/TestImage.png
     TDTest/TestSymbol.svg
     TDTest/TestTemplate.svg
+    TDTest/UpstreamAreaDimension.FCStd
 )
 
 SET(TDAllTest

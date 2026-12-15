@@ -783,7 +783,9 @@ oldest first, at most the last 1024. Each is a dict: 'position' (x, y, z) and
 'orientation' (a quaternion, x, y, z, w) of the camera; 'orthographic';
 'backend', whether the render backend drew the frame, with 'backendNear' and
 'backendFar', the planes its projection was built from; and 'coinNear' and
-'coinFar', the camera's planes after the Coin pass drew over it.</UserDocu>
+'coinFar', the camera's planes after the Coin pass drew over it; 'fitLevel',
+how the view fitted them (0 the whole scene's box, 1 a box per child of the
+scene root, -1 no fit ran) and 'fitMicros', the time the fit took.</UserDocu>
       </Documentation>
     </Methode>
     <CustomAttributes />

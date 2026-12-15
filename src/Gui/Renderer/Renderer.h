@@ -1256,6 +1256,24 @@ public:
     virtual bool boundBox(float &xmin, float &ymin, float &zmin,
                           float &xmax, float &ymax, float &zmax) = 0;
 
+    /// The bounds of what the backend draws that no node of the scene
+    /// graph stands for -- the shadow ground -- laid out for the camera
+    /// \a viewMatrix and \a projMatrix describe (column-major, as render()
+    /// takes them) rather than for the last frame's. The viewer fits its
+    /// near and far planes before the frame (register 472), object by
+    /// object when the scene reaches past the view's sides, and needs this
+    /// part on its own: boundBox() unions it with the whole scene. False
+    /// when there is none (the default).
+    virtual bool ownBounds(const float *viewMatrix, const float *projMatrix,
+                           float bmin[3], float bmax[3])
+    {
+        (void)viewMatrix;
+        (void)projMatrix;
+        (void)bmin;
+        (void)bmax;
+        return false;
+    }
+
     /// Serialize the feeds and hand them to the scene-stream server,
     /// without drawing anything (docs/HeadlessServe.md §3.1). This is
     /// what render() does on the way past on a serving process; a

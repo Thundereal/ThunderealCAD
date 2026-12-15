@@ -291,6 +291,17 @@ void View3DInventorSelection::extendByOnTop(SoGetBoundingBoxAction *action)
 {
     if (!action || onTopBoundsBusy)
         return;
+    const Base::BoundBox3d bounds = getOnTopBounds();
+    if (bounds.IsValid())
+        action->extendBy(SbBox3f(float(bounds.MinX), float(bounds.MinY),
+                                 float(bounds.MinZ), float(bounds.MaxX),
+                                 float(bounds.MaxY), float(bounds.MaxZ)));
+}
+
+Base::BoundBox3d View3DInventorSelection::getOnTopBounds()
+{
+    if (onTopBoundsBusy)
+        return Base::BoundBox3d();
     // With the render manager (render cache mode 3) a selection does not
     // come into the groups below: checkGroupOnTop() leaves it to the
     // manager, which draws it on top whenever "show selection on top" is on
@@ -323,7 +334,7 @@ void View3DInventorSelection::extendByOnTop(SoGetBoundingBoxAction *action)
     for (const auto &objT : selected)
         addKey(objT);
     if (key.empty())
-        return;
+        return Base::BoundBox3d();
     if (onTopBoundsStale || key != onTopBoundsKey) {
         // (a view provider's box is taken by an action of its own, which
         // must not come back here)
@@ -355,10 +366,7 @@ void View3DInventorSelection::extendByOnTop(SoGetBoundingBoxAction *action)
         for (const auto &objT : selected)
             addBox(objT);
     }
-    if (onTopBounds.IsValid())
-        action->extendBy(SbBox3f(float(onTopBounds.MinX), float(onTopBounds.MinY),
-                                 float(onTopBounds.MinZ), float(onTopBounds.MaxX),
-                                 float(onTopBounds.MaxY), float(onTopBounds.MaxZ)));
+    return onTopBounds;
 }
 
 void View3DInventorSelection::refreshGroupOnTop()

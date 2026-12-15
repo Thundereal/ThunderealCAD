@@ -78,7 +78,13 @@ TaskSectionView::TaskSectionView(TechDraw::DrawViewPart* base) :
     m_doc = m_base->getDocument();
 
     m_saveBaseName = m_base->getNameInDocument();
-    m_savePageName = m_base->findParentPage()->getNameInDocument();
+    // a view on no page: fail the edit, not dereference its page (port of
+    // upstream b0f1918723)
+    TechDraw::DrawPage* parentPage = m_base->findParentPage();
+    if (!parentPage) {
+        THROWM(Base::RuntimeError, "TaskSectionView - Parent page not found")
+    }
+    m_savePageName = parentPage->getNameInDocument();
 
     ui->setupUi(this);
     setUiPrimary();
@@ -116,7 +122,13 @@ TaskSectionView::TaskSectionView(TechDraw::DrawViewSection* section) :
     }
 
     m_saveBaseName = m_base->getNameInDocument();
-    m_savePageName = m_base->findParentPage()->getNameInDocument();
+    // a view on no page: fail the edit, not dereference its page (port of
+    // upstream b0f1918723)
+    TechDraw::DrawPage* parentPage = m_base->findParentPage();
+    if (!parentPage) {
+        THROWM(Base::RuntimeError, "TaskSectionView - Parent page not found")
+    }
+    m_savePageName = parentPage->getNameInDocument();
 
     ui->setupUi(this);
 

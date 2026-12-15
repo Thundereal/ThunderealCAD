@@ -75,9 +75,9 @@ TaskRichAnno::TaskRichAnno(TechDrawGui::ViewProviderRichAnno* annoVP) :
     m_annoFeat = m_annoVP->getFeature();
 
     m_basePage = m_annoFeat->findParentPage();
+    // port of upstream 139a91d6f9: fail the edit, not leave a half-built panel
     if (!m_basePage) {
-        Base::Console().Error("TaskRichAnno - bad parameters (2).  Can not proceed.\n");
-        return;
+        THROWM(Base::RuntimeError, "TaskRichAnno - Parent page not found")
     }
 
     //m_baseFeat can be null

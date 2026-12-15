@@ -80,9 +80,10 @@ TaskDetail::TaskDetail(TechDraw::DrawViewPart* baseFeat):
 
     m_basePage = m_baseFeat->findParentPage();
     //it is possible that the basePage could be unparented and have no corresponding Page
+    // a half-built panel was left behind; fail the edit instead (port of
+    // upstream 1d42cfba60)
     if (!m_basePage) {
-        Base::Console().Error("TaskDetail - bad parameters - base page.  Can not proceed.\n");
-        return;
+        THROWM(Base::RuntimeError, "TaskDetail - Parent page not found")
     }
 
     m_baseName = m_baseFeat->getNameInDocument();
@@ -147,9 +148,8 @@ TaskDetail::TaskDetail(TechDraw::DrawViewDetail* detailFeat):
     m_created(false)
 {
     if (!m_detailFeat)  {
-        //should be caught in CMD caller
-        Base::Console().Error("TaskDetail - bad parameters.  Can not proceed.\n");
-        return;
+        //should be caught in CMD caller (port of upstream 1d42cfba60)
+        THROWM(Base::RuntimeError, "TaskDetail - bad parameters.  Can not proceed")
     }
 
     // Each change a step of its own with PerViewEdit on, so the edit may
@@ -160,9 +160,12 @@ TaskDetail::TaskDetail(TechDraw::DrawViewDetail* detailFeat):
     m_detailName = m_detailFeat->getNameInDocument();
 
     m_basePage = m_detailFeat->findParentPage();
-    if (m_basePage) {
-        m_pageName = m_basePage->getNameInDocument();
+    // the page is used below: fail the edit without one (port of upstream
+    // 1d42cfba60)
+    if (!m_basePage) {
+        THROWM(Base::RuntimeError, "TaskDetail - Parent page not found")
     }
+    m_pageName = m_basePage->getNameInDocument();
 
     App::DocumentObject* baseObj = m_detailFeat->BaseView.getValue();
     m_baseFeat = dynamic_cast<TechDraw::DrawViewPart*>(baseObj);

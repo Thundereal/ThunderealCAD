@@ -4958,6 +4958,11 @@ fc_add_gui_test(GuiTdViewDragNamedStep_tests_run td-view-drag-named-step.py --ti
 # one "Drag view" step, also with a recompute pending (540)
 fc_add_gui_test(GuiTdSnapViews_tests_run td-snap-views.py --timeout 300)
 
+# A dragged section view snaps onto the line from its base view, on the
+# arrows' side; Alt and the back side do not; Esc and a right press put
+# it back at the press (540)
+fc_add_gui_test(GuiTdSnapSections_tests_run td-snap-sections.py --timeout 300)
+
 # Esc, or another mouse button, aborts a drag of a TechDraw view -- a part
 # view, a selection, a projection group's view, a leader: X/Y, the drawn
 # place, the undo list as at the press (docs/DragAbort.md rows 1-3,

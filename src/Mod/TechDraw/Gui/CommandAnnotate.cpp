@@ -28,15 +28,21 @@
 # include <sstream>
 #endif
 
+#include <QMdiArea>
+#include <QMdiSubWindow>
+
+#include <App/Application.h>
 #include <App/DocumentObject.h>
 #include <Gui/Action.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/CommandT.h>
 #include <Gui/Control.h>
+#include <Gui/Document.h>
 #include <Gui/MainWindow.h>
 #include <Gui/Selection.h>
 #include <Gui/SelectionObject.h>
+#include <Gui/ViewArea.h>
 #include <Gui/ViewProvider.h>
 #include <Mod/TechDraw/App/Cosmetic.h>
 #include <Mod/TechDraw/App/Geometry.h>
@@ -49,10 +55,12 @@
 #include <Mod/TechDraw/App/DrawUtil.h>
 
 #include "DrawGuiUtil.h"
+#include "MDIViewPage.h"
 #include "QGIView.h"
 #include "TaskCenterLine.h"
 #include "TaskCosmeticLine.h"
-#include "TaskCosVertex.h"
+#include "QGVPage.h"
+#include "ViewProviderPage.h"
 #include "TaskLeaderLine.h"
 #include "TaskLineDecor.h"
 #include "TaskRichAnno.h"
@@ -129,7 +137,7 @@ void CmdTechDrawLeaderLine::activated(int iMsg)
             return;
     }
 
-    Gui::Control().showDialog(new TechDrawGui::TaskDlgLeaderLine(baseFeat,
+    DrawGuiUtil::showCreationDialog(new TechDrawGui::TaskDlgLeaderLine(baseFeat,
                                                                  page));
     updateActive();
     Gui::Selection().clearSelection();
@@ -181,7 +189,7 @@ void CmdTechDrawRichTextAnnotation::activated(int iMsg)
         baseFeat =  dynamic_cast<TechDraw::DrawView *>(selection[0].getObject());
     }
 
-    Gui::Control().showDialog(new TaskDlgRichAnno(baseFeat,
+    DrawGuiUtil::showCreationDialog(new TaskDlgRichAnno(baseFeat,
                                                   page));
     updateActive();
     Gui::Selection().clearSelection();
@@ -305,28 +313,84 @@ bool CmdTechDrawCosmeticVertexGroup::isActive()
 // TechDraw_CosmeticVertex
 //===========================================================================
 
+// A page view shown on the screen in a cell of a split view: the split's
+// tab is the one in front of the main window, or the split floats on its
+// own. A tab behind keeps its widgets visible to Qt, so visibility alone
+// does not tell.
+static bool shownInCell(MDIViewPage* view)
+{
+    Gui::ViewArea* area = Gui::ViewArea::areaOf(view);
+    if (!area || !view->isVisible()) {
+        return false;
+    }
+    QMdiArea* mdi = Gui::getMainWindow()->getMdiArea();
+    for (QMdiSubWindow* sub : mdi->subWindowList()) {
+        if (sub->widget() == area) {
+            return sub == mdi->currentSubWindow();
+        }
+    }
+    return area->isVisible();
+}
+
+// The cosmetic point mode on the page, or off again: no task panel and no
+// view to select first -- a click adds a point to the view under it,
+// snapped to what the page highlights there (QGVPage::startPointMode,
+// register 427). A task panel open says so in the status bar.
 void execCosmeticVertex(Gui::Command* cmd)
 {
-//    Base::Console().Message("execCosmeticVertex()\n");
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd);
+    if (Gui::Control().activeDialog()) {
+        Gui::getMainWindow()->showMessage(
+            QObject::tr("Close the task panel to add cosmetic points"), 4000);
+        return;
+    }
+    // No page view in front and exactly one shown -- in a cell of a split
+    // view on the screen, beside the 3D view, say: that page, its view made
+    // the active one, with nothing asked (register 463). A page in a tab
+    // behind is not shown. Otherwise the page is found as ever -- the one
+    // in front, or the chooser for several.
+    TechDraw::DrawPage* page = nullptr;
+    Gui::MainWindow* main = Gui::getMainWindow();
+    if (!dynamic_cast<MDIViewPage*>(main->activeWindow())) {
+        MDIViewPage* only = nullptr;
+        int open = 0;
+        for (App::Document* adoc : App::GetApplication().getDocuments()) {
+            Gui::Document* gdoc = Gui::Application::Instance->getDocument(adoc);
+            if (!gdoc) {
+                continue;
+            }
+            for (Gui::MDIView* v : gdoc->getMDIViewsOfType(MDIViewPage::getClassTypeId())) {
+                auto mvp = static_cast<MDIViewPage*>(v);
+                if (shownInCell(mvp)) {
+                    only = mvp;
+                    ++open;
+                }
+            }
+        }
+        if (open == 1 && only->getViewProviderPage()) {
+            page = only->getViewProviderPage()->getDrawPage();
+            if (page) {
+                main->setActiveWindow(only);
+            }
+        }
+    }
+    if (!page) {
+        page = DrawGuiUtil::findPage(cmd);
+    }
     if (!page) {
         return;
     }
-
-    std::vector<App::DocumentObject*> shapes = cmd->getSelection().
-                                       getObjectsOfType(TechDraw::DrawViewPart::getClassTypeId());
-    if (shapes.empty()) {
-        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
-            QObject::tr("No DrawViewPart objects in this selection"));
+    auto vpp = dynamic_cast<ViewProviderPage*>(
+        Gui::Application::Instance->getViewProvider(page));
+    QGVPage* view = vpp ? vpp->getQGVPage() : nullptr;
+    if (!view) {
         return;
     }
-
-    //shapes not empty and only contains dvp
-    TechDraw::DrawViewPart* baseFeat = nullptr;
-    baseFeat =  dynamic_cast<TechDraw::DrawViewPart*>((*shapes.begin()));
-
-    Gui::Control().showDialog(new TaskDlgCosVertex(baseFeat,
-                                                   page));
+    if (view->isPointMode()) {
+        view->endPointMode();
+    }
+    else {
+        view->startPointMode();
+    }
 }
 
 void execMidpoints(Gui::Command* cmd)
@@ -400,37 +464,7 @@ CmdTechDrawCosmeticVertex::CmdTechDrawCosmeticVertex()
 void CmdTechDrawCosmeticVertex::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
-    Gui::TaskView::TaskDialog *dlg = Gui::Control().activeDialog();
-    if (dlg) {
-        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Task In Progress"),
-            QObject::tr("Close active task dialog and try again."));
-        return;
-    }
-
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this);
-    if (!page) {
-        return;
-    }
-
-    std::vector<App::DocumentObject*> shapes = getSelection().
-                                       getObjectsOfType(TechDraw::DrawViewPart::getClassTypeId());
-    if (shapes.empty()) {
-        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
-            QObject::tr("No DrawViewPart objects in this selection"));
-        return;
-    }
-
-    TechDraw::DrawViewPart* baseFeat = nullptr;
-    baseFeat =  dynamic_cast<TechDraw::DrawViewPart*>((*shapes.begin()));
-    if (!baseFeat) {
-        Base::Console().Message("CMD::CosmeticVertex - 1st shape is not DVP.  WTF?\n");
-        return;
-    }
-
-    Gui::Control().showDialog(new TaskDlgCosVertex(baseFeat,
-                                                   page));
-    updateActive();
-    Gui::Selection().clearSelection();
+    execCosmeticVertex(this);
 }
 
 bool CmdTechDrawCosmeticVertex::isActive()
@@ -754,7 +788,7 @@ void execCenterLine(Gui::Command* cmd)
         return;
     }
     if (!faceNames.empty()) {
-        Gui::Control().showDialog(new TaskDlgCenterLine(baseFeat,
+        DrawGuiUtil::showCreationDialog(new TaskDlgCenterLine(baseFeat,
                                                         page,
                                                         faceNames,
                                                         false));
@@ -769,7 +803,7 @@ void execCenterLine(Gui::Command* cmd)
                              QObject::tr("Selection is not a CenterLine."));
             return;
         }
-        Gui::Control().showDialog(new TaskDlgCenterLine(baseFeat,
+        DrawGuiUtil::showCreationDialog(new TaskDlgCenterLine(baseFeat,
                                                         page,
                                                         edgeNames.front(),
                                                         true));
@@ -829,7 +863,7 @@ void exec2LineCenterLine(Gui::Command* cmd)
     }
 
     if (selectedEdges.size() == 2) {
-        Gui::Control().showDialog(new TaskDlgCenterLine(dvp,
+        DrawGuiUtil::showCreationDialog(new TaskDlgCenterLine(dvp,
                                                         page,
                                                         selectedEdges,
                                                         false));
@@ -840,7 +874,7 @@ void exec2LineCenterLine(Gui::Command* cmd)
                              QObject::tr("Selection is not a CenterLine."));
             return;
         }
-        Gui::Control().showDialog(new TaskDlgCenterLine(dvp,
+        DrawGuiUtil::showCreationDialog(new TaskDlgCenterLine(dvp,
                                                 page,
                                                 selectedEdges.front(),
                                                 true));
@@ -941,7 +975,7 @@ void exec2PointCenterLine(Gui::Command* cmd)
         return;
     }
     if (!vertexNames.empty() && (vertexNames.size() == 2)) {
-        Gui::Control().showDialog(new TaskDlgCenterLine(baseFeat,
+        DrawGuiUtil::showCreationDialog(new TaskDlgCenterLine(baseFeat,
                                                         page,
                                                         vertexNames,
                                                         false));
@@ -953,7 +987,7 @@ void exec2PointCenterLine(Gui::Command* cmd)
             return;
         }
 
-        Gui::Control().showDialog(new TaskDlgCenterLine(baseFeat,
+        DrawGuiUtil::showCreationDialog(new TaskDlgCenterLine(baseFeat,
                                                         page,
                                                         edgeNames.front(),
                                                         false));
@@ -1074,7 +1108,7 @@ void execLine2Points(Gui::Command* cmd)
             return;
         }
 
-        Gui::Control().showDialog(new TaskDlgCosmeticLine(baseFeat,
+        DrawGuiUtil::showCreationDialog(new TaskDlgCosmeticLine(baseFeat,
                                                           edgeNames.front()));
         return;
     }
@@ -1110,7 +1144,7 @@ void execLine2Points(Gui::Command* cmd)
         return;
     }
 
-    Gui::Control().showDialog(new TaskDlgCosmeticLine(baseFeat,
+    DrawGuiUtil::showCreationDialog(new TaskDlgCosmeticLine(baseFeat,
                                                       points,
                                                       is3d));
 }
@@ -1219,7 +1253,7 @@ void execCosmeticCircle(Gui::Command* cmd)
             return;
         }
 
-        Gui::Control().showDialog(new TaskDlgCosmeticCircle(baseFeat,
+        DrawGuiUtil::showCreationDialog(new TaskDlgCosmeticCircle(baseFeat,
                                                           edgeNames.front()));
         return;
     }
@@ -1260,7 +1294,7 @@ void execCosmeticCircle(Gui::Command* cmd)
         centerIs3d = is3d.front();
     }
 
-    Gui::Control().showDialog(new TaskDlgCosmeticCircle(baseFeat,
+    DrawGuiUtil::showCreationDialog(new TaskDlgCosmeticCircle(baseFeat,
                                                       points.front(),
                                                       centerIs3d));
 }
@@ -1440,40 +1474,37 @@ void CmdTechDrawDecorateLine::activated(int iMsg)
         return;
     }
 
-    std::vector<Gui::SelectionObject> selection = getSelection().getSelectionEx();
-    TechDraw::DrawViewPart* baseFeat = nullptr;
-    if (selection.empty()) {
+    // every view picked, or picked on -- the view itself, an element of it,
+    // a dimension or another annotation on it -- in the order picked, each
+    // with the edges picked on it
+    std::vector<std::pair<TechDraw::DrawViewPart*, std::vector<std::string>>> views;
+    for (auto& sel : getSelection().getSelectionEx()) {
+        TechDraw::DrawViewPart* view = DrawGuiUtil::viewPartOf(sel.getObject());
+        if (!view) {
+            continue;
+        }
+        auto it = std::find_if(views.begin(), views.end(),
+                               [view](const auto& v) { return v.first == view; });
+        if (it == views.end()) {
+            views.emplace_back(view, std::vector<std::string>());
+            it = views.end() - 1;
+        }
+        if (sel.getObject() != view) {
+            continue;
+        }
+        for (auto& s : sel.getSubNames()) {
+            if (!s.empty() && DrawUtil::getGeomTypeFromName(s) == "Edge") {
+                it->second.push_back(s);
+            }
+        }
+    }
+    if (views.empty()) {
         QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong Selection"),
-                                QObject::tr("You must select a View and/or lines."));
+                             QObject::tr("Select a view, or anything on one."));
         return;
     }
 
-    baseFeat =  dynamic_cast<TechDraw::DrawViewPart *>(selection[0].getObject());
-    if (!baseFeat) {
-        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong Selection"),
-                                QObject::tr("No View in Selection."));
-        return;
-    }
-
-    std::vector<std::string> subNames;
-
-    std::vector<Gui::SelectionObject>::iterator itSel = selection.begin();
-    for (; itSel != selection.end(); itSel++)  {
-        if ((*itSel).getObject()->isDerivedFrom(TechDraw::DrawViewPart::getClassTypeId())) {
-            baseFeat = static_cast<TechDraw::DrawViewPart*> ((*itSel).getObject());
-            subNames = (*itSel).getSubNames();
-        }
-    }
-    std::vector<std::string> edgeNames;
-    for (auto& s: subNames) {
-        std::string geomType = DrawUtil::getGeomTypeFromName(s);
-        if (geomType == "Edge") {
-            edgeNames.push_back(s);
-        }
-    }
-
-    Gui::Control().showDialog(new TaskDlgLineDecor(baseFeat,
-                                                   edgeNames));
+    DrawGuiUtil::showCreationDialog(new TaskDlgLineDecor(views));
     updateActive();
     Gui::Selection().clearSelection();
 }
@@ -1598,10 +1629,10 @@ void CmdTechDrawWeldSymbol::activated(int iMsg)
     }
     if (!leaders.empty()) {
         leadFeat = static_cast<TechDraw::DrawLeaderLine*> (leaders.front());
-        Gui::Control().showDialog(new TaskDlgWeldingSymbol(leadFeat));
+        DrawGuiUtil::showCreationDialog(new TaskDlgWeldingSymbol(leadFeat));
     } else if (!welds.empty()) {
         weldFeat = static_cast<TechDraw::DrawWeldSymbol*> (welds.front());
-        Gui::Control().showDialog(new TaskDlgWeldingSymbol(weldFeat));
+        DrawGuiUtil::showCreationDialog(new TaskDlgWeldingSymbol(weldFeat));
     }
     updateActive();
     Gui::Selection().clearSelection();
@@ -1649,7 +1680,7 @@ void CmdTechDrawSurfaceFinishSymbols::activated(int iMsg)
         QMessageBox::warning(Gui::getMainWindow(), QObject::tr("SurfaceFinishSymbols"), QObject::tr("No object selected"));
         return;
     }
-    Gui::Control().showDialog(new TechDrawGui::TaskDlgSurfaceFinishSymbols(objFeat));
+    DrawGuiUtil::showCreationDialog(new TechDrawGui::TaskDlgSurfaceFinishSymbols(objFeat));
 }
 
 bool CmdTechDrawSurfaceFinishSymbols::isActive()

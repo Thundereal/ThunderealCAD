@@ -470,6 +470,21 @@ std::vector<ReferenceNameMatch> CenterLine::findByName(const TechDraw::DrawViewP
     return found;
 }
 
+std::vector<ReferenceNameMatch> CenterLine::findMissing(const TechDraw::DrawViewPart* partFeat) const
+{
+    bool moved = false;
+    std::vector<std::string> faces = m_faces;
+    std::vector<std::string> edges = m_edges;
+    std::vector<std::string> verts = m_verts;
+    std::vector<ReferenceNameMatch> lost;
+    repointList(partFeat, m_faceNames, m_faceGeometry, faces, false, 0, moved, &lost);
+    repointList(partFeat, m_edgeNames, m_edgeGeometry, edges, false, int(m_faces.size()), moved,
+                &lost);
+    repointList(partFeat, m_vertNames, m_vertGeometry, verts, false,
+                int(m_faces.size() + m_edges.size()), moved, &lost);
+    return lost;
+}
+
 std::vector<ReferenceNameMatch> CenterLine::repointByName(const TechDraw::DrawViewPart* partFeat)
 {
     bool moved = false;

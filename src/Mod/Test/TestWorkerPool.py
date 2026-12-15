@@ -3030,6 +3030,98 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertNotEqual(here[("Ref", "All")], [["Cut", faces]], "nothing re-resolved")
         self.assertEqual(worker, here)
 
+    def testALinkRenumberedThereKeepsNoReferenceAsMovedWherePutIn(self):
+        """A link whose element is renumbered as its target recomputes, in a
+        worker: the renumbered value comes with the target's result, the
+        first object that wrote it, and is put in with the target's shape.
+        The target's update of the references on it then met the link in the
+        new numbering, read the new number as the old one, said "the
+        reference goes by the name; check it" and kept it as moved off its
+        element (register 459: a body's top face, Face6, is Face4 once a
+        bottom edge is chamfered, and the box's old Face4 is the new Face6).
+        Put in, it keeps none and says nothing, as here"""
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        self.doc.recompute()
+        top = next("Face%d" % (i + 1) for i, f in enumerate(body.Shape.Faces)
+                   if abs(f.CenterOfMass.z - 10) < 1e-9)
+        ref = self.doc.addObject("App::FeaturePython", "Ref")
+        ref.addProperty("App::PropertyLinkSub", "S")
+        ref.S = (body, [top])
+        self.doc.recompute()
+        edge = next("Edge%d" % (i + 1) for i, e in enumerate(box.Shape.Edges)
+                    if all(abs(v.Point.z) < 1e-9 and abs(v.Point.y) < 1e-9 for v in e.Vertexes))
+        heard = []
+
+        def observer(notifier, message, level):
+            if "the reference goes by the name" in message:
+                heard.append(message)
+
+        App.Console.AttachObserver(observer)
+        self.addCleanup(App.Console.DetachObserver, observer)
+
+        def chamfer(doc):
+            feature = doc.getObject("Body").newObject("PartDesign::Chamfer", "Chamfer")
+            feature.Base = (doc.getObject("Box"), [edge])
+            feature.Size = 2
+
+        worker, here = self.byWorkerAndAlone(chamfer, [("Ref", "S")])
+        alone = [d for d in App.listDocuments().values()
+                 if d.Name != self.doc.Name and d.getObject("Ref") is not None][0]
+        now = next("Face%d" % (i + 1) for i, f in enumerate(body.Shape.Faces)
+                   if abs(f.CenterOfMass.z - 10) < 1e-9 and abs(f.normalAt(0, 0).z - 1) < 1e-9)
+        self.assertNotEqual(now, top, "the top face is renumbered")
+        self.assertEqual(here[("Ref", "S")], ["Body", [now]])
+        self.assertEqual(worker, here)
+        kept = {"worker": self.doc.getObject("Ref").getReferencesElsewhere(),
+                "here": alone.getObject("Ref").getReferencesElsewhere()}
+        self.assertEqual(kept, {"worker": [], "here": []})
+        self.assertEqual(heard, [])
+
+    def testALinkPutInByARecomputeThatThrewIsUpdatedByOneObjectsRecompute(self):
+        """A recompute that borrowed a worker's result and threw after the
+        put-in (the user's abort, here Workers/PutInFault) never said it was
+        over, so what put the result in stays installed until the next
+        recompute of the document. A link it put in, renumbered there, is
+        passed by only inside that recompute: one object recomputed by
+        itself after it (a task panel's preview, Tool.recompute()) updates
+        it as here. Ref.S, Cut's Face6, is Face11 with the notch in the
+        middle; the notch back in the corner, Face6 again (register 459,
+        opwin's probe)"""
+        cut = self.notchedCut()
+        ref = self.doc.addObject("App::FeaturePython", "Ref")
+        ref.addProperty("App::PropertyLinkSub", "S")
+        ref.S = (cut, ["Face6"])
+        # Keeps the worker busy past the wait below: a worker already up
+        # makes the notch alone before the first poll (in the whole suite)
+        slow = self.counted("Slow", Sleep=1.5)
+        self.doc.recompute()
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        group.SetString("PutInFault", "Cut")
+        self.addCleanup(group.RemString, "PutInFault")
+        self.notchToMiddle(self.doc)
+        slow.Input = 1
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        end = time.time() + 60
+        while time.time() < end and self.pool.info()["Busy"] == 0:
+            self.pool.poll(20)
+        self.assertEqual(self.pool.info()["Busy"], 1, self.pool.info())
+        # Waits for the worker, takes its result and throws after Cut's
+        # put-in. Claimed: a recompute that ended would reset what put it
+        # in, and the row would pass with the guard or without it
+        with self.assertRaises(Exception) as caught:
+            self.doc.recompute()
+        self.assertIn("PutInFault", str(caught.exception))
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["Borrowed"], 1, info)
+        self.assertEqual(ref.S, (cut, ["Face11"]))
+        group.RemString("PutInFault")
+        tool = self.doc.getObject("Tool")
+        tool.Placement = App.Placement(App.Vector(8, 0, 0), App.Rotation())
+        tool.recompute()
+        cut.recompute()
+        self.assertEqual(ref.S, (cut, ["Face6"]))
+
     def testABindersShapeIsTheWorkersWherePutIn(self):
         """SubShapeBinder::onChanged(Support) rebuilds a binder's copy from
         what it binds, also while a worker's result is put in: its Support

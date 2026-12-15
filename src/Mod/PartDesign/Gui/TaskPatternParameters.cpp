@@ -461,6 +461,7 @@ void TaskPatternParameters::onReferenceActivated(Gui::ComboLinks& links, App::Pr
             else
                 addReferenceSelectionGate(AllowSelection::EDGE | AllowSelection::FACE
                                           | AllowSelection::PLANAR);
+            blinkWhileSelecting(&links.combo());
         }
         else {
             exitSelectionMode();
@@ -474,6 +475,12 @@ void TaskPatternParameters::onReferenceActivated(Gui::ComboLinks& links, App::Pr
 
     updateLabels();
     kickUpdateViewTimer();
+}
+
+void TaskPatternParameters::onPickEscaped()
+{
+    picking = nullptr;
+    updateUI();
 }
 
 void TaskPatternParameters::onParametersChanged()

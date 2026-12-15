@@ -8157,10 +8157,11 @@ void ViewParams::removeEnableTaskPanelKeyTranslate() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docEscapeEndsEdit() {
     return QT_TRANSLATE_NOOP("ViewParams",
-"Let a plain Escape end the edit in progress, the way it did before\n"
-"the Std_ResetEdit command (End edit, Shift+Esc). Off: Escape only\n"
-"cancels what is going on inside the edit, and a task dialog that is\n"
-"not an edit still takes its Cancel on it.");
+"Let a plain Escape end the edit in progress. In a task panel it\n"
+"cancels the edit; on a TechDraw page it ends the edit and keeps the\n"
+"changes, as End edit (Shift+Esc) does. Off: Escape only cancels what\n"
+"is going on inside the edit and says what ends it, and a task panel\n"
+"that is not an edit still closes on it.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

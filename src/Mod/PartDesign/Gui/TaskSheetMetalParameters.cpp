@@ -862,6 +862,7 @@ void TaskSheetMetalParameters::fillList()
             break;
         }
     }
+    refoundSaid = said;
     if (refoundNote) {
         refoundNote->setVisible(!said.isEmpty());
         refoundNote->setText(

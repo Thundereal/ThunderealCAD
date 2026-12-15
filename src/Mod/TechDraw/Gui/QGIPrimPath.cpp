@@ -86,6 +86,8 @@ QVariant QGIPrimPath::itemChange(GraphicsItemChange change, const QVariant &valu
     if (change == ItemSelectedHasChanged && scene()) {
         if(isSelected()) {
             setPrettySel();
+        } else if (m_marked) {
+            setPrettyPre();
         } else {
             setPrettyNormal();
         }
@@ -113,7 +115,7 @@ void QGIPrimPath::setPreselect(bool enable)
 {
     if (m_hasHover != enable) {
         m_hasHover = enable;
-        if (enable)
+        if (enable || m_marked)
             setPrettyPre();
         else if (isSelected())
             setPrettySel();
@@ -121,6 +123,20 @@ void QGIPrimPath::setPreselect(bool enable)
             setPrettyNormal();
         update();
     }
+}
+
+void QGIPrimPath::setMarked(bool on)
+{
+    if (m_marked == on)
+        return;
+    m_marked = on;
+    if (on || m_hasHover)
+        setPrettyPre();
+    else if (isSelected())
+        setPrettySel();
+    else
+        setPrettyNormal();
+    update();
 }
 
 void QGIPrimPath::setPrettyNormal() {

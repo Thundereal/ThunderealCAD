@@ -192,6 +192,20 @@ bool RecomputeHook::isPutIn(const DocumentObject& obj)
     return hook && hook->wasPutIn(obj);
 }
 
+bool RecomputeHook::linkPutIn(const PropertyLinkBase& prop) const
+{
+    (void)prop;
+    return false;
+}
+
+bool RecomputeHook::isLinkPutIn(const PropertyLinkBase& prop)
+{
+    auto owner = dynamic_cast<const DocumentObject*>(prop.getContainer());
+    auto doc = owner ? owner->getDocument() : nullptr;
+    auto hook = doc ? of(*doc) : nullptr;
+    return hook && hook->linkPutIn(prop);
+}
+
 RecomputeHook* RecomputeHook::of(const Document& doc)
 {
     for (auto hook = innermost; hook; hook = hook->_outer) {
@@ -1822,6 +1836,12 @@ public:
                     return false;  // executed here, which writes it all again
                 }
                 restoreValue(*prop, v.value);
+                // A link the worker brought up to date for this change of
+                // its target: not again here, once the target's shape is in
+                // (linkPutIn())
+                if (prop->isDerivedFrom<PropertyLinkBase>()) {
+                    linksPutIn.emplace(owner->getID(), v.prop);
+                }
             }
             batch.finish();
             for (auto& [owner, touched] : others) {
@@ -1896,6 +1916,19 @@ public:
         return it != answered.end() && it->second.first;
     }
 
+    bool linkPutIn(const PropertyLinkBase& prop) const override
+    {
+        // Only inside the recompute it put them in, as make(): one that
+        // threw leaves this installed, and a shape changed outside a
+        // recompute after it (an object recomputed by itself) updates them
+        if (!doc.testStatus(Document::Recomputing)) {
+            return false;
+        }
+        auto owner = dynamic_cast<const DocumentObject*>(prop.getContainer());
+        return owner && owner->isAttachedToDocument() && prop.getName()
+            && linksPutIn.count({owner->getID(), prop.getName()});
+    }
+
     void noteHere(const DocumentObject& obj)
     {
         FC_LOG(obj.getFullName() << ": not made by the worker, executed here");
@@ -1942,6 +1975,10 @@ public:
     /// Made from the worker's values, by name: what the worker holds as
     /// they were put in (docs/WorkerProcess.md sec 29)
     std::set<std::string> fromWorker;
+    /// The links put in, their object's id (not its name, which an object
+    /// added in its place could carry) and property name, in this recompute
+    /// (linkPutIn())
+    std::set<std::pair<long, std::string>> linksPutIn;
     /// Workers/PutInFault: the object after whose put-in it throws, a test's
     const std::string fault;
     long madeByType = 0;  ///< executed here by their type (madeHere())

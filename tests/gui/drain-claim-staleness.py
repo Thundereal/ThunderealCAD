@@ -7,11 +7,12 @@ and the drain builds the visual once the mesh is on the shape (register 298,
 docs/DocumentLoad.md sec 18.21). While the claim is out, anything can happen
 to the document. This takes each of those in turn, with the claim out.
 
-The shape: "Nest", a compound of two compounds -- a plate of round holes
-and a second one in the first, the first plate again (one TShape, moved) in
-the second -- 978 faces, a second or so to mesh. It qualifies for the
-instanced build by its shape, so the open's pre-mesh leaves it, but the
-build refuses it and builds it flat: so it is the drain's own build that
+The shape: "Nest", a compound of a plate of round holes, a second one, the
+first plate again (one TShape, moved) and one face of the first -- 978
+faces, a second or so to mesh. It qualifies for the instanced build by its
+shape (a part repeats), so the open's pre-mesh leaves it, but the build
+refuses it -- the loose face is numbered inside the first plate already, so
+the leaves' numbering is not contiguous -- and builds it flat: so it is the drain's own build that
 claims it. Each case opens its own file, made by a headless FreeCADCmd so
 that it holds no meshes, and acts once the claim has gone to the helper
 (the mesh service counted its call) and the drain has not ended.
@@ -29,6 +30,9 @@ The cases, and what is asserted of each:
     Part::meshShape's crashForTest). The drain ends, the death is counted
     once, and the process lives; Nest is left unmeshed, as a shape that
     killed a helper is today.
+With GT_NEST=nested (its own row) Nest is [[A, B], [A moved]], which the
+instanced build takes: the claims are its distinct leaves' (register 298
+step 3), and killed names the leaf A.
 And for all of them: a claim was out when the case acted (else the case did
 not arise). After the cases a file of the same kind is opened and left
 alone: its drain ends, every claim made is meshed and none failed -- so no
@@ -53,7 +57,15 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 PATH = os.path.join(OUT, "claim-%d.FCStd")
 HOLES = int(os.environ.get("GT_HOLES", "320"))
 CASES = ["close", "delete", "recompute", "deviation", "killed", "control"]
-FACES = 3 * (HOLES + 6)
+# "loose-face": Nest is [plate A, plate B, A moved, a face of A], which the
+# instanced build refuses, so the flat build claims it whole; "nested"
+# (its own row): [[A, B], [A moved]], which the instanced build takes, so the
+# drain claims its distinct leaves, A and B (register 298 step 3). B has one
+# hole fewer there, so the crash hook's count names A alone.
+NEST = os.environ.get("GT_NEST", "loose-face")
+# the faces the crash hook counts (TopExp_Explorer): loose-face -- three
+# plates and the loose face counted again; nested -- the leaf A
+FACES = HOLES + 6 if NEST == "nested" else 3 * (HOLES + 6) + 1
 PREMESH = "a shape pre-meshed at an open"
 CRASH = "FC_TEST_PREMESH_CRASH_FACES"
 
@@ -66,16 +78,17 @@ import math
 import FreeCAD, Part
 
 HOLES = %d
+NEST = %r
 
 
-def plate(index, case):
-    side = int(math.ceil(math.sqrt(HOLES)))
+def plate(index, case, holes=HOLES):
+    side = int(math.ceil(math.sqrt(holes)))
     pitch = 10.0 + 0.01 * index + 0.001 * case
     size = pitch * (side + 1)
     wires = [Part.makePolygon([FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(size, 0, 0),
                                FreeCAD.Vector(size, size, 0), FreeCAD.Vector(0, size, 0),
                                FreeCAD.Vector(0, 0, 0)])]
-    for k in range(HOLES):
+    for k in range(holes):
         circle = Part.Circle(FreeCAD.Vector(pitch * (k %% side + 1), pitch * (k // side + 1), 0),
                              FreeCAD.Vector(0, 0, 1), 3.0)
         hole = Part.Wire([circle.toShape()])
@@ -86,8 +99,12 @@ def plate(index, case):
 
 def nest(case, base=0):
     first = plate(base, case)
-    return Part.makeCompound([Part.makeCompound([first, plate(base + 1, case)]),
-                              Part.makeCompound([first.translated(FreeCAD.Vector(0, 0, 10))])])
+    if NEST == "nested":
+        return Part.makeCompound([
+            Part.makeCompound([first, plate(base + 1, case, HOLES - 1)]),
+            Part.makeCompound([first.translated(FreeCAD.Vector(0, 0, 10))])])
+    return Part.makeCompound([first, plate(base + 1, case),
+                              first.translated(FreeCAD.Vector(0, 0, 10)), first.Faces[0]])
 
 
 for case in range(%d):
@@ -319,7 +336,7 @@ def build():
         from freecad import hiddenprocess
         script = os.path.join(OUT, "make_claim_files.py")
         with open(script, "w", encoding="utf-8") as f:
-            f.write(MAKER % (HOLES, len(CASES), PATH, os.path.join(OUT, "claim-new.brep")))
+            f.write(MAKER % (HOLES, NEST, len(CASES), PATH, os.path.join(OUT, "claim-new.brep")))
         cmd = FreeCAD.ConfigGet("ExeName") + "Cmd"
         exe = os.path.join(FreeCAD.getHomePath(), "bin", cmd + ".exe")
         if not os.path.exists(exe):

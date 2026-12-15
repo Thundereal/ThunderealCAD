@@ -39,6 +39,7 @@
 #include <Gui/Selection/Selection.h>
 
 #include "TaskFeatureParameters.h"
+#include "Utils.h"
 #include "ViewProviderSheetMetal.h"
 
 class QComboBox;
@@ -87,11 +88,21 @@ struct SheetMetalReferences
  * and saying what it was, the element lit in the view, and a line in the
  * panel; OK keeps it, Cancel leaves the reference as it was.
  */
-class TaskSheetMetalParameters: public TaskFeatureParameters, public Gui::SelectionObserver
+class TaskSheetMetalParameters: public TaskFeatureParameters, public Gui::SelectionObserver,
+                                public GuessedReferences
 {
     Q_OBJECT
 
 public:
+    /// Those of refound still listed, as the panel's line says them
+    QStringList guessedNote() const override
+    {
+        return refoundSaid;
+    }
+    void guessMarkChanged() override
+    {
+        showStatus();
+    }
     TaskSheetMetalParameters(ViewProvider* vp,
                              const std::string& pixmap,
                              const QString& title,
@@ -158,6 +169,8 @@ private:
         std::string was, now;
     };
     std::vector<Refound> refound;
+    /// Those still listed, as the line says each (fillList())
+    QStringList refoundSaid;
     QLabel* refoundNote = nullptr;
     QLabel* rule;
     QLabel* status;

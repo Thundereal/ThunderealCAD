@@ -274,6 +274,24 @@ def syncSides(joint, refs):
 
 
 
+def followByHistory(joint, prop):
+    """The reference `prop` of the joint with each missing element its naming
+    history traces to exactly one element followed, as Part::Element follows
+    it (docs/AssemblyObjectModel.md sec 4.5): a face a chamfer cuts is the
+    face it became; one a slot splits in two stays missing. Written back when
+    any is followed."""
+    ref = getattr(joint, prop)
+    subs = list(ref[1])
+    followed = False
+    for i, answers in enumerate(Part.historyAnswers(joint, prop)):
+        if len(answers) == 1 and i < len(subs):
+            subs[i] = answers[0]
+            followed = True
+    if followed:
+        setattr(joint, prop, (ref[0], subs))
+    return getattr(joint, prop)
+
+
 JointUsingAngle = [
     "Angle",
 ]
@@ -1011,7 +1029,13 @@ class Joint:
             return
 
         if prop == "Reference1" or prop == "Reference2":
-            joint.recompute()
+            # A side picked in the panel: the joint is run on it at once. Not
+            # inside a recompute (register 459), where the change is the
+            # link renumbering it after the body it reads changed, here or
+            # in a worker's copy: the recompute runs the joint in its turn,
+            # after the body, once
+            if not joint.Document.Recomputing:
+                joint.recompute()
 
         if (
             not hasattr(joint, "Reference1")
@@ -1049,24 +1073,20 @@ class Joint:
         if isTyped(joint):
             # Not handled: the C++ joint's execute() keeps Placement1/2
             return False
-        errStr = joint.Label + ": " + QT_TRANSLATE_NOOP("Assembly", "Broken link in: ")
-        if (
-            hasattr(joint, "Reference1")
-            and joint.Reference1 is not None
-            and len(joint.Reference1) == 2
-            and len(joint.Reference1[1]) != 0
-            and (joint.Reference1[1][0].find("?") != -1)
-        ):
-            raise Exception(errStr + "Reference1")
-
-        if (
-            hasattr(joint, "Reference2")
-            and joint.Reference2 is not None
-            and len(joint.Reference2) == 2
-            and len(joint.Reference2[1]) != 0
-            and (joint.Reference2[1][0].find("?") != -1)
-        ):
-            raise Exception(errStr + "Reference2")
+        # A side whose element or vertex is missing is the joint's error,
+        # named as the C++ joint names it -- once what the naming history
+        # traces to exactly one element is followed
+        for side, name in ((1, "first"), (2, "second")):
+            ref = getattr(joint, "Reference%d" % side, None)
+            if ref is None or len(ref) != 2 or UtilsAssembly.isJointRefValid(ref, 0):
+                continue
+            ref = followByHistory(joint, "Reference%d" % side)
+            if UtilsAssembly.isJointRefValid(ref, 0):
+                continue
+            raise Exception(
+                "The %s side's reference, %s, is missing. Edit the joint and pick that side again"
+                % (name, UtilsAssembly.missingElementsText(ref))
+            )
 
         self.updateJCSPlacements(joint)
 
@@ -2763,12 +2783,12 @@ class TaskAssemblyCreateJoint(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
         ref1 = sideRef(self.joint, 1)
         ref2 = sideRef(self.joint, 2)
 
-        if UtilsAssembly.isRefValid(ref1, 2):
+        if UtilsAssembly.isJointRefValid(ref1, 2):
             self.refs.append(ref1)
             sub1 = UtilsAssembly.addTipNameToSub(ref1)
             Gui.Selection.addSelection(ref1[0].Document.Name, ref1[0].Name, sub1)
 
-        if UtilsAssembly.isRefValid(ref2, 2):
+        if UtilsAssembly.isJointRefValid(ref2, 2):
             self.refs.append(ref2)
             sub2 = UtilsAssembly.addTipNameToSub(ref2)
             Gui.Selection.addSelection(ref2[0].Document.Name, ref2[0].Name, sub2)

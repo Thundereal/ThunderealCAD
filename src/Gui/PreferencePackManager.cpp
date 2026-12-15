@@ -24,6 +24,7 @@
 #include "PreCompiled.h"
 
 #ifndef _PreComp_
+# include <algorithm>
 # include <memory>
 # include <set>
 # include <string_view>
@@ -92,7 +93,7 @@ std::string PreferencePack::name() const
     return _metadata.name();
 }
 
-bool PreferencePack::apply() const
+bool PreferencePack::apply(bool withLayout) const
 {
     // Run the pre.FCMacro, if it exists: if it raises an exception, abort the process
     auto preMacroPath = _path / "pre.FCMacro";
@@ -116,7 +117,7 @@ bool PreferencePack::apply() const
     App::GetApplication().GetUserParameter().SaveDocument(backupFile.string().c_str());
 
     // Apply the config settings
-    applyConfigChanges();
+    applyConfigChanges(withLayout);
 
     // Run the Post.FCMacro, if it exists
     auto postMacroPath = _path / "post.FCMacro";
@@ -150,7 +151,55 @@ fs::path Gui::PreferencePack::configFile() const
     return _path / (_metadata.name() + ".cfg");
 }
 
-void PreferencePack::applyConfigChanges() const
+namespace
+{
+/** The overlay layout a pack names, put in place of the user's (register 477).
+ * A pack's .cfg says it with a text OverlayLayout beside its BaseApp group --
+ * outside it, so it is never copied into the user's parameters: the name of a
+ * preset (data/settings/<name>.FCParam, "Overlay" for the light and dark
+ * themes) whose four overlay panels are taken, or empty for none (Classic:
+ * every panel empty, the dock windows docked). A pack without it leaves the
+ * layout as it is. Only the panels are written, never which dock windows
+ * there are. Each panel watches its own group and lays itself out again when
+ * it changes, so the layout changes at once, without a restart.
+ */
+void applyOverlayLayout(ParameterManager& pack)
+{
+    const auto texts = pack.GetASCIIMap();
+    auto named = std::find_if(texts.begin(), texts.end(), [](const auto& kv) {
+        return kv.first == "OverlayLayout";
+    });
+    if (named == texts.end()) {
+        return;
+    }
+    Base::Reference<ParameterGrp> source;
+    if (!named->second.empty()) {
+        auto preset = App::GetApplication().GetParameterSet(named->second.c_str());
+        if (!preset) {
+            Base::Console().warning("The overlay layout '%s' a preference pack names is not "
+                                    "installed: the panels are left as they are\n",
+                                    named->second.c_str());
+            return;
+        }
+        source = preset->GetGroup("BaseApp")->GetGroup("MainWindow")->GetGroup("DockWindows");
+    }
+    auto docks = App::GetApplication().GetUserParameter().GetGroup("BaseApp")
+                     ->GetGroup("MainWindow")->GetGroup("DockWindows");
+    for (const char* panel : {"OverlayLeft", "OverlayRight", "OverlayTop", "OverlayBottom"}) {
+        auto target = docks->GetGroup(panel);
+        if (source && source->HasGroup(panel)) {
+            target->Clear(true);
+            source->GetGroup(panel)->insertTo(target);
+        }
+        else {
+            target->SetASCII("Widgets", "");
+            target->SetASCII("Sizes", "");
+        }
+    }
+}
+}  // namespace
+
+void PreferencePack::applyConfigChanges(bool withLayout) const
 {
     auto configFile = _path / (_metadata.name() + ".cfg");
     if (!fs::exists(configFile)) {
@@ -171,6 +220,10 @@ void PreferencePack::applyConfigChanges() const
 
     auto baseAppGroup = App::GetApplication().GetUserParameter().GetGroup("BaseApp");
     newParameters->GetGroup("BaseApp")->insertTo(baseAppGroup);
+
+    if (withLayout) {
+        applyOverlayLayout(*newParameters);
+    }
 
     if (isTheme) {
         ThemeManager::endThemeChange(transition);
@@ -327,7 +380,7 @@ std::map<std::string, PreferencePack> Gui::PreferencePackManager::preferencePack
     return _preferencePacks;
 }
 
-bool PreferencePackManager::apply(const std::string& preferencePackName) const
+bool PreferencePackManager::apply(const std::string& preferencePackName, bool withLayout) const
 {
     std::lock_guard<std::mutex> lock(_mutex);
     if (auto preferencePack = _preferencePacks.find(preferencePackName); preferencePack != _preferencePacks.end()) {
@@ -339,7 +392,7 @@ bool PreferencePackManager::apply(const std::string& preferencePackName) const
         if (auto presets = PresetsAction::instance())
             presets->push(QString::fromUtf8(preferencePackName.c_str()));
         BackupCurrentConfig();
-        bool wasApplied = preferencePack->second.apply();
+        bool wasApplied = preferencePack->second.apply(withLayout);
         if (wasApplied) {
             // If the visibility state of the dock windows was changed we have to manually reload their state
             Gui::DockWindowManager* pDockMgr = Gui::DockWindowManager::instance();

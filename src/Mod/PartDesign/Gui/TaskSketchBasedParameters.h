@@ -39,6 +39,7 @@
 #include "TaskFeatureParameters.h"
 #include "EnumFlags.h"
 #include "Utils.h"
+#include "Utils.h"
 
 class QLabel;
 
@@ -190,10 +191,13 @@ class LinkSubTable;
  */
 class LinkSubWidget: public QWidget
                    , public Gui::SelectionObserver
+                   , public GuessedReferences
 {
     Q_OBJECT
 
 public:
+    /// Those found again by name that it still lists
+    QStringList guessedNote() const override;
     LinkSubWidget(TaskSketchBasedParameters *parent,
                   const QString &title,
                   App::PropertyLinkSub &prop,
@@ -284,10 +288,13 @@ protected:
 
 class LinkSubListWidget: public QGroupBox
                        , public Gui::SelectionObserver
+                       , public GuessedReferences
 {
     Q_OBJECT
 
 public:
+    /// Those found again by name that it still lists
+    QStringList guessedNote() const override;
     LinkSubListWidget(TaskSketchBasedParameters *parent,
                       const QString &groupTitle,
                       const QString &title,

@@ -128,6 +128,13 @@ public:
     void setScene(QGSPage* scene, QGVPage* view);
     void fixSceneDependencies();
 
+    /// With the page's frames hidden, the views' frames laid out again a
+    /// turn after the selection changed: a view shows its frame while
+    /// anything of it is selected (QGIView::getFrameState, entry 155); and
+    /// a view's dots, shown while the pointer is in it (QGIView::setAimed,
+    /// register 469)
+    void refreshSelectedFrames();
+
 public Q_SLOTS:
     void viewAll() override;
     void saveSVG();
@@ -176,10 +183,6 @@ private:
 
     QList<QGraphicsItem*> m_qgSceneSelected;        //items in selection order
 
-    /// With the page's frames hidden, the views' frames laid out again a
-    /// turn after the selection changed: a view shows its frame while
-    /// anything of it is selected (QGIView::getFrameState, entry 155)
-    void refreshSelectedFrames();
     bool m_frameRefreshPending = false;
 
     void getPaperAttributes();

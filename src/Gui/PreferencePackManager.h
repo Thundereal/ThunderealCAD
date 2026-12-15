@@ -57,9 +57,13 @@ namespace Gui {
 
         /**
          * Apply the PreferencePack over the top of the current preferences set
+         * \param withLayout Whether the overlay layout the pack names, if any,
+         * is applied too (OverlayLayout, see applyOverlayLayout()). False for
+         * the Auto theme following the desktop: the look follows, the panels
+         * stay where the user put them.
          * \returns True if the preferencePack was applied, or false if not
          */
-        bool apply() const;
+        bool apply(bool withLayout = true) const;
 
         /**
          * Get the complete metadata object for this preference pack
@@ -79,7 +83,7 @@ namespace Gui {
 
     private:
 
-        void applyConfigChanges() const;
+        void applyConfigChanges(bool withLayout) const;
 
         boost::filesystem::path _path;
         App::Metadata _metadata;
@@ -118,9 +122,10 @@ namespace Gui {
 
         /**
          * Apply the named preferencePack
+         * \param withLayout See PreferencePack::apply()
          * \return True if the preferencePack was applied, or false if it was not
          */
-        bool apply(const std::string& preferencePackName) const;
+        bool apply(const std::string& preferencePackName, bool withLayout = true) const;
 
         /**
          * Check the visibility of the specified pack

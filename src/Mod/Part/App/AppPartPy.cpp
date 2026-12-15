@@ -625,6 +625,26 @@ public:
             "missing. 'target' is a direct child of the container and 'subname' a\n"
             "path into it. Returns the Part::Element."
         );
+        add_varargs_method("findElementAgain",&Module::findElementAgain,
+            "findElementAgain(element) -> str -- For a Part::Element whose target names\n"
+            "nothing now, the naming history's first answer: the subname to take, or ''.\n"
+            "For the Elements panel, where the user sees it and decides; a recompute\n"
+            "takes an answer only when it is the one answer."
+        );
+        add_varargs_method("historyAnswers",&Module::historyAnswers,
+            "historyAnswers(obj, property) -> list of lists\n"
+            "Where the elements a link refers to went, by the model's naming history.\n"
+            "'obj' is the object that holds the link and 'property' the link's name: a\n"
+            "link to elements (App::PropertyLinkSub or App::PropertyXLinkSub), such as a\n"
+            "joint's 'Reference1'. Returns one list for each element of the link, in its\n"
+            "order. For an element marked missing ('?Face6'), the list holds the names of\n"
+            "the elements it became, with the link's path in front; it is empty for an\n"
+            "element that is not missing, or that the history traces to nothing.\n"
+            "Use it to mend a link after the model changed: one answer is the element to\n"
+            "take (a face a chamfer cut down); two or more mean it was split, and which\n"
+            "half is meant is for the user to pick -- do not take the first.\n"
+            "Example: Part.historyAnswers(joint, 'Reference2') -> [['Face2'], []]"
+        );
         add_varargs_method("makeElementBinding",&Module::makeElementBinding,
             "makeElementBinding(container, obj, subname) -- Add a Part::ElementBinding to a\n"
             "container, to an element: 'obj' is a direct child of the container and\n"
@@ -2065,6 +2085,56 @@ private:
             auto target = static_cast<App::DocumentObjectPy*>(pyTarget)->getDocumentObjectPtr();
             auto element = Part::Element::create(container, target, subname, label);
             return Py::asObject(element->getPyObject());
+        } _PY_CATCH_OCC(throw Py::Exception())
+    }
+    Py::Object findElementAgain(const Py::Tuple& args)
+    {
+        PyObject *pyObj;
+        if (!PyArg_ParseTuple(args.ptr(), "O!", &App::DocumentObjectPy::Type, &pyObj))
+            throw Py::Exception();
+        PY_TRY {
+            auto element = Base::freecad_dynamic_cast<Part::Element>(
+                static_cast<App::DocumentObjectPy*>(pyObj)->getDocumentObjectPtr());
+            if (!element)
+                throw Py::TypeError("expects a Part::Element");
+            return Py::String(Part::Element::findByHistory(element->Target));
+        } _PY_CATCH_OCC(throw Py::Exception())
+    }
+    Py::Object historyAnswers(const Py::Tuple& args)
+    {
+        PyObject *pyObj;
+        const char *name;
+        if (!PyArg_ParseTuple(args.ptr(), "O!s", &App::DocumentObjectPy::Type, &pyObj, &name))
+            throw Py::Exception();
+        PY_TRY {
+            auto owner = static_cast<App::DocumentObjectPy*>(pyObj)->getDocumentObjectPtr();
+            auto prop = owner->getPropertyByName(name);
+            App::DocumentObject *obj = nullptr;
+            const std::vector<std::string> *subs = nullptr;
+            const std::vector<App::PropertyLinkBase::ShadowSub> *shadows = nullptr;
+            if (auto link = Base::freecad_dynamic_cast<App::PropertyLinkSub>(prop)) {
+                obj = link->getValue();
+                subs = &link->getSubValues();
+                shadows = &link->getShadowSubs();
+            }
+            else if (auto xlink = Base::freecad_dynamic_cast<App::PropertyXLink>(prop)) {
+                obj = xlink->getValue();
+                subs = &xlink->getSubValues();
+                shadows = &xlink->getShadowSubs();
+            }
+            else
+                throw Py::TypeError("expects a PropertyLinkSub or PropertyXLinkSub");
+            Py::List list;
+            for (std::size_t i = 0; i < subs->size(); ++i) {
+                Py::List answers;
+                if (i < shadows->size()) {
+                    for (const auto &answer :
+                         Part::Element::historyAnswers(obj, (*subs)[i], (*shadows)[i].first))
+                        answers.append(Py::String(answer));
+                }
+                list.append(answers);
+            }
+            return list;
         } _PY_CATCH_OCC(throw Py::Exception())
     }
     Py::Object makeElementBinding(const Py::Tuple& args)

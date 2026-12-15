@@ -885,7 +885,7 @@ void CmdTechDrawLinkDimension::activated(int iMsg)
 
 
     // dialog to select the Dimension to link
-    Gui::Control().showDialog(new TaskDlgLinkDim(parts, subs, page));
+    DrawGuiUtil::showCreationDialog(new TaskDlgLinkDim(parts, subs, page));
 
     page->getDocument()->recompute();//still need to recompute in Gui. why?
 }
@@ -1190,7 +1190,7 @@ void CmdTechDrawDimensionRepair::activated(int iMsg)
     //    TechDraw::getReferencesFromSelection(references2d, references3d);
 
     //    Gui::Control().showDialog(new TaskDlgDimReference(dim, references2d, references3d));
-    Gui::Control().showDialog(new TaskDlgDimReference(dim));
+    DrawGuiUtil::showCreationDialog(new TaskDlgDimReference(dim));
 }
 
 bool CmdTechDrawDimensionRepair::isActive(void)

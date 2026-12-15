@@ -59,6 +59,7 @@
 #include <TopoDS.hxx>
 
 #include <App/Document.h>
+#include <App/ElementNamingUtils.h>
 #include <App/MappedElement.h>
 #include <App/OriginFeature.h>
 #include <Base/Console.h>
@@ -944,6 +945,18 @@ void ProfileBased::onChanged(const App::Property* prop)
 }
 
 
+// A reference that is gone, by the name it had: a recompute takes no guess
+// for it, it says which and that it is missing; the guess is the panel's,
+// on edit (the user, 2026-12-13). Empty for one that is not missing.
+static std::string missingReference(const std::string& sub)
+{
+    if (!Data::hasMissingElement(sub.c_str()))
+        return {};
+    auto dot = sub.rfind('.');
+    std::string name = dot == std::string::npos ? sub : sub.substr(dot + 1);
+    return name.substr(Data::missingPrefix().size());
+}
+
 void ProfileBased::getUpToFaceFromLinkSub(TopoShape& upToFace,
                                          const App::PropertyLinkSub& refFace)
 {
@@ -959,8 +972,12 @@ void ProfileBased::getUpToFaceFromLinkSub(TopoShape& upToFace,
 
     const auto &subs = refFace.getSubValues();
     upToFace = Part::Feature::getTopoShape(ref, subs.size()?subs[0].c_str():nullptr,true);
-    if (!upToFace.hasSubShape(TopAbs_FACE))
+    if (!upToFace.hasSubShape(TopAbs_FACE)) {
+        const std::string missing = subs.size() ? missingReference(subs[0]) : std::string();
+        if (!missing.empty())
+            FC_THROWM(Base::ValueError, "SketchBased: Up to face: missing reference " << missing);
         THROWM(Base::ValueError, "SketchBased: Up to face: Failed to extract face")
+    }
 }
 
 double ProfileBased::getStartReferenceOffset(const TopoShape& profileShape,
@@ -1047,8 +1064,13 @@ int ProfileBased::getUpToShapeFromLinkSubList(TopoShape& upToShape,
         }
         for (const auto &sub : subs) {
             auto face = Part::Feature::getTopoShape(ref, sub.c_str(), true);
-            if (!face.hasSubShape(TopAbs_FACE))
+            if (!face.hasSubShape(TopAbs_FACE)) {
+                const std::string missing = missingReference(sub);
+                if (!missing.empty())
+                    FC_THROWM(Base::ValueError,
+                              "SketchBased: Up to shape: missing reference " << missing);
                 THROWM(Base::ValueError, "SketchBased: Up to shape: Failed to extract face")
+            }
             for (auto &f : face.getSubTopoShapes(TopAbs_FACE))
                 faces.push_back(f);
         }

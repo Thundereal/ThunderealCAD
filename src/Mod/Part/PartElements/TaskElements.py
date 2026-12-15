@@ -35,12 +35,73 @@ element (its Elements group in the path) is stored as "$$Elements.$Label.",
 which survives renaming the group.
 """
 
+import html
+import re
+
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
 from PySide import QtCore, QtGui, QtWidgets
 
 translate = App.Qt.translate
+
+# The colour of a reference found again when the panel opened, as the
+# PartDesign panels show theirs (PartDesignGui refoundColor())
+REFOUND = QtGui.QColor(0xB0, 0x70, 0x00)
+
+# An element's kind, for "one of the faces"
+KINDS = {"Face": "faces", "Edge": "edges", "Vertex": "vertices"}
+
+
+def quoted(label):
+    """A user's label as a message shows it: quoted, without the spaces
+    around it or a trailing ' -'"""
+    label = label.strip()
+    if label.endswith(" -"):
+        label = label[:-2].strip()
+    return '"%s"' % label
+
+
+def referenceText(obj, sub):
+    """What a link refers to as the user sees it: 'Face6 of "Body"' -- the
+    element without the missing marker, of the object that has it"""
+    prefix, _, element = (sub or "").rpartition(".")
+    element = element.replace("?", "")
+    owner = obj
+    if prefix:
+        path = obj.getSubObjectList(prefix + ".")
+        owner = path[-1] if path else obj
+    if not element:
+        return quoted(owner.Label)
+    return "%s of %s" % (element, quoted(owner.Label))
+
+
+def guessNote(element):
+    """What the guess is, in plain words: a guess is taken only where the
+    naming history answers several elements (the user, 2026-12-13)"""
+    target = element.Target
+    sub = target[1][0] if target[1] else ""
+    old = element.FoundOnEdit.rpartition(".")[2]
+    kind = re.match(r"[A-Za-z]*", sub.rpartition(".")[2]).group(0)
+    return translate(
+        "PartElements",
+        "Guessed when this edit opened: %s, one of the %s the old %s became. Check it "
+        "carefully: OK keeps it, Cancel leaves it missing.",
+    ) % (referenceText(target[0], sub), KINDS.get(kind, "elements"), old)
+
+
+def missingNote(element):
+    """One line for an element whose reference is missing and nothing was
+    guessed, or None"""
+    for prop in ("Target", "Vertex"):
+        link = getattr(element, prop, None)
+        if link is None or link[0] is None or not link[1] or "?" not in link[1][0]:
+            continue
+        return translate(
+            "PartElements",
+            "%s: %s %s is missing. Pick it again with Replace, or Cancel to leave it as it was.",
+        ) % (quoted(element.Label), prop, referenceText(link[0], link[1][0]))
+    return None
 
 
 def getContainer(obj):
@@ -133,6 +194,10 @@ class ElementsTaskPanel:
             self.doc.openTransaction(translate("PartElements", "Edit elements"))
             self.own = App.getActiveTransaction(self.doc)
         self.form = self.makeForm()
+        # Element name -> what its target was, for the ones found again
+        self.refound = {}
+        if transaction:
+            self.findAgain()
         self.refresh()
         Gui.Selection.addObserver(self)
         self.observing = True
@@ -199,10 +264,46 @@ class ElementsTaskPanel:
             buttons.addWidget(button)
         layout.addLayout(buttons)
 
+        # What is guessed or missing, once: the panel does not repeat the
+        # recompute error, which the tree and the status line keep (the user,
+        # 2026-12-13)
+        self.notice = QtWidgets.QLabel()
+        self.notice.setWordWrap(True)
+        self.notice.setTextFormat(QtCore.Qt.RichText)
+        self.notice.hide()
+        layout.addWidget(self.notice)
+
         self.status = QtWidgets.QLabel()
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
         return form
+
+    def findAgain(self):
+        """An element whose target names nothing now is offered the naming
+        history's answer, in this panel's step: a recompute never guesses
+        (the user, 2026-12-13), the edit does, and shows it. The element
+        stays in error saying so (Part::Element FoundOnEdit) until OK; Cancel
+        aborts the step, and the target is missing again."""
+        for element in elementsOf(self.container):
+            if element.Detach or not self._broken(element):
+                continue
+            target = element.Target
+            if target is None or target[0] is None or not target[1]:
+                continue
+            found = Part.findElementAgain(element)
+            if not found:
+                continue
+            was = target[1][0].replace("?", "")
+            element.Target = (target[0], [found])
+            element.FoundOnEdit = was
+            self.refound[element.Name] = was
+            App.Console.PrintWarning("%s: %s\n" % (quoted(element.Label), guessNote(element)))
+        if self.refound:
+            self.doc.recompute()
+
+    @staticmethod
+    def _broken(element):
+        return "Invalid" in element.State or "Error" in element.State
 
     def describe(self, element):
         target = element.Target
@@ -226,12 +327,57 @@ class ElementsTaskPanel:
             item = QtWidgets.QTreeWidgetItem([element.Label, self.describe(element)])
             item.setData(0, QtCore.Qt.UserRole, element.Name)
             item.setFlags(item.flags() | QtCore.Qt.ItemIsEditable)
+            was = self.refound.get(element.Name)
+            if was is not None and element.FoundOnEdit:
+                item.setForeground(1, QtGui.QBrush(REFOUND))
+                item.setToolTip(1, guessNote(element))
             self.list.addTopLevelItem(item)
             if element.Name in selected:
                 item.setSelected(True)
         self.list.resizeColumnToContents(0)
         self.list.blockSignals(False)
+        self.showNotice()
         self.updateButtons()
+
+    def showNotice(self):
+        """A header and the guess notes, or the missing ones: "Reference
+        guessed" ("References guessed"), or "Reference missing", each with
+        one line per element"""
+        elements = elementsOf(self.container)
+        guessed = [e for e in elements if e.Name in self.refound and e.FoundOnEdit]
+        missing = [
+            note
+            for e in elements
+            if e not in guessed and not e.Detach and self._broken(e)
+            for note in [missingNote(e)]
+            if note
+        ]
+        parts = []
+        if guessed:
+            header = (
+                translate("PartElements", "Reference guessed")
+                if len(guessed) == 1
+                else translate("PartElements", "References guessed")
+            )
+            lines = [
+                guessNote(e) if len(guessed) == 1 else "%s: %s" % (quoted(e.Label), guessNote(e))
+                for e in guessed
+            ]
+            parts.append((header, lines))
+        if missing:
+            header = (
+                translate("PartElements", "Reference missing")
+                if len(missing) == 1
+                else translate("PartElements", "References missing")
+            )
+            parts.append((header, missing))
+        self.notice.setText(
+            "<br>".join(
+                "<b>%s</b><br>%s" % (html.escape(h), "<br>".join(html.escape(l) for l in lines))
+                for h, lines in parts
+            )
+        )
+        self.notice.setVisible(bool(parts))
 
     def selectedElements(self):
         res = []
@@ -289,7 +435,8 @@ class ElementsTaskPanel:
             return
         element = elements[0]
         target, sub = picks[0]
-        element.Target = (target, [sub])
+        element.Target = (target, [sub])  # clears FoundOnEdit
+        self.refound.pop(element.Name, None)
         element.Detach = False
         self.doc.recompute()
         Gui.Selection.clearSelection()
@@ -359,6 +506,12 @@ class ElementsTaskPanel:
     def accept(self):
         self.own = None
         self.close()
+        # What was found again is the user's now: the error goes with the
+        # recompute below, in this step
+        for name in self.refound:
+            element = self.doc.getObject(name)
+            if element is not None and element.FoundOnEdit:
+                element.FoundOnEdit = ""
         if self.transaction:
             self.doc.commitTransaction()
         self.doc.recompute()
@@ -370,6 +523,7 @@ class ElementsTaskPanel:
         self.close()
         if self.transaction:
             self.doc.abortTransaction()
+        self.showMissingAgain()
         Gui.Control.closeDialog()
         return True
 
@@ -388,6 +542,14 @@ class ElementsTaskPanel:
             return  # the document went with the dialog
         if current == own:
             self.doc.abortTransaction()
+            self.showMissingAgain()
+
+    def showMissingAgain(self):
+        """After the step is aborted, an element found again is missing again:
+        recomputed, it says so"""
+        if self.refound:
+            self.refound = {}
+            self.doc.recompute()
 
 
 def edit(container):

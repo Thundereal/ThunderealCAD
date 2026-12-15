@@ -55,6 +55,15 @@ def settle(ms=300):
     for _ in range(5):
         QtCore.QCoreApplication.processEvents()
 
+def dock_all():
+    """The light and dark themes come with the overlay on (register 477): every
+    panel emptied and not see-through, the dock windows docked -- the start this
+    test was written from"""
+    for panel in ("OverlayLeft", "OverlayRight", "OverlayTop", "OverlayBottom"):
+        group = FreeCAD.ParamGet("User parameter:BaseApp/MainWindow/DockWindows/" + panel)
+        group.SetBool("Transparent", False)
+        group.SetString("Widgets", "")
+
 
 def mw():
     return FreeCADGui.getMainWindow()
@@ -180,6 +189,7 @@ def one_theme(theme):
     if not FreeCADGui.applyTheme(theme):
         check("%s: the theme is applied" % theme, False)
         return
+    dock_all()
     settle(6000)
     dock = tasks_dock()
     if not check("%s: the Tasks panel is docked" % theme, dock is not None):

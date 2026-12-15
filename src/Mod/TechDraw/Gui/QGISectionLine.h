@@ -149,6 +149,29 @@ private:
     bool isDrag(const QGraphicsSceneMouseEvent *ev);
     bool isChangePointMark(const QGraphicsItem *item) const;
     void followChangePoints();
+
+    // The line dragged: its base view aimed at (its dots shown with the
+    // page's frames hidden), what the page has under the pointer
+    // preselected by the drag itself, and the line moved across to pass
+    // through it -- held Alt, a free move (registers 428, PageSnap).
+    bool               m_snapDrag = false;
+    // what the drag preselected, by its names: an item may go with a redraw
+    std::string        m_snapDoc, m_snapObj, m_snapSub;
+    // where the line was when the drag began: it moves across from there
+    QPointF            m_snapFrom;
+    // the base view's outline across the line, along the section's normal,
+    // read when the drag began: a plane on either end only touches the
+    // part and cuts nothing, so the drag does not snap there (register 489)
+    bool               m_outlineKnown = false;
+    double             m_outlineLow = 0.0;
+    double             m_outlineHigh = 0.0;
+    void readOutline();
+    bool onOutline(const QPointF &parentPoint) const;
+    QPointF sectionNormal() const;
+    void snapDragStart();
+    void snapDragMove(QGraphicsSceneMouseEvent *ev);
+    void snapDragEnd();
+    void snapPreselect(QGraphicsItem *item, const QPointF &scenePos);
 };
 
 }

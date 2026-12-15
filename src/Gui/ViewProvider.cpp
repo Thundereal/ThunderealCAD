@@ -65,6 +65,7 @@
 #include "ViewProviderExtension.h"
 #include "ViewProviderLink.h"
 #include "ViewProviderPy.h"
+#include "WidgetBlinker.h"
 
 
 FC_LOG_LEVEL_INIT("ViewProvider", true, true)
@@ -81,6 +82,12 @@ std::chrono::duration<double> ViewProvider::VisualMeshTime {0};
 std::chrono::duration<double> ViewProvider::VisualFillTime {0};
 std::chrono::duration<double> ViewProvider::VisualPrologueTime {0};
 std::chrono::duration<double> ViewProvider::VisualInstanceTime {0};
+
+std::vector<std::function<void(bool)>>& ViewProvider::fileDrawHooks()
+{
+    static std::vector<std::function<void(bool)>> hooks;
+    return hooks;
+}
 std::chrono::duration<double> ViewProvider::VisualHighlightTime {0};
 std::size_t ViewProvider::VisualBuildCount = 0;
 
@@ -250,6 +257,11 @@ void highlight(const HighlightMode& high)
     Q_UNUSED(high);
 }
 
+namespace {
+/// An Escape's press reached an edit's event callback untaken (register 369)
+bool escapePressReached = false;
+}
+
 void ViewProvider::eventCallback(void * ud, SoEventCallback * node)
 {
     const SoEvent * ev = node->getEvent();
@@ -283,7 +295,16 @@ void ViewProvider::eventCallback(void * ud, SoEventCallback * node)
                     // holding the mouse button while using some SoDragger.
                     // Therefore, we shall ignore ESC while any mouse button is
                     // pressed, until this Coin bug is fixed.
+                    if (press) {
+                        // This Escape's press came here, and no box
+                        // selection was there to take it (one ends on
+                        // the press, before or after this callback): its
+                        // release may end a pick button's waiting
+                        escapePressReached = !viewer->isSelecting();
+                    }
                     if (!press) {
+                        const bool pressReached = escapePressReached;
+                        escapePressReached = false;
                         // react only on key release
                         // Let first selection mode terminate. The view the
                         // event arrived through, not the application's active
@@ -291,6 +312,19 @@ void ViewProvider::eventCallback(void * ud, SoEventCallback * node)
                         // window, and where they are not, the active one was
                         // never the right thing to ask.
                         if (viewer->isSelecting()) {
+                            return;
+                        }
+                        // Then a pick button of the edit's panel waiting
+                        // for a selection: Esc ends its waiting, the edit
+                        // goes on (register 369)
+                        if (pressReached && WidgetBlinker::escapeArmed()) {
+                            return;
+                        }
+                        // A pick button waiting, and this Escape's press
+                        // taken on the way (a box selection ended, the
+                        // preselection put out): that was this Escape,
+                        // the waiting goes on and nothing is said
+                        if (!pressReached && WidgetBlinker::anyArmed()) {
                             return;
                         }
 

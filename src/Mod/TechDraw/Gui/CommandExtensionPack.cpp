@@ -795,7 +795,7 @@ CmdTechDrawExtensionSelectLineAttributes::CmdTechDrawExtensionSelectLineAttribut
 void CmdTechDrawExtensionSelectLineAttributes::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
-    Gui::Control().showDialog(new TaskDlgSelectLineAttributes(&_getActiveLineAttributes()));
+    DrawGuiUtil::showCreationDialog(new TaskDlgSelectLineAttributes(&_getActiveLineAttributes()));
 }
 
 bool CmdTechDrawExtensionSelectLineAttributes::isActive()

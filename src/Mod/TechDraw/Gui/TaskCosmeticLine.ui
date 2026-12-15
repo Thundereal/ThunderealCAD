@@ -91,6 +91,12 @@
      </item>
      <item row="0" column="1">
       <widget class="Gui::QuantitySpinBox" name="qsbx1">
+       <property name="minimumSize">
+        <size>
+         <width>100</width>
+         <height>0</height>
+        </size>
+       </property>
        <property name="unit" stdset="0">
         <string notr="true"/>
        </property>
@@ -105,6 +111,12 @@
      </item>
      <item row="1" column="1">
       <widget class="Gui::QuantitySpinBox" name="qsby1">
+       <property name="minimumSize">
+        <size>
+         <width>100</width>
+         <height>0</height>
+        </size>
+       </property>
        <property name="unit" stdset="0">
         <string notr="true"/>
        </property>
@@ -119,6 +131,12 @@
      </item>
      <item row="2" column="1">
       <widget class="Gui::QuantitySpinBox" name="qsbz1">
+       <property name="minimumSize">
+        <size>
+         <width>100</width>
+         <height>0</height>
+        </size>
+       </property>
        <property name="unit" stdset="0">
         <string notr="true"/>
        </property>
@@ -164,6 +182,12 @@
      </item>
      <item row="0" column="1">
       <widget class="Gui::QuantitySpinBox" name="qsbx2">
+       <property name="minimumSize">
+        <size>
+         <width>100</width>
+         <height>0</height>
+        </size>
+       </property>
        <property name="unit" stdset="0">
         <string notr="true"/>
        </property>
@@ -178,6 +202,12 @@
      </item>
      <item row="1" column="1">
       <widget class="Gui::QuantitySpinBox" name="qsby2">
+       <property name="minimumSize">
+        <size>
+         <width>100</width>
+         <height>0</height>
+        </size>
+       </property>
        <property name="unit" stdset="0">
         <string notr="true"/>
        </property>
@@ -192,6 +222,12 @@
      </item>
      <item row="2" column="1">
       <widget class="Gui::QuantitySpinBox" name="qsbz2">
+       <property name="minimumSize">
+        <size>
+         <width>100</width>
+         <height>0</height>
+        </size>
+       </property>
        <property name="unit" stdset="0">
         <string notr="true"/>
        </property>

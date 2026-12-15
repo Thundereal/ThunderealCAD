@@ -1921,7 +1921,8 @@ direction.
   is a copy of the view dragged FROM, not of the one carved, since the drag
   starts from it.
 - A neighbour that is split itself shares no single view with the border:
-  the new view is carved from the view under the cursor; only a leaf
+  the new view is carved from the view beside the border at the cursor's
+  place along it (`ViewArea::borderCellFor`, 443 below); only a leaf
   neighbour sharing the border is closed past its minimum (the join's
   aligned-edge rule is unchanged).
 - Back inside the view dragged from, or Escape, disarms it.
@@ -1979,3 +1980,65 @@ reason still goes to the status bar's message. What the hint area showed
 before the drag -- a Sketcher tool's hints, say -- is put back at the end:
 `InputHintWidget` is found by its class, since the status bar renames its
 items. Test: `view-corner-drag-says-what-release-does.py`.
+
+## Closing a whole row or column (register 439)
+
+The user (2026-12-12): "allow view handle (and splitter handle) to be able
+to close an entire row or column". Their choices, for the left view and, on
+the right, a column of two views:
+
+- A corner handle dragged into a neighbour that is a whole column (a
+  splitter of the tree, not one view) past its minimum: "The whole column"
+  closes, the dragged view taking its room. Short of the minimum the drag
+  still carves a view from the one under the pointer (429).
+- A view's own handle dragged ACROSS the column it is in, past its
+  minimum: "Its whole column" closes, the view beside the handle taking the
+  room (434's side rule); dragged ALONG it, that view alone, as 419 had it.
+  `crossSlotFor()` finds the column: the splitter holding the view, when it
+  runs across the drag and is not the whole area -- the last row or column
+  never closes; there the view closes alone.
+- A border dragged into a whole column past its minimum closes it, the
+  widget on its side taking the room.
+- "Plus a border menu entry": the border's right-click menu says "Close
+  left column" / "Close right column" ("Close top row" / "Close bottom
+  row") where that side is a whole column or row.
+- A view that refuses to close (a save it is cancelled) stays: "Close the
+  rest, keep it". `ViewArea::closeSlot()` asks each view in turn and gives
+  the room to the one neighbour only when all of them closed; otherwise the
+  view that stayed takes its column's whole room, the neighbour none, and
+  the status bar says once "Not closed: <view> -- it was asked and stayed
+  open". An edit does not refuse (closing a view ends the edit that runs in
+  it, docs/TaskPanelPerView.md sec 5.4): only the last view of a modified
+  document asks to save, and a Cancel there keeps it -- which the preview's
+  count cannot know beforehand.
+- Nested: "the whole column" is the splitter across that border, at any
+  depth: in a row of three columns whose middle one is split, a drag into
+  the middle closes the middle column alone.
+
+The frames show the kept view over all and every view of the column going;
+the hint says "release to close the column (N views)" or "the row".
+Test: `view-close-whole-row-or-column.py`; the nested row of
+`view-corner-drag-close-gives-room-beside.py` now expects the whole column.
+
+## The outward drag stays with its neighbour (register 443)
+
+The user (2026-12-12): "the handle can be dragged passing the immediate
+neighbouring view and create a split in the view next to it. it
+shouldn't". With a split neighbour (no single target), 429 carved from
+whatever view was under the cursor, so in A | [B over C] | D a drag from A
+past the B/C column reached D. Their choice for the pointer past a
+neighbouring column: "Close the column", as past a single neighbour.
+
+- `ViewArea::borderCellFor(cell, axis, after, global)` names the view the
+  drag acts on: across the first row or column, walking up from the
+  dragged view, that has something on that side, the view nearest the
+  border at the cursor's place along it (clamped to the dragged view's own
+  extent). Wherever the cursor goes past it, it stays that view: the room
+  it would keep falls below the minimum and the drag shows its close --
+  the whole column when the neighbour is one (439) -- never a split of a
+  view behind it.
+- A border drag is bounded by its splitter and the inward close acts on
+  the dragged view's own cell or column, so neither can reach past the
+  neighbour; they are unchanged.
+
+Test: `view-drag-stays-with-neighbour.py`.

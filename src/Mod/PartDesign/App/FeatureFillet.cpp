@@ -280,6 +280,8 @@ App::DocumentObjectExecReturn *Fillet::execute()
                                         : getContinuousEdges(baseShape, &missing);
     if (edges.empty()) {
         setFailedEdges(missing);
+        if (auto ret = missingEdgesError("Fillet not possible", missing))
+            return ret;
         return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP("Exception", "Fillet not possible on selected shapes"));
     }
 

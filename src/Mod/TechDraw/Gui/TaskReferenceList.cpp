@@ -26,6 +26,7 @@
 #include <Mod/TechDraw/App/DrawUtil.h>
 #include <Mod/TechDraw/App/DrawViewPart.h>
 
+#include "ReattachPicker.h"
 #include "TaskReferenceList.h"
 
 using namespace TechDrawGui;
@@ -51,16 +52,20 @@ TaskReferenceList::TaskReferenceList(TechDraw::DrawViewPart* view, const QString
     m_list = new QListWidget(this);
     m_list->setObjectName(QStringLiteral("lwReferences"));
     m_list->setMaximumHeight(90);
-    m_list->setToolTip(tr("The elements this is made on. Select one and press Reattach to "
-                          "put it on another element."));
+    m_list->setToolTip(tr("The elements this is made on. Press Reattach and pick the elements "
+                          "in the view to put them on others: the rows selected, or all."));
     layout->addWidget(m_list);
     m_reattach = new QPushButton(tr("Reattach"), this);
     m_reattach->setObjectName(QStringLiteral("pbReattach"));
     m_reattach->setCheckable(true);
-    m_reattach->setToolTip(tr("Select a reference above, press this, then pick the element in "
-                              "the view it should be on."));
+    m_reattach->setToolTip(tr("Press, then pick in the view the element each reference should "
+                              "be on, one after another: the rows selected above, or all. "
+                              "Press again or Esc to stop."));
     layout->addWidget(m_reattach);
-    connect(m_reattach, &QPushButton::toggled, this, &TaskReferenceList::onReattachToggled);
+    m_picker = new ReattachPicker(
+        m_list, m_reattach, [this]() { return this->view(); }, m_kinds, kindsSaid(m_kinds),
+        [this](int index, const std::string& subName) { return reattach(index, subName); },
+        this);
     refresh();
 }
 
@@ -69,25 +74,47 @@ TechDraw::DrawViewPart* TaskReferenceList::view() const
     return m_view.getObjectAs<TechDraw::DrawViewPart>();
 }
 
-void TaskReferenceList::setRefound(const std::vector<TechDraw::ReferenceNameMatch>& refound)
+void TaskReferenceList::setGuesses(const std::vector<TechDraw::ReferenceNameMatch>& guesses,
+                                   bool drawn)
 {
-    m_refound = refound;
+    m_guesses = guesses;
+    m_drawn = drawn;
     refresh();
 }
 
-QString TaskReferenceList::refoundNote(const std::vector<TechDraw::ReferenceNameMatch>& refound)
+bool TaskReferenceList::acceptGuesses()
 {
-    if (refound.empty()) {
+    const std::vector<TechDraw::ReferenceNameMatch> guesses = m_guesses;
+    bool any = false;
+    for (auto& guess : guesses) {
+        if (m_replacer && m_replacer(guess.index, guess.now)) {
+            any = true;
+        }
+    }
+    m_guesses.clear();
+    if (m_guessesChanged) {
+        m_guessesChanged();
+    }
+    return any;
+}
+
+QString TaskReferenceList::guessNote(const std::vector<TechDraw::ReferenceNameMatch>& guesses,
+                                     bool drawn)
+{
+    if (guesses.empty()) {
         return {};
     }
     QStringList said;
-    for (auto& found : refound) {
-        said << tr("%1 is now %2").arg(QString::fromStdString(found.was),
-                                       QString::fromStdString(found.now));
+    for (auto& guess : guesses) {
+        said << tr("%1, the element that has the old name now")
+                    .arg(QString::fromStdString(guess.now));
     }
-    return tr("Found again by name: %1. Its geometry is not what the reference was made on: "
-              "check it, then OK keeps it, Cancel leaves the reference as it was, or Reattach "
-              "puts it on another element.")
+    return (drawn ? tr("Guessed when this edit opened: %1. It is drawn on it until you accept "
+                       "it. Check carefully that it is the element meant: OK accepts it, "
+                       "Reattach picks another, Cancel leaves it as it was.")
+                  : tr("Guessed when this edit opened: %1. It is drawn as it was until you "
+                       "accept it. Check carefully that it is the element meant: OK accepts "
+                       "it, Reattach picks another, Cancel leaves it as it was."))
         .arg(said.join(QStringLiteral("; ")));
 }
 
@@ -97,129 +124,119 @@ void TaskReferenceList::refresh()
     m_list->clear();
     const std::vector<std::string> refs = m_lister ? m_lister() : std::vector<std::string>();
     for (size_t i = 0; i < refs.size(); i++) {
-        auto item = new QListWidgetItem(QString::fromStdString(refs[i]), m_list);
-        item->setData(Qt::UserRole, int(i));
-        for (auto& found : m_refound) {
-            if (found.index == int(i) && found.now == refs[i]) {
-                item->setForeground(QColor(0xb0, 0x70, 0x00));
-                item->setToolTip(tr("Was %1: found again by its name when this panel opened. "
-                                    "OK keeps it, Cancel leaves the reference as it was.")
-                                     .arg(QString::fromStdString(found.was)));
+        const TechDraw::ReferenceNameMatch* guess = nullptr;
+        for (auto& g : m_guesses) {
+            if (g.index == int(i)) {
+                guess = &g;
             }
+        }
+        auto item = new QListWidgetItem(QString::fromStdString(guess ? guess->now : refs[i]),
+                                        m_list);
+        item->setData(Qt::UserRole, int(i));
+        if (guess) {
+            item->setForeground(QColor(0xe0, 0x1b, 0x1b));
+            item->setToolTip(tr("Guessed when this edit opened, by its name. Check it: OK "
+                                "accepts it, Reattach picks another, Cancel leaves it as it "
+                                "was."));
         }
     }
     if (current >= 0 && current < m_list->count()) {
         m_list->setCurrentRow(current);
     }
-    else if (!m_refound.empty() && m_refound.front().index < m_list->count()) {
-        // the one taken by name, ready for Reattach
-        m_list->setCurrentRow(m_refound.front().index);
+    else if (!m_guesses.empty() && m_guesses.front().index < m_list->count()) {
+        // the one guessed, ready for Reattach
+        m_list->setCurrentRow(m_guesses.front().index);
     }
 
+    // The panel does not repeat the recompute's error where it is about a
+    // reference: a guess is said as one, a reference nothing finds as missing
+    // (the user); any other error as the recompute gave it
     QString text;
-    const std::string error = m_error ? m_error() : std::string();
-    if (!error.empty()) {
-        text = QStringLiteral("<font color='red'>%1<br/>%2</font>")
-                   .arg(tr("Recompute failed"), QString::fromStdString(error).toHtmlEscaped());
+    const std::vector<TechDraw::ReferenceNameMatch> missing =
+        m_guesses.empty() && m_missing ? m_missing() : std::vector<TechDraw::ReferenceNameMatch>();
+    if (!m_guesses.empty()) {
+        text = QStringLiteral("<font color='red'><b>%1</b><br/>%2</font>")
+                   .arg(tr("Reference guessed"), guessNote(m_guesses, m_drawn).toHtmlEscaped());
     }
-    const QString note = refoundNote(m_refound);
-    if (!note.isEmpty()) {
-        if (!text.isEmpty()) {
-            text += QStringLiteral("<br/>");
+    else if (!missing.empty()) {
+        QStringList on;
+        for (auto& m : missing) {
+            on << QString::fromStdString(m.was);
         }
-        text += QStringLiteral("<font color='#b07000'>%1</font>").arg(note.toHtmlEscaped());
+        text = QStringLiteral("<font color='red'><b>%1</b><br/>%2</font>")
+                   .arg(tr("Reference missing"),
+                        tr("%1: the element it was made on is missing (neither its name nor "
+                           "its shape is found). Pick the element with Reattach, or Cancel to "
+                           "leave it as it was.")
+                            .arg(on.join(QStringLiteral(", ")))
+                            .toHtmlEscaped());
+    }
+    else {
+        const std::string error = m_error ? m_error() : std::string();
+        if (!error.empty()) {
+            text = QStringLiteral("<font color='red'>%1<br/>%2</font>")
+                       .arg(tr("Recompute failed"), QString::fromStdString(error).toHtmlEscaped());
+        }
     }
     m_message->setText(text);
     m_message->setVisible(!text.isEmpty());
+    // filled anew: the row Reattach is replacing shown again
+    if (m_picker) {
+        m_picker->refreshed();
+    }
 }
 
-QListWidgetItem* TaskReferenceList::reattachRow(QListWidget* list)
+QString TaskReferenceList::kindsSaid(const QStringList& kinds)
 {
-    QListWidgetItem* current = list->currentItem();
-    if (current && (current->flags() & Qt::ItemIsEnabled)) {
-        return current;
-    }
-    QListWidgetItem* only = nullptr;
-    for (int i = 0; i < list->count(); ++i) {
-        QListWidgetItem* item = list->item(i);
-        if (!(item->flags() & Qt::ItemIsEnabled)) {
-            continue;
+    QStringList said;
+    for (const QString& kind : kinds) {
+        if (kind == QLatin1String("Edge")) {
+            said << tr("an edge");
         }
-        if (only) {
-            return nullptr;
+        else if (kind == QLatin1String("Vertex")) {
+            said << tr("a vertex");
         }
-        only = item;
+        else if (kind == QLatin1String("Face")) {
+            said << tr("a face");
+        }
+        else {
+            said << kind.toLower();
+        }
     }
-    if (only) {
-        list->setCurrentItem(only);
-    }
-    return only;
+    return said.join(tr(" or "));
 }
 
-void TaskReferenceList::onReattachToggled(bool checked)
+bool TaskReferenceList::reattach(int index, const std::string& subName)
 {
-    if (!checked) {
-        return;
-    }
-    if (!reattachRow(m_list)) {
-        QSignalBlocker block(m_reattach);
-        m_reattach->setChecked(false);
-        QMessageBox::warning(Gui::getMainWindow(), tr("No reference selected"),
-                             tr("Select the reference to reattach first."));
-        return;
-    }
-    // the next element picked is the one taken
-    Gui::Selection().clearSelection();
-}
-
-void TaskReferenceList::onSelectionChanged(const Gui::SelectionChanges& msg)
-{
-    if (msg.Type != Gui::SelectionChanges::AddSelection || !m_reattach->isChecked()) {
-        return;
-    }
-    TechDraw::DrawViewPart* dvp = view();
-    auto item = m_list->currentItem();
-    if (!dvp || !item || !msg.pObjectName || !msg.pSubName || !msg.pDocName) {
-        return;
-    }
-    std::string sub(msg.pSubName);
-    std::string::size_type dot = sub.rfind('.');
-    if (dot != std::string::npos) {
-        sub = sub.substr(dot + 1);
-    }
-    std::string kind;
-    try {
-        kind = TechDraw::DrawUtil::getGeomTypeFromName(sub);
-    }
-    catch (const Base::Exception&) {
-        return;
-    }
-    if (std::string(msg.pDocName) != dvp->getDocument()->getName()
-        || std::string(msg.pObjectName) != dvp->getNameInDocument()
-        || !m_kinds.contains(QString::fromStdString(kind))) {
-        // not an element of the view this is on, of a kind it takes: wait,
-        // and say what is waited for -- not silently (register 305)
+    const bool guessed = std::any_of(m_guesses.begin(), m_guesses.end(),
+                                     [index](const TechDraw::ReferenceNameMatch& m) {
+                                         return m.index == index;
+                                     });
+    const std::vector<std::string> refs = m_lister ? m_lister() : std::vector<std::string>();
+    if (!guessed && index >= 0 && index < int(refs.size()) && refs.at(index) == subName) {
+        // the element it is on picked again: nothing to change -- said, not
+        // silently (register 449); the walk goes on
         Gui::getMainWindow()->showMessage(
-            tr("Reattach: pick a %1 of %2")
-                .arg(m_kinds.join(QStringLiteral(" or ")).toLower(),
-                     QString::fromUtf8(dvp->Label.getValue())),
+            tr("Reattach: already on %1, nothing changed").arg(QString::fromStdString(subName)),
             5000);
-        return;
+        refresh();
+        return true;
     }
-    const int index = item->data(Qt::UserRole).toInt();
-    {
-        QSignalBlocker block(m_reattach);
-        m_reattach->setChecked(false);
+    if (!m_replacer || !m_replacer(index, subName)) {
+        refresh();
+        return false;
     }
-    if (m_replacer && m_replacer(index, sub)) {
-        // what was taken by name is settled for this one
-        m_refound.erase(std::remove_if(m_refound.begin(), m_refound.end(),
-                                       [index](const TechDraw::ReferenceNameMatch& m) {
-                                           return m.index == index;
-                                       }),
-                        m_refound.end());
+    // what was guessed is settled for this one
+    m_guesses.erase(std::remove_if(m_guesses.begin(), m_guesses.end(),
+                                   [index](const TechDraw::ReferenceNameMatch& m) {
+                                       return m.index == index;
+                                   }),
+                    m_guesses.end());
+    if (m_guessesChanged) {
+        m_guessesChanged();
     }
     refresh();
+    return true;
 }
 
 #include "moc_TaskReferenceList.cpp"

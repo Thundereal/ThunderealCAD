@@ -4416,7 +4416,10 @@ void Application::resolveAutoTheme()
         return;
     }
 
-    Application::Instance->prefPackManager()->apply(wanted);
+    // The look follows the desktop, the panels do not: an overlay layout the
+    // pack names is the user's pick of a theme to make, not the desktop's
+    // (register 477)
+    Application::Instance->prefPackManager()->apply(wanted, false);
     // The pack itself has no notion of Auto; restore the marker it just
     // overwrote so this keeps following the desktop.
     hGrp->SetBool("ThemeAuto", true);

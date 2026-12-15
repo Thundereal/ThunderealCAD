@@ -60,6 +60,7 @@ namespace TechDraw
 {
 class DrawView;
 class DrawViewPart;
+class DrawViewSection;
 }
 
 namespace TechDrawGui
@@ -197,6 +198,7 @@ public:
 
     /// align this view with another while it is dragged (Snap View Alignment)
     void snapPosition(QPointF& position);
+    void snapSectionView(const TechDraw::DrawViewSection* sectionView, QPointF& position);
     static bool isProjGroupItem(TechDraw::DrawViewPart* item);
     static Base::Vector3d projItemPagePos(TechDraw::DrawViewPart* item);
 

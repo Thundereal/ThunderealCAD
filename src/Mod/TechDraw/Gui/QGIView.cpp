@@ -37,6 +37,8 @@
 #include <App/Document.h>
 #include <App/DocumentObject.h>
 #include <Base/Console.h>
+#include <Precision.hxx>
+
 #include <Base/Tools.h>
 #include <Gui/Application.h>
 #include <Gui/Command.h>
@@ -54,6 +56,7 @@
 #include <Mod/TechDraw/App/DrawViewBalloon.h>
 #include <Mod/TechDraw/App/DrawViewDimension.h>
 #include <Mod/TechDraw/App/DrawViewPart.h>
+#include <Mod/TechDraw/App/DrawViewSection.h>
 #include <Mod/TechDraw/App/TechDrawParams.h>
 
 #include "QGIView.h"
@@ -308,6 +311,11 @@ void QGIView::snapPosition(QPointF& newPosition)
         return;
     }
 
+    if (auto section = dynamic_cast<TechDraw::DrawViewSection*>(feature)) {
+        snapSectionView(section, newPosition);
+        return;
+    }
+
     QPointF newScenePos = newPosition;
     if (parentItem()) {
         newScenePos = parentItem()->mapToScene(newPosition);
@@ -342,6 +350,68 @@ void QGIView::snapPosition(QPointF& newPosition)
         }
         newPosition = parentItem() ? parentItem()->mapFromScene(newScenePos) : newScenePos;
         return;
+    }
+}
+
+//! Snap a section view onto its base view's line (a port of upstream's
+//! QGIView::snapSectionView, e852052df8): the section's own section origin
+//! lands on the line through the base view's section origin along the
+//! arrows, when within the View Snapping Factor of the base view's size
+//! along that line, and only on the arrows' side. Positions are in Qt's
+//! inverted Y; a section view is never in a projection group, so its
+//! position is the scene's.
+void QGIView::snapSectionView(const TechDraw::DrawViewSection* sectionView,
+                              QPointF& newPosition)
+{
+    TechDraw::DrawViewPart* baseView = sectionView->getBaseDVP();
+    if (!baseView) {
+        return;
+    }
+
+    Base::Vector3d arrowDirection = sectionView->SectionNormal.getValue() * -1;
+    Base::Vector3d arrowDirectionOnBase = baseView->projectPoint(arrowDirection, false);
+    if (arrowDirectionOnBase.Length() < Precision::Confusion()) {
+        return;
+    }
+    arrowDirectionOnBase.Normalize();
+    double baseSize = Rez::guiX(baseView->getSizeAlongVector(arrowDirectionOnBase));
+    double snapDist = baseSize * getScale() * TechDraw::TechDrawParams::getSnapLimitFactor();
+
+    // the section origin on the base view, on the page
+    Base::Vector3d baseScenePos {baseView->X.getValue(), baseView->Y.getValue(), 0};
+    if (isProjGroupItem(baseView)) {
+        baseScenePos = projItemPagePos(baseView);
+    }
+    Base::Vector3d sectionOrg3d = sectionView->SectionOrigin.getValue();
+    Base::Vector3d baseShapeCenter = baseView->projectPoint(baseView->getCurrentCentroid(), false);
+    Base::Vector3d baseSectionOrg = baseView->projectPoint(sectionOrg3d, false);
+    Base::Vector3d baseSOScenePos =
+        baseScenePos + (baseSectionOrg - baseShapeCenter) * baseView->getScale();
+
+    // the section origin's offset from the section view's own origin
+    Base::Vector3d sectionCutCenter = sectionView->projectPoint(sectionView->getCutCentroid(), false);
+    Base::Vector3d sectionSectionOrg = sectionView->projectPoint(sectionOrg3d, false);
+    Base::Vector3d sectionSOOffset = (sectionSectionOrg - sectionCutCenter) * sectionView->getScale();
+    sectionSOOffset.RotateZ(Base::toRadians(sectionView->Rotation.getValue()));
+
+    // from here on in scene units
+    sectionSOOffset = Rez::guiX(sectionSOOffset);
+    baseSOScenePos = Rez::guiX(baseSOScenePos);
+
+    Base::Vector3d newSOPosition =
+        DrawUtil::invertY(DrawUtil::toVector3d(newPosition)) + sectionSOOffset;
+    Base::Vector3d actualAlignmentVector = newSOPosition - baseSOScenePos;
+    actualAlignmentVector.Normalize();
+    // behind the arrows: no snap
+    if (arrowDirectionOnBase.Dot(actualAlignmentVector) <= 0) {
+        return;
+    }
+
+    Base::Vector3d pointOnArrowLine = newSOPosition.Perpendicular(baseSOScenePos, arrowDirectionOnBase);
+    Base::Vector3d errorVector = pointOnArrowLine - newSOPosition;
+    if (errorVector.Length() < snapDist) {
+        Base::Vector3d netPosition = DrawUtil::invertY(pointOnArrowLine - sectionSOOffset);
+        newPosition = DrawUtil::toQPointF(netPosition);
     }
 }
 

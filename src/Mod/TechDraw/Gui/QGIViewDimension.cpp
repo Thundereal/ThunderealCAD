@@ -43,7 +43,9 @@
 #include <Base/Console.h>
 #include <Base/Parameter.h>
 #include <Base/UnitsApi.h>
+#include <Gui/Application.h>
 #include <Gui/CommandT.h>
+#include <Gui/DragAbort.h>
 #include <Mod/TechDraw/App/DrawUtil.h>
 #include <Mod/TechDraw/App/DrawViewDimension.h>
 #include <Mod/TechDraw/App/DrawViewPart.h>
@@ -51,10 +53,13 @@
 
 #include "QGIViewDimension.h"
 #include "DragStepOwner.h"
+#include "PageSnap.h"
 #include "PreferencesGui.h"
 #include "QGIArrow.h"
 #include "QGIDimLines.h"
 #include "QGIVertex.h"
+#include "Rez.h"
+#include "TaskSelectLineAttributes.h"
 #include "QGCustomSvg.h"
 #include "ViewProviderDimension.h"
 #include "ZVALUE.h"
@@ -134,6 +139,13 @@ QVariant QGIDatumLabel::itemChange(GraphicsItemChange change, const QVariant& va
             }
         }
     }
+    else if (change == ItemPositionChange && scene() && m_snapDrag && !m_snapFree) {
+        // only a mouse drag of the text snaps: a place set from the
+        // dimension's X/Y never does (upstream ebd237ea9c)
+        QPointF pos = value.toPointF();
+        snapPosition(pos);
+        return pos;
+    }
     else if (change == ItemPositionHasChanged && scene()) {
         setLabelCenter();
         // A drag is a move made with the mouse down on the label. The
@@ -158,15 +170,172 @@ void QGIDatumLabel::mousePressEvent(QGraphicsSceneMouseEvent* event)
     }
     if (event->button() == Qt::LeftButton) {
         m_dragState = DragStarted;
+        m_dragStartPos = pos();
+        Gui::DragAbort::end(m_dragToken);
+        m_dragToken = 0;
     }
 
     QGraphicsItem::mousePressEvent(event);
+}
+
+void QGIDatumLabel::mouseMoveEvent(QGraphicsSceneMouseEvent* event)
+{
+    bool dragging = (event->buttons() & Qt::LeftButton) && m_dragState != NoDrag;
+    // a drag, registered so that Esc or another mouse button puts the text
+    // back as at the press (docs/DragAbort.md); nothing is written before
+    // the release
+    if (dragging && !m_dragToken && (flags() & QGraphicsItem::ItemIsMovable)) {
+        Gui::DragAbort::Drag drag;
+        drag.button = Qt::LeftButton;
+        drag.abort = [this] { abortDrag(); };
+        drag.name = "Drag Dimension";
+        drag.owner = this;
+        m_dragToken = Gui::DragAbort::begin(std::move(drag));
+    }
+    m_snapDrag = dragging;
+    m_snapFree = PageSnap::isFree(event->modifiers());
+    QGraphicsObject::mouseMoveEvent(event);
+    m_snapDrag = false;
+}
+
+void QGIDatumLabel::abortDrag()
+{
+    m_dragToken = 0;
+    m_dragState = NoDrag;
+    m_ctrl = false;
+    // moved back, and the dimension drawn with it (itemChange: dragging)
+    setPos(m_dragStartPos);
+    if (scene()) {
+        if (QGraphicsItem* grabber = scene()->mouseGrabberItem()) {
+            grabber->ungrabMouse();
+        }
+    }
+}
+
+//! Snap the text while it is dragged (a port of upstream's
+//! QGIDatumLabel::snapPosition, ebd237ea9c): for a straight dimension, onto
+//! the line through its dimension's middle, within the Dimension Text
+//! Snapping Factor of the stacking distance; then, against a parallel
+//! straight dimension of the same view, in line with its text, or exactly
+//! one stacking distance from it, within the Dimension Chain Snapping
+//! Factor. \a pos is the text's top left in the dimension's coordinates
+//! (Qt's, Y down); the dimension's points are flipped to them.
+void QGIDatumLabel::snapPosition(QPointF& pos)
+{
+    auto qgivd = dynamic_cast<QGIViewDimension*>(parentItem());
+    if (!qgivd) {
+        return;
+    }
+    auto dim = dynamic_cast<TechDraw::DrawViewDimension*>(qgivd->getViewObject());
+    if (!dim) {
+        return;
+    }
+    auto isStraight = [](const std::string& type) {
+        return type == "Distance" || type == "DistanceX" || type == "DistanceY";
+    };
+    std::string type = dim->Type.getValueAsString();
+    if (!isStraight(type)) {
+        return;
+    }
+    auto vp = dynamic_cast<ViewProviderDimension*>(
+        Gui::Application::Instance->getViewProvider(dim));
+    if (!vp || !vp->AllowSnap.getValue()) {
+        return;
+    }
+
+    // a dimension's two points as drawn: Qt's coordinates, Y down
+    auto linePoints = [](TechDraw::DrawViewDimension* d, const std::string& t,
+                         Base::Vector2d& a, Base::Vector2d& b) {
+        TechDraw::pointPair pp = d->getLinearPoints();
+        if (pp.first().IsEqual(pp.second(), EWTOLERANCE)) {
+            return false;
+        }
+        a = Base::Vector2d(Rez::guiX(pp.first().x), -Rez::guiX(pp.first().y));
+        b = Base::Vector2d(Rez::guiX(pp.second().x), -Rez::guiX(pp.second().y));
+        if (t == "DistanceX") {
+            b = Base::Vector2d(b.x, a.y);
+        }
+        else if (t == "DistanceY") {
+            b = Base::Vector2d(a.x, b.y);
+        }
+        return true;
+    };
+
+    Base::Vector2d p1, p2;
+    if (!linePoints(dim, type, p1, p2)) {
+        // probably a broken dimension
+        return;
+    }
+    double dimSpacing = Rez::guiX(activeDimAttributes.getCascadeSpacing());
+    Base::Vector2d mid = (p1 + p2) * 0.5;
+    Base::Vector2d dir = p2 - p1;
+    Base::Vector2d normal(-dir.y, dir.x);
+
+    // the text's centre, as setLabelCenter keeps it
+    Base::Vector2d toCenter(m_dimText->boundingRect().width() / 2.,
+                            m_dimText->boundingRect().height() / 2.);
+    Base::Vector2d posV = Base::Vector2d(pos.x(), pos.y()) + toCenter;
+
+    // 1. onto the line through the middle
+    Base::Vector2d projPnt;
+    projPnt.ProjectToLine(posV - mid, normal);
+    projPnt = projPnt + mid;
+    if ((projPnt - posV).Length() < dimSpacing * TechDraw::TechDrawParams::getSnapDimensionsTextFactor()) {
+        posV = projPnt;
+    }
+
+    // 2. in line with, or one stacking distance from, a parallel dimension
+    double chainFactor = TechDraw::TechDrawParams::getSnapDimensionsChainFactor();
+    auto qgiv = dynamic_cast<QGIView*>(qgivd->parentItem());
+    auto dvp = qgiv ? dynamic_cast<TechDraw::DrawViewPart*>(qgiv->getViewObject()) : nullptr;
+    if (dvp) {
+        for (TechDraw::DrawViewDimension* d : dvp->getDimensions()) {
+            if (d == dim) {
+                continue;
+            }
+            std::string typei = d->Type.getValueAsString();
+            Base::Vector2d ip1, ip2;
+            if (!isStraight(typei) || !linePoints(d, typei, ip1, ip2)) {
+                continue;
+            }
+            Base::Vector2d idir = ip2 - ip1;
+            if (std::fabs(dir.x * idir.y - dir.y * idir.x) > Precision::Confusion()) {
+                // not parallel
+                continue;
+            }
+            auto vpi = dynamic_cast<ViewProviderDimension*>(
+                Gui::Application::Instance->getViewProvider(d));
+            auto qgivdi = vpi ? dynamic_cast<QGIViewDimension*>(vpi->getQView()) : nullptr;
+            QGIDatumLabel* labeli = qgivdi ? qgivdi->getDatumLabel() : nullptr;
+            if (!labeli) {
+                continue;
+            }
+            Base::Vector2d posVi(labeli->X(), labeli->Y());
+            Base::Vector2d projPnt2;
+            projPnt2.ProjectToLine(posV - posVi, idir);
+            projPnt2 = projPnt2 + posVi;
+            double dist = (projPnt2 - posV).Length();
+            if (dist < dimSpacing * chainFactor) {
+                posV = projPnt2;
+                break;
+            }
+            if (std::fabs(dist - std::fabs(dimSpacing)) < dimSpacing * chainFactor) {
+                posV = projPnt2 + (posV - projPnt2).Normalize() * dimSpacing;
+                break;
+            }
+        }
+    }
+
+    pos.setX(posV.x - toCenter.x);
+    pos.setY(posV.y - toCenter.y);
 }
 
 void QGIDatumLabel::mouseReleaseEvent(QGraphicsSceneMouseEvent* event)
 {
     //    Base::Console().Message("QGIDL::mouseReleaseEvent()\n");
     m_ctrl = false;
+    Gui::DragAbort::end(m_dragToken);
+    m_dragToken = 0;
     const bool dragged = (m_dragState == Dragging);
     m_dragState = NoDrag;
     if (dragged) {

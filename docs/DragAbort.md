@@ -147,6 +147,7 @@ For each drag:
 | Row | Drag | Abort puts back | Test | Since |
 |---|---|---|---|---|
 | 1-3 | TechDraw view (`QGIView`): a part view, an annotation and the other page views, every selected view moved with it, a projection group's view | the drag's "Drag view" step aborted, which takes back the X/Y its moves wrote; every moved view drawn where it was at the press -- also when the drag had snapped it into line with another view (540: the press place, not the snapped one); a recompute mark the drag alone made purged (one there before the press stays) and the document's modified flag as at the press | `GuiTdViewDragAbort`, `GuiTdSnapViews` | td-view-drag-named-step; snapping td-snap-views-dims |
+| dimension text | TechDraw dimension's text (`QGIDatumLabel`), snapped or not | the text's place as at the press (the snapped place too), the dimension drawn with it; nothing is written before the release, which writes X/Y as one "Drag Dimension" step | `GuiTdSnapDims` | snapping td-snap-views-dims (540) |
 | 7 | TechDraw section line, dragged along its normal (`QGISectionLine`) | the line's place; nothing is written before the release | `GuiTechDrawDragAbortDecorations` | this branch |
 | 8 | TechDraw section line change point mark, turning the line (`QGISectionLine`) | the change points and the drawn line and marks as at the press | `GuiTechDrawDragAbortDecorations` | this branch |
 | 10 | TechDraw detail highlight, moving the anchor (`QGIHighlight`) | the circle's place; nothing is written before the release | `GuiTechDrawDragAbortDecorations` | this branch |

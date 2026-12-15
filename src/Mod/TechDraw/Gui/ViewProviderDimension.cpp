@@ -98,6 +98,12 @@ ViewProviderDimension::ViewProviderDimension()
                       "Adjusts the gap between dimension point and extension line");
     ADD_PROPERTY_TYPE(LineSpacingFactorISO, (Preferences::LineSpacingISO()), group, App::Prop_None,
                       "Adjusts the gap between dimension line and dimension text");
+    ADD_PROPERTY_TYPE(AllowSnap, (TechDraw::TechDrawParams::getSnapDimensions()), group,
+                      App::Prop_None,
+                      "While its text is dragged, a straight dimension's text snaps to the\n"
+                      "middle of its line and into line with parallel dimensions of the\n"
+                      "same view (hold Alt to place it freely). New dimensions take it from\n"
+                      "the preference Snap Dimensions.");
 
    StackOrder.setValue(ZVALUE::DIMENSION);
 }

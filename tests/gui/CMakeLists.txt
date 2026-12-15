@@ -1263,6 +1263,10 @@ fc_add_gui_test(GuiTdRestoreLinesMakesAnUndoStep_tests_run td-restore-lines-make
 fc_add_gui_test(GuiTdSectionPanelCancelAndNames_tests_run td-section-panel-cancel-and-names.py
                 --timeout 240)
 
+# register 516: a face's svg hatch leaves its holes empty
+fc_add_gui_test(GuiTdHatchLeavesHolesEmpty_tests_run td-hatch-leaves-holes-empty.py
+                --timeout 180)
+
 # The page renderer shows every change of selection: a second element of a
 # view already selected, one of two taken away, cleared, moved to another
 # view (only those two fed again), from the tree and by a click; by default

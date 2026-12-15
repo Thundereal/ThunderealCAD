@@ -205,6 +205,7 @@ SET(TDTest_SRCS
     TDTest/CosmeticReopenTest.py
     TDTest/WireJoinerFacesTest.py
     TDTest/ScaleTypePageTest.py
+    TDTest/UpstreamNullGuardsTest.py
     TDTest/ReferenceCentreTest.py
     TDTest/DrawProjectionGroupTest.py
     TDTest/DrawViewAnnotationTest.py

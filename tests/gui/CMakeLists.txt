@@ -4653,6 +4653,12 @@ fc_add_gui_test(GuiTransactionLogLongPath_tests_run
                 --timeout 180)
 set_property(TEST GuiTransactionLogLongPath_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_TEMP_LEAF=a_temporary_folder_whose_name_runs_on_without_a_single_place_where_a_line_could_break_as_the_head_of_a_deep_made_home_does_on_windows_so_long")
+# The panel's least height holds one of its panes, not all three (register
+# 484): its panes fold, and their sum was 278 of a 444 least height docked,
+# more than a 210 high bottom overlay.
+fc_add_gui_test(GuiTransactionLogLeastHeight_tests_run
+                transaction-log-least-height.py
+                --timeout 180)
 
 # The Elements task panel lets the selection go however it closes: the
 # command run again with a panel open, or a macro's Gui.Control.closeDialog(),

@@ -122,6 +122,13 @@ def ok_on(doc, obj, cls, symbol):
                  len(panels(cls))):
         FreeCADGui.Control.closeDialog()
         return
+    # The identifier confirmed in its box, as a user does, so OK has something
+    # to apply: an OK with nothing changed applies nothing and leaves no undo
+    # step (register 515), which would skip the labelling this is about
+    for box in panels(cls)[0].findChildren(QtWidgets.QLineEdit, "leSymbol"):
+        box.setText(symbol)
+        box.editingFinished.emit()
+    settle(1)
     note("INFO %s: OK about to be pressed" % name)
     check("%s: OK pressed" % name, press(QtWidgets.QDialogButtonBox.Ok))
     check("%s: OK closed the panel, and the process goes on" % name, not panels(cls),

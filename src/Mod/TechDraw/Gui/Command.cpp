@@ -1017,10 +1017,14 @@ void CmdTechDrawProjectionGroup::activated(int iMsg)
     }
  
     updateActive();
-    commitCommand();
 
-    // create the rest of the desired views
+    // create the rest of the desired views, in the same undo step: the panel's
+    // OK commits it, its Cancel aborts it (register 512)
     Gui::Control().showDialog(new TaskDlgProjGroup(multiView, true));
+    if (!qobject_cast<TaskDlgProjGroup*>(Gui::Control().activeDialog())) {
+        // no panel: the group as made is the step
+        commitCommand();
+    }
 }
 
 bool CmdTechDrawProjectionGroup::isActive()

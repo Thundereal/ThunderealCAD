@@ -3803,6 +3803,19 @@ fc_add_gui_test(GuiOverlayTitleButtonsTheme_tests_run
 fc_add_gui_test(GuiOverlayFoldedDockContentHidden_tests_run
                 overlay-folded-dock-content-hidden.py
                 --timeout 180)
+# The program exits cleanly with text in the overlaid views (register 500):
+# an overlay deleted at exit deletes its docks, and their scroll bars, placed
+# again as their documents went, asked the half-deleted overlays for their
+# rectangles -- SIGSEGV. Dark, where it was seen, and Light; every dock
+# overlaid by one Std_DockOverlayAll, as dell's runs had them.
+fc_add_gui_test(GuiOverlayExitDark_tests_run overlay-exit-scroll-bars.py --timeout 180)
+set_property(TEST GuiOverlayExitDark_tests_run APPEND PROPERTY ENVIRONMENT "GT_KIND=Dark")
+fc_add_gui_test(GuiOverlayExitLight_tests_run overlay-exit-scroll-bars.py --timeout 180)
+set_property(TEST GuiOverlayExitLight_tests_run APPEND PROPERTY ENVIRONMENT "GT_KIND=Light")
+# A theme laid out again (Light, Classic, Light) destroys no overlay: the
+# laid-over scroll bars are placed clear of the overlays after it
+fc_add_gui_test(GuiOverlayExitRelay_tests_run overlay-exit-scroll-bars.py --timeout 240)
+set_property(TEST GuiOverlayExitRelay_tests_run APPEND PROPERTY ENVIRONMENT "GT_KIND=Relay")
 # The Light and Dark packs switch the window to the custom title bar, and this
 # test runs through that switch: it is what guards the window being Qt's
 # active window again after it. On X11 it was not -- no overlaid panel had the

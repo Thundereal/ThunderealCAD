@@ -99,6 +99,43 @@ def field_text(node, name):
     return value.getString() if hasattr(value, "getString") else str(value)
 
 
+def anchored_point(root):
+    """Where a label stands, in world coordinates, from its root (register
+    470): its screen anchor -- the AutoZoom node after its transform --
+    resolved against the view as it is now; for a label placed by its
+    transform, that transform's point"""
+    from pivy import coin
+
+    transform = None
+    for i in range(root.getNumChildren()):
+        child = root.getChild(i)
+        if transform is None and child.isOfType(coin.SoTransform.getClassTypeId()):
+            transform = child
+            continue
+        field = child.getField("anchor") if transform is not None else None
+        if field is None:
+            continue
+        kind = str(field.get()).strip()
+        if kind == "PIXEL":
+            v = child.getField("anchorPixel").getValue()
+            px = (v[0], v[1])
+            height = view().getSize()[1]
+            x, y = int(round(px[0])), int(round(height - 1 - px[1]))
+        elif kind == "POINT":
+            v = child.getField("anchorPoint").getValue()
+            pt = (v[0], v[1], v[2])
+            v = child.getField("anchorOffset").getValue()
+            off = (v[0], v[1])
+            sx, sy = view().getPointOnViewport(FreeCAD.Vector(*pt))[:2]
+            x, y = int(round(sx + off[0])), int(round(sy + off[1]))
+        else:
+            break
+        return view().getPoint(x, y)
+    if transform is not None:
+        return FreeCAD.Vector(*transform.translation.getValue().getValue())
+    return None
+
+
 def step_label():
     """(text, world point) of the step label shown in the view, or None"""
     from pivy import coin
@@ -122,14 +159,8 @@ def step_label():
         text = field_text(node, "string").strip().strip('"')
         if not text.startswith("Step "):
             continue
-        # the label's own transform: the first child of its root
-        root = p.getNodeFromTail(1)
-        for i in range(root.getNumChildren()):
-            child = root.getChild(i)
-            if child.isOfType(coin.SoTransform.getClassTypeId()):
-                t = child.translation.getValue()
-                return text, V(t[0], t[1], t[2])
-        return text, None
+        # where it stands: its anchor, or its transform's point
+        return text, anchored_point(p.getNodeFromTail(1))
     return None
 
 

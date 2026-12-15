@@ -477,6 +477,86 @@ TEST(SceneDump, anAutozoomPixelScaleCrossesTheWire)
     EXPECT_EQ(az[2].scaleFactor, 2.0f);
 }
 
+/// A screen anchor crosses the wire (v92, register 470): an on-view label
+/// placed by the view that draws it, and the entry below it relative to it.
+TEST(SceneDump, aScreenAnchorCrossesTheWire)
+{
+    Render::SceneSnapshot snap;
+    snap.scene.push_back(makeDraw(0x2222, makeMesh(1, 8), 0xff00ffff));
+    Render::Material::AutoZoomEntry pixel;
+    pixel.anchor = 1;
+    pixel.anchorPixel[0] = 640.0f;
+    pixel.anchorPixel[1] = 24.0f;
+    pixel.anchorDepth = 87.5f;
+    Render::Material::AutoZoomEntry number;
+    number.pixelscale = 1.0f;
+    number.datumFlip = true;
+    number.relative = true;
+    Render::Material::AutoZoomEntry point;
+    point.anchor = 2;
+    point.anchorPoint[0] = 1.0f;
+    point.anchorPoint[1] = 2.0f;
+    point.anchorPoint[2] = 3.0f;
+    point.anchorOffset[0] = 12.0f;
+    point.anchorOffset[1] = -7.0f;
+    snap.scene.back().material.autozoom = {pixel, number, point};
+
+    std::vector<uint8_t> payload;
+    ASSERT_TRUE(Render::saveSceneSnapshot(payload, snap));
+    Render::SceneSnapshot loaded;
+    ASSERT_TRUE(Render::loadSceneSnapshot(payload.data(), payload.size(), loaded));
+    ASSERT_EQ(loaded.scene.size(), 1u);
+    const auto& az = loaded.scene[0].material.autozoom;
+    ASSERT_EQ(az.size(), 3u);
+    EXPECT_EQ(az[0].anchor, 1);
+    EXPECT_EQ(az[0].anchorPixel[0], 640.0f);
+    EXPECT_EQ(az[0].anchorPixel[1], 24.0f);
+    EXPECT_EQ(az[0].anchorDepth, 87.5f);
+    EXPECT_FALSE(az[0].relative);
+    EXPECT_EQ(az[1].anchor, 0);
+    EXPECT_TRUE(az[1].relative);
+    EXPECT_EQ(az[1].pixelscale, 1.0f);
+    EXPECT_EQ(az[2].anchor, 2);
+    EXPECT_EQ(az[2].anchorPoint[2], 3.0f);
+    EXPECT_EQ(az[2].anchorOffset[0], 12.0f);
+    EXPECT_EQ(az[2].anchorOffset[1], -7.0f);
+}
+
+/// A snapshot of the version before the screen anchor (v91) still loads,
+/// every entry with no anchor -- the placement it had (register 470). Its
+/// chunks carry the chunk version of their day, which a reader of this
+/// build takes from a file of that version.
+TEST(SceneDump, aSnapshotFromBeforeTheAnchorLoadsWithNone)
+{
+    Render::SceneSnapshot snap = makeScene();
+    snap.scene.push_back(makeDraw(0x3333, makeMesh(2, 8), 0x00ff00ff));
+    Render::Material::AutoZoomEntry plain;
+    plain.scaleFactor = 2.0f;
+    plain.pixelscale = 1.0f;
+    plain.anchor = 1;  // not in a v91 file: it must not come back
+    snap.scene.back().material.autozoom = {plain};
+
+    std::vector<uint8_t> payload;
+    Render::setSnapshotWriteVersionForTest(91);
+    const bool saved = Render::saveSceneSnapshot(payload, snap);
+    Render::setSnapshotWriteVersionForTest(0);
+    ASSERT_TRUE(saved);
+    uint32_t version = 0;
+    ASSERT_GE(payload.size(), 8u);
+    std::memcpy(&version, payload.data() + 4, sizeof(version));
+    EXPECT_EQ(version, 91u) << "the instrument: a v91 file was written";
+
+    Render::SceneSnapshot loaded;
+    ASSERT_TRUE(Render::loadSceneSnapshot(payload.data(), payload.size(), loaded));
+    ASSERT_EQ(loaded.scene.size(), snap.scene.size());
+    const auto& az = loaded.scene.back().material.autozoom;
+    ASSERT_EQ(az.size(), 1u);
+    EXPECT_EQ(az[0].anchor, 0);
+    EXPECT_FALSE(az[0].relative);
+    EXPECT_EQ(az[0].scaleFactor, 2.0f);
+    EXPECT_EQ(az[0].pixelscale, 1.0f);
+}
+
 /// The output colour transform crosses the wire (v60).
 ///
 /// It has to: the desktop, the headless-serve backend and the browser

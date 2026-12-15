@@ -171,6 +171,7 @@ public:
     virtual void setPreselConfig(const PreselHighlightConfig &config) override;
     virtual void setSelConfig(const PreselHighlightConfig &config) override;
     virtual void setAutoZoomScale(float scale) override;
+    void setFocalDistance(float distance) override;
     virtual void setHatchImage(const void *data, int nc,
                                int width, int height) override;
     virtual bool needsRedraw() const override;

@@ -93,6 +93,43 @@ def field_text(node, name):
     return value.getString() if hasattr(value, "getString") else str(value)
 
 
+def anchored_point(root):
+    """Where a label stands, in world coordinates, from its root (register
+    470): its screen anchor -- the AutoZoom node after its transform --
+    resolved against the view as it is now; for a label placed by its
+    transform, that transform's point"""
+    from pivy import coin
+
+    transform = None
+    for i in range(root.getNumChildren()):
+        child = root.getChild(i)
+        if transform is None and child.isOfType(coin.SoTransform.getClassTypeId()):
+            transform = child
+            continue
+        field = child.getField("anchor") if transform is not None else None
+        if field is None:
+            continue
+        kind = str(field.get()).strip()
+        if kind == "PIXEL":
+            v = child.getField("anchorPixel").getValue()
+            px = (v[0], v[1])
+            height = view().getSize()[1]
+            x, y = int(round(px[0])), int(round(height - 1 - px[1]))
+        elif kind == "POINT":
+            v = child.getField("anchorPoint").getValue()
+            pt = (v[0], v[1], v[2])
+            v = child.getField("anchorOffset").getValue()
+            off = (v[0], v[1])
+            sx, sy = view().getPointOnViewport(FreeCAD.Vector(*pt))[:2]
+            x, y = int(round(sx + off[0])), int(round(sy + off[1]))
+        else:
+            break
+        return view().getPoint(x, y)
+    if transform is not None:
+        return FreeCAD.Vector(*transform.translation.getValue().getValue())
+    return None
+
+
 def text_labels():
     """(text, viewport pixel) of each text-only datum label shown"""
     from pivy import coin
@@ -116,10 +153,8 @@ def text_labels():
         if field_text(label, "datumtype") != "TEXT":
             continue
         text = field_text(label, "string").strip().strip('"')
-        transform = p.getNodeFromTail(1).getChild(0)
-        pixel = None
-        if transform.isOfType(coin.SoTransform.getClassTypeId()):
-            pixel = vp(FreeCAD.Vector(*transform.translation.getValue().getValue()))
+        point = anchored_point(p.getNodeFromTail(1))
+        pixel = vp(point) if point is not None else None
         found.append((text, pixel))
     return found
 

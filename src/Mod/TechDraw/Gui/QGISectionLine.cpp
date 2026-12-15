@@ -24,6 +24,8 @@
 
 #include <Mod/TechDraw/App/TechDrawParams.h>
 #ifndef _PreComp_
+# include <algorithm>
+# include <cmath>
 # include <QApplication>
 # include <QGraphicsScene>
 # include <QGraphicsSceneMouseEvent>
@@ -172,11 +174,69 @@ bool QGISectionLine::sceneEventFilter(QGraphicsItem *watched, QEvent *event)
     return res;
 }
 
+QPointF QGISectionLine::sectionNormal() const
+{
+    QPointF dir = mapToParent(m_end) - mapToParent(m_start);
+    const double len = std::hypot(dir.x(), dir.y());
+    if (len <= 0.0) {
+        return {};
+    }
+    dir /= len;
+    return {-dir.y(), dir.x()};
+}
+
+void QGISectionLine::readOutline()
+{
+    m_outlineKnown = false;
+    auto base = dynamic_cast<QGIViewPart*>(parentItem());
+    const QPointF normal = sectionNormal();
+    if (!base || normal.isNull()) {
+        return;
+    }
+    // the drawn edges, curves flattened, in the base view's own frame: the
+    // extremes along the normal are the part's in 3D too, the normal lying
+    // in the view's plane
+    bool any = false;
+    for (QGraphicsItem* child : base->childItems()) {
+        if (child->type() != QGIEdge::Type) {
+            continue;
+        }
+        auto edge = static_cast<QGIEdge*>(child);
+        for (const QPolygonF& poly : edge->path().toSubpathPolygons()) {
+            for (const QPointF& p : poly) {
+                const QPointF at = base->mapFromItem(edge, p);
+                const double across = at.x() * normal.x() + at.y() * normal.y();
+                if (!any) {
+                    m_outlineLow = m_outlineHigh = across;
+                    any = true;
+                }
+                m_outlineLow = std::min(m_outlineLow, across);
+                m_outlineHigh = std::max(m_outlineHigh, across);
+            }
+        }
+    }
+    m_outlineKnown = any && m_outlineHigh > m_outlineLow;
+}
+
+bool QGISectionLine::onOutline(const QPointF &parentPoint) const
+{
+    if (!m_outlineKnown) {
+        return false;
+    }
+    const QPointF normal = sectionNormal();
+    const double across = parentPoint.x() * normal.x() + parentPoint.y() * normal.y();
+    // a hair inside counts: a curve's flattened extreme falls short of its
+    // true one, and a vertex there lies beyond it
+    constexpr double tolerance = 0.05;
+    return across <= m_outlineLow + tolerance || across >= m_outlineHigh - tolerance;
+}
+
 void QGISectionLine::snapDragStart()
 {
     m_snapDrag = true;
     // called before Qt moves the line for this first move: where it began
     m_snapFrom = pos();
+    readOutline();
     m_snapDoc.clear();
     m_snapObj.clear();
     m_snapSub.clear();
@@ -246,13 +306,21 @@ void QGISectionLine::snapDragMove(QGraphicsSceneMouseEvent *ev)
     if (m_snapSub.empty()) {
         return;
     }
+    // what it resolves to is read from that preselection
     const PageSnap::Target target = PageSnap::resolve(scene(), ev->scenePos(), false, base);
     if (target.kind != PageSnap::Kind::Vertex && target.kind != PageSnap::Kind::Edge) {
         return;
     }
+    const QPointF p = mapToParent(mapFromScene(target.scenePos));
+    if (onOutline(p)) {
+        // a plane there only touches the part, and the section would cut
+        // nothing (register 489): no snap, nothing highlighted, the line
+        // where the pointer put it
+        snapPreselect(nullptr, ev->scenePos());
+        return;
+    }
     // across, along the section's normal, so the section's plane passes
     // through the point
-    const QPointF p = mapToParent(mapFromScene(target.scenePos));
     const QPointF delta = p - mapToParent(m_start);
     const double across = delta.x() * normal.x() + delta.y() * normal.y();
     setPos(pos() + normal * across);

@@ -159,6 +159,15 @@ private:
     std::string        m_snapDoc, m_snapObj, m_snapSub;
     // where the line was when the drag began: it moves across from there
     QPointF            m_snapFrom;
+    // the base view's outline across the line, along the section's normal,
+    // read when the drag began: a plane on either end only touches the
+    // part and cuts nothing, so the drag does not snap there (register 489)
+    bool               m_outlineKnown = false;
+    double             m_outlineLow = 0.0;
+    double             m_outlineHigh = 0.0;
+    void readOutline();
+    bool onOutline(const QPointF &parentPoint) const;
+    QPointF sectionNormal() const;
     void snapDragStart();
     void snapDragMove(QGraphicsSceneMouseEvent *ev);
     void snapDragEnd();

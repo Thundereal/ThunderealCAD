@@ -55,6 +55,8 @@ public:
 
     enum {Type = QGraphicsItem::UserType + 104};
     int type() const override { return Type;}
+    /// What the svg hatch tiles are clipped to (register 516)
+    QPainterPath shape() const override;
 
 public:
     enum fillMode {

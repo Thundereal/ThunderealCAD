@@ -103,6 +103,22 @@ QGIFace::~QGIFace()
 }
 
 /// redraw this face
+// The svg hatch tiles are clipped to this (ItemClipsChildrenToShape). The
+// primitive's shape is its pen's stroke with the path added to it, which
+// keeps the stroke's winding rule: the face's even-odd rule was lost and a
+// hole running the way its outline runs was filled, the hatch drawn across
+// it wherever Qt paints the page (register 516). An svg-hatched face is
+// clipped to its outline, even-odd; any other keeps the primitive's shape.
+QPainterPath QGIFace::shape() const
+{
+    if (m_isHatched && m_mode == SvgFill && !m_outline.isEmpty()) {
+        QPainterPath result(m_outline);
+        result.setFillRule(Qt::OddEvenFill);
+        return result;
+    }
+    return QGIPrimPath::shape();
+}
+
 void QGIFace::draw()
 {
 //    Base::Console().Message("QGIF::draw - pen style: %d\n", m_pen.style());

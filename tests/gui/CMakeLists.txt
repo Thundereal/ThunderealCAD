@@ -5893,3 +5893,11 @@ set_property(TEST GuiTdDblClickEdgePanelMakesWay_tests_run APPEND PROPERTY ENVIR
 fc_add_gui_test(GuiTdAreaDimension_tests_run
                 td-area-dimension.py
                 --timeout 300)
+
+# The smart Dimension tool: picks by click, the preview following the mouse
+# and switching X / Y / aligned, a click on paper placing it as one step,
+# M cycling, Esc and the right button ending it with nothing left open, a
+# face giving an area, a preselection taken (register 541)
+fc_add_gui_test(GuiTdSmartDimension_tests_run
+                td-smart-dimension.py
+                --timeout 300)

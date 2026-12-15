@@ -117,6 +117,9 @@ public:
     virtual void handleXYLock(void);
     virtual bool isLocked(void) const;
     virtual bool showLock(void) const;
+    /// whether the view snaps into line with other views while it is
+    /// dragged on the page (Snap View Alignment; upstream 45332a275c)
+    virtual bool snapsToPosition() const { return true; }
 
     std::vector<TechDraw::DrawLeaderLine*> getLeaders(void) const;
 

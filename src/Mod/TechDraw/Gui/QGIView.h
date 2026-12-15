@@ -59,6 +59,7 @@ class ViewProvider;
 namespace TechDraw
 {
 class DrawView;
+class DrawViewPart;
 }
 
 namespace TechDrawGui
@@ -194,6 +195,11 @@ public:
     static Gui::ViewProvider* getViewProvider(App::DocumentObject* obj);
     static ViewProviderPage* getViewProviderPage(TechDraw::DrawView* dView);
 
+    /// align this view with another while it is dragged (Snap View Alignment)
+    void snapPosition(QPointF& position);
+    static bool isProjGroupItem(TechDraw::DrawViewPart* item);
+    static Base::Vector3d projItemPagePos(TechDraw::DrawViewPart* item);
+
     static int calculateFontPixelSize(double sizeInMillimetres);
     static int calculateFontPixelWidth(const QFont &font);
     static const double DefaultFontSizeInMM;
@@ -273,6 +279,10 @@ private:
     };
     std::vector<DragStart> m_dragStarts;
     bool m_dragDocModified = false;  ///< the document's modified flag at the press
+    /// a mouse drag of this view alone is moving it: only such a move snaps
+    /// (a position set from the view's X/Y, typed or by a script, never does)
+    bool m_snapDrag = false;
+    bool m_snapFree = false;  ///< the drag holds the free key (PageSnap)
 
     QPen m_pen;
     QBrush m_brush;

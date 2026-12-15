@@ -202,7 +202,7 @@ void CosmeticEdgePy::setStart(Py::Vector arg)
     gp_Pnt gp2(pEnd.x, pEnd.y, pEnd.z);
     TopoDS_Edge e = BRepBuilderAPI_MakeEdge(gp1, gp2);
 //    auto oldGeom = getCosmeticEdgePtr()->m_geometry;
-    getCosmeticEdgePtr()->m_geometry = TechDraw::BaseGeom::baseFactory(e);
+    getCosmeticEdgePtr()->m_geometry = TechDraw::BaseGeom::baseFactory(e, true);
     getCosmeticEdgePtr()->permaStart = pNew;
 //    delete oldGeom;
 }
@@ -224,7 +224,7 @@ void CosmeticEdgePy::setEnd(Py::Vector arg)
     gp_Pnt gp2(pStart.x, pStart.y, pStart.z);
     TopoDS_Edge e = BRepBuilderAPI_MakeEdge(gp2, gp1);
 //    auto oldGeom = getCosmeticEdgePtr()->m_geometry;
-    getCosmeticEdgePtr()->m_geometry = TechDraw::BaseGeom::baseFactory(e);
+    getCosmeticEdgePtr()->m_geometry = TechDraw::BaseGeom::baseFactory(e, true);
     getCosmeticEdgePtr()->permaEnd = pNew;
 //    delete oldGeom;
 }

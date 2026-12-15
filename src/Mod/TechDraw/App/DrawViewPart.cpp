@@ -304,7 +304,10 @@ void DrawViewPart::addPoints()
             //need to offset the point to match the big projection
             Base::Vector3d projected = projectPoint(vp * getScale());
             TechDraw::VertexPtr v1(std::make_shared<TechDraw::Vertex>(projected));
-            m_geometryObject->addVertex(v1);
+            // no geometry object yet (port of upstream 4051ed9d4d)
+            if (m_geometryObject) {
+                m_geometryObject->addVertex(v1);
+            }
         }
     }
 }

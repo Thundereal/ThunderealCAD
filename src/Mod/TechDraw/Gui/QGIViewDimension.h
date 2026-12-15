@@ -124,6 +124,7 @@ protected:
     void hoverEnterEvent(QGraphicsSceneHoverEvent *event) override;
     void hoverLeaveEvent(QGraphicsSceneHoverEvent *event) override;
     void mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event) override;
+    void mouseMoveEvent(QGraphicsSceneMouseEvent* event) override;
 
     int getPrecision();
 
@@ -155,7 +156,14 @@ private:
 
     int m_dragState;
 
-private:
+    /// snap the text's place while it is dragged (Allow Snap)
+    void snapPosition(QPointF& pos);
+    /// Esc or another mouse button: the text back at the press
+    void abortDrag();
+    bool m_snapDrag = false;   ///< a mouse drag of the text is moving it
+    bool m_snapFree = false;   ///< the drag holds the free key (PageSnap)
+    QPointF m_dragStartPos;    ///< the text's place at the press
+    quint64 m_dragToken = 0;   ///< the drag's Gui::DragAbort registration
 };
 
 //*******************************************************************

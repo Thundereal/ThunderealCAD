@@ -1756,6 +1756,12 @@ TopoDS_Face DrawViewSection::getSectionTopoDSFace(int i)
     return TopoDS_Face();
 }
 
+Base::Vector3d DrawViewSection::getCutCentroid() const
+{
+    gp_Pnt center = ShapeUtils::findCentroid(m_cutPieces.getShape(), getProjectionCS());
+    return Base::Vector3d(center.X(), center.Y(), center.Z());
+}
+
 TechDraw::DrawViewPart* DrawViewSection::getBaseDVP() const
 {
     return Base::freecad_dynamic_cast<DrawViewPart>(BaseView.getValue());

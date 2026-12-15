@@ -68,6 +68,7 @@ public:
     App::PropertyFloat GapFactorISO;
     App::PropertyFloat GapFactorASME;
     App::PropertyFloat LineSpacingFactorISO;
+    App::PropertyBool AllowSnap;
 
     void attach(App::DocumentObject *) override;
     bool useNewSelectionModel() const override {return false;}

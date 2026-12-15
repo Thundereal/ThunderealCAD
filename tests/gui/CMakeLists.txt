@@ -1329,6 +1329,10 @@ set_property(TEST GuiThemePacksCarryOverlayLayoutAuto_tests_run APPEND PROPERTY 
              "GT_MODE=auto"
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/theme-packs-carry-overlay-layout-auto.user.cfg")
 
+# register 516: a face's svg hatch leaves its holes empty
+fc_add_gui_test(GuiTdHatchLeavesHolesEmpty_tests_run td-hatch-leaves-holes-empty.py
+                --timeout 180)
+
 # The page renderer shows every change of selection: a second element of a
 # view already selected, one of two taken away, cleared, moved to another
 # view (only those two fed again), from the tree and by a click; by default
@@ -4863,6 +4867,21 @@ fc_add_gui_test(GuiTdDragLeavesOneUndoStep_tests_run
 # A drag of a TechDraw view is one named undo step, "Drag view", whatever
 # moved with it; a click is none (register 329)
 fc_add_gui_test(GuiTdViewDragNamedStep_tests_run td-view-drag-named-step.py --timeout 300)
+
+# A dragged TechDraw view snaps into line with another view; Alt, the
+# preference off, symbols, projection group views and typed X/Y do not;
+# one "Drag view" step, also with a recompute pending (540)
+fc_add_gui_test(GuiTdSnapViews_tests_run td-snap-views.py --timeout 300)
+
+# A dragged section view snaps onto the line from its base view, on the
+# arrows' side; Alt and the back side do not; Esc and a right press put
+# it back at the press (540)
+fc_add_gui_test(GuiTdSnapSections_tests_run td-snap-sections.py --timeout 300)
+
+# A dragged dimension text snaps to its line's middle and into line with a
+# parallel dimension; Alt, Allow Snap off and typed X/Y do not; Esc and a
+# right press put it back at the press (540)
+fc_add_gui_test(GuiTdSnapDims_tests_run td-snap-dims.py --timeout 300)
 
 # Esc, or another mouse button, aborts a drag of a TechDraw view -- a part
 # view, a selection, a projection group's view, a leader: X/Y, the drawn

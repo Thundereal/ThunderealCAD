@@ -123,6 +123,8 @@ public:
     virtual uint64_t publishedVersion() const override;
     virtual bool boundBox(float &xmin, float &ymin, float &zmin,
                           float &xmax, float &ymax, float &zmax) override;
+    bool ownBounds(const float *viewMatrix, const float *projMatrix,
+                   float bmin[3], float bmax[3]) override;
     virtual bool animating() const override;
     virtual void setFramePipelined(bool on) override;
     virtual bool frameTrails() const override;

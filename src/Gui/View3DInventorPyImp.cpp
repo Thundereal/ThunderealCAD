@@ -3058,6 +3058,8 @@ PyObject* View3DInventorPy::_frameClipLog(PyObject *args)
         entry.setItem("backendFar", Py::Float(frame.backendFar));
         entry.setItem("coinNear", Py::Float(frame.coinNear));
         entry.setItem("coinFar", Py::Float(frame.coinFar));
+        entry.setItem("fitLevel", Py::Long(frame.fitLevel));
+        entry.setItem("fitMicros", Py::Float(frame.fitMicros));
         list.append(entry);
     }
     return Py::new_reference_to(list);

@@ -837,6 +837,30 @@ bool BGFXRenderer::boundBox(float &xmin, float &ymin, float &zmin,
     return true;
 }
 
+bool BGFXRenderer::ownBounds(const float *viewMatrix, const float *projMatrix,
+                             float bmin[3], float bmax[3])
+{
+    if (!pimpl->bboxValid || !viewMatrix || !projMatrix)
+        return false;
+    // The quad the frame about to be drawn with these matrices lays out:
+    // the same scene bounds, the same light, the same camera reduction.
+    const float smin[3] = {pimpl->bboxMin[0], pimpl->bboxMin[1], pimpl->bboxMin[2]};
+    const float smax[3] = {pimpl->bboxMax[0], pimpl->bboxMax[1], pimpl->bboxMax[2]};
+    float corners[4][3];
+    if (!pimpl->lightconf.groundQuad(
+                smin, smax, Render::GroundCamera::fromMatrices(viewMatrix, projMatrix),
+                corners))
+        return false;
+    for (int c = 0; c < 3; ++c) {
+        bmin[c] = bmax[c] = corners[0][c];
+        for (const auto &p : corners) {
+            bmin[c] = std::min(bmin[c], p[c]);
+            bmax[c] = std::max(bmax[c], p[c]);
+        }
+    }
+    return true;
+}
+
 static void dumpFeed(const char *tag, int id,
                      const Render::DrawCallList &draws);
 

@@ -1196,6 +1196,35 @@ struct GroundCamera {
     /// only question the sizing asks.
     float projY = 1.0f;
     bool perspective = true;
+
+    /// The camera a frame fed \a V and \a P (column-major view and
+    /// projection, as render() takes them) lays the ground out for. One
+    /// place, because the frame and the viewer's near/far fit, which asks
+    /// for the ground ahead of the frame (Renderer::ownBounds), have to
+    /// build the SAME quad.
+    static GroundCamera fromMatrices(const float *V, const float *P)
+    {
+        GroundCamera cam;
+        // The eye in world space: the view matrix is rigid, so its
+        // inverse translation is -R^T t.
+        for (int c = 0; c < 3; ++c) {
+            cam.pos[c] = -(V[4 * c] * V[12]
+                           + V[4 * c + 1] * V[13]
+                           + V[4 * c + 2] * V[14]);
+        }
+        // The view's -Z in world space: the rotation is orthonormal, so
+        // its transpose maps the view axis back out.
+        cam.dir[0] = -V[2];
+        cam.dir[1] = -V[6];
+        cam.dir[2] = -V[10];
+        // proj[1][1] and the perspective test, in the fed matrices'
+        // column-major layout (the same test fc_prepass_read.sh makes in
+        // the shaders).
+        cam.projY = P[5];
+        cam.perspective = P[11] != 0.0f;
+        cam.valid = true;
+        return cam;
+    }
 };
 
 /// Per-frame scene light, resolved from the traversal state's light

@@ -759,6 +759,9 @@ void ViewAreaCanvas::paintGL()
         // The camera is read against the CELL's aspect, not the
         // canvas's: each sub-view is a viewport of its own.
         SbViewportRegion vp(short(r.width()), short(r.height()));
+        // Its near and far planes for this camera and this cell, before
+        // they are read (View3DInventorViewer::fitClippingPlanes).
+        viewer->fitClippingPlanes(vp);
         SbViewVolume vol = getMappedViewVolume(cam, vp.getViewportAspectRatio());
         mats.emplace_back();
         mats.emplace_back();

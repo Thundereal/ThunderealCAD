@@ -106,6 +106,8 @@
 #endif
 
 #include <cstring>
+#include <algorithm>
+#include <array>
 #include <deque>
 #include <Inventor/SbImage.h>
 #include <Inventor/sensors/SoTimerSensor.h>
@@ -787,6 +789,33 @@ struct View3DInventorViewer::Private
     // Off unless a test turns it on; then one entry per renderScene().
     bool frameClipLogOn = false;
     std::deque<View3DInventorViewer::FrameClip> frameClipLog;
+    // The last fit's account, for the log above.
+    int lastFitLevel = -1;
+    double lastFitMicros = 0.0;
+
+    // The near/far fit's bounding box pass (fitClippingPlanes) and the
+    // boxes of the scene root's children it splits into, kept so that
+    // neither is allocated per frame.
+    std::unique_ptr<SoGetBoundingBoxAction> clipBoxAction;
+    SoFCUnifiedSelection::ChildBoxes clipChildBoxes;
+    // What the last fit was for: the camera and the values placing it,
+    // the scene root's node id, the viewport size and the bounds below.
+    const SoCamera *clipFitCamera = nullptr;  // compared, never followed
+    std::array<float, 11> clipFitCameraValues {};
+    SbUniqueId clipFitSceneId = 0;
+    SbVec2s clipFitSize {0, 0};
+    // the backend's bounds and the on-top bounds it was fitted with
+    std::array<double, 12> clipFitBounds {};
+    bool clipFitValid = false;
+    void invalidateClipFit()
+    {
+        clipFitValid = false;
+        clipChildBoxes.boxes.clear();
+    }
+    // How the render manager was told to keep the near plane before the
+    // fit took the planes over from it (setAutoClipping in the viewer's
+    // constructor): the fit keeps to it.
+    SoRenderManager::AutoClippingStrategy clipNearMode = SoRenderManager::VARIABLE_NEAR_PLANE;
     void addRendererBoundsNode();
 
     // Redraw throttle for a document being filled by a live operation. The
@@ -1858,6 +1887,14 @@ void View3DInventorViewer::init()
     // is not really working with Coin3D.
     //redrawOverlayOnSelectionChange(pcSelection);
     setSceneGraph(pcViewProviderRoot);
+    // The near and far planes are this viewer's to fit, ahead of the
+    // backend's frame and the Coin pass alike (fitClippingPlanes(),
+    // register 472). Coin's own fit would refit them inside its pass, after
+    // the backend has drawn, to the whole scene uncut: off, keeping the
+    // near-plane rule it was given.
+    if (getSoRenderManager()->getAutoClipping() != SoRenderManager::NO_AUTO_CLIPPING)
+        _pimpl->clipNearMode = getSoRenderManager()->getAutoClipping();
+    getSoRenderManager()->setAutoClipping(SoRenderManager::NO_AUTO_CLIPPING);
     // Event callback node
     pEventCallback = new SoEventCallback();
     // The base subobject, deliberately: a pointer to this object and a pointer
@@ -4031,6 +4068,8 @@ SoEnvironment* View3DInventorViewer::getEnvironment() const
 void View3DInventorViewer::setSceneGraph(SoNode* root)
 {
     inherited::setSceneGraph(root);
+    if (_pimpl)
+        _pimpl->invalidateClipFit();
     if (!root) {
         _ViewProviderSet.clear();
         editViewProvider = nullptr;
@@ -5018,6 +5057,9 @@ void View3DInventorViewer::renderToFramebuffer(QtGLFramebufferObject* fbo)
 
     const QColor col = this->backgroundColor();
     glViewport(0, 0, width, height);
+    // The planes for this capture's own aspect, which its side planes
+    // follow: nothing else fits them on this path (register 472).
+    fitClippingPlanes(SbViewportRegion(short(width), short(height)));
 
     // With a backend active the geometry is its to draw: the Coin
     // traversal below skips it (SoFCRenderer::render returns early while
@@ -5323,6 +5365,8 @@ void View3DInventorViewer::adoptRenderer(
         const std::shared_ptr<Render::Renderer> &renderer, bool feed,
         int subView)
 {
+    // Another backend, another ground: refit the planes.
+    _pimpl->invalidateClipFit();
     if (!renderer) {
         if (!_pimpl->adoptedRenderer)
             return;
@@ -5476,6 +5520,8 @@ void View3DInventorViewer::setRenderSettings(App::PropertyContainer *container)
 
 void View3DInventorViewer::setRendererType(const std::string &type)
 {
+    // A backend comes or goes with its ground: refit the planes.
+    _pimpl->invalidateClipFit();
     // Selecting a backend of its own ends any unified-canvas adoption
     // (docs/SplitViews.md sec 13); the flags describe THIS viewer's
     // relationship to whatever `renderer` ends up holding.
@@ -7179,6 +7225,402 @@ void View3DInventorViewer::setLightManipulator(bool on)
 // Documented in superclass. Overrides this method to be able to draw
 // the axis cross, if selected, and to keep a continuous animation
 // upon spin.
+namespace {
+
+// What fitClippingPlanes() cuts the scene's boxes with: the view volume's
+// four side planes, normals inward. They do not depend on the near and
+// far planes being fitted, so the fit cannot feed back into itself.
+struct ClipWedge {
+    SbPlane sides[4];
+    SbVec3f eye;
+    SbVec3f axis;  // the view direction, unit length
+
+    bool contains(const SbVec3f &p) const
+    {
+        for (const auto &s : sides) {
+            if (s.getDistance(p) < 0.0f)
+                return false;
+        }
+        return true;
+    }
+
+    float depth(const SbVec3f &p) const
+    {
+        return (p - eye).dot(axis);
+    }
+};
+
+// The world corners of an SbXfBox3f, indexed by bit: 1 x max, 2 y max,
+// 4 z max.
+void boxCorners(const SbXfBox3f &box, SbVec3f corners[8])
+{
+    // The box before its transform: SbXfBox3f hides these as misleading,
+    // and they are what the transform below is applied to.
+    const SbBox3f &local = box;
+    const SbVec3f &lo = local.getMin();
+    const SbVec3f &hi = local.getMax();
+    const SbMatrix &m = box.getTransform();
+    for (int i = 0; i < 8; ++i) {
+        SbVec3f p((i & 1) ? hi[0] : lo[0], (i & 2) ? hi[1] : lo[1], (i & 4) ? hi[2] : lo[2]);
+        m.multVecMatrix(p, corners[i]);
+    }
+}
+
+// Extend [lo, hi] (valid when \a any) by the depths of the part of the box
+// (its corners) the wedge holds -- each face cut against the four planes
+// (Sutherland-Hodgman), the depths of what is left -- and \a extent by
+// those points. Returns whether [lo, hi] is valid after.
+bool clippedDepth(const ClipWedge &wedge, const SbVec3f corners[8], float &lo, float &hi,
+                  bool any, SbBox3f &extent)
+{
+    // Most boxes of a view that cuts the scene lie wholly outside one side
+    // plane, and most of the rest wholly inside all four: settle those from
+    // the corners alone, and cut only the boxes a plane runs through.
+    bool allInside = true;
+    for (const auto &plane : wedge.sides) {
+        int outside = 0;
+        for (int i = 0; i < 8; ++i)
+            outside += plane.getDistance(corners[i]) < 0.0f ? 1 : 0;
+        if (outside == 8)
+            return any;
+        allInside = allInside && outside == 0;
+    }
+    if (allInside) {
+        for (int i = 0; i < 8; ++i) {
+            const float d = wedge.depth(corners[i]);
+            lo = any ? std::min(lo, d) : d;
+            hi = any ? std::max(hi, d) : d;
+            any = true;
+            extent.extendBy(corners[i]);
+        }
+        return any;
+    }
+    static const int faces[6][4] = {
+        {0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1},
+        {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3},
+    };
+    SbVec3f buf[2][16];
+    for (const auto &face : faces) {
+        int n = 4;
+        SbVec3f *in = buf[0];
+        SbVec3f *out = buf[1];
+        for (int k = 0; k < 4; ++k)
+            in[k] = corners[face[k]];
+        for (const auto &plane : wedge.sides) {
+            int m = 0;
+            for (int k = 0; k < n; ++k) {
+                const SbVec3f &a = in[k];
+                const SbVec3f &b = in[(k + 1) % n];
+                const float da = plane.getDistance(a);
+                const float db = plane.getDistance(b);
+                if (da >= 0.0f)
+                    out[m++] = a;
+                if ((da >= 0.0f) != (db >= 0.0f))
+                    out[m++] = a + (b - a) * (da / (da - db));
+            }
+            n = m;
+            std::swap(in, out);
+            if (n == 0)
+                break;
+        }
+        for (int k = 0; k < n; ++k) {
+            const float d = wedge.depth(in[k]);
+            lo = any ? std::min(lo, d) : d;
+            hi = any ? std::max(hi, d) : d;
+            any = true;
+            extent.extendBy(in[k]);
+        }
+    }
+    return any;
+}
+
+// The depths of all eight corners, uncut.
+void wholeDepth(const ClipWedge &wedge, const SbVec3f corners[8], float &lo, float &hi, bool &any)
+{
+    for (int i = 0; i < 8; ++i) {
+        const float d = wedge.depth(corners[i]);
+        lo = any ? std::min(lo, d) : d;
+        hi = any ? std::max(hi, d) : d;
+        any = true;
+    }
+}
+
+void extendCorners(SbBox3f &box, const SbVec3f corners[8])
+{
+    for (int i = 0; i < 8; ++i)
+        box.extendBy(corners[i]);
+}
+
+} // namespace
+
+void View3DInventorViewer::fitClippingPlanes(const SbViewportRegion &vp)
+{
+    SoRenderManager *manager = getSoRenderManager();
+    SoCamera *cam = manager->getCamera();
+    SoNode *scene = manager->getSceneGraph();
+    _pimpl->lastFitLevel = -1;
+    _pimpl->lastFitMicros = 0.0;
+    if (!cam || !scene || !selectionRoot)
+        return;
+    // Nothing to do when nothing it depends on moved since the last fit:
+    // the camera, by the values of what places it and shapes its view --
+    // not its node id, which a write with its notification off leaves as
+    // it was, nor the render manager's scene's, which does not follow a
+    // camera swapped in under it -- the scene root by its node id; the
+    // viewport, the side planes' aspect; the backend's bounds, which can
+    // grow over frames the scene graph does not change in (a capture
+    // deferred under its budget) and size its ground; and what is shown on
+    // top, which follows the selection and under the render manager
+    // changes no node. A view at rest pays nothing.
+    std::array<float, 11> fitCamera {};
+    {
+        const SbVec3f &pos = cam->position.getValue();
+        const float *rot = cam->orientation.getValue().getValue();
+        float shape = 0.0f;
+        if (cam->isOfType(SoOrthographicCamera::getClassTypeId()))
+            shape = static_cast<SoOrthographicCamera *>(cam)->height.getValue();
+        else if (cam->isOfType(SoPerspectiveCamera::getClassTypeId()))
+            shape = -static_cast<SoPerspectiveCamera *>(cam)->heightAngle.getValue();
+        fitCamera = {pos[0], pos[1], pos[2], rot[0], rot[1], rot[2], rot[3],
+                     cam->focalDistance.getValue(), shape, cam->aspectRatio.getValue(),
+                     float(cam->viewportMapping.getValue())};
+    }
+    const SbUniqueId fitSceneId = selectionRoot->getNodeId();
+    const SbVec2s fitSize = vp.getViewportSizePixels();
+    std::array<double, 12> fitBounds {};
+    if (_pimpl->renderer) {
+        float b[6] = {};
+        _pimpl->renderer->boundBox(b[0], b[1], b[2], b[3], b[4], b[5]);
+        std::copy(b, b + 6, fitBounds.begin());
+    }
+    const Base::BoundBox3d onTop =
+        inventorSelection ? inventorSelection->getOnTopBounds() : Base::BoundBox3d();
+    if (onTop.IsValid()) {
+        fitBounds[6] = onTop.MinX;
+        fitBounds[7] = onTop.MinY;
+        fitBounds[8] = onTop.MinZ;
+        fitBounds[9] = onTop.MaxX;
+        fitBounds[10] = onTop.MaxY;
+        fitBounds[11] = onTop.MaxZ;
+    }
+    if (_pimpl->clipFitValid && cam == _pimpl->clipFitCamera && fitCamera == _pimpl->clipFitCameraValues
+            && fitSceneId == _pimpl->clipFitSceneId
+            && fitSize == _pimpl->clipFitSize
+            && fitBounds == _pimpl->clipFitBounds)
+        return;
+    QElapsedTimer clock;
+    clock.start();
+
+    // The volume the frame is drawn with -- the backend's matrices and
+    // the residue's come from the same mapping -- for its side planes,
+    // which the near and far planes being fitted do not move.
+    SbViewVolume vol = getMappedViewVolume(cam, vp.getViewportAspectRatio());
+    ClipWedge wedge;
+    {
+        SbPlane planes[6];
+        vol.getViewVolumePlanes(planes);
+        for (int i = 0; i < 4; ++i)
+            wedge.sides[i] = planes[i];
+        wedge.eye = cam->position.getValue();
+        cam->orientation.getValue().multVec(SbVec3f(0.0f, 0.0f, -1.0f), wedge.axis);
+        wedge.axis.normalize();
+    }
+
+    if (!_pimpl->clipBoxAction)
+        _pimpl->clipBoxAction = std::make_unique<SoGetBoundingBoxAction>(vp);
+    SoGetBoundingBoxAction &action = *_pimpl->clipBoxAction;
+    action.setViewportRegion(vp);
+
+    // What the backend draws outside the scene graph -- the ground --
+    // for THIS camera. The scene pass below still carries it as the last
+    // frame laid it out (onGetBoundingBox); that copy only ever widens.
+    bool hasOwn = false;
+    SbVec3f own[8];
+    if (_pimpl->renderer) {
+        SbMatrix viewMat, projMat;
+        vol.getMatrices(viewMat, projMat);
+        float bmin[3], bmax[3];
+        if (_pimpl->renderer->ownBounds(&viewMat.getValue()[0][0],
+                                        &projMat.getValue()[0][0], bmin, bmax)) {
+            boxCorners(SbXfBox3f(SbVec3f(bmin), SbVec3f(bmax)), own);
+            hasOwn = true;
+        }
+    }
+
+    // Level 0: the whole scene, as Coin's auto clipping took it -- the
+    // same pass over the same node, so the scene root answers it as the
+    // clip pass (every view's objects) and builds the box cache pick
+    // culls with.
+    action.apply(scene);
+    const SbXfBox3f whole = action.getXfBoundingBox();
+    SbVec3f wholeCorners[8];
+    const bool hasWhole = !whole.isEmpty();
+    if (hasWhole)
+        boxCorners(whole, wholeCorners);
+
+    float lo = 0.0f, hi = 0.0f;
+    bool any = false;
+    SbBox3f extent;  // the world box of what the range was taken from
+    bool inside = true;
+    for (int i = 0; hasWhole && i < 8; ++i)
+        inside = inside && wedge.contains(wholeCorners[i]);
+    for (int i = 0; hasOwn && i < 8; ++i)
+        inside = inside && wedge.contains(own[i]);
+
+    if (inside) {
+        _pimpl->lastFitLevel = 0;
+        if (hasWhole) {
+            wholeDepth(wedge, wholeCorners, lo, hi, any);
+            extendCorners(extent, wholeCorners);
+        }
+        if (hasOwn) {
+            wholeDepth(wedge, own, lo, hi, any);
+            extendCorners(extent, own);
+        }
+    }
+    else {
+        // Level 1: the scene reaches past a side of the view, so cut it
+        // there, one box per child of the scene root -- an object -- and
+        // of each group beside it (the edit root's), and the ground and
+        // what is shown on top on their own.
+        _pimpl->lastFitLevel = 1;
+        auto &boxes = _pimpl->clipChildBoxes.boxes;
+        // The sink keeps each child's box with a cache of its own and
+        // walks again only the children whose box no longer holds -- the
+        // one an edit changed, one sized to the screen when the camera
+        // moved. With nothing changed under the scene root and no box
+        // depending on the view, a frame where only the camera moved
+        // skips the pass and pays the clipping alone.
+        if (!_pimpl->clipChildBoxes.current(selectionRoot)) {
+            SoFCUnifiedSelection::setChildBoxSink(&_pimpl->clipChildBoxes);
+            action.apply(scene);
+            SoFCUnifiedSelection::setChildBoxSink(nullptr);
+        }
+        // And the scene root's siblings in the render manager's scene: the
+        // selection's aux root hangs there, with the edit root under it --
+        // a sketch in edit -- what is shown on top, the dimensions and the
+        // on-view labels. Each by a pass over its path from that scene, so
+        // it sees the camera's state as the clip pass does; every time, as
+        // what is in them -- the sketch's axes -- is sized to the view, and
+        // they are few. The backend's own bounds are the ground's, taken
+        // above.
+        std::vector<SbXfBox3f> siblings;
+        if (scene->isOfType(SoGroup::getClassTypeId())) {
+            auto group = static_cast<SoGroup *>(scene);
+            for (int i = 0, count = group->getNumChildren(); i < count; ++i) {
+                SoNode *child = group->getChild(i);
+                if (child == selectionRoot || child == _pimpl->rendererBoundsNode
+                        || !child->isOfType(SoGroup::getClassTypeId()))
+                    continue;
+                CoinPtr<SoPath> path(new SoPath(group));
+                path->append(i);
+                action.apply(path);
+                if (!action.getXfBoundingBox().isEmpty())
+                    siblings.push_back(action.getXfBoundingBox());
+            }
+        }
+
+        SbVec3f corners[8];
+        for (const auto &entry : boxes) {
+            if (entry.empty)
+                continue;
+            // the sphere first: most boxes of a view that cuts the scene
+            // lie wholly outside one side plane
+            bool outside = false;
+            for (const auto &plane : wedge.sides) {
+                if (plane.getDistance(entry.center) < -entry.radius) {
+                    outside = true;
+                    break;
+                }
+            }
+            if (!outside)
+                any = clippedDepth(wedge, entry.corners, lo, hi, any, extent);
+        }
+        for (const auto &box : siblings) {
+            boxCorners(box, corners);
+            any = clippedDepth(wedge, corners, lo, hi, any, extent);
+        }
+        if (hasOwn)
+            any = clippedDepth(wedge, own, lo, hi, any, extent);
+        // What is shown on top answers in onGetBoundingBox, ahead of the
+        // children, so the split does not see it; its own box, kept by the
+        // selection, rather than a pass of its own, which would build the
+        // objects' caches outside the clip pass's visibility for the next
+        // one to throw away.
+        if (onTop.IsValid()) {
+            boxCorners(SbXfBox3f(SbVec3f(float(onTop.MinX), float(onTop.MinY), float(onTop.MinZ)),
+                                 SbVec3f(float(onTop.MaxX), float(onTop.MaxY), float(onTop.MaxZ))),
+                       corners);
+            any = clippedDepth(wedge, corners, lo, hi, any, extent);
+        }
+        // The margin below then scales with what is in view, as Coin's
+        // scales with what it fitted to.
+        if (!any) {
+            // Nothing in view: the whole scene uncut, today's answer, so
+            // a move into view starts from sane planes.
+            if (hasWhole) {
+                wholeDepth(wedge, wholeCorners, lo, hi, any);
+                extendCorners(extent, wholeCorners);
+            }
+            if (hasOwn) {
+                wholeDepth(wedge, own, lo, hi, any);
+                extendCorners(extent, own);
+            }
+        }
+    }
+
+    // Coin's own rules from here on (SoRenderManagerP::setClippingPlanes),
+    // so a view whose scene is all in view gets the planes it always had.
+    const bool ortho = cam->isOfType(SoOrthographicCamera::getClassTypeId());
+    float nearval = 1.0f;
+    float farval = 10.0f;
+    if (any) {
+        float sx = 0.0f, sy = 0.0f, sz = 0.0f;
+        if (!extent.isEmpty())
+            extent.getSize(sx, sy, sz);
+        const float diagonal = std::sqrt(sx * sx + sy * sy + sz * sz);
+        const float offset =
+            std::min(1.0f, std::max(std::numeric_limits<float>::epsilon(), 0.01f * diagonal));
+        nearval = lo - offset;
+        farval = hi + offset;
+    }
+    if (!ortho && farval <= 0.0f) {
+        _pimpl->lastFitMicros = clock.nsecsElapsed() / 1000.0;
+        return;
+    }
+    if (cam->isOfType(SoPerspectiveCamera::getClassTypeId())) {
+        float nearlimit;
+        if (_pimpl->clipNearMode == SoRenderManager::FIXED_NEAR_PLANE)
+            nearlimit = manager->getNearPlaneValue();
+        else {
+            const int bits = int(32.0f * (1.0f - manager->getNearPlaneValue()));
+            nearlimit = farval / float(std::pow(2.0, double(bits)));
+        }
+        if (nearlimit >= farval)
+            nearlimit = farval / 5000.0f;
+        if (nearval < nearlimit)
+            nearval = nearlimit;
+    }
+    const float slack = 0.001f;
+    const float newnear = nearval >= 0 ? nearval * (1.0f - slack) : nearval * (1.0f + slack);
+    const float newfar = farval >= 0 ? farval * (1.0f + slack) : farval * (1.0f - slack);
+    // Written only when they moved, as Coin does: a field write notifies,
+    // and a static scene must not redraw itself for nothing.
+    const float neareps = nearval * slack * slack;
+    const float fareps = farval * slack * slack;
+    if (std::abs(cam->nearDistance.getValue() - newnear) > std::abs(neareps))
+        cam->nearDistance = newnear;
+    if (std::abs(cam->farDistance.getValue() - newfar) > std::abs(fareps))
+        cam->farDistance = newfar;
+    _pimpl->lastFitMicros = clock.nsecsElapsed() / 1000.0;
+    _pimpl->clipFitCamera = cam;
+    _pimpl->clipFitCameraValues = fitCamera;
+    _pimpl->clipFitSceneId = fitSceneId;
+    _pimpl->clipFitSize = fitSize;
+    _pimpl->clipFitBounds = fitBounds;
+    _pimpl->clipFitValid = true;
+}
+
 void View3DInventorViewer::renderScene()
 {
     // The frame line splits the frame's CPU into ours, bgfx's and
@@ -7216,8 +7658,14 @@ void View3DInventorViewer::renderScene()
 
     bool externalRendered = false;
     SoCamera* cam = getSoRenderManager()->getCamera();
+    // Once, for everything that draws or picks this frame. A canvas cell
+    // was fitted by the canvas before its backend pass, with this camera.
+    if (!_pimpl->canvasResidue)
+        fitClippingPlanes(vp);
     FrameClip frameClip;
     if (_pimpl->frameClipLogOn && cam) {
+        frameClip.fitLevel = _pimpl->lastFitLevel;
+        frameClip.fitMicros = _pimpl->lastFitMicros;
         frameClip.position = cam->position.getValue();
         frameClip.orientation = cam->orientation.getValue();
         frameClip.orthographic = cam->isOfType(SoOrthographicCamera::getClassTypeId());

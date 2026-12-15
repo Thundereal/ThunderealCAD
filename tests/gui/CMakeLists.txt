@@ -5017,3 +5017,8 @@ fc_add_gui_test(GuiOpenDamagedDocumentSaysSo_tests_run open-damaged-document-say
 # select, under the title the other dimension commands use
 fc_add_gui_test(GuiTdLandmarkRefusalSaysWhatToSelect_tests_run
                 td-landmark-refusal-says-what-to-select.py --timeout 180)
+
+# registers 508, 509: Link Dimension to 3D Geometry is one undo step, Cancel
+# none, and its panel names the edge plainly
+fc_add_gui_test(GuiTdLinkDimensionUndoAndNames_tests_run td-link-dimension-undo-and-names.py
+                --timeout 240)

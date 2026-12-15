@@ -4078,6 +4078,16 @@ fc_add_gui_test(GuiOverlayTextOver3DDark_tests_run overlay-text-over-a-page.py -
 set_property(TEST GuiOverlayTextOver3DDark_tests_run APPEND PROPERTY ENVIRONMENT "GT_KIND=Dark3D")
 fc_add_gui_test(GuiOverlayTextOver3DLight_tests_run overlay-text-over-a-page.py --timeout 240)
 set_property(TEST GuiOverlayTextOver3DLight_tests_run APPEND PROPERTY ENVIRONMENT "GT_KIND=Light3D")
+# A task panel is as wide as its content needs, docked or overlaid, while it
+# needs it (registers 480, 501): the task view's least width was a fixed 200
+# and the Combo View's 150, so labels, buttons and OK/Cancel were cut. No more
+# than half the window, never saved, back to the user's width after.
+fc_add_gui_test(GuiTaskPanelWidthOverlay_tests_run task-panel-content-width.py --timeout 240)
+set_property(TEST GuiTaskPanelWidthOverlay_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_KIND=overlay"
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/task-panel-width-overlay.user.cfg")
+fc_add_gui_test(GuiTaskPanelWidthDocked_tests_run task-panel-content-width.py --timeout 240)
+set_property(TEST GuiTaskPanelWidthDocked_tests_run APPEND PROPERTY ENVIRONMENT "GT_KIND=docked")
 # The Light and Dark packs switch the window to the custom title bar, and this
 # test runs through that switch: it is what guards the window being Qt's
 # active window again after it. On X11 it was not -- no overlaid panel had the

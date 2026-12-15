@@ -41,7 +41,7 @@ from PySide import QtCore, QtWidgets
 OUT = os.path.realpath(os.environ["GT_OUT"])
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 V = FreeCAD.Vector
-ARC = ""
+ARC = "\u25e0"
 counts = {"pass": 0, "fail": 0}
 boxes = []
 

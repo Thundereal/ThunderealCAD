@@ -17,9 +17,10 @@ class AreaDimensionTest(unittest.TestCase):
     the area of a face of a view, net of its holes or of its outer boundary
     alone (UseActualArea), shown with a squared unit, kept on its face as the
     faces are renumbered, saved, and read from a file official FreeCAD 26.3
-    made (TDTest/UpstreamAreaDimension.FCStd, saved by FreeCAD 26.3.0
-    20260916: a 40 x 20 plate with a hole of radius 5, its top face at scale
-    1, net 721.46 and outer 800).
+    made (TDTest/UpstreamAreaDimension.FCStd, saved by upstream FreeCAD
+    26.3.0 20260916 running TDTest/make_upstream_area.py: a 40 x 20 plate
+    with a hole of radius 5, its top face at scale 1, net 721.46 and outer
+    800).
 
     A plate of 40 x 20 with a hole of radius 5, seen from above at scale 1."""
 

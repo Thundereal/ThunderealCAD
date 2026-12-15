@@ -4968,6 +4968,11 @@ fc_add_gui_test(GuiTdSnapViews_tests_run td-snap-views.py --timeout 300)
 # it back at the press (540)
 fc_add_gui_test(GuiTdSnapSections_tests_run td-snap-sections.py --timeout 300)
 
+# A dragged dimension text snaps to its line's middle and into line with a
+# parallel dimension; Alt, Allow Snap off and typed X/Y do not; Esc and a
+# right press put it back at the press (540)
+fc_add_gui_test(GuiTdSnapDims_tests_run td-snap-dims.py --timeout 300)
+
 # Esc, or another mouse button, aborts a drag of a TechDraw view -- a part
 # view, a selection, a projection group's view, a leader: X/Y, the drawn
 # place, the undo list as at the press (docs/DragAbort.md rows 1-3,

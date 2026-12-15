@@ -597,6 +597,100 @@ Normally, no gap is used. If a gap is used, the recommended value is 6.</string>
           </property>
          </widget>
         </item>
+        <item row="12" column="0">
+         <widget class="Gui::PrefCheckBox" name="cbSnapDims">
+          <property name="font">
+           <font>
+            <italic>true</italic>
+           </font>
+          </property>
+          <property name="toolTip">
+           <string>The text of a new straight dimension snaps, while dragged, to the
+middle of its line and into line with parallel dimensions. Each
+dimension has its own Allow Snap, set from this when it is made.
+Hold Alt while dragging to place the text freely.</string>
+          </property>
+          <property name="text">
+           <string>Snap dimensions</string>
+          </property>
+          <property name="checked">
+           <bool>true</bool>
+          </property>
+          <property name="prefEntry" stdset="0">
+           <cstring>SnapDimensions</cstring>
+          </property>
+          <property name="prefPath" stdset="0">
+           <cstring>Mod/TechDraw/Dimensions</cstring>
+          </property>
+         </widget>
+        </item>
+        <item row="13" column="0">
+         <widget class="QLabel" name="label_SnapTextFactor">
+          <property name="text">
+           <string>Dimension text snapping factor</string>
+          </property>
+         </widget>
+        </item>
+        <item row="13" column="2">
+         <widget class="Gui::PrefDoubleSpinBox" name="dsbSnapTextFactor">
+          <property name="toolTip">
+           <string>How close a dragged dimension text must come to the middle of its
+line before it snaps there, as a fraction of the stacking distance.</string>
+          </property>
+          <property name="alignment">
+           <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+          </property>
+          <property name="maximum">
+           <double>1.000000000000000</double>
+          </property>
+          <property name="singleStep">
+           <double>0.050000000000000</double>
+          </property>
+          <property name="value">
+           <double>0.400000000000000</double>
+          </property>
+          <property name="prefEntry" stdset="0">
+           <cstring>SnapDimensionsTextFactor</cstring>
+          </property>
+          <property name="prefPath" stdset="0">
+           <cstring>Mod/TechDraw/Dimensions</cstring>
+          </property>
+         </widget>
+        </item>
+        <item row="14" column="0">
+         <widget class="QLabel" name="label_SnapChainFactor">
+          <property name="text">
+           <string>Dimension chain snapping factor</string>
+          </property>
+         </widget>
+        </item>
+        <item row="14" column="2">
+         <widget class="Gui::PrefDoubleSpinBox" name="dsbSnapChainFactor">
+          <property name="toolTip">
+           <string>How close a dragged dimension text must come to lining up with a
+parallel dimension, or to one stacking distance from it, before it
+snaps there, as a fraction of the stacking distance.</string>
+          </property>
+          <property name="alignment">
+           <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+          </property>
+          <property name="maximum">
+           <double>1.000000000000000</double>
+          </property>
+          <property name="singleStep">
+           <double>0.050000000000000</double>
+          </property>
+          <property name="value">
+           <double>0.200000000000000</double>
+          </property>
+          <property name="prefEntry" stdset="0">
+           <cstring>SnapDimensionsChainFactor</cstring>
+          </property>
+          <property name="prefPath" stdset="0">
+           <cstring>Mod/TechDraw/Dimensions</cstring>
+          </property>
+         </widget>
+        </item>
        </layout>
       </item>
      </layout>

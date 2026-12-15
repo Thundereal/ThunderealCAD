@@ -73,7 +73,8 @@ else:
             env = dict(os.environ)
             env.update(GT_RESTART_STAGE="1", GT_RESTART_MARK=mark, FREECAD_USER_HOME=home)
             exe = QtCore.QCoreApplication.applicationFilePath()
-            script = os.environ["GT_SCRIPT"]
+            # gui-test.cmd names the script; gui-test.sh runs it as it is
+            script = os.environ.get("GT_SCRIPT") or os.path.abspath(__file__)
             second = subprocess.Popen(
                 [exe, "--user-cfg", os.path.join(home, "user.cfg"),
                  "--system-cfg", os.path.join(home, "system.cfg"), script],

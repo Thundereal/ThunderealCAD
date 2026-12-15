@@ -71,6 +71,7 @@
 #include <App/PropertyPythonObject.h>
 
 #include "Tree.h"
+#include "DragAbort.h"
 #include "CommandT.h"
 #include "Document.h"
 #include "BitmapFactory.h"
@@ -430,6 +431,11 @@ static TreeWidget *_LastSelectedTreeWidget;
 const int TreeWidget::DocumentType = 1000;
 const int TreeWidget::ObjectType = 1001;
 static bool _DraggingActive;
+// The mouse drag's registration with Gui::DragAbort (docs/DragAbort.md): Esc
+// or another button aborts it, and the rest of the gesture does nothing.
+// 0 when no mouse drag is registered (a drag started by Std_TreeDrag is a
+// click mode, sec 2, and keeps the filter's own Esc).
+static Gui::DragAbort::Token _DragToken;
 
 // A drag that carries one of an item's extra icons instead of the selected
 // objects (ViewProvider::canDragIcon()). Armed by a press on such an icon,
@@ -2554,14 +2560,7 @@ bool TreeWidget::eventFilter(QObject *o, QEvent *ev) {
         QKeyEvent *ke = static_cast<QKeyEvent *>(ev);
         QPoint cpos = QCursor::pos();
         if (ke->key() == Qt::Key_Escape) {
-            pimpl->setReorderingItem(nullptr);
-            qApp->removeEventFilter(this);
-            ToolTip::hideText();
-            _DraggingActive = false;
-            _DraggingIcon.clear();
-            for (auto tree : TreeWidget::Instances)
-                tree->setAutoScroll(false);
-            qApp->restoreOverrideCursor();
+            cancelDragging();
             return true;
         } else if(_SelUpMenus.size()) {
             auto tree = instance();
@@ -2620,6 +2619,8 @@ bool TreeWidget::eventFilter(QObject *o, QEvent *ev) {
             ~IconDragEnd() { _DraggingIcon.clear(); }
         } iconDragEnd;
         _DraggingActive = false;
+        Gui::DragAbort::end(_DragToken);
+        _DragToken = 0;
         for (auto tree : TreeWidget::Instances)
             tree->setAutoScroll(false);
         qApp->removeEventFilter(this);
@@ -3511,6 +3512,38 @@ void TreeWidget::startDrag(Qt::DropActions supportedActions)
     _DraggingActive = true;
     for (auto tree : TreeWidget::Instances)
         tree->setAutoScroll(true);
+
+    // Esc or another button aborts the drag: nothing has been written before
+    // the drop, so the abort only ends the drag; DragAbort takes the rest of
+    // the gesture, the left release included, so nothing is dropped or
+    // selected (docs/DragAbort.md)
+    QPointer<TreeWidget> self(this);
+    _DragToken = Gui::DragAbort::begin({Qt::LeftButton,
+                                        true,
+                                        [self] {
+                                            _DragToken = 0;
+                                            if (self)
+                                                self->cancelDragging();
+                                        },
+                                        "Tree drag",
+                                        this});
+}
+
+//! Ends a drag without dropping: the drag's filter, cursor and state go
+void TreeWidget::cancelDragging()
+{
+    pimpl->setReorderingItem(nullptr);
+    qApp->removeEventFilter(this);
+    ToolTip::hideText();
+    _DraggingActive = false;
+    _DraggingIcon.clear();
+    for (auto tree : TreeWidget::Instances)
+        tree->setAutoScroll(false);
+    qApp->restoreOverrideCursor();
+    if (_DragToken) {
+        Gui::DragAbort::end(_DragToken);
+        _DragToken = 0;
+    }
 }
 
 bool TreeWidget::dropMimeData(QTreeWidgetItem *parent, int index,

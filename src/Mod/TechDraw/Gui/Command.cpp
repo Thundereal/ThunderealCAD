@@ -1574,6 +1574,13 @@ void CmdTechDrawSpreadsheetView::activated(int iMsg)
     auto feat = page->getDocument()->getObject(FeatName.c_str());
     Gui::cmdAppObjectArgs(feat, "translateLabel('DrawViewSpreadsheet', 'Sheet', '%s')", FeatName);
     Gui::cmdAppObject(feat, std::ostringstream() << "Source = " << getObjectCmd(spreads.front()));
+    // the sheet's cells as far as they are used, not the first two rows and columns
+    // whatever it holds; an empty sheet keeps the default (register 511)
+    auto sheet = static_cast<Spreadsheet::Sheet*>(spreads.front());
+    if (!sheet->getUsedCells().empty()) {
+        App::CellAddress last = std::get<1>(sheet->getUsedRange());
+        Gui::cmdAppObject(feat, std::ostringstream() << "CellEnd = '" << last.toString() << "'");
+    }
     Gui::cmdAppObject(page, std::ostringstream() << "addView(" << getObjectCmd(feat) << ")");
     updateActive();
     commitCommand();

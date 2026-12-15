@@ -15,7 +15,7 @@ A part, a page, a view of it (g1pro's orders, register 514):
 Claims:
   - a new section, OK: one undo step, "Create Section View";
   - with no identifier it is labelled "Section";
-  - a re-edit's OK with nothing changed: no undo step;
+  - a re-edit's OK with nothing changed: no undo step; one giving it an identifier, one;
   - a second section's Cancel: it is gone, and the undo list is as before it.
 """
 import os
@@ -123,6 +123,19 @@ def run():
                 button(QtWidgets.QDialogButtonBox.Ok)
                 check("B: the re-edit's OK with nothing changed: no undo step",
                       list(doc.UndoNames) == first, list(doc.UndoNames))
+                first = list(doc.UndoNames)
+                # a re-edit that does change it still makes its step
+                sec.ViewObject.doubleClicked()
+                settle(2)
+                ident = panel().findChild(QtWidgets.QLineEdit, "leSymbol")
+                ident.setFocus()
+                ident.setText("A")
+                ident.editingFinished.emit()
+                settle(1)
+                button(QtWidgets.QDialogButtonBox.Ok)
+                check("B: a re-edit giving it identifier A, OK: one undo step, the label Section A - A",
+                      len(doc.UndoNames) == len(first) + 1 and sec.Label == "Section A - A",
+                      (list(doc.UndoNames), sec.Label))
                 first = list(doc.UndoNames)
             new_section(doc, view, "pbRight")
             button(QtWidgets.QDialogButtonBox.Cancel)

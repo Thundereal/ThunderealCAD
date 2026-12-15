@@ -557,7 +557,7 @@ void TaskComplexSection::createComplexSection()
 {
     //    Base::Console().Message("TCS::createComplexSection()\n");
 
-    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Create ComplexSection"));
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Create Complex Section"));
     if (!m_section) {
         m_sectionName = m_page->getDocument()->getUniqueObjectName("ComplexSection");
 
@@ -633,7 +633,8 @@ void TaskComplexSection::updateComplexSection()
         return;
     }
 
-    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Edit SectionView"));
+    // named after what it edits, not a section view (register 515)
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Edit Complex Section"));
     if (m_section) {
         QString qTemp = ui->leSymbol->text();
         std::string temp = Base::Tools::toStdString(qTemp);
@@ -687,6 +688,10 @@ std::string TaskComplexSection::makeSectionLabel(QString symbol)
     }
     std::string uniqueLabel = "Section" + uniqueSuffix;
     std::string temp = Base::Tools::toStdString(symbol);
+    // No identifier: no "Section  - " (register 515)
+    if (temp.empty()) {
+        return uniqueLabel;
+    }
     return ( uniqueLabel + " " + temp + " - " + temp );
 }
 

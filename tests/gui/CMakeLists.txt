@@ -5076,3 +5076,11 @@ fc_add_gui_test(GuiTdSectionPanelCancelAndNames_tests_run td-section-panel-cance
 fc_add_gui_test(GuiTdBrokenViewEdgeBreak_tests_run
                 td-broken-view-edge-break.py
                 --timeout 300)
+
+# The drawing templates the program ships carry Thundereal's mark, not
+# FreeCAD's: no logo paths and no "FreeCAD" text on the sheet, the mark in
+# each template that had the logo, and a new default page showing it in the
+# logo's box (register 528)
+fc_add_gui_test(GuiTdTemplatesThunderealMark_tests_run
+                td-templates-thundereal-mark.py
+                --timeout 300)

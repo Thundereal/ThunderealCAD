@@ -5053,3 +5053,10 @@ fc_add_gui_test(GuiTdLinkDimensionUndoAndNames_tests_run td-link-dimension-undo-
 fc_add_gui_test(GuiTdPrintExportTouchNothing_tests_run
                 td-print-export-touch-nothing.py
                 --timeout 400)
+
+# Arc Length and Axonometric length dimensions measure the model (an edge
+# along its curve, projected or True), and the extension dimension commands
+# say what to select (502-507)
+fc_add_gui_test(GuiTdDimsMeasureAlongEdge_tests_run
+                td-dims-measure-along-edge.py
+                --timeout 400)

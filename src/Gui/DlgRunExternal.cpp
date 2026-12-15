@@ -28,6 +28,7 @@
 #include "DlgRunExternal.h"
 #include "ui_DlgRunExternal.h"
 #include "FileDialog.h"
+#include <Base/ChildProcess.h>
 
 
 using namespace Gui::Dialog;
@@ -76,6 +77,7 @@ int DlgRunExternal::runProcess()
 
     ui->programName->setText(ifo.baseName());
     ui->programPath->setText(ProcName);
+    Base::inheritOnlyOwnHandles(process);
     process.start(ProcName,arguments);
 
     ui->buttonAccept->setEnabled(false);

@@ -24,6 +24,9 @@
 #include "BGFXRendererP.h"
 #include "MaterialXSupport.h"
 #include "Vg2D.h"
+#ifndef FC_RENDERER_STANDALONE
+#include <Base/ChildProcess.h>
+#endif
 
 extern "C" int _main_(int, char**) {
     return 0;
@@ -2436,6 +2439,7 @@ BGFXRendererLibP::ensureUserShaderBin(const std::string &source,
             if (proc->state() != QProcess::NotRunning)
                 proc->kill();
         });
+        Base::inheritOnlyOwnHandles(*proc);
         proc->start(cmd, args);
     });
     return 1;

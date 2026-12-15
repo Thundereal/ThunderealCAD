@@ -66,6 +66,7 @@
 #include "WorkerCrash.h"
 #include "WorkerPool.h"
 #include <App/WorkerParams.h>
+#include <Base/ChildProcess.h>
 
 FC_LOG_LEVEL_INIT("ServiceWorkers", true, true)
 
@@ -679,6 +680,7 @@ private:
         args << QStringLiteral("-u") << QString::fromStdString(root + "/user.cfg")
              << QStringLiteral("-s") << QString::fromStdString(root + "/system.cfg")
              << QStringLiteral("-c") << QStringLiteral("import FreeCAD; FreeCAD._serveService()");
+        Base::inheritOnlyOwnHandles(*h.process);
         h.process->start(QString::fromStdString(exe), args);
         if (!h.process->waitForStarted(10000)) {
             why = "cannot start " + exe;

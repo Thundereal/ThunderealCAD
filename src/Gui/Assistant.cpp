@@ -36,6 +36,7 @@
 #include <App/Application.h>
 #include <Base/Console.h>
 #include "Assistant.h"
+#include <Base/ChildProcess.h>
 
 using namespace Gui;
 
@@ -69,6 +70,7 @@ bool Assistant::startAssistant()
 {
     if (!proc) {
         proc = new QProcess();
+        Base::inheritOnlyOwnHandles(*proc);
         connect(proc, &QProcess::readyReadStandardOutput,
                 this, &Assistant::readyReadStandardOutput);
         connect(proc, &QProcess::readyReadStandardError,

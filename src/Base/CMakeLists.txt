@@ -235,6 +235,7 @@ SET(FreeCADBase_CPP_SRCS
     BindingManager.cpp
     BoundBoxPyImp.cpp
     Builder3D.cpp
+    ChildProcess.cpp
     Color.cpp
     Console.cpp
     ConsoleObserver.cpp
@@ -313,6 +314,7 @@ SET(FreeCADBase_HPP_SRCS
     Bitmask.h
     BoundBox.h
     Builder3D.h
+    ChildProcess.h
     Color.h
     COWData.h
     Console.h

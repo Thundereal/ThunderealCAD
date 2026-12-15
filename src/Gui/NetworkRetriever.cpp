@@ -40,6 +40,7 @@
 #include "FileDialog.h"
 #include "MainWindow.h"
 #include "ui_DlgAuthorization.h"
+#include <Base/ChildProcess.h>
 
 
 using namespace Gui;
@@ -89,6 +90,7 @@ NetworkRetriever::NetworkRetriever( QObject * parent )
     d->nop = false;
 
     wget = new QProcess(this);
+    Base::inheritOnlyOwnHandles(*wget);
 
     // if wgets exits emit signal
     connect(wget, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
@@ -375,6 +377,7 @@ bool NetworkRetriever::testWget()
 {
     QProcess proc;
     proc.setProgram(QStringLiteral("wget"));
+    Base::inheritOnlyOwnHandles(proc);
     proc.start();
     bool ok = proc.state() == QProcess::Running;
     proc.kill();

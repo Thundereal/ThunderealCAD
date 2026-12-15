@@ -33,6 +33,7 @@
 
 #include "OpenFoamBackend.h"
 #include "OpenFoamCase.h"
+#include <Base/ChildProcess.h>
 
 using namespace Fluid::Solver;
 namespace fs = std::filesystem;
@@ -163,6 +164,7 @@ int runShell(const std::string& command,
     QProcess process;
     process.setProcessEnvironment(windowsEnvironment(shell));
     process.setProcessChannelMode(QProcess::MergedChannels);
+    Base::inheritOnlyOwnHandles(process);
     process.start(QString::fromStdWString(fs::path(shell).wstring()),
                   QStringList() << QStringLiteral("-c") << QString::fromStdString(command));
     if (!process.waitForStarted(10000)) {
@@ -183,6 +185,7 @@ int runShell(const std::string& command,
             QProcess killer;
             killer.setStandardOutputFile(QProcess::nullDevice());
             killer.setStandardErrorFile(QProcess::nullDevice());
+            Base::inheritOnlyOwnHandles(killer);
             killer.start(QStringLiteral("taskkill"),
                          QStringList() << QStringLiteral("/T") << QStringLiteral("/F")
                                        << QStringLiteral("/PID") << QString::number(pid));
@@ -206,6 +209,7 @@ int runShell(const std::string& command,
         ::setsid();
     });
     process.setProcessChannelMode(QProcess::MergedChannels);
+    Base::inheritOnlyOwnHandles(process);
     process.start(shell.empty() ? QStringLiteral("bash") : QString::fromStdString(shell),
                   QStringList() << QStringLiteral("-c") << QString::fromStdString(command));
     if (!process.waitForStarted(10000)) {

@@ -50,6 +50,7 @@
 #include "GraphicsViewZoom.h"
 #include "FileDialog.h"
 #include "MainWindow.h"
+#include <Base/ChildProcess.h>
 
 
 using namespace Gui;
@@ -303,9 +304,11 @@ void GraphvizView::updateSvgItem(const App::Document &doc)
     dotProc->setEnvironment(QProcess::systemEnvironment());
     flatProc->setEnvironment(QProcess::systemEnvironment());
     do {
+        Base::inheritOnlyOwnHandles(*flatProc);
         flatProc->start(unflatten, flatArgs);
         bool value = flatProc->waitForStarted();
         Q_UNUSED(value); // quieten code analyzer
+        Base::inheritOnlyOwnHandles(*dotProc);
         dotProc->start(dot, args);
         if (!dotProc->waitForStarted()) {
             int ret = QMessageBox::warning(Gui::getMainWindow(),
@@ -416,6 +419,7 @@ QByteArray GraphvizView::exportGraph(const QString& format)
 #endif
 
     dotProc.setEnvironment(QProcess::systemEnvironment());
+    Base::inheritOnlyOwnHandles(dotProc);
     dotProc.start(exe, args);
     if (!dotProc.waitForStarted()) {
         return {};
@@ -424,6 +428,7 @@ QByteArray GraphvizView::exportGraph(const QString& format)
     ParameterGrp::handle depGrp = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/DependencyGraph");
     if(MiscParams::getUnflatten()) {
         flatProc.setEnvironment(QProcess::systemEnvironment());
+        Base::inheritOnlyOwnHandles(flatProc);
         flatProc.start(unflatten, flatArgs);
         if (!flatProc.waitForStarted()) {
             return {};

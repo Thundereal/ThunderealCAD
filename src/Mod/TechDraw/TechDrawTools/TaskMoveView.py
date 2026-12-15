@@ -62,7 +62,15 @@ class TaskMoveView:
         view = App.ActiveDocument.getObject(self.viewName)
         fromPage = App.ActiveDocument.getObject(self.fromPageName)
         toPage = App.ActiveDocument.getObject(self.toPageName)
-        TDToolsMovers.moveView(view, fromPage, toPage)
+        # one undo step for the whole move, named for the command: without it
+        # the move left the undo list as it was, and the next Undo took back
+        # the step before it (register 536)
+        doc = App.ActiveDocument
+        doc.openTransaction("Move View")
+        try:
+            TDToolsMovers.moveView(view, fromPage, toPage)
+        finally:
+            doc.commitTransaction()
         return True
 
     def reject(self):

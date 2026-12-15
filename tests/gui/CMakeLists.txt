@@ -4903,3 +4903,11 @@ fc_add_gui_test(GuiTdEditHeldStepKeptPastACopy_tests_run
 fc_add_gui_test(GuiExitWithQueuedDeletes_tests_run
                 exit-with-queued-deletes.py
                 --timeout 600)
+
+# Printing or exporting TechDraw pages changes nothing in the document (no
+# undo step, not modified, frames and template marks as they were, also when
+# the file cannot be written); the PDF's contents page names each page's
+# document; an SVG's template group is named after the template (496-498)
+fc_add_gui_test(GuiTdPrintExportTouchNothing_tests_run
+                td-print-export-touch-nothing.py
+                --timeout 400)

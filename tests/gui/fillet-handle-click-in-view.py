@@ -42,7 +42,9 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "FilletHandleClick"
 
-state = {"done": False, "doc": DOC}
+# "menu": a menu under test is awaited; the sweeper leaves menus alone until
+# the step has read it (register 494)
+state = {"done": False, "doc": DOC, "menu": False}
 # what the picks hit, a few of each kind, for the log
 seen_paths = []
 
@@ -365,14 +367,22 @@ def run():
                         seen["items"] = [a.text().replace("&", "") for a in w.actions()
                                          if not a.isSeparator() and a.text()]
                         w.close()
+                        state["menu"] = False
                         return
                 if seen.get("tries", 0) < 20:
                     seen["tries"] = seen.get("tries", 0) + 1
                     QtCore.QTimer.singleShot(100, answer)
+                else:
+                    state["menu"] = False
 
+            # The sweeper closed this menu before answer() read it when one of
+            # its ticks came first: "sweeper closes QMenu ''" logged, then the
+            # menu None (register 494, 1 run in 3 on 471's batch)
+            state["menu"] = True
             QtCore.QTimer.singleShot(100, answer)
             click(*found["arrow"], button=Qt.RightButton)
             pump(60)
+            state["menu"] = False
             note("INFO the right click's menu: %s" % seen["items"])
             check("a right click on an arrow opens the edge's menu",
                   bool(seen["items"]) and "Default radius" in seen["items"], seen["items"])
@@ -411,6 +421,8 @@ def start_sweeper(seconds=60):
         for w in QtWidgets.QApplication.topLevelWidgets():
             if w.isVisible() and w is not FreeCADGui.getMainWindow():
                 shown.append("%s '%s'" % (w.metaObject().className(), w.windowTitle()))
+                if isinstance(w, QtWidgets.QMenu) and state["menu"]:
+                    continue   # the step's own, read before it is closed
                 if isinstance(w, (QtWidgets.QMessageBox, QtWidgets.QMenu)):
                     note("INFO sweeper closes %s '%s': %s" % (
                         w.metaObject().className(), w.windowTitle(),

@@ -23,17 +23,21 @@
 #ifndef TASKFEATUREPARAMETERS_H_NAHKE2YZ
 #define TASKFEATUREPARAMETERS_H_NAHKE2YZ
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include <QPointer>
+#include <QStringList>
 #include <QWidget>
 
 #include <Gui/TaskView/TaskView.h>
 #include <Gui/TaskView/TaskDialog.h>
+#include <App/DocumentObserver.h>
 #include <Gui/DocumentObserver.h>
+#include <fastsignals/signal.h>
 
 #include "ViewProvider.h"
 
@@ -48,11 +52,14 @@ class Property;
 
 namespace Gui {
 class MDIView;
+class WidgetBlinker;
 class OnViewValueSet;
 class PrefCheckBox;
 }
 
 namespace PartDesignGui {
+
+class GuessedReferences;
 
 /// Convenience class to collect common methods for all SketchBased features
 class TaskFeatureParameters : public Gui::TaskView::TaskBox,
@@ -162,10 +169,11 @@ protected Q_SLOTS:
 protected:
     virtual void _refresh();
 
-    void addBlinkWidget(QWidget *, const QString &txt=QString());
+    /// Blink a pick button while it waits for a selection (Gui::WidgetBlinker);
+    /// with \a onEscape, an Esc ends the waiting through it
+    void addBlinkWidget(QWidget *, const QString &txt=QString(),
+                        std::function<void()> onEscape = {});
     void removeBlinkWidget(QWidget *);
-
-    void timerEvent(QTimerEvent *);
 
     virtual void finishedRecomputeFeature() {}
 
@@ -232,19 +240,10 @@ protected:
     Gui::PrefCheckBox * checkBoxUpdateView = nullptr;
     QTimer *updateViewTimer = nullptr;
     int transactionID = 0;
-    int blinkTimerId = 0;
-    bool blink = false;
     bool draggerHintsShown = false;
 
-    struct BlinkInfo {
-        QPointer<QWidget> widget;
-        QString text;
-        QString altText;
-        /// the widget's own minimum width, back once it stops blinking
-        int minWidth = 0;
-        void setText(const QString &text);
-    };
-    std::unordered_map<void*, BlinkInfo> blinkWidgets;
+    /// The pick buttons blinking, made on the first
+    Gui::WidgetBlinker *blinker = nullptr;
 
 private:
     void saveComputedInput();
@@ -309,6 +308,38 @@ protected:
     bool rejectOwnSteps();
     /// Ends this dialog's edit -- its own, of the several there may be
     void resetOwnEdit();
+
+private:
+    /** @name References guessed when the edit opened
+     * While a panel has references it found again by name when the edit
+     * opened (GuessedReferences), the feature is in error saying so after
+     * whatever recomputes it -- the panel, the document's recompute, the
+     * workers -- until OK recomputes it as usual; Cancel puts back the
+     * error it had when the edit opened (the user, 2026-12-13).
+     */
+    //@{
+    /// The panels and the parts of them that guess
+    std::vector<GuessedReferences*> guessingParts() const;
+    /// Every guess still taken, as the panels say them
+    QStringList guessedNote() const;
+    /// The feature's error set to say what was guessed, where it is valid
+    void markGuessed();
+    /// Each recompute of the feature followed by markGuessed()
+    void watchRecomputes();
+    /// No more marks: OK or Cancel has begun
+    void stopMarking();
+    /// Cancel's end: the error the feature had when the edit opened
+    void putBackErrorAtOpen();
+
+    App::DocumentObjectT featureT;
+    /// Compared only, never followed
+    const App::DocumentObject *featureSeen = nullptr;
+    fastsignals::scoped_connection connRecomputed;
+    std::string errorAtOpen;
+    bool marking = false;
+    bool markingStopped = false;
+    bool marked = false;
+    //@}
 };
 
 } //namespace PartDesignGui

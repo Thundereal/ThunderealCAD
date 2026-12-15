@@ -117,7 +117,7 @@ void CmdTechDrawPageDefault::activated(int iMsg)
     QFileInfo tfi(templateFileName);
     if (tfi.isReadable()) {
         Gui::WaitCursor wc;
-        openCommand(QT_TRANSLATE_NOOP("Command", "Drawing create page"));
+        openCommand(QT_TRANSLATE_NOOP("Command", "Insert Default Page"));
         doCommand(Doc, "App.activeDocument().addObject('TechDraw::DrawPage', '%s')",
                   PageName.c_str());
         doCommand(Doc, "App.activeDocument().%s.translateLabel('DrawPage', 'Page', '%s')",
@@ -193,7 +193,7 @@ void CmdTechDrawPageTemplate::activated(int iMsg)
     QFileInfo tfi(templateFileName);
     if (tfi.isReadable()) {
         Gui::WaitCursor wc;
-        openCommand(QT_TRANSLATE_NOOP("Command", "Drawing create page"));
+        openCommand(QT_TRANSLATE_NOOP("Command", "Insert Page using Template"));
         doCommand(Doc, "App.activeDocument().addObject('TechDraw::DrawPage', '%s')",
                   PageName.c_str());
         doCommand(Doc, "App.activeDocument().%s.translateLabel('DrawPage', 'Page', '%s')",
@@ -589,7 +589,7 @@ void CmdTechDrawActiveView::activated(int iMsg)
         return;
     }
     std::string PageName = page->getNameInDocument();
-    Gui::Control().showDialog(new TaskDlgActiveView(page));
+    DrawGuiUtil::showCreationDialog(new TaskDlgActiveView(page));
 }
 
 bool CmdTechDrawActiveView::isActive() { return DrawGuiUtil::needPage(this, true); }
@@ -743,7 +743,7 @@ void execSimpleSection(Gui::Command* cmd)
     }
 
     TechDraw::DrawViewPart* dvp = static_cast<TechDraw::DrawViewPart*>(*baseObj.begin());
-    Gui::Control().showDialog(new TaskDlgSectionView(dvp));
+    DrawGuiUtil::showCreationDialog(new TaskDlgSectionView(dvp));
 
     cmd->updateActive();//ok here since dialog doesn't call doc.recompute()
     cmd->commitCommand();
@@ -871,7 +871,7 @@ void execComplexSection(Gui::Command* cmd)
         return;
     }
 
-    Gui::Control().showDialog(
+    DrawGuiUtil::showCreationDialog(
         new TaskDlgComplexSection(page, baseView, shapes, xShapes, profileObject, profileSubs));
 }
 
@@ -905,7 +905,7 @@ void CmdTechDrawDetailView::activated(int iMsg)
     }
     TechDraw::DrawViewPart* dvp = static_cast<TechDraw::DrawViewPart*>(*(baseObj.begin()));
 
-    Gui::Control().showDialog(new TaskDlgDetail(dvp));
+    DrawGuiUtil::showCreationDialog(new TaskDlgDetail(dvp));
 }
 
 bool CmdTechDrawDetailView::isActive()
@@ -1017,10 +1017,14 @@ void CmdTechDrawProjectionGroup::activated(int iMsg)
     }
  
     updateActive();
-    commitCommand();
 
-    // create the rest of the desired views
-    Gui::Control().showDialog(new TaskDlgProjGroup(multiView, true));
+    // create the rest of the desired views, in the same undo step: the panel's
+    // OK commits it, its Cancel aborts it (register 512)
+    DrawGuiUtil::showCreationDialog(new TaskDlgProjGroup(multiView, true));
+    if (!qobject_cast<TaskDlgProjGroup*>(Gui::Control().activeDialog())) {
+        // no panel: the group as made is the step
+        commitCommand();
+    }
 }
 
 bool CmdTechDrawProjectionGroup::isActive()
@@ -1574,6 +1578,13 @@ void CmdTechDrawSpreadsheetView::activated(int iMsg)
     auto feat = page->getDocument()->getObject(FeatName.c_str());
     Gui::cmdAppObjectArgs(feat, "translateLabel('DrawViewSpreadsheet', 'Sheet', '%s')", FeatName);
     Gui::cmdAppObject(feat, std::ostringstream() << "Source = " << getObjectCmd(spreads.front()));
+    // the sheet's cells as far as they are used, not the first two rows and columns
+    // whatever it holds; an empty sheet keeps the default (register 511)
+    auto sheet = static_cast<Spreadsheet::Sheet*>(spreads.front());
+    if (!sheet->getUsedCells().empty()) {
+        App::CellAddress last = std::get<1>(sheet->getUsedRange());
+        Gui::cmdAppObject(feat, std::ostringstream() << "CellEnd = '" << last.toString() << "'");
+    }
     Gui::cmdAppObject(page, std::ostringstream() << "addView(" << getObjectCmd(feat) << ")");
     updateActive();
     commitCommand();
@@ -1729,7 +1740,7 @@ void CmdTechDrawProjectShape::activated(int iMsg)
     Q_UNUSED(iMsg);
     Gui::TaskView::TaskDialog* dlg = Gui::Control().activeDialog();
     if (!dlg) {
-        Gui::Control().showDialog(new TaskDlgProjection());
+        DrawGuiUtil::showCreationDialog(new TaskDlgProjection());
     }
 }
 

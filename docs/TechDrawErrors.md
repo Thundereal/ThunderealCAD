@@ -617,6 +617,188 @@ dimension's item by where its label is, not by selecting it. The dark of a
 normal dimension's text is judged with Qt only: the layer draws a small
 label's glyphs thinner, blended into the background.
 
+**Missing, guessed only in the edit (2026-12-13, 449).** The reporter on
+stage 12c: "Why after reattach to Edge13 by selecting in the page no longer
+corrects the dimension now" -- the panel's Reattach returned on a pick of the
+element the reference was already on, so a dimension kept on Edge13 by its
+number could not be confirmed on Edge13. The ruling: "without guess,
+recompute shall mark reference missing if name and geometry search both
+fail. the error should say so. guess/fallback only happen on edit. Cancel
+just revert back to before editing state". So:
+- a recompute guesses nothing. A reference whose element neither its saved
+  name nor its saved geometry finds -- kept by number above, and the one
+  "not repointed" on a renumbered view -- is MISSING: left on the element it
+  names, in error, not measured, its saved geometry kept, marked in
+  `MissingReferences` (was `KeptByNumber`; a file that has that name reads
+  it into the new one, `handleChangedPropertyName`), and said (the words
+  below): "DistanceY dimension on Edge13 of "Section003": the element it was
+  made on is missing (neither its name nor its shape is found). Edit the
+  dimension to check a guessed element or pick the right one, or put the
+  section plane back." Rule D
+  (a name that follows its element, a view that kept its numbers) still
+  finds a reference: that is not a guess;
+- the dimension's edit guesses (`DrawViewDimension::guessesForEdit()`): the
+  element carrying its saved name, else for one missing the element at its
+  number. The guess is handed to the dimension for the edit only
+  (`setEditGuess()`: a member, in this process -- no property, so never
+  saved, undone, or carried by a worker), and the page draws the dimension
+  measured from it (`guessedDrawing()`), in the error colour; the panel
+  says "Reference guessed" and "Guessed when this edit opened: Edge13, the
+  element that has the old number now. It is drawn in red until you accept
+  it. Check carefully ..." in red, and the row shows the guess. Until OK,
+  nothing of the document changes;
+- OK writes the guesses into the references (their geometry saved, the mark
+  gone) and the dimension is recomputed as usual: valid, one undo step
+  ("Accept guessed reference" when each change is a step of its own);
+  Cancel drops the guess: the dimension is as before the edit, no step;
+- Reattach picking the guessed element accepts it; picking the element a
+  reference already is on, with no guess for it, changes nothing and the
+  status bar says so ("Reattach: already on Edge0, nothing changed", the
+  words of the hatch panel's).
+The name guess the panel took on opening before (`repointByName()`, the
+reference changed at once, valid and black during the edit, an amber note)
+is the same guess now, shown and drawn red until OK.
+
+**The words (2026-12-13).** The user on stage 12e, of Dimension005: its
+messages read badly -- "DistanceY dimension on Section003  -  (Edge13): the
+element the reference on Edge13 was made on is missing: neither its name nor
+its geometry is found in Section003  - . Not measured: edit the dimension to
+..." pasted the section's Label bare (an empty identifier leaves "Section003
+ - "), said the view and the edge twice, and "Not measured" meant nothing to
+the user. The panel's "the reference on Edge13 is taken to be Edge13, found
+by its number" read as nonsense, and the panel repeated the recompute's error
+("when editing the error dimension, i don't think it make sense to repeat the
+same error message in the edit panel"). Now, in the words approved:
+- every dimension error starts "<kind> dimension on <elements> of "<view>":"
+  -- the view's Label quoted, without the spaces round it and a trailing
+  " -" (`DrawViewDimension::viewLabelSaid()`; the extent dimension's errors
+  and "The view "<view>" has nothing drawn to measure" the same). The reason
+  after it does not say them again;
+- missing, one reference: "the element it was made on is missing (neither
+  its name nor its shape is found). Edit the dimension to check a guessed
+  element or pick the right one", ", or put the section plane back" on a
+  section. Several: "the elements they were made on are missing (neither
+  their names nor their shapes are found). Edit the dimension to check the
+  guessed elements or pick the right ones". Where only some of a dimension's
+  references are missing, the missing ones are named: "the element Edge8 was
+  made on is missing ...". "Its references were matched again by geometry"
+  is not added to it: the shape was not found;
+- the panel says what the edit guessed, under "Reference guessed"
+  ("References guessed" for several), or, with nothing to guess, under
+  "Reference missing": "Edge13: the element it was made on is missing
+  (neither its name nor its shape is found). Pick the element with
+  Reattach, or Cancel to leave the dimension as it was." Missing there is
+  marked missing, or an element the view no longer has (its recompute
+  error: 'Distance dimension on Edge8 of "Section": the view has no Edge8
+  now. Edit the dimension to pick the element, or put the section plane
+  back.'; not where the view drew nothing). It does not repeat
+  the recompute's error: the tree, its tool tip and the status bar say that.
+  Any other error it shows as before, under "Recompute failed". A guessed
+  row's tool tip is the guess's words; several guesses: "Guessed when this
+  edit opened: Edge3, the element that has the old number now; Edge8, the
+  element that has the old name now. They are drawn in red until you accept
+  them. ...";
+- a reference whose saved name another element carries now, neither having
+  its shape (before: "the reference on Edge16 has a name that is Edge21's
+  now, and neither has the geometry it was made on. Not repointed: edit the
+  dimension to take the element by its name, or reattach the reference"):
+  'DistanceY dimension on Edge16 of "Section004": its name now points to
+  Edge21, and neither Edge16 nor Edge21 has the shape it was made on. Edit
+  the dimension to check Edge21 or pick the right one, or put the section
+  plane back.' With several references each moved one is named: "the name
+  of Edge16 now points to ...". Its panel is as for a guess: Edge21 is the
+  edit's guess by name;
+- the report, once per guess: "Dimension005: Edge13 guessed for this edit
+  (it has the old number now). Check it: OK accepts it, Cancel leaves the
+  dimension as it was." ("the old name" for a guess by name).
+Tests: GuiTdFallbackMeasuredInEdit (the three panel cases),
+GuiTdDimensionKeptByNumber(Mismatch), GuiTechDrawDimensionReattach,
+GuiTdPositionalNamesRenumbering and TDTest DrawViewDimensionTest claim the
+words.
+
+Test: `tests/gui/td-dimension-fallback-measured-in-edit.py`
+(GuiTdFallbackMeasuredInEdit), with each change a step and with one
+transaction to OK.
+
+**Hatches and centre lines, the same (2026-12-13, 449).** A hatch's, a
+geometric hatch's or a centre line's reference found by its name alone was
+taken when its panel opened (`repointByName()`), the reference changed at
+once and said in amber. Now the panel guesses it (`findByName()`) and
+changes nothing: the shared reference list (`TaskReferenceList`) shows the
+guessed element in the row, in red, and says "Guessed when this edit opened:
+Face0, the element that has the old name now. It is drawn on it until you
+accept it. Check carefully ..." (the wording the user approved on stage
+12e), under the header "Reference guessed". The panel does not repeat the
+recompute's error (the user): a reference nothing finds, by name or by
+shape (`findMissing()`, worked out in this process), is said under
+"Reference missing" in one line, the dimension panel's sentence: "Face1:
+the element it was made on is missing (neither its name nor its shape is
+found). Pick the element with Reattach, or Cancel to leave it as it was.";
+any other error as the recompute gave it.
+A hatch is drawn on
+the guessed face while the edit is open -- `DrawHatch::setEditGuess()` /
+`DrawGeomHatch::setEditGuess()`, a member in this process as the
+dimension's, and the page draws a hatch on `drawnSubNames()`. OK writes the
+guesses through the list's own Reattach route (`acceptGuesses()`), the
+edit's step ("Accept guessed reference" with each change a step) or in its
+transaction; Cancel drops them; Reattach on the element it is already on,
+with no guess for it, changes nothing and says so ("Reattach: already on Face1,
+nothing changed").
+KNOWN GAP (register 453): a centre line is not drawn on its guess. Its
+geometry is made in the view's recompute (`addCenterLinesToGeom()`, in the
+worker when the worker recomputes), so drawing the guess needs the guessed
+line computed in this process; until then the note says "It is drawn as it
+was until you accept it".
+Test: `tests/gui/techdraw-hatch-centerline-reattach.py`
+(GuiTechDrawHatchCenterLineReattach): the hatch drawn on the guessed face
+in the edit, on its own after Cancel, on the guess after OK.
+
+**Reattach on a dimension gathers a set (2026-12-13).** The user: Reattach
+replaced a dimension's references one for one, so a horizontal distance on
+one edge could not become one between two vertices -- each vertex pick
+replaced the edge and left a single vertex ("yes, do it that way" to picks
+gathered into a set; "so the multiple reference selection is still not in
+yet? also, when selection mode is one, show the vertex for the owner view if
+toggle frame is off"). Now the dimension panel's Reattach gathers the picks
+into a new set (`ReattachPicker::gatherSets()`), checked as the command that
+makes that type checks a selection (DimensionValidators, the lists of
+CommandCreateDims.cpp): a distance takes an edge, two edges, two vertices,
+or an edge and a vertex, a horizontal or vertical one only with extent that
+way; a radius or diameter a circle or an arc; an angle two edges, not
+parallel; a three-point angle three vertices, the corner second.
+- A pick that leaves a valid set puts it on the references at once: picking
+  Edge13 corrects the dimension as before, and accepts a guess.
+- A valid set that can grow (one edge on a distance) keeps Reattach down:
+  "Reattach: Edge13 is enough for a distance: pick one more to measure
+  between two, or press Reattach or Esc to finish". A full set ends it.
+- A pick that leaves a set not valid yet changes nothing: "Reattach: Vertex2
+  picked: pick an edge or a vertex to measure from it". A pick that can be
+  in no valid set is dropped: "Reattach: Vertex3 with Vertex2 makes no
+  horizontal distance; pick another".
+- The set the dimension is on changes nothing, said ("Reattach: already on
+  Edge0, nothing changed"). Esc or a second press ends, the last set put on
+  kept; Cancel takes the whole edit back. One press is one undo step ("Reattach
+  dimension" with each change a step): a larger set takes the place of a
+  smaller one's step (`Gui::Document::undoOwnSteps()` of that step, then a new
+  one).
+- OK with picks that make no set yet says what they need, in the status bar,
+  and keeps the panel open.
+The rows selected in the list no longer narrow it: the whole set is picked.
+The hatch and centre line panels keep the one-for-one walk.
+Armed, where the kinds picked include vertices (the dimension's and the
+centre line's panels, not the hatch's), the view the references are on is
+drawn as if the page's frames were on (`QGIView::holdFrame()`, which
+`frameStateOf()` asks, so the Qt dots and the page renderer's agree): its
+vertex dots show with the frames off, so a vertex can be picked -- and with
+them its frame and label, as a selection already shows them with frames off.
+Other views and the page's Show Frames setting are left; every end -- a full
+set, Esc, a second press, OK, Cancel, the panel closed, the document closed
+-- lets go of it.
+Test: `tests/gui/td-dimension-reattach-gather-set.py`
+(GuiTdDimensionReattachGatherSet); GuiTdReattachArmedFeedback,
+GuiTdDimensionReattachOneRow, GuiTechDrawDimensionReattach and
+GuiTdFallbackMeasuredInEdit claim the set where they claimed the walk.
+
 ## 5. A positional name is not an identity where the view was renumbered (2026-12-08)
 
 Section 4 found that some names of a view's elements are dealt by position

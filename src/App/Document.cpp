@@ -2706,6 +2706,8 @@ int Document::_openTransaction(const char* name, int id, bool implicit)
         // Made in the view its input went to (docs/MultiViewEdit.md sec 12.9)
         d->activeUndoTransaction->View =
             GetApplication().getStepView(d->activeUndoTransaction->getID());
+        d->activeUndoTransaction->Discrete =
+            GetApplication().isStepDiscrete(d->activeUndoTransaction->getID());
         mUndoMap[d->activeUndoTransaction->getID()] = d->activeUndoTransaction;
         id = d->activeUndoTransaction->getID();
 
@@ -3066,6 +3068,13 @@ void Document::_commitTransaction(bool notify)
     }
 }
 
+void Document::_markStepDiscrete(int id)
+{
+    auto it = mUndoMap.find(id);
+    if (it != mUndoMap.end() && it->second)
+        it->second->Discrete = true;
+}
+
 bool Document::_coalesceStep(Transaction* later)
 {
     // docs/TransactionLogJournal.md sec 37.4 P4: a spinbox, a Python loop -- one
@@ -3109,9 +3118,11 @@ bool Document::_coalesceStep(Transaction* later)
         implicitRows.insert(step->LogSeq);
     }
     // Plain user steps both, by one author, under one name.
+    // A discrete step -- one deliberate gesture, a click that placed
+    // something -- folds with nothing, either way.
     auto plain = [](const Transaction* t) {
         return !t->Implicit && t->LogKind.empty() && !t->Inverts && !t->MergeFrom
-            && t->LogScript.empty();
+            && t->LogScript.empty() && !t->Discrete;
     };
     if (!plain(prev) || !plain(later) || prev->Origin != later->Origin
             || prev->Author.get() != later->Author.get() || prev->Name != later->Name
@@ -6562,6 +6573,31 @@ bool Document::isDocumentExtension(const std::string& ext)
     return boost::iequals(ext, "FCStd") || boost::iequals(ext, "TStd");
 }
 
+std::vector<std::string> Document::documentExtensions()
+{
+    std::vector<std::string> exts {getFileExtension(getCurrentSchemaVersion())};
+    for (const char* ext : {"TStd", "FCStd"}) {
+        if (!boost::iequals(exts.front(), ext)) {
+            exts.emplace_back(ext);
+        }
+    }
+    return exts;
+}
+
+std::string Document::documentFilePattern()
+{
+    std::string pattern;
+    for (const auto& ext : documentExtensions()) {
+        pattern += (pattern.empty() ? "*." : " *.") + ext;
+    }
+    return pattern;
+}
+
+bool Document::isDocumentFile(const std::string& path)
+{
+    return isDocumentExtension(Base::FileInfo(path).extension());
+}
+
 std::string Document::fileNameForSchema(const std::string& file, long schema)
 {
     const std::string ext = Base::FileInfo(file).extension();
@@ -8036,7 +8072,27 @@ void Document::restore (const char *filename,
         }
     }
 
-    restore(*_xmlReader, delaySignal, objNames);
+    // A Document.xml cut short or damaged: the parser failed, and whatever
+    // caught that along the way, the file cannot be read. A corrupt project
+    // file, which the open closes again (Application::openDocumentPrivate)
+    // rather than leave half made (register 495)
+    auto damaged = [&]() {
+        FC_THROWM(Base::FileException,
+                  "The file '" << fi.filePath() << "' is incomplete or damaged: its "
+                               << "Document.xml cannot be read past line "
+                               << _xmlReader->parseFailureLine() << " ("
+                               << _xmlReader->parseFailure() << ")");
+    };
+    try {
+        restore(*_xmlReader, delaySignal, objNames);
+    }
+    catch (...) {
+        if (_xmlReader->parseFailure().empty())
+            throw;
+        damaged();
+    }
+    if (!_xmlReader->parseFailure().empty())
+        damaged();
 
     // A save moves Document.xml in last (sec 38): another process's save that
     // came in while this read has changed its stamp, and what was read may

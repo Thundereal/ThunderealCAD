@@ -2122,11 +2122,11 @@ QString refoundTip(const std::string &was, bool byPlace)
             .arg(QString::fromStdString(was));
 }
 
-QString refoundNote(const std::vector<RefoundReference> &found)
+static void sayRefound(const std::vector<RefoundReference> &found, QStringList &said,
+                       QStringList &moved)
 {
     // each as "Edge8 is now Edge10", one that became several as
     // "Edge13 is now Edge13, Edge17"
-    QStringList said, moved;
     std::vector<std::string> done;
     for (const auto &first : found) {
         if (first.byPlace) {
@@ -2145,6 +2145,57 @@ QString refoundNote(const std::vector<RefoundReference> &found)
         said << QObject::tr("%1 is now %2").arg(QString::fromStdString(first.was),
                                                 now.join(QStringLiteral(", ")));
     }
+}
+
+QStringList refoundSaid(const std::vector<RefoundReference> &found)
+{
+    QStringList said, moved;
+    sayRefound(found, said, moved);
+    return said + moved;
+}
+
+QString guessedError(const QStringList &said)
+{
+    if (said.isEmpty())
+        return QString();
+    // One guess -- one reference, found as one element or as several (an
+    // edge cut in two) -- said as one
+    if (said.size() == 1)
+        return QObject::tr("Guessed when this edit opened: %1. Check it carefully: OK accepts "
+                           "it and recomputes, Cancel puts the reference back as it was.")
+                .arg(said.front());
+    return QObject::tr("Guessed when this edit opened: %1. Check them carefully: OK accepts "
+                       "them and recomputes, Cancel puts the references back as they were.")
+            .arg(said.join(QStringLiteral("; ")));
+}
+
+bool isGuessedError(const char *error)
+{
+    // as guessedError() opens: the same words, in the language it was said
+    // in, or in English where a file said it
+    if (!error || !error[0])
+        return false;
+    const QString text = QString::fromUtf8(error);
+    return text.startsWith(QObject::tr("Guessed when this edit opened:"))
+        || text.startsWith(QStringLiteral("Guessed when this edit opened:"));
+}
+
+QString errorHeader(const char *error)
+{
+    if (!isGuessedError(error))
+        return QObject::tr("Recompute failed");
+    // one guess as guessedError() says it
+    const QString text = QString::fromUtf8(error);
+    if (text.contains(QObject::tr("Check it carefully:"))
+            || text.contains(QStringLiteral("Check it carefully:")))
+        return QObject::tr("Reference guessed");
+    return QObject::tr("References guessed");
+}
+
+QString refoundNote(const std::vector<RefoundReference> &found)
+{
+    QStringList said, moved;
+    sayRefound(found, said, moved);
     QStringList notes;
     if (!said.isEmpty())
         notes << QObject::tr("Found again by name: %1.").arg(said.join(QStringLiteral("; ")));

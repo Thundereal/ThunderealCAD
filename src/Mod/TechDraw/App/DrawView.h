@@ -123,7 +123,7 @@ public:
     void setScaleAttribute();
 
     void overrideKeepUpdated(bool s) { m_overrideKeepUpdated = s; }
-    bool overrideKeepUpdated(void) { return m_overrideKeepUpdated; }
+    bool overrideKeepUpdated() const { return m_overrideKeepUpdated; }
 
     /** @name A failure of work done after execute() returned
      * (docs/TechDrawErrors.md 3.1). A view's projection, faces, section or

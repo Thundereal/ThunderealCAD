@@ -37,6 +37,7 @@
 
 #include "OverlayScrollBars.h"
 #include "OverlayManager.h"
+#include "OverlayWidgets.h"
 
 using namespace Gui;
 
@@ -294,7 +295,9 @@ void OverlayScrollBars::follow(QScrollBar* own, QScrollBar* ours)
 
 void OverlayScrollBars::place()
 {
-    if (!area) {
+    // nor while the overlays are going: their docks' views are going with
+    // them (register 500)
+    if (!area || OverlayTabWidget::tearingDown()) {
         return;
     }
     bindViewport();

@@ -885,7 +885,7 @@ void CmdTechDrawLinkDimension::activated(int iMsg)
 
 
     // dialog to select the Dimension to link
-    Gui::Control().showDialog(new TaskDlgLinkDim(parts, subs, page));
+    DrawGuiUtil::showCreationDialog(new TaskDlgLinkDim(parts, subs, page));
 
     page->getDocument()->recompute();//still need to recompute in Gui. why?
 }
@@ -1190,7 +1190,7 @@ void CmdTechDrawDimensionRepair::activated(int iMsg)
     //    TechDraw::getReferencesFromSelection(references2d, references3d);
 
     //    Gui::Control().showDialog(new TaskDlgDimReference(dim, references2d, references3d));
-    Gui::Control().showDialog(new TaskDlgDimReference(dim));
+    DrawGuiUtil::showCreationDialog(new TaskDlgDimReference(dim));
 }
 
 bool CmdTechDrawDimensionRepair::isActive(void)
@@ -1236,8 +1236,8 @@ void CmdTechDrawLandmarkDimension::activated(int iMsg)
         getSelection().getObjectsOfType(Part::Feature::getClassTypeId());//??
     if (objects.size() != 2) {
         QMessageBox::warning(Gui::getMainWindow(),
-                             QObject::tr("Wrong selection"),
-                             QObject::tr("Select 2 point objects and 1 View. (1)"));
+                             QObject::tr("Incorrect Selection"),
+                             QObject::tr("Select two point objects of the model, and one view."));
         return;
     }
 
@@ -1245,8 +1245,8 @@ void CmdTechDrawLandmarkDimension::activated(int iMsg)
         getSelection().getObjectsOfType(TechDraw::DrawViewPart::getClassTypeId());
     if (views.size() != 1) {
         QMessageBox::warning(Gui::getMainWindow(),
-                             QObject::tr("Wrong selection"),
-                             QObject::tr("Select 2 point objects and 1 View. (2)"));
+                             QObject::tr("Incorrect Selection"),
+                             QObject::tr("Select two point objects of the model, and one view."));
         return;
     }
 

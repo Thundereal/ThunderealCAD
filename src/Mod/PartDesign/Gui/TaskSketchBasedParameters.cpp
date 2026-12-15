@@ -921,6 +921,22 @@ void LinkSubWidget::refresh()
     showRefound();
 }
 
+QStringList LinkSubWidget::guessedNote() const
+{
+    // as showRefound() marks them
+    std::vector<PartDesignGui::RefoundReference> listed;
+    const auto rows = getRows();
+    for (const auto &found : refound) {
+        for (const auto &row : rows) {
+            if (row.first == found.object
+                    && std::find(row.second.begin(), row.second.end(), found.now)
+                            != row.second.end())
+                listed.push_back(found);
+        }
+    }
+    return PartDesignGui::refoundSaid(listed);
+}
+
 void LinkSubWidget::showRefound()
 {
     // those found again by name, while they are listed: their cells marked,
@@ -1497,6 +1513,22 @@ void LinkSubListWidget::refresh()
     }
 }
 
+QStringList LinkSubListWidget::guessedNote() const
+{
+    // as showRefound() marks them
+    std::vector<PartDesignGui::RefoundReference> listed;
+    for (int i = 0; i < listWidget->count(); ++i) {
+        const auto info = qvariant_cast<SubInfo>(listWidget->item(i)->data(Qt::UserRole));
+        for (const auto &found : refound) {
+            if (info.objT.getObject() == found.object
+                    && std::find(info.subs.begin(), info.subs.end(), found.now)
+                            != info.subs.end())
+                listed.push_back(found);
+        }
+    }
+    return PartDesignGui::refoundSaid(listed);
+}
+
 void LinkSubListWidget::showRefound()
 {
     // those found again by name, while they are listed: their items marked,
@@ -1809,7 +1841,13 @@ void TaskSketchBasedParameters::onSelectReference(QWidget *blinkWidget,
         auto prop = blinkWidget->property("blinkText");
         if (prop.isValid())
             altText = prop.toString();
-        addBlinkWidget(blinkWidget, altText);
+        // Esc ends the selecting, the references as they are (register
+        // 369); the reference widgets follow the mode and come up, and a
+        // combo left on "Select reference..." goes back on the reference
+        addBlinkWidget(blinkWidget, altText, [this]() {
+            exitSelectionMode();
+            refresh();
+        });
         this->blinkWidget = blinkWidget;
     }
     std::unique_ptr<Gui::SelectionFilterGate> gateRefPtr(new ReferenceSelection(prevSolid, conf));

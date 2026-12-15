@@ -192,6 +192,20 @@ bool RecomputeHook::isPutIn(const DocumentObject& obj)
     return hook && hook->wasPutIn(obj);
 }
 
+bool RecomputeHook::linkPutIn(const PropertyLinkBase& prop) const
+{
+    (void)prop;
+    return false;
+}
+
+bool RecomputeHook::isLinkPutIn(const PropertyLinkBase& prop)
+{
+    auto owner = dynamic_cast<const DocumentObject*>(prop.getContainer());
+    auto doc = owner ? owner->getDocument() : nullptr;
+    auto hook = doc ? of(*doc) : nullptr;
+    return hook && hook->linkPutIn(prop);
+}
+
 RecomputeHook* RecomputeHook::of(const Document& doc)
 {
     for (auto hook = innermost; hook; hook = hook->_outer) {
@@ -663,6 +677,20 @@ std::function<std::string()>& viewState()
     return state;
 }
 
+/// An object's request for one job, asked when the job is made, and given
+/// to the object in the worker (setJobHints)
+std::function<std::string(const DocumentObject&)>& jobHint()
+{
+    static std::function<std::string(const DocumentObject&)> hint;
+    return hint;
+}
+
+std::function<void(DocumentObject&, const std::string&)>& takeJobHint()
+{
+    static std::function<void(DocumentObject&, const std::string&)> take;
+    return take;
+}
+
 /// How a job taken back for a fake says so, and that the code is the
 /// install's (docs/WorkerProcess.md sec 72, 73)
 constexpr const char* FakedPrefix = "a stand-in was used: ";
@@ -921,7 +949,29 @@ WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
             e.ReportException();
         }
     }
+    // What each object was asked beside its values, for this job only
+    // (setJobHints): given before the recompute, taken back after it
+    std::vector<DocumentObject*> hinted;
+    if (auto& take = takeJobHint()) {
+        auto asked = inputs.find("hints");
+        if (asked != inputs.end() && asked->is_object()) {
+            for (auto& [name, hint] : asked->items()) {
+                auto obj = doc->getObject(name.c_str());
+                if (obj && hint.is_string()) {
+                    take(*obj, hint.get<std::string>());
+                    hinted.push_back(obj);
+                }
+            }
+        }
+    }
     doc->recompute(objs);
+    if (auto& take = takeJobHint()) {
+        for (auto obj : hinted) {
+            if (obj->isAttachedToDocument()) {
+                take(*obj, std::string());
+            }
+        }
+    }
     const double seconds = now() - began;
     if (auto why = recorder.why(); !why.empty()) {
         return unfit(why);
@@ -1250,6 +1300,13 @@ void WorkerRecompute::noteFaked(const std::string& what)
 void WorkerRecompute::setViewState(std::function<std::string()> state)
 {
     viewState() = std::move(state);
+}
+
+void WorkerRecompute::setJobHints(std::function<std::string(const DocumentObject&)> hint,
+                                  std::function<void(DocumentObject&, const std::string&)> take)
+{
+    jobHint() = std::move(hint);
+    takeJobHint() = std::move(take);
 }
 
 void WorkerRecompute::noteViewWrite(const std::string& what)
@@ -1779,6 +1836,12 @@ public:
                     return false;  // executed here, which writes it all again
                 }
                 restoreValue(*prop, v.value);
+                // A link the worker brought up to date for this change of
+                // its target: not again here, once the target's shape is in
+                // (linkPutIn())
+                if (prop->isDerivedFrom<PropertyLinkBase>()) {
+                    linksPutIn.emplace(owner->getID(), v.prop);
+                }
             }
             batch.finish();
             for (auto& [owner, touched] : others) {
@@ -1853,6 +1916,19 @@ public:
         return it != answered.end() && it->second.first;
     }
 
+    bool linkPutIn(const PropertyLinkBase& prop) const override
+    {
+        // Only inside the recompute it put them in, as make(): one that
+        // threw leaves this installed, and a shape changed outside a
+        // recompute after it (an object recomputed by itself) updates them
+        if (!doc.testStatus(Document::Recomputing)) {
+            return false;
+        }
+        auto owner = dynamic_cast<const DocumentObject*>(prop.getContainer());
+        return owner && owner->isAttachedToDocument() && prop.getName()
+            && linksPutIn.count({owner->getID(), prop.getName()});
+    }
+
     void noteHere(const DocumentObject& obj)
     {
         FC_LOG(obj.getFullName() << ": not made by the worker, executed here");
@@ -1899,6 +1975,10 @@ public:
     /// Made from the worker's values, by name: what the worker holds as
     /// they were put in (docs/WorkerProcess.md sec 29)
     std::set<std::string> fromWorker;
+    /// The links put in, their object's id (not its name, which an object
+    /// added in its place could carry) and property name, in this recompute
+    /// (linkPutIn())
+    std::set<std::pair<long, std::string>> linksPutIn;
     /// Workers/PutInFault: the object after whose put-in it throws, a test's
     const std::string fault;
     long madeByType = 0;  ///< executed here by their type (madeHere())
@@ -3574,8 +3654,15 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
         json touchedProps = json::object();
         json display = json::object();
         json numbers = json::object();
+        json hints = json::object();
         for (auto obj : part) {
             names.emplace_back(obj->getNameInDocument());
+            if (auto& hint = jobHint()) {
+                std::string asked = hint(*obj);
+                if (!asked.empty()) {
+                    hints[obj->getNameInDocument()] = std::move(asked);
+                }
+            }
             if (wouldRun(*obj)) {
                 s.info.wouldRunHere.emplace_back(obj->getNameInDocument());
             }
@@ -3637,7 +3724,8 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
                            {"contentIds", contentIds},
                            {"refused", refused},
                            {"numbers", numbers},
-                           {"view", view}}
+                           {"view", view},
+                           {"hints", hints}}
                          .dump();
         job.done = [name, slot](WorkerPool::Result& r) { done(name, *slot, r); };
         return job;

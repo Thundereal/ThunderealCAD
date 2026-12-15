@@ -38,10 +38,14 @@ translate = FreeCAD.Qt.translate
 
 PARAMS = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/BIM")
 
-FILTERS = [
-    "*.fcstd",
-    "*.FCStd",
-    "*.FCSTD",
+# FreeCAD documents (.FCStd, and .TStd, this build's own format) as the
+# application says, each in three spellings for the file model's filters
+DOC_FILTERS = [
+    spelt
+    for pattern in FreeCAD.documentFilePattern().split()
+    for spelt in (pattern.lower(), pattern, pattern.upper())
+]
+FILTERS = DOC_FILTERS + [
     "*.stp",
     "*.STP",
     "*.step",
@@ -268,7 +272,7 @@ class BIM_Library_TaskPanel:
                         FreeCAD.setActiveDocument(self.previewDocName)
                         Part.show(Part.read(self.path))
                         FreeCADGui.SendMsgToActiveView("ViewFit")
-                    elif self.path.lower().endswith(".fcstd"):
+                    elif FreeCAD.isDocumentFile(self.path):
                         openedDoc = FreeCAD.openDocument(self.path)
                         FreeCADGui.SendMsgToActiveView("ViewFit")
                         self.previewDocName = FreeCAD.ActiveDocument.Name
@@ -279,7 +283,7 @@ class BIM_Library_TaskPanel:
                 self.previousIndex = self.path
 
             # create a 2D image preview
-            if self.path.lower().endswith(".fcstd"):
+            if FreeCAD.isDocumentFile(self.path):
                 zfile = zipfile.ZipFile(self.path)
                 files = zfile.namelist()
                 # check for meta-file if it's really a FreeCAD document
@@ -392,7 +396,7 @@ class BIM_Library_TaskPanel:
                 it = QtGui.QStandardItem(f)
                 it.setToolTip(dp.rstrip(sep) + sep + f.lstrip(sep))
                 self.filemodel.appendRow(it)
-                if f.lower().endswith(".fcstd"):
+                if FreeCAD.isDocumentFile(f):
                     it.setIcon(QtGui.QIcon(":icons/freecad-doc.png"))
                 elif f.lower().endswith(".ifc"):
                     it.setIcon(QtGui.QIcon(":/icons/IFC.svg"))
@@ -418,7 +422,7 @@ class BIM_Library_TaskPanel:
         if self.form.checkFCStdOnly.isChecked():
             return FILTERS
         else:
-            return FILTERS[:3]
+            return DOC_FILTERS
 
     def isAllowed(self, filename):
 
@@ -462,7 +466,7 @@ class BIM_Library_TaskPanel:
                         )
                         addItems(it, v, path + "/" + k)
                         it.setToolTip("")
-                    elif k.lower().endswith(".fcstd"):
+                    elif FreeCAD.isDocumentFile(k):
                         it.setIcon(QtGui.QIcon(":icons/freecad-doc.png"))
                     elif k.lower().endswith(".ifc"):
                         it.setIcon(QtGui.QIcon(":/icons/IFC.svg"))
@@ -578,7 +582,7 @@ class BIM_Library_TaskPanel:
         ext = os.path.splitext(path.lower())[1]
         if ext in [".stp", ".step", ".brp", ".brep"]:
             self.place(path)
-        elif ext == ".fcstd":
+        elif FreeCAD.isDocumentFile(path):
             FreeCADGui.ActiveDocument.mergeProject(path)
             from draftutils import todo
 
@@ -949,7 +953,7 @@ class BIM_Library_TaskPanel:
         import zipfile
         import io
 
-        if not filepath.lower().endswith(".fcstd"):
+        if not FreeCAD.isDocumentFile(filepath):
             return None
         iconname = self.getHashname(filepath)
         iconfile = os.path.join(THUMBNAILSPATH, iconname)
@@ -1024,7 +1028,7 @@ if FreeCAD.GuiUp:
         def data(self, index, role):
 
             if index.column() == 0 and role == QtCore.Qt.DecorationRole:
-                if index.data().lower().endswith(".fcstd"):
+                if FreeCAD.isDocumentFile(index.data()):
                     return QtGui.QIcon(":icons/freecad-doc.png")
                 elif index.data().lower().endswith(".ifc"):
                     return QtGui.QIcon(os.path.join(os.path.dirname(__file__), "icons", "IFC.svg"))

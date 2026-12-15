@@ -151,6 +151,19 @@ public:
     {
         return _valid;
     }
+    /** What the parser said when it failed, empty while it has not: a file
+     * cut short, or damaged. The parser cannot go on after it, so every read
+     * after it throws this again without asking the parser (register 495).
+     * parseFailureLine() is the line it failed at.
+     */
+    const std::string& parseFailure() const
+    {
+        return _failure;
+    }
+    long parseFailureLine() const
+    {
+        return _failureLine;
+    }
     bool isVerbose() const
     {
         return _verbose;
@@ -581,6 +594,9 @@ protected:
     XERCES_CPP_NAMESPACE_QUALIFIER XMLPScanToken token;
     bool _valid {false};
     bool _verbose {true};
+    std::string _failure;
+    long _failureLine {0};
+    void noteFailure(const std::string& what, long line);
 
     std::vector<FileEntry> FileList;
     ArchiveHandler _archiveHandler;

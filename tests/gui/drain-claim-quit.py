@@ -27,15 +27,19 @@ GT_QUIT_HOW picks the case, one per process:
   exit   -- QCoreApplication.exit, as a script's exit;
   quit   -- Std_Quit (File > Exit);
   close  -- the main window's close (its X);
-  ctrlq  -- Ctrl+Q into the main window, through the shortcut map;
-  none   -- Std_Quit during a drain with no claim (PreMeshOnLoad off: the
+  ctrlq  -- Ctrl+Q into the main window, through the shortcut map; a skip
+            on Windows, where Std_Quit has no key;
+  none  -- Std_Quit during a drain with no claim (PreMeshOnLoad off: the
             drain meshes on the GUI thread, between its slices the quit
             comes).
 
 What is done: a file made by a headless FreeCADCmd holds "Nest", a compound
-of two compounds -- two plates of GT_HOLES round holes, and the first again,
-moved -- which the open's pre-mesh leaves to the instanced build and the
-build refuses, so the drain claims it; for "none", also 200 small boxes, so
+of two plates of GT_HOLES round holes, the first again, moved, and one face
+of the first -- which the open's pre-mesh leaves to the instanced build (a
+part repeats) and the build refuses (the loose face is numbered inside the
+first plate already, so the leaves' numbering is not contiguous), so the
+drain claims it (with GT_NEST=nested, its own row, Nest is [[A, B], [A
+moved]], which the instanced build takes: the drain claims its leaves); for "none", also 200 small boxes, so
 the drain has slices to quit between. Render/CoarseDeferFaces is raised for
 the run, or a shape of this size is drawn as a box and meshed elsewhere.
 
@@ -72,6 +76,9 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 PATH = os.path.join(OUT, "claim-quit.FCStd")
 HOLES = int(os.environ.get("GT_HOLES", "3000"))
 HOW = os.environ.get("GT_QUIT_HOW", "exit")
+# "nested" (its own row): Nest is [[A, B], [A moved]], which the instanced
+# build takes, so the drain claims its distinct leaves (register 298 step 3)
+NEST = os.environ.get("GT_NEST", "loose-face")
 BOXES = 200 if HOW == "none" else 0
 BOUND = 10.0
 # how long a refused quit is given to show it was refused
@@ -86,6 +93,7 @@ import FreeCAD, Part
 
 HOLES = %d
 BOXES = %d
+NEST = %r
 
 
 def plate(index):
@@ -107,8 +115,12 @@ def plate(index):
 doc = FreeCAD.newDocument("ClaimQuit")
 obj = doc.addObject("Part::Feature", "Nest")
 first = plate(0)
-obj.Shape = Part.makeCompound([Part.makeCompound([first, plate(1)]),
-                               Part.makeCompound([first.translated(FreeCAD.Vector(0, 0, 10))])])
+if NEST == "nested":
+    obj.Shape = Part.makeCompound([Part.makeCompound([first, plate(1)]),
+                                   Part.makeCompound([first.translated(FreeCAD.Vector(0, 0, 10))])])
+else:
+    obj.Shape = Part.makeCompound([first, plate(1), first.translated(FreeCAD.Vector(0, 0, 10)),
+                                   first.Faces[0]])
 for k in range(BOXES):
     box = doc.addObject("Part::Feature", "Box%%d" %% k)
     box.Shape = Part.makeCylinder(2 + 0.001 * k, 5, FreeCAD.Vector(30 * (k %% 20), -40 - 30 * (k // 20), 0))
@@ -145,9 +157,75 @@ def calls():
     return Part.meshServiceInfo().get("Calls", {}).get(PREMESH, 0)
 
 
+def windows_helpers():
+    """helpers() on Windows, which has no /proc: the processes whose parent
+    is this one, from a snapshot of the running processes (one that has
+    ended is not in it), made after this one (a parent id is not cleared
+    when the parent ends, and ids are reused)"""
+    import ctypes
+    from ctypes import wintypes
+
+    class Entry(ctypes.Structure):
+        _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD),
+                    ("th32ProcessID", wintypes.DWORD),
+                    ("th32DefaultHeapID", ctypes.c_size_t),
+                    ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD),
+                    ("th32ParentProcessID", wintypes.DWORD),
+                    ("pcPriClassBase", wintypes.LONG), ("dwFlags", wintypes.DWORD),
+                    ("szExeFile", wintypes.WCHAR * 260)]
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    k32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    k32.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(Entry)]
+    k32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(Entry)]
+    k32.OpenProcess.restype = wintypes.HANDLE
+    k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    k32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+    def made(pid):
+        """when `pid` was made, or None if it cannot be asked (gone)"""
+        handle = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return None
+        try:
+            times = [wintypes.FILETIME() for _ in range(4)]
+            if not k32.GetProcessTimes(handle, *[ctypes.byref(t) for t in times]):
+                return None
+            return (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime
+        finally:
+            k32.CloseHandle(handle)
+
+    me = os.getpid()
+    mine = made(me)
+    snap = k32.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
+    if snap in (None, wintypes.HANDLE(-1).value):
+        raise OSError(ctypes.get_last_error(), "CreateToolhelp32Snapshot")
+    children = []
+    try:
+        entry = Entry()
+        entry.dwSize = ctypes.sizeof(Entry)
+        ok = k32.Process32FirstW(snap, ctypes.byref(entry))
+        while ok:
+            if entry.th32ParentProcessID == me and entry.th32ProcessID != me:
+                children.append(entry.th32ProcessID)
+            ok = k32.Process32NextW(snap, ctypes.byref(entry))
+    finally:
+        k32.CloseHandle(snap)
+    live = []
+    for pid in children:
+        when = made(pid)
+        if when is not None and mine is not None and when >= mine:
+            live.append(pid)
+    return live
+
+
 def helpers():
     """The live child processes of this one: the mesh helpers, once the
     file's maker is gone."""
+    if os.name == "nt":
+        return windows_helpers()
     pids = []
     task = "/proc/%d/task" % os.getpid()
     for tid in os.listdir(task):
@@ -290,7 +368,7 @@ def build():
         from freecad import hiddenprocess
         script = os.path.join(OUT, "make_claim_quit.py")
         with open(script, "w", encoding="utf-8") as f:
-            f.write(MAKER % (HOLES, BOXES, PATH))
+            f.write(MAKER % (HOLES, BOXES, NEST, PATH))
         cmd = FreeCAD.ConfigGet("ExeName") + "Cmd"
         exe = os.path.join(FreeCAD.getHomePath(), "bin", cmd + ".exe")
         if not os.path.exists(exe):
@@ -308,4 +386,12 @@ def build():
         finish()
 
 
-QtCore.QTimer.singleShot(1500, build)
+if HOW == "ctrlq" and os.name == "nt":
+    # Std_Quit's key is QKeySequence::Quit, which Qt leaves empty on
+    # Windows: Ctrl+Q quits nothing there, and Alt+F4, its quit, is the
+    # window's close, which the "close" row claims
+    note("SKIP Std_Quit has no key on Windows (QKeySequence::Quit is empty there); "
+         "the window close is GuiDrainClaimQuitClose's")
+    QtCore.QTimer.singleShot(0, finish)
+else:
+    QtCore.QTimer.singleShot(1500, build)

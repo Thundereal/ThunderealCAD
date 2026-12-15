@@ -768,17 +768,76 @@ Built (2026-10-26, step 5), `Part::Element::repair()` in
   replacement alike, or not at all; a path that names no geometry is not
   repaired, which leaves the repair to the deepest element.
 - **The naming history.** For a missing name, `Feature::getRelatedElements`
-  on the old mapped name, in the object the path resolves to: a fillet over
-  the face leaves its trimmed face (Face6 becomes Face8).
+  on the old mapped name, in the object the path resolves to, taken only
+  where it traces the name to exactly one element: that is the name
+  followed. A fillet over the face leaves its trimmed face (Face6 becomes
+  Face8), one answer, followed with no error.
 - **The geometry.** Then `TopoShape::searchSubShape` for the copy, in the
-  target's shape at the container's coordinate system, the copy's own. For a
-  replacement this is the only step: the history is another object's. A
-  reordered replacement keeps its face (Face1 becomes Face6).
+  target's shape at the container's coordinate system, the copy's own, taken
+  only where one element has it. For a replacement this is the only step:
+  the history is another object's. A reordered replacement keeps its face
+  (Face1 becomes Face6).
+- **No guess at a recompute** (the user, 2026-12-13: "without guess,
+  recompute shall mark reference missing if name and geometry search both
+  fail ... guess/fallback only happen on edit"; then, the same day, "Follow
+  it": a history traced to exactly one face counts as found by name). No
+  answer, or several -- a slot across the face cuts it in two, and the
+  history answers both halves -- is missing. The first of several answers
+  was taken here until then; it is now offered only by the Elements panel
+  (below).
 - **What is found** is set as the new `Target`, with a warning naming the
-  old and new name and how it was found. Not found: a missing name stays the
-  element's error ("Target not found"), and its element bindings keep the copy
-  it last had, so the joints are not broken by it; a replacement without the
-  copy keeps the name it resolves (Face1 of a taller box), with a warning.
+  old and new name. Not found: the element is in error, 'Target Face6 of
+  "Body" is missing: no face has its name or the geometry it had. Pick it
+  again: right-click the element, Edit elements..., then Replace'
+  (`Element::missingTarget()`). A message names an element as the user sees
+  it, the element first, then "of" and the label quoted, trimmed of spaces
+  and a trailing " -" (the user, 2026-12-13, as TechDraw's 'Edge13 of
+  "Section003"'). That is the only error: a recompute does not execute what
+  depends on an object in error, so the element bindings on it and the
+  joints through them are left as they were, Touched, with their old copy
+  and placement (notes' ruling, 2026-12-13). Recomputed by itself, an
+  element binding says so ('The element it binds, "Top", is in error:
+  ...'), and a joint whose binding has no shape names the side ('The first
+  side's reference, element "Top" of "SubLink", is missing: ... Edit the
+  joint and pick that side again'): the copy an element binding keeps
+  serves a component not loaded (sec 4.4), never a broken reference. A
+  replacement without the copy keeps the name it resolves (Face1 of a
+  taller box), with a warning: the name is found in the replaced component,
+  which is what replacing is for (notes' reading, 2026-12-13, flagged to
+  the user).
+- **The Elements panel finds it again** (`PartElements.TaskElements`,
+  `Part.findElementAgain()` -> `Element::findByHistory()`): on open, inside
+  the panel's own step, an element in error whose naming history answers
+  gets the first answer as its `Target` and is recomputed, so the face is
+  shown; it stays in error ('Guessed when this edit opened: Face3 of
+  "Body", one of the faces the old Face6 became. Check it carefully: OK
+  keeps it, Cancel leaves it missing.') through `FoundOnEdit`, a hidden
+  saved property, so that a recompute by a worker and a file saved
+  meanwhile keep the error. Its row is amber, its tool tip that note. OK
+  clears `FoundOnEdit` in the step and recomputes; Cancel aborts the step,
+  and the target is missing again. Setting `Target` by hand (Replace)
+  clears it too.
+- **The panel does not repeat the recompute error** (the user,
+  2026-12-13); the tree and the status line keep it. With a guess, a
+  "Reference guessed" header ("References guessed" for two or more, each
+  line then led by the element's label) and the guess note only; with
+  nothing found, "Reference missing" and one line, '"Top": Target Face6 of
+  "Body" is missing. Pick it again with Replace, or Cancel to leave it as
+  it was.'
+- **The Python joint** (`JointObject`, upstream's, without element
+  bindings) takes the same rule in its `execute()`: each element of
+  `Reference1`/`Reference2` marked missing is followed where the naming
+  history traces it to exactly one (`Part.historyAnswers()` ->
+  `Element::historyAnswers()`, through the reference's mapped name), and
+  what is still missing is the joint's error in the C++ joint's words ('The
+  second side's reference, Vertex7 of "Body", is missing. Edit the joint and
+  pick that side again'; registers 454, 457). Every element is checked, the
+  vertex as much as the element (`UtilsAssembly.isJointRefValid()`); an
+  exploded view's step keeps `isRefValid()`, the first element only, so a
+  part of it missing does not stop the others. The link property's own
+  repair, under every reference in the tree, has no history step: a
+  dress-up's modified face is missing until its edit (the 2026-11-11
+  ruling), and whether the core takes the rule is the user's.
 - **`_Resolved` goes through a link** to what it links (it stopped at the
   link before), so a component replaced behind a link is seen, and the copy
   depends on the geometry itself there too.
@@ -792,10 +851,19 @@ Built (2026-10-26, step 5), `Part::Element::repair()` in
   geometry, so nothing else is to repair.
 - **Tests.** `parttests/ElementTest.py` (4): labelled elements followed
   through a replacement, a replacement searched for the copy and for the
-  vertex, a replacement without the copy keeping the name. `PartDesignTests/TestBodyElement.py` (2): the
-  naming history after a fillet, and a face gone an error of the element
-  with its element binding keeping the copy. `TestReplaceComponent` (1): the
-  joint solved on the replacement.
+  vertex, a replacement without the copy keeping the name.
+  `PartDesignTests/TestBodyElement.py` (3): the naming history after a
+  fillet, a face split in two missing, and a face gone an error of the
+  element only, its element binding left with its copy and in error when
+  recomputed by itself. `TestUnloadedChild`: a broken reference in a child
+  the element's error only, the binding and the joint left Touched, the
+  binding in error when recomputed by itself.
+  `TestReplaceComponent` (1): the joint solved on the replacement.
+  `TestBrokenReference` (9): the Python joint's side named, a chamfered
+  face followed, a split one missing, the exploded view's check unchanged.
+  `tests/gui/part-elements-refound.py`: the panel's take, red with the
+  workers on and in a copy saved meanwhile, OK one step, Cancel missing
+  again; its header and note, guessed and missing.
 
 ## 5. Who declares elements
 

@@ -130,6 +130,12 @@
      </item>
      <item row="0" column="2">
       <widget class="Gui::QuantitySpinBox" name="qsbX">
+       <property name="minimumSize">
+        <size>
+         <width>100</width>
+         <height>0</height>
+        </size>
+       </property>
        <property name="toolTip">
         <string>x position of detail highlight within view</string>
        </property>
@@ -156,6 +162,12 @@
      </item>
      <item row="1" column="2">
       <widget class="Gui::QuantitySpinBox" name="qsbY">
+       <property name="minimumSize">
+        <size>
+         <width>100</width>
+         <height>0</height>
+        </size>
+       </property>
        <property name="toolTip">
         <string>y position of detail highlight within view</string>
        </property>
@@ -179,6 +191,12 @@
      </item>
      <item row="2" column="2">
       <widget class="Gui::QuantitySpinBox" name="qsbRadius">
+       <property name="minimumSize">
+        <size>
+         <width>100</width>
+         <height>0</height>
+        </size>
+       </property>
        <property name="toolTip">
         <string>size of detail view</string>
        </property>
@@ -237,6 +255,12 @@ Custom: custom scale factor is used</string>
      </item>
      <item row="4" column="2">
       <widget class="Gui::QuantitySpinBox" name="qsbScale">
+       <property name="minimumSize">
+        <size>
+         <width>100</width>
+         <height>0</height>
+        </size>
+       </property>
        <property name="enabled">
         <bool>false</bool>
        </property>

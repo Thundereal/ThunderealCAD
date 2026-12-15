@@ -23,6 +23,8 @@
 #include <Base/Console.h>
 #include <Base/Interpreter.h>
 #include <Base/PyObjectBase.h>
+#include <App/DocumentObject.h>
+#include <App/WorkerRecompute.h>
 
 #include "CenterLine.h"
 #include "CosmeticExtension.h"
@@ -156,6 +158,28 @@ PyMOD_INIT_FUNC(TechDraw)
     TechDraw::DrawTilePython      ::init();
     TechDraw::DrawTileWeldPython  ::init();
     TechDraw::DrawWeldSymbolPython::init();
+
+    // A view drawn though its page holds -- Redraw Page, or one made again
+    // after its part view -- asks so of a worker's recompute too: what says
+    // so is not a property, and the worker's copy of the page holds
+    // (register 482, docs/WorkerProcess.md sec 115)
+    App::WorkerRecompute::setJobHints(
+        [](const App::DocumentObject& obj) -> std::string {
+            auto view = dynamic_cast<const TechDraw::DrawView*>(&obj);
+            if (!view) {
+                return {};
+            }
+            auto page = view->findParentPage();
+            if (view->overrideKeepUpdated() || (page && page->forceRedraw())) {
+                return "redraw";
+            }
+            return {};
+        },
+        [](App::DocumentObject& obj, const std::string& hint) {
+            if (auto view = dynamic_cast<TechDraw::DrawView*>(&obj)) {
+                view->overrideKeepUpdated(hint == "redraw");
+            }
+        });
 
     PyMOD_Return(mod);
 }

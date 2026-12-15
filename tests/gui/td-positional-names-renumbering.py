@@ -214,11 +214,22 @@ def shifted(table):
 SAME = shifted({})
 TALLER = shifted({-5.0: -6.0, 5.0: 6.0, 3.0: 2.0})
 STEP_DOWN = shifted({3.0: 2.0})
-SAID = ("is not the element it was made on", "has a name that is", "the view has no")
+# a reference neither its name nor its geometry finds is missing, not guessed (register 449);
+# one whose name is another element's now, or on a view with nothing drawn, says so
+SAID = ("is missing (neither its name nor its shape is found)",
+        "are missing (neither their names nor their shapes are found)", "now points to",
+        "the view has no", "is not the element it was made on")
+# what a centre line on edges gone says (CenterLine.cpp; not register 449's)
+CENTRE_SAID = "is not the element it was made on"
 
 
 def said_why(j):
-    return all(any(s in j["why"][n] for s in SAID) for n in j["error"])
+    """each error says why, its head quoting its view's Label (the words approved 2026-12-13),
+    none of them saying "Not measured" or "Not repointed".
+    """
+    return all(any(s in j["why"][n] for s in SAID) and ' of "' in j["why"][n].split(": ")[0]
+               and "Not measured" not in j["why"][n] and "Not repointed" not in j["why"][n]
+               for n in j["error"])
 
 
 def in_session(tag):
@@ -279,8 +290,8 @@ def in_session(tag):
          "named %r" % (tag, counts(j), topName))
     check("%s: the step taken off -- none on another edge" % tag,
           doc.Section.getRenumbering()["Edge"] and not j["silent"] and said_why(j), j)
-    check("... the one on the step's top edge, named by a bare number, in error saying the "
-          "view was renumbered",
+    check("... the one on the step's top edge, named by a bare number, in error saying it "
+          "is missing",
           topName.startswith("Edge") and top in j["error"]
           and SAID[0] in j["why"][top], (topName, j["why"].get(top)))
     FreeCAD.closeDocument(doc.Name)
@@ -322,7 +333,7 @@ def hatch_and_line(tag):
     note("INFO %s: the step taken off: renumbering %s; the view says %r; the hatch %s %s" % (
         tag, view.getRenumbering(), warned, hatch.State, hatch.SavedGeometry))
     check("%s: the step taken off -- the centre line's edges gone, said in the view's tip"
-          % tag, "Centre line" in warned and SAID[0] in warned, warned)
+          % tag, "Centre line" in warned and CENTRE_SAID in warned, warned)
     FreeCAD.closeDocument(doc.Name)
 
 

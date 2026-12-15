@@ -20,7 +20,7 @@ Claims:
   - the names changed round, the fillet is made on the other edge, with no
     error, and the fillet says where the edge it was on is;
   - opened, its panel lists the edge the reference was on, the fillet made
-    on it;
+    on it, in error as guessed until OK (the user, 2026-12-13);
   - the row is marked, its tip saying what it was;
   - the panel's line says what was taken;
   - the edge is the selection;
@@ -55,6 +55,14 @@ def note(msg):
 def check(name, cond, detail=""):
     note(("PASS " if cond else "FAIL ") + name + (" | " + str(detail) if detail else ""))
     return cond
+
+
+def guessed(obj):
+    """In error as a panel's guess leaves it until OK (the user, 2026-12-13):
+    made with what was guessed, and saying so"""
+    return "Invalid" in obj.State and obj.getStatusString().startswith(
+        "Guessed when this edit opened:"
+    )
 
 
 def pump(turns=30):
@@ -192,11 +200,12 @@ def run():
         items = rows(tree())
         row = items[0] if len(items) == 1 else None
         check(
-            "its panel lists the edge the reference was on, the fillet made on it",
+            "its panel lists the edge the reference was on, the fillet made on it, in error "
+            "as guessed until OK",
             row is not None
             and row.text(0) == frontEdge
             and fillet.Base[1] == [frontEdge]
-            and "Invalid" not in fillet.State
+            and guessed(fillet)
             and filleted_at(fillet.Shape, 0)
             and not filleted_at(fillet.Shape, 20),
             ([i.text(0) for i in items], frontEdge, fillet.Base[1], fillet.State),

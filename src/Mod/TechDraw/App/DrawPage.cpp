@@ -368,7 +368,19 @@ void DrawPage::updateAllViews(bool reuseStored)
                 continue;
             }
             const uint64_t before = part->makingsBegun();
+            // Keep Updated back on, or Redraw Page: drawn whether or not
+            // anything is touched.  A held page's recompute ran the view
+            // all the same, which drew nothing and took the change as
+            // done, and a recompute skips a view nothing touched
+            // (register 482)
+            if (!reuseStored) {
+                part->enforceRecompute();
+            }
             part->recomputeFeature();
+            if (!reuseStored && part->isValid()) {
+                // made: nothing left for the next recompute to make again
+                part->purgeTouched();
+            }
             if (part->makingsBegun() == before) {
                 // nothing made: what derives from it is made below
                 continue;
@@ -382,14 +394,15 @@ void DrawPage::updateAllViews(bool reuseStored)
         }
     }
     //second, do the rest of the views that may depend on a part view
-    updateDerivedViews(madeByTheirViews);
+    updateDerivedViews(madeByTheirViews, !reuseStored);
 }
 
 //! the views that are derived from a part view rather than from the model:
 //! dimensions, balloons, hatches, leader lines.  What they hold is transient
 //! and cheap, and it is read off the part view geometry.
 //TODO: check if we have 2 layers of dependency (ex. leader > weld > tile?)
-void DrawPage::updateDerivedViews(const std::set<App::DocumentObject*>& madeByTheirViews)
+void DrawPage::updateDerivedViews(const std::set<App::DocumentObject*>& madeByTheirViews,
+                                  bool enforce)
 {
     for (auto& v : getAllViews()) {
         TechDraw::DrawViewPart* part = dynamic_cast<TechDraw::DrawViewPart*>(v);
@@ -400,7 +413,16 @@ void DrawPage::updateDerivedViews(const std::set<App::DocumentObject*>& madeByTh
         TechDraw::DrawView* view = dynamic_cast<TechDraw::DrawView*>(v);
         if (view) {
             view->overrideKeepUpdated(true);
+            // Keep Updated back on, or Redraw Page: made whether or not
+            // anything is touched, as the part views.  Not on an open,
+            // which leaves nothing touched
+            if (enforce) {
+                view->enforceRecompute();
+            }
             view->recomputeFeature();
+            if (enforce && view->isValid()) {
+                view->purgeTouched();
+            }
         }
     }
 }

@@ -904,9 +904,12 @@ SoFCRenderCacheP::mergeMaterial(const SbMatrix &matrix,
   if (parent.annotation > child.annotation)
     res.annotation = parent.annotation;
 
-  if (res.selectstyle != Material::Box
+  if (parent.selectstyle == Material::ForcedUnpickable)
+    res.selectstyle = Material::ForcedUnpickable;
+  else if (res.selectstyle != Material::Box
       && res.selectstyle != Material::BoxFull
-      && res.selectstyle != Material::Unpickable)
+      && res.selectstyle != Material::Unpickable
+      && res.selectstyle != Material::ForcedUnpickable)
     res.selectstyle = parent.selectstyle;
 
   res.outline |= parent.outline;
@@ -2833,8 +2836,9 @@ SoFCRenderCache::buildHighlightCache(SbFCMap<int, VertexCachePtr> &sharedcache,
       // 'wholeontop' and there is some highlight detail, it means we are
       // highlighting some sub-element of a shape node.
 
-      if (child.first.selectstyle == Material::Unpickable && !anystyle
-          && !ViewParams::getOverrideSelectability()) {
+      if ((child.first.selectstyle == Material::Unpickable && !anystyle
+           && !ViewParams::getOverrideSelectability())
+          || child.first.selectstyle == Material::ForcedUnpickable) {
         // Either the parent is not selectable, or the shape is not
         // sub-element selectable (checked in the loop below).
         continue;
@@ -2859,6 +2863,7 @@ SoFCRenderCache::buildHighlightCache(SbFCMap<int, VertexCachePtr> &sharedcache,
       color = _color;
 
       bool elementselectable = ventry.cache->isElementSelectable()
+        && child.first.selectstyle != Material::ForcedUnpickable
         && (anystyle || child.first.selectstyle != Material::Unpickable);
 
       if (detail) {

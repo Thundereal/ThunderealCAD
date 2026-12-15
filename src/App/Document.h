@@ -1525,6 +1525,15 @@ public:
     static const char* getBackupExtension(const std::string& file);
     /// Whether `ext` (no dot, any case) names a document file of any schema.
     static bool isDocumentExtension(const std::string& ext);
+    /** The document file extensions, without the dot: the one a new document
+     * is saved under first ("TStd"), then the others. What a file dialog or a
+     * check of a file name takes, never a list of its own (register 473).
+     */
+    static std::vector<std::string> documentExtensions();
+    /// A file dialog's pattern for a document file: "*.TStd *.FCStd".
+    static std::string documentFilePattern();
+    /// Whether `path` names a document file, by its extension.
+    static bool isDocumentFile(const std::string& path);
     /** `file` with its document extension swapped for the one `schema` is
      * written under. A name with no document extension comes back as it is.
      */
@@ -2248,6 +2257,8 @@ public:
     void afterImport(App::DocumentObject *obj);
 
     friend class Application;
+    /// Application::markStepDiscrete() on this document's transaction \a id
+    void _markStepDiscrete(int id);
     /// because of transaction handling
     friend class TransactionalObject;
     friend class DocumentObject;

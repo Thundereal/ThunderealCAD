@@ -38,7 +38,9 @@ Claims:
   - Light applied after it: the panels stay where they are, and the
     application, the overlay's sheet, the console's background and the
     editor's current line are Light's -- the overlay has followed;
-  - Classic after that: the overlay's sheet is the dark one;
+  - Classic after that: the overlay's sheet is the dark one, and the panels are
+    docked (register 477: the light and dark themes come with the overlay on,
+    Classic with it off);
   - with the old preset's console background and a foreign tree backing in
     place, each theme puts its own there, and the console's is the page the
     theme's sheet draws an editor on.
@@ -288,6 +290,15 @@ def run():
             look[theme] = sheet()
             check("under %s the application has a style sheet" % theme, len(look[theme]) > 1000,
                   len(look[theme]))
+        # The light and dark themes come with the overlay on (register 477):
+        # docked again here, as a user does by hand, so the preset has
+        # something to do
+        check("under Dark the tree is in an overlay", in_overlay("Tree view") is True,
+              in_overlay("Tree view"))
+        for panel in ("OverlayLeft", "OverlayRight", "OverlayTop", "OverlayBottom"):
+            FreeCAD.ParamGet("User parameter:BaseApp/MainWindow/DockWindows/" + panel).SetString(
+                "Widgets", "")
+        settle(1.5)
         check("the tree starts outside any overlay", in_overlay("Tree view") is False,
               in_overlay("Tree view"))
         dark, light = listed("Dark"), listed("Light")
@@ -331,8 +342,8 @@ def run():
             check("the overlay's sheet is the dark one, for Classic's dark 3D view",
                   main.GetString("OverlayActiveStyleSheet", "") == "Dark-Outline.qss",
                   main.GetString("OverlayActiveStyleSheet", ""))
-            check("and the panels stay where they are", in_overlay("Tree view") is True,
-                  in_overlay("Tree view"))
+            check("and the panels are docked: Classic comes with the overlay off (register 477)",
+                  in_overlay("Tree view") is False, in_overlay("Tree view"))
 
         py = console()
         if not check("the Python console is there", py is not None):

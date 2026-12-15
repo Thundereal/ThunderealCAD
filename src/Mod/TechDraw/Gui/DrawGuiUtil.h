@@ -51,6 +51,9 @@ class LineGenerator;
 }
 namespace Gui {
 class Command;
+namespace TaskView {
+class TaskDialog;
+}
 }
 
 namespace TechDrawGui
@@ -63,6 +66,12 @@ class TechDrawGuiExport DrawGuiUtil {
     Q_DECLARE_TR_FUNCTIONS(TechDrawGui::DrawGuiUtil)
     public:
     static TechDraw::DrawPage* findPage(Gui::Command* cmd, bool findAny = false);
+    /** Show a command's panel that makes or changes something: it works
+     * as an edit (Gui::TaskView::TaskDialog::setEditLike) -- Escape ends
+     * nothing and says what does, End edit (Shift+Esc) ends it with OK --
+     * as an edit's panel does, and as PartDesign's do.
+     */
+    static void showCreationDialog(Gui::TaskView::TaskDialog* dlg);
 
     static bool isDraftObject(App::DocumentObject* obj);
     static bool isArchObject(App::DocumentObject* obj);
@@ -70,6 +79,10 @@ class TechDrawGuiExport DrawGuiUtil {
 
     static bool needPage(Gui::Command* cmd, bool findAny = false);
     static bool needView(Gui::Command* cmd, bool partOnly = true);
+    //! The part view a document object is or is on: the view itself, or a
+    //! dimension, balloon, leader, annotation, weld symbol or hatch of one.
+    //! Null for anything else.
+    static TechDraw::DrawViewPart* viewPartOf(App::DocumentObject* obj);
     static void dumpRectF(const char* text, const QRectF& r);
     static void dumpPointF(const char* text, const QPointF& p);
     static std::pair<Base::Vector3d, Base::Vector3d> get3DDirAndRot();

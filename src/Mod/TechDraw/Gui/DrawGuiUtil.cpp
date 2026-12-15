@@ -48,6 +48,7 @@
 #include <Base/Type.h>
 #include <Gui/Application.h>
 #include <Gui/Command.h>
+#include <Gui/Control.h>
 #include <Gui/Document.h>
 #include <Gui/MainWindow.h>
 #include <Gui/MDIView.h>
@@ -62,6 +63,9 @@
 #include <Mod/TechDraw/App/DrawPage.h>
 #include <Mod/TechDraw/App/DrawUtil.h>
 #include <Mod/TechDraw/App/DrawViewPart.h>
+#include <Mod/TechDraw/App/DrawGeomHatch.h>
+#include <Mod/TechDraw/App/DrawHatch.h>
+#include <Mod/TechDraw/App/DrawViewDimension.h>
 #include <Mod/TechDraw/App/LineGenerator.h>
 
 #include "DlgPageChooser.h"
@@ -165,6 +169,15 @@ QIcon DrawGuiUtil::iconForLine(size_t lineNumber, TechDraw::LineGenerator* gener
 //===========================================================================
 
 //find a page in Selection, Document or CurrentWindow.
+void DrawGuiUtil::showCreationDialog(Gui::TaskView::TaskDialog* dlg)
+{
+    if (!dlg) {
+        return;
+    }
+    dlg->setEditLike(true);
+    Gui::Control().showDialog(dlg);
+}
+
 TechDraw::DrawPage* DrawGuiUtil::findPage(Gui::Command* cmd, bool findAny)
 {
     //    Base::Console().Message("DGU::findPage()\n");
@@ -401,6 +414,29 @@ bool DrawGuiUtil::needPage(Gui::Command* cmd, bool findAny)
         return !selPages.empty();
     }
     return false;
+}
+
+TechDraw::DrawViewPart* DrawGuiUtil::viewPartOf(App::DocumentObject* obj)
+{
+    // an annotation's owner, an owner's owner: a few steps at most
+    for (int step = 0; obj && step < 4; step++) {
+        if (auto part = dynamic_cast<TechDraw::DrawViewPart*>(obj)) {
+            return part;
+        }
+        if (auto dim = dynamic_cast<TechDraw::DrawViewDimension*>(obj)) {
+            return dim->getViewPart();
+        }
+        if (auto hatch = dynamic_cast<TechDraw::DrawHatch*>(obj)) {
+            return hatch->getSourceView();
+        }
+        if (auto hatch = dynamic_cast<TechDraw::DrawGeomHatch*>(obj)) {
+            return hatch->getSourceView();
+        }
+        auto view = dynamic_cast<TechDraw::DrawView*>(obj);
+        App::PropertyLink* owner = view ? view->getOwnerProperty() : nullptr;
+        obj = owner ? owner->getValue() : nullptr;
+    }
+    return nullptr;
 }
 
 bool DrawGuiUtil::needView(Gui::Command* cmd, bool partOnly)

@@ -7632,3 +7632,90 @@ messages panel once, from `onUndoRedoFinished()`; a drag's writes come
 before its step opens, so its undo puts the placements back and keeps the
 status the joints give. Tests: `AssemblyTests.TestSolveStatusByWorker`,
 `GuiAssemblyEditSolveBooksNothing`, `GuiAssemblyUndoTellsSolverPanel`.
+
+## 115. A link the worker brought up to date is not updated again (register 459, 2026-12-14)
+
+A link to an element is updated when its target's shape changes
+(`PropertyLinkBase::updateElementReferences()`): renamed, renumbered,
+searched for, and -- the guard of `doubtElementReference()`
+(TopoNamingEnhance.md sec 9.12) -- checked that the element it was on has
+not been left for another. The guard reads the number the link held as the
+number before the change, and looks that element up in the shape before.
+
+In a worker, the update is made while the target recomputes, and the
+link's new value is recorded with the target, the first object that wrote
+it (sec 20). Put in here, that value goes in with the target's shape; then
+the target's held updates are released (`Part::Feature::
+releaseHeldReferences()`) and updated the link again. The guard then met
+the link already in the new numbering, took its new number for the number
+before, found that element of the old shape elsewhere, and warned "the
+reference goes by the name; check it" -- keeping the reference as moved
+(`ShadowSub::elsewhere`, `getReferencesElsewhere()`), though it was not. A
+PartDesign body's top face, Face6, is Face4 once a bottom edge is
+chamfered; the box's old Face4 is the new Face6: kept as
+`('Face4', 'Face6')`. Recomputed here, the guard runs on the number before,
+and nothing is kept.
+
+The put-in knows what it put in. `Supplier::supply()` notes each link it
+restores in the recompute (`linksPutIn`, by its object's id and the
+property's name: not the object's name, which an object added in its
+place could carry), `RecomputeHook::linkPutIn()` /
+`isLinkPutIn()` answer it, and `updateElementReferences()` passes such a
+link by: what the worker made of it, for this change of its target, is
+what it is. Nothing in the guard guesses; a recompute here, with no put-in,
+is as before.
+
+Only inside the recompute that put them in, as `make()`. A recompute that
+borrowed a worker's result and threw after the put-in (the user's abort)
+never says it is over, and its `Supplier` stays installed until the next
+recompute of the document; a shape changed outside a recompute meanwhile
+(one object recomputed by itself, a task panel's preview) updates those
+links as any other (opwin's review: they were left in the old numbering).
+
+Tests: `TestWorkerRecompute.
+testALinkRenumberedThereKeepsNoReferenceAsMovedWherePutIn` (the general
+case, a PropertyLinkSub of an App::FeaturePython: by a worker and alone,
+the same value and none kept), and `AssemblyTests.TestBrokenReference`'s
+worker rows (a joint's Reference2), `TestWorkerRecompute.
+testALinkPutInByARecomputeThatThrewIsUpdatedByOneObjectsRecompute` (the
+put-in thrown out of, then one object's recompute). In process:
+`PartDesignTests.TestReferenceGuard` unchanged.
+
+## 115. A request that lives one job: the hint hooks (2026-12-14)
+
+What a worker's recompute knows of an object is its values: the copy is
+the document as saved, and what comes back is what execute() wrote (sec
+114). Some requests made of an object are neither. TechDraw's Redraw Page
+draws the page's views even while the page holds (KeepUpdated off): the
+page says so to its views with a flag of its own, `forceRedraw`, and a view
+made again after its part view is told so by `overrideKeepUpdated`. Neither
+is a property. A view whose recompute is handed to a worker -- one whose
+recompute reaches an object that once crashed a worker (sec 37) -- was
+recomputed on a copy whose page holds, drew nothing, and Redraw Page did
+nothing (register 482).
+
+`WorkerRecompute::setJobHints(hint, take)` carries such a request with the
+job, for that job only:
+
+- `hint(obj)` is asked of each object as a job is made. A non-empty string
+  goes with the job, in its inputs as `"hints": {name: string}`.
+- In the worker, `take(obj, string)` is given each object's string before
+  the recompute and an empty string after it, so nothing of the request is
+  left on the copy for the next job.
+
+It is not a property: nothing of it is saved, it makes no undo step, and a
+value written for it would be sent like any other and outlive the job.
+The hooks are a module's own, set when it loads, for its own objects; the
+worker loads the module as its copy is restored. TechDraw's: `"redraw"`
+for a view whose page has `forceRedraw` set or that has
+`overrideKeepUpdated` set, taken in the worker as `overrideKeepUpdated`,
+which `DrawView::keepUpdated()` reads first and the view's execute()
+clears. A job from a process without the hooks has no `"hints"`, and a
+worker without them ignores it: the view draws as its copy's page says,
+as before.
+
+Checked by `GuiTdKeepUpdatedBackOnRedrawsByWorker` (tests/gui/
+td-keep-updated-back-on-redraws.py, GT_MODE=redraw-worker): an object
+that reads the view crashed a worker once and was mended, so the view's
+recompute is handed to a worker; with the page held, Redraw Page draws
+the model as it is, and the drawing is the worker's.

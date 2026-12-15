@@ -228,9 +228,15 @@ void DatumValueEditor::edit(const Target& next)
     }
 
     parser->setUnit(target.unit);
-    startText = target.expression.isEmpty()
-        ? parser->textFromValue(Base::Quantity(target.value, target.unit))
-        : QStringLiteral("=") + target.expression;
+    if (!target.expression.isEmpty()) {
+        startText = QStringLiteral("=") + target.expression;
+    }
+    else if (!target.text.isEmpty()) {
+        startText = target.text;
+    }
+    else {
+        startText = parser->textFromValue(Base::Quantity(target.value, target.unit));
+    }
     line->setText(startText);
     ownText = startText;
     nameEdit->setText(target.name);
@@ -532,13 +538,23 @@ void DatumValueEditor::toggleMeasure()
     // editor put in the line is restated in the other measure. A number that
     // was typed is what the user means in the measure being chosen, and an
     // expression says what it says: both are left as they are.
+    // Restated from the value it opened on, not from the digits shown, and
+    // back in its own measure as the very text it opened with: there and
+    // back changes nothing (register 475).
     const QString text = line->text();
     if (text == ownText && !text.trimmed().startsWith(QLatin1Char('='))
         && target.measureFactor > 0.0) {
         Base::Quantity now;
         if (parseValue(text, now)) {
-            const double factor = next == 1 ? target.measureFactor : 1.0 / target.measureFactor;
-            ownText = parser->textFromValue(Base::Quantity(now.getValue() * factor, now.getUnit()));
+            if (next == target.measure && target.expression.isEmpty()) {
+                ownText = startText;
+            }
+            else {
+                const double factor =
+                    next == 1 ? target.measureFactor : 1.0 / target.measureFactor;
+                ownText = parser->textFromValue(
+                    Base::Quantity(target.value * factor, now.getUnit()));
+            }
             line->setText(ownText);
             line->setSelection(0, numberLength(ownText));
         }

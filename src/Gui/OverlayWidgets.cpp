@@ -83,6 +83,7 @@ using namespace Gui;
 OverlayDragFrame *OverlayTabWidget::_DragFrame;
 QDockWidget *OverlayTabWidget::_DragFloating;
 QWidget *OverlayTabWidget::_Dragging;
+bool OverlayTabWidget::_tearingDown = false;
 OverlayTabWidget *OverlayTabWidget::_LeftOverlay;
 OverlayTabWidget *OverlayTabWidget::_RightOverlay;
 OverlayTabWidget *OverlayTabWidget::_TopOverlay;
@@ -412,6 +413,16 @@ void OverlayToolButton::initStyleOption(QStyleOptionToolButton *option) const
 }
 
 // --------------------------------------------------------------------
+
+OverlayTabWidget::~OverlayTabWidget()
+{
+    // Before ~QWidget deletes the docks in this overlay's splitter: a report
+    // view or console going sets its scroll bars' range, and the overlay
+    // scroll bars placed then asked every overlay for its count -- this one's
+    // tab bar already gone (SIGSEGV at exit, register 500). The overlays go
+    // only with the main window, so once one goes they all are going.
+    _tearingDown = true;
+}
 
 OverlayTabWidget::OverlayTabWidget(QWidget *parent, Qt::DockWidgetArea pos)
     :QTabWidget(parent), dockArea(pos)

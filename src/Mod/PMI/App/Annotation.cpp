@@ -37,8 +37,9 @@ Annotation::Annotation()
 {
     // Not an output: what depends on this object sees its state change
     ADD_PROPERTY_TYPE(Condition, (0L), "PMI", App::Prop_None,
-                      "Ok; Remapped (found again by history or geometry, look at it); Broken "
-                      "(what it refers to is gone); Invalid (its values do not make sense)");
+                      "Ok; Remapped (found again by its naming history or its exact geometry, "
+                      "look at it); Broken (what it refers to is missing); Invalid (its "
+                      "values do not make sense)");
     Condition.setEnums(StateEnums);
     ADD_PROPERTY_TYPE(ConditionMessage, (""), "PMI",
                       App::PropertyType(App::Prop_Output | App::Prop_ReadOnly),

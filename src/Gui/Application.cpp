@@ -1188,9 +1188,17 @@ void Application::open(const char* FileName, const char* Module)
             getMainWindow()->appendRecentFile(filename);
             FileDialog::setWorkingDirectory(filename);
         }
-        catch (const Base::PyException& e){
+        catch (const Base::Exception& e){
             // Usually thrown if the file is invalid somehow
             e.ReportException();
+            // A document that cannot be read -- cut short, damaged -- is said
+            // where the user looks, not only in the report (register 495)
+            if (App::Document::isDocumentExtension(File.extension())) {
+                wc.restoreCursor();
+                QMessageBox::critical(getMainWindow(), QObject::tr("Cannot open the document"),
+                                      QString::fromUtf8(e.getMessage().c_str()));
+                wc.setWaitCursor();
+            }
         }
     }
     else {
@@ -4403,7 +4411,10 @@ void Application::resolveAutoTheme()
         return;
     }
 
-    Application::Instance->prefPackManager()->apply(wanted);
+    // The look follows the desktop, the panels do not: an overlay layout the
+    // pack names is the user's pick of a theme to make, not the desktop's
+    // (register 477)
+    Application::Instance->prefPackManager()->apply(wanted, false);
     // The pack itself has no notion of Auto; restore the marker it just
     // overwrote so this keeps following the desktop.
     hGrp->SetBool("ThemeAuto", true);

@@ -25,6 +25,8 @@
 
 #include <Mod/TechDraw/TechDrawGlobal.h>
 
+#include <string>
+
 #include <fastsignals/signal.h>
 
 #include <QColor>
@@ -40,6 +42,8 @@
 
 #include <Base/Parameter.h>
 #include <Base/Vector3D.h>
+
+#include "HoverHolder.h"
 
 QT_BEGIN_NAMESPACE
 class QGraphicsScene;
@@ -76,7 +80,7 @@ class QGCustomImage;
 class QGTracker;
 class QGIVertex;
 
-class TechDrawGuiExport  QGIView : public QObject, public QGraphicsItemGroup
+class TechDrawGuiExport  QGIView : public QObject, public QGraphicsItemGroup, public HoverHolder
 {
     using inherited = QGraphicsItemGroup;
     Q_OBJECT
@@ -128,6 +132,31 @@ public:
     /// view -- is selected: with the page's frames hidden, its frame shows
     /// then (getFrameState(), docs/HandsOnQueue.md entry 155)
     static bool selectionInside(TechDraw::DrawView* dv);
+    /** \a dv's frame, with its vertex dots, shown as if the page's frames
+     * were on while \a on, whatever the selection: a pick that waits on the
+     * view's elements (ReattachPicker), which a dot not shown leaves
+     * unpickable. \a fullName is the view's DocumentObject::getFullName(),
+     * so that a hold can be let go of with the view gone. Counted: each
+     * hold let go of once. Redraws the view's frame and dots.
+     */
+    static void holdFrame(const std::string& fullName, bool on);
+    /// The view the pointer is in -- inside its region(), held while a drag
+    /// has the mouse (QGVPage::aimAt): with the page's frames hidden it
+    /// shows its dots and centre marks, not its frame or label, so they can
+    /// be seen, highlighted and snapped to anywhere -- the cosmetic point
+    /// mode, a section line's drag -- with nothing of their own (register
+    /// 469). One at a time; null clears it. Whether it changed.
+    static bool setAimed(TechDraw::DrawView* dv);
+    static bool isAimed(const TechDraw::DrawView* dv);
+    /// Whether \a dv's dots and centre marks show: its frame state
+    /// (frameStateOf()), or the pointer in it (setAimed()). What Qt and
+    /// the page renderer show them by.
+    static bool dotsShownOf(TechDraw::DrawView* dv);
+    /// The view's region in its own coordinates: the rectangle its frame is
+    /// drawn at but for the label -- its drawn content and vertex dots, and
+    /// the frame's margin -- whether the frame shows or not. Worked out
+    /// again after drawBorder() ran.
+    QRectF region() const;
 
     /// The document, object and element a scene item stands for, as a click
     /// on it selects them: a view, an edge, vertex or face of one ("Edge3"),
@@ -216,6 +245,7 @@ public:
     void mouseReleaseEvent(QGraphicsSceneMouseEvent *event) override;
 
     virtual void setPreselect(bool enable=true);
+    bool holdsHover() const override { return m_hasHover; }
 
 public Q_SLOTS:
     virtual void onSourceChange(TechDraw::DrawView* newParent);
@@ -291,6 +321,8 @@ private:
     double m_lockHeight;
     int m_zOrder;
     bool m_hasHover = false;
+    mutable QRectF m_region;  ///< region(), while m_regionValid
+    mutable bool m_regionValid = false;
 
     /// Whether the content is drawn at a point of the view (contains())
     bool opaqueAt(const QPointF& point) const;

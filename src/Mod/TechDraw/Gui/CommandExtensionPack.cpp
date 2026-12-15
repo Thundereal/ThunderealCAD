@@ -765,7 +765,7 @@ CmdTechDrawExtensionSelectLineAttributes::CmdTechDrawExtensionSelectLineAttribut
 void CmdTechDrawExtensionSelectLineAttributes::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
-    Gui::Control().showDialog(new TaskDlgSelectLineAttributes(&_getActiveLineAttributes()));
+    DrawGuiUtil::showCreationDialog(new TaskDlgSelectLineAttributes(&_getActiveLineAttributes()));
 }
 
 bool CmdTechDrawExtensionSelectLineAttributes::isActive()
@@ -1503,6 +1503,38 @@ bool CmdTechDrawExtensionLockUnlockView::isActive()
 // TechDraw_ExtensionExtendLine
 //===========================================================================
 
+//! Whether Shorten Line leaves a line of some length that points the way the line
+//! did (register 466): with no minimum, a line shortened again and again went to
+//! nothing and then grew with its ends swapped. A cosmetic line's new ends are given;
+//! a centre line is measured as it would be drawn, from a copy with the stretch
+//! taken off, since how far its reach goes on the page depends on how it is made.
+bool shortenLeavesALine(TechDraw::DrawViewPart* objFeat, const std::string& tag,
+                        bool isCenterLine, const Base::Vector3d& direction,
+                        const Base::Vector3d& startPt, const Base::Vector3d& endPt)
+{
+    constexpr double shortest = 1e-6;
+    if (!isCenterLine) {
+        return (endPt - startPt).Dot(direction) > shortest;
+    }
+    TechDraw::CenterLine* line = objFeat->getCenterLine(tag);
+    if (!line) {
+        return false;
+    }
+    TechDraw::BaseGeomPtr now = line->scaledAndRotatedGeometry(objFeat);
+    std::unique_ptr<TechDraw::CenterLine> trial(line->clone());
+    trial->m_extendBy -= activeDimAttributes.getLineStretch();
+    TechDraw::BaseGeomPtr then = trial->scaledAndRotatedGeometry(objFeat);
+    if (!now || !then) {
+        return false;
+    }
+    Base::Vector3d was = now->getEndPoint() - now->getStartPoint();
+    Base::Vector3d will = then->getEndPoint() - then->getStartPoint();
+    // shorter than it is, and the same way round: a centre line with no reach
+    // left is drawn at its full length again
+    return will.Length() > shortest && will.Length() < was.Length() - shortest
+        && will.Dot(was) > 0.0;
+}
+
 void execExtendShortenLine(Gui::Command* cmd, bool extend)
 {
     // extend or shorten a cosmetic line or a centerline
@@ -1510,7 +1542,8 @@ void execExtendShortenLine(Gui::Command* cmd, bool extend)
     TechDraw::DrawViewPart* objFeat;
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Extend/Shorten Line")))
         return;
-    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Extend/Shorten Line"));
+    // Opened once the line is known to change: a Shorten Line refused makes no step
+    bool opened = false;
     const std::vector<std::string> subNames = selection[0].getSubNames();
     if (!subNames.empty()) {
         std::string name = subNames[0];
@@ -1537,7 +1570,6 @@ void execExtendShortenLine(Gui::Command* cmd, bool extend)
                             oldStyle = cosEdge->m_format.m_lineNumber;
                             oldWeight = cosEdge->m_format.m_weight;
                             oldColor = cosEdge->m_format.m_color;
-                            objFeat->removeCosmeticEdge(toDelete);
                         }
                         else if (baseGeo->source() == 2) {
                             isCenterLine = true;
@@ -1553,6 +1585,20 @@ void execExtendShortenLine(Gui::Command* cmd, bool extend)
                         else {
                             startPt = P0 + delta;
                             endPt = P1 - delta;
+                        }
+                        if (!extend && !shortenLeavesALine(objFeat, uniTag, isCenterLine,
+                                                           direction, startPt, endPt)) {
+                            Gui::getMainWindow()->showMessage(
+                                QObject::tr("Shorten Line: the line is too short to be "
+                                            "shortened again, it would have no length left"),
+                                6000);
+                            return;
+                        }
+                        Gui::Command::openCommand(
+                            QT_TRANSLATE_NOOP("Command", "Extend/Shorten Line"));
+                        opened = true;
+                        if (baseGeo->source() == 1) {
+                            objFeat->removeCosmeticEdge(toDelete);
                         }
                         startPt.y = -startPt.y;
                         endPt.y = -endPt.y;
@@ -1586,8 +1632,10 @@ void execExtendShortenLine(Gui::Command* cmd, bool extend)
             }
         }
     }
-    Gui::Command::updateActive();
-    Gui::Command::commitCommand();
+    if (opened) {
+        Gui::Command::updateActive();
+        Gui::Command::commitCommand();
+    }
 }
 
 DEF_STD_CMD_A(CmdTechDrawExtensionExtendLine)

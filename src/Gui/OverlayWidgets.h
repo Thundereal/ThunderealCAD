@@ -76,6 +76,14 @@ public:
      * @param pos: docking position
      */
     OverlayTabWidget(QWidget *parent, Qt::DockWidgetArea pos);
+    ~OverlayTabWidget() override;
+
+    /** Whether the overlays are going: set as the first of them is
+     * destroyed, before Qt deletes the docks it holds. What those docks do
+     * on their way out -- a text view's scroll bars placed again as its
+     * document goes -- must not look at the overlays then (register 500).
+     */
+    static bool tearingDown() {return _tearingDown;}
 
     /// Enable/disable overlay mode for this tab widget
     void setOverlayMode(bool enable);
@@ -440,6 +448,7 @@ private:
     static OverlayDragFrame *_DragFrame;
     static QDockWidget *_DragFloating;
     static QWidget *_Dragging;
+    static bool _tearingDown;
     static OverlayTabWidget *_LeftOverlay;
     static OverlayTabWidget *_RightOverlay;
     static OverlayTabWidget *_TopOverlay;

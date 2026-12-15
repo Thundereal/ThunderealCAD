@@ -782,6 +782,46 @@ class TestRepair(Base):
         self.recompute()
         self.assertEqual(top.Condition, "Ok", top.ConditionMessage)
 
+    def test_a_split_face_is_missing(self):
+        # A slot across the top face cuts it in two: the naming history traces
+        # it to both halves. Several answers are a guess a recompute does not
+        # take (the user, 2026-12-13): the reference is missing, the message
+        # says which and what to do, and it is drawn where it was.
+        top = self.feature(TOP)
+        self.recompute()
+        area = top.Shape.Area
+        slot = self.doc.addObject("PartDesign::SubtractiveBox", "Slot")
+        self.body.addObject(slot)
+        slot.Length, slot.Width, slot.Height = 2, 22, 5
+        slot.Placement = App.Placement(V(30, -1, 8), App.Rotation())
+        self.doc.recompute()
+        self.assertEqual(top.Condition, "Broken", top.ConditionMessage)
+        self.assertIn("missing", top.ConditionMessage)
+        self.assertIn("pick it again", top.ConditionMessage)
+        self.assertNotIn("history", top.ConditionMessage)
+        self.assertAlmostEqual(top.Shape.Area, area, 6)
+
+    def test_a_smaller_face_on_the_same_plane_is_missing(self):
+        # The lid made again, smaller: its top is on the same plane, but it is not
+        # the face the reference was made on. Same surface is not the same face:
+        # missing, not remapped.
+        lid = self.doc.addObject("PartDesign::AdditiveBox", "Lid")
+        self.body.addObject(lid)
+        lid.Placement = App.Placement(V(0, 0, 10), App.Rotation())
+        self.recompute()
+        top = self.feature(V(5, 5, 20))
+        self.recompute()
+        self.body.removeObject(lid)
+        self.doc.removeObject(lid.Name)
+        again = self.doc.addObject("PartDesign::AdditiveBox", "Lid2")
+        self.body.addObject(again)
+        again.Length = again.Width = 8
+        again.Placement = App.Placement(V(0, 0, 10), App.Rotation())
+        self.doc.recompute()
+        self.assertEqual(top.Condition, "Broken", top.ConditionMessage)
+        self.assertIn("missing", top.ConditionMessage)
+        self.assertNotIn("geometry)", top.ConditionMessage)
+
     def test_a_face_gone_is_broken_and_kept(self):
         right = self.feature(RIGHT)
         dim = self.add("Dimension", "D", Type="Distance", Features=[self.feature(LEFT), right])

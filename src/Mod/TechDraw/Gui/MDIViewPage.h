@@ -112,9 +112,14 @@ public:
     void setDocumentName(const std::string&);
 
     PyObject* getPyObject() override;
-    TechDraw::DrawPage * getPage() { return m_vpPage->getDrawPage(); }
+    TechDraw::DrawPage * getPage() { return m_vpPage ? m_vpPage->getDrawPage() : nullptr; }
 
     ViewProviderPage* getViewProviderPage() {return m_vpPage;}
+    /// The page's view provider is going (an undo of the page's making, a
+    /// delete): this view, deleted later by the main window, keeps no
+    /// pointer to it, hears no more selection, and a frame refresh waiting
+    /// for the next turn does nothing (register 493)
+    void forgetViewProvider();
 
     void setTabText(std::string tabText);
 
@@ -122,6 +127,13 @@ public:
 
     void setScene(QGSPage* scene, QGVPage* view);
     void fixSceneDependencies();
+
+    /// With the page's frames hidden, the views' frames laid out again a
+    /// turn after the selection changed: a view shows its frame while
+    /// anything of it is selected (QGIView::getFrameState, entry 155); and
+    /// a view's dots, shown while the pointer is in it (QGIView::setAimed,
+    /// register 469)
+    void refreshSelectedFrames();
 
 public Q_SLOTS:
     void viewAll() override;
@@ -171,10 +183,6 @@ private:
 
     QList<QGraphicsItem*> m_qgSceneSelected;        //items in selection order
 
-    /// With the page's frames hidden, the views' frames laid out again a
-    /// turn after the selection changed: a view shows its frame while
-    /// anything of it is selected (QGIView::getFrameState, entry 155)
-    void refreshSelectedFrames();
     bool m_frameRefreshPending = false;
 
     void getPaperAttributes();

@@ -1,4 +1,4 @@
-"""A dimension's reference found again by its name alone is taken on the dimension's edit, said, and can be reattached.
+"""A dimension's reference found again by its name alone is guessed on the dimension's edit, said, and can be reattached.
 
 The reporter, 2026-11-26 (scanner.FCStd): a distance whose saved name a
 B-spline carried after its view was made again was repointed onto it in a
@@ -14,9 +14,15 @@ line. The line's saved geometry is moved off anything in the view and its
 saved name made the spline's. Claims, with each change a step of its own
 (View/EditStepEachChange on) and with one transaction held to OK (off):
   - the recompute does not repoint it: the dimension is in error, on the line;
-  - the dimension's edit takes the spline by its name, and its panel says so
-    in amber, the row marked;
-  - Cancel puts the reference back on the line;
+  - the error's head quotes the view's Label, and the error says the name points to the
+    spline now, neither having the shape, and what to do (the words approved 2026-12-13);
+  - the dimension's edit guesses the spline by its name, and its panel says
+    so in red in the words approved, the row showing the guess with the same
+    words as its tool tip, the report saying it once; nothing is changed by the guess
+    until OK accepts it (register 449: "guess/fallback only happen on edit.
+    Cancel just revert back to before editing state"): the reference stays
+    on the line, the dimension in error;
+  - Cancel leaves the reference on the line, its saved name as it was;
   - edited again, Reattach with the row selected and the line picked in the
     view puts the reference on the line; the dimension measures 10 and is not
     in error, and OK keeps it.
@@ -25,6 +31,7 @@ Runs on the hidden desktop (scripts/gui-test.cmd).
 """
 import glob
 import os
+import re
 import time
 import traceback
 
@@ -36,6 +43,16 @@ from PySide import QtCore, QtWidgets
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "DimReattach"
+# the words the user approved on 2026-12-13 for a guess by name
+GUESS_SAID = ("Guessed when this edit opened: %s, the element that has the old name now. It is "
+              "drawn in red until you accept it. Check carefully that it is the element to "
+              "measure: OK accepts it, Reattach picks another, Cancel leaves the dimension as it "
+              "was.")
+# the name-moved error in the words approved on 2026-12-13 (no "Not repointed")
+MOVED_SAID = ('Distance dimension on %s of "View": its name now points to %s, and neither %s nor %s '
+              "has the shape it was made on. Edit the dimension to check %s or pick the right one.")
+REPORT_SAID = ("Dimension: %s guessed for this edit (it has the old name now). Check it: OK "
+               "accepts it, Cancel leaves the dimension as it was.")
 
 state = {"done": False}
 
@@ -61,6 +78,13 @@ def settle(seconds):
 
 def mw():
     return FreeCADGui.getMainWindow()
+
+
+def report():
+    for w in mw().findChildren(QtWidgets.QTextEdit):
+        if w.metaObject().className() == "Gui::DockWnd::ReportOutput":
+            return w.toPlainText()
+    return ""
 
 
 def panel():
@@ -151,28 +175,50 @@ def round_(doc, view, dim, line, curve, mode):
     check("%s: the recompute leaves it on the line" % mode, sub(dim) == line, sub(dim))
     check("%s: and the dimension in error, saying why" % mode,
           "Invalid" in dim.State and "name" in dim.getStatusString(), dim.getStatusString())
+    check("%s: ... the view's Label quoted in the error's head (approved 2026-12-13)" % mode,
+          dim.getStatusString().startswith('Distance dimension on %s of "View": ' % line),
+          dim.getStatusString())
+    moved = MOVED_SAID % (line, curve, line, curve, curve)
+    check("%s: ... the name-moved error in the words approved, no 'Not repointed'" % mode,
+          dim.getStatusString() == moved, (dim.getStatusString(), moved))
 
     # edit: taken by name, and said
+    logged = len(report())
     dim.ViewObject.doubleClicked()
     settle(2)
     p = panel()
     if not check("%s: the dimension's panel open" % mode, p is not None):
         return
-    check("%s: the edit takes the spline by its name" % mode, sub(dim) == curve, sub(dim))
+    check("%s: the edit guesses the spline by its name, changing nothing: the reference on "
+          "the line, in error" % mode, sub(dim) == line and "Invalid" in dim.State,
+          (sub(dim), dim.State))
     label = p.findChild(QtWidgets.QLabel, "lMessage")
     text = label.text() if label is not None else ""
-    check("%s: the panel says it, in amber" % mode,
-          label is not None and label.isVisible() and "Found again by name" in text
-          and "#b07000" in text, text)
+    check("%s: the panel says it, in red" % mode,
+          label is not None and label.isVisible() and "Guessed when this edit opened" in text
+          and "color='red'" in text, text)
+    check("%s: ... in the words approved: the guess, the old name, drawn red, check it" % mode,
+          (GUESS_SAID % curve) in text, (text, GUESS_SAID % curve))
+    check("%s: ... headed 'Reference guessed', no copy of the recompute error" % mode,
+          "Reference guessed" in text and "Recompute failed" not in text
+          and "has a name that is" not in text, text)
+    # each line read without the time the report puts in front of it
+    reported = [re.sub(r"^\d+:\d+:\d+\s+", "", ln) for ln in report()[logged:].splitlines()
+                if "guessed" in ln]
+    check("%s: ... the report's words approved, said once" % mode,
+          reported == [REPORT_SAID % curve], (reported, REPORT_SAID % curve))
     lw = p.findChild(QtWidgets.QListWidget, "lwReferences")
     row = lw.item(0) if lw is not None and lw.count() else None
-    check("%s: the row marked" % mode,
-          row is not None and row.text() == curve and row.foreground().color().name() == "#b07000",
+    check("%s: the row shows the guess" % mode,
+          row is not None and row.text() == curve and row.foreground().color().name() == "#e01b1b",
           (row.text(), row.foreground().color().name()) if row is not None else None)
+    check("%s: ... its tool tip the panel's words" % mode,
+          row is not None and row.toolTip() == GUESS_SAID % curve,
+          row.toolTip() if row is not None else None)
 
     # Cancel: back on the line
     check("%s: Cancel pressed" % mode, press(QtWidgets.QDialogButtonBox.Cancel))
-    check("%s: Cancel puts it back on the line" % mode, sub(dim) == line, sub(dim))
+    check("%s: Cancel leaves it on the line" % mode, sub(dim) == line, sub(dim))
     check("%s: and the saved name back" % mode, list(dim.SavedNames) == [name],
           (list(dim.SavedNames), name))
 
@@ -191,7 +237,9 @@ def round_(doc, view, dim, line, curve, mode):
     FreeCADGui.Selection.addSelection(doc.Name, view.Name, line)
     settle(1.5)
     check("%s: Reattach puts it on the line picked" % mode, sub(dim) == line, sub(dim))
-    check("%s: Reattach up again" % mode, not button.isChecked())
+    # one line is a whole distance, at once; Reattach stays down for a second element (the
+    # user, 2026-12-13: picks gathered into a set)
+    check("%s: Reattach still down for a second element" % mode, button.isChecked())
     check("%s: measured, not in error" % mode,
           "Invalid" not in dim.State and abs(dim.getRawValue() - 10.0) < 1e-6,
           (dim.State, dim.getRawValue()))

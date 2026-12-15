@@ -82,8 +82,11 @@
             <verstretch>0</verstretch>
            </sizepolicy>
           </property>
+          <property name="toolTip">
+           <string>Replace the dimension's references with the elements selected now</string>
+          </property>
           <property name="text">
-           <string>Replace References with Current Selection</string>
+           <string>Use Current Selection</string>
           </property>
          </widget>
         </item>
@@ -190,7 +193,7 @@
       <item>
        <widget class="QTableWidget" name="twReferences3d">
         <property name="sizePolicy">
-         <sizepolicy hsizetype="MinimumExpanding" vsizetype="Expanding">
+         <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
           <horstretch>0</horstretch>
           <verstretch>0</verstretch>
          </sizepolicy>

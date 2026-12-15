@@ -4779,7 +4779,8 @@ void TransactionLogView::onRequestContextMenu(const QPoint& pos)
             reading.push_back(menu.addAction(tr("Save a copy as..."), this, [this, id, request]() {
                 const QString path = FileDialog::getSaveFileName(
                     this, tr("Save a copy of the sent file"), request.name,
-                    tr("FreeCAD document (*.FCStd)"));
+                    tr("FreeCAD document (%1)")
+                        .arg(QString::fromStdString(App::Document::documentFilePattern())));
                 if (!path.isEmpty())
                     saveRequestAs(id, path);
             }));

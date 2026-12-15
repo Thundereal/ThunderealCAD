@@ -323,6 +323,24 @@ Params = [
             "that share faces or edges with another, and instancing candidates, are\n"
             "left to the normal path."),
 
+    # Register 298 step 2: an edit's rebuild whose mesh is expected to
+    # take longer than this hands it to the mesh workers and keeps the old
+    # picture until it lands, instead of holding the program while it
+    # meshes. Below it the rebuild meshes in place, as it always did, so a
+    # quick edit looks exactly the same.
+    ParamInt('PendingRebuildClaimMs',  100, title='Pending rebuild claim',
+        doc="How long, in milliseconds, a shape's display mesh is expected to take before a "
+            "rebuild after an edit hands it to the mesh workers. Until it is ready the old "
+            "picture stays in the view; quicker meshes are made at once, as before."),
+    # Register 298 step 2: the cue on that old picture comes only if the
+    # mesh is still not ready this long after the edit, so most claims
+    # land before anything changes on the screen.
+    ParamInt('PendingRebuildWashMs',  250, title='Pending rebuild cue delay',
+        doc="How long, in milliseconds, after an edit an old picture waiting for its new "
+            "mesh keeps its usual look. After that it is drawn faded toward grey and "
+            "see-through until the new mesh is ready. It cannot be picked in the view from "
+            "the moment of the edit, whatever this delay; the tree still selects the object."),
+
     # The long form, kept here; the documentation shown is the short one below.
     # Ask the shape whether it is already tessellated the way this
     # rebuild wants it, and skip the tessellation call outright when it

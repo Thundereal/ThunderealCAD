@@ -1689,8 +1689,25 @@ void SoFCUnifiedSelection::setCaptureInterest(
         (interest && !interest->modes.empty()) ? interest : nullptr;
 }
 
+/// Whether what \a objT names is drawn by a view provider whose rebuild is
+/// pending (register 298 step 2): its old picture shows no selection and no
+/// highlight. With the render cache a selection reaches the manager here,
+/// not through the object's selection root, which refuses them too.
+static bool rebuildPending(const App::SubObjectT &objT)
+{
+    auto sobj = objT.getSubObject();
+    // a Link draws its object's own nodes
+    if (sobj)
+        sobj = sobj->getLinkedObject(true);
+    auto vp = sobj ? Application::Instance->getViewProvider(sobj) : nullptr;
+    return vp && vp->testStatus(Gui::RebuildPending);
+}
+
 bool SoFCUnifiedSelection::Private::checkSelection(SelectionChanges::MsgType selType, const App::SubObjectT &objT)
 {
+    // shown when the rebuild lands (it re-sends the object's selection)
+    if (selType == SelectionChanges::AddSelection && rebuildPending(objT))
+        return false;
     if (useRenderer() && selType == SelectionChanges::RmvSelection) {
         // Selection notification maybe delayed, so the view provider may
         // already be deleted at the calling time. However,
@@ -1965,7 +1982,8 @@ SoFCUnifiedSelection::Private::setHighlight(SoFullPath *path,
 
     bool highlighted = false;
     if(path && path->getLength() &&
-       vpd && vpd->getObject() && vpd->getObject()->isAttachedToDocument())
+       vpd && vpd->getObject() && vpd->getObject()->isAttachedToDocument()
+       && !rebuildPending(App::SubObjectT(vpd->getObject(), subname ? subname : "")))
     {
         const char *docname = vpd->getObject()->getDocument()->getName();
         const char *objname = vpd->getObject()->getNameInDocument();
@@ -3276,6 +3294,7 @@ SoFCSelectionRoot::SoFCSelectionRoot(bool trackCacheMode, ViewProvider *vp)
     SO_NODE_ADD_FIELD(resetClipPlane,(FALSE));
     SO_NODE_ADD_FIELD(noHandleEvent,(FALSE));
     SO_NODE_ADD_FIELD(selectionStyle,(Full));
+    SO_NODE_ADD_FIELD(forceUnpickable,(FALSE));
     SO_NODE_DEFINE_ENUM_VALUE(SelectStyles, Full);
     SO_NODE_DEFINE_ENUM_VALUE(SelectStyles, Box);
     SO_NODE_DEFINE_ENUM_VALUE(SelectStyles, PassThrough);
@@ -4118,6 +4137,8 @@ void SoFCSelectionRoot::pick(SoPickAction * action) {
 }
 
 void SoFCSelectionRoot::rayPick(SoRayPickAction * action) {
+    if (forceUnpickable.getValue())
+        return;
     if(!ViewParams::getOverrideSelectability()
             && selectionStyle.getValue() == Unpickable
             && !(action->isOfType(SoFCRayPickAction::getClassTypeId())
@@ -4196,8 +4217,26 @@ void SoFCSelectionRoot::callback(SoCallbackAction *action) {
 }
 
 void SoFCSelectionRoot::doAction(SoAction *action) {
-    if(!ViewParams::getOverrideSelectability()
-            && selectionStyle.getValue() == Unpickable
+    // Forced (a rebuild pending, register 298 step 2): no primary selection
+    // or highlight is drawn, not even one asked along a path to the object
+    // -- the tree's selection, which an Unpickable object still shows. What
+    // takes a selection away, and what only asks, goes through.
+    if (forceUnpickable.getValue()) {
+        if (action->isOfType(SoSelectionElementAction::getClassTypeId())) {
+            auto sa = static_cast<SoSelectionElementAction*>(action);
+            if (!sa->isSecondary()
+                && (sa->getType() == SoSelectionElementAction::Append
+                    || sa->getType() == SoSelectionElementAction::All)) {
+                return;
+            }
+        }
+        else if (action->isOfType(SoHighlightElementAction::getClassTypeId())) {
+            return;
+        }
+    }
+    if((forceUnpickable.getValue()
+            || (!ViewParams::getOverrideSelectability()
+                && selectionStyle.getValue() == Unpickable))
             && action->getCurPathCode() != SoAction::IN_PATH)
     {
         if(action->isOfType(SoSelectionElementAction::getClassTypeId())

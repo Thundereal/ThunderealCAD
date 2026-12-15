@@ -105,13 +105,14 @@ public:
     //! from the part views rather than from the model; but those in
     //! `madeByTheirViews`, which their part view's making makes when it ends
     //! (DrawViewPart::postHlrTasks, postFaceExtractionTasks -- register 297)
-    void updateDerivedViews(const std::set<App::DocumentObject*>& madeByTheirViews = {});
+    void updateDerivedViews(const std::set<App::DocumentObject*>& madeByTheirViews = {},
+                            bool enforce = false);
     //! whether any view on the page brought a projection back with it
     bool hasStoredGeometry();
     static bool GlobalUpdateDrawings();
     static bool AllowPageOverride();
     void forceRedraw(bool b) { m_forceRedraw = b; }
-    bool forceRedraw() { return m_forceRedraw; }
+    bool forceRedraw() const { return m_forceRedraw; }
     void redrawCommand();
 
     bool canUpdate() const;

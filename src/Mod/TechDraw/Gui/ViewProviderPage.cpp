@@ -121,6 +121,10 @@ ViewProviderPage::ViewProviderPage()
 ViewProviderPage::~ViewProviderPage()
 {
     removeMDIView();//if the MDIViewPage is still in MainWindow, remove it.
+    // one that was not in the main window outlives this provider too
+    if (m_mdiView) {
+        m_mdiView->forgetViewProvider();
+    }
     m_graphicsScene->deleteLater();
 }
 
@@ -409,6 +413,9 @@ void ViewProviderPage::removeMDIView(void)
         const bool embedded = Gui::ViewArea::areaOf(m_mdiView) != nullptr;
         QList<QWidget*> wList = Gui::getMainWindow()->windows();
         if (embedded || wList.contains(m_mdiView)) {
+            // deleted later: it keeps nothing of this provider meanwhile
+            // (register 493)
+            m_mdiView->forgetViewProvider();
             Gui::getMainWindow()->removeWindow(m_mdiView);
             m_mdiView = nullptr;     //m_mdiView will eventually be deleted and
             m_graphicsView = nullptr;//will take m_graphicsView with it

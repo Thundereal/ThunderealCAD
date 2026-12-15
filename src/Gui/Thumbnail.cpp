@@ -43,6 +43,7 @@
 #include "Thumbnail.h"
 #include "BitmapFactory.h"
 #include "View3DInventorViewer.h"
+#include "ViewProvider.h"
 
 
 using namespace Gui;
@@ -136,8 +137,13 @@ void Thumbnail::SaveDocFile (Base::Writer &writer) const
         if (App::DocumentParams::getThumbnailNoBackground())
             bgcolor = QColor(0,0,0,0);
         ++renders;
+        // what is drawn for the moment only is not drawn into the file
+        for (auto& hook : ViewProvider::fileDrawHooks())
+            hook(true);
         this->viewer->imageFromFramebuffer(imageSize, imageSize,
                 App::DocumentParams::getThumbnailSampleSize(), bgcolor, img);
+        for (auto& hook : ViewProvider::fileDrawHooks())
+            hook(false);
 
         QPixmap appIcon = Gui::BitmapFactory().pixmap(App::Application::Config()["AppIcon"].c_str());
         if (img.isNull()) {

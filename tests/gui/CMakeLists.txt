@@ -5012,3 +5012,8 @@ set_property(TEST GuiTdPageUndoWithFrameRefresh_tests_run APPEND PROPERTY ENVIRO
 # in a box, and the application goes on
 fc_add_gui_test(GuiOpenDamagedDocumentSaysSo_tests_run open-damaged-document-says-so.py
                 --timeout 180)
+
+# register 506: Insert Landmark Dimension's refusal says plainly what to
+# select, under the title the other dimension commands use
+fc_add_gui_test(GuiTdLandmarkRefusalSaysWhatToSelect_tests_run
+                td-landmark-refusal-says-what-to-select.py --timeout 180)

@@ -5884,6 +5884,12 @@ fc_add_gui_test(GuiTdDimensionToolPageSwitch_tests_run
                 td-dimension-tool-page-switch.py
                 --timeout 300)
 
+# A page's window, widget and scene destroyed with its document, in a tab
+# and in a split view's cell; nothing of it reacts after (register 579)
+fc_add_gui_test(GuiTdPageClosedWithDocument_tests_run
+                td-page-closed-with-document.py
+                --timeout 300)
+
 # TechDraw's Dimensions preferences: the Dimension tool's toolbar choice and
 # its circle choice shown from their settings, Both and Auto by default, and
 # written back on OK (register 541)

@@ -226,6 +226,7 @@ SET(TDTest_SRCS
     TDTest/CosmeticWrapperTest.py
     TDTest/LandmarkDimensionTest.py
     TDTest/DefaultSizesTest.py
+    TDTest/UpstreamScaleAndPlacementTest.py
     TDTest/TechDrawTestUtilities.py
 )
 

@@ -57,4 +57,5 @@ from TDTest.RecomputeOnceTest import RecomputeOnceTest  # noqa: F401
 from TDTest.WireJoinerFacesTest import WireJoinerFacesTest  # noqa: F401
 from TDTest.ScaleTypePageTest import ScaleTypePageTest  # noqa: F401
 from TDTest.UpstreamNullGuardsTest import UpstreamNullGuardsTest  # noqa: F401
+from TDTest.UpstreamScaleAndPlacementTest import UpstreamScaleAndPlacementTest  # noqa: F401
 

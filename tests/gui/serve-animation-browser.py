@@ -70,7 +70,7 @@ def viewer_stale():
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -102,7 +102,7 @@ class Run(threading.Thread):
             env = dict(os.environ)
             env["ANIMATION_PHASES"] = self.phase_path
             env["ANIMATION_RESULT"] = self.result_path
-            with open(self.log_path, "w") as log:
+            with open(self.log_path, "w", encoding="utf-8") as log:
                 proc = hiddenprocess.Popen(
                     [os.environ.get("NODE", "node"), DRIVER, self.url, str(SETTLE_MS)],
                     stdout=log, stderr=subprocess.STDOUT, env=env)
@@ -114,21 +114,21 @@ class Run(threading.Thread):
 
     def phases(self):
         try:
-            with open(self.phase_path) as f:
+            with open(self.phase_path, encoding="utf-8") as f:
                 return f.read().split()
         except OSError:
             return []
 
     def tail(self, lines=25):
         try:
-            with open(self.log_path) as f:
+            with open(self.log_path, encoding="utf-8") as f:
                 return "".join(f.readlines()[-lines:])
         except OSError:
             return "(no driver log)"
 
     def result(self):
         try:
-            with open(self.result_path) as f:
+            with open(self.result_path, encoding="utf-8") as f:
                 return jsonlib.load(f)
         except Exception:
             return {}

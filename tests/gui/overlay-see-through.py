@@ -61,7 +61,7 @@ NEAR = 4    # of 255, how far a painted colour may be from the one asked for
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 

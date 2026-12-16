@@ -87,7 +87,7 @@ PART = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Part")
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -136,7 +136,7 @@ def run():
                      "rc %s %s" % (proc.returncode, proc.stderr[-500:])):
             finish()
             return
-        with open(FACES) as f:
+        with open(FACES, encoding="utf-8") as f:
             faces = f.read().strip()
         # Saved from here, so the file says its views are shown: the batch
         # takes only shapes whose views are, and a view is hidden from its

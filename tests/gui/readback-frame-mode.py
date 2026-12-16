@@ -64,7 +64,7 @@ REPORT = re.compile(r"render readback composite \(ms/frame\):.*?wait ([0-9.]+) .
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -202,7 +202,7 @@ def report():
     log = os.path.join(OUT, "run.log")
     if os.path.exists(log):
         flush_stdio()
-        with open(log, errors="replace") as f:
+        with open(log, errors="replace", encoding="utf-8") as f:
             text = f.read()
     else:
         text = "".join(w.toPlainText()
@@ -322,7 +322,7 @@ def drains():
     if not os.path.exists(log):
         return []
     flush_stdio()
-    with open(log, errors="replace") as f:
+    with open(log, errors="replace", encoding="utf-8") as f:
         return DRAIN.findall(f.read())
 
 

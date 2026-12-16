@@ -199,5 +199,5 @@ try:
     run()
 except Exception:
     LINES.append("FAIL exception | " + traceback.format_exc())
-with open(RESULT, "w") as f:
+with open(RESULT, "w", encoding="utf-8") as f:
     f.write("\n".join(LINES) + "\n")

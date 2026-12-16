@@ -56,7 +56,7 @@ SEEN = {}
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -98,7 +98,7 @@ def contrast(a, b):
 
 def open_editor():
     path = os.path.join(OUT, "sample.py")
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         f.write(SAMPLE)
     FreeCADGui.open(path)
 

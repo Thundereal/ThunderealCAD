@@ -49,7 +49,7 @@ KEEP = []
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -143,7 +143,7 @@ def run():
         editor_group.SetUnsigned("Keyword", 0x12345600)
         settle(0.2)
         path = os.path.join(OUT, "entry24_editor.FCMacro")
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8") as f:
             f.write("import os\n")
         FreeCADGui.open(path)
         settle(1.0)

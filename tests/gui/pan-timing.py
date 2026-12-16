@@ -61,7 +61,7 @@ def find(class_name):
 def trace_line():
     if not TRACE or not os.path.exists(TRACE):
         return "(no trace)"
-    with open(TRACE) as f:
+    with open(TRACE, encoding="utf-8") as f:
         lines = f.read().splitlines()
     return lines[-1] if lines else "(empty trace)"
 

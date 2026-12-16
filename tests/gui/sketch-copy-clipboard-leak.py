@@ -42,7 +42,7 @@ LIMIT_MB = 16.0
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -102,7 +102,7 @@ def resident_mb():
         if libc.task_info(task, TASK_VM_INFO, ctypes.byref(info), ctypes.byref(count)) != 0:
             raise OSError("task_info failed")
         return info.phys_footprint / (1024.0 * 1024.0)
-    with open("/proc/self/statm") as f:
+    with open("/proc/self/statm", encoding="utf-8") as f:
         pages = int(f.read().split()[1])
     return pages * os.sysconf("SC_PAGE_SIZE") / (1024.0 * 1024.0)
 

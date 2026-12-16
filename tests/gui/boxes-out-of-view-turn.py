@@ -59,7 +59,7 @@ state = {"done": False, "load": -1, "cur": None, "runs": []}
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 

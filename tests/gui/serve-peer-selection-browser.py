@@ -94,7 +94,7 @@ def viewer_stale():
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -135,7 +135,7 @@ class Run(threading.Thread):
             if os.environ.get("PEERSEL_REAL"):
                 env["DISPLAY"] = os.environ.get("PEERSEL_DISPLAY", ":0")
                 env.pop("WAYLAND_DISPLAY", None)
-            with open(self.log_path, "w") as log:
+            with open(self.log_path, "w", encoding="utf-8") as log:
                 proc = hiddenprocess.Popen(
                     ["node", DRIVER, self.url, str(SETTLE_MS)],
                     stdout=log, stderr=subprocess.STDOUT, env=env)
@@ -148,21 +148,21 @@ class Run(threading.Thread):
 
     def phases(self):
         try:
-            with open(self.phase_path) as f:
+            with open(self.phase_path, encoding="utf-8") as f:
                 return f.read().split()
         except OSError:
             return []
 
     def tail(self, lines=25):
         try:
-            with open(self.log_path) as f:
+            with open(self.log_path, encoding="utf-8") as f:
                 return "".join(f.readlines()[-lines:])
         except OSError:
             return "(no driver log)"
 
     def result(self):
         try:
-            with open(self.result_path) as f:
+            with open(self.result_path, encoding="utf-8") as f:
                 return jsonlib.load(f)
         except Exception:
             return {}
@@ -267,7 +267,7 @@ def poll():
     if state["routed"] is None and "ready" in run.phases():
         route_everyone()
         try:
-            open(run.go_path, "w").close()
+            open(run.go_path, "w", encoding="utf-8").close()
         except OSError:
             note("FAIL could not write the go file")
     if run.is_alive():

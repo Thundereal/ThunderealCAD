@@ -63,7 +63,7 @@ def viewer_stale():
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -136,7 +136,7 @@ def build():
             DOC2,
         )
         note("NOTE " + url)
-        log = open(os.path.join(OUT, "drive.log"), "w")
+        log = open(os.path.join(OUT, "drive.log"), "w", encoding="utf-8")
         state["proc"] = hiddenprocess.Popen(
             [node, DRIVER, url, "fcxConsolePanel", str((RUN_WAIT_S - 30) * 1000)],
             stdout=subprocess.PIPE,

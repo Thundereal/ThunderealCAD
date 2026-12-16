@@ -64,7 +64,7 @@ def open_fcstd():
 
 def unknown_type():
     path = os.path.join(OUT, "nobody-imports.zzq")
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         f.write("not a model\n")
     before = sorted(FreeCAD.listDocuments())
     FreeCADGui.open(path)

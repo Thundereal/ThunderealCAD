@@ -27,7 +27,7 @@ ROOT = os.path.join(OUT, "tworoot")
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -55,7 +55,7 @@ def other(path, code):
     # of the same size written within the same second would run instead.
     other.runs = getattr(other, "runs", 0) + 1
     script = os.path.join(ROOT, "other%d.py" % other.runs)
-    with open(script, "w") as f:
+    with open(script, "w", encoding="utf-8") as f:
         f.write("import FreeCAD\n"
                 "p = FreeCAD.ParamGet('User parameter:BaseApp/Preferences/Document')\n"
                 "was = p.GetInt('TransactionLog', 2)\n"

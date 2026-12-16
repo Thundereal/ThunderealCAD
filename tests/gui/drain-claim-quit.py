@@ -123,7 +123,7 @@ RENDER = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/Render")
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -152,14 +152,14 @@ def helpers():
     task = "/proc/%d/task" % os.getpid()
     for tid in os.listdir(task):
         try:
-            with open(os.path.join(task, tid, "children")) as f:
+            with open(os.path.join(task, tid, "children"), encoding="utf-8") as f:
                 pids += [int(x) for x in f.read().split()]
         except OSError:
             pass
     live = []
     for pid in pids:
         try:
-            with open("/proc/%d/stat" % pid) as f:
+            with open("/proc/%d/stat" % pid, encoding="utf-8") as f:
                 if f.read().rsplit(")", 1)[1].split()[0] != "Z":
                     live.append(pid)
         except OSError:

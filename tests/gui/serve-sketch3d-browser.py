@@ -90,7 +90,7 @@ def viewer_stale():
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -128,7 +128,7 @@ class Run(threading.Thread):
             env["S3D_PHASES"] = self.phase_path
             env["S3D_RESULT"] = self.result_path
             env["S3D_SHOTS"] = OUT
-            with open(self.log_path, "w") as log:
+            with open(self.log_path, "w", encoding="utf-8") as log:
                 proc = hiddenprocess.Popen(
                     ["node", DRIVER, self.url, OBJ, str(SETTLE_MS)],
                     stdout=log, stderr=subprocess.STDOUT, env=env)
@@ -140,21 +140,21 @@ class Run(threading.Thread):
 
     def tail(self, lines=25):
         try:
-            with open(self.log_path) as f:
+            with open(self.log_path, encoding="utf-8") as f:
                 return "".join(f.readlines()[-lines:])
         except OSError:
             return "(no driver log)"
 
     def phases(self):
         try:
-            with open(self.phase_path) as f:
+            with open(self.phase_path, encoding="utf-8") as f:
                 return [line.strip() for line in f if line.strip()]
         except OSError:
             return []
 
     def result(self):
         try:
-            with open(self.result_path) as f:
+            with open(self.result_path, encoding="utf-8") as f:
                 return jsonlib.load(f)
         except Exception:
             return {}

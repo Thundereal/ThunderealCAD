@@ -184,7 +184,7 @@ def optics():
     where = os.path.dirname(os.path.abspath(OpticsWorkbench.__file__))
     commit = "unknown (no COMMIT file)"
     try:
-        with open(os.path.join(where, "COMMIT")) as f:
+        with open(os.path.join(where, "COMMIT"), encoding="utf-8") as f:
             commit = f.read().strip() or commit
     except OSError:
         pass

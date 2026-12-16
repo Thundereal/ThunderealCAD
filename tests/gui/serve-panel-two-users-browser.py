@@ -95,7 +95,7 @@ def remove_made_temp():
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -141,7 +141,7 @@ class Run(threading.Thread):
         env = dict(os.environ)
         env["LD_LIBRARY_PATH"] = (os.path.join(REPO, ".conda", "freecad", "lib")
                                   + os.pathsep + env.get("LD_LIBRARY_PATH", ""))
-        with open(self.log_path, "w") as log:
+        with open(self.log_path, "w", encoding="utf-8") as log:
             proc = hiddenprocess.Popen(["node", DRIVER] + self.urls + [OUT, "90000"],
                                        stdout=log, stderr=subprocess.STDOUT, env=env)
             proc.wait()
@@ -149,7 +149,7 @@ class Run(threading.Thread):
 
     def report(self):
         try:
-            with open(self.log_path) as f:
+            with open(self.log_path, encoding="utf-8") as f:
                 for line in f:
                     if line.startswith("REPORT "):
                         return json.loads(line[len("REPORT "):])
@@ -159,7 +159,7 @@ class Run(threading.Thread):
 
     def tail(self, lines=25):
         try:
-            with open(self.log_path) as f:
+            with open(self.log_path, encoding="utf-8") as f:
                 return "".join(f.readlines()[-lines:])
         except OSError:
             return "(no driver log)"

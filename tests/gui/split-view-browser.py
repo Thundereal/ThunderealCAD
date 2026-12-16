@@ -103,7 +103,7 @@ def viewer_stale():
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -152,7 +152,7 @@ class Run(threading.Thread):
             env["LD_LIBRARY_PATH"] = (
                 os.path.join(REPO, ".conda", "freecad", "lib")
                 + os.pathsep + env.get("LD_LIBRARY_PATH", ""))
-            with open(self.log_path, "w") as log:
+            with open(self.log_path, "w", encoding="utf-8") as log:
                 proc = hiddenprocess.Popen([node, DRIVER, self.url, self.result_path],
                                            stdout=log, stderr=subprocess.STDOUT, env=env)
                 proc.wait()
@@ -172,7 +172,7 @@ def poll():
         QtCore.QTimer.singleShot(500, poll)
         return
     try:
-        with open(run.result_path) as f:
+        with open(run.result_path, encoding="utf-8") as f:
             data = json.load(f)
     except Exception:
         data = {}

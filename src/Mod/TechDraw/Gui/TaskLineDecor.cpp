@@ -48,6 +48,7 @@
 #include <Mod/TechDraw/App/CenterLine.h>
 #include <Mod/TechDraw/App/Geometry.h>
 #include <Mod/TechDraw/App/LineGenerator.h>
+#include <Mod/TechDraw/App/Preferences.h>
 
 
 #include "TaskLineDecor.h"
@@ -525,7 +526,11 @@ void TaskLineDecor::refreshRows()
         const LineFormat lf = lookOf(view, i);
         shown = shown && lf.m_visible;
         item->setText(1, kind);
-        const int number = lf.getLineNumber();
+        // the style the page draws it in: a hidden edge takes the hidden line
+        // style whatever its format says (QGIViewPart::drawViewPart)
+        const int number = !geom->getCosmetic() && !geom->getHlrVisible()
+            ? Preferences::HiddenLineStyle()
+            : lf.getLineNumber();
         item->setText(2, number >= 1 && number <= ui->cb_Style->count()
                              ? ui->cb_Style->itemText(number - 1)
                              : QString::number(number));

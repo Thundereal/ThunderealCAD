@@ -1993,7 +1993,7 @@ void OverlayTabWidget::addWidget(QDockWidget *dock, const QString &title)
 
 bool OverlayTabWidget::laidOut() const
 {
-    if (!isVisible())
+    if (!isVisible() && !_shownLaidOut)
         return false;
     int room = 0;
     for (int s : splitter->sizes())
@@ -2001,13 +2001,29 @@ bool OverlayTabWidget::laidOut() const
     return room > 0;
 }
 
+void OverlayTabWidget::noteShown()
+{
+    if (_shownLaidOut || !isVisible())
+        return;
+    int room = 0;
+    for (int s : splitter->sizes())
+        room += std::max(s, 0);
+    _shownLaidOut = room > 0;
+}
+
 void OverlayTabWidget::applyPendingSizes()
 {
-    if (!_sizesPending || !laidOut())
+    // pending sizes are given first: the panel counts as shown after them
+    if (!_sizesPending) {
+        noteShown();
+        return;
+    }
+    if (!isVisible() || !laidOut())
         return;
     _sizesPending = false;
     if (!_storedSizes.empty())
         splitter->setSizes(storedSizes());
+    noteShown();
     saveTabs();
 }
 

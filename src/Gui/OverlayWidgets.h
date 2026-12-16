@@ -456,9 +456,15 @@ private:
     /// hidden ones at 0. Given by name at the first show with room, and
     /// nothing saved over them before (register 484)
     bool _sizesPending = false;
-    /// Whether the panel is shown, with room along it: only then are the
-    /// splitter's sizes a layout of the user's (register 484)
+    /// The panel has been shown with room along it, once at least. On its
+    /// way to Showing -- a tab clicked -- setState() hides the panel for a
+    /// moment: that is no panel not shown, and the sizes just given are the
+    /// user's (register 484)
+    bool _shownLaidOut = false;
+    /// Whether the panel is shown, or has been, with room along it: only
+    /// then are the splitter's sizes a layout of the user's (register 484)
     bool laidOut() const;
+    void noteShown();
     void applyPendingSizes();
     /// The sizes stored by dock name (Widgets with Sizes, register 484):
     /// given to the docks by name, those that come after the restore too;

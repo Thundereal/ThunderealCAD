@@ -262,6 +262,11 @@ public:
     TechDraw::DrawViewDimension* getDimFeat() { return dvDimension; }
 
     void setPreselect(bool enable) override;
+    /** Whether it takes the mouse: not while a page tool picks (upstream's
+     * setSelectability), so a click on it reaches the edge under it, and a
+     * tool's preview, following the mouse, does not take the placing click.
+     */
+    void setPickable(bool pickable);
 
 public Q_SLOTS:
     void onPrettyChanged(int state);

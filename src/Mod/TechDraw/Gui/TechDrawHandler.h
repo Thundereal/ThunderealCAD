@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+
+#ifndef TECHDRAWGUI_TECHDRAWHANDLER_H
+#define TECHDRAWGUI_TECHDRAWHANDLER_H
+
+#include <Gui/ToolHandler.h>
+
+#include <Mod/TechDraw/TechDrawGlobal.h>
+
+class QKeyEvent;
+class QMouseEvent;
+
+namespace TechDraw
+{
+class DrawPage;
+}
+
+namespace TechDrawGui
+{
+class QGVPage;
+
+/** A tool that runs in a page (upstream 26.3's TechDrawHandler, register
+ * 541): the page hands it the mouse and the keys while it is active
+ * (QGVPage::activateHandler()). On our Gui::ToolHandler, which names the
+ * page as the widget its cursor is set on: a page is no 3D view.
+ *
+ * A click mode, not a drag (docs/DragAbort.md sec 2): nothing is held down
+ * between its clicks, so its own Esc and right button end it.
+ */
+class TechDrawGuiExport TechDrawHandler: public Gui::ToolHandler
+{
+public:
+    TechDrawHandler() = default;
+    ~TechDrawHandler() override = default;
+
+    //! taken by \a page; false if there is no page to run in
+    bool activate(QGVPage* page);
+    void deactivate() override;
+    //! ends the tool: the page lets go of it
+    void quit() override;
+
+    virtual void mouseMoveEvent(QMouseEvent* event) = 0;
+    virtual void mousePressEvent(QMouseEvent* event);
+    //! the right button ends the tool
+    virtual void mouseReleaseEvent(QMouseEvent* event);
+    virtual void keyPressEvent(QKeyEvent* event);
+    //! Esc ends the tool
+    virtual void keyReleaseEvent(QKeyEvent* event);
+    /** Whether the tool takes \a event's key before any shortcut does: Esc,
+     * and what the tool adds. A key that starts a shortcut ("M, M") would
+     * otherwise never reach the tool -- Qt keeps it for the shortcut's next
+     * key.
+     */
+    virtual bool takesKey(const QKeyEvent* event) const;
+
+    TechDraw::DrawPage* getPage() const;
+
+protected:
+    QWidget* getCursorWidget() override;
+
+    QGVPage* viewPage = nullptr;
+};
+
+}// namespace TechDrawGui
+
+#endif// TECHDRAWGUI_TECHDRAWHANDLER_H

@@ -311,26 +311,44 @@ def one_speed(sides):
     pump(20)
 
 
-def zoom_onto_axis(px_per_mm=22.0, centre=(5.0, 5.0, 2.0)):
-    """The view zoomed in on the pad's axis, a millimetre of it at least
-    `px_per_mm` pixels: a pixel a twentieth of a millimetre or so, finer
-    than the 0.1 steps a drag writes here, so a walk a pixel at a time
-    over the start meets each of its values (the mini, 2026-11-29).
+def zoom_onto_axis(px_per_mm=25.0, centre=(5.0, 5.0, 2.0)):
+    """The view zoomed onto the pad's axis, a millimetre of it exactly
+    `px_per_mm` pixels: a pixel 0.04 mm, finer than the 0.1 steps a drag
+    writes here (the mini, 2026-11-29). Exactly, because a walk a pixel at
+    a time writes START less a whole number of pixels -- a pixel finer
+    than the 0.01 the drag rounds to with the coarse snap off would not
+    do, and an inexact zoom puts each pixel's value anywhere between two
+    of them, so the walk met the failing 0.0 or stepped over it to a
+    turned 0.01 by the framing alone: ViewFit taking 28 px to the mm
+    instead of 29 (register 470). START, 5, is 125 pixels of 0.04.
     The drag's 10 mm still fit the view."""
     from pivy import coin
 
-    a = view().getPointOnViewport(FreeCAD.Vector(5, 5, 0))
-    b = view().getPointOnViewport(FreeCAD.Vector(5, 5, 1))
-    have = math.hypot(b[0] - a[0], b[1] - a[1])
     cam = view().getCameraNode()
-    if have > 0 and have < px_per_mm:
-        cam.scaleHeight(have / px_per_mm)
-    # centred on the axis, the camera looking where it did
     way = cam.orientation.getValue().multVec(coin.SbVec3f(0, 0, -1))
+    way.normalize()
+    # the axis's length on the screen, a millimetre of it: what of it is
+    # across the way the camera looks
+    across = math.sqrt(max(0.0, 1.0 - way[2] * way[2]))
+    size = view().getViewer().getSoRenderManager().getViewportRegion().getViewportSizePixels()
+    if hasattr(cam, "height"):
+        # an orthographic camera's height is the view's smaller side
+        cam.height.setValue(min(size[0], size[1]) * across / px_per_mm)
+    else:
+        # a perspective one only near enough: the walk may then step over
+        a = view().getPointOnViewport(FreeCAD.Vector(5, 5, 0))
+        b = view().getPointOnViewport(FreeCAD.Vector(5, 5, 1))
+        have = math.hypot(b[0] - a[0], b[1] - a[1])
+        if have > 0:
+            cam.scaleHeight(have / px_per_mm)
+    # centred on the axis, the camera looking where it did
     far = cam.focalDistance.getValue()
     cam.position.setValue(centre[0] - way[0] * far, centre[1] - way[1] * far,
                           centre[2] - way[2] * far)
     pump(30)
+    a = view().getPointOnViewport(FreeCAD.Vector(5, 5, 0))
+    b = view().getPointOnViewport(FreeCAD.Vector(5, 5, 10))
+    return math.hypot(b[0] - a[0], b[1] - a[1]) / 10.0
 
 
 def turn_held_at_the_start():
@@ -374,8 +392,9 @@ def _turn_held_at_the_start():
     pump(100)
     FreeCADGui.SendMsgToActiveView("ViewFit")
     pump(40)
-    zoom_onto_axis()
+    scale = zoom_onto_axis()
     what = "a Pad walked a pixel at a time over its start"
+    note("INFO %s: %.2f px to the mm on the screen" % (what, scale))
     arrow = arrow_pixel()
     if not check("%s: the length arrow is found" % what, arrow is not None):
         return

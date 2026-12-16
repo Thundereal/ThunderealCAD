@@ -767,12 +767,18 @@ void TaskView::fitDock(int before)
     // main window's layout rounds and shares): a few pixels off is still the
     // width it was widened to, not one the user dragged it to
     constexpr int slack = 8;
-    bool untouched = dockWidenedTo && std::abs(now - dockWidenedTo) <= slack;
+    // A width is the user's when the user drags the dock's edge, and only
+    // then (eventFilter()): judged by the width alone, the main window's own
+    // widening to a new least width -- done before this runs -- passed for a
+    // drag, and the dock went back to that width after the edits
+    // (register 501: 254 -> 384)
+    if (!watchedMainWindow) {
+        mw->installEventFilter(this);
+        watchedMainWindow = true;
+    }
     FC_LOG("fitDock need " << need << " now " << now << " before " << before
-           << " user " << dockUserWidth
-           << " widened to " << dockWidenedTo << (untouched ? " untouched" : ""));
-    if (dockWidenedTo && untouched)
-        dockWidenedTo = now;
+           << " user " << dockUserWidth << " widened to " << dockWidenedTo
+           << " seen " << dockSeenWidth);
     // Widened already by the layout, or to be: the user's width is the one
     // the dock had before the need grew -- the width it had when last seen
     // with nothing widened, or, failing that, its width before this change
@@ -781,7 +787,6 @@ void TaskView::fitDock(int before)
         if (user > 0 && user < std::max(need, now) - slack) {
             dockUserWidth = user;
             dockWidenedTo = std::max(need, now);
-            untouched = true;
         }
     }
     // nothing widened and room to spare: the width is the user's
@@ -794,12 +799,6 @@ void TaskView::fitDock(int before)
         mw->resizeDocks({dock}, {need}, Qt::Horizontal);
     }
     else if (dockUserWidth) {
-        if (dockWidenedTo && !untouched) {
-            // dragged since: the user's width now
-            dockUserWidth = 0;
-            dockWidenedTo = 0;
-            return;
-        }
         // back toward the user's width, as far as the need lets it
         const int back = std::max(dockUserWidth, need);
         if (back < now)
@@ -1539,6 +1538,37 @@ void TaskView::showDialog(TaskDialog *dlg)
 
 bool TaskView::eventFilter(QObject *o, QEvent *ev)
 {
+    // The main window's own presses: a drag of a dock's edge, which the main
+    // window handles itself. The dock's width changed between the press and
+    // the release is the user's (register 501)
+    if (watchedMainWindow && o == getMainWindow()) {
+        if (ev->type() == QEvent::MouseButtonPress
+                || ev->type() == QEvent::MouseButtonRelease) {
+            QDockWidget *dock = nullptr;
+            for (QWidget *w = parentWidget(); w && !dock; w = w->parentWidget())
+                dock = qobject_cast<QDockWidget*>(w);
+            if (ev->type() == QEvent::MouseButtonPress)
+                dockPressWidth = dock ? dock->width() : -1;
+            else if (dock && dockPressWidth >= 0) {
+                // judged once the main window has handled the release: a
+                // drag not drawn as it goes lands then
+                const int pressed = dockPressWidth;
+                QPointer<QDockWidget> watched(dock);
+                QTimer::singleShot(0, this, [this, watched, pressed]() {
+                    if (!watched || watched->width() == pressed)
+                        return;
+                    FC_LOG("dock dragged " << pressed << " -> " << watched->width());
+                    dockUserWidth = 0;
+                    dockWidenedTo = 0;
+                    dockSeenWidth = watched->width();
+                });
+                dockPressWidth = -1;
+            }
+            else
+                dockPressWidth = -1;
+        }
+        return false;
+    }
     if (o->isWidgetType()) {
         auto widget = static_cast<QWidget*>(o);
         switch(ev->type()) {

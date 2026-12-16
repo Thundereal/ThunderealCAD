@@ -5207,3 +5207,10 @@ fc_add_gui_test(GuiUndoStopsRecompute_tests_run undo-stops-recompute.py --timeou
 fc_add_gui_test(GuiTdMakingCancelRepaints_tests_run
                 td-making-cancel-repaints.py
                 --timeout 240)
+
+# A sketch edited while its document still loads does not loop on its own
+# view property: setEdit right after the open, then the load finishing
+# (register 562)
+fc_add_gui_test(GuiEditWhileLoadingWritesNoLoop_tests_run
+                edit-while-loading-writes-no-loop.py
+                --timeout 300)

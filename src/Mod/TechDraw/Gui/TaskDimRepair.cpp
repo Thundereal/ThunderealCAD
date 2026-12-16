@@ -128,6 +128,24 @@ void TaskDimRepair::slotUseSelection()
         return;
     }
 
+    if (m_dim->Type.isValue("Area")) {
+        // one face, and only a face (upstream 127d16eacc)
+        ReferenceVector face2d;
+        ReferenceVector face3d;
+        std::string message;
+        if (!pickAreaFace(references2d, references3d, face2d, face3d, message)) {
+            QMessageBox::warning(Gui::getMainWindow(),
+                                 QObject::tr("Incorrect Selection"),
+                                 QCoreApplication::translate("TechDraw", message.c_str()));
+            return;
+        }
+        m_dimType = m_dim->Type.getValue();
+        m_toApply2d = face2d;
+        m_toApply3d = face3d;
+        updateUi();
+        return;
+    }
+
     StringVector acceptableGeometry({"Edge", "Vertex"});
     std::vector<int> minimumCounts({1, 1});
     std::vector<DimensionGeometryType> acceptableDimensionGeometrys;//accept anything

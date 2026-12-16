@@ -208,6 +208,97 @@ std::string UnitsApi::getBasicLengthUnit()
     return UserPrefSystem->getBasicLengthUnit();
 }
 
+std::string UnitsApi::toUnicodeSuperscript(const std::string& str)
+{
+    // UTF-8 of the superscript digits 0..9 (U+2070, U+00B9, U+00B2, U+00B3,
+    // U+2074..U+2079) and of the superscript minus (U+207B)
+    static const char* const superscripts[] = {"\xe2\x81\xb0",
+                                               "\xc2\xb9",
+                                               "\xc2\xb2",
+                                               "\xc2\xb3",
+                                               "\xe2\x81\xb4",
+                                               "\xe2\x81\xb5",
+                                               "\xe2\x81\xb6",
+                                               "\xe2\x81\xb7",
+                                               "\xe2\x81\xb8",
+                                               "\xe2\x81\xb9"};
+    static const char* const superscriptMinus = "\xe2\x81\xbb";
+
+    std::string result;
+    enum State
+    {
+        Normal,
+        AfterCaret,
+        AfterCaretMinus,
+        InExponent
+    } state = Normal;
+
+    for (char ch : str) {
+        switch (state) {
+            case Normal:
+                if (ch == '^') {
+                    state = AfterCaret;
+                }
+                else {
+                    result += ch;
+                }
+                break;
+            case AfterCaret:
+                if (ch == '^') {
+                    result += '^';
+                }
+                else if (ch == '-') {
+                    state = AfterCaretMinus;
+                }
+                else if (ch >= '0' && ch <= '9') {
+                    result += superscripts[ch - '0'];
+                    state = InExponent;
+                }
+                else {
+                    result += '^';
+                    result += ch;
+                    state = Normal;
+                }
+                break;
+            case AfterCaretMinus:
+                if (ch >= '0' && ch <= '9') {
+                    result += superscriptMinus;
+                    result += superscripts[ch - '0'];
+                    state = InExponent;
+                }
+                else if (ch == '^') {
+                    result += "^-";
+                    state = AfterCaret;
+                }
+                else {
+                    result += "^-";
+                    result += ch;
+                    state = Normal;
+                }
+                break;
+            case InExponent:
+                if (ch >= '0' && ch <= '9') {
+                    result += superscripts[ch - '0'];
+                }
+                else if (ch == '^') {
+                    state = AfterCaret;
+                }
+                else {
+                    result += ch;
+                    state = Normal;
+                }
+                break;
+        }
+    }
+    if (state == AfterCaret) {
+        result += '^';
+    }
+    else if (state == AfterCaretMinus) {
+        result += "^-";
+    }
+    return result;
+}
+
 // === static translation methods ==========================================
 
 std::string

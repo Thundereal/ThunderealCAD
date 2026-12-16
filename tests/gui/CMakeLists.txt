@@ -5404,3 +5404,11 @@ fc_add_gui_test(GuiTdViewDotsUnderPointer_tests_run
 fc_add_gui_test(GuiTdDecorateLineList_tests_run
                 td-decorate-line-list.py
                 --timeout 600)
+
+# The Area dimension in the page: the command on a face, one step, undone and
+# redone; two faces take the first; an edge makes none; the label's drag and
+# the leader end's drag aborted by Esc or another button, released as one
+# step, undone; the end kept on the face (register 542)
+fc_add_gui_test(GuiTdAreaDimension_tests_run
+                td-area-dimension.py
+                --timeout 300)

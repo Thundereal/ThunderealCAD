@@ -27,7 +27,17 @@ below View's line -- a symbol at (100, 52) and a projection group at (230,
   - Esc, and a right press, during a drag that has snapped Other (the
     drag abort, docs/DragAbort.md): X/Y and the drawn place as at the
     press -- not the snapped place --, nothing to undo, nothing touched,
-    not modified; no menu.
+    not modified; no menu;
+  - two views in reach, View (line 150) and Late (line 152, added to the
+    page last): the nearer wins -- Late with Other at 151.2, View with
+    Other at 150.8 --, and at 151.0, a tie, the name first in order
+    (Late). The nearer is once the view that entered the page first and
+    once the one that entered last, so whichever order the page keeps its
+    views in, one row has the nearer first and one has it second: the
+    rule was the first in that order, which changed from run to run (559).
+
+The symbol goes back to (100, 52) after its own row, off Other's row, so
+that each later row has one view in reach.
 """
 import os
 import traceback
@@ -333,6 +343,72 @@ def judge_snap_undo():
           "%s, was %s" % (xy("Other"), STATE["b"]["xy"]["Other"]))
 
 
+# 1b. several views in reach: the nearest wins
+@step(1000)
+def add_late():
+    select_only([])
+    d = doc()
+    box_view(d, d.getObject("Page"), d.getObject("Box"), "Late", 270, 152)
+    d.recompute()
+
+
+def scene_order():
+    """View and Late as the page lists its items (the order the rule went by)"""
+    items = page_view().scene().items()
+    keys = {ptr(view_item(n)): n for n in ("View", "Late") if view_item(n) is not None}
+    return [keys[ptr(i)] for i in items if ptr(i) in keys]
+
+
+def drag_from(y):
+    select_only([])
+    put("Other", 190, y)
+    STATE["b"] = snap(["View", "Late", "Other"])
+    drag("Other", dx_px=-60, dy_px=0)
+
+
+def judge_nearest(what, y, expect):
+    a = snap(["View", "Late", "Other"])
+    check("%s: Other dragged sideways from %.1f lands on %.0f" % (what, y, expect),
+          a["xy"]["Other"][1] == expect,
+          "%s, page order %s" % (a["xy"], scene_order()))
+    if len(a["undo"]) > len(STATE["b"]["undo"]):
+        doc().undo()
+
+
+@step(2000)
+def drag_late_nearer():
+    note("INFO page order of View and Late: %s" % scene_order())
+    drag_from(151.2)
+
+
+@step(1500)
+def judge_late_nearer():
+    judge_nearest("Late 0.8 mm away, View 1.2 mm, Late added last", 151.2, 152.0)
+
+
+@step(500)
+def drag_view_nearer():
+    drag_from(150.8)
+
+
+@step(1500)
+def judge_view_nearer():
+    judge_nearest("View 0.8 mm away, Late 1.2 mm, View added first", 150.8, 150.0)
+
+
+@step(500)
+def drag_tie():
+    drag_from(151.0)
+
+
+@step(1500)
+def judge_tie():
+    judge_nearest("View and Late 1 mm away each: the name first in order, Late", 151.0, 152.0)
+    # gone again, so that each later row has View alone in reach; Other back
+    doc().removeObject("Late")
+    put("Other", 190, 151)
+
+
 # 2. Alt held
 @step(500)
 def drag_alt():
@@ -386,6 +462,9 @@ def drag_symbol():
 def judge_symbol():
     check("a symbol dragged one millimetre off View's line keeps its own Y (151)",
           xy("Sym")[1] == 151.0 and xy("Sym")[0] != STATE["b"]["xy"]["Sym"][0], xy("Sym"))
+    # off Other's row again: at 151 it is level with Other, in reach of
+    # every later sideways drag of it
+    put("Sym", 100, 52)
 
 
 # 6. a projection group's own view keeps the group's rule

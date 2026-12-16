@@ -5902,6 +5902,14 @@ fc_add_gui_test(GuiTdSmartDimension_tests_run
                 td-smart-dimension.py
                 --timeout 300)
 
+# The smart Dimension tool belongs to the page in front: another page
+# brought forward ends it, and that page's tool takes its picks; a document
+# closed under it leaves nothing that drops a new document's picks or
+# crashes (register 577)
+fc_add_gui_test(GuiTdDimensionToolPageSwitch_tests_run
+                td-dimension-tool-page-switch.py
+                --timeout 300)
+
 # TechDraw's Dimensions preferences: the Dimension tool's toolbar choice and
 # its circle choice shown from their settings, Both and Auto by default, and
 # written back on OK (register 541)

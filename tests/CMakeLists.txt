@@ -171,13 +171,6 @@ if(NOT WIN32)
     add_test(NAME GuiTestVerdict_tests_run
              COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_test_verdict_test.sh)
 endif()
-# Every GUI row keeps the GUI lock's keys (FC_BUILD, GT_LOCK_WAIT,
-# GT_HELD_EXIT=77, SKIP_RETURN_CODE 77): a row's own ENVIRONMENT set without
-# APPEND replaced them. Reads ctest --show-only: runs no GUI.
-add_test(NAME TestsGuiRowsKeepLockKeys_tests_run
-         COMMAND ${Python3_EXECUTABLE}
-                 ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_rows_lock_keys_test.py
-                 ${CMAKE_CTEST_COMMAND} ${CMAKE_BINARY_DIR})
 # The browser GUI tests' stale-viewer check (scripts/wasm-viewer-source.py),
 # on a git tree of its own: builds nothing, runs no browser
 add_test(NAME WasmViewerSource_tests_run
@@ -318,6 +311,25 @@ add_subdirectory(render)
 # The GUI tests (tests/gui/CMakeLists.txt): FreeCAD-driven scripts that
 # need the whole application on a display, judged by what they write.
 add_subdirectory(gui)
+
+# Every GUI row keeps the GUI lock's keys (FC_BUILD, GT_LOCK_WAIT,
+# GT_HELD_EXIT=77, SKIP_RETURN_CODE 77): a row's own ENVIRONMENT set without
+# APPEND replaced them. Reads ctest --show-only: runs no GUI. After the GUI
+# rows, which say whether this tree registers any: where it registers none
+# (Windows, whose GUI tests run through scripts/gui-test-suite.py, or a box
+# without xvfb-run) the test skips, saying so; where it does, a list with no
+# rows in it fails (register 572)
+get_property(_fc_gui_rows GLOBAL PROPERTY FC_GUI_ROWS_REGISTERED)
+if(_fc_gui_rows)
+    set(_fc_gui_rows_expected rows)
+else()
+    set(_fc_gui_rows_expected no-rows)
+endif()
+add_test(NAME TestsGuiRowsKeepLockKeys_tests_run
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_rows_lock_keys_test.py
+                 ${CMAKE_CTEST_COMMAND} ${CMAKE_BINARY_DIR} ${_fc_gui_rows_expected})
+set_tests_properties(TestsGuiRowsKeepLockKeys_tests_run PROPERTIES SKIP_RETURN_CODE 77)
 
 if(FC_TESTS_CARRY_DLL_PATH)
     # Last, so that every add_test() in the tree above has run.

@@ -22,6 +22,8 @@ if(NOT _fc_gui_ready)
                    "xvfb-run and .conda/run.sh")
     return()
 endif()
+# Read by TestsGuiRowsKeepLockKeys (tests/CMakeLists.txt): this tree has GUI rows
+set_property(GLOBAL PROPERTY FC_GUI_ROWS_REGISTERED TRUE)
 
 set(_fc_gui_run "${CMAKE_SOURCE_DIR}/scripts/gui-test.sh")
 set(_fc_gui_work "${CMAKE_BINARY_DIR}/Testing/gui")

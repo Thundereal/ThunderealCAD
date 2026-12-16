@@ -9,19 +9,25 @@ row then fails under a hold (exit 4, not a skip) and gives up behind a gate
 gui-test-hold, 2026-12-15). A row's own keys go in with
 set_property(TEST ... APPEND PROPERTY ENVIRONMENT ...).
 
-  gui_rows_lock_keys_test.py <ctest> <build dir>
+  gui_rows_lock_keys_test.py <ctest> <build dir> [rows|no-rows]
 
-Reads `ctest --show-only=json-v1` of the build tree: runs nothing.
+Reads `ctest --show-only=json-v1` of the build tree: runs nothing. The third
+argument is what the configure said: "no-rows", this tree registers no GUI
+rows (Windows, or a box without xvfb-run), and finding none is a skip (exit
+77); "rows", the default, and finding none fails (register 572).
 """
 import json
 import subprocess
 import sys
 
 KEYS = ("FC_BUILD", "GT_LOCK_WAIT", "GT_HELD_EXIT")
+# the test's SKIP_RETURN_CODE (tests/CMakeLists.txt)
+SKIP = 77
 
 
 def main():
     ctest, build = sys.argv[1], sys.argv[2]
+    expected = sys.argv[3] if len(sys.argv) > 3 else "rows"
     out = subprocess.run([ctest, "--show-only=json-v1", "-R", r"^Gui.*_tests_run$"],
                          cwd=build, capture_output=True, text=True, check=True).stdout
     tests = json.loads(out).get("tests", [])
@@ -43,6 +49,10 @@ def main():
             bad += 1
             print("FAIL %s: no %s" % (t["name"], ", ".join(missing)))
     print("%d GUI rows, %d without the lock's keys" % (rows, bad))
+    if rows == 0 and expected == "no-rows":
+        print("SKIP this tree registers no GUI rows (tests/gui/CMakeLists.txt: no xvfb-run"
+              " or .conda/run.sh; on Windows they run through scripts/gui-test-suite.py)")
+        return SKIP
     if rows == 0:
         print("FAIL no GUI rows found")
         return 1

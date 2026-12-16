@@ -5551,3 +5551,8 @@ set_property(TEST GuiParamImportKeepsKeys_tests_run APPEND PROPERTY ENVIRONMENT
 # 4.5 to 1 against its face in Classic, Light and Dark, and with a palette
 # whose Window is light under white text (the Dark look on Linux, 576)
 fc_add_gui_test(GuiTdCompassDialLooks_tests_run td-compass-dial-looks.py --timeout 240)
+
+# Change Appearance of Lines: the list stretches with the panel, and a hidden
+# edge's Style is the hidden line style it is drawn in (568)
+fc_add_gui_test(GuiTdDecorateLineListColumns_tests_run td-decorate-line-list-columns.py
+                --timeout 240)

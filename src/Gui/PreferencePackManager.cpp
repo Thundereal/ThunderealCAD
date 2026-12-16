@@ -127,7 +127,10 @@ bool PreferencePack::apply(bool withLayout) const
         }
         catch (...) {
             Base::Console().Message("PreferencePack application reverted by the preferencePack's post.FCMacro");
-            App::GetApplication().GetUserParameter().LoadDocument(backupFile.string().c_str());
+            // Into the live settings, not a new document under them: every
+            // group handle taken before (the *Params classes hold some) stays on
+            // the document that is saved, and their observers hear of it (558)
+            App::GetApplication().GetUserParameter().importFrom(backupFile.string().c_str());
             return false;
         }
     }

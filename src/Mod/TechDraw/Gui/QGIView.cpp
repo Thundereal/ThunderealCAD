@@ -300,8 +300,11 @@ void QGIView::dragFinished()
 //! QGIView::snapPosition, 45332a275c): when the smaller of its horizontal
 //! and vertical distances to another view's place is within the View
 //! Snapping Factor of that view's size, that coordinate becomes the other
-//! view's. newPosition is in this item's parent's coordinates: the scene's,
-//! or a projection group's.
+//! view's. With several views in reach the nearest wins, a tie going to the
+//! name first in order -- upstream takes the first in the scene's order,
+//! which is the order the views happened to enter the page, so which one
+//! won changed from run to run. newPosition is in this item's parent's
+//! coordinates: the scene's, or a projection group's.
 void QGIView::snapPosition(QPointF& newPosition)
 {
     if (!TechDraw::TechDrawParams::getSnapViews()) {
@@ -333,6 +336,10 @@ void QGIView::snapPosition(QPointF& newPosition)
     }
 
     double snapFactor = TechDraw::TechDrawParams::getSnapLimitFactor();
+    bool found = false;
+    double bestError = 0.0;
+    std::string bestName;
+    QPointF best;
     for (QGIView* view : scenePage->getViews()) {
         if (view == this) {
             continue;
@@ -350,17 +357,31 @@ void QGIView::snapPosition(QPointF& newPosition)
         double yerror = std::fabs(newScenePos.y() - viewScenePos.y());
 
         // the smaller of the two errors decides, if within its window
+        QPointF candidate = newScenePos;
+        double error = 0.0;
         if (xerror <= yerror && xerror <= xwindow) {
-            newScenePos.setX(viewScenePos.x());
+            candidate.setX(viewScenePos.x());
+            error = xerror;
         }
         else if (yerror < xerror && yerror <= ywindow) {
-            newScenePos.setY(viewScenePos.y());
+            candidate.setY(viewScenePos.y());
+            error = yerror;
         }
         else {
             continue;
         }
-        newPosition = parentItem() ? parentItem()->mapFromScene(newScenePos) : newScenePos;
-        return;
+        TechDraw::DrawView* other = view->getViewObject();
+        const char* name = other ? other->getNameInDocument() : nullptr;
+        std::string viewName = name ? name : "";
+        if (!found || error < bestError || (error == bestError && viewName < bestName)) {
+            found = true;
+            bestError = error;
+            bestName = std::move(viewName);
+            best = candidate;
+        }
+    }
+    if (found) {
+        newPosition = parentItem() ? parentItem()->mapFromScene(best) : best;
     }
 }
 

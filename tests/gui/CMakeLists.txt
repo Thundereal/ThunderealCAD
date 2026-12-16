@@ -5374,6 +5374,7 @@ fc_add_gui_test(GuiViewClipPlanesCurrentCameraLegacy_tests_run
                 view-clip-planes-current-camera.py
                 --timeout 300)
 set_property(TEST GuiViewClipPlanesCurrentCameraLegacy_tests_run APPEND PROPERTY
+             ENVIRONMENT "GT_RENDER_TYPE=Legacy")
 
 # An on-view value's label stays where it belongs on the first frame of a
 # camera move: the top row's and a handle's, after a zoom and a pan. With the

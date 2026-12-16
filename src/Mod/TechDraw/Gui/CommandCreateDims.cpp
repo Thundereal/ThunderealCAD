@@ -23,16 +23,25 @@
 
 #include "PreCompiled.h"
 #ifndef _PreComp_
+#include <algorithm>
+#include <cmath>
+#include <iomanip>
+#include <limits>
+#include <sstream>
 #include <string>
 #include <vector>
 
 #include <QApplication>
+#include <QKeyEvent>
 #include <QMessageBox>
+#include <QMouseEvent>
 #endif//#ifndef _PreComp_
 
+#include <App/Application.h>
 #include <App/Document.h>
 #include <App/DocumentObject.h>
 #include <Base/Console.h>
+#include <Base/Tools.h>
 #include <Gui/Action.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
@@ -50,11 +59,22 @@
 #include <Mod/TechDraw/App/Geometry.h>
 #include <Mod/TechDraw/App/LandmarkDimension.h>
 #include <Mod/TechDraw/App/Preferences.h>
+#include <Mod/TechDraw/App/TechDrawParams.h>
 
+#include "CommandExtensionDims.h"
 #include "DimensionValidators.h"
 #include "DrawGuiUtil.h"
+#include "MDIViewPage.h"
+#include "QGIViewDimension.h"
+#include "QGVPage.h"
+#include "Rez.h"
 #include "TaskDimRepair.h"
 #include "TaskLinkDim.h"
+#include "TaskSelectLineAttributes.h"
+#include "TechDrawHandler.h"
+#include "ViewProviderDimension.h"
+#include "ViewProviderDrawingView.h"
+#include "ViewProviderPage.h"
 
 
 using namespace TechDrawGui;
@@ -87,15 +107,1102 @@ DrawViewDimension* dimensionMaker(TechDraw::DrawViewPart* dvp,
                                   ReferenceVector references3d,
                                   bool doPosition=true);
 
-void positionDimText(DrawViewDimension* dim);
+void positionDimText(DrawViewDimension* dim, int offsetIndex = 0);
+DrawViewDimension* makeDimension(TechDraw::DrawViewPart* dvp,
+                                 const std::string& dimType,
+                                 const ReferenceVector& references2d,
+                                 const ReferenceVector& references3d);
 
-//NOTE: this is not shown in toolbar and doesn't always work right in the menu.
-//      should be removed.
 //===========================================================================
-// TechDraw_NewDimension
+// TechDraw_Dimension
 //===========================================================================
 
-// this is deprecated. use individual add dimension commands.
+namespace
+{
+using DimType = TechDraw::DrawViewDimension::DimensionType;
+
+//! what was picked, by kind (upstream 26.3's GeomSelectionSizes)
+struct PickSizes
+{
+    size_t pts, lns, cir, ell, spl, fcs;
+
+    bool only(size_t p, size_t l, size_t c, size_t e, size_t s, size_t f) const
+    {
+        return pts == p && lns == l && cir == c && ell == e && spl == s && fcs == f;
+    }
+    bool facesOnly() const
+    {
+        return fcs > 0 && pts + lns + cir + ell + spl == 0;
+    }
+};
+
+bool sameRef(const ReferenceEntry& a, const ReferenceEntry& b)
+{
+    return a.getObject() == b.getObject() && a.getSubName() == b.getSubName();
+}
+
+QGIViewDimension* qgiOf(DrawViewDimension* dim)
+{
+    auto vp = dynamic_cast<ViewProviderDimension*>(Gui::Application::Instance->getViewProvider(dim));
+    return vp ? dynamic_cast<QGIViewDimension*>(vp->getQView()) : nullptr;
+}
+}// namespace
+
+/** The smart Dimension tool (upstream 26.3's TDHandlerDimension, register
+ * 541, with upstream cd31d0e698's fix: the page owns the tool, and the
+ * selection observer checks there is a page). The edges, vertexes and faces
+ * clicked make the dimension that fits them, which follows the mouse until a
+ * click on empty paper places it. M offers the other dimensions that fit;
+ * moving off a slanted distance turns it horizontal or vertical.
+ *
+ * A click mode (docs/DragAbort.md sec 2): nothing is held down between its
+ * clicks; Esc and the right button are its own. One step per dimension
+ * placed: the transaction opens with the first preview, is aborted when the
+ * preview is remade, cleared or the tool ends, and committed when it is
+ * placed. While the tool waits for picks nothing is open.
+ */
+class TDHandlerDimension: public TechDrawHandler, public Gui::SelectionObserver
+{
+public:
+    TDHandlerDimension(ReferenceVector refs, TechDraw::DrawViewPart* view)
+        : SelectionObserver(true)
+        , initialSelection(std::move(refs))
+        , partFeat(view)
+    {}
+    ~TDHandlerDimension() override
+    {
+        // a tool deleted with a preview made: nothing of it stays
+        abortOwn();
+    }
+
+    enum class Available
+    {
+        First,
+        Second,
+        Third,
+        Fourth,
+        Fifth,
+        Reset
+    };
+    enum class Special
+    {
+        LineOr2PointsDistance,
+        LineOr2PointsChamfer,
+        ExtentDistance,
+        ChainDistance,
+        CoordDistance,
+        None
+    };
+
+    void activated() override
+    {
+        if (viewPage) {
+            viewPage->setDimensionsPickable(false);
+        }
+        Gui::Selection().setSelectionStyle(Gui::SelectionSingleton::SelectionStyle::GreedySelection);
+        handleInitialSelection();
+    }
+
+    void deactivated() override
+    {
+        Gui::Selection().setSelectionStyle(Gui::SelectionSingleton::SelectionStyle::NormalSelection);
+        abortOwn();
+        dims.clear();
+    }
+
+    void keyPressEvent(QKeyEvent* event) override
+    {
+        if (event->key() == Qt::Key_M && !selectionEmpty()) {
+            switch (available) {
+                case Available::First:
+                    available = Available::Second;
+                    break;
+                case Available::Second:
+                    available = Available::Third;
+                    break;
+                case Available::Third:
+                    available = Available::Fourth;
+                    break;
+                case Available::Fourth:
+                    available = Available::Fifth;
+                    break;
+                default:
+                    available = Available::First;
+                    break;
+            }
+            makeAppropriateDimension();
+            followMouse();
+            event->accept();
+            return;
+        }
+        if (event->key() == Qt::Key_Z && (event->modifiers() & Qt::ControlModifier)) {
+            // Ctrl+Z ends the tool, its preview gone: nothing of it to undo
+            event->accept();
+            quit();
+            return;
+        }
+        TechDrawHandler::keyPressEvent(event);
+    }
+
+    //! M cycles what the picks make, Ctrl+Z ends the tool: "M, M" and the
+    //! others starting with M would keep the M for their second key
+    bool takesKey(const QKeyEvent* event) const override
+    {
+        if (event->key() == Qt::Key_M && event->modifiers() == Qt::NoModifier) {
+            return true;
+        }
+        if (event->key() == Qt::Key_Z && event->modifiers() == Qt::ControlModifier) {
+            return true;
+        }
+        return TechDrawHandler::takesKey(event);
+    }
+
+    void mouseMoveEvent(QMouseEvent* event) override
+    {
+        mousePos = event->pos();
+        followMouse();
+    }
+
+    void mouseReleaseEvent(QMouseEvent* event) override
+    {
+        if (event->button() == Qt::RightButton) {
+            event->accept();
+            if (!dims.empty() || !selectionEmpty()) {
+                // the right button clears what is picked; again, it ends the tool
+                Gui::Selection().clearSelection();
+                clearAndRestart();
+                return;
+            }
+            quit();
+            return;
+        }
+        if (event->button() != Qt::LeftButton) {
+            return;
+        }
+        mousePos = event->pos();
+        bool finalize = true;
+
+        if (haveRemoved) {
+            finalize = false;
+            ReferenceVector& picks = pickVector(removedRef);
+            picks.erase(std::remove_if(picks.begin(),
+                                       picks.end(),
+                                       [this](const ReferenceEntry& r) {
+                                           return sameRef(r, removedRef);
+                                       }),
+                        picks.end());
+            if (!selectionEmpty()) {
+                available = Available::First;
+                makeAppropriateDimension();
+            }
+            else {
+                clearAndRestart();
+            }
+            haveRemoved = false;
+        }
+
+        if (haveAdded) {
+            finalize = false;
+            haveAdded = false;
+            if (!addedRef.getSubName().empty()) {
+                ReferenceVector& picks = pickVector(addedRef);
+                picks.push_back(addedRef);
+                if (DrawUtil::getGeomTypeFromName(addedRef.getSubName()) == "Face") {
+                    // the area's leader ends where its face was clicked
+                    QPointF p = toViewLocal(mousePos);
+                    areaLeaderPoint = Base::Vector3d(Rez::appX(p.x()), Rez::appX(p.y()), 0.0);
+                    hasAreaLeaderPoint = true;
+                }
+                available = Available::First;
+                if (!makeAppropriateDimension()) {
+                    // not a pick that makes a dimension: let go of it
+                    blockRemoveSel = true;
+                    Gui::Selection().rmvSelection(addedRef.getObject()->getDocument()->getName(),
+                                                  addedRef.getObject()->getNameInDocument(),
+                                                  addedRef.getSubName().c_str());
+                    blockRemoveSel = false;
+                    picks.erase(std::remove_if(picks.begin(),
+                                               picks.end(),
+                                               [this](const ReferenceEntry& r) {
+                                                   return sameRef(r, addedRef);
+                                               }),
+                                picks.end());
+                    if (&picks == &selFaces) {
+                        // a face under the paper's click: the dimension is placed
+                        finalize = true;
+                    }
+                }
+            }
+        }
+
+        if (finalize && !dims.empty()) {
+            finalizeCommand();// may end the tool: nothing of it after
+            return;
+        }
+        followMouse();
+    }
+
+    void onSelectionChanged(const Gui::SelectionChanges& msg) override
+    {
+        if (msg.Type == Gui::SelectionChanges::ClrSelection) {
+            return;
+        }
+        auto reject = [&msg]() {
+            if (msg.Type == Gui::SelectionChanges::AddSelection) {
+                Gui::Selection().rmvSelection(msg.pDocName, msg.pObjectName, msg.pSubName);
+            }
+        };
+        TechDraw::DrawPage* page = getPage();
+        App::Document* pageDoc = page ? page->getDocument() : nullptr;
+        if (!pageDoc || msg.Object.getObjectName().empty()
+            || msg.Object.getDocument() != pageDoc) {
+            reject();
+            return;
+        }
+        auto dvp = dynamic_cast<TechDraw::DrawViewPart*>(msg.Object.getObject());
+        if (!dvp || (partFeat && partFeat != dvp)) {
+            // dimensions are within one view
+            reject();
+            return;
+        }
+        partFeat = dvp;
+        if (msg.Type == Gui::SelectionChanges::AddSelection) {
+            addedRef = ReferenceEntry(dvp, msg.pSubName ? msg.pSubName : "");
+            haveAdded = true;
+        }
+        else if (msg.Type == Gui::SelectionChanges::RmvSelection && !blockRemoveSel) {
+            removedRef = ReferenceEntry(dvp, msg.pSubName ? msg.pSubName : "");
+            haveRemoved = true;
+        }
+    }
+
+private:
+    QString getCrosshairCursorSVGName() const override
+    {
+        return QStringLiteral("TechDraw_Dimension_Pointer");
+    }
+
+    Special special = Special::None;
+    Available available = Available::First;
+    QPoint mousePos;
+    ReferenceVector selPoints, selLine, selCircleArc, selEllipseArc, selSplineAndCo, selFaces,
+        noVector;
+    ReferenceEntry addedRef {nullptr, std::string()};
+    ReferenceEntry removedRef {nullptr, std::string()};
+    bool haveAdded = false;
+    bool haveRemoved = false;
+    ReferenceVector initialSelection;
+    TechDraw::DrawViewPart* partFeat = nullptr;
+    std::vector<DrawViewDimension*> dims;
+    bool blockRemoveSel = false;
+    Base::Vector3d areaLeaderPoint;
+    bool hasAreaLeaderPoint = false;
+    //! whether this tool's transaction is open, and its id
+    bool open = false;
+    int tid = 0;
+
+    // -- transactions
+
+    //! the preview is remade: what it was is taken back, a new step opens.
+    //! Persistent: the step lives past the input that opened it, across the
+    //! moves and picks to the placing click (docs/MultiViewEdit.md sec 12.2
+    //! rule 5), and the tool ends it itself.
+    void restartCommand(const char* name)
+    {
+        special = Special::None;
+        abortOwn();
+        tid = App::GetApplication().setActiveTransaction(name, /*persist*/ true);
+        open = true;
+        dims.clear();
+    }
+
+    //! whether this tool's step is the one open
+    bool ownOpen() const
+    {
+        int current = 0;
+        App::GetApplication().getActiveTransaction(&current);
+        return open && tid != 0 && current == tid;
+    }
+
+    void abortOwn()
+    {
+        if (ownOpen()) {
+            App::GetApplication().closeActiveTransaction(/*abort*/ true, tid);
+        }
+        open = false;
+        tid = 0;
+    }
+
+    //! nothing picked, nothing previewed, nothing open
+    void clearAndRestart()
+    {
+        abortOwn();
+        special = Special::None;
+        clearRefVectors();
+        partFeat = nullptr;
+        dims.clear();
+        hasAreaLeaderPoint = false;
+    }
+
+    void finalizeCommand()
+    {
+        followMouse();
+        for (auto dim : dims) {
+            QGIViewDimension* qdim = qgiOf(dim);
+            if (!qdim) {
+                continue;
+            }
+            // both read before either is written: writing X redraws the
+            // dimension, and the label with it at the Y still stored
+            QGIDatumLabel* label = qdim->getDatumLabel();
+            const double x = Rez::appX(label->X());
+            const double y = -Rez::appX(label->Y());
+            Gui::cmdAppObject(dim, std::ostringstream() << std::setprecision(12) << "X = " << x);
+            Gui::cmdAppObject(dim, std::ostringstream() << std::setprecision(12) << "Y = " << y);
+        }
+        Gui::Command::updateActive();
+        if (ownOpen()) {
+            App::GetApplication().closeActiveTransaction(false, tid);
+        }
+        open = false;
+        tid = 0;
+        if (partFeat) {
+            // the dimension under its view in the tree
+            partFeat->touch(true);
+        }
+        dims.clear();
+        if (TechDraw::TechDrawParams::getContinuousCreationMode()) {
+            Gui::Selection().clearSelection();
+            clearAndRestart();
+        }
+        else {
+            quit();// the page lets go of this tool: nothing of it after
+        }
+    }
+
+    // -- the preview and the mouse
+
+    QPointF toViewLocal(QPoint pos) const
+    {
+        auto vpp = dynamic_cast<ViewProviderDrawingView*>(
+            Gui::Application::Instance->getViewProvider(partFeat));
+        if (!vpp || !vpp->getQView() || !viewPage) {
+            return {};
+        }
+        return vpp->getQView()->mapFromScene(viewPage->mapToScene(pos));
+    }
+
+    //! the previews' labels where the mouse is, the distance's kind as the
+    //! mouse says
+    void followMouse()
+    {
+        if (dims.empty() || !partFeat) {
+            return;
+        }
+        bool textToMiddle = false;
+        Base::Vector3d dirMaster, delta;
+        if (special == Special::LineOr2PointsDistance || special == Special::LineOr2PointsChamfer) {
+            updateDistanceType();
+        }
+        else if (special == Special::ExtentDistance) {
+            updateExtentDistanceType();
+        }
+        else if (special == Special::ChainDistance || special == Special::CoordDistance) {
+            updateChainDistanceType();
+            textToMiddle = true;
+            pointPair pp = dims[0]->getLinearPoints();
+            dirMaster = pp.second() - pp.first();
+            if (QGIViewDimension* first = qgiOf(dims[0])) {
+                QPointF firstPos = first->getDatumLabel()->pos();
+                Base::Vector3d pMaster(firstPos.x(), firstPos.y(), 0.0);
+                Base::Vector3d ipDelta =
+                    DrawUtil::getTrianglePoint(pMaster, dirMaster, Base::Vector3d());
+                delta = ipDelta.Normalize() * Rez::guiX(activeDimAttributes.getCascadeSpacing());
+            }
+        }
+        if (dims.empty()) {
+            return;
+        }
+        int i = 0;
+        for (auto dim : dims) {
+            auto type = static_cast<DimType>(dim->Type.getValue());
+            moveDimension(dim, textToMiddle, dirMaster, delta, type, i);
+            if (special == Special::CoordDistance) {
+                i++;
+            }
+        }
+    }
+
+    void moveDimension(DrawViewDimension* dim,
+                       bool textToMiddle,
+                       Base::Vector3d dir,
+                       Base::Vector3d delta,
+                       DimType type,
+                       int i)
+    {
+        QGIViewDimension* qdim = qgiOf(dim);
+        if (!qdim) {
+            return;
+        }
+        QGIDatumLabel* label = qdim->getDatumLabel();
+        QPointF centre =
+            labelCentreToBe(QPointF(label->X(), label->Y()), textToMiddle, dir, delta, type, i);
+        qdim->setPickable(false);
+        label->setPosFromCenter(centre.x(), centre.y());
+        // X() and Y(), which the placing writes, follow only this
+        label->setLabelCenter();
+    }
+
+    QPointF labelCentreToBe(QPointF curCentre,
+                            bool textToMiddle,
+                            Base::Vector3d dir,
+                            Base::Vector3d delta,
+                            DimType type,
+                            int i)
+    {
+        QPointF scenePos = toViewLocal(mousePos);
+        if (!textToMiddle) {
+            return scenePos;
+        }
+        // a chain's or coordinates' labels: on their line, stepped apart
+        double dimDistance = Rez::guiX(activeDimAttributes.getCascadeSpacing());
+        if (type == DrawViewDimension::Distance) {
+            Base::Vector3d pos3d(scenePos.x(), scenePos.y(), 0.0);
+            Base::Vector3d pDim(curCentre.x(), curCentre.y(), 0.0);
+            Base::Vector3d p3 = DrawUtil::getTrianglePoint(pos3d, dir, pDim) + delta * i;
+            return {p3.x, p3.y};
+        }
+        pointPair pp = dims[0]->getLinearPoints();
+        if (type == DrawViewDimension::DistanceX) {
+            if (Rez::guiX(pp.first().y) > scenePos.y()) {
+                dimDistance = -dimDistance;
+            }
+            return {curCentre.x(), scenePos.y() + i * dimDistance};
+        }
+        if (Rez::guiX(pp.first().x) > scenePos.x()) {
+            dimDistance = -dimDistance;
+        }
+        return {scenePos.x() + i * dimDistance, curCentre.y()};
+    }
+
+    // -- the picks
+
+    void handleInitialSelection()
+    {
+        if (initialSelection.empty()) {
+            return;
+        }
+        available = Available::First;
+        partFeat = dynamic_cast<TechDraw::DrawViewPart*>(initialSelection[0].getObject());
+        if (!partFeat) {
+            return;
+        }
+        for (auto& ref : initialSelection) {
+            pickVector(ref).push_back(ref);
+        }
+        if (!makeAppropriateDimension()) {
+            clearRefVectors();
+        }
+    }
+
+    TechDraw::GeomType edgeType(const ReferenceEntry& ref) const
+    {
+        auto dvp = dynamic_cast<TechDraw::DrawViewPart*>(ref.getObject());
+        TechDraw::BaseGeomPtr geom =
+            dvp ? dvp->getGeomByIndex(DrawUtil::getIndexFromName(ref.getSubName())) : nullptr;
+        return geom ? geom->getGeomType() : TechDraw::NOTDEF;
+    }
+
+    ReferenceVector& pickVector(const ReferenceEntry& ref)
+    {
+        const std::string subName = ref.getSubName();
+        if (subName.empty()) {
+            return noVector;
+        }
+        const std::string geomName = DrawUtil::getGeomTypeFromName(subName);
+        if (geomName == "Face") {
+            return selFaces;
+        }
+        if (geomName == "Vertex") {
+            return selPoints;
+        }
+        if (geomName != "Edge") {
+            return noVector;
+        }
+        auto dvp = dynamic_cast<TechDraw::DrawViewPart*>(ref.getObject());
+        TechDraw::BaseGeomPtr geom =
+            dvp ? dvp->getGeomByIndex(DrawUtil::getIndexFromName(subName)) : nullptr;
+        if (!geom) {
+            return noVector;
+        }
+        switch (geom->getGeomType()) {
+            case TechDraw::GENERIC: {
+                auto gen = std::static_pointer_cast<TechDraw::Generic>(geom);
+                return gen->points.size() < 2 ? noVector : selLine;
+            }
+            case TechDraw::CIRCLE:
+            case TechDraw::ARCOFCIRCLE:
+                return selCircleArc;
+            case TechDraw::ELLIPSE:
+            case TechDraw::ARCOFELLIPSE:
+                return selEllipseArc;
+            case TechDraw::BSPLINE:
+                return selSplineAndCo;
+            default:
+                return noVector;
+        }
+    }
+
+    bool selectionEmpty() const
+    {
+        return selPoints.empty() && selLine.empty() && selCircleArc.empty()
+            && selEllipseArc.empty() && selSplineAndCo.empty() && selFaces.empty();
+    }
+
+    ReferenceVector allRefs() const
+    {
+        ReferenceVector result;
+        for (const ReferenceVector* v :
+             {&selPoints, &selLine, &selCircleArc, &selEllipseArc, &selSplineAndCo, &selFaces}) {
+            result.insert(result.end(), v->begin(), v->end());
+        }
+        return result;
+    }
+
+    void clearRefVectors()
+    {
+        for (ReferenceVector* v :
+             {&selPoints, &selLine, &selCircleArc, &selEllipseArc, &selSplineAndCo, &selFaces}) {
+            v->clear();
+        }
+    }
+
+    //! the dimension the picks make; false where they make none
+    bool makeAppropriateDimension()
+    {
+        bool selAllowed = false;
+        const PickSizes s {selPoints.size(),
+                           selLine.size(),
+                           selCircleArc.size(),
+                           selEllipseArc.size(),
+                           selSplineAndCo.size(),
+                           selFaces.size()};
+        // a face only makes an area: with anything else picked, a face under
+        // the placing click is not a pick (upstream's hasFacesOnly())
+        if (s.facesOnly()) {
+            if (s.fcs > 1) {
+                Base::Console().Warning("Several faces are picked: the first is measured.\n");
+            }
+            makeCts_Faces(selAllowed);
+        }
+        else if (s.pts > 0) {
+            if (s.only(1, 0, 0, 0, 0, 0)) {
+                selAllowed = true;
+            }
+            else if (s.only(2, 0, 0, 0, 0, 0)) {
+                makeCts_2Point(selAllowed);
+            }
+            else if (s.only(3, 0, 0, 0, 0, 0)) {
+                makeCts_3Point(selAllowed);
+            }
+            else if (s.pts >= 4 && s.lns + s.cir + s.ell + s.spl + s.fcs == 0) {
+                makeCts_4MorePoints(selAllowed);
+            }
+            else if (s.only(1, 1, 0, 0, 0, 0)) {
+                makeCts_1Point1Line(selAllowed);
+            }
+            else if (s.only(1, 0, 1, 0, 0, 0)) {
+                makeCts_1Point1Curve(selAllowed, selCircleArc);
+            }
+            else if (s.only(1, 0, 0, 1, 0, 0)) {
+                makeCts_1Point1Curve(selAllowed, selEllipseArc);
+            }
+        }
+        else if (s.lns > 0) {
+            if (s.only(0, 1, 0, 0, 0, 0)) {
+                makeCts_1Line(selAllowed);
+            }
+            else if (s.only(0, 2, 0, 0, 0, 0)) {
+                makeCts_2Line(selAllowed);
+            }
+            else if (s.only(0, 1, 1, 0, 0, 0)) {
+                makeCts_1Line1Curve(
+                    selAllowed,
+                    selCircleArc,
+                    QT_TRANSLATE_NOOP("Command", "Add circle to line distance dimension"));
+            }
+            else if (s.only(0, 1, 0, 1, 0, 0)) {
+                makeCts_1Line1Curve(
+                    selAllowed,
+                    selEllipseArc,
+                    QT_TRANSLATE_NOOP("Command", "Add ellipse to line distance dimension"));
+            }
+        }
+        else if (s.cir > 0) {
+            if (s.only(0, 0, 1, 0, 0, 0)) {
+                makeCts_1Curve(selAllowed, selCircleArc[0], TechDraw::ARCOFCIRCLE);
+            }
+            else if (s.only(0, 0, 2, 0, 0, 0)) {
+                makeCts_2Curves(
+                    selAllowed,
+                    selCircleArc,
+                    QT_TRANSLATE_NOOP("Command", "Add circle to circle distance dimension"));
+            }
+        }
+        else if (s.ell > 0) {
+            if (s.only(0, 0, 0, 1, 0, 0)) {
+                makeCts_1Curve(selAllowed, selEllipseArc[0], TechDraw::ARCOFELLIPSE);
+            }
+            else if (s.only(0, 0, 0, 2, 0, 0)) {
+                makeCts_2Curves(
+                    selAllowed,
+                    selEllipseArc,
+                    QT_TRANSLATE_NOOP("Command", "Add ellipse to ellipse distance dimension"));
+            }
+        }
+        else if (s.spl > 0) {
+            if (s.only(0, 0, 0, 0, 1, 0)) {
+                makeCts_1Spline(selAllowed);
+            }
+            else if (s.fcs == 0) {
+                makeCts_1SplineAndMore(selAllowed);
+            }
+        }
+        return selAllowed;
+    }
+
+    void makeCts_Faces(bool& selAllowed)
+    {
+        if (available == Available::First) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add area dimension"));
+            createAreaDimension(selFaces[0]);
+            selAllowed = true;
+            available = Available::Reset;
+        }
+    }
+
+    void makeCts_2Point(bool& selAllowed)
+    {
+        if (available == Available::First) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add distance dimension"));
+            createDistanceDimension("Distance", {selPoints[0], selPoints[1]});
+            special = Special::LineOr2PointsDistance;
+            selAllowed = true;
+            if (!isDiagonal({selPoints[0], selPoints[1]})) {
+                available = Available::Reset;
+            }
+        }
+        if (available == Available::Second) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add distanceX chamfer dimension"));
+            createDistanceDimension("DistanceX", {selPoints[0], selPoints[1]}, true);
+            special = Special::LineOr2PointsChamfer;
+            available = Available::Reset;
+        }
+    }
+
+    void makeCts_3Point(bool& selAllowed)
+    {
+        if (available == Available::First) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add horizontal chain dimensions"));
+            createChainDimension("DistanceX");
+            selAllowed = true;
+        }
+        if (available == Available::Second) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add horizontal coordinate dimensions"));
+            createCoordDimension("DistanceX");
+        }
+        if (available == Available::Third) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add 3-points angle dimension"));
+            create3pAngleDimension({selPoints[0], selPoints[1], selPoints[2]});
+        }
+        else if (available == Available::Fourth) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add 3-points angle dimension"));
+            create3pAngleDimension({selPoints[1], selPoints[2], selPoints[0]});
+        }
+        else if (available == Available::Fifth) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add 3-points angle dimension"));
+            create3pAngleDimension({selPoints[2], selPoints[0], selPoints[1]});
+            available = Available::Reset;
+        }
+    }
+
+    void makeCts_4MorePoints(bool& selAllowed)
+    {
+        if (available == Available::First) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add horizontal chain dimensions"));
+            createChainDimension("DistanceX");
+            selAllowed = true;
+        }
+        if (available == Available::Second) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add horizontal coordinate dimensions"));
+            createCoordDimension("DistanceX");
+            available = Available::Reset;
+        }
+    }
+
+    void makeCts_1Point1Line(bool& selAllowed)
+    {
+        if (available == Available::First) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add point to line distance dimension"));
+            createDistanceDimension("Distance", {selPoints[0], selLine[0]});
+            selAllowed = true;
+            available = Available::Reset;
+        }
+    }
+
+    void makeCts_1Point1Curve(bool& selAllowed, const ReferenceVector& curves)
+    {
+        if (available == Available::First) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add length dimension"));
+            createDistanceDimension("Distance", {selPoints[0], curves[0]});
+            selAllowed = true;
+        }
+        if (available == Available::Second) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add extent dimension"));
+            createExtentDistanceDimension("DistanceX");
+            available = Available::Reset;
+        }
+    }
+
+    void makeCts_1Line(bool& selAllowed)
+    {
+        if (available == Available::First) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add length dimension"));
+            createDistanceDimension("Distance", {selLine[0]});
+            special = Special::LineOr2PointsDistance;
+            selAllowed = true;
+            if (!isDiagonal({selLine[0]})) {
+                available = Available::Reset;
+            }
+        }
+        if (available == Available::Second) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add distanceX chamfer dimension"));
+            createDistanceDimension("DistanceX", {selLine[0]}, true);
+            special = Special::LineOr2PointsChamfer;
+            available = Available::Reset;
+        }
+    }
+
+    void makeCts_2Line(bool& selAllowed)
+    {
+        if (available == Available::First) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add angle dimension"));
+            createAngleDimension(selLine[0], selLine[1]);
+            selAllowed = true;
+        }
+        if (available == Available::Second) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add extent dimension"));
+            createExtentDistanceDimension("DistanceX");
+            available = Available::Reset;
+        }
+    }
+
+    void makeCts_1Line1Curve(bool& selAllowed, const ReferenceVector& curves, const char* name)
+    {
+        if (available == Available::First) {
+            restartCommand(name);
+            createDistanceDimension("Distance", {curves[0], selLine[0]});
+            selAllowed = true;
+        }
+        if (available == Available::Second) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add extent dimension"));
+            createExtentDistanceDimension("DistanceX");
+            available = Available::Reset;
+        }
+    }
+
+    //! a circle or an ellipse, or an arc of one: \a arcType the arc's type
+    void makeCts_1Curve(bool& selAllowed, ReferenceEntry ref, TechDraw::GeomType arcType)
+    {
+        if (available == Available::First) {
+            createRadiusDiameterDimension(ref, true);
+            selAllowed = true;
+        }
+        if (available == Available::Second) {
+            createRadiusDiameterDimension(ref, false);
+            if (edgeType(ref) != arcType) {
+                available = Available::Reset;
+            }
+        }
+        if (available == Available::Third) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add arc length dimension"));
+            createArcLengthDimension(ref);
+            available = Available::Reset;
+        }
+    }
+
+    void makeCts_2Curves(bool& selAllowed, const ReferenceVector& curves, const char* name)
+    {
+        if (available == Available::First) {
+            restartCommand(name);
+            createDistanceDimension("Distance", {curves[0], curves[1]});
+            selAllowed = true;
+        }
+        if (available == Available::Second) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add extent dimension"));
+            createExtentDistanceDimension("DistanceX");
+            available = Available::Reset;
+        }
+    }
+
+    void makeCts_1Spline(bool& selAllowed)
+    {
+        if (available == Available::First) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add edge length dimension"));
+            createArcLengthDimension(selSplineAndCo[0]);
+            selAllowed = true;
+            available = Available::Reset;
+        }
+    }
+
+    void makeCts_1SplineAndMore(bool& selAllowed)
+    {
+        if (available == Available::First) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add extent dimension"));
+            createExtentDistanceDimension("DistanceX");
+            selAllowed = true;
+            available = Available::Reset;
+        }
+    }
+
+    // -- the dimensions
+
+    void added(DrawViewDimension* dim)
+    {
+        if (!dim) {
+            return;
+        }
+        dims.push_back(dim);
+        if (QGIViewDimension* qdim = qgiOf(dim)) {
+            qdim->setPickable(false);
+        }
+    }
+
+    void createAreaDimension(const ReferenceEntry& ref)
+    {
+        DrawViewDimension* dim = makeDimension(partFeat, "Area", {ref}, {});
+        if (hasAreaLeaderPoint) {
+            // the leader ends where the face was clicked
+            dim->UseAreaLeaderPoint.setValue(true);
+            dim->AreaLeaderPoint.setValue(areaLeaderPoint);
+            dim->recomputeFeature();
+            hasAreaLeaderPoint = false;
+        }
+        added(dim);
+    }
+
+    void createRadiusDiameterDimension(const ReferenceEntry& ref, bool firstCstr)
+    {
+        const TechDraw::GeomType type = edgeType(ref);
+        const bool isCircle = type == TechDraw::CIRCLE || type == TechDraw::ELLIPSE;
+        const bool diameter = TechDraw::TechDrawParams::getDimensioningDiameter();
+        const bool radius = TechDraw::TechDrawParams::getDimensioningRadius();
+        if ((firstCstr && radius && !diameter) || (!firstCstr && !radius && diameter)
+            || (firstCstr && radius && diameter && !isCircle)
+            || (!firstCstr && radius && diameter && isCircle)) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add radius dimension"));
+            added(makeDimension(partFeat, "Radius", {ref}, {}));
+        }
+        else {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add diameter dimension"));
+            added(makeDimension(partFeat, "Diameter", {ref}, {}));
+        }
+    }
+
+    void createAngleDimension(const ReferenceEntry& ref1, const ReferenceEntry& ref2)
+    {
+        if (TechDraw::isValidMultiEdge({ref1, ref2}) != TechDraw::isAngle) {
+            // parallel: their distance
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add distance dimension"));
+            createDistanceDimension("Distance", {ref1, ref2});
+            return;
+        }
+        added(makeDimension(partFeat, "Angle", {ref1, ref2}, {}));
+    }
+
+    void create3pAngleDimension(const ReferenceVector& refs)
+    {
+        added(makeDimension(partFeat, "Angle3Pt", refs, {}));
+    }
+
+    void createArcLengthDimension(const ReferenceEntry& ref)
+    {
+        added(makeArcLengthDimension(ref));
+    }
+
+    void createDistanceDimension(const std::string& type,
+                                 const ReferenceVector& refs,
+                                 bool chamfer = false)
+    {
+        DrawViewDimension* dim = makeDimension(partFeat, type, refs, {});
+        if (chamfer) {
+            // the chamfer's angle after the value
+            TechDraw::pointPair pp = dim->getLinearPoints();
+            double dx = pp.first().x - pp.second().x;
+            double dy = pp.first().y - pp.second().y;
+            int alpha = int(std::round(
+                Base::toDegrees(std::abs(std::atan(type == "DistanceY" ? (dx / dy) : (dy / dx))))));
+            // " x<alpha>" and a degree sign, U+00B0
+            dim->FormatSpec.setValue(std::string(dim->FormatSpec.getValue()) + " x"
+                                     + std::to_string(alpha) + "\xc2\xb0");
+        }
+        added(dim);
+    }
+
+    void createExtentDistanceDimension(const std::string& type)
+    {
+        special = Special::ExtentDistance;
+        std::vector<std::string> names;
+        for (auto& ref : allRefs()) {
+            names.push_back(ref.getSubName());
+        }
+        added(DrawDimHelper::makeExtentDim(partFeat, names, type == "DistanceY" ? 1 : 0));
+    }
+
+    //! a distance's kind as the mouse is placed: above or below it horizontal,
+    //! beside it vertical, off a corner aligned
+    void updateDistanceType()
+    {
+        auto type = static_cast<DimType>(dims[0]->Type.getValue());
+        const Special backup = special;
+        const bool chamfer = special == Special::LineOr2PointsChamfer;
+        TechDraw::pointPair pp = dims[0]->getLinearPoints();
+        Base::Vector3d pnt1 = Rez::guiX(pp.first());
+        Base::Vector3d pnt2 = Rez::guiX(pp.second());
+        QPointF fpos = toViewLocal(mousePos);
+        double minX = std::min(pnt1.x, pnt2.x), maxX = std::max(pnt1.x, pnt2.x);
+        double minY = std::min(pnt1.y, pnt2.y), maxY = std::max(pnt1.y, pnt2.y);
+
+        std::string newType = "Distance";
+        if (fpos.x() > minX && fpos.x() < maxX && (fpos.y() < minY || fpos.y() > maxY)
+            && type != DrawViewDimension::DistanceX) {
+            restartCommand(chamfer ? QT_TRANSLATE_NOOP("Command", "Add distanceX chamfer dimension")
+                                   : QT_TRANSLATE_NOOP("Command", "Add distanceX dimension"));
+            newType = "DistanceX";
+        }
+        else if (fpos.y() > minY && fpos.y() < maxY && (fpos.x() < minX || fpos.x() > maxX)
+                 && type != DrawViewDimension::DistanceY) {
+            restartCommand(chamfer ? QT_TRANSLATE_NOOP("Command", "Add distanceY chamfer dimension")
+                                   : QT_TRANSLATE_NOOP("Command", "Add distanceY dimension"));
+            newType = "DistanceY";
+        }
+        else if ((((fpos.y() < minY || fpos.y() > maxY) && (fpos.x() < minX || fpos.x() > maxX))
+                  || (fpos.y() > minY && fpos.y() < maxY && fpos.x() > minX && fpos.x() < maxX))
+                 && type != DrawViewDimension::Distance && !chamfer) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add distance dimension"));
+        }
+        else {
+            return;
+        }
+        special = backup;
+        if (selLine.size() == 1) {
+            createDistanceDimension(newType, {selLine[0]}, chamfer);
+        }
+        else {
+            createDistanceDimension(newType, {selPoints[0], selPoints[1]}, chamfer);
+        }
+    }
+
+    void updateExtentDistanceType()
+    {
+        auto type = static_cast<DimType>(dims[0]->Type.getValue());
+        TechDraw::pointPair pp = dims[0]->getLinearPoints();
+        Base::Vector3d pnt1 = Rez::guiX(pp.first());
+        Base::Vector3d pnt2 = Rez::guiX(pp.second());
+        QPointF fpos = toViewLocal(mousePos);
+        double minX = std::min(pnt1.x, pnt2.x), maxX = std::max(pnt1.x, pnt2.x);
+        double minY = std::min(pnt1.y, pnt2.y), maxY = std::max(pnt1.y, pnt2.y);
+        if (fpos.x() > minX && fpos.x() < maxX && (fpos.y() < minY || fpos.y() > maxY)
+            && type != DrawViewDimension::DistanceX) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add distanceX extent dimension"));
+            createExtentDistanceDimension("DistanceX");
+        }
+        else if (fpos.y() > minY && fpos.y() < maxY && (fpos.x() < minX || fpos.x() > maxX)
+                 && type != DrawViewDimension::DistanceY) {
+            restartCommand(QT_TRANSLATE_NOOP("Command", "Add distanceY extent dimension"));
+            createExtentDistanceDimension("DistanceY");
+        }
+    }
+
+    void updateChainDistanceType()
+    {
+        double minX = std::numeric_limits<double>::max();
+        double minY = std::numeric_limits<double>::max();
+        double maxX = -std::numeric_limits<double>::max();
+        double maxY = -std::numeric_limits<double>::max();
+        for (auto dim : dims) {
+            TechDraw::pointPair pp = dim->getLinearPoints();
+            Base::Vector3d pnt1 = Rez::guiX(pp.first());
+            Base::Vector3d pnt2 = Rez::guiX(pp.second());
+            minX = std::min(minX, std::min(pnt1.x, pnt2.x));
+            maxX = std::max(maxX, std::max(pnt1.x, pnt2.x));
+            minY = std::min(minY, std::min(pnt1.y, pnt2.y));
+            maxY = std::max(maxY, std::max(pnt1.y, pnt2.y));
+        }
+        QPointF fpos = toViewLocal(mousePos);
+        auto type = static_cast<DimType>(dims[0]->Type.getValue());
+        const bool chain = special == Special::ChainDistance;
+        if (fpos.x() > minX && fpos.x() < maxX && (fpos.y() < minY || fpos.y() > maxY)
+            && type != DrawViewDimension::DistanceX) {
+            restartCommand(chain ? QT_TRANSLATE_NOOP("Command", "Add horizontal chain dimensions")
+                                 : QT_TRANSLATE_NOOP("Command", "Add horizontal coordinate dimensions"));
+            chain ? createChainDimension("DistanceX") : createCoordDimension("DistanceX");
+        }
+        else if (fpos.y() > minY && fpos.y() < maxY && (fpos.x() < minX || fpos.x() > maxX)
+                 && type != DrawViewDimension::DistanceY) {
+            restartCommand(chain ? QT_TRANSLATE_NOOP("Command", "Add vertical chain dimensions")
+                                 : QT_TRANSLATE_NOOP("Command", "Add vertical coordinate dimensions"));
+            chain ? createChainDimension("DistanceY") : createCoordDimension("DistanceY");
+        }
+        else if ((fpos.y() < minY || fpos.y() > maxY) && (fpos.x() < minX || fpos.x() > maxX)
+                 && type != DrawViewDimension::Distance) {
+            restartCommand(chain ? QT_TRANSLATE_NOOP("Command", "Add oblique chain dimensions")
+                                 : QT_TRANSLATE_NOOP("Command", "Add oblique coordinate dimensions"));
+            chain ? createChainDimension("Distance") : createCoordDimension("Distance");
+        }
+    }
+
+    void createChainDimension(const std::string& type)
+    {
+        special = Special::ChainDistance;
+        if (type == "Distance") {
+            for (auto dim : makeObliqueChainDimension(selPoints)) {
+                added(dim);
+            }
+            return;
+        }
+        for (size_t i = 0; i + 1 < selPoints.size(); ++i) {
+            DrawViewDimension* dim =
+                makeDimension(partFeat, type, {selPoints[i], selPoints[i + 1]}, {});
+            positionDimText(dim);
+            added(dim);
+        }
+    }
+
+    void createCoordDimension(const std::string& type)
+    {
+        special = Special::CoordDistance;
+        if (type == "Distance") {
+            for (auto dim : makeObliqueCoordDimension(selPoints)) {
+                added(dim);
+            }
+            return;
+        }
+        for (size_t i = 0; i + 1 < selPoints.size(); ++i) {
+            DrawViewDimension* dim =
+                makeDimension(partFeat, type, {selPoints[0], selPoints[i + 1]}, {});
+            positionDimText(dim, int(i));
+            added(dim);
+        }
+    }
+
+    //! not horizontal, not vertical: a distance that may turn either
+    bool isDiagonal(const ReferenceVector& refs)
+    {
+        return TechDraw::validateDimSelection(refs, {"Edge", "Vertex"}, {1, 2}, {TechDraw::isDiagonal})
+            == TechDraw::isDiagonal;
+    }
+};
 
 DEF_STD_CMD_A(CmdTechDrawDimension)
 
@@ -105,15 +1212,40 @@ CmdTechDrawDimension::CmdTechDrawDimension()
     sAppModule = "TechDraw";
     sGroup = QT_TR_NOOP("TechDraw");
     sMenuText = QT_TR_NOOP("Insert Dimension");
-    sToolTipText = sMenuText;
+    sToolTipText = QT_TR_NOOP(
+        "Inserts the dimension that fits what you pick: click edges, vertexes or a face.\n"
+        "Where several fit, M offers the others. A click on empty paper places it;\n"
+        "the right button clears the picks, and Esc ends the tool.");
     sWhatsThis = "TechDraw_Dimension";
     sStatusTip = sToolTipText;
     sPixmap = "TechDraw_Dimension";
+    sAccel = "D";
 }
 
 void CmdTechDrawDimension::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
+    if (Gui::Control().activeDialog()) {
+        QMessageBox::warning(Gui::getMainWindow(),
+                             QObject::tr("Task In Progress"),
+                             QObject::tr("Close active task dialog and try again."));
+        return;
+    }
+    auto mdi = qobject_cast<MDIViewPage*>(Gui::getMainWindow()->activeWindow());
+    ViewProviderPage* vpp = mdi ? mdi->getViewProviderPage() : nullptr;
+    QGVPage* page = vpp ? vpp->getQGVPage() : nullptr;
+    if (!page) {
+        QMessageBox::warning(Gui::getMainWindow(),
+                             QObject::tr("No page"),
+                             QObject::tr("Open the page to dimension in its window first."));
+        return;
+    }
+    ReferenceVector references2d;
+    ReferenceVector references3d;
+    TechDraw::DrawViewPart* partFeat =
+        TechDraw::getReferencesFromSelection(references2d, references3d);
+    // owned by the page from here (upstream cd31d0e698)
+    page->activateHandler(new TDHandlerDimension(references2d, partFeat));
 }
 
 bool CmdTechDrawDimension::isActive()
@@ -1396,13 +2528,31 @@ DrawViewDimension* dimensionMaker(TechDraw::DrawViewPart* dvp,
                                   ReferenceVector references3d,
                                   bool doPosition)
 {
-    TechDraw::DrawPage* page = dvp->findParentPage();
-    std::string PageName = page->getNameInDocument();
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Create Dimension"));
+    DrawViewDimension* dim = makeDimension(dvp, dimType, references2d, references3d);
 
+    if (doPosition)
+        positionDimText(dim);
+    Gui::Command::updateActive();
+    Gui::Command::commitCommand();
+
+    // Select only the newly created dimension
+    Gui::Selection().clearSelection();
+    Gui::Selection().addSelection(dvp->getDocument()->getName(), dim->getNameInDocument());
+    return dim;
+}
+
+//! the dimension on the page of \a dvp, in whatever transaction runs: none of
+//! its own, no position, no selection (upstream 26.3's dimMaker)
+DrawViewDimension* makeDimension(TechDraw::DrawViewPart* dvp,
+                                 const std::string& dimType,
+                                 const ReferenceVector& references2d,
+                                 const ReferenceVector& references3d)
+{
+    TechDraw::DrawPage* page = dvp->findParentPage();
     TechDraw::DrawViewDimension* dim = nullptr;
     std::string dimName = dvp->getDocument()->getUniqueObjectName("Dimension");
 
-    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Create Dimension"));
     Gui::cmdAppDocument(page,std::ostringstream() <<
             "addObject('TechDraw::DrawViewDimension','" << dimName << "')");
     dim = Base::freecad_dynamic_cast<TechDraw::DrawViewDimension>(
@@ -1420,20 +2570,13 @@ DrawViewDimension* dimensionMaker(TechDraw::DrawViewPart* dvp,
     dim->setReferences3d(references3d);
 
     Gui::cmdAppObjectArgs(page, "addView(%s)", dim->getFullName(/*python*/true));
-
-    if (doPosition)
-        positionDimText(dim);
-    Gui::Command::updateActive();
-    Gui::Command::commitCommand();
-
-    // Select only the newly created dimension
-    Gui::Selection().clearSelection();
-    Gui::Selection().addSelection(dvp->getDocument()->getName(), dim->getNameInDocument());
+    dim->recomputeFeature();
     return dim;
 }
 
-//position the Dimension text on the view
-void positionDimText(DrawViewDimension* dim)
+//position the Dimension text on the view; \a offsetIndex steps a coordinate
+//dimension's text away from the one before it
+void positionDimText(DrawViewDimension* dim, int offsetIndex)
 {
     if (dim->Type.isValue("Area")) {
         // up and to the right of where the leader ends, for the leader to show
@@ -1447,7 +2590,7 @@ void positionDimText(DrawViewDimension* dim)
     Base::Vector3d mid = (pp.first() + pp.second()) / 2.0;
     dim->X.setValue(mid.x);
     double fontSize = Preferences::dimFontSizeMM();
-    dim->Y.setValue(-mid.y + 0.5 * fontSize);
+    dim->Y.setValue(-mid.y + (offsetIndex * 1.5 + 0.5) * fontSize);
 }
 //===========================================================================
 // Selection Validation Helpers

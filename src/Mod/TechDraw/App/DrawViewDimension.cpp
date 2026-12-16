@@ -43,6 +43,12 @@
 # include <BRepAdaptor_Curve.hxx>
 # include <GCPnts_AbscissaPoint.hxx>
 # include <BRepBuilderAPI_MakeEdge.hxx>
+# include <BRepBuilderAPI_MakeFace.hxx>
+# include <BRepClass_FaceClassifier.hxx>
+# include <BRepTools.hxx>
+# include <BRepGProp.hxx>
+# include <GProp_GProps.hxx>
+# include <ShapeAnalysis.hxx>
 # include <BRepBuilderAPI_MakeVertex.hxx>
 # include <BRepExtrema_DistShapeShape.hxx>
 # include <BRepLProp_CLProps.hxx>
@@ -52,6 +58,7 @@
 # include <gp_Pnt.hxx>
 # include <gp_Pnt2d.hxx>
 # include <Geom_Plane.hxx>
+# include <Geom_Surface.hxx>
 # include <Geom2d_Curve.hxx>
 # include <Geom2dAPI_ProjectPointOnCurve.hxx>
 # include <Precision.hxx>
@@ -209,6 +216,10 @@ std::string whyReferences2DInvalid(const DrawViewDimension* dim)
         if (kind == "Vertex" && (!view || !view->getProjVertexByIndex(index))) {
             return notInView(sub, view);
         }
+        if (kind == "Face"
+            && (!view || index < 0 || std::size_t(index) >= view->getFaceGeometry().size())) {
+            return notInView(sub, view);
+        }
     }
     return {};
 }
@@ -222,7 +233,8 @@ PROPERTY_SOURCE(TechDraw::DrawViewDimension, TechDraw::DrawView)
 
 const char* DrawViewDimension::TypeEnums[] = {"Distance",  "DistanceX", "DistanceY",
                                               "DistanceZ", "Radius",    "Diameter",
-                                              "Angle",     "Angle3Pt",  nullptr};
+                                              "Angle",     "Angle3Pt",  "Area",
+                                              nullptr};
 
 const char* DrawViewDimension::MeasureTypeEnums[] = {"True", "Projected", nullptr};
 
@@ -286,6 +298,17 @@ DrawViewDimension::DrawViewDimension()
     ADD_PROPERTY_TYPE(LineAngle, (0.0), "Override", App::Prop_None, "Dimension line angle");
     ADD_PROPERTY_TYPE(ExtensionAngle, (0.0), "Override", App::Prop_None, "Extension line angle");
 
+    ADD_PROPERTY_TYPE(UseActualArea, (true), "Area", App::Prop_None,
+                      "On: an area dimension measures the face less its holes. "
+                      "Off: everything inside the face's outer boundary, holes included.");
+    ADD_PROPERTY_TYPE(UseAreaLeaderPoint, (false), "Area", App::Prop_None,
+                      "On: an area dimension's leader ends at Area Leader Point. "
+                      "Off: it ends at the middle of the face.");
+    ADD_PROPERTY_TYPE(AreaLeaderPoint, (Base::Vector3d(0, 0, 0)), "Area", App::Prop_None,
+                      "Where an area dimension's leader ends when Use Area Leader Point is on: "
+                      "millimetres on the drawing from the middle of the view, Y pointing down. "
+                      "Set by dragging the leader's end while the dimension is selected.");
+
     ADD_PROPERTY_TYPE(SavedGeometry, ()  ,"References",(App::PropertyType)(App::Prop_None),"Reference Geometry");
     SavedGeometry.setOrderRelevant(true);
     // what a recompute records of the elements its references are on -- also
@@ -340,6 +363,7 @@ DrawViewDimension::DrawViewDimension()
     resetLinear();
     resetAngular();
     resetArc();
+    resetArea();
     m_hasGeometry = false;
     m_matcher = new GeometryMatcher(this);
     m_referencesCorrect = true;
@@ -364,6 +388,11 @@ void DrawViewDimension::resetAngular()
     m_anglePoints.first(Base::Vector3d(0, 0, 0));
     m_anglePoints.second(Base::Vector3d(0, 0, 0));
     m_anglePoints.vertex(Base::Vector3d(0, 0, 0));
+}
+
+void DrawViewDimension::resetArea()
+{
+    m_areaPoint = areaPoint();
 }
 
 void DrawViewDimension::resetArc()
@@ -749,6 +778,7 @@ App::DocumentObjectExecReturn* DrawViewDimension::execute()
     resetLinear();
     resetAngular();
     resetArc();
+    resetArea();
 
     if (!m_savedGeometryFrameChecked) {
         // execute() also runs while a document is still being restored, before
@@ -989,6 +1019,14 @@ void DrawViewDimension::measure(const ReferenceVector& references)
         m_anglePoints = getAnglePointsThreeVerts(references);
         m_hasGeometry = true;
     }
+    else if (Type.isValue("Area")) {
+        if (getRefType() != oneFace) {
+            THROWM(Base::RuntimeError,
+                   translated(QT_TRANSLATE_NOOP("TechDraw", "an area needs one face")))
+        }
+        m_areaPoint = getAreaParameters(references);
+        m_hasGeometry = true;
+    }
 }
 
 unsigned long DrawViewDimension::measuredAgainst() const
@@ -1142,6 +1180,9 @@ double DrawViewDimension::getDimValue()
         else if (Type.isValue("Angle") || Type.isValue("Angle3Pt")) {
             result = measurement->angle();
         }
+        else if (Type.isValue("Area")) {
+            result = measurement->area();
+        }
         else {//tarfu
             THROWM(Base::ValueError, "getDimValue() - Unknown Dimension Type (3)")
         }
@@ -1263,6 +1304,10 @@ double DrawViewDimension::projectedValue()
         Base::Vector3d leg1 = pts.second() - vertex;
         double legAngle = leg0.GetAngle(leg1) * 180.0 / M_PI;
         result = legAngle;
+    }
+    else if (Type.isValue("Area")) {
+        // getAreaParameters() has taken the view's scale off
+        result = UseActualArea.getValue() ? m_areaPoint.actualArea : m_areaPoint.area;
     }
     return result;
 }
@@ -1416,6 +1461,7 @@ bool DrawViewDimension::measureInto(const ReferenceVector& references,
     const pointPair linear = m_linearPoints;
     const arcPoints arc = m_arcPoints;
     const anglePoints angle = m_anglePoints;
+    const areaPoint area = m_areaPoint;
     const bool hadGeometry = m_hasGeometry;
     const bool wasMeasuring = m_measuring;
     m_measuring = true;
@@ -1426,6 +1472,7 @@ bool DrawViewDimension::measureInto(const ReferenceVector& references,
         drawing.linear = m_linearPoints;
         drawing.arc = m_arcPoints;
         drawing.angle = m_anglePoints;
+        drawing.area = m_areaPoint;
         drawing.value = signedValue(projectedValue());
         made = true;
     }
@@ -1440,6 +1487,7 @@ bool DrawViewDimension::measureInto(const ReferenceVector& references,
     m_linearPoints = linear;
     m_arcPoints = arc;
     m_anglePoints = angle;
+    m_areaPoint = area;
     m_hasGeometry = hadGeometry;
     return made;
 }
@@ -1993,6 +2041,109 @@ anglePoints DrawViewDimension::getAnglePointsTwoEdges(ReferenceVector references
 }
 
 //TODO: this makes assumptions about the order of references (p - v - p). is this checked somewhere?
+namespace
+{
+//! \a target where it is on the face, else the point of a grid over the
+//! face nearest it that is
+gp_Pnt pointOnFaceNear(const TopoDS_Face& face, const gp_Pnt& target)
+{
+    BRepClass_FaceClassifier here(face, target, Precision::Confusion());
+    if (here.State() == TopAbs_IN) {
+        return target;
+    }
+    double u0 = 0.0, u1 = 0.0, v0 = 0.0, v1 = 0.0;
+    BRepTools::UVBounds(face, u0, u1, v0, v1);
+    Handle(Geom_Surface) surface = BRep_Tool::Surface(face);
+    if (surface.IsNull()) {
+        return target;
+    }
+    const int cells = 32;
+    gp_Pnt best = target;
+    double nearest = -1.0;
+    for (int i = 1; i < cells; ++i) {
+        for (int j = 1; j < cells; ++j) {
+            const gp_Pnt2d uv(u0 + (u1 - u0) * i / cells, v0 + (v1 - v0) * j / cells);
+            BRepClass_FaceClassifier classifier(face, uv, Precision::Confusion());
+            if (classifier.State() != TopAbs_IN) {
+                continue;
+            }
+            const gp_Pnt point = surface->Value(uv.X(), uv.Y());
+            const double distance = point.Distance(target);
+            if (nearest < 0.0 || distance < nearest) {
+                nearest = distance;
+                best = point;
+            }
+        }
+    }
+    return best;
+}
+
+//! the net area of a face, its centre, and the area inside its outer wire
+TechDraw::areaPoint areaOfFace(const TopoDS_Face& face)
+{
+    TechDraw::areaPoint pts;
+    GProp_GProps props;
+    BRepGProp::SurfaceProperties(face, props);
+    pts.actualArea = std::fabs(props.Mass());
+    pts.center = DrawUtil::toVector3d(props.CentreOfMass());
+    pts.onFace = DrawUtil::toVector3d(pointOnFaceNear(face, props.CentreOfMass()));
+    pts.area = pts.actualArea;
+    const TopoDS_Wire outer = ShapeAnalysis::OuterWire(face);
+    if (!outer.IsNull()) {
+        BRepBuilderAPI_MakeFace filled(outer, true);
+        if (filled.IsDone()) {
+            GProp_GProps filledProps;
+            BRepGProp::SurfaceProperties(filled.Face(), filledProps);
+            pts.area = std::fabs(filledProps.Mass());
+        }
+    }
+    return pts;
+}
+}// namespace
+
+//! upstream e33c983614, 1de4dc600d and 065315d7a4: the face with its holes,
+//! as DrawViewPart::getFaceWithHoles() makes it, and with no holes for the
+//! area inside its outline
+areaPoint DrawViewDimension::getAreaParameters(ReferenceVector references)
+{
+    if (references.empty() || !references.front().getObject()) {
+        THROWM(Base::RuntimeError,
+               translated(QT_TRANSLATE_NOOP("TechDraw", "an area needs one face")))
+    }
+    const ReferenceEntry& reference = references.front();
+    DrawViewPart* view = getViewPart();
+    if (reference.is3d()) {
+        // the model's own face, unscaled; its centre projected as a point is
+        TopoDS_Shape geometry = reference.getGeometry();
+        if (geometry.IsNull() || geometry.ShapeType() != TopAbs_FACE) {
+            THROWM(Base::RuntimeError,
+                   translated(QT_TRANSLATE_NOOP("TechDraw", "an area needs one face")))
+        }
+        areaPoint pts = areaOfFace(TopoDS::Face(geometry));
+        pts.center = view->projectPoint(pts.center - view->getCurrentCentroid()) * view->getScale();
+        pts.onFace = view->projectPoint(pts.onFace - view->getCurrentCentroid()) * view->getScale();
+        return pts;
+    }
+
+    TopoDS_Face face;
+    if (m_drawFrom.empty()) {
+        face = view->getFaceWithHoles(reference.getSubName());
+    }
+    else if (!m_drawFrom.front().isNull()
+             && m_drawFrom.front().getShape().ShapeType() == TopAbs_FACE) {
+        face = TopoDS::Face(m_drawFrom.front().getShape());
+    }
+    if (face.IsNull()) {
+        THROWM(Base::RuntimeError, notInView(reference))
+    }
+    // the view's faces are drawn to its scale; the area is the model's
+    areaPoint pts = areaOfFace(face);
+    const double unscale = view->getScale() * view->getScale();
+    pts.area /= unscale;
+    pts.actualArea /= unscale;
+    return pts;
+}
+
 anglePoints DrawViewDimension::getAnglePointsThreeVerts(ReferenceVector references)
 {
     //    Base::Console().Message("DVD::getAnglePointsThreeVerts() - %s\n", getNameInDocument());
@@ -2217,7 +2368,7 @@ int DrawViewDimension::getRefType() const
 int DrawViewDimension::getRefTypeSubElements(const std::vector<std::string>& subElements)
 {
     int refType = invalidRef;
-    int refEdges = 0, refVertices = 0;
+    int refEdges = 0, refVertices = 0, refFaces = 0;
 
     for (const auto& se : subElements) {
         if (DrawUtil::getGeomTypeFromName(se) == "Vertex") {
@@ -2226,6 +2377,12 @@ int DrawViewDimension::getRefTypeSubElements(const std::vector<std::string>& sub
         if (DrawUtil::getGeomTypeFromName(se) == "Edge") {
             refEdges++;
         }
+        if (DrawUtil::getGeomTypeFromName(se) == "Face") {
+            refFaces++;
+        }
+    }
+    if (refFaces > 0) {
+        return (refFaces == 1 && refEdges == 0 && refVertices == 0) ? oneFace : invalidRef;
     }
 
     if (refEdges == 0 && refVertices == 2) {
@@ -2282,6 +2439,11 @@ bool DrawViewDimension::checkReferences2D() const
         else if (DrawUtil::getGeomTypeFromName(s) == "Vertex") {
             TechDraw::VertexPtr v = getViewPart()->getProjVertexByIndex(idx);
             if (!v) {
+                return false;
+            }
+        }
+        else if (DrawUtil::getGeomTypeFromName(s) == "Face") {
+            if (idx < 0 || std::size_t(idx) >= getViewPart()->getFaceGeometry().size()) {
                 return false;
             }
         }

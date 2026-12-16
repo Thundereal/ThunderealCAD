@@ -145,6 +145,26 @@ public:
     bool arcCW;
 };
 
+//! an area dimension's points (upstream e33c983614): the face's centre, in
+//! the frame of the other dimension points, and its areas, unscaled
+class TechDrawExport areaPoint
+{
+public:
+    void invertY();
+    void dump(const std::string& text) const;
+
+    double getFilledArea() const { return area; }
+    double getActualArea() const { return actualArea; }
+    Base::Vector3d getCenter() const { return center; }
+
+    double area {0.0};          //!< inside the outer boundary, holes and all
+    double actualArea {0.0};    //!< net of the holes
+    Base::Vector3d center;
+    //! the point of the face nearest its centre, where the leader ends: the
+    //! centre of a face around a hole is in the hole, on nothing
+    Base::Vector3d onFace;
+};
+
 }   //end namespace TechDraw
 
 #endif

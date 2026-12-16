@@ -504,6 +504,12 @@ class TechDrawExport GeometryUtils
         static bool getCircleParms(TopoDS_Edge occEdge, double& radius, Base::Vector3d& center, bool& isArc);
         static TopoDS_Edge asCircle(TopoDS_Edge occEdge, bool& arc);
         static bool isLine(TopoDS_Edge occEdge);
+
+        //! faces[index] with its holes: the face itself where its finder gave
+        //! it its holes as further wires (the wire joiner), else with the
+        //! other faces inside its outline and not inside another of them cut
+        //! out (upstream's findHolesInFace and makePerforatedFace, 1de4dc600d)
+        static TopoDS_Face faceWithHoles(const std::vector<FacePtr>& faces, std::size_t index);
 };
 
 } //end namespace TechDraw

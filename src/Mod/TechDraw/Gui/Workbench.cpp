@@ -87,6 +87,7 @@ Gui::MenuItem* Workbench::setupMenuBar() const
     *dimensions << "TechDraw_DiameterDimension";
     *dimensions << "TechDraw_AngleDimension";
     *dimensions << "TechDraw_3PtAngleDimension";
+    *dimensions << "TechDraw_AreaDimension";
     *dimensions << "TechDraw_HorizontalExtentDimension";
     *dimensions << "TechDraw_VerticalExtentDimension";
     *dimensions << "TechDraw_LinkDimension";
@@ -339,6 +340,7 @@ Gui::ToolBarItem* Workbench::setupToolBars() const
     *dims << "TechDraw_DiameterDimension";
     *dims << "TechDraw_AngleDimension";
     *dims << "TechDraw_3PtAngleDimension";
+    *dims << "TechDraw_AreaDimension";
     *dims << "TechDraw_ExtentGroup";
     *dims << "TechDraw_LinkDimension";
     *dims << "TechDraw_Balloon";
@@ -453,6 +455,7 @@ Gui::ToolBarItem* Workbench::setupCommandBars() const
     *dims << "TechDraw_DiameterDimension";
     *dims << "TechDraw_AngleDimension";
     *dims << "TechDraw_3PtAngleDimension";
+    *dims << "TechDraw_AreaDimension";
     *dims << "TechDraw_ExtentGroup";
     *dims << "TechDraw_LinkDimension";
     *dims << "TechDraw_Balloon";

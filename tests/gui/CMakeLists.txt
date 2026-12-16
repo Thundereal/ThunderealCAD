@@ -5387,3 +5387,11 @@ fc_add_gui_test(GuiOnViewLabelsFollowTheCameraLegacy_tests_run
                 --timeout 400)
 set_property(TEST GuiOnViewLabelsFollowTheCameraLegacy_tests_run APPEND PROPERTY
              ENVIRONMENT "GT_RENDER_TYPE=Legacy")
+
+# The Area dimension in the page: the command on a face, one step, undone and
+# redone; two faces take the first; an edge makes none; the label's drag and
+# the leader end's drag aborted by Esc or another button, released as one
+# step, undone; the end kept on the face (register 542)
+fc_add_gui_test(GuiTdAreaDimension_tests_run
+                td-area-dimension.py
+                --timeout 300)

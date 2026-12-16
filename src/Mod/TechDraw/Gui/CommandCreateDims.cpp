@@ -77,6 +77,7 @@ void execAngle(Gui::Command* cmd);
 void execAngle3Pt(Gui::Command* cmd);
 void execRadius(Gui::Command* cmd);
 void execDiameter(Gui::Command* cmd);
+void execArea(Gui::Command* cmd);
 
 void execExtent(Gui::Command* cmd, int direction);
 
@@ -819,6 +820,74 @@ void execAngle3Pt(Gui::Command* cmd)
     dimensionMaker(partFeat, "Angle3Pt", references2d, references3d);
 }
 
+//===========================================================================
+// TechDraw_AreaDimension
+//===========================================================================
+
+DEF_STD_CMD_A(CmdTechDrawAreaDimension)
+
+CmdTechDrawAreaDimension::CmdTechDrawAreaDimension()
+    : Command("TechDraw_AreaDimension")
+{
+    sAppModule = "TechDraw";
+    sGroup = QT_TR_NOOP("TechDraw");
+    sMenuText = QT_TR_NOOP("Insert Area Dimension");
+    sToolTipText = QT_TR_NOOP("Inserts a dimension showing the area of the selected face");
+    sWhatsThis = "TechDraw_AreaDimension";
+    sStatusTip = sToolTipText;
+    sPixmap = "TechDraw_AreaDimension";
+}
+
+void CmdTechDrawAreaDimension::activated(int iMsg)
+{
+    Q_UNUSED(iMsg);
+    Gui::TaskView::TaskDialog* dlg = Gui::Control().activeDialog();
+    if (dlg) {
+        QMessageBox::warning(Gui::getMainWindow(),
+                             QObject::tr("Task In Progress"),
+                             QObject::tr("Close active task dialog and try again."));
+        return;
+    }
+
+    execArea(this);
+}
+
+bool CmdTechDrawAreaDimension::isActive()
+{
+    bool havePage = DrawGuiUtil::needPage(this);
+    bool haveView = DrawGuiUtil::needView(this);
+    return (havePage && haveView);
+}
+
+//! upstream e33c983614: the area of one face, as a dimension's value
+void execArea(Gui::Command* cmd)
+{
+    bool result = _checkDrawViewPart(cmd);
+    if (!result) {
+        QMessageBox::warning(Gui::getMainWindow(),
+                             QObject::tr("Incorrect selection"),
+                             QObject::tr("No View of a Part in selection."));
+        return;
+    }
+
+    ReferenceVector references2d;
+    ReferenceVector references3d;
+    TechDraw::DrawViewPart* partFeat =
+        TechDraw::getReferencesFromSelection(references2d, references3d);
+    ReferenceVector face2d;
+    ReferenceVector face3d;
+    std::string message;
+    if (!partFeat
+        || !TechDraw::pickAreaFace(references2d, references3d, face2d, face3d, message)) {
+        QMessageBox::warning(Gui::getMainWindow(),
+                             QObject::tr("Incorrect Selection"),
+                             QCoreApplication::translate("TechDraw", message.c_str()));
+        return;
+    }
+
+    dimensionMaker(partFeat, "Area", face2d, face3d);
+}
+
 //! link 3D geometry to Dimension(s) on a Page
 //TODO: should we present all potential Dimensions from all Pages?
 //===========================================================================
@@ -1320,6 +1389,7 @@ void CreateTechDrawCommandsDims()
     rcCmdMgr.addCommand(new CmdTechDrawVerticalDimension());
     rcCmdMgr.addCommand(new CmdTechDrawAngleDimension());
     rcCmdMgr.addCommand(new CmdTechDraw3PtAngleDimension());
+    rcCmdMgr.addCommand(new CmdTechDrawAreaDimension());
     rcCmdMgr.addCommand(new CmdTechDrawExtentGroup());
     rcCmdMgr.addCommand(new CmdTechDrawVerticalExtentDimension());
     rcCmdMgr.addCommand(new CmdTechDrawHorizontalExtentDimension());
@@ -1376,6 +1446,14 @@ DrawViewDimension* dimensionMaker(TechDraw::DrawViewPart* dvp,
 //position the Dimension text on the view
 void positionDimText(DrawViewDimension* dim)
 {
+    if (dim->Type.isValue("Area")) {
+        // up and to the right of where the leader ends, for the leader to show
+        const Base::Vector3d centre = dim->getAreaPoint().onFace;
+        const double fontSize = Preferences::dimFontSizeMM();
+        dim->X.setValue(centre.x + 2.0 * fontSize);
+        dim->Y.setValue(-centre.y + 2.0 * fontSize);
+        return;
+    }
     TechDraw::pointPair pp = dim->getLinearPoints();
     Base::Vector3d mid = (pp.first() + pp.second()) / 2.0;
     dim->X.setValue(mid.x);

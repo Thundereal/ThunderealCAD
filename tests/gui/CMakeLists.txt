@@ -1719,6 +1719,12 @@ fc_add_gui_test(GuiSketchConstraintHighlightView_tests_run
                 sketch-constraint-highlight-view.py
                 --timeout 180)
 
+# A constraint hovered in a sketch inside a Body: the Body takes the
+# sketch's "no path" for the constraint, and its shape keeps its colour.
+fc_add_gui_test(GuiSketchConstraintInBodyHighlight_tests_run
+                sketch-constraint-in-body-highlight.py
+                --timeout 180)
+
 # The number of a dimension picks over the whole of its text: no bowtie
 # hole in its pick box, no bounding box that culls it to the line.
 fc_add_gui_test(GuiSketchDatumLabelPick_tests_run

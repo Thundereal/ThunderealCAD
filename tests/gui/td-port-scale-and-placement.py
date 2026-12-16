@@ -9,6 +9,7 @@
 """
 import math
 import os
+import re
 import time
 import traceback
 
@@ -100,8 +101,15 @@ def axo_row(doc, page, box, scale):
                  [o.Name for o in dims]):
         return
     dim = dims[0]
+    # the text it draws: measured in the model (MeasureType True), or worked
+    # out from the view and written into FormatSpec when nothing in the model is
+    # picked
+    text = dim.getText()
+    note("INFO 1:%g axonometric: MeasureType %s, FormatSpec %r, raw %.4f, text %r"
+         % (1 / scale, dim.MeasureType, dim.FormatSpec, dim.getRawValue(), text))
+    number = re.match(r"\s*(-?[0-9]+(?:\.[0-9]*)?)", text or "")
     check("1:%g axonometric: the 10 mm edge reads 10" % (1 / scale),
-          dim.FormatSpec == "10", dim.FormatSpec)
+          number is not None and abs(float(number.group(1)) - 10.0) < 1e-6, text)
     # the dimension line runs between the edge's ends as drawn, at the view's scale
     span = (dim.getLinearPoints()[1] - dim.getLinearPoints()[0]).Length
     drawn = (edges[first].Vertexes[1].Point - edges[first].Vertexes[0].Point).Length * scale

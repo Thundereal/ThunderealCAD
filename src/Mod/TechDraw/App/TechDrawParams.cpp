@@ -112,6 +112,11 @@ public:
     std::atomic<double> TolSizeAdjust;
     std::atomic<bool> UseGlobalDecimals;
     std::string formatSpec;
+    std::atomic<bool> SingleDimensioningTool;
+    std::atomic<bool> SeparatedDimensioningTools;
+    std::atomic<bool> DimensioningDiameter;
+    std::atomic<bool> DimensioningRadius;
+    std::atomic<bool> ContinuousCreationMode;
     std::atomic<bool> HardHid;
     std::atomic<bool> IsoHid;
     std::atomic<bool> IsoViz;
@@ -194,33 +199,35 @@ public:
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Mod/TechDraw");
         handle->Attach(this);
 
-        subHandles.resize(13);
+        subHandles.resize(14);
         subHandles[0] = handle->GetGroup("General");
         subHandles[0]->Attach(this);
         subHandles[1] = handle->GetGroup("Decorations");
         subHandles[1]->Attach(this);
         subHandles[2] = handle->GetGroup("Dimensions");
         subHandles[2]->Attach(this);
-        subHandles[3] = handle->GetGroup("HLR");
+        subHandles[3] = handle->GetGroup("dimensioning");
         subHandles[3]->Attach(this);
-        subHandles[4] = handle->GetGroup("PAT");
+        subHandles[4] = handle->GetGroup("HLR");
         subHandles[4]->Attach(this);
-        subHandles[5] = handle->GetGroup("Colors");
+        subHandles[5] = handle->GetGroup("PAT");
         subHandles[5]->Attach(this);
-        subHandles[6] = handle->GetGroup("Labels");
+        subHandles[6] = handle->GetGroup("Colors");
         subHandles[6]->Attach(this);
-        subHandles[7] = handle->GetGroup("LeaderLine");
+        subHandles[7] = handle->GetGroup("Labels");
         subHandles[7]->Attach(this);
-        subHandles[8] = handle->GetGroup("Rez");
+        subHandles[8] = handle->GetGroup("LeaderLine");
         subHandles[8]->Attach(this);
-        subHandles[9] = handle->GetGroup("Tracker");
+        subHandles[9] = handle->GetGroup("Rez");
         subHandles[9]->Attach(this);
-        subHandles[10] = handle->GetGroup("debug");
+        subHandles[10] = handle->GetGroup("Tracker");
         subHandles[10]->Attach(this);
-        subHandles[11] = handle->GetGroup("Standards");
+        subHandles[11] = handle->GetGroup("debug");
         subHandles[11]->Attach(this);
-        subHandles[12] = handle->GetGroup("Files");
+        subHandles[12] = handle->GetGroup("Standards");
         subHandles[12]->Attach(this);
+        subHandles[13] = handle->GetGroup("Files");
+        subHandles[13]->Attach(this);
         AllowPageOverride = this->subHandles[0]->GetBool("AllowPageOverride", true);
         funcs["AllowPageOverride"] = &TechDrawParamsP::updateAllowPageOverride;
         AutoDist = this->subHandles[0]->GetBool("AutoDist", true);
@@ -355,77 +362,87 @@ public:
         funcs["UseGlobalDecimals"] = &TechDrawParamsP::updateUseGlobalDecimals;
         formatSpec = this->subHandles[2]->GetASCII("formatSpec", "%.2w");
         funcs["formatSpec"] = &TechDrawParamsP::updateformatSpec;
-        HardHid = this->subHandles[3]->GetBool("HardHid", false);
+        SingleDimensioningTool = this->subHandles[3]->GetBool("SingleDimensioningTool", true);
+        funcs["SingleDimensioningTool"] = &TechDrawParamsP::updateSingleDimensioningTool;
+        SeparatedDimensioningTools = this->subHandles[3]->GetBool("SeparatedDimensioningTools", true);
+        funcs["SeparatedDimensioningTools"] = &TechDrawParamsP::updateSeparatedDimensioningTools;
+        DimensioningDiameter = this->subHandles[3]->GetBool("DimensioningDiameter", true);
+        funcs["DimensioningDiameter"] = &TechDrawParamsP::updateDimensioningDiameter;
+        DimensioningRadius = this->subHandles[3]->GetBool("DimensioningRadius", true);
+        funcs["DimensioningRadius"] = &TechDrawParamsP::updateDimensioningRadius;
+        ContinuousCreationMode = this->handle->GetBool("ContinuousCreationMode", true);
+        funcs["ContinuousCreationMode"] = &TechDrawParamsP::updateContinuousCreationMode;
+        HardHid = this->subHandles[4]->GetBool("HardHid", false);
         funcs["HardHid"] = &TechDrawParamsP::updateHardHid;
-        IsoHid = this->subHandles[3]->GetBool("IsoHid", false);
+        IsoHid = this->subHandles[4]->GetBool("IsoHid", false);
         funcs["IsoHid"] = &TechDrawParamsP::updateIsoHid;
-        IsoViz = this->subHandles[3]->GetBool("IsoViz", false);
+        IsoViz = this->subHandles[4]->GetBool("IsoViz", false);
         funcs["IsoViz"] = &TechDrawParamsP::updateIsoViz;
-        SeamHid = this->subHandles[3]->GetBool("SeamHid", false);
+        SeamHid = this->subHandles[4]->GetBool("SeamHid", false);
         funcs["SeamHid"] = &TechDrawParamsP::updateSeamHid;
-        SeamViz = this->subHandles[3]->GetBool("SeamViz", false);
+        SeamViz = this->subHandles[4]->GetBool("SeamViz", false);
         funcs["SeamViz"] = &TechDrawParamsP::updateSeamViz;
-        SmoothHid = this->subHandles[3]->GetBool("SmoothHid", false);
+        SmoothHid = this->subHandles[4]->GetBool("SmoothHid", false);
         funcs["SmoothHid"] = &TechDrawParamsP::updateSmoothHid;
-        SmoothViz = this->subHandles[3]->GetBool("SmoothViz", true);
+        SmoothViz = this->subHandles[4]->GetBool("SmoothViz", true);
         funcs["SmoothViz"] = &TechDrawParamsP::updateSmoothViz;
-        GeomWeight = this->subHandles[4]->GetFloat("GeomWeight", 0.1);
+        GeomWeight = this->subHandles[5]->GetFloat("GeomWeight", 0.1);
         funcs["GeomWeight"] = &TechDrawParamsP::updateGeomWeight;
-        MaxSeg = this->subHandles[4]->GetInt("MaxSeg", 10000);
+        MaxSeg = this->subHandles[5]->GetInt("MaxSeg", 10000);
         funcs["MaxSeg"] = &TechDrawParamsP::updateMaxSeg;
-        NamePattern = this->subHandles[4]->GetASCII("NamePattern", "Diamond");
+        NamePattern = this->subHandles[5]->GetASCII("NamePattern", "Diamond");
         funcs["NamePattern"] = &TechDrawParamsP::updateNamePattern;
-        ClearFace = this->subHandles[5]->GetBool("ClearFace", false);
+        ClearFace = this->subHandles[6]->GetBool("ClearFace", false);
         funcs["ClearFace"] = &TechDrawParamsP::updateClearFace;
-        LightOnDark = this->subHandles[5]->GetBool("LightOnDark", false);
+        LightOnDark = this->subHandles[6]->GetBool("LightOnDark", false);
         funcs["LightOnDark"] = &TechDrawParamsP::updateLightOnDark;
-        Monochrome = this->subHandles[5]->GetBool("Monochrome", false);
+        Monochrome = this->subHandles[6]->GetBool("Monochrome", false);
         funcs["Monochrome"] = &TechDrawParamsP::updateMonochrome;
-        LabelFont = this->subHandles[6]->GetASCII("LabelFont", "osifont");
+        LabelFont = this->subHandles[7]->GetASCII("LabelFont", "osifont");
         funcs["LabelFont"] = &TechDrawParamsP::updateLabelFont;
-        LabelSize = this->subHandles[6]->GetFloat("LabelSize", 2.5);
+        LabelSize = this->subHandles[7]->GetFloat("LabelSize", 2.5);
         funcs["LabelSize"] = &TechDrawParamsP::updateLabelSize;
-        AutoHorizontal = this->subHandles[7]->GetBool("AutoHorizontal", true);
+        AutoHorizontal = this->subHandles[8]->GetBool("AutoHorizontal", true);
         funcs["AutoHorizontal"] = &TechDrawParamsP::updateAutoHorizontal;
-        Resolution = this->subHandles[8]->GetFloat("Resolution", 10.0);
+        Resolution = this->subHandles[9]->GetFloat("Resolution", 10.0);
         funcs["Resolution"] = &TechDrawParamsP::updateResolution;
-        TrackerWeight = this->subHandles[9]->GetFloat("TrackerWeight", 4.0);
+        TrackerWeight = this->subHandles[10]->GetFloat("TrackerWeight", 4.0);
         funcs["TrackerWeight"] = &TechDrawParamsP::updateTrackerWeight;
-        allowCrazyEdge = this->subHandles[10]->GetBool("allowCrazyEdge", false);
+        allowCrazyEdge = this->subHandles[11]->GetBool("allowCrazyEdge", false);
         funcs["allowCrazyEdge"] = &TechDrawParamsP::updateallowCrazyEdge;
-        debugDetail = this->subHandles[10]->GetBool("debugDetail", false);
+        debugDetail = this->subHandles[11]->GetBool("debugDetail", false);
         funcs["debugDetail"] = &TechDrawParamsP::updatedebugDetail;
-        debugSection = this->subHandles[10]->GetBool("debugSection", false);
+        debugSection = this->subHandles[11]->GetBool("debugSection", false);
         funcs["debugSection"] = &TechDrawParamsP::updatedebugSection;
-        PreSelectColor = this->subHandles[5]->GetUnsigned("PreSelectColor", 0x00000000);
+        PreSelectColor = this->subHandles[6]->GetUnsigned("PreSelectColor", 0x00000000);
         funcs["PreSelectColor"] = &TechDrawParamsP::updatePreSelectColor;
-        SelectColor = this->subHandles[5]->GetUnsigned("SelectColor", 0x00000000);
+        SelectColor = this->subHandles[6]->GetUnsigned("SelectColor", 0x00000000);
         funcs["SelectColor"] = &TechDrawParamsP::updateSelectColor;
-        Background = this->subHandles[5]->GetUnsigned("Background", 0x707070FF);
+        Background = this->subHandles[6]->GetUnsigned("Background", 0x707070FF);
         funcs["Background"] = &TechDrawParamsP::updateBackground;
-        BackgroundAs3DView = this->subHandles[5]->GetBool("BackgroundAs3DView", true);
+        BackgroundAs3DView = this->subHandles[6]->GetBool("BackgroundAs3DView", true);
         funcs["BackgroundAs3DView"] = &TechDrawParamsP::updateBackgroundAs3DView;
-        CutSurfaceColor = this->subHandles[5]->GetUnsigned("CutSurfaceColor", 0xD3D3D3FF);
+        CutSurfaceColor = this->subHandles[6]->GetUnsigned("CutSurfaceColor", 0xD3D3D3FF);
         funcs["CutSurfaceColor"] = &TechDrawParamsP::updateCutSurfaceColor;
-        FaceColor = this->subHandles[5]->GetUnsigned("FaceColor", 0xFFFFFFFF);
+        FaceColor = this->subHandles[6]->GetUnsigned("FaceColor", 0xFFFFFFFF);
         funcs["FaceColor"] = &TechDrawParamsP::updateFaceColor;
-        GeomHatch = this->subHandles[5]->GetUnsigned("GeomHatch", 0x00FF00FF);
+        GeomHatch = this->subHandles[6]->GetUnsigned("GeomHatch", 0x00FF00FF);
         funcs["GeomHatch"] = &TechDrawParamsP::updateGeomHatch;
-        Hatch = this->subHandles[5]->GetUnsigned("Hatch", 0x00FF00FF);
+        Hatch = this->subHandles[6]->GetUnsigned("Hatch", 0x00FF00FF);
         funcs["Hatch"] = &TechDrawParamsP::updateHatch;
-        DimensionErrorColor = this->subHandles[5]->GetUnsigned("DimensionErrorColor", 0xE01B1BFF);
+        DimensionErrorColor = this->subHandles[6]->GetUnsigned("DimensionErrorColor", 0xE01B1BFF);
         funcs["DimensionErrorColor"] = &TechDrawParamsP::updateDimensionErrorColor;
-        HiddenColor = this->subHandles[5]->GetUnsigned("HiddenColor", 0x000000FF);
+        HiddenColor = this->subHandles[6]->GetUnsigned("HiddenColor", 0x000000FF);
         funcs["HiddenColor"] = &TechDrawParamsP::updateHiddenColor;
-        LightTextColor = this->subHandles[5]->GetUnsigned("LightTextColor", 0xFFFFFFFF);
+        LightTextColor = this->subHandles[6]->GetUnsigned("LightTextColor", 0xFFFFFFFF);
         funcs["LightTextColor"] = &TechDrawParamsP::updateLightTextColor;
-        NormalColor = this->subHandles[5]->GetUnsigned("NormalColor", 0x000000FF);
+        NormalColor = this->subHandles[6]->GetUnsigned("NormalColor", 0x000000FF);
         funcs["NormalColor"] = &TechDrawParamsP::updateNormalColor;
-        PageColor = this->subHandles[5]->GetUnsigned("PageColor", 0xFFFFFFFF);
+        PageColor = this->subHandles[6]->GetUnsigned("PageColor", 0xFFFFFFFF);
         funcs["PageColor"] = &TechDrawParamsP::updatePageColor;
-        TemplateUnderlineColor = this->subHandles[5]->GetUnsigned("TemplateUnderlineColor", 0x0000FFFF);
+        TemplateUnderlineColor = this->subHandles[6]->GetUnsigned("TemplateUnderlineColor", 0x0000FFFF);
         funcs["TemplateUnderlineColor"] = &TechDrawParamsP::updateTemplateUnderlineColor;
-        gridColor = this->subHandles[5]->GetUnsigned("gridColor", 0x000000FF);
+        gridColor = this->subHandles[6]->GetUnsigned("gridColor", 0x000000FF);
         funcs["gridColor"] = &TechDrawParamsP::updategridColor;
         BreaklineColor = this->subHandles[1]->GetUnsigned("BreaklineColor", 0x000000FF);
         funcs["BreaklineColor"] = &TechDrawParamsP::updateBreaklineColor;
@@ -439,9 +456,9 @@ public:
         funcs["VertexColor"] = &TechDrawParamsP::updateVertexColor;
         DimensionColor = this->subHandles[2]->GetUnsigned("Color", 0x000000FF);
         funcs["Color"] = &TechDrawParamsP::updateDimensionColor;
-        LeaderLineColor = this->subHandles[7]->GetUnsigned("Color", 0x000000FF);
+        LeaderLineColor = this->subHandles[8]->GetUnsigned("Color", 0x000000FF);
         funcs["Color"] = &TechDrawParamsP::updateLeaderLineColor;
-        TrackerColor = this->subHandles[9]->GetUnsigned("TrackerColor", 0xFF0000FF);
+        TrackerColor = this->subHandles[10]->GetUnsigned("TrackerColor", 0xFF0000FF);
         funcs["TrackerColor"] = &TechDrawParamsP::updateTrackerColor;
         LineGroup = this->subHandles[1]->GetInt("LineGroup", 3);
         funcs["LineGroup"] = &TechDrawParamsP::updateLineGroup;
@@ -465,11 +482,11 @@ public:
         funcs["HiddenLine"] = &TechDrawParamsP::updateHiddenLine;
         EdgeCapStyle = this->subHandles[0]->GetInt("EdgeCapStyle", 0);
         funcs["EdgeCapStyle"] = &TechDrawParamsP::updateEdgeCapStyle;
-        LineStandard = this->subHandles[11]->GetInt("LineStandard", 1);
+        LineStandard = this->subHandles[12]->GetInt("LineStandard", 1);
         funcs["LineStandard"] = &TechDrawParamsP::updateLineStandard;
-        SectionLineStandard = this->subHandles[11]->GetInt("SectionLineStandard", 1);
+        SectionLineStandard = this->subHandles[12]->GetInt("SectionLineStandard", 1);
         funcs["SectionLineStandard"] = &TechDrawParamsP::updateSectionLineStandard;
-        IsoCount = this->subHandles[3]->GetInt("IsoCount", 0);
+        IsoCount = this->subHandles[4]->GetInt("IsoCount", 0);
         funcs["IsoCount"] = &TechDrawParamsP::updateIsoCount;
         CoarseView = this->subHandles[0]->GetBool("CoarseView", false);
         funcs["CoarseView"] = &TechDrawParamsP::updateCoarseView;
@@ -485,23 +502,23 @@ public:
         funcs["DiameterSymbol"] = &TechDrawParamsP::updateDiameterSymbol;
         StandardAndStyle = this->subHandles[2]->GetInt("StandardAndStyle", 0);
         funcs["StandardAndStyle"] = &TechDrawParamsP::updateStandardAndStyle;
-        TemplateFile = this->subHandles[12]->GetASCII("TemplateFile", "");
+        TemplateFile = this->subHandles[13]->GetASCII("TemplateFile", "");
         funcs["TemplateFile"] = &TechDrawParamsP::updateTemplateFile;
-        TemplateDir = this->subHandles[12]->GetASCII("TemplateDir", "");
+        TemplateDir = this->subHandles[13]->GetASCII("TemplateDir", "");
         funcs["TemplateDir"] = &TechDrawParamsP::updateTemplateDir;
-        LineGroupFile = this->subHandles[12]->GetASCII("LineGroupFile", "");
+        LineGroupFile = this->subHandles[13]->GetASCII("LineGroupFile", "");
         funcs["LineGroupFile"] = &TechDrawParamsP::updateLineGroupFile;
-        FileHatch = this->subHandles[12]->GetASCII("FileHatch", "");
+        FileHatch = this->subHandles[13]->GetASCII("FileHatch", "");
         funcs["FileHatch"] = &TechDrawParamsP::updateFileHatch;
-        WeldingDir = this->subHandles[12]->GetASCII("WeldingDir", "");
+        WeldingDir = this->subHandles[13]->GetASCII("WeldingDir", "");
         funcs["WeldingDir"] = &TechDrawParamsP::updateWeldingDir;
-        LineDefLocation = this->subHandles[12]->GetASCII("LineDefLocation", "");
+        LineDefLocation = this->subHandles[13]->GetASCII("LineDefLocation", "");
         funcs["LineDefLocation"] = &TechDrawParamsP::updateLineDefLocation;
-        LineElementLocation = this->subHandles[12]->GetASCII("LineElementLocation", "");
+        LineElementLocation = this->subHandles[13]->GetASCII("LineElementLocation", "");
         funcs["LineElementLocation"] = &TechDrawParamsP::updateLineElementLocation;
-        FilePattern = this->subHandles[4]->GetASCII("FilePattern", "");
+        FilePattern = this->subHandles[5]->GetASCII("FilePattern", "");
         funcs["FilePattern"] = &TechDrawParamsP::updateFilePattern;
-        TileColor = this->subHandles[5]->GetUnsigned("TileColor", 0x000000FF);
+        TileColor = this->subHandles[6]->GetUnsigned("TileColor", 0x000000FF);
         funcs["TileColor"] = &TechDrawParamsP::updateTileColor;
         SectionLiveUpdate = this->subHandles[0]->GetBool("SectionLiveUpdate", true);
         funcs["SectionLiveUpdate"] = &TechDrawParamsP::updateSectionLiveUpdate;
@@ -792,152 +809,172 @@ public:
         self->formatSpec = std::move(v);
     }
     // Auto generated code (Tools/params_utils.py:define)
+    static void updateSingleDimensioningTool(TechDrawParamsP *self) {
+        self->SingleDimensioningTool = self->subHandles[3]->GetBool("SingleDimensioningTool", true);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateSeparatedDimensioningTools(TechDrawParamsP *self) {
+        self->SeparatedDimensioningTools = self->subHandles[3]->GetBool("SeparatedDimensioningTools", true);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateDimensioningDiameter(TechDrawParamsP *self) {
+        self->DimensioningDiameter = self->subHandles[3]->GetBool("DimensioningDiameter", true);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateDimensioningRadius(TechDrawParamsP *self) {
+        self->DimensioningRadius = self->subHandles[3]->GetBool("DimensioningRadius", true);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateContinuousCreationMode(TechDrawParamsP *self) {
+        self->ContinuousCreationMode = self->handle->GetBool("ContinuousCreationMode", true);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHardHid(TechDrawParamsP *self) {
-        self->HardHid = self->subHandles[3]->GetBool("HardHid", false);
+        self->HardHid = self->subHandles[4]->GetBool("HardHid", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateIsoHid(TechDrawParamsP *self) {
-        self->IsoHid = self->subHandles[3]->GetBool("IsoHid", false);
+        self->IsoHid = self->subHandles[4]->GetBool("IsoHid", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateIsoViz(TechDrawParamsP *self) {
-        self->IsoViz = self->subHandles[3]->GetBool("IsoViz", false);
+        self->IsoViz = self->subHandles[4]->GetBool("IsoViz", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateSeamHid(TechDrawParamsP *self) {
-        self->SeamHid = self->subHandles[3]->GetBool("SeamHid", false);
+        self->SeamHid = self->subHandles[4]->GetBool("SeamHid", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateSeamViz(TechDrawParamsP *self) {
-        self->SeamViz = self->subHandles[3]->GetBool("SeamViz", false);
+        self->SeamViz = self->subHandles[4]->GetBool("SeamViz", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateSmoothHid(TechDrawParamsP *self) {
-        self->SmoothHid = self->subHandles[3]->GetBool("SmoothHid", false);
+        self->SmoothHid = self->subHandles[4]->GetBool("SmoothHid", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateSmoothViz(TechDrawParamsP *self) {
-        self->SmoothViz = self->subHandles[3]->GetBool("SmoothViz", true);
+        self->SmoothViz = self->subHandles[4]->GetBool("SmoothViz", true);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateGeomWeight(TechDrawParamsP *self) {
-        self->GeomWeight = self->subHandles[4]->GetFloat("GeomWeight", 0.1);
+        self->GeomWeight = self->subHandles[5]->GetFloat("GeomWeight", 0.1);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateMaxSeg(TechDrawParamsP *self) {
-        self->MaxSeg = self->subHandles[4]->GetInt("MaxSeg", 10000);
+        self->MaxSeg = self->subHandles[5]->GetInt("MaxSeg", 10000);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateNamePattern(TechDrawParamsP *self) {
-        auto v = self->subHandles[4]->GetASCII("NamePattern", "Diamond");
+        auto v = self->subHandles[5]->GetASCII("NamePattern", "Diamond");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->NamePattern = std::move(v);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateClearFace(TechDrawParamsP *self) {
-        self->ClearFace = self->subHandles[5]->GetBool("ClearFace", false);
+        self->ClearFace = self->subHandles[6]->GetBool("ClearFace", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateLightOnDark(TechDrawParamsP *self) {
-        self->LightOnDark = self->subHandles[5]->GetBool("LightOnDark", false);
+        self->LightOnDark = self->subHandles[6]->GetBool("LightOnDark", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateMonochrome(TechDrawParamsP *self) {
-        self->Monochrome = self->subHandles[5]->GetBool("Monochrome", false);
+        self->Monochrome = self->subHandles[6]->GetBool("Monochrome", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateLabelFont(TechDrawParamsP *self) {
-        auto v = self->subHandles[6]->GetASCII("LabelFont", "osifont");
+        auto v = self->subHandles[7]->GetASCII("LabelFont", "osifont");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->LabelFont = std::move(v);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateLabelSize(TechDrawParamsP *self) {
-        self->LabelSize = self->subHandles[6]->GetFloat("LabelSize", 2.5);
+        self->LabelSize = self->subHandles[7]->GetFloat("LabelSize", 2.5);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoHorizontal(TechDrawParamsP *self) {
-        self->AutoHorizontal = self->subHandles[7]->GetBool("AutoHorizontal", true);
+        self->AutoHorizontal = self->subHandles[8]->GetBool("AutoHorizontal", true);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateResolution(TechDrawParamsP *self) {
-        self->Resolution = self->subHandles[8]->GetFloat("Resolution", 10.0);
+        self->Resolution = self->subHandles[9]->GetFloat("Resolution", 10.0);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateTrackerWeight(TechDrawParamsP *self) {
-        self->TrackerWeight = self->subHandles[9]->GetFloat("TrackerWeight", 4.0);
+        self->TrackerWeight = self->subHandles[10]->GetFloat("TrackerWeight", 4.0);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateallowCrazyEdge(TechDrawParamsP *self) {
-        self->allowCrazyEdge = self->subHandles[10]->GetBool("allowCrazyEdge", false);
+        self->allowCrazyEdge = self->subHandles[11]->GetBool("allowCrazyEdge", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updatedebugDetail(TechDrawParamsP *self) {
-        self->debugDetail = self->subHandles[10]->GetBool("debugDetail", false);
+        self->debugDetail = self->subHandles[11]->GetBool("debugDetail", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updatedebugSection(TechDrawParamsP *self) {
-        self->debugSection = self->subHandles[10]->GetBool("debugSection", false);
+        self->debugSection = self->subHandles[11]->GetBool("debugSection", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updatePreSelectColor(TechDrawParamsP *self) {
-        self->PreSelectColor = self->subHandles[5]->GetUnsigned("PreSelectColor", 0x00000000);
+        self->PreSelectColor = self->subHandles[6]->GetUnsigned("PreSelectColor", 0x00000000);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateSelectColor(TechDrawParamsP *self) {
-        self->SelectColor = self->subHandles[5]->GetUnsigned("SelectColor", 0x00000000);
+        self->SelectColor = self->subHandles[6]->GetUnsigned("SelectColor", 0x00000000);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateBackground(TechDrawParamsP *self) {
-        self->Background = self->subHandles[5]->GetUnsigned("Background", 0x707070FF);
+        self->Background = self->subHandles[6]->GetUnsigned("Background", 0x707070FF);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateBackgroundAs3DView(TechDrawParamsP *self) {
-        self->BackgroundAs3DView = self->subHandles[5]->GetBool("BackgroundAs3DView", true);
+        self->BackgroundAs3DView = self->subHandles[6]->GetBool("BackgroundAs3DView", true);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateCutSurfaceColor(TechDrawParamsP *self) {
-        self->CutSurfaceColor = self->subHandles[5]->GetUnsigned("CutSurfaceColor", 0xD3D3D3FF);
+        self->CutSurfaceColor = self->subHandles[6]->GetUnsigned("CutSurfaceColor", 0xD3D3D3FF);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateFaceColor(TechDrawParamsP *self) {
-        self->FaceColor = self->subHandles[5]->GetUnsigned("FaceColor", 0xFFFFFFFF);
+        self->FaceColor = self->subHandles[6]->GetUnsigned("FaceColor", 0xFFFFFFFF);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateGeomHatch(TechDrawParamsP *self) {
-        self->GeomHatch = self->subHandles[5]->GetUnsigned("GeomHatch", 0x00FF00FF);
+        self->GeomHatch = self->subHandles[6]->GetUnsigned("GeomHatch", 0x00FF00FF);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateHatch(TechDrawParamsP *self) {
-        self->Hatch = self->subHandles[5]->GetUnsigned("Hatch", 0x00FF00FF);
+        self->Hatch = self->subHandles[6]->GetUnsigned("Hatch", 0x00FF00FF);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateDimensionErrorColor(TechDrawParamsP *self) {
-        self->DimensionErrorColor = self->subHandles[5]->GetUnsigned("DimensionErrorColor", 0xE01B1BFF);
+        self->DimensionErrorColor = self->subHandles[6]->GetUnsigned("DimensionErrorColor", 0xE01B1BFF);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenColor(TechDrawParamsP *self) {
-        self->HiddenColor = self->subHandles[5]->GetUnsigned("HiddenColor", 0x000000FF);
+        self->HiddenColor = self->subHandles[6]->GetUnsigned("HiddenColor", 0x000000FF);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateLightTextColor(TechDrawParamsP *self) {
-        self->LightTextColor = self->subHandles[5]->GetUnsigned("LightTextColor", 0xFFFFFFFF);
+        self->LightTextColor = self->subHandles[6]->GetUnsigned("LightTextColor", 0xFFFFFFFF);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateNormalColor(TechDrawParamsP *self) {
-        self->NormalColor = self->subHandles[5]->GetUnsigned("NormalColor", 0x000000FF);
+        self->NormalColor = self->subHandles[6]->GetUnsigned("NormalColor", 0x000000FF);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updatePageColor(TechDrawParamsP *self) {
-        self->PageColor = self->subHandles[5]->GetUnsigned("PageColor", 0xFFFFFFFF);
+        self->PageColor = self->subHandles[6]->GetUnsigned("PageColor", 0xFFFFFFFF);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateTemplateUnderlineColor(TechDrawParamsP *self) {
-        self->TemplateUnderlineColor = self->subHandles[5]->GetUnsigned("TemplateUnderlineColor", 0x0000FFFF);
+        self->TemplateUnderlineColor = self->subHandles[6]->GetUnsigned("TemplateUnderlineColor", 0x0000FFFF);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updategridColor(TechDrawParamsP *self) {
-        self->gridColor = self->subHandles[5]->GetUnsigned("gridColor", 0x000000FF);
+        self->gridColor = self->subHandles[6]->GetUnsigned("gridColor", 0x000000FF);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateBreaklineColor(TechDrawParamsP *self) {
@@ -965,11 +1002,11 @@ public:
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateLeaderLineColor(TechDrawParamsP *self) {
-        self->LeaderLineColor = self->subHandles[7]->GetUnsigned("Color", 0x000000FF);
+        self->LeaderLineColor = self->subHandles[8]->GetUnsigned("Color", 0x000000FF);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateTrackerColor(TechDrawParamsP *self) {
-        self->TrackerColor = self->subHandles[9]->GetUnsigned("TrackerColor", 0xFF0000FF);
+        self->TrackerColor = self->subHandles[10]->GetUnsigned("TrackerColor", 0xFF0000FF);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateLineGroup(TechDrawParamsP *self) {
@@ -1017,15 +1054,15 @@ public:
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateLineStandard(TechDrawParamsP *self) {
-        self->LineStandard = self->subHandles[11]->GetInt("LineStandard", 1);
+        self->LineStandard = self->subHandles[12]->GetInt("LineStandard", 1);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateSectionLineStandard(TechDrawParamsP *self) {
-        self->SectionLineStandard = self->subHandles[11]->GetInt("SectionLineStandard", 1);
+        self->SectionLineStandard = self->subHandles[12]->GetInt("SectionLineStandard", 1);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateIsoCount(TechDrawParamsP *self) {
-        self->IsoCount = self->subHandles[3]->GetInt("IsoCount", 0);
+        self->IsoCount = self->subHandles[4]->GetInt("IsoCount", 0);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateCoarseView(TechDrawParamsP *self) {
@@ -1059,55 +1096,55 @@ public:
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateTemplateFile(TechDrawParamsP *self) {
-        auto v = self->subHandles[12]->GetASCII("TemplateFile", "");
+        auto v = self->subHandles[13]->GetASCII("TemplateFile", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->TemplateFile = std::move(v);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateTemplateDir(TechDrawParamsP *self) {
-        auto v = self->subHandles[12]->GetASCII("TemplateDir", "");
+        auto v = self->subHandles[13]->GetASCII("TemplateDir", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->TemplateDir = std::move(v);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateLineGroupFile(TechDrawParamsP *self) {
-        auto v = self->subHandles[12]->GetASCII("LineGroupFile", "");
+        auto v = self->subHandles[13]->GetASCII("LineGroupFile", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->LineGroupFile = std::move(v);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateFileHatch(TechDrawParamsP *self) {
-        auto v = self->subHandles[12]->GetASCII("FileHatch", "");
+        auto v = self->subHandles[13]->GetASCII("FileHatch", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->FileHatch = std::move(v);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateWeldingDir(TechDrawParamsP *self) {
-        auto v = self->subHandles[12]->GetASCII("WeldingDir", "");
+        auto v = self->subHandles[13]->GetASCII("WeldingDir", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->WeldingDir = std::move(v);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateLineDefLocation(TechDrawParamsP *self) {
-        auto v = self->subHandles[12]->GetASCII("LineDefLocation", "");
+        auto v = self->subHandles[13]->GetASCII("LineDefLocation", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->LineDefLocation = std::move(v);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateLineElementLocation(TechDrawParamsP *self) {
-        auto v = self->subHandles[12]->GetASCII("LineElementLocation", "");
+        auto v = self->subHandles[13]->GetASCII("LineElementLocation", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->LineElementLocation = std::move(v);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateFilePattern(TechDrawParamsP *self) {
-        auto v = self->subHandles[4]->GetASCII("FilePattern", "");
+        auto v = self->subHandles[5]->GetASCII("FilePattern", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->FilePattern = std::move(v);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateTileColor(TechDrawParamsP *self) {
-        self->TileColor = self->subHandles[5]->GetUnsigned("TileColor", 0x000000FF);
+        self->TileColor = self->subHandles[6]->GetUnsigned("TileColor", 0x000000FF);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateSectionLiveUpdate(TechDrawParamsP *self) {
@@ -1427,6 +1464,32 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
         .setDoc("Format of dimension values when global decimals are not used, in\n"
 "printf style, for example %.2f; with w in place of f trailing\n"
 "zeros are dropped."),
+    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/dimensioning", "SingleDimensioningTool", "SingleDimensioningTool", App::ParamInfo::Bool, true)
+        .setTitle("Single Dimensioning Tool")
+        .setDoc("Show the Dimension tool on the toolbar, which makes whichever\n"
+"dimension fits what you pick. With Separated Dimensioning Tools\n"
+"also on, both are shown. Takes effect when the workbench is\n"
+"activated again."),
+    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/dimensioning", "SeparatedDimensioningTools", "SeparatedDimensioningTools", App::ParamInfo::Bool, true)
+        .setTitle("Separated Dimensioning Tools")
+        .setDoc("Show a button for each kind of dimension -- length, horizontal,\n"
+"radius and the others -- on the toolbar. Takes effect when the\n"
+"workbench is activated again."),
+    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/dimensioning", "DimensioningDiameter", "DimensioningDiameter", App::ParamInfo::Bool, true)
+        .setTitle("Dimensioning Diameter")
+        .setDoc("The Dimension tool may give a circle or an arc a diameter. With\n"
+"Dimensioning Radius also on, a circle gets a diameter and an arc a\n"
+"radius first, and M changes it."),
+    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/dimensioning", "DimensioningRadius", "DimensioningRadius", App::ParamInfo::Bool, true)
+        .setTitle("Dimensioning Radius")
+        .setDoc("The Dimension tool may give a circle or an arc a radius. With\n"
+"Dimensioning Diameter also on, a circle gets a diameter and an arc\n"
+"a radius first, and M changes it."),
+    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw", "ContinuousCreationMode", "ContinuousCreationMode", App::ParamInfo::Bool, true)
+        .setTitle("Continuous Creation Mode")
+        .setDoc("After the Dimension tool places a dimension it stays on for the\n"
+"next one, until Esc or the right button. Off, it ends after\n"
+"each."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/HLR", "HardHid", "HardHid", App::ParamInfo::Bool, false)
         .setTitle("Hard Hid")
         .setDoc("New views show hidden hard edges. Applies to views created\n"
@@ -3771,6 +3834,157 @@ void TechDrawParams::removeformatSpec() {
 }
 
 // Auto generated code (Tools/params_utils.py:define)
+const char *TechDrawParams::docSingleDimensioningTool() {
+    return QT_TRANSLATE_NOOP("TechDrawParams",
+"Show the Dimension tool on the toolbar, which makes whichever\n"
+"dimension fits what you pick. With Separated Dimensioning Tools\n"
+"also on, both are shown. Takes effect when the workbench is\n"
+"activated again.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+bool TechDrawParams::getSingleDimensioningTool() {
+    return instance()->SingleDimensioningTool.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & TechDrawParams::defaultSingleDimensioningTool() {
+    const static bool def = true;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::setSingleDimensioningTool(const bool &v) {
+    instance()->subHandles[3]->SetBool("SingleDimensioningTool",v);
+    instance()->SingleDimensioningTool = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::removeSingleDimensioningTool() {
+    instance()->subHandles[3]->RemoveBool("SingleDimensioningTool");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *TechDrawParams::docSeparatedDimensioningTools() {
+    return QT_TRANSLATE_NOOP("TechDrawParams",
+"Show a button for each kind of dimension -- length, horizontal,\n"
+"radius and the others -- on the toolbar. Takes effect when the\n"
+"workbench is activated again.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+bool TechDrawParams::getSeparatedDimensioningTools() {
+    return instance()->SeparatedDimensioningTools.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & TechDrawParams::defaultSeparatedDimensioningTools() {
+    const static bool def = true;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::setSeparatedDimensioningTools(const bool &v) {
+    instance()->subHandles[3]->SetBool("SeparatedDimensioningTools",v);
+    instance()->SeparatedDimensioningTools = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::removeSeparatedDimensioningTools() {
+    instance()->subHandles[3]->RemoveBool("SeparatedDimensioningTools");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *TechDrawParams::docDimensioningDiameter() {
+    return QT_TRANSLATE_NOOP("TechDrawParams",
+"The Dimension tool may give a circle or an arc a diameter. With\n"
+"Dimensioning Radius also on, a circle gets a diameter and an arc a\n"
+"radius first, and M changes it.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+bool TechDrawParams::getDimensioningDiameter() {
+    return instance()->DimensioningDiameter.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & TechDrawParams::defaultDimensioningDiameter() {
+    const static bool def = true;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::setDimensioningDiameter(const bool &v) {
+    instance()->subHandles[3]->SetBool("DimensioningDiameter",v);
+    instance()->DimensioningDiameter = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::removeDimensioningDiameter() {
+    instance()->subHandles[3]->RemoveBool("DimensioningDiameter");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *TechDrawParams::docDimensioningRadius() {
+    return QT_TRANSLATE_NOOP("TechDrawParams",
+"The Dimension tool may give a circle or an arc a radius. With\n"
+"Dimensioning Diameter also on, a circle gets a diameter and an arc\n"
+"a radius first, and M changes it.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+bool TechDrawParams::getDimensioningRadius() {
+    return instance()->DimensioningRadius.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & TechDrawParams::defaultDimensioningRadius() {
+    const static bool def = true;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::setDimensioningRadius(const bool &v) {
+    instance()->subHandles[3]->SetBool("DimensioningRadius",v);
+    instance()->DimensioningRadius = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::removeDimensioningRadius() {
+    instance()->subHandles[3]->RemoveBool("DimensioningRadius");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *TechDrawParams::docContinuousCreationMode() {
+    return QT_TRANSLATE_NOOP("TechDrawParams",
+"After the Dimension tool places a dimension it stays on for the\n"
+"next one, until Esc or the right button. Off, it ends after\n"
+"each.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+bool TechDrawParams::getContinuousCreationMode() {
+    return instance()->ContinuousCreationMode.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & TechDrawParams::defaultContinuousCreationMode() {
+    const static bool def = true;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::setContinuousCreationMode(const bool &v) {
+    instance()->handle->SetBool("ContinuousCreationMode",v);
+    instance()->ContinuousCreationMode = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::removeContinuousCreationMode() {
+    instance()->handle->RemoveBool("ContinuousCreationMode");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docHardHid() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
 "New views show hidden hard edges. Applies to views created\n"
@@ -3790,13 +4004,13 @@ const bool & TechDrawParams::defaultHardHid() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setHardHid(const bool &v) {
-    instance()->subHandles[3]->SetBool("HardHid",v);
+    instance()->subHandles[4]->SetBool("HardHid",v);
     instance()->HardHid = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeHardHid() {
-    instance()->subHandles[3]->RemoveBool("HardHid");
+    instance()->subHandles[4]->RemoveBool("HardHid");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3819,13 +4033,13 @@ const bool & TechDrawParams::defaultIsoHid() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setIsoHid(const bool &v) {
-    instance()->subHandles[3]->SetBool("IsoHid",v);
+    instance()->subHandles[4]->SetBool("IsoHid",v);
     instance()->IsoHid = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeIsoHid() {
-    instance()->subHandles[3]->RemoveBool("IsoHid");
+    instance()->subHandles[4]->RemoveBool("IsoHid");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3848,13 +4062,13 @@ const bool & TechDrawParams::defaultIsoViz() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setIsoViz(const bool &v) {
-    instance()->subHandles[3]->SetBool("IsoViz",v);
+    instance()->subHandles[4]->SetBool("IsoViz",v);
     instance()->IsoViz = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeIsoViz() {
-    instance()->subHandles[3]->RemoveBool("IsoViz");
+    instance()->subHandles[4]->RemoveBool("IsoViz");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3877,13 +4091,13 @@ const bool & TechDrawParams::defaultSeamHid() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setSeamHid(const bool &v) {
-    instance()->subHandles[3]->SetBool("SeamHid",v);
+    instance()->subHandles[4]->SetBool("SeamHid",v);
     instance()->SeamHid = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeSeamHid() {
-    instance()->subHandles[3]->RemoveBool("SeamHid");
+    instance()->subHandles[4]->RemoveBool("SeamHid");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3906,13 +4120,13 @@ const bool & TechDrawParams::defaultSeamViz() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setSeamViz(const bool &v) {
-    instance()->subHandles[3]->SetBool("SeamViz",v);
+    instance()->subHandles[4]->SetBool("SeamViz",v);
     instance()->SeamViz = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeSeamViz() {
-    instance()->subHandles[3]->RemoveBool("SeamViz");
+    instance()->subHandles[4]->RemoveBool("SeamViz");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3935,13 +4149,13 @@ const bool & TechDrawParams::defaultSmoothHid() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setSmoothHid(const bool &v) {
-    instance()->subHandles[3]->SetBool("SmoothHid",v);
+    instance()->subHandles[4]->SetBool("SmoothHid",v);
     instance()->SmoothHid = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeSmoothHid() {
-    instance()->subHandles[3]->RemoveBool("SmoothHid");
+    instance()->subHandles[4]->RemoveBool("SmoothHid");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3964,13 +4178,13 @@ const bool & TechDrawParams::defaultSmoothViz() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setSmoothViz(const bool &v) {
-    instance()->subHandles[3]->SetBool("SmoothViz",v);
+    instance()->subHandles[4]->SetBool("SmoothViz",v);
     instance()->SmoothViz = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeSmoothViz() {
-    instance()->subHandles[3]->RemoveBool("SmoothViz");
+    instance()->subHandles[4]->RemoveBool("SmoothViz");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3993,13 +4207,13 @@ const double & TechDrawParams::defaultGeomWeight() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setGeomWeight(const double &v) {
-    instance()->subHandles[4]->SetFloat("GeomWeight",v);
+    instance()->subHandles[5]->SetFloat("GeomWeight",v);
     instance()->GeomWeight = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeGeomWeight() {
-    instance()->subHandles[4]->RemoveFloat("GeomWeight");
+    instance()->subHandles[5]->RemoveFloat("GeomWeight");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4023,13 +4237,13 @@ const long & TechDrawParams::defaultMaxSeg() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setMaxSeg(const long &v) {
-    instance()->subHandles[4]->SetInt("MaxSeg",v);
+    instance()->subHandles[5]->SetInt("MaxSeg",v);
     instance()->MaxSeg = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeMaxSeg() {
-    instance()->subHandles[4]->RemoveInt("MaxSeg");
+    instance()->subHandles[5]->RemoveInt("MaxSeg");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4054,7 +4268,7 @@ const std::string & TechDrawParams::defaultNamePattern() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setNamePattern(const std::string &v) {
-    instance()->subHandles[4]->SetASCII("NamePattern",v);
+    instance()->subHandles[5]->SetASCII("NamePattern",v);
     auto inst = instance();
     std::unique_lock<std::shared_mutex> guard(inst->valueLock);
     inst->NamePattern = v;
@@ -4062,7 +4276,7 @@ void TechDrawParams::setNamePattern(const std::string &v) {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeNamePattern() {
-    instance()->subHandles[4]->RemoveASCII("NamePattern");
+    instance()->subHandles[5]->RemoveASCII("NamePattern");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4085,13 +4299,13 @@ const bool & TechDrawParams::defaultClearFace() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setClearFace(const bool &v) {
-    instance()->subHandles[5]->SetBool("ClearFace",v);
+    instance()->subHandles[6]->SetBool("ClearFace",v);
     instance()->ClearFace = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeClearFace() {
-    instance()->subHandles[5]->RemoveBool("ClearFace");
+    instance()->subHandles[6]->RemoveBool("ClearFace");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4115,13 +4329,13 @@ const bool & TechDrawParams::defaultLightOnDark() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setLightOnDark(const bool &v) {
-    instance()->subHandles[5]->SetBool("LightOnDark",v);
+    instance()->subHandles[6]->SetBool("LightOnDark",v);
     instance()->LightOnDark = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeLightOnDark() {
-    instance()->subHandles[5]->RemoveBool("LightOnDark");
+    instance()->subHandles[6]->RemoveBool("LightOnDark");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4145,13 +4359,13 @@ const bool & TechDrawParams::defaultMonochrome() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setMonochrome(const bool &v) {
-    instance()->subHandles[5]->SetBool("Monochrome",v);
+    instance()->subHandles[6]->SetBool("Monochrome",v);
     instance()->Monochrome = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeMonochrome() {
-    instance()->subHandles[5]->RemoveBool("Monochrome");
+    instance()->subHandles[6]->RemoveBool("Monochrome");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4176,7 +4390,7 @@ const std::string & TechDrawParams::defaultLabelFont() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setLabelFont(const std::string &v) {
-    instance()->subHandles[6]->SetASCII("LabelFont",v);
+    instance()->subHandles[7]->SetASCII("LabelFont",v);
     auto inst = instance();
     std::unique_lock<std::shared_mutex> guard(inst->valueLock);
     inst->LabelFont = v;
@@ -4184,7 +4398,7 @@ void TechDrawParams::setLabelFont(const std::string &v) {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeLabelFont() {
-    instance()->subHandles[6]->RemoveASCII("LabelFont");
+    instance()->subHandles[7]->RemoveASCII("LabelFont");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4207,13 +4421,13 @@ const double & TechDrawParams::defaultLabelSize() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setLabelSize(const double &v) {
-    instance()->subHandles[6]->SetFloat("LabelSize",v);
+    instance()->subHandles[7]->SetFloat("LabelSize",v);
     instance()->LabelSize = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeLabelSize() {
-    instance()->subHandles[6]->RemoveFloat("LabelSize");
+    instance()->subHandles[7]->RemoveFloat("LabelSize");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4235,13 +4449,13 @@ const bool & TechDrawParams::defaultAutoHorizontal() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setAutoHorizontal(const bool &v) {
-    instance()->subHandles[7]->SetBool("AutoHorizontal",v);
+    instance()->subHandles[8]->SetBool("AutoHorizontal",v);
     instance()->AutoHorizontal = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeAutoHorizontal() {
-    instance()->subHandles[7]->RemoveBool("AutoHorizontal");
+    instance()->subHandles[8]->RemoveBool("AutoHorizontal");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4264,13 +4478,13 @@ const double & TechDrawParams::defaultResolution() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setResolution(const double &v) {
-    instance()->subHandles[8]->SetFloat("Resolution",v);
+    instance()->subHandles[9]->SetFloat("Resolution",v);
     instance()->Resolution = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeResolution() {
-    instance()->subHandles[8]->RemoveFloat("Resolution");
+    instance()->subHandles[9]->RemoveFloat("Resolution");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4293,13 +4507,13 @@ const double & TechDrawParams::defaultTrackerWeight() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setTrackerWeight(const double &v) {
-    instance()->subHandles[9]->SetFloat("TrackerWeight",v);
+    instance()->subHandles[10]->SetFloat("TrackerWeight",v);
     instance()->TrackerWeight = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeTrackerWeight() {
-    instance()->subHandles[9]->RemoveFloat("TrackerWeight");
+    instance()->subHandles[10]->RemoveFloat("TrackerWeight");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4321,13 +4535,13 @@ const bool & TechDrawParams::defaultallowCrazyEdge() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setallowCrazyEdge(const bool &v) {
-    instance()->subHandles[10]->SetBool("allowCrazyEdge",v);
+    instance()->subHandles[11]->SetBool("allowCrazyEdge",v);
     instance()->allowCrazyEdge = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeallowCrazyEdge() {
-    instance()->subHandles[10]->RemoveBool("allowCrazyEdge");
+    instance()->subHandles[11]->RemoveBool("allowCrazyEdge");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4349,13 +4563,13 @@ const bool & TechDrawParams::defaultdebugDetail() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setdebugDetail(const bool &v) {
-    instance()->subHandles[10]->SetBool("debugDetail",v);
+    instance()->subHandles[11]->SetBool("debugDetail",v);
     instance()->debugDetail = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removedebugDetail() {
-    instance()->subHandles[10]->RemoveBool("debugDetail");
+    instance()->subHandles[11]->RemoveBool("debugDetail");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4377,13 +4591,13 @@ const bool & TechDrawParams::defaultdebugSection() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setdebugSection(const bool &v) {
-    instance()->subHandles[10]->SetBool("debugSection",v);
+    instance()->subHandles[11]->SetBool("debugSection",v);
     instance()->debugSection = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removedebugSection() {
-    instance()->subHandles[10]->RemoveBool("debugSection");
+    instance()->subHandles[11]->RemoveBool("debugSection");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4407,13 +4621,13 @@ const unsigned long & TechDrawParams::defaultPreSelectColor() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setPreSelectColor(const unsigned long &v) {
-    instance()->subHandles[5]->SetUnsigned("PreSelectColor",v);
+    instance()->subHandles[6]->SetUnsigned("PreSelectColor",v);
     instance()->PreSelectColor = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removePreSelectColor() {
-    instance()->subHandles[5]->RemoveUnsigned("PreSelectColor");
+    instance()->subHandles[6]->RemoveUnsigned("PreSelectColor");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4437,13 +4651,13 @@ const unsigned long & TechDrawParams::defaultSelectColor() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setSelectColor(const unsigned long &v) {
-    instance()->subHandles[5]->SetUnsigned("SelectColor",v);
+    instance()->subHandles[6]->SetUnsigned("SelectColor",v);
     instance()->SelectColor = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeSelectColor() {
-    instance()->subHandles[5]->RemoveUnsigned("SelectColor");
+    instance()->subHandles[6]->RemoveUnsigned("SelectColor");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4466,13 +4680,13 @@ const unsigned long & TechDrawParams::defaultBackground() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setBackground(const unsigned long &v) {
-    instance()->subHandles[5]->SetUnsigned("Background",v);
+    instance()->subHandles[6]->SetUnsigned("Background",v);
     instance()->Background = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeBackground() {
-    instance()->subHandles[5]->RemoveUnsigned("Background");
+    instance()->subHandles[6]->RemoveUnsigned("Background");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4497,13 +4711,13 @@ const bool & TechDrawParams::defaultBackgroundAs3DView() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setBackgroundAs3DView(const bool &v) {
-    instance()->subHandles[5]->SetBool("BackgroundAs3DView",v);
+    instance()->subHandles[6]->SetBool("BackgroundAs3DView",v);
     instance()->BackgroundAs3DView = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeBackgroundAs3DView() {
-    instance()->subHandles[5]->RemoveBool("BackgroundAs3DView");
+    instance()->subHandles[6]->RemoveBool("BackgroundAs3DView");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4526,13 +4740,13 @@ const unsigned long & TechDrawParams::defaultCutSurfaceColor() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setCutSurfaceColor(const unsigned long &v) {
-    instance()->subHandles[5]->SetUnsigned("CutSurfaceColor",v);
+    instance()->subHandles[6]->SetUnsigned("CutSurfaceColor",v);
     instance()->CutSurfaceColor = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeCutSurfaceColor() {
-    instance()->subHandles[5]->RemoveUnsigned("CutSurfaceColor");
+    instance()->subHandles[6]->RemoveUnsigned("CutSurfaceColor");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4555,13 +4769,13 @@ const unsigned long & TechDrawParams::defaultFaceColor() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setFaceColor(const unsigned long &v) {
-    instance()->subHandles[5]->SetUnsigned("FaceColor",v);
+    instance()->subHandles[6]->SetUnsigned("FaceColor",v);
     instance()->FaceColor = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeFaceColor() {
-    instance()->subHandles[5]->RemoveUnsigned("FaceColor");
+    instance()->subHandles[6]->RemoveUnsigned("FaceColor");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4584,13 +4798,13 @@ const unsigned long & TechDrawParams::defaultGeomHatch() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setGeomHatch(const unsigned long &v) {
-    instance()->subHandles[5]->SetUnsigned("GeomHatch",v);
+    instance()->subHandles[6]->SetUnsigned("GeomHatch",v);
     instance()->GeomHatch = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeGeomHatch() {
-    instance()->subHandles[5]->RemoveUnsigned("GeomHatch");
+    instance()->subHandles[6]->RemoveUnsigned("GeomHatch");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4612,13 +4826,13 @@ const unsigned long & TechDrawParams::defaultHatch() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setHatch(const unsigned long &v) {
-    instance()->subHandles[5]->SetUnsigned("Hatch",v);
+    instance()->subHandles[6]->SetUnsigned("Hatch",v);
     instance()->Hatch = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeHatch() {
-    instance()->subHandles[5]->RemoveUnsigned("Hatch");
+    instance()->subHandles[6]->RemoveUnsigned("Hatch");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4643,13 +4857,13 @@ const unsigned long & TechDrawParams::defaultDimensionErrorColor() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setDimensionErrorColor(const unsigned long &v) {
-    instance()->subHandles[5]->SetUnsigned("DimensionErrorColor",v);
+    instance()->subHandles[6]->SetUnsigned("DimensionErrorColor",v);
     instance()->DimensionErrorColor = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeDimensionErrorColor() {
-    instance()->subHandles[5]->RemoveUnsigned("DimensionErrorColor");
+    instance()->subHandles[6]->RemoveUnsigned("DimensionErrorColor");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4671,13 +4885,13 @@ const unsigned long & TechDrawParams::defaultHiddenColor() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setHiddenColor(const unsigned long &v) {
-    instance()->subHandles[5]->SetUnsigned("HiddenColor",v);
+    instance()->subHandles[6]->SetUnsigned("HiddenColor",v);
     instance()->HiddenColor = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeHiddenColor() {
-    instance()->subHandles[5]->RemoveUnsigned("HiddenColor");
+    instance()->subHandles[6]->RemoveUnsigned("HiddenColor");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4700,13 +4914,13 @@ const unsigned long & TechDrawParams::defaultLightTextColor() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setLightTextColor(const unsigned long &v) {
-    instance()->subHandles[5]->SetUnsigned("LightTextColor",v);
+    instance()->subHandles[6]->SetUnsigned("LightTextColor",v);
     instance()->LightTextColor = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeLightTextColor() {
-    instance()->subHandles[5]->RemoveUnsigned("LightTextColor");
+    instance()->subHandles[6]->RemoveUnsigned("LightTextColor");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4729,13 +4943,13 @@ const unsigned long & TechDrawParams::defaultNormalColor() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setNormalColor(const unsigned long &v) {
-    instance()->subHandles[5]->SetUnsigned("NormalColor",v);
+    instance()->subHandles[6]->SetUnsigned("NormalColor",v);
     instance()->NormalColor = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeNormalColor() {
-    instance()->subHandles[5]->RemoveUnsigned("NormalColor");
+    instance()->subHandles[6]->RemoveUnsigned("NormalColor");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4757,13 +4971,13 @@ const unsigned long & TechDrawParams::defaultPageColor() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setPageColor(const unsigned long &v) {
-    instance()->subHandles[5]->SetUnsigned("PageColor",v);
+    instance()->subHandles[6]->SetUnsigned("PageColor",v);
     instance()->PageColor = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removePageColor() {
-    instance()->subHandles[5]->RemoveUnsigned("PageColor");
+    instance()->subHandles[6]->RemoveUnsigned("PageColor");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4786,13 +5000,13 @@ const unsigned long & TechDrawParams::defaultTemplateUnderlineColor() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setTemplateUnderlineColor(const unsigned long &v) {
-    instance()->subHandles[5]->SetUnsigned("TemplateUnderlineColor",v);
+    instance()->subHandles[6]->SetUnsigned("TemplateUnderlineColor",v);
     instance()->TemplateUnderlineColor = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeTemplateUnderlineColor() {
-    instance()->subHandles[5]->RemoveUnsigned("TemplateUnderlineColor");
+    instance()->subHandles[6]->RemoveUnsigned("TemplateUnderlineColor");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4814,13 +5028,13 @@ const unsigned long & TechDrawParams::defaultgridColor() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setgridColor(const unsigned long &v) {
-    instance()->subHandles[5]->SetUnsigned("gridColor",v);
+    instance()->subHandles[6]->SetUnsigned("gridColor",v);
     instance()->gridColor = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removegridColor() {
-    instance()->subHandles[5]->RemoveUnsigned("gridColor");
+    instance()->subHandles[6]->RemoveUnsigned("gridColor");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -5013,13 +5227,13 @@ const unsigned long & TechDrawParams::defaultLeaderLineColor() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setLeaderLineColor(const unsigned long &v) {
-    instance()->subHandles[7]->SetUnsigned("Color",v);
+    instance()->subHandles[8]->SetUnsigned("Color",v);
     instance()->LeaderLineColor = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeLeaderLineColor() {
-    instance()->subHandles[7]->RemoveUnsigned("Color");
+    instance()->subHandles[8]->RemoveUnsigned("Color");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -5042,13 +5256,13 @@ const unsigned long & TechDrawParams::defaultTrackerColor() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setTrackerColor(const unsigned long &v) {
-    instance()->subHandles[9]->SetUnsigned("TrackerColor",v);
+    instance()->subHandles[10]->SetUnsigned("TrackerColor",v);
     instance()->TrackerColor = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeTrackerColor() {
-    instance()->subHandles[9]->RemoveUnsigned("TrackerColor");
+    instance()->subHandles[10]->RemoveUnsigned("TrackerColor");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -5396,13 +5610,13 @@ const long & TechDrawParams::defaultLineStandard() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setLineStandard(const long &v) {
-    instance()->subHandles[11]->SetInt("LineStandard",v);
+    instance()->subHandles[12]->SetInt("LineStandard",v);
     instance()->LineStandard = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeLineStandard() {
-    instance()->subHandles[11]->RemoveInt("LineStandard");
+    instance()->subHandles[12]->RemoveInt("LineStandard");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -5426,13 +5640,13 @@ const long & TechDrawParams::defaultSectionLineStandard() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setSectionLineStandard(const long &v) {
-    instance()->subHandles[11]->SetInt("SectionLineStandard",v);
+    instance()->subHandles[12]->SetInt("SectionLineStandard",v);
     instance()->SectionLineStandard = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeSectionLineStandard() {
-    instance()->subHandles[11]->RemoveInt("SectionLineStandard");
+    instance()->subHandles[12]->RemoveInt("SectionLineStandard");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -5455,13 +5669,13 @@ const long & TechDrawParams::defaultIsoCount() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setIsoCount(const long &v) {
-    instance()->subHandles[3]->SetInt("IsoCount",v);
+    instance()->subHandles[4]->SetInt("IsoCount",v);
     instance()->IsoCount = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeIsoCount() {
-    instance()->subHandles[3]->RemoveInt("IsoCount");
+    instance()->subHandles[4]->RemoveInt("IsoCount");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -5697,7 +5911,7 @@ const std::string & TechDrawParams::defaultTemplateFile() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setTemplateFile(const std::string &v) {
-    instance()->subHandles[12]->SetASCII("TemplateFile",v);
+    instance()->subHandles[13]->SetASCII("TemplateFile",v);
     auto inst = instance();
     std::unique_lock<std::shared_mutex> guard(inst->valueLock);
     inst->TemplateFile = v;
@@ -5705,7 +5919,7 @@ void TechDrawParams::setTemplateFile(const std::string &v) {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeTemplateFile() {
-    instance()->subHandles[12]->RemoveASCII("TemplateFile");
+    instance()->subHandles[13]->RemoveASCII("TemplateFile");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -5730,7 +5944,7 @@ const std::string & TechDrawParams::defaultTemplateDir() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setTemplateDir(const std::string &v) {
-    instance()->subHandles[12]->SetASCII("TemplateDir",v);
+    instance()->subHandles[13]->SetASCII("TemplateDir",v);
     auto inst = instance();
     std::unique_lock<std::shared_mutex> guard(inst->valueLock);
     inst->TemplateDir = v;
@@ -5738,7 +5952,7 @@ void TechDrawParams::setTemplateDir(const std::string &v) {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeTemplateDir() {
-    instance()->subHandles[12]->RemoveASCII("TemplateDir");
+    instance()->subHandles[13]->RemoveASCII("TemplateDir");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -5763,7 +5977,7 @@ const std::string & TechDrawParams::defaultLineGroupFile() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setLineGroupFile(const std::string &v) {
-    instance()->subHandles[12]->SetASCII("LineGroupFile",v);
+    instance()->subHandles[13]->SetASCII("LineGroupFile",v);
     auto inst = instance();
     std::unique_lock<std::shared_mutex> guard(inst->valueLock);
     inst->LineGroupFile = v;
@@ -5771,7 +5985,7 @@ void TechDrawParams::setLineGroupFile(const std::string &v) {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeLineGroupFile() {
-    instance()->subHandles[12]->RemoveASCII("LineGroupFile");
+    instance()->subHandles[13]->RemoveASCII("LineGroupFile");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -5796,7 +6010,7 @@ const std::string & TechDrawParams::defaultFileHatch() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setFileHatch(const std::string &v) {
-    instance()->subHandles[12]->SetASCII("FileHatch",v);
+    instance()->subHandles[13]->SetASCII("FileHatch",v);
     auto inst = instance();
     std::unique_lock<std::shared_mutex> guard(inst->valueLock);
     inst->FileHatch = v;
@@ -5804,7 +6018,7 @@ void TechDrawParams::setFileHatch(const std::string &v) {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeFileHatch() {
-    instance()->subHandles[12]->RemoveASCII("FileHatch");
+    instance()->subHandles[13]->RemoveASCII("FileHatch");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -5829,7 +6043,7 @@ const std::string & TechDrawParams::defaultWeldingDir() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setWeldingDir(const std::string &v) {
-    instance()->subHandles[12]->SetASCII("WeldingDir",v);
+    instance()->subHandles[13]->SetASCII("WeldingDir",v);
     auto inst = instance();
     std::unique_lock<std::shared_mutex> guard(inst->valueLock);
     inst->WeldingDir = v;
@@ -5837,7 +6051,7 @@ void TechDrawParams::setWeldingDir(const std::string &v) {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeWeldingDir() {
-    instance()->subHandles[12]->RemoveASCII("WeldingDir");
+    instance()->subHandles[13]->RemoveASCII("WeldingDir");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -5862,7 +6076,7 @@ const std::string & TechDrawParams::defaultLineDefLocation() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setLineDefLocation(const std::string &v) {
-    instance()->subHandles[12]->SetASCII("LineDefLocation",v);
+    instance()->subHandles[13]->SetASCII("LineDefLocation",v);
     auto inst = instance();
     std::unique_lock<std::shared_mutex> guard(inst->valueLock);
     inst->LineDefLocation = v;
@@ -5870,7 +6084,7 @@ void TechDrawParams::setLineDefLocation(const std::string &v) {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeLineDefLocation() {
-    instance()->subHandles[12]->RemoveASCII("LineDefLocation");
+    instance()->subHandles[13]->RemoveASCII("LineDefLocation");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -5895,7 +6109,7 @@ const std::string & TechDrawParams::defaultLineElementLocation() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setLineElementLocation(const std::string &v) {
-    instance()->subHandles[12]->SetASCII("LineElementLocation",v);
+    instance()->subHandles[13]->SetASCII("LineElementLocation",v);
     auto inst = instance();
     std::unique_lock<std::shared_mutex> guard(inst->valueLock);
     inst->LineElementLocation = v;
@@ -5903,7 +6117,7 @@ void TechDrawParams::setLineElementLocation(const std::string &v) {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeLineElementLocation() {
-    instance()->subHandles[12]->RemoveASCII("LineElementLocation");
+    instance()->subHandles[13]->RemoveASCII("LineElementLocation");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -5928,7 +6142,7 @@ const std::string & TechDrawParams::defaultFilePattern() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setFilePattern(const std::string &v) {
-    instance()->subHandles[4]->SetASCII("FilePattern",v);
+    instance()->subHandles[5]->SetASCII("FilePattern",v);
     auto inst = instance();
     std::unique_lock<std::shared_mutex> guard(inst->valueLock);
     inst->FilePattern = v;
@@ -5936,7 +6150,7 @@ void TechDrawParams::setFilePattern(const std::string &v) {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeFilePattern() {
-    instance()->subHandles[4]->RemoveASCII("FilePattern");
+    instance()->subHandles[5]->RemoveASCII("FilePattern");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -5959,13 +6173,13 @@ const unsigned long & TechDrawParams::defaultTileColor() {
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::setTileColor(const unsigned long &v) {
-    instance()->subHandles[5]->SetUnsigned("TileColor",v);
+    instance()->subHandles[6]->SetUnsigned("TileColor",v);
     instance()->TileColor = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeTileColor() {
-    instance()->subHandles[5]->RemoveUnsigned("TileColor");
+    instance()->subHandles[6]->RemoveUnsigned("TileColor");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

@@ -977,6 +977,77 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
+    /// Accessor for parameter SingleDimensioningTool
+    ///
+    /// Show the Dimension tool on the toolbar, which makes whichever
+    /// dimension fits what you pick. With Separated Dimensioning Tools
+    /// also on, both are shown. Takes effect when the workbench is
+    /// activated again.
+    static bool getSingleDimensioningTool();
+    static const bool & defaultSingleDimensioningTool();
+    static void removeSingleDimensioningTool();
+    static void setSingleDimensioningTool(const bool &v);
+    static const char *docSingleDimensioningTool();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
+    /// Accessor for parameter SeparatedDimensioningTools
+    ///
+    /// Show a button for each kind of dimension -- length, horizontal,
+    /// radius and the others -- on the toolbar. Takes effect when the
+    /// workbench is activated again.
+    static bool getSeparatedDimensioningTools();
+    static const bool & defaultSeparatedDimensioningTools();
+    static void removeSeparatedDimensioningTools();
+    static void setSeparatedDimensioningTools(const bool &v);
+    static const char *docSeparatedDimensioningTools();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
+    /// Accessor for parameter DimensioningDiameter
+    ///
+    /// The Dimension tool may give a circle or an arc a diameter. With
+    /// Dimensioning Radius also on, a circle gets a diameter and an arc a
+    /// radius first, and M changes it.
+    static bool getDimensioningDiameter();
+    static const bool & defaultDimensioningDiameter();
+    static void removeDimensioningDiameter();
+    static void setDimensioningDiameter(const bool &v);
+    static const char *docDimensioningDiameter();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
+    /// Accessor for parameter DimensioningRadius
+    ///
+    /// The Dimension tool may give a circle or an arc a radius. With
+    /// Dimensioning Diameter also on, a circle gets a diameter and an arc
+    /// a radius first, and M changes it.
+    static bool getDimensioningRadius();
+    static const bool & defaultDimensioningRadius();
+    static void removeDimensioningRadius();
+    static void setDimensioningRadius(const bool &v);
+    static const char *docDimensioningRadius();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
+    /// Accessor for parameter ContinuousCreationMode
+    ///
+    /// After the Dimension tool places a dimension it stays on for the
+    /// next one, until Esc or the right button. Off, it ends after
+    /// each.
+    static bool getContinuousCreationMode();
+    static const bool & defaultContinuousCreationMode();
+    static void removeContinuousCreationMode();
+    static void setContinuousCreationMode(const bool &v);
+    static const char *docContinuousCreationMode();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
     /// Accessor for parameter HardHid
     ///
     /// New views show hidden hard edges. Applies to views created

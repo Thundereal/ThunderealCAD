@@ -27,6 +27,8 @@
 #include <qobject.h>
 #endif
 
+#include <Mod/TechDraw/App/TechDrawParams.h>
+
 #include "Workbench.h"
 #include <Gui/MenuManager.h>
 #include <Gui/ToolBarManager.h>
@@ -70,6 +72,32 @@ Workbench::Workbench()
 Workbench::~Workbench()
 {}
 
+namespace
+{
+/// The dimension tools on a toolbar, as the two preferences say (upstream
+/// 26.3's Single/Separated Dimensioning Tools, register 541): the smart
+/// Dimension tool, a button for each kind, or both -- both by default, so a
+/// toolbar keeps every button it had.
+void addDimensionTools(Gui::ToolBarItem& dims)
+{
+    const bool separated = TechDraw::TechDrawParams::getSeparatedDimensioningTools();
+    if (TechDraw::TechDrawParams::getSingleDimensioningTool() || !separated) {
+        dims << "TechDraw_Dimension";
+    }
+    if (separated) {
+        dims << "TechDraw_LengthDimension";
+        dims << "TechDraw_HorizontalDimension";
+        dims << "TechDraw_VerticalDimension";
+        dims << "TechDraw_RadiusDimension";
+        dims << "TechDraw_DiameterDimension";
+        dims << "TechDraw_AngleDimension";
+        dims << "TechDraw_3PtAngleDimension";
+        dims << "TechDraw_AreaDimension";
+        dims << "TechDraw_ExtentGroup";
+    }
+}
+}// namespace
+
 Gui::MenuItem* Workbench::setupMenuBar() const
 {
     Gui::MenuItem* root = StdWorkbench::setupMenuBar();
@@ -80,6 +108,7 @@ Gui::MenuItem* Workbench::setupMenuBar() const
     // dimensions
     Gui::MenuItem* dimensions = new Gui::MenuItem;
     dimensions->setCommand("Dimensions");
+    *dimensions << "TechDraw_Dimension";
     *dimensions << "TechDraw_LengthDimension";
     *dimensions << "TechDraw_HorizontalDimension";
     *dimensions << "TechDraw_VerticalDimension";
@@ -333,15 +362,7 @@ Gui::ToolBarItem* Workbench::setupToolBars() const
 
     Gui::ToolBarItem* dims = new Gui::ToolBarItem(root);
     dims->setCommand("TechDraw Dimensions");
-    *dims << "TechDraw_LengthDimension";
-    *dims << "TechDraw_HorizontalDimension";
-    *dims << "TechDraw_VerticalDimension";
-    *dims << "TechDraw_RadiusDimension";
-    *dims << "TechDraw_DiameterDimension";
-    *dims << "TechDraw_AngleDimension";
-    *dims << "TechDraw_3PtAngleDimension";
-    *dims << "TechDraw_AreaDimension";
-    *dims << "TechDraw_ExtentGroup";
+    addDimensionTools(*dims);
     *dims << "TechDraw_LinkDimension";
     *dims << "TechDraw_Balloon";
     *dims << "TechDraw_AxoLengthDimension";
@@ -448,15 +469,7 @@ Gui::ToolBarItem* Workbench::setupCommandBars() const
 
     Gui::ToolBarItem* dims = new Gui::ToolBarItem(root);
     dims->setCommand("TechDraw Dimensions");
-    *dims << "TechDraw_LengthDimension";
-    *dims << "TechDraw_HorizontalDimension";
-    *dims << "TechDraw_VerticalDimension";
-    *dims << "TechDraw_RadiusDimension";
-    *dims << "TechDraw_DiameterDimension";
-    *dims << "TechDraw_AngleDimension";
-    *dims << "TechDraw_3PtAngleDimension";
-    *dims << "TechDraw_AreaDimension";
-    *dims << "TechDraw_ExtentGroup";
+    addDimensionTools(*dims);
     *dims << "TechDraw_LinkDimension";
     *dims << "TechDraw_Balloon";
     *dims << "TechDraw_AxoLengthDimension";

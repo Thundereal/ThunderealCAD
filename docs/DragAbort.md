@@ -31,6 +31,14 @@ button** aborts it:
   `otherButtonsAbort = false`.
 - **Polygon and lasso clicks** are not drags: each click is a step, and the
   tool's own Esc ends it.
+- **TechDraw's Dimension tool** (`TechDraw_Dimension`, register 541) is
+  move-then-click, not press-drag-release: picks are clicks, the preview
+  follows the mouse with no button held, a click on empty paper places it.
+  Nothing is registered. Its own keys end it, with nothing left of the
+  preview and no step: Esc ends the tool, the right button clears the
+  picks and again ends the tool, Ctrl+Z ends it. A page tool claims its keys
+  (`TechDrawHandler::takesKey()`) before any shortcut, so M reaches it even
+  though "M, M" is a shortcut. `GuiTdSmartDimension`.
 - **Qt-native drags** (`QDrag`, drag and drop between widgets, a dock or a
   splitter dragged) stay Qt's: Qt already cancels them on Esc.
 

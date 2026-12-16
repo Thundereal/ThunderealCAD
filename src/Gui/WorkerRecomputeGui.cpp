@@ -315,33 +315,7 @@ void progressRows(ProgressSources::Rows& rows)
     }
 }
 
-/// Shown no more where it is over; the source goes with the last
-// ---------------------------------------------------------------------------
-// Esc while a recompute is with the workers (docs/WorkerProcess.md sec 104):
-// the progress bar's abort question, and Yes cancels what is with them. Taken
-// only when nothing else wants the key -- no mouse button held (a drag's
-// Esc is the drag's), no modal or popup window, no document in edit, no task
-// dialog, no field being typed in, no blocking sequence (a put-in has its own
-// Esc). The question is opened, not executed:
-// no event loop of its own,
-// the workers and the bar go on while it is asked, and a result that comes
-// meanwhile is put in.
-
-class EscCancels: public QObject
-{
-public:
-    bool eventFilter(QObject* o, QEvent* e) override;
-    /// The question, while it is asked
-    QPointer<QMessageBox> box;
-};
-
-EscCancels& escCancels()
-{
-    static EscCancels* filter = new EscCancels;
-    return *filter;
-}
-
-/// What a cancel would reach: running here, not being put in
+/// What a stop would reach: running here, not being put in
 std::vector<App::Document*> cancellable()
 {
     std::vector<App::Document*> docs;
@@ -358,73 +332,7 @@ std::vector<App::Document*> cancellable()
     return docs;
 }
 
-bool EscCancels::eventFilter(QObject* o, QEvent* e)
-{
-    if (e->type() != QEvent::KeyPress) {
-        return QObject::eventFilter(o, e);
-    }
-    auto key = static_cast<QKeyEvent*>(e);
-    if (key->key() != Qt::Key_Escape || key->modifiers() != Qt::NoModifier
-        || key->isAutoRepeat() || box) {
-        return false;
-    }
-    // A field being typed in has its own Esc (an item view's editor, the
-    // Python console, a spin box)
-    auto focus = QApplication::focusWidget();
-    const bool typing = focus
-        && (focus->inherits("QLineEdit") || focus->inherits("QAbstractSpinBox")
-            || focus->inherits("QTextEdit") || focus->inherits("QPlainTextEdit")
-            || focus->inherits("QComboBox"));
-    // A drag in progress has its Esc too (Gui::DragAbort, coming, goes
-    // first): with a mouse button held this is never taken, whoever has it
-    if (typing || QGuiApplication::mouseButtons() != Qt::NoButton
-        || QApplication::activeModalWidget() || QApplication::activePopupWidget()
-        || Gui::Application::Instance->editDocument() || Gui::Control().activeDialog()
-        || (Base::Sequencer().isRunning() && Base::Sequencer().isBlocking())
-        || cancellable().empty()) {
-        return false;
-    }
-    auto question = new QMessageBox(QMessageBox::Question,
-                                    ProgressBar::tr("Aborting"),
-                                    ProgressBar::tr("Do you really want to abort the operation?"),
-                                    QMessageBox::Yes | QMessageBox::No,
-                                    getMainWindow());
-    question->setDefaultButton(QMessageBox::No);
-    question->setAttribute(Qt::WA_DeleteOnClose);
-    QObject::connect(question, &QMessageBox::buttonClicked, question,
-                     [question](QAbstractButton* button) {
-                         if (question->standardButton(button) != QMessageBox::Yes) {
-                             return;
-                         }
-                         // What is still with the workers now: one put in
-                         // meanwhile is left as it came
-                         for (auto doc : cancellable()) {
-                             App::WorkerRecompute::cancel(*doc, "stopped by the user");
-                         }
-                     });
-    box = question;
-    question->open();
-    return true;
-}
-
-void escWanted(bool wanted)
-{
-    static bool installed = false;
-    if (wanted == installed) {
-        return;
-    }
-    installed = wanted;
-    if (wanted) {
-        qApp->installEventFilter(&escCancels());
-        return;
-    }
-    qApp->removeEventFilter(&escCancels());
-    // Over while it was asked: nothing is left to abort, the answer No
-    if (auto question = escCancels().box) {
-        question->reject();
-    }
-}
-
+/// Shown no more where it is over; the source goes with the last
 void progressSettle()
 {
     for (auto it = shown().begin(); it != shown().end();) {
@@ -438,7 +346,6 @@ void progressSettle()
         }
     }
     if (shown().empty()) {
-        escWanted(false);
         ProgressSources::remove(SourceKey);
     }
 }
@@ -456,7 +363,6 @@ void progressChanged(const App::Document& doc)
         }
         entry.lateMost = 0;
         ProgressSources::set(SourceKey, &progressRows);
-        escWanted(true);
         return;
     }
     progressSettle();
@@ -586,7 +492,6 @@ bool handOver(App::Document& doc, bool force = false, bool warnErrors = false)
                 it->second.lateEnded.disconnect();
                 shown().erase(it);
                 if (shown().empty()) {
-                    escWanted(false);
                     ProgressSources::remove(SourceKey);
                 }
             }
@@ -612,6 +517,22 @@ bool handOver(App::Document& doc, bool force = false, bool warnErrors = false)
 }
 
 }  // namespace
+
+bool Gui::workerRecomputesToStop()
+{
+    return !cancellable().empty();
+}
+
+int Gui::stopWorkerRecomputes()
+{
+    // What is still with the workers now: one put in meanwhile is left as
+    // it came. Asked nothing: the Stop command's (Gui::BackgroundStop, 567)
+    auto docs = cancellable();
+    for (auto doc : docs) {
+        App::WorkerRecompute::cancel(*doc, "stopped by the user");
+    }
+    return static_cast<int>(docs.size());
+}
 
 bool Gui::recomputeByWorkers(App::Document& doc, bool force, bool warnErrors)
 {

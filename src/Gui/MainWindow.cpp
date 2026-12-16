@@ -90,6 +90,7 @@
 #include <customtitlebarkit/MenuIntegration.h>
 
 #include "MainWindow.h"
+#include "BackgroundStop.h"
 #include "Application.h"
 #include "GuiApplication.h"
 #include "MainWindowParams.h"
@@ -632,6 +633,12 @@ MainWindow::MainWindow(QWidget * parent, Qt::WindowFlags f)
     // before it: it sat at the left end, over the message.
     addStatusBarItem(progressBar,
                      {"progressBar", QString(), StatusBarSlot::Right, 50, true, 0});
+    // Beside it, the stop button: shown while there is something to stop, and
+    // taking its clicks while a sequence holds the input (Gui::BackgroundStop,
+    // register 567). Not in the bar's context menu: it is shown by what runs
+    addStatusBarItem(BackgroundStop::button(statusBar()),
+                     {"stopButton", QString(), StatusBarSlot::Right, 51, false, 0});
+
     addStatusBarItem(d->hintLabel,
                      {"hintLabel",
                       //: A context menu action showing or hiding the input

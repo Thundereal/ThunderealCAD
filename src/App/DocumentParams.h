@@ -509,8 +509,11 @@ public:
     //@{
     /// Accessor for parameter CanAbortRecompute
     ///
-    /// Show progress while a document recomputes and let Esc abort it.
-    /// Costs a little recompute time.
+    /// Allow stopping a recompute: Edit > Stop, its key (Ctrl+Shift+R by
+    /// default), or the stop button beside the progress bar. What the stop
+    /// leaves is marked for the next recompute. Off, a recompute always runs
+    /// to its end. Costs a little recompute time. Holding the Stop key also
+    /// frees a progress display that is stuck.
     static bool getCanAbortRecompute();
     static const bool & defaultCanAbortRecompute();
     static void removeCanAbortRecompute();

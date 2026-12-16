@@ -103,6 +103,8 @@ private Q_SLOTS:
 
 protected:
     bool canAbort() const;
+    /// Esc does not cancel (567): Edit > Stop, or the dialog's button
+    void keyPressEvent(QKeyEvent*) override;
 
 private:
     SequencerDialog* sequencer;

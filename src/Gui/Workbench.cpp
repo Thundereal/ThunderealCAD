@@ -692,7 +692,7 @@ MenuItem* StdWorkbench::setupMenuBar() const
     edit->setCommand("&Edit");
     *edit << "Std_Undo" << "Std_Redo" << "Separator" << "Std_Cut" << "Std_Copy"
           << "Std_Paste" << "Std_DuplicateSelection" << "Separator"
-          << "Std_Refresh" << "Std_BoxSelection" << "Std_BoxElementSelection" << "Std_LassoElementSelection"
+          << "Std_Refresh" << "Std_Stop" << "Std_BoxSelection" << "Std_BoxElementSelection" << "Std_LassoElementSelection"
           << "Std_SelectAll" << "Std_Delete" << "Std_SendToPythonConsole"
           << "Separator" << "Std_Placement" << "Std_TransformManip" << "Std_Alignment"
           << "Std_Edit" << "Std_ResetEdit" << "Std_RenameActiveObject" << "Separator"

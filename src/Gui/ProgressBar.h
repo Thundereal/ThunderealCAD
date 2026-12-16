@@ -139,6 +139,11 @@ public:
     QProgressBar* getProgressBar(QWidget* parent=nullptr);
 
     void checkAbort() override;
+    /** The Stop command (Std_Stop, 567): the running sequence cancelled,
+    * without the question a cancel asks otherwise -- it ends at its next
+    * step that may be aborted.
+    */
+    void requestStop();
 
 protected:
     /** Construction */

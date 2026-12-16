@@ -77,6 +77,11 @@ GuiExport bool recomputeEditByWorkers(App::Document& doc);
  */
 GuiExport bool makeEditedFirst(App::DocumentObject& edited);
 
+/// Whether a recompute is with the workers that a stop would reach
+GuiExport bool workerRecomputesToStop();
+/// Stop every recompute with the workers, asking nothing; how many
+GuiExport int stopWorkerRecomputes();
+
 }  // namespace Gui
 
 #endif  // GUI_WORKER_RECOMPUTE_GUI_H

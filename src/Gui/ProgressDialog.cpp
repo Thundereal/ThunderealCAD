@@ -24,6 +24,7 @@
 #ifndef _PreComp_
 # include <QApplication>
 # include <QElapsedTimer>
+# include <QKeyEvent>
 # include <QMessageBox>
 # include <QPushButton>
 # include <QThread>
@@ -322,6 +323,17 @@ ProgressDialog::~ProgressDialog() = default;
 void ProgressDialog::onCancel()
 {
     sequencer->tryToCancel();
+}
+
+void ProgressDialog::keyPressEvent(QKeyEvent* event)
+{
+    // A QProgressDialog takes Esc for its cancel: no Esc cancels any more
+    // (the user, 2026-12-16, register 567)
+    if (event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier) {
+        event->accept();
+        return;
+    }
+    QProgressDialog::keyPressEvent(event);
 }
 
 bool ProgressDialog::canAbort() const

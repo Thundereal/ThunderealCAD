@@ -6840,6 +6840,21 @@ claims fail. For the bar's test, on the staged build of 39812cf099, which has no
 five claims of what the bar shows fail and the rest pass. TestWorkerPool
 144 OK.
 
+**Superseded, 2026-12-16 (register 567).** The user: "agree ctrl+shift+r is
+good, ctrl+z cancel and undo, esc no longer cancels". Esc stops nothing now
+and asks nothing; the application event filter above is gone. The command
+Std_Stop (Edit > Stop, Ctrl+Shift+R; `Gui::BackgroundStop`) and a stop button
+beside the progress bar stop a recompute with the workers
+(`Gui::stopWorkerRecomputes`, "stopped by the user"), a sequence holding the
+GUI thread (the put-in of sec 77 among them, `SequencerBar::requestStop`,
+without the question), and the background jobs, TechDraw's view updates
+(`Base::SequencerManager::stopBackgroundJobs`), asking nothing. Ctrl+Z in a
+recompute here stops it and undoes the change once it has returned; with
+the workers the undo already drops the job. `tests/gui/worker-progress-esc.py`
+and `putin-stopped-by-worker.py` were turned to the new rule;
+`stop-command.py`, `esc-cancels-nothing.py`, `undo-stops-recompute.py` and
+`td-making-cancel-repaints.py` hold it.
+
 ## 105. The quiet copy is made off the GUI thread (2026-12-09)
 
 What was there. After a put-in the pool's quiet move (sec 57) took the

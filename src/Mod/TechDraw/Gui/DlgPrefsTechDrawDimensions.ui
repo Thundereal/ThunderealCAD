@@ -691,6 +691,44 @@ snaps there, as a fraction of the stacking distance.</string>
           </property>
          </widget>
         </item>
+        <item row="15" column="0">
+         <widget class="QLabel" name="dimensioningModeLabel">
+          <property name="text">
+           <string>Dimensioning tools on the toolbar</string>
+          </property>
+         </widget>
+        </item>
+        <item row="15" column="2">
+         <widget class="QComboBox" name="dimensioningMode">
+          <property name="toolTip">
+           <string>Which dimension buttons the TechDraw Dimensions toolbar shows.
+Single tool: only Insert Dimension, which makes whichever dimension
+fits the edges, vertices or face you click.
+Separated tools: a button for each kind of dimension.
+Both: Insert Dimension first, then every separate button.
+The menu has all of them either way. Takes effect when the TechDraw
+workbench is activated again.</string>
+          </property>
+         </widget>
+        </item>
+        <item row="16" column="0">
+         <widget class="QLabel" name="radiusDiameterLabel">
+          <property name="text">
+           <string>Insert Dimension on a circle or arc</string>
+          </property>
+         </widget>
+        </item>
+        <item row="16" column="2">
+         <widget class="QComboBox" name="radiusDiameterMode">
+          <property name="toolTip">
+           <string>What Insert Dimension measures first on a circle or an arc; M
+switches to the other.
+Auto: a diameter for a circle, a radius for an arc.
+Diameter: a diameter for both.
+Radius: a radius for both.</string>
+          </property>
+         </widget>
+        </item>
        </layout>
       </item>
      </layout>

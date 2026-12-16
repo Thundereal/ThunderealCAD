@@ -3225,6 +3225,22 @@ Base::Vector3d QGIViewDimension::findIsoExt(Base::Vector3d dir) const
     return Base::Vector3d(1, 0, 0);
 }
 
+void QGIViewDimension::setPickable(bool pickable)
+{
+    const Qt::MouseButtons buttons = pickable ? Qt::AllButtons : Qt::NoButton;
+    for (QGraphicsItem* item : {static_cast<QGraphicsItem*>(this),
+                                static_cast<QGraphicsItem*>(datumLabel),
+                                static_cast<QGraphicsItem*>(m_leaderHandle)}) {
+        if (item == m_leaderHandle) {
+            item->setAcceptedMouseButtons(pickable ? Qt::LeftButton : Qt::NoButton);
+            continue;
+        }
+        item->setAcceptedMouseButtons(buttons);
+        item->setAcceptHoverEvents(pickable);
+    }
+    datumLabel->setFlag(QGraphicsItem::ItemIsSelectable, pickable);
+}
+
 //! an area dimension's leader end, to drag, while the dimension or its label
 //! is selected -- the label alone is, for a dimension the command just made
 void QGIViewDimension::updateLeaderHandle()

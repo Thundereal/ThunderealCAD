@@ -429,9 +429,9 @@ public:
         funcs["CutSurfaceColor"] = &TechDrawParamsP::updateCutSurfaceColor;
         FaceColor = this->subHandles[6]->GetUnsigned("FaceColor", 0xFFFFFFFF);
         funcs["FaceColor"] = &TechDrawParamsP::updateFaceColor;
-        GeomHatch = this->subHandles[6]->GetUnsigned("GeomHatch", 0x00FF00FF);
+        GeomHatch = this->subHandles[6]->GetUnsigned("GeomHatch", 0x000000FF);
         funcs["GeomHatch"] = &TechDrawParamsP::updateGeomHatch;
-        Hatch = this->subHandles[6]->GetUnsigned("Hatch", 0x00FF00FF);
+        Hatch = this->subHandles[6]->GetUnsigned("Hatch", 0x000000FF);
         funcs["Hatch"] = &TechDrawParamsP::updateHatch;
         DimensionErrorColor = this->subHandles[6]->GetUnsigned("DimensionErrorColor", 0xE01B1BFF);
         funcs["DimensionErrorColor"] = &TechDrawParamsP::updateDimensionErrorColor;
@@ -949,11 +949,11 @@ public:
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateGeomHatch(TechDrawParamsP *self) {
-        self->GeomHatch = self->subHandles[6]->GetUnsigned("GeomHatch", 0x00FF00FF);
+        self->GeomHatch = self->subHandles[6]->GetUnsigned("GeomHatch", 0x000000FF);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateHatch(TechDrawParamsP *self) {
-        self->Hatch = self->subHandles[6]->GetUnsigned("Hatch", 0x00FF00FF);
+        self->Hatch = self->subHandles[6]->GetUnsigned("Hatch", 0x000000FF);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateDimensionErrorColor(TechDrawParamsP *self) {
@@ -1621,15 +1621,17 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
 "afterwards; each view has its own Face Color property.")
         .setProxy("Color")
         .setTransparency(false),
-    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Colors", "GeomHatch", "GeomHatch", App::ParamInfo::Hex, 0x00FF00FF)
+    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Colors", "GeomHatch", "GeomHatch", App::ParamInfo::Hex, 0x000000FF)
         .setTitle("Geometric hatch colour")
-        .setDoc("Line colour of new geometric (PAT) hatches. Applies to hatches\n"
-"created afterwards.")
+        .setDoc("Line colour of new geometric (PAT) hatches; black unless you\n"
+"choose another. Applies to hatches created afterwards.")
         .setProxy("Color")
         .setTransparency(false),
-    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Colors", "Hatch", "Hatch", App::ParamInfo::Hex, 0x00FF00FF)
+    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Colors", "Hatch", "Hatch", App::ParamInfo::Hex, 0x000000FF)
         .setTitle("Hatch colour")
-        .setDoc("Colour of new SVG hatches. Applies to hatches created afterwards.")
+        .setDoc("Colour of new SVG hatches, and of the hatching of new sections;\n"
+"black unless you choose another. Applies to hatches created\n"
+"afterwards.")
         .setProxy("Color")
         .setTransparency(false),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Colors", "DimensionErrorColor", "DimensionErrorColor", App::ParamInfo::Hex, 0xE01B1BFF)
@@ -4819,8 +4821,8 @@ void TechDrawParams::removeFaceColor() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docGeomHatch() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"Line colour of new geometric (PAT) hatches. Applies to hatches\n"
-"created afterwards.");
+"Line colour of new geometric (PAT) hatches; black unless you\n"
+"choose another. Applies to hatches created afterwards.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4830,7 +4832,7 @@ unsigned long TechDrawParams::getGeomHatch() {
 
 // Auto generated code (Tools/params_utils.py:define)
 const unsigned long & TechDrawParams::defaultGeomHatch() {
-    const static unsigned long def = 0x00FF00FF;
+    const static unsigned long def = 0x000000FF;
     return def;
 }
 
@@ -4848,7 +4850,9 @@ void TechDrawParams::removeGeomHatch() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docHatch() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"Colour of new SVG hatches. Applies to hatches created afterwards.");
+"Colour of new SVG hatches, and of the hatching of new sections;\n"
+"black unless you choose another. Applies to hatches created\n"
+"afterwards.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4858,7 +4862,7 @@ unsigned long TechDrawParams::getHatch() {
 
 // Auto generated code (Tools/params_utils.py:define)
 const unsigned long & TechDrawParams::defaultHatch() {
-    const static unsigned long def = 0x00FF00FF;
+    const static unsigned long def = 0x000000FF;
     return def;
 }
 

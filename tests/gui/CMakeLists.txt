@@ -981,6 +981,13 @@ fc_add_gui_test(GuiTdUndoStoredProjection_tests_run td-undo-stored-projection.py
                 --timeout 200)
 fc_add_gui_test(GuiTdStoredHatch_tests_run td-stored-hatch.py
                 --timeout 200)
+# Hatches are black by default; a stored old green is made black once per
+# profile as TechDraw loads (register 564). The run starts from a user.cfg
+# storing the old greens (GT_SEED_CFG).
+fc_add_gui_test(GuiTdHatchBlack_tests_run td-hatch-black.py
+                --timeout 180)
+set_property(TEST GuiTdHatchBlack_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/td-hatch-black.user.cfg")
 fc_add_gui_test(GuiEditGroupUndo_tests_run edit-group-undo.py
                 --timeout 200)
 fc_add_gui_test(GuiUndoInTheWay_tests_run undo-in-the-way.py

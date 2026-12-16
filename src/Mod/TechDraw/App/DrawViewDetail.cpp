@@ -69,6 +69,7 @@
 #include "DrawUtil.h"
 #include "DrawViewDetail.h"
 #include "StartMaking.h"
+#include "MakingProgress.h"
 #include "DrawViewSection.h"
 #include "GeometryObject.h"
 #include "Preferences.h"
@@ -245,7 +246,7 @@ void DrawViewDetail::detailExec(const TopoDS_Shape& shape, DrawViewPart* dvp, Dr
 
         std::string message(Label.getValue());
         message += QT_TRANSLATE_NOOP("TechDraw", " making details...");
-        std::shared_ptr<Base::SequencerLauncher> progress(new Base::SequencerLauncher(message.c_str()));
+        std::shared_ptr<Base::SequencerLauncher> progress = makingProgress(message);
         m_progress = progress;
 
         // the worker's failure, the view's recompute error once it is back
@@ -261,6 +262,10 @@ void DrawViewDetail::detailExec(const TopoDS_Shape& shape, DrawViewPart* dvp, Dr
                     reportLateError(QCoreApplication::translate(
                         "TechDraw", "The detail could not be made: %1")
                         .arg(QString::fromStdString(*failure)).toStdString());
+                }
+                else {
+                    // cancelled: the drawing from before, said so (563)
+                    makingCancelled();
                 }
             };
 

@@ -79,6 +79,8 @@ SET(Draw_SRCS
     DrawView.cpp
     DrawView.h
     StartMaking.h
+    MakingProgress.cpp
+    MakingProgress.h
     DrawViewPart.cpp
     DrawViewPart.h
     DrawBrokenView.cpp

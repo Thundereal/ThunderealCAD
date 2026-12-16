@@ -5201,3 +5201,9 @@ fc_add_gui_test(GuiEscCancelsNothing_tests_run esc-cancels-nothing.py --timeout 
 
 # Ctrl+Z while a recompute runs stops it and undoes the change, once (567)
 fc_add_gui_test(GuiUndoStopsRecompute_tests_run undo-stops-recompute.py --timeout 300)
+
+# No Esc cancels a TechDraw view's making; Edit > Stop does, and the view
+# keeps its drawing from before, says so and is touched (563, 567)
+fc_add_gui_test(GuiTdMakingCancelRepaints_tests_run
+                td-making-cancel-repaints.py
+                --timeout 240)

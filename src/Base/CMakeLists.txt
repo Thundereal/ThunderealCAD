@@ -340,6 +340,7 @@ SET(FreeCADBase_HPP_SRCS
     Mutex.h
     Observer.h
     Parameter.h
+    ParameterSessionOnly.h
     Persistence.h
     Placement.h
     Precision.h

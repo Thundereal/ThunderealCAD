@@ -107,6 +107,7 @@
 
 #include "DrawViewSection.h"
 #include "StartMaking.h"
+#include "MakingProgress.h"
 // inclusion of the generated files (generated out of DrawViewSectionPy.xml)
 #include <Mod/TechDraw/App/DrawViewSectionPy.h>
 
@@ -677,7 +678,7 @@ void DrawViewSection::makeSectionCut(const Part::TopoShape &baseShape)
 
         std::string message(Label.getValue());
         message += QT_TRANSLATE_NOOP("TechDraw", " making section cut...");
-        std::shared_ptr<Base::SequencerLauncher> progress(new Base::SequencerLauncher(message.c_str()));
+        std::shared_ptr<Base::SequencerLauncher> progress = makingProgress(message);
         m_progress = progress;
 
         // the worker's failure, the view's recompute error once it is back
@@ -701,6 +702,10 @@ void DrawViewSection::makeSectionCut(const Part::TopoShape &baseShape)
                     reportLateError(QCoreApplication::translate(
                         "TechDraw", "The section cut failed: %1")
                         .arg(QString::fromStdString(*failure)).toStdString());
+                }
+                else {
+                    // cancelled: the drawing from before, said so (563)
+                    makingCancelled();
                 }
             };
 

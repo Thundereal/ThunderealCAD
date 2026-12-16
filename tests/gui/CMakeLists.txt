@@ -5447,6 +5447,12 @@ fc_add_gui_test(GuiRenderCacheSessionOnly_tests_run
 set_property(TEST GuiRenderCacheSessionOnly_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/render-cache-session-only.user.cfg")
 
+# No Esc cancels a TechDraw view's making; Edit > Stop does, and the view
+# keeps its drawing from before, says so and is touched (563, 567)
+fc_add_gui_test(GuiTdMakingCancelRepaints_tests_run
+                td-making-cancel-repaints.py
+                --timeout 240)
+
 # Edit > Stop (Std_Stop, Ctrl+Shift+R) and the stop button stop a recompute
 # with the workers or here, asking nothing; not with stopping a recompute
 # disallowed (567)

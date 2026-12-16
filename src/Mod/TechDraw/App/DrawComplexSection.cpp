@@ -122,6 +122,7 @@
 
 #include "DrawComplexSection.h"
 #include "StartMaking.h"
+#include "MakingProgress.h"
 #include "DrawUtil.h"
 #include "GeometryObject.h"
 #include "ShapeUtils.h"
@@ -362,7 +363,7 @@ void DrawComplexSection::makeSectionCut(const Part::TopoShape& baseShape)
 
         std::string message(Label.getValue());
         message += QT_TRANSLATE_NOOP("TechDraw", " making aligned pieces...");
-        std::shared_ptr<Base::SequencerLauncher> progress(new Base::SequencerLauncher(message.c_str()));
+        std::shared_ptr<Base::SequencerLauncher> progress = makingProgress(message);
         m_progress = progress;
         params.progress = progress;
 
@@ -379,6 +380,10 @@ void DrawComplexSection::makeSectionCut(const Part::TopoShape& baseShape)
                     reportLateError(QCoreApplication::translate(
                         "TechDraw", "The aligned complex section failed: %1")
                         .arg(QString::fromStdString(*failure)).toStdString());
+                }
+                else {
+                    // cancelled: the drawing from before, said so (563)
+                    makingCancelled();
                 }
             };
 

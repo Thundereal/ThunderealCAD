@@ -6025,3 +6025,8 @@ fc_add_gui_test(GuiTdSteerLeavesWhatItSwitchesOff_tests_run
 fc_add_gui_test(GuiTdDecorateLineList_tests_run
                 td-decorate-line-list.py
                 --timeout 600)
+
+# Change Appearance of Lines: the list stretches with the panel, and a hidden
+# edge's Style is the hidden line style it is drawn in (568)
+fc_add_gui_test(GuiTdDecorateLineListColumns_tests_run td-decorate-line-list-columns.py
+                --timeout 240)

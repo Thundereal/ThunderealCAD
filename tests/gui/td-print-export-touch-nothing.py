@@ -29,6 +29,7 @@ import os
 import re
 import time
 import traceback
+import zlib
 
 import FreeCAD
 import FreeCADGui
@@ -147,13 +148,314 @@ def rows(doc, page, frames, other):
 
 
 def pdf_text(path):
-    from PySide6 import QtPdf
-    d = QtPdf.QPdfDocument()
-    d.load(path)
-    out = []
-    for i in range(d.pageCount()):
-        out.append(d.getAllText(i).text())
-    return out
+    """Each page's text, read from the PDF file in plain Python.
+
+    Not QtPdf: QtPdf (pdfium) dies with SIGTRAP under the address-space
+    cap the GUI suite runs with (.conda/limited.sh's RLIMIT_AS), even on a
+    small file, and an external tool would not be there on every platform.
+    This reads what Qt's PDF writer makes: uncompressed cross references, no
+    object streams, content streams in FlateDecode, and fonts whose codes are
+    mapped back to text by their ToUnicode CMaps. Words are found from where
+    each glyph is drawn, and whitespace comes back as single spaces: the same
+    text as QtPdf's getAllText() once its whitespace is collapsed.
+    """
+    with open(path, "rb") as f:
+        data = f.read()
+    objs = {}
+    for m in re.finditer(rb"(\d+)\s+(\d+)\s+obj\b(.*?)\bendobj", data, re.S):
+        objs[int(m.group(1))] = m.group(3)
+
+    def dict_of(num):
+        body = objs.get(num, b"")
+        i = body.find(b"stream")
+        return body[:i] if i >= 0 else body
+
+    def stream_of(num):
+        body = objs.get(num, b"")
+        m = re.search(rb"stream\r?\n", body)
+        if not m:
+            return b""
+        raw = body[m.end():body.rfind(b"endstream")]
+        if b"/FlateDecode" in body[:m.start()]:
+            return zlib.decompressobj().decompress(raw)
+        return raw
+
+    def ref(d, key):
+        m = re.search(rb"/" + key + rb"\s+(\d+)\s+\d+\s+R", d)
+        return int(m.group(1)) if m else None
+
+    def refs(d, key):
+        m = re.search(rb"/" + key + rb"\s*\[([^\]]*)\]", d)
+        if m:
+            return [int(n) for n in re.findall(rb"(\d+)\s+\d+\s+R", m.group(1))]
+        r = ref(d, key)
+        return [r] if r is not None else []
+
+    def cmap(num):
+        """code -> text, and the code width in bytes"""
+        text = stream_of(num)
+        table = {}
+        width = 1
+        m = re.search(rb"begincodespacerange\s*<([0-9A-Fa-f]+)>", text)
+        if m:
+            width = len(m.group(1)) // 2
+
+        def uni(h):
+            return bytes.fromhex(h.decode()).decode("utf-16-be", "replace")
+
+        for blk in re.findall(rb"beginbfchar(.*?)endbfchar", text, re.S):
+            for a, b in re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]*)>", blk):
+                table[int(a, 16)] = uni(b)
+        for blk in re.findall(rb"beginbfrange(.*?)endbfrange", text, re.S):
+            for a, b, rest in re.findall(
+                rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(\[[^\]]*\]|<[0-9A-Fa-f]*>)", blk
+            ):
+                lo, hi = int(a, 16), int(b, 16)
+                if rest.startswith(b"["):
+                    for k, h in enumerate(re.findall(rb"<([0-9A-Fa-f]*)>", rest)):
+                        table[lo + k] = uni(h)
+                else:
+                    h = rest[1:-1]
+                    start = int(h, 16)
+                    for k in range(hi - lo + 1):
+                        n = start + k
+                        table[lo + k] = uni(("%0*X" % (len(h), n)).encode())
+        return table, width
+
+    def fonts_of(page):
+        res = ref(page, b"Resources")
+        rd = dict_of(res) if res is not None else page
+        m = re.search(rb"/Font\s*<<(.*?)>>", rd, re.S)
+        if m:
+            fd = m.group(1)
+        else:
+            fr = ref(rd, b"Font")
+            fd = dict_of(fr) if fr is not None else b""
+        fonts = {}
+        for name, num in re.findall(rb"/([^\s/<>\[\]()]+)\s+(\d+)\s+\d+\s+R", fd):
+            fdict = dict_of(int(num))
+            tu = ref(fdict, b"ToUnicode")
+            table, width = cmap(tu) if tu is not None else ({}, 1)
+            fonts[name] = (table, width, widths(fdict))
+        return fonts
+
+    def widths(fdict):
+        """code -> advance in 1/1000 of the font size, and the default"""
+        out = {}
+        d = fdict
+        kids = refs(fdict, b"DescendantFonts")
+        if kids:
+            d = dict_of(kids[0])
+        m = re.search(rb"/DW\s+([\d.]+)", d)
+        dw = float(m.group(1)) if m else 1000.0
+        m = re.search(rb"/W\s*\[(.*)\]", d, re.S)
+        if m:
+            items = re.findall(rb"\[[^\]]*\]|[\d.]+", m.group(1))
+            k = 0
+            while k < len(items):
+                first = int(float(items[k]))
+                if k + 1 < len(items) and items[k + 1].startswith(b"["):
+                    for j, w in enumerate(re.findall(rb"[\d.]+", items[k + 1])):
+                        out[first + j] = float(w)
+                    k += 2
+                elif k + 2 < len(items):
+                    for c in range(first, int(float(items[k + 1])) + 1):
+                        out[c] = float(items[k + 2])
+                    k += 3
+                else:
+                    break
+        m = re.search(rb"/FirstChar\s+(\d+)", fdict)
+        mw = re.search(rb"/Widths\s*\[([^\]]*)\]", fdict)
+        if m and mw:
+            for j, w in enumerate(re.findall(rb"[\d.]+", mw.group(1))):
+                out[int(m.group(1)) + j] = float(w)
+        return out, dw
+
+    def literal(s, i):
+        """a (string) from s[i] == '(' -> (bytes, end)"""
+        out = bytearray()
+        depth = 0
+        i += 1
+        esc = {ord("n"): 10, ord("r"): 13, ord("t"): 9, ord("b"): 8, ord("f"): 12}
+        while i < len(s):
+            c = s[i]
+            if c == 0x5C:  # backslash
+                i += 1
+                c = s[i]
+                if c in esc:
+                    out.append(esc[c])
+                elif 0x30 <= c <= 0x37:
+                    j = i
+                    while j < len(s) and j < i + 3 and 0x30 <= s[j] <= 0x37:
+                        j += 1
+                    out.append(int(s[i:j], 8) & 0xFF)
+                    i = j - 1
+                elif c in (10, 13):
+                    if c == 13 and i + 1 < len(s) and s[i + 1] == 10:
+                        i += 1
+                else:
+                    out.append(c)
+            elif c == 0x28:
+                depth += 1
+                out.append(c)
+            elif c == 0x29:
+                if depth == 0:
+                    return bytes(out), i + 1
+                depth -= 1
+                out.append(c)
+            else:
+                out.append(c)
+            i += 1
+        return bytes(out), i
+
+    def tokens(s):
+        i = 0
+        n = len(s)
+        while i < n:
+            c = s[i:i + 1]
+            if c.isspace():
+                i += 1
+            elif c == b"%":
+                while i < n and s[i:i + 1] not in (b"\n", b"\r"):
+                    i += 1
+            elif c == b"(":
+                v, i = literal(s, i)
+                yield ("str", v)
+            elif s[i:i + 2] == b"<<" or s[i:i + 2] == b">>":
+                yield ("op", s[i:i + 2])
+                i += 2
+            elif c == b"<":
+                j = s.index(b">", i)
+                h = re.sub(rb"\s", b"", s[i + 1:j])
+                if len(h) % 2:
+                    h += b"0"
+                yield ("str", bytes.fromhex(h.decode()))
+                i = j + 1
+            elif c in (b"[", b"]"):
+                yield (c.decode(), c)
+                i += 1
+            elif c == b"/":
+                m = re.match(rb"/[^\s/<>\[\]()%{}]*", s[i:])
+                yield ("name", m.group(0)[1:])
+                i += m.end()
+            else:
+                m = re.match(rb"[^\s/<>\[\]()%{}]+", s[i:])
+                if not m:
+                    i += 1
+                    continue
+                w = m.group(0)
+                i += m.end()
+                try:
+                    yield ("num", float(w))
+                except ValueError:
+                    yield ("op", w)
+
+    NOFONT = ({}, 1, ({}, 1000.0))
+
+    def decode(b, font):
+        """(text, advance in 1/1000 of the font size)"""
+        table, width, (ws, dw) = font
+        out = []
+        adv = 0.0
+        for k in range(0, len(b) - width + 1, width):
+            code = int.from_bytes(b[k:k + width], "big")
+            out.append(table.get(code, "") if table else chr(code))
+            adv += ws.get(code, dw)
+        return "".join(out), adv
+
+    def page_text(page):
+        """Glyphs are joined into words by where they are drawn: Qt places each
+        glyph with its own Td, so a step wider than the glyph before it, a new
+        line or a new text block starts a new word."""
+        fonts = fonts_of(page)
+        content = b"".join(stream_of(c) + b"\n" for c in refs(page, b"Contents"))
+        text = []
+        font = NOFONT
+        size = 1.0
+        line = [0.0, 0.0]
+        x = 0.0
+        end = None  # where the last glyph drawn ended, or None: a new word
+
+        def sep():
+            if text and text[-1] != " ":
+                text.append(" ")
+
+        def show(b):
+            nonlocal end
+            t, adv = decode(b, font)
+            if end is not None and x - end > 0.15 * size:
+                sep()
+            text.append(t)
+            end = x + adv * size / 1000.0
+
+        stack = []
+        arr = None
+        for kind, v in tokens(content):
+            if kind == "[":
+                arr = []
+            elif kind == "]":
+                stack.append(("arr", arr))
+                arr = None
+            elif arr is not None:
+                arr.append((kind, v))
+            elif kind == "op":
+                nums = [n for k, n in stack if k == "num"]
+                if v == b"BT":
+                    line = [0.0, 0.0]
+                    x = 0.0
+                    end = None
+                    sep()
+                elif v == b"Tf" and len(stack) >= 2 and stack[-2][0] == "name":
+                    font = fonts.get(stack[-2][1], NOFONT)
+                    size = abs(stack[-1][1]) if stack[-1][0] == "num" and stack[-1][1] else 1.0
+                elif v in (b"Td", b"TD") and len(nums) >= 2:
+                    if nums[-1] != 0:
+                        end = None
+                        sep()
+                    line = [line[0] + nums[-2], line[1] + nums[-1]]
+                    x = line[0]
+                elif v == b"Tm" and len(nums) >= 6:
+                    line = [nums[-2], nums[-1]]
+                    x = line[0]
+                    end = None
+                    sep()
+                elif v in (b"T*", b"'", b'"'):
+                    end = None
+                    sep()
+                    x = line[0]
+                    if v != b"T*" and stack and stack[-1][0] == "str":
+                        show(stack[-1][1])
+                elif v == b"Tj" and stack and stack[-1][0] == "str":
+                    show(stack[-1][1])
+                elif v == b"TJ" and stack and stack[-1][0] == "arr":
+                    for k, item in stack[-1][1]:
+                        if k == "str":
+                            show(item)
+                            x = end
+                        elif k == "num":
+                            x -= item / 1000.0 * size
+                stack = []
+            else:
+                stack.append((kind, v))
+        return re.sub(r"\s+", " ", "".join(text)).strip()
+
+    def pages(num, seen):
+        if num is None or num in seen:
+            return []
+        seen.add(num)
+        d = dict_of(num)
+        if re.search(rb"/Type\s*/Page\b", d):
+            return [d]
+        out = []
+        for k in refs(d, b"Kids"):
+            out += pages(k, seen)
+        return out
+
+    root = None
+    for m in re.finditer(rb"/Root\s+(\d+)\s+\d+\s+R", data):
+        root = int(m.group(1))
+    cat = dict_of(root) if root is not None else b""
+    return [page_text(p) for p in pages(ref(cat, b"Pages"), set())]
 
 
 def run():

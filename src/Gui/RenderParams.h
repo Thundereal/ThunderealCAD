@@ -74,9 +74,7 @@ public:
     ///
     /// What draws a 3D view. 'Default': the render engine, on this
     /// platform's backend. 'Legacy': the old Coin rendering, without the
-    /// engine. A backend can also be named, as 'bgfx - Direct3D11'. With
-    /// the engine the render cache is always 3, whatever its own setting
-    /// says; under 'Legacy' that setting is what counts.
+    /// engine. A backend can also be named, as 'bgfx - Direct3D11'.
     static std::string getType();
     static const std::string & defaultType();
     static void removeType();

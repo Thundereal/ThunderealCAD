@@ -174,12 +174,18 @@ Params = [
     ParamBool('EnablePreselection', True,
         title='Enable preselection',
         doc='Enable preselection, highlighted with specified color'),
-    ParamInt('RenderCache', 3, on_change=True,
-        doc="Which render path draws a 3D view: 0 auto, 1 distributed,\n"
-        "2 centralized Coin caching, 3 the render cache that feeds the\n"
-        "render engine. Looked at only under the render type 'Legacy'\n"
-        "(View/Render/Type): with the render engine the program draws\n"
-        "by 3 whatever this holds. Not on a preferences page."),
+    # Hidden and for this session only (the user, 2026-12-16): the modes
+    # 0-2 are deprecated, and a user who once switched the render cache off
+    # stayed with it off. Developers and tests still switch it.
+    ParamInt('RenderCache', 3, on_change=True, hidden=True, session_only=True,
+        doc="For developers and tests: which render path draws a 3D view.\n"
+        "0 automatic Coin caching, 1 distributed, 2 centralized, 3 the\n"
+        "render cache (the default). Counts only under the renderer type\n"
+        "'Legacy'; with the render engine it is always 3. Holds for this\n"
+        "session only, is never saved, and a value an older version saved\n"
+        "is dropped at start. Set it from Python, and every open 3D view\n"
+        "follows at once:\n"
+        "FreeCAD.ParamGet(\"User parameter:BaseApp/Preferences/View\").SetInt(\"RenderCache\", 0)"),
     ParamBool('UnifiedCanvas', False, on_change=True,
         title='Unified split-view canvas',
         doc="Experimental: draw all the 3D views of a split view through one shared drawing "

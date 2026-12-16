@@ -147,11 +147,14 @@ public:
     //@{
     /// Accessor for parameter RenderCache
     ///
-    /// Which render path draws a 3D view: 0 auto, 1 distributed,
-    /// 2 centralized Coin caching, 3 the render cache that feeds the
-    /// render engine. Looked at only under the render type 'Legacy'
-    /// (View/Render/Type): with the render engine the program draws
-    /// by 3 whatever this holds. Not on a preferences page.
+    /// For developers and tests: which render path draws a 3D view.
+    /// 0 automatic Coin caching, 1 distributed, 2 centralized, 3 the
+    /// render cache (the default). Counts only under the renderer type
+    /// 'Legacy'; with the render engine it is always 3. Holds for this
+    /// session only, is never saved, and a value an older version saved
+    /// is dropped at start. Set it from Python, and every open 3D view
+    /// follows at once:
+    /// FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View").SetInt("RenderCache", 0)
     static long getRenderCache();
     static const long & defaultRenderCache();
     static void removeRenderCache();

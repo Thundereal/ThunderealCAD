@@ -16,7 +16,8 @@ empty paper places it, and the tool's own Esc ends it.
   - A click on empty paper off the corner places it: exactly one step, nothing left open,
     the label where the click was; the tool stays on for the next.
   - The hole's circle clicked: a diameter; M makes it a radius, M again a
-    diameter.
+    diameter. M is the key of a command, TechDraw_NextToolMode: rebound to
+    N, N gives the radius and M changes nothing.
   - Esc: the tool ends, its preview gone, no step, nothing open, no menu.
   - The plate's face clicked: an area. The right button clears it -- the
     tool still on, nothing open; the right button again ends the tool, no
@@ -362,6 +363,25 @@ def judge_m1():
 @step(1200)
 def judge_m2():
     preview("M again", "Diameter")
+    cmd = FreeCADGui.Command.get("TechDraw_NextToolMode")
+    check("M is Next Tool Mode's key, a command's, rebindable",
+          cmd is not None and cmd.getShortcut() == "M", cmd.getShortcut() if cmd else None)
+    cmd.setShortcut("N")
+    key(QtCore.Qt.Key_N)
+
+
+@step(1200)
+def judge_rebound_n():
+    preview("rebound to N: N gives the radius", "Radius")
+    key(QtCore.Qt.Key_M)
+
+
+@step(1200)
+def judge_rebound_m():
+    preview("rebound to N: M changes nothing", "Radius")
+    # M is then the start of "M, M" for Qt: an unbound key ends that wait
+    key(QtCore.Qt.Key_F24)
+    FreeCADGui.Command.get("TechDraw_NextToolMode").resetShortcut()
     QtCore.QTimer.singleShot(400, close_popup)
     esc()
 

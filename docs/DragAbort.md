@@ -37,8 +37,9 @@ button** aborts it:
   Nothing is registered. Its own keys end it, with nothing left of the
   preview and no step: Esc ends the tool, the right button clears the
   picks and again ends the tool, Ctrl+Z ends it. A page tool claims its keys
-  (`TechDrawHandler::takesKey()`) before any shortcut, so M reaches it even
-  though "M, M" is a shortcut. `GuiTdSmartDimension`.
+  (`TechDrawHandler::takesKey()`) before any shortcut: Esc, and the key of
+  the `TechDraw_NextToolMode` command (M unless rebound), which reaches it
+  even though "M, M" is a shortcut. `GuiTdSmartDimension`.
 - **Qt-native drags** (`QDrag`, drag and drop between widgets, a dock or a
   splitter dragged) stay Qt's: Qt already cancels them on Esc.
 

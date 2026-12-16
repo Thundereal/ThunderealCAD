@@ -57,6 +57,14 @@ public:
     /// legibility; screen-space image quads emitted in native pixels
     /// (SoImage capture companions) set 1 to match the raw-GL pixel size.
     SoSFFloat pixelScale;
+    /// With scaleFactor 0 and not a billboard: the share of the view's
+    /// smaller side a unit is drawn at, at the node's own place, resolved
+    /// against the view that draws it -- by Coin as by the render backend,
+    /// every frame. An on-view edit's handle keeps its size on the screen
+    /// so (register 470, phase 2). The smaller side is what the camera's
+    /// own view volume (aspect 1) measured, which sized the handles before.
+    /// 0, the default, keeps scale 1.
+    SoSFFloat viewShare;
 
     /// What an unset pixelScale means: the glyph-legibility factor the
     /// external backend applies (BGFXRendererP.h, kBillboard).
@@ -111,7 +119,8 @@ protected:
     void getBoundingBox(SoGetBoundingBoxAction * action) override;
     void callback(SoCallbackAction * action) override;
     void pick(SoPickAction * action) override;
-    float getScaleFactor(SoAction*) const;
+    /// The scale substituted at \a origin, the node's place in the world
+    float getScaleFactor(SoAction*, const SbVec3f& origin) const;
     /// The anchored model matrix for the action's view, or false for none
     bool anchoredMatrix(SoAction* action, SbMatrix& matrix) const;
     /// Mirror \a m's local X and Y to read upright in the view \a v

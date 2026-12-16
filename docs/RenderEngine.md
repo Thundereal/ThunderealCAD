@@ -1522,6 +1522,19 @@ fitted 0.0857 the browser used for `H/50` -- 2.6 times the desktop's
 either. A view with a camera of its own (an `OverlayAnchor` corner
 overlay) keeps the `scaleFactor` path for non-billboard entries.
 
+An entry with `scaleFactor` 0 that sets `viewShare` (v93) is sized to
+that share of the view's smaller side, at its own depth, against the
+view that draws it: `2 * viewShare / max(|P[0]|, |P[5]|)`, times the
+depth in perspective. Coin's `SoAutoZoomTranslation` resolves the same
+in its own traversal. An on-view edit's handle (`SoLinearDragger`'s
+`autoScale` part, made by `setViewShare` -- a transform dragger's arrows
+have none) is sized so: its container's camera sensor wrote the
+scale on every camera change, which reached the backend a frame late,
+so a handle grew or shrank for a frame on a zoom (register 470). The
+smaller side is what the sensor measured -- the camera's own view
+volume, aspect 1 -- so the handles kept their size. Guard:
+`GuiOnViewHandlesSizedPerFrame`.
+
 A billboard with `pixelscale` is an SoImage (`SoFCImageQuad`), which GL
 draws with glDrawPixels, so it is drawn to the same rule: the anchor
 snapped to a whole window pixel (`setDrawTransform`, the scene-camera

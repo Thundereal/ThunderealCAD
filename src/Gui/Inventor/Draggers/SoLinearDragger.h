@@ -60,6 +60,10 @@ class GuiExport SoLinearDragger: public SoDragger
     SO_KIT_CATALOG_ENTRY_HEADER(labelSwitch);
     SO_KIT_CATALOG_ENTRY_HEADER(labelSeparator);
     SO_KIT_CATALOG_ENTRY_HEADER(scale);
+    // The arrow sized to a share of the view by the view that draws it
+    // (register 470, phase 2): its scale taken in place of the one above.
+    // Made by setViewShare; a dragger without one has none.
+    SO_KIT_CATALOG_ENTRY_HEADER(autoScale);
     SO_KIT_CATALOG_ENTRY_HEADER(arrow);
 
 public:
@@ -79,6 +83,11 @@ public:
     SoSFBool baseGeomVisible;             //!< toggles if the dragger has a base geometry or not
 
     void instantiateBaseGeometry();
+    /// Size the arrow to \a share of the view's smaller side, resolved by
+    /// the view that draws it every frame (register 470, phase 2): the
+    /// autoScale part, made for it. 0 takes the part out, which is how a
+    /// dragger nobody sizes so -- SoTransformDragger's -- has it.
+    void setViewShare(float share);
 
 protected:
     ~SoLinearDragger() override;

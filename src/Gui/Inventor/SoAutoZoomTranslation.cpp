@@ -70,11 +70,27 @@ void SoAutoZoomTranslation::initClass()
     SO_ENABLE(SoGetMatrixAction, SoViewVolumeElement);
 }
 
-float SoAutoZoomTranslation::getScaleFactor(SoAction* action) const
+float SoAutoZoomTranslation::getScaleFactor(SoAction* action, const SbVec3f& origin) const
 {
     float scale = scaleFactor.getValue();
-    if(!scale)
+    if (!scale) {
+        // A share of the view's smaller side at its own place (register
+        // 470, phase 2), where the action has a view: one that has none (a
+        // search, a selection action) takes scale 1, as it always did.
+        // Coin's measure goes across the view; a tall view's width is its
+        // smaller side, a wide one's height.
+        SoState* state = action->getState();
+        if (viewShare.getValue() > 0.f && !billboard.getValue()
+            && state->isElementEnabled(SoViewVolumeElement::getClassStackIndex())) {
+            const SbViewVolume& vv = SoViewVolumeElement::get(state);
+            float across = vv.getWorldToScreenScale(origin, viewShare.getValue());
+            if (vv.getWidth() > vv.getHeight() && vv.getWidth() > 0.f) {
+                across *= vv.getHeight() / vv.getWidth();
+            }
+            return across;
+        }
         return 1.0;
+    }
     // Dividing by 5 seems to work well
     SbViewVolume vv = SoViewVolumeElement::get(action->getState());
     float aspectRatio = SoViewportRegionElement::get(action->getState()).getViewportAspectRatio();
@@ -88,6 +104,7 @@ SoAutoZoomTranslation::SoAutoZoomTranslation()
     SO_NODE_ADD_FIELD(scaleFactor, (1.0f));
     SO_NODE_ADD_FIELD(billboard, (FALSE));
     SO_NODE_ADD_FIELD(pixelScale, (0.0f));
+    SO_NODE_ADD_FIELD(viewShare, (0.0f));
     SO_NODE_ADD_FIELD(datumFlip, (FALSE));
     SO_NODE_ADD_FIELD(flipNormal, (SbVec3f(0.f, 0.f, 1.f)));
     SO_NODE_ADD_FIELD(anchor, (NONE));
@@ -182,12 +199,12 @@ void SoAutoZoomTranslation::doAction(SoAction * action)
         SoModelMatrixElement::set(state, this, anchored);
         return;
     }
-    float sf = this->getScaleFactor(action);
     SbRotation r,so;
     SbVec3f s,t;
     SbMatrix matrix = SoModelMatrixElement::get(action->getState()); // clazy:exclude=rule-of-two-soft
     matrix.getTransform(t,r,s,so);
     matrix.multVecMatrix(SbVec3f(0,0,0),t);
+    float sf = this->getScaleFactor(action, t);
     // reset current model scale factor
     matrix.setTransform(t,r,SbVec3f(sf,sf,sf));
     if (datumFlip.getValue()
@@ -259,12 +276,11 @@ void SoAutoZoomTranslation::getMatrix(SoGetMatrixAction * action)
         action->getInverse() = m.inverse();
         return;
     }
-    float sf = this->getScaleFactor(action);
-
     SbRotation r,so;
     SbVec3f s,t;
     m.getTransform(t,r,s,so);
     m.multVecMatrix(SbVec3f(0,0,0),t);
+    float sf = this->getScaleFactor(action, t);
     m.setTransform(t,r,SbVec3f(sf,sf,sf));
 
     action->getInverse() = m.inverse();

@@ -4320,7 +4320,25 @@ inline void setDrawTransform(const Render::DrawCall &draw,
         // at the ratio of the two heights (docs/RenderEngine.md "Autozoom
         // in pixels"). Views with a camera of their own (overlayAnchor)
         // keep the scaleFactor path.
-        if (!entry.billboard && entry.pixelscale > 0.f && !overlayAnchor
+        // A share of the view's smaller side (scaleFactor 0: an on-view
+        // edit's handles, register 470 phase 2), against the view drawing
+        // it, at the entry's own depth: the frustum is 2/P[0] wide and
+        // 2/P[5] high (times the depth in perspective). Drawn in the edit's
+        // overlay with the scene camera, or in the scene.
+        if (entry.scaleFactor == 0.f && entry.viewShare > 0.f && !entry.billboard
+                && (!overlayAnchor || overlayAnchor->sceneCamera)
+                && viewMatrix && projMatrix) {
+            const float *V = viewMatrix;
+            const float *P = projMatrix;
+            const bool persp = std::abs(P[15]) < 1e-6f;
+            const float zview = m[12]*V[2] + m[13]*V[6] + m[14]*V[10] + V[14];
+            const float depth = -zview;
+            const float p = std::max(std::abs(P[0]), std::abs(P[5]));
+            sf = entry.viewShare * 2.0f / (p > 1e-8f ? p : 1.0f);
+            if (persp)
+                sf *= (depth > 1e-4f ? depth : 1e-4f);
+        }
+        else if (!entry.billboard && entry.pixelscale > 0.f && !overlayAnchor
                 && viewMatrix && projMatrix && viewportHeight > 0.f) {
             const float *V = viewMatrix;
             const float *P = projMatrix;

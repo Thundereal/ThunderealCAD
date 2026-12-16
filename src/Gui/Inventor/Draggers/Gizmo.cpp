@@ -859,6 +859,13 @@ void LinearGizmo::setDragLength(double dragLength)
     dragger->translation = {0, static_cast<float>(dragLength), 0};
 }
 
+void LinearGizmo::setViewShare(float share)
+{
+    if (dragger) {
+        dragger->setViewShare(share);
+    }
+}
+
 void LinearGizmo::setGeometryScale(float scale)
 {
     const double before = zoomStep();
@@ -1973,9 +1980,16 @@ void GizmoContainer::cameraChangeCallback(void* data, SoSensor*)
     auto camera = static_cast<SoCamera*>(field->getContainer());
 
     SbViewVolume viewVolume = camera->getViewVolume();
+    // The same share of the view -- of its smaller side, as the camera's
+    // own view volume (aspect 1) measures it here -- which the view that
+    // draws a handle sizes it to on every frame (register 470, phase 2):
+    // the scale written here comes a frame late to the render backend, and
+    // stays for the step and for a handle that cannot be sized so
+    constexpr float share = 0.015F;
     for (auto gizmo : sudoThis->gizmos) {
-        float localScale = viewVolume.getWorldToScreenScale(gizmo->getDraggerPlacement().pos, 0.015);
+        float localScale = viewVolume.getWorldToScreenScale(gizmo->getDraggerPlacement().pos, share);
         gizmo->setGeometryScale(localScale);
+        gizmo->setViewShare(share);
     }
     // the crosses at the gizmos' size
     for (auto& [pos, transform] : sudoThis->crosses) {

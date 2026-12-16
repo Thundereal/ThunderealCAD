@@ -112,6 +112,13 @@ public:
     }
 
     virtual void setGeometryScale(float scale) = 0;
+    /// The share of the view's smaller side a unit of the handle is drawn at,
+    /// resolved each frame by whoever draws it (register 470, phase 2). A
+    /// handle that cannot be sized so keeps setGeometryScale's.
+    virtual void setViewShare(float share)
+    {
+        (void)share;
+    }
     virtual void orientAlongCamera([[maybe_unused]] SoCamera* camera) {};
     /// What the gizmo has beside its dragger, put in the container after it:
     /// the node that hears the pointer over the handle. Made by initDragger().
@@ -440,6 +447,7 @@ public:
     double getDragLength();
     void setDragLength(double dragLength);
     void setGeometryScale(float scale) override;
+    void setViewShare(float share) override;
     SoLinearDraggerContainer* getDraggerContainer();
     void setProperty(QuantitySpinBox* property);
     void setMultFactor(const double val);

@@ -1329,6 +1329,16 @@ static bx::Vec3 toWorldAz(const Render::DrawCall &dc, const float *pos)
         const float th = std::tan(0.5f * kFovY * bx::kPi / 180.0f);
         sf = e.pixelscale * 2.0f * th * depth / std::max(1.0f, vpH());
     }
+    else if (e.scaleFactor == 0.0f && e.viewShare > 0.0f) {
+        // a share of the view's smaller side at its own depth (register 470)
+        const CamFrame f = camFrame();
+        const bx::Vec3 fwd = bx::normalize(bx::sub(f.at, f.eye));
+        const bx::Vec3 anchor(m[12], m[13], m[14]);
+        const float depth = std::max(1e-4f, bx::dot(bx::sub(anchor, f.eye), fwd));
+        const float th = std::tan(0.5f * kFovY * bx::kPi / 180.0f);
+        sf = e.viewShare * 2.0f * th * depth
+            * std::min(1.0f, vpW() / std::max(1.0f, vpH()));
+    }
     for (int r = 0; r < 3; ++r) {
         float *row = m + 4 * r;
         const float len = std::sqrt(row[0] * row[0] + row[1] * row[1] + row[2] * row[2]);

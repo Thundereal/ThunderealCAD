@@ -283,6 +283,32 @@ void Property::destroy(Property *p) {
     }
 }
 
+namespace
+{
+/// The properties whose change is being told on this thread, innermost last
+thread_local std::vector<const Property*> notifyMarks;
+
+/// Marks a property as being told of its change, for as long as it is
+struct NotifyMark
+{
+    explicit NotifyMark(const Property& prop)
+    {
+        notifyMarks.push_back(&prop);
+    }
+    ~NotifyMark()
+    {
+        notifyMarks.pop_back();
+    }
+    NotifyMark(const NotifyMark&) = delete;
+    NotifyMark& operator=(const NotifyMark&) = delete;
+};
+
+bool isNotifying(const Property& prop)
+{
+    return std::find(notifyMarks.begin(), notifyMarks.end(), &prop) != notifyMarks.end();
+}
+}  // namespace
+
 void Property::touch()
 {
     if(GetApplication().isClosingAll())
@@ -294,6 +320,10 @@ void Property::touch()
                   && !Transaction::isApplying(this)
                   && !Document::isRemoving(this)
                   && !Document::isRestoringDefaults()) {
+        // What the owner and the observers do about the change may write
+        // this property again; aboutToSetValue() keeps the value for such a
+        // write, so one of the value it has ends there (register 562)
+        NotifyMark notifying(*this);
         father->onEarlyChange(this);
         father->onChanged(this);
         if(!testStatus(Busy)) {
@@ -398,10 +428,24 @@ void Property::aboutToSetValue()
             // optimization preference whenever an execute() is running: the
             // snapshot is what lets hasSetValue() tell a real change from a
             // no-op write, and enforcement must not depend on a preference.
-            if(!_old && (DocumentParams::getOptimizeRecompute()
-                            || (testStatus(Input) && DocumentObject::isExecuting()))
-                     && !doc->testStatus(Document::Restoring)
-                     && !doc->isPerformingTransaction())
+            //
+            // And a write the property gets while its own change is being
+            // told -- from its owner's onChanged() or an observer -- keeps
+            // the value whatever else holds, the restore included: one of
+            // the value it has is then no change, and does not tell it again.
+            // Otherwise a reaction that writes back the value it was told of
+            // goes round for ever wherever nothing else keeps it -- a
+            // document restoring or a transaction being applied, or the
+            // optimisation off. Seen: a sketch in edit while its document
+            // still loaded, its SectionView restored, toggleViewSection()
+            // writing it back through TempoVis, a stack overflow (register
+            // 562).
+            if (!_old
+                && (isNotifying(*this)
+                    || ((DocumentParams::getOptimizeRecompute()
+                         || (testStatus(Input) && DocumentObject::isExecuting()))
+                        && !doc->testStatus(Document::Restoring)
+                        && !doc->isPerformingTransaction())))
             {
                 _old.reset(copyBeforeChange());
             }

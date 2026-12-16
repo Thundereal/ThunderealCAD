@@ -1941,12 +1941,21 @@ bool LinkView::linkGetDetailPath(const char *subname, SoFullPath *path, SoDetail
             return true;
 
         if(info.isLinked()) {
-            // Here means we are in group mode
+            // Here means we are in group mode. The child's answer is the
+            // answer: a name it has no path for -- a sketch's constraint,
+            // which the edit draws itself -- resolves to nothing, not to
+            // the path so far, which named the whole group (register 561).
+            bool found;
             if(info.pcRoot == info.linkInfo->pcLinked->getRoot())
-                info.linkInfo->pcLinked->getDetailPath(subname,path,true,det);
+                found = info.linkInfo->pcLinked->getDetailPath(subname,path,true,det);
             else
-                info.linkInfo->getDetail(false,info.nodeType,subname,det,path);
-            return true;
+                found = info.linkInfo->getDetail(false,info.nodeType,subname,det,path);
+            if(!found) {
+                delete det;
+                det = nullptr;
+                path->truncate(len);
+            }
+            return found;
         }
         // if not info.isLinked(), then we are in array mode
 

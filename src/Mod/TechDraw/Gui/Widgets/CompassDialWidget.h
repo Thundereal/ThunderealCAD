@@ -26,6 +26,9 @@
 #ifndef COMPASSDIALWIDGET_H
 #define COMPASSDIALWIDGET_H
 
+#include <utility>
+
+#include <QColor>
 #include <QWidget>
 #include <QSize>
 
@@ -55,6 +58,7 @@ protected:
     void drawNeedle(QPainter& painter);
     void drawMarkings(QPainter& painter);
     void drawBackground(QPainter& painter);
+    std::pair<QColor, QColor> faceAndInk() const;
 
 private:
     QRect m_rect;

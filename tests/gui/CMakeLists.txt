@@ -5244,3 +5244,8 @@ fc_add_gui_test(GuiParamImportKeepsKeys_tests_run
                 --timeout 180)
 set_property(TEST GuiParamImportKeepsKeys_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/param-import-keeps-keys.user.cfg")
+
+# The Section View panel's direction dial reads in every look: its ink stands
+# 4.5 to 1 against its face in Classic, Light and Dark, and with a palette
+# whose Window is light under white text (the Dark look on Linux, 576)
+fc_add_gui_test(GuiTdCompassDialLooks_tests_run td-compass-dial-looks.py --timeout 240)

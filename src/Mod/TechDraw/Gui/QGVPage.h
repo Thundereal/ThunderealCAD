@@ -90,6 +90,7 @@ class QGILeaderLine;
 class QGIRichAnno;
 class QGITile;
 class QGVNavStyle;
+class TechDrawHandler;
 
 class TechDrawGuiExport QGVPage: public QGraphicsView
 {
@@ -144,6 +145,18 @@ public:
 
     void startBalloonPlacing(TechDraw::DrawView* parent);
     void cancelBalloonPlacing();
+
+    /** A tool that takes the page's mouse and keys until it ends (upstream
+     * 26.3, register 541): the page owns it, and a tool running before it
+     * ends. Middle-button navigation and the wheel stay the page's.
+     */
+    void activateHandler(TechDrawHandler* handler);
+    //! the tool ends; deleted once the event that ended it is done
+    void deactivateHandler();
+    bool isHandlerActive() const { return m_toolHandler != nullptr; }
+    //! whether the page's dimensions take the mouse: not while a tool
+    //! picks, so its clicks reach the edges under them
+    void setDimensionsPickable(bool pickable);
 
     TechDraw::DrawPage* getDrawPage();
 
@@ -211,6 +224,7 @@ protected:
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
+    bool event(QEvent* event) override;
     void focusOutEvent(QFocusEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     void keyReleaseEvent(QKeyEvent* event) override;
@@ -273,6 +287,12 @@ private:
 
     MDIViewPage* m_parentMDI;
     QContextMenuEvent* m_saveContextEvent;
+
+    std::unique_ptr<TechDrawHandler> m_toolHandler;
+    //! a tool that ended, kept until the event that ended it is done
+    std::unique_ptr<TechDrawHandler> m_retiredHandler;
+    //! the context menu the right button a tool took brings is no menu
+    bool m_swallowContextMenu = false;
 
     // The page drawn by the backend (docs/TechDrawPortAndSection.md
     // sec 16 and 37): parameter-gated. The layer is the page's picture;

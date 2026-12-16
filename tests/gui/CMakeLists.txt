@@ -5380,3 +5380,18 @@ set_property(TEST GuiOnViewLabelsFollowTheCameraLegacy_tests_run APPEND PROPERTY
 fc_add_gui_test(GuiTdAreaDimension_tests_run
                 td-area-dimension.py
                 --timeout 300)
+
+# The smart Dimension tool: picks by click, the preview following the mouse
+# and switching X / Y / aligned, a click on paper placing it as one step,
+# M cycling, Esc and the right button ending it with nothing left open, a
+# face giving an area, a preselection taken (register 541)
+fc_add_gui_test(GuiTdSmartDimension_tests_run
+                td-smart-dimension.py
+                --timeout 300)
+
+# TechDraw's Dimensions preferences: the Dimension tool's toolbar choice and
+# its circle choice shown from their settings, Both and Auto by default, and
+# written back on OK (register 541)
+fc_add_gui_test(GuiTdDimensioningToolsPrefs_tests_run
+                td-dimensioning-tools-prefs.py
+                --timeout 300)

@@ -44,9 +44,10 @@ class DrawViewDimension;
 /// Additional functions for working with Dimensions
 class TechDrawExport DrawDimHelper {
     public:
-    static void makeExtentDim(DrawViewPart* dvp,
-                              std::vector<std::string> edgeNames,
-                              int direction);
+    //! the extent dimension made, null with no view
+    static DrawViewDimension* makeExtentDim(DrawViewPart* dvp,
+                                            std::vector<std::string> edgeNames,
+                                            int direction);
     static void makeExtentDim3d(DrawViewPart* dvp,
                                 ReferenceVector references,
                                 int direction);

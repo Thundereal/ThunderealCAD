@@ -79,7 +79,6 @@ Preferences/Document/BackupPolicy df532f6742
 Preferences/Document/BlobAppendSize 7e4ed9bc7c
 Preferences/Document/BlobCompression 4d99c42d20
 Preferences/Document/BlobSegmentSize 7bcf9e03a6
-Preferences/Document/CanAbortRecompute 1e826ec40e
 Preferences/Document/ChangeViewProviderTouchDocument 025f594cc3
 Preferences/Document/CheckExtension 1f231c1756
 Preferences/Document/ClosePinnedVersion 9a3e35ac93

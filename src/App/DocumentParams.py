@@ -283,10 +283,10 @@ Params = [
               "Writing a property the value it already has then leaves the object\n"
               "untouched. Turn off to recompute on every write."),
     ParamBool('CanAbortRecompute', True,
-        doc = "Allow stopping a recompute: Edit > Stop, its key (Ctrl+Shift+R by\n"
-              "default), or the stop button beside the progress bar. What the stop\n"
-              "leaves is marked for the next recompute. Off, a recompute always runs\n"
-              "to its end. Costs a little recompute time. Holding the Stop key also\n"
+        doc = "Allow stopping a recompute: Edit > Stop, its key (Ctrl+Shift+R by "
+              "default), or the stop button beside the progress bar. What the stop "
+              "leaves is marked for the next recompute. Off, a recompute always runs "
+              "to its end. Costs a little recompute time. Holding the Stop key also "
               "frees a progress display that is stuck."),
     ParamBool('UseHasher', True,
         doc = "Store the generated element names of new documents as short\n"

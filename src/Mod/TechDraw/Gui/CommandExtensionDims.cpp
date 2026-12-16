@@ -25,6 +25,8 @@
 # include <QApplication>
 # include <QMessageBox>
 # include <sstream>
+# include <BRepGProp.hxx>
+# include <GProp_GProps.hxx>
 #endif
 
 # include <App/Document.h>
@@ -50,6 +52,7 @@
 # include <Mod/TechDraw/App/Geometry.h>
 # include <Mod/Part/App/PartFeature.h>
 
+#include "CommandExtensionDims.h"
 #include "DrawGuiUtil.h"
 #include "TaskCustomizeFormat.h"
 #include "TaskSelectLineAttributes.h"
@@ -1361,14 +1364,43 @@ void execCreateObliqueChainDimension(Gui::Command* cmd) {
     }
 
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Create Oblique Chain Dim"));
-    const std::vector<std::string> subNames = selection[0].getSubNames();
-    std::vector<dimVertex> allVertexes, carrierVertexes;
-    allVertexes = _getVertexInfo(objFeat, subNames);
-    if (allVertexes.size() < 2) {
+    std::vector<TechDraw::ReferenceEntry> refs;
+    for (auto& subName : selection[0].getSubNames()) {
+        refs.emplace_back(objFeat, subName);
+    }
+    if (makeObliqueChainDimension(refs).empty()) {
         // too few: said, nothing left behind (507)
         Gui::Command::abortCommand();
         _refuseSelection(QObject::tr("Select at least two vertices of a view."));
         return;
+    }
+    objFeat->refreshCEGeoms();
+    objFeat->requestPaint();
+    cmd->getSelection().clearSelection();
+    Gui::Command::updateActive();
+    Gui::Command::commitCommand();
+}
+
+//! the oblique chain dimensions of the vertexes \a refs name, along the
+//! first two, with no transaction of its own (the smart Dimension tool's too)
+std::vector<TechDraw::DrawViewDimension*>
+TechDrawGui::makeObliqueChainDimension(const std::vector<TechDraw::ReferenceEntry>& refs)
+{
+    std::vector<TechDraw::DrawViewDimension*> dims;
+    if (refs.empty()) {
+        return dims;
+    }
+    auto objFeat = static_cast<TechDraw::DrawViewPart*>(refs.front().getObject());
+    std::vector<std::string> subNames;
+    for (auto& ref : refs) {
+        subNames.push_back(ref.getSubName());
+    }
+    Gui::Command* cmd = nullptr;
+    std::vector<dimVertex> allVertexes, carrierVertexes;
+    allVertexes = _getVertexInfo(objFeat, subNames);
+    if (allVertexes.size() < 2) {
+        // too few: none made; the command says so (507)
+        return dims;
     }
     if (!allVertexes.empty() && allVertexes.size() > 1) {
         Base::Vector3d pMaster = allVertexes[0].point;
@@ -1411,13 +1443,10 @@ void execCreateObliqueChainDimension(Gui::Command* cmd) {
             Base::Vector3d mid = (pp.first() + pp.second()) / 2.0 + delta;
             dim->X.setValue(mid.x);
             dim->Y.setValue(-mid.y + 0.5 * fontSize);
+            dims.push_back(dim);
         }
-        objFeat->refreshCEGeoms();
-        objFeat->requestPaint();
-        cmd->getSelection().clearSelection();
-        Gui::Command::updateActive();
-        Gui::Command::commitCommand();
     }
+    return dims;
 }
 
 DEF_STD_CMD_A(CmdTechDrawExtensionCreateObliqueChainDimension)
@@ -1738,14 +1767,43 @@ void execCreateObliqueCoordDimension(Gui::Command* cmd) {
     }
 
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Create Oblique Coord Dim"));
-    const std::vector<std::string> subNames = selection[0].getSubNames();
-    std::vector<dimVertex> allVertexes, carrierVertexes;
-    allVertexes = _getVertexInfo(objFeat, subNames);
-    if (allVertexes.size() < 2) {
+    std::vector<TechDraw::ReferenceEntry> refs;
+    for (auto& subName : selection[0].getSubNames()) {
+        refs.emplace_back(objFeat, subName);
+    }
+    if (makeObliqueCoordDimension(refs).empty()) {
         // too few: said, nothing left behind (507)
         Gui::Command::abortCommand();
         _refuseSelection(QObject::tr("Select at least two vertices of a view."));
         return;
+    }
+    objFeat->refreshCEGeoms();
+    objFeat->requestPaint();
+    cmd->getSelection().clearSelection();
+    Gui::Command::updateActive();
+    Gui::Command::commitCommand();
+}
+
+//! the oblique coordinate dimensions of the vertexes \a refs name, from the
+//! first, with no transaction of its own (the smart Dimension tool's too)
+std::vector<TechDraw::DrawViewDimension*>
+TechDrawGui::makeObliqueCoordDimension(const std::vector<TechDraw::ReferenceEntry>& refs)
+{
+    std::vector<TechDraw::DrawViewDimension*> dims;
+    if (refs.empty()) {
+        return dims;
+    }
+    auto objFeat = static_cast<TechDraw::DrawViewPart*>(refs.front().getObject());
+    std::vector<std::string> subNames;
+    for (auto& ref : refs) {
+        subNames.push_back(ref.getSubName());
+    }
+    Gui::Command* cmd = nullptr;
+    std::vector<dimVertex> allVertexes, carrierVertexes;
+    allVertexes = _getVertexInfo(objFeat, subNames);
+    if (allVertexes.size() < 2) {
+        // too few: none made; the command says so (507)
+        return dims;
     }
     if (!allVertexes.empty() && allVertexes.size() > 1) {
         Base::Vector3d pMaster = allVertexes[0].point;
@@ -1793,13 +1851,10 @@ void execCreateObliqueCoordDimension(Gui::Command* cmd) {
             Base::Vector3d mid = (pp.first() + pp.second()) / 2.0 + delta * (n + 1);
             dim->X.setValue(mid.x);
             dim->Y.setValue(-mid.y + 0.5 * fontSize);
+            dims.push_back(dim);
         }
     }
-    objFeat->refreshCEGeoms();
-    objFeat->requestPaint();
-    cmd->getSelection().clearSelection();
-    Gui::Command::updateActive();
-    Gui::Command::commitCommand();
+    return dims;
 }
 
 DEF_STD_CMD_A(CmdTechDrawExtensionCreateObliqueCoordDimension)
@@ -2426,9 +2481,12 @@ namespace TechDrawGui {
         std::string dimType)
         // create a new linear dimension
     {
+        // the view's document: the smart Dimension tool makes these with no
+        // command running (makeObliqueChainDimension() and the others)
+        Q_UNUSED(cmd);
         TechDraw::DrawPage* page = objFeat->findParentPage();
         TechDraw::DrawViewDimension* dim = nullptr;
-        std::string FeatName = cmd->getUniqueObjectName("Dimension");
+        std::string FeatName = objFeat->getDocument()->getUniqueObjectName("Dimension");
         std::vector<App::DocumentObject*> objs;
         std::vector<std::string> subs;
         objs.push_back(objFeat);
@@ -2436,7 +2494,7 @@ namespace TechDrawGui {
         subs.push_back(startVertex);
         subs.push_back(endVertex);
         Gui::cmdAppDocumentArgs(page, "addObject('TechDraw::DrawViewDimension', '%s')", FeatName);
-        dim = Base::freecad_dynamic_cast<TechDraw::DrawViewDimension>(cmd->getDocument()->getObject(FeatName.c_str()));
+        dim = Base::freecad_dynamic_cast<TechDraw::DrawViewDimension>(objFeat->getDocument()->getObject(FeatName.c_str()));
         if (!dim)
             THROWM(Base::TypeError, "CmdTechDrawExtensionCreateLinDimension - dim not found\n")
         Gui::cmdAppObjectArgs(dim, "Type = '%s'", dimType);
@@ -2518,4 +2576,48 @@ void CreateTechDrawCommandsExtensionDims()
     rcCmdMgr.addCommand(new CmdTechDrawExtensionCreateVertChamferDimension());
     rcCmdMgr.addCommand(new CmdTechDrawExtensionCreateLengthArc());
     rcCmdMgr.addCommand(new CmdTechDrawExtensionCustomizeFormat());
+}
+
+//! upstream 26.3's: any edge, its length along it (an arc's, a spline's), the
+//! dimension between cosmetic vertexes at its ends, as Arc Length's is
+TechDraw::DrawViewDimension* TechDrawGui::makeArcLengthDimension(const TechDraw::ReferenceEntry& ref)
+{
+    auto dvp = dynamic_cast<TechDraw::DrawViewPart*>(ref.getObject());
+    if (!dvp || TechDraw::DrawUtil::getGeomTypeFromName(ref.getSubName()) != "Edge") {
+        return nullptr;
+    }
+    TechDraw::BaseGeomPtr edge =
+        dvp->getGeomByIndex(TechDraw::DrawUtil::getIndexFromName(ref.getSubName()));
+    if (!edge) {
+        return nullptr;
+    }
+    GProp_GProps edgeProps;
+    BRepGProp::LinearProperties(edge->getOCCEdge(), edgeProps);
+    const double length = edgeProps.Mass() / dvp->getScale();
+
+    Base::Vector3d startPt = edge->getStartPoint();
+    Base::Vector3d endPt = edge->getEndPoint();
+    startPt.y = -startPt.y;
+    endPt.y = -endPt.y;
+    std::stringstream startName, endName, formatSpec;
+    int startVertNumber =
+        dvp->add1CVToGV(dvp->addCosmeticVertex(CosmeticVertex::makeCanonicalPoint(dvp, startPt)));
+    startName << "Vertex" << startVertNumber;
+    int endVertNumber =
+        dvp->add1CVToGV(dvp->addCosmeticVertex(CosmeticVertex::makeCanonicalPoint(dvp, endPt)));
+    endName << "Vertex" << endVertNumber;
+
+    TechDraw::DrawViewDimension* dim =
+        _createLinDimension(nullptr, dvp, startName.str(), endName.str(), "Distance");
+    TechDraw::pointPair pp = dim->getLinearPoints();
+    Base::Vector3d mid = (pp.first() + pp.second()) / 2.0;
+    dim->X.setValue(mid.x);
+    dim->Y.setValue(-mid.y);
+    dim->Arbitrary.setValue(true);
+    // the arc mark, U+25E0, as Arc Length's own
+    formatSpec << "\xe2\x97\xa0 " << length;
+    dim->FormatSpec.setValue(formatSpec.str());
+    dvp->refreshCEGeoms();
+    dvp->requestPaint();
+    return dim;
 }

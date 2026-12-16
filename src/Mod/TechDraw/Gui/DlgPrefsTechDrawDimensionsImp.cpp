@@ -37,6 +37,23 @@
 using namespace TechDrawGui;
 using namespace TechDraw;
 
+namespace
+{
+// the combos' rows (DlgPrefsTechDrawDimensions.ui)
+enum
+{
+    DimensionSingleTool,
+    DimensionSeparateTools,
+    DimensionBoth
+};
+enum
+{
+    DimensionAuto,
+    DimensionDiameter,
+    DimensionRadius
+};
+}// namespace
+
 
 DlgPrefsTechDrawDimensionsImp::DlgPrefsTechDrawDimensionsImp( QWidget* parent )
   : PreferencePage( parent )
@@ -72,6 +89,15 @@ void DlgPrefsTechDrawDimensionsImp::saveSettings()
     ui->cbSnapDims->onSave();
     ui->dsbSnapTextFactor->onSave();
     ui->dsbSnapChainFactor->onSave();
+
+    // the Dimension tool's toolbar and circles (register 541): two settings
+    // each, as upstream 26.3 keeps them
+    const int tools = ui->dimensioningMode->currentIndex();
+    TechDraw::TechDrawParams::setSingleDimensioningTool(tools != DimensionSeparateTools);
+    TechDraw::TechDrawParams::setSeparatedDimensioningTools(tools != DimensionSingleTool);
+    const int circles = ui->radiusDiameterMode->currentIndex();
+    TechDraw::TechDrawParams::setDimensioningDiameter(circles != DimensionRadius);
+    TechDraw::TechDrawParams::setDimensioningRadius(circles != DimensionDiameter);
 }
 
 void DlgPrefsTechDrawDimensionsImp::loadSettings()
@@ -111,6 +137,24 @@ void DlgPrefsTechDrawDimensionsImp::loadSettings()
     ui->dsbSnapTextFactor->onRestore();
     ui->dsbSnapChainFactor->setValue(TechDraw::TechDrawParams::defaultSnapDimensionsChainFactor());
     ui->dsbSnapChainFactor->onRestore();
+
+    ui->dimensioningMode->clear();
+    ui->dimensioningMode->addItem(tr("Single tool"));
+    ui->dimensioningMode->addItem(tr("Separated tools"));
+    ui->dimensioningMode->addItem(tr("Both"));
+    const bool single = TechDraw::TechDrawParams::getSingleDimensioningTool();
+    const bool separated = TechDraw::TechDrawParams::getSeparatedDimensioningTools();
+    ui->dimensioningMode->setCurrentIndex(
+        separated ? (single ? DimensionBoth : DimensionSeparateTools) : DimensionSingleTool);
+
+    ui->radiusDiameterMode->clear();
+    ui->radiusDiameterMode->addItem(tr("Auto"));
+    ui->radiusDiameterMode->addItem(tr("Diameter"));
+    ui->radiusDiameterMode->addItem(tr("Radius"));
+    const bool diameter = TechDraw::TechDrawParams::getDimensioningDiameter();
+    const bool radius = TechDraw::TechDrawParams::getDimensioningRadius();
+    ui->radiusDiameterMode->setCurrentIndex(
+        diameter == radius ? DimensionAuto : (diameter ? DimensionDiameter : DimensionRadius));
 
 }
 

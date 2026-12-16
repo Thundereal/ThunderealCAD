@@ -94,6 +94,7 @@
 #include "QGISVGTemplate.h"
 #include "QGIView.h"
 #include "QGIViewClip.h"
+#include "QGIViewDimension.h"
 #include "QGIViewPart.h"
 #include "QGSPage.h"
 #include "QGVNavStyleBlender.h"
@@ -109,6 +110,7 @@
 #include "QGVNavStyleTouchpad.h"
 #include "QGVPage.h"
 #include "Rez.h"
+#include "TechDrawHandler.h"
 #include "ViewProviderPage.h"
 
 
@@ -305,6 +307,11 @@ QGVPage::QGVPage(ViewProviderPage* vpPage, QGSPage* scenePage, QWidget* parent)
 
 QGVPage::~QGVPage()
 {
+    if (m_toolHandler) {
+        m_toolHandler->deactivate();
+        m_toolHandler.reset();
+    }
+    m_retiredHandler.reset();
     if (m_vgBlitter) {
         // The blitter's GL program lives in the viewport's context;
         // destroying it needs that context current or the destructor
@@ -1247,8 +1254,68 @@ void QGVPage::paintEvent(QPaintEvent* event)
     }
 }
 
+void QGVPage::activateHandler(TechDrawHandler* handler)
+{
+    std::unique_ptr<TechDrawHandler> taken(handler);
+    deactivateHandler();
+    if (!taken) {
+        return;
+    }
+    m_toolHandler = std::move(taken);
+    if (!m_toolHandler->activate(this)) {
+        deactivateHandler();
+    }
+}
+
+void QGVPage::deactivateHandler()
+{
+    if (!m_toolHandler) {
+        return;
+    }
+    // Out of m_toolHandler first: deactivate() may run code that asks
+    // whether a tool is active. Deleted later: this is often the tool's own
+    // quit(), called from its own event handler.
+    std::unique_ptr<TechDrawHandler> ended = std::move(m_toolHandler);
+    ended->deactivate();
+    m_retiredHandler = std::move(ended);
+    QTimer::singleShot(0, this, [this]() { m_retiredHandler.reset(); });
+    setDimensionsPickable(true);
+    resetCursor();
+}
+
+void QGVPage::setDimensionsPickable(bool pickable)
+{
+    if (!scene()) {
+        return;
+    }
+    for (QGraphicsItem* item : scene()->items()) {
+        if (auto dim = dynamic_cast<QGIViewDimension*>(item)) {
+            dim->setPickable(pickable);
+        }
+    }
+}
+
+bool QGVPage::event(QEvent* event)
+{
+    // While a tool runs, its keys are its own (Esc, and M for the Dimension
+    // tool): no shortcut takes them first, nor waits on them for a second key
+    if (event->type() == QEvent::ShortcutOverride && m_toolHandler) {
+        if (m_toolHandler->takesKey(static_cast<QKeyEvent*>(event))) {
+            event->accept();
+            return true;
+        }
+    }
+    return QGraphicsView::event(event);
+}
+
 void QGVPage::contextMenuEvent(QContextMenuEvent* event)
 {
+    if (m_toolHandler || m_swallowContextMenu) {
+        // the right button is the tool's: it clears a pick or ends the tool
+        m_swallowContextMenu = false;
+        event->accept();
+        return;
+    }
     if (m_pointModeEndedByRightClick || m_pointMode) {
         // the right click that ended the point mode, or a right press or
         // drag in it: no menu for it
@@ -1295,6 +1362,14 @@ void QGVPage::wheelEvent(QWheelEvent* event)
 
 void QGVPage::keyPressEvent(QKeyEvent* event)
 {
+    if (m_toolHandler) {
+        event->ignore();
+        m_toolHandler->keyPressEvent(event);
+        if (event->isAccepted()) {
+            return;
+        }
+        event->accept();
+    }
     // Escape cancels what is under way on the page, the innermost first:
     // the point mode, a balloon being placed; then this page's edit or a
     // panel working as one, which it ends only where the user asked for
@@ -1353,6 +1428,14 @@ bool QGVPage::escapeInEdit()
 
 void QGVPage::keyReleaseEvent(QKeyEvent* event)
 {
+    if (m_toolHandler) {
+        event->ignore();
+        m_toolHandler->keyReleaseEvent(event);
+        if (event->isAccepted()) {
+            return;
+        }
+        event->accept();
+    }
     m_navStyle->handleKeyReleaseEvent(event);
     if (!event->isAccepted()) {
         QGraphicsView::keyReleaseEvent(event);
@@ -1413,6 +1496,10 @@ void QGVPage::enterEvent(QEvent* event)
 void QGVPage::enterEvent(QEnterEvent* event)
 #endif
 {
+    if (m_toolHandler) {
+        // the cursor may have been unset over another widget
+        m_toolHandler->updateCursor();
+    }
     QGraphicsView::enterEvent(event);
     m_navStyle->handleEnterEvent(event);
     QGraphicsView::enterEvent(event);
@@ -1431,6 +1518,16 @@ void QGVPage::leaveEvent(QEvent* event)
 
 void QGVPage::mousePressEvent(QMouseEvent* event)
 {
+    m_swallowContextMenu = false;
+    if (m_toolHandler && event->button() != Qt::MiddleButton) {
+        // the tool's: picks are the items' presses, the rest the tool's
+        m_toolHandler->mousePressEvent(event);
+        if (event->button() == Qt::LeftButton) {
+            // picked as the page picks (442): the item the hover lit
+            steeredPress(event, false);
+        }
+        return;
+    }
     if (m_pointMode) {
         // the left button adds. The right and the middle one end it, as a
         // click: a drag with either pans, as it would without the mode,
@@ -1462,6 +1559,12 @@ void QGVPage::mousePressEvent(QMouseEvent* event)
 
 void QGVPage::mouseDoubleClickEvent(QMouseEvent* event)
 {
+    if (m_toolHandler) {
+        // a tool's second click is a click: no item's double click (a view's
+        // dialog) while it picks
+        mousePressEvent(event);
+        return;
+    }
     if (m_pointMode) {
         QGraphicsView::mouseDoubleClickEvent(event);
         return;
@@ -1555,12 +1658,26 @@ void QGVPage::mouseMoveEvent(QMouseEvent* event)
             m_pointModeEndDragged = true;
         }
     }
+    if (m_toolHandler) {
+        m_toolHandler->mouseMoveEvent(event);
+    }
     m_navStyle->handleMouseMoveEvent(event);
     steeredMove(event);
 }
 
 void QGVPage::mouseReleaseEvent(QMouseEvent* event)
 {
+    if (m_toolHandler && event->button() != Qt::MiddleButton) {
+        if (event->button() == Qt::LeftButton) {
+            QGraphicsView::mouseReleaseEvent(event);
+        }
+        else if (event->button() == Qt::RightButton) {
+            m_swallowContextMenu = true;
+        }
+        // may end the tool: nothing of it is touched after
+        m_toolHandler->mouseReleaseEvent(event);
+        return;
+    }
     if (m_pointMode && event->button() == Qt::LeftButton) {
         // the release of a click the point mode took
         event->accept();
@@ -1591,7 +1708,12 @@ void QGVPage::mouseReleaseEvent(QMouseEvent* event)
     // a drag let go, the mouse no longer held: the view the pointer is in
     // now (let go past the page's edge, the leave Qt sends next clears it)
     aimAt(event->pos());
-    resetCursor();
+    if (m_toolHandler) {
+        m_toolHandler->updateCursor();
+    }
+    else {
+        resetCursor();
+    }
 }
 
 TechDraw::DrawPage* QGVPage::getDrawPage() { return m_vpPage->getDrawPage(); }

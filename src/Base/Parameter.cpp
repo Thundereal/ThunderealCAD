@@ -76,6 +76,7 @@
 
 #include "Parameter.h"
 #include "Parameter.inl"
+#include "ParameterSessionOnly.h"
 #include "Console.h"
 #include "Exception.h"
 #include "FileInfo.h"
@@ -182,6 +183,239 @@ public:
 inline bool DOMTreeErrorReporter::getSawErrors() const
 {
     return fSawErrors;
+}
+
+//**************************************************************************
+//**************************************************************************
+// Session-only parameters (ParameterSessionOnly.h)
+//++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+namespace
+{
+
+struct SessionOnlyEntry
+{
+    std::vector<std::string> groups;  // below the root group
+    std::string type;                 // the element: FCInt and the rest
+    std::string name;
+};
+
+std::mutex& sessionOnlyLock()
+{
+    static std::mutex lock;
+    return lock;
+}
+
+std::vector<SessionOnlyEntry>& sessionOnlyEntries()
+{
+    static std::vector<SessionOnlyEntry> entries;
+    return entries;
+}
+
+// Every manager alive, so that a registration made after a file was loaded
+// (a module's library loaded later) still takes the value out of it
+std::set<ParameterManager*>& liveManagers()
+{
+    static std::set<ParameterManager*> managers;
+    return managers;
+}
+
+SessionOnlyEntry makeSessionOnlyEntry(const char* path, const char* type, const char* name)
+{
+    SessionOnlyEntry entry;
+    std::string p(path ? path : "");
+    auto colon = p.find(':');
+    if (colon != std::string::npos) {
+        p.erase(0, colon + 1);
+    }
+    boost::split(entry.groups, p, boost::is_any_of("/"));
+    entry.groups.erase(std::remove(entry.groups.begin(), entry.groups.end(), std::string()),
+                       entry.groups.end());
+    entry.type = type ? type : "";
+    entry.name = name ? name : "";
+    return entry;
+}
+
+bool sameEntry(const SessionOnlyEntry& a, const SessionOnlyEntry& b)
+{
+    return a.groups == b.groups && a.type == b.type && a.name == b.name;
+}
+
+// The Name attribute of an element, as UTF-8
+std::string elementName(const DOMNode* node)
+{
+    if (!node || node->getNodeType() != DOMNode::ELEMENT_NODE) {
+        return {};
+    }
+    const XMLCh* attr = static_cast<const DOMElement*>(node)->getAttribute(
+        XStr("Name").unicodeForm());
+    return attr ? StrX(attr).c_str() : std::string();
+}
+
+bool hasTag(const DOMNode* node, const char* tag)
+{
+    return node && node->getNodeType() == DOMNode::ELEMENT_NODE
+        && XMLString::compareString(node->getNodeName(), XStr(tag).unicodeForm()) == 0;
+}
+
+// The direct child element of a tag and a name, or null
+DOMElement* childElement(DOMElement* parent, const char* tag, const std::string& name)
+{
+    for (DOMNode* child = parent ? parent->getFirstChild() : nullptr; child;
+         child = child->getNextSibling()) {
+        if (hasTag(child, tag) && elementName(child) == name) {
+            return static_cast<DOMElement*>(child);
+        }
+    }
+    return nullptr;
+}
+
+// Takes every session-only parameter out of the tree under a manager's root
+// group, without telling anyone: the file a manager loads is not a change of
+// its parameters, as far as an observer is concerned. With a prefix the tree
+// stands for the group of that path -- a file exported from it, or one to be
+// imported into it -- and what is below that group is taken.
+void removeSessionOnlyElements(DOMElement* rootGroup, const std::vector<std::string>& prefix = {})
+{
+    std::vector<SessionOnlyEntry> entries;
+    {
+        std::lock_guard<std::mutex> guard(sessionOnlyLock());
+        entries = sessionOnlyEntries();
+    }
+    for (const auto& entry : entries) {
+        if (entry.groups.size() < prefix.size()
+            || !std::equal(prefix.begin(), prefix.end(), entry.groups.begin())) {
+            continue;
+        }
+        DOMElement* group = rootGroup;
+        for (auto it = entry.groups.begin() + long(prefix.size()); it != entry.groups.end();
+             ++it) {
+            const std::string& name = *it;
+            group = childElement(group, "FCParamGroup", name);
+            if (!group) {
+                break;
+            }
+        }
+        if (!group) {
+            continue;
+        }
+        while (DOMElement* elem = childElement(group, entry.type.c_str(), entry.name)) {
+            group->removeChild(elem)->release();
+        }
+    }
+}
+
+// The path of a group as removeSessionOnlyElements() takes a prefix
+std::vector<std::string> groupPathOf(const std::string& path)
+{
+    std::vector<std::string> res;
+    boost::split(res, path, boost::is_any_of("/"));
+    res.erase(std::remove(res.begin(), res.end(), std::string()), res.end());
+    return res;
+}
+
+// Whether a parameter element of a document is a session-only one: its
+// type and name, and the names of the groups above it up to the root group
+bool isSessionOnlyElement(const DOMNode* node)
+{
+    if (!node || node->getNodeType() != DOMNode::ELEMENT_NODE || hasTag(node, "FCParamGroup")
+        || hasTag(node, "FCParameters")) {
+        return false;
+    }
+    std::lock_guard<std::mutex> guard(sessionOnlyLock());
+    const auto& entries = sessionOnlyEntries();
+    if (entries.empty()) {
+        return false;
+    }
+    const std::string type = StrX(node->getNodeName()).c_str();
+    const std::string name = elementName(node);
+    for (const auto& entry : entries) {
+        if (entry.type != type || entry.name != name) {
+            continue;
+        }
+        const DOMNode* group = node->getParentNode();
+        auto it = entry.groups.rbegin();
+        for (; it != entry.groups.rend(); ++it) {
+            if (!hasTag(group, "FCParamGroup") || elementName(group) != *it) {
+                break;
+            }
+            group = group->getParentNode();
+        }
+        // and what is left above is the root group itself
+        if (it == entry.groups.rend() && hasTag(group, "FCParamGroup")
+            && elementName(group) == "Root" && hasTag(group->getParentNode(), "FCParameters")) {
+            return true;
+        }
+    }
+    return false;
+}
+
+}  // namespace
+
+void Base::registerSessionOnlyParameter(const char* path, const char* type, const char* name)
+{
+    SessionOnlyEntry entry = makeSessionOnlyEntry(path, type, name);
+    if (entry.type.empty() || entry.name.empty()) {
+        return;
+    }
+    std::vector<ParameterManager*> managers;
+    {
+        std::lock_guard<std::mutex> guard(sessionOnlyLock());
+        auto& entries = sessionOnlyEntries();
+        for (const auto& e : entries) {
+            if (sameEntry(e, entry)) {
+                return;
+            }
+        }
+        entries.push_back(entry);
+        managers.assign(liveManagers().begin(), liveManagers().end());
+    }
+    // Out of a file loaded before this registration, through the group as
+    // any removal (its observers are told)
+    for (ParameterManager* manager : managers) {
+        // The manager by plain pointer: a handle to it would delete one made
+        // on the stack, whose count is 0
+        ParameterGrp* group = manager;
+        ParameterGrp::handle held;
+        for (const auto& g : entry.groups) {
+            if (!group->HasGroup(g.c_str())) {
+                group = nullptr;
+                break;
+            }
+            held = group->GetGroup(g.c_str());
+            group = held;
+        }
+        if (!group) {
+            continue;
+        }
+        if (entry.type == "FCBool") {
+            group->RemoveBool(entry.name.c_str());
+        }
+        else if (entry.type == "FCInt") {
+            group->RemoveInt(entry.name.c_str());
+        }
+        else if (entry.type == "FCUInt") {
+            group->RemoveUnsigned(entry.name.c_str());
+        }
+        else if (entry.type == "FCFloat") {
+            group->RemoveFloat(entry.name.c_str());
+        }
+        else if (entry.type == "FCText") {
+            group->RemoveASCII(entry.name.c_str());
+        }
+    }
+}
+
+bool Base::isSessionOnlyParameter(const char* path, const char* type, const char* name)
+{
+    SessionOnlyEntry entry = makeSessionOnlyEntry(path, type, name);
+    std::lock_guard<std::mutex> guard(sessionOnlyLock());
+    for (const auto& e : sessionOnlyEntries()) {
+        if (sameEntry(e, entry)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 //**************************************************************************
@@ -339,6 +573,13 @@ void ParameterGrp::exportTo(const char* FileName)
     // copy all into the new document
     insertTo(Base::Reference<ParameterGrp>(Mngr));
 
+    // A session-only parameter below this group sits higher up in the
+    // export, where the save's own filter does not look for it
+    if (this != _Manager) {
+        removeSessionOnlyElements(static_cast<ParameterGrp*>(Mngr)->_pGroupNode,
+                                  groupPathOf(GetPath()));
+    }
+
     Mngr->SaveDocument(FileName);
 }
 
@@ -350,6 +591,13 @@ void ParameterGrp::importFrom(const char* FileName)
         THROWM(FileException, "ParameterGrp::import() cannot load document", FileName);
     }
 
+    // The file stands for this group: a session-only parameter below it
+    // does not come in with it (the load took those of a whole file)
+    if (this != _Manager) {
+        removeSessionOnlyElements(static_cast<ParameterGrp*>(Mngr)->_pGroupNode,
+                                  groupPathOf(GetPath()));
+    }
+
     Mngr->copyTo(Base::Reference<ParameterGrp>(this));
 }
 
@@ -359,6 +607,13 @@ void ParameterGrp::insert(const char* FileName)
 
     if (Mngr->LoadDocument(FileName) != 1) {
         THROWM(FileException, "ParameterGrp::import() cannot load document", FileName);
+    }
+
+    // The file stands for this group: a session-only parameter below it
+    // does not come in with it (the load took those of a whole file)
+    if (this != _Manager) {
+        removeSessionOnlyElements(static_cast<ParameterGrp*>(Mngr)->_pGroupNode,
+                                  groupPathOf(GetPath()));
     }
 
     Mngr->insertTo(Base::Reference<ParameterGrp>(this));
@@ -1837,6 +2092,10 @@ static XercesDOMParser::ValSchemes gValScheme = XercesDOMParser::Val_Auto;
 ParameterManager::ParameterManager()
 {
     _Manager = this;
+    {
+        std::lock_guard<std::mutex> guard(sessionOnlyLock());
+        liveManagers().insert(this);
+    }
 
     // initialize the XML system
     Init();
@@ -1901,6 +2160,10 @@ ParameterManager::ParameterManager()
  */
 ParameterManager::~ParameterManager()
 {
+    {
+        std::lock_guard<std::mutex> guard(sessionOnlyLock());
+        liveManagers().erase(this);
+    }
     _Reset();
     delete _pDocument;
     delete paramSerializer;
@@ -2489,6 +2752,10 @@ int ParameterManager::LoadDocument(const XERCES_CPP_NAMESPACE_QUALIFIER InputSou
         THROWM(XMLBaseException, "Malformed Parameter document: Root group not found");
     }
 
+    // A session-only parameter a file still holds (written before it was
+    // made one) does not come back with it (ParameterSessionOnly.h)
+    removeSessionOnlyElements(_pGroupNode);
+
     if (sawErrors) {
         if (lastLoadError.empty()) {
             lastLoadError = "a parse error";
@@ -2843,6 +3110,11 @@ DOMPrintFilter::FilterAction DOMPrintFilter::acceptNode(const DOMNode* node) con
                 child->setNodeValue(XStr("\n").unicodeForm());
             }
         }
+    }
+
+    // Kept in the session, never written (ParameterSessionOnly.h)
+    if (isSessionOnlyElement(node)) {
+        return DOMNodeFilter::FILTER_REJECT;
     }
 
     switch (node->getNodeType()) {

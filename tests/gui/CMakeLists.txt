@@ -4969,3 +4969,11 @@ fc_add_gui_test(GuiOnViewLabelsFollowTheCameraLegacy_tests_run
                 --timeout 400)
 set_property(TEST GuiOnViewLabelsFollowTheCameraLegacy_tests_run APPEND PROPERTY
              ENVIRONMENT "GT_RENDER_TYPE=Legacy")
+
+# An on-view edit's handles are their size on the first frame of a camera
+# move: after a zoom in, a zoom out and a pan, with the platform's own backend
+# (register 470, phase 2). No Coin-alone row: Coin alone draws no handles in
+# this edit to measure.
+fc_add_gui_test(GuiOnViewHandlesSizedPerFrame_tests_run
+                on-view-handles-sized-per-frame.py
+                --timeout 400)

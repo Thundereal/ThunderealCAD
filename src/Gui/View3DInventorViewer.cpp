@@ -179,6 +179,7 @@
 #include "View3DInventorRiftViewer.h"
 #include "View3DViewerPy.h"
 
+#include "Inventor/So3DAnnotation.h"
 #include "Inventor/SoFCRenderCache.h"
 #include "Inventor/SoFCRenderCacheManager.h"
 #include "Inventor/SoFCRendererBridge.h"
@@ -5119,6 +5120,7 @@ void View3DInventorViewer::renderToFramebuffer(QtGLFramebufferObject* fbo)
     SoFCRenderCacheManager::SuppressImageGLRender =
         SoDatumLabel::SuppressGLRender;
     gl.apply(this->getSoRenderManager()->getSceneGraph());
+    renderDelayedAnnotations(&gl);
     SoDatumLabel::SuppressGLRender = false;
     SoFCRenderCacheManager::SuppressImageGLRender = false;
     SoFCEditingRoot::SuppressGLRender = false;
@@ -5134,6 +5136,46 @@ void View3DInventorViewer::renderToFramebuffer(QtGLFramebufferObject* fbo)
     }
 
     fbo->release();
+}
+
+// Ported from upstream FreeCAD 26.3's View3DInventorViewer::
+// renderDelayedAnnotations (register 550). A So3DAnnotation does not draw in
+// the pass that meets it: it holds its path back in SoDelayedAnnotationsElement
+// to be drawn here, after the pass, over a cleared depth buffer -- on top of
+// everything, with depth among its own. The port brought the node
+// (f8b6a242f7) without this, so with Coin drawing them -- the gizmos of an
+// on-view edit with Coin alone -- they were never drawn, and the paths held
+// back piled up in the action's state, which keeps the element from one
+// frame to the next.
+//
+// Upstream applies the held paths as one list unless a clarify selection is
+// on; here always one at a time in the order of the nodes' priority, the
+// field this fork's So3DAnnotation has and the render cache orders by. What
+// the render backend draws -- the editing overlay it is fed -- is not in a
+// Coin pass (SoFCEditingRoot::SuppressGLRender), and holds nothing back.
+void View3DInventorViewer::renderDelayedAnnotations(SoGLRenderAction* glra)
+{
+    SoState* state = glra->getState();
+    if (!state || !SoDelayedAnnotationsElement::hasDelayedPaths(state)) {
+        return;
+    }
+
+    struct ScopedAnnotationRender
+    {
+        ScopedAnnotationRender()
+        {
+            So3DAnnotation::render = true;
+        }
+        ~ScopedAnnotationRender()
+        {
+            So3DAnnotation::render = false;
+        }
+        ScopedAnnotationRender(const ScopedAnnotationRender&) = delete;
+        ScopedAnnotationRender& operator=(const ScopedAnnotationRender&) = delete;
+    } annotationRender;
+
+    glClear(GL_DEPTH_BUFFER_BIT);
+    SoDelayedAnnotationsElement::processDelayedPathsWithPriority(state, glra);
 }
 
 void View3DInventorViewer::actualRedraw()
@@ -7862,6 +7904,8 @@ void View3DInventorViewer::renderScene()
         QMessageBox::warning(parentWidget(), QObject::tr("Out of memory"),
                              QObject::tr("Not enough memory available to display the data."));
     }
+    // What the So3DAnnotation nodes of this pass held back, on top of it
+    renderDelayedAnnotations(glra);
     outCoin.stop();
     if (_pimpl->frameClipLogOn && cam) {
         // After the pass: Coin fits its planes inside it, ahead of drawing.

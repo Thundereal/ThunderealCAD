@@ -1152,10 +1152,13 @@ void OverlayTabWidget::restore(ParameterGrp::handle handle)
     // 652,652,0) and is set as it is.
     bool healed = false;
     _tabsPending = false;
+    _sizesPending = false;
     if (sized) {
         getSplitter()->setSizes(sizes);
         for (int i = 0; i < sizes.size(); ++i)
             _sizemap[dockWidget(i)] = sizes[i];
+        // not shown: given again, by name, once it is (register 484)
+        _sizesPending = !laidOut();
     }
     else if (count() > 0) {
         healed = layOutAsTabs(currentIndex());
@@ -1182,6 +1185,13 @@ void OverlayTabWidget::saveTabs()
     int room = 0;
     for (int s : sizes)
         room += std::max(s, 0);
+    // Not shown, or the stored sizes not given yet: the splitter's sizes are
+    // its own, not the user's -- a panel not shown still has a size, and its
+    // docks, arriving one by one and hidden, got what the splitter gave them
+    // ("0,0,612" saved over the preset's "652,652,0" before the main window
+    // was shown). Kept as stored, as with no room (register 484)
+    if (!laidOut() || _sizesPending)
+        room = 0;
     bool first = true;
     for(int i=0,c=splitter->count(); i<c; ++i) {
         auto dock = dockWidget(i);
@@ -1981,6 +1991,33 @@ void OverlayTabWidget::addWidget(QDockWidget *dock, const QString &title)
     fitMembers();
 }
 
+bool OverlayTabWidget::laidOut() const
+{
+    if (!isVisible())
+        return false;
+    int room = 0;
+    for (int s : splitter->sizes())
+        room += std::max(s, 0);
+    return room > 0;
+}
+
+void OverlayTabWidget::applyPendingSizes()
+{
+    if (!_sizesPending || !laidOut())
+        return;
+    _sizesPending = false;
+    if (!_storedSizes.empty())
+        splitter->setSizes(storedSizes());
+    saveTabs();
+}
+
+void OverlayTabWidget::showEvent(QShowEvent *ev)
+{
+    QTabWidget::showEvent(ev);
+    // the splitter is laid out after the show: given its sizes then
+    QTimer::singleShot(0, this, [this]() { applyPendingSizes(); });
+}
+
 QList<int> OverlayTabWidget::storedSizes() const
 {
     QList<int> sizes;
@@ -2043,6 +2080,7 @@ void OverlayTabWidget::removeWidget(QDockWidget *dock, QDockWidget *lastDock)
 void OverlayTabWidget::resizeEvent(QResizeEvent *ev)
 {
     QTabWidget::resizeEvent(ev);
+    applyPendingSizes();
     // Tabs asked for before the panel had room: laid out now, and stored
     if (_tabsPending && layOutAsTabs(currentIndex()))
         saveTabs();
@@ -2120,6 +2158,8 @@ void OverlayTabWidget::setCurrent(QDockWidget *widget)
 
 void OverlayTabWidget::onSplitterResize(int index)
 {
+    // the splitter moved: the user's layout, as a tab picked is
+    _sizesPending = false;
     const auto &sizes = splitter->sizes();
     if (index >= 0 && index < sizes.count()) {
         if (sizes[index] == 0) {
@@ -2166,6 +2206,10 @@ bool OverlayTabWidget::layOutAsTabs(int index)
 
 void OverlayTabWidget::onCurrentChanged(int index)
 {
+    // a tab the user picks is the user's layout: no stored sizes are to come
+    // over it (a panel shown with no room kept them pending, and the pick
+    // was not saved: register 484)
+    _sizesPending = false;
     setState(State::Showing);
 
     // With no room yet, laid out once there is (resizeEvent)

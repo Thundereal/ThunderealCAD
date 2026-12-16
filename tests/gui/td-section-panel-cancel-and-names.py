@@ -110,6 +110,15 @@ def run():
         for order in ("A", "B"):
             doc, view = setup("Sec" + order)
             new_section(doc, view, "pbDown")
+            # the panel may offer the next free identifier (td-section-auto-label):
+            # cleared, so the section is made with none
+            ident = panel().findChild(QtWidgets.QLineEdit, "leSymbol")
+            if ident.text():
+                note("INFO the panel offered the identifier %r: cleared" % ident.text())
+                ident.setFocus()
+                ident.setText("")
+                ident.editingFinished.emit()
+                settle(1)
             button(QtWidgets.QDialogButtonBox.Ok)
             first = list(doc.UndoNames)
             sec = doc.getObject(sections(doc)[0])

@@ -77,11 +77,12 @@
       <item row="8" column="0">
        <widget class="QCheckBox" name="prefCanAbortRecompute">
         <property name="toolTip">
-         <string>Allow user aborting document recomputation by pressing ESC.
-This feature may slightly increase recomputation time.</string>
+         <string>Allow stopping a recompute: Edit &gt; Stop, its key (Ctrl+Shift+R by
+default), or the stop button beside the progress bar. What the stop leaves
+is marked for the next recompute. Costs a little recompute time.</string>
         </property>
         <property name="text">
-         <string>Allow aborting recomputation</string>
+         <string>Allow stopping a recompute</string>
         </property>
        </widget>
       </item>

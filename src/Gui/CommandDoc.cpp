@@ -54,6 +54,7 @@
 
 #include "Action.h"
 #include "Application.h"
+#include "BackgroundStop.h"
 #include "GeneralParams.h"
 #include "ViewPlacement.h"
 #include "BitmapFactory.h"
@@ -1918,6 +1919,44 @@ bool StdCmdRefresh::isActive()
     return block == Gui::RefreshBlock::None && doc->mustExecute();
 }
 
+//===========================================================================
+// Std_Stop
+//===========================================================================
+
+// Stops what computes, asking nothing: a recompute, with the workers or
+// here, and views being updated in the background (Gui::BackgroundStop,
+// register 567). The user, 2026-12-16: "agree ctrl+shift+r is good [...] esc
+// no longer cancels". While a recompute here holds the GUI thread, its key
+// is taken by the progress bar's input filter, which runs the same stop.
+DEF_STD_CMD_A(StdCmdStop)
+
+StdCmdStop::StdCmdStop()
+  : Command("Std_Stop")
+{
+    sGroup        = "Edit";
+    sMenuText     = QT_TR_NOOP("Sto&p");
+    sToolTipText  = QT_TR_NOOP("Stops what is being computed: a recompute, and views "
+                               "being updated in the background. What it stops is left "
+                               "marked for the next recompute");
+    sWhatsThis    = "Std_Stop";
+    sStatusTip    = sToolTipText;
+    sPixmap       = "process-stop";
+    sAccel        = "Ctrl+Shift+R";
+    eType         = NoTransaction;
+    bCanLog       = false;
+}
+
+void StdCmdStop::activated(int iMsg)
+{
+    Q_UNUSED(iMsg);
+    BackgroundStop::stop();
+}
+
+bool StdCmdStop::isActive()
+{
+    return BackgroundStop::canStop();
+}
+
 bool StdCmdRefresh::refusedNow(QString& said, std::string& why)
 {
     App::Document* doc = this->getDocument();
@@ -2369,6 +2408,7 @@ void CreateDocCommands()
     rcCmdMgr.addCommand(new StdCmdSelectAll());
     rcCmdMgr.addCommand(new StdCmdDelete());
     rcCmdMgr.addCommand(new StdCmdRefresh());
+    rcCmdMgr.addCommand(new StdCmdStop());
     rcCmdMgr.addCommand(new StdCmdTransform());
     rcCmdMgr.addCommand(new StdCmdPlacement());
     rcCmdMgr.addCommand(new StdCmdTransformManip());

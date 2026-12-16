@@ -43,6 +43,8 @@
 #include <Base/Parameter.h>
 
 #include "ProgressBar.h"
+#include "BackgroundStop.h"
+#include "DragAbort.h"
 #include "GeneralParams.h"
 #include "LiveViewInteraction.h"
 #include "MainWindow.h"
@@ -201,6 +203,8 @@ struct SequencerBarPrivate
     std::atomic<bool> filterHeld {false};
     /** pause() pushed an override cursor that resume() must pop */
     bool cursorPaused {false};
+    /** the cancel is the Stop command's: nothing is asked (requestStop) */
+    std::atomic<bool> stopRequested {false};
 };
 
 struct ProgressBarPrivate
@@ -357,6 +361,10 @@ void SequencerBar::startStep(bool blocking)
         // is still there, and has given the input back (resetData).
         if (blocking && d->waitCursor)
             d->waitCursor->setFiltering(true);
+        // the stop button shown at once: the event loop turns only at the
+        // sequence's steps from now on (567)
+        if (blocking)
+            BackgroundStop::refreshButton();
     }
     // From now on the aggregate poll owns the bar; it stops itself (and
     // clears aggregateDriven) once no sequence is left running.
@@ -376,11 +384,15 @@ void SequencerBar::checkAbort()
         qApp->processEvents();
         return;
     }
-    // restore cursor
-    pause();
-    bool ok = d->bar->canAbort();
-    // continue and show up wait cursor if needed
-    resume();
+    // the Stop command asks nothing
+    bool ok = d->stopRequested.exchange(false, std::memory_order_relaxed);
+    if (!ok) {
+        // restore cursor
+        pause();
+        ok = d->bar->canAbort();
+        // continue and show up wait cursor if needed
+        resume();
+    }
 
     // force to abort the operation
     if ( ok ) {
@@ -404,11 +416,15 @@ void SequencerBar::nextStep(bool canAbort)
     }
     else {
         if (wasCanceled() && canAbort) {
-            // restore cursor
-            pause();
-            bool ok = d->bar->canAbort();
-            // continue and show up wait cursor if needed
-            resume();
+            // the Stop command asks nothing
+            bool ok = d->stopRequested.exchange(false, std::memory_order_relaxed);
+            if (!ok) {
+                // restore cursor
+                pause();
+                ok = d->bar->canAbort();
+                // continue and show up wait cursor if needed
+                resume();
+            }
 
             // force to abort the operation
             if ( ok ) {
@@ -573,7 +589,14 @@ void SequencerBar::resetData()
     // it again (startStep).
     if (d->waitCursor && d->bar->thread() == QThread::currentThread())
         d->waitCursor->setFiltering(false);
+    d->stopRequested.store(false, std::memory_order_relaxed);
     SequencerBase::resetData();
+}
+
+void SequencerBar::requestStop()
+{
+    d->stopRequested.store(true, std::memory_order_relaxed);
+    tryToCancel();
 }
 
 void SequencerBar::finishAggregate(bool force)
@@ -993,14 +1016,8 @@ bool ProgressBar::eventFilter(QObject* o, QEvent* e)
         QThread* currentThread = QThread::currentThread();
         QThread* thr = this->thread(); // this is the main thread
         if (thr != currentThread) {
-            if (e->type() == QEvent::KeyPress) {
-                auto ke = static_cast<QKeyEvent*>(e);
-                if (ke->key() == Qt::Key_Escape) {
-                    // cancel the operation
-                    sequencer->tryToCancel();
-                    return true;
-                }
-            }
+            // No key cancels from here: what stops a sequence is the Stop
+            // command, on the GUI thread (567)
             return QProgressBar::eventFilter(o, e);
         }
 
@@ -1014,27 +1031,67 @@ bool ProgressBar::eventFilter(QObject* o, QEvent* e)
             else if (e->type() == QEvent::Leave)
                 hideDetailPopup();
         }
+        // The status bar's stop button takes its clicks, as a modal dialog
+        // does (567)
+        if (BackgroundStop::isForButton(o, e)) {
+            return QProgressBar::eventFilter(o, e);
+        }
         switch ( e->type() )
         {
-        // check for ESC
+        // Taken here before the shortcut map sees it: the map would hand
+        // the key to the command's action, which nothing enables while the
+        // sequence runs, and the key press would never come
+        case QEvent::ShortcutOverride:
+            {
+                auto ke = static_cast<QKeyEvent*>(e);
+                if (BackgroundStop::isStopKey(ke)
+                    || (BackgroundStop::isUndoKey(ke) && BackgroundStop::recomputing())) {
+                    e->accept();
+                    return true;
+                }
+            }   break;
+
+        // the Stop command's key, and Undo's in a recompute: no other key
+        // reaches anything while the sequence runs, Esc included -- it no
+        // longer cancels (the user, 2026-12-16, 567)
         case QEvent::KeyPress:
             {
                 auto ke = static_cast<QKeyEvent*>(e);
-                if (ke->key() == Qt::Key_Escape) {
-                    // eventFilter() was called from the application 50 times without performing a new step (app could hang)
-                    if (d->observeEventFilter > 50) {
-                        // tries to unlock the application if it hangs (probably due to incorrect usage of Base::Sequencer)
-                        if (ke->modifiers() & (Qt::ControlModifier | Qt::AltModifier)) {
-                            sequencer->resetData();
-                            // emergency unlock: no grace period, and ignore
-                            // launchers that may still be registered
-                            sequencer->finishAggregate(true);
-                            return true;
-                        }
+                if (BackgroundStop::isStopKey(ke)) {
+                    // The Stop key held -- its presses repeat -- while
+                    // eventFilter() was called from the application 50
+                    // times without a new step (the application may hang,
+                    // probably from a wrong use of Base::Sequencer) frees
+                    // the input and the indicator. A press alone stops: a
+                    // long step sees many more than 50 events
+                    if (ke->isAutoRepeat() && d->observeEventFilter > 50) {
+                        sequencer->resetData();
+                        // emergency unlock: no grace period, and ignore
+                        // launchers that may still be registered
+                        sequencer->finishAggregate(true);
+                        return true;
                     }
-
-                    // cancel the operation
-                    sequencer->tryToCancel();
+                    if (!ke->isAutoRepeat()) {
+                        BackgroundStop::stop();
+                    }
+                    return true;
+                }
+                if (BackgroundStop::isUndoKey(ke) && BackgroundStop::recomputing()) {
+                    // Ctrl+Z in a recompute: stopped, and the change that
+                    // started it undone once it has returned
+                    if (!ke->isAutoRepeat()) {
+                        BackgroundStop::stopThenUndo();
+                    }
+                    return true;
+                }
+                if (ke->key() == Qt::Key_Escape && DragAbort::watching()) {
+                    // An Esc during a mouse drag, or in the rest of an
+                    // aborted one, is the drag's: passed on to
+                    // Gui::DragAbort, which aborts the drag with it
+                    // (docs/DragAbort.md sec 1, rule 3). This filter is
+                    // installed again at each step of a blocking sequence,
+                    // so it is asked before DragAbort's (563)
+                    return false;
                 }
 
                 return true;

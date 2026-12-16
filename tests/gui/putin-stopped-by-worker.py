@@ -2,11 +2,12 @@
 sec 77, sec 78).
 
 The put-in is a recompute here, with the worker's values supplied, and the
-progress bar's Escape stops it as it stops any: the recompute throws an
-abort part way. Here Escape is pressed as the first value goes in, and the
-question that follows answered Yes. Claims:
-  - the question is asked, and the put-in stops: counted a drop, not put
-    in, the reason said;
+Stop command's key stops it as it stops any, asking nothing: the recompute
+throws an abort part way (register 567; it was Escape and a question until
+the user's "esc no longer cancels", 2026-12-16). Here the key, Ctrl+Shift+R,
+is pressed as the first value goes in. Claims:
+  - no question is asked, and the put-in stops: counted a drop, not put in,
+    the reason said;
   - the GUI does not then recompute here, as it does for a failure;
   - the workers are let go: their copies are where the whole result would
     have brought the document;
@@ -50,7 +51,7 @@ def touched(doc):
 
 
 class Stopper:
-    """Presses Escape as the first value of the put-in goes in"""
+    """Presses the Stop key as the first value of the put-in goes in"""
 
     def __init__(self, doc):
         self.doc = doc
@@ -67,8 +68,8 @@ class Stopper:
         self.armed = False
         self.pressed.append(obj.Name)
         self.timer.start()
-        event = QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Escape,
-                                QtCore.Qt.NoModifier)
+        event = QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_R,
+                                QtCore.Qt.ControlModifier | QtCore.Qt.ShiftModifier)
         QtWidgets.QApplication.sendEvent(FreeCADGui.getMainWindow(), event)
 
     def answer(self):
@@ -76,7 +77,7 @@ class Stopper:
         if isinstance(box, QtWidgets.QMessageBox):
             self.asked.append(box.text())
             self.timer.stop()
-            box.button(QtWidgets.QMessageBox.Yes).click()
+            box.button(QtWidgets.QMessageBox.No).click()
 
 
 def run():
@@ -109,8 +110,8 @@ def run():
             pump(0.05)
         stopper.armed = False
         info = pool.recomputeInfo()
-        check("Escape is pressed in the put-in, and the question asked",
-              len(stopper.pressed) == 1 and len(stopper.asked) == 1,
+        check("the Stop key is pressed in the put-in, and no question asked",
+              len(stopper.pressed) == 1 and not stopper.asked,
               (stopper.pressed, stopper.asked))
         check("the put-in stops: a drop, not put in, the reason said",
               info["Cancelled"] == 1 and info["Applied"] == 0

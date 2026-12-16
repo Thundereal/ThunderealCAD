@@ -66,6 +66,32 @@ def corners(bb):
             for y in (bb.YMin, bb.YMax) for z in (bb.ZMin, bb.ZMax)]
 
 
+def off_one_side(view, kind, pts):
+    """(whether every point lies outside one and the same side plane of the view's
+    frustum, the points' worst margin per plane) -- in doubles, from the camera's own
+    numbers: getPointOnViewport() answers in 16 bits and wraps for a point 1e6 away.
+    The frustum is taken wide, half the larger of the two adjusted heights each way,
+    so a point outside it is outside whatever the viewport mapping makes of it."""
+    cam = view.getCameraNode()
+    rot = view.getCameraOrientation()
+    eye = FreeCAD.Vector(*cam.position.getValue().getValue())
+    right = rot.multVec(FreeCAD.Vector(1, 0, 0))
+    up = rot.multVec(FreeCAD.Vector(0, 1, 0))
+    axis = rot.multVec(FreeCAD.Vector(0, 0, -1))
+    w, h = view.getSize()
+    wide = max(float(w) / h, float(h) / w)
+    if kind == "Perspective":
+        half, slope = 0.0, math.tan(cam.heightAngle.getValue() / 2) * wide
+    else:
+        half, slope = cam.height.getValue() / 2 * wide, 0.0
+    margins = []
+    for side, sign in ((right, 1), (right, -1), (up, 1), (up, -1)):
+        # outside this side plane: beyond the edge at that depth
+        margins.append(min(sign * (p - eye).dot(side) - (half + slope * (p - eye).dot(axis))
+                           for p in pts))
+    return any(m > 0 for m in margins), margins
+
+
 def depth_extent(frame, pts):
     """(nearest, farthest) depth of pts along that frame's view axis"""
     x, y, z, w = frame["orientation"]
@@ -168,12 +194,10 @@ def off_side_case(kind):
     FreeCADGui.SendMsgToActiveView("ViewSelection")
     FreeCADGui.Selection.clearSelection()
     settle(1.0)
-    w, h = view.getSize()
-    seen = [view.getPointOnViewport(p) for p in corners(huge.Shape.BoundBox)]
-    out = (all(x >= w for x, y in seen) or all(x < 0 for x, y in seen)
-           or all(y >= h for x, y in seen) or all(y < 0 for x, y in seen))
+    out, margins = off_one_side(view, kind, corners(huge.Shape.BoundBox))
     check("2. %s: the instrument -- the large box is out of view, off one side" % kind,
-          out, [(round(x), round(y)) for x, y in seen[:2]])
+          out, "margin past right, left, top, bottom: %s"
+          % ", ".join("%.6g" % m for m in margins))
     view._frameClipLog(True)
     view.redraw()
     settle(0.6)

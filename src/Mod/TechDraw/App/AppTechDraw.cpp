@@ -26,6 +26,7 @@
 #include <App/DocumentObject.h>
 #include <App/WorkerRecompute.h>
 
+#include "Preferences.h"
 #include "CenterLine.h"
 #include "CosmeticExtension.h"
 #include "Cosmetic.h"
@@ -89,6 +90,9 @@ PyMOD_INIT_FUNC(TechDraw)
     }
     PyObject* mod = TechDraw::initModule();
     Base::Console().Log("Loading TechDraw module... done\n");
+
+    // a hatch colour stored as the old green default becomes black, once
+    TechDraw::Preferences::migrateHatchColors();
 
     TechDraw::DrawPage            ::init();
     TechDraw::DrawView            ::init();

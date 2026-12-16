@@ -1259,8 +1259,8 @@ public:
     //@{
     /// Accessor for parameter GeomHatch
     ///
-    /// Line colour of new geometric (PAT) hatches. Applies to hatches
-    /// created afterwards.
+    /// Line colour of new geometric (PAT) hatches; black unless you
+    /// choose another. Applies to hatches created afterwards.
     static unsigned long getGeomHatch();
     static const unsigned long & defaultGeomHatch();
     static void removeGeomHatch();
@@ -1272,7 +1272,9 @@ public:
     //@{
     /// Accessor for parameter Hatch
     ///
-    /// Colour of new SVG hatches. Applies to hatches created afterwards.
+    /// Colour of new SVG hatches, and of the hatching of new sections;
+    /// black unless you choose another. Applies to hatches created
+    /// afterwards.
     static unsigned long getHatch();
     static const unsigned long & defaultHatch();
     static void removeHatch();

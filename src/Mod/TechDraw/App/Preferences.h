@@ -50,6 +50,9 @@ class TechDrawExport Preferences
 
 public:
     static Base::Reference<ParameterGrp> getPreferenceGroup(const char* Name);
+    /// Once per profile: a hatch colour stored as the old green default
+    /// becomes black (register 564). Any other stored colour is kept.
+    static void migrateHatchColors();
 
     static std::string labelFont();
     static QString labelFontQString();

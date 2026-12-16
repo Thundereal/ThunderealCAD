@@ -53,6 +53,33 @@ Base::Reference<ParameterGrp> Preferences::getPreferenceGroup(const char* Name)
     return App::GetApplication().GetUserParameter().GetGroup("BaseApp/Preferences/Mod/TechDraw")->GetGroup(Name);
 }
 
+void Preferences::migrateHatchColors()
+{
+    // Register 564. The hatch colours defaulted to pure green, inherited
+    // from FreeCAD, whose Colors preference page shows black -- a FreeCAD
+    // user who ever presses OK there stores black. From 2026-10-08 the page
+    // here showed the green and stored it on any OK, so a stored pure green
+    // was almost never chosen: it is made black, once per profile. Any other
+    // stored colour is kept, and so is a green chosen after this has run.
+    auto colors = getPreferenceGroup("Colors");
+    if (colors->GetInt("HatchColorsMigrated", 0) >= 1) {
+        return;
+    }
+    for (const char* key : {"Hatch", "GeomHatch"}) {
+        for (const auto& kv : colors->GetUnsignedMap(key)) {
+            if (kv.first != key) {
+                continue;
+            }
+            // 0x00FF00FF: the default until 564; 0x00FF0000: FreeCAD's, with
+            // no alpha (before 1784e6e57f)
+            if (kv.second == 0x00FF00FFul || kv.second == 0x00FF0000ul) {
+                colors->SetUnsigned(key, 0x000000FFul);
+            }
+        }
+    }
+    colors->SetInt("HatchColorsMigrated", 1);
+}
+
 //! An index preference, kept within the table it indexes. A parameter can hold
 //! anything -- a combo box with no current item stores -1 -- and what reads
 //! these indexes a table or sets an enumeration with them, as an object or

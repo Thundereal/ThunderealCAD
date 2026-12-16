@@ -86,9 +86,13 @@ void Base::inheritOnlyOwnHandles(QProcess& process)
             return;  // started as Qt would have
         }
         x.info.lpAttributeList = list;
-        if (!UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
-                                       x.handles.data(), x.handles.size() * sizeof(HANDLE),
-                                       nullptr, nullptr)) {
+        if (!UpdateProcThreadAttribute(list,
+                                       0,
+                                       PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                                       x.handles.data(),
+                                       x.handles.size() * sizeof(HANDLE),
+                                       nullptr,
+                                       nullptr)) {
             return;  // ditto; the list goes with the slot
         }
         x.info.StartupInfo = *si;

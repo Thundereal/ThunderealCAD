@@ -407,6 +407,11 @@ void ViewProviderPage::createMDIViewPage()
 //NOTE: removing MDIViewPage (parent) destroys QGVPage (eventually)
 void ViewProviderPage::removeMDIView(void)
 {
+    // The page's tool ends with its window, before the page and the
+    // document go: the window itself is deleted later (register 577).
+    if (m_graphicsView) {
+        m_graphicsView->deactivateHandler();
+    }
     if (!m_mdiView.isNull()) {//m_mdiView is a QPointer
         // The view is one of the main window's own windows, or it sits in
         // a split view cell (Gui::ViewArea) -- where a page is placed by

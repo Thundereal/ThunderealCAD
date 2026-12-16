@@ -39,7 +39,15 @@ button** aborts it:
   picks and again ends the tool, Ctrl+Z ends it. A page tool claims its keys
   (`TechDrawHandler::takesKey()`) before any shortcut: Esc, and the key of
   the `TechDraw_NextToolMode` command (M unless rebound), which reaches it
-  even though "M, M" is a shortcut. `GuiTdSmartDimension`.
+  even though "M, M" is a shortcut. It also ends, the same way, when the
+  user goes into another view -- the keyboard or a press into another page,
+  a 3D view, another split cell -- when its page is put away (another tab,
+  a split cell switched to another page), and with its page's window when
+  the page or its document closes (register 577): a tool left running on a
+  page out of sight took the next page's picks out of the selection. The
+  main window brought forward over a page in a window of its own, for a
+  click in the tree, does not end it.
+  `GuiTdSmartDimension`, `GuiTdDimensionToolPageSwitch`.
 - **Qt-native drags** (`QDrag`, drag and drop between widgets, a dock or a
   splitter dragged) stay Qt's: Qt already cancels them on Esc.
 

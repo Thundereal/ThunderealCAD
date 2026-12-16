@@ -597,6 +597,11 @@ struct Material {
         /// scaleFactor * the autozoom scale, and a value sizes it in pixels
         /// instead (a datum's number, SoDatumLabel).
         float pixelscale = 0.0f;
+        /// With scaleFactor 0: the share of the view's smaller side a unit
+        /// is drawn at, at the entry's own place, against the view drawing it
+        /// (SoAutoZoomTranslation::viewShare, register 470 phase 2). 0
+        /// keeps scale 1.
+        float viewShare = 0.0f;
         /// Datum-label auto-flip: keep the glyph in its dimension plane, but
         /// mirror its local X/Y per frame so the number always reads
         /// left-to-right / upright from the current viewpoint (SoDatumLabel's

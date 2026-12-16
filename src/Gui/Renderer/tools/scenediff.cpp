@@ -394,6 +394,9 @@ int printMeshes(const char *path, uint64_t key)
                             az.anchor, int(az.relative), az.anchorPixel[0], az.anchorPixel[1],
                             az.anchorPoint[0], az.anchorPoint[1], az.anchorPoint[2],
                             az.anchorOffset[0], az.anchorOffset[1], az.anchorDepth);
+            // the share of the view (v93), where there is one
+            if (az.viewShare > 0.0f)
+                std::printf("    view share %g\n", az.viewShare);
         }
         for (int i = 0; i < mesh->numVertices; ++i) {
             const float *p = mesh->positions + i * 3;

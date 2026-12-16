@@ -407,7 +407,12 @@ const uint32_t kMagic = 0x46435344;  // 'FCSD'
 //     (register 470). An older snapshot has none, which reads as no anchor
 //     -- the placement it had. The material chunk carries it, so
 //     kChunkVersion moves with it.
-const uint32_t kVersion = 92;
+// 93: an autozoom entry carries its share of the view's smaller side after its
+//     anchor (AutoZoomEntry::viewShare): an on-view edit's handle sized by
+//     the view that draws it, every frame (register 470, phase 2). An
+//     older snapshot has none, which reads as 0 -- scale 1, as it had. The
+//     material chunk carries it, so kChunkVersion moves with it.
+const uint32_t kVersion = 93;
 
 /// Layout revision of the out-of-band chunks (mesh, material, shader,
 /// group manifest). Written as the first field of each chunk, so it is
@@ -475,16 +480,23 @@ const uint32_t kVersion = 92;
 ///     picked through nor a point" forever.
 /// 26: a material chunk's autozoom entries carry their screen anchor
 ///     (v92). The bytes moved.
-const uint32_t kChunkVersion = 26;
+/// 27: a material chunk's autozoom entries carry their share of the view
+///     (v93). The bytes moved.
+const uint32_t kChunkVersion = 27;
 
-/// The chunk version a snapshot of file version \a version carries. The one
-/// before this build's still reads (register 470): a v91 snapshot's chunks
-/// are version 25, and the only bytes v92 moved -- an autozoom entry's
-/// screen anchor -- are read by the file version, so nothing of it is
-/// misread. Older than that is refused, as it always was.
+/// The chunk version a snapshot of file version \a version carries. The
+/// ones just before this build's still read (register 470): a v91
+/// snapshot's chunks are version 25 and a v92's 26, and the only bytes
+/// v92 and v93 moved -- an autozoom entry's screen anchor and share of the
+/// view -- are read by the file version, so nothing of them is misread.
+/// Older than that is refused, as it always was.
 uint32_t chunkVersionOf(uint32_t version)
 {
-    return version == 91 ? 25u : kChunkVersion;
+    if (version == 91)
+        return 25u;
+    if (version == 92)
+        return 26u;
+    return kChunkVersion;
 }
 
 /// For testing: the file version saveSceneSnapshot writes, kVersion unless
@@ -1929,6 +1941,8 @@ void writeMaterial(Writer &w, const Material &m, const RefWriter &refs)
                 w.f(az.anchorDepth);
             }
         }
+        if (writeVersion() >= 93)
+            w.f(az.viewShare);  // v93
     }
     w.u8(m.numclipplanes);
     w.b(m.clipconcave);
@@ -2169,6 +2183,8 @@ void readMaterial(Reader &r, Material &m, const RefReader &refs,
                 az.anchorDepth = r.f();
             }
         }
+        // v93: the share of the view; none (scale 1) before it
+        az.viewShare = version >= 93 ? r.f() : 0.0f;
     }
     m.numclipplanes = r.u8();
     m.clipconcave = r.b();
@@ -5099,5 +5115,5 @@ uint64_t Render::materialIdentity(const Material &m)
 
 void Render::setSnapshotWriteVersionForTest(uint32_t version)
 {
-    s_writeVersion = (version == 91 || version == kVersion) ? version : 0;
+    s_writeVersion = (version == 91 || version == 92 || version == kVersion) ? version : 0;
 }

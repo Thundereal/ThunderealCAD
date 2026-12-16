@@ -557,6 +557,71 @@ TEST(SceneDump, aSnapshotFromBeforeTheAnchorLoadsWithNone)
     EXPECT_EQ(az[0].pixelscale, 1.0f);
 }
 
+/// A share of the view crosses the wire (v93, register 470 phase 2): an
+/// on-view edit's handle sized by the view that draws it.
+TEST(SceneDump, aShareOfTheViewCrossesTheWire)
+{
+    Render::SceneSnapshot snap;
+    snap.scene.push_back(makeDraw(0x4444, makeMesh(1, 8), 0xff00ffff));
+    Render::Material::AutoZoomEntry handle;
+    handle.scaleFactor = 0.0f;
+    handle.viewShare = 0.015f;
+    Render::Material::AutoZoomEntry plain;
+    plain.scaleFactor = 2.0f;
+    snap.scene.back().material.autozoom = {handle, plain};
+
+    std::vector<uint8_t> payload;
+    ASSERT_TRUE(Render::saveSceneSnapshot(payload, snap));
+    Render::SceneSnapshot loaded;
+    ASSERT_TRUE(Render::loadSceneSnapshot(payload.data(), payload.size(), loaded));
+    ASSERT_EQ(loaded.scene.size(), 1u);
+    const auto& az = loaded.scene[0].material.autozoom;
+    ASSERT_EQ(az.size(), 2u);
+    EXPECT_EQ(az[0].viewShare, 0.015f);
+    EXPECT_EQ(az[0].scaleFactor, 0.0f);
+    EXPECT_EQ(az[1].viewShare, 0.0f) << "unset stays unset";
+    EXPECT_EQ(az[1].scaleFactor, 2.0f);
+}
+
+/// A snapshot of the version before the share of the view (v92) still
+/// loads, every entry with none -- scale 1, as it had -- and its anchors
+/// as they were (register 470, phase 2).
+TEST(SceneDump, aSnapshotFromBeforeTheShareLoadsWithNone)
+{
+    Render::SceneSnapshot snap = makeScene();
+    snap.scene.push_back(makeDraw(0x5555, makeMesh(2, 8), 0x00ff00ff));
+    Render::Material::AutoZoomEntry anchored;
+    anchored.anchor = 1;
+    anchored.anchorPixel[0] = 320.0f;
+    anchored.viewShare = 0.015f;  // not in a v92 file: it must not come back
+    Render::Material::AutoZoomEntry plain;
+    plain.scaleFactor = 2.0f;
+    plain.relative = true;
+    snap.scene.back().material.autozoom = {anchored, plain};
+
+    std::vector<uint8_t> payload;
+    Render::setSnapshotWriteVersionForTest(92);
+    const bool saved = Render::saveSceneSnapshot(payload, snap);
+    Render::setSnapshotWriteVersionForTest(0);
+    ASSERT_TRUE(saved);
+    uint32_t version = 0;
+    ASSERT_GE(payload.size(), 8u);
+    std::memcpy(&version, payload.data() + 4, sizeof(version));
+    EXPECT_EQ(version, 92u) << "the instrument: a v92 file was written";
+
+    Render::SceneSnapshot loaded;
+    ASSERT_TRUE(Render::loadSceneSnapshot(payload.data(), payload.size(), loaded));
+    ASSERT_EQ(loaded.scene.size(), snap.scene.size());
+    const auto& az = loaded.scene.back().material.autozoom;
+    ASSERT_EQ(az.size(), 2u);
+    EXPECT_EQ(az[0].viewShare, 0.0f);
+    EXPECT_EQ(az[0].anchor, 1);
+    EXPECT_EQ(az[0].anchorPixel[0], 320.0f);
+    EXPECT_EQ(az[1].viewShare, 0.0f);
+    EXPECT_TRUE(az[1].relative);
+    EXPECT_EQ(az[1].scaleFactor, 2.0f);
+}
+
 /// The output colour transform crosses the wire (v60).
 ///
 /// It has to: the desktop, the headless-serve backend and the browser

@@ -33,6 +33,7 @@
 #include <Inventor/nodekits/SoSubKit.h>
 
 #include "SoLinearDragger.h"
+#include "../SoAutoZoomTranslation.h"
 
 #include <Base/Quantity.h>
 #include <Gui/Inventor/SoToggleSwitch.h>
@@ -77,6 +78,7 @@ SoLinearDragger::SoLinearDragger()
     FC_ADD_CATALOG_ENTRY(labelSwitch, SoToggleSwitch, geomSeparator);
     FC_ADD_CATALOG_ENTRY(labelSeparator, SoSeparator, labelSwitch);
     FC_ADD_CATALOG_ENTRY(scale, SoScale, geomSeparator);
+    FC_ADD_CATALOG_ENTRY(autoScale, SoAutoZoomTranslation, geomSeparator);
     SO_KIT_ADD_CATALOG_ABSTRACT_ENTRY(
         arrow,
         SoLinearGeometryKit,
@@ -335,6 +337,24 @@ SbVec3f SoLinearDragger::roundTranslation(const SbVec3f& vecIn, float incrementI
     out[2] = 0.0;
 
     return out;
+}
+
+void SoLinearDragger::setViewShare(float share)
+{
+    if (!(share > 0.0f)) {
+        if (SO_CHECK_ANY_PART(this, "autoScale", SoAutoZoomTranslation)) {
+            setAnyPart("autoScale", nullptr);
+        }
+        return;
+    }
+    auto autoScale = SO_GET_ANY_PART(this, "autoScale", SoAutoZoomTranslation);
+    // written only when it changes: it does not, as the view moves
+    if (autoScale->scaleFactor.getValue() != 0.0f) {
+        autoScale->scaleFactor = 0.0f;
+    }
+    if (autoScale->viewShare.getValue() != share) {
+        autoScale->viewShare = share;
+    }
 }
 
 void SoLinearDragger::instantiateBaseGeometry()

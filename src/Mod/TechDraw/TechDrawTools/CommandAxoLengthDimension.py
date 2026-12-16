@@ -73,6 +73,9 @@ class CommandAxoLengthDimension:
             vertexes.append(edges[0].Vertexes[1])
 
         view = Utils.getSelView()
+        # the selected geometry is at 1:1, the dimension's points and text are on the
+        # page, at the view's scale (upstream 28ff03a081, 23297f5045)
+        scale = view.getScale()
 
         StartPt, EndPt = edges[1].Vertexes[0].Point, edges[1].Vertexes[1].Point
         extLineVec = EndPt.sub(StartPt)
@@ -95,12 +98,12 @@ class CommandAxoLengthDimension:
                                   "the dimension's direction and length, the second the "
                                   "direction of its extension lines."))
             return
-        distanceDim=TechDraw.makeDistanceDim(view,'Distance',vertexes[0].Point,vertexes[1].Point)
+        distanceDim=TechDraw.makeDistanceDim(view,'Distance',vertexes[0].Point*scale,vertexes[1].Point*scale)
         distanceDim.AngleOverride = True
         distanceDim.LineAngle = lineAngle
         distanceDim.ExtensionAngle = extAngle
-        distanceDim.X = (vertexes[0].Point.x+vertexes[1].Point.x)/2
-        distanceDim.Y = (vertexes[0].Point.y+vertexes[1].Point.y)/2
+        distanceDim.X = scale*(vertexes[0].Point.x+vertexes[1].Point.x)/2
+        distanceDim.Y = scale*(vertexes[0].Point.y+vertexes[1].Point.y)/2
         distanceDim.recompute()
 
         # 504: the edge's true length in the model, measured at each

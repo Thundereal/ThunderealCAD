@@ -51,6 +51,7 @@
 #include <Mod/Part/App/Geometry2d.h>
 #include <Mod/TechDraw/App/CenterLine.h>
 #include <Mod/TechDraw/App/Cosmetic.h>
+#include <Mod/TechDraw/App/CosmeticVertex.h>
 #include <Mod/TechDraw/App/DrawPage.h>
 #include <Mod/TechDraw/App/DrawProjGroup.h>
 #include <Mod/TechDraw/App/DrawProjGroupItem.h>
@@ -155,24 +156,41 @@ void execHoleCircle(Gui::Command* cmd)
         return;
     }
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Bolt Circle Centerlines"));
-    double scale = objFeat->getScale();
+
+    // port of upstream 02c6a90c16 (wandererfan): the circles are drawn scaled and
+    // turned, and the cosmetic edges are stored at 1:1 and unturned (canonical form);
+    // only unscaling them left a turned view's bolt circle off its holes
+
+    // make the bolt hole circle from 3 scaled and rotated points
     Base::Vector3d bigCenter =
         _circleCenter(Circles[0]->center, Circles[1]->center, Circles[2]->center);
-    float bigRadius = (Circles[0]->center - bigCenter).Length();
-    TechDraw::BaseGeomPtr bigCircle =
-        std::make_shared<TechDraw::Circle>(bigCenter / scale, bigRadius / scale);
+    double bigRadius = (Circles[0]->center - bigCenter).Length();
+    // now convert the center & radius to canonical form
+    bigCenter = DU::invertY(bigCenter);
+    bigCenter = CosmeticVertex::makeCanonicalPoint(objFeat, bigCenter);
+    bigCenter = DU::invertY(bigCenter);
+    bigRadius = bigRadius / objFeat->getScale();
+    TechDraw::BaseGeomPtr bigCircle = std::make_shared<TechDraw::Circle>(bigCenter, bigRadius);
     std::string bigCircleTag = objFeat->addCosmeticEdge(bigCircle);
     TechDraw::CosmeticEdge* ceCircle = objFeat->getCosmeticEdge(bigCircleTag);
     _setLineAttributes(ceCircle);
+
+    // make the center lines for the individual bolt holes
+    constexpr double ExtendFactor{1.1};
     for (const TechDraw::CirclePtr& oneCircle : Circles) {
-        Base::Vector3d oneCircleCenter = oneCircle->center;
-        float oneRadius = oneCircle->radius;
-        Base::Vector3d delta = (oneCircle->center - bigCenter).Normalize() * (oneRadius + 2);
+        // convert the center to canonical form
+        Base::Vector3d oneCircleCenter = DU::invertY(oneCircle->center);
+        oneCircleCenter = CosmeticVertex::makeCanonicalPoint(objFeat, oneCircleCenter);
+        oneCircleCenter = DU::invertY(oneCircleCenter);
+        // oneCircle->radius is scaled.
+        double oneRadius = oneCircle->radius / objFeat->getScale();
+        // ExtendFactor carries the line a little past the hole
+        Base::Vector3d delta = (oneCircleCenter - bigCenter).Normalize() * (oneRadius * ExtendFactor);
         Base::Vector3d startPt = oneCircleCenter + delta;
         Base::Vector3d endPt = oneCircleCenter - delta;
-        startPt.y = -startPt.y;
-        endPt.y = -endPt.y;
-        std::string oneLineTag = objFeat->addCosmeticEdge(startPt / scale, endPt / scale);
+        startPt = DU::invertY(startPt);
+        endPt = DU::invertY(endPt);
+        std::string oneLineTag = objFeat->addCosmeticEdge(startPt, endPt);
         TechDraw::CosmeticEdge* ceLine = objFeat->getCosmeticEdge(oneLineTag);
         _setLineAttributes(ceLine);
     }

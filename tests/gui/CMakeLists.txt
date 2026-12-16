@@ -4957,3 +4957,15 @@ fc_add_gui_test(GuiCustomFeatureAppearance_tests_run
 fc_add_gui_test(GuiTdFillTemplateFieldsOpens_tests_run
                 td-fill-template-fields-opens.py
                 --timeout 300)
+
+# An on-view edit's gizmo handles are drawn when Coin draws them: a Pad's, a
+# Fillet's, a Revolution's, with Coin alone (Legacy) and with the platform's
+# backend, which drew them all along (register 550)
+fc_add_gui_test(GuiGizmoHandlesDrawnByCoinLegacy_tests_run
+                gizmo-handles-drawn-by-coin.py
+                --timeout 300)
+set_property(TEST GuiGizmoHandlesDrawnByCoinLegacy_tests_run APPEND PROPERTY
+             ENVIRONMENT "GT_RENDER_TYPE=Legacy")
+fc_add_gui_test(GuiGizmoHandlesDrawnByCoin_tests_run
+                gizmo-handles-drawn-by-coin.py
+                --timeout 300)

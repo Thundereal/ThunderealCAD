@@ -26,10 +26,13 @@
             <FCInt Name="Width" Value="300"/>
             <FCInt Name="Height" Value="502"/>
           </FCParamGroup>
+          <!-- The right panel: as wide as the widest task panel needs, a
+               TechDraw Section View's 466 px and the panel's 4 (register 480,
+               measured at 1600x1000, Light and Dark alike); 300 cut it. -->
           <FCParamGroup Name="OverlayRight">
             <FCText Name="Widgets">Combo View,</FCText>
             <FCBool Name="Transparent" Value="1"/>
-            <FCInt Name="Width" Value="300"/>
+            <FCInt Name="Width" Value="470"/>
             <FCInt Name="Height" Value="360"/>
           </FCParamGroup>
           <!-- The bottom panel: see-through and always there (no auto hide),

@@ -13,9 +13,9 @@ Claims, from a fresh profile (no GT_MODE):
   - every light and dark theme names the "Overlay" layout, Classic names none;
   - the tree starts docked;
   - Light applied: the tree, the combo view and the report view are in overlays at
-    once, no restart;
+    once, no restart; the right panel 470 wide, room for the widest task panel;
   - Classic applied: all three docked again, at once;
-  - Dark applied: in overlays again;
+  - Dark applied: in overlays again, the right panel 470 wide;
   - a pack saved with "Main window layout" ticked carries the four overlay panels,
     one saved without it carries none;
   - under Classic, the first applied puts the panels in overlays, the second leaves
@@ -196,6 +196,18 @@ def save_one(name, with_layout):
     settle(1.0)
 
 
+# The widest task panel (a TechDraw Section View's) needs 466 px, the right panel
+# 470 to show it whole (register 480, measured at 1600x1000, Light and Dark alike):
+# the preset's 300 cut it
+RIGHT_WIDTH = 470
+
+
+def right_width(theme):
+    width = FreeCAD.ParamGet(DOCKS + "OverlayRight").GetInt("Width", -1)
+    check("%s: the right panel is %d wide, room for the widest task panel"
+          % (theme, RIGHT_WIDTH), width == RIGHT_WIDTH, width)
+
+
 @step
 def fresh():
     for pack in FAMILY:
@@ -208,12 +220,14 @@ def fresh():
     w = where()
     check("Light: tree, combo view and report view in overlays at once",
           all(v is True for v in w.values()), w)
+    right_width("Light")
     check("Classic applies", apply("Classic"))
     w = where()
     check("Classic: all three docked again at once", all(v is False for v in w.values()), w)
     check("Dark applies", apply("Dark"))
     w = where()
     check("Dark: in overlays again", all(v is True for v in w.values()), w)
+    right_width("Dark")
 
 
 @step

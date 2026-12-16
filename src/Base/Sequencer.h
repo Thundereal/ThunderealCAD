@@ -446,6 +446,16 @@ public:
      * advertised three and a half minutes remaining.
      */
     void setStandalone(bool enable = true);
+    /** A job in the background, stopped as one.
+     *
+     * A cancel of the running sequence (SequencerBase::tryToCancel(), the
+     * foreground loop's) cancels every launcher that asks wasCanceled(). A
+     * job that runs on a thread of its own beside it -- a TechDraw view's
+     * making -- is not that loop's to cancel: this launcher's wasCanceled()
+     * and next() answer its own flag only, set by setCanceled() or by
+     * SequencerManager::stopBackgroundJobs(), the Stop command (563, 567).
+     */
+    void setOwnerCancelOnly(bool enable = true);
     bool start(size_t steps=0, const char *pszTxt=nullptr);
     bool stop();
 private:
@@ -458,6 +468,7 @@ private:
     bool bKeepInteractive {false};
     bool bNoException {false};
     bool bStandalone {false};
+    std::atomic<bool> bOwnerCancelOnly {false};
     /// counted in SequencerManager::blockingCount() for as long as it lives
     bool bHoldsThread {false};
     QThread *ownerThread {nullptr};
@@ -524,6 +535,13 @@ public:
 
     /** Lock-free count of live launchers (cheap "is anything running?"). */
     static size_t activeCount();
+    /// Whether a background job runs, not stopped (setOwnerCancelOnly())
+    static bool backgroundJobsRunning();
+    /** Stop every background job that runs (setOwnerCancelOnly()): each is
+     * cancelled, and ends as its owner ends a cancelled job. Returns how
+     * many it stopped.
+     */
+    static int stopBackgroundJobs();
     /** Lock-free count of live launchers that own the GUI thread: made on
      * it and not KeepInteractive. Zero while only sliced sequences run --
      * a progressive load's drain -- however many of them there are, and

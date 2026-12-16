@@ -418,6 +418,19 @@ bool SequencerLauncher::next(bool canAbort)
     }
 
     QMutexLocker locker(&SequencerP::mutex);
+    if (bOwnerCancelOnly.load(std::memory_order_relaxed)) {
+        // its own flag, not the user's cancel of what runs
+        // (setOwnerCancelOnly())
+        if (SequencerP::_topLauncher == this) {
+            SequencerBase::Instance().next(false);
+        }
+        if (canAbort && bCanceled.load(std::memory_order_relaxed)) {
+            if (bNoException)
+                return false;
+            THROW(Base::AbortException);
+        }
+        return true;
+    }
     if (SequencerP::_topLauncher != this) {
         if (canAbort) {
             if (bNoException) {
@@ -488,7 +501,13 @@ bool SequencerLauncher::wasCanceled() const
 {
     // Lock-free: cheap enough for worker loops to poll every iteration
     return bCanceled.load(std::memory_order_relaxed)
-        || SequencerBase::Instance().wasCanceled();
+        || (!bOwnerCancelOnly.load(std::memory_order_relaxed)
+            && SequencerBase::Instance().wasCanceled());
+}
+
+void SequencerLauncher::setOwnerCancelOnly(bool enable)
+{
+    bOwnerCancelOnly.store(enable, std::memory_order_relaxed);
 }
 
 void SequencerLauncher::setCanceled(bool cancel)
@@ -513,6 +532,32 @@ void SequencerLauncher::setStandalone(bool enable)
 size_t SequencerManager::activeCount()
 {
     return SequencerP::_activeCount.load(std::memory_order_relaxed);
+}
+
+bool SequencerManager::backgroundJobsRunning()
+{
+    QMutexLocker locker(&SequencerP::mutex);
+    for (auto launcher : SequencerP::_launchers) {
+        if (launcher->bOwnerCancelOnly.load(std::memory_order_relaxed)
+            && !launcher->bCanceled.load(std::memory_order_relaxed)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int SequencerManager::stopBackgroundJobs()
+{
+    QMutexLocker locker(&SequencerP::mutex);
+    int stopped = 0;
+    for (auto launcher : SequencerP::_launchers) {
+        if (launcher->bOwnerCancelOnly.load(std::memory_order_relaxed)
+            && !launcher->bCanceled.load(std::memory_order_relaxed)) {
+            launcher->bCanceled.store(true, std::memory_order_relaxed);
+            ++stopped;
+        }
+    }
+    return stopped;
 }
 
 size_t SequencerManager::blockingCount()

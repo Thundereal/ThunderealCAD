@@ -25,6 +25,10 @@
 
 #include "PreCompiled.h"
 #ifndef _PreComp_
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
 #include <QtGui>
 #endif
 
@@ -90,6 +94,45 @@ void CompassDialWidget::drawWidget(QPainter& painter)
     drawNeedle(painter);
 }
 
+namespace
+{
+double luminance(const QColor& c)
+{
+    auto lin = [](double v) { return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * lin(c.redF()) + 0.7152 * lin(c.greenF()) + 0.0722 * lin(c.blueF());
+}
+
+double contrast(const QColor& a, const QColor& b)
+{
+    const double la = luminance(a);
+    const double lb = luminance(b);
+    return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
+}
+}  // namespace
+
+//! The dial's face and its ink -- ticks, letters, needle -- as one pair of the
+//! panel's palette whose ink reads on its face: Window and WindowText, else
+//! Base and Text, else the face with black or white ink, whichever stands
+//! out. A look may leave a role light under a white text colour (the Dark
+//! look on Linux: a blank light disc, 576)
+std::pair<QColor, QColor> CompassDialWidget::faceAndInk() const
+{
+    const QPalette& p = palette();
+    const QColor window = p.color(QPalette::Window);
+    const QColor windowText = p.color(QPalette::WindowText);
+    if (contrast(window, windowText) >= 4.5) {
+        return {window, windowText};
+    }
+    const QColor base = p.color(QPalette::Base);
+    const QColor text = p.color(QPalette::Text);
+    if (contrast(base, text) >= 4.5) {
+        return {base, text};
+    }
+    const QColor ink = contrast(window, Qt::black) >= contrast(window, Qt::white)
+        ? QColor(Qt::black) : QColor(Qt::white);
+    return {window, ink};
+}
+
 void CompassDialWidget::drawBackground(QPainter& painter)
 {
     painter.save();
@@ -109,7 +152,7 @@ void CompassDialWidget::drawBackground(QPainter& painter)
 //    QRect backRect(-m_rect.width() / 2, -m_rect.height() / 2, m_rect.width(), m_rect.height());
     QPainterPath backPath;
     backPath.addEllipse(circleRect);
-    painter.fillPath(backPath, palette().brush((QPalette::Window)));
+    painter.fillPath(backPath, faceAndInk().first);
 //    painter.fillRect(backRect, palette().brush((QPalette::Window)));
     painter.restore();
 }
@@ -144,7 +187,7 @@ void CompassDialWidget::drawMarkings(QPainter& painter)
     painter.drawEllipse(circleRect);
 
     painter.setFont(widgetFont);
-    painter.setPen(QPen(palette().color(QPalette::WindowText)));
+    painter.setPen(QPen(faceAndInk().second));
 
     int iDegree = 0;
     while ( iDegree < 360 ) {
@@ -182,11 +225,12 @@ void CompassDialWidget::drawNeedle(QPainter& painter)
     painter.scale(scale, scale);
 
     //Setup the painter
-    QPen needlePen(palette().color(QPalette::WindowText));
+    const QColor ink = faceAndInk().second;
+    QPen needlePen(ink);
     needlePen.setWidth(2);
     needlePen.setStyle(Qt::DashDotLine);
     painter.setPen(needlePen);
-    painter.setBrush(palette().color(QPalette::WindowText));
+    painter.setBrush(ink);
 
     //Draw the section line
     int sectionLineExtent(25);
@@ -228,7 +272,7 @@ void CompassDialWidget::drawNeedle(QPainter& painter)
                     QPoint(needleExtent, 0) } ) );
 
     //draw needle pivot
-    painter.setBrush(palette().color(QPalette::WindowText));
+    painter.setBrush(ink);
     int pivotSize(4);
     QRect pivotRect(-pivotSize / 2, -pivotSize / 2, pivotSize, pivotSize);
     painter.drawEllipse(pivotRect);

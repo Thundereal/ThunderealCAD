@@ -5090,3 +5090,8 @@ fc_add_gui_test(GuiTdTemplatesThunderealMark_tests_run
 fc_add_gui_test(GuiTreeDragAbort_tests_run
                 tree-drag-abort.py
                 --timeout 300)
+
+# The Section View panel's direction dial reads in every look: its ink stands
+# 4.5 to 1 against its face in Classic, Light and Dark, and with a palette
+# whose Window is light under white text (the Dark look on Linux, 576)
+fc_add_gui_test(GuiTdCompassDialLooks_tests_run td-compass-dial-looks.py --timeout 240)

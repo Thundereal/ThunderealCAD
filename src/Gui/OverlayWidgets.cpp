@@ -1440,11 +1440,14 @@ protected:
         QBrush ground = OverlayManager::overlayTextGround(QColor(), widget);
         if (ground.style() == Qt::NoBrush)
             return false;
-        // At least this opaque behind a text that has nothing else: at the
-        // overlay's 180, a dark ground over a page's white composed to a grey
-        // that left the light ink under a contrast of 4.5 (4.04 measured);
-        // the report view's lines keep the overlay's own (register 479)
-        constexpr int LeastAlpha = 200;
+        // Opaque behind a text that has nothing else: at the overlay's 180,
+        // a dark ground over a page's white composed to a grey that left the
+        // light ink under a contrast of 4.5 (4.04 measured), and at 200 an
+        // inactive tab's dimmer ink (175) over the white stood on 102, a
+        // contrast of 2.6 -- only the ground itself (60) gives 5.0. The text's
+        // rectangle alone is covered; the report view's lines keep the
+        // overlay's own see-through ground (register 479)
+        constexpr int LeastAlpha = 255;
         QColor colour = ground.color();
         if (colour.alpha() < LeastAlpha) {
             colour.setAlpha(LeastAlpha);

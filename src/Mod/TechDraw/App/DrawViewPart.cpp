@@ -63,6 +63,7 @@
 #include <Bnd_Box.hxx>
 #include <HLRAlgo_Projector.hxx>
 #include <QCoreApplication>
+#include <QTimer>
 #include <QStringList>
 #include <QtConcurrentRun>
 #include <ShapeAnalysis.hxx>
@@ -88,6 +89,7 @@
 #include <set>
 
 #include <App/Document.h>
+#include <App/DocumentObserver.h>
 #include <App/RecomputeHook.h>
 #include <App/WorkerRecompute.h>
 #include <App/ShuttingDown.h>
@@ -114,6 +116,7 @@
 #include "DrawViewDimension.h"
 #include "DrawViewPart.h"
 #include "StartMaking.h"
+#include "MakingProgress.h"
 #include "DrawViewPartPy.h"// generated from DrawViewPartPy.xml
 #include "DrawViewSection.h"
 #include "EdgeWalker.h"
@@ -222,6 +225,32 @@ DrawViewPart::~DrawViewPart()
     abortMakeGeometry();
     removeAllReferencesFromGeom();
 }
+
+namespace
+{
+//! A making the user cancelled: said on the view the way a late warning is
+//! (its tool tip, and one line in the report view; no dialog), and the view
+//! marked for the next recompute to make it again -- touched once the
+//! document is done with any recompute running now, which would otherwise
+//! take the mark for itself
+void cancelledMaking(DrawViewPart* view, const std::string& why)
+{
+    view->reportLateWarning(why);
+    const App::DocumentObjectT ref(view);
+    auto touchIt = [ref]() {
+        auto self = dynamic_cast<DrawViewPart*>(ref.getObject());
+        if (self && self->isAttachedToDocument() && !self->isTouched()) {
+            self->touch();
+        }
+    };
+    if (view->getDocument()->testStatus(App::Document::Recomputing)) {
+        QTimer::singleShot(0, touchIt);
+    }
+    else {
+        touchIt();
+    }
+}
+}  // namespace
 
 void DrawViewPart::abortMakeGeometry()
 {
@@ -495,7 +524,7 @@ void DrawViewPart::buildGeometryObject(const Part::TopoShape& shape, const gp_Ax
 
         std::string message(Label.getValue());
         message += QT_TRANSLATE_NOOP("TechDraw", " finding hidden lines...");
-        std::shared_ptr<Base::SequencerLauncher> progress(new Base::SequencerLauncher(message.c_str()));
+        std::shared_ptr<Base::SequencerLauncher> progress = makingProgress(message);
         m_progress = progress;
         std::string featureName = getFullName();
 
@@ -564,8 +593,7 @@ void DrawViewPart::onHlrFinished(GeometryObjectPtr geometryObject)
     if (handleFaces() && !CoarseView.getValue()) {
         std::string message(Label.getValue());
         message += QT_TRANSLATE_NOOP("TechDraw", " extracting faces...");
-        std::shared_ptr<Base::SequencerLauncher> progress(
-                new Base::SequencerLauncher(message.c_str()));
+        std::shared_ptr<Base::SequencerLauncher> progress = makingProgress(message);
         m_progress = progress;
 
         auto faces = std::shared_ptr<std::vector<FacePtr>>(new std::vector<FacePtr>());
@@ -583,6 +611,17 @@ void DrawViewPart::onHlrFinished(GeometryObjectPtr geometryObject)
                         "TechDraw", "No faces were found, so hatches and face references "
                                     "do not work in this view: %1")
                         .arg(QString::fromStdString(*failure)).toStdString());
+                }
+                else if (!App::isShuttingDown() && isAttachedToDocument()) {
+                    // cancelled: the new edges are drawn, without the faces
+                    // (563)
+                    cancelledMaking(this,
+                                    QCoreApplication::translate(
+                                        "TechDraw",
+                                        "Finding the faces of this view was cancelled: hatches "
+                                        "and face references do not work in it. Recompute to "
+                                        "update it.")
+                                        .toStdString());
                 }
                 facesEndedWithout();
             };
@@ -779,6 +818,18 @@ void DrawViewPart::makingCancelled()
     for (auto& d : getDimensions()) {
         makeAtMakingsEnd(d);
     }
+    // Cancelled -- the user's Esc while it ran -- the view keeps what it drew
+    // before, and shows it again: its drawing was taken away when this
+    // making began, and nothing put it back, so the view stayed blank until
+    // it was made again (563). It says so, and is marked for the next
+    // recompute to make it again (cancelledMaking()).
+    cancelledMaking(this,
+                    QCoreApplication::translate(
+                        "TechDraw",
+                        "The update of this view was cancelled: it shows its drawing from "
+                        "before. Recompute to update it.")
+                        .toStdString());
+    bumpGeometryRevision();
 }
 
 //! The faces were not found, failed or cancelled: the edges are drawn, so

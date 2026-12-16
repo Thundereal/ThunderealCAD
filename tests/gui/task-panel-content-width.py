@@ -25,6 +25,11 @@ and after the edits:
   - the panel is no wider than before the first edit: the user's width, or
     what the task view's own page needs when that is more (overlaid, the
     stored 150 is less than the empty Tasks page needs).
+docked, then: the dock's edge dragged during an edit (the sketch's, which
+widens the panel), as the user drags it, 100 px wider:
+  - the drag widens the dock;
+  - after the edit the dock keeps the dragged width: a width the user drags
+    to is the user's (as ruled for 501, only a real drag makes one).
 """
 import os
 import time
@@ -33,7 +38,7 @@ import traceback
 import FreeCAD
 import FreeCADGui
 import Part
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -138,6 +143,51 @@ def look(tag):
         check("%s: the Width stored stays 150" % tag, stored == 150, stored)
 
 
+def drag_edge(dock, dx):
+    """the dock's edge toward the 3D view dragged by dx, as the mouse does it:
+    a press on the main window's separator left of a right dock, moves, a
+    release (the main window moves its separators itself)"""
+    w = mw()
+    ext = w.style().pixelMetric(QtWidgets.QStyle.PM_DockWidgetSeparatorExtent, None, w)
+    g = dock.geometry()
+    start = QtCore.QPoint(g.left() - max(ext, 2) // 2 - 1, g.center().y())
+
+    def send(kind, pos, buttons):
+        ev = QtGui.QMouseEvent(kind, QtCore.QPointF(pos), QtCore.QPointF(w.mapToGlobal(pos)),
+                               QtCore.Qt.LeftButton, buttons, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(w, ev)
+
+    send(QtCore.QEvent.MouseMove, start, QtCore.Qt.NoButton)
+    settle(100)
+    send(QtCore.QEvent.MouseButtonPress, start, QtCore.Qt.LeftButton)
+    steps = 10
+    for i in range(1, steps + 1):
+        send(QtCore.QEvent.MouseMove, start + QtCore.QPoint(-dx * i // steps, 0),
+             QtCore.Qt.LeftButton)
+        settle(30)
+    send(QtCore.QEvent.MouseButtonRelease, start + QtCore.QPoint(-dx, 0), QtCore.Qt.NoButton)
+    settle(800)
+
+
+def drag_during_an_edit(gdoc, sk):
+    gdoc.setEdit(sk, 0)
+    settle(2000)
+    dock = holder()
+    widened = dock.width()
+    drag_edge(dock, 100)
+    dragged = holder().width()
+    note("INFO the edge dragged during the sketch's edit: %d -> %d" % (widened, dragged))
+    if not check("the drag widens the dock", dragged >= widened + 60, (widened, dragged)):
+        gdoc.resetEdit()
+        settle(1500)
+        return
+    gdoc.resetEdit()
+    settle(2000)
+    kept = holder().width()
+    check("after the edit the dock keeps the dragged width", abs(kept - dragged) <= 4,
+          (dragged, kept))
+
+
 def run():
     try:
         mw().showNormal()
@@ -210,6 +260,8 @@ def run():
                  [(t.isVisible(), t.width(), t.minimumSizeHint().width()) for t in tvs]))
         check("after the edits the panel is no wider than before them",
               after <= before + 2, (before, after))
+        if KIND == "docked":
+            drag_during_an_edit(gdoc, sk)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     for n in list(FreeCAD.listDocuments()):

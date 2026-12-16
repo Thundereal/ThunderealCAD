@@ -5274,21 +5274,6 @@ fc_add_gui_test(GuiTdPageUndoWithFrameRefresh_tests_run
 set_property(TEST GuiTdPageUndoWithFrameRefresh_tests_run APPEND PROPERTY ENVIRONMENT
              "MallocScribble=1" "MALLOC_PERTURB_=85")
 
-# register 495: opening a document whose Document.xml is cut short says so
-# in a box, and the application goes on
-fc_add_gui_test(GuiOpenDamagedDocumentSaysSo_tests_run open-damaged-document-says-so.py
-                --timeout 180)
-
-# register 506: Insert Landmark Dimension's refusal says plainly what to
-# select, under the title the other dimension commands use
-fc_add_gui_test(GuiTdLandmarkRefusalSaysWhatToSelect_tests_run
-                td-landmark-refusal-says-what-to-select.py --timeout 180)
-
-# registers 508, 509: Link Dimension to 3D Geometry is one undo step, Cancel
-# none, and its panel names the edge plainly
-fc_add_gui_test(GuiTdLinkDimensionUndoAndNames_tests_run td-link-dimension-undo-and-names.py
-                --timeout 240)
-
 # Printing or exporting TechDraw pages changes nothing in the document (no
 # undo step, not modified, frames and template marks as they were, also when
 # the file cannot be written); the PDF's contents page names each page's

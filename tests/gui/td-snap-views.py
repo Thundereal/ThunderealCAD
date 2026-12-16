@@ -27,7 +27,9 @@ below View's line -- a symbol at (100, 52) and a projection group at (230,
   - Esc, and a right press, during a drag that has snapped Other (the
     drag abort, docs/DragAbort.md): X/Y and the drawn place as at the
     press -- not the snapped place --, nothing to undo, nothing touched,
-    not modified; no menu;
+    not modified; no menu. Each row recomputes and saves only once the
+    views' makings have ended: one that ends after the save marks the
+    document modified, which is no part of the drag (571);
   - two views in reach, View (line 150) and Late (line 152, added to the
     page last): the nearer wins -- Late with Other at 151.2, View with
     Other at 150.8 --, and at 151.0, a tie, the name first in order
@@ -40,6 +42,7 @@ The symbol goes back to (100, 52) after its own row, off Other's row, so
 that each later row has one view in reach.
 """
 import os
+import time
 import traceback
 
 import FreeCAD
@@ -551,11 +554,43 @@ def state_of(name):
             "modified": gdoc().Modified}
 
 
+def makings_settled(quiet=0.3, most=20.0):
+    """Until no part view is being made and none has drawn anew for `quiet`
+    s, at most `most` s: the seconds it took, or None at the limit. A view
+    is made on a thread after its recompute returns, and one that ends
+    after a save marks the document modified -- rightly: it writes the new
+    projection (571)"""
+    views = [o for o in doc().Objects if o.isDerivedFrom("TechDraw::DrawViewPart")]
+
+    def state():
+        return tuple((o.Name, o.waitingForResult(), o.GeometryRevision) for o in views)
+
+    t0 = time.time()
+    last, since = state(), time.time()
+    while time.time() - t0 < most:
+        QtWidgets.QApplication.processEvents()
+        time.sleep(0.02)
+        now = state()
+        if now != last:
+            last, since = now, time.time()
+        elif not any(w for _, w, _ in now) and time.time() - since >= quiet:
+            return time.time() - t0
+    return None
+
+
+def recompute_for_abort(how):
+    """recomputed, and saved once every view's making has ended: the drag's
+    abort is judged against a document that nothing else changes meanwhile"""
+    select_only([])
+    doc().recompute()
+    took = makings_settled()
+    check("%s row: the views' makings end before the save" % how, took is not None,
+          "%.1f s" % took if took is not None else "still making after 20 s")
+
+
 def abort_after_snap(how):
     """Other pressed, dragged sideways until it has snapped onto View's line,
     then Esc or a right press, more moves, the release"""
-    select_only([])
-    doc().recompute()
     path = os.path.join(OUT, DOC + ".FCStd")
     if not doc().FileName:
         doc().saveAs(path)
@@ -600,6 +635,11 @@ def judge_abort(how):
 
 # 9. Esc, then a right press, after a snap
 @step(1000)
+def recompute_before_esc():
+    recompute_for_abort("Esc")
+
+
+@step(300)
 def esc_after_snap():
     abort_after_snap("Esc")
 
@@ -610,6 +650,11 @@ def judge_esc_after_snap():
 
 
 @step(1000)
+def recompute_before_right():
+    recompute_for_abort("right")
+
+
+@step(300)
 def right_after_snap():
     abort_after_snap("right")
 

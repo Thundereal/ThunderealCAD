@@ -203,7 +203,7 @@ def define(module, header=True):
 #include <unordered_map>
 #include <App/Application.h>
 #include <App/DynamicProperty.h>
-#include <App/ParamRegistry.h>
+#include <App/ParamRegistry.h>{session_only_include(params)}
 #include "{class_name}.h"
 using namespace {namespace};
 """
@@ -389,6 +389,8 @@ public:
 static const App::ParamRegistry::Registrar _{class_name}Registrar({{"""
     )
     for param in params:
+        if param.hidden:
+            continue
         cog.out(
             f"""
     {param.registry_entry(namespace, class_name, param_path)},"""
@@ -404,6 +406,20 @@ static const App::ParamRegistry::Registrar _{class_name}Registrar({{"""
 }}, [] {{ (void)instance(); }}, {gui_side});
 """
     )
+
+    # A session-only parameter is registered with the parameter files at
+    # static initialization, before the user's file loads (its value in a
+    # file is dropped then).
+    for param in params:
+        if not param.session_only:
+            continue
+        cog.out(
+            f"""
+{trace_comment()}
+static const Base::SessionOnlyParameter _{class_name}SessionOnly{param.name}(
+    "{param.registry_path(param_path)}", "{param.ElementType}", "{param.param_name}");
+"""
+        )
 
     cog.out(
         f"""
@@ -781,6 +797,12 @@ void {class_name}::changeEvent(QEvent *e)
 
 _ParamPrefix = "User parameter:BaseApp/Preferences/"
 
+def session_only_include(params):
+    if any(param.session_only for param in params):
+        return "\n#include <Base/ParameterSessionOnly.h>"
+    return ""
+
+
 def make_title(name):
     return re.sub(r"(\w)([A-Z])", r"\1 \2", name)
 
@@ -794,10 +816,20 @@ class Param:
     # own gets the whole range of its type.
     WidgetRange = None
 
+    # hidden: kept out of the registry (App/ParamRegistry.h), so no search
+    # lists it and no editor is built for it -- a setting for developers or
+    # tests, reached by its accessors and FreeCAD.ParamGet() only.
+    #
+    # session_only: holds for the running session, never stored: a value a
+    # parameter file holds is dropped when the file loads, and no save writes
+    # one (Base/ParameterSessionOnly.h). Set and read as any other.
     def __init__(self, name, default, doc="", title="",
                  on_change=False, proxy=None, subpath='',
-                 param_name='', no_label=False, property_type=None):
+                 param_name='', no_label=False, property_type=None,
+                 hidden=False, session_only=False):
         self.name = name
+        self.hidden = hidden
+        self.session_only = session_only
         self.param_name = param_name if param_name else name
         if not title:
             if doc and '\n' not in doc:
@@ -1079,6 +1111,7 @@ class Param:
 
 class ParamBool(Param):
     Type = "Bool"
+    ElementType = "FCBool"
     RegistryType = "Bool"
     C_Type = "bool"
     PropertyType = "App::PropertyBool"
@@ -1108,6 +1141,7 @@ class ParamBool(Param):
 
 class ParamFloat(Param):
     Type = "Float"
+    ElementType = "FCFloat"
     RegistryType = "Float"
     C_Type = "double"
     PropertyType = "App::PropertyFloat"
@@ -1118,6 +1152,7 @@ class ParamFloat(Param):
 
 class ParamString(Param):
     Type = "ASCII"
+    ElementType = "FCText"
     RegistryType = "String"
     C_Type = "std::string"
     PropertyType = "App::PropertyString"
@@ -1139,6 +1174,7 @@ class ParamString(Param):
 
 class ParamQString(Param):
     Type = "ASCII"
+    ElementType = "FCText"
     RegistryType = "String"
     C_Type = "QString"
     PropertyType = "App::PropertyString"
@@ -1164,6 +1200,7 @@ class ParamQString(Param):
 
 class ParamInt(Param):
     Type = "Int"
+    ElementType = "FCInt"
     RegistryType = "Int"
     C_Type = "long"
     PropertyType = "App::PropertyInteger"
@@ -1174,6 +1211,7 @@ class ParamInt(Param):
 
 class ParamUInt(Param):
     Type = "Unsigned"
+    ElementType = "FCUInt"
     RegistryType = "UInt"
     C_Type = "unsigned long"
     PropertyType = "App::PropertyInteger"

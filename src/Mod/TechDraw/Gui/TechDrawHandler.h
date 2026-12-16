@@ -53,6 +53,20 @@ public:
      */
     virtual bool takesKey(const QKeyEvent* event) const;
 
+    /// whether the tool has modes to go through (TechDraw_NextToolMode)
+    virtual bool canIterateToolMode() const
+    {
+        return false;
+    }
+    /// the tool's next mode: what TechDraw_NextToolMode's key does
+    virtual void iterateToolMode()
+    {}
+    /** Whether \a event is the key TechDraw_NextToolMode is bound to (M
+     * unless rebound in Customize > Keyboard): a tool with modes takes it
+     * itself while the page has the focus.
+     */
+    static bool isNextToolModeKey(const QKeyEvent* event);
+
     TechDraw::DrawPage* getPage() const;
 
 protected:

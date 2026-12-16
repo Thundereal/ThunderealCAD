@@ -212,26 +212,8 @@ public:
 
     void keyPressEvent(QKeyEvent* event) override
     {
-        if (event->key() == Qt::Key_M && !selectionEmpty()) {
-            switch (available) {
-                case Available::First:
-                    available = Available::Second;
-                    break;
-                case Available::Second:
-                    available = Available::Third;
-                    break;
-                case Available::Third:
-                    available = Available::Fourth;
-                    break;
-                case Available::Fourth:
-                    available = Available::Fifth;
-                    break;
-                default:
-                    available = Available::First;
-                    break;
-            }
-            makeAppropriateDimension();
-            followMouse();
+        if (isNextToolModeKey(event)) {
+            iterateToolMode();
             event->accept();
             return;
         }
@@ -244,13 +226,42 @@ public:
         TechDrawHandler::keyPressEvent(event);
     }
 
-    //! M cycles what the picks make, Ctrl+Z ends the tool: "M, M" and the
-    //! others starting with M would keep the M for their second key
+    //! picks made: the other dimensions they make, in turn
+    bool canIterateToolMode() const override
+    {
+        return !selectionEmpty();
+    }
+
+    //! the next dimension the picks make (TechDraw_NextToolMode, M)
+    void iterateToolMode() override
+    {
+        if (selectionEmpty()) {
+            return;
+        }
+        switch (available) {
+            case Available::First:
+                available = Available::Second;
+                break;
+            case Available::Second:
+                available = Available::Third;
+                break;
+            case Available::Third:
+                available = Available::Fourth;
+                break;
+            case Available::Fourth:
+                available = Available::Fifth;
+                break;
+            default:
+                available = Available::First;
+                break;
+        }
+        makeAppropriateDimension();
+        followMouse();
+    }
+
+    //! Ctrl+Z ends the tool; the next-mode key and Esc as every page tool's
     bool takesKey(const QKeyEvent* event) const override
     {
-        if (event->key() == Qt::Key_M && event->modifiers() == Qt::NoModifier) {
-            return true;
-        }
         if (event->key() == Qt::Key_Z && event->modifiers() == Qt::ControlModifier) {
             return true;
         }
@@ -1204,6 +1215,54 @@ private:
     }
 };
 
+DEF_STD_CMD_A(CmdTechDrawNextToolMode)
+
+/** The running page tool's next mode: for the Dimension tool, the next
+ * dimension its picks make. A command, so its key (M) is rebound in
+ * Customize > Keyboard as any other -- the Sketcher's Next Tool Mode is the
+ * same -- and the tool takes that key itself while the page has the focus.
+ */
+CmdTechDrawNextToolMode::CmdTechDrawNextToolMode()
+    : Command("TechDraw_NextToolMode")
+{
+    sAppModule = "TechDraw";
+    sGroup = QT_TR_NOOP("TechDraw");
+    sMenuText = QT_TR_NOOP("Next Tool Mode");
+    sToolTipText = QT_TR_NOOP(
+        "While Insert Dimension runs with something picked: the next dimension the picks\n"
+        "make -- a circle's radius after its diameter, an angle after a chain.");
+    sWhatsThis = "TechDraw_NextToolMode";
+    sStatusTip = sToolTipText;
+    sAccel = "M";
+}
+
+namespace
+{
+TechDrawHandler* activePageTool()
+{
+    auto mdi = qobject_cast<MDIViewPage*>(Gui::getMainWindow()->activeWindow());
+    ViewProviderPage* vpp = mdi ? mdi->getViewProviderPage() : nullptr;
+    QGVPage* page = vpp ? vpp->getQGVPage() : nullptr;
+    return page ? page->toolHandler() : nullptr;
+}
+}// namespace
+
+void CmdTechDrawNextToolMode::activated(int iMsg)
+{
+    Q_UNUSED(iMsg);
+    if (TechDrawHandler* tool = activePageTool()) {
+        if (tool->canIterateToolMode()) {
+            tool->iterateToolMode();
+        }
+    }
+}
+
+bool CmdTechDrawNextToolMode::isActive()
+{
+    TechDrawHandler* tool = activePageTool();
+    return tool && tool->canIterateToolMode();
+}
+
 DEF_STD_CMD_A(CmdTechDrawDimension)
 
 CmdTechDrawDimension::CmdTechDrawDimension()
@@ -1214,8 +1273,8 @@ CmdTechDrawDimension::CmdTechDrawDimension()
     sMenuText = QT_TR_NOOP("Insert Dimension");
     sToolTipText = QT_TR_NOOP(
         "Inserts the dimension that fits what you pick: click edges, vertexes or a face.\n"
-        "Where several fit, M offers the others. A click on empty paper places it;\n"
-        "the right button clears the picks, and Esc ends the tool.");
+        "Where several fit, Next Tool Mode (M by default) offers the others. A click on\n"
+        "empty paper places it; the right button clears the picks, and Esc ends the tool.");
     sWhatsThis = "TechDraw_Dimension";
     sStatusTip = sToolTipText;
     sPixmap = "TechDraw_Dimension";
@@ -2503,6 +2562,7 @@ void CreateTechDrawCommandsDims()
     Gui::CommandManager& rcCmdMgr = Gui::Application::Instance->commandManager();
 
     rcCmdMgr.addCommand(new CmdTechDrawDimension());
+    rcCmdMgr.addCommand(new CmdTechDrawNextToolMode());
     rcCmdMgr.addCommand(new CmdTechDrawRadiusDimension());
     rcCmdMgr.addCommand(new CmdTechDrawDiameterDimension());
     rcCmdMgr.addCommand(new CmdTechDrawLengthDimension());

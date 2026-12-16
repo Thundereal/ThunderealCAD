@@ -7,12 +7,13 @@ slanted edge, and a round hole -- its plate face and the hole's face.
 The tool is a click mode (docs/DragAbort.md sec 2): picks are clicks, the
 dimension made of them follows the mouse with no button held, a click on
 empty paper places it, and the tool's own Esc ends it.
+  - The Dimensions toolbar has the tool first, the separate tools after it.
   - Started with nothing picked: no dimension, no transaction open.
   - The slanted edge clicked: one dimension, a preview, a transaction open
-    and nothing in the undo list yet. Moved above the edge it measures
+    and no step made before it (this fork lists an open step on top). Moved above the edge it measures
     along X, beside it along Y, off a corner the edge's length; still one
     dimension, its label following the mouse.
-  - A click on empty paper places it: exactly one step, nothing left open,
+  - A click on empty paper off the corner places it: exactly one step, nothing left open,
     the label where the click was; the tool stays on for the next.
   - The hole's circle clicked: a diameter; M makes it a radius, M again a
     diameter.
@@ -166,19 +167,16 @@ def click(p, button=L):
 
 
 def key(k):
-    w = QtWidgets.QApplication.focusWidget() or page_view().viewport()
+    # the page, as a click on it focuses it (a sent click does not)
+    page_view().setFocus()
+    w = page_view()
     for kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
         QtWidgets.QApplication.sendEvent(w, QtGui.QKeyEvent(kind, k, QtCore.Qt.NoModifier))
 
 
 def esc():
-    w = QtWidgets.QApplication.focusWidget() or page_view().viewport()
-    over = QtGui.QKeyEvent(QtCore.QEvent.ShortcutOverride, QtCore.Qt.Key_Escape,
-                           QtCore.Qt.NoModifier)
-    over.ignore()
-    QtWidgets.QApplication.sendEvent(w, over)
-    if not over.isAccepted():
-        key(QtCore.Qt.Key_Escape)
+    # Qt offers a sent key press to the shortcuts first, as a typed one
+    key(QtCore.Qt.Key_Escape)
 
 
 def close_popup():
@@ -204,8 +202,9 @@ def preview(name, kind):
     check("%s: one dimension, a %s" % (name, kind),
           len(made) == 1 + STATE["placed"] and made[-1].Type == kind,
           [(o.Name, o.Type) for o in made])
-    check("%s: a transaction open, nothing in the undo list yet" % name,
-          doc().HasPendingTransaction and undo() == STATE["undo"],
+    # an open step is listed on top of the undo list already
+    check("%s: a transaction open, no step before it made" % name,
+          doc().HasPendingTransaction and undo()[1:] == STATE["undo"],
           (doc().HasPendingTransaction, undo()[:3]))
 
 
@@ -258,6 +257,7 @@ def make():
     view.X, view.Y = VIEW_X, VIEW_Y
     d.recompute()
     d.UndoMode = 1
+    FreeCADGui.activateWorkbench("TechDrawWorkbench")
     FreeCADGui.getDocument(DOC).getObject("Page").show()
 
 
@@ -274,6 +274,17 @@ def zoom():
     check("the edges and faces drawn", len(items(EDGE)) >= 5 and len(items(FACE)) >= 1,
           (len(items(EDGE)), len(items(FACE))))
     check("the Dimension command is there", "TechDraw_Dimension" in FreeCADGui.listCommands())
+    # both preferences on by default: the smart tool and every separate button
+    bar = next((b for b in FreeCADGui.getMainWindow().findChildren(QtWidgets.QToolBar)
+                if b.windowTitle() == "TechDraw Dimensions"), None)
+    acts = list(bar.actions()) if bar is not None else []
+
+    def at(command):
+        mine = FreeCADGui.Command.get(command).getAction()
+        return next((i for i, a in enumerate(acts) if any(a is m for m in mine)), -1)
+    smart, length = at("TechDraw_Dimension"), at("TechDraw_LengthDimension")
+    check("the Dimensions toolbar: the Dimension tool first, the separate ones after",
+          0 <= smart < length, (bar is not None, smart, length))
 
 
 @step(500)
@@ -320,8 +331,9 @@ def judge_beside():
 @step(1200)
 def judge_corner():
     preview("moved off a corner", "Distance")
-    STATE["at"] = page_view().mapToScene(empty_point())
-    click(empty_point())
+    # placed where it is: a click on the paper off the corner
+    STATE["at"] = page_view().mapToScene(STATE["corner"])
+    click(STATE["corner"])
 
 
 @step(1500)

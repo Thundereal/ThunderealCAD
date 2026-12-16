@@ -16,7 +16,8 @@ a bottom panel of four docks, Sizes 0,0,0,0.
     along the panel and the others none;
   - what it stores then names that one dock's size: not all 0, one size
     above 0;
-  - another tab picked: that dock has the room, and Sizes says so.
+  - another tab picked: that dock has the room, and Sizes says so;
+    the tab clicked is the current one.
 GT_KIND=preset (GuiOverlaySizesPreset, seed overlay-sizes-preset.user.cfg):
 the Overlay preset's left (220,220) and bottom (652,652,0) panels. A split
 that names a size is the user's own (docs/HandsOnQueue.md entry 183):
@@ -176,6 +177,8 @@ def zero():
     kept = stored("OverlayBottom")
     check("another tab picked: that dock has the room, and Sizes says so",
           positive(now) == [other] and positive(kept) == [other], (other, now, kept))
+    check("... and the tab clicked is the current one", tab.currentIndex() == other,
+          (other, tab.currentIndex()))
 
 
 def preset():

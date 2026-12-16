@@ -5156,3 +5156,15 @@ set_property(TEST GuiOnViewLabelsFollowTheCameraLegacy_tests_run APPEND PROPERTY
 fc_add_gui_test(GuiOnViewHandlesSizedPerFrame_tests_run
                 on-view-handles-sized-per-frame.py
                 --timeout 400)
+
+# An on-view edit's gizmo handles are drawn when Coin draws them: a Pad's, a
+# Fillet's, a Revolution's, with Coin alone (Legacy) and with the platform's
+# backend, which drew them all along (register 550)
+fc_add_gui_test(GuiGizmoHandlesDrawnByCoinLegacy_tests_run
+                gizmo-handles-drawn-by-coin.py
+                --timeout 300)
+set_property(TEST GuiGizmoHandlesDrawnByCoinLegacy_tests_run APPEND PROPERTY
+             ENVIRONMENT "GT_RENDER_TYPE=Legacy")
+fc_add_gui_test(GuiGizmoHandlesDrawnByCoin_tests_run
+                gizmo-handles-drawn-by-coin.py
+                --timeout 300)

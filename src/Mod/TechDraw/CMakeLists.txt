@@ -229,6 +229,7 @@ SET(TDTest_SRCS
     TDTest/LandmarkDimensionTest.py
     TDTest/DefaultSizesTest.py
     TDTest/UpstreamScaleAndPlacementTest.py
+    TDTest/UpstreamSpreadsheetAndSvgTest.py
     TDTest/TechDrawTestUtilities.py
 )
 

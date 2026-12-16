@@ -57,6 +57,7 @@ from TDTest.DrawViewUndoTest import DrawViewUndoTest  # noqa: F401
 from TDTest.DrawViewUndoTest import DrawViewUndoLogOffTest  # noqa: F401
 from TDTest.RecomputeOnceTest import RecomputeOnceTest  # noqa: F401
 from TDTest.WireJoinerFacesTest import WireJoinerFacesTest  # noqa: F401
+from TDTest.UpstreamSpreadsheetAndSvgTest import UpstreamSpreadsheetAndSvgTest  # noqa: F401
 from TDTest.ScaleTypePageTest import ScaleTypePageTest  # noqa: F401
 from TDTest.UpstreamNullGuardsTest import UpstreamNullGuardsTest  # noqa: F401
 from TDTest.UpstreamScaleAndPlacementTest import UpstreamScaleAndPlacementTest  # noqa: F401

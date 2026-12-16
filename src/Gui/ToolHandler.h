@@ -136,6 +136,12 @@ protected:
      * (docs/ThinClient.md sec 8.7).
      */
     Gui::View3DInventorViewer* getDesktopViewer();
+    /** The widget the tool's cursor is set on: the desktop view's by
+     * default, null for a client's mirror. A tool running in a widget that
+     * is no 3D view -- a TechDraw page -- names its widget here, and then
+     * runs with no viewer at all.
+     */
+    virtual QWidget* getCursorWidget();
 
 private:
     void setSvgCursor(const QString& svgName,

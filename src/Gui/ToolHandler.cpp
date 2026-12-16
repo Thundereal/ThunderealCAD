@@ -51,15 +51,16 @@ QString ToolHandler::getCrosshairCursorSVGName() const
 
 bool ToolHandler::activate()
 {
-    Gui::ViewerContext* viewer = getViewer();
-    if (!viewer) {
+    // a view to run in: a viewer, or a widget of the tool's own naming
+    QWidget* widget = getCursorWidget();
+    if (!getViewer() && !widget) {
         return false;
     }
 
     // Save the cursor at the time the tool is activated. A view with no
     // widget has none, and that is not a reason to refuse the tool -- the
     // cursor is chrome, and the DOM layer's (docs/ThinClient.md sec 8.7).
-    if (QWidget* widget = viewer->getWidget()) {
+    if (widget) {
         oldCursor = widget->cursor();
     }
 
@@ -147,13 +148,13 @@ void ToolHandler::setCursor(const QPixmap& p, int x, int y, bool autoScale)
 {
     // A desktop view: this ends in QWidget::setCursor, and a mirror has
     // no widget to set one on.
-    Gui::View3DInventorViewer* viewer = getDesktopViewer();
-    if (viewer) {
+    QWidget* widget = getCursorWidget();
+    if (widget) {
         QCursor cursor;
         QPixmap p1(p);
         // TODO remove autoScale after all cursors are SVG-based
         if (autoScale) {
-            qreal pRatio = viewer->devicePixelRatio();
+            qreal pRatio = devicePixelRatio();
             int newWidth = p.width() * pRatio;
             int newHeight = p.height() * pRatio;
             p1 = p1.scaled(newWidth, newHeight, Qt::KeepAspectRatio, Qt::SmoothTransformation);
@@ -176,7 +177,7 @@ void ToolHandler::setCursor(const QPixmap& p, int x, int y, bool autoScale)
         actCursor = cursor;
         actCursorPixmap = p1;
 
-        viewer->getWidget()->setCursor(cursor);
+        widget->setCursor(cursor);
     }
 }
 
@@ -261,17 +262,15 @@ void ToolHandler::applyCursor()
 
 void ToolHandler::applyCursor(QCursor& newCursor)
 {
-    Gui::View3DInventorViewer* viewer = getDesktopViewer();
-    if (viewer) {
-        viewer->getWidget()->setCursor(newCursor);
+    if (QWidget* widget = getCursorWidget()) {
+        widget->setCursor(newCursor);
     }
 }
 
 void ToolHandler::unsetCursor()
 {
-    Gui::View3DInventorViewer* viewer = getDesktopViewer();
-    if (viewer) {
-        viewer->getWidget()->setCursor(oldCursor);
+    if (QWidget* widget = getCursorWidget()) {
+        widget->setCursor(oldCursor);
     }
 }
 
@@ -283,6 +282,9 @@ qreal ToolHandler::devicePixelRatio()
     Gui::ViewerContext* viewer = getViewer();
     if (viewer) {
         pixelRatio = viewer->devicePixelRatio();
+    }
+    else if (QWidget* widget = getCursorWidget()) {
+        pixelRatio = widget->devicePixelRatioF();
     }
     return pixelRatio;
 }
@@ -299,4 +301,10 @@ Gui::ViewerContext* ToolHandler::getViewer()
 Gui::View3DInventorViewer* ToolHandler::getDesktopViewer()
 {
     return dynamic_cast<Gui::View3DInventorViewer*>(getViewer());
+}
+
+QWidget* ToolHandler::getCursorWidget()
+{
+    Gui::View3DInventorViewer* viewer = getDesktopViewer();
+    return viewer ? viewer->getWidget() : nullptr;
 }

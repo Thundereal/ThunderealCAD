@@ -938,6 +938,13 @@ fc_add_gui_test(GuiServeLogKept_tests_run serve-log-kept.py
 fc_add_gui_test(GuiEditPerView_tests_run edit-per-view.py
                 --timeout 300)
 
+# An edit goes on when its object is claimed by a parent: a sketch in a Body
+# taken into edit while the file loads, which the load claims at its end; a
+# sketch in edit put in a Part, in two views, PerViewEdit on and off; and the
+# object in edit removed, which is queued while the edit goes on (573)
+fc_add_gui_test(GuiEditSurvivesAClaim_tests_run edit-survives-a-claim.py
+                --timeout 300)
+
 # Two documents in edit at once (docs/HandsOnQueue.md entry 232): each
 # has its panel, each edit's step is its document's own, and Cancel in one
 # takes back nothing of the other's.

@@ -1265,7 +1265,21 @@ void QGVPage::hideEvent(QHideEvent* event)
     if (m_pointMode) {
         endPointMode();
     }
+    // A page put away -- another tab in front, its window closed or taken
+    // out -- ends its tool (register 577); a minimised main window, whose
+    // hide is the system's, does not.
+    if (!event->spontaneous())
+        deactivateHandler();
     QGraphicsView::hideEvent(event);
+}
+
+Gui::MDIView* QGVPage::ownView() const
+{
+    for (QWidget* w = parentWidget(); w; w = w->parentWidget()) {
+        if (auto view = qobject_cast<Gui::MDIView*>(w))
+            return view;
+    }
+    return nullptr;
 }
 
 void QGVPage::setRenderer(RendererType type)
@@ -1337,7 +1351,47 @@ void QGVPage::activateHandler(TechDrawHandler* handler)
     m_toolHandler = std::move(taken);
     if (!m_toolHandler->activate(this)) {
         deactivateHandler();
+        return;
     }
+    // A page tool works on the page the user works in: going into another
+    // view -- the keyboard or a press into another page, a 3D view, another
+    // split cell -- ends it (register 577). Left running, its selection
+    // observer took the other page's picks out of the selection. Not the
+    // active window's change: a page in a window of its own is no longer
+    // the active one when the main window comes forward for a click in its
+    // tree, which is still work on the page.
+    m_connFocus = connect(qApp, &QApplication::focusChanged, this,
+                          [this](QWidget*, QWidget* now) {
+                              if (m_toolHandler && inOtherView(now)) {
+                                  deactivateHandler();
+                              }
+                          });
+    qApp->installEventFilter(this);
+}
+
+bool QGVPage::inOtherView(QWidget* widget) const
+{
+    Gui::MDIView* own = ownView();
+    for (QWidget* w = widget; w; w = w->parentWidget()) {
+        if (auto view = qobject_cast<Gui::MDIView*>(w)) {
+            // a container's own parts (a split view's frame round the
+            // page's cell) are the page's too
+            if (view == own || (own && view->isAncestorOf(own))) {
+                return false;
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+bool QGVPage::eventFilter(QObject* watched, QEvent* event)
+{
+    if (event->type() == QEvent::MouseButtonPress && m_toolHandler && watched->isWidgetType()
+        && inOtherView(static_cast<QWidget*>(watched))) {
+        deactivateHandler();
+    }
+    return QGraphicsView::eventFilter(watched, event);
 }
 
 void QGVPage::deactivateHandler()
@@ -1349,6 +1403,8 @@ void QGVPage::deactivateHandler()
     // whether a tool is active. Deleted later: this is often the tool's own
     // quit(), called from its own event handler.
     std::unique_ptr<TechDrawHandler> ended = std::move(m_toolHandler);
+    disconnect(m_connFocus);
+    qApp->removeEventFilter(this);
     ended->deactivate();
     m_retiredHandler = std::move(ended);
     QTimer::singleShot(0, this, [this]() { m_retiredHandler.reset(); });

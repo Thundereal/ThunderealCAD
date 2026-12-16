@@ -5186,3 +5186,18 @@ fc_add_gui_test(GuiRenderCacheSessionOnly_tests_run
                 --timeout 180)
 set_property(TEST GuiRenderCacheSessionOnly_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/render-cache-session-only.user.cfg")
+
+# A recompute with the workers: Edit > Stop cancels it asking nothing, Esc
+# does not stop it, a sketch in edit keeps its Esc, Stop cancels two
+# documents' at once (docs/WorkerProcess.md sec 104; 567).
+
+# Edit > Stop (Std_Stop, Ctrl+Shift+R) and the stop button stop a recompute
+# with the workers or here, asking nothing; not with stopping a recompute
+# disallowed (567)
+fc_add_gui_test(GuiStopCommand_tests_run stop-command.py --timeout 400)
+
+# No Esc stops a recompute, with the workers or here, nor asks anything (567)
+fc_add_gui_test(GuiEscCancelsNothing_tests_run esc-cancels-nothing.py --timeout 300)
+
+# Ctrl+Z while a recompute runs stops it and undoes the change, once (567)
+fc_add_gui_test(GuiUndoStopsRecompute_tests_run undo-stops-recompute.py --timeout 300)

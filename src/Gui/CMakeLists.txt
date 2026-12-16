@@ -1552,6 +1552,7 @@ SET(FreeCADGui_CPP_SRCS
     Application.cpp
     ApplicationPy.cpp
     WorkerRecomputeGui.cpp
+    BackgroundStop.cpp
     WorkerIndicator.cpp
     RefreshState.cpp
     WorkerExportGui.cpp
@@ -1602,6 +1603,7 @@ SET(FreeCADGui_CPP_SRCS
 SET(FreeCADGui_SRCS
     Application.h
     WorkerRecomputeGui.h
+    BackgroundStop.h
     WorkerIndicator.h
     RefreshState.h
     WorkerExportGui.h

@@ -26,6 +26,7 @@
 #ifndef _PreComp_
 # include <atomic>
 # include <QApplication>
+# include <QKeyEvent>
 # include <QMessageBox>
 # include <QProgressDialog>
 # include <QWindow>
@@ -35,6 +36,7 @@
 #endif
 
 #include "WaitCursor.h"
+#include "BackgroundStop.h"
 #include "LiveViewInteraction.h"
 
 using namespace Gui;
@@ -135,6 +137,11 @@ bool WaitCursorP::eventFilter(QObject* o, QEvent* e)
         e->type() == QEvent::KeyRelease) {
         if (isModalDialog(o))
             return false;
+        // the Stop command's key, and Undo's: the progress bar's filter
+        // takes them (Gui::BackgroundStop, 567)
+        auto ke = static_cast<QKeyEvent*>(e);
+        if (BackgroundStop::isStopKey(ke) || BackgroundStop::isUndoKey(ke))
+            return false;
         if (this->flags & WaitCursor::KeyEvents)
             return true;
     }
@@ -144,6 +151,9 @@ bool WaitCursorP::eventFilter(QObject* o, QEvent* e)
         if (isModalDialog(o))
             return false;
         if (LiveViewInteraction::passes(o, e))
+            return false;
+        // the status bar's stop button (567)
+        if (BackgroundStop::isForButton(o, e))
             return false;
         if (this->flags & WaitCursor::MouseEvents)
             return true;

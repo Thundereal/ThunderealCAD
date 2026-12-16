@@ -1,24 +1,22 @@
-"""Esc while a recompute is with the workers asks the progress bar's abort
-question, and Yes cancels it (docs/WorkerProcess.md sec 104; the user,
-2026-12-09: "esc will prompt a dialog asking user to confirm abort. so yes,
-it shall cancel the recompute regardless where it is done").
+"""A recompute with the workers: Edit > Stop stops it, Esc does not (567).
 
-The question is opened, not executed: it runs no event loop of its own, and
-the workers and the bar go on while it is asked. This script drives itself
-from timers and never runs the event loop itself.
+Before, Esc while a recompute was with the workers asked the progress
+bar's abort question, and Yes cancelled it (docs/WorkerProcess.md sec 104;
+the user, 2026-12-09). The user, 2026-12-16: "agree ctrl+shift+r is good,
+ctrl+z cancel and undo, esc no longer cancels": the command Std_Stop stops
+it, asking nothing, and Esc stops nothing.
 
-A chain of forty Python features (TestWorkerPool._Counted), each sleeping
-0.25 s, recomputed by Std_Refresh. Claims:
-  - Esc while the worker makes it asks "Do you really want to abort the
-    operation?"; Yes cancels it: counted cancelled, "stopped by the user",
-    nothing put in, the chain left touched, no error box, the bar gone;
-  - Esc again, No: it goes on and is put in, nothing left touched;
-  - Esc, and no answer: the recompute ends meanwhile and is put in, and the
-    question closes itself -- nothing is left to abort;
-  - a sketch in edit in another document: Esc is not taken -- no question,
-    the recompute not cancelled.
-On a build where Esc is not taken while the workers work, no question is
-asked: the first three claims fail.
+This script drives itself from timers and never runs the event loop
+itself. A chain of forty Python features (TestWorkerPool._Counted), each
+sleeping 0.25 s, recomputed by Std_Refresh. Claims:
+  - Edit > Stop while the worker makes it: no question asked; it is
+    cancelled, "stopped by the user", nothing put in, the chain left
+    touched, no error box, the bar gone;
+  - Esc while the worker makes it: no question asked; it goes on and is put
+    in, nothing left touched;
+  - a sketch in edit in another document: Esc is the edit's -- no question,
+    the recompute not cancelled;
+  - two documents with the workers, Stop: both cancelled, the bar gone.
 """
 import os
 import sys
@@ -72,12 +70,6 @@ def boxes():
     return out
 
 
-# The question's title. Qt's QMessageBox::setWindowTitle ignores the title on
-# macOS (Apple's guidelines give message boxes none), so there the box has
-# none to judge; its text and its default button are judged everywhere.
-TITLES = ("Aborting", "") if sys.platform == "darwin" else ("Aborting",)
-
-
 def abortBox():
     for title, text, box in boxes():
         if "abort the operation" in text:
@@ -91,6 +83,11 @@ def pressEsc():
     ev = QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Escape, QtCore.Qt.NoModifier)
     QtWidgets.QApplication.sendEvent(focus, ev)
     return focus.metaObject().className()
+
+
+def pressStop():
+    FreeCADGui.runCommand("Std_Stop")
+    return "Std_Stop"
 
 
 def making(pool, least=3):
@@ -175,23 +172,17 @@ class Run:
             note("ABORT round %d not handed to a worker: %s" % (
                 self.round, self.pool.recomputeInfo()["Reason"]))
             return self.finish
-        return [None, self.yes, self.no, self.escNo, self.open, self.sketch][self.round]
+        return [None, self.yes, self.no, None, self.sketch][self.round]
 
-    # -- Yes
+    # -- Stop
     def yes(self):
         if not self.focus and making(self.pool):
-            self.focus = pressEsc()
+            self.focus = pressStop()
+            self.answered = "Stop"
             return None
-        if self.focus and not self.answered:
-            box = abortBox()
-            if box:
-                self.asked = box.text()
-                self.title = box.windowTitle()
-                self.defaultNo = box.defaultButton() is box.button(QtWidgets.QMessageBox.No)
-                self.answered = "Yes"
-                box.button(QtWidgets.QMessageBox.Yes).click()
-            elif time.time() - self.t0 > 30 or not self.pool.recomputing():
-                self.answered = "none"
+        if self.focus and abortBox() and self.asked is None:
+            self.asked = abortBox().text()
+            abortBox().button(QtWidgets.QMessageBox.No).click()
             return None
         if self.answered and not self.pool.recomputing():
             if not self.ended:
@@ -199,15 +190,10 @@ class Run:
             if time.time() - self.ended < 2.0:  # an error box would come by now
                 return None
             info = self.pool.recomputeInfo()
-            check("Esc while the worker makes it asks the progress bar's abort question, "
-                  "No the default",
-                  self.asked == "Do you really want to abort the operation?"
-                  and getattr(self, "title", "") in TITLES
-                  and getattr(self, "defaultNo", False),
-                  (self.asked, getattr(self, "title", None), getattr(self, "defaultNo", None),
-                   self.focus))
-            check("... Yes cancels it: cancelled, stopped by the user, nothing put in, the "
-                  "chain left touched, no error box, the bar gone",
+            check("Edit > Stop while the worker makes it: no question asked", self.asked is None,
+                  (self.asked, self.focus))
+            check("... it is cancelled: stopped by the user, nothing put in, the chain left "
+                  "touched, no error box, the bar gone",
                   info["Cancelled"] == self.info0["Cancelled"] + 1
                   and info["Applied"] == self.info0["Applied"]
                   and info["Reason"] == "stopped by the user"
@@ -217,102 +203,30 @@ class Run:
                    [(t, x[:60]) for t, x, _ in self.errorBoxes], theBar().isVisible()))
             return self.go
         if time.time() - self.t0 > 120:
-            note("ABORT Yes round did not end")
+            note("ABORT Stop round did not end")
             return self.finish
         return None
 
-    # -- No
+    # -- Esc
     def no(self):
         if not self.focus and making(self.pool):
             self.focus = pressEsc()
+            self.answered = "Esc"
             return None
-        if self.focus and not self.answered:
-            box = abortBox()
-            if box:
-                self.asked = box.text()
-                self.answered = "No"
-                box.button(QtWidgets.QMessageBox.No).click()
-            elif time.time() - self.t0 > 30 or not self.pool.recomputing():
-                self.answered = "none"
+        if self.focus and abortBox() and self.asked is None:
+            self.asked = abortBox().text()
+            abortBox().button(QtWidgets.QMessageBox.No).click()
             return None
         if self.answered and not self.pool.recomputing():
             info = self.pool.recomputeInfo()
-            check("Esc again, No: it goes on and is put in, nothing left touched",
-                  self.asked and info["Applied"] == self.info0["Applied"] + 1
+            check("Esc while the worker makes it: no question asked; it goes on and is put in, "
+                  "nothing left touched",
+                  self.asked is None and info["Applied"] == self.info0["Applied"] + 1
                   and info["Cancelled"] == self.info0["Cancelled"] and not touched(self.doc),
-                  (self.asked is not None, info["Applied"], info["Cancelled"],
-                   touched(self.doc)[:3]))
-            return self.go
-        if time.time() - self.t0 > 120:
-            note("ABORT No round did not end")
-            return self.finish
-        return None
-
-    # -- Esc in the question: No
-    def escNo(self):
-        if not self.focus and making(self.pool):
-            self.focus = pressEsc()
-            return None
-        if self.focus and not self.answered:
-            box = abortBox()
-            if box:
-                self.asked = box.text()
-                self.answered = "Esc"
-                ev = QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Escape,
-                                     QtCore.Qt.NoModifier)
-                QtWidgets.QApplication.sendEvent(box, ev)
-                self.escAt = time.time()
-                self.closedByEsc = None
-            elif time.time() - self.t0 > 30 or not self.pool.recomputing():
-                self.answered = "none"
-            return None
-        if self.answered == "Esc" and self.closedByEsc is None:
-            # Up to 1 s for the box to go: on macOS QMessageBox answers Esc
-            # with an animated click of its escape button, so the box closes
-            # some 0.4 s after the key, not at once. Polled, not slept: where
-            # it closes at once this is judged at the next poll, as before.
-            if abortBox() is not None and time.time() - self.escAt < 1.0:
-                return None
-            self.closedByEsc = abortBox() is None and self.pool.recomputing()
-            return None
-        if self.answered and not self.pool.recomputing():
-            info = self.pool.recomputeInfo()
-            check("Esc in the question is No: it closes, the recompute goes on and is put in",
-                  self.asked and self.closedByEsc
-                  and info["Applied"] == self.info0["Applied"] + 1
-                  and info["Cancelled"] == self.info0["Cancelled"] and not touched(self.doc),
-                  (self.asked is not None, self.closedByEsc, info["Applied"],
-                   info["Cancelled"], touched(self.doc)[:3]))
-            return self.go
-        if time.time() - self.t0 > 120:
-            note("ABORT Esc-in-the-question round did not end")
-            return self.finish
-        return None
-
-    # -- asked, not answered, over meanwhile
-    def open(self):
-        if not self.focus and making(self.pool):
-            self.focus = pressEsc()
-            return None
-        if self.focus and self.asked is None:
-            box = abortBox()
-            self.asked = box.text() if box else ""
-            return None
-        if not self.pool.recomputing():
-            if not self.ended:
-                self.ended = time.time()
-            if abortBox() and time.time() - self.ended < 3.0:
-                return None
-            info = self.pool.recomputeInfo()
-            check("Esc, no answer: it is put in meanwhile and the question closes itself",
-                  self.asked and info["Applied"] == self.info0["Applied"] + 1
-                  and not touched(self.doc) and abortBox() is None
-                  and time.time() - self.ended <= 0.6,
-                  (bool(self.asked), info["Applied"], touched(self.doc)[:3],
-                   abortBox() is not None, round(time.time() - self.ended, 2)))
+                  (self.asked, info["Applied"], info["Cancelled"], touched(self.doc)[:3]))
             return self.prepSketch
         if time.time() - self.t0 > 120:
-            note("ABORT open round did not end")
+            note("ABORT Esc round did not end")
             return self.finish
         return None
 
@@ -321,7 +235,7 @@ class Run:
         self.sdoc = FreeCAD.newDocument("EscSketch")
         self.sketchObj = self.sdoc.addObject("Sketcher::SketchObject", "Sketch")
         self.sdoc.recompute()
-        self.round = 4
+        self.round = 3
         return self.go
 
     def sketch(self):
@@ -380,15 +294,8 @@ class Run:
 
     def two(self):
         if not self.focus and making(self.pool) and making(self.poolB, 1):
-            self.focus = pressEsc()
-            return None
-        if self.focus and not self.answered:
-            box = abortBox()
-            if box:
-                self.answered = "Yes"
-                box.button(QtWidgets.QMessageBox.Yes).click()
-            elif time.time() - self.t0 > 30:
-                self.answered = "none"
+            self.focus = pressStop()
+            self.answered = "Stop"
             return None
         if self.answered and not self.pool.recomputing() and not self.poolB.recomputing():
             if not self.ended:
@@ -396,8 +303,8 @@ class Run:
             if theBar().isVisible() and time.time() - self.ended < 3.0:
                 return None
             a, b = self.pool.recomputeInfo(), self.poolB.recomputeInfo()
-            check("two documents with the workers, Yes: both cancelled, the bar gone for both",
-                  self.answered == "Yes"
+            check("two documents with the workers, Stop: both cancelled, the bar gone for both",
+                  self.answered == "Stop"
                   and a["Cancelled"] == self.info0["Cancelled"] + 1
                   and b["Cancelled"] == self.infoB0["Cancelled"] + 1
                   and a["Applied"] == self.info0["Applied"]

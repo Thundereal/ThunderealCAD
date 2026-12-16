@@ -192,6 +192,29 @@ def to_window(x, y):
     return mw().mapFromGlobal(g)
 
 
+# The time between the moves of the last drag() up to its midway, ms
+drag_gaps = []
+
+
+def paced(seconds):
+    """The event loop turned for `seconds`, at least once: a drag's step, which
+    a fixed count of turns made as long as the drag's own work in them -- a
+    preview recomputed each turn took a step past the tool tip's wake-up
+    delay on a busy box, and the tip came up in mid-move (register 552)"""
+    end = time.monotonic() + seconds
+    while True:
+        QtWidgets.QApplication.processEvents()
+        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+        if time.monotonic() >= end:
+            break
+        time.sleep(0.005)
+
+
+def wake_up_delay():
+    """Qt's tool tip wake-up delay, ms: how long a pointer rests before a tip"""
+    return QtWidgets.QApplication.style().styleHint(QtWidgets.QStyle.SH_ToolTip_WakeUpDelay)
+
+
 def drag(start, end, escape=False, steps=20, midway=None):
     """From viewport pixel `start` to `end`; `midway()` called halfway, the
     button still down; Escape before letting go"""
@@ -202,10 +225,16 @@ def drag(start, end, escape=False, steps=20, midway=None):
     pump(5)
     QtTest.QTest.mousePress(win, Qt.LeftButton, Qt.NoModifier, p)
     pump(5)
+    del drag_gaps[:]
+    last = time.monotonic()
     for i in range(1, steps + 1):
         m = QtCore.QPoint(p.x() + (q.x() - p.x()) * i // steps, p.y() + (q.y() - p.y()) * i // steps)
         QtTest.QTest.mouseMove(win, m)
-        pump(8)
+        now = time.monotonic()
+        if i <= steps // 2:
+            drag_gaps.append(round((now - last) * 1000))
+        last = now
+        paced(0.06)
         if midway and i == steps // 2:
             midway()
     if escape:
@@ -391,8 +420,16 @@ def run():
                 # its pixel, where it rests again
                 QtTest.QTest.mouseMove(win, QtCore.QPoint(p.x() - 3, p.y()))
                 QtTest.QTest.mouseMove(win, p)
-                # hideText() lets the tip go after a short fade (Qt: 300 ms)
-                pump(45)
+                moved = time.monotonic()
+                # hideText() lets the tip go after a short fade (Qt: 300 ms);
+                # asked by time, before the pointer has rested long enough
+                # for the tip to come back -- 45 turns took longer than that
+                # on a busy box (552)
+                paced(0.45)
+                waited = round((time.monotonic() - moved) * 1000)
+                check("the instrument: the tip asked for %d ms after the move, within the "
+                      "wake-up delay (%d ms)" % (waited, wake_up_delay()),
+                      waited < wake_up_delay(), waited)
                 check("the pointer moved: the tip hidden", not tip_lines()[0], tip_lines())
                 pump(120)
                 check("resting again: the tip back", tip_lines()[0] == want, tip_lines())
@@ -411,6 +448,10 @@ def run():
                 end = (arrow[0] + b[0] - a[0], arrow[1] + b[1] - a[1])
                 drag(arrow, end, midway=rest_in_drag)
                 note("INFO the tool tip in a drag: %s; after it Length %s" % (seen, pad.Length))
+                delay = wake_up_delay()
+                check("the instrument: in the drag every move up to the midway came within "
+                      "the tool tip's wake-up delay (%d ms)" % delay,
+                      drag_gaps and max(drag_gaps) < delay, drag_gaps)
                 check("in a drag, while moving: no tip", not seen.get("moving"), seen)
                 check("in a drag, resting: the tip reads the value as dragged, as the label does",
                       seen.get("resting") and seen.get("resting") == seen.get("label")

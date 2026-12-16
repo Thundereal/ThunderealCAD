@@ -23,6 +23,7 @@ import traceback
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtWidgets
+from freecad import hiddenprocess
 
 STAGE = os.environ.get("GT_RESTART_STAGE", "")
 MARK = os.environ.get("GT_RESTART_MARK", "")
@@ -75,7 +76,7 @@ else:
             exe = QtCore.QCoreApplication.applicationFilePath()
             # gui-test.cmd names the script; gui-test.sh runs it as it is
             script = os.environ.get("GT_SCRIPT") or os.path.abspath(__file__)
-            second = subprocess.Popen(
+            second = hiddenprocess.Popen(
                 [exe, "--user-cfg", os.path.join(home, "user.cfg"),
                  "--system-cfg", os.path.join(home, "system.cfg"), script],
                 env=env, cwd=OUT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

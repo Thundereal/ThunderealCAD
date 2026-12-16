@@ -220,9 +220,10 @@ def helpers():
     task = "/proc/%d/task" % os.getpid()
     if not os.path.isdir(task):
         import subprocess
+        from freecad import hiddenprocess
         # ps is a child of this process too while it lists: not a helper
-        proc = subprocess.Popen(["ps", "-A", "-o", "pid=,ppid=,stat="],
-                                stdout=subprocess.PIPE, text=True)
+        proc = hiddenprocess.Popen(["ps", "-A", "-o", "pid=,ppid=,stat="],
+                                   stdout=subprocess.PIPE, text=True)
         out = proc.communicate()[0]
         me = os.getpid()
         live = []

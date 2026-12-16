@@ -68,6 +68,11 @@ public:
     static bool isNextToolModeKey(const QKeyEvent* event);
 
     TechDraw::DrawPage* getPage() const;
+    /** Whether the tool's page is the active window: what a tool picks is
+     * picked on its page, and the selection made elsewhere is no business
+     * of it (register 577).
+     */
+    bool isPageActive() const;
 
 protected:
     QWidget* getCursorWidget() override;

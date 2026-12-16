@@ -8,6 +8,7 @@
 
 #include <Gui/Application.h>
 #include <Gui/Command.h>
+#include <Gui/MainWindow.h>
 #include <Gui/ShortcutManager.h>
 
 #include <Mod/TechDraw/App/DrawPage.h>
@@ -92,6 +93,12 @@ bool TechDrawHandler::isNextToolModeKey(const QKeyEvent* event)
 TechDraw::DrawPage* TechDrawHandler::getPage() const
 {
     return viewPage ? viewPage->getDrawPage() : nullptr;
+}
+
+bool TechDrawHandler::isPageActive() const
+{
+    Gui::MDIView* own = viewPage ? viewPage->ownView() : nullptr;
+    return own && Gui::getMainWindow()->activeWindow() == own;
 }
 
 QWidget* TechDrawHandler::getCursorWidget()

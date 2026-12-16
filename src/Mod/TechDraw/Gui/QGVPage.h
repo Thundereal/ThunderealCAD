@@ -78,6 +78,11 @@ namespace Render
 class Page2D;
 }
 
+namespace Gui
+{
+class MDIView;
+}
+
 namespace TechDrawGui
 {
 class MDIViewPage;
@@ -155,6 +160,11 @@ public:
     //! the tool ends; deleted once the event that ended it is done
     void deactivateHandler();
     bool isHandlerActive() const { return m_toolHandler != nullptr; }
+    //! the window the page is shown in (it may move to another: a page
+    //! closed and opened again keeps its view)
+    Gui::MDIView* ownView() const;
+    //! whether \a widget is part of a view other than the page's own
+    bool inOtherView(QWidget* widget) const;
     TechDrawHandler* toolHandler() const { return m_toolHandler.get(); }
     //! whether the page's dimensions take the mouse: not while a tool
     //! picks, so its clicks reach the edges under them
@@ -234,6 +244,8 @@ protected:
     void mouseReleaseEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
     bool event(QEvent* event) override;
+    //! a press into another view, while a tool runs, ends it (register 577)
+    bool eventFilter(QObject* watched, QEvent* event) override;
     void focusOutEvent(QFocusEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     void keyReleaseEvent(QKeyEvent* event) override;
@@ -303,6 +315,8 @@ private:
     std::unique_ptr<TechDrawHandler> m_retiredHandler;
     //! the context menu the right button a tool took brings is no menu
     bool m_swallowContextMenu = false;
+    //! the keyboard gone into another view ends the page's tool (register 577)
+    QMetaObject::Connection m_connFocus;
 
     // The page drawn by the backend (docs/TechDrawPortAndSection.md
     // sec 16 and 37): parameter-gated. The layer is the page's picture;

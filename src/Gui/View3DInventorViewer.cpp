@@ -5058,7 +5058,21 @@ void View3DInventorViewer::renderToFramebuffer(QtGLFramebufferObject* fbo)
     const QColor col = this->backgroundColor();
     glViewport(0, 0, width, height);
     // The planes for this capture's own aspect, which its side planes
-    // follow: nothing else fits them on this path (register 472).
+    // follow: nothing else fits them on this path (register 472). They are
+    // the capture's alone: the camera gets back the planes the view's
+    // frames are drawn with, and the fit its account of them, at the end.
+    // Left in, a save's thumbnail -- taken after GuiDocument.xml is written
+    // -- put its planes in the camera the next save wrote, and a document
+    // saved twice with nothing changed gave two files.
+    SoCamera* keptCamera = getSoRenderManager()->getCamera();
+    const float keptNear = keptCamera ? keptCamera->nearDistance.getValue() : 0.0f;
+    const float keptFar = keptCamera ? keptCamera->farDistance.getValue() : 0.0f;
+    const bool keptFitValid = _pimpl->clipFitValid;
+    const SoCamera* keptFitCamera = _pimpl->clipFitCamera;
+    const auto keptFitCameraValues = _pimpl->clipFitCameraValues;
+    const SbUniqueId keptFitSceneId = _pimpl->clipFitSceneId;
+    const SbVec2s keptFitSize = _pimpl->clipFitSize;
+    const auto keptFitBounds = _pimpl->clipFitBounds;
     fitClippingPlanes(SbViewportRegion(short(width), short(height)));
 
     // With a backend active the geometry is its to draw: the Coin
@@ -5130,6 +5144,24 @@ void View3DInventorViewer::renderToFramebuffer(QtGLFramebufferObject* fbo)
         if (this->axiscrossEnabled) {
             this->drawAxisCross();
         }
+    }
+
+    // The view's own planes back, and the fit's account of them, so that
+    // a view at rest does not fit again after a capture
+    if (keptCamera && keptCamera == getSoRenderManager()->getCamera()) {
+        if (keptCamera->nearDistance.getValue() != keptNear)
+            keptCamera->nearDistance = keptNear;
+        if (keptCamera->farDistance.getValue() != keptFar)
+            keptCamera->farDistance = keptFar;
+        _pimpl->clipFitValid = keptFitValid;
+        _pimpl->clipFitCamera = keptFitCamera;
+        _pimpl->clipFitCameraValues = keptFitCameraValues;
+        _pimpl->clipFitSceneId = keptFitSceneId;
+        _pimpl->clipFitSize = keptFitSize;
+        _pimpl->clipFitBounds = keptFitBounds;
+    }
+    else {
+        _pimpl->invalidateClipFit();
     }
 
     fbo->release();

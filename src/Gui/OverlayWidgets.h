@@ -328,6 +328,7 @@ protected:
     void leaveEvent(QEvent* ev) override;
     void changeEvent(QEvent* ev) override;
     void resizeEvent(QResizeEvent* ev) override;
+    void showEvent(QShowEvent* ev) override;
     void paintEvent(QPaintEvent* ev) override;
     bool event(QEvent* ev) override;
     bool eventFilter(QObject* obj, QEvent* ev) override;
@@ -459,6 +460,15 @@ private:
     /// Tabs asked for -- by Sizes that name no size, or a tab picked -- while
     /// the panel had no room: laid out once it has (register 484)
     bool _tabsPending = false;
+    /// Stored sizes not given yet: the panel was not shown, and a splitter
+    /// not shown lays its docks out as it likes -- docks still arriving,
+    /// hidden ones at 0. Given by name at the first show with room, and
+    /// nothing saved over them before (register 484)
+    bool _sizesPending = false;
+    /// Whether the panel is shown, with room along it: only then are the
+    /// splitter's sizes a layout of the user's (register 484)
+    bool laidOut() const;
+    void applyPendingSizes();
     /// The sizes stored by dock name (Widgets with Sizes, register 484):
     /// given to the docks by name, those that come after the restore too;
     /// empty when the stored list names no size

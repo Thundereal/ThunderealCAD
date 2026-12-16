@@ -253,6 +253,9 @@ std::string DrawViewSpreadsheet::getSheetImage()
          col != validColNames.end(); ++col) {
         // create a group for each column
         result << "  <g id=\"" << ViewName << "_col" << (*col) << "\">" << std::endl;
+        // port of upstream 7a0b93cabe (Ryan Kembrey): the next column starts after
+        // this column's own width, not after its last cell, which a merge widens
+        float naturalColumnWidth = 0.0;
         for (std::vector<int>::const_iterator row = validRowNumbers.begin();
              row != validRowNumbers.end(); ++row) {
             // get cell size
@@ -260,6 +263,9 @@ std::string DrawViewSpreadsheet::getSheetImage()
             srow << (*row);
             App::CellAddress address((*col) + srow.str());
             cellwidth = sheet->getColumnWidth(address.col());
+            if (naturalColumnWidth == 0.0) {
+                naturalColumnWidth = sheet->getColumnWidth(address.col());
+            }
             cellheight = sheet->getRowHeight(address.row());
             celltext = "";
             Spreadsheet::Cell* cell = sheet->getCell(address);
@@ -342,6 +348,18 @@ std::string DrawViewSpreadsheet::getSheetImage()
                     result << "    <text text-anchor=\"end\" style=\"" << textstyle << "\" x=\""
                            << coloffset + (cellwidth - TextSize.getValue() / 2) << "\" y=\""
                            << rowoffset + 0.75 * cellheight << "\" font-family=\"";
+                // port of upstream 4d90e1655a (wandererfan): no horizontal alignment
+                // specified, so we will default to Spreadsheet::Cell::ALIGNMENT_LEFT
+                if (!(alignment & Spreadsheet::Cell::ALIGNMENT_LEFT)
+                    && !(alignment & Spreadsheet::Cell::ALIGNMENT_RIGHT)
+                    && !(alignment & Spreadsheet::Cell::ALIGNMENT_HCENTER)) {
+                    result << "    <text style=\"" << textstyle << "\" x=\""
+                           << coloffset + TextSize.getValue() / 2 << "\" y=\""
+                           << rowoffset + 0.75 * cellheight << "\" font-family=\"";
+                    result << Font.getValue() << "\""
+                           << " font-size=\"" << TextSize.getValue() << "\""
+                           << " fill=\"" << fcolor << "\">" << celltext << "</text>" << std::endl;
+                }
                 if ((alignment & Spreadsheet::Cell::ALIGNMENT_LEFT)
                     || (alignment & Spreadsheet::Cell::ALIGNMENT_HCENTER)
                     || (alignment & Spreadsheet::Cell::ALIGNMENT_RIGHT)) {
@@ -354,7 +372,7 @@ std::string DrawViewSpreadsheet::getSheetImage()
         }
         result << "  </g>" << std::endl;
         rowoffset = 0.0;
-        coloffset += cellwidth;
+        coloffset += naturalColumnWidth;
     }
 
     // close the containing group

@@ -102,9 +102,14 @@ def make_here():
     return doc, box, prev, time.time() - t
 
 
+RAISED = []
+
+
 def recompute_here(doc, box, during):
     """Box changed, recomputed here; `during` runs once it is underway.
-    Answers the seconds it took and the steps left marked"""
+    Answers the seconds it took and the steps left marked; RAISED holds
+    whether the recompute was stopped (it raises FreeCADAbort)"""
+    RAISED[:] = [False]
     box.Height = box.Height.Value + 1
     t = time.time()
 
@@ -118,6 +123,7 @@ def recompute_here(doc, box, during):
     try:
         doc.recompute()
     except BaseException as e:  # a stopped recompute raises FreeCADAbort
+        RAISED[:] = [True]
         note("INFO the recompute raised %s" % e)
     took = time.time() - t
     # what the next recompute has to do
@@ -202,8 +208,12 @@ def run():
 
         DOCP.SetBool("CanAbortRecompute", False)
         took, left = recompute_here(doc, box, press_stop)
+        # judged by what it leaves, not by its time: the first recompute,
+        # which `full` is, is a cold one (on a loaded machine 37.6 s against
+        # this one's 19.8 s, 567's Windows leg)
         check("with stopping a recompute not allowed, the key does not stop it: it runs to "
-              "its end", not left and took > 0.6 * full, (round(took, 1), left[-3:]))
+              "its end, nothing left marked, not stopped",
+              not left and not RAISED[0], (round(took, 1), left[-3:], RAISED[0]))
         check("... no question asked", not ASKED, ASKED)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

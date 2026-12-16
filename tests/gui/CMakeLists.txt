@@ -5090,3 +5090,10 @@ fc_add_gui_test(GuiTdTemplatesThunderealMark_tests_run
 fc_add_gui_test(GuiTreeDragAbort_tests_run
                 tree-drag-abort.py
                 --timeout 300)
+
+# A sketch edited while its document still loads does not loop on its own
+# view property: setEdit right after the open, then the load finishing
+# (register 562)
+fc_add_gui_test(GuiEditWhileLoadingWritesNoLoop_tests_run
+                edit-while-loading-writes-no-loop.py
+                --timeout 300)

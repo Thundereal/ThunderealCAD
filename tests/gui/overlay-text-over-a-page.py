@@ -22,7 +22,9 @@ the sheet's white. Claims:
 GT_KIND Dark3D and Light3D: the same over the 3D view and its own background
 (the log's panel only, read from the screen, which has the GL picture): the
 ground made more opaque for a page must leave text over a light 3D background
-as readable.
+as readable. The window is fitted to the screen there, and a text to be
+judged that lies past the screen's edge fails the row: read from the
+screen, it would be the black beyond it.
 A disabled control's text is grey by design and is left out, as WCAG does;
 so is a text scrolled past its panel's fold, which is not on the screen.
 Measured from the main window's grab: what is painted, the page's part
@@ -132,8 +134,13 @@ def texts(root):
 
 
 def read(image, w, rect):
-    """ground (the commonest colour) and ink (the colour farthest from it in
-    luminance, of 3 pixels at least) under rect of w, in the window's grab"""
+    """grounds and ink under rect of w, in the window's grab: the grounds are
+    the colours covering a sixth of it at least -- a see-through ground shows
+    what lies under it, and the page's black frame through a tab made a
+    second ground beside the white's -- and the ink is the darkest or the
+    lightest colour (past the 1% tail, 3 pixels at least), whichever lies
+    farther from every ground. Returns the ground the ink contrasts least
+    with, and the ink."""
     top_left = w.mapTo(mw(), rect.topLeft())
     seen = {}
     for y in range(top_left.y(), top_left.y() + rect.height()):
@@ -144,10 +151,21 @@ def read(image, w, rect):
                 seen[rgb] = seen.get(rgb, 0) + 1
     if not seen:
         return None, None
+    total = sum(seen.values())
     ground = max(seen, key=seen.get)
-    lg = lum(ground)
-    ink = max(seen, key=lambda c: abs(lum(c) - lg) if seen[c] >= 3 else -1)
-    return ground, ink
+    grounds = [c for c, n in seen.items() if n * 6 >= total] or [ground]
+    # the ends of the luminance order, past the 1% tail (3 pixels at least):
+    # anti-aliased text over two grounds has few pixels of one exact colour
+    order = sorted((c for c in seen for _ in range(seen[c])), key=lum)
+    tail = max(3, len(order) // 100)
+    darkest = order[min(tail, len(order) - 1)]
+    lightest = order[max(len(order) - 1 - tail, 0)]
+
+    def apart(c):
+        return min(abs(lum(c) - lum(g)) for g in grounds)
+    ink = darkest if apart(darkest) >= apart(lightest) else lightest
+    worst = min(grounds, key=lambda g: contrast(g, ink))
+    return worst, ink
 
 
 def judge(tag, root):
@@ -162,21 +180,34 @@ def judge(tag, root):
     image.save(os.path.join(OUT, "%s-%s.png" % (THEME.lower(), tag)))
     low = []
     read_ = 0
+    names = []
+    off = []
+    screen = QtGui.QGuiApplication.primaryScreen().geometry()
     found = texts(root)
     for what, w, rect in found:
         # what is shown of it: a text scrolled past a panel's fold is not on
         # the screen, and the grab there is whatever else is drawn
         if rect.isEmpty() or not w.visibleRegion().boundingRect().contains(rect):
             continue
+        # a text meant to be judged that lies past the screen's edge is read
+        # as the black beyond it, or not at all: a fault of the run, never a
+        # pass (the 3D rows read the screen)
+        if OVER3D and not screen.contains(
+                QtCore.QRect(w.mapToGlobal(rect.topLeft()), rect.size())):
+            off.append(what)
+            continue
         ground, ink = read(image, w, rect)
         if ground is None:
             continue
         read_ += 1
+        names.append(what)
         c = contrast(ground, ink)
         # below 1.1 no ink is told from the ground at all: text not seen
         if c < LEAST:
             low.append((what, ground, ink, round(c, 2)))
-    note("INFO %s: %d texts, %d shown and read" % (tag, len(found), read_))
+    note("INFO %s: %d texts, %d shown and read: %s" % (tag, len(found), read_, names))
+    if OVER3D:
+        check("%s: every text judged lies on the screen grabbed" % tag, not off, off)
     check("%s: every text shown reaches a contrast of %.1f with what is under it"
           % (tag, LEAST), read_ > 0 and not low, low if read_ else "no text read")
 
@@ -186,7 +217,15 @@ def run():
         check("the %s theme applies" % THEME, FreeCADGui.applyTheme(THEME))
         settle(3500)
         mw().showNormal()
-        mw().resize(1600, 1000)
+        if OVER3D:
+            # read from the screen: the window on it whole, or a text past
+            # its edge reads as the black beyond it (Xvfb's screen is 1280
+            # wide, and the log's check boxes lay past it)
+            room = QtGui.QGuiApplication.primaryScreen().availableGeometry()
+            mw().move(room.topLeft())
+            mw().resize(min(1600, room.width()), min(1000, room.height()))
+        else:
+            mw().resize(1600, 1000)
         settle(500)
         doc = FreeCAD.newDocument("TextOverAPage")
         box = doc.addObject("Part::Box", "Box")
@@ -209,6 +248,26 @@ def run():
                    if d.isVisible()):
             FreeCADGui.runCommand("Std_DockOverlayAll")
             settle(2500)
+        # A layout that has some docks in overlays already (the Light and Dark
+        # themes' Overlay layout) skips the line above, and the Transaction
+        # log may stay docked: it goes into an overlay by itself, toggled with
+        # the test pointer on it (Std_DockOverlayToggle takes the dock under
+        # the pointer)
+        for d in mw().findChildren(QtWidgets.QDockWidget):
+            if d.objectName() != "Transaction log" or overlay_of(d) is not None:
+                continue
+            if not d.toggleViewAction().isChecked():
+                d.toggleViewAction().trigger()
+                settle(1000)
+            if d.isVisible() and not d.isFloating():
+                c = d.mapToGlobal(d.rect().center())
+                FreeCADGui._setOverlayTestPointer(c.x(), c.y())
+                settle(300)
+                FreeCADGui.runCommand("Std_DockOverlayToggle")
+                settle(2500)
+                FreeCADGui._setOverlayTestPointer()
+            note("INFO the Transaction log put in an overlay by itself: %s"
+                 % (overlay_of(d).objectName() if overlay_of(d) else None))
         if OVER3D:
             page = None
         else:

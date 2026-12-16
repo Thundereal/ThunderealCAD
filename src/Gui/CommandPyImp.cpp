@@ -180,8 +180,13 @@ PyObject* CommandPy::getShortcut(PyObject *args)
 
     Command* cmd = this->getCommandPtr();
     if (cmd) {
-        PyObject* str = PyUnicode_FromString(cmd->getAction() ? cmd->getAction()->shortcut().toString().toStdString().c_str() : "");
-        return str;
+        // a command with no menu entry or button has no action yet, but its
+        // shortcut is set all the same (Sketcher_NextToolMode,
+        // TechDraw_NextToolMode): the shortcut manager keeps it
+        const QString shortcut = cmd->getAction()
+            ? cmd->getAction()->shortcut().toString()
+            : ShortcutManager::instance()->getShortcut(cmd->getName());
+        return PyUnicode_FromString(shortcut.toStdString().c_str());
     }
     else {
         PyErr_Format(Base::PyExc_FC_GeneralError, "No such command");

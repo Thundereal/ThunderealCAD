@@ -5090,3 +5090,13 @@ fc_add_gui_test(GuiTdTemplatesThunderealMark_tests_run
 fc_add_gui_test(GuiTreeDragAbort_tests_run
                 tree-drag-abort.py
                 --timeout 300)
+
+# An import of a .cfg into the View group keeps every key the file has, with
+# the renderer type Legacy stored: the import's writes no longer go to
+# children the group released (558). The run starts from a user.cfg with
+# Legacy and two View keys of its own (GT_SEED_CFG).
+fc_add_gui_test(GuiParamImportKeepsKeys_tests_run
+                param-import-keeps-keys.py
+                --timeout 180)
+set_property(TEST GuiParamImportKeepsKeys_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/param-import-keeps-keys.user.cfg")

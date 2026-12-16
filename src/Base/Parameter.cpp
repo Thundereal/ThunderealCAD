@@ -1448,6 +1448,9 @@ void ParameterGrp::Clear(bool notify)
         DOMNode* node = _pGroupNode->removeChild(child);
         node->release();
     }
+    // Whatever the index held is gone: an entry made during the clearing,
+    // the subgroups' elements removed above, the children just released
+    _IndexInvalidate();
 
     for (auto& v : params) {
         _Notify(v.first, v.second.c_str(), nullptr);
@@ -1545,7 +1548,12 @@ ParameterGrp::FindElement(XERCES_CPP_NAMESPACE_QUALIFIER DOMElement* Start,
     // A named lookup of our own children is the hot one, and the only one the
     // index describes: Name == nullptr means "the first element of this type",
     // which is an order question a hash map cannot answer.
-    if (Name && Start == _pGroupNode) {
+    //
+    // Not built while the group clears: an observer told of a subgroup's
+    // clearing may read this group, and an index built then holds children
+    // Clear() is about to release -- every later read and write of those
+    // names went to a freed node (558). The walk below answers meanwhile.
+    if (Name && Start == _pGroupNode && (_IndexValid || !_Clearing)) {
         if (!_IndexValid) {
             _BuildIndex();
         }

@@ -383,6 +383,34 @@ Params = [
               "printf style, for example %.2f; with w in place of f trailing\n"
               "zeros are dropped."),
 
+    # --- the Dimension tool (upstream 26.3's names, register 541)
+    ParamBool('SingleDimensioningTool', True, subpath='dimensioning',
+        title = "Single Dimensioning Tool",
+        doc = "Show the Dimension tool on the toolbar, which makes whichever\n"
+              "dimension fits what you pick. With Separated Dimensioning Tools\n"
+              "also on, both are shown. Takes effect when the workbench is\n"
+              "activated again."),
+    ParamBool('SeparatedDimensioningTools', True, subpath='dimensioning',
+        title = "Separated Dimensioning Tools",
+        doc = "Show a button for each kind of dimension -- length, horizontal,\n"
+              "radius and the others -- on the toolbar. Takes effect when the\n"
+              "workbench is activated again."),
+    ParamBool('DimensioningDiameter', True, subpath='dimensioning',
+        title = "Dimensioning Diameter",
+        doc = "The Dimension tool may give a circle or an arc a diameter. With\n"
+              "Dimensioning Radius also on, a circle gets a diameter and an arc a\n"
+              "radius first, and M changes it."),
+    ParamBool('DimensioningRadius', True, subpath='dimensioning',
+        title = "Dimensioning Radius",
+        doc = "The Dimension tool may give a circle or an arc a radius. With\n"
+              "Dimensioning Diameter also on, a circle gets a diameter and an arc\n"
+              "a radius first, and M changes it."),
+    ParamBool('ContinuousCreationMode', True,
+        title = "Continuous Creation Mode",
+        doc = "After the Dimension tool places a dimension it stays on for the\n"
+              "next one, until Esc or the right button. Off, it ends after\n"
+              "each."),
+
     # --- HLR
     ParamBool('HardHid', False, subpath='HLR',
         title = "Hard Hid",

@@ -892,12 +892,8 @@ static const App::ParamRegistry::Registrar _DocumentParamsRegistrar({
 "Writing a property the value it already has then leaves the object\n"
 "untouched. Turn off to recompute on every write."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "CanAbortRecompute", "CanAbortRecompute", App::ParamInfo::Bool, true)
-        .setTitle("Can Abort Recompute")
-        .setDoc("Allow stopping a recompute: Edit > Stop, its key (Ctrl+Shift+R by\n"
-"default), or the stop button beside the progress bar. What the stop\n"
-"leaves is marked for the next recompute. Off, a recompute always runs\n"
-"to its end. Costs a little recompute time. Holding the Stop key also\n"
-"frees a progress display that is stuck."),
+        .setTitle("Allow stopping a recompute: Edit > Stop, its key (Ctrl+Shift+R by default), or the stop button beside the progress bar. What the stop leaves is marked for the next recompute. Off, a recompute always runs to its end. Costs a little recompute time. Holding the Stop key also frees a progress display that is stuck.")
+        .setDoc("Allow stopping a recompute: Edit > Stop, its key (Ctrl+Shift+R by default), or the stop button beside the progress bar. What the stop leaves is marked for the next recompute. Off, a recompute always runs to its end. Costs a little recompute time. Holding the Stop key also frees a progress display that is stuck."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "UseHasher", "UseHasher", App::ParamInfo::Bool, true)
         .setTitle("Use Hasher")
         .setDoc("Store the generated element names of new documents as short\n"
@@ -2055,11 +2051,7 @@ void DocumentParams::removeOptimizeRecompute() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docCanAbortRecompute() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"Allow stopping a recompute: Edit > Stop, its key (Ctrl+Shift+R by\n"
-"default), or the stop button beside the progress bar. What the stop\n"
-"leaves is marked for the next recompute. Off, a recompute always runs\n"
-"to its end. Costs a little recompute time. Holding the Stop key also\n"
-"frees a progress display that is stuck.");
+"Allow stopping a recompute: Edit > Stop, its key (Ctrl+Shift+R by default), or the stop button beside the progress bar. What the stop leaves is marked for the next recompute. Off, a recompute always runs to its end. Costs a little recompute time. Holding the Stop key also frees a progress display that is stuck.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

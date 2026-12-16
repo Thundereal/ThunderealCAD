@@ -46,7 +46,7 @@ _result = None
 def note(msg):
     global _result
     if _result is None:
-        _result = open(RESULT, "a")
+        _result = open(RESULT, "a", encoding="utf-8")
     _result.write(str(msg) + "\n")
     _result.flush()
 
@@ -126,7 +126,7 @@ def run():
             if part:
                 # a bad part runs nothing: its FAIL is said, then "no test ran"
                 suite = part_of(suite, part) or unittest.TestSuite()
-        with open(os.path.join(OUT, "unittest.txt"), "w") as stream:
+        with open(os.path.join(OUT, "unittest.txt"), "w", encoding="utf-8") as stream:
             result = unittest.TextTestRunner(
                 stream=stream, resultclass=Result, verbosity=2
             ).run(suite)

@@ -62,7 +62,7 @@ FOLDER = "a_folder_whose_name_runs_on_without_one_place_to_break_a_line_" * 2 + 
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 

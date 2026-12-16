@@ -50,7 +50,7 @@ state = {"done": False, "cycle": -1, "armed": False, "seen": 0, "closed": 0, "le
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 

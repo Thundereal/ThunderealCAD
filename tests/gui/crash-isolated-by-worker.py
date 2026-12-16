@@ -93,7 +93,11 @@ def run():
         # What was on the worker's stack, in the crash log the line names
         # (docs/WorkerProcess.md sec 35)
         log = lines[0].split("What was on the worker's stack is in ")[-1].strip() if lines else ""
-        text = open(log, errors="replace").read() if log and os.path.exists(log) else ""
+        text = (
+            open(log, errors="replace", encoding="utf-8").read()
+            if log and os.path.exists(log)
+            else ""
+        )
         check("... which names the crash log, holding the worker's stack",
               "crashed making job" in text and "Python:" in text and "in execute" in text,
               (log, text[-400:]))

@@ -95,7 +95,7 @@ class Run(threading.Thread):
             env["PMIVIEW_RESULT"] = self.result_path
             env.setdefault("PMIVIEW_SHOTS", OUT)
             args = ["node", DRIVER, self.url, str(SETTLE_MS)] + ["%g" % v for v in self.aim]
-            with open(self.log_path, "w") as log:
+            with open(self.log_path, "w", encoding="utf-8") as log:
                 proc = hiddenprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT, env=env)
                 proc.wait()
             if proc.returncode != 0:
@@ -105,14 +105,14 @@ class Run(threading.Thread):
 
     def tail(self, lines=25):
         try:
-            with open(self.log_path) as f:
+            with open(self.log_path, encoding="utf-8") as f:
                 return "".join(f.readlines()[-lines:])
         except OSError:
             return "(no driver log)"
 
     def result(self):
         try:
-            with open(self.result_path) as f:
+            with open(self.result_path, encoding="utf-8") as f:
                 return jsonlib.load(f)
         except Exception:
             return {}

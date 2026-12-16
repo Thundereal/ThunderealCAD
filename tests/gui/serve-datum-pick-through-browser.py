@@ -147,12 +147,12 @@ class Run(threading.Thread):
         self.log_path = os.path.join(OUT, "drive-%s.log" % leg)
         self.spec_path = os.path.join(OUT, "spec-%s.json" % leg)
         self.result_path = os.path.join(OUT, "result-%s.json" % leg)
-        with open(self.spec_path, "w") as f:
+        with open(self.spec_path, "w", encoding="utf-8") as f:
             jsonlib.dump(spec, f)
 
     def run(self):
         try:
-            with open(self.log_path, "w") as log:
+            with open(self.log_path, "w", encoding="utf-8") as log:
                 proc = hiddenprocess.Popen(
                     ["node", DRIVER, self.url, str(SETTLE_MS), self.spec_path, self.result_path],
                     stdout=log, stderr=subprocess.STDOUT, env=dict(os.environ))
@@ -164,7 +164,7 @@ class Run(threading.Thread):
 
     def result(self):
         try:
-            with open(self.result_path) as f:
+            with open(self.result_path, encoding="utf-8") as f:
                 return jsonlib.load(f)
         except Exception:
             return {}

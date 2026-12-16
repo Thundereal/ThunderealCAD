@@ -27,7 +27,7 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -115,7 +115,7 @@ def run():
 
         pin_curve_case_scale(TestConstraintPreselectionGui.SketcherGuiTestCases)
         suite = unittest.defaultTestLoader.loadTestsFromModule(TestConstraintPreselectionGui)
-        with open(os.path.join(OUT, "unittest.txt"), "w") as stream:
+        with open(os.path.join(OUT, "unittest.txt"), "w", encoding="utf-8") as stream:
             result = unittest.TextTestRunner(
                 stream=stream, resultclass=Result, verbosity=2).run(suite)
         if result.testsRun == 0:

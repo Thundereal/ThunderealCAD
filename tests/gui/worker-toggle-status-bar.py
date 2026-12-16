@@ -114,7 +114,7 @@ def restarted_reads():
             "g = FreeCAD.ParamGet('User parameter:BaseApp/Preferences/Workers')\n"
             "open(%r, 'w').write(str(g.GetBool('Enabled', True)))\n" % out)
     script = os.path.join(OUT, "restart.py")
-    with open(script, "w") as f:
+    with open(script, "w", encoding="utf-8") as f:
         f.write(code)
     # Through freecad.hiddenprocess, which keeps a console program's window
     # off the user's screen on Windows (TestHiddenProcess checks every start)
@@ -123,7 +123,7 @@ def restarted_reads():
     hiddenprocess.run([cmd, "--user-cfg", cfg, script], timeout=120,
                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        return open(out).read().strip()
+        return open(out, encoding="utf-8").read().strip()
     except OSError as e:
         return "nothing read: %s" % e
 

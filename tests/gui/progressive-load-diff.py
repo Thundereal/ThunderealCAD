@@ -98,7 +98,7 @@ _WATCH.start(2000)
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
 
 
@@ -819,7 +819,7 @@ def run():
     try:
         os.makedirs(os.path.join(OUT, "img"), exist_ok=True)
         if os.environ.get("PL_FILES"):
-            with open(os.environ["PL_FILES"]) as f:
+            with open(os.environ["PL_FILES"], encoding="utf-8") as f:
                 paths = [l.strip() for l in f if l.strip()]
         else:
             paths = build_corpus()

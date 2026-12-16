@@ -326,8 +326,9 @@ void Base::XMLReader::read()
     // The parser failed before: it cannot be asked again -- a read after its
     // fatal error crashed in it (register 495). The same error, every time,
     // until the reader is let go
-    if (!_failure.empty())
+    if (!_failure.empty()) {
         FC_READER_THROW(_failure);
+    }
 
     if(ReadType == EndDocument)
         FC_READER_THROW("End of document reached");

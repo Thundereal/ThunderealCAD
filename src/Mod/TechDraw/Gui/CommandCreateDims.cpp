@@ -205,6 +205,9 @@ public:
 
     void deactivated() override
     {
+        // ended: it hears of no selection from here (register 577) -- it is
+        // deleted later, and its page may be gone by then
+        detachSelection();
         Gui::Selection().setSelectionStyle(Gui::SelectionSingleton::SelectionStyle::NormalSelection);
         abortOwn();
         dims.clear();
@@ -355,7 +358,9 @@ public:
 
     void onSelectionChanged(const Gui::SelectionChanges& msg) override
     {
-        if (msg.Type == Gui::SelectionChanges::ClrSelection) {
+        if (msg.Type == Gui::SelectionChanges::ClrSelection || !isPageActive()) {
+            // a selection made while another window is in front is that
+            // window's: not taken, not refused (register 577)
             return;
         }
         auto reject = [&msg]() {

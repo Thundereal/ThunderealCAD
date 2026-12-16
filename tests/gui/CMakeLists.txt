@@ -5901,3 +5901,10 @@ fc_add_gui_test(GuiTdAreaDimension_tests_run
 fc_add_gui_test(GuiTdSmartDimension_tests_run
                 td-smart-dimension.py
                 --timeout 300)
+
+# TechDraw's Dimensions preferences: the Dimension tool's toolbar choice and
+# its circle choice shown from their settings, Both and Auto by default, and
+# written back on OK (register 541)
+fc_add_gui_test(GuiTdDimensioningToolsPrefs_tests_run
+                td-dimensioning-tools-prefs.py
+                --timeout 300)

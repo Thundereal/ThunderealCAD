@@ -3,6 +3,13 @@
   alternate-background-color: rgba(50,50,50,120);
 }
 
+/* A group box's title stands on the panel's own see-through ground, not on
+   the box's: white, where #f0f0f0 read 4.47 against 4.5 over the white of a
+   TechDraw page (register 582) */
+QGroupBox {
+  color: #ffffff;
+}
+
 QComboBox,
 QComboBox:editable,
 QComboBox:!editable,

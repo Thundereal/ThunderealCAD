@@ -415,12 +415,17 @@ protected:
     QScrollArea *scrollarea;
     QTimer *timer;
     /// fitDock(): the width the dock had before it was widened, 0 while it is
-    /// not, and the width it was widened to (a width dragged since is kept)
+    /// not, and the width it was widened to (a drag of the dock's edge since
+    /// makes the dragged width the user's: eventFilter())
     int dockUserWidth = 0;
     int dockWidenedTo = 0;
     /// fitDock(): the dock's width when last seen with nothing widened and
     /// room to spare -- the user's width
     int dockSeenWidth = 0;
+    /// eventFilter(): the dock's width at a press on the main window, -1
+    /// with none; a drag of the dock's edge changes it by the release
+    int dockPressWidth = -1;
+    bool watchedMainWindow = false;
 
     /// The open dialogs. One at most while ControlSingleton::exclusive().
     std::vector<TaskInfo> taskInfos;

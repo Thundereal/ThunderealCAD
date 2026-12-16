@@ -48,7 +48,7 @@ Qt = QtCore.Qt
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -97,7 +97,7 @@ def step_header(obj, Import, name):
     """The FILE_NAME entity of the STEP file `obj` is exported to."""
     path = os.path.join(OUT, name)
     Import.export([obj], path)
-    text = open(path, "r", errors="replace").read()
+    text = open(path, "r", errors="replace", encoding="utf-8").read()
     start = text.index("FILE_NAME")
     return " ".join(text[start:text.index(";", start)].split())
 

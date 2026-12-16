@@ -98,7 +98,7 @@ def viewer_stale():
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -153,7 +153,7 @@ class Run(threading.Thread):
                 # look like a slow real one rather than a headless one.
                 env["DISPLAY"] = os.environ.get("CAMUP_DISPLAY", ":0")
                 env.pop("WAYLAND_DISPLAY", None)
-            with open(self.log_path, "w") as log:
+            with open(self.log_path, "w", encoding="utf-8") as log:
                 proc = hiddenprocess.Popen(
                     ["node", DRIVER, self.url, str(SETTLE_MS), str(ORBIT_MS),
                      str(CLICKS)],
@@ -167,14 +167,14 @@ class Run(threading.Thread):
 
     def tail(self, lines=20):
         try:
-            with open(self.log_path) as f:
+            with open(self.log_path, encoding="utf-8") as f:
                 return "".join(f.readlines()[-lines:])
         except OSError:
             return "(no driver log)"
 
     def phases(self):
         try:
-            with open(self.phase_path) as f:
+            with open(self.phase_path, encoding="utf-8") as f:
                 return [line.strip() for line in f if line.strip()]
         except OSError:
             return []

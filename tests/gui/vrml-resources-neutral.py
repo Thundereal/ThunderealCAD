@@ -43,7 +43,7 @@ state = {"done": False}
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -82,7 +82,7 @@ def make_scene():
     png = os.path.join(src, "tex.png")
     img.save(png, "PNG")
     wrl = os.path.join(src, "scene.wrl")
-    with open(wrl, "w") as f:
+    with open(wrl, "w", encoding="utf-8") as f:
         f.write("#VRML V2.0 utf8\n"
                 "Shape {\n"
                 "  appearance Appearance { texture ImageTexture { url \"tex.png\" } }\n"

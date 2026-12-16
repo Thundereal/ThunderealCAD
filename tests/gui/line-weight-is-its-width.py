@@ -64,7 +64,7 @@ NEAR = {0: 0.16, 3: 0.20}
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 

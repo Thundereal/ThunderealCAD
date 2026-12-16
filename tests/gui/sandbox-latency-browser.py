@@ -69,7 +69,7 @@ def viewer_stale():
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -172,7 +172,7 @@ def start_run():
             reps,
         )
         note("NOTE RTT %d ms, prefetch %s: %s" % (rtt, mode, url))
-        log = open(os.path.join(OUT, "drive-rtt%d-%s.log" % (rtt, mode)), "w")
+        log = open(os.path.join(OUT, "drive-rtt%d-%s.log" % (rtt, mode)), "w", encoding="utf-8")
         run["proc"] = hiddenprocess.Popen(
             [state["node"], DRIVER, url, "fcxLatency", str((RUN_WAIT_S - 30) * 1000)],
             stdout=subprocess.PIPE,
@@ -295,7 +295,7 @@ def summarize():
                 rows = rep["rows"] if rep else []
                 cells.append(" %9.1f" % min(rows[k]["ms"]) if k < len(rows) else " %9s" % "-")
             note("NOTE %-44s %5d" % (row["name"], row["ops"]) + "".join(cells))
-    with open(os.path.join(OUT, "latency.json"), "w") as f:
+    with open(os.path.join(OUT, "latency.json"), "w", encoding="utf-8") as f:
         json.dump(
             [
                 {"rtt": r["rtt"], "mode": r["mode"], "report": r.get("report")}

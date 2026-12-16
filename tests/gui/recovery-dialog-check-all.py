@@ -40,7 +40,7 @@ STATE = {"tries": 0}
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -61,14 +61,16 @@ def leave_behind():
     cache = FreeCAD.getUserCachePath()
     exe = FreeCAD.ConfigGet("ExeName") or "FreeCAD"
     dead, gone = 99999001, 99999002
-    with open(os.path.join(cache, "%s_%d.lock" % (exe, dead)), "w"):
+    with open(os.path.join(cache, "%s_%d.lock" % (exe, dead)), "w", encoding="utf-8"):
         pass
     for label, pid in (("Bracket", dead), ("Housing", dead), ("Orphan", gone)):
         home = os.path.join(cache, "%s_Doc_%s_abcdef_%d" % (exe, label.lower() * 2, pid))
         os.makedirs(os.path.join(home, "fc_recovery_files"))
-        with open(os.path.join(home, "fc_recovery_files", "Document.xml"), "w") as f:
+        with open(
+            os.path.join(home, "fc_recovery_files", "Document.xml"), "w", encoding="utf-8"
+        ) as f:
             f.write("<?xml version='1.0' encoding='utf-8'?>\n<Document SchemaVersion=\"4\"/>\n")
-        with open(os.path.join(home, "fc_recovery_file.xml"), "w") as f:
+        with open(os.path.join(home, "fc_recovery_file.xml"), "w", encoding="utf-8") as f:
             f.write("<?xml version='1.0' encoding='utf-8'?>\n"
                     "<AutoRecovery SchemaVersion=\"1\">\n"
                     "  <Status>Created</Status>\n"

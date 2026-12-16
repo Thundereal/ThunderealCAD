@@ -84,7 +84,7 @@ LEAST = 120     # the minimum cell size the gestures are run with
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 

@@ -37,7 +37,7 @@ state = {"done": False}
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -73,7 +73,7 @@ def make_images():
     img.fill(QtGui.QColor(200, 30, 30))
     img.save(png, "PNG")
     svg = os.path.join(OUT, "probe.svg")
-    with open(svg, "w") as f:
+    with open(svg, "w", encoding="utf-8") as f:
         f.write('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30">'
                 '<rect width="40" height="30" fill="#1e1ec8"/></svg>\n')
     return png, svg

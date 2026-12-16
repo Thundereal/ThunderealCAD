@@ -200,7 +200,7 @@ def measure(tag):
         whole = r[1:-1]
         dashes = [n for k, n in whole if k == "dash"]
         gaps = [n for k, n in whole if k == "gap"]
-        with open(os.path.join(OUT, tag + "-profile.txt"), "w") as f:
+        with open(os.path.join(OUT, tag + "-profile.txt"), "w", encoding="utf-8") as f:
             f.write(" ".join("%.2f" % p for p in prof) + "\n")
         note("NOTE %s: most ink across %.2f px; runs (px) %s" % (
             tag, top, " ".join("%s%d" % (k[0], n) for k, n in r)))

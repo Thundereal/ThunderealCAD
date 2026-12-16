@@ -203,7 +203,8 @@ def opened(path, workers, seconds=180):
         "madeHere": heard.count("recomputed in this process"),
         "tooltip": tooltip(),
     }
-    with open(os.path.join(OUT, "run-%s.json" % ("on" if workers else "off")), "w") as f:
+    name = "run-%s.json" % ("on" if workers else "off")
+    with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
         json.dump(run, f, indent=1)
     return doc, run
 

@@ -85,7 +85,7 @@ def viewer_stale():
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -167,7 +167,7 @@ class Run(threading.Thread):
         self.ack_path = os.path.join(OUT, "acks.txt")
         self.result_path = os.path.join(OUT, "drive-result.json")
         for path in (self.phase_path, self.ack_path):
-            open(path, "w").close()
+            open(path, "w", encoding="utf-8").close()
 
     def run(self):
         try:
@@ -178,7 +178,7 @@ class Run(threading.Thread):
             env["TOOLBAR_PHASES"] = self.phase_path
             env["TOOLBAR_ACK"] = self.ack_path
             env["TOOLBAR_RESULT"] = self.result_path
-            with open(self.log_path, "w") as log:
+            with open(self.log_path, "w", encoding="utf-8") as log:
                 proc = hiddenprocess.Popen(
                     ["node", DRIVER, self.url, OBJ, str(SETTLE_MS)],
                     stdout=log, stderr=subprocess.STDOUT, env=env)
@@ -190,7 +190,7 @@ class Run(threading.Thread):
 
     def phases(self):
         try:
-            with open(self.phase_path) as f:
+            with open(self.phase_path, encoding="utf-8") as f:
                 return [line.strip() for line in f if line.strip()]
         except OSError:
             return []
@@ -198,19 +198,19 @@ class Run(threading.Thread):
     def ack(self, name):
         # "\n" as written: scripts/toolbar-drive.js splits the file on "\n",
         # and text mode on Windows wrote "settled\r\n", which it never found
-        with open(self.ack_path, "a", newline="\n") as f:
+        with open(self.ack_path, "a", newline="\n", encoding="utf-8") as f:
             f.write(name + "\n")
 
     def tail(self, lines=25):
         try:
-            with open(self.log_path) as f:
+            with open(self.log_path, encoding="utf-8") as f:
                 return "".join(f.readlines()[-lines:])
         except OSError:
             return "(no driver log)"
 
     def result(self):
         try:
-            with open(self.result_path) as f:
+            with open(self.result_path, encoding="utf-8") as f:
                 return jsonlib.load(f)
         except Exception:
             return {}

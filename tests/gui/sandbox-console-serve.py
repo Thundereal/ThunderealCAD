@@ -56,7 +56,7 @@ RUNTIME_FILES = {
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -138,7 +138,7 @@ def run():
 
     stdlib = os.path.realpath(info["stdlib"])
     wheel = os.path.realpath(info["image"])
-    with open(os.path.join(stdlib, "package.json")) as f:
+    with open(os.path.join(stdlib, "package.json"), encoding="utf-8") as f:
         version = json.load(f)["version"]
     check(
         "boot.json names the runtime's version",

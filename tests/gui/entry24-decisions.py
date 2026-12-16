@@ -50,7 +50,7 @@ Qt = QtCore.Qt
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -144,7 +144,7 @@ def run():
 
         path = os.path.join(tempfile.mkdtemp(prefix="entry24-", dir=OUT), "box.asy")
         Mesh.createBox(10.0, 10.0, 10.0).write(path)
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             sizes = [line.strip() for line in f if line.startswith("size(")]
         check("a mesh written as an Asymptote file says size(500)", sizes == ["size(500);"], sizes)
 

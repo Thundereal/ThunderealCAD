@@ -79,7 +79,7 @@ def viewer_stale():
 
 
 def note(msg):
-    with open(RESULT, "a") as f:
+    with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
         f.flush()
 
@@ -117,7 +117,7 @@ class Run(threading.Thread):
             if os.environ.get("ONVIEW_REAL"):
                 env["DISPLAY"] = os.environ.get("ONVIEW_DISPLAY", ":0")
                 env.pop("WAYLAND_DISPLAY", None)
-            with open(self.log_path, "w") as log:
+            with open(self.log_path, "w", encoding="utf-8") as log:
                 proc = hiddenprocess.Popen(
                     ["node", DRIVER, self.url, OBJ, str(SETTLE_MS)],
                     stdout=log, stderr=subprocess.STDOUT, env=env)
@@ -130,14 +130,14 @@ class Run(threading.Thread):
 
     def tail(self, lines=25):
         try:
-            with open(self.log_path) as f:
+            with open(self.log_path, encoding="utf-8") as f:
                 return "".join(f.readlines()[-lines:])
         except OSError:
             return "(no driver log)"
 
     def result(self):
         try:
-            with open(self.result_path) as f:
+            with open(self.result_path, encoding="utf-8") as f:
                 return jsonlib.load(f)
         except Exception:
             return {}
@@ -237,7 +237,7 @@ def poll():
     state.setdefault("views", []).append(views_3d())
     if "escaped" not in state:
         try:
-            with open(run.phase_path) as f:
+            with open(run.phase_path, encoding="utf-8") as f:
                 if "escaped" in f.read().split():
                     state["escaped"] = state["doc"].getObject(OBJ).ConstraintCount
         except OSError:

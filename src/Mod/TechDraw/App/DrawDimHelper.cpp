@@ -59,13 +59,13 @@
 
 using namespace TechDraw;
 
-void DrawDimHelper::makeExtentDim(DrawViewPart* dvp, std::vector<std::string> edgeNames,
-                                  int direction)
+DrawViewDimension* DrawDimHelper::makeExtentDim(DrawViewPart* dvp,
+                                                std::vector<std::string> edgeNames, int direction)
 {
     //    Base::Console().Message("DDH::makeExtentDim() - dvp: %s edgeNames: %d\n",
     //                            dvp->Label.getValue(), edgeNames.size());
     if (!dvp) {
-        return;
+        return nullptr;
     }
 
     std::string dimType = "DistanceX";
@@ -106,6 +106,7 @@ void DrawDimHelper::makeExtentDim(DrawViewPart* dvp, std::vector<std::string> ed
     page->addView(dimExt);
 
     dimExt->recomputeFeature();
+    return dimExt;
 }
 
 void DrawDimHelper::makeExtentDim3d(DrawViewPart* dvp, ReferenceVector references, int direction)

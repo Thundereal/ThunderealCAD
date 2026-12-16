@@ -116,6 +116,7 @@ SET(TechDrawGui_SRCS
     CommandAnnotate.cpp
     CommandEdgeLabels.cpp
     CommandExtensionDims.cpp
+    CommandExtensionDims.h
     CommandExtensionPack.cpp
     CommandStack.cpp
     DimensionValidators.cpp
@@ -259,6 +260,8 @@ SET(TechDrawGuiView_SRCS
     PagePrinter.h
     QGVPage.cpp
     QGVPage.h
+    TechDrawHandler.cpp
+    TechDrawHandler.h
     QGSPage.cpp
     QGSPage.h
     QGCustomText.cpp

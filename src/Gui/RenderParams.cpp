@@ -1264,9 +1264,7 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
         .setTitle("Renderer type")
         .setDoc("What draws a 3D view. 'Default': the render engine, on this\n"
 "platform's backend. 'Legacy': the old Coin rendering, without the\n"
-"engine. A backend can also be named, as 'bgfx - Direct3D11'. With\n"
-"the engine the render cache is always 3, whatever its own setting\n"
-"says; under 'Legacy' that setting is what counts.")
+"engine. A backend can also be named, as 'bgfx - Direct3D11'.")
         .setProxy("ComboBox")
         .setItems({{"Default (the render engine)", "", "Default"}, {"Legacy (Coin, without the render engine)", "", "Legacy"}}, true, true),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "OutputTransform", "OutputTransform", App::ParamInfo::Int, 1)
@@ -2173,9 +2171,7 @@ const char *RenderParams::docType() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "What draws a 3D view. 'Default': the render engine, on this\n"
 "platform's backend. 'Legacy': the old Coin rendering, without the\n"
-"engine. A backend can also be named, as 'bgfx - Direct3D11'. With\n"
-"the engine the render cache is always 3, whatever its own setting\n"
-"says; under 'Legacy' that setting is what counts.");
+"engine. A backend can also be named, as 'bgfx - Direct3D11'.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

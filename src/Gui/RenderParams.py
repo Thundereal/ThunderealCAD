@@ -100,9 +100,7 @@ Params = [
     ParamString('Type', 'Default', title='Renderer type',
         doc="What draws a 3D view. 'Default': the render engine, on this\n"
         "platform's backend. 'Legacy': the old Coin rendering, without the\n"
-        "engine. A backend can also be named, as 'bgfx - Direct3D11'. With\n"
-        "the engine the render cache is always 3, whatever its own setting\n"
-        "says; under 'Legacy' that setting is what counts.",
+        "engine. A backend can also be named, as 'bgfx - Direct3D11'.",
         proxy=ParamRenderTypeCombo()),
     # The long form, kept here; the documentation shown is the short one below.
     # Whether the engine is colour managed.

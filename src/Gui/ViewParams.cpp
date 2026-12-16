@@ -58,6 +58,7 @@ ViewParams.define()
 #include <App/Application.h>
 #include <App/DynamicProperty.h>
 #include <App/ParamRegistry.h>
+#include <Base/ParameterSessionOnly.h>
 #include "ViewParams.h"
 using namespace Gui;
 
@@ -2017,14 +2018,6 @@ static const App::ParamRegistry::Registrar _ViewParamsRegistrar({
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "EnablePreselection", "EnablePreselection", App::ParamInfo::Bool, true)
         .setTitle("Enable preselection")
         .setDoc("Enable preselection, highlighted with specified color"),
-    App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "RenderCache", "RenderCache", App::ParamInfo::Int, 3)
-        .setTitle("Render Cache")
-        .setDoc("Which render path draws a 3D view: 0 auto, 1 distributed,\n"
-"2 centralized Coin caching, 3 the render cache that feeds the\n"
-"render engine. Looked at only under the render type 'Legacy'\n"
-"(View/Render/Type): with the render engine the program draws\n"
-"by 3 whatever this holds. Not on a preferences page.")
-        .setOnChange(),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "UnifiedCanvas", "UnifiedCanvas", App::ParamInfo::Bool, false)
         .setTitle("Unified split-view canvas")
         .setDoc("Experimental: draw all the 3D views of a split view through one shared drawing surface, which keeps one copy of the scene in graphics memory for all of them. Off: each part of the split view draws on its own. Has an effect only when the 'Renderer type' setting is not Legacy. Applies at once.")
@@ -3146,6 +3139,10 @@ static const App::ParamRegistry::Registrar _ViewParamsRegistrar({
 }, [] { (void)instance(); }, true);
 
 // Auto generated code (Tools/params_utils.py:define)
+static const Base::SessionOnlyParameter _ViewParamsSessionOnlyRenderCache(
+    "User parameter:BaseApp/Preferences/View", "FCInt", "RenderCache");
+
+// Auto generated code (Tools/params_utils.py:define)
 ParameterGrp::handle ViewParams::getHandle() {
     return instance()->handle;
 }
@@ -3299,11 +3296,14 @@ void ViewParams::removeEnablePreselection() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docRenderCache() {
     return QT_TRANSLATE_NOOP("ViewParams",
-"Which render path draws a 3D view: 0 auto, 1 distributed,\n"
-"2 centralized Coin caching, 3 the render cache that feeds the\n"
-"render engine. Looked at only under the render type 'Legacy'\n"
-"(View/Render/Type): with the render engine the program draws\n"
-"by 3 whatever this holds. Not on a preferences page.");
+"For developers and tests: which render path draws a 3D view.\n"
+"0 automatic Coin caching, 1 distributed, 2 centralized, 3 the\n"
+"render cache (the default). Counts only under the renderer type\n"
+"'Legacy'; with the render engine it is always 3. Holds for this\n"
+"session only, is never saved, and a value an older version saved\n"
+"is dropped at start. Set it from Python, and every open 3D view\n"
+"follows at once:\n"
+"FreeCAD.ParamGet(\"User parameter:BaseApp/Preferences/View\").SetInt(\"RenderCache\", 0)");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

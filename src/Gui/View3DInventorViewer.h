@@ -1085,6 +1085,10 @@ private:
     static void interactionLoggerCB(void * ud, SoAction* action);
 
 private:
+    /// Take a view provider's roots out of the scene, leaving an edit of it
+    /// alone: removeViewProvider() for one going away, toggleViewProvider()
+    /// for one a parent claims (register 573)
+    void takeOutOfScene(ViewProvider*);
     /// Push one Light_* property into the Coin light or environment node
     /// it stands for.
     void applyLightProperty(const App::Property &prop);

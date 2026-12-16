@@ -2493,7 +2493,11 @@ void View3DInventorViewer::removeViewProvider(ViewProvider* pcProvider)
     if (this->editViewProvider == pcProvider) {
         resetEditingViewProvider();
     }
+    takeOutOfScene(pcProvider);
+}
 
+void View3DInventorViewer::takeOutOfScene(ViewProvider* pcProvider)
+{
     auto it = _ViewProviderSet.find(pcProvider);
     if(it == _ViewProviderSet.end())
         return;
@@ -2532,7 +2536,15 @@ void View3DInventorViewer::toggleViewProvider(ViewProvider *vp) {
     if (!_ViewProviderSet.count(vp))
         addViewProvider(vp);
     else if (guiDocument->isClaimed3D(vp) || !vp->canAddToSceneGraph()) {
-        removeViewProvider(vp);
+        // Off the top of the scene, and nothing more: a claimed one goes on
+        // under its parent, still in the document, and an edit of it goes
+        // on -- its editing root hangs in the scene on its own
+        // (hangEditingRoot), not under the provider's root. Ending the edit
+        // here left the document's session, the object's editing status
+        // and the task panel, with the view out of the edit: a sketch in a
+        // Body taken into edit while its file loaded, which the load claims
+        // at its end (register 573).
+        takeOutOfScene(vp);
     }
 }
 

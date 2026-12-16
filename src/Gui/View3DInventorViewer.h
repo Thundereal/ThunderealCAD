@@ -1054,6 +1054,8 @@ public Q_SLOTS:
 protected:
     static GLenum getInternalTextureFormat();
     void renderScene();
+    /// Draw what the So3DAnnotation nodes of a Coin pass held back, on top
+    void renderDelayedAnnotations(SoGLRenderAction* glra);
     void renderFramebuffer();
     void renderGLImage();
     void animatedViewAll(const SbBox3f &bbox, int steps, int ms);

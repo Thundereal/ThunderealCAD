@@ -5176,3 +5176,13 @@ fc_add_gui_test(GuiTdPortNoParentPage_tests_run td-port-no-parent-page.py --time
 # 543, ports of upstream's scale and placement fixes: an axonometric length dimension
 # and bolt circle centre lines on a view drawn at 1:2
 fc_add_gui_test(GuiTdPortScaleAndPlacement_tests_run td-port-scale-and-placement.py --timeout 180)
+
+# The render cache setting holds for the session only and no search lists it:
+# a stored 0 is dropped at the start, Python still switches it and the view
+# follows, a save leaves it out (the user, 2026-12-16). The run starts from a
+# user.cfg that stores 0 under the renderer type Legacy (GT_SEED_CFG).
+fc_add_gui_test(GuiRenderCacheSessionOnly_tests_run
+                render-cache-session-only.py
+                --timeout 180)
+set_property(TEST GuiRenderCacheSessionOnly_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/render-cache-session-only.user.cfg")

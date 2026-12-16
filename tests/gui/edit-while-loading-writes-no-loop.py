@@ -84,7 +84,23 @@ def run():
               loading is True, loading)
         note("INFO setEdit on the sketch, still loading: %s" % doc.Loading)
         gdoc = FreeCADGui.getDocument(doc.Name)
-        gdoc.setEdit(doc.getObject("Sketch"), 0)
+        # As a double-click on the sketch's tree item: once the load has
+        # made its view provider, which can be a few turns of the event loop
+        # after the open returns. Not looked up with gdoc.getObject(): that
+        # finishes the load's restore of every view provider first, and the
+        # edit then begins on a restored one, which is not this report's.
+        start = time.time()
+        while True:
+            try:
+                gdoc.setEdit(doc.getObject("Sketch"), 0)
+                break
+            except ValueError:
+                if time.time() - start > 30:
+                    raise
+                QtWidgets.QApplication.processEvents()
+                time.sleep(0.005)
+        note("INFO setEdit took %.2f s after the open, still loading: %s"
+             % (time.time() - start, doc.Loading))
         edited = gdoc.getInEdit()
         check("2. setEdit on the sketch while it loads returns, the sketch in edit",
               edited is not None and edited.Object.Name == "Sketch",

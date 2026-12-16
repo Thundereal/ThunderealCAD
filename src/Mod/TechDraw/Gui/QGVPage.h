@@ -155,6 +155,7 @@ public:
     //! the tool ends; deleted once the event that ended it is done
     void deactivateHandler();
     bool isHandlerActive() const { return m_toolHandler != nullptr; }
+    TechDrawHandler* toolHandler() const { return m_toolHandler.get(); }
     //! whether the page's dimensions take the mouse: not while a tool
     //! picks, so its clicks reach the edges under them
     void setDimensionsPickable(bool pickable);

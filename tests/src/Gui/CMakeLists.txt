@@ -31,6 +31,18 @@ target_include_directories(GLErrorName_tests_run PRIVATE
 target_link_libraries(GLErrorName_tests_run gtest_main)
 add_test(NAME GLErrorName_tests_run COMMAND GLErrorName_tests_run)
 
+# The levels of the grid drawn per view (docs/ShaderGrid.md sec 4.1, 474):
+# the whole level is the Sketcher's step, a too-dense level is dropped
+# (header only, links neither the renderer nor Gui)
+add_executable(GridLevels_tests_run
+               ${CMAKE_CURRENT_SOURCE_DIR}/GridLevels.cpp)
+target_include_directories(GridLevels_tests_run PRIVATE
+    ${CMAKE_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_BINARY_DIR}/src)
+target_link_libraries(GridLevels_tests_run gtest_main)
+add_test(NAME GridLevels_tests_run COMMAND GridLevels_tests_run)
+
 # The one rule a dragger rounds its travel to its increment by (header only)
 add_executable(DragIncrement_tests_run
                ${CMAKE_CURRENT_SOURCE_DIR}/DragIncrement.cpp)

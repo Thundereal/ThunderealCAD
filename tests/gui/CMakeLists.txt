@@ -5391,3 +5391,15 @@ fc_add_gui_test(GuiTdStackGroupMenuTexts_tests_run td-stack-group-menu-texts.py
 # 565: a preference pack whose post.FCMacro fails leaves the settings as they
 # were, through held and new groups, and what is written after is saved
 fc_add_gui_test(GuiPrefPackPostMacroReverts_tests_run pref-pack-post-macro-reverts.py --timeout 180)
+# Customize Format's preview is the dimension's text as the page draws it:
+# the default spec's number (%w), a prefix, a long text read whole, %s and
+# %n shown as typed (register 620)
+fc_add_gui_test(GuiTdCustomizeFormatPreview_tests_run
+                td-customize-format-preview.py
+                --timeout 300)
+
+# getDrawnText(): a dimension's text as the page draws it, after Increase
+# Decimal and with a spec passed in; getText() stays upstream's (register 626)
+fc_add_gui_test(GuiTdDimensionDrawnText_tests_run
+                td-dimension-drawn-text.py
+                --timeout 300)

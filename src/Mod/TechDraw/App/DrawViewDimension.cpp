@@ -1331,6 +1331,19 @@ std::string DrawViewDimension::formattedValueOf(double value, int partial)
     return m_formatter->getFormattedDimensionValue(partial, value);
 }
 
+std::string DrawViewDimension::getDrawnText(const std::string& formatSpec)
+{
+    return drawnTextOf(getDimValue(), formatSpec);
+}
+
+std::string DrawViewDimension::drawnTextOf(double value, const std::string& formatSpec)
+{
+    // prefix, value [unit], suffix; a multi-value schema is not formatted
+    const int partial = isMultiValueSchema() ? 0 : 1;
+    return m_formatter->getFormattedDimensionValue(
+        partial, value, formatSpec.empty() ? FormatSpec.getStrValue() : formatSpec);
+}
+
 //! The element reference `iRef` is on: the view's element `index`, or while
 //! lastGoodDrawing() measures, the saved geometry of the reference
 TechDraw::BaseGeomPtr DrawViewDimension::refEdge(size_t iRef, int index) const

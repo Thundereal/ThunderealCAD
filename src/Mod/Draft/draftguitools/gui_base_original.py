@@ -207,7 +207,8 @@ class DraftTool:
 
         func: list of str
             Each element of the list is a string that will be run by
-            `Gui.doCommand`.
+            `Gui.doCommand`, or a callable, called in the same transaction
+            without being recorded (such as `App.markStepDiscrete`).
 
             See the complete information in the `draftutils.todo.ToDo` class.
         """

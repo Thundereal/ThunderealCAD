@@ -295,8 +295,10 @@ class Rotate(gui_base_original.Modifier):
         cmd += "axis=" + DraftVecUtils.toString(self.wp.axis) + ", "
         cmd += "copy=" + str(copy) + ", "
         cmd += "subelements=" + str(self.ui.isSubelementMode.isChecked()) + ")"
-        # one rotation, one undo step: not folded with the next one (register 430)
-        cmd_list = [cmd, "FreeCAD.ActiveDocument.recompute()", "FreeCAD.markStepDiscrete()"]
+        # One rotation, one undo step: not folded with the next one (register 430).
+        # A callable, run in the step and not recorded: a macro of it holds
+        # nothing an older FreeCAD cannot run.
+        cmd_list = [App.markStepDiscrete, cmd, "FreeCAD.ActiveDocument.recompute()"]
         self.commit(cmd_name, cmd_list)
 
     def numericInput(self, numx, numy, numz):

@@ -5251,3 +5251,9 @@ set_property(TEST GuiParamImportKeepsKeys_tests_run APPEND PROPERTY ENVIRONMENT
 # 4.5 to 1 against its face in Classic, Light and Dark, and with a palette
 # whose Window is light under white text (the Dark look on Linux, 576)
 fc_add_gui_test(GuiTdCompassDialLooks_tests_run td-compass-dial-looks.py --timeout 240)
+
+# A spreadsheet view is drawn by its own QGIViewSpreadsheet, not by the
+# symbol item its base class's branch gave it first (register 611)
+fc_add_gui_test(GuiTdSpreadsheetViewItem_tests_run
+                td-spreadsheet-view-item.py
+                --timeout 180)

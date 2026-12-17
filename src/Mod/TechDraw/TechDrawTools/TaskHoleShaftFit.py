@@ -114,7 +114,9 @@ class TaskHoleShaftFit:
         iso.calculate(value,fieldChar,quality)
         rangeValues = iso.getValues()
         mainFormat = dim.FormatSpec
-        dim.FormatSpec = mainFormat+selectedField
+        # the fit after the size with a space, "16 H7", as upstream 26.3 writes it
+        # (register 548); a FormatSpec stored before keeps its text
+        dim.FormatSpec = mainFormat + " " + selectedField
         dim.EqualTolerance = False
         dim.FormatSpecOverTolerance = '(%+.3f)'
         dim.OverTolerance = rangeValues[0]

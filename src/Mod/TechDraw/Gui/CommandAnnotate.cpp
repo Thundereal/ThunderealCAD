@@ -277,21 +277,8 @@ void CmdTechDrawCosmeticVertexGroup::languageChange()
 
     if (!_pcAction)
         return;
-    Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
-    QList<QAction*> a = pcAction->actions();
-
-    QAction* arc1 = a[0];
-    arc1->setText(QApplication::translate("CmdTechDrawCosmeticVertexGroup", "Add Cosmetic Vertex"));
-    arc1->setToolTip(QApplication::translate("TechDraw_CosmeticVertex", "Inserts a Cosmetic Vertex into a View"));
-    arc1->setStatusTip(arc1->toolTip());
-    QAction* arc2 = a[1];
-    arc2->setText(QApplication::translate("CmdMidpoints", "Add Midpoint Vertices"));
-    arc2->setToolTip(QApplication::translate("TechDraw_Midpoints", "Inserts Cosmetic Vertices at Midpoint of selected Edges"));
-    arc2->setStatusTip(arc2->toolTip());
-    QAction* arc3 = a[2];
-    arc3->setText(QApplication::translate("CmdQuadrants", "Add Quadrant Vertices"));
-    arc3->setToolTip(QApplication::translate("TechDraw_Quadrants", "Inserts Cosmetic Vertices at Quadrant Points of selected Circles"));
-    arc3->setStatusTip(arc3->toolTip());
+    // one name and one tool tip for one command (registers 610, 615)
+    DrawGuiUtil::entriesAsTheirCommands(qobject_cast<Gui::ActionGroup*>(_pcAction));
 }
 
 bool CmdTechDrawCosmeticVertexGroup::isActive()
@@ -647,21 +634,8 @@ void CmdTechDrawCenterLineGroup::languageChange()
 
     if (!_pcAction)
         return;
-    Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
-    QList<QAction*> a = pcAction->actions();
-
-    QAction* arc1 = a[0];
-    arc1->setText(QApplication::translate("CmdTechDrawCenterLineGroup", "Add Centerline to Faces"));
-    arc1->setToolTip(QApplication::translate("TechDraw_FaceCenterLine", "Adds a Centerline to Faces"));
-    arc1->setStatusTip(arc1->toolTip());
-    QAction* arc2 = a[1];
-    arc2->setText(QApplication::translate("Cmd2LineCenterLine", "Add Centerline between 2 Lines"));
-    arc2->setToolTip(QApplication::translate("TechDraw_2LineCenterLine", "Adds a Centerline between 2 Lines"));
-    arc2->setStatusTip(arc2->toolTip());
-    QAction* arc3 = a[2];
-    arc3->setText(QApplication::translate("Cmd2PointCenterLine", "Add Centerline between 2 Points"));
-    arc3->setToolTip(QApplication::translate("TechDraw_2PointCenterLine", "Adds a Centerline between 2 Points"));
-    arc3->setStatusTip(arc3->toolTip());
+    // one name and one tool tip for one command (registers 610, 615)
+    DrawGuiUtil::entriesAsTheirCommands(qobject_cast<Gui::ActionGroup*>(_pcAction));
 }
 
 bool CmdTechDrawCenterLineGroup::isActive()

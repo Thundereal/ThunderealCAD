@@ -327,30 +327,8 @@ void CmdTechDrawExtensionInsertPrefixGroup::languageChange()
 
     if (!_pcAction)
         return;
-    Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
-    QList<QAction*> a = pcAction->actions();
-
-    QAction* arc1 = a[0];
-    arc1->setText(QApplication::translate("CmdTechDrawExtensionInsertDiameter", "Insert '⌀' Prefix"));
-    arc1->setToolTip(QApplication::translate("CmdTechDrawExtensionInsertDiameter",
-"Insert a '⌀' symbol at the beginning of the dimension text:<br>\
-- Select one or more dimensions<br>\
-- Click this tool"));
-    arc1->setStatusTip(arc1->text());
-    QAction* arc2 = a[1];
-    arc2->setText(QApplication::translate("CmdTechDrawExtensionInsertSquare", "Insert '□' Prefix"));
-    arc2->setToolTip(QApplication::translate("CmdTechDrawExtensionInsertSquare",
-"Insert a '□' symbol at the beginning of the dimension text:<br>\
-- Select one or more dimensions<br>\
-- Click this tool"));
-    arc2->setStatusTip(arc2->text());
-    QAction* arc3 = a[2];
-    arc3->setText(QApplication::translate("TechDraw_ExtensionremovePrefixChar", "Remove Prefix"));
-    arc3->setToolTip(QApplication::translate("TechDraw_ExtensionremovePrefixChar",
-"Remove prefix symbols at the beginning of the dimension text:<br>\
-- Select one or more dimensions<br>\
-- Click this tool"));
-    arc3->setStatusTip(arc3->text());
+    // one name and one tool tip for one command (registers 610, 615)
+    DrawGuiUtil::entriesAsTheirCommands(qobject_cast<Gui::ActionGroup*>(_pcAction));
 }
 
 bool CmdTechDrawExtensionInsertPrefixGroup::isActive()
@@ -530,23 +508,8 @@ void CmdTechDrawExtensionIncreaseDecreaseGroup::languageChange()
 
     if (!_pcAction)
         return;
-    Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
-    QList<QAction*> a = pcAction->actions();
-
-    QAction* arc1 = a[0];
-    arc1->setText(QApplication::translate("CmdTechDrawExtensionIncreaseDecimal", "Increase Decimal Places"));
-    arc1->setToolTip(QApplication::translate("CmdTechDrawExtensionIncreaseDecimal",
-"Increase the number of decimal places of the dimension text:<br>\
-- Select one or more dimensions<br>\
-- Click this tool"));
-    arc1->setStatusTip(arc1->text());
-    QAction* arc2 = a[1];
-    arc2->setText(QApplication::translate("CmdTechDrawExtensionDecreaseDecimal", "Decrease Decimal Places"));
-    arc2->setToolTip(QApplication::translate("CmdTechDrawExtensionDecreaseDecimal",
-"Decrease the number of decimal places of the dimension text:<br>\
-- Select one or more dimensions<br>\
-- Click this tool"));
-    arc2->setStatusTip(arc2->text());
+    // one name and one tool tip for one command (registers 610, 615)
+    DrawGuiUtil::entriesAsTheirCommands(qobject_cast<Gui::ActionGroup*>(_pcAction));
 }
 
 bool CmdTechDrawExtensionIncreaseDecreaseGroup::isActive()
@@ -832,33 +795,8 @@ void CmdTechDrawExtensionPosChainDimensionGroup::languageChange()
 
     if (!_pcAction)
         return;
-    Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
-    QList<QAction*> a = pcAction->actions();
-
-    QAction* arc1 = a[0];
-    arc1->setText(QApplication::translate("CmdTechDrawExtensionPosHorizChainDimension", "Position Horizontal Chain Dimensions"));
-    arc1->setToolTip(QApplication::translate("CmdTechDrawExtensionPosHorizChainDimension",
-"Align horizontal dimensions to create a chain dimension:<br>\
-- Select two or more horizontal dimensions<br>\
-- The first dimension defines the position<br>\
-- Click this tool"));
-    arc1->setStatusTip(arc1->text());
-    QAction* arc2 = a[1];
-    arc2->setText(QApplication::translate("CmdTechDrawExtensionPosVertChainDimension", "Position Vertical Chain Dimensions"));
-    arc2->setToolTip(QApplication::translate("CmdTechDrawExtensionPosVertChainDimension",
-"Align vertical dimensions to create a chain dimension:<br>\
-- Select two or more vertical dimensions<br>\
-- The first dimension defines the position<br>\
-- Click this tool"));
-    arc2->setStatusTip(arc2->text());
-    QAction* arc3 = a[2];
-    arc3->setText(QApplication::translate("CmdTechDrawExtensionPosObliqueChainDimension", "Position Oblique Chain Dimensions"));
-    arc3->setToolTip(QApplication::translate("CmdTechDrawExtensionPosObliqueChainDimension",
-"Align oblique dimensions to create a chain dimension:<br>\
-- Select two or more parallel oblique dimensions<br>\
-- The first dimension defines the position<br>\
-- Click this tool"));
-    arc3->setStatusTip(arc3->text());
+    // one name and one tool tip for one command (registers 610, 615)
+    DrawGuiUtil::entriesAsTheirCommands(qobject_cast<Gui::ActionGroup*>(_pcAction));
 }
 
 bool CmdTechDrawExtensionPosChainDimensionGroup::isActive()
@@ -1163,36 +1101,8 @@ void CmdTechDrawExtensionCascadeDimensionGroup::languageChange()
 
     if (!_pcAction)
         return;
-    Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
-    QList<QAction*> a = pcAction->actions();
-
-    QAction* arc1 = a[0];
-    arc1->setText(QApplication::translate("CmdTechDrawExtensionCascadeHorizDimension", "Cascade Horizontal Dimensions"));
-    arc1->setToolTip(QApplication::translate("CmdTechDrawExtensionCascadeHorizDimension",
-"Evenly space horizontal dimensions:<br>\
-- Specify the cascade spacing (optional)<br>\
-- Select two or more horizontal dimensions<br>\
-- The first dimension defines the position<br>\
-- Click this tool"));
-    arc1->setStatusTip(arc1->text());
-    QAction* arc2 = a[1];
-    arc2->setText(QApplication::translate("CmdTechDrawExtensionCascadeVertDimension", "Cascade Vertical Dimensions"));
-    arc2->setToolTip(QApplication::translate("CmdTechDrawExtensionCascadeVertDimension",
-"Evenly space vertical dimensions:<br>\
-- Specify the cascade spacing (optional)<br>\
-- Select two or more vertical dimensions<br>\
-- The first dimension defines the position<br>\
-- Click this tool"));
-    arc2->setStatusTip(arc2->text());
-    QAction* arc3 = a[2];
-    arc3->setText(QApplication::translate("CmdTechDrawExtensionCascadeObliqueDimension", "Cascade Oblique Dimensions"));
-    arc3->setToolTip(QApplication::translate("CmdTechDrawExtensionCascadeObliqueDimension",
-"Evenly space oblique dimensions:<br>\
-- Specify the cascade spacing (optional)<br>\
-- Select two or more parallel oblique dimensions<br>\
-- The first dimension defines the position<br>\
-- Click this tool"));
-    arc3->setStatusTip(arc3->text());
+    // one name and one tool tip for one command (registers 610, 615)
+    DrawGuiUtil::entriesAsTheirCommands(qobject_cast<Gui::ActionGroup*>(_pcAction));
 }
 
 bool CmdTechDrawExtensionCascadeDimensionGroup::isActive()
@@ -1531,31 +1441,8 @@ void CmdTechDrawExtensionCreateChainDimensionGroup::languageChange()
 
     if (!_pcAction)
         return;
-    Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
-    QList<QAction*> a = pcAction->actions();
-
-    QAction* arc1 = a[0];
-    arc1->setText(QApplication::translate("CmdTechDrawExtensionCreateHorizChainDimension", "Create Horizontal Chain Dimensions"));
-    arc1->setToolTip(QApplication::translate("CmdTechDrawExtensionCreateHorizChainDimension",
-"Create a sequence of aligned horizontal dimensions:<br>\
-- Select three or more vertexes<br>\
-- Click this tool"));
-    arc1->setStatusTip(arc1->text());
-    QAction* arc2 = a[1];
-    arc2->setText(QApplication::translate("CmdTechDrawExtensionCreateVertChainDimension", "Create Vertical Chain Dimensions"));
-    arc2->setToolTip(QApplication::translate("CmdTechDrawExtensionCreateVertChainDimension",
-"Create a sequence of aligned vertical dimensions:<br>\
-- Select three or more vertexes<br>\
-- Click this tool"));
-    arc2->setStatusTip(arc2->text());
-    QAction* arc3 = a[2];
-    arc3->setText(QApplication::translate("CmdTechDrawExtensionCreateObliqueChainDimension", "Create Oblique Chain Dimensions"));
-    arc3->setToolTip(QApplication::translate("CmdTechDrawExtensionCreateObliqueChainDimension",
-"Create a sequence of aligned oblique dimensions:<br>\
-- Select three or more vertexes<br>\
-- The first two vertexes define the direction<br>\
-- Click this tool"));
-    arc3->setStatusTip(arc3->text());
+    // one name and one tool tip for one command (registers 610, 615)
+    DrawGuiUtil::entriesAsTheirCommands(qobject_cast<Gui::ActionGroup*>(_pcAction));
 }
 
 bool CmdTechDrawExtensionCreateChainDimensionGroup::isActive()
@@ -1917,37 +1804,8 @@ void CmdTechDrawExtensionCreateCoordDimensionGroup::languageChange()
 
     if (!_pcAction)
         return;
-    Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
-    QList<QAction*> a = pcAction->actions();
-
-    QAction* arc1 = a[0];
-    arc1->setText(QApplication::translate("CmdTechDrawExtensionCreateHorizCoordDimension", "Create Horizontal Coordinate Dimensions"));
-    arc1->setToolTip(QApplication::translate("CmdTechDrawExtensionCreateHorizCoordDimension",
-"Create multiple evenly spaced horizontal dimensions starting from the same baseline:<br>\
-- Specify the cascade spacing (optional)<br>\
-- Select three or more vertexes<br>\
-- The selection order of the first two vertexes determines the position of the baseline<br>\
-- Click this tool"));
-    arc1->setStatusTip(arc1->text());
-    QAction* arc2 = a[1];
-    arc2->setText(QApplication::translate("CmdTechDrawExtensionCreateVertCoordDimension", "Create Vertical Coordinate Dimensions"));
-    arc2->setToolTip(QApplication::translate("CmdTechDrawExtensionCreateVertCoordDimension",
-"Create multiple evenly spaced vertical dimensions starting from the same baseline:<br>\
-- Specify the cascade spacing (optional)<br>\
-- Select three or more vertexes<br>\
-- The selection order of the first two vertexes determines the position of the baseline<br>\
-- Click this tool"));
-    arc2->setStatusTip(arc2->text());
-    QAction* arc3 = a[2];
-    arc3->setText(QApplication::translate("CmdTechDrawExtensionCreateObliqueCoordDimension", "Create Oblique Coordinate Dimensions"));
-    arc3->setToolTip(QApplication::translate("CmdTechDrawExtensionCreateObliqueCoordDimension",
-"Create multiple evenly spaced oblique dimensions starting from the same baseline:<br>\
-- Specify the cascade spacing (optional)<br>\
-- Select three or more vertexes<br>\
-- The selection order of the first two vertexes determines the position of the baseline<br>\
-- The first two vertexes also define the direction<br>\
-- Click this tool"));
-    arc3->setStatusTip(arc3->text());
+    // one name and one tool tip for one command (registers 610, 615)
+    DrawGuiUtil::entriesAsTheirCommands(qobject_cast<Gui::ActionGroup*>(_pcAction));
 }
 
 bool CmdTechDrawExtensionCreateCoordDimensionGroup::isActive()
@@ -2183,23 +2041,8 @@ void CmdTechDrawExtensionChamferDimensionGroup::languageChange()
 
     if (!_pcAction)
         return;
-    Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
-    QList<QAction*> a = pcAction->actions();
-
-    QAction* arc1 = a[0];
-    arc1->setText(QApplication::translate("CmdTechDrawExtensionCreateHorizChamferDimension", "Create Horizontal Chamfer Dimension"));
-    arc1->setToolTip(QApplication::translate("CmdTechDrawExtensionCreateHorizChamferDimension",
-"Create a horizontal size and angle dimension for a chamfer:<br>\
-- Select two vertexes<br>\
-- Click this tool"));
-    arc1->setStatusTip(arc1->text());
-    QAction* arc2 = a[1];
-    arc2->setText(QApplication::translate("CmdTechDrawExtensionCreateVertChamferDimension", "Create Vertical Chamfer Dimension"));
-    arc2->setToolTip(QApplication::translate("CmdTechDrawExtensionCreateVertChamferDimension",
-"Create a vertical size and angle dimension for a chamfer:<br>\
-- Select two vertexes<br>\
-- Click this tool"));
-    arc2->setStatusTip(arc2->text());
+    // one name and one tool tip for one command (registers 610, 615)
+    DrawGuiUtil::entriesAsTheirCommands(qobject_cast<Gui::ActionGroup*>(_pcAction));
 }
 
 bool CmdTechDrawExtensionChamferDimensionGroup::isActive()

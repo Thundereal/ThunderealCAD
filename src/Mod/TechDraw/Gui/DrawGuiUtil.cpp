@@ -648,6 +648,8 @@ void DrawGuiUtil::entriesAsTheirCommands(Gui::ActionGroup* group)
         }
         entry->setText(QCoreApplication::translate(cmd->className(), cmd->getMenuText()));
         entry->setToolTip(Gui::Action::commandToolTip(cmd));
-        entry->setStatusTip(Gui::Action::commandToolTip(cmd, false));
+        // the status tip as Command::applyCommandData gives the command's own entry
+        const char* tip = cmd->getStatusTip() ? cmd->getStatusTip() : cmd->getToolTipText();
+        entry->setStatusTip(QCoreApplication::translate(cmd->className(), tip));
     }
 }

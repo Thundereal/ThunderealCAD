@@ -248,10 +248,43 @@ def double_click(gv, item):
 
 
 def decor_panel():
-    for w in FreeCADGui.getMainWindow().findChildren(QtWidgets.QComboBox, "cb_Visible"):
-        if w.isVisible():
-            return w
+    """the line-decor panel open: its Visible combo, or -- the panel as its
+    list of lines (594) -- that list"""
+    for cls, name in ((QtWidgets.QComboBox, "cb_Visible"), (QtWidgets.QTreeWidget, "tw_Lines")):
+        for w in FreeCADGui.getMainWindow().findChildren(cls, name):
+            if w.isVisible():
+                return w
     return None
+
+
+def hide_in_panel(panel, name):
+    """the line set invisible in the panel, as a hand does: the combo's
+    False, or a click on the eye of its row in the list (594). What was
+    done, for the log"""
+    if isinstance(panel, QtWidgets.QComboBox):
+        panel.setCurrentIndex(panel.findText("False"))
+        return "the dialog's Visible %r (items %s)" % (
+            panel.currentText(), [panel.itemText(i) for i in range(panel.count())])
+    found = [panel.topLevelItem(i) for i in range(panel.topLevelItemCount())
+             if panel.topLevelItem(i).text(1) == name]
+    if not found:
+        return "no row %s in the list" % name
+    it = found[0]
+    panel.scrollToItem(it)
+    pump(0.1)
+    pos = QtCore.QPointF(panel.header().sectionViewportPosition(0) + panel.columnWidth(0) // 2,
+                         panel.visualItemRect(it).center().y())
+    port = panel.viewport()
+    for kind, button, buttons in ((QtCore.QEvent.MouseButtonPress, QtCore.Qt.LeftButton,
+                                   QtCore.Qt.LeftButton),
+                                  (QtCore.QEvent.MouseButtonRelease, QtCore.Qt.LeftButton,
+                                   QtCore.Qt.NoButton)):
+        ev = QtGui.QMouseEvent(kind, pos, QtCore.QPointF(port.mapToGlobal(pos.toPoint())),
+                               button, buttons, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(port, ev)
+    pump(0.4)
+    return "the eye of row %s clicked: shown %s" % (
+        name, it.data(0, QtCore.Qt.UserRole + 2))
 
 
 def accept_panel():
@@ -399,16 +432,14 @@ def look(doc, route):
         gv = page_view()
         item = find(gv)
         double_click(gv, item)
-        combo = decor_panel()
-        if not check(route + ": " + what + ": the line-decor dialog opens", combo is not None):
+        panel = decor_panel()
+        if not check(route + ": " + what + ": the line-decor dialog opens", panel is not None):
             FreeCADGui.Control.closeDialog()
             pump(0.5)
             continue
-        combo.setCurrentIndex(combo.findText("False"))
-        note("INFO %s: %s: the dialog's Visible %r (items %s)" % (
-            route, what, combo.currentText(), [combo.itemText(i) for i in range(combo.count())]))
-        accepted = accept_panel()
         name = ce_name if what == "the cosmetic edge" else cl_name
+        note("INFO %s: %s: %s" % (route, what, hide_in_panel(panel, name)))
+        accepted = accept_panel()
         rec = None
         try:
             if name:

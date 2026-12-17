@@ -169,9 +169,14 @@ def width(item):
     its pen, by the same factor every time.) The pen is not reachable from
     Python (a QGraphicsPathItem is not a QObject). Measured with the page
     zoomed in ZOOM times, for pixels enough to tell a pen from another, and
-    the zoom put back after"""
+    the zoom put back after. The scan window is the line's own box, its
+    pick band taken off (line_rect), and half a millimetre round it, as the
+    band on the paper gave it before 602: the band is in screen pixels now,
+    as wide at the page's fit as the zoom makes it, and the paper read
+    beside a box that wide fell off a small viewport -- every pixel then
+    "unlike" and a scan as long as its window (g1pro, 424 x 582)"""
     gv = page_view()
-    rect = item.sceneBoundingRect()
+    rect = line_rect(gv, item).adjusted(-5.0, -5.0, 5.0, 5.0)
     was = gv.transform()
     gv.scale(ZOOM, ZOOM)
     gv.centerOn(rect.center())

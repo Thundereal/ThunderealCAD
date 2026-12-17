@@ -387,6 +387,14 @@ bool DrawGuiUtil::isArchSection(App::DocumentObject* obj)
     return result;
 }
 
+Gui::Command* DrawGuiUtil::commandNamed(const char* name, Gui::Command* fallback)
+{
+    Gui::Command* cmd = name
+        ? Gui::Application::Instance->commandManager().getCommandByName(name)
+        : nullptr;
+    return cmd ? cmd : fallback;
+}
+
 void DrawGuiUtil::refuseSelection(Gui::Command* cmd, const QString& what)
 {
     // the command's own menu text, translated as its menu entry is -- not

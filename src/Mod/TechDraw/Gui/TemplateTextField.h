@@ -69,6 +69,20 @@ class TechDrawGuiExport TemplateTextField : public QGraphicsItemGroup
         /// Trigger the dialog for editing template text
         void mouseReleaseEvent(QGraphicsSceneMouseEvent *event) override;
 
+        /// The mouse over the field: the area a click edits lit in the
+        /// preselection colour, as page items light (register 608)
+        void hoverEnterEvent(QGraphicsSceneHoverEvent *event) override;
+        void hoverLeaveEvent(QGraphicsSceneHoverEvent *event) override;
+        void setLit(bool lit);
+
+        /// Where the field is: its rectangle and underline, as they are set
+        /// now -- a group's own rectangle is kept from when its children
+        /// were added, which here is before they were placed, so the mouse
+        /// over the field did not reach it (register 608)
+        QRectF boundingRect() const override;
+        /// the area a click edits
+        QPainterPath shape() const override;
+
         QGraphicsRectItem* m_rect;
         QGraphicsPathItem* m_line;
 };

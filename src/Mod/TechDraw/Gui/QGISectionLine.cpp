@@ -116,6 +116,15 @@ void QGISectionLine::setInteractive(bool enable, bool movable)
     m_symbol2->setFlag(QGraphicsItem::ItemIsSelectable, enable);
     m_symbol2->setFlag(QGraphicsItem::ItemIsMovable, enable);
     m_symbol2->setAcceptHoverEvents(enable);
+    // the arrows are the line's too (register 608): lit with it, a click
+    // selects the section, a double-click edits it. They are picked within
+    // the edge pick band, which QGIArrow takes itself (602:
+    // QGIPrimPath::usePickBand)
+    for (QGIArrow* arrow : {m_arrow1, m_arrow2}) {
+        arrow->setFlag(QGraphicsItem::ItemIsSelectable, enable);
+        arrow->setFlag(QGraphicsItem::ItemIsMovable, false);
+        arrow->setAcceptHoverEvents(enable);
+    }
 
     for (auto cPointItem : m_changePointMarks) {
         cPointItem->setAcceptHoverEvents(enable);
@@ -135,6 +144,13 @@ void QGISectionLine::setupEventFilter()
         m_moveProxy = m_line;
     addMovableItem(m_symbol1);
     addMovableItem(m_symbol2);
+    // every part lights the whole line and names the section (register 608)
+    addHoverPart(m_line);
+    addHoverPart(m_arrow1);
+    addHoverPart(m_arrow2);
+    for (auto mark : m_changePointMarks) {
+        addHoverPart(mark);
+    }
     inherited::setupEventFilter();
 }
 
@@ -423,6 +439,7 @@ void QGISectionLine::makeChangePointMarks()
         auto cPoint = m_changePointMarks.back();
         m_changePointMarks.pop_back();
         removeMovableItem(cPoint);
+        removeHoverPart(cPoint);
         cPoint->hide();
         scene()->removeItem(cPoint);
         delete cPoint;
@@ -437,6 +454,7 @@ void QGISectionLine::makeChangePointMarks()
             m_changePointMarks.push_back(cPointItem);
             cPointItem->setZValue(ZVALUE::SECTIONLINE + 1);
             cPointItem->installSceneEventFilter(this);
+            addHoverPart(cPointItem);
             cPointItem->setAcceptHoverEvents(m_interactive);
             cPointItem->setFlag(QGraphicsItem::ItemIsSelectable, m_interactive);
         } else

@@ -169,6 +169,12 @@ public:
     void setPickScale(double scale);
 
 protected:
+    /// A double-click on a page item that edits something opens its panel
+    /// (QGIView::editTargetOf, register 608); any other goes to the item
+    /// under the pointer as before -- a dimension's, an annotation's, an
+    /// edge's own.
+    void mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event) override;
+
     QColor getBackgroundColor();
     bool orphanExists(const char* viewName, const std::vector<App::DocumentObject*>& list);
 

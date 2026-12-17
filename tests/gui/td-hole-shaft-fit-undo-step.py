@@ -91,7 +91,13 @@ PROPS = ("FormatSpec", "EqualTolerance", "FormatSpecOverTolerance", "OverToleran
 
 
 def props(dim):
-    return {p: str(getattr(dim, p)) for p in PROPS}
+    """the properties, a quantity by its value: with EqualTolerance on, an undo writes
+    UnderTolerance as -OverTolerance, so 0 mm comes back as -0 mm, the same value"""
+    out = {}
+    for p in PROPS:
+        v = getattr(dim, p)
+        out[p] = round(v.Value, 9) + 0.0 if hasattr(v, "Value") else v
+    return out
 
 
 def press(text):

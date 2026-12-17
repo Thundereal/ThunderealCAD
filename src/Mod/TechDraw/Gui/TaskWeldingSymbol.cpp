@@ -457,7 +457,8 @@ TechDraw::DrawWeldSymbol* TaskWeldingSymbol::createWeldingSymbol()
 {
 //    Base::Console().Message("TWS::createWeldingSymbol()\n");
 
-    const std::string objectName{QT_TR_NOOP("SectionView")};
+    // named for what it is, as upstream names it (register 597: it was "SectionView")
+    const std::string objectName{QT_TR_NOOP("WeldSymbol")};
     std::string symbolName = m_leadFeat->getDocument()->getUniqueObjectName(objectName.c_str());
     std::string generatedSuffix {symbolName.substr(objectName.length())};
 

@@ -4910,6 +4910,14 @@ fc_add_gui_test(GuiTdCosmeticEraserErases_tests_run
                 td-cosmetic-eraser-erases.py
                 --timeout 900)
 
+# A hatch of a face its view does not have is in error, named, after a
+# recompute here with the hatch alone changed and after a worker's; in error
+# it is selectable, editable and deletable, and Up-to-date again re-pointed
+# (530)
+fc_add_gui_test(GuiTdHatchErrorOperable_tests_run
+                td-hatch-error-operable.py
+                --timeout 300)
+
 # A view's frame flipping with its selection (frames hidden) frees none of
 # its vertex dots: shown or hidden, never made again -- a dot freed by its
 # view's deselect inside the scene's clearSelection() was the next one it

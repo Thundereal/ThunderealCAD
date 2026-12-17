@@ -5251,3 +5251,10 @@ set_property(TEST GuiParamImportKeepsKeys_tests_run APPEND PROPERTY ENVIRONMENT
 # 4.5 to 1 against its face in Classic, Light and Dark, and with a palette
 # whose Window is light under white text (the Dark look on Linux, 576)
 fc_add_gui_test(GuiTdCompassDialLooks_tests_run td-compass-dial-looks.py --timeout 240)
+
+# A TechDraw extension command refusing its selection: "Incorrect Selection"
+# and a line naming it and what to select; no step left open, the next
+# change undoes under its own name (register 627)
+fc_add_gui_test(GuiTdExtensionRefusalLeavesNoStep_tests_run
+                td-extension-refusal-leaves-no-step.py
+                --timeout 300)

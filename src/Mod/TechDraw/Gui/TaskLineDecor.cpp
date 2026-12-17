@@ -24,13 +24,21 @@
 #ifndef _PreComp_
 # include <algorithm>
 # include <cmath>
+# include <QApplication>
+# include <QButtonGroup>
+# include <QColorDialog>
+# include <QComboBox>
+# include <QDoubleSpinBox>
 # include <QGraphicsPathItem>
 # include <QGraphicsScene>
+# include <QHBoxLayout>
 # include <QLabel>
 # include <QMouseEvent>
 # include <QPainter>
-# include <QStyleOptionButton>
+# include <QPushButton>
+# include <QStyledItemDelegate>
 # include <QTimer>
+# include <QToolButton>
 # include <QTreeWidget>
 #endif // #ifndef _PreComp_
 
@@ -53,13 +61,13 @@
 
 #include "TaskLineDecor.h"
 #include "ui_TaskLineDecor.h"
-#include "ui_TaskRestoreLines.h"
 #include "PathBuilder.h"
 #include "PreferencesGui.h"
 #include "QGIView.h"
 #include "QGIViewPart.h"
 #include "ViewProviderViewPart.h"
 #include "DrawGuiUtil.h"
+
 
 
 using namespace Gui;
@@ -104,7 +112,231 @@ bool classShown(TechDraw::DrawViewPart* view, TechDraw::BaseGeomPtr geom)
         || (edgeClass == ecSEAM && view->SeamHidden.getValue())
         || (edgeClass == ecUVISO && view->IsoHidden.getValue());
 }
+
+// the roles a row carries
+constexpr int IndexRole = Qt::UserRole;          //!< the edge number, on the Line cell
+constexpr int ValueRole = Qt::UserRole + 1;      //!< what a cell's own painting draws
+constexpr int ShownRole = Qt::UserRole + 2;      //!< whether the page draws the line
+constexpr int TagRole = Qt::UserRole + 3;        //!< the Line cell's grey tag
+constexpr int KindRole = Qt::UserRole + 4;       //!< 0 visible, 1 hidden, 2 cosmetic, 3 centre
+
+// the fixed widths of the columns that draw rather than say
+constexpr int EyeWidth = 24;
+constexpr int StyleWidth = 56;
+constexpr int ColorWidth = 38;
+
+QIcon eyeIcon(bool shown)
+{
+    return QIcon(Gui::BitmapFactory().pixmap(shown ? "TreeItemVisible" : "TreeItemInvisible"));
+}
 }   // namespace
+
+
+namespace TechDrawGui
+{
+//! What a cell draws -- the eye, the line's name and its grey tag, a sample
+//! of its style, its colour -- and the editor a click on it opens: the style
+//! a dropdown of samples, the weight a spin box. A value chosen goes to
+//! every row the edit is for, through the dialog.
+class LineListDelegate : public QStyledItemDelegate
+{
+public:
+    LineListDelegate(TaskLineDecor* owner, QObject* parent)
+        : QStyledItemDelegate(parent), m_owner(owner)
+    {}
+
+    void paint(QPainter* painter, const QStyleOptionViewItem& option,
+               const QModelIndex& index) const override;
+    QWidget* createEditor(QWidget* parent, const QStyleOptionViewItem& option,
+                          const QModelIndex& index) const override;
+    void setEditorData(QWidget* editor, const QModelIndex& index) const override;
+    void setModelData(QWidget* editor, QAbstractItemModel* model,
+                      const QModelIndex& index) const override;
+    void updateEditorGeometry(QWidget* editor, const QStyleOptionViewItem& option,
+                              const QModelIndex& index) const override;
+
+    //! the rows the editor open now applies to, taken when it opened
+    std::vector<int> rows;
+
+private:
+    TaskLineDecor* m_owner;
+};
+}   // namespace TechDrawGui
+
+void LineListDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option,
+                             const QModelIndex& index) const
+{
+    QStyleOptionViewItem opt(option);
+    initStyleOption(&opt, index);
+    const bool shown = index.sibling(index.row(), TaskLineDecor::ColShown)
+                           .data(ShownRole).toBool();
+    const int column = index.column();
+    if (column == TaskLineDecor::ColLine || column == TaskLineDecor::ColWeight) {
+        if (!shown) {
+            opt.palette.setColor(QPalette::Text, opt.palette.color(QPalette::Disabled,
+                                                                    QPalette::Text));
+        }
+        if (column == TaskLineDecor::ColWeight || index.data(TagRole).toString().isEmpty()) {
+            QStyledItemDelegate::paint(painter, opt, index);
+            return;
+        }
+        // the name, then the tag in grey after it
+        const QString tag = index.data(TagRole).toString();
+        opt.text.clear();
+        const QWidget* widget = opt.widget;
+        QStyle* style = widget ? widget->style() : QApplication::style();
+        style->drawControl(QStyle::CE_ItemViewItem, &opt, painter, widget);
+        QRect r = style->subElementRect(QStyle::SE_ItemViewItemText, &opt, widget);
+        painter->save();
+        painter->setFont(opt.font);
+        const bool selected = opt.state & QStyle::State_Selected;
+        QColor ink = selected ? opt.palette.color(QPalette::HighlightedText)
+                              : opt.palette.color(QPalette::Text);
+        painter->setPen(ink);
+        const QString name = index.data(Qt::DisplayRole).toString();
+        painter->drawText(r, Qt::AlignVCenter | Qt::AlignLeft, name);
+        QFont plain(opt.font);
+        plain.setBold(false);
+        const int nameWidth = QFontMetrics(opt.font).horizontalAdvance(name);
+        r.setLeft(r.left() + nameWidth);
+        QColor grey = selected ? ink : opt.palette.color(QPalette::Disabled, QPalette::Text);
+        if (selected) {
+            grey.setAlphaF(0.7);
+        }
+        painter->setFont(plain);
+        painter->setPen(grey);
+        painter->drawText(r, Qt::AlignVCenter | Qt::AlignLeft,
+                          QStringLiteral(" \u00b7 ") + tag);
+        painter->restore();
+        return;
+    }
+    // the drawn cells: the item's background and selection, no text
+    opt.text.clear();
+    opt.icon = QIcon();
+    const QWidget* widget = opt.widget;
+    QStyle* style = widget ? widget->style() : QApplication::style();
+    style->drawControl(QStyle::CE_ItemViewItem, &opt, painter, widget);
+    const QRect r = opt.rect;
+    painter->save();
+    if (!shown) {
+        painter->setOpacity(0.4);
+    }
+    if (column == TaskLineDecor::ColShown) {
+        const int side = qMin(16, r.height() - 2);
+        const QRect box(r.x() + (r.width() - side) / 2, r.y() + (r.height() - side) / 2, side, side);
+        eyeIcon(index.data(ValueRole).toBool()).paint(painter, box);
+    }
+    else if (column == TaskLineDecor::ColStyle) {
+        QPen pen = m_owner->m_lineGenerator->getLinePen(index.data(ValueRole).toInt(), 1.0);
+        pen.setDashOffset(0.0);
+        pen.setCapStyle(Qt::FlatCap);
+        pen.setWidthF(1.0);
+        const bool selected = opt.state & QStyle::State_Selected;
+        pen.setColor(selected ? opt.palette.color(QPalette::HighlightedText)
+                              : opt.palette.color(QPalette::Text));
+        painter->setRenderHint(QPainter::Antialiasing, false);
+        painter->setPen(pen);
+        // two strokes one above the other: a sample that reads at the size
+        // of a row, the dashes not stretched
+        const int y = r.center().y();
+        painter->drawLine(r.left() + 6, y, r.right() - 6, y);
+        painter->drawLine(r.left() + 6, y + 1, r.right() - 6, y + 1);
+    }
+    else if (column == TaskLineDecor::ColColor) {
+        const QColor color = index.data(ValueRole).value<QColor>();
+        const QRect swatch(r.x() + (r.width() - 24) / 2, r.y() + (r.height() - 12) / 2, 24, 12);
+        painter->fillRect(swatch, color);
+        // framed in the text's colour: a black swatch reads on a dark list
+        QColor frame = opt.palette.color(QPalette::Text);
+        frame.setAlphaF(0.6);
+        painter->setPen(frame);
+        painter->drawRect(swatch.adjusted(0, 0, -1, -1));
+    }
+    painter->restore();
+}
+
+QWidget* LineListDelegate::createEditor(QWidget* parent, const QStyleOptionViewItem& option,
+                                        const QModelIndex& index) const
+{
+    Q_UNUSED(option);
+    if (index.column() == TaskLineDecor::ColStyle) {
+        auto combo = new QComboBox(parent);
+        combo->setObjectName(QStringLiteral("cb_Style"));
+        DrawGuiUtil::loadLineStyleChoices(combo, m_owner->m_lineGenerator);
+        // the style is chosen by choosing it: no Enter, no leaving the cell
+        QObject::connect(combo, qOverload<int>(&QComboBox::activated), combo,
+                         [this, combo](int) {
+                             auto self = const_cast<LineListDelegate*>(this);   // NOLINT
+                             Q_EMIT self->commitData(combo);
+                             Q_EMIT self->closeEditor(combo);
+                         });
+        return combo;
+    }
+    if (index.column() == TaskLineDecor::ColWeight) {
+        auto spin = new QDoubleSpinBox(parent);
+        spin->setObjectName(QStringLiteral("dsb_Weight"));
+        spin->setDecimals(2);
+        spin->setRange(0.0, 100.0);
+        spin->setSingleStep(0.05);
+        spin->setSuffix(QStringLiteral(" mm"));
+        // each step shown on the page as it is taken
+        QObject::connect(spin, qOverload<double>(&QDoubleSpinBox::valueChanged), spin,
+                         [this](double value) {
+                             if (!rows.empty()) {
+                                 m_owner->setField(rows, TaskLineDecor::Field::Weight, value);
+                             }
+                         });
+        return spin;
+    }
+    return nullptr;
+}
+
+void LineListDelegate::setEditorData(QWidget* editor, const QModelIndex& index) const
+{
+    if (auto combo = qobject_cast<QComboBox*>(editor)) {
+        QSignalBlocker block(combo);
+        combo->setCurrentIndex(index.data(ValueRole).toInt() - 1);
+        QTimer::singleShot(0, combo, [combo]() { combo->showPopup(); });
+    }
+    else if (auto spin = qobject_cast<QDoubleSpinBox*>(editor)) {
+        QSignalBlocker block(spin);
+        spin->setValue(index.data(ValueRole).toDouble());
+    }
+}
+
+void LineListDelegate::setModelData(QWidget* editor, QAbstractItemModel* model,
+                                    const QModelIndex& index) const
+{
+    Q_UNUSED(model);
+    Q_UNUSED(index);
+    if (rows.empty()) {
+        return;
+    }
+    if (auto combo = qobject_cast<QComboBox*>(editor)) {
+        if (combo->currentIndex() >= 0) {
+            m_owner->setField(rows, TaskLineDecor::Field::Style, combo->currentIndex() + 1);
+        }
+    }
+    else if (auto spin = qobject_cast<QDoubleSpinBox*>(editor)) {
+        m_owner->setField(rows, TaskLineDecor::Field::Weight, spin->value());
+    }
+}
+
+void LineListDelegate::updateEditorGeometry(QWidget* editor, const QStyleOptionViewItem& option,
+                                            const QModelIndex& index) const
+{
+    Q_UNUSED(index);
+    // as wide as its contents need, the cell narrower than that
+    QRect r = option.rect;
+    r.setWidth(qMax(r.width(), editor->sizeHint().width()));
+    if (auto view = qobject_cast<QAbstractItemView*>(parent())) {
+        const int right = view->viewport()->width();
+        if (r.right() > right) {
+            r.moveRight(right);
+        }
+    }
+    editor->setGeometry(r);
+}
 
 //////////////////////////////////////////////////////////////////////////////
 
@@ -114,37 +346,25 @@ LineListHeader::LineListHeader(QWidget* parent) : QHeaderView(Qt::Horizontal, pa
     setMouseTracking(true);
 }
 
-void LineListHeader::setCheckState(Qt::CheckState state)
-{
-    if (m_state != state) {
-        m_state = state;
-        viewport()->update();
-    }
-}
-
 void LineListHeader::paintSection(QPainter* painter, const QRect& rect, int logicalIndex) const
 {
     painter->save();
     QHeaderView::paintSection(painter, rect, logicalIndex);
     painter->restore();
-    if (logicalIndex != 0) {
+    if (logicalIndex != TaskLineDecor::ColShown) {
         return;
     }
-    QStyleOptionButton option;
-    const int side = style()->pixelMetric(QStyle::PM_IndicatorWidth, nullptr, this);
-    option.rect = QRect(rect.x() + 4, rect.y() + (rect.height() - side) / 2, side, side);
-    option.state = QStyle::State_Enabled;
-    option.state |= m_state == Qt::Checked ? QStyle::State_On
-        : m_state == Qt::PartiallyChecked   ? QStyle::State_NoChange
-                                            : QStyle::State_Off;
-    style()->drawPrimitive(QStyle::PE_IndicatorCheckBox, &option, painter, this);
+    const int side = qMin(16, rect.height() - 4);
+    const QRect box(rect.x() + (rect.width() - side) / 2, rect.y() + (rect.height() - side) / 2,
+                    side, side);
+    eyeIcon(true).paint(painter, box);
 }
 
 void LineListHeader::mousePressEvent(QMouseEvent* event)
 {
     if (event->button() == Qt::LeftButton
-        && logicalIndexAt(event->position().toPoint()) == 0) {
-        Q_EMIT toggled();
+        && logicalIndexAt(event->position().toPoint()) == TaskLineDecor::ColShown) {
+        Q_EMIT eyeClicked();
         event->accept();
         return;
     }
@@ -181,8 +401,7 @@ bool TaskLineDecor::LineKey::operator==(const LineKey& other) const
 TaskLineDecor::TaskLineDecor(
     const std::vector<std::pair<TechDraw::DrawViewPart*, std::vector<std::string>>>& views) :
     Gui::SelectionObserver(true),
-    ui(new Ui_TaskLineDecor),
-    m_apply(true)
+    ui(new Ui_TaskLineDecor)
 {
     m_lineGenerator = new TechDraw::LineGenerator;
     ui->setupUi(this);
@@ -204,22 +423,20 @@ TaskLineDecor::TaskLineDecor(
                 continue;
             }
             LineKey key = keyOf(view, DrawUtil::getIndexFromName(e));
-            if (key.kind >= 0) {
-                setChecked(lines, key, true);
+            if (key.kind < 0) {
+                continue;
+            }
+            bool have = false;
+            for (auto& k : lines.selected) {
+                have = have || sameLine(view, k, key);
+            }
+            if (!have) {
+                lines.selected.push_back(key);
             }
         }
     }
 
-    getDefaults();
     initUi();
-
-    connect(ui->cb_Style, qOverload<int>(&QComboBox::currentIndexChanged), this, &TaskLineDecor::onStyleChanged);
-    connect(ui->cc_Color, &ColorButton::changed, this, &TaskLineDecor::onColorChanged);
-    connect(ui->dsb_Weight, qOverload<double>(&QuantitySpinBox::valueChanged), this, &TaskLineDecor::onWeightChanged);
-    connect(ui->cb_Visible, qOverload<int>(&QComboBox::currentIndexChanged), this, &TaskLineDecor::onVisibleChanged);
-    connect(m_list, &QTreeWidget::itemChanged, this, &TaskLineDecor::onItemChanged);
-    connect(m_header, &LineListHeader::toggled, this, &TaskLineDecor::onHeaderToggled);
-    connect(m_header, &LineListHeader::hovered, this, &TaskLineDecor::onHeaderHovered);
 
     if (!m_views.empty()) {
         showView(m_views.front().name);
@@ -234,68 +451,103 @@ TaskLineDecor::~TaskLineDecor()
 
 void TaskLineDecor::initUi()
 {
-    // the list of the view's lines, in the place of the line numbers
-    ui->label_10->hide();
-    ui->le_Lines->hide();
+    // the filter, and Show all, above the list
+    auto bar = new QHBoxLayout();
+    bar->setSpacing(0);
+    m_filters = new QButtonGroup(this);
+    m_filters->setExclusive(true);
+    const std::pair<Filter, QString> filters[] = {
+        {FilterAll, tr("All")},
+        {FilterHidden, tr("Hidden")},
+        {FilterCosmetic, tr("Cosmetic")},
+        {FilterChanged, tr("Changed")},
+    };
+    const char* names[] = {"tb_FilterAll", "tb_FilterHidden", "tb_FilterCosmetic",
+                           "tb_FilterChanged"};
+    for (auto& [filter, text] : filters) {
+        auto button = new QToolButton(this);
+        button->setObjectName(QString::fromLatin1(names[filter]));
+        button->setText(text);
+        button->setCheckable(true);
+        button->setAutoRaise(true);
+        button->setChecked(filter == FilterAll);
+        m_filters->addButton(button, filter);
+        bar->addWidget(button);
+    }
+    m_filters->button(FilterHidden)->setToolTip(tr("Only the hidden edges"));
+    m_filters->button(FilterCosmetic)->setToolTip(tr("Only the cosmetic and center lines"));
+    m_filters->button(FilterChanged)->setToolTip(tr("Only the lines changed here"));
+    bar->addStretch(1);
+    m_showAll = new QPushButton(tr("Show all"), this);
+    m_showAll->setObjectName(QStringLiteral("pb_ShowAll"));
+    m_showAll->setToolTip(tr("Shows every line of the view that is hidden"));
+    bar->addWidget(m_showAll);
+    ui->verticalLayout->addLayout(bar);
+
+    // the list of the view's lines, the panel's whole width and the height
+    // left over
     m_list = new QTreeWidget(this);
     m_list->setObjectName(QStringLiteral("tw_Lines"));
     m_header = new LineListHeader(m_list);
     m_header->setObjectName(QStringLiteral("hv_Lines"));
     m_list->setHeader(m_header);
+    m_delegate = new LineListDelegate(this, m_list);
+    m_list->setItemDelegate(m_delegate);
     m_list->setRootIsDecorated(false);
     m_list->setUniformRowHeights(true);
-    m_list->setSelectionMode(QAbstractItemView::NoSelection);
+    m_list->setAllColumnsShowFocus(true);
+    m_list->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    m_list->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_list->setMouseTracking(true);
     m_list->viewport()->installEventFilter(this);
-    m_list->setColumnCount(6);
-    m_list->setHeaderLabels({QStringLiteral("      ") + tr("Line"), tr("Kind"), tr("Style"),
-                             tr("Weight"), tr("Color"), tr("Shown")});
+    m_list->setColumnCount(ColCount);
+    m_list->setHeaderLabels({QString(), tr("Line"), tr("Style"), tr("Weight (mm)"), tr("Color")});
+    m_list->headerItem()->setToolTip(ColShown,
+                                     tr("Shows or hides the selected lines, or every line "
+                                        "listed when none is selected"));
+    m_header->setStretchLastSection(false);
+    m_header->setMinimumSectionSize(EyeWidth);
+    m_header->setSectionResizeMode(ColShown, QHeaderView::Fixed);
+    m_header->setSectionResizeMode(ColLine, QHeaderView::Stretch);
+    m_header->setSectionResizeMode(ColStyle, QHeaderView::Fixed);
+    m_header->setSectionResizeMode(ColWeight, QHeaderView::ResizeToContents);
+    m_header->setSectionResizeMode(ColColor, QHeaderView::Fixed);
+    m_header->resizeSection(ColShown, EyeWidth);
+    m_header->resizeSection(ColStyle, StyleWidth);
+    m_header->resizeSection(ColColor, ColorWidth);
     m_list->setMinimumHeight(160);
+    m_list->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    ui->verticalLayout->addWidget(m_list, 1);
+
     m_notice = new QLabel(this);
     m_notice->setObjectName(QStringLiteral("l_LinesNotice"));
     m_notice->setWordWrap(true);
     m_notice->hide();
-    ui->verticalLayout->insertWidget(1, m_list, 1);
-    ui->verticalLayout->insertWidget(2, m_notice);
+    ui->verticalLayout->addWidget(m_notice);
 
-    ui->cc_Color->setColor(m_color.asValue<QColor>());
-    ui->dsb_Weight->setValue(m_weight);
-    ui->dsb_Weight->setSingleStep(0.1);
-    ui->cb_Visible->setCurrentIndex(m_visible);
+    m_hint = new QLabel(tr("Click a cell to change it; select several rows to change them "
+                           "together."),
+                        this);
+    m_hint->setObjectName(QStringLiteral("l_LinesHint"));
+    m_hint->setWordWrap(true);
+    QFont small = m_hint->font();
+    small.setPointSizeF(small.pointSizeF() * 0.9);
+    m_hint->setFont(small);
+    ui->verticalLayout->addWidget(m_hint);
 
-    // line numbering starts at 1, not 0
-    DrawGuiUtil::loadLineStyleChoices(ui->cb_Style, m_lineGenerator);
-    if (ui->cb_Style->count() >= m_lineNumber ) {
-        ui->cb_Style->setCurrentIndex(m_lineNumber - 1);
-    }
+    connect(m_filters, &QButtonGroup::idClicked, this, &TaskLineDecor::onFilter);
+    connect(m_showAll, &QPushButton::clicked, this, &TaskLineDecor::onShowAll);
+    connect(m_header, &LineListHeader::eyeClicked, this, &TaskLineDecor::onHeaderEye);
+    connect(m_header, &LineListHeader::hovered, this, &TaskLineDecor::onHeaderHovered);
+    connect(m_list, &QTreeWidget::itemSelectionChanged, this, &TaskLineDecor::onListSelection);
 }
 
-void TaskLineDecor::getDefaults()
+QString TaskLineDecor::title() const
 {
-    m_style = Qt::SolidLine;
-    m_color = LineFormat::getDefEdgeColor();
-    m_weight = LineFormat::getDefEdgeWidth();
-    m_visible = true;
-    m_lineNumber = 1;
-
-    // the fields start as the first picked line looks
-    if (m_views.empty() || m_views.front().checked.empty()) {
-        return;
-    }
-    TechDraw::DrawViewPart* view = viewOf(m_views.front());
-    if (!view) {
-        return;
-    }
-    int index = indexOf(view, m_views.front().checked.front());
-    if (index < 0) {
-        return;
-    }
-    LineFormat lf = lookOf(view, index);
-    m_style = lf.m_style;
-    m_color = lf.m_color;
-    m_weight = lf.m_weight;
-    m_visible = lf.m_visible;
-    m_lineNumber = lf.getLineNumber();
+    TechDraw::DrawViewPart* view = currentView();
+    return view ? tr("Lines of %1").arg(QString::fromStdString(view->Label.getStrValue()))
+                : windowTitle();
 }
 
 TechDraw::DrawViewPart* TaskLineDecor::viewOf(const ViewLines& lines) const
@@ -354,7 +606,6 @@ void TaskLineDecor::showView(const std::string& name)
     clearHover();
     const bool moved = m_current != name;
     m_current = name;
-    ui->le_View->setText(QString::fromStdString(view->Label.getStrValue()));
     geometryChanged(name);
     fillList();
     if (moved) {
@@ -434,38 +685,14 @@ int TaskLineDecor::indexOf(TechDraw::DrawViewPart* view, const LineKey& key) con
     return -1;
 }
 
-bool TaskLineDecor::isChecked(const ViewLines& lines, const LineKey& key) const
+bool TaskLineDecor::sameLine(TechDraw::DrawViewPart* view, const LineKey& a,
+                             const LineKey& b) const
 {
-    TechDraw::DrawViewPart* view = viewOf(lines);
-    if (!view) {
-        return false;
+    if (a == b) {
+        return true;
     }
-    const int index = indexOf(view, key);
-    if (index < 0) {
-        return false;
-    }
-    for (auto& k : lines.checked) {
-        if (k == key || indexOf(view, k) == index) {
-            return true;
-        }
-    }
-    return false;
-}
-
-void TaskLineDecor::setChecked(ViewLines& lines, const LineKey& key, bool on)
-{
-    TechDraw::DrawViewPart* view = viewOf(lines);
-    if (!view) {
-        return;
-    }
-    const int index = indexOf(view, key);
-    auto& keys = lines.checked;
-    keys.erase(std::remove_if(keys.begin(), keys.end(),
-                              [&](const LineKey& k) { return k == key || indexOf(view, k) == index; }),
-               keys.end());
-    if (on && index >= 0) {
-        keys.push_back(key);
-    }
+    const int index = indexOf(view, a);
+    return index >= 0 && index == indexOf(view, b);
 }
 
 void TaskLineDecor::fillList()
@@ -475,10 +702,6 @@ void TaskLineDecor::fillList()
     m_filling = true;
     m_list->clear();
     if (view) {
-        std::set<int> checked;
-        for (auto& k : lines->checked) {
-            checked.insert(indexOf(view, k));
-        }
         const TechDraw::BaseGeomPtrVector edges = view->getEdgeGeometry();
         QList<QTreeWidgetItem*> items;
         for (int i = 0; i < int(edges.size()); i++) {
@@ -486,16 +709,42 @@ void TaskLineDecor::fillList()
                 continue;
             }
             auto item = new QTreeWidgetItem();
-            item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsUserCheckable);
-            item->setData(0, Qt::UserRole, i);
-            item->setText(0, QString::fromStdString(DrawUtil::makeGeomName("Edge", i)));
-            item->setCheckState(0, checked.count(i) ? Qt::Checked : Qt::Unchecked);
+            item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsEditable);
+            item->setData(ColLine, IndexRole, i);
+            item->setText(ColLine, QString::fromStdString(DrawUtil::makeGeomName("Edge", i)));
             items.append(item);
         }
         m_list->addTopLevelItems(items);
+        // the rows selected when the list was last on this view
+        std::set<int> selected;
+        for (auto& k : lines->selected) {
+            selected.insert(indexOf(view, k));
+        }
+        QTreeWidgetItem* last = nullptr;
+        for (auto item : items) {
+            if (selected.count(item->data(ColLine, IndexRole).toInt())) {
+                item->setSelected(true);
+                last = item;
+            }
+        }
+        if (last) {
+            m_list->scrollToItem(last);
+        }
     }
     m_filling = false;
     refreshRows();
+}
+
+int TaskLineDecor::drawnStyle(TechDraw::DrawViewPart* view, int index) const
+{
+    const TechDraw::BaseGeomPtrVector edges = view->getEdgeGeometry();
+    BaseGeomPtr geom = index >= 0 && index < int(edges.size()) ? edges.at(index) : nullptr;
+    // a hidden edge takes the hidden line style whatever its format says
+    // (QGIViewPart::drawViewPart)
+    if (geom && !geom->getCosmetic() && !geom->getHlrVisible()) {
+        return Preferences::HiddenLineStyle();
+    }
+    return lookOf(view, index).getLineNumber();
 }
 
 void TaskLineDecor::refreshRows()
@@ -506,101 +755,200 @@ void TaskLineDecor::refreshRows()
         return;
     }
     const TechDraw::BaseGeomPtrVector edges = view->getEdgeGeometry();
+    const auto descriptions = m_lineGenerator->getLoadedDescriptions();
     m_filling = true;
+    int widest = 0;
+    QFont bold = m_list->font();
+    bold.setBold(true);
+    const QFontMetrics metrics(bold);
     for (int row = 0; row < m_list->topLevelItemCount(); row++) {
         QTreeWidgetItem* item = m_list->topLevelItem(row);
-        const int i = item->data(0, Qt::UserRole).toInt();
+        const int i = item->data(ColLine, IndexRole).toInt();
         if (i < 0 || i >= int(edges.size()) || !edges.at(i)) {
             continue;
         }
         BaseGeomPtr geom = edges.at(i);
-        QString kind;
-        bool shown = true;
+        QString tag;
+        int kind = 0;
+        bool classDrawn = true;
         if (geom->getCosmetic()) {
-            kind = geom->source() == SourceType::CENTERLINE ? tr("center line") : tr("cosmetic line");
+            const bool centre = geom->source() == SourceType::CENTERLINE;
+            tag = centre ? tr("center line") : tr("cosmetic");
+            kind = centre ? 3 : 2;
+        }
+        else if (!geom->getHlrVisible()) {
+            tag = tr("hidden");
+            kind = 1;
+            classDrawn = classShown(view, geom);
         }
         else {
-            kind = geom->getHlrVisible() ? tr("visible edge") : tr("hidden edge");
-            shown = classShown(view, geom);
+            classDrawn = classShown(view, geom);
         }
         const LineFormat lf = lookOf(view, i);
-        shown = shown && lf.m_visible;
-        item->setText(1, kind);
-        // the style the page draws it in: a hidden edge takes the hidden line
-        // style whatever its format says (QGIViewPart::drawViewPart)
-        const int number = !geom->getCosmetic() && !geom->getHlrVisible()
-            ? Preferences::HiddenLineStyle()
-            : lf.getLineNumber();
-        item->setText(2, number >= 1 && number <= ui->cb_Style->count()
-                             ? ui->cb_Style->itemText(number - 1)
-                             : QString::number(number));
-        item->setText(3, QStringLiteral("%1 mm").arg(lf.m_weight, 0, 'f', 2));
-        QPixmap swatch(16, 12);
-        swatch.fill(lf.m_color.asValue<QColor>());
-        item->setIcon(4, QIcon(swatch));
-        item->setText(4, lf.m_color.asValue<QColor>().name());
-        item->setText(5, shown ? tr("yes") : tr("no"));
+        const bool shown = classDrawn && lf.m_visible;
+        item->setData(ColShown, ValueRole, lf.m_visible);
+        item->setData(ColShown, ShownRole, shown);
+        item->setData(ColShown, KindRole, kind);
+        item->setToolTip(ColShown, !classDrawn
+                             ? tr("The view does not draw lines of this kind (its own "
+                                  "settings)")
+                             : lf.m_visible ? tr("Shown: click to hide")
+                                            : tr("Hidden: click to show"));
+        item->setData(ColLine, TagRole, tag);
+        QFont font = m_list->font();
+        const bool isChanged = changed(view, *lines, i);
+        font.setBold(isChanged);
+        item->setFont(ColLine, font);
+        item->setData(ColLine, Qt::AccessibleDescriptionRole,
+                      isChanged ? QStringLiteral("changed") : QString());
+        widest = std::max(widest, metrics.horizontalAdvance(
+                                      item->text(ColLine)
+                                      + (tag.isEmpty() ? QString()
+                                                       : QStringLiteral(" \u00b7 ") + tag)));
+        const int number = drawnStyle(view, i);
+        item->setData(ColStyle, ValueRole, number);
+        const QString styleName = number >= 1 && number <= int(descriptions.size())
+            ? QString::fromStdString(descriptions.at(number - 1))
+            : QString::number(number);
+        // the name for a reader and the tip; the cell draws the sample
+        item->setText(ColStyle, styleName);
+        item->setToolTip(ColStyle, styleName);
+        item->setData(ColWeight, ValueRole, lf.m_weight);
+        item->setText(ColWeight, QString::number(lf.m_weight, 'f', 2));
+        item->setTextAlignment(ColWeight, Qt::AlignRight | Qt::AlignVCenter);
+        const QColor color = lf.m_color.asValue<QColor>();
+        item->setData(ColColor, ValueRole, color);
+        item->setText(ColColor, color.name());
+        item->setToolTip(ColColor, color.name());
     }
     m_filling = false;
-    for (int c = 0; c < m_list->columnCount(); c++) {
-        m_list->resizeColumnToContents(c);
-    }
-    syncHeader();
+    // the narrowest the list goes: every column whole, the longest name and
+    // tag in the Line column
+    const int margins = 2 * m_list->frameWidth()
+        + m_list->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, m_list) + 4;
+    const int lineColumn = std::max(widest + 3 * m_list->style()->pixelMetric(
+                                        QStyle::PM_FocusFrameHMargin, nullptr, m_list) + 8,
+                                    m_header->sectionSizeHint(ColLine));
+    const int weightColumn = m_header->sectionSizeHint(ColWeight);
+    m_list->setMinimumWidth(EyeWidth + lineColumn + StyleWidth + weightColumn + ColorWidth
+                            + margins);
+    applyFilter();
 }
 
-void TaskLineDecor::syncHeader()
-{
-    int on = 0;
-    const int all = m_list->topLevelItemCount();
-    for (int row = 0; row < all; row++) {
-        if (m_list->topLevelItem(row)->checkState(0) == Qt::Checked) {
-            on++;
-        }
-    }
-    m_header->setCheckState(on == 0 ? Qt::Unchecked
-                            : on == all ? Qt::Checked
-                                        : Qt::PartiallyChecked);
-}
-
-void TaskLineDecor::onItemChanged(QTreeWidgetItem* item, int column)
+void TaskLineDecor::applyFilter()
 {
     ViewLines* lines = linesOf(m_current);
     TechDraw::DrawViewPart* view = lines ? viewOf(*lines) : nullptr;
-    if (m_filling || column != 0 || !view) {
-        return;
-    }
-    LineKey key = keyOf(view, item->data(0, Qt::UserRole).toInt());
-    if (key.kind < 0) {
-        return;
-    }
-    setChecked(*lines, key, item->checkState(0) == Qt::Checked);
-    preview(*lines);
-    refreshRows();
-}
-
-void TaskLineDecor::onHeaderToggled()
-{
-    ViewLines* lines = linesOf(m_current);
-    TechDraw::DrawViewPart* view = lines ? viewOf(*lines) : nullptr;
-    if (!view) {
-        return;
-    }
-    const bool on = m_header->checkState() != Qt::Checked;
-    lines->checked.clear();
-    m_filling = true;
     for (int row = 0; row < m_list->topLevelItemCount(); row++) {
         QTreeWidgetItem* item = m_list->topLevelItem(row);
-        item->setCheckState(0, on ? Qt::Checked : Qt::Unchecked);
-        if (on) {
-            LineKey key = keyOf(view, item->data(0, Qt::UserRole).toInt());
-            if (key.kind >= 0) {
-                lines->checked.push_back(key);
+        const int kind = item->data(ColShown, KindRole).toInt();
+        bool pass = true;
+        switch (m_filter) {
+            case FilterHidden:
+                pass = kind == 1;
+                break;
+            case FilterCosmetic:
+                pass = kind == 2 || kind == 3;
+                break;
+            case FilterChanged:
+                pass = view && changed(view, *lines, item->data(ColLine, IndexRole).toInt());
+                break;
+            default:
+                break;
+        }
+        item->setHidden(!pass);
+        // a row the filter hides is not edited behind the user's back
+        if (!pass && item->isSelected()) {
+            item->setSelected(false);
+        }
+    }
+}
+
+void TaskLineDecor::onFilter(int filter)
+{
+    m_filter = filter;
+    clearHover();
+    applyFilter();
+}
+
+void TaskLineDecor::onListSelection()
+{
+    ViewLines* lines = linesOf(m_current);
+    TechDraw::DrawViewPart* view = lines ? viewOf(*lines) : nullptr;
+    if (m_filling || !view) {
+        return;
+    }
+    lines->selected.clear();
+    for (QTreeWidgetItem* item : m_list->selectedItems()) {
+        LineKey key = keyOf(view, item->data(ColLine, IndexRole).toInt());
+        if (key.kind >= 0) {
+            lines->selected.push_back(key);
+        }
+    }
+}
+
+std::vector<int> TaskLineDecor::selectedIndexes() const
+{
+    std::vector<int> indexes;
+    for (int row = 0; row < m_list->topLevelItemCount(); row++) {
+        QTreeWidgetItem* item = m_list->topLevelItem(row);
+        if (item->isSelected() && !item->isHidden()) {
+            indexes.push_back(item->data(ColLine, IndexRole).toInt());
+        }
+    }
+    return indexes;
+}
+
+std::vector<int> TaskLineDecor::rowsFor(QTreeWidgetItem* item) const
+{
+    if (item && item->isSelected()) {
+        return selectedIndexes();
+    }
+    if (item) {
+        return {item->data(ColLine, IndexRole).toInt()};
+    }
+    return {};
+}
+
+void TaskLineDecor::onHeaderEye()
+{
+    std::vector<int> indexes = selectedIndexes();
+    if (indexes.empty()) {
+        for (int row = 0; row < m_list->topLevelItemCount(); row++) {
+            QTreeWidgetItem* item = m_list->topLevelItem(row);
+            if (!item->isHidden()) {
+                indexes.push_back(item->data(ColLine, IndexRole).toInt());
             }
         }
     }
-    m_filling = false;
-    preview(*lines);
-    refreshRows();
+    // all of them shown: they hide; else they all show
+    bool allShown = true;
+    TechDraw::DrawViewPart* view = currentView();
+    if (!view || indexes.empty()) {
+        return;
+    }
+    for (int i : indexes) {
+        allShown = allShown && lookOf(view, i).m_visible;
+    }
+    setField(indexes, Field::Visible, !allShown);
+}
+
+void TaskLineDecor::onShowAll()
+{
+    TechDraw::DrawViewPart* view = currentView();
+    if (!view) {
+        return;
+    }
+    std::vector<int> hidden;
+    for (int row = 0; row < m_list->topLevelItemCount(); row++) {
+        const int i = m_list->topLevelItem(row)->data(ColLine, IndexRole).toInt();
+        if (!lookOf(view, i).m_visible) {
+            hidden.push_back(i);
+        }
+    }
+    if (!hidden.empty()) {
+        setField(hidden, Field::Visible, true);
+    }
 }
 
 void TaskLineDecor::onHeaderHovered(bool over)
@@ -612,24 +960,76 @@ void TaskLineDecor::onHeaderHovered(bool over)
     if (!m_hover.empty()) {
         return;
     }
-    std::vector<int> indexes;
-    for (int row = 0; row < m_list->topLevelItemCount(); row++) {
-        if (m_list->topLevelItem(row)->checkState(0) == Qt::Checked) {
-            indexes.push_back(m_list->topLevelItem(row)->data(0, Qt::UserRole).toInt());
-        }
+    showHover(selectedIndexes());
+}
+
+void TaskLineDecor::toggleShown(QTreeWidgetItem* item)
+{
+    const bool visible = item->data(ColShown, ValueRole).toBool();
+    setField(rowsFor(item), Field::Visible, !visible);
+}
+
+void TaskLineDecor::chooseColor(QTreeWidgetItem* item)
+{
+    const std::vector<int> rows = rowsFor(item);
+    if (rows.empty()) {
+        return;
     }
-    showHover(indexes);
+    auto dialog = new QColorDialog(item->data(ColColor, ValueRole).value<QColor>(), this);
+    dialog->setObjectName(QStringLiteral("cd_LineColor"));
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setOption(QColorDialog::DontUseNativeDialog);
+    dialog->setWindowTitle(tr("Line color"));
+    connect(dialog, &QColorDialog::colorSelected, this, [this, rows](const QColor& color) {
+        if (color.isValid()) {
+            setField(rows, Field::Color, color);
+        }
+    });
+    dialog->open();
 }
 
 bool TaskLineDecor::eventFilter(QObject* watched, QEvent* event)
 {
     if (m_list && watched == m_list->viewport()) {
+        if (event->type() == QEvent::MouseButtonPress
+            || event->type() == QEvent::MouseButtonDblClick) {
+            auto me = static_cast<QMouseEvent*>(event);
+            const QPoint pos = me->position().toPoint();
+            QTreeWidgetItem* item = m_list->itemAt(pos);
+            const int column = m_list->columnAt(pos.x());
+            const bool plain = !(me->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier
+                                                    | Qt::MetaModifier));
+            if (item && me->button() == Qt::LeftButton && plain && column != ColLine
+                && column >= 0) {
+                // a click on a cell edits it: on every selected row when this
+                // row is one of them, else on this row, which it selects
+                if (!item->isSelected()) {
+                    m_list->setCurrentItem(item, column,
+                                           QItemSelectionModel::ClearAndSelect
+                                               | QItemSelectionModel::Rows);
+                }
+                if (event->type() == QEvent::MouseButtonDblClick) {
+                    return true;
+                }
+                if (column == ColShown) {
+                    toggleShown(item);
+                }
+                else if (column == ColColor) {
+                    chooseColor(item);
+                }
+                else {
+                    m_delegate->rows = rowsFor(item);
+                    m_list->editItem(item, column);
+                }
+                return true;
+            }
+        }
         if (event->type() == QEvent::MouseMove || event->type() == QEvent::HoverMove) {
             QPoint pos = event->type() == QEvent::MouseMove
                 ? static_cast<QMouseEvent*>(event)->position().toPoint()
                 : static_cast<QHoverEvent*>(event)->position().toPoint();
             QTreeWidgetItem* item = m_list->itemAt(pos);
-            const int index = item ? item->data(0, Qt::UserRole).toInt() : -1;
+            const int index = item ? item->data(ColLine, IndexRole).toInt() : -1;
             if (index < 0) {
                 clearHover();
             }
@@ -713,13 +1113,13 @@ void TaskLineDecor::takePick(const std::string& doc, const std::string& name,
     }
     // the view picked whole names no element
     if (obj == view && !subName.empty() && DrawUtil::getGeomTypeFromName(subName) == "Edge") {
-        checkByName(subName);
+        selectByName(subName);
     }
     // the pick is the dialog's: the selection is left as it was
     Gui::Selection().rmvSelection(doc.c_str(), name.c_str(), subName.c_str());
 }
 
-void TaskLineDecor::checkByName(const std::string& subName)
+void TaskLineDecor::selectByName(const std::string& subName)
 {
     ViewLines* lines = linesOf(m_current);
     TechDraw::DrawViewPart* view = lines ? viewOf(*lines) : nullptr;
@@ -727,26 +1127,25 @@ void TaskLineDecor::checkByName(const std::string& subName)
         return;
     }
     const int index = DrawUtil::getIndexFromName(subName);
-    LineKey key = keyOf(view, index);
-    if (key.kind < 0) {
+    if (keyOf(view, index).kind < 0) {
         return;
     }
-    if (!isChecked(*lines, key)) {
-        setChecked(*lines, key, true);
-        preview(*lines);
-    }
+    // a pick on the page adds its row to the selection, never takes one out
     for (int row = 0; row < m_list->topLevelItemCount(); row++) {
         QTreeWidgetItem* item = m_list->topLevelItem(row);
-        if (item->data(0, Qt::UserRole).toInt() == index) {
-            m_filling = true;
-            item->setCheckState(0, Qt::Checked);
-            m_filling = false;
+        if (item->data(ColLine, IndexRole).toInt() == index) {
+            if (item->isHidden()) {
+                // the filter let it out: the list shows every line again
+                m_filter = FilterAll;
+                m_filters->button(FilterAll)->setChecked(true);
+                applyFilter();
+            }
+            m_list->setCurrentItem(item, ColLine,
+                                   QItemSelectionModel::Select | QItemSelectionModel::Rows);
             m_list->scrollToItem(item);
-            m_list->setCurrentItem(item);
             break;
         }
     }
-    refreshRows();
 }
 
 void TaskLineDecor::geometryChanged(const std::string& name)
@@ -761,23 +1160,37 @@ void TaskLineDecor::geometryChanged(const std::string& name)
         return;
     }
     lines->drawn = drawn;
-    // the checked lines found again on the drawing as it is now, each keyed
-    // afresh; one not found is dropped, never taken for another
-    std::vector<LineKey> kept;
-    int lost = 0;
-    for (auto& k : lines->checked) {
+    // the selected and the changed lines found again on the drawing as it
+    // is now, each keyed afresh; one not found is dropped, never taken for
+    // another
+    auto again = [&](const LineKey& k, LineKey& now) {
         const int index = indexOf(view, k);
-        LineKey now = index >= 0 ? keyOf(view, index) : LineKey();
-        if (index < 0 || now.kind < 0) {
+        now = index >= 0 ? keyOf(view, index) : LineKey();
+        return index >= 0 && now.kind >= 0;
+    };
+    std::vector<LineKey> selected;
+    for (auto& k : lines->selected) {
+        LineKey now;
+        if (again(k, now)) {
+            selected.push_back(now);
+        }
+    }
+    lines->selected = selected;
+    std::vector<Edit> edits;
+    int lost = 0;
+    for (auto& e : lines->edits) {
+        Edit now = e;
+        if (!again(e.key, now.key)) {
             lost++;
             continue;
         }
-        kept.push_back(now);
+        edits.push_back(now);
     }
-    lines->checked = kept;
+    lines->edits = edits;
     preview(*lines);
     if (lost > 0) {
-        m_notice->setText(tr("%n checked line(s) of %1 went in the recompute and are no longer checked.",
+        m_notice->setText(tr("%n changed line(s) of %1 went in the recompute; their changes "
+                             "are dropped.",
                              "", lost)
                               .arg(QString::fromStdString(view->Label.getStrValue())));
         m_notice->show();
@@ -817,6 +1230,120 @@ void TaskLineDecor::slotDeletedObject(const App::DocumentObject& obj)
     m_views.erase(std::remove_if(m_views.begin(), m_views.end(),
                                  [name](const ViewLines& l) { return l.name == name; }),
                   m_views.end());
+}
+
+// ---- the edits
+
+TaskLineDecor::Edit* TaskLineDecor::editOf(ViewLines& lines, TechDraw::DrawViewPart* view,
+                                           int index, bool make)
+{
+    for (auto& e : lines.edits) {
+        if (indexOf(view, e.key) == index) {
+            return &e;
+        }
+    }
+    if (!make) {
+        return nullptr;
+    }
+    LineKey key = keyOf(view, index);
+    if (key.kind < 0) {
+        return nullptr;
+    }
+    Edit e;
+    e.key = key;
+    lines.edits.push_back(e);
+    return &lines.edits.back();
+}
+
+void TaskLineDecor::applyEdit(const Edit& edit, LineFormat& lf)
+{
+    if (edit.number) {
+        lf.setLineNumber(*edit.number);
+    }
+    if (edit.color) {
+        lf.m_color = *edit.color;
+    }
+    if (edit.weight) {
+        lf.m_weight = *edit.weight;
+    }
+    if (edit.visible) {
+        lf.m_visible = *edit.visible;
+    }
+}
+
+TechDraw::LineFormat TaskLineDecor::originalOf(TechDraw::DrawViewPart* view, ViewLines& lines,
+                                               int index) const
+{
+    auto self = const_cast<TaskLineDecor*>(this);   // NOLINT  formatOf does not make here
+    std::string record;
+    if (self->formatOf(view, keyOf(view, index), &record, false, nullptr)) {
+        auto it = lines.originals.find(record);
+        if (it != lines.originals.end()) {
+            return it->second;
+        }
+    }
+    const std::string tag = record.size() > 2 ? record.substr(2) : std::string();
+    if (!record.empty() && record.front() == 'g' && lines.created.count(tag)) {
+        // made by the dialog: before it the edge had no format of its own
+        auto vp = dynamic_cast<ViewProviderViewPart*>(QGIView::getViewProvider(view));
+        LineFormat lf(Qt::SolidLine,
+                      vp ? vp->LineWidth.getValue() : LineFormat::getDefEdgeWidth(),
+                      LineFormat::getDefEdgeColor(), true);
+        lf.setLineNumber(1);
+        return lf;
+    }
+    return lookOf(view, index);
+}
+
+bool TaskLineDecor::changed(TechDraw::DrawViewPart* view, ViewLines& lines, int index) const
+{
+    for (auto& e : lines.edits) {
+        if (indexOf(view, e.key) != index) {
+            continue;
+        }
+        const LineFormat before = originalOf(view, lines, index);
+        LineFormat after = before;
+        applyEdit(e, after);
+        return after.getLineNumber() != before.getLineNumber()
+            || after.m_color != before.m_color
+            || std::fabs(after.m_weight - before.m_weight) > 1e-9
+            || after.m_visible != before.m_visible;
+    }
+    return false;
+}
+
+void TaskLineDecor::setField(const std::vector<int>& indexes, Field field, const QVariant& value)
+{
+    ViewLines* lines = linesOf(m_current);
+    TechDraw::DrawViewPart* view = lines ? viewOf(*lines) : nullptr;
+    if (!view || m_closed) {
+        return;
+    }
+    for (int index : indexes) {
+        Edit* e = editOf(*lines, view, index, true);
+        if (!e) {
+            continue;
+        }
+        switch (field) {
+            case Field::Style:
+                e->number = value.toInt();
+                break;
+            case Field::Color: {
+                App::Color color;
+                color.setValue<QColor>(value.value<QColor>());
+                e->color = color;
+                break;
+            }
+            case Field::Weight:
+                e->weight = value.toDouble();
+                break;
+            case Field::Visible:
+                e->visible = value.toBool();
+                break;
+        }
+    }
+    preview(*lines);
+    refreshRows();
 }
 
 // ---- the look
@@ -895,27 +1422,6 @@ void TaskLineDecor::remember(ViewLines& lines, const std::string& record, const 
     lines.originals.emplace(record, lf);
 }
 
-bool TaskLineDecor::anyFieldChanged() const
-{
-    return m_styleSet || m_colorSet || m_weightSet || m_visibleSet;
-}
-
-void TaskLineDecor::target(LineFormat& lf) const
-{
-    if (m_styleSet) {
-        lf.setLineNumber(m_lineNumber);
-    }
-    if (m_colorSet) {
-        lf.m_color = m_color;
-    }
-    if (m_weightSet) {
-        lf.m_weight = m_weight;
-    }
-    if (m_visibleSet) {
-        lf.m_visible = m_visible;
-    }
-}
-
 //! the record of a format by its key in originals, null if it is gone
 static TechDraw::LineFormat* recordOf(TechDraw::DrawViewPart* view, const std::string& record)
 {
@@ -948,22 +1454,20 @@ void TaskLineDecor::preview(ViewLines& lines)
     if (!view) {
         return;
     }
-    // the changed fields on every checked line; every other line the dialog
-    // has touched as it was
+    // each edited line as its edit says, over its look before the dialog;
+    // every other line the dialog has touched as it was
     std::set<std::string> touched;
-    if (anyFieldChanged()) {
-        const std::vector<LineKey> keys = lines.checked;
-        for (auto& key : keys) {
-            std::string record;
-            LineFormat* lf = formatOf(view, key, &record, true, &lines);
-            if (!lf) {
-                continue;
-            }
-            remember(lines, record, *lf);
-            *lf = lines.originals.at(record);
-            target(*lf);
-            touched.insert(record);
+    const std::vector<Edit> edits = lines.edits;
+    for (auto& e : edits) {
+        std::string record;
+        LineFormat* lf = formatOf(view, e.key, &record, true, &lines);
+        if (!lf) {
+            continue;
         }
+        remember(lines, record, *lf);
+        *lf = lines.originals.at(record);
+        applyEdit(e, *lf);
+        touched.insert(record);
     }
     std::vector<std::string> dropped;
     for (auto& [record, original] : lines.originals) {
@@ -989,15 +1493,6 @@ void TaskLineDecor::preview(ViewLines& lines)
     view->requestPaint();
 }
 
-void TaskLineDecor::suspendPreview()
-{
-    // the drawing as it was before the dialog: what is restored next is
-    // then the look each line goes back to
-    for (auto& lines : m_views) {
-        putBack(lines);
-    }
-}
-
 void TaskLineDecor::dropped()
 {
     if (m_closed) {
@@ -1010,21 +1505,6 @@ void TaskLineDecor::dropped()
             putBack(lines);
         }
     }
-}
-
-void TaskLineDecor::resumePreview()
-{
-    if (!m_closed) {
-        previewAll();
-    }
-}
-
-void TaskLineDecor::previewAll()
-{
-    for (auto& lines : m_views) {
-        preview(lines);
-    }
-    refreshRows();
 }
 
 void TaskLineDecor::putBack(ViewLines& lines)
@@ -1052,13 +1532,7 @@ void TaskLineDecor::putBack(ViewLines& lines)
 
 void TaskLineDecor::commit()
 {
-    if (!anyFieldChanged()) {
-        for (auto& lines : m_views) {
-            putBack(lines);
-        }
-        return;
-    }
-    // what each checked line is to look like, by the edge it is now
+    // what each changed line is to look like, by the edge it is now
     struct Final
     {
         std::string name;
@@ -1067,6 +1541,7 @@ void TaskLineDecor::commit()
         std::map<std::string, LineFormat> centres;     // by tag
     };
     std::vector<Final> finals;
+    bool any = false;
     for (auto& lines : m_views) {
         TechDraw::DrawViewPart* view = viewOf(lines);
         if (!view) {
@@ -1074,36 +1549,33 @@ void TaskLineDecor::commit()
         }
         Final f;
         f.name = lines.name;
-        for (auto& key : lines.checked) {
-            const int index = indexOf(view, key);
-            if (index < 0) {
+        for (auto& e : lines.edits) {
+            const int index = indexOf(view, e.key);
+            if (index < 0 || !changed(view, lines, index)) {
                 continue;
             }
-            // the look before the dialog, the changed fields on it
-            LineFormat lf = lookOf(view, index);
-            std::string record;
-            if (formatOf(view, key, &record, false, nullptr)) {
-                auto it = lines.originals.find(record);
-                if (it != lines.originals.end()) {
-                    lf = it->second;
-                }
-            }
-            target(lf);
-            if (key.kind == 0) {
+            // the look before the dialog, the edit on it
+            LineFormat lf = originalOf(view, lines, index);
+            applyEdit(e, lf);
+            if (e.key.kind == 0) {
                 f.geoms[index] = lf;
             }
-            else if (key.kind == 1) {
-                f.cosmetics[key.tag] = lf;
+            else if (e.key.kind == 1) {
+                f.cosmetics[e.key.tag] = lf;
             }
             else {
-                f.centres[key.tag] = lf;
+                f.centres[e.key.tag] = lf;
             }
+            any = true;
         }
         finals.push_back(f);
     }
     // the drawing as it was before the dialog, so the step keeps that
     for (auto& lines : m_views) {
         putBack(lines);
+    }
+    if (!any) {
+        return;
     }
 
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Change Appearance of Lines"));
@@ -1180,34 +1652,6 @@ void TaskLineDecor::stopListening()
     m_painted.clear();
 }
 
-void TaskLineDecor::onStyleChanged()
-{
-    m_lineNumber = ui->cb_Style->currentIndex() + 1;
-    m_styleSet = true;
-    previewAll();
-}
-
-void TaskLineDecor::onColorChanged()
-{
-    m_color.setValue<QColor>(ui->cc_Color->color());
-    m_colorSet = true;
-    previewAll();
-}
-
-void TaskLineDecor::onWeightChanged()
-{
-    m_weight = ui->dsb_Weight->value().getValue();
-    m_weightSet = true;
-    previewAll();
-}
-
-void TaskLineDecor::onVisibleChanged()
-{
-    m_visible = ui->cb_Visible->currentIndex();
-    m_visibleSet = true;
-    previewAll();
-}
-
 bool TaskLineDecor::accept()
 {
     clearHover();
@@ -1239,226 +1683,6 @@ void TaskLineDecor::changeEvent(QEvent *e)
         ui->retranslateUi(this);
     }
 }
-//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-TaskRestoreLines::TaskRestoreLines(TechDraw::DrawViewPart* partFeat,
-                                   TaskLineDecor* parent) :
-    ui(new Ui_TaskRestoreLines),
-    m_partFeat(partFeat),
-    m_parent(parent)
-{
-    ui->setupUi(this);
-
-    connect(ui->pb_All, &QPushButton::clicked, this, &TaskRestoreLines::onAllPressed);
-    connect(ui->pb_Geometry, &QPushButton::clicked, this, &TaskRestoreLines::onGeometryPressed);
-    connect(ui->pb_Cosmetic, &QPushButton::clicked, this, &TaskRestoreLines::onCosmeticPressed);
-    connect(ui->pb_Center, &QPushButton::clicked, this, &TaskRestoreLines::onCenterPressed);
-
-    initUi();
-}
-
-TaskRestoreLines::~TaskRestoreLines()
-{
-}
-
-void TaskRestoreLines::setView(TechDraw::DrawViewPart* partFeat)
-{
-    m_partFeat = partFeat;
-    if (m_partFeat) {
-        initUi();
-    }
-    setEnabled(m_partFeat != nullptr);
-}
-
-void TaskRestoreLines::initUi()
-{
-    ui->l_All->setText(QString::number(countInvisibleLines()));
-    ui->l_Geometry->setText(QString::number(countInvisibleGeoms()));
-    ui->l_Cosmetic->setText(QString::number(countInvisibleCosmetics()));
-    ui->l_Center->setText(QString::number(countInvisibleCenters()));
-}
-
-void TaskRestoreLines::onAllPressed()
-{
-    // its step holds the drawing as it is, without the preview
-    m_parent->suspendPreview();
-    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Restore invisible lines"));
-    restoreInvisibleLines();
-    Gui::Command::commitCommand();
-    initUi();
-    m_parent->resumePreview();
-}
-
-void TaskRestoreLines::onGeometryPressed()
-{
-    // its step holds the drawing as it is, without the preview
-    m_parent->suspendPreview();
-    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Restore invisible lines"));
-    restoreInvisibleGeoms();
-    Gui::Command::commitCommand();
-    initUi();
-    m_parent->resumePreview();
-}
-
-void TaskRestoreLines::onCosmeticPressed()
-{
-    // its step holds the drawing as it is, without the preview
-    m_parent->suspendPreview();
-    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Restore invisible lines"));
-    restoreInvisibleCosmetics();
-    Gui::Command::commitCommand();
-    initUi();
-    m_parent->resumePreview();
-}
-
-void TaskRestoreLines::onCenterPressed()
-{
-    // its step holds the drawing as it is, without the preview
-    m_parent->suspendPreview();
-    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Restore invisible lines"));
-    restoreInvisibleCenters();
-    Gui::Command::commitCommand();
-    initUi();
-    m_parent->resumePreview();
-}
-
-int TaskRestoreLines::countInvisibleLines()
-{
-    int result = 0;
-    result += countInvisibleGeoms();
-    result += countInvisibleCosmetics();
-    result += countInvisibleCenters();
-    return result;
-}
-
-int TaskRestoreLines::countInvisibleGeoms()
-{
-    int iGeoms = 0;
-    const std::vector<TechDraw::GeomFormat*> geoms = m_partFeat->GeomFormats.getValues();
-    for (auto& g : geoms) {
-        if (!g->m_format.m_visible) {
-            iGeoms++;
-        }
-    }
-    return iGeoms;
-}
-
-int TaskRestoreLines::countInvisibleCosmetics()
-{
-    int iCosmos = 0;
-    const std::vector<TechDraw::CosmeticEdge*> cosmos = m_partFeat->CosmeticEdges.getValues();
-    for (auto& c : cosmos) {
-        if (!c->m_format.m_visible) {
-            iCosmos++;
-        }
-    }
-    return iCosmos++;
-}
-
-int TaskRestoreLines::countInvisibleCenters()
-{
-    int iCenter = 0;
-    const std::vector<TechDraw::CenterLine*> centers = m_partFeat->CenterLines.getValues();
-    for (auto& c : centers) {
-        if (!c->m_format.m_visible) {
-            iCenter++;
-        }
-    }
-    return iCenter++;
-}
-
-void TaskRestoreLines::restoreInvisibleLines()
-{
-    restoreInvisibleGeoms();
-    restoreInvisibleCosmetics();
-    restoreInvisibleCenters();
-}
-
-// The lines are shown on copies and the list set with them: a line changed where it stands
-// is already changed in the copy the undo step takes of the list as it is set.
-void TaskRestoreLines::restoreInvisibleGeoms()
-{
-    std::vector<TechDraw::GeomFormat*> geoms = m_partFeat->GeomFormats.getValues();
-    std::vector<TechDraw::GeomFormat*> shown;
-    for (auto& g : geoms) {
-        if (!g->m_format.m_visible) {
-            g = g->clone();
-            g->m_format.m_visible = true;
-            shown.push_back(g);
-        }
-    }
-    if (shown.empty()) {
-        return;
-    }
-    // the list keeps copies of its own and frees the ones it had
-    m_partFeat->GeomFormats.setValues(geoms);
-    for (auto g : shown) {
-        delete g;
-    }
-    m_parent->apply(false);                   //don't undo the work we just did
-}
-
-void TaskRestoreLines::restoreInvisibleCosmetics()
-{
-    std::vector<TechDraw::CosmeticEdge*> cosmos = m_partFeat->CosmeticEdges.getValues();
-    std::vector<TechDraw::CosmeticEdge*> replaced;
-    for (auto& c : cosmos) {
-        if (!c->m_format.m_visible) {
-            replaced.push_back(c);
-            c = c->clone();
-            c->m_format.m_visible = true;
-        }
-    }
-    if (replaced.empty()) {
-        return;
-    }
-    // the list takes the copies as they are; the lines they replace are freed here
-    m_partFeat->CosmeticEdges.setValues(cosmos);
-    for (auto c : replaced) {
-        delete c;
-    }
-    m_parent->apply(false);                   //don't undo the work we just did
-}
-
-void TaskRestoreLines::restoreInvisibleCenters()
-{
-    std::vector<TechDraw::CenterLine*> centers = m_partFeat->CenterLines.getValues();
-    std::vector<TechDraw::CenterLine*> replaced;
-    for (auto& c : centers) {
-        if (!c->m_format.m_visible) {
-            replaced.push_back(c);
-            c = c->clone();
-            c->m_format.m_visible = true;
-        }
-    }
-    if (replaced.empty()) {
-        return;
-    }
-    m_partFeat->CenterLines.setValues(centers);
-    for (auto c : replaced) {
-        delete c;
-    }
-    m_parent->apply(false);                   //don't undo the work we just did
-}
-
-
-bool TaskRestoreLines::accept()
-{
-//    Base::Console().Message("TRL::accept()\n");
-    return true;
-}
-
-bool TaskRestoreLines::reject()
-{
-//    Base::Console().Message("TRL::reject()\n");
-    return false;
-}
-
-void TaskRestoreLines::changeEvent(QEvent *e)
-{
-    if (e->type() == QEvent::LanguageChange) {
-        ui->retranslateUi(this);
-    }
-}
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 TaskDlgLineDecor::TaskDlgLineDecor(TechDraw::DrawViewPart* partFeat,
@@ -1480,29 +1704,20 @@ void TaskDlgLineDecor::build(
 {
     widget  = new TaskLineDecor(views);
     taskbox = new Gui::TaskView::TaskBox(Gui::BitmapFactory().pixmap("actions/TechDraw_DecorateLine"),
-                                         widget->windowTitle(), true, nullptr);
+                                         widget->title(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
 
-    restore = new TaskRestoreLines(widget->currentView(), widget);
-    restoreBox = new Gui::TaskView::TaskBox(Gui::BitmapFactory().pixmap("actions/TechDraw_DecorateLine"),
-                                         tr("Restore Invisible Lines"), true, nullptr);
-    restoreBox->groupLayout()->addWidget(restore);
-    Content.push_back(restoreBox);
-
-    // the Restore buttons act on the view the list is on
-    QPointer<TaskRestoreLines> restoring(restore);
+    // the title names the view the list is on
+    QPointer<Gui::TaskView::TaskBox> box(taskbox);
     QPointer<TaskLineDecor> lines(widget);
-    QObject::connect(widget, &TaskLineDecor::currentViewChanged, restore, [restoring, lines]() {
-        if (restoring && lines) {
-            restoring->setView(lines->currentView());
+    QObject::connect(widget, &TaskLineDecor::currentViewChanged, widget, [box, lines]() {
+        if (box && lines) {
+            box->setHeaderText(lines->title());
         }
     });
     // its view gone while it is open (an undo of its making): it closes
     QObject::connect(widget, &TaskLineDecor::lostItsView, widget, [this]() {
-        if (restore) {
-            restore->setView(nullptr);
-        }
         QPointer<TaskDialog> self(this);
         QTimer::singleShot(0, [self]() {
             if (self && Gui::Control().activeDialog() == self) {
@@ -1536,14 +1751,12 @@ void TaskDlgLineDecor::closed()
 
 bool TaskDlgLineDecor::accept()
 {
-//    Base::Console().Message("TDLD::accept()\n");
     widget->accept();
     return true;
 }
 
 bool TaskDlgLineDecor::reject()
 {
-//    Base::Console().Message("TDLD::reject()\n");
     widget->reject();
     return true;
 }

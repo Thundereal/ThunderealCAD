@@ -30,6 +30,7 @@
 #include <Mod/TechDraw/App/Cosmetic.h>
 
 #include <map>
+#include <optional>
 #include <set>
 
 #include <QHeaderView>
@@ -38,15 +39,22 @@
 #include <App/DocumentObserver.h>
 #include <Gui/Selection.h>
 
+class QButtonGroup;
 class QGraphicsItem;
 class QGraphicsScene;
 class QLabel;
+class QPushButton;
 class QTreeWidget;
 class QTreeWidgetItem;
 
 namespace App
 {
 class DocumentObject;
+}
+
+namespace Gui::TaskView
+{
+class TaskBox;
 }
 
 namespace TechDraw
@@ -57,35 +65,30 @@ class LineGenerator;
 namespace TechDrawGui
 {
 class Ui_TaskLineDecor;
-class Ui_TaskRestoreLines;
-class TaskRestoreLines;
+class LineListDelegate;
 
-//! The line list's header: a box in its first section that checks or
-//! unchecks every row, partly checked when the rows are mixed; it says when
-//! the pointer is over it
+//! The line list's header: an eye in its first section that shows or hides
+//! the selected rows; it says when the pointer is over it
 class LineListHeader : public QHeaderView
 {
     Q_OBJECT
-    Q_PROPERTY(int checkState READ checkState)
 
 public:
     explicit LineListHeader(QWidget* parent = nullptr);
-    int checkState() const { return m_state; }
-    void setCheckState(Qt::CheckState state);
 
 Q_SIGNALS:
-    void toggled();
+    void eyeClicked();
     void hovered(bool over);
 
 protected:
     void paintSection(QPainter* painter, const QRect& rect, int logicalIndex) const override;
     void mousePressEvent(QMouseEvent* event) override;
     bool viewportEvent(QEvent* event) override;
-
-private:
-    int m_state {Qt::Unchecked};
 };
 
+//! Change Appearance of Lines: every line of a view in one list, each cell
+//! of a row its own editor -- shown, style, weight, colour -- and an edit on
+//! a selected row made on every selected row (register 594, the user's design)
 class TaskLineDecor : public QWidget,
                       public Gui::SelectionObserver,
                       public App::DocumentObserver
@@ -93,8 +96,27 @@ class TaskLineDecor : public QWidget,
     Q_OBJECT
 
 public:
+    //! the list's columns
+    enum Column
+    {
+        ColShown = 0,
+        ColLine,
+        ColStyle,
+        ColWeight,
+        ColColor,
+        ColCount
+    };
+    //! the rows the filter lets through
+    enum Filter
+    {
+        FilterAll = 0,
+        FilterHidden,
+        FilterCosmetic,
+        FilterChanged
+    };
+
     //! the views to show, each with the edges picked on it; the list opens
-    //! on the first
+    //! on the first, the picked edges selected
     TaskLineDecor(const std::vector<std::pair<TechDraw::DrawViewPart*,
                                               std::vector<std::string>>>& views);
     ~TaskLineDecor() override;
@@ -102,45 +124,40 @@ public:
 public:
     virtual bool accept();
     virtual bool reject();
-    bool apply() { return m_apply; }
-    void apply(bool b) { m_apply = b; }
     //! the view the list is on, null when it is gone
     TechDraw::DrawViewPart* currentView() const;
     //! whether every view the dialog was opened for is gone
     bool viewGone() const { return m_gone; }
-    //! the preview taken off, and put on again: a Restore button's step
-    //! holds the drawing without it
-    void suspendPreview();
-    void resumePreview();
     //! the dialog removed without its OK or Cancel: the preview taken off,
     //! picks and makings no longer heard
     void dropped();
+    //! the panel's title: the view the list is on
+    QString title() const;
 
 Q_SIGNALS:
     void currentViewChanged();
     void lostItsView();
 
 protected Q_SLOTS:
-    void onStyleChanged();
-    void onColorChanged();
-    void onWeightChanged();
-    void onVisibleChanged();
-    void onItemChanged(QTreeWidgetItem* item, int column);
-    void onHeaderToggled();
+    void onHeaderEye();
     void onHeaderHovered(bool over);
+    void onFilter(int filter);
+    void onShowAll();
+    void onListSelection();
 
 protected:
     void changeEvent(QEvent *e) override;
     bool eventFilter(QObject* watched, QEvent* event) override;
     void initUi();
-    void getDefaults();
 
-    // Gui::SelectionObserver: a pick on the page checks its row
+    // Gui::SelectionObserver: a pick on the page selects its row
     void onSelectionChanged(const Gui::SelectionChanges& msg) override;
     // App::DocumentObserver: a view recomputed or gone
     void slotDeletedObject(const App::DocumentObject& obj) override;
 
 private:
+    friend class LineListDelegate;
+
     //! an edge as a recompute does not renumber it
     struct LineKey
     {
@@ -150,14 +167,32 @@ private:
         std::string signature;      //!< of a projected edge: its geometry
         bool operator==(const LineKey& other) const;
     };
+    //! what the user set on one line; a field not set is the line's own
+    struct Edit
+    {
+        LineKey key;
+        std::optional<int> number;          //!< the line style
+        std::optional<App::Color> color;
+        std::optional<double> weight;
+        std::optional<bool> visible;
+    };
     //! what the dialog keeps of a view it has shown
     struct ViewLines
     {
         std::string name;                               //!< the view's object name
-        std::vector<LineKey> checked;
+        std::vector<LineKey> selected;                  //!< the rows selected
+        std::vector<Edit> edits;
         std::map<std::string, TechDraw::LineFormat> originals;   //!< by record
         std::set<std::string> created;                  //!< formats the dialog made
         const void* drawn {nullptr};                    //!< the geometry last read
+    };
+    //! a field an edit sets
+    enum class Field
+    {
+        Style,
+        Color,
+        Weight,
+        Visible
     };
 
     TechDraw::DrawViewPart* viewOf(const ViewLines& lines) const;
@@ -166,15 +201,32 @@ private:
     void showView(const std::string& name);
     void fillList();
     void refreshRows();
+    void applyFilter();
     LineKey keyOf(TechDraw::DrawViewPart* view, int index) const;
     int indexOf(TechDraw::DrawViewPart* view, const LineKey& key) const;
-    bool isChecked(const ViewLines& lines, const LineKey& key) const;
-    void setChecked(ViewLines& lines, const LineKey& key, bool on);
-    void checkByName(const std::string& subName);
+    bool sameLine(TechDraw::DrawViewPart* view, const LineKey& a, const LineKey& b) const;
+    void selectByName(const std::string& subName);
     void takePick(const std::string& doc, const std::string& name, const std::string& subName);
     void stopListening();
-    void syncHeader();
     void geometryChanged(const std::string& name);
+
+    // the edits
+    //! the rows an edit on \a item applies to: the selection when the row
+    //! is in it, else the row alone
+    std::vector<int> rowsFor(QTreeWidgetItem* item) const;
+    //! the edge numbers of the rows the list shows selected
+    std::vector<int> selectedIndexes() const;
+    void setField(const std::vector<int>& indexes, Field field, const QVariant& value);
+    void toggleShown(QTreeWidgetItem* item);
+    void chooseColor(QTreeWidgetItem* item);
+    Edit* editOf(ViewLines& lines, TechDraw::DrawViewPart* view, int index, bool make);
+    //! the look of an edge before the dialog
+    TechDraw::LineFormat originalOf(TechDraw::DrawViewPart* view, ViewLines& lines,
+                                    int index) const;
+    static void applyEdit(const Edit& edit, TechDraw::LineFormat& lf);
+    bool changed(TechDraw::DrawViewPart* view, ViewLines& lines, int index) const;
+    //! the style number the page draws an edge in
+    int drawnStyle(TechDraw::DrawViewPart* view, int index) const;
 
     // the look
     TechDraw::LineFormat* formatOf(TechDraw::DrawViewPart* view, const LineKey& key,
@@ -183,9 +235,6 @@ private:
     void remember(ViewLines& lines, const std::string& record, const TechDraw::LineFormat& lf);
     void putBack(ViewLines& lines);
     void preview(ViewLines& lines);
-    void previewAll();
-    void target(TechDraw::LineFormat& lf) const;
-    bool anyFieldChanged() const;
     void commit();
 
     // the hover paths
@@ -195,7 +244,11 @@ private:
     std::unique_ptr<Ui_TaskLineDecor> ui;
     QTreeWidget* m_list {nullptr};
     LineListHeader* m_header {nullptr};
+    LineListDelegate* m_delegate {nullptr};
+    QButtonGroup* m_filters {nullptr};
+    QPushButton* m_showAll {nullptr};
     QLabel* m_notice {nullptr};
+    QLabel* m_hint {nullptr};
     App::Document* m_doc {nullptr};
     std::vector<ViewLines> m_views;
     std::string m_current;
@@ -203,64 +256,13 @@ private:
     std::vector<QGraphicsItem*> m_hover;
     int m_hoverIndex {-1};
     QPointer<QGraphicsScene> m_hoverScene;
+    int m_filter {FilterAll};
     bool m_filling {false};
     bool m_gone {false};
     bool m_closed {false};
 
-    // the fields, and which of them the user has changed here
-    int m_style;
-    App::Color m_color;
-    double m_weight;
-    bool m_visible;
-    int m_lineNumber;
-    bool m_styleSet {false};
-    bool m_colorSet {false};
-    bool m_weightSet {false};
-    bool m_visibleSet {false};
-    bool m_apply;
-
     TechDraw::LineGenerator* m_lineGenerator;
 };
-
-class TaskRestoreLines : public QWidget
-{
-    Q_OBJECT
-
-public:
-    TaskRestoreLines(TechDraw::DrawViewPart* partFeat,
-                     TechDrawGui::TaskLineDecor* parent);
-    ~TaskRestoreLines() override;
-    //! the view the buttons restore, as the list moves to another
-    void setView(TechDraw::DrawViewPart* partFeat);
-
-public:
-    virtual bool accept();
-    virtual bool reject();
-
-protected Q_SLOTS:
-    void onAllPressed();
-    void onGeometryPressed();
-    void onCosmeticPressed();
-    void onCenterPressed();
-
-protected:
-    void changeEvent(QEvent *e) override;
-    void initUi();
-    int countInvisibleLines();
-    int countInvisibleGeoms();
-    int countInvisibleCosmetics();
-    int countInvisibleCenters();
-    void restoreInvisibleLines();
-    void restoreInvisibleGeoms();
-    void restoreInvisibleCosmetics();
-    void restoreInvisibleCenters();
-
-private:
-    std::unique_ptr<Ui_TaskRestoreLines> ui;
-    TechDraw::DrawViewPart* m_partFeat;
-    TaskLineDecor* m_parent;
-};
-
 
 class TaskDlgLineDecor : public Gui::TaskView::TaskDialog
 {
@@ -290,15 +292,16 @@ public:
     void closed() override;
     bool isAllowedAlterDocument() const override
     { return false; }
+    //! the list takes the height the task view has left
+    bool needsFullSpace() const override
+    { return true; }
 
 private:
     void build(const std::vector<std::pair<TechDraw::DrawViewPart*,
                                            std::vector<std::string>>>& views);
 
     TaskLineDecor * widget;
-    TaskRestoreLines* restore;
     Gui::TaskView::TaskBox* taskbox;
-    Gui::TaskView::TaskBox* restoreBox;
 };
 
 } //namespace TechDrawGui

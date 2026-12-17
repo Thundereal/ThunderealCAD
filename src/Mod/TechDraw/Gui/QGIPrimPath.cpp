@@ -248,6 +248,11 @@ void QGIPrimPath::setPickRadius(double px)
     updatePickBand();
 }
 
+void QGIPrimPath::usePickBand()
+{
+    setPickRadius(PreferencesGui::edgePickRadius());
+}
+
 double QGIPrimPath::pickScale() const
 {
     auto page = dynamic_cast<QGSPage*>(scene());

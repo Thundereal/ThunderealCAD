@@ -74,6 +74,7 @@
 #include "QGIEdge.h"
 #include "QGIFace.h"
 #include "QGIVertex.h"
+#include "QGIViewBalloon.h"
 #include "QGIViewClip.h"
 #include "QGIViewDimension.h"
 #include "QGSPage.h"
@@ -944,6 +945,11 @@ static QRectF paperRect(const QGraphicsItem* item)
 {
     if (auto prim = dynamic_cast<const QGIPrimPath*>(item)) {
         return prim->frameRect();
+    }
+    // a balloon's box is now its label, lines and arrow, with their pick
+    // band (602); the frame takes what it took before, a view's own box
+    if (auto balloon = dynamic_cast<const QGIViewBalloon*>(item)) {
+        return balloon->QGIView::boundingRect();
     }
     if (dynamic_cast<const QGIDecoration*>(item)) {
         QRectF result;

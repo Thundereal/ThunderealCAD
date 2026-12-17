@@ -4274,6 +4274,12 @@ fc_add_gui_test(GuiOverlayItemOutlineAndHover_tests_run overlay-item-outline-and
                 --timeout 180)
 fc_add_gui_test(GuiOverlayPassThrough_tests_run overlay-pass-through.py
                 --timeout 180)
+# register 588: over a see-through panel's clear part the pointer shows the
+# cursor of the view the mouse passes through to -- a tool's, set before or
+# while the pointer rests there; a panel's text area and splitter handle
+# keep their own
+fc_add_gui_test(GuiOverlayPassThroughCursor_tests_run overlay-pass-through-cursor.py
+                --timeout 240)
 fc_add_gui_test(GuiOverlayScrollBarsHover_tests_run overlay-scroll-bars-hover.py
                 --timeout 180)
 

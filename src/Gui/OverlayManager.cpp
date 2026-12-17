@@ -646,6 +646,17 @@ public:
     std::array<OverlayInfo*,4> _overlayInfos;
     QCursor _cursor;
 
+    // The cursor shown over a clear spot of a panel, where the mouse passes
+    // through: the one of the widget under the panel the events go to, set
+    // on the panel (its children with a cursor of their own keep theirs)
+    QPointer<OverlayTabWidget> _cursorPanel;
+    QPointer<QWidget> _cursorTarget;
+    bool _panelHadCursor = false;
+    QCursor _panelCursor;
+    // a cursor set sends a CursorChange to the window too, an ancestor of
+    // the target: not taken for the target's own change
+    bool _settingCursor = false;
+
     QPoint _lastPos;
 
     QAction _actClose;
@@ -794,6 +805,52 @@ public:
     }
 
     void interceptEvent(QWidget *, QEvent *);
+
+    static QCursor effectiveCursor(QWidget *w)
+    {
+        for (; w; w = w->parentWidget()) {
+            if (w->testAttribute(Qt::WA_SetCursor))
+                return w->cursor();
+        }
+        return QCursor(Qt::ArrowCursor);
+    }
+
+    void showThroughCursor(OverlayTabWidget *panel, QWidget *target)
+    {
+        if (!panel || !target)
+            return;
+        if (_cursorPanel != panel) {
+            restoreThroughCursor();
+            _cursorPanel = panel;
+            _panelHadCursor = panel->testAttribute(Qt::WA_SetCursor);
+            _panelCursor = panel->cursor();
+        }
+        _cursorTarget = target;
+        setPanelCursor(effectiveCursor(target));
+    }
+
+    void setPanelCursor(const QCursor &cursor)
+    {
+        if (!_cursorPanel || _settingCursor)
+            return;
+        if (_cursorPanel->testAttribute(Qt::WA_SetCursor) && _cursorPanel->cursor() == cursor)
+            return;
+        Base::StateLocker guard(_settingCursor);
+        _cursorPanel->setCursor(cursor);
+    }
+
+    void restoreThroughCursor()
+    {
+        if (_cursorPanel && !_settingCursor) {
+            Base::StateLocker guard(_settingCursor);
+            if (_panelHadCursor)
+                _cursorPanel->setCursor(_panelCursor);
+            else
+                _cursorPanel->unsetCursor();
+        }
+        _cursorPanel = nullptr;
+        _cursorTarget = nullptr;
+    }
 
     void setMouseTransparent(bool enabled)
     {
@@ -2126,6 +2183,18 @@ bool OverlayManager::eventFilter(QObject *o, QEvent *ev)
         return false;
 
     switch(ev->type()) {
+    case QEvent::Leave:
+        if (o == d->_cursorPanel)
+            d->restoreThroughCursor();
+        break;
+    case QEvent::CursorChange:
+        // a tool started by a key while the pointer rests over a clear spot
+        if (d->_cursorPanel && d->_cursorTarget && !d->_settingCursor
+                && !static_cast<QWidget*>(o)->isWindow()
+                && (o == d->_cursorTarget
+                    || static_cast<QWidget*>(o)->isAncestorOf(d->_cursorTarget)))
+            d->setPanelCursor(Private::effectiveCursor(d->_cursorTarget));
+        break;
     case QEvent::Enter:
         if (Selection().hasPreselection()
                 && !qobject_cast<View3DInventorViewer*>(o)
@@ -2236,6 +2305,15 @@ bool OverlayManager::eventFilter(QObject *o, QEvent *ev)
         if (ev->type() == QEvent::MouseMove)
             OverlayScrollBars::pointerMoved(
                 static_cast<QMouseEvent*>(ev)->globalPosition().toPoint());
+        // The pass-through cursor is kept only where the event is passed
+        // through a clear spot below; every other way out restores the
+        // panel's own
+        bool keepCursor = false;
+        struct CursorScope {
+            bool &keep;
+            OverlayManager::Private *d;
+            ~CursorScope() { if (!keep) d->restoreThroughCursor(); }
+        } cursorScope{keepCursor, d};
         if (OverlayTabWidget::_Dragging && OverlayTabWidget::_Dragging != o) {
             if (auto titleBar = qobject_cast<OverlayTitleBar*>(OverlayTabWidget::_Dragging))
                 titleBar->endDrag();
@@ -2255,8 +2333,12 @@ bool OverlayManager::eventFilter(QObject *o, QEvent *ev)
             return false;
 
         if (d->_trackingWidget) {
-            if(!isTreeViewDragging())
+            keepCursor = true;
+            if(!isTreeViewDragging()) {
                 d->interceptEvent(d->_trackingWidget, ev);
+                if (d->_cursorPanel)
+                    d->showThroughCursor(d->_cursorPanel, d->lastIntercept);
+            }
             if(isTreeViewDragging()
                     || ev->type() == QEvent::MouseButtonRelease
                     || QApplication::mouseButtons() == Qt::NoButton)
@@ -2403,6 +2485,9 @@ bool OverlayManager::eventFilter(QObject *o, QEvent *ev)
         }
         ev->accept();
         d->interceptEvent(hitWidget, ev);
+        keepCursor = true;
+        if (ev->type() != QEvent::Wheel && ev->type() != QEvent::ContextMenu)
+            d->showThroughCursor(activeTabWidget, d->lastIntercept);
         if (ev->isAccepted() && ev->type() == QEvent::MouseButtonPress) {
             hitWidget->setFocus();
             d->_trackingWidget = hitWidget;

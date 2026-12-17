@@ -103,6 +103,11 @@ public:
     /// radius (Preferences, TechDraw, Advanced). One call, so that an item
     /// picked like an edge is picked as far from its line as an edge is.
     void usePickBand();
+    /// The pointer at \a local (item coordinates) is on what is drawn, not
+    /// only in the pick band round it: inside a filled item (a vertex's dot,
+    /// an arrow head), or within half the drawn line's width of its line,
+    /// never less than half a screen pixel (631)
+    bool onInk(const QPointF& local) const;
     /// page units per screen pixel of the view showing the page; 1 out of
     /// a page
     double pickScale() const;

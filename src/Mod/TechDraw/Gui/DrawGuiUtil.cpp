@@ -46,6 +46,7 @@
 #include <Base/Parameter.h>
 #include <Base/Tools.h>
 #include <Base/Type.h>
+#include <Gui/Action.h>
 #include <Gui/Application.h>
 #include <Gui/Command.h>
 #include <Gui/Control.h>
@@ -685,4 +686,21 @@ void DrawGuiUtil::rotateToAlign(DrawViewPart* view, const Base::Vector2d& oldDir
     }
 
     view->Rotation.setValue(view->Rotation.getValue() + toRotate * cw);
+}
+
+void DrawGuiUtil::entriesAsTheirCommands(Gui::ActionGroup* group)
+{
+    if (!group) {
+        return;
+    }
+    for (QAction* entry : group->actions()) {
+        Gui::Command* cmd = Gui::Application::Instance->commandManager().getCommandByName(
+            entry->objectName().toLatin1().constData());
+        if (!cmd) {
+            continue;
+        }
+        entry->setText(QCoreApplication::translate(cmd->className(), cmd->getMenuText()));
+        entry->setToolTip(Gui::Action::commandToolTip(cmd));
+        entry->setStatusTip(Gui::Action::commandToolTip(cmd, false));
+    }
 }

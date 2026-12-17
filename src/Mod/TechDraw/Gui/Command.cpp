@@ -665,18 +665,8 @@ void CmdTechDrawSectionGroup::languageChange()
 
     if (!_pcAction)
         return;
-    Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
-    QList<QAction*> a = pcAction->actions();
-
-    QAction* arc1 = a[0];
-    arc1->setText(QApplication::translate("CmdTechDrawSectionGroup", "Section View"));
-    arc1->setToolTip(QApplication::translate("TechDraw_SectionView", "Insert simple Section View"));
-    arc1->setStatusTip(arc1->toolTip());
-    QAction* arc2 = a[1];
-    arc2->setText(QApplication::translate("CmdTechDrawSectionGroup", "Complex Section"));
-    arc2->setToolTip(
-        QApplication::translate("TechDraw_ComplexSection", "Insert complex Section View"));
-    arc2->setStatusTip(arc2->toolTip());
+    // one name for one command (register 610)
+    DrawGuiUtil::entriesAsTheirCommands(qobject_cast<Gui::ActionGroup*>(_pcAction));
 }
 
 bool CmdTechDrawSectionGroup::isActive()

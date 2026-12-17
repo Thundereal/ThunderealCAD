@@ -136,19 +136,8 @@ void CmdTechDrawStackGroup::languageChange()
 
     if (!_pcAction)
         return;
-    Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
-    // Each entry reads as its command does in the menu: one name for one
-    // command (register 610)
-    for (QAction* entry : pcAction->actions()) {
-        Gui::Command* cmd = Gui::Application::Instance->commandManager().getCommandByName(
-            entry->objectName().toLatin1().constData());
-        if (!cmd) {
-            continue;
-        }
-        entry->setText(QApplication::translate(cmd->className(), cmd->getMenuText()));
-        entry->setToolTip(Gui::Action::commandToolTip(cmd));
-        entry->setStatusTip(Gui::Action::commandToolTip(cmd, false));
-    }
+    // one name for one command (register 610)
+    DrawGuiUtil::entriesAsTheirCommands(qobject_cast<Gui::ActionGroup*>(_pcAction));
 }
 
 bool CmdTechDrawStackGroup::isActive(void)

@@ -50,6 +50,7 @@ class DrawViewPart;
 class LineGenerator;
 }
 namespace Gui {
+class ActionGroup;
 class Command;
 namespace TaskView {
 class TaskDialog;
@@ -101,6 +102,11 @@ class TechDrawGuiExport DrawGuiUtil {
     //! rotate the owning view so that the picked geometry lines up with
     //! direction.  the view is rotated by the smallest angle that achieves
     //! the alignment, so a 145 degree correction is applied as -35.
+    /// Each entry of a command group named as its command is: the menu
+    /// text, the tool tip and the status tip, so a command has one name
+    /// in a menu, on a button and in a drop-down (register 610). An entry
+    /// is matched to its command by its object name.
+    static void entriesAsTheirCommands(Gui::ActionGroup* group);
     static void rotateToAlign(const QGIEdge* edge, const Base::Vector2d& direction);
     static void rotateToAlign(const QGIVertex* p1, const QGIVertex* p2,
                               const Base::Vector2d& direction);

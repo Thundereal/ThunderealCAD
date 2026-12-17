@@ -1270,7 +1270,6 @@ std::vector<T> QGIView::getObjects(const std::vector<int>& indexes)
     return result;
 }
 
-template std::vector<QGIVertex*> QGIView::getObjects<QGIVertex*>(const std::vector<int>&);
 template std::vector<QGIEdge*> QGIView::getObjects<QGIEdge*>(const std::vector<int>&);
 
 #include <Mod/TechDraw/Gui/moc_QGIView.cpp>

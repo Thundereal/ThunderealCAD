@@ -52,8 +52,8 @@ void DlgPrefsTechDrawAdvancedImp::saveSettings()
     ui->cbPageRendererVg->onSave();
     ui->cbRoundLineWidth->onSave();
     ui->cbFuseBeforeSection->onSave();
-    ui->pdsbEdgeFuzz->onSave();
-    ui->pdsbMarkFuzz->onSave();
+    ui->pdsbEdgePickRadius->onSave();
+    ui->pdsbMarkPickRadius->onSave();
     ui->cbPickByKind->onSave();
     ui->sbMaxTiles->onSave();
     ui->sbMaxPat->onSave();
@@ -73,8 +73,8 @@ void DlgPrefsTechDrawAdvancedImp::loadSettings()
     ui->cbPageRendererVg->onRestore();
     ui->cbRoundLineWidth->onRestore();
     ui->cbFuseBeforeSection->onRestore();
-    ui->pdsbEdgeFuzz->onRestore();
-    ui->pdsbMarkFuzz->onRestore();
+    ui->pdsbEdgePickRadius->onRestore();
+    ui->pdsbMarkPickRadius->onRestore();
     ui->cbPickByKind->onRestore();
     ui->sbMaxTiles->onRestore();
     ui->sbMaxPat->onRestore();

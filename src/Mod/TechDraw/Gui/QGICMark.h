@@ -56,13 +56,19 @@ public:
     void setThick(float t);
     void setPrettyNormal() override;
 
-    double getMarkFuzz(void) const;
+    /// picked within the centre mark pick radius of its cross
+    void updatePickBand() override;
+    /// the cross stroked half a millimetre wide on the paper, as its pick
+    /// area was before it was in pixels
+    QRectF frameRect() const override;
 
 protected:
     QColor getCMarkColor();
 
 private:
     float m_size;
+    /// page units, the width the cross is stroked with to pick it
+    double m_markBand = 0.0;
 };
 
 }

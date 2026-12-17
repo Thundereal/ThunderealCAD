@@ -324,8 +324,10 @@ def targets():
     # box reaches from the top tick to the bottom one, as tall as the line's
     # and centred on nothing; which of the two comes first in the scene's
     # item order differs from box to box (dwin's Windows had the ticks first)
-    # exactly one edge qualifies, the line itself; more than one fails the
-    # leg's row for it rather than leaving the choice to the item order
+    # the line is the tallest of the edges centred on themselves (the short
+    # marks at its ends are centred too) and the only one that tall; a tie
+    # fails the leg's row for it rather than leaving the choice to the item
+    # order
     centred = []
     for it in owned(T_SECTION_LINE, T_EDGE):
         r = it.sceneBoundingRect()
@@ -334,8 +336,10 @@ def targets():
              % (r.center().x(), r.center().y(), r.height(), on))
         if on:
             centred.append(it)
-    STATE["section_centred"] = len(centred)
-    line = centred[0] if len(centred) == 1 else None
+    top = max([it.sceneBoundingRect().height() for it in centred] or [0.0])
+    tallest = [it for it in centred if it.sceneBoundingRect().height() > top - 0.5]
+    STATE["section_centred"] = len(tallest) if centred else 0
+    line = tallest[0] if len(tallest) == 1 else None
     if line is not None:
         out.append(("the section line", line.sceneBoundingRect().center(),
                     QtCore.QPointF(1, 0), None))
@@ -435,7 +439,7 @@ def scenario(leg, on):
     zoom(1.0, QtCore.QPointF(VIEW_X * 10.0, -VIEW_Y * 10.0))
     found = targets()
     names = [t[0] for t in found]
-    check("%s: one section line edge is centred on itself, the line" % leg,
+    check("%s: one section line edge is the tallest centred on itself, the line" % leg,
           STATE.get("section_centred") == 1,
           "%s of them, the INFO lines above list each" % STATE.get("section_centred"))
     check("%s: every line item is on the page" % leg, len(found) == 7, names)

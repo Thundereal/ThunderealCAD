@@ -1060,7 +1060,6 @@ Preferences/View/Render/Sync c598eae04b
 Preferences/View/Render/TemporalAccum 9ac45047c4
 Preferences/View/Render/TemporalAccumSamples bc92205054
 Preferences/View/Render/TinyElementCutoff c337fa3960
-Preferences/View/Render/Type b3143bd680
 Preferences/View/Render/VisualFillMinFaces e94b6c5497
 Preferences/View/Render/VisualFillOnPool e3075bec25
 Preferences/View/Render/Volumetric bd7d344785

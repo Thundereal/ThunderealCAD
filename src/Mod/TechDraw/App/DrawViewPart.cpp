@@ -1071,16 +1071,18 @@ App::DocumentObjectExecReturn* DrawViewPart::nothingToDraw(bool noSources)
 //! A hatch whose faces are gone from this view, said where it is seen: on the
 //! hatch, in error, when none is left; on this view, a warning, when some
 //! are (docs/TechDrawErrors.md 3.2). Its faces can only be checked once the
-//! view's faces exist, after the hatch's own recompute.
-void DrawViewPart::checkHatchFaces(App::DocumentObject* hatch,
-                                   const std::vector<std::string>& subNames)
+//! view's faces exist: here when they are found in the threads, after the
+//! hatch's own recompute. A view made synchronously -- in a console process --
+//! found them before it, and the hatch's execute says so itself
+//! (DrawHatch::execute(), register 530).
+QStringList DrawViewPart::lostHatchFaces(const std::vector<std::string>& subNames) const
 {
-    const size_t faceCount = getFaceGeometry().size();
-    if (!hatch || subNames.empty() || faceCount == 0) {
-        // no faces at all is the view's own warning
-        return;
-    }
     QStringList lost;
+    const size_t faceCount = getFaceGeometry().size();
+    if (faceCount == 0) {
+        // no faces at all is the view's own warning
+        return lost;
+    }
     for (const auto& sub : subNames) {
         int index = -1;
         try {
@@ -1092,14 +1094,33 @@ void DrawViewPart::checkHatchFaces(App::DocumentObject* hatch,
             lost << QString::fromStdString(sub);
         }
     }
+    return lost;
+}
+
+std::string DrawViewPart::hatchFacesWhy(const std::vector<std::string>& subNames) const
+{
+    const QStringList lost = lostHatchFaces(subNames);
+    if (lost.isEmpty() || lost.size() != static_cast<int>(subNames.size())) {
+        return {};
+    }
+    return QCoreApplication::translate(
+               "TechDraw", "The faces it hatches (%1) are no longer in the view %2")
+        .arg(lost.join(QStringLiteral(", ")), QString::fromUtf8(Label.getValue()))
+        .toStdString();
+}
+
+void DrawViewPart::checkHatchFaces(App::DocumentObject* hatch,
+                                   const std::vector<std::string>& subNames)
+{
+    if (!hatch || subNames.empty()) {
+        return;
+    }
+    const QStringList lost = lostHatchFaces(subNames);
     if (lost.isEmpty()) {
         return;
     }
     if (lost.size() == static_cast<int>(subNames.size())) {
-        std::string why = QCoreApplication::translate(
-            "TechDraw", "The faces it hatches (%1) are no longer in the view %2")
-            .arg(lost.join(QStringLiteral(", ")), QString::fromUtf8(Label.getValue()))
-            .toStdString();
+        std::string why = hatchFacesWhy(subNames);
         Base::Console().Error("%s: %s\n", hatch->Label.getValue(), why.c_str());
         getDocument()->setErrorDescription(hatch, why.c_str());
         getDocument()->signalRecomputedObject(*hatch);

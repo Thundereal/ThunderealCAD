@@ -5251,3 +5251,11 @@ set_property(TEST GuiParamImportKeepsKeys_tests_run APPEND PROPERTY ENVIRONMENT
 # 4.5 to 1 against its face in Classic, Light and Dark, and with a palette
 # whose Window is light under white text (the Dark look on Linux, 576)
 fc_add_gui_test(GuiTdCompassDialLooks_tests_run td-compass-dial-looks.py --timeout 240)
+
+# CosmeticEdge.Start and .End in Python are the drawn edge's ends: lines
+# made by Python and by Cosmetic Line Parallel / Perpendicular, an arc's and a
+# circle's on the curve (they read the centre); on a turned view, before its
+# Rotation (register 625)
+fc_add_gui_test(GuiTdCosmeticEdgeStartEnd_tests_run
+                td-cosmetic-edge-start-end.py
+                --timeout 300)

@@ -679,8 +679,15 @@ void MDIView::setCurrentViewMode(ViewMode mode)
         case Child:
             {
                 if (this->currentMode == FullScreen) {
-                    showNormal();
+                    // Not showNormal(): on a window that is the platform's
+                    // to carry out, and its state change can reach the view
+                    // once it is back in its document window, which follows
+                    // its view out of maximized -- and with it every document
+                    // window after it (register 635). The flag first: hidden
+                    // and in no document window, the view takes the state
+                    // change with nothing to follow it.
                     setWindowFlags(windowFlags() & ~Qt::Window);
+                    setWindowState(windowState() & ~Qt::WindowFullScreen);
                 }
                 else if (this->currentMode == TopLevel) {
                     this->wstate = windowState();

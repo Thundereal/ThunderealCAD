@@ -5176,3 +5176,7 @@ fc_add_gui_test(GuiTdPortNoParentPage_tests_run td-port-no-parent-page.py --time
 # 543, ports of upstream's scale and placement fixes: an axonometric length dimension
 # and bolt circle centre lines on a view drawn at 1:2
 fc_add_gui_test(GuiTdPortScaleAndPlacement_tests_run td-port-scale-and-placement.py --timeout 180)
+
+# 597: a weld symbol made with the welding panel is named WeldSymbol, as upstream;
+# a document's weld named before (SectionView) keeps its name
+fc_add_gui_test(GuiTdWeldSymbolName_tests_run td-weld-symbol-name.py --timeout 180)

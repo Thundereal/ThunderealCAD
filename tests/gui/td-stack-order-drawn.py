@@ -12,7 +12,9 @@ each with the page renderer off (Qt) and on (read back into a raster viewport):
   - red's StackOrder 10 (in a transaction, as the property editor sets it):
     red on top;
   - blue's 20: blue on top; red's 30: red on top again;
-  - and after a recompute, still red.
+  - and after a recompute, still red;
+  - Blue selected, Move view to top of stack: blue on top; to bottom: red;
+  - both at 0, Red selected, Move view up one level: red on top; down: blue.
 """
 import os
 import time
@@ -122,6 +124,26 @@ def one(on, shots):
     doc.recompute()
     got = on_top()
     check("%s: after a recompute, red still on top" % what, got == "red", (got, orders()))
+    for cmd, want in (("TechDraw_StackTop", "blue"), ("TechDraw_StackBottom", "red")):
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(doc.Name, blue.Name)
+        FreeCADGui.runCommand(cmd)
+        got = on_top()
+        check("%s: %s on Blue puts %s on top" % (what, cmd, want), got == want,
+              (got, orders()))
+    # Move view up / down one level on red, the two level: a tie is drawn
+    # in page order, blue over red
+    for view in (red, blue):
+        doc.openTransaction("Change StackOrder")
+        view.ViewObject.StackOrder = 0
+        doc.commitTransaction()
+    for cmd, want in (("TechDraw_StackUp", "red"), ("TechDraw_StackDown", "blue")):
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(doc.Name, red.Name)
+        FreeCADGui.runCommand(cmd)
+        got = on_top()
+        check("%s: both at 0, %s on Red puts %s on top" % (what, cmd, want), got == want,
+              (got, orders()))
     FreeCAD.closeDocument(doc.Name)
     settle(0.5)
 

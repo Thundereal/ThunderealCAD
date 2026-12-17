@@ -302,12 +302,22 @@ ADD_CUSTOM_COMMAND(TARGET TechDraw
                    ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_DATADIR}/Mod/TechDraw/Patterns
 )
 
-ADD_CUSTOM_COMMAND(TARGET TechDraw
-                   POST_BUILD
+# The templates are copied when one of them changes, not only when TechDraw's
+# library links (register 600): a template edited with no C++ change kept its
+# old copy in the build tree, which the program and the tests read. The
+# branding below runs after this copy.
+file(GLOB_RECURSE TechDraw_Template_Files CONFIGURE_DEPENDS
+     ${CMAKE_SOURCE_DIR}/src/Mod/TechDraw/Templates/*)
+set(TechDraw_Templates_Stamp ${CMAKE_CURRENT_BINARY_DIR}/TechDrawTemplates.stamp)
+add_custom_command(OUTPUT ${TechDraw_Templates_Stamp}
                    COMMAND ${CMAKE_COMMAND} -E copy_directory
                    ${CMAKE_SOURCE_DIR}/src/Mod/TechDraw/Templates
                    ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_DATADIR}/Mod/TechDraw/Templates
+                   COMMAND ${CMAKE_COMMAND} -E touch ${TechDraw_Templates_Stamp}
+                   DEPENDS ${TechDraw_Template_Files}
+                   COMMENT "Copying TechDraw templates"
 )
+add_custom_target(TechDraw_Templates ALL DEPENDS ${TechDraw_Templates_Stamp})
 
 # The title-block logo follows THUNDEREAL_IDENTITY. This runs on every build,
 # after the copy above, and in both settings, so a flipped switch reaches the
@@ -323,6 +333,7 @@ add_custom_target(TechDraw_BrandTemplates ALL
     VERBATIM
 )
 add_dependencies(TechDraw_BrandTemplates TechDraw)
+add_dependencies(TechDraw_BrandTemplates TechDraw_Templates)
 
 ADD_CUSTOM_COMMAND(TARGET TechDraw
                    POST_BUILD

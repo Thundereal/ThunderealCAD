@@ -1,0 +1,149 @@
+"""A stack order set through the property changes what is drawn on top, with the
+page renderer on and off (register 613).
+
+Found on Windows: a view's StackOrder set in the property editor changed the
+property and the Qt item's z, but the page renderer kept drawing the views in
+the order they were put on the page -- its layers were laid out once, when the
+set of views changed, from the page's own order. Redraw Page did not help.
+
+Claims, two filled symbols overlapping, red put on the page first, blue second,
+each with the page renderer off (Qt) and on (read back into a raster viewport):
+  - at the start blue is on top;
+  - red's StackOrder 10 (in a transaction, as the property editor sets it):
+    red on top;
+  - blue's 20: blue on top; red's 30: red on top again;
+  - and after a recompute, still red.
+"""
+import os
+import time
+import traceback
+
+import FreeCAD
+import FreeCADGui
+from PySide import QtCore, QtGui, QtWidgets
+
+OUT = os.path.realpath(os.environ["GT_OUT"])
+RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
+GEN = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
+HAD_GEN = {k: GEN.GetBool(k, d) for k, d in (("PageRendererVg", False),
+                                             ("PageRendererVgComposite", True),
+                                             ("PageRendererVgVerify", False),
+                                             ("PageRendererVgRoundLineWidth", True))}
+SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="60mm" height="40mm" '
+       'viewBox="0 0 60 40"><rect x="0" y="0" width="60" height="40" fill="%s"/></svg>')
+
+
+def note(msg):
+    with open(RESULT, "a", encoding="utf-8") as f:
+        f.write(str(msg) + "\n")
+
+
+def check(name, cond, detail=""):
+    note(("PASS " if cond else "FAIL ") + name + (" | " + str(detail) if detail != "" else ""))
+    return cond
+
+
+def settle(seconds=0.3):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        QtWidgets.QApplication.processEvents()
+        time.sleep(0.01)
+
+
+def page_view():
+    for v in FreeCADGui.getMainWindow().findChildren(QtWidgets.QGraphicsView):
+        if v.metaObject().className() == "TechDrawGui::QGVPage" and v.isVisible():
+            return v
+    return None
+
+
+def renderer(on):
+    """the page renderer read back into a raster viewport (a widget grab
+    cannot read a GL one), or Qt"""
+    GEN.SetBool("PageRendererVgComposite", False)
+    GEN.SetBool("PageRendererVgVerify", False)
+    GEN.SetBool("PageRendererVgRoundLineWidth", False)
+    GEN.SetBool("PageRendererVg", on)
+    settle(1.0)
+
+
+def one(on, shots):
+    what = "renderer %s" % ("on" if on else "off")
+    renderer(on)
+    doc = FreeCAD.newDocument("Stack%d" % on)
+    FreeCADGui.runCommand("TechDraw_PageDefault")
+    settle(1.5)
+    page = [o for o in doc.Objects if o.TypeId == "TechDraw::DrawPage"][0]
+    page.ViewObject.ShowFrames = False
+    red = doc.addObject("TechDraw::DrawViewSymbol", "Red")
+    red.Symbol = SVG % "#ff0000"
+    page.addView(red)
+    red.X, red.Y = 140, 120
+    blue = doc.addObject("TechDraw::DrawViewSymbol", "Blue")
+    blue.Symbol = SVG % "#0000ff"
+    page.addView(blue)
+    blue.X, blue.Y = 160, 120
+    doc.recompute()
+    page.ViewObject.doubleClicked()
+    settle(2.0)
+    gv = page_view()
+    gv.resetTransform()
+    # the overlap's middle: x 150 mm, y 120 mm (the scene is in 0.1 mm, y down)
+    middle = QtCore.QPointF(1500, -1200)
+    gv.centerOn(middle)
+    settle(1.0)
+    at = gv.mapFromScene(middle)
+
+    def on_top():
+        gv.viewport().update()
+        settle(0.8)
+        img = gv.viewport().grab().toImage()
+        shots[0] += 1
+        img.save(os.path.join(OUT, "stack-%02d.png" % shots[0]))
+        c = QtGui.QColor(img.pixel(at))
+        if c.red() > 200 and c.green() < 80 and c.blue() < 80:
+            return "red"
+        if c.blue() > 200 and c.red() < 80 and c.green() < 80:
+            return "blue"
+        return c.name()
+
+    def orders():
+        return [red.ViewObject.StackOrder, blue.ViewObject.StackOrder]
+
+    got = on_top()
+    check("%s: at the start blue is on top" % what, got == "blue", (got, orders()))
+    for view, z, want in ((red, 10, "red"), (blue, 20, "blue"), (red, 30, "red")):
+        doc.openTransaction("Change StackOrder")
+        view.ViewObject.StackOrder = z
+        doc.commitTransaction()
+        got = on_top()
+        check("%s: %s's StackOrder %d puts %s on top" % (what, view.Name, z, want),
+              got == want, (got, orders()))
+    doc.recompute()
+    got = on_top()
+    check("%s: after a recompute, red still on top" % what, got == "red", (got, orders()))
+    FreeCAD.closeDocument(doc.Name)
+    settle(0.5)
+
+
+def run():
+    try:
+        mw = FreeCADGui.getMainWindow()
+        mw.showNormal()
+        mw.resize(1500, 950)
+        FreeCADGui.activateWorkbench("TechDrawWorkbench")
+        shots = [0]
+        one(False, shots)
+        one(True, shots)
+        note("DONE")
+    except Exception:
+        note("ABORT " + traceback.format_exc().replace("\n", " | "))
+    finally:
+        for k, v in HAD_GEN.items():
+            GEN.SetBool(k, v)
+        for n in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(n)
+        QtCore.QTimer.singleShot(0, FreeCADGui.getMainWindow().close)
+
+
+QtCore.QTimer.singleShot(2000, run)

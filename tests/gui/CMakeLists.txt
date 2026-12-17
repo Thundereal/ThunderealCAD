@@ -5378,3 +5378,8 @@ fc_add_gui_test(GuiTdWeldSymbolName_tests_run td-weld-symbol-name.py --timeout 1
 # 521: the weld symbol's chooser applies the symbol selected when OK is pressed;
 # Cancel, or OK with nothing selected, keeps the symbol there was
 fc_add_gui_test(GuiTdWeldSymbolChooserOk_tests_run td-weld-symbol-chooser-ok.py --timeout 240)
+
+# A stack order set through the property changes what is drawn on top, the
+# page renderer on and off (register 613)
+fc_add_gui_test(GuiTdStackOrderDrawn_tests_run td-stack-order-drawn.py
+                --timeout 200)

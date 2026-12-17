@@ -5411,4 +5411,10 @@ fc_add_gui_test(GuiTdCosmeticPointsWherePicked_tests_run
 # Undo takes the vertex back, Cancel makes nothing (register 624)
 fc_add_gui_test(GuiTdOffsetVertexUndo_tests_run
                 td-offset-vertex-undo.py
+# CosmeticEdge.Start and .End in Python are the drawn edge's ends: lines
+# made by Python and by Cosmetic Line Parallel / Perpendicular, an arc's and a
+# circle's on the curve (they read the centre); on a turned view, before its
+# Rotation (register 625)
+fc_add_gui_test(GuiTdCosmeticEdgeStartEnd_tests_run
+                td-cosmetic-edge-start-end.py
                 --timeout 300)

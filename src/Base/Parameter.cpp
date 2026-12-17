@@ -1691,6 +1691,16 @@ void ParameterGrp::NotifyAll()
     }
 }
 
+bool ParameterGrp::_HeldOutside() const
+{
+    for (const auto& v : _GroupMap) {
+        if (v.second.getRefCount() > 1 || v.second->_HeldOutside()) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void ParameterGrp::_Reset()
 {
     _IndexInvalidate();
@@ -2413,6 +2423,14 @@ int ParameterManager::LoadDocument(const char* sFileName)
 
 int ParameterManager::LoadDocument(const XERCES_CPP_NAMESPACE_QUALIFIER InputSource& inputSource)
 {
+    // A group someone holds stays on the document it was made on: what is
+    // loaded could not be read through it, and what it writes would not be in
+    // the document saved next (register 565). Refused, the manager untouched.
+    if (_HeldOutside()) {
+        THROWM(Base::RuntimeError,
+               "ParameterManager::LoadDocument: a group of this manager is in use; "
+               "load into a new ParameterManager and copy");
+    }
     //
     //  Create our parser, then attach an error handler to the parser.
     //  The parser will call back to methods of the ErrorHandler if it
@@ -2470,6 +2488,7 @@ int ParameterManager::LoadDocument(const XERCES_CPP_NAMESPACE_QUALIFIER InputSou
         return 0;
     }
 
+    XERCES_CPP_NAMESPACE_QUALIFIER DOMDocument* before = _pDocument;
     _pDocument = parser->adoptDocument();
     delete parser;
     delete errReporter;
@@ -2487,6 +2506,15 @@ int ParameterManager::LoadDocument(const XERCES_CPP_NAMESPACE_QUALIFIER InputSou
 
     if (!_pGroupNode) {
         THROWM(XMLBaseException, "Malformed Parameter document: Root group not found");
+    }
+
+    // The groups made on the document before, which no one holds (checked
+    // above), and the index of its root's children go with it: the next
+    // GetGroup() reads the document loaded (register 565).
+    _GroupMap.clear();
+    _IndexInvalidate();
+    if (before != _pDocument) {
+        delete before;
     }
 
     if (sawErrors) {

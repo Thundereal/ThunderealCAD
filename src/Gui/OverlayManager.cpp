@@ -1127,8 +1127,10 @@ public:
             return;
         }
         case OverlayManager::OverlayMode::ToggleAll:
+            // decided on the panels in the overlays, not on their tabs: a tab
+            // left with no panel behind it made every F4 dock all (633)
             for(auto o : _overlayInfos) {
-                if(o->tabWidget->count()) {
+                if(o->tabWidget->getSplitter()->count()) {
                     setOverlayMode(OverlayManager::OverlayMode::DisableAll);
                     return;
                 }
@@ -1138,7 +1140,7 @@ public:
         case OverlayManager::OverlayMode::TransparentAll: {
             bool found = false;
             for(auto o : _overlayInfos) {
-                if(o->tabWidget->count())
+                if(o->tabWidget->getSplitter()->count())
                     found = true;
             }
             if(!found)

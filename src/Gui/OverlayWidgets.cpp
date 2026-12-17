@@ -2173,6 +2173,13 @@ void OverlayTabWidget::addWidget(QDockWidget *dock, const QString &title)
 {
     if (!getMainWindow() || !getMainWindow()->getMdiArea())
         return;
+    // A panel in here already keeps its one tab (register 633): restore(),
+    // the one caller that did not check, added the Combo View a second time
+    // at start-up, two tabs for one splitter member. Taken out, the panel
+    // took one tab; the other stayed with no panel behind it, and every F4
+    // after docked all.
+    if (dockWidgetIndex(dock) >= 0)
+        return;
 
     OverlayManager::instance()->registerDockWidget(dock->objectName(), this);
 

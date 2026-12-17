@@ -57,7 +57,16 @@ class TaskAddOffsetVertex():
         offset = App.Vector(xOffset,yOffset,0)  # the offset is applied to the canonical
                                                 # point.  it is an unscaled, unrotated,
                                                 # uninverted relative value.
-        self.view.makeCosmeticVertex(point+offset)
+        # one named undo step, as 26.3 has it (register 624); Cancel changes
+        # nothing, so it opens none
+        doc = self.view.Document
+        doc.openTransaction("Add offset vertex")
+        try:
+            self.view.makeCosmeticVertex(point+offset)
+        except Exception:
+            doc.abortTransaction()
+            raise
+        doc.commitTransaction()
         Gui.Control.closeDialog()
 
     def reject(self):

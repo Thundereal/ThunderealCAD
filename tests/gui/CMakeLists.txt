@@ -730,6 +730,12 @@ fc_add_gui_test(GuiTdStackOrderTemplate_tests_run td-stack-order-template.py
 # page renderer on and off (register 613)
 fc_add_gui_test(GuiTdStackOrderDrawn_tests_run td-stack-order-drawn.py
                 --timeout 200)
+
+# The Stacking group's entries read as the commands' own menu texts and tool
+# tips (register 610)
+fc_add_gui_test(GuiTdStackGroupMenuTexts_tests_run td-stack-group-menu-texts.py
+                --timeout 120)
+
 # A double click on a TechDraw object while another is in edit ends that
 # edit and starts its own; a command's task is asked about (register 315)
 fc_add_gui_test(GuiTdDoubleClickSwitchesEdit_tests_run td-double-click-switches-edit.py

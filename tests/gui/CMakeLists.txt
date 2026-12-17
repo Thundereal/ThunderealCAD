@@ -694,6 +694,10 @@ fc_add_gui_test(GuiTdDimensionReattachOneRow_tests_run td-dimension-reattach-one
 # A stack order set through the property changes what is drawn on top, the
 # page renderer on and off (register 613)
 fc_add_gui_test(GuiTdStackOrderDrawn_tests_run td-stack-order-drawn.py
+                --timeout 300)
+# Move view to top / bottom of stack read only the page's views, not its
+# template (register 609)
+fc_add_gui_test(GuiTdStackOrderTemplate_tests_run td-stack-order-template.py
                 --timeout 200)
 # A double click on a TechDraw object while another is in edit ends that
 # edit and starts its own; a command's task is asked about (register 315)

@@ -27,6 +27,10 @@
 # include <QMessageBox>
 #endif // #ifndef _PreComp_
 
+#include <QFontMetrics>
+#include <QLineEdit>
+#include <QStyle>
+
 #include <Base/Console.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
@@ -62,6 +66,7 @@ TaskProjGroup::TaskProjGroup(TechDraw::DrawProjGroup* featView, bool mode) :
     }
 
     ui->setupUi(this);
+    holdPrimaryText();
 
     blockUpdate = true;
 
@@ -495,6 +500,25 @@ void TaskProjGroup::setUiPrimary()
 {
     Base::Vector3d frontDir = multiView->getAnchorDirection();
     ui->lePrimary->setText(formatVector(frontDir));
+}
+
+//! The Primary field holds the widest text it can show: a line edit's least
+//! width is a few characters, so the panel at its least width clipped
+//! '[0.00 -1.00 0.00]' (register 583). Its frame, Qt's horizontal margin of
+//! 2 a side, and its text and contents margins on top of the text.
+void TaskProjGroup::holdPrimaryText()
+{
+    QLineEdit* field = ui->lePrimary;
+    const QFontMetrics metrics(field->font());
+    int text = 0;
+    for (double v : {-0.88, -1.0, -0.0}) {
+        text = std::max(text, metrics.horizontalAdvance(formatVector(Base::Vector3d(v, v, v))));
+    }
+    const int frame = field->style()->pixelMetric(QStyle::PM_DefaultFrameWidth, nullptr, field);
+    const QMargins textMargins = field->textMargins();
+    const QMargins contents = field->contentsMargins();
+    field->setMinimumWidth(text + 2 * frame + 4 + textMargins.left() + textMargins.right()
+                           + contents.left() + contents.right());
 }
 
 QString TaskProjGroup::formatVector(Base::Vector3d vec)

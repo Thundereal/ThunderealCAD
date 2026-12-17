@@ -78,6 +78,10 @@ class TechDrawGuiExport DrawGuiUtil {
     static bool isArchSection(App::DocumentObject* obj);
 
     static bool needPage(Gui::Command* cmd, bool findAny = false);
+    /// A selection \a cmd cannot use: the box "Incorrect Selection", and one
+    /// line naming the command as its menu shows it and saying \a what to
+    /// select -- "Add Cosmetic Arc: select three vertices: ..." (register 627)
+    static void refuseSelection(Gui::Command* cmd, const QString& what);
     static bool needView(Gui::Command* cmd, bool partOnly = true);
     //! The part view a document object is or is on: the view itself, or a
     //! dimension, balloon, leader, annotation, weld symbol or hatch of one.

@@ -48,6 +48,7 @@
 #include <Base/Type.h>
 #include <Gui/Action.h>
 #include <Gui/Application.h>
+#include <Gui/Action.h>
 #include <Gui/Command.h>
 #include <Gui/Control.h>
 #include <Gui/Document.h>
@@ -385,6 +386,15 @@ bool DrawGuiUtil::isArchSection(App::DocumentObject* obj)
         }
     }
     return result;
+}
+
+void DrawGuiUtil::refuseSelection(Gui::Command* cmd, const QString& what)
+{
+    Gui::Action* action = cmd ? cmd->getAction() : nullptr;
+    QString name = action ? action->text() : QString::fromUtf8(cmd ? cmd->getMenuText() : "");
+    name.remove(QLatin1Char('&'));
+    QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Incorrect Selection"),
+                         QObject::tr("%1: %2").arg(name, what));
 }
 
 bool DrawGuiUtil::needPage(Gui::Command* cmd, bool findAny)

@@ -35,6 +35,7 @@
 
 #include <Mod/TechDraw/App/DrawUtil.h>
 #include <Mod/TechDraw/App/DrawViewPart.h>
+#include <Mod/TechDraw/App/Geometry.h>
 
 #include "DrawGuiUtil.h"
 #include "QGIEdge.h"
@@ -106,10 +107,17 @@ void alignByRotation(const Base::Vector2d& direction)
     std::string subType = DrawUtil::getGeomTypeFromName(subNames.front());
 
     if (subType == "Vertex") {
-        std::vector<QGIVertex*> vertexes = view->getObjects<QGIVertex*>(subIndexes);
-        if (vertexes.size() == 2) {
+        // the two vertexes by the view's geometry, not its vertex items: a
+        // circle's centre mark is a vertex of the view but no QGIVertex
+        // (register 628)
+        TechDraw::VertexPtr first =
+            subIndexes.size() == 2 ? dvp->getProjVertexByIndex(subIndexes.front()) : nullptr;
+        TechDraw::VertexPtr second =
+            subIndexes.size() == 2 ? dvp->getProjVertexByIndex(subIndexes.back()) : nullptr;
+        if (first && second) {
+            const Base::Vector3d between = second->point() - first->point();
             Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Align Vertices"));
-            DrawGuiUtil::rotateToAlign(vertexes.front(), vertexes.back(), direction);
+            DrawGuiUtil::rotateToAlign(dvp, Base::Vector2d(between.x, between.y), direction);
             Gui::Command::commitCommand();
             dvp->recomputeFeature();
             return;

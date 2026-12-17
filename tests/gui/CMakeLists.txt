@@ -5758,3 +5758,8 @@ fc_add_gui_test(GuiTdViewDotsUnderPointer_tests_run
 # register 602: on a TechDraw page an edge, a vertex or a centre mark is picked within a
 # radius in screen pixels at any zoom, Qt and the page renderer
 fc_add_gui_test(GuiTdPickRadiusPixels_tests_run td-pick-radius-pixels.py --timeout 300)
+
+# register 602, the follow-up: every line item on a TechDraw page -- a leader's line, an arrow
+# head, dimension, balloon and section lines, a detail's circle -- is picked within the same
+# radius in screen pixels as an edge, at any zoom
+fc_add_gui_test(GuiTdPickRadiusLineItems_tests_run td-pick-radius-line-items.py --timeout 300)

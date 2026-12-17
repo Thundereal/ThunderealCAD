@@ -188,6 +188,25 @@ FC_LOG_LEVEL_INIT("Sketch",true,true)
 #define GEOINFO_BSPLINE_POLYGON 1
 
 using namespace SketcherGui;
+
+namespace {
+// While a pointer event is handled: the view it came through is the one the
+// grid is snapped to, so a point snaps to the grid on the screen it is placed
+// on (docs/ShaderGrid.md sec 4.1, decision 2; register 474).
+struct GridSnapScope
+{
+    PartGui::ViewProviderGridExtension *ext;
+    GridSnapScope(PartGui::ViewProviderGridExtension *ext, const Gui::ViewerContext *viewer)
+        : ext(ext)
+    {
+        ext->setGridSnapViewer(viewer);
+    }
+    ~GridSnapScope()
+    {
+        ext->setGridSnapViewer(nullptr);
+    }
+};
+}  // namespace
 using namespace Sketcher;
 namespace sp = std::placeholders;
 
@@ -1407,6 +1426,7 @@ bool ViewProviderSketch::mouseButtonPressed(int Button, bool pressed, const SbVe
     if (!edit)
         return inherited::mouseButtonPressed(
                 Button, pressed, cursorPos, viewer);
+    GridSnapScope gridSnapScope(this, viewer);
 
     assert(edit);
 
@@ -2049,6 +2069,7 @@ bool ViewProviderSketch::mouseMove(const SbVec2s &cursorPos, Gui::ViewerContext 
                 vp->edit->hoverViewer = nullptr;
         }
     } hoverScope(this, viewer);
+    GridSnapScope gridSnapScope(this, viewer);
 
     // maximum radius for mouse moves when selecting a geometry before switching to drag mode
     const int dragIgnoredDistance = 3;

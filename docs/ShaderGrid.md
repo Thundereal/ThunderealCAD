@@ -1,7 +1,11 @@
 # A grid drawn per view
 
-Status: being built for the Sketcher (register 474), branch
-`sketch-grid-per-view`. Written 2026-09-24 (session 93), after the
+Status: built for the Sketcher (register 474, branch
+`sketch-grid-per-view`): phases 1 to 4 with today's depth -- `GridLevels`,
+`SoFCGrid` drawn by Coin and by the render engine, the spec on the wire
+(SceneDump 94), and `ViewProviderGridExtension` moved over, snapping to the
+grid of the view the pointer is in. Open: the browser row of phase 3, the
+depth of decision 4, Draft (phase 5). Written 2026-09-24 (session 93), after the
 wasted-republish chase (`3a2973ae9b`); the open questions were answered the
 same day and are recorded in section 10. It was scheduled after the Sketcher
 port (user, 2026-09-24); the user lifted that hold on 2026-12-17 ("lift the

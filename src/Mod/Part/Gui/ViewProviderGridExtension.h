@@ -68,6 +68,11 @@ public:
 
     void attachViewer(Gui::ViewerContext *viewer);
     void detachViewer();
+    /// The view the pointer event being handled came through: what
+    /// getGridSize() and getClosestGridPoint() measure the grid for, so a
+    /// point snaps to the grid on the screen it is placed on. Null between
+    /// events (the edit's view, or a served client's mirror, then).
+    void setGridSnapViewer(const Gui::ViewerContext *viewer);
 
 protected:
     void extensionOnChanged(const App::Property*) override;

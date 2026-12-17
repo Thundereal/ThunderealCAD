@@ -5251,3 +5251,10 @@ set_property(TEST GuiParamImportKeepsKeys_tests_run APPEND PROPERTY ENVIRONMENT
 # 4.5 to 1 against its face in Classic, Light and Dark, and with a palette
 # whose Window is light under white text (the Dark look on Linux, 576)
 fc_add_gui_test(GuiTdCompassDialLooks_tests_run td-compass-dial-looks.py --timeout 240)
+
+# Align Vertices Horizontally and Vertically take two hole centres' marks:
+# the view turns so they are level, then one above the other, no box; two
+# corners the control (register 628)
+fc_add_gui_test(GuiTdAlignCentreMarks_tests_run
+                td-align-centre-marks.py
+                --timeout 300)

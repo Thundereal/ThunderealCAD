@@ -49,6 +49,7 @@ void DlgPrefsTechDrawAdvancedImp::saveSettings()
     ui->cbDebugSection->onSave();
     ui->cbDebugDetail->onSave();
     ui->cbCrazyEdges->onSave();
+    ui->cbPageRendererVg->onSave();
     ui->cbRoundLineWidth->onSave();
     ui->cbFuseBeforeSection->onSave();
     ui->pdsbEdgeFuzz->onSave();
@@ -68,6 +69,7 @@ void DlgPrefsTechDrawAdvancedImp::loadSettings()
     ui->cbDebugSection->onRestore();
     ui->cbDebugDetail->onRestore();
     ui->cbCrazyEdges->onRestore();
+    ui->cbPageRendererVg->onRestore();
     ui->cbRoundLineWidth->onRestore();
     ui->cbFuseBeforeSection->onRestore();
     ui->pdsbEdgeFuzz->onRestore();

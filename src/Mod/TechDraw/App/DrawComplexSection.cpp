@@ -183,6 +183,13 @@ Part::TopoShape DrawComplexSection::makeCuttingTool(double dMax)
         BRepTools::Write(profileWire, "DCSProfileWire.brep");//debug
     }
 
+    if (BRep_Tool::IsClosed(profileWire)) {
+        // a closed profile has no direction from its first point to its
+        // last -- they are one point -- so nothing below that needs one
+        // applies to it (register 584, upstream 26.3's order)
+        return makeCuttingToolFromClosedProfile(profileShape, dMax);
+    }
+
     gp_Ax2 sectionCS = getSectionCS();
     gp_Dir gClosestBasis;//direction perpendicular to profile & section normal
     bool isPositionOK = validateProfilePosition(profileWire, sectionCS, gClosestBasis);
@@ -202,17 +209,6 @@ Part::TopoShape DrawComplexSection::makeCuttingTool(double dMax)
     profileWire = TopoDS::Wire(profileShape.getShape());
 
     gp_Vec extrudeDir(0.0, 0.0, 1.0);//arbitrary default
-    if (BRep_Tool::IsClosed(profileWire)) {
-        // Wire is closed, so make a face from it and extrude "vertically"
-        Part::TopoShape toolFace = makeProfileFace(profileShape);
-        if (toolFace.isNull()) {
-            return Part::TopoShape();
-        }
-        TopoDS_Face face = TopoDS::Face(toolFace.getSubShape(TopAbs_FACE, 1));
-        gp_Dir gpNormal = getFaceNormal(face);
-        extrudeDir = 2.0 * dMax * gpNormal;
-        return toolFace.makEPrism(extrudeDir);
-    }
 
     // if the wire is open (the normal case of a more or less linear profile),
     // we need to make a "face" from the wire by extruding it
@@ -255,6 +251,49 @@ Part::TopoShape DrawComplexSection::makeCuttingTool(double dMax)
     }
 
     return roughTool;
+}
+
+//! The tool of a closed profile: the profile's face swept along its normal,
+//! as deep as the shape each way from the profile's plane (upstream 26.3's
+//! makeCuttingToolFromClosedProfile, with the names carried). The profile's
+//! walls -- one face per segment, swept the same way -- are the tool face,
+//! which gives the cut surface (Offset) and the pieces (Aligned).
+Part::TopoShape DrawComplexSection::makeCuttingToolFromClosedProfile(
+    const Part::TopoShape& profileShape, double dMax)
+{
+    Part::TopoShape toolFace = makeProfileFace(profileShape);
+    if (toolFace.isNull() || !toolFace.hasSubShape(TopAbs_FACE)) {
+        return Part::TopoShape();
+    }
+    TopoDS_Face face = TopoDS::Face(toolFace.getSubShape(TopAbs_FACE, 1));
+    gp_Dir gpNormal = getFaceNormal(face);
+    gp_Trsf mov;
+    mov.SetTranslation(gp_Vec(gpNormal) * -dMax);
+    TopLoc_Location loc(mov);
+    gp_Vec extrudeDir = gp_Vec(gpNormal) * (2.0 * dMax);
+    m_toolFaceShape = profileShape.moved(loc).makEPrism(extrudeDir);
+    if (debugSection()) {
+        BRepTools::Write(m_toolFaceShape.getShape(), "DCSToolFaceShape.brep");//debug
+    }
+    return toolFace.moved(loc).makEPrism(extrudeDir);
+}
+
+//! The normal of a closed profile's plane: the direction its walls are swept
+//! in. Null where the profile makes no face.
+bool DrawComplexSection::closedProfileNormal(const TopoDS_Wire& profileWire, gp_Dir& normal)
+{
+    try {
+        BRepBuilderAPI_MakeFace mkFace(profileWire);
+        if (!mkFace.IsDone()) {
+            return false;
+        }
+        TopoDS_Face face = mkFace.Face();
+        normal = getFaceNormal(face);
+        return true;
+    }
+    catch (const Standard_Failure&) {
+        return false;
+    }
 }
 
 //! A face from a closed profile, named from the profile's own edges.  Falls
@@ -499,7 +538,11 @@ void DrawComplexSection::makeAlignedPieces(const ComplexParams &params)
     gp_Ax3 stdCS;                                 //OXYZ
     gp_Vec gProjectionUnit = gp_Vec(sectionCS.Direction());
 
-    gp_Vec gProfileVec = makeProfileVector(params.profileWire);
+    // a closed profile has no first-to-last direction: its pieces are laid
+    // out left to right on the paper (register 584)
+    gp_Vec gProfileVec = BRep_Tool::IsClosed(params.profileWire)
+        ? gp_Vec(sectionCS.XDirection())
+        : makeProfileVector(params.profileWire);
     gp_Vec rotateAxis = (sectionCS.Direction()).Crossed(gProfileVec);
 
     //now we want to know what the profileVector looks like on the page (only X,Y coords)
@@ -935,11 +978,22 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawComplexSection::sectionArrowDirs()
         return result;
     }
 
-    gp_Vec gProfileVector = makeProfileVector(profileWire);
     gp_Vec gSectionNormal = gp_Vec(DU::togp_Dir(SectionNormal.getValue()));
-    gp_Vec gExtrudeVector = (gSectionNormal.Crossed(gProfileVector)).Normalized();
-    Base::Vector3d vClosestBasis = DrawUtil::closestBasis(gp_Dir(gExtrudeVector), getSectionCS());
-    gp_Dir gExtrudeDir = gp_Dir(vClosestBasis.x, vClosestBasis.y, vClosestBasis.z);
+    gp_Dir gExtrudeDir;
+    if (BRep_Tool::IsClosed(profileWire)) {
+        // no first-to-last direction: the walls go along the profile's
+        // normal, as the cutting tool's (register 584)
+        if (!closedProfileNormal(profileWire, gExtrudeDir)) {
+            return result;
+        }
+    }
+    else {
+        gp_Vec gProfileVector = makeProfileVector(profileWire);
+        gp_Vec gExtrudeVector = (gSectionNormal.Crossed(gProfileVector)).Normalized();
+        Base::Vector3d vClosestBasis =
+            DrawUtil::closestBasis(gp_Dir(gExtrudeVector), getSectionCS());
+        gExtrudeDir = gp_Dir(vClosestBasis.x, vClosestBasis.y, vClosestBasis.z);
+    }
 
     TopoDS_Shape toolFaceShape = extrudeWireToFace(profileWire, gExtrudeDir, 100.0);
     if (toolFaceShape.IsNull()) {

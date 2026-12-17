@@ -68,6 +68,8 @@
 #include <Mod/TechDraw/App/DrawSVGTemplate.h>
 
 #include <algorithm>
+#include <climits>
+#include <map>
 #include <unordered_map>
 #include <vector>
 
@@ -96,6 +98,8 @@
 #include "QGIViewClip.h"
 #include "QGIViewDimension.h"
 #include "QGIViewPart.h"
+
+#include "ViewProviderDrawingView.h"
 #include "QGSPage.h"
 #include "QGVNavStyleBlender.h"
 #include "QGVNavStyleCAD.h"
@@ -982,6 +986,58 @@ void QGVPage::drawVgPreview(QPainter* painter)
                 if (v.second.fedVisible >= 0)
                     m_vgState.insert(v.first);
             }
+        }
+    }
+
+    // The layers in the order Qt paints the views (register 613): siblings
+    // by their z -- a view's stack order -- ties by their place on the
+    // page, a view nested in another (a dimension in its part view, an
+    // item in its group) right over its parent. The order the views were
+    // put on the page alone left the layer deaf to a stack order set
+    // through the property. A view whose layer moves is fed again; its
+    // ids stay, so that replaces its items.
+    {
+        std::map<std::string, int> onPage;
+        for (App::DocumentObject* obj : page->getAllViews()) {
+            if (const char* name = obj->getNameInDocument())
+                onPage.emplace(name, (int)onPage.size());
+        }
+        auto placeOf = [&onPage](const std::string& name) {
+            auto it = onPage.find(name);
+            return it == onPage.end() ? INT_MAX : it->second;
+        };
+        using Key = std::vector<std::pair<double, int>>;
+        std::vector<std::pair<Key, std::string>> order;
+        order.reserve(m_vgViews.size());
+        for (auto& v : m_vgViews) {
+            Key key;
+            if (QGIView* q = v.second.qgiv) {
+                for (QGraphicsItem* p = q; p; p = p->parentItem()) {
+                    if (auto pv = dynamic_cast<QGIView*>(p))
+                        key.emplace_back(pv->zValue(), placeOf(pv->getViewNameAsString()));
+                }
+                std::reverse(key.begin(), key.end());
+            }
+            else {
+                // no Qt item yet: its stack order, as a view of the page
+                double z = 0.0;
+                auto dv = page->getDocument()->getObject(v.first.c_str());
+                if (auto vpdv = freecad_cast<ViewProviderDrawingView*>(
+                        Gui::Application::Instance->getViewProvider(dv)))
+                    z = vpdv->StackOrder.getValue();
+                key.emplace_back(z, placeOf(v.first));
+            }
+            order.emplace_back(std::move(key), v.first);
+        }
+        std::sort(order.begin(), order.end());
+        uint32_t layer = 1; // layer 0 was the template's
+        for (const auto& o : order) {
+            VgViewTrack& track = m_vgViews[o.second];
+            if (track.layer != layer) {
+                track.layer = layer;
+                m_vgDirty.insert(o.second);
+            }
+            ++layer;
         }
     }
 

@@ -387,14 +387,16 @@ Params = [
     ParamBool('SingleDimensioningTool', True, subpath='dimensioning',
         title = "Single Dimensioning Tool",
         doc = "Show the Dimension tool on the toolbar, which makes whichever\n"
-              "dimension fits what you pick. With Separated Dimensioning Tools\n"
-              "also on, both are shown. Takes effect when the workbench is\n"
-              "activated again."),
-    ParamBool('SeparatedDimensioningTools', True, subpath='dimensioning',
+              "dimension fits what you pick. Alone, it is one button that also\n"
+              "holds every other dimension tool in its list, showing the last\n"
+              "one used. With Separated Dimensioning Tools on too, it is a button\n"
+              "of its own. Takes effect when the workbench is activated again."),
+    ParamBool('SeparatedDimensioningTools', False, subpath='dimensioning',
         title = "Separated Dimensioning Tools",
         doc = "Show a button for each kind of dimension -- length, horizontal,\n"
-              "radius and the others -- on the toolbar. Takes effect when the\n"
-              "workbench is activated again."),
+              "radius and the others -- on the toolbar, rather than one button\n"
+              "holding them all. Takes effect when the workbench is activated\n"
+              "again."),
     ParamBool('DimensioningDiameter', True, subpath='dimensioning',
         title = "Dimensioning Diameter",
         doc = "The Dimension tool may give a circle or an arc a diameter. With\n"

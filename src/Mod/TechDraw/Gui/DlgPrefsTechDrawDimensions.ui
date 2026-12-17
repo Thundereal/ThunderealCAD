@@ -702,10 +702,12 @@ snaps there, as a fraction of the stacking distance.</string>
          <widget class="QComboBox" name="dimensioningMode">
           <property name="toolTip">
            <string>Which dimension buttons the TechDraw Dimensions toolbar shows.
-Single tool: only Insert Dimension, which makes whichever dimension
-fits the edges, vertices or face you click.
+Single tool, the default: one Dimension button holding every dimension
+tool in its list, Insert Dimension first -- which makes whichever
+dimension fits the edges, vertices or face you click. The button shows
+the last tool used.
 Separated tools: a button for each kind of dimension.
-Both: Insert Dimension first, then every separate button.
+Both: Insert Dimension's own button first, then every separate button.
 The menu has all of them either way. Takes effect when the TechDraw
 workbench is activated again.</string>
           </property>

@@ -1,5 +1,5 @@
 """A stack order set through the property changes what is drawn on top, with the
-page renderer on and off (register 613).
+page renderer on and off (registers 613, 614).
 
 Found on Windows: a view's StackOrder set in the property editor changed the
 property and the Qt item's z, but the page renderer kept drawing the views in
@@ -14,7 +14,12 @@ each with the page renderer off (Qt) and on (read back into a raster viewport):
   - blue's 20: blue on top; red's 30: red on top again;
   - and after a recompute, still red;
   - Blue selected, Move view to top of stack: blue on top; to bottom: red;
-  - both at 0, Red selected, Move view up one level: red on top; down: blue.
+  - both at 0, Red selected, Move view up one level: red on top; down: blue;
+  - all of it again with two bitmap images in place of the symbols: an image
+    view's provider passed its property changes past the drawing view's, so
+    its Stack Order never reached its item (614);
+  - a balloon's Stack Order is its Qt item's z (its provider skipped the
+    drawing view's the same way).
 """
 import os
 import time
@@ -69,22 +74,38 @@ def renderer(on):
     settle(1.0)
 
 
-def one(on, shots):
-    what = "renderer %s" % ("on" if on else "off")
+def image_file(colour):
+    path = os.path.join(OUT, "%s.png" % colour)
+    if not os.path.exists(path):
+        img = QtGui.QImage(600, 400, QtGui.QImage.Format_RGB32)
+        img.fill(QtGui.QColor(colour))
+        img.save(path)
+    return path
+
+
+def add_view(doc, page, kind, name, colour, x):
+    if kind == "symbol":
+        v = doc.addObject("TechDraw::DrawViewSymbol", name)
+        v.Symbol = SVG % QtGui.QColor(colour).name()
+    else:
+        v = doc.addObject("TechDraw::DrawViewImage", name)
+        v.ImageFile = image_file(colour)
+        v.Width, v.Height = 60, 40
+    page.addView(v)
+    v.X, v.Y = x, 120
+    return v
+
+
+def one(on, shots, kind="symbol"):
+    what = "renderer %s, %s views" % ("on" if on else "off", kind)
     renderer(on)
-    doc = FreeCAD.newDocument("Stack%d" % on)
+    doc = FreeCAD.newDocument("Stack%d%s" % (on, kind))
     FreeCADGui.runCommand("TechDraw_PageDefault")
     settle(1.5)
     page = [o for o in doc.Objects if o.TypeId == "TechDraw::DrawPage"][0]
     page.ViewObject.ShowFrames = False
-    red = doc.addObject("TechDraw::DrawViewSymbol", "Red")
-    red.Symbol = SVG % "#ff0000"
-    page.addView(red)
-    red.X, red.Y = 140, 120
-    blue = doc.addObject("TechDraw::DrawViewSymbol", "Blue")
-    blue.Symbol = SVG % "#0000ff"
-    page.addView(blue)
-    blue.X, blue.Y = 160, 120
+    red = add_view(doc, page, kind, "Red", "red", 140)
+    blue = add_view(doc, page, kind, "Blue", "blue", 160)
     doc.recompute()
     page.ViewObject.doubleClicked()
     settle(2.0)
@@ -148,6 +169,38 @@ def one(on, shots):
     settle(0.5)
 
 
+def balloon_stack():
+    """a balloon's Stack Order reaches its Qt item, as any view's does"""
+    doc = FreeCAD.newDocument("StackBalloon")
+    box = doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    FreeCADGui.runCommand("TechDraw_PageDefault")
+    settle(1.5)
+    page = [o for o in doc.Objects if o.TypeId == "TechDraw::DrawPage"][0]
+    view = doc.addObject("TechDraw::DrawViewPart", "View")
+    page.addView(view)
+    view.Source = [box]
+    bal = doc.addObject("TechDraw::DrawViewBalloon", "Balloon")
+    bal.SourceView = view
+    bal.OriginX, bal.OriginY = 5, 5
+    page.addView(bal)
+    doc.recompute()
+    page.ViewObject.doubleClicked()
+    settle(2.0)
+    # the balloon's item (QGIViewBalloon, UserType + 140)
+    items = [i for i in page_view().scene().items()
+             if i.type() == QtWidgets.QGraphicsItem.UserType + 140]
+    if check("the balloon has its Qt item", len(items) == 1, len(items)):
+        doc.openTransaction("Change StackOrder")
+        bal.ViewObject.StackOrder = 7
+        doc.commitTransaction()
+        settle(0.5)
+        check("the balloon's StackOrder 7 is its item's z", items[0].zValue() == 7,
+              items[0].zValue())
+    FreeCAD.closeDocument(doc.Name)
+    settle(0.5)
+
+
 def run():
     try:
         mw = FreeCADGui.getMainWindow()
@@ -155,8 +208,10 @@ def run():
         mw.resize(1500, 950)
         FreeCADGui.activateWorkbench("TechDrawWorkbench")
         shots = [0]
-        one(False, shots)
-        one(True, shots)
+        for kind in ("symbol", "image"):
+            one(False, shots, kind)
+            one(True, shots, kind)
+        balloon_stack()
         note("DONE")
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

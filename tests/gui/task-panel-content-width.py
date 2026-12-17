@@ -10,7 +10,12 @@ half the window, never saved, and back to the user's width after.
 
 GT_KIND=overlay (GuiTaskPanelWidthOverlay, seed task-panel-width-overlay.user.cfg):
 the Combo View alone in the right overlay, its stored Width 150.
-GT_KIND=docked (GuiTaskPanelWidthDocked): the default, docked layout.
+GT_KIND=docked (GuiTaskPanelWidthDocked): the default, docked layout -- the tree
+and the properties in docks of their own, so the Combo View has no Model tab.
+GT_KIND=combo (GuiTaskPanelWidthCombo, seed task-panel-width-combo.user.cfg):
+docked, the tree and the properties inside the Combo View, behind its Model
+tab (FreeCAD's layout, and dwin's on Windows); the claims about the Model tab
+are checked in this layout only, where there is one.
 For a sketch's edit, a Pad's, a TechDraw dimension's and the Dimension
 Repair panel's (TechDraw_DimensionRepair), claims:
   - every push button of the panel shows its text whole: as wide as its text
@@ -22,9 +27,20 @@ Repair panel's (TechDraw_DimensionRepair), claims:
     it asks;
   - overlay: the Width stored stays 150, whatever is shown;
 and after the edits:
-  - the panel is no wider than before the first edit: the user's width, or
-    what the task view's own page needs when that is more (overlaid, the
-    stored 150 is less than the empty Tasks page needs).
+  - the panel is no wider than before the first edit: the user's width (the
+    Tasks page with no dialog in it asks for nothing, so docked and overlaid
+    start at the stored or default 150 as on stage 17).
+Only the Tasks page shown with a panel in it counts (notes' ruling,
+2026-12-17: stage 18 started the view at 871 px in a 1400 px window on
+Windows, the docked Combo View widened by the idle Tasks page behind its Model
+tab):
+  - no edit, a task watcher whose panel needs 560 px: the Combo View keeps the
+    user's width, the Model tab shown and the Tasks tab shown alike;
+  - during the sketch's edit, the Model tab shown: the user's width; the Tasks
+    tab shown again: as wide as the edit's panel needs again;
+  - the Pad's edit ended by its Cancel button, then by its OK button: the
+    width the panel had before the edit, each time (dwin's stage-18 run kept
+    the TechDraw page 30 px narrower after Cancel and OK).
 docked, then: the dock's edge dragged during an edit (the sketch's, which
 widens the panel), as the user drags it, 100 px wider:
   - the drag widens the dock;
@@ -144,13 +160,19 @@ def look(tag):
 
 
 def drag_edge(dock, dx):
-    """the dock's edge toward the 3D view dragged by dx, as the mouse does it:
-    a press on the main window's separator left of a right dock, moves, a
-    release (the main window moves its separators itself)"""
+    """the dock's edge toward the 3D view dragged by dx away from the dock, as
+    the mouse does it: a press on the main window's separator beside the dock
+    (left of a right dock, right of a left one: the combo kind's Combo View
+    stands left), moves, a release (the main window moves its separators
+    itself)"""
     w = mw()
     ext = w.style().pixelMetric(QtWidgets.QStyle.PM_DockWidgetSeparatorExtent, None, w)
     g = dock.geometry()
-    start = QtCore.QPoint(g.left() - max(ext, 2) // 2 - 1, g.center().y())
+    if w.dockWidgetArea(dock) == QtCore.Qt.LeftDockWidgetArea:
+        start = QtCore.QPoint(g.right() + max(ext, 2) // 2 + 1, g.center().y())
+        dx = -dx
+    else:
+        start = QtCore.QPoint(g.left() - max(ext, 2) // 2 - 1, g.center().y())
 
     def send(kind, pos, buttons):
         ev = QtGui.QMouseEvent(kind, QtCore.QPointF(pos), QtCore.QPointF(w.mapToGlobal(pos)),
@@ -167,6 +189,100 @@ def drag_edge(dock, dx):
         settle(30)
     send(QtCore.QEvent.MouseButtonRelease, start + QtCore.QPoint(-dx, 0), QtCore.Qt.NoButton)
     settle(800)
+
+
+def combo_tabs():
+    d = combo()
+    return d.widget().findChild(QtWidgets.QTabWidget) if d and d.widget() else None
+
+
+def has_model_tab():
+    tabs = combo_tabs()
+    return tabs is not None and any(tabs.tabText(i).replace("&", "") == "Model"
+                                    for i in range(tabs.count()))
+
+
+def show_tab(name):
+    tabs = combo_tabs()
+    for i in range(tabs.count()):
+        if tabs.tabText(i).replace("&", "") == name:
+            tabs.setCurrentIndex(i)
+            settle(1200)
+            return True
+    return False
+
+
+class WideWatcher:
+    """An idle task watcher whose panel needs 560 px across"""
+    def __init__(self):
+        b = QtWidgets.QPushButton("A watcher's wide button")
+        b.setMinimumWidth(560)
+        self.title = "Wide watcher"
+        self.widgets = [b]
+
+    def shouldShow(self):
+        return True
+
+
+def idle_watcher(user):
+    FreeCADGui.Control.addTaskWatcher([WideWatcher()])
+    settle(1500)
+    model = has_model_tab()
+    for tab in ("Model", "Tasks") if model else ("Tasks",):
+        if not check("idle, the %s tab: the tab is shown" % tab, show_tab(tab)):
+            continue
+        now = holder().width()
+        check("idle, a watcher's panel needing 560 px, the %s tab shown: the user's width"
+              % tab, abs(now - user) <= 4, (user, now))
+    if model:
+        show_tab("Model")
+    FreeCADGui.Control.clearTaskWatcher()
+    settle(1500)
+
+
+def model_tab_during_an_edit(gdoc, sk, user):
+    gdoc.setEdit(sk, 0)
+    settle(2000)
+    widened = holder().width()
+    note("INFO the sketch's edit, the Tasks tab: %d (user %d)" % (widened, user))
+    if check("the edit: the Model tab is shown", show_tab("Model")):
+        now = holder().width()
+        check("the edit, the Model tab shown: the user's width", abs(now - user) <= 4,
+              (user, now))
+    if check("the edit: the Tasks tab is shown again", show_tab("Tasks")):
+        now = holder().width()
+        check("the edit, the Tasks tab again: as wide as its panel needs again",
+              abs(now - widened) <= 4, (widened, now))
+    gdoc.resetEdit()
+    settle(2000)
+
+
+def press(end):
+    which = QtWidgets.QDialogButtonBox.Ok if end == "OK" else QtWidgets.QDialogButtonBox.Cancel
+    tv = task_view()
+    for box in (tv.findChildren(QtWidgets.QDialogButtonBox) if tv else []):
+        b = box.button(which)
+        if box.isVisible() and b is not None and b.isVisible():
+            b.click()
+            return True
+    return False
+
+
+def ended_by_a_button(gdoc, pad, user):
+    for end in ("Cancel", "OK"):
+        gdoc.setEdit(pad, 0)
+        settle(2000)
+        during = holder().width()
+        if not check("the Pad's edit: its %s button is pressed" % end, press(end)):
+            gdoc.resetEdit()
+            settle(1500)
+            continue
+        settle(2000)
+        now = holder().width()
+        note("INFO the Pad's edit ended by %s: %d before, %d during, %d after" % (
+            end, user, during, now))
+        check("the Pad's edit ended by %s: the width it had before the edit" % end,
+              abs(now - user) <= 4, (user, during, now))
 
 
 def drag_during_an_edit(gdoc, sk):
@@ -229,8 +345,12 @@ def run():
                      hold is not None and (cls(hold) == "Gui::OverlayTabWidget")
                      == (KIND == "overlay"), cls(hold) if hold else None):
             return
+        if not check("the Combo View %s Model tab" % ("has a" if KIND == "combo" else "has no"),
+                     has_model_tab() == (KIND == "combo")):
+            return
         before = hold.width()
         note("INFO before any edit: %s width %d" % (cls(hold), before))
+        idle_watcher(before)
         for obj in (sk, pad, dim):
             gdoc.setEdit(obj, 0)
             settle(2000)
@@ -260,7 +380,10 @@ def run():
                  [(t.isVisible(), t.width(), t.minimumSizeHint().width()) for t in tvs]))
         check("after the edits the panel is no wider than before them",
               after <= before + 2, (before, after))
-        if KIND == "docked":
+        if KIND == "combo":
+            model_tab_during_an_edit(gdoc, sk, before)
+        ended_by_a_button(gdoc, pad, before)
+        if KIND in ("docked", "combo"):
             drag_during_an_edit(gdoc, sk)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

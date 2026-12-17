@@ -155,6 +155,19 @@ public:
     void addItemToParent(QGIView* item, QGIView* parent);
     std::vector<QGIView*> collectUnparented() const;
 
+    /// Page units per screen pixel of the view showing the page: what an
+    /// item's pick band in pixels is wide on the page (QGIPrimPath::
+    /// setPickRadius). Set by the view when its zoom has changed (QGVPage::
+    /// syncPickScale); 1 until it does.
+    double pickScale() const
+    {
+        return m_pickScale;
+    }
+    /// A new zoom: every pick band made again for it. Each band is a
+    /// geometry change of its item (the band is in its shape and its
+    /// bounding rectangle, where Qt looks for what is under the pointer).
+    void setPickScale(double scale);
+
 protected:
     QColor getBackgroundColor();
     bool orphanExists(const char* viewName, const std::vector<App::DocumentObject*>& list);
@@ -163,6 +176,7 @@ private:
     QGITemplate* pageTemplate;
     ViewProviderPage* m_vpPage;
     bool m_populated {false};
+    double m_pickScale {1.0};
 };
 
 }// namespace TechDrawGui

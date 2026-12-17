@@ -91,6 +91,26 @@ public:
     double getStrokeWidth() const { return m_strokeWidth; }
     void setStrokeWidth(double width);
 
+    /// The pick band: within \a px screen pixels of its line the pointer
+    /// finds the item (hover and press), at any zoom; 0, the default, only
+    /// on what is drawn. The band reaches that many pixels at the page's
+    /// zoom (QGSPage::pickScale) to either side of the line, and never less
+    /// than the line as drawn.
+    void setPickRadius(double px);
+    double getPickRadius() const { return m_pickRadius; }
+    /// page units per screen pixel of the view showing the page; 1 out of
+    /// a page
+    double pickScale() const;
+    /// The band made again for the page's zoom now: told by the page when
+    /// its view's zoom has changed, and when the item comes onto a page or
+    /// its line changes width
+    virtual void updatePickBand();
+    /// The rectangle the item takes up for its view's frame and the label
+    /// under it: the path stroked a fixed width on the paper (m_frameBand,
+    /// set by the item), never the pick band, so that the frame does not
+    /// change with the zoom
+    virtual QRectF frameRect() const;
+
     static QPainterPath shapeFromPath(const QPainterPath &path, const QPen &pen, bool filled=true);
 
     virtual void setPreselect(bool enable);
@@ -105,6 +125,10 @@ public:
 
 
 protected:
+    /// the shape while there is a pick band: everything within half the
+    /// band (m_strokeWidth) of the path, and the path's inside if filled
+    QPainterPath pickShape() const;
+
     void hoverEnterEvent(QGraphicsSceneHoverEvent *event) override;
     void hoverLeaveEvent(QGraphicsSceneHoverEvent *event) override;
     QVariant itemChange(GraphicsItemChange change, const QVariant &value) override;
@@ -146,6 +170,12 @@ protected:
     bool m_pretty = false;
 
     double m_strokeWidth = 0.0;
+    /// screen pixels, setPickRadius
+    double m_pickRadius = 0.0;
+    /// page units, the width frameRect() strokes the path with; 0 the path
+    /// as it is
+    double m_frameBand = 0.0;
+    mutable QRectF m_frameRect;
 
     QPainterPath m_path;
     mutable QPainterPath m_shapePath;

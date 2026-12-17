@@ -75,11 +75,15 @@ Params = [
         title = "Draw Face Edges",
         doc = "Draw the outline of each detected face in addition to its fill.\n"
               "Takes effect when a view is redrawn."),
-    ParamFloat('EdgeFuzz', 10.0, subpath='General',
-        title = "Edge Fuzz",
-        doc = "Size of the area around an edge in which a click selects it.\n"
-              "Larger makes edges easier to pick but may catch a neighbouring\n"
-              "edge. the unit."),
+    ParamFloat('EdgePickRadius', 5.0, subpath='General',
+        title = "Edge pick radius (px)",
+        doc = "How far from an edge or a vertex of a drawing page, in screen\n"
+              "pixels, the pointer still highlights and picks it. The same at any\n"
+              "zoom: zoom in to tell apart edges that lie close together on the\n"
+              "paper. Larger makes edges and vertices easier to hit but may catch a\n"
+              "neighbouring one; 5 matches the 3D view's pick radius. Range 1 to\n"
+              "50. Applies to pages drawn afterwards. Replaces Edge Fuzz, which\n"
+              "was a width on the paper: a stored Edge Fuzz is converted once."),
     ParamBool('FixColorAlphaOnLoad', True, subpath='General',
         title = "Fix Color Alpha On Load",
         doc = "When opening a document, read colours stored with zero opacity as\n"
@@ -117,10 +121,13 @@ Params = [
         title = "Keep Pages Up To Date",
         doc = "New pages keep themselves in step with the model. Applies to pages\n"
               "created afterwards; each page has its own Keep Updated property."),
-    ParamFloat('MarkFuzz', 5.0, subpath='General',
-        title = "Mark Fuzz",
-        doc = "Size of the selection area around a centre mark. Larger makes\n"
-              "marks easier to pick."),
+    ParamFloat('MarkPickRadius', 5.0, subpath='General',
+        title = "Center mark pick radius (px)",
+        doc = "How far from a centre mark's cross, in screen pixels, the pointer\n"
+              "still highlights and picks it. The same at any zoom. Larger makes\n"
+              "marks easier to hit but may cover what lies next to them. Range 1\n"
+              "to 50. Applies to pages drawn afterwards. Replaces Mark Fuzz, which\n"
+              "was a width on the paper: a stored Mark Fuzz is converted once."),
     ParamBool('NewFaceFinder', False, subpath='General',
         title = "New Face Finder",
         doc = "Use the newer algorithm to find the faces of a view. Takes effect\n"

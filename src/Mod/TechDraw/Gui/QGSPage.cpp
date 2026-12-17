@@ -84,6 +84,8 @@
 #include "QGIViewSection.h"
 #include "QGIViewSpreadsheet.h"
 #include "QGIViewSymbol.h"
+#include "PreferencesGui.h"
+#include "QGIPrimPath.h"
 #include "QGIWeldSymbol.h"
 #include "QGSPage.h"
 #include "Rez.h"
@@ -99,6 +101,8 @@
 #define INKSCAPE_NS_URI "http://www.inkscape.org/namespaces/inkscape"
 #define SODIPODI_NS_URI "http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
 
+FC_LOG_LEVEL_INIT("TechDraw", true, true)
+
 using namespace Gui;
 using namespace TechDraw;
 using namespace TechDrawGui;
@@ -110,6 +114,24 @@ QGSPage::QGSPage(ViewProviderPage* vpPage, QWidget* parent)
     m_vpPage = vpPage;
     setItemIndexMethod(QGraphicsScene::BspTreeIndex);//the default
     //    setItemIndexMethod(QGraphicsScene::NoIndex);    //sometimes faster
+    PreferencesGui::convertOldPickParams();
+}
+
+void QGSPage::setPickScale(double scale)
+{
+    if (!(scale > 0.0) || scale == m_pickScale) {
+        return;
+    }
+    m_pickScale = scale;
+    FC_TIME_INIT(t);
+    int count = 0;
+    for (QGraphicsItem* item : items()) {
+        if (auto prim = dynamic_cast<QGIPrimPath*>(item)) {
+            prim->updatePickBand();
+            ++count;
+        }
+    }
+    FC_TIME_LOG(t, "pick bands of " << count << " items for " << 1.0 / scale << " px a unit");
 }
 
 //! The page's items, made the first time something needs them and not before.

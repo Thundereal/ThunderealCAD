@@ -51,7 +51,7 @@ public:
     std::atomic<long> DefaultScaleType;
     std::atomic<double> DefaultViewScale;
     std::atomic<bool> DrawFaceEdges;
-    std::atomic<double> EdgeFuzz;
+    std::atomic<double> EdgePickRadius;
     std::atomic<bool> FixColorAlphaOnLoad;
     std::atomic<double> FocusDistance;
     std::atomic<bool> GlobalUpdateDrawings;
@@ -60,7 +60,7 @@ public:
     std::atomic<long> KbPan;
     std::atomic<long> KbScroll;
     std::atomic<bool> KeepPagesUpToDate;
-    std::atomic<double> MarkFuzz;
+    std::atomic<double> MarkPickRadius;
     std::atomic<bool> NewFaceFinder;
     std::atomic<bool> PageRendererVg;
     std::atomic<bool> PageRendererVgComposite;
@@ -228,8 +228,8 @@ public:
         funcs["DefaultViewScale"] = &TechDrawParamsP::updateDefaultViewScale;
         DrawFaceEdges = this->subHandles[0]->GetBool("DrawFaceEdges", false);
         funcs["DrawFaceEdges"] = &TechDrawParamsP::updateDrawFaceEdges;
-        EdgeFuzz = this->subHandles[0]->GetFloat("EdgeFuzz", 10.0);
-        funcs["EdgeFuzz"] = &TechDrawParamsP::updateEdgeFuzz;
+        EdgePickRadius = this->subHandles[0]->GetFloat("EdgePickRadius", 5.0);
+        funcs["EdgePickRadius"] = &TechDrawParamsP::updateEdgePickRadius;
         FixColorAlphaOnLoad = this->subHandles[0]->GetBool("FixColorAlphaOnLoad", true);
         funcs["FixColorAlphaOnLoad"] = &TechDrawParamsP::updateFixColorAlphaOnLoad;
         FocusDistance = this->subHandles[0]->GetFloat("FocusDistance", 100.0);
@@ -246,8 +246,8 @@ public:
         funcs["KbScroll"] = &TechDrawParamsP::updateKbScroll;
         KeepPagesUpToDate = this->subHandles[0]->GetBool("KeepPagesUpToDate", true);
         funcs["KeepPagesUpToDate"] = &TechDrawParamsP::updateKeepPagesUpToDate;
-        MarkFuzz = this->subHandles[0]->GetFloat("MarkFuzz", 5.0);
-        funcs["MarkFuzz"] = &TechDrawParamsP::updateMarkFuzz;
+        MarkPickRadius = this->subHandles[0]->GetFloat("MarkPickRadius", 5.0);
+        funcs["MarkPickRadius"] = &TechDrawParamsP::updateMarkPickRadius;
         NewFaceFinder = this->subHandles[0]->GetBool("NewFaceFinder", false);
         funcs["NewFaceFinder"] = &TechDrawParamsP::updateNewFaceFinder;
         PageRendererVg = this->subHandles[0]->GetBool("PageRendererVg", false);
@@ -531,8 +531,8 @@ public:
         self->DrawFaceEdges = self->subHandles[0]->GetBool("DrawFaceEdges", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
-    static void updateEdgeFuzz(TechDrawParamsP *self) {
-        self->EdgeFuzz = self->subHandles[0]->GetFloat("EdgeFuzz", 10.0);
+    static void updateEdgePickRadius(TechDrawParamsP *self) {
+        self->EdgePickRadius = self->subHandles[0]->GetFloat("EdgePickRadius", 5.0);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateFixColorAlphaOnLoad(TechDrawParamsP *self) {
@@ -567,8 +567,8 @@ public:
         self->KeepPagesUpToDate = self->subHandles[0]->GetBool("KeepPagesUpToDate", true);
     }
     // Auto generated code (Tools/params_utils.py:define)
-    static void updateMarkFuzz(TechDrawParamsP *self) {
-        self->MarkFuzz = self->subHandles[0]->GetFloat("MarkFuzz", 5.0);
+    static void updateMarkPickRadius(TechDrawParamsP *self) {
+        self->MarkPickRadius = self->subHandles[0]->GetFloat("MarkPickRadius", 5.0);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateNewFaceFinder(TechDrawParamsP *self) {
@@ -1116,11 +1116,15 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
         .setTitle("Draw Face Edges")
         .setDoc("Draw the outline of each detected face in addition to its fill.\n"
 "Takes effect when a view is redrawn."),
-    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "EdgeFuzz", "EdgeFuzz", App::ParamInfo::Float, 10.0)
-        .setTitle("Edge Fuzz")
-        .setDoc("Size of the area around an edge in which a click selects it.\n"
-"Larger makes edges easier to pick but may catch a neighbouring\n"
-"edge. the unit."),
+    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "EdgePickRadius", "EdgePickRadius", App::ParamInfo::Float, 5.0)
+        .setTitle("Edge pick radius (px)")
+        .setDoc("How far from an edge or a vertex of a drawing page, in screen\n"
+"pixels, the pointer still highlights and picks it. The same at any\n"
+"zoom: zoom in to tell apart edges that lie close together on the\n"
+"paper. Larger makes edges and vertices easier to hit but may catch a\n"
+"neighbouring one; 5 matches the 3D view's pick radius. Range 1 to\n"
+"50. Applies to pages drawn afterwards. Replaces Edge Fuzz, which\n"
+"was a width on the paper: a stored Edge Fuzz is converted once."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "FixColorAlphaOnLoad", "FixColorAlphaOnLoad", App::ParamInfo::Bool, true)
         .setTitle("Fix Color Alpha On Load")
         .setDoc("When opening a document, read colours stored with zero opacity as\n"
@@ -1158,10 +1162,13 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
         .setTitle("Keep Pages Up To Date")
         .setDoc("New pages keep themselves in step with the model. Applies to pages\n"
 "created afterwards; each page has its own Keep Updated property."),
-    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "MarkFuzz", "MarkFuzz", App::ParamInfo::Float, 5.0)
-        .setTitle("Mark Fuzz")
-        .setDoc("Size of the selection area around a centre mark. Larger makes\n"
-"marks easier to pick."),
+    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "MarkPickRadius", "MarkPickRadius", App::ParamInfo::Float, 5.0)
+        .setTitle("Center mark pick radius (px)")
+        .setDoc("How far from a centre mark's cross, in screen pixels, the pointer\n"
+"still highlights and picks it. The same at any zoom. Larger makes\n"
+"marks easier to hit but may cover what lies next to them. Range 1\n"
+"to 50. Applies to pages drawn afterwards. Replaces Mark Fuzz, which\n"
+"was a width on the paper: a stored Mark Fuzz is converted once."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "NewFaceFinder", "NewFaceFinder", App::ParamInfo::Bool, false)
         .setTitle("New Face Finder")
         .setDoc("Use the newer algorithm to find the faces of a view. Takes effect\n"
@@ -1902,33 +1909,37 @@ void TechDrawParams::removeDrawFaceEdges() {
 }
 
 // Auto generated code (Tools/params_utils.py:define)
-const char *TechDrawParams::docEdgeFuzz() {
+const char *TechDrawParams::docEdgePickRadius() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"Size of the area around an edge in which a click selects it.\n"
-"Larger makes edges easier to pick but may catch a neighbouring\n"
-"edge. the unit.");
+"How far from an edge or a vertex of a drawing page, in screen\n"
+"pixels, the pointer still highlights and picks it. The same at any\n"
+"zoom: zoom in to tell apart edges that lie close together on the\n"
+"paper. Larger makes edges and vertices easier to hit but may catch a\n"
+"neighbouring one; 5 matches the 3D view's pick radius. Range 1 to\n"
+"50. Applies to pages drawn afterwards. Replaces Edge Fuzz, which\n"
+"was a width on the paper: a stored Edge Fuzz is converted once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
-double TechDrawParams::getEdgeFuzz() {
-    return instance()->EdgeFuzz.load();
+double TechDrawParams::getEdgePickRadius() {
+    return instance()->EdgePickRadius.load();
 }
 
 // Auto generated code (Tools/params_utils.py:define)
-const double & TechDrawParams::defaultEdgeFuzz() {
-    const static double def = 10.0;
+const double & TechDrawParams::defaultEdgePickRadius() {
+    const static double def = 5.0;
     return def;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
-void TechDrawParams::setEdgeFuzz(const double &v) {
-    instance()->subHandles[0]->SetFloat("EdgeFuzz",v);
-    instance()->EdgeFuzz = v;
+void TechDrawParams::setEdgePickRadius(const double &v) {
+    instance()->subHandles[0]->SetFloat("EdgePickRadius",v);
+    instance()->EdgePickRadius = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
-void TechDrawParams::removeEdgeFuzz() {
-    instance()->subHandles[0]->RemoveFloat("EdgeFuzz");
+void TechDrawParams::removeEdgePickRadius() {
+    instance()->subHandles[0]->RemoveFloat("EdgePickRadius");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2169,32 +2180,35 @@ void TechDrawParams::removeKeepPagesUpToDate() {
 }
 
 // Auto generated code (Tools/params_utils.py:define)
-const char *TechDrawParams::docMarkFuzz() {
+const char *TechDrawParams::docMarkPickRadius() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"Size of the selection area around a centre mark. Larger makes\n"
-"marks easier to pick.");
+"How far from a centre mark's cross, in screen pixels, the pointer\n"
+"still highlights and picks it. The same at any zoom. Larger makes\n"
+"marks easier to hit but may cover what lies next to them. Range 1\n"
+"to 50. Applies to pages drawn afterwards. Replaces Mark Fuzz, which\n"
+"was a width on the paper: a stored Mark Fuzz is converted once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
-double TechDrawParams::getMarkFuzz() {
-    return instance()->MarkFuzz.load();
+double TechDrawParams::getMarkPickRadius() {
+    return instance()->MarkPickRadius.load();
 }
 
 // Auto generated code (Tools/params_utils.py:define)
-const double & TechDrawParams::defaultMarkFuzz() {
+const double & TechDrawParams::defaultMarkPickRadius() {
     const static double def = 5.0;
     return def;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
-void TechDrawParams::setMarkFuzz(const double &v) {
-    instance()->subHandles[0]->SetFloat("MarkFuzz",v);
-    instance()->MarkFuzz = v;
+void TechDrawParams::setMarkPickRadius(const double &v) {
+    instance()->subHandles[0]->SetFloat("MarkPickRadius",v);
+    instance()->MarkPickRadius = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
-void TechDrawParams::removeMarkFuzz() {
-    instance()->subHandles[0]->RemoveFloat("MarkFuzz");
+void TechDrawParams::removeMarkPickRadius() {
+    instance()->subHandles[0]->RemoveFloat("MarkPickRadius");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

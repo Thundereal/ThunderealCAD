@@ -40,6 +40,7 @@
 
 #include "QGIEdge.h"
 #include "PreferencesGui.h"
+#include "Rez.h"
 #include "TaskLineDecor.h"
 #include "QGIView.h"
 
@@ -57,7 +58,10 @@ QGIEdge::QGIEdge(int index) :
     m_fillSelect = Qt::NoBrush;
     setFill(Qt::NoBrush);
 
-    setStrokeWidth(getEdgeFuzz());
+    // picked within the pick radius in screen pixels; the frame keeps the
+    // millimetre band on the paper the pick band used to be
+    m_frameBand = Rez::guiX(1.0);
+    setPickRadius(PreferencesGui::edgePickRadius());
 }
 
 // NOTE this refers to Qt cosmetic lines (a line with minimum width),
@@ -102,11 +106,6 @@ Qt::PenStyle QGIEdge::getHiddenStyle()
     // Dashed lines should use ISO Line #2 instead of Qt::DashedLine
     Qt::PenStyle hidStyle = static_cast<Qt::PenStyle> (Preferences::getPreferenceGroup("General")->GetInt("HiddenLine", TechDraw::TechDrawParams::defaultHiddenLine()) + 1);
     return hidStyle;
-}
-
-double QGIEdge::getEdgeFuzz() const
-{
-    return PreferencesGui::edgeFuzz();
 }
 
 void QGIEdge::mouseDoubleClickEvent(QGraphicsSceneMouseEvent *event)

@@ -152,16 +152,20 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
-    /// Accessor for parameter EdgeFuzz
+    /// Accessor for parameter EdgePickRadius
     ///
-    /// Size of the area around an edge in which a click selects it.
-    /// Larger makes edges easier to pick but may catch a neighbouring
-    /// edge. the unit.
-    static double getEdgeFuzz();
-    static const double & defaultEdgeFuzz();
-    static void removeEdgeFuzz();
-    static void setEdgeFuzz(const double &v);
-    static const char *docEdgeFuzz();
+    /// How far from an edge or a vertex of a drawing page, in screen
+    /// pixels, the pointer still highlights and picks it. The same at any
+    /// zoom: zoom in to tell apart edges that lie close together on the
+    /// paper. Larger makes edges and vertices easier to hit but may catch a
+    /// neighbouring one; 5 matches the 3D view's pick radius. Range 1 to
+    /// 50. Applies to pages drawn afterwards. Replaces Edge Fuzz, which
+    /// was a width on the paper: a stored Edge Fuzz is converted once.
+    static double getEdgePickRadius();
+    static const double & defaultEdgePickRadius();
+    static void removeEdgePickRadius();
+    static void setEdgePickRadius(const double &v);
+    static const char *docEdgePickRadius();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
@@ -275,15 +279,18 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
-    /// Accessor for parameter MarkFuzz
+    /// Accessor for parameter MarkPickRadius
     ///
-    /// Size of the selection area around a centre mark. Larger makes
-    /// marks easier to pick.
-    static double getMarkFuzz();
-    static const double & defaultMarkFuzz();
-    static void removeMarkFuzz();
-    static void setMarkFuzz(const double &v);
-    static const char *docMarkFuzz();
+    /// How far from a centre mark's cross, in screen pixels, the pointer
+    /// still highlights and picks it. The same at any zoom. Larger makes
+    /// marks easier to hit but may cover what lies next to them. Range 1
+    /// to 50. Applies to pages drawn afterwards. Replaces Mark Fuzz, which
+    /// was a width on the paper: a stored Mark Fuzz is converted once.
+    static double getMarkPickRadius();
+    static const double & defaultMarkPickRadius();
+    static void removeMarkPickRadius();
+    static void setMarkPickRadius(const double &v);
+    static const char *docMarkPickRadius();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)

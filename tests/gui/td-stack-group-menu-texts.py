@@ -8,6 +8,12 @@ command.
 The Section group said "Section View" for "Insert Section View", the Extent
 group "Horizontal Extent" for "Insert Horizontal Extent Dimension", the same way.
 
+The Extent group is on a toolbar only with the dimension tools separated
+(dimensioning/SeparatedDimensioningTools, 541/596): with the one
+Dimension button, the default there, it is placed nowhere and has no
+action to read. The row separates them, as a user who chose that sees
+the group, and puts the preference back at the end.
+
 Claims, the TechDraw workbench active: in each of the three groups, every
 entry has its command's menu text and its tool tip. The other TechDraw
 groups are noted (INFO), not claimed.
@@ -16,6 +22,7 @@ import os
 import time
 import traceback
 
+import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtWidgets
 
@@ -33,6 +40,13 @@ OTHERS = ("TechDraw_CosmeticVertexGroup", "TechDraw_CenterLineGroup",
           "TechDraw_ExtensionCreateChainDimensionGroup",
           "TechDraw_ExtensionCreateCoordDimensionGroup",
           "TechDraw_ExtensionChamferDimensionGroup")
+
+
+DIMENSIONING = FreeCAD.ParamGet(
+    "User parameter:BaseApp/Preferences/Mod/TechDraw/dimensioning")
+SEPARATED = "SeparatedDimensioningTools"
+HAD_SEPARATED = SEPARATED in DIMENSIONING.GetBools()
+WAS_SEPARATED = DIMENSIONING.GetBool(SEPARATED, False)
 
 
 def note(msg):
@@ -54,6 +68,7 @@ def settle(seconds=0.3):
 
 def run():
     try:
+        DIMENSIONING.SetBool(SEPARATED, True)
         FreeCADGui.activateWorkbench("TechDrawWorkbench")
         settle(1.0)
         for gname in GROUPS:
@@ -82,6 +97,10 @@ def run():
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:
+        if HAD_SEPARATED:
+            DIMENSIONING.SetBool(SEPARATED, WAS_SEPARATED)
+        else:
+            DIMENSIONING.RemBool(SEPARATED)
         QtCore.QTimer.singleShot(0, FreeCADGui.getMainWindow().close)
 
 

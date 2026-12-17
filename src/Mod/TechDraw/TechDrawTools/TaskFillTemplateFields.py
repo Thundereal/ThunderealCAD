@@ -462,6 +462,8 @@ class TaskFillTemplateFields:
                 self.texts[self.keyLst[i]] = self.lineTextList[i].text()
             i += 1
         self.page.Template.EditableTexts = self.texts
+        # one OK, one undo step: never folded with the next (register 430)
+        App.markStepDiscrete()
         self.close()
 
     def close(self):

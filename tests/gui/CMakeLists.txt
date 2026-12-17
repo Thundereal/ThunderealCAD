@@ -731,8 +731,8 @@ fc_add_gui_test(GuiTdStackOrderTemplate_tests_run td-stack-order-template.py
 fc_add_gui_test(GuiTdStackOrderDrawn_tests_run td-stack-order-drawn.py
                 --timeout 200)
 
-# The Stacking group's entries read as the commands' own menu texts and tool
-# tips (register 610)
+# Every TechDraw group's entries read as the commands' own menu texts, tool
+# tips and status tips (registers 610, 615)
 fc_add_gui_test(GuiTdStackGroupMenuTexts_tests_run td-stack-group-menu-texts.py
                 --timeout 120)
 

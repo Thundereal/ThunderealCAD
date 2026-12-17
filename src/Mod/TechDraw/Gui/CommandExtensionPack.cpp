@@ -26,6 +26,7 @@
 #ifndef _PreComp_
 #include <QApplication>
 #include <QMessageBox>
+#include <algorithm>
 #include <sstream>
 #include <BRepGProp.hxx>
 #include <GProp_GProps.hxx>
@@ -118,6 +119,57 @@ std::vector<Base::Vector3d> _getVertexPoints(std::vector<std::string> SubNames,
 bool _checkSel(Gui::Command* cmd, std::vector<Gui::SelectionObject>& selection,
                TechDraw::DrawViewPart*& objFeat, std::string message);
 std::string _createBalloon(Gui::Command* cmd, TechDraw::DrawViewPart* objFeat);
+
+namespace
+{
+//! The command a refusal names: the entry itself, looked up by its name,
+//! since a toolbar group runs its entries as itself (register 619)
+Gui::Command* entry(const char* cmdName)
+{
+    return Gui::Application::Instance->commandManager().getCommandByName(cmdName);
+}
+
+//! The view's edge a selection name gives, or none when it names no edge
+TechDraw::BaseGeomPtr edgeOf(TechDraw::DrawViewPart* objFeat, const std::string& name)
+{
+    if (TechDraw::DrawUtil::getGeomTypeFromName(name) != "Edge") {
+        return nullptr;
+    }
+    return objFeat->getGeomByIndex(TechDraw::DrawUtil::getIndexFromName(name));
+}
+
+//! A cosmetic line or a centre line: what Extend, Shorten and Change Line
+//! Attributes work on (source 1 and 2), not the part's own edges
+bool isCosmeticLine(const TechDraw::BaseGeomPtr& geom)
+{
+    return geom && geom->getCosmetic() && (geom->source() == 1 || geom->source() == 2);
+}
+
+//! Any of the selected edges a circle (or, with arcs, an arc of one)
+bool anyCircle(TechDraw::DrawViewPart* objFeat, const std::vector<std::string>& names, bool arcs)
+{
+    for (const std::string& name : names) {
+        auto geom = edgeOf(objFeat, name);
+        if (geom && (geom->getGeomType() == TechDraw::CIRCLE
+                     || (arcs && geom->getGeomType() == TechDraw::ARCOFCIRCLE))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+//! The first two selected edges both straight lines
+bool twoStraightLines(TechDraw::DrawViewPart* objFeat, const std::vector<std::string>& names)
+{
+    if (names.size() < 2) {
+        return false;
+    }
+    auto a = edgeOf(objFeat, names[0]);
+    auto b = edgeOf(objFeat, names[1]);
+    return a && b && a->getGeomType() == TechDraw::GENERIC
+        && b->getGeomType() == TechDraw::GENERIC;
+}
+}  // namespace
 
 //===========================================================================
 // TechDraw_ExtensionHoleCircle
@@ -220,6 +272,11 @@ void execCircleCenterLines(Gui::Command* cmd)
     TechDraw::DrawViewPart* objFeat;
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Circle Centerlines")))
         return;
+    if (!anyCircle(objFeat, selection[0].getSubNames(), true)) {
+        DrawGuiUtil::refuseSelection(entry("TechDraw_ExtensionCircleCenterLines"),
+                             QObject::tr("select one or more circles or arcs"));
+        return;
+    }
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Circle Centerlines"));
     double scale = objFeat->getScale();
     const std::vector<std::string> SubNames = selection[0].getSubNames();
@@ -398,6 +455,10 @@ void execThreadHoleSide(Gui::Command* cmd)
     TechDraw::DrawViewPart* objFeat;
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Thread Hole Side")))
         return;
+    if (!twoStraightLines(objFeat, selection[0].getSubNames())) {
+        DrawGuiUtil::refuseSelection(entry("TechDraw_ExtensionThreadHoleSide"), QObject::tr("select two straight lines"));
+        return;
+    }
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Thread Hole Side"));
     const std::vector<std::string> SubNames = selection[0].getSubNames();
     if (SubNames.size() >= 2) {
@@ -451,6 +512,10 @@ void execThreadBoltSide(Gui::Command* cmd)
     TechDraw::DrawViewPart* objFeat;
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Thread Bolt Side")))
         return;
+    if (!twoStraightLines(objFeat, selection[0].getSubNames())) {
+        DrawGuiUtil::refuseSelection(entry("TechDraw_ExtensionThreadBoltSide"), QObject::tr("select two straight lines"));
+        return;
+    }
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Thread Bolt Side"));
     const std::vector<std::string> SubNames = selection[0].getSubNames();
     if (SubNames.size() >= 2) {
@@ -504,6 +569,10 @@ void execThreadHoleBottom(Gui::Command* cmd)
     TechDraw::DrawViewPart* objFeat;
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Thread Hole Bottom")))
         return;
+    if (!anyCircle(objFeat, selection[0].getSubNames(), false)) {
+        DrawGuiUtil::refuseSelection(entry("TechDraw_ExtensionThreadHoleBottom"), QObject::tr("select one or more circles"));
+        return;
+    }
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Thread Hole Bottom"));
     const std::vector<std::string> SubNames = selection[0].getSubNames();
     for (const std::string& Name : SubNames) {
@@ -557,6 +626,10 @@ void execThreadBoltBottom(Gui::Command* cmd)
     TechDraw::DrawViewPart* objFeat;
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Thread Bolt Bottom")))
         return;
+    if (!anyCircle(objFeat, selection[0].getSubNames(), false)) {
+        DrawGuiUtil::refuseSelection(entry("TechDraw_ExtensionThreadBoltBottom"), QObject::tr("select one or more circles"));
+        return;
+    }
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Thread Bolt Bottom"));
     const std::vector<std::string> SubNames = selection[0].getSubNames();
     for (const std::string& Name : SubNames) {
@@ -804,6 +877,16 @@ void CmdTechDrawExtensionChangeLineAttributes::activated(int iMsg)
     TechDraw::DrawViewPart* objFeat;
     if (!_checkSel(this, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Change Line Attributes")))
         return;
+    {
+        const auto names = selection[0].getSubNames();
+        if (std::none_of(names.begin(), names.end(), [objFeat](const std::string& name) {
+                return isCosmeticLine(edgeOf(objFeat, name));
+            })) {
+            DrawGuiUtil::refuseSelection(entry("TechDraw_ExtensionChangeLineAttributes"),
+                                 QObject::tr("select one or more cosmetic lines or centerlines"));
+            return;
+        }
+    }
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Change Line Attributes"));
     const std::vector<std::string> subNames = selection[0].getSubNames();
     for (const std::string& name : subNames) {
@@ -873,6 +956,14 @@ void CmdTechDrawExtensionVertexAtIntersection::activated(int iMsg)
     TechDraw::DrawViewPart* objFeat;
     if (!_checkSel(this, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Cosmetic Intersection Vertex(es)")))
         return;
+    {
+        const auto names = selection[0].getSubNames();
+        if (names.size() < 2 || !edgeOf(objFeat, names[0]) || !edgeOf(objFeat, names[1])) {
+            DrawGuiUtil::refuseSelection(entry("TechDraw_ExtensionVertexAtIntersection"),
+                                 QObject::tr("select two edges"));
+            return;
+        }
+    }
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Intersection Vertex(es)"));
     const std::vector<std::string> SubNames = selection[0].getSubNames();
     if (SubNames.size() >= 2) {
@@ -1565,6 +1656,16 @@ void execExtendShortenLine(Gui::Command* cmd, bool extend)
     TechDraw::DrawViewPart* objFeat;
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Extend/Shorten Line")))
         return;
+    {
+        const auto names = selection[0].getSubNames();
+        auto geom = names.empty() ? nullptr : edgeOf(objFeat, names[0]);
+        if (!isCosmeticLine(geom) || geom->getGeomType() != TechDraw::GENERIC) {
+            DrawGuiUtil::refuseSelection(entry(extend ? "TechDraw_ExtensionExtendLine"
+                                        : "TechDraw_ExtensionShortenLine"),
+                                 QObject::tr("select one cosmetic line or centerline"));
+            return;
+        }
+    }
     // Opened once the line is known to change: a Shorten Line refused makes no step
     bool opened = false;
     const std::vector<std::string> subNames = selection[0].getSubNames();

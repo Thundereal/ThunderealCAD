@@ -4916,6 +4916,10 @@ fc_add_gui_test(GuiTdCosmeticEraserErases_tests_run
 # (530)
 fc_add_gui_test(GuiTdHatchErrorOperable_tests_run
                 td-hatch-error-operable.py
+# A view undone out of its error (its Source emptied) is touched, recomputed
+# and drawn again, and a redo puts it back in error (636)
+fc_add_gui_test(GuiTdViewUndoOutOfError_tests_run
+                td-view-undo-out-of-error.py
                 --timeout 300)
 
 # A view's frame flipping with its selection (frames hidden) frees none of

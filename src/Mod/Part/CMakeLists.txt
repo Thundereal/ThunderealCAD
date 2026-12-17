@@ -86,6 +86,7 @@ set(Part_tests
     parttests/ShapeContentsSaveTest.py
     parttests/MigrationVersionTest.py
     parttests/DeferredShapeUndoTest.py
+    parttests/UndoOutOfErrorTest.py
     parttests/ShapeDiffTest.py
     parttests/TopoShapeListTest.py
     parttests/ColorPerFaceTest.py

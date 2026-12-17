@@ -5218,6 +5218,42 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertEqual(a.Integer, 4711)
         self.assertNotIn("Touched", a.State)
 
+    def testAWalkOutOfAnErrorRecomputesIt(self):
+        # Register 636: the rows carry the touched state, not the error. An
+        # undo of the edit that put an object in error left it Invalid with
+        # the clean bits of the state before: the next recompute skipped it,
+        # and it read Invalid until something touched it. A walk that leaves
+        # an object in error touches it last (TransactionLogDesign.md 2.3);
+        # a clean one stays clean (testUndoRowsSayTheStateTheyLeft).
+        doc = self.track(FreeCAD.newDocument("UndoOutOfError"))
+        doc.UndoMode = 1
+        doc.openTransaction("create")
+        a = doc.addObject("App::FeatureTest", "A")
+        b = doc.addObject("App::FeatureTest", "B")
+        doc.commitTransaction()
+        doc.recompute()
+        self.assertTrue(a.isValid())
+        doc.openTransaction("fail")
+        a.ExceptionType = 2
+        doc.commitTransaction()
+        doc.recompute()
+        self.assertFalse(a.isValid())
+        doc.undo()
+        self.assertEqual(a.ExceptionType, 0)
+        self.assertIn("Touched", a.State, "left in error: touched, for the recompute to say")
+        self.assertNotIn("Touched", b.State, "clean, and not written: left clean")
+        self.assertEqual(doc.recompute(), 1)
+        self.assertTrue(a.isValid(), a.getStatusString())
+        self.assertNotIn("Touched", a.State)
+        doc.redo()
+        self.assertEqual(a.ExceptionType, 2)
+        doc.recompute()
+        self.assertFalse(a.isValid())
+        self.assertIn("Testexception", a.getStatusString())
+        doc.undo()
+        doc.recompute()
+        self.assertTrue(a.isValid(), a.getStatusString())
+
     def testOpeningADocumentKeepsAnotherOnesTransaction(self):
         # Sec 27.15: a document made or opened while another has a transaction
         # open joins none, so its restore does not commit that transaction

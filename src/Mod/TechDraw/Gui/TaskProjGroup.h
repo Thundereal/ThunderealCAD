@@ -88,6 +88,7 @@ protected:
     void restoreGroupState();
 
     QString formatVector(Base::Vector3d vec);
+    void holdPrimaryText();
 
 protected Q_SLOTS:
     void viewToggled(bool toggle);

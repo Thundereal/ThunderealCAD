@@ -276,13 +276,15 @@ void CmdTechDrawExtensionInsertPrefixGroup::activated(int iMsg)
     pcAction->setIcon(pcAction->actions().at(iMsg)->icon());
     switch (iMsg) {
     case 0:                 //insert "⌀" as prefix
-        execInsertPrefixChar(this, "⌀");
+        execInsertPrefixChar(DrawGuiUtil::commandNamed("TechDraw_ExtensionInsertDiameter", this),
+                             "\xE2\x8C\x80"); // U+2300 in UTF-8
         break;
     case 1:                 //insert "□" as prefix
-        execInsertPrefixChar(this, "□");
+        execInsertPrefixChar(DrawGuiUtil::commandNamed("TechDraw_ExtensionInsertSquare", this),
+                             "\xE2\x96\xA1"); // U+25A1 in UTF-8
         break;
     case 2:                 //remove prefix characters
-        execRemovePrefixChar(this);
+        execRemovePrefixChar(DrawGuiUtil::commandNamed("TechDraw_ExtensionRemovePrefixChar", this));
         break;
     default:
         Base::Console().Message("CMD::CVGrp - invalid iMsg: %d\n", iMsg);
@@ -464,10 +466,10 @@ void CmdTechDrawExtensionIncreaseDecreaseGroup::activated(int iMsg)
     pcAction->setIcon(pcAction->actions().at(iMsg)->icon());
     switch (iMsg) {
     case 0:                 //increase decimal places
-        execIncreaseDecreaseDecimal(this, 1);
+        execIncreaseDecreaseDecimal(DrawGuiUtil::commandNamed("TechDraw_ExtensionIncreaseDecimal", this), 1);
         break;
     case 1:                 //decrease decimal places
-        execIncreaseDecreaseDecimal(this, -1);
+        execIncreaseDecreaseDecimal(DrawGuiUtil::commandNamed("TechDraw_ExtensionDecreaseDecimal", this), -1);
         break;
     default:
         Base::Console().Message("CMD::CVGrp - invalid iMsg: %d\n", iMsg);
@@ -744,13 +746,13 @@ void CmdTechDrawExtensionPosChainDimensionGroup::activated(int iMsg)
     pcAction->setIcon(pcAction->actions().at(iMsg)->icon());
     switch (iMsg) {
     case 0:                 //position horizontal chain dimensions
-        execPosHorizChainDimension(this);
+        execPosHorizChainDimension(DrawGuiUtil::commandNamed("TechDraw_ExtensionPosHorizChainDimension", this));
         break;
     case 1:                 //position vertical chain dimensions
-        execPosVertChainDimension(this);
+        execPosVertChainDimension(DrawGuiUtil::commandNamed("TechDraw_ExtensionPosVertChainDimension", this));
         break;
     case 2:                 //position oblique chain dimensions
-        execPosObliqueChainDimension(this);
+        execPosObliqueChainDimension(DrawGuiUtil::commandNamed("TechDraw_ExtensionPosObliqueChainDimension", this));
         break;
     default:
         Base::Console().Message("CMD::CVGrp - invalid iMsg: %d\n", iMsg);
@@ -1050,13 +1052,13 @@ void CmdTechDrawExtensionCascadeDimensionGroup::activated(int iMsg)
     pcAction->setIcon(pcAction->actions().at(iMsg)->icon());
     switch (iMsg) {
     case 0:                 //cascade horizontal dimensions
-        execCascadeHorizDimension(this);
+        execCascadeHorizDimension(DrawGuiUtil::commandNamed("TechDraw_ExtensionCascadeHorizDimension", this));
         break;
     case 1:                 //cascade vertical dimensions
-        execCascadeVertDimension(this);
+        execCascadeVertDimension(DrawGuiUtil::commandNamed("TechDraw_ExtensionCascadeVertDimension", this));
         break;
     case 2:                 //cascade oblique dimensions
-        execCascadeObliqueDimension(this);
+        execCascadeObliqueDimension(DrawGuiUtil::commandNamed("TechDraw_ExtensionCascadeObliqueDimension", this));
         break;
     default:
         Base::Console().Message("CMD::CVGrp - invalid iMsg: %d\n", iMsg);
@@ -1390,13 +1392,13 @@ void CmdTechDrawExtensionCreateChainDimensionGroup::activated(int iMsg)
     pcAction->setIcon(pcAction->actions().at(iMsg)->icon());
     switch (iMsg) {
     case 0:                 //create horizontal chain dimensions
-        execCreateHorizChainDimension(this);
+        execCreateHorizChainDimension(DrawGuiUtil::commandNamed("TechDraw_ExtensionCreateHorizChainDimension", this));
         break;
     case 1:                 //create vertical chain dimensions
-        execCreateVertChainDimension(this);
+        execCreateVertChainDimension(DrawGuiUtil::commandNamed("TechDraw_ExtensionCreateVertChainDimension", this));
         break;
     case 2:                 //create oblique chain dimensions
-        execCreateObliqueChainDimension(this);
+        execCreateObliqueChainDimension(DrawGuiUtil::commandNamed("TechDraw_ExtensionCreateObliqueChainDimension", this));
         break;
     default:
         Base::Console().Message("CMD::CVGrp - invalid iMsg: %d\n", iMsg);
@@ -1753,13 +1755,13 @@ void CmdTechDrawExtensionCreateCoordDimensionGroup::activated(int iMsg)
     pcAction->setIcon(pcAction->actions().at(iMsg)->icon());
     switch (iMsg) {
     case 0:                 //create horizontal coordinate dimensions
-        execCreateHorizCoordDimension(this);
+        execCreateHorizCoordDimension(DrawGuiUtil::commandNamed("TechDraw_ExtensionCreateHorizCoordDimension", this));
         break;
     case 1:                 //create vertical coordinate dimensions
-        execCreateVertCoordDimension(this);
+        execCreateVertCoordDimension(DrawGuiUtil::commandNamed("TechDraw_ExtensionCreateVertCoordDimension", this));
         break;
     case 2:                 //create oblique coordinate dimensions
-        execCreateObliqueCoordDimension(this);
+        execCreateObliqueCoordDimension(DrawGuiUtil::commandNamed("TechDraw_ExtensionCreateObliqueCoordDimension", this));
         break;
     default:
         Base::Console().Message("CMD::CVGrp - invalid iMsg: %d\n", iMsg);
@@ -1997,10 +1999,10 @@ void CmdTechDrawExtensionChamferDimensionGroup::activated(int iMsg)
     pcAction->setIcon(pcAction->actions().at(iMsg)->icon());
     switch (iMsg) {
     case 0:                 //create a horizontal chamfer dimension
-        execCreateHorizChamferDimension(this);
+        execCreateHorizChamferDimension(DrawGuiUtil::commandNamed("TechDraw_ExtensionCreateHorizChamferDimension", this));
         break;
     case 1:                 //create a vertical chamfer dimension
-        execCreateVertChamferDimension(this);
+        execCreateVertChamferDimension(DrawGuiUtil::commandNamed("TechDraw_ExtensionCreateVertChamferDimension", this));
         break;
     default:
         Base::Console().Message("CMD::CVGrp - invalid iMsg: %d\n", iMsg);

@@ -5388,3 +5388,6 @@ fc_add_gui_test(GuiTdStackOrderDrawn_tests_run td-stack-order-drawn.py
 # tips (register 610)
 fc_add_gui_test(GuiTdStackGroupMenuTexts_tests_run td-stack-group-menu-texts.py
                 --timeout 120)
+# 565: a preference pack whose post.FCMacro fails leaves the settings as they
+# were, through held and new groups, and what is written after is saved
+fc_add_gui_test(GuiPrefPackPostMacroReverts_tests_run pref-pack-post-macro-reverts.py --timeout 180)

@@ -407,6 +407,23 @@ void DrawViewPart::onChanged(const App::Property* prop)
         // leaves: drawn once the transaction is done (onUndoRedoFinished)
         auto doc = getDocument();
         if (doc && doc->isPerformingTransaction()) {
+            m_undoneProjection = true;
+            setStatus(App::PendingTransactionUpdate, true);
+        }
+    }
+    if ((prop == &CosmeticEdges || prop == &CenterLines || prop == &CosmeticVertexes)
+        && !isRestoring()) {
+        // An undo or a redo putting back cosmetic records the drawing does not
+        // hold: Extend and Shorten Line, among others, take a cosmetic line
+        // out and add a new one, with a new id, and redraw from the records
+        // they leave; the undo put the old record back and nothing drew it --
+        // the view went on drawing the new line, a recompute too (617).
+        // Drawn from the records once the transaction is done.
+        auto doc = getDocument();
+        if (doc && doc->isPerformingTransaction()) {
+            m_undoneEdges = m_undoneEdges || prop == &CosmeticEdges;
+            m_undoneLines = m_undoneLines || prop == &CenterLines;
+            m_undoneVertices = m_undoneVertices || prop == &CosmeticVertexes;
             setStatus(App::PendingTransactionUpdate, true);
         }
     }
@@ -885,9 +902,32 @@ bool DrawViewPart::resultInProperties() const
 //! stored (resultInProperties; the view is then left to recompute).
 void DrawViewPart::onUndoRedoFinished()
 {
-    if (!installStored()) {
-        // nothing stored to put back: only a recompute can make it again
-        touch();
+    const bool projection = m_undoneProjection;
+    const bool edges = m_undoneEdges;
+    const bool lines = m_undoneLines;
+    const bool vertices = m_undoneVertices;
+    m_undoneProjection = m_undoneEdges = m_undoneLines = m_undoneVertices = false;
+    if (projection || !(edges || lines || vertices)) {
+        // the stored projection put back brings its cosmetics in line with
+        // the records (refreshStoredCosmetics)
+        if (!installStored()) {
+            // nothing stored to put back: only a recompute can make it again
+            touch();
+        }
+    }
+    else if (m_geometryObject) {
+        // only records put back: the projection drawn is the state's; its
+        // cosmetics are made again from the records (617)
+        if (vertices) {
+            refreshCVGeoms();
+        }
+        if (edges) {
+            refreshCEGeoms();
+        }
+        if (lines) {
+            refreshCLGeoms();
+        }
+        requestPaint();
     }
     DrawView::onUndoRedoFinished();
 }

@@ -5428,3 +5428,10 @@ fc_add_gui_test(GuiTdAreaTextOffItsLeader_tests_run
 fc_add_gui_test(GuiTdAreaLeaderLabelSide_tests_run
                 td-area-leader-label-side.py
                 --timeout 300)
+
+# The dimension tools in one toolbar button by default, Insert Dimension its
+# face until another is picked from its list; the preferences give separate
+# buttons (register 596)
+fc_add_gui_test(GuiTdDimensionToolsGroup_tests_run
+                td-dimension-tools-group.py
+                --timeout 300)

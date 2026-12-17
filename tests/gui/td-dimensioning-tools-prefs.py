@@ -1,9 +1,9 @@
 """TechDraw's Dimensions preferences page: the Dimension tool's two
 settings (register 541, upstream 26.3's combos).
 
-- "Dimensioning tools on the toolbar" shows Both for the default (Single and
-  Separated Dimensioning Tools both on), and Separated tools when only that
-  one is on; "Insert Dimension on a circle or arc" shows Auto for the
+- "Dimensioning tools on the toolbar" shows Single tool for the default
+  (Single on, Separated off: one button holding them all, register 596), and
+  Separated tools when only that one is on; "Insert Dimension on a circle or arc" shows Auto for the
   default (Dimensioning Diameter and Radius both on).
 - Single tool and Radius chosen, OK: Single on, Separated off, Diameter off,
   Radius on.
@@ -91,7 +91,8 @@ def run():
             GRP.RemBool(k)
         state = in_dialog(shown)
         tools, circles, items = state.get("result", (None, None, None))
-        check("the defaults: Both, Auto", (tools, circles) == ("Both", "Auto"),
+        # register 596: the single tool alone by default, one button holding them all
+        check("the defaults: Single tool, Auto", (tools, circles) == ("Single tool", "Auto"),
               (tools, circles, state.get("error")))
         check("the toolbar's three choices", items == ["Single tool", "Separated tools", "Both"],
               items)

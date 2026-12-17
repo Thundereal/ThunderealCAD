@@ -96,7 +96,7 @@
          </widget>
         </item>
         <item row="7" column="2">
-         <widget class="Gui::PrefDoubleSpinBox" name="pdsbEdgeFuzz">
+         <widget class="Gui::PrefDoubleSpinBox" name="pdsbEdgePickRadius">
           <property name="sizePolicy">
            <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
             <horstretch>0</horstretch>
@@ -116,8 +116,8 @@
            </size>
           </property>
           <property name="toolTip">
-           <string>Size of selection area around edges
-Each unit is approx. 0.1 mm wide</string>
+           <string>How far from an edge or a vertex, in screen pixels, the pointer
+still picks it. The same at any zoom: zoom in to tell close edges apart.</string>
           </property>
           <property name="statusTip">
            <string/>
@@ -125,11 +125,23 @@ Each unit is approx. 0.1 mm wide</string>
           <property name="alignment">
            <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
           </property>
+          <property name="suffix">
+           <string> px</string>
+          </property>
+          <property name="decimals">
+           <number>1</number>
+          </property>
+          <property name="minimum">
+           <double>1.000000000000000</double>
+          </property>
+          <property name="maximum">
+           <double>50.000000000000000</double>
+          </property>
           <property name="value">
-           <double>10.000000000000000</double>
+           <double>5.000000000000000</double>
           </property>
           <property name="prefEntry" stdset="0">
-           <cstring>EdgeFuzz</cstring>
+           <cstring>EdgePickRadius</cstring>
           </property>
           <property name="prefPath" stdset="0">
            <cstring>Mod/TechDraw/General</cstring>
@@ -151,7 +163,7 @@ Each unit is approx. 0.1 mm wide</string>
            </size>
           </property>
           <property name="text">
-           <string>Edge Fuzz</string>
+           <string>Edge pick radius</string>
           </property>
          </widget>
         </item>
@@ -237,7 +249,7 @@ when hatching a face with a PAT pattern</string>
            </size>
           </property>
           <property name="text">
-           <string>Mark Fuzz</string>
+           <string>Center mark pick radius</string>
           </property>
          </widget>
         </item>
@@ -255,7 +267,7 @@ when hatching a face with a PAT pattern</string>
          </spacer>
         </item>
         <item row="8" column="2">
-         <widget class="Gui::PrefDoubleSpinBox" name="pdsbMarkFuzz">
+         <widget class="Gui::PrefDoubleSpinBox" name="pdsbMarkPickRadius">
           <property name="sizePolicy">
            <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
             <horstretch>0</horstretch>
@@ -275,8 +287,8 @@ when hatching a face with a PAT pattern</string>
            </size>
           </property>
           <property name="toolTip">
-           <string>Selection area around center marks
-Each unit is approx. 0.1 mm wide</string>
+           <string>How far from a center mark, in screen pixels, the pointer
+still picks it. The same at any zoom.</string>
           </property>
           <property name="statusTip">
            <string/>
@@ -284,11 +296,23 @@ Each unit is approx. 0.1 mm wide</string>
           <property name="alignment">
            <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
           </property>
+          <property name="suffix">
+           <string> px</string>
+          </property>
+          <property name="decimals">
+           <number>1</number>
+          </property>
+          <property name="minimum">
+           <double>1.000000000000000</double>
+          </property>
+          <property name="maximum">
+           <double>50.000000000000000</double>
+          </property>
           <property name="value">
            <double>5.000000000000000</double>
           </property>
           <property name="prefEntry" stdset="0">
-           <cstring>MarkFuzz</cstring>
+           <cstring>MarkPickRadius</cstring>
           </property>
           <property name="prefPath" stdset="0">
            <cstring>Mod/TechDraw/General</cstring>

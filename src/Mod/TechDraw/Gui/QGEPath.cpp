@@ -141,7 +141,7 @@ QGEPath::QGEPath(QGILeaderLine* leader) :
     m_ghost->setPrettyNormal();
     m_ghost->hide();
 
-    setStrokeWidth(getEdgeFuzz() * 2.0);
+    setPickRadius(PreferencesGui::edgePickRadius() * 2.0);
 }
 
 QVariant QGEPath::itemChange(GraphicsItemChange change, const QVariant &value)

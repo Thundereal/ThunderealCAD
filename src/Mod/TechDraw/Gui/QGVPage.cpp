@@ -273,6 +273,11 @@ QGVPage::QGVPage(ViewProviderPage* vpPage, QGSPage* scenePage, QWidget* parent)
     setMouseTracking(true);
     viewport()->setMouseTracking(true);
 
+    m_pickTimer = new QTimer(this);
+    m_pickTimer->setSingleShot(true);
+    m_pickTimer->setInterval(150);
+    connect(m_pickTimer, &QTimer::timeout, this, &QGVPage::syncPickScale);
+
     m_parentMDI = static_cast<MDIViewPage*>(parent);
     m_saveContextEvent = nullptr;
 
@@ -1305,8 +1310,23 @@ void QGVPage::setHighQualityAntialiasing(bool highQualityAntialiasing)
 #endif
 }
 
+void QGVPage::syncPickScale()
+{
+    m_pickTimer->stop();
+    const double pixels = transform().m11();
+    if (m_scene && pixels > 0.0) {
+        m_scene->setPickScale(1.0 / pixels);
+    }
+}
+
 void QGVPage::paintEvent(QPaintEvent* event)
 {
+    // each paint at a new zoom starts the timer again: the bands are made
+    // once the zoom has settled
+    const double pixels = transform().m11();
+    if (m_scene && pixels > 0.0 && 1.0 / pixels != m_scene->pickScale()) {
+        m_pickTimer->start();
+    }
     if (m_renderer == Image) {
         if (m_image.size() != viewport()->size()) {
             m_image = QImage(viewport()->size(), QImage::Format_ARGB32_Premultiplied);
@@ -1634,6 +1654,9 @@ void QGVPage::leaveEvent(QEvent* event)
 
 void QGVPage::mousePressEvent(QMouseEvent* event)
 {
+    // the pick band at this zoom before anything looks under the pointer
+    // (602): a tool's gesture, the point mode, the page
+    syncPickScale();
     m_swallowContextMenu = false;
     if (m_toolHandler && event->button() != Qt::MiddleButton) {
         // A gesture under a tool (register 603): its presses go to the
@@ -1781,6 +1804,8 @@ void QGVPage::steeredMove(QMouseEvent* event)
 
 void QGVPage::mouseMoveEvent(QMouseEvent* event)
 {
+    // the pick band at this zoom first (602)
+    syncPickScale();
     aimAt(event->pos());
     if (m_pointMode) {
         if (m_pointModeEndButton != Qt::NoButton
@@ -1805,6 +1830,8 @@ void QGVPage::mouseMoveEvent(QMouseEvent* event)
 
 void QGVPage::mouseReleaseEvent(QMouseEvent* event)
 {
+    // the pick band at this zoom first (602)
+    syncPickScale();
     if (m_toolHandler && event->button() != Qt::MiddleButton) {
         if (event->button() == Qt::RightButton) {
             // no menu under a tool, whether the right button clicked or

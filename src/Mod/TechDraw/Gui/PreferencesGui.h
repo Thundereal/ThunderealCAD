@@ -63,7 +63,16 @@ static QColor      pageQColor();
 static int         dimArrowStyle();
 static double      dimArrowSize();
 
-static double      edgeFuzz();
+/// How far from an edge or a vertex, in screen pixels, the pointer picks it
+/// (EdgePickRadius, 1 to 50)
+static double      edgePickRadius();
+/// How far from a centre mark's cross, in screen pixels (MarkPickRadius)
+static double      markPickRadius();
+/// Once per run: an EdgeFuzz/MarkFuzz stored before the pick radii were in
+/// pixels -- a band's width on the paper, 0.1 mm a unit -- becomes the pixel
+/// radius it stood for against its default (EdgeFuzz 10 is radius 5, MarkFuzz
+/// 5 is radius 5), and the old key goes. A radius already stored wins.
+static void        convertOldPickParams();
 
 static bool          sectionLineMarks();
 

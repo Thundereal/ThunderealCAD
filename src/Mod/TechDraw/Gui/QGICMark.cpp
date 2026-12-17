@@ -24,6 +24,7 @@
 
 #include <Mod/TechDraw/App/TechDrawParams.h>
 #ifndef _PreComp_
+# include <algorithm>
 # include <cassert>
 
 # include <QPainter>
@@ -36,6 +37,7 @@
 #include <Mod/TechDraw/App/Preferences.h>
 
 #include "QGICMark.h"
+#include "Rez.h"
 #include "PreferencesGui.h"
 
 using namespace TechDraw;
@@ -46,6 +48,7 @@ QGICMark::QGICMark(int index) : QGIVertex(index)
     m_size = 3.0;
     m_width = 0.75;
     draw();
+    setPickRadius(PreferencesGui::markPickRadius());
 }
 void QGICMark::draw()
 {
@@ -67,6 +70,7 @@ void QGICMark::setThick(float t)
 {
     m_width = t;
     draw();
+    updatePickBand();
 }
 
 QColor QGICMark::getCMarkColor()
@@ -95,15 +99,27 @@ QRectF QGICMark::boundingRect() const
 
 QPainterPath QGICMark::shape() const
 {
-    QPainterPath outline;
     QPainterPathStroker stroker;
-    stroker.setWidth(getMarkFuzz());
-    outline = stroker.createStroke(path());
-    return outline;
+    stroker.setWidth(m_markBand);
+    return stroker.createStroke(path());
 }
 
- double QGICMark::getMarkFuzz() const
+void QGICMark::updatePickBand()
 {
-    return Preferences::getPreferenceGroup("General")->GetFloat("MarkFuzz", TechDraw::TechDrawParams::defaultMarkFuzz());
+    if (m_pickRadius <= 0.0) {
+        return;
+    }
+    const double band = std::max(2.0 * m_pickRadius * pickScale(), double(m_width));
+    if (band != m_markBand) {
+        prepareGeometryChange();
+        m_markBand = band;
+    }
+}
+
+QRectF QGICMark::frameRect() const
+{
+    QPainterPathStroker stroker;
+    stroker.setWidth(Rez::guiX(0.5));
+    return stroker.createStroke(path()).controlPointRect();
 }
 

@@ -185,9 +185,10 @@ TechDraw::DrawViewImage* TaskActiveView::createActiveView()
         bg = QColor(Qt::transparent);
     }
 
-    QImage image(100, 100,
-                 QImage::Format_RGB32);    //arbitrary initial image size. quickView will use
-                                           //MdiView size in pixels
+    // arbitrary initial size: quickView uses the MdiView's size in pixels.
+    // With alpha, so that the transparent fill is clear, not black, should
+    // the capture leave it as it is.
+    QImage image(100, 100, QImage::Format_ARGB32_Premultiplied);
     image.fill(QColor(Qt::transparent));
     Grabber3d::quickView(view3d, bg, image);
     // The format by name: the neutral suffix tells Qt nothing

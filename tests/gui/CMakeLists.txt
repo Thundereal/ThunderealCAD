@@ -5338,3 +5338,10 @@ fc_add_gui_test(GuiTaskBoxFollowsTheme_tests_run
 # alignments, merge and split; Sketcher's Extend -- and one property typed twice
 # still folds into one
 fc_add_gui_test(GuiUndoDiscreteSteps_tests_run undo-discrete-steps.py --timeout 600)
+
+# Insert Active View with No Background, checked at first: the picture saved
+# and the view drawn clear around the model, not black; Solid Background its
+# colour; the 3D view's saveImage with a Transparent background clear too (590)
+fc_add_gui_test(GuiTdActiveViewClearBackground_tests_run
+                td-active-view-clear-background.py
+                --timeout 300)

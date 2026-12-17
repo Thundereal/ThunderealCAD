@@ -55,6 +55,9 @@
 #include <Inventor/nodes/SoTexture3Transform.h>
 #include <Inventor/nodes/SoTextureMatrixTransform.h>
 #include <Inventor/nodes/SoMaterial.h>
+#include <Inventor/nodes/SoCoordinate3.h>
+#include <Inventor/nodes/SoLineSet.h>
+#include <Inventor/nodes/SoPickStyle.h>
 #include <Inventor/nodes/SoBaseColor.h>
 #include <Inventor/VRMLnodes/SoVRMLMaterial.h>
 #include <Inventor/VRMLnodes/SoVRMLTexture.h>
@@ -94,6 +97,7 @@
 #include "../RenderTiming.h"
 #include "../InventorBase.h"
 #include "../SoFCBoundingBox.h"
+#include "SoFCGrid.h"
 #include "../SoFCUnifiedSelection.h"
 #include "../SoFCSelectionAction.h"
 #include "../SoFCSelection.h"
@@ -433,6 +437,7 @@ public:
   static SoCallbackAction::Response postSkipBounds(void *, SoCallbackAction *action, const SoNode * node);
   static SoCallbackAction::Response preShape(void *, SoCallbackAction *action, const SoNode * node);
   static SoCallbackAction::Response preImage(SoFCRenderCacheManagerP *self, SoCallbackAction *action, const SoImage * node);
+  static SoCallbackAction::Response preGrid(SoFCRenderCacheManagerP *self, SoCallbackAction *action, const Gui::SoFCGrid * node);
   /// The image companion's texture and colour, from its owner's pixels
   static void syncImageTexture(SoTexture2 * texture, SoBaseColor * color, const SoImage * node);
   static SoCallbackAction::Response postShape(void *, SoCallbackAction *action, const SoNode * node);
@@ -546,6 +551,18 @@ public:
     SoTexture2 *imagetexture = nullptr;
     SoBaseColor *imagecolor = nullptr;
     SbFCUniqueId imageid = 0;
+
+    // SoFCGrid nodes only (docs/ShaderGrid.md sec 5.2): the capture
+    // companion [SoLightModel(BASE_COLOR) -> SoMaterial -> SoPickStyle
+    // (UNPICKABLE) -> SoSkipBoundingGroup -> SoCoordinate3 -> SoLineSet],
+    // one stand-in segment whose draw carries the grid's spec (gridspec);
+    // each view writes its own lattice in its place. Nothing in it depends
+    // on a camera, so it stays captured while cameras move.
+    CoinPtr<SoSeparator> gridroot;
+    SoMaterial *gridmaterial = nullptr;
+    SoLineSet *gridline = nullptr;
+    std::shared_ptr<const Render::GridPayload> gridspec;
+    SbFCUniqueId gridid = 0;
   };
 
   class PathCacheSensor : public SoPathSensor
@@ -3033,6 +3050,9 @@ SoFCRenderCacheManagerP::preShape(void *userdata,
   // Screen-space image shapes get a substituted capture: see SoFCImageQuad.
   if (node->isOfType(SoImage::getClassTypeId()))
     return preImage(self, action, static_cast<const SoImage *>(node));
+  // A grid drawn per view gets a camera-free stand-in: see preGrid().
+  if (node->isOfType(Gui::SoFCGrid::getClassTypeId()))
+    return preGrid(self, action, static_cast<const Gui::SoFCGrid *>(node));
 
   SoState * state = action->getState();
   SoFCRenderCache *currentcache = self->stack.back();
@@ -3402,6 +3422,69 @@ SoFCRenderCacheManagerP::preImage(SoFCRenderCacheManagerP *self,
 
   action->traverse(sensor.imageroot);
   return SoCallbackAction::PRUNE;   // skip the raw model-space quad capture
+}
+
+SoCallbackAction::Response
+SoFCRenderCacheManagerP::preGrid(SoFCRenderCacheManagerP *self,
+                                 SoCallbackAction *action,
+                                 const Gui::SoFCGrid * node)
+{
+  VCacheSensor & sensor = self->vcachetable[node];
+  sensor.attach(self, node);
+  if (!sensor.gridroot) {
+    auto *lightmodel = new SoLightModel;
+    lightmodel->model = SoLightModel::BASE_COLOR;
+    auto *material = new SoMaterial;
+    auto *pick = new SoPickStyle;
+    pick->style = SoPickStyle::UNPICKABLE;
+    // out of every bounds: the draw is marked skipbounds, which the
+    // renderer, the served scene and SceneDump honour
+    auto *skip = new Gui::SoSkipBoundingGroup;
+    auto *coords = new SoCoordinate3;
+    // one stand-in segment: a draw needs a real line to be submitted at
+    // all; the backend draws the view's lattice in its place
+    coords->point.set1Value(0, SbVec3f(0.f, 0.f, 0.f));
+    coords->point.set1Value(1, SbVec3f(1.f, 0.f, 0.f));
+    auto *line = new SoLineSet;
+    line->numVertices.setValue(2);
+    skip->addChild(coords);
+    skip->addChild(line);
+
+    sensor.gridroot = new SoSeparator;
+    sensor.gridroot->renderCaching = SoSeparator::OFF;
+    sensor.gridroot->boundingBoxCaching = SoSeparator::OFF;
+    sensor.gridroot->addChild(lightmodel);
+    sensor.gridroot->addChild(material);
+    sensor.gridroot->addChild(pick);
+    sensor.gridroot->addChild(skip);
+    sensor.gridmaterial = material;
+    sensor.gridline = line;
+  }
+
+  // A field changed: a new spec (a new serial, so a new material key) and
+  // the stand-in's vertex cache retired, as preImage() does for an icon.
+  if (sensor.gridid != node->getNodeId() || !sensor.gridspec) {
+    sensor.gridid = node->getNodeId();
+    auto payload = std::make_shared<Render::GridPayload>();
+    payload->spec = node->spec();
+    sensor.gridspec = std::move(payload);
+    // the minor lines' colour and transparency, so the draw lands in the
+    // pass the grid's alpha asks for (the backend colours each line)
+    const uint32_t rgba = sensor.gridspec->spec.minorColor;
+    sensor.gridmaterial->diffuseColor.setValue(
+        SbColor(float((rgba >> 24) & 0xff) / 255.f,
+                float((rgba >> 16) & 0xff) / 255.f,
+                float((rgba >> 8) & 0xff) / 255.f));
+    sensor.gridmaterial->transparency.setValue(1.f - float(rgba & 0xff) / 255.f);
+    sensor.gridline->touch();
+  }
+
+  SoState * state = action->getState();
+  SoFCRenderCache *currentcache = self->stack.back();
+  currentcache->setGrid(state, sensor.gridspec);
+  action->traverse(sensor.gridroot);
+  currentcache->setGrid(state, nullptr);
+  return SoCallbackAction::PRUNE;   // the node itself emits nothing
 }
 
 SoCallbackAction::Response

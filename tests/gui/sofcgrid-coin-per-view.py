@@ -98,16 +98,25 @@ def drawn_step(view, tag):
     img = gl_widget(view).grabFramebuffer()
     img.save(os.path.join(OUT, "%s.png" % tag))
     w, h = img.width(), img.height()
-    row = int(h * 0.2)
-    xs, run = [], None
-    for x in range(w):
-        c = img.pixelColor(x, row)
-        red = c.red() > 150 and c.green() < 90 and c.blue() < 90
-        if red and run is None:
-            run = x
-        elif not red and run is not None:
-            xs.append((run + x - 1) / 2.0)
-            run = None
+    # a row of pixels that crosses the vertical lines without running along
+    # a horizontal one: the first, from a fifth of the way down, whose red
+    # covers less than half of it
+    xs = []
+    for row in range(int(h * 0.2), int(h * 0.45), 3):
+        found, run, reds = [], None, 0
+        for x in range(w):
+            c = img.pixelColor(x, row)
+            # red over the background: the backend's antialiased lines blend
+            red = c.red() > 150 and c.red() - max(c.green(), c.blue()) > 80
+            reds += red
+            if red and run is None:
+                run = x
+            elif not red and run is not None:
+                found.append((run + x - 1) / 2.0)
+                run = None
+        if reds < w / 2 and len(found) >= 4:
+            xs = found
+            break
     if len(xs) < 4:
         return None, "%d lines" % len(xs)
     gaps = sorted(b - a for a, b in zip(xs, xs[1:]))
@@ -194,8 +203,12 @@ def run():
         QtCore.QTimer.singleShot(300, FreeCADGui.getMainWindow().close)
 
 
-# Coin alone: the Legacy render type, which the render cache setting counts
-# under, at 0 (automatic Coin caching)
-FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/Render").SetString("Type", "Legacy")
-FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View").SetInt("RenderCache", 0)
+# GT_KIND=coin (the default): Coin alone -- the Legacy render type, which the
+# render cache setting counts under, at 0 (automatic Coin caching).
+# GT_KIND=renderer: the platform's render engine (cache 3), where the node's
+# capture companion carries the spec and the backend draws each view's grid.
+KIND = os.environ.get("GT_KIND", "coin")
+if KIND == "coin":
+    FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/Render").SetString("Type", "Legacy")
+    FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View").SetInt("RenderCache", 0)
 QtCore.QTimer.singleShot(1500, run)

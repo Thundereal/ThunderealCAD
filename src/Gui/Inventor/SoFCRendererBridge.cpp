@@ -988,6 +988,13 @@ translateMaterial(const CoinMaterial & m, int selId, bool highlight,
     // any more than 1 is a priority's order, and they sort as GL's do.
     res.ontoplayer = m.annotation > 1 ? m.annotation : 0;
     res.unpickable = m.selectstyle == CoinMaterial::Unpickable;
+    // A grid drawn per view (SoFCGrid's companion): its spec rides the
+    // Line draw, and the grid is never picked whatever the pick style
+    // above it says (docs/ShaderGrid.md sec 4).
+    if (m.grid) {
+        res.grid = m.grid;
+        res.unpickable = true;
+    }
     // Under an SoFCPathAnnotation with pickThrough: a datum's copy, which
     // the desktop picks through a face. The point mark is said per draw,
     // where the shape is known.

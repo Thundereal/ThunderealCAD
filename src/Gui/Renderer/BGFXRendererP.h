@@ -6541,6 +6541,17 @@ public:
     /// (BGFXViewOverlay.cpp).
     void submitVertexPoints(const Render::DrawCall &draw,
                             const float *viewMatrix, uint16_t viewId);
+    /// A grid drawn per view (Material::grid, docs/ShaderGrid.md sec 6):
+    /// the lattice this view's camera gives, written into a transient
+    /// instance buffer and drawn through the thick-line programs in the
+    /// stand-in segment's place -- the minor lines, then the major ones,
+    /// each with its own width, pattern and colour (BGFXViewSubmit.cpp).
+    void submitGrid(const Render::DrawCall &draw, const float *viewMatrix,
+                    int pass, bool noseam);
+    /// While submitGrid() draws: the segments to bind in place of the
+    /// mesh's own line instances.
+    const bgfx::InstanceDataBuffer *gridInst = nullptr;
+    uint32_t gridInstCount = 0;
 
     /// Does this draw need a discard-clipping shader variant: its own
     /// section planes, or the mirror pass's water/ground plane.

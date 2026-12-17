@@ -84,6 +84,11 @@ std::uint64_t Render::cacheSerialOf(const Render::UserShader *shader)
   return shader ? shader->serial.value : 0;
 }
 
+std::uint64_t Render::cacheSerialOf(const Render::GridPayload *grid)
+{
+  return grid ? grid->serial.value : 0;
+}
+
 std::uint64_t Render::cacheSerialOfNode(const void *node)
 {
   return Render::CacheSerial::forNode(node);
@@ -879,6 +884,13 @@ SoFCRenderCache::setSkipBounds(SoState *state, SbBool skip)
 {
   PRIVATE(this)->checkState(state);
   PRIVATE(this)->material.skipbounds = skip ? true : false;
+}
+
+void
+SoFCRenderCache::setGrid(SoState *state, std::shared_ptr<const Render::GridPayload> grid)
+{
+  PRIVATE(this)->checkState(state);
+  PRIVATE(this)->material.grid = std::move(grid);
 }
 
 void

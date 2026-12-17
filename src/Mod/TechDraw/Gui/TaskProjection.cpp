@@ -27,6 +27,10 @@
 # include <QMessageBox>
 #endif
 
+#include <algorithm>
+#include <cmath>
+
+#include <App/Color.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
@@ -35,10 +39,75 @@
 #include <Gui/Selection.h>
 #include <Gui/View3DInventor.h>
 #include <Gui/View3DInventorViewer.h>
+#include <Gui/ViewParams.h>
 #include <Mod/Part/App/PartFeature.h>
 
 #include "TaskProjection.h"
 #include "ui_TaskProjection.h"
+
+namespace
+{
+//! a colour's relative luminance (WCAG 2), of its red, green and blue
+double luminance(const App::Color& colour)
+{
+    auto linear = [](float c) {
+        return c <= 0.03928f ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * linear(colour.r) + 0.7152 * linear(colour.g) + 0.0722 * linear(colour.b);
+}
+
+double contrast(const App::Color& a, const App::Color& b)
+{
+    const double la = luminance(a);
+    const double lb = luminance(b);
+    return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
+}
+
+App::Color packed(unsigned long value)
+{
+    App::Color colour;
+    colour.setPackedValue(static_cast<uint32_t>(value));
+    return colour;
+}
+
+//! the 3D views' background as the theme paints it: the plain colour, or a
+//! gradient's middle -- its own middle colour, else halfway between its two
+App::Color viewBackground()
+{
+    if (Gui::ViewParams::getSimple()
+        || (!Gui::ViewParams::getGradient() && !Gui::ViewParams::getRadialGradient())) {
+        return packed(Gui::ViewParams::getBackgroundColor());
+    }
+    if (Gui::ViewParams::getUseBackgroundColorMid()) {
+        return packed(Gui::ViewParams::getBackgroundColor4());
+    }
+    const App::Color first = packed(Gui::ViewParams::getBackgroundColor2());
+    const App::Color last = packed(Gui::ViewParams::getBackgroundColor3());
+    return App::Color((first.r + last.r) / 2, (first.g + last.g) / 2, (first.b + last.b) / 2);
+}
+
+//! The line colour of Project Shape's result (register 598). A projection is
+//! lines and no faces: its lines lie on the background, not on faces as a
+//! solid's edges do, and the theme's DefaultShapeLineColor -- near black in
+//! every theme -- was nearly unseen on the Dark theme's. That colour where it
+//! stands out against the background at least 3:1, else a light grey, else
+//! whichever of white and black stands out more.
+App::Color projectionLineColor()
+{
+    const App::Color back = viewBackground();
+    const App::Color line = packed(Gui::ViewParams::getDefaultShapeLineColor());
+    if (contrast(line, back) >= 3.0) {
+        return line;
+    }
+    const App::Color light(0.9f, 0.9f, 0.9f);
+    if (contrast(light, back) >= 3.0) {
+        return light;
+    }
+    const App::Color white(1.0f, 1.0f, 1.0f);
+    const App::Color black(0.0f, 0.0f, 0.0f);
+    return contrast(white, back) >= contrast(black, back) ? white : black;
+}
+}// namespace
 
 
 using namespace TechDrawGui;
@@ -109,6 +178,15 @@ bool TaskProjection::accept()
             "FreeCAD.ActiveDocument.ActiveObject.OutLineHCompound=%s", (ui->cbHidOutline->isChecked() ? "True" : "False"));
         Gui::Command::doCommand(Gui::Command::Doc,
             "FreeCAD.ActiveDocument.ActiveObject.IsoLineHCompound=%s", (ui->cbHidIso->isChecked() ? "True" : "False"));
+        // lines that stand out against the 3D view's background, a colour the
+        // user can change after (register 598)
+        const App::Color line = projectionLineColor();
+        Gui::Command::doCommand(Gui::Command::Gui,
+            "_proj = FreeCADGui.ActiveDocument.getObject(FreeCAD.ActiveDocument.ActiveObject.Name)\n"
+            "_proj.LineColor = (%f, %f, %f)\n"
+            "_proj.PointColor = (%f, %f, %f)\n"
+            "del _proj",
+            line.r, line.g, line.b, line.r, line.g, line.b);
     }
     Gui::Command::updateActive();
     Gui::Command::commitCommand();

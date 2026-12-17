@@ -24,6 +24,7 @@
 #define DRAWINGGUI_QGIDECORATION_H
 
 #include <unordered_map>
+#include <unordered_set>
 
 #include <Mod/TechDraw/TechDrawGlobal.h>
 
@@ -105,6 +106,12 @@ public:
 protected:
     void addMovableItem(QGraphicsItem *item);
     void removeMovableItem(QGraphicsItem *item);
+    //! \a item a part whose hover is the whole decoration's: the mouse over
+    //! it lights every part and names what the decoration makes in the
+    //! status bar (register 608). A movable item is one already.
+    void addHoverPart(QGraphicsItem *item);
+    //! \a item, about to go, no longer a hover part
+    void removeHoverPart(QGraphicsItem *item);
     void clearMovableItems();
     virtual void onItemMoved(QGraphicsItem *item, QPointF &oldPos, QGraphicsSceneMouseEvent *);
 
@@ -148,6 +155,7 @@ protected:
     bool m_hasHover = false;
 
     std::unordered_map<QGraphicsItem*, QPointF> m_moveableItems;
+    std::unordered_set<QGraphicsItem*> m_hoverParts;
     QPointF m_oldPos;
 
 private:

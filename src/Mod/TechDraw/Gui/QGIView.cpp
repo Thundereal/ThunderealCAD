@@ -47,6 +47,7 @@
 #include <Gui/Selection.h>
 #include <Gui/Tools.h>
 #include <Gui/ViewProvider.h>
+#include <Gui/ViewProviderDocumentObject.h>
 #include <Gui/Command.h>
 #include <Mod/TechDraw/App/DrawPage.h>
 #include <Mod/TechDraw/App/DrawProjGroup.h>
@@ -55,6 +56,13 @@
 #include <Mod/TechDraw/App/DrawView.h>
 #include <Mod/TechDraw/App/DrawViewBalloon.h>
 #include <Mod/TechDraw/App/DrawViewDimension.h>
+#include <Mod/TechDraw/App/DrawGeomHatch.h>
+#include <Mod/TechDraw/App/DrawHatch.h>
+#include <Mod/TechDraw/App/DrawLeaderLine.h>
+#include <Mod/TechDraw/App/DrawViewDetail.h>
+#include <Mod/TechDraw/App/DrawViewPart.h>
+#include <Mod/TechDraw/App/DrawViewSection.h>
+#include <Mod/TechDraw/App/DrawWeldSymbol.h>
 
 #include "QGIView.h"
 #include "MDIViewPage.h"
@@ -1221,6 +1229,20 @@ bool QGIView::selectionNameOf(const QGraphicsItem* item, std::string& docName,
         auto view = child ? dynamic_cast<const QGIView*>(child->parentItem()) : nullptr;
         return view ? const_cast<QGIView*>(view)->getViewObject() : nullptr;
     };
+    // a part of a section line or a detail highlight -- its line, arrows,
+    // letters, marks: the view it makes, which a click on it selects and a
+    // double-click edits (register 608)
+    for (const QGraphicsItem* at = item; at; at = at->parentItem()) {
+        if (auto deco = dynamic_cast<const QGIDecoration*>(at)) {
+            if (auto made = dynamic_cast<TechDraw::DrawView*>(deco->getFeature())) {
+                return named(made, std::string());
+            }
+            break;
+        }
+        if (dynamic_cast<const QGIView*>(at)) {
+            break;
+        }
+    }
     // as setTreeToSceneSelect() names what a click selected
     if (auto edge = qgraphicsitem_cast<const QGIEdge*>(item)) {
         return named(viewOf(edge), "Edge" + std::to_string(edge->getProjIndex()));
@@ -1244,7 +1266,108 @@ namespace
 {
 //! set while the scene sets the preselection (QGIView::preselectingFromScene())
 bool sceneIsPreselecting = false;
+
+App::DocumentObject* live(App::DocumentObject* obj)
+{
+    return obj && obj->isAttachedToDocument() && !obj->isRemoving() ? obj : nullptr;
+}
+
+//! the hatch, plain or geometric, on face \a index of \a view
+App::DocumentObject* hatchOf(TechDraw::DrawViewPart* view, int index)
+{
+    const std::string face = TechDraw::DrawUtil::makeGeomName("Face", index);
+    auto onFace = [&face](const App::PropertyLinkSub& source) {
+        for (const std::string& sub : source.getSubValues()) {
+            if (sub == face) {
+                return true;
+            }
+        }
+        return false;
+    };
+    for (TechDraw::DrawHatch* hatch : view->getHatches()) {
+        if (onFace(hatch->Source)) {
+            return live(hatch);
+        }
+    }
+    for (TechDraw::DrawGeomHatch* hatch : view->getGeomHatches()) {
+        if (onFace(hatch->Source)) {
+            return live(hatch);
+        }
+    }
+    return nullptr;
+}
 }  // namespace
+
+App::DocumentObject* QGIView::editTargetOf(const QGraphicsItem* item)
+{
+    if (!item) {
+        return nullptr;
+    }
+    // a face, or what its hatch draws in it (an image, the geometric
+    // hatch's lines): the face's hatch
+    const QGIFace* face = nullptr;
+    for (const QGraphicsItem* at = item; at && !face; at = at->parentItem()) {
+        face = qgraphicsitem_cast<const QGIFace*>(at);
+        if (!face && dynamic_cast<const QGIView*>(at)) {
+            break;
+        }
+    }
+    if (face) {
+        auto owner = dynamic_cast<const QGIView*>(face->parentItem());
+        auto view = owner ? dynamic_cast<TechDraw::DrawViewPart*>(
+                                const_cast<QGIView*>(owner)->getViewObject())
+                          : nullptr;
+        if (view) {
+            if (App::DocumentObject* hatch = hatchOf(view, face->getProjIndex())) {
+                return hatch;
+            }
+        }
+    }
+    // a view's own edges and vertexes open the line's panel themselves
+    // (QGIEdge), or nothing
+    if ((qgraphicsitem_cast<const QGIEdge*>(item) || qgraphicsitem_cast<const QGIVertex*>(item))
+        && dynamic_cast<const QGIView*>(item->parentItem())) {
+        return nullptr;
+    }
+    for (const QGraphicsItem* at = item; at; at = at->parentItem()) {
+        if (auto deco = dynamic_cast<const QGIDecoration*>(at)) {
+            // a section line or a detail highlight: the view it makes
+            App::DocumentObject* made = deco->getFeature();
+            if (made && (made->isDerivedFrom<TechDraw::DrawViewSection>()
+                         || made->isDerivedFrom<TechDraw::DrawViewDetail>())) {
+                return live(made);
+            }
+            continue;
+        }
+        auto view = dynamic_cast<const QGIView*>(at);
+        if (!view) {
+            continue;
+        }
+        // the first view up decides
+        App::DocumentObject* obj = const_cast<QGIView*>(view)->getViewObject();
+        if (auto groupItem = dynamic_cast<TechDraw::DrawProjGroupItem*>(obj)) {
+            return live(groupItem->getPGroup());
+        }
+        if (obj
+            && (obj->isDerivedFrom<TechDraw::DrawViewSection>()
+                || obj->isDerivedFrom<TechDraw::DrawViewDetail>()
+                || obj->isDerivedFrom<TechDraw::DrawLeaderLine>()
+                || obj->isDerivedFrom<TechDraw::DrawWeldSymbol>()
+                || obj->isDerivedFrom<TechDraw::DrawViewBalloon>())) {
+            return live(obj);
+        }
+        return nullptr;
+    }
+    return nullptr;
+}
+
+bool QGIView::openEditOf(App::DocumentObject* obj)
+{
+    auto vp = obj ? dynamic_cast<Gui::ViewProviderDocumentObject*>(
+                        Gui::Application::Instance->getViewProvider(obj))
+                  : nullptr;
+    return vp && vp->doubleClicked();
+}
 
 bool QGIView::preselectingFromScene()
 {

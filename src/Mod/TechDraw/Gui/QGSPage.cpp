@@ -30,6 +30,8 @@
 
 #include <QDomDocument>
 #include <QFile>
+#include <QGraphicsSceneMouseEvent>
+#include <QGraphicsView>
 #include <QPainter>
 #include <QSvgGenerator>
 #include <QTemporaryFile>
@@ -117,6 +119,25 @@ QGSPage::QGSPage(ViewProviderPage* vpPage, QWidget* parent)
     setItemIndexMethod(QGraphicsScene::BspTreeIndex);//the default
     //    setItemIndexMethod(QGraphicsScene::NoIndex);    //sometimes faster
     PreferencesGui::convertOldPickParams();
+}
+
+void QGSPage::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event)
+{
+    if (event->button() == Qt::LeftButton) {
+        // the item on top under the pointer, found as the view finds what
+        // its mouse is over -- a pixel's square, the pick bands included --
+        // so the item hovered is the one edited
+        auto view = event->widget() ? qobject_cast<QGraphicsView*>(event->widget()->parentWidget())
+                                    : nullptr;
+        QGraphicsItem* top = view ? view->itemAt(view->mapFromScene(event->scenePos()))
+                                  : itemAt(event->scenePos(), QTransform());
+        if (App::DocumentObject* target = QGIView::editTargetOf(top)) {
+            event->accept();
+            QGIView::openEditOf(target);
+            return;
+        }
+    }
+    QGraphicsScene::mouseDoubleClickEvent(event);
 }
 
 void QGSPage::setPickScale(double scale)

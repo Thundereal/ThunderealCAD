@@ -35,6 +35,7 @@
 
 #include "QGIDecoration.h"
 #include "QGICMark.h"
+#include "QGIView.h"
 #include "PreferencesGui.h"
 #include "ZVALUE.h"
 
@@ -219,6 +220,23 @@ bool QGIDecoration::sceneEventFilter(QGraphicsItem *watched, QEvent *event)
         }
     }
     else {
+        // a part's hover is the whole decoration's (register 608): every
+        // part lit, what it makes named; the part lights itself too
+        if (event->type() == QEvent::GraphicsSceneHoverEnter
+            || event->type() == QEvent::GraphicsSceneHoverLeave) {
+            if (m_hoverParts.count(watched) || m_moveableItems.count(watched)) {
+                auto hover = static_cast<QGraphicsSceneHoverEvent*>(event);
+                if (event->type() == QEvent::GraphicsSceneHoverEnter) {
+                    QGIView::preselectItem(this, hover->scenePos());
+                    setPreselect(true);
+                }
+                else {
+                    QGIView::unpreselectItem(this);
+                    setPreselect(false);
+                }
+            }
+            return false;
+        }
         auto it = m_moveableItems.find(watched);
         if (it == m_moveableItems.end())
             return false;
@@ -284,6 +302,20 @@ void QGIDecoration::addMovableItem(QGraphicsItem *item)
     if (m_moveableItems.emplace(item, QPointF()).second) {
         item->setFlag(QGraphicsItem::ItemIsMovable, true);
         item->installSceneEventFilter(this);
+    }
+}
+
+void QGIDecoration::addHoverPart(QGraphicsItem *item)
+{
+    if (item && m_hoverParts.insert(item).second) {
+        item->installSceneEventFilter(this);
+    }
+}
+
+void QGIDecoration::removeHoverPart(QGraphicsItem *item)
+{
+    if (m_hoverParts.erase(item)) {
+        item->removeSceneEventFilter(this);
     }
 }
 
@@ -382,12 +414,16 @@ void QGIDecoration::abortDrag()
 
 void QGIDecoration::hoverEnterEvent(QGraphicsSceneHoverEvent *event)
 {
+    // named in the status bar as what it makes (register 608): a detail
+    // highlight's shape is its move proxy, whose hover comes here
+    QGIView::preselectItem(this, event->scenePos());
     setPreselect(true);
     inherited::hoverEnterEvent(event);
 }
 
 void QGIDecoration::hoverLeaveEvent(QGraphicsSceneHoverEvent *event)
 {
+    QGIView::unpreselectItem(this);
     setPreselect(false);
     inherited::hoverLeaveEvent(event);
 }

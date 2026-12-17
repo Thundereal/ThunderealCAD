@@ -17,6 +17,8 @@ dimension line crossing the box from the left edge to the right; DimV (the
 right edge's height) with its label over the top right corner; DimL (the
 left edge's height) with its label lying across the top edge.
 
+The pick radius (602) is set to 1 pixel for the rows (PICK_RADII).
+
 Claims, with the page renderer off and then on, the setting on unless said
 -- by a pointer moved over the page and a press there, as a hand does (a
 point is aimed at with a pixel whose square, as Qt hovers it, meets the
@@ -69,6 +71,12 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 GEN = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
 #: the row's zoom: the whole A4 sheet (2970 scene units) in 424 pixels
 ZOOM = 0.14
+#: how far from a line or a point the pointer picks it, in screen pixels
+#: (602): 1 here, not the user's 5. The rows claim the order among what lies
+#: under the pointer; at this zoom 5 pixels are 3.6 mm of paper, more than
+#: DimL's label is high, and no spot of it would lie clear of the edge. One
+#: pixel is 0.7 mm, about the band the paper gave before 602
+PICK_RADII = ("EdgePickRadius", "MarkPickRadius")
 V = FreeCAD.Vector
 UT = QtWidgets.QGraphicsItem.UserType
 T_EDGE, T_FACE, T_DOT, T_ARROW, T_LABEL = UT + 103, UT + 104, UT + 105, UT + 109, UT + 107
@@ -529,6 +537,9 @@ def run():
     STATE["watchdog"] = watchdog
     had = (GEN.GetBool("PickByKind", True), GEN.GetBool("PageRendererVg", False),
            GEN.GetBool("PageRendererVgComposite", True))
+    had_radii = dict((k, GEN.GetFloat(k)) for k in PICK_RADII if k in GEN.GetFloats())
+    for k in PICK_RADII:
+        GEN.SetFloat(k, 1.0)
     try:
         doc, page, front, top, dims = make()
         for on in (False, True):
@@ -540,6 +551,11 @@ def run():
     GEN.SetBool("PickByKind", had[0])
     GEN.SetBool("PageRendererVg", had[1])
     GEN.SetBool("PageRendererVgComposite", had[2])
+    for k in PICK_RADII:
+        if k in had_radii:
+            GEN.SetFloat(k, had_radii[k])
+        else:
+            GEN.RemFloat(k)
     for n in list(FreeCAD.listDocuments().keys()):
         FreeCAD.closeDocument(n)
     note("DONE")

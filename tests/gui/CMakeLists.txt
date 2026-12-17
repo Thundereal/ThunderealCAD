@@ -5599,3 +5599,21 @@ fc_add_gui_test(GuiTdPickRadiusPixels_tests_run td-pick-radius-pixels.py --timeo
 # head, dimension, balloon and section lines, a detail's circle -- is picked within the same
 # radius in screen pixels as an edge, at any zoom
 fc_add_gui_test(GuiTdPickRadiusLineItems_tests_run td-pick-radius-line-items.py --timeout 300)
+
+# The Section View panel's direction dial reads in every look: its ink stands
+# 4.5 to 1 against its face in Classic, Light and Dark, and with a palette
+# whose Window is light under white text (the Dark look on Linux, 576)
+fc_add_gui_test(GuiTdCompassDialLooks_tests_run td-compass-dial-looks.py --timeout 240)
+
+# Customize Format's preview is the dimension's text as the page draws it:
+# the default spec's number (%w), a prefix, a long text read whole, %s and
+# %n shown as typed (register 620)
+fc_add_gui_test(GuiTdCustomizeFormatPreview_tests_run
+                td-customize-format-preview.py
+                --timeout 300)
+
+# getDrawnText(): a dimension's text as the page draws it, after Increase
+# Decimal and with a spec passed in; getText() stays upstream's (register 626)
+fc_add_gui_test(GuiTdDimensionDrawnText_tests_run
+                td-dimension-drawn-text.py
+                --timeout 300)

@@ -2061,7 +2061,7 @@ void execArea(Gui::Command* cmd)
     bool result = _checkDrawViewPart(cmd);
     if (!result) {
         QMessageBox::warning(Gui::getMainWindow(),
-                             QObject::tr("Incorrect selection"),
+                             QObject::tr("Incorrect Selection"),
                              QObject::tr("No View of a Part in selection."));
         return;
     }

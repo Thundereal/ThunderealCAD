@@ -15,7 +15,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 OUT = os.path.realpath(os.environ["GT_OUT"])
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -128,24 +128,45 @@ def run():
               scroll == 0, "scroll range %d, columns %d, list %d, dock %d"
               % (scroll, content, view_w, dock_w))
 
-        style_box = None
-        for cb in mw.findChildren(QtWidgets.QComboBox, "cb_Style"):
-            if cb.isVisible():
-                style_box = cb
+        # the style names as the Style cell's dropdown lists them (register
+        # 594: the cell is the editor), opened on a visible edge and closed
+        # with nothing chosen
+        tag = QtCore.Qt.UserRole + 3
+        visible = [lines.topLevelItem(r) for r in range(lines.topLevelItemCount())
+                   if not lines.topLevelItem(r).data(1, tag)]
+        names = []
+        if visible:
+            lines.scrollToItem(visible[0])
+            settle(0.2)
+            rect = lines.visualItemRect(visible[0])
+            pos = QtCore.QPoint(lines.header().sectionViewportPosition(2)
+                                + lines.columnWidth(2) // 2, rect.center().y())
+            for kind, buttons in ((QtCore.QEvent.MouseButtonPress, QtCore.Qt.LeftButton),
+                                  (QtCore.QEvent.MouseButtonRelease, QtCore.Qt.NoButton)):
+                ev = QtGui.QMouseEvent(kind, QtCore.QPointF(pos),
+                                       QtCore.QPointF(lines.viewport().mapToGlobal(pos)),
+                                       QtCore.Qt.LeftButton, buttons, QtCore.Qt.NoModifier)
+                QtWidgets.QApplication.sendEvent(lines.viewport(), ev)
+            settle(0.5)
+            for cb in lines.viewport().findChildren(QtWidgets.QComboBox, "cb_Style"):
+                if cb.isVisible():
+                    names = [cb.itemText(i) for i in range(cb.count())]
+                    cb.hidePopup()
+                    QtWidgets.QApplication.sendEvent(cb, QtGui.QKeyEvent(
+                        QtCore.QEvent.KeyPress, QtCore.Qt.Key_Escape, QtCore.Qt.NoModifier))
+            settle(0.4)
         hidden_number = FreeCAD.ParamGet(
             "User parameter:BaseApp/Preferences/Mod/TechDraw/Decorations").GetInt(
             "LineStyleHidden", 1) + 1
-        want = style_box.itemText(hidden_number - 1) if style_box else None
+        want = names[hidden_number - 1] if len(names) >= hidden_number else None
         hidden = [lines.topLevelItem(r) for r in range(lines.topLevelItemCount())
-                  if lines.topLevelItem(r).text(1) == "hidden edge"]
+                  if lines.topLevelItem(r).data(1, tag) == "hidden"]
         if check("the list has hidden edges", bool(hidden), lines.topLevelItemCount()):
             styles = sorted(set(item.text(2) for item in hidden))
             check("a hidden edge's Style is the hidden line style it is drawn in (%r)" % want,
                   styles == [want], styles)
-        visible = [lines.topLevelItem(r) for r in range(lines.topLevelItemCount())
-                   if lines.topLevelItem(r).text(1) == "visible edge"]
         check("a visible edge's Style is still its own (the first style)",
-              visible and set(item.text(2) for item in visible) == {style_box.itemText(0)},
+              visible and names and set(item.text(2) for item in visible) == {names[0]},
               sorted(set(item.text(2) for item in visible)))
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

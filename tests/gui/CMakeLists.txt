@@ -4771,6 +4771,14 @@ fc_add_gui_test(GuiSketchLabelDragAbort_tests_run
 fc_add_gui_test(GuiTdSectionOkOtherName_tests_run td-section-ok-other-name.py
                 --timeout 200)
 
+# The Projection Group panel's Primary direction field holds its text at the
+# panel's least width, on the Light theme's profile that clipped it (register
+# 583)
+fc_add_gui_test(GuiTdProjGroupPrimaryFieldFits_tests_run
+                td-projgroup-primary-field-fits.py --timeout 200)
+set_property(TEST GuiTdProjGroupPrimaryFieldFits_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/td-projgroup-primary-field-fits.user.cfg")
+
 # The transaction panel's graph pane repaints a row's band past its lanes
 # with the row when the selection changes, not only its column (333).
 fc_add_gui_test(GuiTxnGraphStripFollowsSelection_tests_run

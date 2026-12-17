@@ -231,12 +231,19 @@ def index_geometry():
 
 def place_mapping():
     """the view's geometry to the scene: the circle's centre where its item
-    is drawn, checked on the ellipse's"""
+    is drawn, checked on the ellipse's. An edge's box carries its pick band,
+    in screen pixels and so as wide as the zoom makes it (602): the same on
+    every side, it moves no centre and keeps a box's width less its height --
+    nothing for the circle, 60 for the ellipse -- so the two are told by that
+    and by being at least as big as drawn, never by their size"""
     c = G["C"][1].Curve.Center
     e = G["E"][1].Curve.Center
     rects = [it.sceneBoundingRect() for it in items(EDGE)]
-    circ = [r for r in rects if abs(r.width() - r.height()) < 4 and abs(r.width() - 80 * SCALE) < 16]
-    ell = [r for r in rects if abs(r.width() - 120 * SCALE) < 16 and abs(r.height() - 60 * SCALE) < 16]
+    circ = [r for r in rects
+            if abs(r.width() - r.height()) < 4 and r.width() > 80 * SCALE - 16]
+    ell = [r for r in rects
+           if abs(r.width() - r.height() - 60 * SCALE) < 16
+           and r.width() > 120 * SCALE - 16 and r.height() > 60 * SCALE - 16]
     for sy in (1.0, -1.0):
         G["map"] = (1.0, sy)
         ok_c = any((r.center() - to_scene(c)).manhattanLength() < 6 for r in circ)

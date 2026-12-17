@@ -14,7 +14,7 @@ user ruled (2026-12-17) that these all take the mark:
   circle centre lines, the four threads, intersection vertex, cosmetic
   arc, circle and 3-point circle, parallel and perpendicular lines),
   Change Line Attributes, Lock/Unlock View, Align (vertexes horizontally),
-  Extend and Shorten Line; and their dialogs' OK: the face, two-line and
+  Extend and Shorten Line, Update template fields (its dialog's OK); and their dialogs' OK: the face, two-line and
   two-point centre lines, the two-point cosmetic line, the cosmetic circle;
   Spreadsheet: bold, italic, underline, the alignments, merge and split
   cells, on different cells;
@@ -321,6 +321,43 @@ def techdraw():
     twice(doc, "Cosmetic circle dialog, OK twice",
           dialog("TechDraw_CosmeticCircle", c0, radius=3),
           dialog("TechDraw_CosmeticCircle", c1, radius=3))
+
+    # Update template fields (a Python dialog): its OK writes the template's
+    # editable texts; the document's author changed between, so each run writes
+    def fill(author):
+        def go():
+            doc.CreatedBy = author
+
+            tries = {"left": 80}
+
+            def press():
+                # its dialog runs modal without saying so (activeModalWidget
+                # is None): found among the windows shown
+                shown = [w for w in QtWidgets.QApplication.topLevelWidgets()
+                         if w.isVisible() and isinstance(w, QtWidgets.QDialog)]
+                for w in shown:
+                    if isinstance(w, QtWidgets.QMessageBox):
+                        note("INFO a box: %r" % w.text())
+                        w.accept()
+                        break
+                    box = w.findChild(QtWidgets.QDialogButtonBox)
+                    ok = box.button(QtWidgets.QDialogButtonBox.Ok) if box else None
+                    if ok is not None:
+                        ok.click()
+                        return
+                tries["left"] -= 1
+                if tries["left"] > 0:
+                    QtCore.QTimer.singleShot(100, press)
+                else:
+                    note("INFO Update template fields: no dialog came")
+            paused["dismiss"] = True
+            QtCore.QTimer.singleShot(100, press)
+            FreeCADGui.Selection.clearSelection()
+            FreeCADGui.runCommand("TechDraw_FillTemplateFields")
+            paused["dismiss"] = False
+            settle()
+        return go
+    twice(doc, "Update template fields, OK twice", fill("First Author"), fill("Second Author"))
 
     def setX(value):
         view.X = 100 + value

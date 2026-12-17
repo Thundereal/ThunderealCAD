@@ -5383,3 +5383,8 @@ fc_add_gui_test(GuiTdWeldSymbolChooserOk_tests_run td-weld-symbol-chooser-ok.py 
 # page renderer on and off (register 613)
 fc_add_gui_test(GuiTdStackOrderDrawn_tests_run td-stack-order-drawn.py
                 --timeout 200)
+
+# The Stacking group's entries read as the commands' own menu texts and tool
+# tips (register 610)
+fc_add_gui_test(GuiTdStackGroupMenuTexts_tests_run td-stack-group-menu-texts.py
+                --timeout 120)

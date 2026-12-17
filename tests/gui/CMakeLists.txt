@@ -691,8 +691,8 @@ fc_add_gui_test(GuiTechDrawHatchCenterLineReattach_tests_run techdraw-hatch-cent
 # with several the box asks which (register 305)
 fc_add_gui_test(GuiTdDimensionReattachOneRow_tests_run td-dimension-reattach-one-row.py
                 --timeout 200)
-# The Stacking group's entries read as the commands' own menu texts and tool
-# tips (register 610)
+# Every TechDraw group's entries read as the commands' own menu texts, tool
+# tips and status tips (registers 610, 615)
 fc_add_gui_test(GuiTdStackGroupMenuTexts_tests_run td-stack-group-menu-texts.py
                 --timeout 120)
 # A double click on a TechDraw object while another is in edit ends that

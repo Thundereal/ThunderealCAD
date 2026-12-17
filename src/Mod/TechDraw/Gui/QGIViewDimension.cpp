@@ -930,6 +930,66 @@ areaPoint QGIViewDimension::areaPointOf(TechDraw::DrawViewDimension* dimension) 
     return m_drawnInError && m_lastDrawn ? m_lastDrawn->area : dimension->getAreaPoint();
 }
 
+//! The face's centre where that is on the face; else, the ruling of register
+//! 591, the point of the face nearest its centre on the label's side, a
+//! little inside the face (areaPoint::inside): a face round a hole at its
+//! middle ended the leader on the hole's edge, whichever side the label was,
+//! so it could run across the hole. Of the points about as near (within 2 mm
+//! of the nearest), the one most in the label's direction. No point inside on
+//! the label's side: the nearest inside point; none at all: onFace.
+Base::Vector2d QGIViewDimension::defaultAreaLeaderEnd(const areaPoint& area,
+                                                      const Base::Vector2d& labelCentre)
+{
+    const Base::Vector2d onFace = fromQtApp(area.onFace);
+    if (area.inside.empty()) {
+        return onFace;
+    }
+    const Base::Vector2d centre = fromQtApp(area.center);
+    const Base::Vector2d toLabel = labelCentre - centre;
+    const double toLabelLength = toLabel.Length();
+    auto pick = [&](bool labelSide, Base::Vector2d& found) {
+        double nearest = -1.0;
+        for (const auto& point : area.inside) {
+            const Base::Vector2d offset = fromQtApp(point) - centre;
+            if (labelSide && offset * toLabel <= 0.0) {
+                continue;
+            }
+            const double distance = offset.Length();
+            if (nearest < 0.0 || distance < nearest) {
+                nearest = distance;
+            }
+        }
+        if (nearest < 0.0) {
+            return false;
+        }
+        double best = -2.0;
+        for (const auto& point : area.inside) {
+            const Base::Vector2d offset = fromQtApp(point) - centre;
+            if (labelSide && offset * toLabel <= 0.0) {
+                continue;
+            }
+            const double distance = offset.Length();
+            if (distance > nearest + 2.0) {
+                continue;
+            }
+            const double along = toLabelLength > 0.0 && distance > 0.0
+                ? (offset * toLabel) / (distance * toLabelLength)
+                : 0.0;
+            if (along > best) {
+                best = along;
+                found = fromQtApp(point);
+            }
+        }
+        return true;
+    };
+    Base::Vector2d found = onFace;
+    if (toLabelLength > 0.0 && pick(true, found)) {
+        return found;
+    }
+    pick(false, found);
+    return found;
+}
+
 //! on the face's material, holes left out; a dimension measuring a face of
 //! the model has no face drawn, and any point will do
 bool QGIViewDimension::onAreaFace(TechDraw::DrawViewDimension* dimension,
@@ -2885,9 +2945,9 @@ void QGIViewDimension::drawArea(TechDraw::DrawViewDimension* dimension,
     const areaPoint area = areaPointOf(dimension);
     // a point of the face: its centre where that is on it (DrawViewDimension's
     // areaPoint::onFace), not upstream's centre, which may be in a hole
-    Base::Vector2d leaderEnd = fromQtApp(dimension->UseAreaLeaderPoint.getValue()
-                                             ? dimension->AreaLeaderPoint.getValue()
-                                             : area.onFace);
+    Base::Vector2d leaderEnd = dimension->UseAreaLeaderPoint.getValue()
+        ? fromQtApp(dimension->AreaLeaderPoint.getValue())
+        : defaultAreaLeaderEnd(area, labelRectangle.GetCenter());
     if (m_leaderHandle->isDragging()) {
         if (!m_leaderEndValid) {
             m_leaderEnd = leaderEnd;

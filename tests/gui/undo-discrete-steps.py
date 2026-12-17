@@ -322,12 +322,15 @@ def techdraw():
           dialog("TechDraw_CosmeticCircle", c0, radius=3),
           dialog("TechDraw_CosmeticCircle", c1, radius=3))
 
-    # Update template fields (a Python dialog): its OK writes the template's
-    # editable texts; the document's author changed between, so each run writes
-    def fill(author):
-        def go():
-            doc.CreatedBy = author
+    # Update template fields (a Python dialog), the way the manual's shot runs it
+    # (register 606): the author set once before, the first OK with the
+    # "Designed by" row unticked, the second with every row; nothing else written
+    # between them, so the two writes of the template's texts are what the log
+    # would fold
+    doc.CreatedBy = "Test Author"
 
+    def fill(untick_first_row):
+        def go():
             tries = {"left": 80}
 
             def press():
@@ -343,6 +346,10 @@ def techdraw():
                     box = w.findChild(QtWidgets.QDialogButtonBox)
                     ok = box.button(QtWidgets.QDialogButtonBox.Ok) if box else None
                     if ok is not None:
+                        if untick_first_row:
+                            rows = [c for c in w.findChildren(QtWidgets.QCheckBox) if c.isChecked()]
+                            if rows:
+                                rows[0].click()
                         ok.click()
                         return
                 tries["left"] -= 1
@@ -355,9 +362,10 @@ def techdraw():
             FreeCADGui.Selection.clearSelection()
             FreeCADGui.runCommand("TechDraw_FillTemplateFields")
             paused["dismiss"] = False
-            settle()
+            settle(0.5)
         return go
-    twice(doc, "Update template fields, OK twice", fill("First Author"), fill("Second Author"))
+    twice(doc, "Update template fields, OK twice (a row unticked the first time)",
+          fill(True), fill(False))
 
     def setX(value):
         view.X = 100 + value

@@ -5363,3 +5363,6 @@ fc_add_gui_test(GuiTdProjectShapeLineContrast_tests_run
 # 548: Hole/Shaft Fit writes the fit after the size with a space ("16 c11"), as
 # upstream 26.3; a document stored before keeps its text
 fc_add_gui_test(GuiTdHoleShaftFitSpacing_tests_run td-hole-shaft-fit-spacing.py --timeout 180)
+
+# 524: Hole/Shaft Fit's OK is one undo step named for the command; Cancel none
+fc_add_gui_test(GuiTdHoleShaftFitUndoStep_tests_run td-hole-shaft-fit-undo-step.py --timeout 180)

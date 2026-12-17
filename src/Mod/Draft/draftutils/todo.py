@@ -164,7 +164,10 @@ class ToDo:
                     App.activeDocument().openTransaction(name)
                     if isinstance(func, list):
                         for string in func:
-                            Gui.doCommand(string)
+                            if callable(string):
+                                string()  # run in the step, not recorded
+                            else:
+                                Gui.doCommand(string)
                     else:
                         func()
                     App.activeDocument().commitTransaction()

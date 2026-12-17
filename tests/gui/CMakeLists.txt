@@ -5251,3 +5251,10 @@ set_property(TEST GuiParamImportKeepsKeys_tests_run APPEND PROPERTY ENVIRONMENT
 # 4.5 to 1 against its face in Classic, Light and Dark, and with a palette
 # whose Window is light under white text (the Dark look on Linux, 576)
 fc_add_gui_test(GuiTdCompassDialLooks_tests_run td-compass-dial-looks.py --timeout 240)
+
+# A detail's letter stands clear of its circle, all round: a gap of a third
+# of its height in every direction it is turned to; a dragged letter keeps
+# its place (register 621)
+fc_add_gui_test(GuiTdDetailLetterGap_tests_run
+                td-detail-letter-gap.py
+                --timeout 300)

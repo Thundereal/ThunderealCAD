@@ -4981,59 +4981,131 @@ QRect captureCrop(const SoCamera* camera, int fw, int fh, int w, int h)
 }
 }  // namespace
 
+namespace {
+/// The picture on a clear background from two dumps of one frame, on
+/// black and on white. Where the model covers a pixel the two agree; where
+/// it does not they differ by the background's whole range, and a partly
+/// covering edge or a see-through face by its share of it -- so a pixel's
+/// alpha is what is left of that difference, and its colour premultiplied
+/// is the dump on black. The range is read off the frame itself (the
+/// largest difference in it, the background's), as the backend's output
+/// transform need not take white to 255; a frame the model fills has no
+/// background to read it from and keeps 255. \a bg, its alpha above
+/// zero, is laid under the result.
+QImage matteFromBlackAndWhite(const QImage& black, const QImage& white, const QColor& bg)
+{
+    const QImage b = black.convertToFormat(QImage::Format_RGB32);
+    const QImage w = white.convertToFormat(QImage::Format_RGB32);
+    const int width = b.width();
+    const int height = b.height();
+    auto diff = [](QRgb pb, QRgb pw) {
+        return std::max({qRed(pw) - qRed(pb), qGreen(pw) - qGreen(pb),
+                         qBlue(pw) - qBlue(pb), 0});
+    };
+    int range = 0;
+    for (int y = 0; y < height; ++y) {
+        auto rb = reinterpret_cast<const QRgb*>(b.constScanLine(y));
+        auto rw = reinterpret_cast<const QRgb*>(w.constScanLine(y));
+        for (int x = 0; x < width; ++x) {
+            range = std::max(range, diff(rb[x], rw[x]));
+        }
+    }
+    if (range < 128) {
+        range = 255;
+    }
+    QImage out(width, height, QImage::Format_ARGB32_Premultiplied);
+    for (int y = 0; y < height; ++y) {
+        auto rb = reinterpret_cast<const QRgb*>(b.constScanLine(y));
+        auto rw = reinterpret_cast<const QRgb*>(w.constScanLine(y));
+        auto ro = reinterpret_cast<QRgb*>(out.scanLine(y));
+        for (int x = 0; x < width; ++x) {
+            const int a = 255 - std::min(255, diff(rb[x], rw[x]) * 255 / range);
+            ro[x] = qRgba(std::min(qRed(rb[x]), a), std::min(qGreen(rb[x]), a),
+                          std::min(qBlue(rb[x]), a), a);
+        }
+    }
+    if (bg.alpha() > 0) {
+        QImage under(width, height, QImage::Format_ARGB32_Premultiplied);
+        under.fill(bg);
+        QPainter painter(&under);
+        painter.drawImage(0, 0, out);
+        painter.end();
+        return under;
+    }
+    return out;
+}
+}  // namespace
+
 bool View3DInventorViewer::imageFromRenderer(int width, int height,
                                              const QColor& bgcolor, QImage& img,
                                              bool waitComplete)
 {
-    Render::Renderer *renderer = getExternalRenderer();
-    if (!renderer)
+    if (!getExternalRenderer())
         return false;
 
-    // Raw PPM: the dump writes it without an encoder and Qt reads it back
-    // directly, so a screenshot does not pay for a PNG round trip.
-    QTemporaryFile tmp(QDir::temp().filePath(
-                QStringLiteral("FreeCAD-capture-XXXXXX.ppm")));
-    tmp.setAutoRemove(true);
-    if (!tmp.open())
-        return false;
-    const QString path = tmp.fileName();
-    tmp.close();
+    // One dump of the frame on a background colour. The backend paints the
+    // background itself, from what the viewer hands it each frame, so an
+    // asked-for background is set for the captured frame the same way the
+    // offscreen path sets it. It is painted opaque, the frame having been
+    // composed before it is read back: a background asked for with alpha
+    // below one is two dumps, on black and on white, matted (above).
+    auto dump = [&](const QColor& colour, QImage& captured) {
+        Render::Renderer *renderer = getExternalRenderer();
+        if (!renderer)
+            return false;
+        // Raw PPM: the dump writes it without an encoder and Qt reads it
+        // back directly, so a screenshot does not pay for a PNG round trip.
+        QTemporaryFile tmp(QDir::temp().filePath(
+                    QStringLiteral("FreeCAD-capture-XXXXXX.ppm")));
+        tmp.setAutoRemove(true);
+        if (!tmp.open())
+            return false;
+        const QString path = tmp.fileName();
+        tmp.close();
 
-    // The backend paints the background itself, from what the viewer hands
-    // it each frame — so an asked-for background is set for the captured
-    // frame the same way the offscreen path sets it. It is painted opaque:
-    // a capture asking for a transparent background gets a solid one, the
-    // frame having been composed before it is read back.
-    const QColor col = backgroundColor();
-    auto grad = getGradientBackground();
-    if (bgcolor.isValid()) {
-        setBackgroundColor(bgcolor);
-        setGradientBackground(Background::NoGradient);
+        const QColor col = backgroundColor();
+        auto grad = getGradientBackground();
+        if (colour.isValid()) {
+            setBackgroundColor(colour);
+            setGradientBackground(Background::NoGradient);
+        }
+
+        Render::FrameDumpRequest req;
+        req.path = path.toUtf8().constData();
+        // An exported image is of the model: no navigation cube, no corner
+        // axis cross, no on-screen text -- which is what the Coin route this
+        // stands in for produced.
+        req.overlays = false;
+        req.waitComplete = waitComplete;
+        bool ok = renderer->requestFrameDump(req) && pumpFrameDump(renderer);
+
+        if (colour.isValid()) {
+            setBackgroundColor(col);
+            setGradientBackground(grad);
+        }
+        // The captured frame went to the screen too, without the chrome the
+        // capture left out and with the capture's background: put the view
+        // back.
+        if (auto rm = getSoRenderManager())
+            rm->scheduleRedraw();
+        if (!ok)
+            return false;
+        captured = QImage(path);
+        return !captured.isNull();
+    };
+
+    QImage captured;
+    if (bgcolor.isValid() && bgcolor.alpha() < 255) {
+        QImage onBlack;
+        QImage onWhite;
+        if (!dump(QColor(Qt::black), onBlack) || !dump(QColor(Qt::white), onWhite)
+                || onBlack.size() != onWhite.size())
+            return false;
+        captured = matteFromBlackAndWhite(onBlack, onWhite, bgcolor);
     }
-
-    Render::FrameDumpRequest req;
-    req.path = path.toUtf8().constData();
-    // An exported image is of the model: no navigation cube, no corner
-    // axis cross, no on-screen text — which is what the Coin route this
-    // stands in for produced.
-    req.overlays = false;
-    req.waitComplete = waitComplete;
-    bool ok = renderer->requestFrameDump(req) && pumpFrameDump(renderer);
-
-    if (bgcolor.isValid()) {
-        setBackgroundColor(col);
-        setGradientBackground(grad);
+    else if (!dump(bgcolor, captured)) {
+        return false;
     }
-    // The captured frame went to the screen too, without the chrome the
-    // capture left out and with the capture's background: put the view back.
-    if (auto rm = getSoRenderManager())
-        rm->scheduleRedraw();
-    if (!ok)
-        return false;
-
-    QImage captured(path);
-    if (captured.isNull())
-        return false;
 
     // The backend renders at the size of the view it belongs to. A capture
     // asked for at another size is scaled to it -- the frame itself cannot

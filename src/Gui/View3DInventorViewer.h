@@ -335,7 +335,10 @@ public:
     /// path, and the caller falls back to the Coin route.
     /// \a waitComplete: the dump is consumed only by a complete frame
     /// (Render::FrameDumpRequest::waitComplete); false takes the next
-    /// frame as it stands.
+    /// frame as it stands. A \a bgcolor with alpha below one is the frame
+    /// dumped twice, on black and on white, and matted: the background
+    /// comes out clear (or as transparent as asked), the model and its
+    /// edges as they are.
     bool imageFromRenderer(int width, int height, const QColor& bgcolor,
                            QImage& img, bool waitComplete = true);
 

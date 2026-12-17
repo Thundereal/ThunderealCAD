@@ -2791,6 +2791,12 @@ fc_add_gui_test(GuiTaskPanelCombo_tests_run task-panel-combo.py
 fc_add_gui_test(GuiTaskPanelInView_tests_run task-panel-in-view.py
                 --timeout 400)
 
+# A view docked back from full screen leaves the document windows as they
+# were: maximized ones maximized, the other document's too, tiled ones
+# tiled; undocked and back as the guard (register 635).
+fc_add_gui_test(GuiViewFullScreenKeepsMaximized_tests_run
+                view-full-screen-and-back-keeps-maximized.py --timeout 240)
+
 # A press inside a view's task panel keeps that view the active one: a1 made
 # active without a click into it, the focus last in a2, then a press on what
 # in a1's panel takes no focus (its button, its title bar, a tool button, a

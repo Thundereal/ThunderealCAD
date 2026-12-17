@@ -39,13 +39,21 @@
 <!--    </Attribute> -->
     <Attribute Name="Start">
       <Documentation>
-        <UserDocu>Gives the position of one end of this CosmeticEdge as vector.</UserDocu>
+        <UserDocu>Where this cosmetic edge starts, as the page draws it: for a line one end,
+for a circle or an arc the point on the curve where it starts (its centre is
+Center). In the view's own coordinates, before the view's Rotation, unscaled
+and +Y up, as makeCosmeticLine takes them: on a turned view the page shows the
+point turned by the Rotation. Setting it moves a line's start; a circle or an
+arc takes Center and Radius instead.</UserDocu>
       </Documentation>
       <Parameter Name="Start" Type="Vector"/>
     </Attribute>
     <Attribute Name="End">
       <Documentation>
-        <UserDocu>Gives the position of one end of this CosmeticEdge as vector.</UserDocu>
+        <UserDocu>Where this cosmetic edge ends, as the page draws it: for a line its other
+end, for a circle or an arc the point on the curve where it ends (a whole
+circle ends where it starts). In the same coordinates as Start. Setting it
+moves a line's end; a circle or an arc takes Center and Radius instead.</UserDocu>
       </Documentation>
       <Parameter Name="End" Type="Vector"/>
     </Attribute>

@@ -216,7 +216,7 @@ void execStackTop(Gui::Command* cmd)
             TechDraw::DrawView* dv = static_cast<TechDraw::DrawView*>(v);
             Gui::ViewProvider* vp = Gui::Application::Instance->getDocument(
                                     cmd->getDocument())->getViewProvider(dv);
-            ViewProviderDrawingView* vpdv = static_cast<ViewProviderDrawingView*>(vp);
+            auto vpdv = freecad_cast<ViewProviderDrawingView*>(vp);
             if (vpdv) {
                 vpdv->stackTop();
             }
@@ -276,7 +276,7 @@ void execStackBottom(Gui::Command* cmd)
             TechDraw::DrawView* dv = static_cast<TechDraw::DrawView*>(v);
             Gui::ViewProvider* vp = Gui::Application::Instance->getDocument(
                                     cmd->getDocument())->getViewProvider(dv);
-            ViewProviderDrawingView* vpdv = static_cast<ViewProviderDrawingView*>(vp);
+            auto vpdv = freecad_cast<ViewProviderDrawingView*>(vp);
             if (vpdv) {
                 vpdv->stackBottom();
             }
@@ -336,7 +336,7 @@ void execStackUp(Gui::Command* cmd)
             TechDraw::DrawView* dv = static_cast<TechDraw::DrawView*>(v);
             Gui::ViewProvider* vp = Gui::Application::Instance->getDocument(
                                     cmd->getDocument())->getViewProvider(dv);
-            ViewProviderDrawingView* vpdv = static_cast<ViewProviderDrawingView*>(vp);
+            auto vpdv = freecad_cast<ViewProviderDrawingView*>(vp);
             if (vpdv) {
                 vpdv->stackUp();
             }
@@ -396,7 +396,7 @@ void execStackDown(Gui::Command* cmd)
             TechDraw::DrawView* dv = static_cast<TechDraw::DrawView*>(v);
             Gui::ViewProvider* vp = Gui::Application::Instance->getDocument(
                                     cmd->getDocument())->getViewProvider(dv);
-            ViewProviderDrawingView* vpdv = static_cast<ViewProviderDrawingView*>(vp);
+            auto vpdv = freecad_cast<ViewProviderDrawingView*>(vp);
             if (vpdv) {
                 vpdv->stackDown();
             }

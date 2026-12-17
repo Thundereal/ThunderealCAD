@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Change Appearance of Lines: a list of all the view's edges, checked to
-take the look; hovering a row shows its edge; a click on the page checks.
+"""Change Appearance of Lines: a list of all the view's edges, selected to
+take a look; hovering a row shows its edge; a click on the page selects.
 
 Register 485, the user: "I want the command to say, select a view or
 anything in the view, and then in the dialog have a list view for all edges
@@ -13,6 +13,10 @@ must be done through the list view", and "any pick to another view will
 refresh the list view to load edges of that view. each view's selection is
 remembered as long as the dialog is active. be careful of edge out of date
 when recomputing". Register 393 folds in: the dialog across an undo.
+Register 594, the user's later design, took the checkboxes out: the rows are
+selected as in any list, an edit made on the rows selected then; the
+header's box went with them, and Restore Invisible Lines became the rows'
+eyes and one Show all inside the panel's step. The rows below say it so.
 
 A box with a hole and a step cut from it, fused with a box beside it (the
 model of td-edge-formats-follow-their-edges.py): View from the top, Front
@@ -25,26 +29,27 @@ dimension on View. Claims:
     next one still opens; edges of View and of Front -> it opens on View, each view's picked
     edges checked;
   - the list: a row for every edge of the view -- its drawn and hidden
-    edges, its cosmetic lines -- each with its kind in words;
-  - the header's box checks all, a mixed list shows partly checked, and it
-    unchecks all;
+    edges, its cosmetic lines -- a cosmetic line tagged so, a visible edge
+    with no tag; the picked edges selected;
+  - a click on a row's name selects it alone; Ctrl and a click adds a row,
+    and takes one out;
   - hovering a row draws that edge, a hidden one and one not shown too,
-    in the preselection look, and leaving clears it; hovering the header draws every checked
+    in the preselection look, and leaving clears it; hovering the header draws every selected
     edge; nothing goes through the selection;
-  - a click on an edge on the page checks its row and scrolls to it, never
-    unchecks, and leaves the selection empty; an edge of Front switches the
-    list to Front, View's checks kept for coming back;
-  - a field changed (the colour) is the target look: every checked row
-    previews it, rows checked later too; an unchecked row is back to its own
-    look; a field not changed (the style) stays each edge's own;
+  - a click on an edge on the page selects its row and scrolls to it, never
+    takes one out, and leaves the selection empty; an edge of Front switches the
+    list to Front, View's selection kept for coming back;
+  - a colour picked through a selected row's Color cell is that row's
+    preview; a row selected after keeps its own look, and a row taken out of
+    the selection keeps its change; a field not changed (the style) stays
+    each edge's own;
   - OK: one undo step "Change Appearance of Lines" for every view visited;
     undone, every format is as before. Cancel: no step, all as before;
-  - a Restore press (462) with a preview on: the line shown, the preview
-    kept; Cancel keeps the Restore's step and drops the preview; that step
-    undone, the line is hidden again and no preview colour is anywhere;
-  - a recompute that renumbers View's edges keeps the same edges checked;
-    an edge that went is unchecked, the dialog says so, and OK touches only
-    the edges still checked;
+  - Show all with a preview on: the hidden line shown, the preview kept;
+    Cancel: no step, the line hidden again, no preview colour anywhere;
+  - a recompute that renumbers View's edges keeps the same edges selected;
+    a changed edge that went leaves the selection, the dialog says so, and
+    OK touches only the changed edges still there;
   - the view's creation undone with the dialog open: the dialog closes.
 """
 import os
@@ -107,7 +112,9 @@ def cls(w):
 def close_boxes():
     """a modal box is noted with its words and closed, so the run goes on"""
     for w in QtWidgets.QApplication.topLevelWidgets():
-        if isinstance(w, QtWidgets.QDialog) and w.isVisible() and w.isModal():
+        # the panel's own colour picker is one the run uses (register 594)
+        if (isinstance(w, QtWidgets.QDialog) and w.isVisible() and w.isModal()
+                and w.objectName() != "cd_LineColor"):
             text = w.text() if isinstance(w, QtWidgets.QMessageBox) else cls(w)
             state["boxes"].append(text)
             w.reject()
@@ -258,10 +265,13 @@ def tree():
 
 
 def view_label():
-    for w in mw().findChildren(QtWidgets.QLineEdit, "le_View"):
-        if w.isVisible():
-            return w.text()
-    return None
+    """the view the panel is on, as its title names it (register 594)"""
+    w = tree()
+    while w is not None and "TaskBox" not in w.metaObject().className():
+        w = w.parentWidget()
+    title = w.property("headerText") if w is not None else None
+    m = re.match(r"Lines of (.*)$", title or "")
+    return m.group(1) if m else None
 
 
 def notice():
@@ -271,19 +281,35 @@ def notice():
     return ""
 
 
+# register 594: the Line column is the second, the grey tag its own role
+COL_LINE, COL_COLOR = 1, 4
+TAG_ROLE = Qt.UserRole + 3
+KIND_OF_TAG = {"": "visible edge", "hidden": "hidden edge", "cosmetic": "cosmetic line",
+               "center line": "center line"}
+
+
 def rows():
-    """[(name, kind, checked)], read now"""
+    """[(name, kind, selected)], read now; a kind from the row's tag"""
     t = tree()
     if t is None:
         return []
     out = []
     for i in range(t.topLevelItemCount()):
         it = t.topLevelItem(i)
-        out.append((it.text(0), it.text(1), it.checkState(0) == Qt.Checked))
+        out.append((it.text(COL_LINE), KIND_OF_TAG.get(it.data(COL_LINE, TAG_ROLE) or "", "?"),
+                    it.isSelected()))
     return out
 
 
+def tags():
+    t = tree()
+    return sorted(set(t.topLevelItem(i).data(COL_LINE, TAG_ROLE) or ""
+                      for i in range(t.topLevelItemCount()))) if t else []
+
+
 def checked():
+    """the rows selected (register 594: no checkboxes; the selection is what
+    an edit is made on)"""
     return sorted(r[0] for r in rows() if r[2])
 
 
@@ -292,16 +318,37 @@ def row_of(name):
     if t is None:
         return -1
     for i in range(t.topLevelItemCount()):
-        if t.topLevelItem(i).text(0) == name:
+        if t.topLevelItem(i).text(COL_LINE) == name:
             return i
     return -1
 
 
-def set_checked(name, on):
+def click_cell(name, column, mods=Qt.NoModifier):
+    t = tree()
     i = row_of(name)
-    if i >= 0:
-        tree().topLevelItem(i).setCheckState(0, Qt.Checked if on else Qt.Unchecked)
-    settle(0.2)
+    if t is None or i < 0:
+        return False
+    it = t.topLevelItem(i)
+    t.scrollToItem(it)
+    settle(0.1)
+    r = t.visualItemRect(it)
+    pos = QtCore.QPoint(t.header().sectionViewportPosition(column) + t.columnWidth(column) // 2,
+                        r.center().y())
+    for kind, buttons in ((QtCore.QEvent.MouseButtonPress, Qt.LeftButton),
+                          (QtCore.QEvent.MouseButtonRelease, Qt.NoButton)):
+        ev = QtGui.QMouseEvent(kind, QtCore.QPointF(pos),
+                               QtCore.QPointF(t.viewport().mapToGlobal(pos)), Qt.LeftButton,
+                               buttons, mods)
+        QtWidgets.QApplication.sendEvent(t.viewport(), ev)
+    settle(0.3)
+    return True
+
+
+def set_checked(name, on):
+    """a row put in or out of the selection with Ctrl, as a hand does"""
+    i = row_of(name)
+    if i >= 0 and tree().topLevelItem(i).isSelected() != on:
+        click_cell(name, COL_LINE, Qt.ControlModifier)
     return i >= 0
 
 
@@ -315,31 +362,11 @@ def checked_ends(view):
     return sorted(out)
 
 
-def header_state():
-    t = tree()
-    if t is None:
-        return None
-    v = t.header().property("checkState")
-    return int(v) if v is not None else None
-
-
 def mouse(widget, kind, pos, button=Qt.NoButton, buttons=Qt.NoButton):
     p = QtCore.QPointF(pos)
     ev = QtGui.QMouseEvent(kind, p, QtCore.QPointF(widget.mapToGlobal(p.toPoint())), button,
                            buttons, Qt.NoModifier)
     QtWidgets.QApplication.sendEvent(widget, ev)
-
-
-def click_header():
-    t = tree()
-    if t is None:
-        return False
-    hv = t.header()
-    pos = QtCore.QPoint(hv.sectionViewportPosition(0) + 8, hv.height() // 2)
-    mouse(hv.viewport(), QtCore.QEvent.MouseButtonPress, pos, Qt.LeftButton, Qt.LeftButton)
-    mouse(hv.viewport(), QtCore.QEvent.MouseButtonRelease, pos, Qt.LeftButton, Qt.NoButton)
-    settle(0.3)
-    return True
 
 
 def hover_row(name):
@@ -389,12 +416,18 @@ def press(role):
 
 
 def set_colour(qcolor):
-    for b in mw().findChildren(QtWidgets.QPushButton, "cc_Color"):
-        if b.isVisible():
-            b.setProperty("color", qcolor)
-            QtCore.QMetaObject.invokeMethod(b, "changed")
+    """the colour picked through a selected row's Color cell: every selected
+    row's (register 594)"""
+    picked = checked()
+    if not picked or not click_cell(picked[0], COL_COLOR):
+        return False
+    for w in QtWidgets.QApplication.topLevelWidgets():
+        if isinstance(w, QtWidgets.QColorDialog) and w.isVisible():
+            w.setCurrentColor(qcolor)
+            w.accept()
             settle(0.5)
             return True
+    note("INFO set_colour: no picker after a click on %s's Color cell" % picked[0])
     return False
 
 
@@ -538,23 +571,18 @@ def rows_list(d):
           len(r) == every and every > cosmetic > 0
           and len([1 for _, k, _ in r if k == "cosmetic line"]) == cosmetic,
           (len(r), every, cosmetic))
-    kinds = sorted(set(k for _, k, _ in r))
-    check("... each with its kind in words", "visible edge" in kinds and "cosmetic line" in kinds,
-          kinds)
-    check("... View's picked edges checked, no other", checked() == sorted([e1, e2]),
+    check("... a cosmetic line tagged so, a visible edge with no tag (register 594)",
+          tags() == ["", "cosmetic"], tags())
+    check("... View's picked edges selected, no other", checked() == sorted([e1, e2]),
           checked())
-    # the header
-    click_header()
-    check("the header's box checks all", len(checked()) == len(r) and header_state() == 2,
-          (len(checked()), len(r), header_state()))
-    set_checked(e1, False)
-    check("... one unchecked: partly checked", header_state() == 1, header_state())
-    click_header()
-    click_header()
-    check("... and it unchecks all", checked() == [] and header_state() == 0,
-          (checked(), header_state()))
-    set_checked(e1, True)
+    # the selection, as any list's (register 594: no checkboxes)
+    click_cell(e1, COL_LINE)
+    check("a click on a row's name selects it alone", checked() == [e1], checked())
     set_checked(e2, True)
+    check("... Ctrl and a click adds a row", checked() == sorted([e1, e2]), checked())
+    set_checked(e1, False)
+    check("... and takes one out", checked() == [e2], checked())
+    set_checked(e1, True)
     # hover
     pre_sel = selection()
     hover_row(e1)
@@ -567,7 +595,7 @@ def rows_list(d):
     check("... leaving the list clears it", hover_paths() == [], len(hover_paths()))
     hover_header()
     paths = hover_paths()
-    check("hovering the header: every checked edge drawn",
+    check("hovering the header: every selected edge drawn",
           len(paths) == 2 and covers(paths, view, FRONT_EDGE) and covers(paths, view, REAR),
           len(paths))
     leave(tree().header().viewport() if tree() else None)
@@ -579,11 +607,11 @@ def rows_list(d):
     i = row_of(corner)
     seen = (t is not None and i >= 0
             and t.viewport().rect().intersects(t.visualItemRect(t.topLevelItem(i))))
-    check("a click on an edge on the page checks its row and shows it",
+    check("a click on an edge on the page selects its row and shows it",
           corner in checked() and seen, (checked(), seen))
     check("... the selection is left empty", selection() == [], selection())
     click_edge(view, CORNER)
-    check("... clicked again, it stays checked", corner in checked(), checked())
+    check("... clicked again, it stays selected", corner in checked(), checked())
     kept = checked()
     # another view
     front_ends = ends(front)
@@ -597,7 +625,7 @@ def rows_list(d):
         return (abs(ay - by) < 1e-6 and abs(ay - pt[1]) < 1e-6
                 and min(ax, bx) - 1e-6 <= pt[0] <= max(ax, bx) + 1e-6)
     mid = (((target[0][0][0] + target[0][1][0]) / 2.0, target[0][0][1]) if target else None)
-    check("an edge of Front clicked: the list is on Front, the edge and the pick checked",
+    check("an edge of Front clicked: the list is on Front, the edge and the pick selected",
           view_label() == front.Label and bool(target)
           and any(through(k, mid) for k in checked_ends(front))
           and "Edge0" in checked(), (view_label(), checked(), target[:1]))
@@ -620,7 +648,7 @@ def rows_list(d):
     else:
         check("... hovering one not shown draws it", False, "no edge to hide")
     click_edge(view, REAR)
-    check("back on View: its checks kept", view_label() == view.Label and checked() == kept,
+    check("back on View: its selection kept", view_label() == view.Label and checked() == kept,
           (view_label(), checked(), kept))
     finish("cancel")
 
@@ -639,28 +667,30 @@ def rows_look(d):
     start([("View", ea)])
     set_colour(QtGui.QColor(255, 0, 0))
     now = formats()
-    check("the colour set: the checked edge previews it", is_red(now.get(("View", FRONT_EDGE))),
+    check("the colour picked: the selected edge previews it", is_red(now.get(("View", FRONT_EDGE))),
           now.get(("View", FRONT_EDGE)))
     set_checked(eb, True)
-    set_checked(ec, True)
     now = formats()
-    check("... two more checked: they preview it too",
-          is_red(now.get(("View", REAR))) and is_red(now.get(("View", CORNER))),
-          (now.get(("View", REAR)), now.get(("View", CORNER))))
+    check("... a row selected after: its own look (an edit is made on the rows selected "
+          "then)", now.get(("View", REAR)) == before.get(("View", REAR)), now.get(("View", REAR)))
     check("... the style, not changed, stays each edge's own",
           now.get(("View", FRONT_EDGE), (0, 0))[1] == before[("View", FRONT_EDGE)][1]
           and now.get(("View", REAR), (0, 0))[1] == before[("View", REAR)][1],
           (now.get(("View", FRONT_EDGE)), now.get(("View", REAR))))
-    set_checked(eb, False)
+    set_checked(ea, False)
     now = formats()
-    check("... unchecked: back to its own look",
-          now.get(("View", REAR)) == before.get(("View", REAR)), now.get(("View", REAR)))
-    # the cosmetic line, and Front
+    check("... taken out of the selection: its change kept",
+          is_red(now.get(("View", FRONT_EDGE))), now.get(("View", FRONT_EDGE)))
+    # the corner and the cosmetic line red too; then Front
+    set_checked(eb, False)
+    set_checked(ec, True)
     cos = [n for n, k, _ in rows() if k == "cosmetic line"]
     if cos:
         set_checked(cos[0], True)
+    set_colour(QtGui.QColor(255, 0, 0))
     front_ends = ends(front)
     click_edge(front, front_ends[0]) if front_ends else None
+    set_colour(QtGui.QColor(255, 0, 0))
     press("ok")
     after = formats()
     check("OK: one undo step, named", doc().UndoCount == steps + 1
@@ -684,7 +714,8 @@ def rows_look(d):
     check("Cancel: no step, every format as before",
           doc().UndoCount == steps and formats() == before,
           (steps, doc().UndoCount, sorted(set(formats().items()) ^ set(before.items()), key=str)))
-    # a Restore press with a preview on: its step holds no preview
+    # Show all with a preview on (register 594: Restore Invisible Lines is
+    # the eyes and Show all, part of the panel's one step)
     view.formatGeometricEdge(c, 1, 0.5, (0.0, 0.0, 0.0, 0.0), 0)
     recompute()
     hidden = formats()
@@ -692,28 +723,21 @@ def rows_look(d):
     start([("View", ea)])
     set_colour(QtGui.QColor(255, 0, 0))
     pressed = False
-    for b in mw().findChildren(QtWidgets.QPushButton, "pb_All"):
-        if b.isVisible():
-            b.click()
+    for btn in mw().findChildren(QtWidgets.QPushButton, "pb_ShowAll"):
+        if btn.isVisible():
+            btn.click()
             pressed = True
             settle(0.5)
             break
     now = formats()
-    check("a Restore press with the colour previewed: the line shown, the preview kept",
+    check("Show all with the colour previewed: the line shown, the preview kept",
           pressed and (now.get(("View", CORNER)) or ("", "", ""))[2] == "1"
           and is_red(now.get(("View", FRONT_EDGE))), (pressed, now.get(("View", CORNER)),
                                                       now.get(("View", FRONT_EDGE))))
     finish("cancel")
-    restored = formats()
-    check("... Cancel keeps the Restore's step, the preview gone",
-          doc().UndoCount == steps + 1 and doc().UndoNames[:1] == ["Restore invisible lines"]
-          and (restored.get(("View", CORNER)) or ("", "", ""))[2] == "1"
-          and restored.get(("View", FRONT_EDGE)) == before.get(("View", FRONT_EDGE)),
-          (steps, doc().UndoCount, doc().UndoNames[:1], restored.get(("View", CORNER))))
-    doc().undo()
-    recompute()
-    check("... undone: the line hidden again, no preview colour anywhere", formats() == hidden,
-          sorted(set(formats().items()) ^ set(hidden.items()), key=str))
+    check("... Cancel: no step, the line hidden again, no preview colour anywhere",
+          doc().UndoCount == steps and formats() == hidden,
+          (steps, doc().UndoCount, sorted(set(formats().items()) ^ set(hidden.items()), key=str)))
 
 
 def rows_recompute(d):
@@ -726,26 +750,27 @@ def rows_recompute(d):
     recompute()
     renum = [number(view, k) for k in (FRONT_EDGE, CORNER, REAR)]
     note("INFO after the refine toggle: %s" % renum)
-    check("a recompute that renumbers: the same edges checked",
+    check("a recompute that renumbers: the same edges selected",
           checked_ends(view) == keys, (checked_ends(view), keys))
     # the step off the box: its edges go
     notch = [k for k in ends(view) if k[0][1] == -3.0 and k[1][1] == -3.0]
     if notch:
         set_checked("Edge%d" % ends(view).index(notch[0]), True)
+    # the selected edges changed: red
+    set_colour(QtGui.QColor(255, 0, 0))
     before = formats()
     d.Step.Placement.Base = V(3, -1, 30)
     recompute()
-    check("an edge that went: unchecked, and the dialog says so",
+    check("a changed edge that went: out of the selection, and the dialog says so",
           bool(notch) and tuple(notch[0]) not in checked_ends(view) and "went" in notice(),
           (notch, checked_ends(view), notice()))
     # the step's going merges the front edges it cut: only Rear is left
     still = checked_ends(view)
-    set_colour(QtGui.QColor(255, 0, 0))
     press("ok")
     after = formats()
     red = sorted(k[1] for k, v in after.items()
                  if k[0] == "View" and isinstance(k[1], tuple) and is_red(v))
-    check("... OK touches only the edges still checked",
+    check("... OK touches only the changed edges still there",
           red == still and bool(still) and all(k in keys for k in still), (red, still))
     d.Step.Placement.Base = V(3, -1, 8)
     d.Fuse.Refine = True

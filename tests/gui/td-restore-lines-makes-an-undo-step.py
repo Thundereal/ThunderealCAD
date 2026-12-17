@@ -1,15 +1,18 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Restore Invisible Lines, in the Change Appearance of Lines panel, is an undo step, and an
-undo hides the lines again.
+"""Showing a hidden line in the Change Appearance of Lines panel is an undo step, and an
+undo hides the line again.
 
-Register 462. Each of its buttons set the lines visible where they stood and then set the
-view's list with the same lines: the step, if one was open at all, copied lines already
-changed, and an undo put back nothing.
+Register 462. The panel's Restore Invisible Lines buttons set the lines visible where they
+stood and then set the view's list with the same lines: the step, if one was open at all,
+copied lines already changed, and an undo put back nothing. Register 594 (the user's
+design) made the panel its list: a row's eye shows or hides its line, Show all shows every
+one, and the panel's one step on OK holds them.
 
 A box seen from the top; one of its edges, a centre line on its face and a cosmetic line,
 each made invisible. For each kind -- geometry, cosmetic, centre -- the panel opened on the
-view, its Restore button pressed, OK: the panel's count of that kind's invisible lines goes
-from 1 to 0, one undo step is added, and one undo makes the count 1 again.
+view, the eye of that kind's hidden row clicked, OK: the panel's count of that kind's hidden
+lines goes from 1 to 0, one undo step is added, and one undo makes the count 1 again. Then
+Show all, OK: all three shown, one step, one undo hides all three again.
 """
 import os
 import time
@@ -18,7 +21,7 @@ import traceback
 import FreeCAD
 import FreeCADGui
 import Part
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -50,6 +53,8 @@ def mw():
 
 
 KINDS = ("Geometry", "Cosmetic", "Center")
+VALUE_ROLE = QtCore.Qt.UserRole + 1     # the eye cell: the line shown
+TAG_ROLE = QtCore.Qt.UserRole + 3       # the Line cell: hidden, cosmetic, center line
 
 
 def make():
@@ -90,10 +95,10 @@ def make():
     return doc, view
 
 
-def panel():
-    for w in mw().findChildren(QtWidgets.QWidget, "pb_All"):
-        if w.isVisible():
-            return w.parentWidget()
+def tree():
+    for t in mw().findChildren(QtWidgets.QTreeWidget, "tw_Lines"):
+        if t.isVisible():
+            return t
     return None
 
 
@@ -111,7 +116,7 @@ def open_panel(doc, view):
     settle(0.3)
     FreeCADGui.runCommand("TechDraw_DecorateLine", 0)
     settle(1)
-    return panel()
+    return tree()
 
 
 def close_panel(ok):
@@ -123,28 +128,64 @@ def close_panel(ok):
     settle(1)
 
 
+def kind_of(item):
+    tag = item.data(1, TAG_ROLE) or ""
+    return {"cosmetic": "Cosmetic", "center line": "Center"}.get(tag, "Geometry")
+
+
+def hidden_rows(t):
+    """{kind: [row names]} of the lines whose eye is shut"""
+    out = {k: [] for k in KINDS}
+    for i in range(t.topLevelItemCount()):
+        it = t.topLevelItem(i)
+        if not it.data(0, VALUE_ROLE):
+            out[kind_of(it)].append(it.text(1))
+    return out
+
+
 def counts(doc, view):
-    p = open_panel(doc, view)
-    if p is None:
+    t = open_panel(doc, view)
+    if t is None:
         return None
-    out = {k: p.findChild(QtWidgets.QLabel, "l_" + k).text() for k in KINDS}
+    out = {k: str(len(v)) for k, v in hidden_rows(t).items()}
     close_panel(False)
     return out
+
+
+def click_eye(t, name):
+    for i in range(t.topLevelItemCount()):
+        it = t.topLevelItem(i)
+        if it.text(1) != name:
+            continue
+        t.scrollToItem(it)
+        settle(0.2)
+        r = t.visualItemRect(it)
+        pos = QtCore.QPoint(t.header().sectionViewportPosition(0) + t.columnWidth(0) // 2,
+                            r.center().y())
+        for kind, buttons in ((QtCore.QEvent.MouseButtonPress, QtCore.Qt.LeftButton),
+                              (QtCore.QEvent.MouseButtonRelease, QtCore.Qt.NoButton)):
+            ev = QtGui.QMouseEvent(kind, QtCore.QPointF(pos),
+                                   QtCore.QPointF(t.viewport().mapToGlobal(pos)),
+                                   QtCore.Qt.LeftButton, buttons, QtCore.Qt.NoModifier)
+            QtWidgets.QApplication.sendEvent(t.viewport(), ev)
+        settle(0.5)
+        return True
+    return False
 
 
 def run():
     try:
         doc, view = make()
         start = counts(doc, view)
-        note("INFO invisible lines the panel counts at the start: %s" % start)
-        if not check("the panel opens and counts the lines", start is not None, start):
+        note("INFO hidden lines the panel shows at the start: %s" % start)
+        if not check("the panel opens and shows the hidden lines", start is not None, start):
             return
         for kind in KINDS:
             before = counts(doc, view)[kind]
             undos = doc.UndoCount
-            p = open_panel(doc, view)
-            p.findChild(QtWidgets.QPushButton, "pb_" + kind).click()
-            settle(0.5)
+            t = open_panel(doc, view)
+            name = hidden_rows(t)[kind][0] if hidden_rows(t)[kind] else None
+            click_eye(t, name)
             close_panel(True)
             after = counts(doc, view)[kind]
             added = doc.UndoCount - undos
@@ -154,13 +195,34 @@ def run():
                 doc.undo()
                 settle(1)
                 undone = counts(doc, view)[kind]
-            note("INFO Restore %s: invisible %s -> %s, undo steps +%d %s, after undo %s"
-                 % (kind, before, after, added, names, undone))
-            check("Restore %s: it showed the line" % kind, before == "1" and after == "0",
+            note("INFO %s line %s shown by its eye: hidden %s -> %s, undo steps +%d %s, "
+                 "after undo %s" % (kind, name, before, after, added, names, undone))
+            check("%s: its eye showed the line" % kind, before == "1" and after == "0",
                   (before, after))
-            check("Restore %s: one undo step" % kind, added == 1, (added, names))
-            check("Restore %s: one undo hides the line again" % kind, undone == "1",
-                  (before, undone))
+            check("%s: one undo step" % kind, added == 1, (added, names))
+            check("%s: one undo hides the line again" % kind, undone == "1", (before, undone))
+        # Show all: every kind at once, one step, one undo
+        before = counts(doc, view)
+        undos = doc.UndoCount
+        t = open_panel(doc, view)
+        for b in mw().findChildren(QtWidgets.QPushButton, "pb_ShowAll"):
+            if b.isVisible():
+                b.click()
+        settle(0.5)
+        close_panel(True)
+        after = counts(doc, view)
+        added = doc.UndoCount - undos
+        undone = None
+        if added > 0:
+            doc.undo()
+            settle(1)
+            undone = counts(doc, view)
+        note("INFO Show all: %s -> %s, +%d, after undo %s" % (before, after, added, undone))
+        check("Show all: every hidden line shown",
+              before == {k: "1" for k in KINDS} and after == {k: "0" for k in KINDS},
+              (before, after))
+        check("Show all: one undo step", added == 1, added)
+        check("Show all: one undo hides them again", undone == before, undone)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

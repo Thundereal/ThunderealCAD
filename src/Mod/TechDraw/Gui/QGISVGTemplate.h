@@ -62,9 +62,20 @@ public:
 
     TechDraw::DrawSVGTemplate* getSVGTemplate();
 
+    /** \a svg with each text at ten times its size inside a one-tenth scale:
+     * drawn the same, at the size it asks for. Qt's SVG text rounds a font
+     * size down to whole units and draws the glyph through the rest of the
+     * scale, so a template's 2.5 to 3.95 mm text was drawn at 76 to 80% of
+     * its size, and from about 5x the fit zoom FreeType could not rasterize
+     * such small glyphs at such a scale (register 578). For drawing only:
+     * the template file and the document keep the text as written.
+     */
+    static QByteArray textAtItsSize(const QByteArray& svg);
+
 protected:
     void openFile(const QFile& file);
     void load(const QByteArray& svgCode);
+
     void createClickHandles(void);
 
 protected:

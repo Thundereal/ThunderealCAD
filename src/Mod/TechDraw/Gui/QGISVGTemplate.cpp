@@ -74,9 +74,179 @@ QGISVGTemplate::~QGISVGTemplate() { delete m_svgRender; }
 
 void QGISVGTemplate::openFile(const QFile& file) { Q_UNUSED(file); }
 
+namespace
+{
+// the factor text is drawn at inside a 1/kTextScale scale (register 578)
+constexpr double kTextScale = 10.0;
+
+const QRegularExpression& numberRx()
+{
+    // a number and its unit, as SVG writes lengths: "2.5px", "-3e2", "12"
+    static const QRegularExpression rx(
+        QStringLiteral("([-+]?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][-+]?[0-9]+)?)([a-zA-Z%]*)"));
+    return rx;
+}
+
+// each number in \a value times the scale; a relative one (%, em, ex) left as it is
+QString scaledLengths(const QString& value)
+{
+    QString out;
+    qsizetype last = 0;
+    auto it = numberRx().globalMatch(value);
+    while (it.hasNext()) {
+        const QRegularExpressionMatch m = it.next();
+        out += value.mid(last, m.capturedStart() - last);
+        const QString unit = m.captured(2);
+        if (unit == QLatin1String("%") || unit == QLatin1String("em")
+            || unit == QLatin1String("ex")) {
+            out += m.captured(0);
+        }
+        else {
+            out += QString::number(m.captured(1).toDouble() * kTextScale, 'g', 12) + unit;
+        }
+        last = m.capturedEnd();
+    }
+    return out + value.mid(last);
+}
+
+// the lengths of a text or one of its parts: its position, its font size,
+// spacing and stroke, as attributes and in its style
+void scaleTextLengths(QDomElement& element)
+{
+    static const char* const positions[] = {"x", "y", "dx", "dy"};
+    for (const char* name : positions) {
+        const QString key = QString::fromLatin1(name);
+        if (element.hasAttribute(key)) {
+            element.setAttribute(key, scaledLengths(element.attribute(key)));
+        }
+    }
+    static const char* const lengths[] = {"font-size", "letter-spacing", "word-spacing",
+                                          "stroke-width"};
+    for (const char* name : lengths) {
+        const QString key = QString::fromLatin1(name);
+        if (element.hasAttribute(key)) {
+            element.setAttribute(key, scaledLengths(element.attribute(key)));
+        }
+    }
+    QString style = element.attribute(QStringLiteral("style"));
+    if (!style.isEmpty()) {
+        static const QRegularExpression styleRx(QStringLiteral(
+            "(font-size|letter-spacing|word-spacing|stroke-width|line-height)\\s*:\\s*([^;]+)"));
+        QString out;
+        qsizetype last = 0;
+        auto it = styleRx.globalMatch(style);
+        while (it.hasNext()) {
+            const QRegularExpressionMatch m = it.next();
+            out += style.mid(last, m.capturedStart(2) - last);
+            const QString value = m.captured(2);
+            // a unitless line height is a factor of the font size: as it is
+            const bool factor = m.captured(1) == QLatin1String("line-height")
+                && !value.contains(QRegularExpression(QStringLiteral("[a-zA-Z%]")));
+            out += factor ? value : scaledLengths(value);
+            last = m.capturedEnd(2);
+        }
+        element.setAttribute(QStringLiteral("style"), out + style.mid(last));
+    }
+    for (QDomElement child = element.firstChildElement(); !child.isNull();
+         child = child.nextSiblingElement()) {
+        scaleTextLengths(child);
+    }
+}
+
+// the absolute font size \a element has from itself or what it is in, empty if none
+QString inheritedFontSize(const QDomElement& element)
+{
+    static const QRegularExpression styleRx(
+        QStringLiteral("font-size\\s*:\\s*([^;]+)"));
+    for (QDomNode node = element; !node.isNull(); node = node.parentNode()) {
+        const QDomElement e = node.toElement();
+        if (e.isNull()) {
+            continue;
+        }
+        QString size;
+        const QRegularExpressionMatch m = styleRx.match(e.attribute(QStringLiteral("style")));
+        if (m.hasMatch()) {
+            size = m.captured(1).trimmed();
+        }
+        else if (e.hasAttribute(QStringLiteral("font-size"))) {
+            size = e.attribute(QStringLiteral("font-size")).trimmed();
+        }
+        if (size.isEmpty()) {
+            continue;
+        }
+        if (size.endsWith(QLatin1Char('%')) || size.endsWith(QLatin1String("em"))
+            || size.endsWith(QLatin1String("ex"))) {
+            return {};  // relative to what it is in: left as it is
+        }
+        return size;
+    }
+    return {};
+}
+// whether every part of \a element that holds characters has an absolute
+// font size of its own, or from a part it is in below \a element
+bool partsSized(const QDomElement& element, bool sized)
+{
+    static const QRegularExpression styleRx(
+        QStringLiteral("font-size\\s*:\\s*([^;]+)"));
+    QString size;
+    const QRegularExpressionMatch m = styleRx.match(element.attribute(QStringLiteral("style")));
+    if (m.hasMatch()) {
+        size = m.captured(1).trimmed();
+    }
+    else if (element.hasAttribute(QStringLiteral("font-size"))) {
+        size = element.attribute(QStringLiteral("font-size")).trimmed();
+    }
+    if (!size.isEmpty()) {
+        sized = !(size.endsWith(QLatin1Char('%')) || size.endsWith(QLatin1String("em"))
+                  || size.endsWith(QLatin1String("ex")));
+    }
+    for (QDomNode node = element.firstChild(); !node.isNull(); node = node.nextSibling()) {
+        if (node.isText() && !node.nodeValue().trimmed().isEmpty() && !sized) {
+            return false;
+        }
+        if (node.isElement() && !partsSized(node.toElement(), sized)) {
+            return false;
+        }
+    }
+    return true;
+}
+}  // namespace
+
+QByteArray QGISVGTemplate::textAtItsSize(const QByteArray& svg)
+{
+    QDomDocument doc;
+    if (!doc.setContent(svg)) {
+        return svg;
+    }
+    QDomNodeList texts = doc.elementsByTagName(QStringLiteral("text"));
+    bool changed = false;
+    for (int i = 0; i < texts.size(); ++i) {
+        QDomElement text = texts.at(i).toElement();
+        // a text sized from what it is in, or whose every part with characters
+        // is sized; one drawn at Qt's default size somewhere is left as it is
+        const QString size = inheritedFontSize(text);
+        if (size.isEmpty() && !partsSized(text, false)) {
+            continue;
+        }
+        // the size it takes from what it is in, made its own before scaling
+        if (!size.isEmpty() && !text.hasAttribute(QStringLiteral("font-size"))
+            && !text.attribute(QStringLiteral("style")).contains(QStringLiteral("font-size"))) {
+            text.setAttribute(QStringLiteral("font-size"), size);
+        }
+        scaleTextLengths(text);
+        // after the text's own transform, so a rotation or a move of it stays
+        const QString transform = text.attribute(QStringLiteral("transform"));
+        const QString shrink = QStringLiteral("scale(%1)").arg(1.0 / kTextScale);
+        text.setAttribute(QStringLiteral("transform"),
+                          transform.isEmpty() ? shrink : transform + QLatin1Char(' ') + shrink);
+        changed = true;
+    }
+    return changed ? doc.toByteArray() : svg;
+}
+
 void QGISVGTemplate::load(const QByteArray& svgCode)
 {
-    m_svgRender->load(svgCode);
+    m_svgRender->load(textAtItsSize(svgCode));
 
     QSize size = m_svgRender->defaultSize();
     m_svgItem->setSharedRenderer(m_svgRender);

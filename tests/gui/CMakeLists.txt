@@ -5022,3 +5022,9 @@ fc_add_gui_test(GuiTdDimensioningToolsPrefs_tests_run
 fc_add_gui_test(GuiTdDimensionToolsGroup_tests_run
                 td-dimension-tools-group.py
                 --timeout 300)
+
+# A drag with mouse buttons held navigates the page while a page tool runs:
+# the tool stays with its picks; plain clicks act as before (register 603)
+fc_add_gui_test(GuiTdPageToolDragNavigates_tests_run
+                td-page-tool-drag-navigates.py
+                --timeout 300)

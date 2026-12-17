@@ -48,7 +48,6 @@
 #include <Base/Type.h>
 #include <Gui/Action.h>
 #include <Gui/Application.h>
-#include <Gui/Action.h>
 #include <Gui/Command.h>
 #include <Gui/Control.h>
 #include <Gui/Document.h>
@@ -390,8 +389,12 @@ bool DrawGuiUtil::isArchSection(App::DocumentObject* obj)
 
 void DrawGuiUtil::refuseSelection(Gui::Command* cmd, const QString& what)
 {
-    Gui::Action* action = cmd ? cmd->getAction() : nullptr;
-    QString name = action ? action->text() : QString::fromUtf8(cmd ? cmd->getMenuText() : "");
+    // the command's own menu text, translated as its menu entry is -- not
+    // the triggering action's text: an entry run from a toolbar group
+    // would be named as the group (dell, 619)
+    QString name = cmd && cmd->getMenuText()
+        ? QCoreApplication::translate(cmd->className(), cmd->getMenuText())
+        : QString();
     name.remove(QLatin1Char('&'));
     QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Incorrect Selection"),
                          QObject::tr("%1: %2").arg(name, what));

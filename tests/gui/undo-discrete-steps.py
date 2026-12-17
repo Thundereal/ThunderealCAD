@@ -21,7 +21,9 @@ user ruled (2026-12-17) that these all take the mark:
   Sketcher: Extend edge, twice in one run of the tool (also with no
   auto-constraints and AutoRecompute off, where Extend writes only the
   geometry);
-  Draft: Move and Rotate, one object twice.
+  Draft: Move and Rotate, one object twice. A macro recorded of a Move holds
+  its Draft.move line and no markStepDiscrete: a recorded macro stays one an
+  older FreeCAD, or upstream's, can run.
 
 Each row runs the command twice, quickly, on two targets (Lock/Unlock on
 one view: lock, then unlock) and claims two undo steps. The control rows
@@ -70,10 +72,13 @@ def mw():
     return FreeCADGui.getMainWindow()
 
 
+paused = {"dismiss": False}
+
+
 def dismiss():
     """A message box a refused command opens is noted and closed."""
     w = QtWidgets.QApplication.activeModalWidget()
-    if w is not None:
+    if w is not None and not paused["dismiss"]:
         note("INFO a box: %r %r" % (w.windowTitle(), getattr(w, "text", lambda: "")()))
         w.close()
     QtCore.QTimer.singleShot(200, dismiss)
@@ -484,6 +489,34 @@ def draft():
     def setPlace(value):
         box.Placement = FreeCAD.Placement(V(value, 0, 0), FreeCAD.Rotation())
     typedTwice(doc, "an object's placement", setPlace)
+
+    # a macro recorded of a Move: the mark is not among its lines
+    FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Macro").SetString("MacroPath", OUT + "/")
+    path = os.path.join(OUT, "draft-move.FCMacro")
+    if os.path.exists(path):
+        os.remove(path)
+
+    def start():
+        dlg = QtWidgets.QApplication.activeModalWidget()
+        if dlg is None:
+            QtCore.QTimer.singleShot(100, start)
+            return
+        dlg.findChild(QtWidgets.QLineEdit, "lineEditPath").setText("draft-move")
+        dlg.findChild(QtWidgets.QPushButton, "buttonStart").click()
+
+    paused["dismiss"] = True
+    QtCore.QTimer.singleShot(100, start)
+    FreeCADGui.runCommand("Std_DlgMacroRecord")
+    paused["dismiss"] = False
+    settle(0.3)
+    move()
+    settle(0.5)
+    FreeCADGui.runCommand("Std_DlgMacroRecord")  # again: stops and saves
+    settle(0.3)
+    text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+    check("a macro recorded of a Move holds its Draft.move line, and no markStepDiscrete",
+          "Draft.move(" in text and "markStepDiscrete" not in text,
+          (os.path.exists(path), [l for l in text.splitlines() if "Draft." in l or "mark" in l]))
 
 
 def run():

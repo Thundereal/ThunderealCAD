@@ -5584,3 +5584,7 @@ fc_add_gui_test(GuiTdSmartDimPickModelGeometry_tests_run
                 --timeout 300)
 set_property(TEST GuiTdSmartDimPickModelGeometry_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SMART_ROW=22")
+
+# register 602: on a TechDraw page an edge, a vertex or a centre mark is picked within a
+# radius in screen pixels at any zoom, Qt and the page renderer
+fc_add_gui_test(GuiTdPickRadiusPixels_tests_run td-pick-radius-pixels.py --timeout 300)

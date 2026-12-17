@@ -5762,3 +5762,6 @@ fc_add_gui_test(GuiPanelsMenuSameTitle_tests_run panels-menu-same-title.py --tim
 # (register 343).
 fc_add_gui_test(GuiTxnListScales_tests_run txn-list-scales.py
                 --timeout 600)
+# 578: a page's template text is drawn at the size the template asks for (not about 76%),
+# on screen and in PDF; zooming in never overflows FreeType; the editable fields still open
+fc_add_gui_test(GuiTdTemplateTextTrueSize_tests_run td-template-text-true-size.py --timeout 240)

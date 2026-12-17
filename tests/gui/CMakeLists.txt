@@ -5486,3 +5486,11 @@ fc_add_gui_test(GuiTdActiveViewClearBackground_tests_run
 # edge's Style is the hidden line style it is drawn in (568)
 fc_add_gui_test(GuiTdDecorateLineListColumns_tests_run td-decorate-line-list-columns.py
                 --timeout 240)
+
+# Change Appearance of Lines is its list: each cell of a row its own editor,
+# an edit on a selected row made on every selected row; the filter, the
+# eyes and Show all, one undo step on OK, every column whole at the panel's
+# least width (594, the user's design)
+fc_add_gui_test(GuiTdDecorateLineListOnly_tests_run
+                td-decorate-line-list-only.py
+                --timeout 300)

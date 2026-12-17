@@ -38,6 +38,7 @@ if _strict is None or _strict not in ("", "1"):
         _names + [n for n in ("TechDraw", "ThreadPool") if n not in _names]
     )
 from TDTest.DrawHatchTest import DrawHatchTest  # noqa: F401
+from TDTest.HatchErrorKeptTest import HatchErrorKeptTest  # noqa: F401
 from TDTest.ReferenceCentreTest import ReferenceCentreTest  # noqa: F401
 from TDTest.CosmeticWrapperTest import CosmeticWrapperTest  # noqa: F401
 from TDTest.CosmeticEraseUndoTest import CosmeticEraseUndoTest  # noqa: F401

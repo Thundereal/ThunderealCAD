@@ -201,6 +201,7 @@ endif(BUILD_GUI)
 SET(TDTest_SRCS
     TDTest/__init__.py
     TDTest/DrawHatchTest.py
+    TDTest/HatchErrorKeptTest.py
     TDTest/CosmeticEraseUndoTest.py
     TDTest/CosmeticReopenTest.py
     TDTest/WireJoinerFacesTest.py

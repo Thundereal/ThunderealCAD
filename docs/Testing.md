@@ -1057,12 +1057,38 @@ With none, those suites SKIP and say how to stage one
 standard build on our boxes is expected to stage it: configure once with
 `-DFREECAD_PYODIDE_DIR=<a pyodide distribution>` (a folder with
 `pyodide.js`, `pyodide.asm.wasm`, `python_stdlib.zip`, `pyodide-lock.json`),
-and the build mirrors it into the tree. The presets do not carry it: no one
-path is right on every box. Staged as of 2026-12-04: the mini
-(`build/mac-relwithdebinfo-801/share/Pyodide`, a full distribution with the
-numpy wheel, copied in on 2026-11-30 -- its cache has no
-`FREECAD_PYODIDE_DIR`, so a fresh tree there needs the option), dell, and
-dwin. Before the guard, a tree with nothing staged still had a
+and the build mirrors it into the tree.
+
+**What the build stages beside it (2026-12-17).** Two things the tests need
+used to be copied in by hand, and a box that forgot either skipped or failed
+without saying why:
+
+- **The packages the tests install** -- `FREECAD_PYODIDE_PACKAGES`, `numpy` by
+  default, with what each depends on. The mirror step carries the wheel the
+  distribution's `pyodide-lock.json` names, checked against the lock's sha256
+  (`src/App/PyodideHost/stage_package.cmake`). An npm pyodide has none, and
+  `SandboxPyodide`'s install case skipped with "no numpy wheel in the
+  mirror"; `ExpressionPyodideOfferTest` skipped with "no local numpy wheel".
+  The wheel is taken from `FREECAD_PYODIDE_DIR` if it is there, else from
+  `FREECAD_PYODIDE_DOWNLOADS` (default `<build>/pyodide-downloads`), else
+  downloaded once at build time from the pyodide CDN of the runtime's
+  version (`FREECAD_PYODIDE_PACKAGE_URL` overrides it). A box that fetches
+  through a relay places the file in `FREECAD_PYODIDE_DOWNLOADS` instead. A
+  wrong hash fails the build and the file is never used; an empty
+  `FREECAD_PYODIDE_PACKAGES` carries nothing.
+- **The guest wheel** -- `FREECAD_PYODIDE_GUEST_BUILD`, found by default at
+  `build/pyodide-guest`, or the guest tree a `FREECAD_FCX_IMAGE_WHEEL` in its
+  `dist/` points into. The build builds that cross tree on every build, which
+  does nothing until the sandbox surface changes, and copies its wheel into
+  `<datadir>/Pyodide/wheels` when it differs. A guest left stale failed
+  `ExpressionImageEvalTest.programsSurfaceStampMatchesHost`; a tree with none
+  staged skipped every guest suite and failed `SandboxPyodide` with "no
+  fcx_image wheel". `FREECAD_PYODIDE_GUEST_JOBS` (4) caps its compilers. The presets do not carry it: no one
+path is right on every box. Staged as of 2026-12-04: the mini, dell, and
+dwin. The mini's tree was copied in by hand on 2026-11-30; since 2026-12-17 its
+cache names `FREECAD_PYODIDE_DIR=~/works/sw/pyodide/314.0.6-core` (the six
+pinned files and `package.json`, as npm ships them), and the build stages the
+rest. Before the guard, a tree with nothing staged still had a
 `<datadir>/Pyodide` folder and the guest wheel -- the build writes both --
 and dwin's unstaged run failed 69 cases with "ImageUnavailable: expression
 sandbox image is not available" instead of skipping.

@@ -233,6 +233,24 @@ macro(InitializeFreeCADBuildOptions)
     set(FREECAD_FCX_IMAGE_WHEEL "" CACHE FILEPATH "The fcx_image pyodide wheel to ship under the data dir as Pyodide/wheels/ (the runtime itself is bootstrapped per user); see docs/PyodideHost.md sec 12")
     set(FREECAD_PIVY_WHEEL "" CACHE FILEPATH "The pivy pyodide wheel (Coin and pivy.coin compiled for the guest, src/App/PyodideHost/pivy) to ship beside the fcx_image wheel; see docs/Sandbox.md 7.10")
     set(FREECAD_BUNDLED_WHEELS "" CACHE STRING "Third-party pure-Python wheels to bundle for the guest beside the fcx_image wheel, a ;-list of paths (ipywidgets and traitlets for the forms, fetched by scripts/sandbox-fetch-wheels.py); see docs/Sandbox.md 7.3")
+    # A dev box builds the guest in a cross tree of its own (configured once
+    # with emcmake, src/App/PyodideHost/guest/CMakeLists.txt). This build
+    # builds that tree on every build -- a no-op unless the sandbox surface
+    # changed -- and stages its wheel, so a stale guest is never left behind.
+    # Found by default where the guest's own comment puts it; a box whose
+    # FREECAD_FCX_IMAGE_WHEEL points into a guest tree's dist/ gets that tree.
+    set(_guest_default "")
+    if(EXISTS "${CMAKE_SOURCE_DIR}/build/pyodide-guest/CMakeCache.txt")
+        set(_guest_default "${CMAKE_SOURCE_DIR}/build/pyodide-guest")
+    endif()
+    set(FREECAD_PYODIDE_GUEST_BUILD "${_guest_default}" CACHE PATH "A configured build tree of src/App/PyodideHost/guest: built on every build and its fcx_image wheel staged under the data dir as Pyodide/wheels/ (empty: none). A FREECAD_FCX_IMAGE_WHEEL in a guest tree's dist/ has that tree built the same way; any other FREECAD_FCX_IMAGE_WHEEL is shipped as it is, and this is not used; see docs/PyodideHost.md")
+    set(FREECAD_PYODIDE_GUEST_JOBS "4" CACHE STRING "Parallel jobs for building FREECAD_PYODIDE_GUEST_BUILD (empty: that build tool's default)")
+    # The pyodide packages the mirror of FREECAD_PYODIDE_DIR carries beside
+    # the runtime, with what they depend on, as its pyodide-lock.json names
+    # and hashes them: the local package mirror the tests install from.
+    set(FREECAD_PYODIDE_PACKAGES "numpy" CACHE STRING "Pyodide packages, a ;-list of pyodide-lock.json names, to carry in the build tree's Pyodide mirror beside the runtime; a wheel FREECAD_PYODIDE_DIR lacks is downloaded at build time and checked against the lock's sha256 (empty: none); see docs/Testing.md")
+    set(FREECAD_PYODIDE_PACKAGE_URL "" CACHE STRING "Where those wheels are downloaded from, a URL the wheel's file name is appended to (empty: the pyodide CDN of the runtime's version)")
+    set(FREECAD_PYODIDE_DOWNLOADS "" CACHE PATH "Folder the downloaded pyodide packages are kept in, and where a wheel placed by hand is taken from (empty: pyodide-downloads in the build tree)")
     set(WASMTIME_CAPI_DIR "" CACHE PATH "wasmtime C API prefix (include/ + lib/libwasmtime.so) for BUILD_EXPR_WASI_RUNTIME")
     option(BUILD_EXPR_WASI_RUNTIME "Build the wasmtime runtime for the wasm32-wasi reference image of the Python sandbox (needs the wasmtime C API; see docs/ExpressionImage.md)" OFF)
     set(FREECAD_EXPR_IMAGE_DIR "" CACHE PATH "Directory holding a built reference sandbox image (fcx_image.wasm + Lib/) to install under the data dir as Fcx/; see docs/ExpressionImage.md")

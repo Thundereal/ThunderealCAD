@@ -5444,3 +5444,11 @@ fc_add_gui_test(GuiTdDetailLetterGap_tests_run
 fc_add_gui_test(GuiTdExtensionRefusalLeavesNoStep_tests_run
                 td-extension-refusal-leaves-no-step.py
                 --timeout 300)
+
+# A TechDraw extension command given the wrong selection says so -- Extend,
+# Shorten and Change Line Attributes on a part's own edge, the thread and
+# centre line commands on the wrong lines -- where it did nothing and said
+# nothing (register 619)
+fc_add_gui_test(GuiTdExtensionWrongSelectionSaysSo_tests_run
+                td-extension-wrong-selection-says-so.py
+                --timeout 300)

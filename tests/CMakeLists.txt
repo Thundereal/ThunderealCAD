@@ -178,6 +178,18 @@ add_test(NAME TestsGuiRowsKeepLockKeys_tests_run
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_rows_lock_keys_test.py
                  ${CMAKE_CTEST_COMMAND} ${CMAKE_BINARY_DIR})
+# Every shipped TechDraw template's text fits its cell at the size it asks for:
+# no text across a line or over another text, drawn as the page draws it
+# (578/599). Offscreen, the built templates in TechDraw's own fonts; no GUI.
+if(BUILD_TECHDRAW)
+    add_test(NAME TdTemplateTextFits_tests_run
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/scripts/td_template_text_fit_test.py
+                     ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_DATADIR}/Mod/TechDraw/Templates
+                     ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_DATADIR}/Mod/TechDraw/Resources/fonts)
+    set_tests_properties(TdTemplateTextFits_tests_run PROPERTIES
+                         ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 300)
+endif()
 # The browser GUI tests' stale-viewer check (scripts/wasm-viewer-source.py),
 # on a git tree of its own: builds nothing, runs no browser
 add_test(NAME WasmViewerSource_tests_run

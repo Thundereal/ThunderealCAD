@@ -5494,3 +5494,93 @@ fc_add_gui_test(GuiTdDecorateLineListColumns_tests_run td-decorate-line-list-col
 fc_add_gui_test(GuiTdDecorateLineListOnly_tests_run
                 td-decorate-line-list-only.py
                 --timeout 300)
+
+# What the smart Dimension tool makes of each pick, one row per line of the
+# register 604 audit table (GT_SMART_ROW): every combination the separate
+# dimension tools take, M giving the others, a status message where the
+# picks make nothing
+fc_add_gui_test(GuiTdSmartDimPickLine_tests_run
+                td-smart-dimension-picks.py
+                --timeout 300)
+set_property(TEST GuiTdSmartDimPickLine_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SMART_ROW=05")
+fc_add_gui_test(GuiTdSmartDimPickParallelLines_tests_run
+                td-smart-dimension-picks.py
+                --timeout 300)
+set_property(TEST GuiTdSmartDimPickParallelLines_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SMART_ROW=06")
+fc_add_gui_test(GuiTdSmartDimPickVertexLine_tests_run
+                td-smart-dimension-picks.py
+                --timeout 300)
+set_property(TEST GuiTdSmartDimPickVertexLine_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SMART_ROW=08")
+fc_add_gui_test(GuiTdSmartDimPickVertexCircle_tests_run
+                td-smart-dimension-picks.py
+                --timeout 300)
+set_property(TEST GuiTdSmartDimPickVertexCircle_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SMART_ROW=09")
+fc_add_gui_test(GuiTdSmartDimPickLineCircle_tests_run
+                td-smart-dimension-picks.py
+                --timeout 300)
+set_property(TEST GuiTdSmartDimPickLineCircle_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SMART_ROW=10")
+fc_add_gui_test(GuiTdSmartDimPickTwoCurves_tests_run
+                td-smart-dimension-picks.py
+                --timeout 300)
+set_property(TEST GuiTdSmartDimPickTwoCurves_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SMART_ROW=11")
+fc_add_gui_test(GuiTdSmartDimPickCircleEllipse_tests_run
+                td-smart-dimension-picks.py
+                --timeout 300)
+set_property(TEST GuiTdSmartDimPickCircleEllipse_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SMART_ROW=12")
+fc_add_gui_test(GuiTdSmartDimPickCircle_tests_run
+                td-smart-dimension-picks.py
+                --timeout 300)
+set_property(TEST GuiTdSmartDimPickCircle_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SMART_ROW=13")
+fc_add_gui_test(GuiTdSmartDimPickSplineCircle_tests_run
+                td-smart-dimension-picks.py
+                --timeout 300)
+set_property(TEST GuiTdSmartDimPickSplineCircle_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SMART_ROW=14")
+fc_add_gui_test(GuiTdSmartDimPickSpline_tests_run
+                td-smart-dimension-picks.py
+                --timeout 300)
+set_property(TEST GuiTdSmartDimPickSpline_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SMART_ROW=15")
+fc_add_gui_test(GuiTdSmartDimPickEdgeSpline_tests_run
+                td-smart-dimension-picks.py
+                --timeout 300)
+set_property(TEST GuiTdSmartDimPickEdgeSpline_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SMART_ROW=16")
+fc_add_gui_test(GuiTdSmartDimPickVertexSpline_tests_run
+                td-smart-dimension-picks.py
+                --timeout 300)
+set_property(TEST GuiTdSmartDimPickVertexSpline_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SMART_ROW=17")
+fc_add_gui_test(GuiTdSmartDimPickThreeEdges_tests_run
+                td-smart-dimension-picks.py
+                --timeout 300)
+set_property(TEST GuiTdSmartDimPickThreeEdges_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SMART_ROW=18")
+fc_add_gui_test(GuiTdSmartDimPickVertexTwoEdges_tests_run
+                td-smart-dimension-picks.py
+                --timeout 300)
+set_property(TEST GuiTdSmartDimPickVertexTwoEdges_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SMART_ROW=19")
+fc_add_gui_test(GuiTdSmartDimPickFaceAndMore_tests_run
+                td-smart-dimension-picks.py
+                --timeout 300)
+set_property(TEST GuiTdSmartDimPickFaceAndMore_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SMART_ROW=21")
+fc_add_gui_test(GuiTdSmartDimPickRefused_tests_run
+                td-smart-dimension-picks.py
+                --timeout 300)
+set_property(TEST GuiTdSmartDimPickRefused_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SMART_ROW=g")
+fc_add_gui_test(GuiTdSmartDimPickModelGeometry_tests_run
+                td-smart-dimension-picks.py
+                --timeout 300)
+set_property(TEST GuiTdSmartDimPickModelGeometry_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SMART_ROW=22")

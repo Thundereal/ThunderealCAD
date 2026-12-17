@@ -22,7 +22,7 @@ namespace
 {
 
 constexpr unsigned long Black = 0x000000FF;
-constexpr unsigned long OldGreen = 0x00FF00FF;      // the default until 564
+constexpr unsigned long OldGreen = 0x00FF00FF;         // the default until 564
 constexpr unsigned long OldGreenNoAlpha = 0x00FF0000;  // FreeCAD's, before 1784e6e57f
 constexpr unsigned long Red = 0xFF0000FF;
 

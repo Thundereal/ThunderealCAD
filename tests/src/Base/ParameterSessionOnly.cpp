@@ -48,11 +48,13 @@ std::string olderFile(const char* name)
     <FCParamGroup Name="BaseApp">
       <FCParamGroup Name="Tests">
         <FCParamGroup Name="SessionOnly">
-          <FCInt Name=")") + name + R"(" Value="0"/>
+          <FCInt Name=")")
+        + name + R"(" Value="0"/>
           <FCInt Name="Kept" Value="7"/>
         </FCParamGroup>
         <FCParamGroup Name="SessionOnlyNeighbour">
-          <FCInt Name=")" + name + R"(" Value="5"/>
+          <FCInt Name=")"
+        + name + R"(" Value="5"/>
         </FCParamGroup>
       </FCParamGroup>
     </FCParamGroup>
@@ -152,8 +154,7 @@ TEST(ParameterSessionOnly, otherTypesAndAMissingGroup)
     EXPECT_EQ(text.find("FCBool"), std::string::npos) << text;
     EXPECT_EQ(text.find("kept for now"), std::string::npos) << text;
     EXPECT_NE(text.find(R"(<FCInt Name="Flag" Value="3"/>)"), std::string::npos) << text;
-    EXPECT_FALSE(mgr->HasGroup("BaseApp")
-                 && mgr->GetGroup("BaseApp")->HasGroup("Tests")
+    EXPECT_FALSE(mgr->HasGroup("BaseApp") && mgr->GetGroup("BaseApp")->HasGroup("Tests")
                  && mgr->GetGroup("BaseApp/Tests")->HasGroup("NoSuchGroup"));
     EXPECT_TRUE(grp->GetBool("Flag", false));
     EXPECT_EQ(grp->GetASCII("Words", ""), "kept for now");

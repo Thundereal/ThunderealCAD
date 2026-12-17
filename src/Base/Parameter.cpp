@@ -247,8 +247,8 @@ std::string elementName(const DOMNode* node)
     if (!node || node->getNodeType() != DOMNode::ELEMENT_NODE) {
         return {};
     }
-    const XMLCh* attr = static_cast<const DOMElement*>(node)->getAttribute(
-        XStr("Name").unicodeForm());
+    const XMLCh* attr =
+        static_cast<const DOMElement*>(node)->getAttribute(XStr("Name").unicodeForm());
     return attr ? StrX(attr).c_str() : std::string();
 }
 
@@ -288,8 +288,7 @@ void removeSessionOnlyElements(DOMElement* rootGroup, const std::vector<std::str
             continue;
         }
         DOMElement* group = rootGroup;
-        for (auto it = entry.groups.begin() + long(prefix.size()); it != entry.groups.end();
-             ++it) {
+        for (auto it = entry.groups.begin() + long(prefix.size()); it != entry.groups.end(); ++it) {
             const std::string& name = *it;
             group = childElement(group, "FCParamGroup", name);
             if (!group) {

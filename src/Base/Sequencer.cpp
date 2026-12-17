@@ -425,8 +425,9 @@ bool SequencerLauncher::next(bool canAbort)
             SequencerBase::Instance().next(false);
         }
         if (canAbort && bCanceled.load(std::memory_order_relaxed)) {
-            if (bNoException)
+            if (bNoException) {
                 return false;
+            }
             THROW(Base::AbortException);
         }
         return true;

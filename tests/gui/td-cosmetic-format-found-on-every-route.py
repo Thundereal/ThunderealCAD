@@ -98,8 +98,8 @@ def page_view():
     return None
 
 
-def items(gv):
-    """the page's edge items: (item, scene rect)"""
+def items_raw(gv):
+    """the page's edge items: (item, scene rect with the pick band)"""
     found = []
     its = gv.scene().items()
     KEEP.append(its)
@@ -107,6 +107,26 @@ def items(gv):
         if it.type() == EDGE and it.isVisible():
             found.append((it, it.sceneBoundingRect()))
     return found
+
+
+def items(gv):
+    """the page's edge items: (item, scene rect of the line). An edge's box
+    carries its pick band, which is in screen pixels and so as wide as the
+    zoom makes it (602), the same on every edge: the thinnest box across, a
+    straight edge's, is that band, and it is taken off every box"""
+    found = items_raw(gv)
+    if found:
+        half = min(min(r.width(), r.height()) for _, r in found) / 2.0
+        found = [(it, r.adjusted(half, half, -half, -half)) for it, r in found]
+    return found
+
+
+def line_rect(gv, item):
+    """`item`'s scene rect without its pick band, as items() has it"""
+    r = item.sceneBoundingRect()
+    widths = [min(q.width(), q.height()) for _, q in items_raw(gv)]
+    half = min(widths) / 2.0 if widths else 0.0
+    return r.adjusted(half, half, -half, -half)
 
 
 def diagonals(gv):
@@ -200,12 +220,23 @@ def width(item):
 def double_click(gv, item):
     """a double click on the line itself, clear of any other: a fifth of the
     way along the diagonal (its middle is where it crosses the centre line),
-    and near the end of a vertical one, past the box it runs through"""
-    r = item.sceneBoundingRect()
+    and near the end of a vertical one, past the box it runs through. On the
+    line, not on its pick shape's outline: that is the edge of the pick band,
+    in screen pixels (602), where a press may as well miss"""
+    r = line_rect(gv, item)
     if r.width() < 15:
         point = QtCore.QPointF(r.center().x(), r.top() + min(10.0, 0.02 * r.height()))
     else:
-        point = item.mapToScene(item.shape().pointAtPercent(0.2))
+        # the diagonal runs one of the two ways across its rect: the one whose
+        # point is on the item
+        point = None
+        for a, b in ((r.topLeft(), r.bottomRight()), (r.bottomLeft(), r.topRight())):
+            p = a + (b - a) * 0.2
+            if item.contains(item.mapFromScene(p)):
+                point = p
+                break
+        if point is None:
+            point = r.topLeft() + (r.bottomRight() - r.topLeft()) * 0.2
     QtTest.QTest.mouseDClick(gv.viewport(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier,
                              gv.mapFromScene(point))
     pump(1.0)

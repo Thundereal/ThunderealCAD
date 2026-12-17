@@ -30,7 +30,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 OUT = os.path.realpath(os.environ["GT_OUT"])
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -83,11 +83,16 @@ MADE = Made()
 def lines():
     """(across X, across Y): the drawn length of each section line in mm,
     the long side of its bounding box -- the line across Y runs along the
-    page's X, the one across X along its Y"""
+    page's X, the one across X along its Y. Measured at one zoom, one pixel
+    a page unit: the box carries the line's pick band, which is in screen
+    pixels (602), and a page opened again is shown at a zoom of its own"""
     across_x = across_y = None
     for v in FreeCADGui.getMainWindow().findChildren(QtWidgets.QGraphicsView):
         if v.metaObject().className() != "TechDrawGui::QGVPage":
             continue
+        v.setTransform(QtGui.QTransform())
+        v.viewport().update()
+        pump(0.5)
         for it in v.scene().items():
             if it.type() != SECTION_LINE:
                 continue

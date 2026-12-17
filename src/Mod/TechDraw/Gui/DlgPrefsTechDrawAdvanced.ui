@@ -73,7 +73,7 @@
           </property>
          </widget>
         </item>
-        <item row="4" column="0">
+        <item row="5" column="0">
          <widget class="Gui::PrefCheckBox" name="cbDebugSection">
           <property name="sizePolicy">
            <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
@@ -95,7 +95,7 @@
           </property>
          </widget>
         </item>
-        <item row="7" column="2">
+        <item row="8" column="2">
          <widget class="Gui::PrefDoubleSpinBox" name="pdsbEdgePickRadius">
           <property name="sizePolicy">
            <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
@@ -148,7 +148,7 @@ still picks it. The same at any zoom: zoom in to tell close edges apart.</string
           </property>
          </widget>
         </item>
-        <item row="7" column="0">
+        <item row="8" column="0">
          <widget class="QLabel" name="label_5">
           <property name="minimumSize">
            <size>
@@ -190,6 +190,22 @@ still picks it. The same at any zoom: zoom in to tell close edges apart.</string
          </widget>
         </item>
         <item row="3" column="2">
+         <widget class="Gui::PrefCheckBox" name="cbPageRendererVg">
+          <property name="toolTip">
+           <string>Draws drawing pages through the 3D view's renderer instead of Qt's scene items: lines come out exactly as wide as asked, and a big page with many views moves and zooms faster. Turn it on for large drawings, or to see line widths as they print. Applies at once to open pages.</string>
+          </property>
+          <property name="text">
+           <string>Draw Pages with the 3D Renderer</string>
+          </property>
+          <property name="prefEntry" stdset="0">
+           <cstring>PageRendererVg</cstring>
+          </property>
+          <property name="prefPath" stdset="0">
+           <cstring>/Mod/TechDraw/General</cstring>
+          </property>
+         </widget>
+        </item>
+        <item row="4" column="2">
          <widget class="Gui::PrefCheckBox" name="cbRoundLineWidth">
           <property name="toolTip">
            <string>With the backend page renderer, round a line's width down to a whole tenth of a millimetre, as the Qt scene items draw it: 0.35 mm as 0.3. Off, a line is as wide as it is asked to be. Its dashes are counted in the width it is drawn at. Applies at once to open pages.</string>
@@ -205,7 +221,7 @@ still picks it. The same at any zoom: zoom in to tell close edges apart.</string
           </property>
          </widget>
         </item>
-        <item row="10" column="2">
+        <item row="11" column="2">
          <widget class="Gui::PrefSpinBox" name="sbMaxPat">
           <property name="minimumSize">
            <size>
@@ -240,7 +256,7 @@ when hatching a face with a PAT pattern</string>
           </property>
          </widget>
         </item>
-        <item row="8" column="0">
+        <item row="9" column="0">
          <widget class="QLabel" name="label_4">
           <property name="minimumSize">
            <size>
@@ -253,7 +269,7 @@ when hatching a face with a PAT pattern</string>
           </property>
          </widget>
         </item>
-        <item row="5" column="1">
+        <item row="6" column="1">
          <spacer name="horizontalSpacer">
           <property name="orientation">
            <enum>Qt::Horizontal</enum>
@@ -266,7 +282,7 @@ when hatching a face with a PAT pattern</string>
           </property>
          </spacer>
         </item>
-        <item row="8" column="2">
+        <item row="9" column="2">
          <widget class="Gui::PrefDoubleSpinBox" name="pdsbMarkPickRadius">
           <property name="sizePolicy">
            <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
@@ -319,14 +335,14 @@ still picks it. The same at any zoom.</string>
           </property>
          </widget>
         </item>
-        <item row="9" column="0">
+        <item row="10" column="0">
          <widget class="QLabel" name="label">
           <property name="text">
            <string>Max SVG Hatch Tiles</string>
           </property>
          </widget>
         </item>
-        <item row="9" column="2">
+        <item row="10" column="2">
          <widget class="Gui::PrefSpinBox" name="sbMaxTiles">
           <property name="minimumSize">
            <size>
@@ -362,7 +378,7 @@ Then you need to increase the tile limit.</string>
           </property>
          </widget>
         </item>
-        <item row="4" column="2">
+        <item row="5" column="2">
          <widget class="Gui::PrefCheckBox" name="cbDebugDetail">
           <property name="sizePolicy">
            <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
@@ -506,7 +522,7 @@ can be a performance penalty in complex models.</string>
           </property>
          </widget>
         </item>
-        <item row="6" column="0">
+        <item row="7" column="0">
          <widget class="QLabel" name="label_3">
           <property name="font">
            <font>
@@ -518,14 +534,14 @@ can be a performance penalty in complex models.</string>
           </property>
          </widget>
         </item>
-        <item row="10" column="0">
+        <item row="11" column="0">
          <widget class="QLabel" name="label_2">
           <property name="text">
            <string>Max PAT Hatch Segments</string>
           </property>
          </widget>
         </item>
-        <item row="6" column="2">
+        <item row="7" column="2">
          <widget class="Gui::PrefSpinBox" name="sbScrubCount">
           <property name="toolTip">
            <string>The number of times FreeCAD should try to remove overlapping edges returned by the Hidden Line Removal algorithm. A value of 0 indicates no scrubbing, 1 indicates a single pass and 2 indicates a second pass should be performed. Values above 2 are generally not productive. Each pass adds to the time required to produce the drawing.</string>
@@ -547,7 +563,7 @@ can be a performance penalty in complex models.</string>
           </property>
          </widget>
         </item>
-        <item row="11" column="0">
+        <item row="12" column="0">
          <widget class="Gui::PrefCheckBox" name="cbPickByKind">
           <property name="toolTip">
            <string>When several things lie under the pointer on a page, highlights and picks a point first (vertex, cosmetic vertex or centre mark), then an edge, then a leader line or arrow, then a label (dimension text, balloon or annotation), then a face; the nearest of one kind. A label over an edge is then grabbed beside the edge, not on it. Turn off to pick what is drawn on top. Applies at once.</string>

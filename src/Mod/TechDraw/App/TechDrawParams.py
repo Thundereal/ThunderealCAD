@@ -140,9 +140,12 @@ Params = [
         doc = "Use the newer algorithm to find the faces of a view. Takes effect\n"
               "when a view is recomputed."),
     ParamBool('PageRendererVg', False, subpath='General',
-        title = "Page Renderer Vg",
-        doc = "Draw drawing pages with the rendering backend instead of the Qt\n"
-              "scene items. Applies at once to open pages."),
+        title = "Draw Pages with the 3D Renderer",
+        doc = "Draws drawing pages through the 3D view's renderer instead of\n"
+              "Qt's scene items: lines come out exactly as wide as asked, and a\n"
+              "big page with many views moves and zooms faster. Turn it on for\n"
+              "large drawings, or to see line widths as they print. Applies at\n"
+              "once to open pages."),
     ParamBool('PageRendererVgComposite', True, subpath='General',
         title = "Page Renderer Vg Composite",
         doc = "With the backend page renderer, compose its picture on the\n"

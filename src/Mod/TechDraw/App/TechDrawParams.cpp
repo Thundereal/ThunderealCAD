@@ -1256,9 +1256,12 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
         .setDoc("Use the newer algorithm to find the faces of a view. Takes effect\n"
 "when a view is recomputed."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PageRendererVg", "PageRendererVg", App::ParamInfo::Bool, false)
-        .setTitle("Page Renderer Vg")
-        .setDoc("Draw drawing pages with the rendering backend instead of the Qt\n"
-"scene items. Applies at once to open pages."),
+        .setTitle("Draw Pages with the 3D Renderer")
+        .setDoc("Draws drawing pages through the 3D view's renderer instead of\n"
+"Qt's scene items: lines come out exactly as wide as asked, and a\n"
+"big page with many views moves and zooms faster. Turn it on for\n"
+"large drawings, or to see line widths as they print. Applies at\n"
+"once to open pages."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PageRendererVgComposite", "PageRendererVgComposite", App::ParamInfo::Bool, true)
         .setTitle("Page Renderer Vg Composite")
         .setDoc("With the backend page renderer, compose its picture on the\n"
@@ -2410,8 +2413,11 @@ void TechDrawParams::removeNewFaceFinder() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docPageRendererVg() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"Draw drawing pages with the rendering backend instead of the Qt\n"
-"scene items. Applies at once to open pages.");
+"Draws drawing pages through the 3D view's renderer instead of\n"
+"Qt's scene items: lines come out exactly as wide as asked, and a\n"
+"big page with many views moves and zooms faster. Turn it on for\n"
+"large drawings, or to see line widths as they print. Applies at\n"
+"once to open pages.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

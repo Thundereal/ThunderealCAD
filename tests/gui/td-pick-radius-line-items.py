@@ -178,6 +178,11 @@ def scene_items():
     return its
 
 
+def centred_on_it(item):
+    """the middle of the item's box lies on the item itself"""
+    return item.contains(item.mapFromScene(item.sceneBoundingRect().center()))
+
+
 def owned(owner_type, kind):
     """the visible items of a type under the one item of another type"""
     its = scene_items()
@@ -315,7 +320,11 @@ def targets():
     if line is not None:
         out.append(("the balloon's line", line.sceneBoundingRect().center(),
                     QtCore.QPointF(0, -1), None))
-    line = widest(owned(T_SECTION_LINE, T_EDGE), 1)
+    # the line itself, not the ISO extension ticks: those are one item whose
+    # box reaches from the top tick to the bottom one, as tall as the line's
+    # and centred on nothing; which of the two comes first in the scene's
+    # item order differs by platform (on Windows the ticks did)
+    line = widest([it for it in owned(T_SECTION_LINE, T_EDGE) if centred_on_it(it)], 1)
     if line is not None:
         out.append(("the section line", line.sceneBoundingRect().center(),
                     QtCore.QPointF(1, 0), None))

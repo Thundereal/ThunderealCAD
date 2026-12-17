@@ -5251,3 +5251,10 @@ set_property(TEST GuiParamImportKeepsKeys_tests_run APPEND PROPERTY ENVIRONMENT
 # 4.5 to 1 against its face in Classic, Light and Dark, and with a palette
 # whose Window is light under white text (the Dark look on Linux, 576)
 fc_add_gui_test(GuiTdCompassDialLooks_tests_run td-compass-dial-looks.py --timeout 240)
+
+# Cosmetic points where the picks say, on a view where y matters: the
+# intersection vertex of the top and left edges at their corner, not mirrored
+# in y; the midpoint and bolt circle commands as controls (register 623)
+fc_add_gui_test(GuiTdCosmeticPointsWherePicked_tests_run
+                td-cosmetic-points-where-picked.py
+                --timeout 300)

@@ -594,11 +594,13 @@ Params = [
         title = "Centre line pen style",
         doc = "Pen style of centre line items: 1 solid, 2 dashed, 3 dotted, 4\n"
               "dash-dot, 5 dash-dot-dot. Read as each centre line item is made."),
-    ParamInt('CenterLineStyle', 2, subpath='Decorations',
-        title = "Cosmetic line style",
-        doc = "Line style new cosmetic edges and centre lines start with, as the\n"
-              "number of a line of the active line standard. Applies to lines\n"
-              "created afterwards."),
+    ParamInt('CenterLineStyle', 2, subpath='Decorations', hidden=True, session_only=True,
+        doc = "Retired: nothing reads it. It was a pen style (2, dashed) every new\n"
+              "cosmetic line started with, read as the line standard's dashed\n"
+              "line -- Hidden -- and had no place in the preferences. A value an\n"
+              "older version saved is dropped at start and never saved again.\n"
+              "Centre lines take Centre line style (LineStyleCenter); new\n"
+              "cosmetic lines start Continuous."),
     ParamInt('HiddenLine', 0, subpath='General',
         title = "Hidden edge pen style",
         doc = "Pen style of an edge marked hidden: 0 solid, 1 dashed, 2 dotted, 3\n"

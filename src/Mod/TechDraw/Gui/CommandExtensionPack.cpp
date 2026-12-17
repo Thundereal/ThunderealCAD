@@ -328,6 +328,10 @@ void execCircleCenterLines(Gui::Command* cmd)
                 _setLineAttributes(horiz);
                 TechDraw::CosmeticEdge* vert = objFeat->getCosmeticEdge(line2tag);
                 _setLineAttributes(vert);
+                // centre lines, in the centre line style, as 26.3 makes them
+                // (618): the active attributes gave them their default style
+                horiz->m_format.setLineNumber(Preferences::CenterLineStyle());
+                vert->m_format.setLineNumber(Preferences::CenterLineStyle());
             }
         }
     }

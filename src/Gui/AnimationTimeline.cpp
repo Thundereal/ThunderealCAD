@@ -294,6 +294,7 @@ void AnimationPlayer::play(App::Animation* a)
     double rate = std::max(1.0, a->FrameRate.getValue());
     timer.start(std::max(1, static_cast<int>(std::lround(1000.0 / rate))));
     clock.start();
+    FC_LOG("playing " << a->getFullName() << " from " << startTime);
     // The frames not kept yet made ahead by worker processes, where they
     // pay (docs/Animation.md sec 4.2)
     try {
@@ -307,6 +308,7 @@ void AnimationPlayer::play(App::Animation* a)
 
 void AnimationPlayer::pause()
 {
+    FC_LOG("paused at " << (animation() ? animation()->Time.getValue() : 0.0));
     timer.stop();
     held = false;
     // Paused, the document is the pose shown (docs/WorkerProcess.md sec 16)
@@ -319,6 +321,7 @@ void AnimationPlayer::pause()
 void AnimationPlayer::hold()
 {
     if (timer.isActive()) {
+        FC_LOG("held at " << (animation() ? animation()->Time.getValue() : 0.0));
         timer.stop();
         held = true;
         if (auto a = animation()) {
@@ -330,8 +333,10 @@ void AnimationPlayer::hold()
 void AnimationPlayer::release(double from)
 {
     if (!held) {
+        FC_LOG("released from " << from << ", not held");
         return;
     }
+    FC_LOG("released from " << from);
     held = false;
     startTime = from;
     clock.start();
@@ -340,6 +345,7 @@ void AnimationPlayer::release(double from)
 
 void AnimationPlayer::stop()
 {
+    FC_LOG("stopped");
     timer.stop();
     held = false;
     if (auto a = animation()) {
@@ -417,7 +423,14 @@ void AnimationPlayer::tick()
         a->showAt(t);
     }
     catch (Base::Exception& e) {
+        // Playing stops here: said with the Time it stopped at, so that a
+        // play that ends early is never silent
+        FC_ERR("playing stopped at " << t << ": " << e.what());
         e.ReportException();
+        done = true;
+    }
+    catch (std::exception& e) {
+        FC_ERR("playing stopped at " << t << ": " << e.what());
         done = true;
     }
     if (done) {

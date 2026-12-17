@@ -84,9 +84,6 @@ namespace TechDrawGui {
         std::string startVertex,
         std::string endVertex,
         std::string dimType);
-    //! the extension commands' refusal of a selection they cannot use: the
-    //! core dimension commands' box, saying what to select (503, 505, 507)
-    void _refuseSelection(const QString& what);
     bool _checkSelection(Gui::Command* cmd,
         std::vector<Gui::SelectionObject>& selection,
         std::string message);
@@ -567,15 +564,15 @@ void execPosHorizChainDimension(Gui::Command* cmd) {
         return;
     }
 
-    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Pos Horiz Chain Dim"));
     std::vector<TechDraw::DrawViewDimension*> validDimension;
     validDimension = _getDimensions(selection, "DistanceX");
     if (validDimension.empty()) {
-        QMessageBox::warning(Gui::getMainWindow(),
-            QObject::tr("TechDraw PosHorizChainDimension"),
-            QObject::tr("No horizontal dimensions selected"));
+        // refused before the step opens: nothing left open for the next
+        // change to fold into (627)
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select the horizontal dimensions to line up"));
         return;
     }
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Pos Horiz Chain Dim"));
     float yMaster = validDimension[0]->Y.getValue();
     for (auto dim : validDimension) {
         dim->Y.setValue(yMaster);
@@ -629,15 +626,15 @@ void execPosVertChainDimension(Gui::Command* cmd) {
         return;
     }
 
-    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Pos Vert Chain Dim"));
     std::vector<TechDraw::DrawViewDimension*> validDimension;
     validDimension = _getDimensions(selection, "DistanceY");
     if (validDimension.empty()) {
-        QMessageBox::warning(Gui::getMainWindow(),
-            QObject::tr("TechDraw PosVertChainDimension"),
-            QObject::tr("No vertical dimensions selected"));
+        // refused before the step opens: nothing left open for the next
+        // change to fold into (627)
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select the vertical dimensions to line up"));
         return;
     }
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Pos Vert Chain Dim"));
     float xMaster = validDimension[0]->X.getValue();
     double fontSize = Preferences::dimFontSizeMM();
     for (auto dim : validDimension) {
@@ -692,15 +689,15 @@ void execPosObliqueChainDimension(Gui::Command* cmd) {
         return;
     }
 
-    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Pos Oblique Chain Dim"));
     std::vector<TechDraw::DrawViewDimension*> validDimension;
     validDimension = _getDimensions(selection, "Distance");
     if (validDimension.empty()) {
-        QMessageBox::warning(Gui::getMainWindow(),
-            QObject::tr("TechDraw PosObliqueChainDimension"),
-            QObject::tr("No oblique dimensions selected"));
+        // refused before the step opens: nothing left open for the next
+        // change to fold into (627)
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select the oblique dimensions to line up"));
         return;
     }
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Pos Oblique Chain Dim"));
     float xMaster = validDimension[0]->X.getValue();
     float yMaster = validDimension[0]->Y.getValue();
     Base::Vector3d pMaster(xMaster, yMaster, 0.0);
@@ -879,15 +876,15 @@ void execCascadeHorizDimension(Gui::Command* cmd) {
         return;
     }
 
-    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cascade Horiz Dim"));
     std::vector<TechDraw::DrawViewDimension*> validDimension;
     validDimension = _getDimensions(selection, "DistanceX");
     if (validDimension.empty()) {
-        QMessageBox::warning(Gui::getMainWindow(),
-            QObject::tr("TechDraw CascadeHorizDimension"),
-            QObject::tr("No horizontal dimensions selected"));
+        // refused before the step opens: nothing left open for the next
+        // change to fold into (627)
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select the horizontal dimensions to space out"));
         return;
     }
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cascade Horiz Dim"));
     float yMaster = validDimension[0]->Y.getValue();
     float dimDistance = activeDimAttributes.getCascadeSpacing();
     if (std::signbit(yMaster))
@@ -946,15 +943,15 @@ void execCascadeVertDimension(Gui::Command* cmd) {
         return;
     }
 
-    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cascade Vert Dim"));
     std::vector<TechDraw::DrawViewDimension*> validDimension;
     validDimension = _getDimensions(selection, "DistanceY");
     if (validDimension.empty()) {
-        QMessageBox::warning(Gui::getMainWindow(),
-            QObject::tr("TechDraw CascadeVertDimension"),
-            QObject::tr("No vertical dimensions selected"));
+        // refused before the step opens: nothing left open for the next
+        // change to fold into (627)
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select the vertical dimensions to space out"));
         return;
     }
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cascade Vert Dim"));
     float xMaster = validDimension[0]->X.getValue();
     float dimDistance = activeDimAttributes.getCascadeSpacing();
     if (std::signbit(xMaster))
@@ -1014,15 +1011,15 @@ void execCascadeObliqueDimension(Gui::Command* cmd) {
         return;
     }
 
-    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cascade Oblique Dim"));
     std::vector<TechDraw::DrawViewDimension*> validDimension;
     validDimension = _getDimensions(selection, "Distance");
     if (validDimension.empty()) {
-        QMessageBox::warning(Gui::getMainWindow(),
-            QObject::tr("TechDraw CascadeObliqueDimension"),
-            QObject::tr("No oblique dimensions selected"));
+        // refused before the step opens: nothing left open for the next
+        // change to fold into (627)
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select the oblique dimensions to space out"));
         return;
     }
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cascade Oblique Dim"));
     float xMaster = validDimension[0]->X.getValue();
     float yMaster = validDimension[0]->Y.getValue();
     Base::Vector3d pMaster(xMaster, yMaster, 0.0);
@@ -1221,7 +1218,7 @@ void execCreateHorizChainDimension(Gui::Command* cmd) {
     if (allVertexes.size() < 2) {
         // too few: said, nothing left behind (507)
         Gui::Command::abortCommand();
-        _refuseSelection(QObject::tr("Select at least two vertices of a view."));
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select at least two vertices of a view"));
         return;
     }
     if (!allVertexes.empty() && allVertexes.size() > 1) {
@@ -1294,7 +1291,7 @@ void execCreateVertChainDimension(Gui::Command* cmd) {
     if (allVertexes.size() < 2) {
         // too few: said, nothing left behind (507)
         Gui::Command::abortCommand();
-        _refuseSelection(QObject::tr("Select at least two vertices of a view."));
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select at least two vertices of a view"));
         return;
     }
     if (!allVertexes.empty() && allVertexes.size() > 1) {
@@ -1367,7 +1364,7 @@ void execCreateObliqueChainDimension(Gui::Command* cmd) {
     if (allVertexes.size() < 2) {
         // too few: said, nothing left behind (507)
         Gui::Command::abortCommand();
-        _refuseSelection(QObject::tr("Select at least two vertices of a view."));
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select at least two vertices of a view"));
         return;
     }
     if (!allVertexes.empty() && allVertexes.size() > 1) {
@@ -1584,7 +1581,7 @@ void execCreateHorizCoordDimension(Gui::Command* cmd) {
     if (allVertexes.size() < 2) {
         // too few: said, nothing left behind (507)
         Gui::Command::abortCommand();
-        _refuseSelection(QObject::tr("Select at least two vertices of a view."));
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select at least two vertices of a view"));
         return;
     }
     if (!allVertexes.empty() && allVertexes.size() > 1) {
@@ -1663,7 +1660,7 @@ void execCreateVertCoordDimension(Gui::Command* cmd) {
     if (allVertexes.size() < 2) {
         // too few: said, nothing left behind (507)
         Gui::Command::abortCommand();
-        _refuseSelection(QObject::tr("Select at least two vertices of a view."));
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select at least two vertices of a view"));
         return;
     }
     if (!allVertexes.empty() && allVertexes.size() > 1) {
@@ -1744,7 +1741,7 @@ void execCreateObliqueCoordDimension(Gui::Command* cmd) {
     if (allVertexes.size() < 2) {
         // too few: said, nothing left behind (507)
         Gui::Command::abortCommand();
-        _refuseSelection(QObject::tr("Select at least two vertices of a view."));
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select at least two vertices of a view"));
         return;
     }
     if (!allVertexes.empty() && allVertexes.size() > 1) {
@@ -1976,7 +1973,7 @@ void execCreateHorizChamferDimension(Gui::Command* cmd) {
     if (allVertexes.size() < 2) {
         // too few: said, nothing left behind (507)
         Gui::Command::abortCommand();
-        _refuseSelection(QObject::tr("Select the two vertices of the chamfer."));
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select the two vertices of the chamfer"));
         return;
     }
     if (!allVertexes.empty() && allVertexes.size() > 1) {
@@ -2052,7 +2049,7 @@ void execCreateVertChamferDimension(Gui::Command* cmd) {
     if (allVertexes.size() < 2) {
         // too few: said, nothing left behind (507)
         Gui::Command::abortCommand();
-        _refuseSelection(QObject::tr("Select the two vertices of the chamfer."));
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select the two vertices of the chamfer"));
         return;
     }
     if (!allVertexes.empty() && allVertexes.size() > 1) {
@@ -2245,7 +2242,7 @@ void CmdTechDrawExtensionCreateLengthArc::activated(int iMsg) {
     }
     if (!geom || (geom->getGeomType() != TechDraw::ARCOFCIRCLE
                   && geom->getGeomType() != TechDraw::ARCOFELLIPSE)) {
-        _refuseSelection(QObject::tr("Select one arc."));
+        DrawGuiUtil::refuseSelection(this, QObject::tr("select one arc"));
         return;
     }
 
@@ -2366,11 +2363,6 @@ namespace TechDrawGui {
     // internal helper routines
     //===========================================================================
 
-    void _refuseSelection(const QString& what)
-    {
-        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Incorrect Selection"), what);
-    }
-
     bool _checkSelection(Gui::Command* cmd,
         std::vector<Gui::SelectionObject>& selection,
         std::string message) {
@@ -2378,7 +2370,7 @@ namespace TechDrawGui {
         Q_UNUSED(message);
         selection = cmd->getSelection().getSelectionEx();
         if (selection.empty()) {
-            _refuseSelection(QObject::tr("Select what the tool works on first."));
+            DrawGuiUtil::refuseSelection(cmd, QObject::tr("select what the tool works on first"));
             return false;
         }
         return true;
@@ -2392,7 +2384,7 @@ namespace TechDrawGui {
         if (_checkSelection(cmd, selection, message)) {
             objFeat = dynamic_cast<TechDraw::DrawViewPart*>(selection[0].getObject());
             if (!objFeat) {
-                _refuseSelection(QObject::tr("Select vertices or edges of a view."));
+                DrawGuiUtil::refuseSelection(cmd, QObject::tr("select vertices or edges of a view"));
                 return false;
             }
         } else {
@@ -2410,7 +2402,7 @@ namespace TechDrawGui {
         if (_checkSelAndObj(cmd, selection, objFeat, message)) {
             auto subs = selection[0].getSubNames();
             if (subs.empty()) {
-                _refuseSelection(QObject::tr("Select vertices or edges of the view, not the view itself."));
+                DrawGuiUtil::refuseSelection(cmd, QObject::tr("select vertices or edges of the view, not the view itself"));
                 return false;
             }
         } else {

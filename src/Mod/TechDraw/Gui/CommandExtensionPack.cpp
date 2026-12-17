@@ -951,11 +951,17 @@ void execDrawCosmArc(Gui::Command* cmd)
     TechDraw::DrawViewPart* objFeat;
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Cosmetic Arc")))
         return;
-    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Arc"));
     const std::vector<std::string> SubNames = selection[0].getSubNames();
     std::vector<Base::Vector3d> vertexPoints;
     vertexPoints = _getVertexPoints(SubNames, objFeat);
-    if (vertexPoints.size() >= 3) {
+    if (vertexPoints.size() < 3) {
+        // refused before the step opens: nothing left open for the next
+        // change to fold into (627)
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select three vertices: the centre, then the start, then the end"));
+        return;
+    }
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Arc"));
+    {
         float arcRadius = (vertexPoints[1] - vertexPoints[0]).Length();
         float angle1 = _getAngle(vertexPoints[0], vertexPoints[1]);
         float angle2 = _getAngle(vertexPoints[0], vertexPoints[2]);
@@ -1016,11 +1022,17 @@ void execDrawCosmCircle(Gui::Command* cmd)
     TechDraw::DrawViewPart* objFeat;
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Cosmetic Circle")))
         return;
-    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Circle"));
     const std::vector<std::string> SubNames = selection[0].getSubNames();
     std::vector<Base::Vector3d> vertexPoints;
     vertexPoints = _getVertexPoints(SubNames, objFeat);
-    if (vertexPoints.size() >= 2) {
+    if (vertexPoints.size() < 2) {
+        // refused before the step opens: nothing left open for the next
+        // change to fold into (627)
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select two vertices: the centre, then a point on the circle"));
+        return;
+    }
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Circle"));
+    {
         float circleRadius = (vertexPoints[1] - vertexPoints[0]).Length();
         TechDraw::BaseGeomPtr baseGeo =
             std::make_shared<TechDraw::Circle>(vertexPoints[0], circleRadius);
@@ -1078,11 +1090,17 @@ void execDrawCosmCircle3Points(Gui::Command* cmd)
     TechDraw::DrawViewPart* objFeat;
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Cosmetic Circle 3 Points")))
         return;
-    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Circle 3 Points"));
     const std::vector<std::string> SubNames = selection[0].getSubNames();
     std::vector<Base::Vector3d> vertexPoints;
     vertexPoints = _getVertexPoints(SubNames, objFeat);
-    if (vertexPoints.size() >= 3) {
+    if (vertexPoints.size() < 3) {
+        // refused before the step opens: nothing left open for the next
+        // change to fold into (627)
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select three vertices on the circle"));
+        return;
+    }
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Circle 3 Points"));
+    {
         Base::Vector3d circleCenter = _circleCenter(vertexPoints[0],
                                                     vertexPoints[1],
                                                     vertexPoints[2]);
@@ -1267,23 +1285,28 @@ void execLineParallelPerpendicular(Gui::Command* cmd, bool isParallel)
     TechDraw::DrawViewPart* objFeat;
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Cosmetic Line Parallel/Perpendicular")))
         return;
-    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Line Parallel/Perpendicular"));
     const std::vector<std::string> SubNames = selection[0].getSubNames();
+    // an edge and a vertex, in either order, found before the step opens:
+    // a refusal leaves nothing open (627)
+    int EdgeId = -1;
+    int VertId = -1;
     if (SubNames.size() >= 2) {
         std::string GeoType1 = TechDraw::DrawUtil::getGeomTypeFromName(SubNames[0]);
         std::string GeoType2 = TechDraw::DrawUtil::getGeomTypeFromName(SubNames[1]);
-        int EdgeId;
-        int VertId;
         if (GeoType1 == "Edge" && GeoType2 == "Vertex") {
             EdgeId = TechDraw::DrawUtil::getIndexFromName(SubNames[0]);
             VertId = TechDraw::DrawUtil::getIndexFromName(SubNames[1]);
         } else if (GeoType2 == "Edge" && GeoType1 == "Vertex") {
             EdgeId = TechDraw::DrawUtil::getIndexFromName(SubNames[1]);
             VertId = TechDraw::DrawUtil::getIndexFromName(SubNames[0]);
-        } else {
-            // we don't have an edge + vertex as selection
-            return;
         }
+    }
+    if (EdgeId < 0 || VertId < 0) {
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select a straight edge and a vertex"));
+        return;
+    }
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Line Parallel/Perpendicular"));
+    {
         TechDraw::BaseGeomPtr geom1 = objFeat->getGeomByIndex(EdgeId);
         TechDraw::GenericPtr lineGen = std::static_pointer_cast<TechDraw::Generic>(geom1);
         Base::Vector3d lineStart = lineGen->points.at(0);
@@ -2137,19 +2160,17 @@ std::string _createBalloon(Gui::Command* /*cmd*/, TechDraw::DrawViewPart* objFea
 bool _checkSel(Gui::Command* cmd, std::vector<Gui::SelectionObject>& selection,
                TechDraw::DrawViewPart*& objFeat, std::string message)
 {
+    Q_UNUSED(message);
     // check selection of getSelectionEx() and selection[0].getObject()
     selection = cmd->getSelection().getSelectionEx();
     if (selection.empty()) {
-        // message is translated in caller
-        QMessageBox::warning(Gui::getMainWindow(), QString::fromUtf8(message.c_str()),
-                             QObject::tr("Selection is empty"));
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select what the tool works on first"));
         return false;
     }
 
     objFeat = dynamic_cast<TechDraw::DrawViewPart*>(selection[0].getObject());
     if (!objFeat) {
-        QMessageBox::warning(Gui::getMainWindow(), QString::fromUtf8(message.c_str()),
-                             QObject::tr("No object selected"));
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select vertices or edges of a view"));
         return false;
     }
 

@@ -1657,13 +1657,18 @@ pointPair DrawViewDimension::getPointsEdgeVert(ReferenceVector references)
         }
     }
 
-    //this is a 3d object
+    //this is a 3d object: a vertex and an edge, in either order (register 604:
+    //this took two vertexes, so a model vertex and edge measured nothing)
     TopoDS_Shape geometry0 = references.at(0).getGeometry();
     TopoDS_Shape geometry1 = references.at(1).getGeometry();
-    if (geometry0.IsNull() || geometry1.IsNull() || geometry0.ShapeType() != TopAbs_VERTEX
-        || geometry1.ShapeType() != TopAbs_VERTEX) {
-        const bool firstBad = geometry0.IsNull() || geometry0.ShapeType() != TopAbs_VERTEX;
-        THROWM(Base::RuntimeError, not3d(references.at(firstBad ? 0 : 1), TopAbs_VERTEX))
+    if (geometry0.IsNull()
+        || (geometry0.ShapeType() != TopAbs_VERTEX && geometry0.ShapeType() != TopAbs_EDGE)) {
+        THROWM(Base::RuntimeError, not3d(references.at(0), TopAbs_VERTEX))
+    }
+    const TopAbs_ShapeEnum other =
+        geometry0.ShapeType() == TopAbs_VERTEX ? TopAbs_EDGE : TopAbs_VERTEX;
+    if (geometry1.IsNull() || geometry1.ShapeType() != other) {
+        THROWM(Base::RuntimeError, not3d(references.at(1), other))
     }
 
     pointPair pts = closestPoints(geometry0, geometry1);
@@ -1859,24 +1864,25 @@ arcPoints DrawViewDimension::arcPointsFromEdge(TopoDS_Edge occEdge)
         }
     }
     else if (adapt.GetType() == GeomAbs_BSplineCurve) {
-        if (GeometryUtils::isCircle(occEdge)) {
-            bool isArc(false);
-            TopoDS_Edge circleEdge = GeometryUtils::asCircle(occEdge, isArc);
+        // the circle the spline is, from its curvature (register 604: this read
+        // the spline's adaptor as a circle, and asCircle gives nothing for a
+        // spline of fewer than 5 poles -- a model's spline circle measured 0)
+        double radius = 0.0;
+        Base::Vector3d center;
+        bool isArc = false;
+        if (GeometryUtils::getCircleParms(occEdge, radius, center, isArc)) {
             pts.isArc = isArc;
-            BRepAdaptor_Curve adaptCircle(circleEdge);
-            if (adaptCircle.GetType() != GeomAbs_Circle) {
-                THROWM(Base::RuntimeError, "failed to get circle from bspline")
-            }
-            gp_Circ circle = adapt.Circle();
-            //TODO: same code as above. reuse opportunity.
-            pts.center = DrawUtil::toVector3d(circle.Location());
-            pts.radius = circle.Radius();
+            pts.center = center;
+            pts.radius = radius;
             if (pts.isArc) {
-                //part of circle
-                gp_Ax1 axis = circle.Axis();
+                //part of circle: its axis as the curve runs, start to middle
                 gp_Vec startVec = DrawUtil::togp_Vec(pts.arcEnds.first() - pts.center);
+                gp_Vec midVec = DrawUtil::togp_Vec(pts.midArc - pts.center);
                 gp_Vec endVec = DrawUtil::togp_Vec(pts.arcEnds.second() - pts.center);
-                double angle = startVec.AngleWithRef(endVec, axis.Direction().XYZ());
+                gp_Vec axis = startVec.Crossed(midVec);
+                double angle = axis.Magnitude() > Precision::Confusion()
+                    ? startVec.AngleWithRef(endVec, axis)
+                    : 0.0;
                 pts.arcCW = (angle < 0.0);
             }
             else {

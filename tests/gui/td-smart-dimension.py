@@ -16,15 +16,16 @@ empty paper places it, and the tool's own Esc ends it.
     dimension, its label following the mouse.
   - A click on empty paper off the corner places it: exactly one step, nothing left open,
     the label where the click was; the tool stays on for the next.
-  - The hole's circle clicked: a diameter; M makes it a radius, M again a
-    diameter. M is the key of a command, TechDraw_NextToolMode: rebound to
+  - The hole's circle clicked: a diameter; M makes it a radius, M again
+    its extent (register 604), M a third time a diameter. M is the key of a command, TechDraw_NextToolMode: rebound to
     N, N gives the radius and M changes nothing.
   - Esc: the tool ends, its preview gone, no step, nothing open, no menu.
   - The plate's face clicked: an area. The right button clears it -- the
     tool still on, nothing open; the right button again ends the tool, no
     context menu.
-  - Started with two parallel edges picked: their distance; with the bottom
-    edge and the slanted one: their angle; placed, one step each.
+  - Started with two parallel edges picked: their distance, placed by a
+    click beside them vertical (register 604); with the bottom edge and the
+    slanted one: their angle; placed, one step each.
 """
 import math
 import os
@@ -371,7 +372,17 @@ def judge_m1():
 
 @step(1200)
 def judge_m2():
-    preview("M again", "Diameter")
+    # the circle's extent after its radius (register 604)
+    ext = [o for o in doc().Objects if o.TypeId == "TechDraw::DrawViewDimExtent"]
+    check("M again: the circle's extent, nothing else previewed",
+          len(ext) == 1 and len(dims()) == STATE["placed"]
+          and doc().HasPendingTransaction, ([o.Name for o in ext], len(dims())))
+    key(QtCore.Qt.Key_M)
+
+
+@step(1200)
+def judge_m3():
+    preview("M a third time", "Diameter")
     cmd = FreeCADGui.Command.get("TechDraw_NextToolMode")
     check("M is Next Tool Mode's key, a command's, rebindable",
           cmd is not None and cmd.getShortcut() == "M", cmd.getShortcut() if cmd else None)
@@ -478,7 +489,8 @@ def judge_parallel():
 
 @step(1500)
 def judge_parallel_placed():
-    placed("two parallel edges", "Distance")
+    # the click right of them: their distance turned vertical (register 604)
+    placed("two parallel edges", "DistanceY")
     esc()
     bottom, _top, slanted = STATE["edges"]
     FreeCADGui.Selection.clearSelection()

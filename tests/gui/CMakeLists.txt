@@ -5176,3 +5176,7 @@ fc_add_gui_test(GuiTdPortNoParentPage_tests_run td-port-no-parent-page.py --time
 # 543, ports of upstream's scale and placement fixes: an axonometric length dimension
 # and bolt circle centre lines on a view drawn at 1:2
 fc_add_gui_test(GuiTdPortScaleAndPlacement_tests_run td-port-scale-and-placement.py --timeout 180)
+
+# 521: the weld symbol's chooser applies the symbol selected when OK is pressed;
+# Cancel, or OK with nothing selected, keeps the symbol there was
+fc_add_gui_test(GuiTdWeldSymbolChooserOk_tests_run td-weld-symbol-chooser-ok.py --timeout 240)

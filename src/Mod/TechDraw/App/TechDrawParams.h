@@ -303,8 +303,11 @@ public:
     //@{
     /// Accessor for parameter PageRendererVg
     ///
-    /// Draw drawing pages with the rendering backend instead of the Qt
-    /// scene items. Applies at once to open pages.
+    /// Draws drawing pages through the 3D view's renderer instead of
+    /// Qt's scene items: lines come out exactly as wide as asked, and a
+    /// big page with many views moves and zooms faster. Turn it on for
+    /// large drawings, or to see line widths as they print. Applies at
+    /// once to open pages.
     static bool getPageRendererVg();
     static const bool & defaultPageRendererVg();
     static void removePageRendererVg();

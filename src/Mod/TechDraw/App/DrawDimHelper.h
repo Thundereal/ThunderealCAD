@@ -48,9 +48,10 @@ class TechDrawExport DrawDimHelper {
     static DrawViewDimension* makeExtentDim(DrawViewPart* dvp,
                                             std::vector<std::string> edgeNames,
                                             int direction);
-    static void makeExtentDim3d(DrawViewPart* dvp,
-                                ReferenceVector references,
-                                int direction);
+    //! the extent dimension made of model edges, null with no view
+    static DrawViewDimension* makeExtentDim3d(DrawViewPart* dvp,
+                                              ReferenceVector references,
+                                              int direction);
 
     static gp_Pnt findClosestPoint(std::vector<TopoDS_Edge> inEdges,
                                    TopoDS_Edge& boundary);

@@ -547,12 +547,12 @@ Params = [
               "afterwards; each view has its own Face Color property."),
     ParamHex('GeomHatch', 0x000000FF, subpath='Colors', proxy=ParamColor(transparency=False),
         title = "Geometric hatch colour",
-        doc = "Line colour of new geometric (PAT) hatches; black unless you\n"
+        doc = "Line colour of new geometric (PAT) hatches; black unless you "
               "choose another. Applies to hatches created afterwards."),
     ParamHex('Hatch', 0x000000FF, subpath='Colors', proxy=ParamColor(transparency=False),
         title = "Hatch colour",
-        doc = "Colour of new SVG hatches, and of the hatching of new sections;\n"
-              "black unless you choose another. Applies to hatches created\n"
+        doc = "Colour of new SVG hatches, and of the hatching of new sections; "
+              "black unless you choose another. Applies to hatches created "
               "afterwards."),
     ParamHex('DimensionErrorColor', 0xE01B1BFF, subpath='Colors', proxy=ParamColor(transparency=False),
         title = "Dimension error colour",

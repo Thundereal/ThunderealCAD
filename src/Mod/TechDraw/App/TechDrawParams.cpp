@@ -1623,15 +1623,12 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
         .setTransparency(false),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Colors", "GeomHatch", "GeomHatch", App::ParamInfo::Hex, 0x000000FF)
         .setTitle("Geometric hatch colour")
-        .setDoc("Line colour of new geometric (PAT) hatches; black unless you\n"
-"choose another. Applies to hatches created afterwards.")
+        .setDoc("Line colour of new geometric (PAT) hatches; black unless you choose another. Applies to hatches created afterwards.")
         .setProxy("Color")
         .setTransparency(false),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Colors", "Hatch", "Hatch", App::ParamInfo::Hex, 0x000000FF)
         .setTitle("Hatch colour")
-        .setDoc("Colour of new SVG hatches, and of the hatching of new sections;\n"
-"black unless you choose another. Applies to hatches created\n"
-"afterwards.")
+        .setDoc("Colour of new SVG hatches, and of the hatching of new sections; black unless you choose another. Applies to hatches created afterwards.")
         .setProxy("Color")
         .setTransparency(false),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Colors", "DimensionErrorColor", "DimensionErrorColor", App::ParamInfo::Hex, 0xE01B1BFF)
@@ -4821,8 +4818,7 @@ void TechDrawParams::removeFaceColor() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docGeomHatch() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"Line colour of new geometric (PAT) hatches; black unless you\n"
-"choose another. Applies to hatches created afterwards.");
+"Line colour of new geometric (PAT) hatches; black unless you choose another. Applies to hatches created afterwards.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4850,9 +4846,7 @@ void TechDrawParams::removeGeomHatch() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docHatch() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"Colour of new SVG hatches, and of the hatching of new sections;\n"
-"black unless you choose another. Applies to hatches created\n"
-"afterwards.");
+"Colour of new SVG hatches, and of the hatching of new sections; black unless you choose another. Applies to hatches created afterwards.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

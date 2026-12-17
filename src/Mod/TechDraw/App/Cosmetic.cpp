@@ -106,9 +106,14 @@ App::Color LineFormat::getDefEdgeColor()
     return Preferences::normalColor();
 }
 
+//! A new line's pen style: solid, so that its line number (fromQtStyle) is
+//! 1, Continuous, as 26.3 starts one. It was Decorations/CenterLineStyle,
+//! 2 (dashed), which the line standard reads as Hidden: every new cosmetic
+//! line, Circle Centerlines among them, came out hidden, and Select Line
+//! Attributes opened on Hidden (618). That setting is retired.
 int LineFormat::getDefEdgeStyle()
 {
-    return Preferences::getPreferenceGroup("Decorations")->GetInt("CenterLineStyle", TechDraw::TechDrawParams::defaultCenterLineStyle());   //dashed
+    return static_cast<int>(Qt::SolidLine);
 }
 
 //******************************************
@@ -303,6 +308,11 @@ void CosmeticEdge::Save(Base::Writer &writer) const
     }
     // last, so a reader that does not know it reads on past it (371)
     writer.Stream() << writer.ind() << "<Tag value=\"" << getTagAsString() << "\"/>" << endl;
+    // the line of the standard it is drawn with: not saved before 618, so
+    // that a line reopened took the style every new line started with (then
+    // Hidden). After the id, for the same reason
+    writer.Stream() << writer.ind() << "<LineNumber value=\"" << m_format.getLineNumber() << "\"/>"
+                    << endl;
 }
 
 void CosmeticEdge::Restore(Base::XMLReader &reader)
@@ -353,11 +363,21 @@ void CosmeticEdge::Restore(Base::XMLReader &reader)
     // Its id, saved since 371; an older file's record takes the tag its
     // geometry saved -- the one a projection stored in that session names
     std::string id;
-    if (reader.readNextElement() && strcmp(reader.localName(), "Tag") == 0) {
+    bool more = reader.readNextElement();
+    if (more && strcmp(reader.localName(), "Tag") == 0) {
         id = reader.getAttribute("value");
+        more = reader.readNextElement();
     }
     else if (m_geometry) {
         id = m_geometry->getCosmeticTag();
+    }
+    // its line, saved since 618 after the id (26.3 writes it where the id
+    // is); a file without it, the line its pen style names
+    if (more && strcmp(reader.localName(), "LineNumber") == 0) {
+        m_format.setLineNumber(reader.getAttributeAsInteger("value"));
+    }
+    else {
+        m_format.setLineNumber(LineGenerator::fromQtStyle((Qt::PenStyle)m_format.m_style));
     }
     setTag(id);
 }

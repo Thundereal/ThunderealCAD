@@ -1580,9 +1580,12 @@ public:
     //@{
     /// Accessor for parameter CenterLineStyle
     ///
-    /// Line style new cosmetic edges and centre lines start with, as the
-    /// number of a line of the active line standard. Applies to lines
-    /// created afterwards.
+    /// Retired: nothing reads it. It was a pen style (2, dashed) every new
+    /// cosmetic line started with, read as the line standard's dashed
+    /// line -- Hidden -- and had no place in the preferences. A value an
+    /// older version saved is dropped at start and never saved again.
+    /// Centre lines take Centre line style (LineStyleCenter); new
+    /// cosmetic lines start Continuous.
     static long getCenterLineStyle();
     static const long & defaultCenterLineStyle();
     static void removeCenterLineStyle();

@@ -20,7 +20,17 @@
     </Methode>
     <Methode Name="getText">
       <Documentation>
-        <UserDocu>getText() - returns Dimension text.</UserDocu>
+        <UserDocu>getText() - the dimension's value with its unit, as the unit system writes
+it (for example "60.00 mm"), with the format's prefix and suffix. This is not
+always the text the page draws: for that, use getDrawnText().</UserDocu>
+      </Documentation>
+    </Methode>
+    <Methode Name="getDrawnText">
+      <Documentation>
+        <UserDocu>getDrawnText([spec]) - the dimension's text as the page draws it: the
+format's prefix, the value as the format says (its decimals, the unit if units
+are shown), and the suffix. With spec, a format such as "4x %.2w", the text that
+format would give, without changing the dimension.</UserDocu>
       </Documentation>
     </Methode>
     <Methode Name="getLinearPoints">

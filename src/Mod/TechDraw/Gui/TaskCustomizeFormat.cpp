@@ -172,13 +172,14 @@ void TaskCustomizeFormat::onFormatChanged()
 {
     // Slot: the LineEdit field has been changed
     QString formatPreview = ui->leFormat->text();
-    if (isDimension)
+    auto dim = isDimension ? dynamic_cast<TechDraw::DrawViewDimension*>(selectedObject) : nullptr;
+    if (dim && !formatPreview.isEmpty())
     {
-        constexpr int size(80);
-        char buffer[size];
-        std::string formatString = formatPreview.toUtf8().constData();
-        auto usedSize = snprintf(buffer, size, formatString.c_str(), dimRawValue);
-        formatPreview = QString::fromUtf8(buffer, usedSize);
+        // the text the page would draw with this format: the formatter the
+        // dimension's own text comes from, %w and all, no printf of what is
+        // typed (register 620)
+        const std::string formatString = formatPreview.toUtf8().constData();
+        formatPreview = QString::fromUtf8(dim->drawnTextOf(dimRawValue, formatString).c_str());
     }
     ui->lbShowPreview->setText(formatPreview);
 }

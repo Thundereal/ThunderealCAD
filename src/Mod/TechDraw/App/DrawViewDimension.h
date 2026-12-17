@@ -162,6 +162,13 @@ enum DimensionType {
     //! `value` formatted as the value of this dimension is: the number its
     //! last good drawing shows in error (lastGoodDrawing())
     std::string formattedValueOf(double value, int partial);
+    //! the dimension's text as the page draws it -- prefix, the number as
+    //! the spec says, suffix; a multi-value unit system's own form -- with
+    //! `formatSpec` in place of FormatSpec when it is not empty (registers
+    //! 620, 626: Customize Format's preview, Python's getDrawnText)
+    std::string getDrawnText(const std::string& formatSpec = std::string());
+    //! the same, of `value`: the last good value a dimension in error draws
+    std::string drawnTextOf(double value, const std::string& formatSpec = std::string());
     QStringList getPrefixSuffixSpec(QString fSpec);
 
     virtual DrawViewPart* getViewPart() const;

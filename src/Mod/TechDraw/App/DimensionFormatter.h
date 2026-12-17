@@ -48,6 +48,11 @@ public:
     //! the same, of `value` -- what the page draws of a dimension in error
     //! is its last good value, which getDimValue() does not give
     std::string getFormattedDimensionValue(const int partial, double value) const;
+    //! the same, with `formatSpec` in place of the dimension's FormatSpec --
+    //! the text a spec not yet set would give (register 620)
+    std::string getFormattedDimensionValue(const int partial,
+                                           double value,
+                                           const std::string& formatSpec) const;
     QStringList getPrefixSuffixSpec(const QString& fSpec) const;
     std::string getDefaultFormatSpec(bool isToleranceFormat) const;
     bool isTooSmall(const double value, const QString& formatSpec) const;

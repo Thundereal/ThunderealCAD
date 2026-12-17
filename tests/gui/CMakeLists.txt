@@ -4980,3 +4980,9 @@ fc_add_gui_test(GuiTdFillTemplateFieldsOpens_tests_run
 fc_add_gui_test(GuiTdAreaDimension_tests_run
                 td-area-dimension.py
                 --timeout 300)
+
+# An area dimension's text keeps the gap from its leader the other
+# dimensions keep, whichever way its label turns (register 589)
+fc_add_gui_test(GuiTdAreaTextOffItsLeader_tests_run
+                td-area-text-off-its-leader.py
+                --timeout 300)

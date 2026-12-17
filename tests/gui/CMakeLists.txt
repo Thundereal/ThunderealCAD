@@ -5624,3 +5624,9 @@ fc_add_gui_test(GuiTdDimensionDrawnText_tests_run
 fc_add_gui_test(GuiTdCosmeticPointsWherePicked_tests_run
                 td-cosmetic-points-where-picked.py
                 --timeout 300)
+
+# Add Offset Vertex is one named undo step: OK makes "Add offset vertex",
+# Undo takes the vertex back, Cancel makes nothing (register 624)
+fc_add_gui_test(GuiTdOffsetVertexUndo_tests_run
+                td-offset-vertex-undo.py
+                --timeout 300)

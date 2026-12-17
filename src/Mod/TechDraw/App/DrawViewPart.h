@@ -32,6 +32,7 @@
 #include <unordered_map>
 
 #include <QFutureWatcher>
+#include <QStringList>
 
 #include <TopoDS_Edge.hxx>
 #include <TopoDS_Wire.hxx>
@@ -460,6 +461,11 @@ public:
     bool drawingUnchecked() const { return m_drawingUnchecked; }
     virtual void postFaceExtractionTasks();
     void checkHatchFaces(App::DocumentObject* hatch, const std::vector<std::string>& subNames);
+    //! the faces of `subNames` this view does not have, once it has faces
+    QStringList lostHatchFaces(const std::vector<std::string>& subNames) const;
+    //! why a hatch of `subNames` is in error -- none of its faces is in this
+    //! view -- or empty: some left is this view's warning, not the hatch's error
+    std::string hatchFacesWhy(const std::vector<std::string>& subNames) const;
     bool waitingForFaces() const { return m_waitingForFaces; }
     bool waitingForHlr() const { return m_waitingForHlr; }
     //! how many makings of its geometry have begun (buildGeometryObject):

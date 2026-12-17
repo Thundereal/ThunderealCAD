@@ -235,6 +235,20 @@ App::DocumentObjectExecReturn *DrawHatch::execute(void)
                 .toStdString(),
             this);
     }
+    // A view that has its faces and is not finding them again was made before
+    // this recompute of the hatch -- synchronously, in a console process, or
+    // not made again by it: its check (DrawViewPart::postFaceExtractionTasks)
+    // is not coming, or came before and this recompute would end it. The
+    // hatch says it here (register 530).
+    if (parent && !parent->waitingForResult()) {
+        std::string why = whyNameMoved();
+        if (why.empty()) {
+            why = parent->hatchFacesWhy(Source.getSubValues());
+        }
+        if (!why.empty()) {
+            return new App::DocumentObjectExecReturn(why, this);
+        }
+    }
     return App::DocumentObject::StdReturn;
 }
 

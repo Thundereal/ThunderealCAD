@@ -187,36 +187,33 @@ void QGIHighlight::makeReference()
     m_reference->setFont(m_refFont);
     m_reference->setPlainText(m_refText);
 
-    double vertOffset = 0.0;
-    if (m_referenceAngle >= 0.0 &&
-        m_referenceAngle <= 180.0) {
-        //above the X axis
-        //referenceText is positioned by top-left, need to adjust upwards by text height
-        vertOffset = m_reference->relaxedBoundingRect().height();
-    } else {
-        //below X axis. need to adjust upwards a bit because there is blank space above text
-        vertOffset = m_reference->tightBoundingAdjust().y();
-    }
-
-    double horizOffset = 0.0;
-    if (m_referenceAngle > 90.0 &&
-        m_referenceAngle < 270.0) {
-        //to left of Y axis
-        horizOffset = -m_reference->relaxedBoundingRect().width();
-    }
     QRectF r(m_start, m_end);
     double radius = r.width() / 2.0;
     QPointF center = r.center();
     double angleRad = m_referenceAngle * M_PI / 180.0;
     if (m_referenceOffset != 0.0) {
-        horizOffset = 0;
-        vertOffset = 0;
-        radius +=  m_referenceOffset;
+        // where the user dragged it: its corner that far out from the
+        // circle (HighlightOffset)
+        radius += m_referenceOffset;
+        m_reference->setPos(center.x() + cos(angleRad) * radius,
+                            center.y() - sin(angleRad) * radius);
     }
-
-    double posX = center.x() + cos(angleRad) * radius + horizOffset;
-    double posY = center.y() - sin(angleRad) * radius - vertOffset;
-    m_reference->setPos(posX, posY);
+    else {
+        // Clear of the circle by a gap, in every direction it is turned to
+        // (register 621): it was put with its nearest corner on the circle,
+        // touching it below and beside it, as 26.3 puts it. Its box -- the
+        // letter's tight bounds -- goes out along the direction until its
+        // side towards the centre is the gap beyond the circle: a third of
+        // the letter's height.
+        const QRectF box = m_reference->boundingRect();
+        const double gap = box.height() / 3.0;
+        const double ux = cos(angleRad);
+        const double uy = -sin(angleRad);
+        const double reach =
+            box.width() / 2.0 * std::fabs(ux) + box.height() / 2.0 * std::fabs(uy);
+        const double out = radius + gap + reach;
+        m_reference->setPos(QPointF(center.x() + ux * out, center.y() + uy * out) - box.center());
+    }
 
     double highRot = rotation();
     if (!TechDraw::DrawUtil::fpCompare(highRot, 0.0)) {

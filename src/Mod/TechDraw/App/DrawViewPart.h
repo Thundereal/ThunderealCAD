@@ -523,6 +523,13 @@ protected:
                                 const std::vector<TechDraw::BaseGeomPtr>& goEdges);
     /// UseWireJoiner was read from the file being restored
     bool wireJoinerRestored = false;
+    /// what an undo or a redo in progress put back, drawn once it is done
+    /// (onUndoRedoFinished): the stored projection, or only the records of
+    /// cosmetic edges, centre lines or cosmetic vertices (617)
+    bool m_undoneProjection = false;
+    bool m_undoneEdges = false;
+    bool m_undoneLines = false;
+    bool m_undoneVertices = false;
 
     Base::Vector3d shapeCentroid;
 

@@ -988,9 +988,10 @@ public:
     /// Accessor for parameter SingleDimensioningTool
     ///
     /// Show the Dimension tool on the toolbar, which makes whichever
-    /// dimension fits what you pick. With Separated Dimensioning Tools
-    /// also on, both are shown. Takes effect when the workbench is
-    /// activated again.
+    /// dimension fits what you pick. Alone, it is one button that also
+    /// holds every other dimension tool in its list, showing the last
+    /// one used. With Separated Dimensioning Tools on too, it is a button
+    /// of its own. Takes effect when the workbench is activated again.
     static bool getSingleDimensioningTool();
     static const bool & defaultSingleDimensioningTool();
     static void removeSingleDimensioningTool();
@@ -1003,8 +1004,9 @@ public:
     /// Accessor for parameter SeparatedDimensioningTools
     ///
     /// Show a button for each kind of dimension -- length, horizontal,
-    /// radius and the others -- on the toolbar. Takes effect when the
-    /// workbench is activated again.
+    /// radius and the others -- on the toolbar, rather than one button
+    /// holding them all. Takes effect when the workbench is activated
+    /// again.
     static bool getSeparatedDimensioningTools();
     static const bool & defaultSeparatedDimensioningTools();
     static void removeSeparatedDimensioningTools();

@@ -63,7 +63,7 @@ void ViewProviderImage::onChanged(const App::Property *prop)
 {
     App::DocumentObject* obj = getObject();
     if (!obj || obj->isRestoring()) {
-            Gui::ViewProviderDocumentObject::onChanged(prop);
+            ViewProviderDrawingView::onChanged(prop);
             return;
     }
 
@@ -74,7 +74,8 @@ void ViewProviderImage::onChanged(const App::Property *prop)
         }
     }
 
-    Gui::ViewProviderDocumentObject::onChanged(prop);
+    // the drawing view's too: Stack Order and Keep Label (register 614)
+    ViewProviderDrawingView::onChanged(prop);
 }
 
 

@@ -155,7 +155,8 @@ void ViewProviderBalloon::onChanged(const App::Property* p)
             qgiv->updateView(true);
         }
     }
-    Gui::ViewProviderDocumentObject::onChanged(p);
+    // the drawing view's too: Stack Order and Keep Label (register 614)
+    ViewProviderDrawingView::onChanged(p);
 }
 
 TechDraw::DrawViewBalloon* ViewProviderBalloon::getViewObject() const

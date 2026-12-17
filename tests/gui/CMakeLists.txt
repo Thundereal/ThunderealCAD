@@ -5494,3 +5494,7 @@ fc_add_gui_test(GuiTdDecorateLineListColumns_tests_run td-decorate-line-list-col
 fc_add_gui_test(GuiTdDecorateLineListOnly_tests_run
                 td-decorate-line-list-only.py
                 --timeout 300)
+
+# register 602: on a TechDraw page an edge, a vertex or a centre mark is picked within a
+# radius in screen pixels at any zoom, Qt and the page renderer
+fc_add_gui_test(GuiTdPickRadiusPixels_tests_run td-pick-radius-pixels.py --timeout 300)

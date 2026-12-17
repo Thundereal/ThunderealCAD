@@ -238,6 +238,8 @@ QGIViewBalloon::QGIViewBalloon()
 
     setHandlesChildEvents(false);
     setFlag(QGraphicsItem::ItemIsMovable, false);
+    // over its lines and arrow; QGIView's hover lights it (setPreselect)
+    setAcceptHoverEvents(true);
     setCacheMode(QGraphicsItem::NoCache);
 
     balloonLabel = new QGIBalloonLabel();
@@ -902,6 +904,78 @@ void QGIViewBalloon::drawBorder(void)
 {
     //Dimensions have no border!
     //    Base::Console().Message("TRACE - QGIViewDimension::drawBorder - doing nothing!\n");
+}
+
+// The balloon's own items: what it takes a press and a hover on.
+QRectF QGIViewBalloon::boundingRect() const
+{
+    QRectF result;
+    for (QGraphicsItem* item : {static_cast<QGraphicsItem*>(balloonLabel),
+                                static_cast<QGraphicsItem*>(balloonLines),
+                                static_cast<QGraphicsItem*>(balloonShape),
+                                static_cast<QGraphicsItem*>(arrow)}) {
+        if (item) {
+            result = result.united(mapFromItem(item, item->boundingRect()).boundingRect());
+        }
+    }
+    return result;
+}
+
+// A press on a balloon's leader or its arrow selected nothing: the balloon
+// was found only by its label, and the line under the pointer took no press
+// (602). Now its shape is its label, its lines and its arrow, each with the
+// pick band of an edge (QGIPrimPath::usePickBand), as a dimension's is
+// (QGIViewDimension::shape()); united, not appended, so that where two
+// overlap they do not cancel and leave a hole.
+QPainterPath QGIViewBalloon::shape() const
+{
+    QPainterPath path;
+    for (QGraphicsItem* item : {static_cast<QGraphicsItem*>(balloonLabel),
+                                static_cast<QGraphicsItem*>(balloonLines),
+                                static_cast<QGraphicsItem*>(balloonShape),
+                                static_cast<QGraphicsItem*>(arrow)}) {
+        if (item && item->isVisible()) {
+            path = path.united(mapFromItem(item, item->shape()));
+        }
+    }
+    return path;
+}
+
+// A press that reaches the balloon itself is one on its lines or arrow (the
+// label takes its own): it selects the balloon as a press on the label does,
+// Ctrl adding or taking it away, and drags nothing -- the label is what is
+// dragged (QGIViewDimension::mousePressEvent()).
+void QGIViewBalloon::mousePressEvent(QGraphicsSceneMouseEvent* event)
+{
+    if (event->button() == Qt::LeftButton && balloonLabel) {
+        if (event->modifiers() & Qt::ControlModifier) {
+            balloonLabel->setSelected(!balloonLabel->isSelected());
+        }
+        else if (!balloonLabel->isSelected() || scene()->selectedItems().size() > 1) {
+            scene()->clearSelection();
+            balloonLabel->setSelected(true);
+        }
+        event->accept();
+        return;
+    }
+    QGIView::mousePressEvent(event);
+}
+
+void QGIViewBalloon::mouseMoveEvent(QGraphicsSceneMouseEvent* event)
+{
+    QGraphicsItem::mouseMoveEvent(event);
+}
+
+// The press chose the selection; QGraphicsItem's release would choose again
+// -- the balloon item is selectable, and with Ctrl it would toggle itself
+// back on and its label with it.
+void QGIViewBalloon::mouseReleaseEvent(QGraphicsSceneMouseEvent* event)
+{
+    if (event->button() == Qt::LeftButton) {
+        event->accept();
+        return;
+    }
+    QGraphicsItem::mouseReleaseEvent(event);
 }
 
 void QGIViewBalloon::paint(QPainter* painter, const QStyleOptionGraphicsItem* option,

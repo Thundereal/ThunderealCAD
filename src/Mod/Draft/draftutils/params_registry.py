@@ -90,6 +90,35 @@ def _state(title, what):
 # None for a title or a documentation keeps what the preference page's widget gives.
 DOCS = {
     "Mod/Draft": {
+        # the DXF import modes and Create sketches: their page's tool tips name types
+        # and a setting no page has, so their docs are written here (register 575)
+        "dxfImportAsDraft": (
+            None,
+            "Imports each object of a DXF file as an editable Draft object, which keeps "
+            "its dimensions as properties. Blocks are kept: each block becomes one reusable "
+            "compound and each of its uses a link to it. The most faithful and the slowest; "
+            "choose it to go on drawing with the Draft workbench.",
+        ),
+        "dxfImportAsPrimitives": (
+            None,
+            "Imports each object of a DXF file as an editable Part primitive, such as a line "
+            "or a circle with its own properties. Blocks are kept as reusable compounds and "
+            "links to them. Choose it to edit the drawing with the Part workbench or a "
+            "script.",
+        ),
+        "dxfImportAsShapes": (
+            None,
+            "Imports each object of a DXF file as a plain shape, without properties to edit "
+            "it by. Blocks are kept as reusable compounds and links to them. Faster than the "
+            "editable modes and recommended for a drawing you refer to and measure rather "
+            "than edit.",
+        ),
+        "dxfCreateSketch": (
+            None,
+            "If checked, the legacy DXF importer makes Sketcher sketches instead of Draft or "
+            "Part objects, whichever of the three import modes is chosen. Check it to edit "
+            "the imported 2D geometry with constraints.",
+        ),
         "AnnotationStyleEditorHeight": _state(
             "Annotation style editor height",
             "Height, in pixels, of the annotation style editor.",
@@ -375,6 +404,25 @@ DOCS = {
         ),
     },
     "Mod/Arch": {
+        # their page's tool tips name types: written here (register 575)
+        "IfcExportStdGroups": (
+            None,
+            "If checked, the plain groups of the document are exported to IFC as groups. "
+            "If not, a plain group is left out of the IFC file and what it holds is placed "
+            "in the group's own container instead. Clear it when the receiving program "
+            "should not see the document's grouping.",
+        ),
+        "sh3dCreateArchEquipment": (
+            "Create equipment objects",
+            "If checked, the Sweet Home 3D importer makes a BIM equipment object for each "
+            "piece of furniture in the file. A home with much furniture then imports more "
+            "slowly.",
+        ),
+        "sh3dJoinArchWall": (
+            "Join walls",
+            "If checked, the Sweet Home 3D importer joins the walls it makes where they meet, "
+            "so they show as one wall structure.",
+        ),
         "applyConstructionStyle": (
             "Construction style for subcomponents",
             "Gives an object the construction colour when it becomes an addition or a "

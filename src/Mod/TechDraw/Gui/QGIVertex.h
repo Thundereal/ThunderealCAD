@@ -45,6 +45,12 @@ public:
     float getRadius() { return m_radius; }
     virtual void setRadius(float r);
 
+    /// picked within the pick radius of its point, or on its dot where the
+    /// dot is drawn larger
+    void updatePickBand() override;
+    /// a disc: the dot, or the pick radius round its point where wider
+    QPainterPath shape() const override;
+
     //! own position in scene coordinates
     Base::Vector2d toVector2d() const;
     //! the vector drawn from own position to p2

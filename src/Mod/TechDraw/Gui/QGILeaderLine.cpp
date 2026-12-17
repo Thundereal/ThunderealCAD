@@ -586,10 +586,6 @@ TechDraw::DrawLeaderLine* QGILeaderLine::getFeature()
     return result;
 }
 
-double QGILeaderLine::getEdgeFuzz() const
-{
-    return PreferencesGui::edgeFuzz();
-}
 
 QColor QGILeaderLine::prefNormalColor()
 {

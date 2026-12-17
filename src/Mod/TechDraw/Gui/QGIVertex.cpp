@@ -22,6 +22,7 @@
 
 #include "PreCompiled.h"
 #ifndef _PreComp_
+# include <algorithm>
 # include <cassert>
 
 # include <QPainter>
@@ -44,6 +45,7 @@ QGIVertex::QGIVertex(int index) :
     setFill(vertexColor, Qt::SolidPattern);
 
     setRadius(m_radius);
+    setPickRadius(PreferencesGui::edgePickRadius());
 }
 
 void QGIVertex::setRadius(float r)
@@ -52,6 +54,30 @@ void QGIVertex::setRadius(float r)
     QPainterPath p;
     p.addEllipse(-r/2.0, -r/2.0, r, r);
     setPath(p);
+    updatePickBand();
+}
+
+QPainterPath QGIVertex::shape() const
+{
+    if (m_pickRadius <= 0.0) {
+        return QGIPrimPath::shape();
+    }
+    if (m_shapePath.isEmpty()) {
+        const double r = m_radius / 2.0 + m_strokeWidth / 2.0;
+        m_shapePath.addEllipse(QPointF(0.0, 0.0), r, r);
+    }
+    return m_shapePath;
+}
+
+void QGIVertex::updatePickBand()
+{
+    if (m_pickRadius <= 0.0) {
+        return;
+    }
+    // the band is what the pick disc (shape()) reaches past the dot, whose
+    // diameter m_radius is
+    const double reach = m_pickRadius * pickScale() - m_radius / 2.0;
+    setStrokeWidth(std::max(0.0, 2.0 * reach));
 }
 
 Base::Vector2d QGIVertex::toVector2d() const

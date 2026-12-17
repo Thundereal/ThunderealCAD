@@ -22,11 +22,14 @@
 
 #include "PreCompiled.h"
 #ifndef _PreComp_
+# include <algorithm>
 # include <cassert>
 
 # include <QGraphicsScene>
 # include <QGraphicsSceneHoverEvent>
 # include <QPainter>
+# include <QPainterPath>
+# include <QPolygonF>
 # include <QStyleOptionGraphicsItem>
 #endif
 
@@ -38,6 +41,7 @@
 
 #include "QGIPrimPath.h"
 #include "PreferencesGui.h"
+#include "QGSPage.h"
 #include "QGIView.h"
 
 
@@ -83,6 +87,9 @@ QGIPrimPath::QGIPrimPath():
 
 QVariant QGIPrimPath::itemChange(GraphicsItemChange change, const QVariant &value)
 {
+    if (change == ItemSceneHasChanged) {
+        updatePickBand();
+    }
     if (change == ItemSelectedHasChanged && scene()) {
         if(isSelected()) {
             setPrettySel();
@@ -232,6 +239,42 @@ void QGIPrimPath::setStrokeWidth(double w)
 void QGIPrimPath::setWidth(double w)
 {
     m_width = w;
+    updatePickBand();
+}
+
+void QGIPrimPath::setPickRadius(double px)
+{
+    m_pickRadius = px;
+    updatePickBand();
+}
+
+double QGIPrimPath::pickScale() const
+{
+    auto page = dynamic_cast<QGSPage*>(scene());
+    return page ? page->pickScale() : 1.0;
+}
+
+void QGIPrimPath::updatePickBand()
+{
+    if (m_pickRadius <= 0.0) {
+        return;
+    }
+    setStrokeWidth(std::max(2.0 * m_pickRadius * pickScale(), m_width));
+}
+
+QRectF QGIPrimPath::frameRect() const
+{
+    if (m_frameRect.isNull()) {
+        if (m_frameBand <= 0.0) {
+            m_frameRect = m_path.controlPointRect();
+        }
+        else {
+            QPen pen;
+            pen.setWidthF(m_frameBand);
+            m_frameRect = shapeFromPath(m_path, pen, m_fillSelect != Qt::NoBrush).controlPointRect();
+        }
+    }
+    return m_frameRect;
 }
 
 void QGIPrimPath::setStyle(Qt::PenStyle s)
@@ -382,6 +425,7 @@ void QGIPrimPath::setPath(const QPainterPath &path)
     m_path = path;
     m_shapePath = QPainterPath();
     m_boundingRect = QRectF();
+    m_frameRect = QRectF();
     update();
 }
 
@@ -411,11 +455,46 @@ QPainterPath QGIPrimPath::shapeFromPath(const QPainterPath &path, const QPen &pe
 QPainterPath QGIPrimPath::shape() const
 {
     if (m_shapePath.isEmpty()) {
-        QPen pen;
-        pen.setWidthF(m_strokeWidth);
-        m_shapePath = shapeFromPath(m_path, pen, m_fillSelect!=Qt::NoBrush);
+        if (m_pickRadius > 0.0 && m_strokeWidth > 0.0) {
+            m_shapePath = pickShape();
+        }
+        else {
+            QPen pen;
+            pen.setWidthF(m_strokeWidth);
+            m_shapePath = shapeFromPath(m_path, pen, m_fillSelect != Qt::NoBrush);
+        }
     }
     return m_shapePath;
+}
+
+// Everything within half the band of the path. Not the path stroked whole:
+// where the band is wider than a curve's radius -- a small circle or a dot
+// zoomed out -- the stroke's inner side folds over the centre and cancels the
+// outer one, and a hole opens there that can swallow the line itself (a
+// vertex zoomed out was picked on a ring round it, never near it). Each
+// straight piece of the flattened path stroked on its own is a capsule, and
+// capsules only add up.
+QPainterPath QGIPrimPath::pickShape() const
+{
+    QPainterPath pieces;
+    for (const QPolygonF& poly : m_path.toSubpathPolygons()) {
+        if (poly.size() == 1) {
+            pieces.moveTo(poly.front());
+            pieces.lineTo(poly.front());
+        }
+        for (int i = 1; i < poly.size(); ++i) {
+            pieces.moveTo(poly[i - 1]);
+            pieces.lineTo(poly[i]);
+        }
+    }
+    QPainterPathStroker stroker;
+    stroker.setWidth(m_strokeWidth);
+    stroker.setCapStyle(Qt::RoundCap);
+    stroker.setJoinStyle(Qt::RoundJoin);
+    QPainterPath band = stroker.createStroke(pieces);
+    // a filled item (a vertex's dot) is picked all over it; united, as the
+    // dot's own winding could cancel the band's where they overlap
+    return m_fillSelect != Qt::NoBrush ? band.united(m_path) : band;
 }
 
 QRectF QGIPrimPath::boundingRect() const
@@ -423,6 +502,18 @@ QRectF QGIPrimPath::boundingRect() const
     if (m_boundingRect.isNull()) {
         if (m_strokeWidth == 0.0)
             m_boundingRect = m_path.controlPointRect();
+        else if (m_path.isEmpty()) {
+            // nothing drawn, nothing to pick: no band round a point at the
+            // item's origin (a dimension in error with nothing to draw)
+            m_boundingRect = QRectF();
+        }
+        else if (m_pickRadius > 0.0) {
+            // the pick band reaches half its width past the path: no need to
+            // make the shape, which is left until something is looked for
+            // under the pointer here
+            const double half = m_strokeWidth / 2.0;
+            m_boundingRect = m_path.controlPointRect().adjusted(-half, -half, half, half);
+        }
         else {
             m_boundingRect = shape().controlPointRect();
         }

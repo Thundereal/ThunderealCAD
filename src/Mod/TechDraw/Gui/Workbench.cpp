@@ -75,14 +75,16 @@ Workbench::~Workbench()
 namespace
 {
 /// The dimension tools on a toolbar, as the two preferences say (upstream
-/// 26.3's Single/Separated Dimensioning Tools, register 541): the smart
-/// Dimension tool, a button for each kind, or both -- both by default, so a
-/// toolbar keeps every button it had.
+/// 26.3's Single/Separated Dimensioning Tools, registers 541 and 596): by
+/// default one button holding them all, Insert Dimension first, as upstream
+/// and the Sketcher have it; separated, a button for each kind, with Insert
+/// Dimension's own before them while the single tool is on too. Neither set
+/// shows the one button.
 void addDimensionTools(Gui::ToolBarItem& dims)
 {
     const bool separated = TechDraw::TechDrawParams::getSeparatedDimensioningTools();
     if (TechDraw::TechDrawParams::getSingleDimensioningTool() || !separated) {
-        dims << "TechDraw_Dimension";
+        dims << (separated ? "TechDraw_Dimension" : "TechDraw_CompDimensionTools");
     }
     if (separated) {
         dims << "TechDraw_LengthDimension";

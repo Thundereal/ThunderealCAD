@@ -1320,6 +1320,73 @@ bool CmdTechDrawDimension::isActive()
 }
 
 //===========================================================================
+// TechDraw_CompDimensionTools
+//===========================================================================
+
+/** One toolbar button holding the dimension tools, as the Sketcher's
+ * Dimension group does (register 596, upstream 26.3's group): Insert
+ * Dimension first, the one shown until another is picked from the list,
+ * then the kinds it makes, the extents, and the chain, coordinate and
+ * chamfer tools. The button shows the last one picked.
+ */
+class CmdTechDrawCompDimensionTools: public Gui::GroupCommand
+{
+public:
+    CmdTechDrawCompDimensionTools()
+        : GroupCommand("TechDraw_CompDimensionTools")
+    {
+        sAppModule = "TechDraw";
+        sGroup = "TechDraw";
+        sMenuText = QT_TR_NOOP("Dimension");
+        sToolTipText = QT_TR_NOOP("Dimension tools");
+        sWhatsThis = "TechDraw_CompDimensionTools";
+        sStatusTip = sToolTipText;
+
+        setCheckable(false);
+
+        addCommand("TechDraw_Dimension");
+        addCommand();// separator
+        addCommand("TechDraw_LengthDimension");
+        addCommand("TechDraw_HorizontalDimension");
+        addCommand("TechDraw_VerticalDimension");
+        addCommand("TechDraw_RadiusDimension");
+        addCommand("TechDraw_DiameterDimension");
+        addCommand("TechDraw_AngleDimension");
+        addCommand("TechDraw_3PtAngleDimension");
+        addCommand("TechDraw_AreaDimension");
+        addCommand("TechDraw_ExtensionCreateLengthArc");
+        addCommand();// separator
+        addCommand("TechDraw_HorizontalExtentDimension");
+        addCommand("TechDraw_VerticalExtentDimension");
+        addCommand();// separator
+        addCommand("TechDraw_ExtensionCreateHorizChainDimension");
+        addCommand("TechDraw_ExtensionCreateVertChainDimension");
+        addCommand("TechDraw_ExtensionCreateObliqueChainDimension");
+        addCommand();// separator
+        addCommand("TechDraw_ExtensionCreateHorizCoordDimension");
+        addCommand("TechDraw_ExtensionCreateVertCoordDimension");
+        addCommand("TechDraw_ExtensionCreateObliqueCoordDimension");
+        addCommand();// separator
+        addCommand("TechDraw_ExtensionCreateHorizChamferDimension");
+        addCommand("TechDraw_ExtensionCreateVertChamferDimension");
+    }
+
+    const char* className() const override
+    {
+        return "CmdTechDrawCompDimensionTools";
+    }
+
+    bool isActive() override
+    {
+        // the group's own: the button takes the icon of the tool it shows as
+        // that tool can run now -- without it, a button made before any page
+        // was open kept that tool's greyed icon after one opened
+        Gui::GroupCommand::isActive();
+        return DrawGuiUtil::needPage(this) && DrawGuiUtil::needView(this);
+    }
+};
+
+//===========================================================================
 // TechDraw_RadiusDimension
 //===========================================================================
 
@@ -2593,6 +2660,14 @@ void CreateTechDrawCommandsDims()
     rcCmdMgr.addCommand(new CmdTechDrawLinkDimension());
     rcCmdMgr.addCommand(new CmdTechDrawLandmarkDimension());
     rcCmdMgr.addCommand(new CmdTechDrawDimensionRepair());
+}
+
+//! The group after the extension dimensions it holds: a group takes its
+//! commands by name, and finds only those made already
+void CreateTechDrawCommandsDimGroup()
+{
+    Gui::CommandManager& rcCmdMgr = Gui::Application::Instance->commandManager();
+    rcCmdMgr.addCommand(new CmdTechDrawCompDimensionTools());
 }
 
 //------------------------------------------------------------------------------

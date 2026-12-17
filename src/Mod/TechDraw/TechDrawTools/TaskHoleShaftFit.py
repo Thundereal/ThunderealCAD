@@ -113,14 +113,22 @@ class TaskHoleShaftFit:
         iso = ISO286()
         iso.calculate(value,fieldChar,quality)
         rangeValues = iso.getValues()
-        mainFormat = dim.FormatSpec
-        # the fit after the size with a space, "16 H7", as upstream 26.3 writes it
-        # (register 548); a FormatSpec stored before keeps its text
-        dim.FormatSpec = mainFormat + " " + selectedField
-        dim.EqualTolerance = False
-        dim.FormatSpecOverTolerance = '(%+.3f)'
-        dim.OverTolerance = rangeValues[0]
-        dim.UnderTolerance = rangeValues[1]
+        # one undo step for the fit, named for the command: without it the
+        # writes left the undo list as it was, and the next Undo took back the
+        # step before (register 524)
+        doc = dim.Document
+        doc.openTransaction(translate("TechDraw_HoleShaftFit", "Add hole or shaft fit"))
+        try:
+            mainFormat = dim.FormatSpec
+            # the fit after the size with a space, "16 H7", as upstream 26.3 writes it
+            # (register 548); a FormatSpec stored before keeps its text
+            dim.FormatSpec = mainFormat + " " + selectedField
+            dim.EqualTolerance = False
+            dim.FormatSpecOverTolerance = '(%+.3f)'
+            dim.OverTolerance = rangeValues[0]
+            dim.UnderTolerance = rangeValues[1]
+        finally:
+            doc.commitTransaction()
         Gui.Control.closeDialog()
 
     def reject(self):

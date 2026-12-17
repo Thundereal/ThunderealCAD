@@ -14,6 +14,7 @@
 #include "gtest/gtest.h"
 
 #include "Base/Console.h"
+#include "Base/Exception.h"
 #include "Base/FileInfo.h"
 #include "Base/Parameter.h"
 #include <src/TempDirectory.h>
@@ -506,4 +507,32 @@ TEST(ParameterSave, aFileThisProcessMayNotWriteIsNotReplaced)
     EXPECT_EQ(readAll(file), before);
     EXPECT_EQ(names(dir.path()), std::vector<std::string> {"user.cfg"});
 #endif
+}
+
+// Register 565: loading a document into a manager whose groups are held. The
+// groups stayed on the document before, so what was loaded could not be read
+// through them, and what they wrote was not in the document saved next. It is
+// refused: load into a new ParameterManager and copy, as the callers do.
+TEST(ParameterLoad, refusedWhileAGroupOfTheManagerIsHeld)
+{
+    tests::TempDirectory dir {"paramload"};
+    const fs::path file = dir.path() / "user.cfg";
+    made(3)->SaveDocument(file.string().c_str());
+    auto mgr = made(1);
+    auto held = mgr->GetGroup("BaseApp/Preferences/ParameterSave");
+    EXPECT_THROW(mgr->LoadDocument(file.string().c_str()), Base::RuntimeError);
+    // the manager as it was
+    EXPECT_EQ(held->GetASCII("Value0"), std::string(40, 'a'));
+    EXPECT_FALSE(held->GetASCIIMap().size() > 1);
+}
+
+TEST(ParameterLoad, loadsWhenNoGroupIsHeld)
+{
+    tests::TempDirectory dir {"paramload"};
+    const fs::path file = dir.path() / "user.cfg";
+    made(3)->SaveDocument(file.string().c_str());
+    auto mgr = made(1);
+    EXPECT_EQ(mgr->LoadDocument(file.string().c_str()), 1);
+    EXPECT_EQ(mgr->GetGroup("BaseApp/Preferences/ParameterSave")->GetASCII("Value2"),
+              std::string(40, 'c'));
 }

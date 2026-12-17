@@ -5763,3 +5763,87 @@ fc_add_gui_test(GuiTdPickRadiusPixels_tests_run td-pick-radius-pixels.py --timeo
 # head, dimension, balloon and section lines, a detail's circle -- is picked within the same
 # radius in screen pixels as an edge, at any zoom
 fc_add_gui_test(GuiTdPickRadiusLineItems_tests_run td-pick-radius-line-items.py --timeout 300)
+
+# A double-click on a page item opens its edit panel, and hover names what
+# the double-click edits: one row per changed line of the register 608 audit
+# table (GT_608_ROW)
+fc_add_gui_test(GuiTdDblClickProjGroup_tests_run
+                td-page-double-click-edits.py
+                --timeout 300)
+set_property(TEST GuiTdDblClickProjGroup_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_608_ROW=02")
+fc_add_gui_test(GuiTdDblClickSectionView_tests_run
+                td-page-double-click-edits.py
+                --timeout 300)
+set_property(TEST GuiTdDblClickSectionView_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_608_ROW=03")
+fc_add_gui_test(GuiTdDblClickComplexSection_tests_run
+                td-page-double-click-edits.py
+                --timeout 300)
+set_property(TEST GuiTdDblClickComplexSection_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_608_ROW=04")
+fc_add_gui_test(GuiTdDblClickDetailView_tests_run
+                td-page-double-click-edits.py
+                --timeout 300)
+set_property(TEST GuiTdDblClickDetailView_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_608_ROW=05")
+fc_add_gui_test(GuiTdDblClickSectionLine_tests_run
+                td-page-double-click-edits.py
+                --timeout 300)
+set_property(TEST GuiTdDblClickSectionLine_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_608_ROW=07")
+fc_add_gui_test(GuiTdDblClickSectionArrows_tests_run
+                td-page-double-click-edits.py
+                --timeout 300)
+set_property(TEST GuiTdDblClickSectionArrows_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_608_ROW=08")
+fc_add_gui_test(GuiTdDblClickSectionLetters_tests_run
+                td-page-double-click-edits.py
+                --timeout 300)
+set_property(TEST GuiTdDblClickSectionLetters_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_608_ROW=09")
+fc_add_gui_test(GuiTdDblClickChangeMarks_tests_run
+                td-page-double-click-edits.py
+                --timeout 300)
+set_property(TEST GuiTdDblClickChangeMarks_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_608_ROW=10")
+fc_add_gui_test(GuiTdDblClickHighlight_tests_run
+                td-page-double-click-edits.py
+                --timeout 300)
+set_property(TEST GuiTdDblClickHighlight_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_608_ROW=11")
+fc_add_gui_test(GuiTdDblClickHighlightLetter_tests_run
+                td-page-double-click-edits.py
+                --timeout 300)
+set_property(TEST GuiTdDblClickHighlightLetter_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_608_ROW=12")
+fc_add_gui_test(GuiTdDblClickBalloonLine_tests_run
+                td-page-double-click-edits.py
+                --timeout 300)
+set_property(TEST GuiTdDblClickBalloonLine_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_608_ROW=14")
+fc_add_gui_test(GuiTdDblClickLeaderLine_tests_run
+                td-page-double-click-edits.py
+                --timeout 300)
+set_property(TEST GuiTdDblClickLeaderLine_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_608_ROW=15")
+fc_add_gui_test(GuiTdDblClickWeldTile_tests_run
+                td-page-double-click-edits.py
+                --timeout 300)
+set_property(TEST GuiTdDblClickWeldTile_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_608_ROW=16")
+fc_add_gui_test(GuiTdDblClickHatchedFace_tests_run
+                td-page-double-click-edits.py
+                --timeout 300)
+set_property(TEST GuiTdDblClickHatchedFace_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_608_ROW=24")
+fc_add_gui_test(GuiTdDblClickTemplateField_tests_run
+                td-page-double-click-edits.py
+                --timeout 300)
+set_property(TEST GuiTdDblClickTemplateField_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_608_ROW=27")
+fc_add_gui_test(GuiTdDblClickEdgePanelMakesWay_tests_run
+                td-page-double-click-edits.py
+                --timeout 300)
+set_property(TEST GuiTdDblClickEdgePanelMakesWay_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_608_ROW=b")

@@ -426,6 +426,7 @@ class ParamRegistryTestCase(unittest.TestCase):
     LIBRARIES = (
         "Part", "PartDesign", "Sketcher", "TechDraw", "Mesh", "Points", "Spreadsheet",
         "Fem", "CAM", "AssemblyApp", "Materials", "Start", "Inspection", "Import", "Surface",
+        "Draft",
     )
 
     def allParams(self):

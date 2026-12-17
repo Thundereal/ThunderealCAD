@@ -25,7 +25,7 @@ import FreeCAD
 LIBRARIES = (
     "FreeCADGui", "Part", "PartDesign", "Sketcher", "TechDraw", "Mesh", "Points",
     "Spreadsheet", "Fem", "CAM", "AssemblyApp", "Materials", "Start", "Inspection",
-    "Import", "Surface",
+    "Import", "Surface", "Draft",
 )  # fmt: skip
 
 # a line break that is not part of a blank line

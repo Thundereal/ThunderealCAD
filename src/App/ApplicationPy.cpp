@@ -310,6 +310,12 @@ PyMethodDef Application::Methods[] = {
      "With a document: the one a change to it goes in -- its own while it is\n"
      "bound (bindActiveTransaction), else the active document's bound one,\n"
      "else the application's"},
+    {"markStepDiscrete", (PyCFunction) Application::sMarkStepDiscrete, METH_VARARGS,
+     "markStepDiscrete(id=0) -- keep the step id (0: the active one) an undo step of its own\n\n"
+     "For a command whose one gesture makes one thing the user will want to take\n"
+     "back alone: the transaction log does not fold it into the step before, as it\n"
+     "folds a run of writes of one property within a few seconds, nor a later one\n"
+     "into it. Not for a drag, a spin box, a typed value or a script's loop."},
     {"bindActiveTransaction", (PyCFunction) Application::sBindActiveTransaction, METH_VARARGS,
      "bindActiveTransaction(doc) -- the active transaction becomes doc's own while doc is in edit\n\n"
      "A step set while doc is the active document is doc's, and a new active\n"
@@ -1622,6 +1628,17 @@ PyObject *Application::sGetActiveTransaction(PyObject * /*self*/, PyObject *args
         ret.setItem(0,Py::String(name));
         ret.setItem(1,Py::Int(id));
         return Py::new_reference_to(ret);
+    }PY_CATCH;
+}
+
+PyObject *Application::sMarkStepDiscrete(PyObject * /*self*/, PyObject *args)
+{
+    int id = 0;
+    if (!PyArg_ParseTuple(args, "|i", &id))
+        return nullptr;
+    PY_TRY {
+        GetApplication().markStepDiscrete(id);
+        Py_Return;
     }PY_CATCH;
 }
 

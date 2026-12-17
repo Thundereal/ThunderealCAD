@@ -222,7 +222,8 @@ class Move(gui_base_original.Modifier):
         cmd += DraftVecUtils.toString(self.vector) + ", "
         cmd += "copy=" + str(copy) + ", "
         cmd += "subelements=" + str(self.ui.isSubelementMode.isChecked()) + ")"
-        cmd_list = [cmd, "FreeCAD.ActiveDocument.recompute()"]
+        # one move, one undo step: not folded with the next one (register 430)
+        cmd_list = [cmd, "FreeCAD.ActiveDocument.recompute()", "FreeCAD.markStepDiscrete()"]
         self.commit(cmd_name, cmd_list)
 
     def numericInput(self, numx, numy, numz):

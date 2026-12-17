@@ -622,6 +622,80 @@ TEST(SceneDump, aSnapshotFromBeforeTheShareLoadsWithNone)
     EXPECT_EQ(az[1].scaleFactor, 2.0f);
 }
 
+/// A grid drawn per view crosses the wire (v94, register 474): its spec
+/// rides the Line draw's material, so a browser viewer draws the grid for
+/// its own camera from the same backend code. Every field comes back.
+TEST(SceneDump, aGridSpecCrossesTheWire)
+{
+    Render::SceneSnapshot snap = makeScene();
+    ASSERT_GT(snap.scene.size(), 1u);
+    auto grid = std::make_shared<Render::GridPayload>();
+    grid->spec.spacing = 2.5;
+    grid->spec.majorEvery = 4;
+    grid->spec.autoLevels = false;
+    grid->spec.levelFactor = 5;
+    grid->spec.minPixelSpacing = 12.0;
+    grid->spec.halfExtent = 80.0;
+    grid->spec.minorColor = 0x11223344u;
+    grid->spec.majorColor = 0x55667788u;
+    grid->spec.minorWidth = 1.5f;
+    grid->spec.majorWidth = 3.0f;
+    grid->spec.minorPattern = 0x0f0f;
+    grid->spec.majorPattern = 0x00ff;
+    grid->spec.axisColorU = 0xff0000ffu;
+    grid->spec.axisColorV = 0x00ff00ffu;
+    grid->spec.fade = false;
+    snap.scene[0].material.grid = grid;
+
+    std::vector<uint8_t> payload;
+    ASSERT_TRUE(Render::saveSceneSnapshot(payload, snap));
+    Render::SceneSnapshot loaded;
+    ASSERT_TRUE(Render::loadSceneSnapshot(payload.data(), payload.size(), loaded));
+    ASSERT_GT(loaded.scene.size(), 1u);
+    ASSERT_NE(loaded.scene[0].material.grid, nullptr);
+    EXPECT_EQ(loaded.scene[1].material.grid, nullptr) << "none stays none";
+    const auto& g = loaded.scene[0].material.grid->spec;
+    EXPECT_EQ(g.spacing, 2.5);
+    EXPECT_EQ(g.majorEvery, 4);
+    EXPECT_FALSE(g.autoLevels);
+    EXPECT_EQ(g.levelFactor, 5);
+    EXPECT_EQ(g.minPixelSpacing, 12.0);
+    EXPECT_EQ(g.halfExtent, 80.0);
+    EXPECT_EQ(g.minorColor, 0x11223344u);
+    EXPECT_EQ(g.majorColor, 0x55667788u);
+    EXPECT_EQ(g.minorWidth, 1.5f);
+    EXPECT_EQ(g.majorWidth, 3.0f);
+    EXPECT_EQ(g.minorPattern, 0x0f0f);
+    EXPECT_EQ(g.majorPattern, 0x00ff);
+    EXPECT_EQ(g.axisColorU, 0xff0000ffu);
+    EXPECT_EQ(g.axisColorV, 0x00ff00ffu);
+    EXPECT_FALSE(g.fade);
+}
+
+/// A snapshot of the version before the grid (v93) still loads, with no
+/// grid on any draw.
+TEST(SceneDump, aSnapshotFromBeforeTheGridLoadsWithNone)
+{
+    Render::SceneSnapshot snap = makeScene();
+    snap.scene[0].material.grid = std::make_shared<Render::GridPayload>();
+
+    std::vector<uint8_t> payload;
+    Render::setSnapshotWriteVersionForTest(93);
+    const bool saved = Render::saveSceneSnapshot(payload, snap);
+    Render::setSnapshotWriteVersionForTest(0);
+    ASSERT_TRUE(saved);
+    uint32_t version = 0;
+    ASSERT_GE(payload.size(), 8u);
+    std::memcpy(&version, payload.data() + 4, sizeof(version));
+    EXPECT_EQ(version, 93u) << "the instrument: a v93 file was written";
+
+    Render::SceneSnapshot loaded;
+    ASSERT_TRUE(Render::loadSceneSnapshot(payload.data(), payload.size(), loaded));
+    ASSERT_EQ(loaded.scene.size(), snap.scene.size());
+    for (const auto& d : loaded.scene)
+        EXPECT_EQ(d.material.grid, nullptr);
+}
+
 /// The output colour transform crosses the wire (v60).
 ///
 /// It has to: the desktop, the headless-serve backend and the browser

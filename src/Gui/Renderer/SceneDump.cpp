@@ -412,7 +412,13 @@ const uint32_t kMagic = 0x46435344;  // 'FCSD'
 //     the view that draws it, every frame (register 470, phase 2). An
 //     older snapshot has none, which reads as 0 -- scale 1, as it had. The
 //     material chunk carries it, so kChunkVersion moves with it.
-const uint32_t kVersion = 93;
+// 94: a Line draw's material may carry a grid drawn per view
+//     (Material::grid, docs/ShaderGrid.md sec 7, register 474): a presence
+//     byte after pick, then the spec's fields. A viewer writes each view's
+//     lattice from it, so a zoom anywhere publishes nothing. An older
+//     snapshot has none. The material chunk carries it, so kChunkVersion
+//     moves with it.
+const uint32_t kVersion = 94;
 
 /// Layout revision of the out-of-band chunks (mesh, material, shader,
 /// group manifest). Written as the first field of each chunk, so it is
@@ -482,13 +488,15 @@ const uint32_t kVersion = 93;
 ///     (v92). The bytes moved.
 /// 27: a material chunk's autozoom entries carry their share of the view
 ///     (v93). The bytes moved.
-const uint32_t kChunkVersion = 27;
+/// 28: a material chunk carries a grid's spec (v94) after pick. Appended.
+const uint32_t kChunkVersion = 28;
 
 /// The chunk version a snapshot of file version \a version carries. The
-/// ones just before this build's still read (register 470): a v91
-/// snapshot's chunks are version 25 and a v92's 26, and the only bytes
-/// v92 and v93 moved -- an autozoom entry's screen anchor and share of the
-/// view -- are read by the file version, so nothing of them is misread.
+/// ones just before this build's still read (registers 470, 474): a v91
+/// snapshot's chunks are version 25, a v92's 26 and a v93's 27, and the
+/// only bytes v92 to v94 moved -- an autozoom entry's screen anchor and
+/// share of the view, a grid's spec -- are read by the file version, so
+/// nothing of them is misread.
 /// Older than that is refused, as it always was.
 uint32_t chunkVersionOf(uint32_t version)
 {
@@ -496,6 +504,8 @@ uint32_t chunkVersionOf(uint32_t version)
         return 25u;
     if (version == 92)
         return 26u;
+    if (version == 93)
+        return 27u;
     return kChunkVersion;
 }
 
@@ -1971,6 +1981,28 @@ void writeMaterial(Writer &w, const Material &m, const RefWriter &refs)
     w.b(m.unpickable);
     // v91: how a viewer that picks for itself takes the draw.
     w.u8(m.pick);
+    // v94: a grid drawn per view, its camera-free spec.
+    if (writeVersion() >= 94) {
+        w.b(bool(m.grid));
+        if (m.grid) {
+            const GridSpec &g = m.grid->spec;
+            w.f(float(g.spacing));
+            w.i32(g.majorEvery);
+            w.b(g.autoLevels);
+            w.i32(g.levelFactor);
+            w.f(float(g.minPixelSpacing));
+            w.f(float(g.halfExtent));
+            w.u32(g.minorColor);
+            w.u32(g.majorColor);
+            w.f(g.minorWidth);
+            w.f(g.majorWidth);
+            w.u32(g.minorPattern);
+            w.u32(g.majorPattern);
+            w.u32(g.axisColorU);
+            w.u32(g.axisColorV);
+            w.b(g.fade);
+        }
+    }
 }
 
 void readMaterial(Reader &r, Material &m, const RefReader &refs,
@@ -2226,6 +2258,28 @@ void readMaterial(Reader &r, Material &m, const RefReader &refs,
     // v91: the pick bits. Absent means neither.
     if (version >= 91)
         m.pick = r.u8();
+    // v94: a grid drawn per view. Absent means none.
+    if (version >= 94 && r.b()) {
+        auto grid = std::make_shared<GridPayload>();
+        GridSpec &g = grid->spec;
+        g.spacing = r.f();
+        g.majorEvery = r.i32();
+        g.autoLevels = r.b();
+        g.levelFactor = r.i32();
+        g.minPixelSpacing = r.f();
+        g.halfExtent = r.f();
+        g.minorColor = r.u32();
+        g.majorColor = r.u32();
+        g.minorWidth = r.f();
+        g.majorWidth = r.f();
+        g.minorPattern = uint16_t(r.u32());
+        g.majorPattern = uint16_t(r.u32());
+        g.axisColorU = r.u32();
+        g.axisColorV = r.u32();
+        g.fade = r.b();
+        if (r.ok)
+            m.grid = std::move(grid);
+    }
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -5115,5 +5169,6 @@ uint64_t Render::materialIdentity(const Material &m)
 
 void Render::setSnapshotWriteVersionForTest(uint32_t version)
 {
-    s_writeVersion = (version == 91 || version == 92 || version == kVersion) ? version : 0;
+    s_writeVersion = (version == 91 || version == 92 || version == 93
+                      || version == kVersion) ? version : 0;
 }

@@ -589,6 +589,11 @@ void TaskView::acceptEditingKeys(QEvent* event)
 bool TaskView::event(QEvent* event)
 {
     acceptEditingKeys(event);
+    // Shown, or hidden behind the Combo View's Model tab: what it needs
+    // across changes with it (contentWidth()), and the dock follows
+    if ((event->type() == QEvent::Show || event->type() == QEvent::Hide)
+            && !event->spontaneous() && currentTaskInfo())
+        triggerMinimumSizeHint();
     return QWidget::event(event);
 }
 
@@ -720,12 +725,16 @@ void TaskView::adjustMinimumSizeHint()
 
 int TaskView::contentWidth() const
 {
-    const QScrollArea *area = scrollarea;
-    const QWidget *panel = taskPanel;
-    if (const TaskInfo *info = currentTaskInfo()) {
-        area = info->page->scrollarea;
-        panel = info->page->panel;
-    }
+    // Only a dialog's page, shown, asks for room (ruled 2026-12-17): the idle
+    // page's task watchers, and a Tasks tab behind the Model tab, keep the
+    // user's width. Stage 18 started the 3D view at 871 px in a 1400 px
+    // window (836 on Linux, 978 before): the docked Combo View widened for
+    // the idle page's task watchers, which no one had asked to see.
+    const TaskInfo *info = currentTaskInfo();
+    if (!info || !isVisible())
+        return 0;
+    const QScrollArea *area = info->page->scrollarea;
+    const QWidget *panel = info->page->panel;
     if (!area || !panel)
         return 0;
     int need = panel->minimumSizeHint().width() + 2 * area->frameWidth()
@@ -746,7 +755,7 @@ void TaskView::fitDock(int before)
     // docked only: an overlay fits its own across (OverlayTabWidget), and a
     // floating dock is the user's window
     if (!dock || !mw || dock->isFloating() || dock->parentWidget() != mw
-            || mw->dockWidgetArea(dock) == Qt::NoDockWidgetArea)
+            || mw->dockWidgetArea(dock) == Qt::NoDockWidgetArea || !dock->isVisible())
         return;
     const Qt::DockWidgetArea area = mw->dockWidgetArea(dock);
     if (area != Qt::LeftDockWidgetArea && area != Qt::RightDockWidgetArea)

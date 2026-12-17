@@ -327,7 +327,9 @@ def verify():
         tl = state["timeline"]
         note("INFO the host's Time while it played (s since Play, Time), where it changed: %s%s"
              % (tl[:40], " ..." if len(tl) > 40 else ""))
-        check("while the host's box really moved", host.get("moved", 0.0) > 0.5, host)
+        check("while the host's box really moved, played for over a second",
+              host.get("most", 0.0) > 0.5 and host.get("played_for", 0.0) > 1.0,
+              (host, tl[:8]))
 
         p1, p2 = out.get("paused1"), out.get("paused2")
         s1 = (p1 or {}).get("state") or {}

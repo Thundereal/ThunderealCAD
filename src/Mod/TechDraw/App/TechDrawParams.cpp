@@ -367,7 +367,7 @@ public:
         funcs["formatSpec"] = &TechDrawParamsP::updateformatSpec;
         SingleDimensioningTool = this->subHandles[3]->GetBool("SingleDimensioningTool", true);
         funcs["SingleDimensioningTool"] = &TechDrawParamsP::updateSingleDimensioningTool;
-        SeparatedDimensioningTools = this->subHandles[3]->GetBool("SeparatedDimensioningTools", true);
+        SeparatedDimensioningTools = this->subHandles[3]->GetBool("SeparatedDimensioningTools", false);
         funcs["SeparatedDimensioningTools"] = &TechDrawParamsP::updateSeparatedDimensioningTools;
         DimensioningDiameter = this->subHandles[3]->GetBool("DimensioningDiameter", true);
         funcs["DimensioningDiameter"] = &TechDrawParamsP::updateDimensioningDiameter;
@@ -821,7 +821,7 @@ public:
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateSeparatedDimensioningTools(TechDrawParamsP *self) {
-        self->SeparatedDimensioningTools = self->subHandles[3]->GetBool("SeparatedDimensioningTools", true);
+        self->SeparatedDimensioningTools = self->subHandles[3]->GetBool("SeparatedDimensioningTools", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateDimensioningDiameter(TechDrawParamsP *self) {
@@ -1477,14 +1477,16 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/dimensioning", "SingleDimensioningTool", "SingleDimensioningTool", App::ParamInfo::Bool, true)
         .setTitle("Single Dimensioning Tool")
         .setDoc("Show the Dimension tool on the toolbar, which makes whichever\n"
-"dimension fits what you pick. With Separated Dimensioning Tools\n"
-"also on, both are shown. Takes effect when the workbench is\n"
-"activated again."),
-    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/dimensioning", "SeparatedDimensioningTools", "SeparatedDimensioningTools", App::ParamInfo::Bool, true)
+"dimension fits what you pick. Alone, it is one button that also\n"
+"holds every other dimension tool in its list, showing the last\n"
+"one used. With Separated Dimensioning Tools on too, it is a button\n"
+"of its own. Takes effect when the workbench is activated again."),
+    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/dimensioning", "SeparatedDimensioningTools", "SeparatedDimensioningTools", App::ParamInfo::Bool, false)
         .setTitle("Separated Dimensioning Tools")
         .setDoc("Show a button for each kind of dimension -- length, horizontal,\n"
-"radius and the others -- on the toolbar. Takes effect when the\n"
-"workbench is activated again."),
+"radius and the others -- on the toolbar, rather than one button\n"
+"holding them all. Takes effect when the workbench is activated\n"
+"again."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/dimensioning", "DimensioningDiameter", "DimensioningDiameter", App::ParamInfo::Bool, true)
         .setTitle("Dimensioning Diameter")
         .setDoc("The Dimension tool may give a circle or an arc a diameter. With\n"
@@ -3875,9 +3877,10 @@ void TechDrawParams::removeformatSpec() {
 const char *TechDrawParams::docSingleDimensioningTool() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
 "Show the Dimension tool on the toolbar, which makes whichever\n"
-"dimension fits what you pick. With Separated Dimensioning Tools\n"
-"also on, both are shown. Takes effect when the workbench is\n"
-"activated again.");
+"dimension fits what you pick. Alone, it is one button that also\n"
+"holds every other dimension tool in its list, showing the last\n"
+"one used. With Separated Dimensioning Tools on too, it is a button\n"
+"of its own. Takes effect when the workbench is activated again.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3906,8 +3909,9 @@ void TechDrawParams::removeSingleDimensioningTool() {
 const char *TechDrawParams::docSeparatedDimensioningTools() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
 "Show a button for each kind of dimension -- length, horizontal,\n"
-"radius and the others -- on the toolbar. Takes effect when the\n"
-"workbench is activated again.");
+"radius and the others -- on the toolbar, rather than one button\n"
+"holding them all. Takes effect when the workbench is activated\n"
+"again.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3917,7 +3921,7 @@ bool TechDrawParams::getSeparatedDimensioningTools() {
 
 // Auto generated code (Tools/params_utils.py:define)
 const bool & TechDrawParams::defaultSeparatedDimensioningTools() {
-    const static bool def = true;
+    const static bool def = false;
     return def;
 }
 

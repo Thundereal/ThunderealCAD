@@ -74,6 +74,7 @@ void CreateTechDrawCommandsDims();
 void CreateTechDrawCommandsDecorate();
 void CreateTechDrawCommandsAnnotate();
 void CreateTechDrawCommandsExtensionDims();
+void CreateTechDrawCommandsDimGroup();
 void CreateTechDrawCommandsExtensions();
 void CreateTechDrawCommandsStack();
 void CreateTechDrawCommandsAlign();
@@ -132,6 +133,7 @@ PyMOD_INIT_FUNC(TechDrawGui)
     CreateTechDrawCommandsDecorate();
     CreateTechDrawCommandsAnnotate();
     CreateTechDrawCommandsExtensionDims();
+    CreateTechDrawCommandsDimGroup();
     CreateTechDrawCommandsExtensions();
     CreateTechDrawCommandsStack();
     CreateTechDrawCommandsAlign();

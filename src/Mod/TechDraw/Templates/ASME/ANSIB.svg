@@ -627,7 +627,7 @@
     <text
        id="BlockE DrawnBy"
        x="286.98334"
-       y="242.16412"
+       y="241.76412"
        color="#000000"
        fill-rule="evenodd"
        font-family="sans-serif"
@@ -640,7 +640,7 @@
        freecad:editable="DrawnBy"><tspan
          id="tspan6969"
          x="286.98334"
-         y="242.16412">Drawn By</tspan></text>
+         y="241.76412">Drawn By</tspan></text>
     <text
        id="BlockE CheckedBy"
        x="287.10718"
@@ -724,7 +724,7 @@
     <text
        id="BlockK Weight"
        x="339.01483"
-       y="240.70143"
+       y="257.70142"
        font-family="sans-serif"
        font-size="3.24px"
        letter-spacing="0px"

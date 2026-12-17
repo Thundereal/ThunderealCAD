@@ -109,12 +109,13 @@ DrawViewDimension* DrawDimHelper::makeExtentDim(DrawViewPart* dvp,
     return dimExt;
 }
 
-void DrawDimHelper::makeExtentDim3d(DrawViewPart* dvp, ReferenceVector references, int direction)
+DrawViewDimension*
+DrawDimHelper::makeExtentDim3d(DrawViewPart* dvp, ReferenceVector references, int direction)
 {
     //    Base::Console().Message("DDH::makeExtentDim3d() - dvp: %s references: %d\n",
     //                            dvp->Label.getValue(), references.size());
     if (!dvp) {
-        return;
+        return nullptr;
     }
 
     std::string dimType = "DistanceX";
@@ -159,6 +160,7 @@ void DrawDimHelper::makeExtentDim3d(DrawViewPart* dvp, ReferenceVector reference
     page->addView(dimExt);
 
     dimExt->recomputeFeature();
+    return dimExt;
 }
 
 std::pair<Base::Vector3d, Base::Vector3d>

@@ -5902,3 +5902,10 @@ fc_add_gui_test(GuiTdPageClosedWithDocument_tests_run
 fc_add_gui_test(GuiTdDimensioningToolsPrefs_tests_run
                 td-dimensioning-tools-prefs.py
                 --timeout 300)
+
+# The dimension tools in one toolbar button by default, Insert Dimension its
+# face until another is picked from its list; the preferences give separate
+# buttons (register 596)
+fc_add_gui_test(GuiTdDimensionToolsGroup_tests_run
+                td-dimension-tools-group.py
+                --timeout 300)

@@ -21,6 +21,7 @@
  ***************************************************************************/
 
 #include "PreCompiled.h"
+#include <App/Application.h>
 #ifndef _PreComp_
 # include <cmath>
 # include <BRepBuilderAPI_MakeEdge.hxx>
@@ -165,6 +166,8 @@ void TaskCosmeticCircle::createCosmeticCircle(void)
 {
 //    Base::Console().Message("TCL::createCosmeticCircle()\n");
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Create Cosmetic Line"));
+    // one OK, one undo step: never folded with the next (430)
+    App::GetApplication().markStepDiscrete();
 
     double x = ui->qsbCenterX->value().getValue();
     double y = ui->qsbCenterY->value().getValue();

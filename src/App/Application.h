@@ -816,6 +816,7 @@ private:
 
     static PyObject *sSetActiveTransaction  (PyObject *self,PyObject *args);
     static PyObject *sGetActiveTransaction  (PyObject *self,PyObject *args);
+    static PyObject *sMarkStepDiscrete      (PyObject *self,PyObject *args);
     static PyObject *sBindActiveTransaction (PyObject *self,PyObject *args);
     static PyObject *sUnbindActiveTransaction(PyObject *self,PyObject *args);
     static PyObject *sIsActiveTransactionBound(PyObject *self,PyObject *args);

@@ -21,6 +21,7 @@
  ***************************************************************************/
 
 #include "PreCompiled.h"
+#include <App/Application.h>
 #ifndef _PreComp_
 # include <QBoxLayout>
 # include <QGroupBox>
@@ -460,6 +461,8 @@ int TaskCenterLine::checkPathologicalVertices(int inMode)
 void TaskCenterLine::createCenterLine()
 {
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Create CenterLine"));
+    // one OK, one undo step: never folded with the next (430)
+    App::GetApplication().markStepDiscrete();
 
     // check for illogical parameters
     if (m_type == CenterLine::EDGE) {

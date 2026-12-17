@@ -5308,3 +5308,9 @@ set_property(TEST GuiOverlaySizesAtRunTime_tests_run APPEND PROPERTY ENVIRONMENT
 fc_add_gui_test(GuiTaskBoxFollowsTheme_tests_run
                 task-box-follows-theme.py
                 --timeout 240)
+
+# 430: two quick clicks of one command are two undo steps -- TechDraw's
+# cosmetic commands, Lock/Unlock, Align, Extend/Shorten; Spreadsheet's styles,
+# alignments, merge and split; Sketcher's Extend -- and one property typed twice
+# still folds into one
+fc_add_gui_test(GuiUndoDiscreteSteps_tests_run undo-discrete-steps.py --timeout 600)

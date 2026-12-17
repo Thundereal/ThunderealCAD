@@ -5910,6 +5910,12 @@ fc_add_gui_test(GuiTdDimensionToolPageSwitch_tests_run
                 td-dimension-tool-page-switch.py
                 --timeout 300)
 
+# A dimension lit under the pointer when Insert Dimension starts is unlit,
+# and stays unlit after the pointer leaves and the tool ends (register 587)
+fc_add_gui_test(GuiTdDimensionUnlitWhenToolStarts_tests_run
+                td-dimension-unlit-when-tool-starts.py
+                --timeout 300)
+
 # A page's window, widget and scene destroyed with its document, in a tab
 # and in a split view's cell; nothing of it reacts after (register 579)
 fc_add_gui_test(GuiTdPageClosedWithDocument_tests_run

@@ -94,6 +94,7 @@
 #include "Inventor/SoAutoZoomTranslation.h"
 #include "Inventor/SoFCRenderMaterial.h"
 #include "Inventor/SoDrawingGrid.h"
+#include "Inventor/SoFCGrid.h"
 #include "SoFCCSysDragger.h"
 #include "SoFCDirectionalLight.h"
 #include "SoFCSpotLight.h"
@@ -194,6 +195,7 @@ void Gui::SoFCDB::init()
     SoAxisCrossKit                  ::initClass();
     SoRegPoint                      ::initClass();
     SoDrawingGrid                   ::initClass();
+    SoFCGrid                        ::initClass();
     SoAutoZoomTranslation           ::initClass();
     SoTextImage                     ::initClass();
     SoFCRenderMaterial              ::initClass();

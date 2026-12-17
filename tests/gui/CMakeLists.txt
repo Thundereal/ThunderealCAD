@@ -2306,6 +2306,12 @@ fc_add_gui_test(GuiSketchGridNoRepublish_tests_run
 fc_add_gui_test(GuiSketchGridOutOfBox_tests_run
                 sketch-grid-out-of-box.py
                 --timeout 150)
+# SoFCGrid drawn by Coin (Legacy render type, cache 0) is each view's own
+# grid: two views zoomed a level apart draw their own steps from one node;
+# it has no bounding box and picks nothing.
+fc_add_gui_test(GuiSoFCGridCoinPerView_tests_run
+                sofcgrid-coin-per-view.py
+                --timeout 150)
 
 # A sketch in edit keeps the view's near and far planes to what it shows:
 # the axes count only as far as the view can see them, in orthographic and

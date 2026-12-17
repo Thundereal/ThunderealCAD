@@ -57,6 +57,7 @@ DIMENSION = QtWidgets.QGraphicsItem.UserType + 106
 LABEL = QtWidgets.QGraphicsItem.UserType + 107
 TEXT = QtWidgets.QGraphicsItem.UserType + 130
 LINES = QtWidgets.QGraphicsItem.UserType + 175
+LOOK_SCALE = 0.4  # the page view's scale while a dimension is looked at
 
 
 def note(msg):
@@ -283,8 +284,15 @@ def look(doc, name, shot):
             got["lines"] = tuple(round(v, 1) for v in (rect.left(), rect.top(),
                                                        rect.right(), rect.bottom()))
     if rect is not None:
-        # the lines filling the view, so their pixels are many
-        gv.fitInView(rect.adjusted(-20, -20, 20, 20), QtCore.Qt.KeepAspectRatio)
+        # The lines at one fixed scale, centred: the pixels counted depend on
+        # the drawing alone, not on the view's size, which the task panel can
+        # change and not give back (stage 18 on Windows: 372 px wide before
+        # an edit, 342 after its Cancel). Scrolling is by whole pixels, so the
+        # lines' sub-pixel place is the same at any size. At this scale the
+        # lines (about 520 x 190 scene units) fit a viewport of 240 x 100.
+        gv.resetTransform()
+        gv.scale(LOOK_SCALE, LOOK_SCALE)
+        gv.centerOn(rect.center())
         pump(0.8)
         port = gv.viewport()
         port.repaint()

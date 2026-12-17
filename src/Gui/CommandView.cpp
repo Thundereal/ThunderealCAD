@@ -2234,6 +2234,32 @@ public:
 };
 
 //===========================================================================
+// Std_ViewDock, Std_ViewUndock, Std_ViewFullscreen are the entries of
+// Std_ViewDockUndockFullscreen, whose own code does the work: the menu runs
+// the group with the entry's index. Run by name -- a macro, Gui.runCommand,
+// the omni search, anything that finds a command by its name -- an entry
+// hands itself to the group the same way (register 634: their own code was
+// empty, and did nothing).
+//
+// Only then. The entries' actions are checkable and each check change
+// invokes its entry (Action::onToggled, TriggerAction): the group's
+// isActive() moves the check to the view's mode on every action update, and
+// a click -- in the menu, or on a toolbar button of the entry's own -- goes
+// to the group through its QActionGroup already. An entry acting on those
+// would switch the view again on every update, without end.
+static void runViewModeEntry(const Command* entry, int index)
+{
+    if (entry->triggerSource() != Command::TriggerNone) {
+        return;
+    }
+    Command* group = Application::Instance->commandManager().getCommandByName(
+        "Std_ViewDockUndockFullscreen");
+    if (group) {
+        group->invoke(index);
+    }
+}
+
+//===========================================================================
 // Std_ViewDock
 //===========================================================================
 DEF_STD_CMD_A(StdViewDock)
@@ -2254,6 +2280,7 @@ StdViewDock::StdViewDock()
 void StdViewDock::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
+    runViewModeEntry(this, 0);
 }
 
 bool StdViewDock::isActive()
@@ -2283,6 +2310,7 @@ StdViewUndock::StdViewUndock()
 void StdViewUndock::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
+    runViewModeEntry(this, 1);
 }
 
 bool StdViewUndock::isActive()
@@ -2345,6 +2373,7 @@ StdViewFullscreen::StdViewFullscreen()
 void StdViewFullscreen::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
+    runViewModeEntry(this, 2);
 }
 
 bool StdViewFullscreen::isActive()

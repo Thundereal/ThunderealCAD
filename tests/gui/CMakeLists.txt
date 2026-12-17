@@ -5251,3 +5251,9 @@ set_property(TEST GuiParamImportKeepsKeys_tests_run APPEND PROPERTY ENVIRONMENT
 # 4.5 to 1 against its face in Classic, Light and Dark, and with a palette
 # whose Window is light under white text (the Dark look on Linux, 576)
 fc_add_gui_test(GuiTdCompassDialLooks_tests_run td-compass-dial-looks.py --timeout 240)
+
+# Add Offset Vertex is one named undo step: OK makes "Add offset vertex",
+# Undo takes the vertex back, Cancel makes nothing (register 624)
+fc_add_gui_test(GuiTdOffsetVertexUndo_tests_run
+                td-offset-vertex-undo.py
+                --timeout 300)

@@ -491,14 +491,15 @@ bool QGSPage::attachView(App::DocumentObject* obj)
     else if (typeId.isDerivedFrom(TechDraw::DrawViewAnnotation::getClassTypeId())) {
         qview = addDrawViewAnnotation(static_cast<TechDraw::DrawViewAnnotation*>(obj));
     }
+    // before the symbol branch: DrawViewSpreadsheet derives from DrawViewSymbol
+    else if (typeId.isDerivedFrom(TechDraw::DrawViewSpreadsheet::getClassTypeId())) {
+        qview = addDrawViewSpreadsheet(static_cast<TechDraw::DrawViewSpreadsheet*>(obj));
+    }
     else if (typeId.isDerivedFrom(TechDraw::DrawViewSymbol::getClassTypeId())) {
         qview = addDrawViewSymbol(static_cast<TechDraw::DrawViewSymbol*>(obj));
     }
     else if (typeId.isDerivedFrom(TechDraw::DrawViewClip::getClassTypeId())) {
         qview = addDrawViewClip(static_cast<TechDraw::DrawViewClip*>(obj));
-    }
-    else if (typeId.isDerivedFrom(TechDraw::DrawViewSpreadsheet::getClassTypeId())) {
-        qview = addDrawViewSpreadsheet(static_cast<TechDraw::DrawViewSpreadsheet*>(obj));
     }
     else if (typeId.isDerivedFrom(TechDraw::DrawViewImage::getClassTypeId())) {
         qview = addDrawViewImage(static_cast<TechDraw::DrawViewImage*>(obj));

@@ -42,6 +42,7 @@
 
 #include <BRepClass_FaceClassifier.hxx>
 #include <QApplication>
+#include <QGraphicsSceneHoverEvent>
 #include <TopoDS_Face.hxx>
 
 #include <App/Application.h>
@@ -3227,6 +3228,16 @@ Base::Vector3d QGIViewDimension::findIsoExt(Base::Vector3d dir) const
 
 void QGIViewDimension::setPickable(bool pickable)
 {
+    if (!pickable && hasHover && scene()) {
+        // Qt drops an item whose hover is turned off without a leave: a
+        // dimension the pointer was on kept its hover and its colour through
+        // the tool that turned it off, and after (register 587). It is told
+        // the pointer left, as Qt tells it -- the label first, whose leave
+        // tells the dimension
+        QGraphicsSceneHoverEvent leave(QEvent::GraphicsSceneHoverLeave);
+        scene()->sendEvent(datumLabel, &leave);
+        scene()->sendEvent(this, &leave);
+    }
     const Qt::MouseButtons buttons = pickable ? Qt::AllButtons : Qt::NoButton;
     for (QGraphicsItem* item : {static_cast<QGraphicsItem*>(this),
                                 static_cast<QGraphicsItem*>(datumLabel),

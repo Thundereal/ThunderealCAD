@@ -42,6 +42,8 @@ public:
     ~SymbolChooser() override;
 
 public Q_SLOTS:
+    /// the symbol selected, if one is, said (symbolSelected), then closed
+    void accept() override;
     void onOKClicked();
     void onCancelClicked();
     void onItemClicked(QListWidgetItem* item);

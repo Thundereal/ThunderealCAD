@@ -81,18 +81,23 @@ void SymbolChooser::setUiPrimary()
     ui->lwSymbols->setResizeMode(QListView::Adjust);
 }
 
+// The button box's OK, Enter and a click on a symbol all come here: the
+// button box was wired to the dialog's plain accept, so a symbol selected and
+// OK pressed was never said and not applied (register 521). Nothing selected:
+// nothing said, the symbol there was kept.
+void SymbolChooser::accept()
+{
+    const QList<QListWidgetItem*> selected = ui->lwSymbols->selectedItems();
+    if (!selected.isEmpty()) {
+        m_symbolPath = m_symbolDir + selected.front()->text() + QString::fromUtf8(".svg");
+        Q_EMIT symbolSelected(m_symbolPath, m_source);
+    }
+    QDialog::accept();
+}
+
 void SymbolChooser::onOKClicked()
 {
-    QDialog::accept();
-    QListWidgetItem* sourceItem = ui->lwSymbols->currentItem();
-    if (!sourceItem)
-        return;
-    QString targetText = sourceItem->text();
-    m_symbolPath = m_symbolDir +
-                   targetText +
-                   QString::fromUtf8(".svg");
-
-    Q_EMIT symbolSelected(m_symbolPath, m_source);
+    accept();
 }
 
 void SymbolChooser::onCancelClicked()
@@ -102,17 +107,10 @@ void SymbolChooser::onCancelClicked()
 
 void SymbolChooser::onItemClicked(QListWidgetItem* item)
 {
-    Q_UNUSED(item);
-    // Base::Console().Message("SCS::onItemClicked(%s)\n", qPrintable(item->text()));
-    // Are item and currentItem() the same? Should use item?
-    QListWidgetItem* sourceItem = ui->lwSymbols->currentItem();
-    QString targetText = sourceItem->text();
-    m_symbolPath = m_symbolDir +
-                   targetText +
-                   QString::fromUtf8(".svg");
-    Q_EMIT symbolSelected(m_symbolPath, m_source);
-
-    // Base::Console().Message("SC::onOKClicked - symbol: %s\n", qPrintable(m_symbolPath));
+    // a click selects the symbol and chooses it: said once, by accept()
+    if (item) {
+        ui->lwSymbols->setCurrentItem(item);
+    }
     accept();
 }
 

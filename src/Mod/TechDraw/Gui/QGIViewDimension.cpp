@@ -2961,6 +2961,10 @@ void QGIViewDimension::drawAreaExecutive(const Base::Vector2d& leaderEnd,
                               standardStyle);
     }
 
+    // turned about its middle, as every dimension's label is: about its
+    // top-left corner the text swung onto its leader, or away from it
+    // (register 589)
+    datumLabel->setTransformOriginPoint(datumLabel->boundingRect().center());
     datumLabel->setRotation(toQtDeg(labelAngle));
     dimLines->setPath(areaPath);
 }

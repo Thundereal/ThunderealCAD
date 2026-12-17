@@ -5353,3 +5353,9 @@ fc_add_gui_test(GuiTdProjGroupPrimaryFieldFits_tests_run
                 td-projgroup-primary-field-fits.py --timeout 200)
 set_property(TEST GuiTdProjGroupPrimaryFieldFits_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/td-projgroup-primary-field-fits.user.cfg")
+
+# Project Shape's result is drawn in lines that stand out against the 3D
+# view's background, Dark and Light; a colour the user sets is kept
+# (register 598)
+fc_add_gui_test(GuiTdProjectShapeLineContrast_tests_run
+                td-project-shape-line-contrast.py --timeout 300)

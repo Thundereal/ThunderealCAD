@@ -5301,3 +5301,10 @@ set_property(TEST GuiOverlaySizesOrder_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/overlay-sizes-order.user.cfg")
 fc_add_gui_test(GuiOverlaySizesAtRunTime_tests_run overlay-stored-sizes.py --timeout 180)
 set_property(TEST GuiOverlaySizesAtRunTime_tests_run APPEND PROPERTY ENVIRONMENT "GT_KIND=runtime")
+
+# A task box's body follows the theme: a label in it reads in Light, in Dark
+# with the panel open when the theme changed and opened after, and in Classic
+# on a dark desktop (595)
+fc_add_gui_test(GuiTaskBoxFollowsTheme_tests_run
+                task-box-follows-theme.py
+                --timeout 240)

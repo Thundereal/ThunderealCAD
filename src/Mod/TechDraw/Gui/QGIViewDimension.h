@@ -410,6 +410,9 @@ private:
     TechDraw::arcPoints arcPointsOf(TechDraw::DrawViewDimension* dimension) const;
     TechDraw::anglePoints anglePointsOf(TechDraw::DrawViewDimension* dimension) const;
     TechDraw::areaPoint areaPointOf(TechDraw::DrawViewDimension* dimension) const;
+    //! where the leader ends with no point chosen, in the frame of fromQtApp()
+    static Base::Vector2d defaultAreaLeaderEnd(const TechDraw::areaPoint& area,
+                                               const Base::Vector2d& labelCentre);
 
     QGIAreaLeaderHandle* m_leaderHandle = nullptr;
     //! the leader end while the handle is dragged: where the handle last was

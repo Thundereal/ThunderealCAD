@@ -1902,6 +1902,45 @@ gp_Pnt pointOnFaceNear(const TopoDS_Face& face, const gp_Pnt& target)
     return best;
 }
 
+//! the points of a grid over the face that are a margin inside it: on it, and
+//! with the points that far from them up, down and to each side and diagonal
+//! on it too, so clear of its edges and its holes' (register 591). The margin
+//! is a twentieth of the face's smaller side.
+std::vector<Base::Vector3d> pointsInsideFace(const TopoDS_Face& face)
+{
+    std::vector<Base::Vector3d> result;
+    double u0 = 0.0, u1 = 0.0, v0 = 0.0, v1 = 0.0;
+    BRepTools::UVBounds(face, u0, u1, v0, v1);
+    Handle(Geom_Surface) surface = BRep_Tool::Surface(face);
+    if (surface.IsNull()) {
+        return result;
+    }
+    const double margin = 0.05 * std::min(u1 - u0, v1 - v0);
+    auto on = [&face](double u, double v) {
+        BRepClass_FaceClassifier classifier(face, gp_Pnt2d(u, v), Precision::Confusion());
+        return classifier.State() == TopAbs_IN;
+    };
+    const int cells = 32;
+    for (int i = 1; i < cells; ++i) {
+        for (int j = 1; j < cells; ++j) {
+            const double u = u0 + (u1 - u0) * i / cells;
+            const double v = v0 + (v1 - v0) * j / cells;
+            bool clear = on(u, v);
+            for (int du = -1; clear && du <= 1; ++du) {
+                for (int dv = -1; clear && dv <= 1; ++dv) {
+                    if (du != 0 || dv != 0) {
+                        clear = on(u + du * margin, v + dv * margin);
+                    }
+                }
+            }
+            if (clear) {
+                result.push_back(DrawUtil::toVector3d(surface->Value(u, v)));
+            }
+        }
+    }
+    return result;
+}
+
 //! the net area of a face, its centre, and the area inside its outer wire
 TechDraw::areaPoint areaOfFace(const TopoDS_Face& face)
 {
@@ -1911,6 +1950,11 @@ TechDraw::areaPoint areaOfFace(const TopoDS_Face& face)
     pts.actualArea = std::fabs(props.Mass());
     pts.center = DrawUtil::toVector3d(props.CentreOfMass());
     pts.onFace = DrawUtil::toVector3d(pointOnFaceNear(face, props.CentreOfMass()));
+    if (!pts.onFace.IsEqual(pts.center, Precision::Confusion())) {
+        // the centre is not on the face: the leader's end is chosen among
+        // these, on the label's side, as it is drawn
+        pts.inside = pointsInsideFace(face);
+    }
     pts.area = pts.actualArea;
     const TopoDS_Wire outer = ShapeAnalysis::OuterWire(face);
     if (!outer.IsNull()) {
@@ -1946,6 +1990,9 @@ areaPoint DrawViewDimension::getAreaParameters(ReferenceVector references)
         areaPoint pts = areaOfFace(TopoDS::Face(geometry));
         pts.center = view->projectPoint(pts.center - view->getCurrentCentroid()) * view->getScale();
         pts.onFace = view->projectPoint(pts.onFace - view->getCurrentCentroid()) * view->getScale();
+        for (auto& point : pts.inside) {
+            point = view->projectPoint(point - view->getCurrentCentroid()) * view->getScale();
+        }
         return pts;
     }
 

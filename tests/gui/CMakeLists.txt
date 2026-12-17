@@ -4964,6 +4964,11 @@ set_property(TEST GuiTdProjGroupPrimaryFieldFits_tests_run APPEND PROPERTY ENVIR
 fc_add_gui_test(GuiTdProjectShapeLineContrast_tests_run
                 td-project-shape-line-contrast.py --timeout 300)
 
+# A complex section on a closed profile is made, Offset and Aligned, and a
+# page whose section fails still opens (register 584)
+fc_add_gui_test(GuiTdComplexSectionClosedProfile_tests_run
+                td-complex-section-closed-profile.py --timeout 200)
+
 # The transaction panel's graph pane repaints a row's band past its lanes
 # with the row when the selection changes, not only its column (333).
 fc_add_gui_test(GuiTxnGraphStripFollowsSelection_tests_run

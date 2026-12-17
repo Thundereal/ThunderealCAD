@@ -35,6 +35,7 @@ TechDrawParams.define()
 #include <App/Application.h>
 #include <App/DynamicProperty.h>
 #include <App/ParamRegistry.h>
+#include <Base/ParameterSessionOnly.h>
 #include "TechDrawParams.h"
 using namespace TechDraw;
 
@@ -1617,11 +1618,6 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
         .setTitle("Centre line pen style")
         .setDoc("Pen style of centre line items: 1 solid, 2 dashed, 3 dotted, 4\n"
 "dash-dot, 5 dash-dot-dot. Read as each centre line item is made."),
-    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Decorations", "CenterLineStyle", "CenterLineStyle", App::ParamInfo::Int, 2)
-        .setTitle("Cosmetic line style")
-        .setDoc("Line style new cosmetic edges and centre lines start with, as the\n"
-"number of a line of the active line standard. Applies to lines\n"
-"created afterwards."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "HiddenLine", "HiddenLine", App::ParamInfo::Int, 0)
         .setTitle("Hidden edge pen style")
         .setDoc("Pen style of an edge marked hidden: 0 solid, 1 dashed, 2 dotted, 3\n"
@@ -1721,6 +1717,10 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
 "section follows each change in the task at once. Stored when the\n"
 "box is clicked."),
 }, [] { (void)instance(); }, false);
+
+// Auto generated code (Tools/params_utils.py:define)
+static const Base::SessionOnlyParameter _TechDrawParamsSessionOnlyCenterLineStyle(
+    "User parameter:BaseApp/Preferences/Mod/TechDraw/Decorations", "FCInt", "CenterLineStyle");
 
 // Auto generated code (Tools/params_utils.py:define)
 ParameterGrp::handle TechDrawParams::getHandle() {
@@ -5075,9 +5075,12 @@ void TechDrawParams::removeCenterLine() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docCenterLineStyle() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"Line style new cosmetic edges and centre lines start with, as the\n"
-"number of a line of the active line standard. Applies to lines\n"
-"created afterwards.");
+"Retired: nothing reads it. It was a pen style (2, dashed) every new\n"
+"cosmetic line started with, read as the line standard's dashed\n"
+"line -- Hidden -- and had no place in the preferences. A value an\n"
+"older version saved is dropped at start and never saved again.\n"
+"Centre lines take Centre line style (LineStyleCenter); new\n"
+"cosmetic lines start Continuous.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

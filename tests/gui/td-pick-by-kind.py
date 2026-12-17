@@ -67,6 +67,8 @@ Qt = QtCore.Qt
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 GEN = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
+#: the row's zoom: the whole A4 sheet (2970 scene units) in 424 pixels
+ZOOM = 0.14
 V = FreeCAD.Vector
 UT = QtWidgets.QGraphicsItem.UserType
 T_EDGE, T_FACE, T_DOT, T_ARROW, T_LABEL = UT + 103, UT + 104, UT + 105, UT + 109, UT + 107
@@ -178,6 +180,15 @@ def drag(path):
             settle(0.03)
     mouse(QtCore.QEvent.MouseButtonRelease, path[-1], Qt.LeftButton, Qt.NoButton)
     settle(0.8)
+
+
+def delivered(a, b):
+    """the move, x and y mm (Y up), from page point a to page point b as the pointer makes
+    it: each event goes to a whole pixel of the viewport"""
+    gv = page_view()
+    pa = gv.mapToScene(gv.mapFromScene(a))
+    pb = gv.mapToScene(gv.mapFromScene(b))
+    return ((pb.x() - pa.x()) / 10.0, -(pb.y() - pa.y()) / 10.0)
 
 
 def preselected():
@@ -317,6 +328,17 @@ def make():
     page.ViewObject.ShowFrames = True
     doc.recompute()
     settle(1.5)
+    # the row's own zoom, the whole sheet in 424 pixels, centred: the page
+    # opens fitted to its window, so its zoom -- and the pixels the pointer
+    # lands on -- followed the view's size (stage 18's narrower view failed
+    # a drag by 0.64 mm, a pixel being 0.7 mm there)
+    gv = page_view()
+    gv.resetTransform()
+    gv.scale(ZOOM, ZOOM)
+    gv.centerOn(QtCore.QPointF(1485.0, -1050.0))
+    settle(0.5)
+    note("INFO the page view %dx%d, zoom %.3f" % (gv.viewport().width(),
+                                                gv.viewport().height(), gv.transform().m11()))
     return doc, page, front, top, dims
 
 
@@ -391,12 +413,14 @@ def leg(tag, doc, page, front, top, dims):
                  beside is not None, "label %s" % lab[2]):
         return
     FreeCADGui.Selection.clearSelection()
+    pressed_on = under(beside)
+    want = delivered(beside, beside + QtCore.QPointF(40.0, -20.0))
     drag([beside, beside + QtCore.QPointF(40.0, -20.0)])
     now = (dims["DimL"].X, dims["DimL"].Y)
     moved = (now[0] - was[0], now[1] - was[1])
     check("%s: pressed beside the edge and dragged, the label moves" % tag,
-          abs(moved[0] - 4.0) < 0.6 and abs(moved[1] - 2.0) < 0.6,
-          "moved %s mm, under the press %s" % (moved, under(beside)))
+          abs(moved[0] - want[0]) < 0.25 and abs(moved[1] - want[1]) < 0.25,
+          "moved %s mm, the pointer %s mm, under the press %s" % (moved, want, pressed_on))
 
     # dragged across a vertex: it keeps moving to the end
     dims["DimL"].X, dims["DimL"].Y = -20.0, 10.0
@@ -409,10 +433,10 @@ def leg(tag, doc, page, front, top, dims):
     FreeCADGui.Selection.clearSelection()
     drag([beside, vertex, end])
     now = (dims["DimL"].X, dims["DimL"].Y)
-    want = ((end - beside).x() / 10.0, -(end - beside).y() / 10.0)
+    want = delivered(beside, end)
     moved = (now[0] + 20.0, now[1] - 10.0)
     check("%s: a label dragged across a vertex keeps moving with the pointer" % tag,
-          abs(moved[0] - want[0]) < 0.6 and abs(moved[1] - want[1]) < 0.6,
+          abs(moved[0] - want[0]) < 0.25 and abs(moved[1] - want[1]) < 0.25,
           "moved %s mm, the pointer %s mm" % (moved, want))
 
     # a press on the template's text opens its dialog (closed by the watchdog)

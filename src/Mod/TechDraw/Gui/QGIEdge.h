@@ -50,7 +50,6 @@ public:
     bool getSmoothEdge() { return(isSmoothEdge); }
     void setPrettyNormal() override;
 
-    double getEdgeFuzz() const;
 
     void setLinePen(QPen isoPen);
 

@@ -25,6 +25,7 @@
 #include <Mod/TechDraw/App/TechDrawParams.h>
 
 #ifndef _PreComp_
+# include <algorithm>
 # include <string>
 # include <QColor>
 # include <QFont>
@@ -190,9 +191,54 @@ double PreferencesGui::dimArrowSize()
 }
 
 
-double PreferencesGui::edgeFuzz()
+namespace
 {
-    return Preferences::getPreferenceGroup("General")->GetFloat("EdgeFuzz", TechDraw::TechDrawParams::defaultEdgeFuzz());
+double pickRadiusInRange(double px)
+{
+    return std::clamp(px, 1.0, 50.0);
+}
+}  // namespace
+
+double PreferencesGui::edgePickRadius()
+{
+    return pickRadiusInRange(TechDraw::TechDrawParams::getEdgePickRadius());
+}
+
+double PreferencesGui::markPickRadius()
+{
+    return pickRadiusInRange(TechDraw::TechDrawParams::getMarkPickRadius());
+}
+
+void PreferencesGui::convertOldPickParams()
+{
+    static bool done = false;
+    if (done) {
+        return;
+    }
+    done = true;
+    auto group = Preferences::getPreferenceGroup("General");
+    // GetFloatMap's filter matches a part of a name: the name itself is asked
+    auto has = [&group](const char* name) {
+        for (const auto& entry : group->GetFloatMap(name)) {
+            if (entry.first == name) {
+                return true;
+            }
+        }
+        return false;
+    };
+    auto convert = [&group, &has](const char* old, double oldDefault, const char* now,
+                                  double nowDefault) {
+        if (!has(old)) {
+            return;
+        }
+        if (!has(now)) {
+            group->SetFloat(now, pickRadiusInRange(group->GetFloat(old, oldDefault)
+                                                   * nowDefault / oldDefault));
+        }
+        group->RemoveFloat(old);
+    };
+    convert("EdgeFuzz", 10.0, "EdgePickRadius", TechDraw::TechDrawParams::defaultEdgePickRadius());
+    convert("MarkFuzz", 5.0, "MarkPickRadius", TechDraw::TechDrawParams::defaultMarkPickRadius());
 }
 
 

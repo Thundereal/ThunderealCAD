@@ -45,6 +45,7 @@
 
 QT_BEGIN_NAMESPACE
 class QOpenGLTextureBlitter;
+class QTimer;
 QT_END_NAMESPACE
 
 namespace App
@@ -194,6 +195,13 @@ public:
     void zoomIn();
     void zoomOut();
 
+    /// The page's pick bands (QGSPage::setPickScale) made for this view's
+    /// zoom if it has changed since they were. Done before each mouse event
+    /// the page takes, and once the zoom has settled: a zoom repaints the
+    /// view, the paint sees the new zoom and starts a short timer, every
+    /// further paint in a wheel's run of steps restarts it.
+    void syncPickScale();
+
 public Q_SLOTS:
     void setHighQualityAntialiasing(bool highQualityAntialiasing);
 
@@ -240,6 +248,7 @@ private:
     bool escapeInEdit();
 
     RendererType m_renderer;
+    QTimer* m_pickTimer = nullptr;
 
     bool drawBkg;
     QBrush* bkgBrush;

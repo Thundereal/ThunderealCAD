@@ -268,6 +268,11 @@ QGVPage::QGVPage(ViewProviderPage* vpPage, QGSPage* scenePage, QWidget* parent)
     setMouseTracking(true);
     viewport()->setMouseTracking(true);
 
+    m_pickTimer = new QTimer(this);
+    m_pickTimer->setSingleShot(true);
+    m_pickTimer->setInterval(150);
+    connect(m_pickTimer, &QTimer::timeout, this, &QGVPage::syncPickScale);
+
     m_parentMDI = static_cast<MDIViewPage*>(parent);
     m_saveContextEvent = nullptr;
 
@@ -1281,8 +1286,23 @@ void QGVPage::setHighQualityAntialiasing(bool highQualityAntialiasing)
 #endif
 }
 
+void QGVPage::syncPickScale()
+{
+    m_pickTimer->stop();
+    const double pixels = transform().m11();
+    if (m_scene && pixels > 0.0) {
+        m_scene->setPickScale(1.0 / pixels);
+    }
+}
+
 void QGVPage::paintEvent(QPaintEvent* event)
 {
+    // each paint at a new zoom starts the timer again: the bands are made
+    // once the zoom has settled
+    const double pixels = transform().m11();
+    if (m_scene && pixels > 0.0 && 1.0 / pixels != m_scene->pickScale()) {
+        m_pickTimer->start();
+    }
     if (m_renderer == Image) {
         if (m_image.size() != viewport()->size()) {
             m_image = QImage(viewport()->size(), QImage::Format_ARGB32_Premultiplied);
@@ -1478,6 +1498,9 @@ void QGVPage::leaveEvent(QEvent* event)
 
 void QGVPage::mousePressEvent(QMouseEvent* event)
 {
+    // the pick band at this zoom before anything looks under the pointer
+    // (602): a tool's gesture, the point mode, the page
+    syncPickScale();
     if (m_pointMode) {
         // the left button adds. The right and the middle one end it, as a
         // click: a drag with either pans, as it would without the mode,
@@ -1582,6 +1605,8 @@ void QGVPage::steeredMove(QMouseEvent* event)
 
 void QGVPage::mouseMoveEvent(QMouseEvent* event)
 {
+    // the pick band at this zoom first (602)
+    syncPickScale();
     aimAt(event->pos());
     if (m_pointMode) {
         if (m_pointModeEndButton != Qt::NoButton
@@ -1596,6 +1621,8 @@ void QGVPage::mouseMoveEvent(QMouseEvent* event)
 
 void QGVPage::mouseReleaseEvent(QMouseEvent* event)
 {
+    // the pick band at this zoom first (602)
+    syncPickScale();
     if (m_pointMode && event->button() == Qt::LeftButton) {
         // the release of a click the point mode took
         event->accept();

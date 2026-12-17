@@ -64,6 +64,7 @@
 #include "QGCustomImage.h"
 #include "QGCustomLabel.h"
 #include "QGICaption.h"
+#include "QGIDecoration.h"
 #include "QGIEdge.h"
 #include "QGIFace.h"
 #include "QGIVertex.h"
@@ -750,6 +751,26 @@ void QGIView::paint(QPainter *painter, const QStyleOptionGraphicsItem *option, Q
     inherited::paint(painter, &myOption, widget);
 }
 
+// What an item takes on the paper, in its own coordinates. An edge or a
+// vertex without its pick band, which is in screen pixels and follows the
+// zoom; a decoration (a section line, a centre line), whose box is its
+// children's, as the edges it is made of -- all of them, as Qt's
+// childrenBoundingRect has them; anything else as its box.
+static QRectF paperRect(const QGraphicsItem* item)
+{
+    if (auto prim = dynamic_cast<const QGIPrimPath*>(item)) {
+        return prim->frameRect();
+    }
+    if (dynamic_cast<const QGIDecoration*>(item)) {
+        QRectF result;
+        for (auto child : item->childItems()) {
+            result = result.united(child->mapRectToParent(paperRect(child)));
+        }
+        return result;
+    }
+    return item->boundingRect();
+}
+
 QRectF QGIView::customChildrenBoundingRect() const
 {
     QList<QGraphicsItem*> children = childItems();
@@ -779,7 +800,9 @@ QRectF QGIView::customChildrenBoundingRect() const
              (child->type() != weldingSymbolItemType)  &&
              (child->type() != captionItemType)  &&
              (child->type() != centerMarkItemType)) {
-            QRectF childRect = mapFromItem(child, child->boundingRect()).boundingRect();
+            // the frame takes what the child takes on the paper, the same at
+            // any zoom
+            QRectF childRect = mapFromItem(child, paperRect(child)).boundingRect();
             result = result.united(childRect);
         }
     }

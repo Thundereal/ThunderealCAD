@@ -5251,3 +5251,12 @@ set_property(TEST GuiParamImportKeepsKeys_tests_run APPEND PROPERTY ENVIRONMENT
 # 4.5 to 1 against its face in Classic, Light and Dark, and with a palette
 # whose Window is light under white text (the Dark look on Linux, 576)
 fc_add_gui_test(GuiTdCompassDialLooks_tests_run td-compass-dial-looks.py --timeout 240)
+
+# register 618: Circle Centerlines are drawn in the centre line style, a new cosmetic line
+# starts Continuous, Select Line Attributes opens on Continuous, and the stale
+# Decorations/CenterLineStyle a user.cfg stores is dropped (GT_SEED_CFG)
+fc_add_gui_test(GuiTdCentreLineStyleDefault_tests_run
+                td-centre-line-style-default.py
+                --timeout 180)
+set_property(TEST GuiTdCentreLineStyleDefault_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/td-centre-line-style-default.user.cfg")

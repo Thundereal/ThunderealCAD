@@ -14,15 +14,20 @@ user ruled (2026-12-17) that these all take the mark:
   circle centre lines, the four threads, intersection vertex, cosmetic
   arc, circle and 3-point circle, parallel and perpendicular lines),
   Change Line Attributes, Lock/Unlock View, Align (vertexes horizontally),
-  Extend and Shorten Line;
+  Extend and Shorten Line; and their dialogs' OK: the face, two-line and
+  two-point centre lines, the two-point cosmetic line, the cosmetic circle;
   Spreadsheet: bold, italic, underline, the alignments, merge and split
   cells, on different cells;
-  Sketcher: Extend edge, twice in one run of the tool.
+  Sketcher: Extend edge, twice in one run of the tool (also with no
+  auto-constraints and AutoRecompute off, where Extend writes only the
+  geometry);
+  Draft: Move and Rotate, one object twice.
 
 Each row runs the command twice, quickly, on two targets (Lock/Unlock on
 one view: lock, then unlock) and claims two undo steps. The control rows
 claim the fold still works where it is meant to: one property typed
-twice -- a view's X, a cell, a sketch's datum -- is one step.
+twice -- a view's X, a cell, a sketch's placement, an object's placement --
+is one step.
 """
 import os
 import time
@@ -275,6 +280,43 @@ def techdraw():
           run("TechDraw_AlignVertexesHorizontally", slant, *pairs[0]),
           run("TechDraw_AlignVertexesHorizontally", slant, *pairs[1]))
 
+    # the dialogs: each OK makes one thing
+    def dialog(cmd, *subs, radius=None):
+        def go():
+            FreeCADGui.Selection.clearSelection()
+            for sub in subs:
+                FreeCADGui.Selection.addSelection(doc.Name, view.Name, sub)
+            FreeCADGui.runCommand(cmd)
+            settle(0.2)
+            if radius is not None:
+                for w in mw().findChildren(QtWidgets.QAbstractSpinBox, "qsbRadius"):
+                    w.lineEdit().setText("%g mm" % radius)
+                    w.editingFinished.emit()
+            for b in mw().findChildren(QtWidgets.QPushButton):
+                if b.isVisible() and b.text().replace("&", "") == "OK":
+                    b.click()
+                    break
+            else:
+                note("INFO %s: no OK button" % cmd)
+            settle()
+        return go
+
+    face = "Face0"
+    twice(doc, "Face centre line dialog, OK twice", dialog("TechDraw_FaceCenterLine", face),
+          dialog("TechDraw_FaceCenterLine", face))
+    twice(doc, "Two-line centre line dialog, OK twice",
+          dialog("TechDraw_2LineCenterLine", horiz[0], horiz[1]),
+          dialog("TechDraw_2LineCenterLine", vert[0], vert[1]))
+    twice(doc, "Two-point centre line dialog, OK twice",
+          dialog("TechDraw_2PointCenterLine", c0, c1),
+          dialog("TechDraw_2PointCenterLine", vs[1], vs[2]))
+    twice(doc, "Two-point cosmetic line dialog, OK twice",
+          dialog("TechDraw_2PointCosmeticLine", c0, vs[2]),
+          dialog("TechDraw_2PointCosmeticLine", vs[1], vs[2]))
+    twice(doc, "Cosmetic circle dialog, OK twice",
+          dialog("TechDraw_CosmeticCircle", c0, radius=3),
+          dialog("TechDraw_CosmeticCircle", c1, radius=3))
+
     def setX(value):
         view.X = 100 + value
     typedTwice(doc, "a view's X", setX)
@@ -352,10 +394,14 @@ def sketcher():
     FreeCADGui.activateWorkbench("SketcherWorkbench")
     prefs = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Sketcher")
     prefs.SetBool("ContinuousCreationMode", True)
-    for auto in (False, True):
+    general = prefs.GetGroup("General")
+    for auto, constraints in ((False, True), (True, True), (False, False)):
         prefs.SetBool("AutoRecompute", auto)
-        extendTwice("AutoRecompute %s" % ("on" if auto else "off"))
+        general.SetBool("AutoConstraints", constraints)
+        extendTwice("AutoRecompute %s, auto-constraints %s"
+                    % ("on" if auto else "off", "on" if constraints else "off"))
     prefs.RemBool("AutoRecompute")
+    general.RemBool("AutoConstraints")
 
 
 def extendTwice(setting):
@@ -398,9 +444,51 @@ def extendTwice(setting):
     typedTwice(doc, "a sketch's placement, %s" % setting, setPlace)
 
 
+# -------------------------------------------------------------------- Draft
+
+def draft():
+    FreeCADGui.activateWorkbench("DraftWorkbench")
+    settle(1)
+    doc = FreeCAD.newDocument("Draft")
+    doc.UndoMode = 1
+    box = doc.addObject("Part::Box", "Box")
+    doc.recompute()
+
+    def move():
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(box)
+        FreeCADGui.runCommand("Draft_Move")
+        settle(0.2)
+        tool = FreeCAD.activeDraftCommand
+        tool.numericInput(0, 0, 0)  # as typed in the toolbar: base point
+        tool.numericInput(5, 0, 0)  # end point
+        settle(0.3)
+
+    def rotate():
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(box)
+        FreeCADGui.runCommand("Draft_Rotate")
+        settle(0.2)
+        tool = FreeCAD.activeDraftCommand
+        tool.numericInput(0, 0, 0)  # centre
+        tool.numericRadius(0)  # base angle
+        tool.numericRadius(15)  # rotation
+        settle(0.3)
+
+    twice(doc, "Draft Move, one object twice", move, move)
+    check("... the box moved 10 mm", abs(box.Placement.Base.x - 10) < 1e-6, box.Placement.Base)
+    twice(doc, "Draft Rotate, one object twice", rotate, rotate)
+    check("... the box turned 30 deg", abs(box.Placement.Rotation.Angle - 3.14159265 / 6) < 1e-6,
+          box.Placement.Rotation.Angle)
+
+    def setPlace(value):
+        box.Placement = FreeCAD.Placement(V(value, 0, 0), FreeCAD.Rotation())
+    typedTwice(doc, "an object's placement", setPlace)
+
+
 def run():
     QtCore.QTimer.singleShot(200, dismiss)
-    for part in (techdraw, spreadsheet, sketcher):
+    for part in (techdraw, spreadsheet, sketcher, draft):
         try:
             part()
         except Exception:

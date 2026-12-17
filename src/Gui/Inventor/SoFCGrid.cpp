@@ -236,35 +236,10 @@ void SoFCGrid::drawLines(SoState* state)
         return;
     }
     // Coin draws one level, as the Sketcher always has: its minor lines,
-    // and a major one every majorEvery of them -- the backend fades between
-    // levels (docs/ShaderGrid.md sec 6)
-    const double step = levels.step[0];
-    const int every = std::max(1, s.majorEvery);
-    const bool fixedMajorsOnly = !s.autoLevels && step > Render::gridLevelStep(s, 0) * 1.5;
-
-    std::vector<SbVec3f> minor, major;
-    auto collect = [&](float lo, float hi, float across0, float across1, bool vertical) {
-        const long first = static_cast<long>(std::ceil(lo / step));
-        const long last = static_cast<long>(std::floor(hi / step));
-        for (long k = first; k <= last; ++k) {
-            if (k == 0) {
-                continue;  // no grid line on an axis (upstream 90ca7a30d9)
-            }
-            const float at = static_cast<float>(k * step);
-            const bool isMajor = fixedMajorsOnly || (every > 1 && k % every == 0);
-            auto& out = isMajor ? major : minor;
-            if (vertical) {
-                out.emplace_back(at, across0, 0.f);
-                out.emplace_back(at, across1, 0.f);
-            }
-            else {
-                out.emplace_back(across0, at, 0.f);
-                out.emplace_back(across1, at, 0.f);
-            }
-        }
-    };
-    collect(umin, umax, vmin, vmax, true);
-    collect(vmin, vmax, umin, umax, false);
+    // and a major one every majorEvery of them -- the same lines the
+    // backend draws (Render::gridLines)
+    std::vector<float> minorLines, majorLines;
+    Render::gridLines(s, levels, umin, umax, vmin, vmax, minorLines, majorLines);
 
     glPushAttrib(GL_ENABLE_BIT | GL_LINE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT
                  | GL_CURRENT_BIT);
@@ -272,7 +247,7 @@ void SoFCGrid::drawLines(SoState* state)
     glDisable(GL_TEXTURE_2D);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    auto draw = [](const std::vector<SbVec3f>& lines, uint32_t color, float width,
+    auto draw = [](const std::vector<float>& lines, uint32_t color, float width,
                    uint16_t pattern) {
         if (lines.empty()) {
             return;
@@ -293,12 +268,13 @@ void SoFCGrid::drawLines(SoState* state)
         }
         setColor(color);
         glBegin(GL_LINES);
-        for (const auto& p : lines) {
-            glVertex3fv(p.getValue());
+        for (size_t i = 0; i + 3 < lines.size(); i += 4) {
+            glVertex3f(lines[i], lines[i + 1], 0.f);
+            glVertex3f(lines[i + 2], lines[i + 3], 0.f);
         }
         glEnd();
     };
-    draw(minor, s.minorColor, s.minorWidth, s.minorPattern);
-    draw(major, s.majorColor, s.majorWidth, s.majorPattern);
+    draw(minorLines, s.minorColor, s.minorWidth, s.minorPattern);
+    draw(majorLines, s.majorColor, s.majorWidth, s.majorPattern);
     glPopAttrib();
 }

@@ -2312,6 +2312,13 @@ fc_add_gui_test(GuiSketchGridOutOfBox_tests_run
 fc_add_gui_test(GuiSoFCGridCoinPerView_tests_run
                 sofcgrid-coin-per-view.py
                 --timeout 150)
+# The same under the render engine (cache 3): the node's capture companion
+# carries its spec and the backend writes each view's lattice per frame.
+fc_add_gui_test(GuiSoFCGridRendererPerView_tests_run
+                sofcgrid-coin-per-view.py
+                --timeout 150)
+set_property(TEST GuiSoFCGridRendererPerView_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_KIND=renderer")
 
 # A sketch in edit keeps the view's near and far planes to what it shows:
 # the axes count only as far as the view can see them, in orthographic and

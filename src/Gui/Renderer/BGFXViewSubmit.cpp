@@ -1092,6 +1092,10 @@ void BGFXView::submit(const Render::DrawCall &input, const float *viewMatrix,
     // instanced group partition shares.
     if (!styleAdmits(draw) || visibilityHides(draw))
         return;
+    if (mat.grid && mat.type == Render::Material::Line && !gridInst) {
+        submitGrid(draw, viewMatrix, pass, noseam);
+        return;
+    }
 
     GpuMesh *mesh = getMesh(*draw.mesh);
     // An exhausted handle pool leaves the upload invalid; binding
@@ -1548,9 +1552,12 @@ void BGFXView::submit(const Render::DrawCall &input, const float *viewMatrix,
         }
         bgfx::setVertexBuffer(0, m_lineQuadVb);
         bgfx::setIndexBuffer(m_lineQuadIb);
-        bgfx::setInstanceDataBuffer(
-            noseam ? mesh->lineNoSeamInst : mesh->lineInst,
-            startSeg, numSeg);
+        if (gridInst)
+            bgfx::setInstanceDataBuffer(gridInst, 0, gridInstCount);
+        else
+            bgfx::setInstanceDataBuffer(
+                noseam ? mesh->lineNoSeamInst : mesh->lineInst,
+                startSeg, numSeg);
     }
     else if (thickpoint) {
         // One quad per point; a partial index range maps 1:1 onto an
@@ -1887,4 +1894,141 @@ void BGFXView::sweepScreenOffsets()
         else
             ++it;
     }
+}
+
+void BGFXView::submitGrid(const Render::DrawCall &draw, const float *viewMat,
+                          int pass, bool noseam)
+{
+    if (!projMatrix || !viewMat || !m_instancing || width == 0 || height == 0)
+        return;
+    const Render::GridSpec &spec = draw.material.grid->spec;
+
+    // the grid's own plane (its local z = 0) as this view sees it
+    float model[16];
+    if (draw.identity)
+        bx::mtxIdentity(model);
+    else
+        std::memcpy(model, draw.model, sizeof(model));
+    float mv[16], mvp[16], inv[16], invMv[16];
+    bx::mtxMul(mv, model, viewMat);
+    bx::mtxMul(mvp, mv, projMatrix);
+    bx::mtxInverse(inv, mvp);
+    bx::mtxInverse(invMv, mv);
+    auto unproject = [&](float x, float y, float z, double out[3]) {
+        const float v[4] = {x, y, z, 1.0f};
+        float r[4];
+        bx::vec4MulMtx(r, v, inv);
+        const double w = std::fabs(r[3]) > 1e-12f ? r[3] : 1e-12;
+        for (int i = 0; i < 3; ++i)
+            out[i] = r[i] / w;
+    };
+    // where a view ray through an NDC point meets the plane
+    auto hit = [&](float x, float y, double out[3]) {
+        double a[3], b[3];
+        unproject(x, y, -1.0f, a);
+        unproject(x, y, 0.0f, b);
+        const double dz = b[2] - a[2];
+        if (std::fabs(dz) < 1e-12)
+            return false;
+        const double t = -a[2] / dz;
+        for (int i = 0; i < 3; ++i)
+            out[i] = a[i] + (b[i] - a[i]) * t;
+        return true;
+    };
+    double umin = 0, umax = 0, vmin = 0, vmax = 0;
+    int hits = 0;
+    for (float x : {-1.0f, 1.0f}) {
+        for (float y : {-1.0f, 1.0f}) {
+            double p[3];
+            if (!hit(x, y, p))
+                continue;
+            if (hits++ == 0) {
+                umin = umax = p[0];
+                vmin = vmax = p[1];
+            } else {
+                umin = std::min(umin, p[0]);
+                umax = std::max(umax, p[0]);
+                vmin = std::min(vmin, p[1]);
+                vmax = std::max(vmax, p[1]);
+            }
+        }
+    }
+    // the view size the level rule takes, as SoFCGrid::viewSize() and
+    // ViewerContext::getMaxDimension() measure it: an orthographic
+    // volume's width; a perspective one's where the view meets the plane
+    const bool ortho = std::fabs(projMatrix[15] - 1.0f) < 1e-6f;
+    double size = projMatrix[0] != 0.0f ? 2.0 / projMatrix[0] : 0.0;
+    if (!ortho) {
+        double centre[3];
+        const float origin[4] = {0.f, 0.f, 0.f, 1.f};
+        float eye[4];
+        bx::vec4MulMtx(eye, origin, invMv);
+        if (!hit(0.0f, 0.0f, centre))
+            return;
+        const double dx = centre[0] - eye[0], dy = centre[1] - eye[1],
+                     dz = centre[2] - eye[2];
+        size *= std::sqrt(dx * dx + dy * dy + dz * dz);
+    }
+    if (hits < 2 || size <= 0.0)
+        return;
+    if (hits < 4) {
+        // a corner looks past the horizon: a window of the view's size
+        const double cu = (umin + umax) / 2, cv = (vmin + vmax) / 2;
+        umin = std::min(umin, cu - size);
+        umax = std::max(umax, cu + size);
+        vmin = std::min(vmin, cv - size);
+        vmax = std::max(vmax, cv + size);
+    }
+    if (spec.halfExtent > 0) {
+        umin = std::max(umin, -spec.halfExtent);
+        umax = std::min(umax, spec.halfExtent);
+        vmin = std::max(vmin, -spec.halfExtent);
+        vmax = std::min(vmax, spec.halfExtent);
+        if (umin >= umax || vmin >= vmax)
+            return;
+    }
+    const auto levels = Render::gridLevels(
+        spec, size, std::max(width, height),
+        std::max(umax - umin, vmax - vmin), Render::kGridMaxLinesPerLevel);
+    std::vector<float> minor, major;
+    Render::gridLines(spec, levels, umin, umax, vmin, vmax, minor, major);
+
+    // today's look (docs/ShaderGrid.md decision 6): the level drawn as the
+    // Coin path draws it, minor lines then major ones, each a submit of its
+    // own width, pattern and colour, depth as the stand-in's draw has it
+    auto group = [&](const std::vector<float> &lines, uint32_t rgba,
+                     float lineWidth, uint16_t pattern) {
+        const uint32_t n = uint32_t(lines.size() / 4);
+        constexpr uint16_t stride = 16 * sizeof(float);
+        if (n == 0 || bgfx::getAvailInstanceDataBuffer(n, stride) < n)
+            return;
+        bgfx::InstanceDataBuffer idb;
+        bgfx::allocInstanceDataBuffer(&idb, n, stride);
+        float *d = reinterpret_cast<float *>(idb.data);
+        const float c[4] = {float((rgba >> 24) & 0xff) / 255.0f,
+                            float((rgba >> 16) & 0xff) / 255.0f,
+                            float((rgba >> 8) & 0xff) / 255.0f,
+                            float(rgba & 0xff) / 255.0f};
+        for (uint32_t i = 0; i < n; ++i, d += 16) {
+            const float *l = &lines[i * 4];
+            const float du = l[2] - l[0], dv = l[3] - l[1];
+            d[0] = l[0]; d[1] = l[1]; d[2] = 0.0f; d[3] = 0.0f;
+            d[4] = l[2]; d[5] = l[3]; d[6] = 0.0f;
+            d[7] = std::sqrt(du * du + dv * dv);
+            for (int k = 0; k < 4; ++k)
+                d[8 + k] = d[12 + k] = c[k];
+        }
+        Render::DrawCall one = draw;
+        one.material.grid.reset();
+        one.material.linewidth = lineWidth;
+        one.material.linepattern = (1u << 16) | pattern;
+        one.material.pervertexcolor = true;
+        gridInst = &idb;
+        gridInstCount = n;
+        submit(one, viewMat, pass, noseam);
+        gridInst = nullptr;
+        gridInstCount = 0;
+    };
+    group(minor, spec.minorColor, spec.minorWidth, spec.minorPattern);
+    group(major, spec.majorColor, spec.majorWidth, spec.majorPattern);
 }

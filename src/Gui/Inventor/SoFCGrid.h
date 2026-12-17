@@ -86,7 +86,7 @@ public:
 
     /// The most lines one level draws across the view, each way; a level
     /// denser than that is dropped (GridLevels).
-    static constexpr int maxLinesPerLevel = 1000;
+    static constexpr int maxLinesPerLevel = Render::kGridMaxLinesPerLevel;
 
 protected:
     ~SoFCGrid() override = default;

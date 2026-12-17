@@ -7,7 +7,8 @@ slanted edge, and a round hole -- its plate face and the hole's face.
 The tool is a click mode (docs/DragAbort.md sec 2): picks are clicks, the
 dimension made of them follows the mouse with no button held, a click on
 empty paper places it, and the tool's own Esc ends it.
-  - The Dimensions toolbar has the tool first, the separate tools after it.
+  - The Dimensions toolbar has the dimension tools' button first, holding the
+    tool and the separate ones (register 596).
   - Started with nothing picked: no dimension, no transaction open.
   - The slanted edge clicked: one dimension, a preview, a transaction open
     and no step made before it (this fork lists an open step on top). Moved above the edge it measures
@@ -275,7 +276,8 @@ def zoom():
     check("the edges and faces drawn", len(items(EDGE)) >= 5 and len(items(FACE)) >= 1,
           (len(items(EDGE)), len(items(FACE))))
     check("the Dimension command is there", "TechDraw_Dimension" in FreeCADGui.listCommands())
-    # both preferences on by default: the smart tool and every separate button
+    # by default one button holding the dimension tools, first on the toolbar
+    # (register 596; GuiTdDimensionToolsGroup tells the rest)
     bar = next((b for b in FreeCADGui.getMainWindow().findChildren(QtWidgets.QToolBar)
                 if b.windowTitle() == "TechDraw Dimensions"), None)
     acts = list(bar.actions()) if bar is not None else []
@@ -283,9 +285,16 @@ def zoom():
     def at(command):
         mine = FreeCADGui.Command.get(command).getAction()
         return next((i for i, a in enumerate(acts) if any(a is m for m in mine)), -1)
-    smart, length = at("TechDraw_Dimension"), at("TechDraw_LengthDimension")
-    check("the Dimensions toolbar: the Dimension tool first, the separate ones after",
-          0 <= smart < length, (bar is not None, smart, length))
+    def listed(action):
+        # a group's list is the menu of the tool button made for its action
+        button = bar.widgetForAction(action) if bar is not None else None
+        menu = button.menu() if isinstance(button, QtWidgets.QToolButton) else None
+        return [x.text().replace("&", "") for x in menu.actions()
+                if not x.isSeparator()] if menu is not None else []
+    group = next((i for i, a in enumerate(acts) if listed(a)[:1] == ["Insert Dimension"]), -1)
+    length = at("TechDraw_LengthDimension")
+    check("the Dimensions toolbar: the dimension tools' button first, no separate ones",
+          group == 0 and length == -1, (bar is not None, group, length))
 
 
 @step(500)

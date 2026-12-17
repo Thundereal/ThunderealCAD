@@ -404,6 +404,11 @@ struct DocumentP
     std::unordered_map<const App::DocumentObject*, std::vector<std::string>> _deferLateChanges;
     bool _deferRecordsRead = false;  // GuiDocument.xml parked: what changes now is late
     bool _deferScheduled = false;
+    // Which load the drain's timers are for: a timer armed by an earlier
+    // load into this document finds another number here and does nothing.
+    // Numbered across all documents, so that a document closed and opened
+    // again under its name is never taken for the one before
+    unsigned _deferLoad = 0;
     // Closed from inside a slice of its own drain (beforeDelete()): this
     // document and its App document are not deleted by the close, but by
     // the slice once it has unwound (runDeferredRestoreSlice()).
@@ -4347,6 +4352,11 @@ void Document::slotStartRestoreDocument(const App::Document& doc)
     // partial-document reload) is dropped: the new file speaks for every
     // object now.
     d->_deferVPs = Gui::RenderParams::getProgressiveLoad();
+    // A new load: the timers an earlier one armed stand down, and this one
+    // arms its own (scheduleDeferredRestore)
+    static unsigned loads = 0;
+    d->_deferLoad = ++loads;
+    d->_deferScheduled = false;
     d->_objectViewRecords = false;
     d->_deferRecordsRead = false;
     d->_deferLateChanges.clear();
@@ -4877,9 +4887,13 @@ void Document::scheduleDeferredRestore(int delayMs)
     // Resolved by name when the timer fires: the document may be gone by
     // then, and a name that no longer answers means nothing to do.
     std::string name = d->_pcDocument->getName();
-    QTimer::singleShot(delayMs, QCoreApplication::instance(), [name]() {
+    const unsigned load = d->_deferLoad;
+    QTimer::singleShot(delayMs, QCoreApplication::instance(), [name, load]() {
         auto doc = Application::Instance->getDocument(name.c_str());
-        if (!doc)
+        // Gone, or loaded again since: an earlier load's timer, its drain
+        // over or dropped. Starting the drain of the load parked now would
+        // cut that load's own delay short (View/TestDrainHoldMS)
+        if (!doc || doc->d->_deferLoad != load)
             return;
         // A modal box up -- the migration prompt shown from the open's end:
         // the load waits for its answer (entry 242)

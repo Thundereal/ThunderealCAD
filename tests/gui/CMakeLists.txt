@@ -5617,3 +5617,10 @@ fc_add_gui_test(GuiTdCustomizeFormatPreview_tests_run
 fc_add_gui_test(GuiTdDimensionDrawnText_tests_run
                 td-dimension-drawn-text.py
                 --timeout 300)
+
+# Cosmetic points where the picks say, on a view where y matters: the
+# intersection vertex of the top and left edges at their corner, not mirrored
+# in y; the midpoint and bolt circle commands as controls (register 623)
+fc_add_gui_test(GuiTdCosmeticPointsWherePicked_tests_run
+                td-cosmetic-points-where-picked.py
+                --timeout 300)

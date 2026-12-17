@@ -69,7 +69,6 @@
 #include "DrawGuiUtil.h"
 #include "MDIViewPage.h"
 #include "QGIEdge.h"
-#include "QGIVertex.h"
 #include "QGIViewPart.h"
 #include "QGSPage.h"
 #include "ViewProviderPage.h"
@@ -610,22 +609,6 @@ void DrawGuiUtil::rotateToAlign(const QGIEdge* edge, const Base::Vector2d& direc
     Base::Vector3d oldDirection3d = endPoints.at(0) - endPoints.at(1);
     Base::Vector2d oldDirection2d(oldDirection3d.x, oldDirection3d.y);
     rotateToAlign(dvp, oldDirection2d, direction);
-}
-
-void DrawGuiUtil::rotateToAlign(const QGIVertex* p1, const QGIVertex* p2,
-                                const Base::Vector2d& direction)
-{
-    if (!p1 || !p2 || p1->parentItem() != p2->parentItem()) {
-        Base::Console().error("Vertices have to be from the same view\n");
-        return;
-    }
-
-    DrawViewPart* dvp = ownerViewPart(p1);
-    if (!dvp) {
-        return;
-    }
-
-    rotateToAlign(dvp, p1->vector2dBetweenPoints(p2), direction);
 }
 
 void DrawGuiUtil::rotateToAlign(DrawViewPart* view, const Base::Vector2d& oldDirection,

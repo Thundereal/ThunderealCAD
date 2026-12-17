@@ -57,7 +57,6 @@ class Command;
 namespace TechDrawGui
 {
 class QGIEdge;
-class QGIVertex;
 
 /// Convenient utility functions for TechDraw Gui Module
 class TechDrawGuiExport DrawGuiUtil {
@@ -95,8 +94,6 @@ class TechDrawGuiExport DrawGuiUtil {
     /// is matched to its command by its object name.
     static void entriesAsTheirCommands(Gui::ActionGroup* group);
     static void rotateToAlign(const QGIEdge* edge, const Base::Vector2d& direction);
-    static void rotateToAlign(const QGIVertex* p1, const QGIVertex* p2,
-                              const Base::Vector2d& direction);
     static void rotateToAlign(TechDraw::DrawViewPart* view,
                               const Base::Vector2d& oldDirection,
                               const Base::Vector2d& newDirection);

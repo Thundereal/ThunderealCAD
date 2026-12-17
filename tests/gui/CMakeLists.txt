@@ -5176,3 +5176,7 @@ fc_add_gui_test(GuiTdPortNoParentPage_tests_run td-port-no-parent-page.py --time
 # 543, ports of upstream's scale and placement fixes: an axonometric length dimension
 # and bolt circle centre lines on a view drawn at 1:2
 fc_add_gui_test(GuiTdPortScaleAndPlacement_tests_run td-port-scale-and-placement.py --timeout 180)
+
+# 548: Hole/Shaft Fit writes the fit after the size with a space ("16 c11"), as
+# upstream 26.3; a document stored before keeps its text
+fc_add_gui_test(GuiTdHoleShaftFitSpacing_tests_run td-hole-shaft-fit-spacing.py --timeout 180)

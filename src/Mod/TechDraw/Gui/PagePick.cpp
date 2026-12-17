@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <limits>
+#include <vector>
 
 #include <QGraphicsItem>
 #include <QGraphicsPathItem>
@@ -13,6 +14,7 @@
 #include <Mod/TechDraw/App/TechDrawParams.h>
 
 #include "PagePick.h"
+#include "QGIPrimPath.h"
 
 using namespace TechDrawGui;
 
@@ -137,6 +139,30 @@ double distanceTo(const QGraphicsItem* item, Kind kind, const QPointF& scenePos)
     return std::hypot(dx, dy);
 }
 
+// The pointer is on the item itself, not only within its pick band: a line's
+// or a point's ink (QGIPrimPath::onInk), anything without a band where Qt
+// found it -- a label's box. An item that only gathers its parts' shapes (a
+// dimension, a balloon, a leader, a section line) is on itself where one of
+// its parts under the pointer is.
+bool onItself(const QGraphicsItem* item, const QList<QGraphicsItem*>& under,
+              const QPointF& scenePos)
+{
+    if (auto prim = dynamic_cast<const QGIPrimPath*>(item)) {
+        return prim->getPickRadius() <= 0.0 || prim->onInk(prim->mapFromScene(scenePos));
+    }
+    bool parts = false;
+    for (const QGraphicsItem* other : under) {
+        if (other != item && item->isAncestorOf(other)) {
+            if (!dynamic_cast<const QGIPrimPath*>(other)
+                || onItself(other, under, scenePos)) {
+                return true;
+            }
+            parts = true;
+        }
+    }
+    return !parts;
+}
+
 }  // namespace
 
 bool PagePick::enabled()
@@ -175,15 +201,35 @@ QGraphicsItem* PagePick::pick(const QList<QGraphicsItem*>& under, const QPointF&
     if (!enabled()) {
         return nullptr;
     }
+    // A pick band does not take the pointer from what it is directly on
+    // (631): the band is in screen pixels (602), and zoomed out it covers a
+    // label sitting on an edge, or an arrow head next to a vertex. Where the
+    // pointer is on something itself -- not a face, which only lies under
+    // everything -- only such items are picked from, in the order; the bands
+    // decide among near misses only when it is on nothing.
+    std::vector<bool> direct;
+    direct.reserve(under.size());
+    bool anyDirect = false;
+    for (QGraphicsItem* item : under) {
+        const Kind kind = item->isVisible() ? kindOf(item) : Kind::None;
+        const bool on = kind != Kind::None && kind != Kind::Face
+            && onItself(item, under, scenePos);
+        direct.push_back(on);
+        anyDirect = anyDirect || on;
+    }
     QGraphicsItem* best = nullptr;
     Kind bestKind = Kind::None;
     double bestDistance = 0.0;
-    for (QGraphicsItem* item : under) {
+    for (int i = 0; i < under.size(); ++i) {
+        QGraphicsItem* item = under[i];
         if (!item->isVisible()) {
             continue;
         }
         const Kind kind = kindOf(item);
         if (kind == Kind::None || (best && kind > bestKind)) {
+            continue;
+        }
+        if (anyDirect && kind != Kind::Face && !direct[i]) {
             continue;
         }
         const double distance = distanceTo(item, kind, scenePos);

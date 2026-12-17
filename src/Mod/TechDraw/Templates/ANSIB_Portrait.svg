@@ -16,7 +16,7 @@
  <rect id="rect3767" x="161.2" y="365.3" width="99.514" height="11.518" color="#000000" fill="none" stroke="#000" stroke-linecap="round" stroke-width=".64498"/>
  <rect id="rect3868" x="161.2" y="398.85" width="99.51" height="14.677" color="#000000" fill="none" stroke="#000" stroke-linecap="round" stroke-width=".64866"/>
  <rect id="rect3765" x="170.39" y="398.77" width="90.393" height="9.3008" color="#000000" fill="none" stroke="#000" stroke-linecap="round" stroke-width=".49214"/>
- <rect id="rect3870" x="196.38" y="398.79" width="64.396" height="14.804" color="#000000" fill="none" stroke="#000" stroke-linecap="round" stroke-width=".52405"/>
+ <rect id="rect3870" x="196.38" y="398.79" width="64.396" height="9.3224535" color="#000000" fill="none" stroke="#000" stroke-linecap="round" stroke-width=".52405"/>
  <rect id="rect3872" x="252.39" y="398.84" width="8.3202" height="14.687" color="#000000" fill="none" stroke="#000" stroke-linecap="round" stroke-width=".63869"/>
  <rect id="rect3864" x="161.18" y="408.08" width="90.755" height="5.4693" color="#000000" fill="none" stroke="#000" stroke-linecap="round" stroke-width=".60684"/>
  <rect id="rect3763" x="184.74" y="408.04" width="67.518" height="5.5502" color="#000000" fill="none" stroke="#000" stroke-linecap="round" stroke-width=".52727"/>
@@ -50,6 +50,6 @@
  <text id="BlockH Scale" x="165.41287" y="412.65485" fill="#000000" font-family="sans-serif" font-size="3.24px" letter-spacing="0px" word-spacing="0px" style="line-height:0%" freecad:editable="Scale"><tspan id="tspan3770-2" x="165.41287" y="412.65485">Scale</tspan></text>
  <text id="BlockI Code" x="173.50632" y="405.79584" color="#000000" fill="#000000" font-family="sans-serif" font-size="3.24px" letter-spacing="0px" stroke-width="1px" word-spacing="0px" style="line-height:0%;text-decoration-line:none;text-indent:0;text-transform:none" freecad:editable="Code"><tspan id="tspan3788-7" x="173.50632" y="405.79584">Code</tspan></text>
  <text id="BlockJ Size" x="163.83875" y="405.62616" fill="#000000" font-family="sans-serif" font-size="5px" font-weight="bold" letter-spacing="0px" word-spacing="0px" style="line-height:0%"><tspan id="tspan3784" x="163.83875" y="405.62616">B</tspan></text>
- <text id="BlockK Weight" x="191.14706" y="412.6095" fill="#000000" font-family="sans-serif" font-size="3.15px" letter-spacing="0px" word-spacing="0px" style="line-height:0%" freecad:editable="Weight"><tspan id="tspan3774-9" x="191.14706" y="412.6095">Weight</tspan></text>
+ <text id="BlockK Weight" x="191.14706" y="412.0095" fill="#000000" font-family="sans-serif" font-size="3.15px" letter-spacing="0px" word-spacing="0px" style="line-height:0%" freecad:editable="Weight"><tspan id="tspan3774-9" x="191.14706" y="412.0095">Weight</tspan></text>
  <text id="BlockL Sheet" x="226.52933" y="411.65485" fill="#000000" font-family="sans-serif" font-size="3.24px" letter-spacing="0px" word-spacing="0px" style="line-height:0%" freecad:editable="Sheet"><tspan id="tspan3780-0" x="226.52933" y="411.65485">Sheet n of m</tspan></text>
 </svg>

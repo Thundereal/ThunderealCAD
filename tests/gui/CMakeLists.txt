@@ -5370,3 +5370,7 @@ fc_add_gui_test(GuiTdHoleShaftFitUndoStep_tests_run td-hole-shaft-fit-undo-step.
 # 597: a weld symbol made with the welding panel is named WeldSymbol, as upstream;
 # a document's weld named before (SectionView) keeps its name
 fc_add_gui_test(GuiTdWeldSymbolName_tests_run td-weld-symbol-name.py --timeout 180)
+
+# 521: the weld symbol's chooser applies the symbol selected when OK is pressed;
+# Cancel, or OK with nothing selected, keeps the symbol there was
+fc_add_gui_test(GuiTdWeldSymbolChooserOk_tests_run td-weld-symbol-chooser-ok.py --timeout 240)

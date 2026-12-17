@@ -5366,3 +5366,7 @@ fc_add_gui_test(GuiTdHoleShaftFitSpacing_tests_run td-hole-shaft-fit-spacing.py 
 
 # 524: Hole/Shaft Fit's OK is one undo step named for the command; Cancel none
 fc_add_gui_test(GuiTdHoleShaftFitUndoStep_tests_run td-hole-shaft-fit-undo-step.py --timeout 180)
+
+# 597: a weld symbol made with the welding panel is named WeldSymbol, as upstream;
+# a document's weld named before (SectionView) keeps its name
+fc_add_gui_test(GuiTdWeldSymbolName_tests_run td-weld-symbol-name.py --timeout 180)

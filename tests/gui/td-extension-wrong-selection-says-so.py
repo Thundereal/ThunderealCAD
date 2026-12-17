@@ -13,6 +13,9 @@ Claims, a part's view of a box on a default page, a cosmetic line in it:
     no undo step; the view's cosmetic lines and centre lines unchanged;
   - Extend Line with the cosmetic line selected still extends it: no box,
     one undo step.
+Each refusal runs twice: by the command's own name, and as its toolbar group
+runs it (the group with the entry's index). A group runs its entries' code as
+itself; the box names the entry all the same (td-extension-group-entries).
 """
 import os
 import time
@@ -59,13 +62,16 @@ def menu_text(cmd):
     return FreeCADGui.Command.get(cmd).getAction()[0].text().replace("&", "")
 
 
-def run_cmd(doc, view, subs, cmd):
+def run_cmd(doc, view, subs, cmd, group=None, index=None):
     del BOXES[:]
     FreeCADGui.Selection.clearSelection()
     for s in subs:
         FreeCADGui.Selection.addSelection(doc.Name, view.Name, s)
     settle(0.2)
-    FreeCADGui.runCommand(cmd)
+    if group is None:
+        FreeCADGui.runCommand(cmd)
+    else:
+        FreeCADGui.runCommand(group, index)
     settle(1.0)
     return list(BOXES)
 
@@ -74,18 +80,24 @@ def lines(view):
     return (len(view.CosmeticEdges), len(view.CenterLines))
 
 
-# (command, what is selected, its name in the claim)
+# (command, what is selected, its name in the claim, the toolbar group that
+# holds it and its index there -- None for a command in no group)
+LINE = "TechDraw_ExtensionExtendShortenLineGroup"
+THREADS = "TechDraw_ExtensionThreadsGroup"
+CENTRES = "TechDraw_ExtensionCircleCenterLinesGroup"
 WRONG = [
-    ("TechDraw_ExtensionExtendLine", ["Edge0"], "a part's own edge"),
-    ("TechDraw_ExtensionShortenLine", ["Edge0"], "a part's own edge"),
-    ("TechDraw_ExtensionChangeLineAttributes", ["Edge0"], "a part's own edge"),
-    ("TechDraw_ExtensionThreadHoleSide", ["Edge0"], "one line"),
-    ("TechDraw_ExtensionThreadBoltSide", ["Edge0"], "one line"),
-    ("TechDraw_ExtensionThreadHoleBottom", ["Edge0"], "a straight line"),
-    ("TechDraw_ExtensionThreadBoltBottom", ["Edge0"], "a straight line"),
-    ("TechDraw_ExtensionCircleCenterLines", ["Edge0"], "a straight line"),
-    ("TechDraw_ExtensionVertexAtIntersection", ["Edge0"], "one edge"),
+    ("TechDraw_ExtensionExtendLine", ["Edge0"], "a part's own edge", LINE, 0),
+    ("TechDraw_ExtensionShortenLine", ["Edge0"], "a part's own edge", LINE, 1),
+    ("TechDraw_ExtensionChangeLineAttributes", ["Edge0"], "a part's own edge", None, None),
+    ("TechDraw_ExtensionThreadHoleSide", ["Edge0"], "one line", THREADS, 0),
+    ("TechDraw_ExtensionThreadBoltSide", ["Edge0"], "one line", THREADS, 2),
+    ("TechDraw_ExtensionThreadHoleBottom", ["Edge0"], "a straight line", THREADS, 1),
+    ("TechDraw_ExtensionThreadBoltBottom", ["Edge0"], "a straight line", THREADS, 3),
+    ("TechDraw_ExtensionCircleCenterLines", ["Edge0"], "a straight line", CENTRES, 0),
+    ("TechDraw_ExtensionVertexAtIntersection", ["Edge0"], "one edge", None, None),
 ]
+RUNS = [(c, s, w, None, None) for c, s, w, _, _ in WRONG] + \
+    [(c, s, w, g, i) for c, s, w, g, i in WRONG if g]
 
 
 def run():
@@ -113,20 +125,21 @@ def run():
         cosmetic = "Edge%d" % (geoms - 1)
         note("INFO %d visible edges; the cosmetic line is %s" % (geoms, cosmetic))
 
-        for cmd, subs, what in WRONG:
+        for cmd, subs, what, group, index in RUNS:
             name = menu_text(cmd)
+            label = name if not group else "%s (from %s, %d)" % (name, group, index)
             undo0, lines0 = len(doc.UndoNames), lines(view)
-            boxes = run_cmd(doc, view, subs, cmd)
-            check("%s with %s: one box" % (name, what), len(boxes) == 1, boxes)
+            boxes = run_cmd(doc, view, subs, cmd, group, index)
+            check("%s with %s: one box" % (label, what), len(boxes) == 1, boxes)
             if boxes:
                 title, text = boxes[0]
-                check("%s: titled Incorrect Selection" % name, title == "Incorrect Selection",
+                check("%s: titled Incorrect Selection" % label, title == "Incorrect Selection",
                       title)
-                check("%s: its line says the command and what to select" % name,
+                check("%s: its line says the command and what to select" % label,
                       text.startswith(name + ": select ") and "\n" not in text, text)
             added = doc.UndoNames[:len(doc.UndoNames) - undo0]
-            check("%s: no undo step" % name, not added, added)
-            check("%s: the view's lines as they were" % name, lines(view) == lines0,
+            check("%s: no undo step" % label, not added, added)
+            check("%s: the view's lines as they were" % label, lines(view) == lines0,
                   (lines0, lines(view)))
 
         name = menu_text("TechDraw_ExtensionExtendLine")

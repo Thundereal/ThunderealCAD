@@ -5421,3 +5421,10 @@ fc_add_gui_test(GuiTdDimensioningToolsPrefs_tests_run
 fc_add_gui_test(GuiTdAreaTextOffItsLeader_tests_run
                 td-area-text-off-its-leader.py
                 --timeout 300)
+
+# An area dimension's leader, with no point chosen, ends a little inside the
+# face on the label's side: round a hole at the face's middle it no longer
+# runs across the hole (register 591)
+fc_add_gui_test(GuiTdAreaLeaderLabelSide_tests_run
+                td-area-leader-label-side.py
+                --timeout 300)

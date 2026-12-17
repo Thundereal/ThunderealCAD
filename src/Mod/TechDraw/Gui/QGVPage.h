@@ -44,6 +44,7 @@
 #include <Base/Type.h>
 
 QT_BEGIN_NAMESPACE
+class QMouseEvent;
 class QOpenGLTextureBlitter;
 QT_END_NAMESPACE
 
@@ -306,6 +307,14 @@ private:
     std::unique_ptr<TechDrawHandler> m_retiredHandler;
     //! the context menu the right button a tool took brings is no menu
     bool m_swallowContextMenu = false;
+    //! A page tool's gesture (register 603): the buttons it holds, where its
+    //! first press was, whether it turned into navigation -- another button
+    //! pressed, or a move past the drag distance with a button held -- and
+    //! the left press its click picks with, kept for the release
+    Qt::MouseButtons m_toolGestureButtons;
+    QPoint m_toolGesturePress;
+    bool m_toolGestureNavigates = false;
+    std::unique_ptr<QMouseEvent> m_toolDeferredPress;
     //! the keyboard gone into another view ends the page's tool (register 577)
     QMetaObject::Connection m_connFocus;
 

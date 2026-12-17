@@ -976,19 +976,8 @@ void CmdTechDrawExtentGroup::languageChange()
     if (!_pcAction) {
         return;
     }
-    Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
-    QList<QAction*> a = pcAction->actions();
-
-    QAction* arc1 = a[0];
-    arc1->setText(QApplication::translate("CmdTechDrawExtentGroup", "Horizontal Extent"));
-    arc1->setToolTip(
-        QApplication::translate("TechDraw_HorizontalExtent", "Insert Horizontal Extent Dimension"));
-    arc1->setStatusTip(arc1->toolTip());
-    QAction* arc2 = a[1];
-    arc2->setText(QApplication::translate("CmdTechDrawExtentGroup", "Vertical Extent"));
-    arc2->setToolTip(QApplication::translate("TechDraw_VerticalExtentDimension",
-                                             "Insert Vertical Extent Dimension"));
-    arc2->setStatusTip(arc2->toolTip());
+    // one name for one command (register 610)
+    DrawGuiUtil::entriesAsTheirCommands(qobject_cast<Gui::ActionGroup*>(_pcAction));
 }
 
 bool CmdTechDrawExtentGroup::isActive()

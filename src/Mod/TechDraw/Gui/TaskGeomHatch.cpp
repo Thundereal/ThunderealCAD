@@ -388,6 +388,10 @@ TaskDlgGeomHatch::TaskDlgGeomHatch(TechDraw::DrawGeomHatch* inHatch, TechDrawGui
                                          widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
+    // A new hatch is made as the panel opens, outside an edit: an Undo with
+    // the panel open takes it away, and nothing else closes the panel left
+    // on it (port of upstream 024f80c8de, register 586)
+    setAutoCloseOnTransactionChange(mode);
 }
 
 TaskDlgGeomHatch::~TaskDlgGeomHatch()

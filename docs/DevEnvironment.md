@@ -1719,6 +1719,16 @@ an activated env exports host tuning -- `-march=nocona`, `-isystem
 for `cmake`/`ninja` and clear the flag variables, as above. (`emcmake` also fails
 with a bare `cmake executable not found on PATH` if you skip the `PATH` line.)
 
+**From then on the FreeCAD build drives that tree (2026-12-17).** With
+`build/pyodide-guest` configured, the FreeCAD build finds it by default
+(`FREECAD_PYODIDE_GUEST_BUILD`), builds it on every build, and stages its wheel
+under `<datadir>/Pyodide/wheels/`. The build is a no-op until the sandbox surface
+changes. `FREECAD_FCX_IMAGE_WHEEL` pointing into that tree's `dist/`, as below,
+gets the same. The nested build runs with `CFLAGS`, `CXXFLAGS`, `CPPFLAGS` and
+`LDFLAGS` cleared, so running the FreeCAD build through `.conda/run.sh` does not
+leak the host flags into the guest. Only the first `emcmake` configure above is
+done by hand. See docs/Testing.md, "The sandbox runtime".
+
 Finally point the FreeCAD build at the wheel, which ships it under
 `<datadir>/Pyodide/wheels/` beside the `fcx_widgets` wheel the build makes
 itself, and bootstrap the per-user runtime (6.8 MB from GitHub).  (The

@@ -288,8 +288,30 @@ if(BUILD_EXPR_IMAGE_HOST)
         # and traitlets, docs/Sandbox.md 7.3; FREECAD_BUNDLED_WHEELS, a
         # list): bundled the same way, one target each.
         set(_fcx_wheel_data ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_DATADIR}/Pyodide/wheels)
+        # The guest from this box's own cross tree, built here (below): the
+        # tree FREECAD_PYODIDE_GUEST_BUILD names, or the one whose dist/ the
+        # FREECAD_FCX_IMAGE_WHEEL of a dev box points into. A wheel named
+        # from anywhere else is shipped as it is.
+        set(_guest "")
+        if(FREECAD_FCX_IMAGE_WHEEL)
+            get_filename_component(_wheel_dir "${FREECAD_FCX_IMAGE_WHEEL}" DIRECTORY)
+            get_filename_component(_wheel_tree "${_wheel_dir}" DIRECTORY)
+            get_filename_component(_wheel_dir_name "${_wheel_dir}" NAME)
+            if(_wheel_dir_name STREQUAL "dist" AND EXISTS "${_wheel_tree}/CMakeCache.txt")
+                file(STRINGS "${_wheel_tree}/CMakeCache.txt" _is_guest REGEX "^CMAKE_PROJECT_NAME:STATIC=FCPyodideGuest$")
+                if(_is_guest)
+                    set(_guest "${_wheel_tree}")
+                endif()
+            endif()
+        elseif(FREECAD_PYODIDE_GUEST_BUILD)
+            set(_guest "${FREECAD_PYODIDE_GUEST_BUILD}")
+        endif()
         set(_fcx_wheels "")
-        foreach(_wheel_var FREECAD_FCX_IMAGE_WHEEL FREECAD_PIVY_WHEEL)
+        set(_wheel_vars FREECAD_PIVY_WHEEL)
+        if(NOT _guest)
+            list(PREPEND _wheel_vars FREECAD_FCX_IMAGE_WHEEL)
+        endif()
+        foreach(_wheel_var ${_wheel_vars})
             if(${_wheel_var})
                 list(APPEND _fcx_wheels "${${_wheel_var}}")
             endif()
@@ -312,6 +334,62 @@ if(BUILD_EXPR_IMAGE_HOST)
             string(REGEX REPLACE "-.*" "" _wheel_target "${_fcx_wheel_name}")
             add_custom_target(${_wheel_target}_wheel ALL DEPENDS ${_fcx_wheel_data}/${_fcx_wheel_name})
         endforeach()
+
+        # The guest from this box's own cross tree. Its build is driven from
+        # here on EVERY build
+        # -- the guest tree tracks its own sources and the generated headers it
+        # reads, so it is a no-op until the sandbox surface changes -- and the
+        # wheel is copied in when it differs. Before this, the guest was built
+        # and copied in by hand, and a box that forgot ran a stale guest whose
+        # surface stamp no longer matched the host's.
+        if(_guest)
+            if(NOT EXISTS "${_guest}/CMakeCache.txt")
+                message(FATAL_ERROR "FREECAD_PYODIDE_GUEST_BUILD is not a configured build tree: ${_guest}")
+            endif()
+            load_cache(${_guest} READ_WITH_PREFIX _guest_
+                       FCX_IMAGE_VERSION PYODIDE_ABI PYODIDE_PLATFORM FREECAD_GENERATED_DIR)
+            if(NOT _guest_FCX_IMAGE_VERSION OR NOT _guest_PYODIDE_ABI OR NOT _guest_PYODIDE_PLATFORM)
+                message(FATAL_ERROR "FREECAD_PYODIDE_GUEST_BUILD is not a build tree of "
+                                    "src/App/PyodideHost/guest: ${_guest}")
+            endif()
+            get_filename_component(_guest_gen "${_guest_FREECAD_GENERATED_DIR}" REALPATH)
+            get_filename_component(_this_gen "${CMAKE_BINARY_DIR}/src" REALPATH)
+            if(NOT _guest_gen STREQUAL _this_gen)
+                message(WARNING "The guest tree ${_guest} reads the generated headers of "
+                                "${_guest_FREECAD_GENERATED_DIR}, not of this build "
+                                "(${CMAKE_BINARY_DIR}/src): the wheel it stages follows that tree")
+            endif()
+            set(_guest_wheel_name fcx_image-${_guest_FCX_IMAGE_VERSION}-${_guest_PYODIDE_ABI}-${_guest_PYODIDE_ABI}-${_guest_PYODIDE_PLATFORM}.whl)
+            set(_guest_jobs "")
+            if(FREECAD_PYODIDE_GUEST_JOBS)
+                set(_guest_jobs --parallel ${FREECAD_PYODIDE_GUEST_JOBS})
+            endif()
+            # A cross build: the host flags an activated conda env exports
+            # (-march, -isystem <prefix>/include) must never reach emcc, should
+            # the guest tree configure itself again (docs/DevEnvironment.md).
+            add_custom_target(PyodideGuestWheel ALL
+                COMMAND ${CMAKE_COMMAND} -E env --unset=CFLAGS --unset=CXXFLAGS
+                        --unset=CPPFLAGS --unset=LDFLAGS
+                        ${CMAKE_COMMAND} --build ${_guest} ${_guest_jobs}
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                        ${_guest}/dist/${_guest_wheel_name} ${_fcx_wheel_data}/${_guest_wheel_name}
+                BYPRODUCTS ${_fcx_wheel_data}/${_guest_wheel_name}
+                COMMENT "Building the pyodide guest in ${_guest} and staging ${_guest_wheel_name}"
+                USES_TERMINAL
+                VERBATIM)
+            # the guest compiles against this build's generated binding headers
+            add_dependencies(PyodideGuestWheel FreeCADApp)
+            install(FILES ${_fcx_wheel_data}/${_guest_wheel_name}
+                    DESTINATION ${CMAKE_INSTALL_DATADIR}/Pyodide/wheels)
+            if(FREECAD_PYODIDE_DIR)
+                file(GLOB _shadowing ${FREECAD_PYODIDE_DIR}/fcx_image-*.whl)
+                if(_shadowing)
+                    message(WARNING "FREECAD_PYODIDE_DIR holds ${_shadowing}: a guest wheel beside "
+                                    "the runtime is preferred to the one staged from "
+                                    "${_guest}. Remove it from there.")
+                endif()
+            endif()
+        endif()
 
         # The guest side of the forms (docs/Sandbox.md 7.3): the `comm`
         # shim over the bridge and the IPython stand-in, packed as the
@@ -373,7 +451,70 @@ if(BUILD_EXPR_IMAGE_HOST)
                 COMMAND ${CMAKE_COMMAND} -E touch ${_pyodide_data}/pyodide.js
                 DEPENDS ${FREECAD_PYODIDE_DIR}/pyodide.js ${_pyodide_wheels}
                 COMMENT "Mirroring the pyodide distribution into the build tree")
-            add_custom_target(PyodideData ALL DEPENDS ${_pyodide_data}/pyodide.js)
+            # The packages the mirror carries (FREECAD_PYODIDE_PACKAGES, with
+            # what they depend on): the wheels the lock names, beside the
+            # runtime, where the package tests install them from
+            # (SandboxPyodide, ExpressionPyodideOfferTest). An npm pyodide
+            # holds none of them, and those tests skipped on every box whose
+            # runtime came from one.
+            set(_pyodide_package_files "")
+            if(FREECAD_PYODIDE_PACKAGES)
+                set(_lock_path ${FREECAD_PYODIDE_DIR}/pyodide-lock.json)
+                if(NOT EXISTS "${_lock_path}")
+                    message(FATAL_ERROR "FREECAD_PYODIDE_DIR has no pyodide-lock.json: ${FREECAD_PYODIDE_DIR}")
+                endif()
+                file(READ ${_lock_path} _lock)
+                # the names and hashes are read here: a new lock reconfigures
+                set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+                             ${_lock_path} ${FREECAD_PYODIDE_DIR}/package.json)
+                set(_pkg_url "${FREECAD_PYODIDE_PACKAGE_URL}")
+                if(NOT _pkg_url)
+                    file(READ ${FREECAD_PYODIDE_DIR}/package.json _pkg_json)
+                    string(JSON _pyodide_version GET "${_pkg_json}" version)
+                    set(_pkg_url "https://cdn.jsdelivr.net/pyodide/v${_pyodide_version}/full/")
+                endif()
+                set(_pkg_downloads "${FREECAD_PYODIDE_DOWNLOADS}")
+                if(NOT _pkg_downloads)
+                    set(_pkg_downloads ${CMAKE_BINARY_DIR}/pyodide-downloads)
+                endif()
+                set(_pkg_todo ${FREECAD_PYODIDE_PACKAGES})
+                set(_pkg_done "")
+                while(_pkg_todo)
+                    list(POP_FRONT _pkg_todo _pkg)
+                    if(_pkg IN_LIST _pkg_done)
+                        continue()
+                    endif()
+                    list(APPEND _pkg_done ${_pkg})
+                    string(JSON _pkg_file ERROR_VARIABLE _pkg_err GET "${_lock}" packages ${_pkg} file_name)
+                    if(_pkg_err)
+                        message(FATAL_ERROR "FREECAD_PYODIDE_PACKAGES: ${_pkg} is not in ${_lock_path}")
+                    endif()
+                    string(JSON _pkg_sha GET "${_lock}" packages ${_pkg} sha256)
+                    string(JSON _n_deps LENGTH "${_lock}" packages ${_pkg} depends)
+                    if(_n_deps GREATER 0)
+                        math(EXPR _last "${_n_deps} - 1")
+                        foreach(_i RANGE ${_last})
+                            string(JSON _dep GET "${_lock}" packages ${_pkg} depends ${_i})
+                            list(APPEND _pkg_todo ${_dep})
+                        endforeach()
+                    endif()
+                    add_custom_command(
+                        OUTPUT ${_pyodide_data}/${_pkg_file}
+                        COMMAND ${CMAKE_COMMAND} -DFILE=${_pkg_file} -DSHA256=${_pkg_sha}
+                                -DSOURCE=${FREECAD_PYODIDE_DIR} -DDOWNLOADS=${_pkg_downloads}
+                                -DURL=${_pkg_url} -DDEST=${_pyodide_data}
+                                -P ${FCX_PYODIDE_DIR}/stage_package.cmake
+                        DEPENDS ${_lock_path} ${FCX_PYODIDE_DIR}/stage_package.cmake
+                        COMMENT "Staging the pyodide package ${_pkg_file} into the build tree"
+                        VERBATIM)
+                    list(APPEND _pyodide_package_files ${_pyodide_data}/${_pkg_file})
+                    if(NOT EXISTS ${FREECAD_PYODIDE_DIR}/${_pkg_file})
+                        install(FILES ${_pyodide_data}/${_pkg_file}
+                                DESTINATION ${CMAKE_INSTALL_DATADIR}/Pyodide)
+                    endif()
+                endwhile()
+            endif()
+            add_custom_target(PyodideData ALL DEPENDS ${_pyodide_data}/pyodide.js ${_pyodide_package_files})
         elseif(NOT EXISTS ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_DATADIR}/Pyodide/pyodide.asm.wasm)
             # The tests boot the staged runtime and never the account's own
             # (tests/src/App/InitApplication.h): with none here the suites

@@ -5428,3 +5428,8 @@ fc_add_gui_test(GuiTdAlignCentreMarks_tests_run
 fc_add_gui_test(GuiTdPageRendererPref_tests_run
                 td-page-renderer-pref.py
                 --timeout 300)
+# A spreadsheet view is drawn by its own QGIViewSpreadsheet, not by the
+# symbol item its base class's branch gave it first (register 611)
+fc_add_gui_test(GuiTdSpreadsheetViewItem_tests_run
+                td-spreadsheet-view-item.py
+                --timeout 180)

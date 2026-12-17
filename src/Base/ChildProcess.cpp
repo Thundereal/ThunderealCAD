@@ -1,3 +1,4 @@
+/***************************************************************************
  *   Copyright (c) 2026 Zheng, Lei <realthunder.dev@gmail.com>             *
  *                                                                         *
  *   This file is part of the FreeCAD CAx development system.              *

@@ -72,9 +72,7 @@ public:
     //@{
     /// Accessor for parameter Type
     ///
-    /// What draws a 3D view. 'Default': the render engine, on this
-    /// platform's backend. 'Legacy': the old Coin rendering, without the
-    /// engine. A backend can also be named, as 'bgfx - Direct3D11'.
+    /// What draws a 3D view. 'Default': the render engine, on this platform's backend. 'Legacy': the old Coin rendering, without the engine. A backend can also be named, as 'bgfx - Direct3D11'.
     static std::string getType();
     static const std::string & defaultType();
     static void removeType();

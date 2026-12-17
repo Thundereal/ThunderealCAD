@@ -98,8 +98,8 @@ class ParamRenderTypeCombo(ParamProxy):
 
 Params = [
     ParamString('Type', 'Default', title='Renderer type',
-        doc="What draws a 3D view. 'Default': the render engine, on this\n"
-        "platform's backend. 'Legacy': the old Coin rendering, without the\n"
+        doc="What draws a 3D view. 'Default': the render engine, on this "
+        "platform's backend. 'Legacy': the old Coin rendering, without the "
         "engine. A backend can also be named, as 'bgfx - Direct3D11'.",
         proxy=ParamRenderTypeCombo()),
     # The long form, kept here; the documentation shown is the short one below.

@@ -18,7 +18,11 @@ the sheet's white. Claims:
   - the Transaction log's panel, its tab in front: every label, check box,
     radio button, group box title and tab with text shown in it reaches a
     WCAG contrast of 4.5 between its ink and what is painted under its text;
-  - the same in a TechDraw dimension's task panel, its edit open.
+  - the same in a TechDraw dimension's task panel, its edit open;
+  - every row's text the tree shows, and every line with text the Python
+    console shows (each line a long one wraps into), over the page the same
+    way, the overlays' transparent mode on: what g1pro's report named, on
+    Windows (479 left their ground, the overlay's item ground, as it was).
 GT_KIND Dark3D and Light3D: the same over the 3D view and its own background
 (the log's panel only, read from the screen, which has the GL picture): the
 ground made more opaque for a page must leave text over a light 3D background
@@ -133,6 +137,82 @@ def texts(root):
     return out
 
 
+def tree_texts(tree):
+    """(what, viewport, rect) of every row's text the tree shows: where the
+    style puts the text of an item with an icon, its ink's own extent"""
+    out = []
+    vp = tree.viewport()
+    item = tree.itemAt(QtCore.QPoint(4, 4))
+    seen = 0
+    while item is not None and seen < 40:
+        seen += 1
+        row = tree.visualItemRect(item)
+        if row.top() >= vp.height():
+            break
+        text = item.text(0)
+        if text:
+            opt = QtWidgets.QStyleOptionViewItem()
+            opt.initFrom(tree)
+            opt.rect = QtCore.QRect(row.left(), row.top(), tree.columnWidth(0) - row.left(),
+                                    row.height())
+            opt.text = text
+            opt.font = tree.font()
+            opt.displayAlignment = QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter
+            features = QtWidgets.QStyleOptionViewItem.ViewItemFeature.HasDisplay
+            if not item.icon(0).isNull():
+                opt.icon = item.icon(0)
+                size = tree.iconSize()
+                opt.decorationSize = size if size.isValid() else QtCore.QSize(16, 16)
+                features |= QtWidgets.QStyleOptionViewItem.ViewItemFeature.HasDecoration
+            opt.features = features
+            room = tree.style().subElementRect(QtWidgets.QStyle.SE_ItemViewItemText, opt, tree)
+            r = tree.fontMetrics().boundingRect(
+                room, int(QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter), text)
+            out.append(("tree row %r" % text[:30], vp, r & room & vp.rect()))
+        item = tree.itemBelow(item)
+    return out
+
+
+def console_texts(console):
+    """(what, viewport, rect) of every line the console shows with text: its
+    first laid-out line's ink"""
+    out = []
+    vp = console.viewport()
+    offset = console.contentOffset()
+    block = console.firstVisibleBlock()
+    while block.isValid():
+        geo = console.blockBoundingGeometry(block).translated(offset)
+        if geo.top() >= vp.height():
+            break
+        text = block.text()
+        layout = block.layout()
+        if block.isVisible() and text.strip() and layout is not None:
+            # every line it is laid out in: a long one wraps, and its second
+            # line held the comment's green
+            for n in range(layout.lineCount()):
+                line = layout.lineAt(n)
+                part = text[line.textStart():line.textStart() + line.textLength()]
+                if not part.strip():
+                    continue
+                r = line.naturalTextRect().translated(geo.topLeft()).toAlignedRect()
+                out.append(("console line %r" % part[:30], vp, r & vp.rect()))
+        block = block.next()
+    return out
+
+
+def front(dock):
+    """dock's tab in front in its overlay, shown"""
+    tab = overlay_of(dock)
+    if tab is None:
+        return None
+    if not dock.toggleViewAction().isChecked():
+        dock.toggleViewAction().trigger()
+    for i in range(tab.count()):
+        if tab.widget(i) is not None and tab.tabText(i) == dock.windowTitle():
+            tab.setCurrentIndex(i)
+    return tab
+
+
 def read(image, w, rect):
     """grounds and ink under rect of w, in the window's grab: the grounds are
     the colours covering a sixth of it at least -- a see-through ground shows
@@ -168,7 +248,7 @@ def read(image, w, rect):
     return worst, ink
 
 
-def judge(tag, root):
+def judge(tag, root, found=None):
     if OVER3D:
         # the screen, as the X server shows it: a widget grab has no GL picture
         top_left = mw().mapToGlobal(QtCore.QPoint(0, 0))
@@ -180,10 +260,11 @@ def judge(tag, root):
     image.save(os.path.join(OUT, "%s-%s.png" % (THEME.lower(), tag)))
     low = []
     read_ = 0
-    names = []
     off = []
+    readings = []
     screen = QtGui.QGuiApplication.primaryScreen().geometry()
-    found = texts(root)
+    if found is None:
+        found = texts(root)
     for what, w, rect in found:
         # what is shown of it: a text scrolled past a panel's fold is not on
         # the screen, and the grab there is whatever else is drawn
@@ -200,12 +281,12 @@ def judge(tag, root):
         if ground is None:
             continue
         read_ += 1
-        names.append(what)
         c = contrast(ground, ink)
+        readings.append((what, ground, ink, round(c, 2)))
         # below 1.1 no ink is told from the ground at all: text not seen
         if c < LEAST:
             low.append((what, ground, ink, round(c, 2)))
-    note("INFO %s: %d texts, %d shown and read: %s" % (tag, len(found), read_, names))
+    note("INFO %s: %d texts, %d shown and read: %s" % (tag, len(found), read_, readings))
     if OVER3D:
         check("%s: every text judged lies on the screen grabbed" % tag, not off, off)
     check("%s: every text shown reaches a contrast of %.1f with what is under it"
@@ -306,6 +387,64 @@ def run():
 
         if OVER3D:
             raise StopIteration   # the log alone over the 3D view
+
+        # The tree's rows and the Python console's lines over the page: what
+        # g1pro's report named (Windows). Their ground is the overlay's item
+        # ground, which 479's text ground left as it was. The sheet's white
+        # under the left and the bottom overlays too: zoomed on its upper
+        # left part, clear of the drawing in its middle (zoomed on the
+        # middle, the left overlay lay over the view's grey beside the sheet)
+        for v in mw().findChildren(QtWidgets.QGraphicsView):
+            if cls(v) != "TechDrawGui::QGVPage" or not v.isVisible() or v.scene() is None:
+                continue
+            sheet = max((i.sceneBoundingRect() for i in v.scene().items()),
+                        key=lambda r: r.width() * r.height(), default=None)
+            if sheet is None or sheet.isEmpty():
+                continue
+            v.resetTransform()
+            k = v.viewport().width() / (0.3 * sheet.width())
+            v.scale(k, k)
+            v.centerOn(sheet.left() + 0.25 * sheet.width(), sheet.top() + 0.3 * sheet.height())
+            note("INFO the sheet %s, zoomed %.2f on its upper left part" % (
+                sheet.getRect(), k))
+        settle(1500)
+        # see-through, as the report has it: the overlays' transparent mode on
+        eyes = [b for o in mw().findChildren(QtWidgets.QTabWidget)
+                if cls(o) == "Gui::OverlayTabWidget" and o.count()
+                for b in o.findChildren(QtWidgets.QAbstractButton)
+                if b.objectName() == "OBTN Transparent"]
+        if eyes and not all(b.isChecked() for b in eyes):
+            FreeCADGui.runCommand("Std_DockOverlayTransparentAll")
+            settle(1500)
+        check("the overlays' transparent mode is on", eyes and all(b.isChecked() for b in eyes),
+              [b.isChecked() for b in eyes])
+        docks = {d.objectName(): d for d in mw().findChildren(QtWidgets.QDockWidget)}
+        tree_dock = docks.get("Tree view")
+        tree = None
+        for w in QtWidgets.QApplication.allWidgets():
+            if cls(w) == "Gui::TreeWidget" and tree_dock is not None \
+                    and tree_dock.isAncestorOf(w):
+                tree = w
+        if check("the tree is in an overlay", tree is not None and front(tree_dock) is not None,
+                 overlay_of(tree_dock).objectName() if tree_dock and overlay_of(tree_dock)
+                 else None):
+            tree.expandAll()
+            settle(1500)
+            judge("tree", tree, tree_texts(tree))
+        console_dock = docks.get("Python console")
+        console = None
+        for w in QtWidgets.QApplication.allWidgets():
+            if cls(w) == "Gui::PythonConsole" and console_dock is not None \
+                    and console_dock.isAncestorOf(w):
+                console = w
+        if check("the Python console is in an overlay",
+                 console is not None and front(console_dock) is not None,
+                 overlay_of(console_dock).objectName() if console_dock
+                 and overlay_of(console_dock) else None):
+            for line in ("x = 1", "print('text over a page')", "y = x + 2"):
+                FreeCADGui.doCommand(line)
+            settle(1500)
+            judge("console", console, console_texts(console))
         FreeCADGui.getDocument(doc.Name).setEdit(dim, 0)
         settle(2500)
         tv = None

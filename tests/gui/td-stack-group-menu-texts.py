@@ -1,12 +1,16 @@
-"""The Stacking group's four entries read as the commands' own menu texts and
-tool tips (register 610).
+"""The Stacking, Section and Extent groups' entries read as the commands' own
+menu texts and tool tips (register 610).
 
 The group listed them as "Stack Top / Stack Bottom / Stack Up / Stack Down"
 while the menu said "Move view to top of stack" and so on: two names for one
 command.
 
-Claims, the TechDraw workbench active: for each of TechDraw_StackTop, _Bottom,
-_Up and _Down, the group's entry has the command's menu text and its tool tip.
+The Section group said "Section View" for "Insert Section View", the Extent
+group "Horizontal Extent" for "Insert Horizontal Extent Dimension", the same way.
+
+Claims, the TechDraw workbench active: in each of the three groups, every
+entry has its command's menu text and its tool tip. The other TechDraw
+groups are noted (INFO), not claimed.
 """
 import os
 import time
@@ -17,6 +21,18 @@ from PySide import QtCore, QtWidgets
 
 OUT = os.path.realpath(os.environ["GT_OUT"])
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
+
+
+GROUPS = ("TechDraw_StackGroup", "TechDraw_SectionGroup", "TechDraw_ExtentGroup")
+OTHERS = ("TechDraw_CosmeticVertexGroup", "TechDraw_CenterLineGroup",
+          "TechDraw_ExtensionCircleCenterLinesGroup", "TechDraw_ExtensionThreadsGroup",
+          "TechDraw_ExtensionDrawCirclesGroup", "TechDraw_ExtensionLinePPGroup",
+          "TechDraw_ExtensionExtendShortenLineGroup", "TechDraw_ExtensionInsertPrefixGroup",
+          "TechDraw_ExtensionIncreaseDecreaseGroup", "TechDraw_ExtensionPosChainDimensionGroup",
+          "TechDraw_ExtensionCascadeDimensionGroup",
+          "TechDraw_ExtensionCreateChainDimensionGroup",
+          "TechDraw_ExtensionCreateCoordDimensionGroup",
+          "TechDraw_ExtensionChamferDimensionGroup")
 
 
 def note(msg):
@@ -40,18 +56,28 @@ def run():
     try:
         FreeCADGui.activateWorkbench("TechDrawWorkbench")
         settle(1.0)
-        group = FreeCADGui.Command.get("TechDraw_StackGroup").getAction()
-        entries = {a.objectName(): a for a in group}
-        for name in ("TechDraw_StackTop", "TechDraw_StackBottom", "TechDraw_StackUp",
-                     "TechDraw_StackDown"):
-            own = FreeCADGui.Command.get(name).getAction()[0]
-            entry = entries.get(name)
-            if not check("%s is in the group" % name, entry is not None, sorted(entries)):
-                continue
-            check("%s: the group's text is the menu's" % name,
-                  entry.text() == own.text(), (entry.text(), own.text()))
-            check("%s: and its tool tip" % name,
-                  entry.toolTip() == own.toolTip(), (entry.toolTip(), own.toolTip()))
+        for gname in GROUPS:
+            group = FreeCADGui.Command.get(gname).getAction()
+            entries = [a for a in group if FreeCADGui.Command.get(a.objectName())]
+            check("%s has its entries" % gname, len(entries) >= 2,
+                  [a.objectName() for a in group])
+            for entry in entries:
+                name = entry.objectName()
+                own = FreeCADGui.Command.get(name).getAction()[0]
+                check("%s %s: the group's text is the menu's" % (gname, name),
+                      entry.text() == own.text(), (entry.text(), own.text()))
+                check("%s %s: and its tool tip" % (gname, name),
+                      entry.toolTip() == own.toolTip(), (entry.toolTip()[:60], own.toolTip()[:60]))
+        # the other groups: noted, not claimed
+        for gname in OTHERS:
+            cmd = FreeCADGui.Command.get(gname)
+            group = cmd.getAction() if cmd else []
+            for entry in [a for a in group if FreeCADGui.Command.get(a.objectName())]:
+                own = FreeCADGui.Command.get(entry.objectName()).getAction()[0]
+                note("INFO %s %s: text %s, tool tip %s" % (
+                    gname, entry.objectName(),
+                    "same" if entry.text() == own.text() else repr((entry.text(), own.text())),
+                    "same" if entry.toolTip() == own.toolTip() else "differs"))
         note("DONE")
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

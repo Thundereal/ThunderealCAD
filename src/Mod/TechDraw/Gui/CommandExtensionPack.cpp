@@ -387,27 +387,8 @@ void CmdTechDrawExtensionCircleCenterLinesGroup::languageChange()
 
     if (!_pcAction)
         return;
-    Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
-    QList<QAction*> a = pcAction->actions();
-
-    QAction* arc1 = a[0];
-    arc1->setText(
-        QApplication::translate("CmdTechDrawExtensionCircleCenterLines", "Add Circle Centerlines"));
-    arc1->setToolTip(QApplication::translate("CmdTechDrawExtensionCircleCenterLines",
-                                             "Add centerlines to circles and arcs:<br>\
-- Specify the line attributes (optional)<br>\
-- Select one or more circles or arcs<br>\
-- Click this tool"));
-    arc1->setStatusTip(arc1->text());
-    QAction* arc2 = a[1];
-    arc2->setText(
-        QApplication::translate("CmdTechDrawExtensionHoleCircle", "Add Bolt Circle Centerlines"));
-    arc2->setToolTip(QApplication::translate("CmdTechDrawExtensionHoleCircle",
-                                             "Add centerlines to a circular pattern of circles:<br>\
-- Specify the line attributes (optional)<br>\
-- Select three or more circles forming a circular pattern<br>\
-- Click this tool"));
-    arc2->setStatusTip(arc2->text());
+    // one name and one tool tip for one command (registers 610, 615)
+    DrawGuiUtil::entriesAsTheirCommands(qobject_cast<Gui::ActionGroup*>(_pcAction));
 }
 
 bool CmdTechDrawExtensionCircleCenterLinesGroup::isActive()
@@ -719,48 +700,8 @@ void CmdTechDrawExtensionThreadsGroup::languageChange()
 
     if (!_pcAction)
         return;
-    Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
-    QList<QAction*> a = pcAction->actions();
-
-    QAction* arc1 = a[0];
-    arc1->setText(QApplication::translate("CmdTechDrawExtensionThreadHoleSide",
-                                          "Add Cosmetic Thread Hole Side View"));
-    arc1->setToolTip(QApplication::translate("CmdTechDrawExtensionThreadHoleSide",
-                                             "Add a cosmetic thread to the side view of a hole:<br>\
-- Specify the line attributes (optional)<br>\
-- Select two parallel lines<br>\
-- Click this tool"));
-    arc1->setStatusTip(arc1->text());
-    QAction* arc2 = a[1];
-    arc2->setText(QApplication::translate("CmdTechDrawExtensionThreadHoleBottom",
-                                          "Add Cosmetic Thread Hole Bottom View"));
-    arc2->setToolTip(
-        QApplication::translate("CmdTechDrawExtensionThreadHoleBottom",
-                                "Add a cosmetic thread to the top or bottom view of holes:<br>\
-- Specify the line attributes (optional)<br>\
-- Select one or more circles<br>\
-- Click this tool"));
-    arc2->setStatusTip(arc2->text());
-    QAction* arc3 = a[2];
-    arc3->setText(QApplication::translate("CmdTechDrawExtensionThreadBoltSide",
-                                          "Add Cosmetic Thread Bolt Side View"));
-    arc3->setToolTip(
-        QApplication::translate("CmdTechDrawExtensionThreadBoltSide",
-                                "Add a cosmetic thread to the side view of a bolt/screw/rod:<br>\
-- Specify the line attributes (optional)<br>\
-- Select two parallel lines<br>\
-- Click this tool"));
-    arc3->setStatusTip(arc3->text());
-    QAction* arc4 = a[3];
-    arc4->setText(QApplication::translate("CmdTechDrawExtensionThreadBoltBottom",
-                                          "Add Cosmetic Thread Bolt Bottom View"));
-    arc4->setToolTip(QApplication::translate(
-        "CmdTechDrawExtensionThreadBoltBottom",
-        "Add a cosmetic thread to the top or bottom view of bolts/screws/rods:<br>\
-- Specify the line attributes (optional)<br>\
-- Select one or more circles<br>\
-- Click this tool"));
-    arc4->setStatusTip(arc4->text());
+    // one name and one tool tip for one command (registers 610, 615)
+    DrawGuiUtil::entriesAsTheirCommands(qobject_cast<Gui::ActionGroup*>(_pcAction));
 }
 
 bool CmdTechDrawExtensionThreadsGroup::isActive()
@@ -1214,39 +1155,8 @@ void CmdTechDrawExtensionDrawCirclesGroup::languageChange()
 
     if (!_pcAction)
         return;
-    Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
-    QList<QAction*> a = pcAction->actions();
-
-    QAction* arc1 = a[0];
-    arc1->setText(
-        QApplication::translate("CmdTechDrawExtensionDrawCosmCircle", "Add Cosmetic Circle"));
-    arc1->setToolTip(QApplication::translate("CmdTechDrawExtensionDrawCosmCircle",
-                                             "Add a cosmetic circle based on two vertexes:<br>\
-- Specify the line attributes (optional)<br>\
-- Select vertex 1 (center point)<br>\
-- Select vertex 2 (radius)<br>\
-- Click this tool"));
-    arc1->setStatusTip(arc1->text());
-    QAction* arc2 = a[1];
-    arc2->setText(QApplication::translate("CmdTechDrawExtensionDrawCosmArc", "Add Cosmetic Arc"));
-    arc2->setToolTip(
-        QApplication::translate("CmdTechDrawExtensionDrawCosmArc",
-                                "Add a cosmetic counter clockwise arc based on three vertexes:<br>\
-- Specify the line attributes (optional)<br>\
-- Select vertex 1 (center point)<br>\
-- Select vertex 2 (radius and start angle)<br>\
-- Select vertex 3 (end angle)<br>\
-- Click this tool"));
-    arc2->setStatusTip(arc2->text());
-    QAction* arc3 = a[2];
-    arc3->setText(QApplication::translate("CmdTechDrawExtensionDrawCosmCircle3Points",
-                                          "Add Cosmetic Circle 3 Points"));
-    arc3->setToolTip(QApplication::translate("CmdTechDrawExtensionDrawCosmCircle3Points",
-                                             "Add a cosmetic circle based on three vertexes:<br>\
-- Specify the line attributes (optional)<br>\
-- Select three vertexes<br>\
-- Click this tool"));
-    arc3->setStatusTip(arc3->text());
+    // one name and one tool tip for one command (registers 610, 615)
+    DrawGuiUtil::entriesAsTheirCommands(qobject_cast<Gui::ActionGroup*>(_pcAction));
 }
 
 bool CmdTechDrawExtensionDrawCirclesGroup::isActive()
@@ -1452,29 +1362,8 @@ void CmdTechDrawExtensionLinePPGroup::languageChange()
 
     if (!_pcAction)
         return;
-    Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
-    QList<QAction*> a = pcAction->actions();
-
-    QAction* arc1 = a[0];
-    arc1->setText(
-        QApplication::translate("CmdTechDrawExtensionLineParallel", "Add Cosmetic Parallel Line"));
-    arc1->setToolTip(
-        QApplication::translate("CmdTechDrawExtensionLineParallel",
-                                "Add a cosmetic line parallel to another line through a vertex:<br>\
-- Select a line<br>\
-- Select a vertex<br>\
-- Click this tool"));
-    arc1->setStatusTip(arc1->text());
-    QAction* arc2 = a[1];
-    arc2->setText(QApplication::translate("CmdTechDrawExtensionLinePerpendicular",
-                                          "Add Cosmetic Perpendicular Line"));
-    arc2->setToolTip(QApplication::translate(
-        "CmdTechDrawExtensionLinePerpendicular",
-        "Add a cosmetic line perpendicular to another line through a vertex:<br>\
-- Select a line<br>\
-- Select a vertex<br>\
-- Click this tool"));
-    arc2->setStatusTip(arc2->text());
+    // one name and one tool tip for one command (registers 610, 615)
+    DrawGuiUtil::entriesAsTheirCommands(qobject_cast<Gui::ActionGroup*>(_pcAction));
 }
 
 bool CmdTechDrawExtensionLinePPGroup::isActive()
@@ -1809,25 +1698,8 @@ void CmdTechDrawExtendShortenLineGroup::languageChange()
 
     if (!_pcAction)
         return;
-    Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
-    QList<QAction*> a = pcAction->actions();
-
-    QAction* arc1 = a[0];
-    arc1->setText(QApplication::translate("CmdTechDrawExtensionExtendLine", "Extend Line"));
-    arc1->setToolTip(QApplication::translate(
-        "CmdTechDrawExtensionExtendLine", "Extend a cosmetic line or centerline at both ends:<br>\
-- Specify the delta distance (optional)<br>\
-- Select a single line<br>\
-- Click this tool"));
-    arc1->setStatusTip(arc1->text());
-    QAction* arc2 = a[1];
-    arc2->setText(QApplication::translate("CmdTechDrawExtensionShortenLine", "Shorten Line"));
-    arc2->setToolTip(QApplication::translate(
-        "CmdTechDrawExtensionShortenLine", "Shorten a cosmetic line or centerline at both ends:<br>\
-- Specify the delta distance (optional)<br>\
-- Select a single line<br>\
-- Click this tool"));
-    arc2->setStatusTip(arc2->text());
+    // one name and one tool tip for one command (registers 610, 615)
+    DrawGuiUtil::entriesAsTheirCommands(qobject_cast<Gui::ActionGroup*>(_pcAction));
 }
 
 bool CmdTechDrawExtendShortenLineGroup::isActive()

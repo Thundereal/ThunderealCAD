@@ -5251,3 +5251,7 @@ set_property(TEST GuiParamImportKeepsKeys_tests_run APPEND PROPERTY ENVIRONMENT
 # 4.5 to 1 against its face in Classic, Light and Dark, and with a palette
 # whose Window is light under white text (the Dark look on Linux, 576)
 fc_add_gui_test(GuiTdCompassDialLooks_tests_run td-compass-dial-looks.py --timeout 240)
+
+# 565: a preference pack whose post.FCMacro fails leaves the settings as they
+# were, through held and new groups, and what is written after is saved
+fc_add_gui_test(GuiPrefPackPostMacroReverts_tests_run pref-pack-post-macro-reverts.py --timeout 180)

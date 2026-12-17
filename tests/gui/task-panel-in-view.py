@@ -76,6 +76,7 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC_A = "TaskInViewA"
 DOC_B = "TaskInViewB"
 DOC_D = "TaskInViewD"
+DOC_F = "TaskInViewF"
 V = FreeCAD.Vector
 VIEW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
 TASKS = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/TaskView")
@@ -232,6 +233,25 @@ def host_of(name):
             KEEP.append(host)
             return host
     return None
+
+
+def omni_search_runs(command):
+    """Open the omni search and pick a command in it: the box's edit says
+    which, as its list does when the user picks a row. False when the
+    search did not open."""
+    FreeCADGui.runCommand("Std_OmniSearch")
+    settle(600)
+    edit = None
+    for w in QtWidgets.QApplication.allWidgets():
+        if w.objectName() == "OmniSearchEdit" and w.isVisible():
+            edit = w
+    if edit is None:
+        return False
+    QtCore.QMetaObject.invokeMethod(edit, "commandChosen", QtCore.Qt.DirectConnection,
+                                    QtCore.Q_ARG(QtCore.QByteArray,
+                                                 QtCore.QByteArray(command.encode())))
+    settle(700)
+    return True
 
 
 def hosted(name, widget):
@@ -808,12 +828,13 @@ def it_hosts_in_itself():
           lambda: on_screen(panel.form)
           and widget_of("d1").rect().contains(host_of("d1").geometry()))
     activate("d1")
+    # by name, as a macro runs it: until register 634 the three entries'
+    # own code was empty -- only their menu group did the work -- so this
+    # left the view docked and the claims below never ran anywhere
     FreeCADGui.runCommand("Std_ViewUndock")
     settle(700)
     view = widget_of("d1")
-    if not view.isWindow():
-        note("SKIPPED the undocked view: Std_ViewUndock left it docked")
-    else:
+    if check("Std_ViewUndock, run by name, undocks the view", view.isWindow()):
         claim("undocked, the view still hosts its panel",
               lambda: host_of("d1").parentWidget() == view and on_screen(panel.form))
         view.activateWindow()
@@ -821,8 +842,21 @@ def it_hosts_in_itself():
         settle(200)
         FreeCADGui.runCommand("Std_ViewDock")
         settle(700)
+        check("Std_ViewDock, run by name, docks it again", not widget_of("d1").isWindow())
         claim("docked again, it still does",
               lambda: hosted("d1", panel.form) and on_screen(panel.form))
+    # the omni search's route: a command picked from its list reaches
+    # OmniSearchBox::onCommandChosen, which runs it by name
+    activate("d1")
+    opened = omni_search_runs("Std_ViewUndock")
+    if check("Std_ViewUndock, picked in the omni search, undocks the view",
+             opened and widget_of("d1").isWindow(),
+             "the search opened" if opened else "the search did not open"):
+        mw().setActiveWindow(state["views"]["d1"])
+        settle(200)
+        FreeCADGui.runCommand("Std_ViewDock")
+        settle(700)
+        check("and Std_ViewDock docks it once more", not widget_of("d1").isWindow())
     activate("d1")
     FreeCADGui.runCommand("Std_ViewSplitRight")
 
@@ -900,6 +934,30 @@ def the_document_closed():
     check("and left no host", hosts() == [], len(hosts()))
     check("the Tasks tab shows the watchers, and says nothing of a panel",
           shown() == "watchers" and hint() == [], (shown(), hint()))
+
+
+@step
+def full_screen_by_name():
+    # last, on a document of its own: a view docked back from full screen
+    # leaves the other document windows unmaximized -- by the menu as well,
+    # a defect of its own -- and no step after this one minds
+    VIEW.SetBool("UseViewArea", False)
+    d = FreeCAD.newDocument(DOC_F)
+    d.addObject("Part::Box", "Box")
+    d.recompute()
+    settle(500)
+    VIEW.SetBool("UseViewArea", True)
+    state["views"]["f1"] = views3d(DOC_F)[0]
+    activate("f1")
+    FreeCADGui.runCommand("Std_ViewFullscreen")
+    settle(700)
+    if check("Std_ViewFullscreen, run by name, puts the view full screen",
+             widget_of("f1").isFullScreen()):
+        mw().setActiveWindow(state["views"]["f1"])
+        settle(200)
+        FreeCADGui.runCommand("Std_ViewDock")
+        settle(700)
+        check("and Std_ViewDock docks it from there", not widget_of("f1").isWindow())
 
 
 def advance():

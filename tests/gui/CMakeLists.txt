@@ -5755,3 +5755,6 @@ fc_add_gui_test(GuiTdPanelsEscLikePd_tests_run
 fc_add_gui_test(GuiTdViewDotsUnderPointer_tests_run
                 td-view-dots-under-pointer.py
                 --timeout 300)
+# register 602: on a TechDraw page an edge, a vertex or a centre mark is picked within a
+# radius in screen pixels at any zoom, Qt and the page renderer
+fc_add_gui_test(GuiTdPickRadiusPixels_tests_run td-pick-radius-pixels.py --timeout 300)

@@ -185,15 +185,30 @@ Py::String CosmeticEdgePy::getTag() const
 //    }
 //}
 
+namespace {
+//! a circle or an arc of one: its ends are on the curve, its centre is Center
+bool isCircular(const TechDraw::CosmeticEdge* ce)
+{
+    const TechDraw::GeomType gt = ce->m_geometry->getGeomType();
+    return gt == TechDraw::GeomType::CIRCLE || gt == TechDraw::GeomType::ARCOFCIRCLE;
+}
+}
+
+// Start and End are the edge's ends as drawn (register 625): a circle's or an
+// arc's on the curve -- they read its centre, which Center gives
 Py::Vector CosmeticEdgePy::getStart() const
 {
-    Base::Vector3d point = getCosmeticEdgePtr()->permaStart;
+    const TechDraw::CosmeticEdge* ce = getCosmeticEdgePtr();
+    Base::Vector3d point = isCircular(ce) ? ce->m_geometry->getStartPoint() : ce->permaStart;
     point = DrawUtil::invertY(point);
     return Py::Vector(point);
 }
 
 void CosmeticEdgePy::setStart(Py::Vector arg)
 {
+    if (isCircular(getCosmeticEdgePtr())) {
+        throw Py::TypeError("A circle or an arc: set its Center and Radius, not its Start");
+    }
     Base::Vector3d pNew = static_cast<Base::Vector3d>(arg);
 
     pNew = DrawUtil::invertY(pNew);
@@ -209,13 +224,17 @@ void CosmeticEdgePy::setStart(Py::Vector arg)
 
 Py::Vector CosmeticEdgePy::getEnd() const
 {
-    Base::Vector3d point = getCosmeticEdgePtr()->permaEnd;
+    const TechDraw::CosmeticEdge* ce = getCosmeticEdgePtr();
+    Base::Vector3d point = isCircular(ce) ? ce->m_geometry->getEndPoint() : ce->permaEnd;
     point = DrawUtil::invertY(point);
     return Py::Vector(point);
 }
 
 void CosmeticEdgePy::setEnd(Py::Vector arg)
 {
+    if (isCircular(getCosmeticEdgePtr())) {
+        throw Py::TypeError("A circle or an arc: set its Center and Radius, not its End");
+    }
     Base::Vector3d pNew = static_cast<Base::Vector3d>(arg);
 
     pNew = DrawUtil::invertY(pNew);

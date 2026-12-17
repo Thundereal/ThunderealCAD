@@ -21,6 +21,7 @@
  ***************************************************************************/
 
 #include "PreCompiled.h"
+#include <App/Application.h>
 
 #include <Mod/TechDraw/App/TechDrawParams.h>
 #ifndef _PreComp_
@@ -156,6 +157,8 @@ void execHoleCircle(Gui::Command* cmd)
         return;
     }
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Bolt Circle Centerlines"));
+    // one click, one undo step: never folded with the next (430)
+    App::GetApplication().markStepDiscrete();
 
     // port of upstream 02c6a90c16 (wandererfan): the circles are drawn scaled and
     // turned, and the cosmetic edges are stored at 1:1 and unturned (canonical form);
@@ -245,6 +248,8 @@ void execCircleCenterLines(Gui::Command* cmd)
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Circle Centerlines")))
         return;
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Circle Centerlines"));
+    // one click, one undo step: never folded with the next (430)
+    App::GetApplication().markStepDiscrete();
     double scale = objFeat->getScale();
     const std::vector<std::string> SubNames = selection[0].getSubNames();
     for (const std::string& Name : SubNames) {
@@ -429,6 +434,8 @@ void execThreadHoleSide(Gui::Command* cmd)
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Thread Hole Side")))
         return;
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Thread Hole Side"));
+    // one click, one undo step: never folded with the next (430)
+    App::GetApplication().markStepDiscrete();
     const std::vector<std::string> SubNames = selection[0].getSubNames();
     if (SubNames.size() >= 2) {
         _createThreadLines(SubNames, objFeat, 1.176f);
@@ -482,6 +489,8 @@ void execThreadBoltSide(Gui::Command* cmd)
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Thread Bolt Side")))
         return;
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Thread Bolt Side"));
+    // one click, one undo step: never folded with the next (430)
+    App::GetApplication().markStepDiscrete();
     const std::vector<std::string> SubNames = selection[0].getSubNames();
     if (SubNames.size() >= 2) {
         _createThreadLines(SubNames, objFeat, 0.85f);
@@ -535,6 +544,8 @@ void execThreadHoleBottom(Gui::Command* cmd)
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Thread Hole Bottom")))
         return;
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Thread Hole Bottom"));
+    // one click, one undo step: never folded with the next (430)
+    App::GetApplication().markStepDiscrete();
     const std::vector<std::string> SubNames = selection[0].getSubNames();
     for (const std::string& Name : SubNames) {
         _createThreadCircle(Name, objFeat, 1.177f);
@@ -588,6 +599,8 @@ void execThreadBoltBottom(Gui::Command* cmd)
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Thread Bolt Bottom")))
         return;
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Thread Bolt Bottom"));
+    // one click, one undo step: never folded with the next (430)
+    App::GetApplication().markStepDiscrete();
     const std::vector<std::string> SubNames = selection[0].getSubNames();
     for (const std::string& Name : SubNames) {
         _createThreadCircle(Name, objFeat, 0.85f);
@@ -835,6 +848,8 @@ void CmdTechDrawExtensionChangeLineAttributes::activated(int iMsg)
     if (!_checkSel(this, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Change Line Attributes")))
         return;
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Change Line Attributes"));
+    // one click, one undo step: never folded with the next (430)
+    App::GetApplication().markStepDiscrete();
     const std::vector<std::string> subNames = selection[0].getSubNames();
     for (const std::string& name : subNames) {
         int num = DrawUtil::getIndexFromName(name);
@@ -904,6 +919,8 @@ void CmdTechDrawExtensionVertexAtIntersection::activated(int iMsg)
     if (!_checkSel(this, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Cosmetic Intersection Vertex(es)")))
         return;
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Intersection Vertex(es)"));
+    // one click, one undo step: never folded with the next (430)
+    App::GetApplication().markStepDiscrete();
     const std::vector<std::string> SubNames = selection[0].getSubNames();
     if (SubNames.size() >= 2) {
         std::string GeoType1 = TechDraw::DrawUtil::getGeomTypeFromName(SubNames[0]);
@@ -952,6 +969,8 @@ void execDrawCosmArc(Gui::Command* cmd)
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Cosmetic Arc")))
         return;
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Arc"));
+    // one click, one undo step: never folded with the next (430)
+    App::GetApplication().markStepDiscrete();
     const std::vector<std::string> SubNames = selection[0].getSubNames();
     std::vector<Base::Vector3d> vertexPoints;
     vertexPoints = _getVertexPoints(SubNames, objFeat);
@@ -1017,6 +1036,8 @@ void execDrawCosmCircle(Gui::Command* cmd)
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Cosmetic Circle")))
         return;
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Circle"));
+    // one click, one undo step: never folded with the next (430)
+    App::GetApplication().markStepDiscrete();
     const std::vector<std::string> SubNames = selection[0].getSubNames();
     std::vector<Base::Vector3d> vertexPoints;
     vertexPoints = _getVertexPoints(SubNames, objFeat);
@@ -1079,6 +1100,8 @@ void execDrawCosmCircle3Points(Gui::Command* cmd)
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Cosmetic Circle 3 Points")))
         return;
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Circle 3 Points"));
+    // one click, one undo step: never folded with the next (430)
+    App::GetApplication().markStepDiscrete();
     const std::vector<std::string> SubNames = selection[0].getSubNames();
     std::vector<Base::Vector3d> vertexPoints;
     vertexPoints = _getVertexPoints(SubNames, objFeat);
@@ -1268,6 +1291,8 @@ void execLineParallelPerpendicular(Gui::Command* cmd, bool isParallel)
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Cosmetic Line Parallel/Perpendicular")))
         return;
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Line Parallel/Perpendicular"));
+    // one click, one undo step: never folded with the next (430)
+    App::GetApplication().markStepDiscrete();
     const std::vector<std::string> SubNames = selection[0].getSubNames();
     if (SubNames.size() >= 2) {
         std::string GeoType1 = TechDraw::DrawUtil::getGeomTypeFromName(SubNames[0]);
@@ -1513,6 +1538,8 @@ void CmdTechDrawExtensionLockUnlockView::activated(int iMsg)
     if (!_checkSel(this, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Lock/Unlock View")))
         return;
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Lock/Unlock View"));
+    // one click, one undo step: never folded with the next (430)
+    App::GetApplication().markStepDiscrete();
     if (objFeat->isDerivedFrom(TechDraw::DrawViewPart::getClassTypeId())) {
         bool lockPosition = objFeat->LockPosition.getValue();
         lockPosition = !lockPosition;
@@ -1626,6 +1653,8 @@ void execExtendShortenLine(Gui::Command* cmd, bool extend)
                         }
                         Gui::Command::openCommand(
                             QT_TRANSLATE_NOOP("Command", "Extend/Shorten Line"));
+                        // one click, one undo step: never folded with the next (430)
+                        App::GetApplication().markStepDiscrete();
                         opened = true;
                         if (baseGeo->source() == 1) {
                             objFeat->removeCosmeticEdge(toDelete);

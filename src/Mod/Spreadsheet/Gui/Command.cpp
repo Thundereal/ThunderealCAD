@@ -20,6 +20,7 @@
  ***************************************************************************/
 
 #include "PreCompiled.h"
+#include <App/Application.h>
 
 #ifndef _PreComp_
 #include <sstream>
@@ -79,6 +80,8 @@ void CmdSpreadsheetMergeCells::activated(int iMsg)
             // Execute mergeCells commands
             if (!ranges.empty()) {
                 Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Merge cells"));
+                // one click, one undo step: never folded with the next (430)
+                App::GetApplication().markStepDiscrete();
                 std::vector<Range>::const_iterator i = ranges.begin();
                 for (; i != ranges.end(); ++i) {
                     if (i->size() > 1) {
@@ -140,6 +143,8 @@ void CmdSpreadsheetSplitCell::activated(int iMsg)
             if (current.isValid()) {
                 std::string address = CellAddress(current.row(), current.column()).toString();
                 Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Split cell"));
+                // one click, one undo step: never folded with the next (430)
+                App::GetApplication().markStepDiscrete();
                 Gui::Command::doCommand(Gui::Command::Doc,
                                         "App.ActiveDocument.%s.splitCell('%s')",
                                         sheet->getNameInDocument(),
@@ -319,6 +324,8 @@ void CmdSpreadsheetAlignLeft::activated(int iMsg)
                 std::vector<Range>::const_iterator i = ranges.begin();
 
                 Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Left-align cell"));
+                // one click, one undo step: never folded with the next (430)
+                App::GetApplication().markStepDiscrete();
                 for (; i != ranges.end(); ++i) {
                     Gui::Command::doCommand(
                         Gui::Command::Doc,
@@ -376,6 +383,8 @@ void CmdSpreadsheetAlignCenter::activated(int iMsg)
                 std::vector<Range>::const_iterator i = ranges.begin();
 
                 Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Center cell"));
+                // one click, one undo step: never folded with the next (430)
+                App::GetApplication().markStepDiscrete();
                 for (; i != ranges.end(); ++i) {
                     Gui::Command::doCommand(
                         Gui::Command::Doc,
@@ -433,6 +442,8 @@ void CmdSpreadsheetAlignRight::activated(int iMsg)
                 std::vector<Range>::const_iterator i = ranges.begin();
 
                 Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Right-align cell"));
+                // one click, one undo step: never folded with the next (430)
+                App::GetApplication().markStepDiscrete();
                 for (; i != ranges.end(); ++i) {
                     Gui::Command::doCommand(
                         Gui::Command::Doc,
@@ -490,6 +501,8 @@ void CmdSpreadsheetAlignTop::activated(int iMsg)
                 std::vector<Range>::const_iterator i = ranges.begin();
 
                 Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Top-align cell"));
+                // one click, one undo step: never folded with the next (430)
+                App::GetApplication().markStepDiscrete();
                 for (; i != ranges.end(); ++i) {
                     Gui::Command::doCommand(
                         Gui::Command::Doc,
@@ -547,6 +560,8 @@ void CmdSpreadsheetAlignBottom::activated(int iMsg)
                 std::vector<Range>::const_iterator i = ranges.begin();
 
                 Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Bottom-align cell"));
+                // one click, one undo step: never folded with the next (430)
+                App::GetApplication().markStepDiscrete();
                 for (; i != ranges.end(); ++i) {
                     Gui::Command::doCommand(
                         Gui::Command::Doc,
@@ -604,6 +619,8 @@ void CmdSpreadsheetAlignVCenter::activated(int iMsg)
                 std::vector<Range>::const_iterator i = ranges.begin();
 
                 Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Vertically center cells"));
+                // one click, one undo step: never folded with the next (430)
+                App::GetApplication().markStepDiscrete();
                 for (; i != ranges.end(); ++i) {
                     Gui::Command::doCommand(
                         Gui::Command::Doc,
@@ -678,6 +695,8 @@ void CmdSpreadsheetStyleBold::activated(int iMsg)
                 std::vector<Range>::const_iterator i = ranges.begin();
 
                 Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Set bold text"));
+                // one click, one undo step: never folded with the next (430)
+                App::GetApplication().markStepDiscrete();
                 for (; i != ranges.end(); ++i) {
                     if (!allBold) {
                         Gui::Command::doCommand(
@@ -761,6 +780,8 @@ void CmdSpreadsheetStyleItalic::activated(int iMsg)
                 std::vector<Range>::const_iterator i = ranges.begin();
 
                 Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Set italic text"));
+                // one click, one undo step: never folded with the next (430)
+                App::GetApplication().markStepDiscrete();
                 for (; i != ranges.end(); ++i) {
                     if (!allItalic) {
                         Gui::Command::doCommand(
@@ -844,6 +865,8 @@ void CmdSpreadsheetStyleUnderline::activated(int iMsg)
                 std::vector<Range>::const_iterator i = ranges.begin();
 
                 Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Set underline text"));
+                // one click, one undo step: never folded with the next (430)
+                App::GetApplication().markStepDiscrete();
                 for (; i != ranges.end(); ++i) {
                     if (!allUnderline) {
                         Gui::Command::doCommand(

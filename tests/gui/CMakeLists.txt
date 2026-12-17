@@ -706,6 +706,10 @@ fc_add_gui_test(GuiTdGeometricHatchCommand_tests_run td-geometric-hatch-command.
 # with several the box asks which (register 305)
 fc_add_gui_test(GuiTdDimensionReattachOneRow_tests_run td-dimension-reattach-one-row.py
                 --timeout 200)
+# Move view to top / bottom of stack read only the page's views, not its
+# template (register 609)
+fc_add_gui_test(GuiTdStackOrderTemplate_tests_run td-stack-order-template.py
+                --timeout 200)
 # A double click on a TechDraw object while another is in edit ends that
 # edit and starts its own; a command's task is asked about (register 315)
 fc_add_gui_test(GuiTdDoubleClickSwitchesEdit_tests_run td-double-click-switches-edit.py

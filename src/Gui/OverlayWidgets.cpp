@@ -1016,6 +1016,20 @@ void OverlayTabWidget::queueFit()
     });
 }
 
+/// Whether \a dock shows a dialog's task panel: a task view in it, not
+/// hidden in it (the Combo View's Model tab shown hides it), with a
+/// dialog's page shown -- the one member that asks the overlay for room
+/// across (fitMembers())
+static bool showsDialog(QDockWidget *dock)
+{
+    const auto views = dock->findChildren<TaskView::TaskView*>();
+    for (const TaskView::TaskView *view : views) {
+        if (view->currentTaskInfo() && view->isVisibleTo(dock))
+            return true;
+    }
+    return false;
+}
+
 void OverlayTabWidget::fitMembers()
 {
     if (_fitting)
@@ -1054,13 +1068,20 @@ void OverlayTabWidget::fitMembers()
     }
 
     // Across the splitter, the overlay is as wide (or tall) as the widest
-    // member shown needs, while it needs more than the user's size
-    // (registers 480, 484): a task panel at 150 cut its OK and Cancel. Read
-    // as the member's minimum plus what the overlay has around its splitter.
+    // dialog's task panel shown in it needs, while it needs more than the
+    // user's size (registers 480, 484): a task panel at 150 cut its OK and
+    // Cancel. Read as the member's minimum plus what the overlay has around
+    // its splitter. Only a dialog's panel asks, as docked (TaskView::
+    // contentWidth()): every member asking made the bottom overlay as tall
+    // as its Transaction log's least height (112 -> 295 px), the left one,
+    // the tree's, shorter by as much and as wide as the tree's least
+    // width, no dialog open (501; three overlay rows red).
     int acrossNeed = 0;
     for (int i = 0; i < splitter->count(); ++i) {
         auto dock = qobject_cast<QDockWidget*>(splitter->widget(i));
         if (!dock || dock->isHidden() || (i < sizes.size() && sizes[i] == 0))
+            continue;
+        if (!showsDialog(dock))
             continue;
         const QSize minimum = memberMinimum(dock);
         acrossNeed = std::max(acrossNeed, across ? minimum.height() : minimum.width());

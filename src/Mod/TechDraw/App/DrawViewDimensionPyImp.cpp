@@ -64,6 +64,16 @@ PyObject* DrawViewDimensionPy::getText(PyObject* args)
     return pyText;
 }
 
+PyObject* DrawViewDimensionPy::getDrawnText(PyObject* args)
+{
+    const char* spec = nullptr;
+    if (!PyArg_ParseTuple(args, "|s", &spec)) {
+        return nullptr;
+    }
+    DrawViewDimension* dvd = getDrawViewDimensionPtr();
+    return Base::PyAsUnicodeObject(dvd->getDrawnText(spec ? std::string(spec) : std::string()));
+}
+
 PyObject* DrawViewDimensionPy::getLinearPoints(PyObject* args)
 {
     if (!PyArg_ParseTuple(args, "")) {

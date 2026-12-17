@@ -24,6 +24,9 @@ a vertex):
 Each runs twice: by its own name, and as its toolbar group runs it (the group
 with the entry's index). A group runs its entries' code as itself; the box
 names the entry all the same (td-extension-group-entries).
+And the group still does its entries' work: with a dimension selected, Insert
+Prefix's group at 0 and 1 puts the diameter sign, then the square, in front of
+its format spec -- the characters the entries put there, byte for byte.
 """
 import os
 import traceback
@@ -95,6 +98,28 @@ def menu_text(command):
     return cmd.getInfo()["menuText"].replace("&", "") if cmd else command
 
 
+def prefixes(d, page, v):
+    dim = d.addObject("TechDraw::DrawViewDimension", "Dim")
+    dim.Type = "Distance"
+    dim.References2D = [(v, "Edge0")]
+    page.addView(dim)
+    d.recompute()
+    settle(1.0)
+    spec = dim.FormatSpec
+    group = "TechDraw_ExtensionInsertPrefixGroup"
+    for index, sign in ((0, "\u2300"), (1, "\u25a1")):
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(DOC, "Dim")
+        STATE["boxes"] = []
+        FreeCADGui.runCommand(group, index)
+        settle(0.5)
+        spec = sign + spec
+        check("Insert Prefix's group at %d puts U+%04X in front of the format spec"
+              % (index, ord(sign)),
+              dim.FormatSpec == spec and not STATE["boxes"],
+              (ascii(dim.FormatSpec), ascii(spec), STATE["boxes"]))
+
+
 def run():
     try:
         import TechDrawGui  # noqa: F401
@@ -154,6 +179,7 @@ def run():
             # whatever was left open is gone either way before the next one
             if d.HasPendingTransaction:
                 d.abortTransaction()
+        prefixes(d, page, v)
     except Exception:
         note("ABORT: " + traceback.format_exc().replace("\n", " | "))
     finally:

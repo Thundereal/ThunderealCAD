@@ -44,8 +44,19 @@ public:
 
     void clearActionStyle();
     void restoreActionStyle();
+    /** The built-in look for the palette \a p: the platform's own where the
+        palette is light, else one drawn from the palette, so a dark palette
+        never gets a light box under its light text (register 595). On
+        Linux it is always the palette's.
+     */
+    void followPalette(const QPalette& p);
 
 private:
+    QString platformStyle;      //!< the platform's fixed look, empty where there is none
+    QPixmap platformFold;
+    QPixmap platformFoldOver;
+    QPixmap platformUnfold;
+    QPixmap platformUnfoldOver;
     QString builtinScheme;
     QString minimumStyle;
     QPixmap builtinFold;
@@ -65,9 +76,8 @@ public:
         return &scheme;
     }
 
-private:
-    QPixmap drawFoldIcon(const QPalette& p, bool fold) const;
-    QString systemStyle(const QPalette& p) const;
+    static QPixmap drawFoldIcon(const QPalette& p, bool fold);
+    static QString systemStyle(const QPalette& p);
 };
 
 }

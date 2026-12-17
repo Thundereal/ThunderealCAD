@@ -85,6 +85,8 @@
 #include <Base/QtTools.h>
 #include <DAGView/DAGView.h>
 #include <TaskView/TaskView.h>
+#include <QSint/actionpanel/actionpanel.h>
+#include <QSint/actionpanel/freecadscheme.h>
 
 #include <customtitlebarkit/FoldableMenuBar.h>
 #include <customtitlebarkit/MenuIntegration.h>
@@ -4083,15 +4085,34 @@ void MainWindow::customEvent(QEvent* e)
         }
     }
     else if (e->type() == ActionStyleEvent::EventType) {
-        QList<TaskView::TaskView*> tasks = findChildren<TaskView::TaskView*>();
-        if (static_cast<ActionStyleEvent*>(e)->getType() == ActionStyleEvent::Clear) {
-            for (auto & task : tasks) {
-                task->clearActionStyle();
-            }
+        auto scheme = static_cast<QSint::FreeCADPanelScheme*>(
+            QSint::FreeCADPanelScheme::defaultScheme());
+        const bool clear =
+            static_cast<ActionStyleEvent*>(e)->getType() == ActionStyleEvent::Clear;
+        // the look itself, a task view open or not
+        if (clear) {
+            scheme->clearActionStyle();
         }
         else {
-            for (auto & task : tasks) {
+            scheme->restoreActionStyle();
+        }
+        QList<TaskView::TaskView*> tasks = findChildren<TaskView::TaskView*>();
+        for (auto & task : tasks) {
+            if (clear) {
+                task->clearActionStyle();
+            }
+            else {
                 task->restoreActionStyle();
+            }
+        }
+        // Every panel in that look takes it again: each dialog has a page of
+        // its own, in the task view or hosted in a view, and one open when
+        // the theme changed kept the look it was made with -- under Dark, a
+        // light box under the theme's light text (register 595)
+        for (QWidget* w : QApplication::allWidgets()) {
+            auto panel = qobject_cast<QSint::ActionPanel*>(w);
+            if (panel && panel->scheme() == scheme) {
+                panel->setScheme(scheme);
             }
         }
     }

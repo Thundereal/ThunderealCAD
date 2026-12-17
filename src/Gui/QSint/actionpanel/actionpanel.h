@@ -88,13 +88,15 @@ public:
         By default, ActionPanelScheme::defaultScheme() is used.
       */
     void setScheme(ActionPanelScheme *scheme);
+    /** The scheme the panel was last given. */
+    ActionPanelScheme *scheme() const { return myScheme; }
 
     QSize minimumSizeHint() const override;
 
 protected:
     //virtual void paintEvent ( QPaintEvent * event );
 
-    ActionPanelScheme *myScheme;
+    ActionPanelScheme *myScheme {nullptr};
     QSpacerItem *mySpacer;
 };
 

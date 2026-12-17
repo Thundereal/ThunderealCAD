@@ -137,22 +137,20 @@ FreeCADPanelScheme::FreeCADPanelScheme() : ActionPanelScheme()
 #if defined(Q_OS_WIN32)
     ActionPanelScheme* panelStyle = WinXPPanelScheme2::defaultScheme();
 
-    actionStyle = QString(ActionPanelFreeCAD);
+    platformStyle = QString(ActionPanelFreeCAD);
 #elif defined(Q_OS_MAC)
     ActionPanelScheme* panelStyle = MacPanelScheme::defaultScheme();
 
-    actionStyle = panelStyle->actionStyle;
+    platformStyle = panelStyle->actionStyle;
 #elif defined(Q_OS_LINUX)
+    // none of its own: the palette's, as it is when the look is applied
     ActionPanelScheme* panelStyle = SystemPanelScheme::defaultScheme();
-
-    actionStyle = panelStyle->actionStyle;
 #else
     ActionPanelScheme* panelStyle = ActionPanelScheme::defaultScheme();
 
-    actionStyle = panelStyle->actionStyle;
+    platformStyle = panelStyle->actionStyle;
 #endif
 
-    builtinScheme = actionStyle;
     minimumStyle = QString(MinimumActionPanelFreeCAD);
 
     headerSize = panelStyle->headerSize;
@@ -169,10 +167,39 @@ FreeCADPanelScheme::FreeCADPanelScheme() : ActionPanelScheme()
     groupFoldThaw = panelStyle->groupFoldThaw;
 
 
-    builtinFold = headerButtonFold;
-    builtinFoldOver = headerButtonFoldOver;
-    builtinUnfold = headerButtonUnfold;
-    builtinUnfoldOver = headerButtonUnfoldOver;
+    platformFold = headerButtonFold;
+    platformFoldOver = headerButtonFoldOver;
+    platformUnfold = headerButtonUnfold;
+    platformUnfoldOver = headerButtonUnfoldOver;
+
+    followPalette(QApplication::palette());
+    actionStyle = builtinScheme;
+    headerButtonFold = builtinFold;
+    headerButtonFoldOver = builtinFoldOver;
+    headerButtonUnfold = builtinUnfold;
+    headerButtonUnfoldOver = builtinUnfoldOver;
+}
+
+void FreeCADPanelScheme::followPalette(const QPalette& p)
+{
+    // The platform's look is a light one with dark text of its own: under
+    // a dark palette the panels' own widgets would draw light text on it
+    const bool dark = p.color(QPalette::Window).lightness() < 128;
+    if (platformStyle.isEmpty() || dark) {
+        QPalette p2 = p;
+        p2.setColor(QPalette::Highlight, p2.color(QPalette::Highlight).lighter());
+        builtinScheme = SystemPanelScheme::systemStyle(p);
+        builtinFold = SystemPanelScheme::drawFoldIcon(p, true);
+        builtinFoldOver = SystemPanelScheme::drawFoldIcon(p2, true);
+        builtinUnfold = SystemPanelScheme::drawFoldIcon(p, false);
+        builtinUnfoldOver = SystemPanelScheme::drawFoldIcon(p2, false);
+        return;
+    }
+    builtinScheme = platformStyle;
+    builtinFold = platformFold;
+    builtinFoldOver = platformFoldOver;
+    builtinUnfold = platformUnfold;
+    builtinUnfoldOver = platformUnfoldOver;
 }
 
 void FreeCADPanelScheme::clearActionStyle()
@@ -187,6 +214,9 @@ void FreeCADPanelScheme::clearActionStyle()
 
 void FreeCADPanelScheme::restoreActionStyle()
 {
+    // the palette may have changed since the last time: a theme, or the
+    // desktop's scheme
+    followPalette(QApplication::palette());
     headerButtonFold = builtinFold;
     headerButtonFoldOver = builtinFoldOver;
     headerButtonUnfold = builtinUnfold;
@@ -231,7 +261,7 @@ SystemPanelScheme::SystemPanelScheme()
     headerButtonUnfoldOver = drawFoldIcon(p2, false);
   \endcode
  */
-QPixmap SystemPanelScheme::drawFoldIcon(const QPalette& p, bool fold) const
+QPixmap SystemPanelScheme::drawFoldIcon(const QPalette& p, bool fold)
 {
     QImage img(17,17,QImage::Format_ARGB32_Premultiplied);
     img.fill(0x00000000);
@@ -260,7 +290,7 @@ QPixmap SystemPanelScheme::drawFoldIcon(const QPalette& p, bool fold) const
     return QPixmap::fromImage(img);
 }
 
-QString SystemPanelScheme::systemStyle(const QPalette& p) const
+QString SystemPanelScheme::systemStyle(const QPalette& p)
 {
   QColor headerBackground1 = p.color(QPalette::Highlight);
   QColor headerBackground2 = p.color(QPalette::Highlight).lighter();

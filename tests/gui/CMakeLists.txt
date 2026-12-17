@@ -720,6 +720,11 @@ fc_add_gui_test(GuiTdReattachArmedFeedback_tests_run td-reattach-armed-feedback.
 # with the frames off (the user, 2026-12-13)
 fc_add_gui_test(GuiTdDimensionReattachGatherSet_tests_run td-dimension-reattach-gather-set.py
                 --timeout 500)
+
+# Move view to top / bottom of stack read only the page's views, not its
+# template (register 609)
+fc_add_gui_test(GuiTdStackOrderTemplate_tests_run td-stack-order-template.py
+                --timeout 200)
 # A double click on a TechDraw object while another is in edit ends that
 # edit and starts its own; a command's task is asked about (register 315)
 fc_add_gui_test(GuiTdDoubleClickSwitchesEdit_tests_run td-double-click-switches-edit.py

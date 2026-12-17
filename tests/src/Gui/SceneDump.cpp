@@ -3310,10 +3310,13 @@ TEST(SceneDump, aReparsedMeshBridgesFromTheLastLiveCopy)
     // Resolve the manifest layer only: the geometry entries stay
     // pending, exactly as they do in a live viewer for the length of a
     // re-read of bytes it was already drawing.
+    // By index, as resolve() does: a manifest's fill appends the entries
+    // it names, which can move the vector under a range-for.
     bool progress = true;
     while (progress) {
         progress = false;
-        for (auto& entry : loaded2.deferredChunks) {
+        for (size_t i = 0; i < loaded2.deferredChunks.size(); ++i) {
+            auto& entry = loaded2.deferredChunks[i];
             if (!entry.fill || entry.release) {
                 continue;
             }

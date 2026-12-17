@@ -253,6 +253,38 @@ void QGIPrimPath::usePickBand()
     setPickRadius(PreferencesGui::edgePickRadius());
 }
 
+bool QGIPrimPath::onInk(const QPointF& local) const
+{
+    if (m_fillSelect != Qt::NoBrush && m_path.contains(local)) {
+        return true;
+    }
+    const double reach = std::max(m_width / 2.0, pickScale() / 2.0);
+    const double reach2 = reach * reach;
+    for (const QPolygonF& poly : m_path.toSubpathPolygons()) {
+        if (poly.size() == 1) {
+            const QPointF d = local - poly.front();
+            if (d.x() * d.x() + d.y() * d.y() <= reach2) {
+                return true;
+            }
+        }
+        for (int i = 1; i < poly.size(); ++i) {
+            const QPointF a = poly[i - 1];
+            const QPointF ab = poly[i] - a;
+            const double len2 = ab.x() * ab.x() + ab.y() * ab.y();
+            double t = 0.0;
+            if (len2 > 0.0) {
+                t = ((local.x() - a.x()) * ab.x() + (local.y() - a.y()) * ab.y()) / len2;
+                t = std::max(0.0, std::min(1.0, t));
+            }
+            const QPointF d = local - (a + ab * t);
+            if (d.x() * d.x() + d.y() * d.y() <= reach2) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 double QGIPrimPath::pickScale() const
 {
     auto page = dynamic_cast<QGSPage*>(scene());

@@ -430,6 +430,34 @@ class TestPad(unittest.TestCase):
         self.assertTrue(pad.isValid())
         self.assertAlmostEqual(pad.Shape.Volume, 200 + 200 - 50, places=6)
 
+    def testUndoOutOfAnErrorRecomputesIt(self):
+        # Register 636: a pad put in error and the edit undone was left
+        # Invalid and untouched, so no recompute ran it again
+        self.Doc.UndoMode = 1
+        self.PadSketch = self.Doc.addObject("Sketcher::SketchObject", "SketchPad")
+        TestSketcherApp.CreateRectangleSketch(self.PadSketch, (0, 0), (1, 1))
+        self.Pad = self.Doc.addObject("PartDesign::Pad", "Pad")
+        self.Pad.Profile = self.PadSketch
+        self.Pad.Length = 3
+        self.Doc.recompute()
+        self.assertTrue(self.Pad.isValid())
+        self.Doc.openTransaction("length 0")
+        self.Pad.Length = 0
+        self.Doc.commitTransaction()
+        self.Doc.recompute()
+        self.assertFalse(self.Pad.isValid())
+        self.Doc.undo()
+        self.assertAlmostEqual(self.Pad.Length.Value, 3.0)
+        self.Doc.recompute()
+        self.assertTrue(self.Pad.isValid(), self.Pad.getStatusString())
+        self.assertAlmostEqual(self.Pad.Shape.BoundBox.ZMax, 3.0)
+        self.Doc.redo()
+        self.Doc.recompute()
+        self.assertFalse(self.Pad.isValid())
+        self.Doc.undo()
+        self.Doc.recompute()
+        self.assertTrue(self.Pad.isValid(), self.Pad.getStatusString())
+
     def tearDown(self):
         #closing doc
         FreeCAD.closeDocument("PartDesignTestPad")

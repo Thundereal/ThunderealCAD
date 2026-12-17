@@ -5251,3 +5251,10 @@ set_property(TEST GuiParamImportKeepsKeys_tests_run APPEND PROPERTY ENVIRONMENT
 # 4.5 to 1 against its face in Classic, Light and Dark, and with a palette
 # whose Window is light under white text (the Dark look on Linux, 576)
 fc_add_gui_test(GuiTdCompassDialLooks_tests_run td-compass-dial-looks.py --timeout 240)
+
+# The page renderer's box on TechDraw > Advanced, next to Round Line Widths:
+# ticked, PageRendererVg is on and the open page is drawn by the renderer at
+# once; unticked, Qt draws it again; Composite and Verify have none (629)
+fc_add_gui_test(GuiTdPageRendererPref_tests_run
+                td-page-renderer-pref.py
+                --timeout 300)

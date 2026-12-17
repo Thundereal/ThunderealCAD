@@ -261,6 +261,9 @@ void areaPoint::invertY()
 {
     center = DU::invertY(center);
     onFace = DU::invertY(onFace);
+    for (auto& point : inside) {
+        point = DU::invertY(point);
+    }
 }
 
 void areaPoint::dump(const std::string& text) const

@@ -320,8 +320,11 @@ def judge_one_face():
     hx, hy = handle_local()
     cx, cy = hole_centre()
     gap = math.hypot(hx - cx, hy - cy)
-    check("the leader ends on the face, not in the hole its centre is in",
-          gap >= 5.0 * SCALE - 0.01 and gap < 5.0 * SCALE + 3.0,
+    # a little inside the face, near the hole: at least 1 mm off its edge
+    # (register 591: it was on the edge itself)
+    check("the leader ends on the face, a little inside it, not in the hole its centre "
+          "is in",
+          gap >= 5.0 * SCALE + 1.0 and gap < 5.0 * SCALE + 6.0,
           "%.3f mm from the centre, the hole's radius %.1f" % (gap, 5.0 * SCALE))
 
 

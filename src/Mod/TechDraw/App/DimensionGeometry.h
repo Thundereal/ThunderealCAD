@@ -24,6 +24,7 @@
 #define TECHDRAW_DIMENSIONGEOMETRY_h_
 
 #include <string>
+#include <vector>
 
 #include <Base/Vector3D.h>
 #include <Mod/TechDraw/TechDrawGlobal.h>
@@ -163,6 +164,11 @@ public:
     //! the point of the face nearest its centre, where the leader ends: the
     //! centre of a face around a hole is in the hole, on nothing
     Base::Vector3d onFace;
+    //! points of the face a little inside it, clear of its edges by a
+    //! margin, for the leader's end on the label's side when the centre is
+    //! not on the face (register 591): chosen where the label is, as it is
+    //! drawn, since moving the label recomputes nothing
+    std::vector<Base::Vector3d> inside;
 };
 
 }   //end namespace TechDraw

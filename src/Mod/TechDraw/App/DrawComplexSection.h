@@ -135,6 +135,9 @@ protected:
 private:
     static gp_Dir getFaceNormal(TopoDS_Face& face);
     static Part::TopoShape makeProfileFace(const Part::TopoShape& profileShape);
+    static bool closedProfileNormal(const TopoDS_Wire& profileWire, gp_Dir& normal);
+    Part::TopoShape makeCuttingToolFromClosedProfile(const Part::TopoShape& profileShape,
+                                                     double dMax);
     bool validateOffsetProfile(TopoDS_Wire profile, Base::Vector3d direction, double angleThresholdDeg) const;
     std::pair<Base::Vector3d, Base::Vector3d> getSegmentEnds(TopoDS_Edge segment) const;
 

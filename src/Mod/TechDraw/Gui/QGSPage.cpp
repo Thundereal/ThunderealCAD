@@ -36,6 +36,8 @@
 #include <QTextStream>
 #endif
 
+#include <Standard_Failure.hxx>
+
 #include <App/Document.h>
 #include <App/Application.h>
 #include <Base/Console.h>
@@ -150,13 +152,13 @@ void QGSPage::addChildrenToPage()
     std::vector<App::DocumentObject*> childViews;
     for (std::vector<App::DocumentObject*>::const_iterator it = grp.begin(); it != grp.end();
          ++it) {
-        attachView(*it);
+        attachViewOrSay(*it);
         TechDraw::DrawViewCollection* collect = dynamic_cast<TechDraw::DrawViewCollection*>(*it);
         if (collect) {
             childViews = collect->Views.getValues();
             for (std::vector<App::DocumentObject*>::iterator itChild = childViews.begin();
                  itChild != childViews.end(); ++itChild) {
-                attachView(*itChild);
+                attachViewOrSay(*itChild);
             }
         }
     }
@@ -414,6 +416,25 @@ bool QGSPage::addView(const App::DocumentObject* obj)
         return false;
     }
     return attachView(const_cast<App::DocumentObject*>(obj));
+}
+
+//! attachView() for the page's opening: a view that fails to draw is said in
+//! the report view, and the page opens with the others (register 584) --
+//! a failure that escaped here left the page unopened
+bool QGSPage::attachViewOrSay(App::DocumentObject* obj)
+{
+    try {
+        return attachView(obj);
+    }
+    catch (const Base::Exception& e) {
+        Base::Console().Error("%s is not drawn on its page: %s\n", obj->Label.getValue(),
+                              e.what());
+    }
+    catch (const Standard_Failure& e) {
+        Base::Console().Error("%s is not drawn on its page: %s\n", obj->Label.getValue(),
+                              e.GetMessageString());
+    }
+    return false;
 }
 
 bool QGSPage::attachView(App::DocumentObject* obj)

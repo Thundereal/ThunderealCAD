@@ -4852,6 +4852,12 @@ fc_add_gui_test(GuiTdCosmeticEraserErases_tests_run
                 td-cosmetic-eraser-erases.py
                 --timeout 900)
 
+# A view undone out of its error (its Source emptied) is touched, recomputed
+# and drawn again, and a redo puts it back in error (636)
+fc_add_gui_test(GuiTdViewUndoOutOfError_tests_run
+                td-view-undo-out-of-error.py
+                --timeout 300)
+
 # A view's frame flipping with its selection (frames hidden) frees none of
 # its vertex dots: shown or hidden, never made again -- a dot freed by its
 # view's deselect inside the scene's clearSelection() was the next one it

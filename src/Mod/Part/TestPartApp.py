@@ -49,6 +49,7 @@ from parttests.GeometrySaveTest import GeometrySaveTest
 from parttests.ShapeContentsSaveTest import ShapeContentsSaveTest
 from parttests.MigrationVersionTest import MigrationVersionTest
 from parttests.DeferredShapeUndoTest import DeferredShapeUndoTest
+from parttests.UndoOutOfErrorTest import UndoOutOfErrorTest
 from parttests.ShapeDiffTest import ShapeDiffTest, ShapeAtAStateTest, KeptShapesTest
 from parttests.ShapeDiffTest import ShapeMaterialTest
 from parttests.ShapeDiffTest import MergedResultTest

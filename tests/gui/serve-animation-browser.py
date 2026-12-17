@@ -59,7 +59,8 @@ DOC = "ServeAnimationBrowser"
 SETTLE_MS = 9000
 RUN_WAIT_S = 300
 
-state = {"doc": None, "done": False, "run": None, "t0": clock(), "acted": set(), "host": {}}
+state = {"doc": None, "done": False, "run": None, "t0": clock(), "acted": set(), "host": {},
+         "timeline": []}
 
 
 def viewer_stale():
@@ -160,6 +161,16 @@ def build():
 
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt(
             "AutoSaveTimeout", 0)
+        # What the served clip and the player do, in the run's log: a bake,
+        # each hold and release of the player, an edit that makes the clip
+        # stale, a play stopped by an error (register 557)
+        for tag in ("SceneServe", "Animation"):
+            FreeCAD.setLogLevel(tag, "Log")
+        try:
+            FreeCAD.Console.SetStatus("Console", "Log", True)
+        except Exception:
+            note("INFO the console's log lines could not be switched on: %s"
+                 % FreeCAD.Console.GetObservers())
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View").SetInt("RenderCache", 3)
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/Render").SetString(
             "Type", ENGINE)
@@ -214,8 +225,12 @@ def act(phases):
         state["acted"].add(name)
         if name == "ready":
             FreeCADGui.runCommand("Std_AnimationPlay")
+            host["played_from"] = clock()
+            host["most"] = 0.0
         elif name == "played":
+            watch_host()
             host["moved"] = anim.Document.getObject("Box").Placement.Base.x
+            host["played_for"] = round(clock() - host.pop("played_from"), 3)
             FreeCADGui.runCommand("Std_AnimationPause")
             host["paused"] = anim.Time.Value
         elif name == "paused":
@@ -223,8 +238,30 @@ def act(phases):
             host["stopped"] = anim.Document.getObject("Box").Placement.Base.x
 
 
+def watch_host():
+    """The host's side at each poll, while it plays: the most its box moved,
+    and its Time where that changed -- the timeline noted with the result,
+    so that a failure says where the host's clock stood (register 557: once,
+    under a full run's load, the host's Time sat at 0.02 while the browser
+    played 1.2 s on the clip's clock)"""
+    host = state["host"]
+    if "ready" not in state["acted"] or "played" in state["acted"]:
+        return
+    anim = state["anim"]
+    x = anim.Document.getObject("Box").Placement.Base.x
+    host["most"] = max(host.get("most", 0.0), abs(x))
+    tl = state["timeline"]
+    t = round(clock() - host["played_from"], 3)
+    if not tl or abs(tl[-1][1] - anim.Time.Value) > 1e-9:
+        tl.append((t, round(anim.Time.Value, 4)))
+
+
 def poll():
     run = state["run"]
+    try:
+        watch_host()
+    except Exception:
+        note("INFO the host's half could not be read:\n" + traceback.format_exc())
     try:
         act(run.phases())
     except Exception:
@@ -287,6 +324,9 @@ def verify():
         poses = [(s.get("state") or {}).get("poses", 0) for s in samples]
         check("the viewer posing it frame after frame",
               poses and poses[-1] - poses[0] >= 20, poses)
+        tl = state["timeline"]
+        note("INFO the host's Time while it played (s since Play, Time), where it changed: %s%s"
+             % (tl[:40], " ..." if len(tl) > 40 else ""))
         check("while the host's box really moved", host.get("moved", 0.0) > 0.5, host)
 
         p1, p2 = out.get("paused1"), out.get("paused2")

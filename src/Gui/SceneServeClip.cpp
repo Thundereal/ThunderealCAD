@@ -271,6 +271,11 @@ bool SceneServeClip::changed(const App::Property& prop)
     }
     if (!animated) {
         // An edit: the poses the clip holds are of a document that was
+        if (valid || job) {
+            FC_LOG("animation clip of " << doc->getName() << ": changed by "
+                                        << (obj ? obj->getFullName() : std::string("?")) << '.'
+                                        << (prop.getName() ? prop.getName() : "?"));
+        }
         invalidate();
         return false;
     }
@@ -317,6 +322,7 @@ void SceneServeClip::onPlayerState()
     if (job && anim && player->isPlaying() && job->anim.getObject() == anim) {
         // Played again while it bakes: the clock waits for it again. A
         // pause, a stop or another Animation ends it at its next slice.
+        FC_LOG("animation clip of " << doc->getName() << ": played while it bakes, held");
         player->hold();
     }
     if (anim && player->isPlaying()) {
@@ -365,6 +371,8 @@ void SceneServeClip::bake(App::Animation* anim)
     job->keep = anim->Time.getValue();
     job->limit = blobLimit();
     job->clock.start();
+    FC_LOG("animation clip of " << doc->getName() << ": baking, the player held at "
+                                << job->keep);
     // What a frame is drawn with at the viewer is what the sweep read:
     // the exact mesh, not the coarse one a capture budget or coarse-first
     // tessellation stands in with for a while
@@ -468,6 +476,7 @@ void SceneServeClip::endBake(App::Animation* anim, bool done)
         }
         isBaking = false;
     }
+    FC_LOG("animation clip of " << doc->getName() << ": the player goes on from " << b->keep);
     AnimationPlayer::instance()->release(b->keep);
     if (done) {
         theClip = b->baker.finish(++serial, b->start, b->step);

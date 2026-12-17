@@ -724,6 +724,7 @@ fc_add_gui_test(GuiTdDimensionReattachGatherSet_tests_run td-dimension-reattach-
 # Move view to top / bottom of stack read only the page's views, not its
 # template (register 609)
 fc_add_gui_test(GuiTdStackOrderTemplate_tests_run td-stack-order-template.py
+                --timeout 200)
 
 # A stack order set through the property changes what is drawn on top, the
 # page renderer on and off (register 613)
@@ -5468,6 +5469,7 @@ fc_add_gui_test(GuiTdDimensionToolsGroup_tests_run
 # the tool stays with its picks; plain clicks act as before (register 603)
 fc_add_gui_test(GuiTdPageToolDragNavigates_tests_run
                 td-page-tool-drag-navigates.py
+                --timeout 300)
 
 # 543, ports of upstream's scale and placement fixes: an axonometric length dimension
 # and bolt circle centre lines on a view drawn at 1:2

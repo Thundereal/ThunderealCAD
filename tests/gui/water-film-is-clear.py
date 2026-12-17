@@ -17,6 +17,13 @@ the water, and the fixed tint is left to where the depth is not known.
 The scene, seen from straight above: a body of water 56 deep over a white
 floor, and in it a white plate whose top is 2 under the surface. Each spot
 is drawn with the water and without it:
+  - each picture's capture is whole: two dumps of the still scene agree
+    (render_capture.dump_whole). On one Windows box's integrated GPU under
+    six parallel jobs a dump came back as tiles of different frames, or
+    black with garbage beside it, and this row then failed on the tint --
+    or passed on samples that happened to land on good pixels (register
+    549; the capture itself is register 632). A bad capture now fails as
+    one, with its numbers, before the claims below read it;
   - the floor under the deep water is tinted, and clearly (the absorption
     runs at all);
   - the plate under the film is tinted under a fifth of that.
@@ -30,7 +37,10 @@ import numpy as np
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore, QtGui
+from PySide import QtCore
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from render_capture import dump_whole  # noqa: E402 -- beside this script
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -55,13 +65,6 @@ def settle(seconds):
     while time.monotonic() < end:
         QtCore.QCoreApplication.processEvents()
         time.sleep(0.005)
-
-
-def pixels(path):
-    image = QtGui.QImage(path).convertToFormat(QtGui.QImage.Format_RGB888)
-    w, h = image.width(), image.height()
-    raw = np.frombuffer(image.constBits(), dtype=np.uint8, count=h * image.bytesPerLine())
-    return raw.reshape(h, image.bytesPerLine())[:, : w * 3].reshape(h, w, 3).astype(np.float64)
 
 
 def linear(a):
@@ -150,8 +153,10 @@ def run():
             view.redraw()
             settle(2.0)
             path = os.path.join(OUT, tag + ".png")
-            view.saveRenderDump(path, metadata=False)
-            shots[tag] = linear(pixels(path))
+            first, whole, detail = dump_whole(view, path)
+            check("the %s picture's capture is whole: two dumps of the still scene agree"
+                  % tag, whole, detail)
+            shots[tag] = linear(first)
         h = shots["water"].shape[0]
 
         def spot(point):

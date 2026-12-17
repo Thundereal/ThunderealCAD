@@ -5417,4 +5417,9 @@ fc_add_gui_test(GuiTdOffsetVertexUndo_tests_run
 # Rotation (register 625)
 fc_add_gui_test(GuiTdCosmeticEdgeStartEnd_tests_run
                 td-cosmetic-edge-start-end.py
+# Align Vertices Horizontally and Vertically take two hole centres' marks:
+# the view turns so they are level, then one above the other, no box; two
+# corners the control (register 628)
+fc_add_gui_test(GuiTdAlignCentreMarks_tests_run
+                td-align-centre-marks.py
                 --timeout 300)

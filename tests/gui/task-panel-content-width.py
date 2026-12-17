@@ -46,6 +46,11 @@ widens the panel), as the user drags it, 100 px wider:
   - the drag widens the dock;
   - after the edit the dock keeps the dragged width: a width the user drags
     to is the user's (as ruled for 501, only a real drag makes one).
+Last, docked and combo kinds, no dialog open and every dock overlaid:
+  - each overlay is the size across stored for it, the user's: no member
+    but a dialog's panel asks an overlay for room (notes, 2026-12-18: the
+    bottom overlay grew to the Transaction log's least height and the left
+    one, the tree's, shrank by as much -- three overlay rows red on Windows).
 """
 import os
 import time
@@ -304,6 +309,61 @@ def drag_during_an_edit(gdoc, sk):
           (dragged, kept))
 
 
+def overlaid_all_idle():
+    """No dialog open, every dock overlaid: each overlay is the size across
+    the user gave it, the one stored (Width at the left and the right, Height
+    at the top and the bottom). The bottom overlay grew from 112 to 295 px,
+    its Transaction log's least height, the left one shrank by as much (447
+    -> 264 px, the tree's rows 46 px), and the left one widened to its
+    tree's least width, 126 -> 210 (GuiOverlayPassThrough,
+    GuiOverlayItemOutlineAndHover, GuiOverlayScrollBarsHover, red on Windows
+    with 501 only)."""
+    FreeCADGui.Control.closeDialog()
+    settle(800)
+
+    def tree_overlaid():
+        # shown or not: in the combo kind it is behind the Combo View's
+        # Model tab, and the Tasks tab may be the one shown
+        for t in QtWidgets.QApplication.allWidgets():
+            if cls(t) == "Gui::TreeWidget":
+                w = t
+                while w is not None and cls(w) != "Gui::OverlayTabWidget":
+                    w = w.parentWidget()
+                if w is not None:
+                    return True
+        return False
+
+    if not tree_overlaid():
+        FreeCADGui.runCommand("Std_DockOverlayAll")
+        settle(2500)
+    docks = []
+    for d in mw().findChildren(QtWidgets.QDockWidget):
+        if d.isVisible():
+            w = d
+            while w is not None and cls(w) != "Gui::OverlayTabWidget":
+                w = w.parentWidget()
+            docks.append((d.objectName(), w.objectName() if w is not None else "docked"))
+    note("INFO no dialog, all docks overlaid: tree overlaid %s; docks shown %s"
+         % (tree_overlaid(), docks))
+    seen = 0
+    for w in mw().findChildren(QtWidgets.QTabWidget):
+        if cls(w) != "Gui::OverlayTabWidget" or not w.count() or not w.isVisible():
+            continue
+        name = w.objectName()
+        sideways = name in ("OverlayLeft", "OverlayRight")
+        key = "Width" if sideways else "Height"
+        stored = FreeCAD.ParamGet("User parameter:BaseApp/MainWindow/DockWindows/"
+                                  + name).GetInt(key)
+        shown = w.width() if sideways else w.height()
+        seen += 1
+        check("no dialog, all docks overlaid: %s is %s %d as stored" % (name, key.lower(),
+                                                                         stored),
+              abs(shown - stored) <= 2,
+              (shown, stored, [w.widget(i).objectName() for i in range(w.count())]))
+    check("no dialog, all docks overlaid: the tree is in an overlay", tree_overlaid())
+    check("no dialog, all docks overlaid: two overlays or more are shown", seen >= 2, seen)
+
+
 def run():
     try:
         mw().showNormal()
@@ -385,6 +445,11 @@ def run():
         ended_by_a_button(gdoc, pad, before)
         if KIND in ("docked", "combo"):
             drag_during_an_edit(gdoc, sk)
+        # The overlay kind starts with the Combo View overlaid, and there
+        # Std_DockOverlayAll, a toggle, left every dock docked, four tries in
+        # a row (2026-12-18): the docked and combo kinds check it
+        if KIND in ("docked", "combo"):
+            overlaid_all_idle()
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     for n in list(FreeCAD.listDocuments()):

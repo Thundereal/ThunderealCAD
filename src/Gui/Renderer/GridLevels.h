@@ -32,6 +32,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <vector>
 
 namespace Render
 {
@@ -126,6 +127,11 @@ inline double gridStep(const GridSpec& spec, double viewSize, double viewPixels)
     return gridLevelStep(spec, static_cast<int>(std::floor(gridLevel(spec, viewSize, viewPixels))));
 }
 
+/// The most lines one level draws across a view, each way: a level denser
+/// than that is dropped (gridLevels()). Today's sketch grid drew at most
+/// 2000 lines in all, 1000 each way.
+constexpr int kGridMaxLinesPerLevel = 1000;
+
 /// The levels a view draws, finest first. `extent` is the side of the window
 /// of the grid the view shows, model units; `maxLines` the most lines one
 /// level may draw across it (each way). A level past that is dropped, not
@@ -181,6 +187,53 @@ inline GridLevelSet gridLevels(const GridSpec& spec,
         out.alpha[out.count++] = i == 0 ? 1.f - fraction : 1.f;
     }
     return out;
+}
+
+/// The lines a view draws over the window [umin, umax] x [vmin, vmax] of
+/// the grid's plane: the finest level drawn (`levels.step[0]`), each line
+/// as u0, v0, u1, v1 into `minor` or `major` -- a major line every
+/// `majorEvery` of the level's (with levels off and only the majors left,
+/// every line drawn is a major one). The line on an axis is left out: it
+/// would be drawn into the axis line, whatever width and pattern that has
+/// (upstream 90ca7a30d9). One list for the Coin draw and the backend, so
+/// the two draw the same lattice.
+inline void gridLines(const GridSpec& spec,
+                      const GridLevelSet& levels,
+                      double umin,
+                      double umax,
+                      double vmin,
+                      double vmax,
+                      std::vector<float>& minor,
+                      std::vector<float>& major)
+{
+    minor.clear();
+    major.clear();
+    if (levels.count == 0 || levels.step[0] <= 0.0) {
+        return;
+    }
+    const double step = levels.step[0];
+    const int every = std::max(1, spec.majorEvery);
+    const bool majorsOnly = !spec.autoLevels && step > gridLevelStep(spec, 0) * 1.5;
+    auto family = [&](double lo, double hi, double across0, double across1, bool vertical) {
+        const long long first = static_cast<long long>(std::ceil(lo / step));
+        const long long last = static_cast<long long>(std::floor(hi / step));
+        for (long long k = first; k <= last; ++k) {
+            if (k == 0) {
+                continue;
+            }
+            const float at = static_cast<float>(static_cast<double>(k) * step);
+            const bool isMajor = majorsOnly || (every > 1 && k % every == 0);
+            auto& out = isMajor ? major : minor;
+            if (vertical) {
+                out.insert(out.end(), {at, float(across0), at, float(across1)});
+            }
+            else {
+                out.insert(out.end(), {float(across0), at, float(across1), at});
+            }
+        }
+    };
+    family(umin, umax, vmin, vmax, true);
+    family(vmin, vmax, umin, umax, false);
 }
 
 }  // namespace Render

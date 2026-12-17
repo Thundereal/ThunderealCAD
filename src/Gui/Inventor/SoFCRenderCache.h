@@ -44,6 +44,7 @@ namespace Render {
 struct UserShader;
 struct FinishPalette;
 struct FramePalette;
+struct GridPayload;
 
 /// The creation serial of one of the immutable, pointer-shared cache
 /// objects, or 0 for a null one (Render::CacheSerial).
@@ -55,6 +56,7 @@ struct FramePalette;
 GuiExport std::uint64_t cacheSerialOf(const FinishPalette *palette);
 GuiExport std::uint64_t cacheSerialOf(const FramePalette *palette);
 GuiExport std::uint64_t cacheSerialOf(const UserShader *shader);
+GuiExport std::uint64_t cacheSerialOf(const GridPayload *grid);
 
 /// The stable serial of a captured NODE (Render::CacheSerial::forNode),
 /// which is what the texture and node infos below are ordered by.
@@ -356,6 +358,9 @@ public:
     /// scalars repeat. Indexed like the PBR pair -- padded with entry 0
     /// rather than clamped (see SoFCFinishElement).
     std::shared_ptr<const Render::FinishPalette> finishpalette;
+    /// An SoFCGrid's spec (Render::Material::grid), on its companion's
+    /// Line draw.
+    std::shared_ptr<const Render::GridPayload> grid;
     COWVector<int32_t> finishindices;
     /// The projection frame the finish is laid out in, captured from the
     /// same node but derived from the GEOMETRY rather than from the
@@ -558,6 +563,8 @@ public:
       // often lines (the axis cross) as it is faces.
       if (skipbounds < other.skipbounds) return true;
       if (skipbounds > other.skipbounds) return false;
+      if (serialOf(grid) < serialOf(other.grid)) return true;
+      if (serialOf(grid) > serialOf(other.grid)) return false;
       if (pickthrough < other.pickthrough) return true;
       if (pickthrough > other.pickthrough) return false;
       // The per-view style resolution fields, for every primitive type:
@@ -1073,6 +1080,7 @@ public:
   /// the scene bounding box -- Material::skipbounds. The manager owns
   /// the nesting count; this is the plain set the flag needs.
   void setSkipBounds(SoState *state, SbBool skip);
+  void setGrid(SoState *state, std::shared_ptr<const Render::GridPayload> grid);
   /// What is captured from here on is under an SoFCPathAnnotation whose
   /// pickThrough is set (Material::pickthrough), or no longer is.
   void setPickThrough(SoState *state, SbBool on);

@@ -34,6 +34,7 @@
 #endif
 
 #include "RenderConfig.h"
+#include "GridLevels.h"
 
 #include <algorithm>
 #include <cmath>
@@ -204,6 +205,15 @@ struct MeshData {
 
 /// Flattened per-draw render state, translated from the Coin-side material
 /// (SoFCRenderCache::Material). Colors are packed 0xRRGGBBAA.
+/// A grid drawn per view (docs/ShaderGrid.md sec 5.2): the camera-free spec
+/// an SoFCGrid's capture carries on its Line draw, from which each view
+/// writes its own segments every frame. Shared and immutable, so pointer
+/// identity is a batch key (like finishpalette).
+struct GridPayload {
+    GridSpec spec;
+    CacheSerial serial;
+};
+
 struct Material {
     enum Type : uint8_t { Triangle, Line, Point };
     enum DepthFunc : uint8_t {
@@ -374,6 +384,11 @@ struct Material {
     /// translate time and carries no palette. Shared and immutable, so
     /// pointer identity is a batch key (like usershader).
     std::shared_ptr<const FinishPalette> finishpalette;
+
+    /// A grid drawn per view (Line draws only): the backend replaces the
+    /// mesh's segments with the lattice this view's camera gives
+    /// (BGFXView::submitGrid), so the capture never depends on a camera.
+    std::shared_ptr<const GridPayload> grid;
 
     /// The frame the finish above is laid out in (Unframed = triplanar).
     /// The draw's own, which is also what the backend uploads as palette

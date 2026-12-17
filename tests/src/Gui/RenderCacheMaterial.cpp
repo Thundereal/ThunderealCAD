@@ -23,6 +23,7 @@
 #include <App/Application.h>
 #include <Gui/SoFCDB.h>
 #include <Gui/SoFCUnifiedSelection.h>
+#include <Gui/Inventor/SoFCGrid.h>
 #include <Gui/Inventor/SoFCVertexCache.h>
 #include <Gui/Inventor/SoFCRenderCache.h>
 #include <Gui/Inventor/SoFCRenderCacheManager.h>
@@ -648,3 +649,55 @@ TEST_F(RenderCacheMaterial, BridgeCarriesTheOnTopOrder)
 }
 
 }  // namespace
+
+// A grid drawn per view (Gui::SoFCGrid, docs/ShaderGrid.md sec 5.2, 474):
+// the capture carries it as one stand-in Line draw whose material holds the
+// camera-free spec, marked out of the scene's bounds (which the renderer,
+// the served scene and SceneDump honour) and unpickable; a different
+// viewport captures the same spec, a field changed a new one.
+TEST_F(RenderCacheMaterial, GridCompanionCarriesTheSpecOutOfBounds)
+{
+    auto* gridRoot = new SoSeparator;
+    gridRoot->ref();
+    auto* grid = new Gui::SoFCGrid;
+    grid->spacing = 2.5F;
+    grid->majorEvery = 4;
+    gridRoot->addChild(grid);
+
+    auto gridDraw = [&](short size) -> std::shared_ptr<const Render::GridPayload> {
+        manager.traverse(gridRoot, SbViewportRegion(size, size));
+        SoFCRenderCache* cache = manager.getSceneCache();
+        if (!cache) {
+            return nullptr;
+        }
+        auto draws = Gui::RendererBridge::translate(cache->getVertexCaches(true),
+                                                    Gui::RendererBridge::SectionOnTop {});
+        int found = 0;
+        std::shared_ptr<const Render::GridPayload> payload;
+        for (const auto& d : draws) {
+            if (!d.material.grid) {
+                continue;
+            }
+            ++found;
+            EXPECT_EQ(d.material.type, Render::Material::Line);
+            EXPECT_TRUE(d.skipbounds) << "the grid counts in no bounds";
+            EXPECT_TRUE(d.material.unpickable) << "the grid is never picked";
+            payload = d.material.grid;
+        }
+        EXPECT_EQ(found, 1) << "one stand-in draw";
+        return payload;
+    };
+
+    auto first = gridDraw(256);
+    ASSERT_NE(first, nullptr);
+    EXPECT_DOUBLE_EQ(first->spec.spacing, 2.5);
+    EXPECT_EQ(first->spec.majorEvery, 4);
+    auto again = gridDraw(1024);
+    EXPECT_EQ(again.get(), first.get()) << "a viewport changes nothing captured";
+    grid->spacing = 5.0F;
+    auto changed = gridDraw(256);
+    ASSERT_NE(changed, nullptr);
+    EXPECT_NE(changed.get(), first.get());
+    EXPECT_DOUBLE_EQ(changed->spec.spacing, 5.0);
+    gridRoot->unref();
+}

@@ -323,8 +323,19 @@ def targets():
     # the line itself, not the ISO extension ticks: those are one item whose
     # box reaches from the top tick to the bottom one, as tall as the line's
     # and centred on nothing; which of the two comes first in the scene's
-    # item order differs by platform (on Windows the ticks did)
-    line = widest([it for it in owned(T_SECTION_LINE, T_EDGE) if centred_on_it(it)], 1)
+    # item order differs from box to box (dwin's Windows had the ticks first)
+    # exactly one edge qualifies, the line itself; more than one fails the
+    # leg's row for it rather than leaving the choice to the item order
+    centred = []
+    for it in owned(T_SECTION_LINE, T_EDGE):
+        r = it.sceneBoundingRect()
+        on = centred_on_it(it)
+        note("INFO a section line edge: box centre (%.1f, %.1f), height %.1f, centred on it %s"
+             % (r.center().x(), r.center().y(), r.height(), on))
+        if on:
+            centred.append(it)
+    STATE["section_centred"] = len(centred)
+    line = centred[0] if len(centred) == 1 else None
     if line is not None:
         out.append(("the section line", line.sceneBoundingRect().center(),
                     QtCore.QPointF(1, 0), None))
@@ -424,6 +435,9 @@ def scenario(leg, on):
     zoom(1.0, QtCore.QPointF(VIEW_X * 10.0, -VIEW_Y * 10.0))
     found = targets()
     names = [t[0] for t in found]
+    check("%s: one section line edge is centred on itself, the line" % leg,
+          STATE.get("section_centred") == 1,
+          "%s of them, the INFO lines above list each" % STATE.get("section_centred"))
     check("%s: every line item is on the page" % leg, len(found) == 7, names)
     for name, p, n, half in found:
         note("INFO %s: %s at scene (%.1f, %.1f)" % (leg, name, p.x(), p.y()))

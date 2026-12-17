@@ -21,6 +21,9 @@ a vertex):
   - no step is left open;
   - the next change, made in a step of its own ("Move the view"), undoes
     under its own name, and the undo list holds that one step more.
+Each runs twice: by its own name, and as its toolbar group runs it (the group
+with the entry's index). A group runs its entries' code as itself; the box
+names the entry all the same (td-extension-group-entries).
 """
 import os
 import traceback
@@ -33,20 +36,27 @@ from PySide import QtCore, QtWidgets
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "ExtensionRefusal"
-# command, what it is given (view element names, found by kind)
+# command, what it is given (view element names, found by kind), the toolbar
+# group that holds it and its index there
+POS = "TechDraw_ExtensionPosChainDimensionGroup"
+CASCADE = "TechDraw_ExtensionCascadeDimensionGroup"
+CIRCLES = "TechDraw_ExtensionDrawCirclesGroup"
+LINES = "TechDraw_ExtensionLinePPGroup"
 COMMANDS = [
-    ("TechDraw_ExtensionPosHorizChainDimension", "vertex"),
-    ("TechDraw_ExtensionPosVertChainDimension", "vertex"),
-    ("TechDraw_ExtensionPosObliqueChainDimension", "vertex"),
-    ("TechDraw_ExtensionCascadeHorizDimension", "vertex"),
-    ("TechDraw_ExtensionCascadeVertDimension", "vertex"),
-    ("TechDraw_ExtensionCascadeObliqueDimension", "vertex"),
-    ("TechDraw_ExtensionDrawCosmArc", "vertex"),
-    ("TechDraw_ExtensionDrawCosmCircle", "vertex"),
-    ("TechDraw_ExtensionDrawCosmCircle3Points", "vertex"),
-    ("TechDraw_ExtensionLineParallel", "two vertices"),
-    ("TechDraw_ExtensionLinePerpendicular", "two vertices"),
+    ("TechDraw_ExtensionPosHorizChainDimension", "vertex", POS, 0),
+    ("TechDraw_ExtensionPosVertChainDimension", "vertex", POS, 1),
+    ("TechDraw_ExtensionPosObliqueChainDimension", "vertex", POS, 2),
+    ("TechDraw_ExtensionCascadeHorizDimension", "vertex", CASCADE, 0),
+    ("TechDraw_ExtensionCascadeVertDimension", "vertex", CASCADE, 1),
+    ("TechDraw_ExtensionCascadeObliqueDimension", "vertex", CASCADE, 2),
+    ("TechDraw_ExtensionDrawCosmCircle", "vertex", CIRCLES, 0),
+    ("TechDraw_ExtensionDrawCosmArc", "vertex", CIRCLES, 1),
+    ("TechDraw_ExtensionDrawCosmCircle3Points", "vertex", CIRCLES, 2),
+    ("TechDraw_ExtensionLineParallel", "two vertices", LINES, 0),
+    ("TechDraw_ExtensionLinePerpendicular", "two vertices", LINES, 1),
 ]
+RUNS = [(c, g, None, None) for c, g, _, _ in COMMANDS] + \
+    [(c, g, grp, i) for c, g, grp, i in COMMANDS]
 STATE = {"boxes": []}
 
 
@@ -109,8 +119,9 @@ def run():
         FreeCADGui.getDocument(DOC).getObject("Page").show()
         settle(4.0)
         d.clearUndos()
-        for command, given in COMMANDS:
+        for command, given, group, index in RUNS:
             name = menu_text(command)
+            how = "" if group is None else " (from %s, %d)" % (group, index)
             FreeCADGui.Selection.clearSelection()
             FreeCADGui.Selection.addSelection(DOC, "View", "Vertex0")
             if given == "two vertices":
@@ -118,13 +129,17 @@ def run():
             before = list(d.UndoNames)
             STATE["boxes"] = []
             QtCore.QTimer.singleShot(300, close_box)
-            FreeCADGui.runCommand(command)
+            if group is None:
+                FreeCADGui.runCommand(command)
+            else:
+                FreeCADGui.runCommand(group, index)
             settle(0.8)
             boxes = STATE["boxes"]
-            check("%s refused: its box titled Incorrect Selection, its line naming it" % name,
+            check("%s%s refused: its box titled Incorrect Selection, its line naming it"
+                  % (name, how),
                   len(boxes) == 1 and boxes[0][0] == "Incorrect Selection"
                   and boxes[0][1].startswith(name + ":"), boxes)
-            check("%s refused: no step left open" % name,
+            check("%s%s refused: no step left open" % (name, how),
                   not d.HasPendingTransaction and FreeCAD.getActiveTransaction() is None,
                   (d.HasPendingTransaction, FreeCAD.getActiveTransaction()))
             d.openTransaction("Move the view")
@@ -132,7 +147,8 @@ def run():
             d.commitTransaction()
             d.recompute()
             after = list(d.UndoNames)
-            check("%s refused: the next change undoes under its own name, one step" % name,
+            check("%s%s refused: the next change undoes under its own name, one step"
+                  % (name, how),
                   after[:1] == ["Move the view"] and len(after) == len(before) + 1,
                   (after[:3], len(before), len(after)))
             # whatever was left open is gone either way before the next one

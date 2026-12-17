@@ -61,7 +61,7 @@ QGIEdge::QGIEdge(int index) :
     // picked within the pick radius in screen pixels; the frame keeps the
     // millimetre band on the paper the pick band used to be
     m_frameBand = Rez::guiX(1.0);
-    setPickRadius(PreferencesGui::edgePickRadius());
+    usePickBand();
 }
 
 // NOTE this refers to Qt cosmetic lines (a line with minimum width),

@@ -5176,3 +5176,10 @@ fc_add_gui_test(GuiTdPortNoParentPage_tests_run td-port-no-parent-page.py --time
 # 543, ports of upstream's scale and placement fixes: an axonometric length dimension
 # and bolt circle centre lines on a view drawn at 1:2
 fc_add_gui_test(GuiTdPortScaleAndPlacement_tests_run td-port-scale-and-placement.py --timeout 180)
+
+# A task box's body follows the theme: a label in it reads in Light, in Dark
+# with the panel open when the theme changed and opened after, and in Classic
+# on a dark desktop (595)
+fc_add_gui_test(GuiTaskBoxFollowsTheme_tests_run
+                task-box-follows-theme.py
+                --timeout 240)

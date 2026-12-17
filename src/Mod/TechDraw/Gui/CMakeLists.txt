@@ -80,7 +80,6 @@ set(TechDrawGui_UIC_SRCS
     TaskLineDecor.ui
     TaskLinkDim.ui
     TaskProjGroup.ui
-    TaskRestoreLines.ui
     TaskRichAnno.ui
     TaskSectionView.ui
     TaskWeldingSymbol.ui
@@ -188,7 +187,6 @@ SET(TechDrawGui_SRCS
     TaskLinkDim.ui
     TaskLinkDim.cpp
     TaskLinkDim.h
-    TaskRestoreLines.ui
     TaskWeldingSymbol.ui
     TaskWeldingSymbol.cpp
     TaskWeldingSymbol.h
@@ -458,7 +456,6 @@ SET(TechDrawGuiTaskDlgs_SRCS
     TaskCenterLine.ui
     TaskDimension.ui
     TaskLineDecor.ui
-    TaskRestoreLines.ui
     TaskWeldingSymbol.ui
     TaskSurfaceFinishSymbols.ui
     SymbolChooser.ui

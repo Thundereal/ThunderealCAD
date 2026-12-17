@@ -5176,3 +5176,6 @@ fc_add_gui_test(GuiTdPortNoParentPage_tests_run td-port-no-parent-page.py --time
 # 543, ports of upstream's scale and placement fixes: an axonometric length dimension
 # and bolt circle centre lines on a view drawn at 1:2
 fc_add_gui_test(GuiTdPortScaleAndPlacement_tests_run td-port-scale-and-placement.py --timeout 180)
+
+# 524: Hole/Shaft Fit's OK is one undo step named for the command; Cancel none
+fc_add_gui_test(GuiTdHoleShaftFitUndoStep_tests_run td-hole-shaft-fit-undo-step.py --timeout 180)

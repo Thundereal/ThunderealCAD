@@ -25,6 +25,7 @@
 #endif
 
 #include <App/DocumentObject.h>
+#include <App/Application.h>
 #include <Base/Console.h>
 #include <Gui/Action.h>
 #include <Gui/Application.h>
@@ -109,6 +110,8 @@ void alignByRotation(const Base::Vector2d& direction)
         std::vector<QGIVertex*> vertexes = view->getObjects<QGIVertex*>(subIndexes);
         if (vertexes.size() == 2) {
             Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Align Vertices"));
+            // one click, one undo step: never folded with the next (430)
+            App::GetApplication().markStepDiscrete();
             DrawGuiUtil::rotateToAlign(vertexes.front(), vertexes.back(), direction);
             Gui::Command::commitCommand();
             dvp->recomputeFeature();
@@ -119,6 +122,8 @@ void alignByRotation(const Base::Vector2d& direction)
         std::vector<QGIEdge*> edges = view->getObjects<QGIEdge*>(subIndexes);
         if (edges.size() == 1) {
             Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Align Edge"));
+            // one click, one undo step: never folded with the next (430)
+            App::GetApplication().markStepDiscrete();
             DrawGuiUtil::rotateToAlign(edges.front(), direction);
             Gui::Command::commitCommand();
             dvp->recomputeFeature();

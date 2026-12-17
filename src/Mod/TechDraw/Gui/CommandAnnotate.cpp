@@ -21,6 +21,7 @@
  ***************************************************************************/
 
 #include "PreCompiled.h"
+#include <App/Application.h>
 #include "QGIViewAnnotation.h"
 #ifndef _PreComp_
 # include <QApplication>
@@ -339,6 +340,8 @@ void execMidpoints(Gui::Command* cmd)
         return;
 
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Add Midpoint Vertices"));
+    // one click, one undo step: never folded with the next (430)
+    App::GetApplication().markStepDiscrete();
 
     const TechDraw::BaseGeomPtrVector edges = dvp->getEdgeGeometry();
     for (auto& s: selectedEdges) {
@@ -365,6 +368,8 @@ void execQuadrants(Gui::Command* cmd)
         return;
 
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Add Quadrant Vertices"));
+    // one click, one undo step: never folded with the next (430)
+    App::GetApplication().markStepDiscrete();
 
     const TechDraw::BaseGeomPtrVector edges = dvp->getEdgeGeometry();
     for (auto& s: selectedEdges) {
@@ -1387,6 +1392,8 @@ void CmdTechDrawCosmeticEraser::activated(int iMsg)
         Gui::getMainWindow()->showMessage(said);
     }
 
+    // the command's own step; one click, one undo step (430)
+    App::GetApplication().markStepDiscrete();
     if (!cv2Delete.empty()) {
         objFeat->removeCosmeticVertex(cv2Delete);
     }

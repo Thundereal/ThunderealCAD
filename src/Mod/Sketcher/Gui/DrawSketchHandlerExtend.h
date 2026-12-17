@@ -27,6 +27,7 @@
 #include <Mod/Sketcher/App/SketcherParams.h>
 #include <numbers>
 #include <Gui/Notifications.h>
+#include <App/Application.h>
 #include <Gui/SelectionFilter.h>
 #include <Gui/Command.h>
 #include <Gui/CommandT.h>
@@ -287,6 +288,8 @@ public:
         else if (Mode == STATUS_SEEK_Second) {
             try {
                 openCommand(QT_TRANSLATE_NOOP("Command", "Extend edge"));
+                // one click, one undo step: never folded with the next (430)
+                App::GetApplication().markStepDiscrete();
                 Gui::cmdAppObjectArgs(
                     sketchgui->getObject(),
                     "extend(%d, %f, %d)\n",  // GeoId, increment, PointPos

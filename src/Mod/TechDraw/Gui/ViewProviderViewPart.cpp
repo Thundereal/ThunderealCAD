@@ -488,6 +488,8 @@ std::vector<std::string> ViewProviderViewPart::getSelectedCosmetics(std::vector<
 void ViewProviderViewPart::deleteCosmeticElements(std::vector<std::string> removables)
 {
 //    Base::Console().Message("VPVP::deleteCosmeticElements(%d removables)\n", removables.size());
+    // Delete on cosmetics, in its step: one click, one undo step (430)
+    App::GetApplication().markStepDiscrete();
     // one whose record is not there is not erased: said, once (389)
     QStringList missing;
     for (auto& name : removables) {

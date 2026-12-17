@@ -570,7 +570,6 @@ Preferences/Mod/TechDraw/Colors/ClearFace 7196011d4a
 Preferences/Mod/TechDraw/Colors/CutSurfaceColor ab56d9fe37
 Preferences/Mod/TechDraw/Colors/DimensionErrorColor f25652d4dc
 Preferences/Mod/TechDraw/Colors/FaceColor b68c23f151
-Preferences/Mod/TechDraw/Colors/GeomHatch 853eebc903
 Preferences/Mod/TechDraw/Colors/LightOnDark 1ab1caf8e5
 Preferences/Mod/TechDraw/Colors/LightTextColor 69e8b64b5d
 Preferences/Mod/TechDraw/Colors/Monochrome a9c60e2abe

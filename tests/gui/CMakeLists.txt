@@ -5176,3 +5176,10 @@ fc_add_gui_test(GuiTdPortNoParentPage_tests_run td-port-no-parent-page.py --time
 # 543, ports of upstream's scale and placement fixes: an axonometric length dimension
 # and bolt circle centre lines on a view drawn at 1:2
 fc_add_gui_test(GuiTdPortScaleAndPlacement_tests_run td-port-scale-and-placement.py --timeout 180)
+
+# Insert Active View with No Background, checked at first: the picture saved
+# and the view drawn clear around the model, not black; Solid Background its
+# colour; the 3D view's saveImage with a Transparent background clear too (590)
+fc_add_gui_test(GuiTdActiveViewClearBackground_tests_run
+                td-active-view-clear-background.py
+                --timeout 300)

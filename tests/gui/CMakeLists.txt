@@ -4081,6 +4081,12 @@ fc_add_gui_test(GuiTaskPanelWidthOverlay_tests_run task-panel-content-width.py -
 set_property(TEST GuiTaskPanelWidthOverlay_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_KIND=overlay"
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/task-panel-width-overlay.user.cfg")
+# F4 overlays and docks every panel in turn from a new user's first profile
+# (register 633): the Combo View alone overlaid, as register 480's seed.
+fc_add_gui_test(GuiOverlayToggleAllFirstProfile_tests_run overlay-toggle-all-first-profile.py
+                --timeout 180)
+set_property(TEST GuiOverlayToggleAllFirstProfile_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/task-panel-width-overlay.user.cfg")
 fc_add_gui_test(GuiTaskPanelWidthDocked_tests_run task-panel-content-width.py --timeout 240)
 set_property(TEST GuiTaskPanelWidthDocked_tests_run APPEND PROPERTY ENVIRONMENT "GT_KIND=docked")
 fc_add_gui_test(GuiTaskPanelWidthCombo_tests_run task-panel-content-width.py --timeout 240)

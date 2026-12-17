@@ -1250,6 +1250,10 @@ void QGVPage::activateHandler(TechDrawHandler* handler)
         return;
     }
     m_toolHandler = std::move(taken);
+    // a gesture of a tool before starts none of this one's
+    m_toolGestureButtons = Qt::NoButton;
+    m_toolGestureNavigates = false;
+    m_toolDeferredPress.reset();
     if (!m_toolHandler->activate(this)) {
         deactivateHandler();
         return;
@@ -1479,11 +1483,27 @@ void QGVPage::mousePressEvent(QMouseEvent* event)
 {
     m_swallowContextMenu = false;
     if (m_toolHandler && event->button() != Qt::MiddleButton) {
-        // the tool's: picks are the items' presses, the rest the tool's
-        m_toolHandler->mousePressEvent(event);
-        if (event->button() == Qt::LeftButton) {
-            QGraphicsView::mousePressEvent(event);
+        // A gesture under a tool (register 603): its presses go to the
+        // navigation too, so a drag with buttons held pans or zooms as it
+        // would without the tool. Another button pressed makes it the
+        // navigation's at once; a move past the drag distance does too
+        // (mouseMoveEvent). A left press picks only at its release, as a
+        // click: a drag that began with it picks nothing.
+        if (m_toolGestureButtons == Qt::NoButton) {
+            m_toolGesturePress = event->pos();
+            m_toolGestureNavigates = false;
         }
+        else {
+            m_toolGestureNavigates = true;
+            m_toolDeferredPress.reset();
+        }
+        m_toolGestureButtons |= event->button();
+        m_navStyle->handleMousePressEvent(event);
+        m_toolHandler->mousePressEvent(event);
+        if (event->button() == Qt::LeftButton && !m_toolGestureNavigates) {
+            m_toolDeferredPress.reset(static_cast<QMouseEvent*>(event->clone()));
+        }
+        event->accept();
         return;
     }
     m_navStyle->handleMousePressEvent(event);
@@ -1492,6 +1512,13 @@ void QGVPage::mousePressEvent(QMouseEvent* event)
 
 void QGVPage::mouseMoveEvent(QMouseEvent* event)
 {
+    if (m_toolHandler && m_toolGestureButtons != Qt::NoButton && !m_toolGestureNavigates
+        && (event->pos() - m_toolGesturePress).manhattanLength()
+            >= QApplication::startDragDistance()) {
+        // a button held and moved: the gesture is the navigation's
+        m_toolGestureNavigates = true;
+        m_toolDeferredPress.reset();
+    }
     if (m_toolHandler) {
         m_toolHandler->mouseMoveEvent(event);
     }
@@ -1502,11 +1529,32 @@ void QGVPage::mouseMoveEvent(QMouseEvent* event)
 void QGVPage::mouseReleaseEvent(QMouseEvent* event)
 {
     if (m_toolHandler && event->button() != Qt::MiddleButton) {
-        if (event->button() == Qt::LeftButton) {
-            QGraphicsView::mouseReleaseEvent(event);
-        }
-        else if (event->button() == Qt::RightButton) {
+        if (event->button() == Qt::RightButton) {
+            // no menu under a tool, whether the right button clicked or
+            // navigated
             m_swallowContextMenu = true;
+        }
+        m_navStyle->handleMouseReleaseEvent(event);
+        m_toolGestureButtons &= ~Qt::MouseButtons(event->button());
+        const bool navigated = m_toolGestureNavigates;
+        if (m_toolGestureButtons == Qt::NoButton) {
+            m_toolGestureNavigates = false;
+        }
+        if (navigated) {
+            // the navigation's gesture: until every button is up, its
+            // releases are not the tool's clicks (register 603)
+            m_toolDeferredPress.reset();
+            m_toolHandler->updateCursor();
+            event->accept();
+            return;
+        }
+        if (event->button() == Qt::LeftButton) {
+            if (m_toolDeferredPress) {
+                // the click's pick, at the press's place
+                std::unique_ptr<QMouseEvent> pressed = std::move(m_toolDeferredPress);
+                QGraphicsView::mousePressEvent(pressed.get());
+            }
+            QGraphicsView::mouseReleaseEvent(event);
         }
         // may end the tool: nothing of it is touched after
         m_toolHandler->mouseReleaseEvent(event);

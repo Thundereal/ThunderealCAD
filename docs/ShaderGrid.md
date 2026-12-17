@@ -1,10 +1,14 @@
 # A grid drawn per view
 
-Status: design, nothing built. Written 2026-09-24 (session 93), after the
+Status: being built for the Sketcher (register 474), branch
+`sketch-grid-per-view`. Written 2026-09-24 (session 93), after the
 wasted-republish chase (`3a2973ae9b`); the open questions were answered the
-same day and are recorded in section 10. **Scheduled after the Sketcher
-port** (user, 2026-09-24): no grid work starts until that port is done.
-Supersedes nothing.
+same day and are recorded in section 10. It was scheduled after the Sketcher
+port (user, 2026-09-24); the user lifted that hold on 2026-12-17 ("lift the
+hold and fix the grid"). Two changes to the plan below, ruled the same day
+(section 10, 6 and 7): the first build keeps **today's depth**, and the grid
+stays **out of every bounding box**. Draft (phase 5) comes later. Supersedes
+nothing.
 
 One grid primitive, drawn by whichever camera is looking at it, shared by
 every workbench that shows a construction grid today: the Sketcher (through
@@ -177,8 +181,16 @@ from whatever transform is above it, as both grids already do. Fields:
 | `axisColors` | colours of the u = 0 and v = 0 lines; alpha 0 = no axis lines | none | `setAxesColor()` result |
 | `fade` | perspective distance and grazing-angle fade | on | on |
 
-It is unpickable and contributes no bounding box, as both grids now get from
-`SoSkipBoundingGroup`, so a grid never moves `fitAll`.
+It is unpickable and contributes no bounding box, so a grid never moves
+`fitAll`, the near and far clip planes, or `SoGetBoundingBoxAction` on the
+edit root (decided, section 10). Measured on main 6f7a695904 (474's
+GuiSketchGridOutOfBox): both of today's grids sit in an `SoSkipBoundingGroup`,
+whose mode defaults to `INCLUDE_BBOX` (register 472), so a plain
+`SoGetBoundingBoxAction` on the scene counts the sketch grid's 1.5-view-sized
+lattice (a 10 mm sketch's box grows from 18 x 10 to 27 x 27); Fit All
+(`viewAll` sets the groups to skip) and the near and far planes already
+leave it out. The renderer's and the served scene's bounds, and
+SceneDump's, must leave it out as well.
 
 Python reaches it the way Draft already reaches `SoFCSelection` and CAM
 `SoFCPlacementIndicatorKit`: `coin.SoType.fromName("SoFCGrid").createInstance()`
@@ -264,7 +276,14 @@ they close up on screen, then its major ones. That is rendering only -- the
 spacing, the extent and what snaps are unchanged -- and it is what replaces
 Draft's moire when zoomed out.
 
-### 6.1 Depth, as Blender does it (decided, section 10)
+### 6.1 Depth, as Blender does it (decided, section 10; built later)
+
+The first build (phase 2) keeps **today's depth**: one submit, depth-tested
+and coplanar with the sketch as Coin draws it now, so the fix changes nothing
+users see apart from the grid being right in every view and client and
+fading between levels instead of jumping. What follows is the later step,
+with its own pixel row and the user's look at it (decided 2026-12-17,
+section 10).
 
 - **In general** (perspective, or an ortho view not looking straight down
   the grid's normal): depth test `LESS_EQUAL`, alpha blended, and the
@@ -292,8 +311,11 @@ drawn in the edit overlay, still draws over the grid.
 
 The segment list is memoised on the view's camera hash (the one the static
 frame cache already computes), so a still camera reuses it. A per-level line
-cap replaces today's 2000-line warning; past it the level is dropped rather
-than drawn as a grey sheet.
+cap replaces today's 2000-line clamp, whose warning says the grid is
+disabled while it draws one truncated at 2000 lines from an edge: a level
+past the cap is **dropped, not truncated**, and the next coarser level
+carries the view. With `GridAuto` off and zoomed far out, the minor lines
+fade out as they close up and are then dropped; the majors stay.
 
 Everything above is CPU arithmetic plus a transient buffer, which every bgfx
 backend has, WebGL2 included. The Blender-style `gl_VertexID` generator is a
@@ -302,8 +324,8 @@ possible later optimisation, not a requirement.
 ## 7. On the wire
 
 The grid spec is serialized with the material in `writeMaterial`, so it gets
-content-key dedup for free: next SceneDump version (80) and a `kChunkVersion`
-move. The browser viewer runs the same backend code, so it draws the grid
+content-key dedup for free: SceneDump version 93 -> 94 and `kChunkVersion`
+27 -> 28. The browser viewer runs the same backend code, so it draws the grid
 for **its** camera with no viewer-specific work. A grid costs a few dozen
 bytes once, instead of two meshes per desktop zoom step.
 
@@ -330,6 +352,11 @@ section 6.1.
 neither keeps a second path.
 
 ## 9. Phasing
+
+The Sketcher's build (474) is cut into commits C0-C5, tests first in each:
+C0 this document; C1 the fail-first rows (the `GridLevels` gtest, a grid per
+view, no republish on zoom, out of the bounding box, snap equals drawn step);
+C2 phase 1; C3 phase 2 with today's depth; C4 phase 3; C5 phase 4.
 
 1. `GridLevels` + `SoFCGrid` with the Coin-only draw. Gate: the sketch
    grid and the Draft grid look as they do today in mode 0.
@@ -370,6 +397,18 @@ neither keeps a second path.
 5. **Upstream conflicts are accepted.** `ViewProviderGridExtension` and
    `gridTracker` diverge from upstream, and each sync of either file will
    need a hand merge.
+
+6. **Today's depth first** (2026-12-17, register 474, plan (c)). Phase 2
+   draws the grid with today's depth -- one depth-tested pass, coplanar
+   with the sketch -- and the depth of decision 4 becomes a later step
+   with its own pixel row and the user's look at it, since it is the one
+   change users would see (a face hides the grid).
+7. **Out of every bounding box** (2026-12-17). The grid counts in no
+   bounding box: not in `fitAll`/ViewFit, not in the box that sets the near
+   and far clip planes, not in `SoGetBoundingBoxAction` on the edit root,
+   and not in the bounds the renderer, the served scene and SceneDump use.
+   A row claims the scene's box, `fitAll` and near/far are the same with
+   the grid shown and hidden; on main only the first differs today.
 
 Still open, to be settled while building rather than beforehand: the ortho
 "straight down" angle tolerance, and how the behind-geometry depth is

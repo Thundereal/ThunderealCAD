@@ -3889,6 +3889,10 @@ set_property(TEST GuiTaskPanelWidthOverlay_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/task-panel-width-overlay.user.cfg")
 fc_add_gui_test(GuiTaskPanelWidthDocked_tests_run task-panel-content-width.py --timeout 240)
 set_property(TEST GuiTaskPanelWidthDocked_tests_run APPEND PROPERTY ENVIRONMENT "GT_KIND=docked")
+fc_add_gui_test(GuiTaskPanelWidthCombo_tests_run task-panel-content-width.py --timeout 240)
+set_property(TEST GuiTaskPanelWidthCombo_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_KIND=combo"
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/task-panel-width-combo.user.cfg")
 # The Light and Dark packs switch the window to the custom title bar, and this
 # test runs through that switch: it is what guards the window being Qt's
 # active window again after it. On X11 it was not -- no overlaid panel had the

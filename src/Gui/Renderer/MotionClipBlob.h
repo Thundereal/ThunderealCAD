@@ -140,11 +140,16 @@ struct MotionBlobRead
     bool fill(const std::string &key, const void *data, size_t size)
     {
         bool ok = true;
-        for (auto &entry : snap.deferredChunks) {
+        // By index, the callable taken out before it runs: a fill may
+        // append entries, and neither a reference into the vector nor
+        // the callable stored in it survives that growth.
+        for (size_t i = 0; i < snap.deferredChunks.size(); ++i) {
+            auto &entry = snap.deferredChunks[i];
             if (!entry.fill || entry.key != key)
                 continue;
-            ok = entry.fill(snap, data, size) && ok;
+            auto fill = std::move(entry.fill);
             entry.fill = nullptr;
+            ok = fill(snap, data, size) && ok;
         }
         return ok;
     }

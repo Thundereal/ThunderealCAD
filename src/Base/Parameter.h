@@ -288,6 +288,8 @@ protected:
     bool ShouldRemove() const;
 
     void _Reset();
+    /// whether a group under this one is held by more than its parent (register 565)
+    bool _HeldOutside() const;
 
     void _SetAttribute(ParamType Type, const char* Name, const char* Value);
     void _Notify(ParamType Type, const char* Name, const char* Value);

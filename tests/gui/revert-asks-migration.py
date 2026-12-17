@@ -23,7 +23,16 @@ document stays loading for that long on any box. Claims:
     lit again with nothing but the event loop running; then it recomputes
     and nothing is left marked.
 What the progress bar shows during the grey window is noted (INFO), not
-claimed. On the build before the fix the revert's question never comes and
+claimed.
+
+The hold is a timer each load arms as its restore ends, and one armed by an
+earlier load fires into whichever load is parked when it runs. The Yes
+revert's drain is over well inside its 4 s (the recompute Yes starts takes the
+view providers), but its timer still runs; the No revert came about 2 s later,
+so that timer started the No load's drain after about 2 s, or at once when the
+settle in between took longer -- Refresh lit again after 0.05 s, and the claim
+that it stays grey failed about one run in five (register 581). So the No
+revert waits until every earlier load's hold has run out. On the build before the fix the revert's question never comes and
 the grey tool tip says nothing of the load: those claims fail.
 """
 import os
@@ -40,6 +49,7 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 PARAM = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
 VIEW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
 HOLD_MS = 4000
+LOADS = []  # when each load's restore was over: its hold timer runs from about then
 
 
 def note(msg):
@@ -165,7 +175,16 @@ def revert(doc, boxes):
         tried = time.time()
         while time.time() - tried < 1.0 and boxes.reverts == before:
             pump(5)
+    LOADS.append(time.time())
     return boxes.reverts > before
+
+
+def holds_run_out():
+    """until the hold timer of every earlier load has fired (with half a second
+    to spare), so that none of them starts the next load's drain early"""
+    end = (LOADS[-1] if LOADS else time.time()) + HOLD_MS / 1000.0 + 0.5
+    while time.time() < end:
+        pump(5)
 
 
 def run():
@@ -179,6 +198,7 @@ def run():
 
         # The open: asked, Yes, made
         doc = FreeCAD.openDocument(path)
+        LOADS.append(time.time())
         settle(doc)
         got = state(doc)
         check("open: the migration question comes", boxes.asked == 1, boxes.asked)
@@ -198,6 +218,7 @@ def run():
         # again by itself; then it makes it
         boxes.answer = "No"
         asked = boxes.asked
+        holds_run_out()
         reverted = revert(doc, boxes)
         action = refreshAction()
         samples = []

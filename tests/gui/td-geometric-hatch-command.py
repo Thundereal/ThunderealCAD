@@ -7,7 +7,10 @@ A part of two boxes side by side, a page, a view from the top. Claims, with each
 edit a step of its own (View/EditStepEachChange on) and with it off; PerViewEdit off:
   - Face0 selected, the Geometric Hatch command: its panel opens on a geometric hatch of Face0;
   - the rotation typed, Cancel: no geometric hatch, no undo step, the view not touched;
-  - again, the rotation typed, OK: the hatch with it, one undo step; one undo takes it away.
+  - again, the rotation typed, OK: the hatch with it, one undo step; one undo takes it away;
+  - a step made before (the view moved), the command again, Undo with its panel open (register
+    586, upstream 024f80c8de): the Undo takes the creation, so the panel closes, not left open on
+    a deleted hatch; no geometric hatch, the move kept; a recompute and the next undo as usual.
 Values are typed (keys, then Enter), as the user does.
 """
 import glob
@@ -175,6 +178,30 @@ def scenario(leg, each):
         doc.undo()
         settle(1)
         check("%s: one undo takes it away" % leg, not geoms(doc), [o.Name for o in geoms(doc)])
+    doc.openTransaction("Move view")
+    view.X = 140
+    doc.commitTransaction()
+    settle(4)  # past the fold window: the move is a step of its own
+    p = command(doc, view, leg)
+    if p is not None:
+        FreeCADGui.runCommand("Std_Undo")
+        settle(2)
+        check("%s: Undo with the panel open: the panel closes" % leg,
+              panel("TechDrawGui::TaskGeomHatch") is None
+              and not FreeCADGui.Control.activeDialog(),
+              (panel("TechDrawGui::TaskGeomHatch") is not None,
+               FreeCADGui.Control.activeDialog()))
+        check("%s: ... no geometric hatch, the move kept" % leg,
+              not geoms(doc) and abs(view.X.Value - 140) < 1e-6,
+              ([o.Name for o in geoms(doc)], view.X.Value, list(doc.UndoNames)[:2],
+               list(doc.RedoNames)[:2]))
+        doc.recompute()
+        settle(1)
+        doc.undo()
+        settle(1)
+        check("%s: ... a recompute, then the next undo takes the move back" % leg,
+              abs(view.X.Value - 120) < 1e-6 and not geoms(doc),
+              (view.X.Value, list(doc.UndoNames)[:2]))
     FreeCAD.closeDocument(doc.Name)
 
 

@@ -171,6 +171,15 @@ if(NOT WIN32)
     add_test(NAME GuiTestVerdict_tests_run
              COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_test_verdict_test.sh)
 endif()
+# The build tree's TechDraw templates are the source's after any build, not
+# only after TechDraw's library relinks (600): reads files, runs nothing
+if(BUILD_TECHDRAW)
+    add_test(NAME TdTemplatesInBuild_tests_run
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/scripts/td_templates_in_build_test.py
+                     ${CMAKE_SOURCE_DIR}/src/Mod/TechDraw/Templates
+                     ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_DATADIR}/Mod/TechDraw/Templates)
+endif()
 # The browser GUI tests' stale-viewer check (scripts/wasm-viewer-source.py),
 # on a git tree of its own: builds nothing, runs no browser
 add_test(NAME WasmViewerSource_tests_run

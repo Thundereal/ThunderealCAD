@@ -274,15 +274,22 @@ std::string DimensionFormatter::getFormattedDimensionValue(const int partial) co
 
 std::string DimensionFormatter::getFormattedDimensionValue(const int partial, double value) const
 {
-    QString qFormatSpec = QString::fromUtf8(m_dimension->FormatSpec.getStrValue().data());
+    return getFormattedDimensionValue(partial, value, m_dimension->FormatSpec.getStrValue());
+}
+
+std::string DimensionFormatter::getFormattedDimensionValue(const int partial,
+                                                           double value,
+                                                           const std::string& formatSpec) const
+{
+    QString qFormatSpec = QString::fromUtf8(formatSpec.data(), int(formatSpec.size()));
 
     if ( (m_dimension->Arbitrary.getValue() && !m_dimension->EqualTolerance.getValue())
         || (m_dimension->Arbitrary.getValue() && m_dimension->TheoreticalExact.getValue()) ) {
-        return m_dimension->FormatSpec.getStrValue();
+        return formatSpec;
     }
 
     if (m_dimension->Arbitrary.getValue()) {
-        return m_dimension->FormatSpec.getStrValue();
+        return formatSpec;
     }
 
     // if there is an equal over-/undertolerance (so only 1 tolerance to show with +/-) and

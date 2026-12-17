@@ -805,14 +805,14 @@ void QGIViewDimension::updateDim()
     const char* status = m_drawnInError ? dim->getStatusString() : nullptr;
     datumLabel->setToolTip(status ? QString::fromUtf8(status) : QString());
 
-    // pre value [unit] post; multis are not formatted
-    const int partial = dim->isMultiValueSchema() ? 0 : 1;
+    // pre value [unit] post; multis are not formatted -- the text getDrawnText
+    // gives, and Customize Format previews (registers 620, 626)
     QString labelText;
     if (!m_drawnInError) {
-        labelText = QString::fromUtf8(dim->getFormattedDimensionValue(partial).c_str());
+        labelText = QString::fromUtf8(dim->getDrawnText().c_str());
     }
     else if (m_lastDrawn) {
-        labelText = QString::fromUtf8(dim->formattedValueOf(m_lastDrawn->value, partial).c_str());
+        labelText = QString::fromUtf8(dim->drawnTextOf(m_lastDrawn->value).c_str());
     }
     else {
         labelText = QStringLiteral("?");

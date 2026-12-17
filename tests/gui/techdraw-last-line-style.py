@@ -20,7 +20,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -99,10 +99,42 @@ def decorate():
 
 
 def style_combo():
-    for combo in FreeCADGui.getMainWindow().findChildren(QtWidgets.QComboBox, "cb_Style"):
+    """the Style dropdown of the panel's list (register 594: a click on a
+    selected row's Style cell opens it, and the style chosen is every
+    selected row's); the four picked edges are the rows selected"""
+    tree = None
+    for t in FreeCADGui.getMainWindow().findChildren(QtWidgets.QTreeWidget, "tw_Lines"):
+        if t.isVisible():
+            tree = t
+    if tree is None:
+        return None
+    picked = [it for it in (tree.topLevelItem(i) for i in range(tree.topLevelItemCount()))
+              if it.isSelected()]
+    if not picked:
+        return None
+    tree.scrollToItem(picked[0])
+    rect = tree.visualItemRect(picked[0])
+    pos = QtCore.QPoint(tree.header().sectionViewportPosition(2) + tree.columnWidth(2) // 2,
+                        rect.center().y())
+    for kind, buttons in ((QtCore.QEvent.MouseButtonPress, QtCore.Qt.LeftButton),
+                          (QtCore.QEvent.MouseButtonRelease, QtCore.Qt.NoButton)):
+        ev = QtGui.QMouseEvent(kind, QtCore.QPointF(pos),
+                               QtCore.QPointF(tree.viewport().mapToGlobal(pos)),
+                               QtCore.Qt.LeftButton, buttons, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(tree.viewport(), ev)
+    QtWidgets.QApplication.processEvents()
+    for combo in tree.viewport().findChildren(QtWidgets.QComboBox, "cb_Style"):
         if combo.isVisible():
             return combo
     return None
+
+
+def choose(combo, index):
+    """a style chosen in the dropdown, as a click on it chooses"""
+    combo.hidePopup()
+    combo.setCurrentIndex(index)
+    combo.activated.emit(index)
+    QtWidgets.QApplication.processEvents()
 
 
 def press_ok():
@@ -173,7 +205,7 @@ def standard(index, body, last):
                      combo.itemText(combo.count() - 1) == last,
                      combo.itemText(combo.count() - 1)):
             raise RuntimeError("another line standard")
-        combo.setCurrentIndex(1)
+        choose(combo, 1)
         press_ok()
         FreeCADGui.Selection.clearSelection()
 
@@ -186,7 +218,7 @@ def standard(index, body, last):
         combo = style_combo()
         if not check("%s: the panel is up again" % body, combo is not None):
             raise RuntimeError("no panel")
-        combo.setCurrentIndex(combo.count() - 1)
+        choose(combo, combo.count() - 1)
         press_ok()
         FreeCADGui.Selection.clearSelection()
 

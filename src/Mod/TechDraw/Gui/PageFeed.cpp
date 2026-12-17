@@ -85,6 +85,7 @@
 #include "QGIDecoration.h"
 #include "QGIEdge.h"
 #include "QGIFace.h"
+#include "QGISVGTemplate.h"
 #include "QGIMatting.h"
 #include "QGIPrimPath.h"
 #include "QGIVertex.h"
@@ -2083,7 +2084,8 @@ void PageFeed::feedTemplate(TechDraw::DrawPage* page, Page2D& out,
     const double sheetH = tmpl ? Rez::guiX(tmpl->getHeight()) : 0.0;
     QByteArray svg;
     if (tmpl && sheetW > 0.0 && sheetH > 0.0)
-        svg = tmpl->processTemplate().toUtf8();
+        // its text drawn at its size, as the Qt tier draws it (register 578)
+        svg = QGISVGTemplate::textAtItsSize(tmpl->processTemplate().toUtf8());
     QSvgRenderer renderer(svg);
     if (svg.isEmpty() || !renderer.isValid()) {
         out.setItem(item, Page2D::Kind::Face, 0, Page2D::Recorder());

@@ -154,9 +154,15 @@ ViewProviderViewPart::ViewProviderViewPart()
                         "Set highlight line style if applicable");
     ADD_PROPERTY_TYPE(HighlightLineColor, (prefHighlightColor()), hgroup, App::Prop_None,
                         "Set highlight line color if applicable");
-    ADD_PROPERTY_TYPE(HighlightAdjust, (0.0), hgroup, App::Prop_None, "Adjusts the rotation of the Detail highlight label");
+    ADD_PROPERTY_TYPE(HighlightAdjust, (0.0), hgroup, App::Prop_None,
+                      "Where a detail's letter stands round its circle or square: the direction "
+                      "in degrees, counterclockwise from the right (0 right, 90 above). "
+                      "Dragging the letter sets it.");
 
-    ADD_PROPERTY_TYPE(HighlightOffset ,(0.0), hgroup, App::Prop_None, "Adjust offset of the Detail highlight label");
+    ADD_PROPERTY_TYPE(HighlightOffset ,(0.0), hgroup, App::Prop_None,
+                      "How far a detail's letter stands out from its circle or square, in "
+                      "tenths of a millimetre on the page (10 is 1 mm). 0: just outside, a "
+                      "small gap clear of the line. Dragging the letter sets it.");
 
     // properties that affect Broken Views
     static const char *bvgroup = "Broken View";

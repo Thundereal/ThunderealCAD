@@ -8,12 +8,15 @@ refusals say "Incorrect Selection".
 
 A box with a page and a view of it, and a point object. Claims, for one point and the
 view (not two points) and for two points and no view:
-  - the box's title is "Incorrect Selection";
+  - the box's title is "Incorrect Selection" (on macOS a message box has no
+    title: Qt drops the one it is given, and windowTitle() reads ""; there the
+    claim is that the title is empty, and Linux and Windows hold the title);
   - its text says what to select, and carries no number in brackets;
   - nothing is added.
 """
 import os
 import re
+import sys
 import time
 import traceback
 
@@ -25,6 +28,8 @@ from PySide import QtCore, QtWidgets
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 STATE = {"done": False, "boxes": []}
+# QMessageBox::setWindowTitle does nothing on macOS
+TITLE = "" if sys.platform == "darwin" else "Incorrect Selection"
 
 
 def note(msg):
@@ -66,8 +71,8 @@ def refused(doc, objs, label):
     settle(1.0)
     boxes = list(STATE["boxes"])
     note("INFO %s: %s" % (label, boxes))
-    check("%s: one box, titled Incorrect Selection" % label,
-          len(boxes) == 1 and boxes[0][0] == "Incorrect Selection", boxes)
+    check("%s: one box, titled %s" % (label, TITLE or "nothing (macOS)"),
+          len(boxes) == 1 and boxes[0][0] == TITLE, boxes)
     text = boxes[0][1] if boxes else ""
     check("%s: it says what to select, with no number in brackets" % label,
           "point" in text and "view" in text.lower() and not re.search(r"\(\d+\)", text), text)

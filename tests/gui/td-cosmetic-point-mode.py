@@ -205,6 +205,43 @@ def mark_aim(view, centre_scene):
         off.x(), off.y(), "on" if best[0][0] else "off")
 
 
+def vertex_aim(dot):
+    """A page point to aim at a vertex dot off its centre: the corner of a
+    viewport pixel -- where a click lands -- whose square overlaps the dot,
+    so the page highlights it, preferring a corner on the dot itself, and
+    of those the one farthest from the centre, at least 0.5 scene units
+    from it. Not a fixed offset in scene units: at a page's zoom a pixel can
+    be several scene units, and a click aimed under a pixel from the dot
+    lands wherever its pixel is (stage 18 on Windows: 0.03 mm from the
+    vertex at Scale 2). The point and what was found, for the log."""
+    gv = page_view()
+    centre = dot.scenePos()
+    shape = dot.shape()
+    mid = gv.mapFromScene(centre)
+    best = None
+    for dy in range(-6, 7):
+        for dx in range(-6, 7):
+            px = mid + QtCore.QPoint(dx, dy)
+            sp = gv.mapToScene(px)
+            off = sp - centre
+            dist = math.hypot(off.x(), off.y())
+            square = dot.mapFromScene(
+                gv.mapToScene(QtCore.QRect(px, QtCore.QSize(1, 1)))).boundingRect()
+            if dist < 0.5 or not shape.intersects(square):
+                continue
+            rank = (not shape.contains(dot.mapFromScene(sp)), -dist)
+            if best is None or rank < best[0]:
+                best = (rank, sp)
+    found = "dot %.2f x %.2f scene units, %.3f a pixel" % (
+        dot.sceneBoundingRect().width(), dot.sceneBoundingRect().height(),
+        1.0 / gv.transform().m11())
+    if best is None:
+        return centre + QtCore.QPointF(1.5, 1.0), found + ", no pixel within 6 overlaps it"
+    off = best[1] - centre
+    return best[1], found + ", aimed (%.2f, %.2f) from its centre, the click's point %s the dot" % (
+        off.x(), off.y(), "off" if best[0][0] else "on")
+
+
 def under(scene_pt):
     """What the page has under a page point: each item's type and position in
     its parent, topmost first, read at once and kept as text only"""
@@ -469,8 +506,9 @@ def leg(tag, doc, page, front, top):
              % (tag, len(dots(front)), shown(front)))
         return
     corner_pos = QtCore.QPointF(corner.pos())
-    target = corner.scenePos() + QtCore.QPointF(1.5, 1.0)
+    target, aimed = vertex_aim(corner)
     corner = None
+    note("INFO %s: the vertex aimed at: %s" % (tag, aimed))
     move(target)
     pre = preselected()
     before = cvs(front)
@@ -489,9 +527,13 @@ def leg(tag, doc, page, front, top):
     p = new_point(front, before)
     want = stored_from_scene(front, snapped(target))
     vert = stored_from_dot(front, corner_pos)
+    # the click is off the vertex by what its pixel gives, which the aim
+    # made more than nothing: stored exactly there, not snapped to the vertex
     check("%s: with Alt held, exactly at the click though a vertex is highlighted" % tag,
-          p is not None and (p - want).Length < 1e-6 and (p - vert).Length > 0.05,
-          "preselected %s, stored %s, the click %s, the vertex %s" % (pre, p, want, vert))
+          pre[1].startswith("Vertex") and p is not None and (p - want).Length < 1e-6
+          and (want - vert).Length > 1e-3,
+          "preselected %s, stored %s, the click %s (%.4f from the vertex), the vertex %s" % (
+              pre, p, want, (want - vert).Length, vert))
 
     # the circle's centre mark: exactly at the centre. Aimed at a pixel whose
     # square overlaps the mark, near its middle but not on it: the pointer

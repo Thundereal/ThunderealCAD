@@ -526,7 +526,7 @@
   <text
      id="BlockK Weight"
      x="191.14706"
-     y="412.6095"
+     y="412.0095"
      fill="#000000"
      font-family="sans-serif"
      font-size="3.15px"
@@ -536,7 +536,7 @@
      freecad:editable="Weight"><tspan
        id="tspan3774-9"
        x="191.14706"
-       y="412.6095">Weight</tspan></text>
+       y="412.0095">Weight</tspan></text>
   <text
      id="BlockL Sheet"
      x="226.52933"

@@ -5466,3 +5466,11 @@ fc_add_gui_test(GuiTdExtensionWrongSelectionSaysSo_tests_run
 # register 617: an undo or a redo of Extend Line or Shorten Line draws the line it puts back --
 # in the view's geometry and on the page -- a recompute after it too
 fc_add_gui_test(GuiTdCosmeticEditUndoRedraws_tests_run td-cosmetic-edit-undo-redraws.py --timeout 300)
+# register 618: Circle Centerlines are drawn in the centre line style, a new cosmetic line
+# starts Continuous, Select Line Attributes opens on Continuous, and the stale
+# Decorations/CenterLineStyle a user.cfg stores is dropped (GT_SEED_CFG)
+fc_add_gui_test(GuiTdCentreLineStyleDefault_tests_run
+                td-centre-line-style-default.py
+                --timeout 180)
+set_property(TEST GuiTdCentreLineStyleDefault_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/td-centre-line-style-default.user.cfg")

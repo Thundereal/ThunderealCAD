@@ -123,13 +123,6 @@ std::string _createBalloon(Gui::Command* cmd, TechDraw::DrawViewPart* objFeat);
 
 namespace
 {
-//! The command a refusal names: the entry itself, looked up by its name,
-//! since a toolbar group runs its entries as itself (register 619)
-Gui::Command* entry(const char* cmdName)
-{
-    return Gui::Application::Instance->commandManager().getCommandByName(cmdName);
-}
-
 //! The view's edge a selection name gives, or none when it names no edge
 TechDraw::BaseGeomPtr edgeOf(TechDraw::DrawViewPart* objFeat, const std::string& name)
 {
@@ -297,7 +290,7 @@ void execCircleCenterLines(Gui::Command* cmd)
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Circle Centerlines")))
         return;
     if (!anyCircle(objFeat, selection[0].getSubNames(), true)) {
-        DrawGuiUtil::refuseSelection(entry("TechDraw_ExtensionCircleCenterLines"),
+        DrawGuiUtil::refuseSelection(DrawGuiUtil::commandNamed("TechDraw_ExtensionCircleCenterLines"),
                              QObject::tr("select one or more circles or arcs"));
         return;
     }
@@ -403,10 +396,10 @@ void CmdTechDrawExtensionCircleCenterLinesGroup::activated(int iMsg)
     pcAction->setIcon(pcAction->actions().at(iMsg)->icon());
     switch (iMsg) {
         case 0://circle centerlines
-            execCircleCenterLines(this);
+            execCircleCenterLines(DrawGuiUtil::commandNamed("TechDraw_ExtensionCircleCenterLines", this));
             break;
         case 1://bolt circle centerlines
-            execHoleCircle(this);
+            execHoleCircle(DrawGuiUtil::commandNamed("TechDraw_ExtensionHoleCircle", this));
             break;
         default:
             Base::Console().Message("CMD::CVGrp - invalid iMsg: %d\n", iMsg);
@@ -486,7 +479,7 @@ void execThreadHoleSide(Gui::Command* cmd)
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Thread Hole Side")))
         return;
     if (!twoStraightLines(objFeat, selection[0].getSubNames())) {
-        DrawGuiUtil::refuseSelection(entry("TechDraw_ExtensionThreadHoleSide"), QObject::tr("select two straight lines"));
+        DrawGuiUtil::refuseSelection(DrawGuiUtil::commandNamed("TechDraw_ExtensionThreadHoleSide"), QObject::tr("select two straight lines"));
         return;
     }
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Thread Hole Side"));
@@ -543,7 +536,7 @@ void execThreadBoltSide(Gui::Command* cmd)
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Thread Bolt Side")))
         return;
     if (!twoStraightLines(objFeat, selection[0].getSubNames())) {
-        DrawGuiUtil::refuseSelection(entry("TechDraw_ExtensionThreadBoltSide"), QObject::tr("select two straight lines"));
+        DrawGuiUtil::refuseSelection(DrawGuiUtil::commandNamed("TechDraw_ExtensionThreadBoltSide"), QObject::tr("select two straight lines"));
         return;
     }
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Thread Bolt Side"));
@@ -600,7 +593,7 @@ void execThreadHoleBottom(Gui::Command* cmd)
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Thread Hole Bottom")))
         return;
     if (!anyCircle(objFeat, selection[0].getSubNames(), false)) {
-        DrawGuiUtil::refuseSelection(entry("TechDraw_ExtensionThreadHoleBottom"), QObject::tr("select one or more circles"));
+        DrawGuiUtil::refuseSelection(DrawGuiUtil::commandNamed("TechDraw_ExtensionThreadHoleBottom"), QObject::tr("select one or more circles"));
         return;
     }
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Thread Hole Bottom"));
@@ -657,7 +650,7 @@ void execThreadBoltBottom(Gui::Command* cmd)
     if (!_checkSel(cmd, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Thread Bolt Bottom")))
         return;
     if (!anyCircle(objFeat, selection[0].getSubNames(), false)) {
-        DrawGuiUtil::refuseSelection(entry("TechDraw_ExtensionThreadBoltBottom"), QObject::tr("select one or more circles"));
+        DrawGuiUtil::refuseSelection(DrawGuiUtil::commandNamed("TechDraw_ExtensionThreadBoltBottom"), QObject::tr("select one or more circles"));
         return;
     }
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Cosmetic Thread Bolt Bottom"));
@@ -737,16 +730,16 @@ void CmdTechDrawExtensionThreadsGroup::activated(int iMsg)
     pcAction->setIcon(pcAction->actions().at(iMsg)->icon());
     switch (iMsg) {
         case 0://thread hole side view
-            execThreadHoleSide(this);
+            execThreadHoleSide(DrawGuiUtil::commandNamed("TechDraw_ExtensionThreadHoleSide", this));
             break;
         case 1://thread hole bottom view
-            execThreadHoleBottom(this);
+            execThreadHoleBottom(DrawGuiUtil::commandNamed("TechDraw_ExtensionThreadHoleBottom", this));
             break;
         case 2://thread bolt side view
-            execThreadBoltSide(this);
+            execThreadBoltSide(DrawGuiUtil::commandNamed("TechDraw_ExtensionThreadBoltSide", this));
             break;
         case 3://thread bolt bottom view
-            execThreadBoltBottom(this);
+            execThreadBoltBottom(DrawGuiUtil::commandNamed("TechDraw_ExtensionThreadBoltBottom", this));
             break;
         default:
             Base::Console().Message("CMD::CVGrp - invalid iMsg: %d\n", iMsg);
@@ -912,7 +905,7 @@ void CmdTechDrawExtensionChangeLineAttributes::activated(int iMsg)
         if (std::none_of(names.begin(), names.end(), [objFeat](const std::string& name) {
                 return isCosmeticLine(edgeOf(objFeat, name));
             })) {
-            DrawGuiUtil::refuseSelection(entry("TechDraw_ExtensionChangeLineAttributes"),
+            DrawGuiUtil::refuseSelection(DrawGuiUtil::commandNamed("TechDraw_ExtensionChangeLineAttributes"),
                                  QObject::tr("select one or more cosmetic lines or centerlines"));
             return;
         }
@@ -989,7 +982,7 @@ void CmdTechDrawExtensionVertexAtIntersection::activated(int iMsg)
     {
         const auto names = selection[0].getSubNames();
         if (names.size() < 2 || !edgeOf(objFeat, names[0]) || !edgeOf(objFeat, names[1])) {
-            DrawGuiUtil::refuseSelection(entry("TechDraw_ExtensionVertexAtIntersection"),
+            DrawGuiUtil::refuseSelection(DrawGuiUtil::commandNamed("TechDraw_ExtensionVertexAtIntersection"),
                                  QObject::tr("select two edges"));
             return;
         }
@@ -1275,13 +1268,13 @@ void CmdTechDrawExtensionDrawCirclesGroup::activated(int iMsg)
     pcAction->setIcon(pcAction->actions().at(iMsg)->icon());
     switch (iMsg) {
         case 0://draw cosmetic circle
-            execDrawCosmCircle(this);
+            execDrawCosmCircle(DrawGuiUtil::commandNamed("TechDraw_ExtensionDrawCosmCircle", this));
             break;
         case 1://draw cosmetic arc
-            execDrawCosmArc(this);
+            execDrawCosmArc(DrawGuiUtil::commandNamed("TechDraw_ExtensionDrawCosmArc", this));
             break;
         case 2://draw cosmetic circle 3 points
-            execDrawCosmCircle3Points(this);
+            execDrawCosmCircle3Points(DrawGuiUtil::commandNamed("TechDraw_ExtensionDrawCosmCircle3Points", this));
             break;
         default:
             Base::Console().Message("CMD::CVGrp - invalid iMsg: %d\n", iMsg);
@@ -1525,10 +1518,10 @@ void CmdTechDrawExtensionLinePPGroup::activated(int iMsg)
     pcAction->setIcon(pcAction->actions().at(iMsg)->icon());
     switch (iMsg) {
         case 0://create parallel line
-            execLineParallelPerpendicular(this, true);
+            execLineParallelPerpendicular(DrawGuiUtil::commandNamed("TechDraw_ExtensionLineParallel", this), true);
             break;
         case 1://create perpendicular line
-            execLineParallelPerpendicular(this, false);
+            execLineParallelPerpendicular(DrawGuiUtil::commandNamed("TechDraw_ExtensionLinePerpendicular", this), false);
             break;
         default:
             Base::Console().Message("CMD::CVGrp - invalid iMsg: %d\n", iMsg);
@@ -1690,7 +1683,7 @@ void execExtendShortenLine(Gui::Command* cmd, bool extend)
         const auto names = selection[0].getSubNames();
         auto geom = names.empty() ? nullptr : edgeOf(objFeat, names[0]);
         if (!isCosmeticLine(geom) || geom->getGeomType() != TechDraw::GENERIC) {
-            DrawGuiUtil::refuseSelection(entry(extend ? "TechDraw_ExtensionExtendLine"
+            DrawGuiUtil::refuseSelection(DrawGuiUtil::commandNamed(extend ? "TechDraw_ExtensionExtendLine"
                                         : "TechDraw_ExtensionShortenLine"),
                                  QObject::tr("select one cosmetic line or centerline"));
             return;
@@ -1892,10 +1885,10 @@ void CmdTechDrawExtendShortenLineGroup::activated(int iMsg)
     pcAction->setIcon(pcAction->actions().at(iMsg)->icon());
     switch (iMsg) {
         case 0://extend a line
-            execExtendShortenLine(this, true);
+            execExtendShortenLine(DrawGuiUtil::commandNamed("TechDraw_ExtensionExtendLine", this), true);
             break;
         case 1://shorten line
-            execExtendShortenLine(this, false);
+            execExtendShortenLine(DrawGuiUtil::commandNamed("TechDraw_ExtensionShortenLine", this), false);
             break;
         default:
             Base::Console().Message("CMD::CVGrp - invalid iMsg: %d\n", iMsg);

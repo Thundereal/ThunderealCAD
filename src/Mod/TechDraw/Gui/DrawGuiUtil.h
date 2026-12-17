@@ -73,6 +73,11 @@ class TechDrawGuiExport DrawGuiUtil {
     /// line naming the command as its menu shows it and saying \a what to
     /// select -- "Add Cosmetic Arc: select three vertices: ..." (register 627)
     static void refuseSelection(Gui::Command* cmd, const QString& what);
+    /// The command called \a name, or \a fallback where there is none. A
+    /// toolbar group runs its entries' code as itself: it passes the entry
+    /// it runs, found so, and what the entry says -- a refusal's name above
+    /// all -- is the entry's, not the group's (registers 619, 627)
+    static Gui::Command* commandNamed(const char* name, Gui::Command* fallback = nullptr);
     static bool needView(Gui::Command* cmd, bool partOnly = true);
     static void dumpRectF(const char* text, const QRectF& r);
     static void dumpPointF(const char* text, const QPointF& p);

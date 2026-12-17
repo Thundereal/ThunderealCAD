@@ -2293,6 +2293,20 @@ fc_add_gui_test(GuiSketchAxesReach_tests_run
                 sketch-axes-reach.py
                 --timeout 150)
 
+# The sketch grid drawn per view (474, docs/ShaderGrid.md): each view of an
+# edit draws the grid for its own camera and a point snaps to the grid of
+# the view it is placed in; zooming publishes nothing to a served client;
+# the grid counts in no bounding box.
+fc_add_gui_test(GuiSketchGridPerView_tests_run
+                sketch-grid-per-view.py
+                --timeout 180)
+fc_add_gui_test(GuiSketchGridNoRepublish_tests_run
+                sketch-grid-no-republish.py
+                --timeout 240)
+fc_add_gui_test(GuiSketchGridOutOfBox_tests_run
+                sketch-grid-out-of-box.py
+                --timeout 150)
+
 # A sketch in edit keeps the view's near and far planes to what it shows:
 # the axes count only as far as the view can see them, in orthographic and
 # perspective, zoomed out and near the horizon (register 472).

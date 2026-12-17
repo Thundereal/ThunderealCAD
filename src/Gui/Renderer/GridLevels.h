@@ -1,0 +1,188 @@
+/***************************************************************************
+ *   Copyright (c) 2026 Zheng, Lei <realthunder.dev@gmail.com>             *
+ *                                                                         *
+ *   This file is part of the FreeCAD CAx development system.              *
+ *                                                                         *
+ *   This library is free software; you can redistribute it and/or         *
+ *   modify it under the terms of the GNU Library General Public           *
+ *   License as published by the Free Software Foundation; either          *
+ *   version 2 of the License, or (at your option) any later version.      *
+ *                                                                         *
+ *   This library is distributed in the hope that it will be useful,       *
+ *   but WITHOUT ANY WARRANTY; without even the implied warranty of        *
+ *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU     *
+ *   Library General Public License for more details.                      *
+ *                                                                         *
+ *   You should have received a copy of the GNU Library General Public     *
+ *   License along with this library; see the file COPYING.LIB. If not,    *
+ *   write to the Free Software Foundation, Inc., 59 Temple Place,         *
+ *   Suite 330, Boston, MA  02111-1307, USA                                *
+ *                                                                         *
+ ***************************************************************************/
+
+#ifndef RENDER_GRIDLEVELS_H
+#define RENDER_GRIDLEVELS_H
+
+// The levels of a construction grid drawn per view (docs/ShaderGrid.md sec
+// 4.1): one function, used by the backend's per-frame generator, the Coin
+// draw of SoFCGrid and the Sketcher's snapping, so a point snaps to the lines
+// on the screen it was placed on. Free of App, Gui and Coin types.
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <limits>
+
+namespace Render
+{
+
+/// What a grid is, with nothing that depends on a camera: the fields of
+/// SoFCGrid, and what the capture carries to the backend and the wire.
+struct GridSpec
+{
+    /// The base (finest) step, model units.
+    double spacing = 10.0;
+    /// A major line every this many minor ones.
+    int majorEvery = 10;
+    /// Pick the step from the camera (the Sketcher's GridAuto); off, one
+    /// level at `spacing`.
+    bool autoLevels = true;
+    /// Step ratio between levels; 0 means `majorEvery`. A ratio of 1 or less
+    /// cannot step, and 10 is used, as the Sketcher always has.
+    int levelFactor = 0;
+    /// The finest step allowed on the screen, pixels (the Sketcher's
+    /// GridSizePixelThreshold).
+    double minPixelSpacing = 15.0;
+    /// Bounds in u and v, model units; 0 = unbounded.
+    double halfExtent = 0.0;
+    /// RGBA, alpha = 1 - transparency.
+    uint32_t minorColor = 0xb3b3b366;
+    uint32_t majorColor = 0xb3b3b366;
+    float minorWidth = 1.0f;
+    float majorWidth = 2.0f;
+    uint16_t minorPattern = 0x0f0f;
+    uint16_t majorPattern = 0xffff;
+    /// The u = 0 and v = 0 lines' colours; alpha 0 = no axis lines.
+    uint32_t axisColorU = 0;
+    uint32_t axisColorV = 0;
+    /// Perspective distance and grazing-angle fades (the backend's).
+    bool fade = true;
+};
+
+/// The step ratio between two levels.
+inline int gridFactor(const GridSpec& spec)
+{
+    int f = spec.levelFactor > 0 ? spec.levelFactor : spec.majorEvery;
+    return f <= 1 ? 10 : f;
+}
+
+/// How many lines the view's larger side holds at the finest spacing
+/// allowed: its pixels over `minPixelSpacing`, whole numbers both, as the
+/// Sketcher has counted them.
+inline int gridLineCount(const GridSpec& spec, double viewPixels)
+{
+    int px = static_cast<int>(viewPixels);
+    int threshold = std::max(1, static_cast<int>(spec.minPixelSpacing));
+    return std::max(1, px / threshold);
+}
+
+/// The fractional level for a view: `viewSize` is the view volume's larger
+/// side in model units at the grid (the Sketcher's getMaxDimension()),
+/// `viewPixels` the viewport's larger side. Its whole part is the Sketcher's
+/// level: the step is spacing * factor^floor(level); its fraction says how
+/// far the view is toward the next level, for the fade.
+inline double gridLevel(const GridSpec& spec, double viewSize, double viewPixels)
+{
+    if (!spec.autoLevels || spec.spacing <= 0.0 || viewSize <= 0.0 || viewPixels <= 0.0) {
+        return 0.0;
+    }
+    const double f = gridFactor(spec);
+    // the view size over the line count in float, then over the spacing in
+    // double: the Sketcher's own arithmetic (a float view size divided by an
+    // int), so a level boundary falls on the same side as it always has
+    const float perLine = static_cast<float>(viewSize) / gridLineCount(spec, viewPixels);
+    const double ratio = perLine / spec.spacing;
+    return 1.0 + std::log(ratio) / std::log(f);
+}
+
+/// The step of level `n`.
+inline double gridLevelStep(const GridSpec& spec, int n)
+{
+    // kept to a float, between the smallest and largest one, as the Sketcher
+    // has kept its grid size: the step snapped to is the same number
+    const double step = spec.spacing * std::pow(static_cast<double>(gridFactor(spec)), n);
+    const float lo = std::numeric_limits<float>::min();
+    const float hi = std::numeric_limits<float>::max();
+    return std::min(std::max(static_cast<float>(step), lo), hi);
+}
+
+/// The step a view snaps to and draws its minor lines at: the whole level's
+/// (the Sketcher's computeGridSize()); `spacing` when levels are off.
+inline double gridStep(const GridSpec& spec, double viewSize, double viewPixels)
+{
+    if (!spec.autoLevels || viewSize <= 0.0 || viewPixels <= 0.0) {
+        return gridLevelStep(spec, 0);
+    }
+    return gridLevelStep(spec, static_cast<int>(std::floor(gridLevel(spec, viewSize, viewPixels))));
+}
+
+/// The levels a view draws, finest first. `extent` is the side of the window
+/// of the grid the view shows, model units; `maxLines` the most lines one
+/// level may draw across it (each way). A level past that is dropped, not
+/// truncated, and the next coarser one carries the view; with levels off,
+/// the minor lines go and the major ones stay, then those go too.
+struct GridLevelSet
+{
+    /// The fractional level (0 with levels off).
+    double level = 0.0;
+    /// How many entries below are drawn (0..3).
+    int count = 0;
+    /// Each drawn level's step and whether it draws only every
+    /// `majorEvery`-th line of that step (a fixed grid's majors).
+    double step[3] = {0.0, 0.0, 0.0};
+    /// Each drawn level's fade, 0..1: the finest fades out as the view
+    /// nears the next level.
+    float alpha[3] = {0.f, 0.f, 0.f};
+};
+
+inline GridLevelSet gridLevels(const GridSpec& spec,
+                               double viewSize,
+                               double viewPixels,
+                               double extent,
+                               int maxLines)
+{
+    GridLevelSet out;
+    auto fits = [&](double step) {
+        return step > 0.0 && extent / step <= static_cast<double>(maxLines);
+    };
+    if (!spec.autoLevels) {
+        // one level, its own spacing; the majors carry it once the minor
+        // lines are too many
+        const double minor = gridLevelStep(spec, 0);
+        const double major = minor * std::max(1, spec.majorEvery);
+        if (fits(minor)) {
+            out.step[out.count] = minor;
+            out.alpha[out.count++] = 1.f;
+        }
+        else if (spec.majorEvery > 1 && fits(major)) {
+            out.step[out.count] = major;
+            out.alpha[out.count++] = 1.f;
+        }
+        return out;
+    }
+    out.level = gridLevel(spec, viewSize, viewPixels);
+    int n = static_cast<int>(std::floor(out.level));
+    const float fraction = static_cast<float>(out.level - std::floor(out.level));
+    while (!fits(gridLevelStep(spec, n)) && n < 64) {
+        ++n;
+    }
+    for (int i = 0; i < 3; ++i) {
+        out.step[out.count] = gridLevelStep(spec, n + i);
+        out.alpha[out.count++] = i == 0 ? 1.f - fraction : 1.f;
+    }
+    return out;
+}
+
+}  // namespace Render
+
+#endif  // RENDER_GRIDLEVELS_H

@@ -5359,3 +5359,7 @@ set_property(TEST GuiTdProjGroupPrimaryFieldFits_tests_run APPEND PROPERTY ENVIR
 # (register 598)
 fc_add_gui_test(GuiTdProjectShapeLineContrast_tests_run
                 td-project-shape-line-contrast.py --timeout 300)
+
+# 548: Hole/Shaft Fit writes the fit after the size with a space ("16 c11"), as
+# upstream 26.3; a document stored before keeps its text
+fc_add_gui_test(GuiTdHoleShaftFitSpacing_tests_run td-hole-shaft-fit-spacing.py --timeout 180)

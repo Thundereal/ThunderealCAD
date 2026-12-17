@@ -56,7 +56,6 @@ class Command;
 namespace TechDrawGui
 {
 class QGIEdge;
-class QGIVertex;
 
 /// Convenient utility functions for TechDraw Gui Module
 class TechDrawGuiExport DrawGuiUtil {
@@ -89,8 +88,6 @@ class TechDrawGuiExport DrawGuiUtil {
     //! direction.  the view is rotated by the smallest angle that achieves
     //! the alignment, so a 145 degree correction is applied as -35.
     static void rotateToAlign(const QGIEdge* edge, const Base::Vector2d& direction);
-    static void rotateToAlign(const QGIVertex* p1, const QGIVertex* p2,
-                              const Base::Vector2d& direction);
     static void rotateToAlign(TechDraw::DrawViewPart* view,
                               const Base::Vector2d& oldDirection,
                               const Base::Vector2d& newDirection);

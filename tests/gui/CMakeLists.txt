@@ -5463,3 +5463,6 @@ fc_add_gui_test(GuiTdExtensionRefusalLeavesNoStep_tests_run
 fc_add_gui_test(GuiTdExtensionWrongSelectionSaysSo_tests_run
                 td-extension-wrong-selection-says-so.py
                 --timeout 300)
+# register 617: an undo or a redo of Extend Line or Shorten Line draws the line it puts back --
+# in the view's geometry and on the page -- a recompute after it too
+fc_add_gui_test(GuiTdCosmeticEditUndoRedraws_tests_run td-cosmetic-edit-undo-redraws.py --timeout 300)

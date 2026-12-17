@@ -45,7 +45,7 @@ QGIVertex::QGIVertex(int index) :
     setFill(vertexColor, Qt::SolidPattern);
 
     setRadius(m_radius);
-    setPickRadius(PreferencesGui::edgePickRadius());
+    usePickBand();
 }
 
 void QGIVertex::setRadius(float r)

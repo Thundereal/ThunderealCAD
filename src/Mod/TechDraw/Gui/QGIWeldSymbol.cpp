@@ -98,6 +98,8 @@ QGIWeldSymbol::QGIWeldSymbol() :
     m_fieldFlag->setFlag(QGraphicsItem::ItemSendsScenePositionChanges, false);
     m_fieldFlag->setFlag(QGraphicsItem::ItemSendsGeometryChanges, true);
     m_fieldFlag->setFlag(QGraphicsItem::ItemStacksBehindParent, true);
+    // picked as far from its line as an edge is (602)
+    m_fieldFlag->usePickBand();
     // m_fieldFlag->setFill(prefNormalColor(), Qt::SolidPattern);
 
     setNormalColor(prefNormalColor());

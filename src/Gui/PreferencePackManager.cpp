@@ -93,6 +93,11 @@ std::string PreferencePack::name() const
     return _metadata.name();
 }
 
+namespace Gui
+{
+void restoreUserParameters(const fs::path& file);
+}
+
 bool PreferencePack::apply(bool withLayout) const
 {
     // Run the pre.FCMacro, if it exists: if it raises an exception, abort the process
@@ -138,6 +143,28 @@ bool PreferencePack::apply(bool withLayout) const
     return true;
 }
 
+
+namespace Gui
+{
+/// The user's settings made what the saved settings \a file holds: loaded into a
+/// new manager and copied in, so the groups the session holds read it and are
+/// notified. A file loaded into the live manager left them on the settings before
+/// (register 565).
+void restoreUserParameters(const fs::path& file)
+{
+    auto newParameters = ParameterManager::Create();
+    newParameters->LoadDocument(file.string().c_str());
+    auto baseAppGroup = App::GetApplication().GetUserParameter().GetGroup("BaseApp");
+    // copyTo, not insertTo: the file is the whole state, so a key the user has
+    // gained since then has to go, not survive underneath.
+    newParameters->GetGroup("BaseApp")->copyTo(baseAppGroup);
+
+    // The same two that apply() reloads by hand, for the same reason: their
+    // state lives in parameters that have just been rewritten under them.
+    DockWindowManager::instance()->loadState();
+    ToolBarManager::getInstance()->restoreState();
+}
+}  // namespace Gui
 
 App::Metadata Gui::PreferencePack::metadata() const
 {
@@ -998,17 +1025,6 @@ fs::path Gui::PreferencePackManager::revertToBackup(const fs::path& backup) cons
         throw std::runtime_error("No such config backup: " + chosen.string());
     }
 
-    auto newParameters = ParameterManager::Create();
-    newParameters->LoadDocument(chosen.string().c_str());
-    auto baseAppGroup = App::GetApplication().GetUserParameter().GetGroup("BaseApp");
-    // copyTo, not insertTo: the backup is the whole state, so a key the user has
-    // gained since then has to go, not survive underneath.
-    newParameters->GetGroup("BaseApp")->copyTo(baseAppGroup);
-
-    // The same two that apply() reloads by hand, for the same reason: their
-    // state lives in parameters that have just been rewritten under them.
-    DockWindowManager::instance()->loadState();
-    ToolBarManager::getInstance()->restoreState();
-
+    restoreUserParameters(chosen);
     return chosen;
 }

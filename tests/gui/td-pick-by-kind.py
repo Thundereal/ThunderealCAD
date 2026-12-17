@@ -17,7 +17,11 @@ dimension line crossing the box from the left edge to the right; DimV (the
 right edge's height) with its label over the top right corner; DimL (the
 left edge's height) with its label lying across the top edge.
 
-The pick radius (602) is set to 1 pixel for the rows (PICK_RADII).
+The pick radius is the user's, 5 pixels (602): at the rows' zoom 3.6 mm
+of paper, more than DimL's label is high. What the pointer is directly on
+-- a label's box, an arrow head, a line's or a point's ink -- comes before
+what only has it within its pick band (631); the order then picks among
+those.
 
 Claims, with the page renderer off and then on, the setting on unless said
 -- by a pointer moved over the page and a press there, as a hand does (a
@@ -29,16 +33,17 @@ rounds to):
   - an edge over a face: the edge;
   - a dimension's line and arrow crossing an edge: the edge (the dimension
     was picked before: it is drawn on top);
+  - on a dimension's arrow head, a vertex's pick band over it: the
+    dimension (631);
   - a label over a face: the label;
   - the cylinder's centre mark over its face: the mark (a point);
   - a face with nothing nearer: the face;
   - a label over a vertex, the setting off: the label, as before; switched
     on with the page open: the vertex;
   - DimL's label pressed where it lies over the top edge: the edge is
-    selected, and the label does not move; pressed beside the edge, over
-    paper or the face clear of the edge's pick area and the dimension's
-    own lines, and dragged: the label moves -- a label over an edge is
-    grabbed beside it, not on it;
+    selected, and the label does not move; pressed on its body beside the
+    edge, off the edge's ink though within its pick band, and dragged: the
+    label moves -- a label over an edge is grabbed beside it, not on it;
   - DimL's label dragged by the pointer across a vertex: it keeps moving
     with the pointer to the end;
   - every item of the page takes the hover and the buttons it took at the
@@ -71,12 +76,6 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 GEN = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
 #: the row's zoom: the whole A4 sheet (2970 scene units) in 424 pixels
 ZOOM = 0.14
-#: how far from a line or a point the pointer picks it, in screen pixels
-#: (602): 1 here, not the user's 5. The rows claim the order among what lies
-#: under the pointer; at this zoom 5 pixels are 3.6 mm of paper, more than
-#: DimL's label is high, and no spot of it would lie clear of the edge. One
-#: pixel is 0.7 mm, about the band the paper gave before 602
-PICK_RADII = ("EdgePickRadius", "MarkPickRadius")
 V = FreeCAD.Vector
 UT = QtWidgets.QGraphicsItem.UserType
 T_EDGE, T_FACE, T_DOT, T_ARROW, T_LABEL = UT + 103, UT + 104, UT + 105, UT + 109, UT + 107
@@ -251,16 +250,24 @@ def aim(scene_pt):
     return inv.map(QtCore.QPointF(found) + QtCore.QPointF(0.25, 0.25))
 
 
-def free_spot(rect):
-    """a page point on a label where nothing ranked before a label lies under
-    the pointer -- no point, edge, leader line or arrow -- searched over its
-    rectangle from the top; None when there is none"""
-    near_kinds = {T_DOT - UT, T_EDGE - UT, T_ARROW - UT, 175}
+def free_spot(rect, owner, line_y):
+    """a page point on a label's body, two pixels or more off the edge it
+    lies across (its line at scene y line_y), where the pointer finds the
+    label: hovered, `owner` is lit. Every spot of the label lies within the
+    edge's pick band at the rows' zoom (5 px, 3.6 mm); the label's own box
+    comes first there (631). Searched over its rectangle from the top; None
+    when there is none"""
+    clear = 2.0 / ZOOM
     for fy in [i / 20.0 for i in range(1, 20)]:
         for fx in (0.5, 0.35, 0.65, 0.2, 0.8):
             pt = QtCore.QPointF(rect.left() + rect.width() * fx, rect.top() + rect.height() * fy)
+            if abs(pt.y() - line_y) < clear:
+                continue
             kinds = [int(k.rstrip("h")) for k in under(pt)]
-            if (T_LABEL - UT in kinds or 130 in kinds) and not near_kinds & set(kinds):
+            if not (T_LABEL - UT in kinds or 130 in kinds):
+                continue
+            hover(pt)
+            if preselected()[0] == owner:
                 return pt
     return None
 
@@ -383,6 +390,11 @@ def leg(tag, doc, page, front, top, dims):
     arrow = nearest(T_ARROW, at(front, -40, -3))
     row("a dimension's line and arrow crossing an edge: the edge",
         arrow[1] + QtCore.QPointF(2.0, 0.0), ("Front", "Edge%d" % edges["left"]))
+    # on DimX's arrow head itself, clear of the edge's ink, with a vertex's
+    # pick band over it: the arrow (631)
+    head = arrow[2].center()
+    row("on a dimension's arrow head within a vertex's pick band: the dimension",
+        head, ("DimX", ""), ", the head %s" % arrow[2])
     # a label over a face: DimX's label, inside the box
     lab = nearest(T_LABEL, at(front, 0, -3))
     row("a label over a face is picked before the face", lab[1], ("DimX", ""))
@@ -416,7 +428,7 @@ def leg(tag, doc, page, front, top, dims):
                                                   (dims["DimL"].X, dims["DimL"].Y)))
     # pressed beside the edge, where nothing before a label lies under the
     # pointer, and dragged: the label moves
-    beside = free_spot(lab[2])
+    beside = free_spot(lab[2], "DimL", at(front, -20, 10).y())
     if not check("%s: the label has a spot clear of the edge and the dimension's lines" % tag,
                  beside is not None, "label %s" % lab[2]):
         return
@@ -435,7 +447,7 @@ def leg(tag, doc, page, front, top, dims):
     doc.recompute()
     settle(1.0)
     lab = nearest(T_LABEL, at(front, -20, 10))
-    beside = free_spot(lab[2])
+    beside = free_spot(lab[2], "DimL", at(front, -20, 10).y())
     vertex = nearest(T_DOT, at(front, -40, 10))[1]
     end = vertex + (vertex - beside) * 0.5
     FreeCADGui.Selection.clearSelection()
@@ -537,9 +549,6 @@ def run():
     STATE["watchdog"] = watchdog
     had = (GEN.GetBool("PickByKind", True), GEN.GetBool("PageRendererVg", False),
            GEN.GetBool("PageRendererVgComposite", True))
-    had_radii = dict((k, GEN.GetFloat(k)) for k in PICK_RADII if k in GEN.GetFloats())
-    for k in PICK_RADII:
-        GEN.SetFloat(k, 1.0)
     try:
         doc, page, front, top, dims = make()
         for on in (False, True):
@@ -551,11 +560,6 @@ def run():
     GEN.SetBool("PickByKind", had[0])
     GEN.SetBool("PageRendererVg", had[1])
     GEN.SetBool("PageRendererVgComposite", had[2])
-    for k in PICK_RADII:
-        if k in had_radii:
-            GEN.SetFloat(k, had_radii[k])
-        else:
-            GEN.RemFloat(k)
     for n in list(FreeCAD.listDocuments().keys()):
         FreeCAD.closeDocument(n)
     note("DONE")

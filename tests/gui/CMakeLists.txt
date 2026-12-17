@@ -5345,3 +5345,11 @@ fc_add_gui_test(GuiUndoDiscreteSteps_tests_run undo-discrete-steps.py --timeout 
 fc_add_gui_test(GuiTdActiveViewClearBackground_tests_run
                 td-active-view-clear-background.py
                 --timeout 300)
+
+# The Projection Group panel's Primary direction field holds its text at the
+# panel's least width, on the Light theme's profile that clipped it (register
+# 583)
+fc_add_gui_test(GuiTdProjGroupPrimaryFieldFits_tests_run
+                td-projgroup-primary-field-fits.py --timeout 200)
+set_property(TEST GuiTdProjGroupPrimaryFieldFits_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/td-projgroup-primary-field-fits.user.cfg")

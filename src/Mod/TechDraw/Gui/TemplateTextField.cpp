@@ -35,6 +35,7 @@
 #include <Mod/TechDraw/App/DrawTemplate.h>
 
 #include "DlgTemplateField.h"
+#include "PreferencesGui.h"
 #include "TemplateTextField.h"
 
 using namespace TechDrawGui;
@@ -56,7 +57,36 @@ TemplateTextField::TemplateTextField(QGraphicsItem *parent,
 
     m_line = new QGraphicsPathItem();
     addToGroup(m_line);
+
+    setAcceptHoverEvents(true);
  }
+
+void TemplateTextField::setLit(bool lit)
+{
+    if (!lit) {
+        m_rect->setPen(QPen(Qt::transparent));
+        m_rect->setBrush(QBrush(Qt::NoBrush));
+        return;
+    }
+    QColor pre = PreferencesGui::preselectQColor();
+    QPen pen(pre);
+    pen.setCosmetic(true);
+    m_rect->setPen(pen);
+    pre.setAlpha(48);
+    m_rect->setBrush(QBrush(pre));
+}
+
+void TemplateTextField::hoverEnterEvent(QGraphicsSceneHoverEvent *event)
+{
+    setLit(true);
+    QGraphicsItemGroup::hoverEnterEvent(event);
+}
+
+void TemplateTextField::hoverLeaveEvent(QGraphicsSceneHoverEvent *event)
+{
+    setLit(false);
+    QGraphicsItemGroup::hoverLeaveEvent(event);
+}
 
 void TemplateTextField::mousePressEvent(QGraphicsSceneMouseEvent *event)
 {
@@ -108,11 +138,25 @@ void TemplateTextField::mouseReleaseEvent(QGraphicsSceneMouseEvent *event)
 
 void TemplateTextField::setRectangle(QRectF rect)
 {
+    prepareGeometryChange();
     m_rect->setRect(rect);
+}
+
+QRectF TemplateTextField::boundingRect() const
+{
+    return childrenBoundingRect();
+}
+
+QPainterPath TemplateTextField::shape() const
+{
+    QPainterPath path;
+    path.addRect(m_rect->rect());
+    return path;
 }
 
 void TemplateTextField::setLine(QPointF from, QPointF to)
 {
+    prepareGeometryChange();
     QPainterPath path(from);
     path.lineTo(to);
     m_line->setPath(path);

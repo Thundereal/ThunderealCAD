@@ -172,6 +172,13 @@ void QGISectionLine::setupEventFilter()
         m_moveProxy = m_line;
     addMovableItem(m_symbol1);
     addMovableItem(m_symbol2);
+    // every part lights the whole line and names the section (register 608)
+    addHoverPart(m_line);
+    addHoverPart(m_arrow1);
+    addHoverPart(m_arrow2);
+    for (auto mark : m_changePointMarks) {
+        addHoverPart(mark);
+    }
     inherited::setupEventFilter();
     // the arrows' clicks, and the line's context menu (register 658); a
     // complex section's line is no move proxy, and has its menu too
@@ -787,6 +794,7 @@ void QGISectionLine::makeChangePointMarks()
         auto cPoint = m_changePointMarks.back();
         m_changePointMarks.pop_back();
         removeMovableItem(cPoint);
+        removeHoverPart(cPoint);
         cPoint->hide();
         scene()->removeItem(cPoint);
         delete cPoint;
@@ -801,6 +809,7 @@ void QGISectionLine::makeChangePointMarks()
             m_changePointMarks.push_back(cPointItem);
             cPointItem->setZValue(ZVALUE::SECTIONLINE + 1);
             cPointItem->installSceneEventFilter(this);
+            addHoverPart(cPointItem);
             cPointItem->setAcceptHoverEvents(m_interactive);
             cPointItem->setFlag(QGraphicsItem::ItemIsSelectable, m_interactive);
         } else

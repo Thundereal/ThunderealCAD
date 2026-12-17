@@ -170,6 +170,18 @@ public:
     /// Whether the scene is setting the preselection now: the page leaves
     /// alone the lighting its items do themselves (MDIViewPage)
     static bool preselectingFromScene();
+    /// What a double-click on \a item edits (register 608): a section's,
+    /// a complex section's or a detail's view by its frame, label or faces;
+    /// a projection group by one of its views; a section line or a detail
+    /// highlight by any of its parts; a balloon, a leader or a weld symbol
+    /// by any of its parts; a hatched face by its hatch. Null where the
+    /// double-click opens no panel, or the item opens its own (a dimension,
+    /// an annotation, a view's edges and vertexes).
+    static App::DocumentObject* editTargetOf(const QGraphicsItem* item);
+    /// \a obj's panel, as a double-click in the tree opens it: its view
+    /// provider's doubleClicked(), which lets go of a panel already open
+    /// first (ViewProviderDrawingView::makeWayForEdit)
+    static bool openEditOf(App::DocumentObject* obj);
 
     virtual void toggleCache(bool state);
     virtual void updateView(bool update = false);

@@ -34,7 +34,9 @@
 #include <App/MaterialAppearance.h>
 #include <Base/Console.h>
 #include <Base/Parameter.h>
+#include <Gui/Application.h>
 #include <Gui/Control.h>
+#include <Gui/ViewProviderDocumentObject.h>
 #include <Mod/TechDraw/App/DrawUtil.h>
 #include <Mod/TechDraw/App/DrawViewPart.h>
 
@@ -44,6 +46,7 @@
 #include "Rez.h"
 #include "TaskLineDecor.h"
 #include "QGIView.h"
+#include "ViewProviderDrawingView.h"
 
 using namespace TechDrawGui;
 using namespace TechDraw;
@@ -115,9 +118,20 @@ void QGIEdge::mouseDoubleClickEvent(QGraphicsSceneMouseEvent *event)
     QGIView *parent = dynamic_cast<QGIView *>(parentItem());
     if (parent && parent->getViewObject() && parent->getViewObject()->isDerivedFrom(TechDraw::DrawViewPart::getClassTypeId())) {
         TechDraw::DrawViewPart *baseFeat = static_cast<TechDraw::DrawViewPart *>(parent->getViewObject());
-        std::vector<std::string> edgeName(1, DrawUtil::makeGeomName("Edge", getProjIndex()));
+        const std::string edgeName = DrawUtil::makeGeomName("Edge", getProjIndex());
 
-        DrawGuiUtil::showCreationDialog(new TaskDlgLineDecor(baseFeat, edgeName));
+        // a panel already open let go of first, as every page item's opener
+        // does (register 608)
+        auto vp = dynamic_cast<Gui::ViewProviderDocumentObject*>(
+            Gui::Application::Instance->getViewProvider(baseFeat));
+        if (!vp || !ViewProviderDrawingView::makeWayForEdit(vp)) {
+            return;
+        }
+        // every edge, a cosmetic line or circle and a centre line too: its
+        // line's look -- how the user hides one (371); their geometry is
+        // edited from their Edit commands
+        DrawGuiUtil::showCreationDialog(
+            new TaskDlgLineDecor(baseFeat, std::vector<std::string>(1, edgeName)));
     }
 }
 

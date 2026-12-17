@@ -28,6 +28,8 @@
 
 #include <QPainterPath>
 #include <qmath.h>
+
+#include <Standard_Failure.hxx>
 #endif// #ifndef _PreComp_
 
 #include <App/Application.h>
@@ -839,11 +841,26 @@ void QGIViewPart::drawAllSectionLines()
     if (vp->ShowSectionLine.getValue()) {
         auto refs = viewPart->getSectionRefs();
         for (auto& r : refs) {
-            if (r->isDerivedFrom(DrawComplexSection::getClassTypeId())) {
-                drawComplexSectionLine(r, true);
+            // a section whose line cannot be drawn loses its line, not the
+            // view the rest of its drawing, nor the page its opening
+            // (register 584)
+            try {
+                if (r->isDerivedFrom(DrawComplexSection::getClassTypeId())) {
+                    drawComplexSectionLine(r, true);
+                }
+                else {
+                    drawSectionLine(r, true);
+                }
             }
-            else {
-                drawSectionLine(r, true);
+            catch (const Base::Exception& e) {
+                Base::Console().Warning("%s: the section line of %s is not drawn: %s\n",
+                                        viewPart->Label.getValue(), r->Label.getValue(),
+                                        e.what());
+            }
+            catch (const Standard_Failure& e) {
+                Base::Console().Warning("%s: the section line of %s is not drawn: %s\n",
+                                        viewPart->Label.getValue(), r->Label.getValue(),
+                                        e.GetMessageString());
             }
         }
     }

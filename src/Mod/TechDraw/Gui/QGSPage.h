@@ -81,6 +81,7 @@ public:
 
     bool addView(const App::DocumentObject* obj);
     bool attachView(App::DocumentObject* obj);
+    bool attachViewOrSay(App::DocumentObject* obj);
     QGIView* addViewDimension(TechDraw::DrawViewDimension* dimFeat);
     QGIView* addViewBalloon(TechDraw::DrawViewBalloon* balloonFeat);
     QGIView* addProjectionGroup(TechDraw::DrawProjGroup* projGroupFeat);

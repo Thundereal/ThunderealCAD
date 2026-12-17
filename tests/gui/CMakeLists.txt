@@ -4771,6 +4771,12 @@ fc_add_gui_test(GuiSketchLabelDragAbort_tests_run
 fc_add_gui_test(GuiTdSectionOkOtherName_tests_run td-section-ok-other-name.py
                 --timeout 200)
 
+# Project Shape's result is drawn in lines that stand out against the 3D
+# view's background, Dark and Light; a colour the user sets is kept
+# (register 598)
+fc_add_gui_test(GuiTdProjectShapeLineContrast_tests_run
+                td-project-shape-line-contrast.py --timeout 300)
+
 # The transaction panel's graph pane repaints a row's band past its lanes
 # with the row when the selection changes, not only its column (333).
 fc_add_gui_test(GuiTxnGraphStripFollowsSelection_tests_run

@@ -101,6 +101,11 @@ public:
     /// than the line as drawn.
     void setPickRadius(double px);
     double getPickRadius() const { return m_pickRadius; }
+    /// The band every line item of a page takes -- an edge, a vertex, an
+    /// arrow head, a leader's or a dimension's line: the user's edge pick
+    /// radius (Preferences, TechDraw, Advanced). One call, so that an item
+    /// picked like an edge is picked as far from its line as an edge is.
+    void usePickBand();
     /// page units per screen pixel of the view showing the page; 1 out of
     /// a page
     double pickScale() const;

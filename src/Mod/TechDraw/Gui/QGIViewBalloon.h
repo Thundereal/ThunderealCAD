@@ -186,6 +186,10 @@ public:
     void updateView(bool update = false) override;
     void paint(QPainter* painter, const QStyleOptionGraphicsItem* option,
                QWidget* widget = nullptr) override;
+    /// the label, the lines and the arrow: a press on the lines or the
+    /// arrow selects the balloon, as one on a dimension's does
+    QRectF boundingRect() const override;
+    QPainterPath shape() const override;
 
     QString getLabelText();
     void placeBalloon(QPointF pos);
@@ -227,6 +231,9 @@ protected:
     virtual void setPens();
     QString getPrecision();
     void parentViewMousePressed(QGIView* view, QPointF pos);
+    void mousePressEvent(QGraphicsSceneMouseEvent* event) override;
+    void mouseMoveEvent(QGraphicsSceneMouseEvent* event) override;
+    void mouseReleaseEvent(QGraphicsSceneMouseEvent* event) override;
     /** A symbol of its own instead of a bubble and text (a PMI callout's
      * frame): drawn as children of the label, about its centre, and its
      * half width and height given, for the leader to leave its side.

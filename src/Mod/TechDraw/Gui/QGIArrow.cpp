@@ -53,6 +53,8 @@ QGIArrow::QGIArrow() :
     setAcceptHoverEvents(false);
     setFlag(QGraphicsItem::ItemIsSelectable, false);
     setFlag(QGraphicsItem::ItemIsMovable, false);
+    // picked as far from the head as an edge is from its line (602)
+    usePickBand();
 }
 
 //! The outline stroked and the head filled, as one area. QGIPrimPath's shape
@@ -63,8 +65,13 @@ QGIArrow::QGIArrow() :
 //! dimension's arrows flickered between it and the face, and a click picked
 //! either (the reporter, 2026-11-26: "only happens for arrows"). A real union
 //! has no holes; a head is a few points, so it costs nothing.
+//! With a pick band (602) the outline is the band's -- each side of the
+//! head its own capsule, united with the head (QGIPrimPath::pickShape).
 QPainterPath QGIArrow::shape() const
 {
+    if (m_pickRadius > 0.0 && m_strokeWidth > 0.0) {
+        return QGIPrimPath::shape();
+    }
     if (m_shapePath.isEmpty()) {
         QPen pen;
         pen.setWidthF(m_strokeWidth);

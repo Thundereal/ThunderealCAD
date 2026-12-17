@@ -74,6 +74,9 @@ QGILeaderLine::QGILeaderLine()
     addToGroup(m_line);
     m_line->setFlag(QGraphicsItem::ItemIsSelectable, false);
     m_line->setAcceptHoverEvents(true);
+    // picked as far from its line as an edge is (602): it was a hairline,
+    // found only on the pixel it crosses
+    m_line->usePickBand();
     m_line->setPos(0.0, 0.0);
     m_line->setZValue(ZVALUE::DIMENSION+1);
 
@@ -335,15 +338,19 @@ void QGILeaderLine::updateView(bool update)
     draw();
 }
 
+// United, not appended: the line's pick band runs into the arrow head, and
+// appended, where the two wind opposite ways they cancel and leave a hole
+// (QGIViewDimension::shape()).
 QPainterPath QGILeaderLine::shape() const
 {
     QPainterPath path;
-    if (m_line && m_line->isVisible())
-        path.addPath(m_line->shape());
-    if (m_arrow1 && m_arrow1->isVisible())
-        path.addPath(m_arrow1->shape());
-    if (m_arrow2 && m_arrow2->isVisible())
-        path.addPath(m_arrow2->shape());
+    for (QGraphicsItem* item : {static_cast<QGraphicsItem*>(m_line),
+                                static_cast<QGraphicsItem*>(m_arrow1),
+                                static_cast<QGraphicsItem*>(m_arrow2)}) {
+        if (item && item->isVisible()) {
+            path = path.united(mapFromItem(item, item->shape()));
+        }
+    }
     return path;
 }
 

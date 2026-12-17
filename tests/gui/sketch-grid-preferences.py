@@ -88,6 +88,23 @@ def grid_parts():
         return None
     root = path.getTail()
     parts = []
+    # the grid drawn per view (474): one SoFCGrid whose fields hold the
+    # look -- its minor lines and, with more than one subdivision, its
+    # major ones -- read the way the line sets were
+    grid_type = coin.SoType.fromName("SoFCGrid")
+    for i in range(root.getNumChildren()):
+        node = root.getChild(i)
+        if node.isOfType(grid_type):
+            def part(pattern, width, rgba):
+                rgba = int(rgba)
+                rgb = tuple(((rgba >> s) & 0xFF) / 255.0 for s in (24, 16, 8))
+                return (int(pattern), float(width), rgb, 1.0 - (rgba & 0xFF) / 255.0)
+            parts.append(part(node.minorPattern.getValue(), node.minorWidth.getValue(),
+                              node.minorColor.getValue()))
+            if node.majorEvery.getValue() > 1:
+                parts.append(part(node.majorPattern.getValue(), node.majorWidth.getValue(),
+                                  node.majorColor.getValue()))
+            return parts
     for i in range(root.getNumChildren()):
         group = root.getChild(i)
         pattern = width = rgb = alpha = None

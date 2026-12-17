@@ -5438,4 +5438,9 @@ fc_add_gui_test(GuiTdSpreadsheetViewItem_tests_run
 # its place (register 621)
 fc_add_gui_test(GuiTdDetailLetterGap_tests_run
                 td-detail-letter-gap.py
+# A TechDraw extension command refusing its selection: "Incorrect Selection"
+# and a line naming it and what to select; no step left open, the next
+# change undoes under its own name (register 627)
+fc_add_gui_test(GuiTdExtensionRefusalLeavesNoStep_tests_run
+                td-extension-refusal-leaves-no-step.py
                 --timeout 300)

@@ -5433,3 +5433,9 @@ fc_add_gui_test(GuiTdPageRendererPref_tests_run
 fc_add_gui_test(GuiTdSpreadsheetViewItem_tests_run
                 td-spreadsheet-view-item.py
                 --timeout 180)
+# A detail's letter stands clear of its circle, all round: a gap of a third
+# of its height in every direction it is turned to; a dragged letter keeps
+# its place (register 621)
+fc_add_gui_test(GuiTdDetailLetterGap_tests_run
+                td-detail-letter-gap.py
+                --timeout 300)

@@ -42,8 +42,8 @@ box that opens, and says so. Then, while it is held:
     it (register 364: the guard's abort was taken for a cancelled recompute
     and shown in a "Recompute cancelled" box).
 First, in a document of its own with nothing loading: a replacement whose
-recompute is cancelled (a script feature presses Esc while it is recomputed,
-and Esc's question is answered Yes) still says so in its box.
+recompute is stopped (a script feature presses the Stop key, Ctrl+Shift+R,
+while it is recomputed; nothing is asked) still says so in its box.
 And once EditLive is no longer held: an expression set on Props.Length is
 evaluated by a recompute, and the bool's box writes again.
 
@@ -123,12 +123,7 @@ def watchdog():
         if isinstance(box, QtWidgets.QMessageBox):
             text += ": " + box.text()
         state["modals"].append(text[:200])
-        if isinstance(box, QtWidgets.QMessageBox) and "really want to abort" in box.text():
-            # Esc's own question during a recompute: answered as the user
-            # who pressed Esc answers it (cancelled_recompute)
-            box.button(QtWidgets.QMessageBox.Yes).click()
-        else:
-            box.reject()
+        box.reject()
 
 
 def pump(seconds):
@@ -686,27 +681,29 @@ def link_convert(doc, command, sub, what):
 
 
 class Stopper:
-    """A script feature that presses Esc while it is recomputed, as a user
-    does during a long recompute: the progress bar asks whether to abort,
-    the watchdog says Yes, and the recompute stops at the next object."""
+    """A script feature that presses the Stop key (Std_Stop, Ctrl+Shift+R)
+    while it is recomputed, as a user does during a long recompute: nothing
+    is asked, and the recompute stops at the next object."""
 
     def __init__(self, obj):
         obj.Proxy = self
 
     def execute(self, obj):
         # armed only for the recompute the case starts: a recompute of the
-        # new document while it is set up must not get the Esc
+        # new document while it is set up must not get the Stop key
         if not state.get("arm_stop"):
             return
         state["arm_stop"] = False
+        state["stop_pressed"] = True
         mw = FreeCADGui.getMainWindow()
         for kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
             QtWidgets.QApplication.sendEvent(
-                mw, QtGui.QKeyEvent(kind, QtCore.Qt.Key_Escape, QtCore.Qt.NoModifier))
+                mw, QtGui.QKeyEvent(kind, QtCore.Qt.Key_R,
+                                    QtCore.Qt.ControlModifier | QtCore.Qt.ShiftModifier))
 
 
 def cancelled_recompute():
-    """Once nothing is loading: a replacement whose recompute is cancelled
+    """Once nothing is loading: a replacement whose recompute is stopped
     keeps its "Recompute cancelled" box (docs/HandsOnQueue.md entry 107)."""
     what = "a replacement whose recompute is cancelled"
     doc = FreeCAD.newDocument("EditCancel")
@@ -724,6 +721,7 @@ def cancelled_recompute():
     doc.recompute()
     pump(0.3)
     state["arm_stop"] = True
+    state["stop_pressed"] = False
     doc.getObject("Stop").touch()
     FreeCAD.setActiveDocument(doc.Name)
     FreeCADGui.ActiveDocument = FreeCADGui.getDocument(doc.Name)
@@ -753,8 +751,10 @@ def cancelled_recompute():
     pump(0.8)
     check("%s: the box says the recompute was cancelled" % what,
           any("Recompute cancelled" in m for m in state["modals"]), state["modals"])
-    check("%s: it was Esc's question that was answered" % what,
-          any("really want to abort" in m for m in state["modals"]), state["modals"])
+    check("%s: it was the Stop key that stopped it, and nothing was asked" % what,
+          state.get("stop_pressed")
+          and not any("really want to abort" in m for m in state["modals"]),
+          (state.get("stop_pressed"), state["modals"]))
     check("%s: the replacement is kept" % what,
           any(o.TypeId == "App::Link" for o in holder.Group),
           [o.TypeId for o in holder.Group])

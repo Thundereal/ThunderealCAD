@@ -917,11 +917,11 @@ void CmdTechDrawExtensionVertexAtIntersection::activated(int iMsg)
             // double scale = objFeat->getScale();
             std::vector<Base::Vector3d> interPoints = geom1->intersection(geom2);
             for (auto pt : interPoints) {
-                // std::string ptId = objFeat->addCosmeticVertex(pt/scale);
-                // objFeat->add1CVToGV(ptId);
-                // invert the point so the math works correctly
-                Base::Vector3d temp = DrawUtil::invertY(pt);
-                temp = CosmeticVertex::makeCanonicalPoint(objFeat, temp);
+                // intersection() gives the points +Y up already, as the
+                // midpoint and quadrant commands have theirs once inverted:
+                // inverted again here, the vertex landed mirrored in y
+                // (register 623)
+                Base::Vector3d temp = CosmeticVertex::makeCanonicalPoint(objFeat, pt);
                 objFeat->addCosmeticVertex(temp);
             }
         }

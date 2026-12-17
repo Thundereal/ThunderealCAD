@@ -12,6 +12,12 @@ The other groups (615) wrote their own texts too, and plain one-line tool tips
 where the command's own entry shows the rich tool tip (its title, shortcut and
 text).
 
+The Extent group is on a toolbar only with the dimension tools separated
+(dimensioning/SeparatedDimensioningTools, 541/596): with the one
+Dimension button, the default there, it is placed nowhere and has no
+action to read. The row separates them, as a user who chose that sees
+the group, and puts the preference back at the end.
+
 Claims, the TechDraw workbench active: every TechDraw command whose action
 holds two or more command entries is found, the three of 610 among them; in
 each, every entry has its command's menu text, tool tip and status tip.
@@ -20,6 +26,7 @@ import os
 import time
 import traceback
 
+import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtWidgets
 
@@ -48,6 +55,13 @@ def td_groups():
     return found
 
 
+DIMENSIONING = FreeCAD.ParamGet(
+    "User parameter:BaseApp/Preferences/Mod/TechDraw/dimensioning")
+SEPARATED = "SeparatedDimensioningTools"
+HAD_SEPARATED = SEPARATED in DIMENSIONING.GetBools()
+WAS_SEPARATED = DIMENSIONING.GetBool(SEPARATED, False)
+
+
 def note(msg):
     with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
@@ -67,6 +81,7 @@ def settle(seconds=0.3):
 
 def run():
     try:
+        DIMENSIONING.SetBool(SEPARATED, True)
         FreeCADGui.activateWorkbench("TechDrawWorkbench")
         settle(1.0)
         groups = td_groups()
@@ -89,6 +104,10 @@ def run():
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:
+        if HAD_SEPARATED:
+            DIMENSIONING.SetBool(SEPARATED, WAS_SEPARATED)
+        else:
+            DIMENSIONING.RemBool(SEPARATED)
         QtCore.QTimer.singleShot(0, FreeCADGui.getMainWindow().close)
 
 

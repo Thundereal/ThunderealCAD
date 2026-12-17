@@ -46,7 +46,7 @@ widens the panel), as the user drags it, 100 px wider:
   - the drag widens the dock;
   - after the edit the dock keeps the dragged width: a width the user drags
     to is the user's (as ruled for 501, only a real drag makes one).
-Last, docked and combo kinds, no dialog open and every dock overlaid:
+Last, every kind, no dialog open and every dock overlaid:
   - each overlay is the size across stored for it, the user's: no member
     but a dialog's panel asks an overlay for room (notes, 2026-12-18: the
     bottom overlay grew to the Transaction log's least height and the left
@@ -333,7 +333,12 @@ def overlaid_all_idle():
                     return True
         return False
 
-    if not tree_overlaid():
+    # a toggle: with the Combo View overlaid (GT_KIND=overlay) the first
+    # docks it, the second overlays every dock -- or did nothing at all
+    # there, a tab left behind with no panel (register 633)
+    for _ in range(2):
+        if tree_overlaid():
+            break
         FreeCADGui.runCommand("Std_DockOverlayAll")
         settle(2500)
     docks = []
@@ -445,11 +450,7 @@ def run():
         ended_by_a_button(gdoc, pad, before)
         if KIND in ("docked", "combo"):
             drag_during_an_edit(gdoc, sk)
-        # The overlay kind starts with the Combo View overlaid, and there
-        # Std_DockOverlayAll, a toggle, left every dock docked, four tries in
-        # a row (2026-12-18): the docked and combo kinds check it
-        if KIND in ("docked", "combo"):
-            overlaid_all_idle()
+        overlaid_all_idle()
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     for n in list(FreeCAD.listDocuments()):

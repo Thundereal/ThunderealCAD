@@ -2586,7 +2586,7 @@ void initManifestWriter(ManifestWriter &st, const SceneSnapshot &snap)
         if (it == st.shaderKeys.end()) {
             std::vector<uint8_t> chunk;
             writeChunk(chunk, [&st, s](Writer &cw) {
-                cw.u32(kChunkVersion);
+                cw.u32(chunkVersionOf(writeVersion()));
                 writeUserShader(cw, *s, *st.snap, &st.texSent);
             });
             std::string key = sha1Hex(chunk.data(), chunk.size());
@@ -2607,7 +2607,7 @@ std::pair<std::string, uint32_t> materialKey(ManifestWriter &st,
 {
     std::vector<uint8_t> chunk;
     if (!writeChunk(chunk, [&st, &m](Writer &cw) {
-            cw.u32(kChunkVersion);
+            cw.u32(chunkVersionOf(writeVersion()));
             writeMaterial(cw, m, st.refs);
         }))
         return {};
@@ -2676,7 +2676,7 @@ void writeGroupChunk(Writer &w, const DrawRefs &draws, uint64_t objectKey,
 
     float bbox[6];
     groupBBox(draws, bbox);
-    w.u32(kChunkVersion);
+    w.u32(chunkVersionOf(writeVersion()));
     w.u64(objectKey);
     w.floats(bbox, 6);
     w.u32(uint32_t(meshes.size()));

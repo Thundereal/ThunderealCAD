@@ -2347,6 +2347,12 @@ fc_add_gui_test(GuiSoFCGridRendererPerView_tests_run
                 --timeout 150)
 set_property(TEST GuiSoFCGridRendererPerView_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_KIND=renderer")
+# And in a browser: the grid crosses the wire as a spec (SceneDump 94) and
+# the page draws the step its own camera asks for, at two zooms of its own;
+# an old snapshot (93) loads with no grid drawn for the page.
+# Needs the built viewer, node, PUPPETEER_PATH and CHROME; skips without.
+fc_add_gui_test(GuiSketchGridBrowser_tests_run sketch-grid-browser.py
+                --timeout 480)
 
 # A sketch in edit keeps the view's near and far planes to what it shows:
 # the axes count only as far as the view can see them, in orthographic and

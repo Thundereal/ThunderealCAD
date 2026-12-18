@@ -1644,6 +1644,18 @@ public:
     static const char *docOverlayBottomTransparent();
     //@}
 
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
+    /// Accessor for parameter RemoveDownloadsPolicy
+    ///
+    /// When the Downloads window takes a finished download off its list. Never: it stays until you press Clean up. Exit: the list is emptied when the program exits. SuccessFullDownload: a download leaves the list as soon as it has finished well; a failed one stays. Change it if the list grows long or you never look back at it. Another value counts as Never.
+    static std::string getRemoveDownloadsPolicy();
+    static const std::string & defaultRemoveDownloadsPolicy();
+    static void removeRemoveDownloadsPolicy();
+    static void setRemoveDownloadsPolicy(const std::string &v);
+    static const char *docRemoveDownloadsPolicy();
+    //@}
+
 // Auto generated code (Tools/params_utils.py:declare_end)
 }; // class MiscParams
 } // namespace Gui

@@ -426,23 +426,34 @@ void TransactionListModel::readObjects(std::vector<Texts>& made, std::size_t fir
     }
 }
 
+QString TransactionListModel::clipTipLine(const QString& line)
+{
+    return line.size() <= TipLineWidth ? line
+                                       : line.left(TipLineWidth - 3) + QStringLiteral("...");
+}
+
 QString TransactionListModel::objectsText(const Texts& t, bool all) const
 {
     if (!_namer.object) {
         return {};
     }
+    // the cell: the first few; the tooltip: a line each, up to TipNames
+    const int limit = all ? TipNames : ObjectsShown;
     QStringList shown;
     for (const auto& o : t.objects) {
-        if (!all && shown.size() >= ObjectsShown) {
+        if (shown.size() >= limit) {
             break;
         }
         QString text = _namer.object(o.cid, o.cname, nullptr);
         if (o.viewOnly) {
             text = tr("%1 (view)").arg(text);
         }
-        shown << text;
+        shown << (all ? clipTipLine(text) : text);
     }
     if (all) {
+        if (t.objects.size() > static_cast<std::size_t>(shown.size())) {
+            shown << tr("... and %1 more").arg(static_cast<int>(t.objects.size()) - shown.size());
+        }
         return shown.join(QLatin1Char('\n'));
     }
     QString cell = shown.join(QStringLiteral(", "));
@@ -636,7 +647,9 @@ QVariant TransactionListModel::data(const QModelIndex& index, int role) const
             }
             if (column == ColView) {
                 const Texts* t = texts(i);
-                return !t ? QString() : t->view.isEmpty() ? tr("not recorded") : t->view;
+                return !t ? QString()
+                    : t->view.isEmpty() ? tr("not recorded")
+                                        : clipTipLine(t->view);
             }
             return {};
         case Qt::ForegroundRole:

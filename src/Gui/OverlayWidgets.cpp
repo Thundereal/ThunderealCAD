@@ -1409,6 +1409,12 @@ public:
     /// Whether \a widget shows text with no ground of its own
     static bool wants(QWidget *widget)
     {
+        // The selection view's pick list check box has a ground of its own in
+        // an overlay, the column header's at the overlay's opacity
+        // (headerAtOverlayAlpha() in OverlayManager.cpp, entry 138); a text
+        // ground under its text made that opaque (GuiOverlayHeaderGrounds)
+        if (widget->objectName() == QLatin1String("SelectionViewPickList"))
+            return false;
         if (qobject_cast<QLabel*>(widget) || qobject_cast<QCheckBox*>(widget)
                 || qobject_cast<QRadioButton*>(widget) || qobject_cast<QGroupBox*>(widget))
             return true;

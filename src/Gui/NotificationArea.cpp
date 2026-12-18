@@ -727,6 +727,31 @@ public:
         }
     }
 
+    /** Puts \a item first, where the newest notification is (register 641):
+     * a message folded into an older one is the newest now, and a bubble
+     * takes its lines from the first items that still notify -- one further
+     * down was never reached, and the bubble came up empty.
+     */
+    void bringToFront(NotificationItem* item)
+    {
+        const int pending = pushedItems.indexOf(item);
+        if (pending == 0)
+            return;
+        if (pending > 0) {
+            pushedItems.move(pending, 0);
+            return;
+        }
+        if (!tableWidget) {
+            return;
+        }
+        const int row = tableWidget->indexOfTopLevelItem(item);
+        if (row < 0 || (row == 0 && pushedItems.isEmpty()))
+            return;
+        tableWidget->takeTopLevelItem(row);
+        // ahead of the table's rows: first of the pending ones
+        pushedItems.push_front(item);
+    }
+
     /// deletes the last Notification Item
     void deleteLastItem()
     {
@@ -1174,6 +1199,18 @@ void NotificationArea::pushNotification(const QString& notifiername, const QStri
     }
     else {
         repeated->addRepetition(message);
+        // the newest now: first, where a bubble looks (register 641)
+        na->bringToFront(repeated);
+        // And told no more than a new message is while the bubbles are off:
+        // counted, not shown
+        if (pImp->notificationsDisabled) {
+            repeated->setNotified();
+            //NOLINTBEGIN
+            setText(QString::number(
+                static_cast<NotificationsAction*>(pImp->notificationaction)->getUnreadCount()));
+            return;
+            //NOLINTEND
+        }
     }
 
     // start or restart rate control (the timer is rearmed if not yet expired, expiration triggers
@@ -1336,6 +1373,12 @@ void NotificationArea::showInNotificationArea()
 
             i++;
         }
+
+        // Nothing to say: no bubble (register 641). It came up empty, a
+        // header and no line, when what triggered it was not among the
+        // first items.
+        if (lines.empty() && !omitted)
+            return;
 
         if (omitted) {
             msgw +=

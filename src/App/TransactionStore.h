@@ -66,6 +66,17 @@ struct LogTransaction
     int64_t group {0};
 };
 
+/// An object the ops of a row name (register 649): what the log view lists
+/// as the row's objects. Once per row, kind and id: `obj` the object, `view`
+/// its view provider (sec 24.9).
+struct LogRowObject
+{
+    int64_t txn {0};
+    std::string ckind;   ///< "obj" or "view"
+    long cid {0};        ///< DocumentObject::getID()
+    std::string cname;   ///< the internal name a create or remove op carried, else empty
+};
+
 /// What a row is known by across copies of its file (sec 30.3 S.e): the
 /// uuid of the session that made it and its ordinal there.
 struct LogRowId
@@ -423,6 +434,10 @@ public:
     /// The transactions with seq >= from that have an op: the rest are
     /// records (sec 11). One query where ops() per row reads every op.
     virtual std::vector<int64_t> rowsWithOps(int64_t from) = 0;
+    /// The objects the ops of each transaction with seq >= from name, once
+    /// per row, in the order the row first names them (register 649). One
+    /// query where ops() per row reads every op.
+    virtual std::vector<LogRowObject> rowObjects(int64_t from) = 0;
     virtual bool getOp(int64_t txn, int idx, LogOp& op) = 0;
     /// The transactions on the parent chain ending at `head`, oldest
     /// first, those with seq >= from (sec 26): one branch's history. A

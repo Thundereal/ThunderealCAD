@@ -85,7 +85,10 @@ def activate(view):
 
 
 def hint():
-    return mw().statusBar().currentMessage()
+    """What the status bar's labels show: MainWindow::showMessage writes
+    its action label, not QStatusBar's own message."""
+    return " | ".join(w.text() for w in mw().statusBar().findChildren(QtWidgets.QLabel)
+                      if w.text())
 
 
 def page_widget(name):
@@ -164,6 +167,8 @@ def run():
               not views_of(p1, "TechDraw::DrawViewPart") and not views_of(p2, "TechDraw::DrawViewPart")
               and list(doc.UndoNames) == steps0, (p1.Views, p2.Views, doc.UndoNames))
         check("the hint says to click a page", HINT in hint(), hint())
+        settle(6000)
+        check("and stays past the status bar's 5 s", HINT in hint(), hint())
 
         # A click in P2's window: the view is P2's, of the box
         check("P2's window clicked", click_page("P2"))

@@ -14,6 +14,7 @@
 # one in the same cache is offered the document to recover, over the pictures.
 # What was taken is listed in $GUIDE_OUT/shots.txt.
 import os
+import re
 import tempfile
 import time
 import traceback
@@ -219,6 +220,38 @@ def withMenu(name, tree, item, *widgets):
     QtCore.QTimer.singleShot(500, grab)
     tree.customContextMenuRequested.emit(itemRect(tree, item).center())
     settle()
+
+
+def overflow(dock, mw):
+    """02-bars-overflow: the panel floating, narrower than its branch bar's
+    controls, the >> button's popup open (register 363); then docked at the
+    bottom again"""
+    frame = dock.parentWidget()
+    if not isinstance(frame, QtWidgets.QDockWidget):
+        said.append("overflow: the panel is not in a dock")
+        return
+    frame.setFloating(True)
+    frame.setGeometry(300, 150, 760, 650)
+    wait(0.8)
+    more = [b for b in dock.findChildren(QtWidgets.QToolButton, "ControlRowMore")
+            if b.isVisible()]
+    if not more:
+        said.append("overflow: no >> button at 760 wide")
+    else:
+        more[0].click()
+        wait(0.5)
+        pop = [w for w in QtWidgets.QApplication.topLevelWidgets()
+               if w.objectName() == "ControlRowPopup" and w.isVisible()]
+        if not pop:
+            said.append("overflow: no popup")
+        shot("02-bars-overflow", frame, *pop)
+        for w in pop:
+            w.close()
+    settle()
+    frame.setFloating(False)
+    mw.addDockWidget(QtCore.Qt.BottomDockWidgetArea, frame)
+    panel()
+    wait(0.5)
 
 
 def mergeDialog():
@@ -511,9 +544,36 @@ def pasteBack():
     settle()
 
 
+def namesTheAccount():
+    """Where FreeCAD keeps this run's files, if that names the account: the
+    panel says its log's path in the pictures, and a picture published with
+    /home/<account>/... in it said who took it. The run's home goes under a
+    folder of its own, never the account's (sec 20: FREECAD_USER_HOME in a
+    mktemp -d); on Windows %TEMP% names the account too."""
+    import getpass
+
+    user = getpass.getuser().lower()
+    home = os.path.normcase(os.path.realpath(os.path.expanduser("~")))
+    places = [App.getUserAppDataDir(), App.getTempPath(),
+              os.environ.get("FREECAD_USER_HOME", "")]
+    for place in places:
+        if not place:
+            continue
+        full = os.path.normcase(os.path.realpath(place))
+        parts = [q.lower() for q in re.split(r"[\\/]", full) if q]
+        if user in parts or full == home or full.startswith(home + os.sep):
+            return place
+    return None
+
+
 def run():
     try:
         os.makedirs(OUT, exist_ok=True)
+        named = namesTheAccount()
+        if named:
+            said.append("refused: %s names the account; run it with FREECAD_USER_HOME "
+                        "in a folder of its own (sec 20)" % named)
+            raise SystemExit
         p = App.ParamGet("User parameter:BaseApp/Preferences/Document")
         p.SetInt("TransactionLog", 2)
         mw = Gui.getMainWindow()
@@ -761,6 +821,12 @@ def run():
         else:
             said.append("asked merge: not listed")
 
+        # 02: the branch bar narrower than its controls
+        try:
+            overflow(dock, mw)
+        except Exception:
+            said.append(traceback.format_exc())
+
         # 19-21: sections 13, 15 and 16, each on documents of its own
         for scene in (lambda: twoCopies(dock, tabs), linkedSets, pasteBack):
             try:
@@ -804,6 +870,8 @@ def run():
                 sub.close()
                 break
         settle()
+    except SystemExit:
+        pass
     except Exception:
         said.append(traceback.format_exc())
     with open(os.path.join(OUT, "shots.txt"), "w") as f:

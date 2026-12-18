@@ -1178,6 +1178,12 @@ GUIDE_OUT=$PWD/../../docs/images/transaction-log \
 
 A fresh home and cache each time: the run ends abruptly, and the next one in
 the same cache would be offered the document to recover, over the pictures.
+And a folder of its own, out of the account's: the panel says its log's path,
+which is under the run's home, and pictures taken with the home in the
+account's folders showed `/home/<account>/...`. The script takes no picture
+when FreeCAD's home or temporary folder names the account (`shots.txt` says
+so). `02-bars-overflow.png` is the script's too: the panel floated at 760 by
+650, narrower than its branch bar, the `>>` button's list open.
 `shots.txt` beside the pictures lists what was taken, and any error. The
 pictures of sections 13, 15 and 16 are made on documents of their own; for
 section 13 the script starts `FreeCADCmd` beside it, as the other copy that

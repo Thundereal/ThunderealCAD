@@ -77,12 +77,12 @@ Params = [
               "Takes effect when a view is redrawn."),
     ParamFloat('EdgePickRadius', 5.0, subpath='General',
         title = "Edge pick radius (px)",
-        doc = "How far from an edge or a vertex of a drawing page, in screen\n"
-              "pixels, the pointer still highlights and picks it. The same at any\n"
-              "zoom: zoom in to tell apart edges that lie close together on the\n"
-              "paper. Larger makes edges and vertices easier to hit but may catch a\n"
-              "neighbouring one; 5 matches the 3D view's pick radius. Range 1 to\n"
-              "50. Applies to pages drawn afterwards. Replaces Edge Fuzz, which\n"
+        doc = "How far from an edge or a vertex of a drawing page, in screen "
+              "pixels, the pointer still highlights and picks it. The same at any "
+              "zoom: zoom in to tell apart edges that lie close together on the "
+              "paper. Larger makes edges and vertices easier to hit but may catch a "
+              "neighbouring one; 5 matches the 3D view's pick radius. Range 1 to "
+              "50. Applies to pages drawn afterwards. Replaces Edge Fuzz, which "
               "was a width on the paper: a stored Edge Fuzz is converted once."),
     ParamBool('FixColorAlphaOnLoad', True, subpath='General',
         title = "Fix Color Alpha On Load",
@@ -123,10 +123,10 @@ Params = [
               "created afterwards; each page has its own Keep Updated property."),
     ParamFloat('MarkPickRadius', 5.0, subpath='General',
         title = "Center mark pick radius (px)",
-        doc = "How far from a centre mark's cross, in screen pixels, the pointer\n"
-              "still highlights and picks it. The same at any zoom. Larger makes\n"
-              "marks easier to hit but may cover what lies next to them. Range 1\n"
-              "to 50. Applies to pages drawn afterwards. Replaces Mark Fuzz, which\n"
+        doc = "How far from a centre mark's cross, in screen pixels, the pointer "
+              "still highlights and picks it. The same at any zoom. Larger makes "
+              "marks easier to hit but may cover what lies next to them. Range 1 "
+              "to 50. Applies to pages drawn afterwards. Replaces Mark Fuzz, which "
               "was a width on the paper: a stored Mark Fuzz is converted once."),
     ParamBool('PickByKind', True, subpath='General',
         title = "Pick By Kind",

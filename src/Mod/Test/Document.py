@@ -16498,13 +16498,15 @@ class VersionCauseAndCommentCases(unittest.TestCase):
         self.assertEqual(self.causes(doc, before), [("user", False)])
 
     def testAnOpensVersionIsMarkedOpen(self):
+        # A file with no history in it: its open takes the version of the
+        # file as found (as an older format's open does)
+        self.param.SetInt("TransactionLog", 0)
         doc = self.made("Opened")
         path = os.path.join(self.dir, "opened.FCStd")
         doc.saveAs(path)
-        self.edit(doc, "edit", lambda d: setattr(d.Obj, "Integer", 4))
-        doc.save()
-        before = set(self.versions(doc))
         FreeCAD.closeDocument(doc.Name)
+        self.param.SetInt("TransactionLog", 2)
+        before = set()
         doc = self.track(FreeCAD.openDocument(path))
         self.edit(doc, "after the open", lambda d: setattr(d.Obj, "Integer", 5))
         taken = self.causes(doc, before)

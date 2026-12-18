@@ -126,18 +126,19 @@ def claim(tree, what, num, marked, line):
 
 def run():
     try:
-        FreeCAD.ParamGet(DOCGROUP).SetInt("TransactionLog", 2)
+        # A file with no history in it: its open takes the version of the
+        # file as found (as an older format's open does, the user's case)
+        FreeCAD.ParamGet(DOCGROUP).SetInt("TransactionLog", 0)
         FreeCAD.ParamGet(DOCGROUP).SetBool("WarnRecomputeOnRestore", False)
         doc = FreeCAD.newDocument("Causes")
         doc.UndoMode = 1
         step(doc, "Make", lambda: doc.addObject("App::FeatureTest", "Obj"))
         path = os.path.join(OUT, "causes.FCStd")
         doc.saveAs(path)
-        step(doc, "Edit", lambda: setattr(doc.Obj, "Integer", 2))
-        doc.save()
-        before = nums(doc)
         FreeCAD.closeDocument(doc.Name)
         pump(0.5)
+        FreeCAD.ParamGet(DOCGROUP).SetInt("TransactionLog", 2)
+        before = set()
         doc = FreeCAD.openDocument(path)
         pump(1.0)
         step(doc, "After the open", lambda: setattr(doc.Obj, "Integer", 3))
@@ -215,6 +216,7 @@ def finish():
         return
     state["done"] = True
     FreeCAD.ParamGet(DOCGROUP).RemBool("WarnRecomputeOnRestore")
+    FreeCAD.ParamGet(DOCGROUP).RemInt("TransactionLog")
     for name in list(FreeCAD.listDocuments().keys()):
         FreeCAD.closeDocument(name)
     note("DONE")

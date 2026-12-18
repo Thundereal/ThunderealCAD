@@ -91,9 +91,11 @@ def txn_list(log):
 
 
 def tree_with(log, column, text):
-    for t in log.findChildren(QtWidgets.QTreeWidget):
-        h = t.headerItem()
-        if h is not None and h.columnCount() > column and h.text(column) == text:
+    # the panel's lists are views over models (registers 343, 649 item 11)
+    for t in log.findChildren(QtWidgets.QTreeView):
+        m = t.model()
+        if m is not None and m.columnCount() > column \
+                and m.headerData(column, QtCore.Qt.Horizontal) == text:
             return t
     return None
 
@@ -146,17 +148,26 @@ class Bar:
             self.rows.setCurrentIndex(model.index(i, 1))
             pump(0.3)
             # the ops under their owners' nodes (register 649)
-            it = QtWidgets.QTreeWidgetItemIterator(self.ops)
+            # a view over a model, its owners' ops read when opened (item 11)
+            m = self.ops.model()
             found = []
-            while it.value():
-                found.append(it.value())
-                it += 1
+
+            def walk(parent):
+                while m.canFetchMore(parent):
+                    m.fetchMore(parent)
+                for r in range(m.rowCount(parent)):
+                    ix = m.index(r, 0, parent)
+                    found.append(ix)
+                    walk(ix)
+
+            walk(QtCore.QModelIndex())
             for o in found:
                 # an op with no value before made the property: nothing to
                 # compare, and the bar is given none
-                if o.text(3) == prop and o.data(2, QtCore.Qt.UserRole) == obj.ID \
-                        and o.data(5, QtCore.Qt.UserRole):
-                    self.ops.setCurrentItem(o)
+                if o.siblingAtColumn(3).data() == prop \
+                        and o.siblingAtColumn(2).data(QtCore.Qt.UserRole) == obj.ID \
+                        and o.siblingAtColumn(5).data(QtCore.Qt.UserRole):
+                    self.ops.setCurrentIndex(o)
                     pump(0.8)
                     return model.index(i, 1).data()
         return None

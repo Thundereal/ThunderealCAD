@@ -100,6 +100,7 @@
 #include "ControlRow.h"
 #include "TransactionLogView.h"
 #include "TransactionListModel.h"
+#include "TransactionOpsModel.h"
 #include "TransactionLogViewParams.h"
 #include "Application.h"
 #include "Document.h"
@@ -139,9 +140,10 @@ enum OpColumn { OpIdx, OpOp, OpContainer, OpProp, OpType, OpBefore, OpAfter, OpD
 // The ops pane is a tree by owner (register 649): on an owner's node, on
 // OpIdx, the object's id (0 for the document); on an op, the row it is of
 // and that row's parent
-constexpr int RoleOwner = Qt::UserRole + 40;
-constexpr int RoleOpSeq = Qt::UserRole + 41;
-constexpr int RoleOpParent = Qt::UserRole + 42;
+constexpr int RoleOwner = Gui::TransactionOpsModel::RoleOwner;
+constexpr int RoleOpSeq = Gui::TransactionOpsModel::RoleOpSeq;
+constexpr int RoleOpParent = Gui::TransactionOpsModel::RoleOpParent;
+static_assert(int(OpColumns) == int(Gui::TransactionOpsModel::ColCount), "the ops' columns");
 /// A tree of no more owners than this opens whole
 constexpr int OwnersExpanded = 5;
 enum VerColumn { VerNum, VerKind, VerName, VerComment, VerBranch, VerSeq, VerSchema, VerCreated,
@@ -409,19 +411,6 @@ QString loggedName(App::Document* doc, App::TransactionLog* log, long cid, const
             return QStringLiteral("%1 (%2)").arg(values.front(), name);
     }
     return name;
-}
-
-/// "39 properties and 22 view properties", "1 property"
-QString propertyCount(int properties, int viewProperties)
-{
-    QStringList parts;
-    if (properties || !viewProperties)
-        parts << (properties == 1 ? QObject::tr("1 property")
-                                  : QObject::tr("%1 properties").arg(properties));
-    if (viewProperties)
-        parts << (viewProperties == 1 ? QObject::tr("1 view property")
-                                      : QObject::tr("%1 view properties").arg(viewProperties));
-    return parts.join(QObject::tr(" and "));
 }
 
 /// An op's container: the document, or its object, a view provider marked
@@ -1926,11 +1915,51 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     watchUserSizing(_kept);
 
     _detail = new QStackedWidget(splitter);
-    _ops = new QTreeWidget(_detail);
+    _ops = new QTreeView(_detail);
     _detail->addWidget(_ops);
-    _ops->setColumnCount(OpColumns);
-    _ops->setHeaderLabels({tr("#"), tr("Op"), tr("Container"), tr("Property"), tr("Type"),
-                           tr("Before"), tr("After"), tr("Derived")});
+    // A view over the store, its owners counted and their ops read when
+    // opened, a page at a time (register 649 item 11, the user: "make the
+    // tree view display model based, so mass delete do not explode the
+    // display"). The headers are the model's, the same words.
+    _opsModel = new Gui::TransactionOpsModel(this);
+    _ops->setModel(_opsModel);
+    _opsModel->setNamer({
+        [this](long cid, const std::string& cname, const std::string* labelRef) {
+            return labelRef ? loggedName(_doc, log(), cid, cname, *labelRef)
+                            : logObjectText(_doc, cid, cname);
+        },
+        [this](long cid, bool view, const std::string& ctype) {
+            if (!cid)
+                return _doc ? QString::fromLatin1(_doc->getTypeId().getName()) : QString();
+            auto obj = _doc ? _doc->getObjectByID(cid) : nullptr;
+            if (view) {
+                auto vp = obj ? Application::Instance->getViewProvider(obj) : nullptr;
+                return vp ? QString::fromLatin1(vp->getTypeId().getName()) : QString();
+            }
+            return obj ? QString::fromLatin1(obj->getTypeId().getName())
+                       : QString::fromStdString(ctype);
+        },
+        [this](const App::LogOp& op) { return containerText(op, _doc); },
+        [this](const App::LogOp& op) { return derivedText(op); },
+        [](const std::string& ref) { return shortRef(ref); },
+    });
+    // an owner's line, its view provider's and a "+N more" across the
+    // columns: Qt spans a row once it is in the view
+    auto span = [this](const QModelIndex& parent, int first, int last) {
+        for (int r = first; r <= last; ++r) {
+            const QModelIndex index = _opsModel->index(r, OpIdx, parent);
+            if (!index.data(Gui::TransactionOpsModel::RoleSpanned).toBool())
+                continue;
+            _ops->setFirstColumnSpanned(r, parent, true);
+            // a view provider's node of an owner opened with the tree
+            if (parent.isValid() && index.data(RoleOwner).isValid()
+                && _opsAutoOpen.count(parent.data(RoleOwner).toLongLong()))
+                _ops->expand(index);
+        }
+    };
+    connect(_opsModel, &QAbstractItemModel::rowsInserted, this, span);
+    connect(_opsModel, &QAbstractItemModel::modelReset, this,
+            [this, span]() { span(QModelIndex(), 0, _opsModel->rowCount() - 1); });
     // a tree by owner (register 649): the owner's node says what the
     // container column said
     _ops->setRootIsDecorated(true);
@@ -2036,8 +2065,9 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
         }
         layoutGraph();
     });
-    connect(_ops, &QTreeWidget::itemSelectionChanged, this, &TransactionLogView::onOpSelected);
-    connect(_ops, &QTreeWidget::customContextMenuRequested,
+    connect(_ops->selectionModel(), &QItemSelectionModel::selectionChanged, this,
+            &TransactionLogView::onOpSelected);
+    connect(_ops, &QWidget::customContextMenuRequested,
             this, &TransactionLogView::onOpContextMenu);
     connect(_versions, &QTreeWidget::itemSelectionChanged,
             this, &TransactionLogView::onVersionSelected);
@@ -2199,7 +2229,7 @@ void TransactionLogView::detach()
     _txnModel->setStore(nullptr);
     _txnModel->reload();
     _keepPlace = true;
-    _ops->clear();
+    _opsModel->clear();
     _versions->clear();
     _manifest->clear();
     _changes->clear();
@@ -2384,7 +2414,7 @@ void TransactionLogView::reload()
     // under it -- keeps its place as one the panel came back to does
     if (_doc && _modelDoc == _doc && _txnModel->rowCount() > 0)
         _placeOf[_doc->getName()] = placeNow();
-    _ops->clear();
+    _opsModel->clear();
     _versions->clear();
     _manifest->clear();
     _changes->clear();
@@ -3263,7 +3293,7 @@ void TransactionLogView::restorePlace(const Place& place, bool quiet)
 
 void TransactionLogView::onTransactionSelected()
 {
-    _ops->clear();
+    _opsModel->clear();
     _whole->clear();
     _value->clear();
     _diffBar->clear();
@@ -3283,7 +3313,7 @@ void TransactionLogView::onTransactionSelected()
         showRowDiff(seq);
     // A transaction with no ops -- the recompute record -- carries its
     // payload in the script column; show it where a value would go.
-    if (_ops->topLevelItemCount() == 0)
+    if (_opsModel->rowCount() == 0)
         _value->setPlainText(_txnModel->script(seq));
 }
 
@@ -3434,198 +3464,86 @@ void TransactionLogView::showOps(const std::vector<std::pair<int64_t, int64_t>>&
     // user: "use a tree to show the transaction content to group the owner
     // object or view"): an object's own ops under it, its view provider's
     // under a node of its own beneath, the document's last; one tree over
-    // all the rows chosen.
+    // all the rows chosen. The owners counted, their ops read when opened
+    // (item 11).
     auto l = log();
-    if (!l)
+    _keptRead = false;
+    if (!l) {
+        _opsModel->clear();
         return;
-    try {
-        // What a save keeps of the values a recompute wrote (sec 32.11)
-        std::set<std::string> keptValues;
-        for (const auto& kept : l->store().keptValues())
-            keptValues.insert(kept.hash);
-        const auto all = l->store().keptObjects();
-        const std::set<long> keptObjects(all.begin(), all.end());
-        struct Owner
-        {
-            QTreeWidgetItem* node {nullptr};
-            QTreeWidgetItem* view {nullptr};   // its view provider's, put last
-            int count {0};
-            int viewCount {0};
-            std::string cname;
-            std::string ctype;
-            // Made or deleted in these rows (register 649 item 10): its
-            // content is kept as sets with a value on one side only --
-            // folded under one line, not a change each
-            bool made {false};
-            bool deleted {false};
-            int oneSided {0};
-            int oneSidedView {0};
-            std::string labelRef;
-        };
-        std::map<long, Owner> owners;
-        std::vector<long> order;
-        QTreeWidgetItem* document = nullptr;
-        int documentCount = 0;
-        for (const auto& [seq, parent] : rows) {
-            for (const auto& op : l->store().ops(seq)) {
-                QTreeWidgetItem* under = nullptr;
-                if (op.ckind == "doc") {
-                    if (!document) {
-                        document = new QTreeWidgetItem();
-                        document->setData(OpIdx, RoleOwner, QVariant::fromValue(qlonglong(0)));
-                    }
-                    under = document;
-                    ++documentCount;
-                }
-                else {
-                    auto found = owners.find(op.cid);
-                    if (found == owners.end()) {
-                        order.push_back(op.cid);
-                        found = owners.emplace(op.cid, Owner()).first;
-                        found->second.node = new QTreeWidgetItem();
-                        found->second.node->setData(
-                            OpIdx, RoleOwner, QVariant::fromValue(static_cast<qlonglong>(op.cid)));
-                    }
-                    Owner& owner = found->second;
-                    if (owner.cname.empty())
-                        owner.cname = op.cname;
-                    if (owner.ctype.empty())
-                        owner.ctype = op.ctype;
-                    if (op.ckind == "obj" && op.prop == "Label")
-                        owner.labelRef = op.vbefore.empty() ? op.vafter : op.vbefore;
-                    // the make or the delete itself is the owner's line, not
-                    // an op of its own under it
-                    if (op.op == "create" || op.op == "remove") {
-                        (op.op == "create" ? owner.made : owner.deleted) = true;
-                        continue;
-                    }
-                    if (op.op == "set" && (op.vbefore.empty() != op.vafter.empty()))
-                        ++(op.ckind == "view" ? owner.oneSidedView : owner.oneSided);
-                    ++owner.count;
-                    if (op.ckind == "view") {
-                        if (!owner.view) {
-                            owner.view = new QTreeWidgetItem();
-                            owner.view->setData(
-                                OpIdx, RoleOwner,
-                                QVariant::fromValue(static_cast<qlonglong>(op.cid)));
-                        }
-                        ++owner.viewCount;
-                        under = owner.view;
-                    }
-                    else {
-                        under = owner.node;
-                    }
-                }
-                auto item = new QTreeWidgetItem(under);
-                item->setText(OpIdx, QString::number(op.idx));
-                // the row it is of, for a tree over several
-                item->setData(OpIdx, RoleOpSeq, QVariant::fromValue(static_cast<qlonglong>(seq)));
-                item->setData(OpIdx, RoleOpParent,
-                              QVariant::fromValue(static_cast<qlonglong>(parent)));
-                item->setText(OpOp, QString::fromStdString(op.op));
-                item->setText(OpContainer, containerText(op, _doc));
-                {
-                    // what it is by: its kind and id, and its type when known
-                    QString tip = op.ckind == "doc"
-                        ? QStringLiteral("doc")
-                        : QStringLiteral("%1:%2").arg(QString::fromStdString(op.ckind)).arg(op.cid);
-                    if (!op.ctype.empty())
-                        tip += QStringLiteral(", ") + QString::fromStdString(op.ctype);
-                    item->setToolTip(OpContainer, tip);
-                }
-                item->setText(OpProp, QString::fromStdString(op.prop));
-                item->setText(OpType, QString::fromStdString(op.ptype));
-                item->setText(OpBefore, shortRef(op.vbefore));
-                item->setText(OpAfter, op.op == "set" && op.vafter.empty()
-                                           ? tr("pending") : shortRef(op.vafter));
-                const bool kept = op.derived && op.ckind == "obj"
-                                  && (keptValues.count(op.vafter) || keptObjects.count(op.cid));
-                item->setText(OpDerived, kept ? tr("yes, kept")
-                                             : op.derived ? QStringLiteral("yes")
-                                             : op.followed ? tr("followed") : QString());
-                item->setData(OpBefore, Qt::UserRole, QString::fromStdString(op.vbefore));
-                item->setData(OpAfter, Qt::UserRole, QString::fromStdString(op.vafter));
-                item->setData(OpProp, Qt::UserRole, QString::fromStdString(op.meta));
-                item->setData(OpContainer, Qt::UserRole,
-                              op.ckind == "obj" ? static_cast<qlonglong>(op.cid) : 0);
-                if (!op.meta.empty())
-                    item->setToolTip(OpProp, QString::fromStdString(op.meta));
-                item->setTextAlignment(OpIdx, Qt::AlignRight | Qt::AlignVCenter);
-            }
-        }
-        // The owners, as the user knows them, with how many changes each
-        auto label = [](QTreeWidgetItem* node, const QString& text, int count) {
-            node->setText(OpIdx, count == 1 ? tr("%1 -- 1 change").arg(text)
-                                            : tr("%1 -- %2 changes").arg(text).arg(count));
-            QFont font = node->font(OpIdx);
-            font.setBold(true);
-            node->setFont(OpIdx, font);
-        };
-        QList<QTreeWidgetItem*> nodes;
-        QList<QTreeWidgetItem*> folded;
-        for (long cid : order) {
-            Owner& owner = owners[cid];
-            label(owner.node, logObjectText(_doc, cid, owner.cname), owner.count);
-            // made or deleted: one line, closed, its content under it
-            if (owner.deleted || owner.made) {
-                const QString name = loggedName(_doc, l, cid, owner.cname, owner.labelRef);
-                const QString count = propertyCount(owner.oneSided, owner.oneSidedView);
-                owner.node->setText(OpIdx, owner.deleted ? tr("Deleted %1: %2 kept").arg(name, count)
-                                                         : tr("Made %1 (%2)").arg(name, count));
-                folded << owner.node;
-            }
-            auto obj = _doc ? _doc->getObjectByID(cid) : nullptr;
-            owner.node->setToolTip(OpIdx, obj ? QString::fromLatin1(obj->getTypeId().getName())
-                                              : QString::fromStdString(owner.ctype));
-            if (owner.view) {
-                label(owner.view, tr("view provider"), owner.viewCount);
-                auto vp = obj ? Application::Instance->getViewProvider(obj) : nullptr;
-                if (vp)
-                    owner.view->setToolTip(OpIdx, QString::fromLatin1(vp->getTypeId().getName()));
-                owner.node->addChild(owner.view);
-            }
-            nodes << owner.node;
-        }
-        if (document) {
-            label(document, tr("Document"), documentCount);
-            document->setToolTip(OpIdx, _doc ? QString::fromLatin1(_doc->getTypeId().getName())
-                                             : QString());
-            nodes << document;
-        }
-        _ops->addTopLevelItems(nodes);
-        // the owners' lines across the columns: Qt spans an item's first
-        // column only once it is in the tree
-        for (auto node : nodes) {
-            node->setFirstColumnSpanned(true);
-            for (int i = 0; i < node->childCount(); ++i) {
-                if (node->child(i)->data(OpIdx, RoleOwner).isValid())
-                    node->child(i)->setFirstColumnSpanned(true);
-            }
-        }
-        // open where there are few owners to open
-        if (nodes.size() <= OwnersExpanded)
-            _ops->expandAll();
-        for (auto node : folded)
-            node->setExpanded(false);
-        fitTreeColumns(_ops, OpProp, {OpIdx});
     }
-    catch (Base::Exception& e) {
-        FC_ERR("transaction log view: " << e.what());
+    _opsModel->setRows(&l->store(), rows);
+    // open where there are few owners to open; one a row made or deleted
+    // stays closed, its content behind one line (item 10)
+    // -- opened one by one, not expandAll(), which would read the folded
+    // ones' ops too; their view providers' nodes open as they come in
+    const int owners = _opsModel->rowCount();
+    _opsAutoOpen.clear();
+    if (owners <= OwnersExpanded) {
+        for (int r = 0; r < owners; ++r) {
+            const QModelIndex index = _opsModel->index(r, OpIdx);
+            if (index.data(Gui::TransactionOpsModel::RoleFolded).toBool())
+                continue;
+            _opsAutoOpen.insert(index.data(RoleOwner).toLongLong());
+            _ops->expand(index);
+        }
     }
+    fitTreeColumns(_ops, OpProp, {OpIdx});
+}
+
+QString TransactionLogView::derivedText(const App::LogOp& op)
+{
+    // What a save keeps of the values a recompute wrote (sec 32.11): read
+    // once per tree, when a derived op is first shown
+    if (op.derived && op.ckind == "obj" && !_keptRead) {
+        _keptRead = true;
+        _keptValueSet.clear();
+        _keptObjectSet.clear();
+        if (auto l = log()) {
+            try {
+                for (const auto& kept : l->store().keptValues())
+                    _keptValueSet.insert(kept.hash);
+                for (long id : l->store().keptObjects())
+                    _keptObjectSet.insert(id);
+            }
+            catch (Base::Exception& e) {
+                FC_ERR("transaction log view: " << e.what());
+            }
+        }
+    }
+    const bool kept = op.derived && op.ckind == "obj"
+        && (_keptValueSet.count(op.vafter) || _keptObjectSet.count(op.cid));
+    return kept ? tr("yes, kept")
+        : op.derived ? QStringLiteral("yes")
+        : op.followed ? tr("followed") : QString();
 }
 
 void TransactionLogView::onOpSelected()
 {
     _value->clear();
-    auto items = _ops->selectedItems();
-    if (items.isEmpty()) {
+    const auto chosen = _ops->selectionModel()->selectedRows(OpIdx);
+    if (chosen.isEmpty()) {
         showWhole();
         return;
     }
-    auto item = items.front();
+    const QModelIndex item = chosen.front();
+    auto at = [&item](int column, int role = Qt::DisplayRole) {
+        return item.sibling(item.row(), column).data(role);
+    };
+    // "+N more": the next page of its owner's ops (item 11)
+    if (item.data(Gui::TransactionOpsModel::RoleMore).toBool()) {
+        const QModelIndex parent = item.parent();
+        _opsModel->fetchPage(item);
+        // the choice moves to the first op the page put in
+        const QModelIndex next = _opsModel->index(item.row(), OpIdx, parent);
+        if (next.isValid() && !next.data(Gui::TransactionOpsModel::RoleMore).toBool())
+            _ops->setCurrentIndex(next);
+        showWhole();
+        return;
+    }
     // An owner's node: the object picked in the tree and the 3D view, if it
     // is still there (register 649); the row's whole as before
-    const QVariant owner = item->data(OpIdx, RoleOwner);
+    const QVariant owner = at(OpIdx, RoleOwner);
     if (owner.isValid()) {
         auto obj = _doc ? _doc->getObjectByID(static_cast<long>(owner.toLongLong())) : nullptr;
         if (obj && obj->isAttachedToDocument()) {
@@ -3636,20 +3554,20 @@ void TransactionLogView::onOpSelected()
         return;
     }
     _diffBar->clear();
-    QString before = item->data(OpBefore, Qt::UserRole).toString();
-    QString after = item->data(OpAfter, Qt::UserRole).toString();
+    QString before = at(OpBefore, Qt::UserRole).toString();
+    QString after = at(OpAfter, Qt::UserRole).toString();
     // What the op made of the value, over the object as it is now. An op
     // with no value before made the property, and has nothing to be against.
-    const long cid = static_cast<long>(item->data(OpContainer, Qt::UserRole).toLongLong());
+    const long cid = static_cast<long>(at(OpContainer, Qt::UserRole).toLongLong());
     if (cid && !before.isEmpty() && !after.isEmpty()) {
         // Of the op's row: its parent's state, and its own
-        const int64_t seq = item->data(OpIdx, RoleOpSeq).toLongLong();
-        const int64_t parent = item->data(OpIdx, RoleOpParent).toLongLong();
+        const int64_t seq = at(OpIdx, RoleOpSeq).toLongLong();
+        const int64_t parent = at(OpIdx, RoleOpParent).toLongLong();
         _diffBar->setPairLabel(0, tr("before against after"));
-        _diffBar->setValue(_doc, cid, item->text(OpProp).toStdString(),
+        _diffBar->setValue(_doc, cid, at(OpProp).toString().toStdString(),
                            {{true, before.toStdString(), after.toStdString(), parent, seq}});
     }
-    QString meta = item->data(OpProp, Qt::UserRole).toString();
+    QString meta = at(OpProp, Qt::UserRole).toString();
     QString text;
     if (!meta.isEmpty())
         text += tr("meta: %1\n\n").arg(meta);
@@ -6155,15 +6073,18 @@ void TransactionLogView::releaseValue(const QString& ref)
 
 void TransactionLogView::onOpContextMenu(const QPoint& pos)
 {
-    auto item = _ops->itemAt(pos);
+    const QModelIndex item = _ops->indexAt(pos);
     auto l = log();
-    if (!item || !_doc || !l)
+    if (!item.isValid() || !_doc || !l)
         return;
-    const qlonglong cid = item->data(OpContainer, Qt::UserRole).toLongLong();
-    const QString after = item->data(OpAfter, Qt::UserRole).toString();
+    auto at = [&item](int column, int role = Qt::DisplayRole) {
+        return item.sibling(item.row(), column).data(role);
+    };
+    const qlonglong cid = at(OpContainer, Qt::UserRole).toLongLong();
+    const QString after = at(OpAfter, Qt::UserRole).toString();
     if (!cid || after.isEmpty())
         return;
-    const qlonglong seq = item->data(OpIdx, RoleOpSeq).toLongLong();
+    const qlonglong seq = at(OpIdx, RoleOpSeq).toLongLong();
     bool valueKept = false;
     bool objectKept = false;
     try {
@@ -6180,12 +6101,12 @@ void TransactionLogView::onOpContextMenu(const QPoint& pos)
     value->setChecked(valueKept);
     value->setToolTip(tr("A value a recompute wrote is left out of the history a save writes, "
                          "unless a version kept reaches it (sec 32.11)"));
-    auto object = menu.addAction(tr("Keep every value of %1 in the file").arg(item->text(OpContainer)));
+    auto object = menu.addAction(tr("Keep every value of %1 in the file").arg(at(OpContainer).toString()));
     object->setCheckable(true);
     object->setChecked(objectKept);
     object->setToolTip(tr("Each shape its recomputes made, and will make: the file grows by "
                           "each"));
-    const QString prop = item->text(OpProp);
+    const QString prop = at(OpProp).toString();
     pinMenu(menu, {});
     auto chosen = menu.exec(_ops->viewport()->mapToGlobal(pos));
     if (chosen == value)

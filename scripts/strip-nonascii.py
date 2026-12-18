@@ -306,6 +306,30 @@ def clean_file(path, linenos=None, write=True, preexisting=None):
     return changed, warnings
 
 
+# The first words of HEAD's reflog entry when the commit was made by git
+# replaying one that already exists -- what a state file in the git dir no
+# longer shows by the time post-commit runs (measured on git 2.39, 533): a
+# cherry-pick finished with --continue or with "git commit" after its
+# conflict ("commit (cherry-pick)"), a clean revert ("revert"), the rest of
+# a rebase ("rebase (pick)", "rebase (continue)", ...).
+REPLAY_REFLOG_PREFIXES = (
+    "cherry-pick",
+    "commit (cherry-pick)",
+    "revert",
+    "commit (revert)",
+    "rebase",
+    "pull",
+    "am",
+    "merge",
+    "commit (merge)",
+)
+
+# The line git writes into a revert's message; a revert finished with
+# --continue after a conflict leaves nothing else (its reflog entry is a
+# plain "commit: Revert ...").
+REVERT_LINE = re.compile(r"^This reverts commit [0-9a-f]{7,40}\.?$", re.M)
+
+
 def repo_state_blocks_amend(git_dir):
     """Amending mid-rebase/merge/cherry-pick would corrupt the operation."""
     for marker in (
@@ -314,10 +338,35 @@ def repo_state_blocks_amend(git_dir):
         "MERGE_HEAD",
         "CHERRY_PICK_HEAD",
         "REVERT_HEAD",
+        "sequencer",  # a cherry-pick or revert of several commits, under way
         "BISECT_LOG",
     ):
         if os.path.exists(os.path.join(git_dir, marker)):
             return marker
+    return None
+
+
+def replayed_commit(git_dir, message):
+    """Why HEAD is a commit git replayed rather than one just written, or None.
+
+    A picked, reverted or rebased commit carries its author's text as it
+    was; rewriting it would make the result differ from what was picked, and
+    amending mid-sequence corrupts the operation (533: a cherry-pick
+    --continue had a picked test line and its message rewritten).
+    """
+    marker = repo_state_blocks_amend(git_dir)
+    if marker:
+        return marker
+    try:
+        action = git("reflog", "-1", "--format=%gs", "HEAD").strip()
+    except RuntimeError:
+        action = ""
+    head = action.split(":", 1)[0]
+    for prefix in REPLAY_REFLOG_PREFIXES:
+        if head == prefix or head.startswith(prefix + " "):
+            return "reflog: " + head
+    if REVERT_LINE.search(message):
+        return "a revert's message"
     return None
 
 
@@ -331,10 +380,12 @@ def hook_main(check_only):
     toplevel = git("rev-parse", "--show-toplevel").strip()
     os.chdir(toplevel)
 
-    if not check_only:
-        blocker = repo_state_blocks_amend(git_dir)
-        if blocker:
-            return 0  # silently stand down during rebase/merge/cherry-pick
+    message = git("log", "-1", "--format=%B", "HEAD")
+    replayed = replayed_commit(git_dir, message)
+    if replayed:
+        if check_only:
+            sys.stderr.write("strip-nonascii: would stand down (%s)\n" % replayed)
+        return 0  # silently stand down during rebase/merge/cherry-pick/revert
 
     if len(git("rev-list", "--parents", "-n", "1", "HEAD").split()) > 2:
         return 0  # merge commit: no meaningful "added lines"
@@ -361,7 +412,9 @@ def hook_main(check_only):
         for lineno, dropped in warnings:
             all_warnings.append((path, lineno, dropped))
 
-    message = git("log", "-1", "--format=%B", "HEAD")
+    # The message as git stores it: only characters already outside ASCII
+    # are touched. Text that merely names one -- a backslash-u escape, say --
+    # is ASCII and is left exactly as written.
     new_message, msg_dropped = transliterate(message)
     message_changed = new_message != message
     if msg_dropped:

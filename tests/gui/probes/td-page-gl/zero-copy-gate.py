@@ -24,6 +24,11 @@ import FreeCADGui
 import Part
 from PySide import QtCore, QtGui, QtWidgets
 
+try:  # loaded before the page's viewport is made, so it is wrapped as one
+    from PySide6.QtOpenGLWidgets import QOpenGLWidget  # noqa: F401
+except ImportError:
+    QOpenGLWidget = None
+
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 GEN = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
@@ -57,11 +62,24 @@ def page_view():
 
 
 def grab(vp):
-    if hasattr(vp, "grabFramebuffer"):
-        img = vp.grabFramebuffer()
-    else:
-        img = vp.grab().toImage()
+    """what the screen shows of the viewport, the same way for both routes: a
+    QOpenGLWidget's own grab() / grabFramebuffer() came back white on the
+    zero-copy route (dell, xvfb, Mesa)"""
+    win = vp.window()
+    top = vp.mapTo(win, QtCore.QPoint(0, 0))
+    img = win.windowHandle().screen().grabWindow(
+        win.winId(), top.x(), top.y(), vp.width(), vp.height()).toImage()
     return img.convertToFormat(QtGui.QImage.Format_RGB32)
+
+
+def finish(vp):
+    """the GPU's work for the paint done, where the viewport is GL: a
+    repaint() returns once the commands are issued, and the copy route's
+    read-back already waits for its own"""
+    if hasattr(vp, "makeCurrent") and hasattr(vp, "context") and vp.context() is not None:
+        vp.makeCurrent()
+        vp.context().functions().glFinish()
+        vp.doneCurrent()
 
 
 def set_route(composite):
@@ -89,19 +107,42 @@ def place(gv, zoom, centre):
     pump(1.0)
 
 
+class Paints(QtCore.QObject):
+    """times the viewport's paints from inside: the paint event handed to the
+    view's own handler here, then the GPU waited for. Update-to-paint time is
+    paced by the window's compositing (any window holding a GL widget) and
+    measured 50 / 137 ms flat on dell's GPU whatever was drawn, so it is not
+    a cost."""
+
+    def __init__(self, view):
+        super().__init__()
+        self.view = view
+        self.times = []
+
+    def eventFilter(self, obj, ev):
+        if ev.type() != QtCore.QEvent.Paint:
+            return False
+        t0 = time.perf_counter()
+        self.view.viewportEvent(ev)
+        finish(obj)
+        self.times.append((time.perf_counter() - t0) * 1000.0)
+        return True
+
+
 def timing(gv):
     vp = gv.viewport()
-    for _ in range(5):
-        vp.repaint()
-    rep = []
-    for _ in range(20):
-        t0 = time.perf_counter()
-        vp.repaint()
-        rep.append((time.perf_counter() - t0) * 1000.0)
-    for _ in range(3):
-        grab(vp)
+    paints = Paints(gv)
+    vp.installEventFilter(paints)
+    try:
+        end = time.time() + 30
+        while len(paints.times) < 35 and time.time() < end:
+            vp.update()
+            QtWidgets.QApplication.processEvents()
+    finally:
+        vp.removeEventFilter(paints)
+    rep = paints.times[5:] or [float("nan")]
     grb = []
-    for _ in range(10):
+    for _ in range(5):
         t0 = time.perf_counter()
         grab(vp)
         grb.append((time.perf_counter() - t0) * 1000.0)
@@ -188,7 +229,7 @@ def run():
             img.save(os.path.join(OUT, "%s-%s.png" % (tag, route)))
             grabs[(tag, route)] = img
             rep, grb = timing(gv)
-            note("INFO %s %s: warnings %d; ms per repaint median %.2f max %.2f; ms per grab "
+            note("INFO %s %s: warnings %d; ms per paint median %.2f max %.2f; ms per grab "
                  "median %.2f max %.2f; layer covered %s painted %s" % (
                      route, tag, len(WARN), statistics.median(rep), max(rep),
                      statistics.median(grb), max(grb), gv.property("vgItemsCovered"),

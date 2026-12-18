@@ -1473,8 +1473,11 @@ public:
     //@{
     /// Accessor for parameter LineGroup
     ///
-    /// Index of the line group -- a set of thin, graphic and thick line
-    /// widths -- in the line group file. Read at each width lookup.
+    /// The set of line widths new drawing objects start with, named by
+    /// its thick line: FC 0.50mm (the default) draws visible edges 0.50,
+    /// dimensions and hidden lines 0.25, text and symbols 0.35 mm. Pick a
+    /// heavier group, FC 0.70mm, for A1 and A0 sheets. Drawings keep
+    /// their widths.
     static long getLineGroup();
     static const long & defaultLineGroup();
     static void removeLineGroup();

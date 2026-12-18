@@ -67,6 +67,14 @@ rem else that opens a file down there.
 if not "%OUT:~119,1%"=="" echo gui-test: WARNING: %OUT% is over 119 characters; paths under it will pass 260 1>&2
 set "GT_TIMEOUT=300"
 if not "%~3"=="" set "GT_TIMEOUT=%~3"
+rem A number of seconds, or the run is refused: anything else reached
+rem gui-test-guard.py's int() and ended the guard, and FreeCAD ran with
+rem nothing to stop it (dwin, 2026-12-19: "--timeout" as the third argument,
+rem 22 minutes until stopped by hand). Digits as delimiters leave a token
+rem only where there is something else.
+set "NONNUM="
+for /f "delims=0123456789" %%c in ("%GT_TIMEOUT%") do set "NONNUM=%%c"
+if defined NONNUM goto :bad_timeout
 if not defined GT_DESKTOP findstr /b /c:"# gui-test: offscreen" "%SCRIPT%" > nul 2>&1 && set "GT_DESKTOP=offscreen"
 if not defined GT_DESKTOP set "GT_DESKTOP=hidden"
 if not defined FC_BUILD set "FC_BUILD=%REPO%\build\win-relwithdebinfo-801"
@@ -256,6 +264,10 @@ exit /b 1
 :no_result
 echo gui-test: FAIL, no result file (exit %RC%), see %OUT%\run.log
 exit /b 1
+:bad_timeout
+echo gui-test: the timeout "%GT_TIMEOUT%" is not a number of seconds; nothing run
+echo usage: gui-test.cmd ^<test.py^> ^<outdir^> [timeout seconds]
+exit /b 2
 :usage
 echo usage: gui-test.cmd ^<test.py^> ^<outdir^> [timeout seconds]
 exit /b 2

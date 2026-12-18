@@ -741,7 +741,7 @@ file; and a view whose references were written by number alone, with no
 drawing before the migration's to measure its numbering against, could be
 left on another edge without a word (docs/TechDrawErrors.md 5).
 
-## 12. An open makes a projection group item once (2026-12-09)
+## 13. An open makes a projection group item once (2026-12-09)
 
 `DrawProjGroupItem::onDocumentRestored` made the item itself where no
 projection came back, and the page's `onDocumentRestored` made it again with

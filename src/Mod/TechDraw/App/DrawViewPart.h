@@ -451,7 +451,7 @@ public:
     //! first drawing cannot be checked (CosmeticExtension::syncGeomFormatNames)
     bool drewNothingSinceOpen() const { return m_emptyAtOpen && !m_drewSinceOpen; }
     //! What this process's makings came to, for the tests
-    //! (TechDraw._makingCounts(), docs/TechDrawStoredGeometry.md sec 11):
+    //! (TechDraw._makingCounts(), docs/TechDrawStoredGeometry.md sec 12):
     //! the projections begun; the makings a later one superseded that still
     //! ran to their end; and those superseded while they waited in the
     //! thread pool, dropped there

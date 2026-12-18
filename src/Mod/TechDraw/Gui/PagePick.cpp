@@ -2,13 +2,16 @@
 
 #include "PreCompiled.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <vector>
 
 #include <QGraphicsItem>
 #include <QGraphicsPathItem>
+#include <QGraphicsRectItem>
 #include <QGraphicsScene>
+#include <QGraphicsView>
 #include <QLineF>
 
 #include <Mod/TechDraw/App/TechDrawParams.h>
@@ -33,6 +36,7 @@ enum : int
     tDimension = base + 106,
     tDatumLabel = base + 107,
     tArrow = base + 109,
+    tBorder = base + 136,  // a view's frame (QGCustomBorder)
     tCollection = base + 110,
     tProjGroup = base + 113,
     tAnnotation = base + 120,
@@ -139,6 +143,36 @@ double distanceTo(const QGraphicsItem* item, Kind kind, const QPointF& scenePos)
     return std::hypot(dx, dy);
 }
 
+// The pointer on a view's frame line itself, as it is drawn (683): its pen
+// and a pixel's worth either side, at the page's zoom -- not the frame's area,
+// which lies under the whole view. A frame drawn is how the user drags a
+// view; within an edge's pick band at a small scale, it was the edge's.
+bool onFrameLine(const QGraphicsItem* item, const QPointF& scenePos)
+{
+    if (item->type() != tBorder || !item->isVisible()) {
+        return false;
+    }
+    auto frame = static_cast<const QGraphicsRectItem*>(item);
+    const QPointF p = item->mapFromScene(scenePos);
+    const QRectF r = frame->rect();
+    double pixel = 1.0;
+    if (item->scene() && !item->scene()->views().isEmpty()) {
+        const double zoom = item->scene()->views().first()->transform().m11()
+            * item->sceneTransform().m11();
+        if (zoom > 0.0) {
+            pixel = 1.0 / zoom;
+        }
+    }
+    const double reach = frame->pen().widthF() / 2.0 + pixel;
+    if (p.x() < r.left() - reach || p.x() > r.right() + reach || p.y() < r.top() - reach
+        || p.y() > r.bottom() + reach) {
+        return false;
+    }
+    const double nearest = std::min({std::abs(p.x() - r.left()), std::abs(p.x() - r.right()),
+                                     std::abs(p.y() - r.top()), std::abs(p.y() - r.bottom())});
+    return nearest <= reach;
+}
+
 // The pointer is on the item itself, not only within its pick band: a line's
 // or a point's ink (QGIPrimPath::onInk), anything without a band where Qt
 // found it -- a label's box. An item that only gathers its parts' shapes (a
@@ -216,6 +250,16 @@ QGraphicsItem* PagePick::pick(const QList<QGraphicsItem*>& under, const QPointF&
             && onItself(item, under, scenePos);
         direct.push_back(on);
         anyDirect = anyDirect || on;
+    }
+    // On nothing of the order itself but on a view's frame line: the frame,
+    // which drags its view -- the bands of what is near decide only where
+    // the pointer is on neither (683, 631's rule for the frame)
+    if (!anyDirect) {
+        for (QGraphicsItem* item : under) {
+            if (onFrameLine(item, scenePos)) {
+                return item;
+            }
+        }
     }
     QGraphicsItem* best = nullptr;
     Kind bestKind = Kind::None;

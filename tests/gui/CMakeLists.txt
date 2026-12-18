@@ -5539,3 +5539,6 @@ fc_add_gui_test(GuiTdCentreLineStyleDefault_tests_run
                 --timeout 180)
 set_property(TEST GuiTdCentreLineStyleDefault_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/td-centre-line-style-default.user.cfg")
+# the Panels menu lists every panel, two with the same title included -- a second, empty
+# "Transaction log" dock had taken the real one's entry
+fc_add_gui_test(GuiPanelsMenuSameTitle_tests_run panels-menu-same-title.py --timeout 120)

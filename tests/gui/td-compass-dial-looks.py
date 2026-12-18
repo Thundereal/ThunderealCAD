@@ -25,6 +25,7 @@ import traceback
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
+import shiboken6 as shiboken
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -113,6 +114,42 @@ def why_no_dial(theme):
          % (theme, active, docks))
 
 
+def active_view():
+    """the view the main window works in, as Gui and the MDI area each say"""
+    try:
+        v = FreeCADGui.activeView()
+        gui = type(v).__name__ if v is not None else "None"
+    except Exception as e:
+        gui = "?" + str(e)
+    area = FreeCADGui.getMainWindow().findChild(QtWidgets.QMdiArea)
+    sub = area.activeSubWindow() if area else None
+    cur = area.currentSubWindow() if area else None
+    return "Gui %s, sub window active %r, current %r" % (
+        gui, sub.windowTitle() if sub else None, cur.windowTitle() if cur else None)
+
+
+def page_shown():
+    """whether the task view that holds the dial's page shows that page,
+    and what it shows instead"""
+    ds = dials()
+    if not ds:
+        return False, "no dial made"
+    w = ds[0]
+    while w is not None:
+        stack = w.parentWidget()
+        if (isinstance(stack, QtWidgets.QStackedWidget) and stack.parentWidget() is not None
+                and stack.parentWidget().metaObject().className() == "Gui::TaskView::TaskView"):
+            cur = stack.currentWidget()
+            if cur is None:
+                return False, "its task view shows nothing"
+            if shiboken.getCppPointer(cur)[0] == shiboken.getCppPointer(w)[0]:
+                return True, ""
+            return False, "its task view shows %s, %d pages" % (
+                cur.metaObject().className(), stack.count())
+        w = stack
+    return False, "the page is in no task view: " + where(ds[0])
+
+
 def face_and_ink(img):
     """the colour most of the disc has, and, in the ring of ticks and
     letters the needle does not reach, the one farthest from it in
@@ -177,10 +214,16 @@ def found():
 
 def look(theme):
     def apply_it():
+        before = active_view()
         check("%s applies" % theme, FreeCADGui.applyTheme(theme))
+        note("INFO %s: the active view before: %s; just after: %s" % (theme, before, active_view()))
 
     def judge():
         w, waited = wait_dial(10)
+        shown, why = page_shown()
+        note("INFO %s: the active view now: %s" % (theme, active_view()))
+        check("%s: the Section View dialog's own page is the one its task view shows" % theme,
+              shown, why)
         if w is None:
             why_no_dial(theme)
             check("%s: the dial is there" % theme, False, "none shown in %.1f s more" % waited)

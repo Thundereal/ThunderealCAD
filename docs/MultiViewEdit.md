@@ -693,7 +693,13 @@ and yes to both points put with it.
   that view's; a task panel's, the view of its dialog; the tree, the
   property view, any other dock and the Python console are no view's, nor
   is a script's step with no input; a toolbar, a menu, a shortcut, the
-  active view's. A step keeps its view through undo and redo, and two
+  active view's -- but a TechDraw command that puts its result on a page
+  books it to that page's view, wherever it was run from, the page taken
+  from the selection, the active page, the page dialog or as the only one
+  (`DrawGuiUtil::findPage`) -- the page's number, which a view of it opened
+  later has too (register 643, the user 2026-12-18: Create Projection Group run with the
+  3D view active landed in the 3D view's undo, and the page never offered
+  it). A step keeps its view through undo and redo, and two
   writes of one property fold (sec 37.4 P4 of the journal) only within
   one view.
 

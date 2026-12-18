@@ -164,8 +164,40 @@ QIcon DrawGuiUtil::iconForLine(size_t lineNumber, TechDraw::LineGenerator* gener
 // validate helper routines
 //===========================================================================
 
-//find a page in Selection, Document or CurrentWindow.
+namespace
+{
+TechDraw::DrawPage* pageFor(Gui::Command* cmd, bool findAny);
+
+//! The page a command's result goes on books the command's step: its view,
+//! not the view the command was run from (docs/MultiViewEdit.md sec 12.9,
+//! register 643). Run with a 3D view active -- the solid selected there --
+//! a projection group was that view's step: its page never offered it, and
+//! the 3D view's undo went through the log. Set before the step opens, for
+//! the input the command is handling. The page's number, which any view of
+//! it has (MDIView::undoViewId), open or opened later.
+void bookToPage(TechDraw::DrawPage* page)
+{
+    if (!page) {
+        return;
+    }
+    if (auto gdoc = Gui::Application::Instance->getDocument(page->getDocument())) {
+        App::GetApplication().setInputView(gdoc->undoViewIdOf(page));
+    }
+}
+}// namespace
+
+//find a page in Selection, Document or CurrentWindow, and book the command's
+//step to it (bookToPage)
 TechDraw::DrawPage* DrawGuiUtil::findPage(Gui::Command* cmd, bool findAny)
+{
+    TechDraw::DrawPage* page = pageFor(cmd, findAny);
+    bookToPage(page);
+    return page;
+}
+
+namespace
+{
+TechDraw::DrawPage* pageFor(Gui::Command* cmd, bool findAny)
 {
     //    Base::Console().Message("DGU::findPage()\n");
     std::vector<std::string> names;
@@ -278,6 +310,7 @@ TechDraw::DrawPage* DrawGuiUtil::findPage(Gui::Command* cmd, bool findAny)
     //we can not actually reach this point.
     return nullptr;
 }
+}// namespace
 
 bool DrawGuiUtil::isDraftObject(App::DocumentObject* obj)
 {

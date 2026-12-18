@@ -4456,6 +4456,15 @@ bool BGFXRenderer::Private::render(const QColor &col,
         if (debugconf.freezeFrame)
             frameOwes = true;
     }
+    // A live emitter moves every frame whether or not it owes steps:
+    // its motion is in the state textures, not in the clock, so its
+    // draws never mark the frame animated the way a u_fcTime shader's
+    // do. Asking for the next frame only while the simulation lagged
+    // let two steps a frame catch up and then stop the view; the jet
+    // stood still until something else drew a frame (register 664).
+    // particlesLive is never set by a frozen frame.
+    if (view->particlesLive)
+        animatedFrame = true;
     // ... and immediately hand what they hit to the water, which is
     // the only consumer that has to see it before anything draws.
     view->splatImpacts(animTime, debugconf.freezeFrame,

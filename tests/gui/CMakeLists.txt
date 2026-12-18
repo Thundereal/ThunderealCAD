@@ -4941,6 +4941,10 @@ fc_add_gui_test(GuiTdViewUndoOutOfError_tests_run
 # draws a new view's lines 0.50 / 0.25 / 0.35 and a dimension's 0.25; a
 # stored line group is kept (642)
 fc_add_gui_test(GuiTdLineGroupDefault_tests_run td-line-group-default.py --timeout 240)
+# A step opened on a mouse move is the view's under the pointer, not the
+# active view's nor no view's; a stream of moves NOTEs its cost (646)
+fc_add_gui_test(GuiMouseMoveBooksItsView_tests_run mouse-move-books-its-view.py
+                --timeout 240)
 
 # A view's frame flipping with its selection (frames hidden) frees none of
 # its vertex dots: shown or hidden, never made again -- a dot freed by its

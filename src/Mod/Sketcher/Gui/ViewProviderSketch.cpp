@@ -10583,6 +10583,16 @@ void ViewProviderSketch::setEditViewer(Gui::ViewerContext* viewer, int ModNum)
     // would land somewhere the client cannot see -- which is how a
     // browser's click in a sketch picked nothing on the move and something
     // else on the press.
+    // A view animation still running -- a standard view picked a moment
+    // before -- goes on writing its frames over whatever pose is set here:
+    // the edit ended along the old view's axis, the eye beside or inside the
+    // model (532). Stopped first; the turn below would stop it too, but the
+    // fit sets the pose directly.
+    if (_AdjustCamera && !viewer->cameraIsRemote()) {
+        if (auto view = dynamic_cast<Gui::View3DInventorViewer*>(viewer)) {
+            view->stopAnimating();
+        }
+    }
     if (_AdjustCamera && _FitOnEdit && !viewer->cameraIsRemote()) {
         fitOnEdit(viewer);
     }

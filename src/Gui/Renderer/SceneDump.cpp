@@ -3064,7 +3064,9 @@ int32_t materialSlot(SceneSnapshot &snap, const LoaderPtr &st,
                               size_t size) {
         const size_t before = target.deferredChunks.size();
         bool ok = readChunk(data, size, [&](Reader &cr) {
-            if (cr.u32() != kChunkVersion) {
+            // the revision the publish's own version names: an older
+            // server's chunks read as it wrote them (chunkVersionOf)
+            if (cr.u32() != chunkVersionOf(st->version)) {
                 cr.ok = false;
                 return;
             }
@@ -3135,13 +3137,13 @@ RefReader manifestRefReader(const LoaderPtr &st, SceneSnapshot &snap)
             c.fill = [sh, st](SceneSnapshot &snap, const void *data,
                               size_t size) {
                 return readChunk(data, size, [&](Reader &cr) {
-                    if (cr.u32() != kChunkVersion) {
+                    if (cr.u32() != chunkVersionOf(st->version)) {
                         cr.ok = false;
                         return;
                     }
                     // The chunk's own layout revision gates the fields
-                    // (checked just above), so it always reads current.
-                    auto parsed = readUserShader(cr, kVersion, snap,
+                    // (checked just above): the publish's version's.
+                    auto parsed = readUserShader(cr, st->version, snap,
                                                  &st->textures);
                     if (cr.ok && parsed)
                         *sh = *parsed;
@@ -3157,7 +3159,11 @@ RefReader manifestRefReader(const LoaderPtr &st, SceneSnapshot &snap)
 bool readGroupChunk(Reader &r, DrawCallList &out, SceneSnapshot &snap,
                     const LoaderPtr &st, uint64_t owner)
 {
-    if (r.u32() != kChunkVersion) {
+    // Inline or fetched, a group is in the layout of the publish that
+    // named it: an older server's (v91 to v93) as well as this build's.
+    // Only this build's was taken, and a page given an old server's
+    // address drew nothing (register 474, GuiSketchGridBrowser).
+    if (r.u32() != chunkVersionOf(st->version)) {
         r.ok = false;
         return false;
     }

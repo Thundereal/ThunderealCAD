@@ -3075,6 +3075,7 @@ int64_t TransactionLog::onRestore(const std::string& path, const Entries& entrie
         FC_WARN("transaction log of " << _doc.getName() << " is not empty at restore");
         return 0;
     }
+    const bool adopted = _adopted;
     _adopted = false;
     // Read, not saved: no marks say which strings it uses (sec 27.50 item 4).
     _versionStrings.clear();
@@ -3083,7 +3084,11 @@ int64_t TransactionLog::onRestore(const std::string& path, const Entries& entrie
     Captures captures;
     for (const auto& e : entries)
         captures.emplace_back(e.first, Base::EntryCapture(e.second));
-    return snapshot("restore", path, captures, blobs, schema, "open");
+    // What took it (655, 660): a file that carried its history is the
+    // version its save became, taken again here from the file -- the
+    // user's save, as every save of a document is asked for. A file with
+    // none is first seen here: a version the open took on its own.
+    return snapshot("restore", path, captures, blobs, schema, adopted ? "user" : "open");
 }
 
 int64_t TransactionLog::snapshot(const char* kind, const std::string& path,

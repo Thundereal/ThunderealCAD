@@ -3703,6 +3703,11 @@ fc_add_gui_test(GuiTechdrawFramesDefaultOff_tests_run
                 techdraw-frames-default-off.py
                 --timeout 180)
 
+# register 527: Update template fields skips a page with no view, says so, and goes on to
+# the pages after it
+fc_add_gui_test(GuiTdFillTemplateFieldsSkipsAPage_tests_run td-fill-template-fields-skips-a-page.py
+                --timeout 180)
+
 # The ground of a TechDraw page view, around the sheet, is the 3D view's
 # background.
 fc_add_gui_test(GuiTechdrawPageGroundAs3dView_tests_run

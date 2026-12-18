@@ -3506,6 +3506,11 @@ fc_add_gui_test(GuiReportViewQuietWhenBubbled_tests_run report-view-quiet-when-b
 fc_add_gui_test(GuiTdWaitForPage_tests_run td-wait-for-page.py
                 --timeout 300)
 
+# register 641: a message the notification area folds into an earlier one gets a real
+# bubble, and none while the bubbles are off; no bubble comes up empty
+fc_add_gui_test(GuiNotificationFoldedRepeatBubbles_tests_run notification-folded-repeat-bubbles.py
+                --timeout 120)
+
 # A Qt warning or critical in a logging category of its own (qt.qpa.wayland,
 # qt.text.font.db, ...) goes to the Report view and the log as a developer
 # message, not to the notification area; a plain qWarning() still notifies.

@@ -5388,3 +5388,8 @@ fc_add_gui_test(GuiTdStackOrderDrawn_tests_run td-stack-order-drawn.py
 # tips (register 610)
 fc_add_gui_test(GuiTdStackGroupMenuTexts_tests_run td-stack-group-menu-texts.py
                 --timeout 120)
+
+# register 658: a click on a section line's arrow flips the section (one step), a drag on
+# it does not; the line's menu has the flip; the arrow is lit alone with a hint in the
+# status bar; the panel's compass follows; simple and complex sections
+fc_add_gui_test(GuiTdSectionArrowFlip_tests_run td-section-arrow-flip.py --timeout 300)

@@ -141,6 +141,8 @@ private:
 
     bool m_mode;
     bool m_created;
+    // the step the panel opened last, which its OK closes if still open (676)
+    int m_transactionID = 0;
     /// An edit's steps; none when creating
     Gui::EditSteps* m_steps = nullptr;
 };

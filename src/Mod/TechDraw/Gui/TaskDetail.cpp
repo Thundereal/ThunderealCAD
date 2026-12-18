@@ -22,6 +22,7 @@
 
 #include "PreCompiled.h"
 
+#include <App/Application.h>
 #include <App/Document.h>
 #include <Base/Console.h>
 #include <Base/Tools.h>
@@ -441,6 +442,7 @@ void TaskDetail::createDetail()
 {
 //    Base::Console().Message("TD::createDetail()\n");
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Create Detail View"));
+    App::GetApplication().getActiveTransaction(&m_transactionID);
 
     const std::string objectName{"Detail"};
     m_detailName = m_doc->getUniqueObjectName(objectName.c_str());
@@ -480,6 +482,7 @@ void TaskDetail::updateDetail()
 //    Base::Console().Message("TD::updateDetail()\n");
     try {
         Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Update Detail"));
+        App::GetApplication().getActiveTransaction(&m_transactionID);
         double x = ui->qsbX->rawValue();
         double y = ui->qsbY->rawValue();
         Base::Vector3d temp(x, y, 0.0);
@@ -603,6 +606,16 @@ bool TaskDetail::accept()
         return true;
     }
     Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
+    // The panel's step, closed by the panel: shown edit-like, its commit left
+    // the step open, and what came after OK went into it -- no step of its
+    // own, and an Undo of it took the detail away (register 676, as 668)
+    if (m_transactionID) {
+        int tid = 0;
+        App::GetApplication().getActiveTransaction(&tid);
+        if (tid == m_transactionID) {
+            App::GetApplication().closeActiveTransaction(false, m_transactionID);
+        }
+    }
 
     return true;
 }

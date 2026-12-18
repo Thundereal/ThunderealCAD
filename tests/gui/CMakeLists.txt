@@ -5859,3 +5859,8 @@ fc_add_gui_test(GuiTdSectionMarkTurnsCut_tests_run td-section-mark-turns-cut.py
 # as it is dragged, not from the scene's origin (register 674)
 fc_add_gui_test(GuiTdViewDragAfterAbort_tests_run td-view-drag-after-abort.py
                 --timeout 150)
+
+# After OK in the Detail View panel no step of its stays open: a drag of the
+# new detail is a step of its own, and Undo takes only that (register 676)
+fc_add_gui_test(GuiTdDetailOkClosesStep_tests_run td-detail-ok-closes-step.py
+                --timeout 150)

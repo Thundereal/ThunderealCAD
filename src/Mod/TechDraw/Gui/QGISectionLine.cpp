@@ -26,7 +26,9 @@
 #ifndef _PreComp_
 # include <QApplication>
 # include <QGraphicsScene>
+# include <QGraphicsSceneContextMenuEvent>
 # include <QGraphicsSceneMouseEvent>
+# include <QMenu>
 # include <QPainter>
 # include <QPainterPath>
 # include <QStyleOptionGraphicsItem>
@@ -39,6 +41,9 @@
 #include <Base/Parameter.h>
 #include <Base/Tools.h>
 #include <Gui/Command.h>
+#include <Gui/CommandT.h>
+#include <Gui/InputHint.h>
+#include <Gui/MainWindow.h>
 #include <Mod/TechDraw/App/DrawUtil.h>
 
 #include "Rez.h"
@@ -72,8 +77,12 @@ QGISectionLine::QGISectionLine() :
 
     m_line = new QGIEdge(-1);
     addToGroup(m_line);
-    m_extend= new QGIEdge(-2);
-    addToGroup(m_extend);
+    // each arrow's stem an item of its own: the stem and its head are the
+    // arrow a click flips, lit alone (register 658)
+    m_extend1 = new QGIEdge(-2);
+    addToGroup(m_extend1);
+    m_extend2 = new QGIEdge(-2);
+    addToGroup(m_extend2);
     m_arrow1 = new QGIArrow();
     addToGroup(m_arrow1);
     m_arrow2 = new QGIArrow();
@@ -89,6 +98,16 @@ QGISectionLine::QGISectionLine() :
 
     setWidth(Rez::guiX(0.75));          //a default?
     setColor(getSectionColor());
+}
+
+QGISectionLine::~QGISectionLine()
+{
+    // a click on an arrow flips the section and the line is drawn anew:
+    // the hint its hover showed goes with it, no hover leave coming
+    if (m_flipHintShown) {
+        if (auto mw = Gui::getMainWindow())
+            mw->hideHints();
+    }
 }
 
 void QGISectionLine::setInteractive(bool enable, bool movable)
@@ -107,15 +126,27 @@ void QGISectionLine::setInteractive(bool enable, bool movable)
     m_line->setFlag(QGraphicsItem::ItemIsSelectable, enable);
     m_line->setFlag(QGraphicsItem::ItemIsMovable, movable);
     m_line->setAcceptHoverEvents(enable);
-    m_extend->setFlag(QGraphicsItem::ItemIsSelectable, false);
-    m_extend->setFlag(QGraphicsItem::ItemIsMovable, false);
-    m_extend->setAcceptHoverEvents(false);
+    for (auto stem : {m_extend1, m_extend2}) {
+        stem->setFlag(QGraphicsItem::ItemIsSelectable, false);
+        stem->setFlag(QGraphicsItem::ItemIsMovable, false);
+    }
     m_symbol1->setFlag(QGraphicsItem::ItemIsSelectable, enable);
     m_symbol1->setFlag(QGraphicsItem::ItemIsMovable, enable);
     m_symbol1->setAcceptHoverEvents(enable);
     m_symbol2->setFlag(QGraphicsItem::ItemIsSelectable, enable);
     m_symbol2->setFlag(QGraphicsItem::ItemIsMovable, enable);
     m_symbol2->setAcceptHoverEvents(enable);
+    // an arrow, its head or its stem, is clicked to flip the section
+    // (register 658)
+    for (QGraphicsItem* part : arrowParts()) {
+        part->setAcceptHoverEvents(enable);
+        part->setToolTip(enable ? QObject::tr("Click to flip the section direction")
+                                : QString());
+        if (enable)
+            part->setCursor(Qt::PointingHandCursor);
+        else
+            part->unsetCursor();
+    }
 
     for (auto cPointItem : m_changePointMarks) {
         cPointItem->setAcceptHoverEvents(enable);
@@ -136,10 +167,153 @@ void QGISectionLine::setupEventFilter()
     addMovableItem(m_symbol1);
     addMovableItem(m_symbol2);
     inherited::setupEventFilter();
+    // the arrows' clicks, and the line's context menu (register 658); a
+    // complex section's line is no move proxy, and has its menu too
+    auto filtered = arrowParts();
+    filtered.push_back(m_line);
+    for (QGraphicsItem* item : filtered) {
+        // once: the line, a move proxy, has the base's filter already,
+        // and a filter installed twice is called twice
+        item->removeSceneEventFilter(this);
+        if (m_interactive)
+            item->installSceneEventFilter(this);
+    }
+}
+
+/** The section seen from the other side (register 658, the user: "how
+ * about clicking the arrow to flip"): one step, "Flip section direction",
+ * made once the event is done -- the recompute draws the base view and
+ * this line anew.
+ */
+void QGISectionLine::flipSection()
+{
+    auto objT = getFeatureT();
+    QTimer::singleShot(0, [objT]() {
+        auto section = Base::freecad_dynamic_cast<TechDraw::DrawViewSection>(objT.getObject());
+        if (!section)
+            return;
+        try {
+            App::AutoTransaction guard(QT_TRANSLATE_NOOP("Command", "Flip section direction"));
+            Gui::cmdAppObjectArgs(section, "flipDirection()");
+            Gui::Command::updateActive();
+        }
+        catch (Base::Exception &e) {
+            e.ReportException();
+        }
+    });
+}
+
+/** What the line's own menu offers (register 658: "any extra operation can
+ * be available through context menu if no better place to put it"): the
+ * flip, and the section's panel.
+ */
+void QGISectionLine::showContextMenu(QGraphicsSceneContextMenuEvent *ev)
+{
+    // by the actions' own signals, not exec()'s answer: one triggered
+    // otherwise -- by its shortcut, by an accessibility tool -- counts too.
+    // Each defers its work: the menu runs inside this line's event, and the
+    // line goes with the recompute.
+    QMenu menu;
+    QAction* flip = menu.addAction(QObject::tr("Flip section direction"));
+    flip->setToolTip(QObject::tr("See the section from the other side: its arrows turn round"));
+    QObject::connect(flip, &QAction::triggered, [this]() { flipSection(); });
+    QAction* edit = menu.addAction(QObject::tr("Edit section view..."));
+    auto objT = getFeatureT();
+    QObject::connect(edit, &QAction::triggered, [objT]() {
+        QTimer::singleShot(0, [objT]() {
+            if (auto vp = Base::freecad_dynamic_cast<ViewProviderViewSection>(
+                    Gui::Application::Instance->getViewProvider(objT.getObject())))
+                vp->doubleClicked();
+        });
+    });
+    menu.exec(ev->screenPos());
+}
+
+std::vector<QGraphicsItem*> QGISectionLine::arrowParts() const
+{
+    return {m_arrow1, m_extend1, m_arrow2, m_extend2};
+}
+
+/// 1 or 2 for a part of the first or the second arrow, its head or its
+/// stem; 0 for anything else
+int QGISectionLine::arrowOf(const QGraphicsItem *item) const
+{
+    if (item == m_arrow1 || item == m_extend1)
+        return 1;
+    if (item == m_arrow2 || item == m_extend2)
+        return 2;
+    return 0;
+}
+
+bool QGISectionLine::arrowEvent(QGraphicsItem *watched, QEvent *event)
+{
+    const int arrow = arrowOf(watched);
+    switch (event->type()) {
+    case QEvent::GraphicsSceneHoverEnter: {
+        // it reads as something to click: lit alone, not the line (the
+        // user: "separate the preselection highlight for the arrow and the
+        // line"), the hand, and the hint in the status bar
+        m_arrowHovered = arrow;
+        prettyArrow(arrow);
+        using UI = Gui::InputHint::UserInput;
+        Gui::getMainWindow()->showHints(
+            {{QObject::tr("%1 flip the section direction"), {UI::MouseLeft}}});
+        m_flipHintShown = true;
+        return true;
+    }
+    case QEvent::GraphicsSceneHoverLeave:
+        // from the head to its stem is a leave and an enter
+        if (m_arrowHovered == arrow)
+            m_arrowHovered = 0;
+        prettyArrow(arrow);
+        if (m_flipHintShown) {
+            m_flipHintShown = false;
+            Gui::getMainWindow()->hideHints();
+        }
+        return true;
+    case QEvent::GraphicsSceneMousePress: {
+        auto ev = static_cast<QGraphicsSceneMouseEvent*>(event);
+        if (ev->button() != Qt::LeftButton)
+            return false;
+        // taken: the arrow has the mouse until the release
+        m_pressTimer.start();
+        m_dragStarted = false;
+        m_arrowPressed = arrow;
+        return true;
+    }
+    case QEvent::GraphicsSceneMouseMove:
+        if (m_arrowPressed == arrow) {
+            isDrag(static_cast<QGraphicsSceneMouseEvent*>(event));
+            return true;
+        }
+        return false;
+    case QEvent::GraphicsSceneMouseRelease: {
+        if (m_arrowPressed != arrow)
+            return false;
+        m_arrowPressed = 0;
+        auto ev = static_cast<QGraphicsSceneMouseEvent*>(event);
+        // a click, not a drag: the mouse not gone as far from the press as
+        // starts a drag, nor held as long (isDrag)
+        if (ev->button() == Qt::LeftButton && !isDrag(ev))
+            flipSection();
+        return true;
+    }
+    default:
+        return false;
+    }
 }
 
 bool QGISectionLine::sceneEventFilter(QGraphicsItem *watched, QEvent *event)
 {
+    if (event->type() == QEvent::GraphicsSceneContextMenu && m_interactive
+        && (watched == m_line || arrowOf(watched)
+            || watched == m_symbol1 || watched == m_symbol2 || isChangePointMark(watched))) {
+        showContextMenu(static_cast<QGraphicsSceneContextMenuEvent*>(event));
+        return true;
+    }
+    if (arrowOf(watched)) {
+        return arrowEvent(watched, event);
+    }
     if (event->type() == QEvent::GraphicsSceneMousePress) {
         // a new press on the line or a mark: a click until it is a drag
         m_pressTimer.start();
@@ -171,18 +345,22 @@ void QGISectionLine::draw()
 
 void QGISectionLine::makeExtensionLine()
 {
-    m_extend->setCapStyle(Qt::FlatCap);
-    m_extend->setStyle(Qt::SolidLine);
-    m_extend->setNormalColor(getSectionColor());
-    m_extend->setWidth(getWidth());
+    for (auto stem : {m_extend1, m_extend2}) {
+        stem->setCapStyle(Qt::FlatCap);
+        stem->setStyle(Qt::SolidLine);
+        stem->setNormalColor(getSectionColor());
+        stem->setWidth(getWidth());
+    }
 
-    QPainterPath pp;
-    pp.moveTo(m_beginExt1);
-    pp.lineTo(m_endExt1);
+    QPainterPath pp1;
+    pp1.moveTo(m_beginExt1);
+    pp1.lineTo(m_endExt1);
+    m_extend1->setPath(pp1);
 
-    pp.moveTo(m_beginExt2);
-    pp.lineTo(m_endExt2);
-    m_extend->setPath(pp);
+    QPainterPath pp2;
+    pp2.moveTo(m_beginExt2);
+    pp2.lineTo(m_endExt2);
+    m_extend2->setPath(pp2);
 }
 
 //make the traditional straight section line
@@ -604,14 +782,37 @@ void QGISectionLine::setTools()
     m_symbol2->setDefaultTextColor(m_colCurrent);
 }
 
+/// An arrow, head and stem, as the line has it, but lit while the pointer
+/// is on it alone (register 658)
+void QGISectionLine::prettyArrow(int arrow)
+{
+    if (arrow != 1 && arrow != 2)
+        return;
+    QGIArrow* head = arrow == 1 ? m_arrow1 : m_arrow2;
+    QGIEdge* stem = arrow == 1 ? m_extend1 : m_extend2;
+    if (arrow == m_arrowHovered) {
+        head->setPrettyPre();
+        stem->setPrettyPre();
+    }
+    else if (isSelected()) {
+        head->setPrettySel();
+        stem->setPrettySel();
+    }
+    else {
+        head->setPrettyNormal();
+        stem->setPrettyNormal();
+    }
+}
+
 void QGISectionLine::setPrettyPre()
 {
     m_line->setPrettyPre();
-    m_extend->setPrettyPre();
+
     m_symbol1->setPrettyPre();
     m_symbol2->setPrettyPre();
-    m_arrow1->setPrettyPre();
-    m_arrow2->setPrettyPre();
+    // the line lit, not its arrows: each is a target of its own (658)
+    prettyArrow(1);
+    prettyArrow(2);
     for (auto pointItem : m_changePointMarks) {
         pointItem->setPrettyPre();
     }
@@ -620,9 +821,9 @@ void QGISectionLine::setPrettyPre()
 void QGISectionLine::setPrettySel()
 {
     m_line->setPrettySel();
-    m_extend->setPrettySel();
-    m_arrow1->setPrettySel();
-    m_arrow2->setPrettySel();
+
+    prettyArrow(1);
+    prettyArrow(2);
     if (m_symbol1->hasHover())
         m_symbol1->setPrettyPre();
     else
@@ -642,9 +843,9 @@ void QGISectionLine::setPrettySel()
 void QGISectionLine::setPrettyNormal()
 {
     m_line->setPrettyNormal();
-    m_extend->setPrettyNormal();
-    m_arrow1->setPrettyNormal();
-    m_arrow2->setPrettyNormal();
+
+    prettyArrow(1);
+    prettyArrow(2);
     if (m_symbol1->hasHover())
         m_symbol1->setPrettyPre();
     else if (m_symbol1->isSelected())

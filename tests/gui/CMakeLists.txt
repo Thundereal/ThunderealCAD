@@ -5060,6 +5060,11 @@ fc_add_gui_test(GuiTdCosmeticEraserErases_tests_run
                 td-cosmetic-eraser-erases.py
                 --timeout 900)
 
+# A step opened on a mouse move is the view's under the pointer, not the
+# active view's nor no view's; a stream of moves NOTEs its cost (646)
+fc_add_gui_test(GuiMouseMoveBooksItsView_tests_run mouse-move-books-its-view.py
+                --timeout 240)
+
 # A view that closes keeps its steps: a page's view closed, the page deleted,
 # another page still does not list its step, a 3D view does (647)
 fc_add_gui_test(GuiClosedViewKeepsItsSteps_tests_run closed-view-keeps-its-steps.py

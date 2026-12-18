@@ -628,10 +628,13 @@ Params = [
     # line, as upstream; the key SectionLine, a pen style no page stored,
     # is gone. General/EdgeCapStyle was read with
     # 0x20, which is none of its three values and was taken as round, as 0 is.
-    ParamInt('LineGroup', 3, subpath='Decorations',
+    ParamInt('LineGroup', 2, subpath='Decorations',
         title = "Line group",
-        doc = "Index of the line group -- a set of thin, graphic and thick line\n"
-              "widths -- in the line group file. Read at each width lookup."),
+        doc = "The set of line widths new drawing objects start with, named by\n"
+              "its thick line: FC 0.50mm (the default) draws visible edges 0.50,\n"
+              "dimensions and hidden lines 0.25, text and symbols 0.35 mm. Pick a\n"
+              "heavier group, FC 0.70mm, for A1 and A0 sheets. Drawings keep\n"
+              "their widths."),
     ParamInt('LineStyleCenter', 4, subpath='Decorations',
         title = "Centre line style",
         doc = "Line style of centre lines, as an index into the lines of the\n"

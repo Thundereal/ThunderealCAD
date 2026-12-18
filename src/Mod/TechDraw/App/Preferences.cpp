@@ -149,7 +149,7 @@ int Preferences::projectionAngle()
 
 int Preferences::lineGroup()
 {
-    return getPreferenceGroup("Decorations")->GetInt("LineGroup", TechDraw::TechDrawParams::defaultLineGroup());  // FC 0.70mm
+    return getPreferenceGroup("Decorations")->GetInt("LineGroup", TechDraw::TechDrawParams::defaultLineGroup());  // FC 0.50mm
 }
 
 int Preferences::balloonArrow()

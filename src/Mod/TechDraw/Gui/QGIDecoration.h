@@ -172,9 +172,6 @@ private:
     /// out from the mark came out a quarter turn (register 669).
     void holdAncestors(QGraphicsItem *item);
     void releaseAncestors();
-    /// What Qt keeps of a move until its release, let go of: an aborted
-    /// drag's release never reaches Qt (register 669)
-    static void forgetQtMove(QGraphicsScene *scene);
 
     // the item pressed, where it was then, and the drag's registration once
     // it moved (Gui::DragAbort)

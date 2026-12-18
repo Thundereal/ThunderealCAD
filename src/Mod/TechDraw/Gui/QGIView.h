@@ -167,6 +167,10 @@ public:
     static void preselectItem(const QGraphicsItem* item, const QPointF& scenePos);
     /// The mouse off \a item: the preselection removed, if it is still its
     static void unpreselectItem(const QGraphicsItem* item);
+    /// What Qt keeps of a move until its release, let go of: an aborted
+    /// drag's release is taken by Gui::DragAbort and never reaches Qt
+    /// (registers 669, 674)
+    static void forgetQtMove(QGraphicsScene* scene);
     /// Whether the scene is setting the preselection now: the page leaves
     /// alone the lighting its items do themselves (MDIViewPage)
     static bool preselectingFromScene();

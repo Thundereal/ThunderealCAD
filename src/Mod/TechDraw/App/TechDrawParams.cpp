@@ -1169,11 +1169,7 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
 "when a view is recomputed."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PageRendererVg", "PageRendererVg", App::ParamInfo::Bool, false)
         .setTitle("Draw Pages with the 3D Renderer")
-        .setDoc("Draws drawing pages through the 3D view's renderer instead of\n"
-"Qt's scene items: lines come out exactly as wide as asked, and a\n"
-"big page with many views moves and zooms faster. Turn it on for\n"
-"large drawings, or to see line widths as they print. Applies at\n"
-"once to open pages."),
+        .setDoc("Draws drawing pages through the 3D view's renderer instead of Qt's scene items: lines come out exactly as wide as asked, and a big page with many views moves and zooms faster. Turn it on for large drawings, or to see line widths as they print. Applies at once to open pages."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PageRendererVgComposite", "PageRendererVgComposite", App::ParamInfo::Bool, true)
         .setTitle("Page Renderer Vg Composite")
         .setDoc("With the backend page renderer, compose its picture on the\n"
@@ -1181,7 +1177,7 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
 "once."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PageRendererVgVerify", "PageRendererVgVerify", App::ParamInfo::Bool, false)
         .setTitle("Testing: page renderer drawn under the usual one")
-        .setDoc("For testing the page renderer: also draws TechDraw pages the usual way, on top of it. Leave it off. On, while the 'Page Renderer Vg' setting is on, any difference between the two drawings shows on the page. Applies at once."),
+        .setDoc("For testing the page renderer: also draws TechDraw pages the usual way, on top of it. Leave it off. On, while the 'Draw Pages with the 3D Renderer' setting is on, any difference between the two drawings shows on the page. Applies at once."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PageRendererVgRoundLineWidth", "PageRendererVgRoundLineWidth", App::ParamInfo::Bool, false)
         .setTitle("Page Renderer Vg Round Line Width")
         .setDoc("With the backend page renderer, round a line's width down to a\n"
@@ -1585,11 +1581,7 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
         .setTransparency(false),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Decorations", "LineGroup", "LineGroup", App::ParamInfo::Int, 2)
         .setTitle("Line group")
-        .setDoc("The set of line widths new drawing objects start with, named by\n"
-"its thick line: FC 0.50mm (the default) draws visible edges 0.50,\n"
-"dimensions and hidden lines 0.25, text and symbols 0.35 mm. Pick a\n"
-"heavier group, FC 0.70mm, for A1 and A0 sheets. Drawings keep\n"
-"their widths."),
+        .setDoc("The set of line widths new drawing objects start with, named by its thick line: FC 0.50mm (the default) draws visible edges 0.50, dimensions and hidden lines 0.25, text and symbols 0.35 mm. Pick a heavier group, FC 0.70mm, for A1 and A0 sheets. Drawings keep their widths."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Decorations", "LineStyleCenter", "LineStyleCenter", App::ParamInfo::Int, 4)
         .setTitle("Centre line style")
         .setDoc("Line style of centre lines, as an index into the lines of the\n"
@@ -2234,11 +2226,7 @@ void TechDrawParams::removeNewFaceFinder() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docPageRendererVg() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"Draws drawing pages through the 3D view's renderer instead of\n"
-"Qt's scene items: lines come out exactly as wide as asked, and a\n"
-"big page with many views moves and zooms faster. Turn it on for\n"
-"large drawings, or to see line widths as they print. Applies at\n"
-"once to open pages.");
+"Draws drawing pages through the 3D view's renderer instead of Qt's scene items: lines come out exactly as wide as asked, and a big page with many views moves and zooms faster. Turn it on for large drawings, or to see line widths as they print. Applies at once to open pages.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2296,7 +2284,7 @@ void TechDrawParams::removePageRendererVgComposite() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docPageRendererVgVerify() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"For testing the page renderer: also draws TechDraw pages the usual way, on top of it. Leave it off. On, while the 'Page Renderer Vg' setting is on, any difference between the two drawings shows on the page. Applies at once.");
+"For testing the page renderer: also draws TechDraw pages the usual way, on top of it. Leave it off. On, while the 'Draw Pages with the 3D Renderer' setting is on, any difference between the two drawings shows on the page. Applies at once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4843,11 +4831,7 @@ void TechDrawParams::removeTrackerColor() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docLineGroup() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"The set of line widths new drawing objects start with, named by\n"
-"its thick line: FC 0.50mm (the default) draws visible edges 0.50,\n"
-"dimensions and hidden lines 0.25, text and symbols 0.35 mm. Pick a\n"
-"heavier group, FC 0.70mm, for A1 and A0 sheets. Drawings keep\n"
-"their widths.");
+"The set of line widths new drawing objects start with, named by its thick line: FC 0.50mm (the default) draws visible edges 0.50, dimensions and hidden lines 0.25, text and symbols 0.35 mm. Pick a heavier group, FC 0.70mm, for A1 and A0 sheets. Drawings keep their widths.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

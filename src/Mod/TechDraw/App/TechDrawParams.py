@@ -127,10 +127,10 @@ Params = [
               "when a view is recomputed."),
     ParamBool('PageRendererVg', False, subpath='General',
         title = "Draw Pages with the 3D Renderer",
-        doc = "Draws drawing pages through the 3D view's renderer instead of\n"
-              "Qt's scene items: lines come out exactly as wide as asked, and a\n"
-              "big page with many views moves and zooms faster. Turn it on for\n"
-              "large drawings, or to see line widths as they print. Applies at\n"
+        doc = "Draws drawing pages through the 3D view's renderer instead of "
+              "Qt's scene items: lines come out exactly as wide as asked, and a "
+              "big page with many views moves and zooms faster. Turn it on for "
+              "large drawings, or to see line widths as they print. Applies at "
               "once to open pages."),
     ParamBool('PageRendererVgComposite', True, subpath='General',
         title = "Page Renderer Vg Composite",
@@ -140,8 +140,8 @@ Params = [
     ParamBool('PageRendererVgVerify', False, subpath='General',
         title = "Testing: page renderer drawn under the usual one",
         doc = "For testing the page renderer: also draws TechDraw pages the usual way, on top of "
-              "it. Leave it off. On, while the 'Page Renderer Vg' setting is on, any difference "
-              "between the two drawings shows on the page. Applies at once."),
+              "it. Leave it off. On, while the 'Draw Pages with the 3D Renderer' setting is "
+              "on, any difference between the two drawings shows on the page. Applies at once."),
     ParamBool('PageRendererVgRoundLineWidth', False, subpath='General',
         title = "Page Renderer Vg Round Line Width",
         doc = "With the backend page renderer, round a line's width down to a\n"
@@ -559,10 +559,10 @@ Params = [
     # 0x20, which is none of its three values and was taken as round, as 0 is.
     ParamInt('LineGroup', 2, subpath='Decorations',
         title = "Line group",
-        doc = "The set of line widths new drawing objects start with, named by\n"
-              "its thick line: FC 0.50mm (the default) draws visible edges 0.50,\n"
-              "dimensions and hidden lines 0.25, text and symbols 0.35 mm. Pick a\n"
-              "heavier group, FC 0.70mm, for A1 and A0 sheets. Drawings keep\n"
+        doc = "The set of line widths new drawing objects start with, named by "
+              "its thick line: FC 0.50mm (the default) draws visible edges 0.50, "
+              "dimensions and hidden lines 0.25, text and symbols 0.35 mm. Pick a "
+              "heavier group, FC 0.70mm, for A1 and A0 sheets. Drawings keep "
               "their widths."),
     ParamInt('LineStyleCenter', 4, subpath='Decorations',
         title = "Centre line style",

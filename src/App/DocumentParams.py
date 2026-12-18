@@ -228,8 +228,9 @@ Params = [
     # sub-shape, so a mirrored instance or a near-miss is written out
     # in full rather than merged.
     ParamBool('DedupCongruentShapes', True,
-        doc="Store one shape file for parts that are the same shape in different\n"
-            "places, with each copy's relative placement. Parts are merged only\n"
+        title="Dedup Congruent Shapes",
+        doc="Store one shape file for parts that are the same shape in different "
+            "places, with each copy's relative placement. Parts are merged only "
             "after that placement has been checked sub-shape by sub-shape."),
     # The long form, kept here; the documentation shown is the short one below.
     # Let a shape file name the surfaces and curves another shape file

@@ -369,9 +369,7 @@ public:
     //@{
     /// Accessor for parameter DedupCongruentShapes
     ///
-    /// Store one shape file for parts that are the same shape in different
-    /// places, with each copy's relative placement. Parts are merged only
-    /// after that placement has been checked sub-shape by sub-shape.
+    /// Store one shape file for parts that are the same shape in different places, with each copy's relative placement. Parts are merged only after that placement has been checked sub-shape by sub-shape.
     static bool getDedupCongruentShapes();
     static const bool & defaultDedupCongruentShapes();
     static void removeDedupCongruentShapes();

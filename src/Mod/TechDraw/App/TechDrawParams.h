@@ -303,11 +303,7 @@ public:
     //@{
     /// Accessor for parameter PageRendererVg
     ///
-    /// Draws drawing pages through the 3D view's renderer instead of
-    /// Qt's scene items: lines come out exactly as wide as asked, and a
-    /// big page with many views moves and zooms faster. Turn it on for
-    /// large drawings, or to see line widths as they print. Applies at
-    /// once to open pages.
+    /// Draws drawing pages through the 3D view's renderer instead of Qt's scene items: lines come out exactly as wide as asked, and a big page with many views moves and zooms faster. Turn it on for large drawings, or to see line widths as they print. Applies at once to open pages.
     static bool getPageRendererVg();
     static const bool & defaultPageRendererVg();
     static void removePageRendererVg();
@@ -333,7 +329,7 @@ public:
     //@{
     /// Accessor for parameter PageRendererVgVerify
     ///
-    /// For testing the page renderer: also draws TechDraw pages the usual way, on top of it. Leave it off. On, while the 'Page Renderer Vg' setting is on, any difference between the two drawings shows on the page. Applies at once.
+    /// For testing the page renderer: also draws TechDraw pages the usual way, on top of it. Leave it off. On, while the 'Draw Pages with the 3D Renderer' setting is on, any difference between the two drawings shows on the page. Applies at once.
     static bool getPageRendererVgVerify();
     static const bool & defaultPageRendererVgVerify();
     static void removePageRendererVgVerify();
@@ -1476,11 +1472,7 @@ public:
     //@{
     /// Accessor for parameter LineGroup
     ///
-    /// The set of line widths new drawing objects start with, named by
-    /// its thick line: FC 0.50mm (the default) draws visible edges 0.50,
-    /// dimensions and hidden lines 0.25, text and symbols 0.35 mm. Pick a
-    /// heavier group, FC 0.70mm, for A1 and A0 sheets. Drawings keep
-    /// their widths.
+    /// The set of line widths new drawing objects start with, named by its thick line: FC 0.50mm (the default) draws visible edges 0.50, dimensions and hidden lines 0.25, text and symbols 0.35 mm. Pick a heavier group, FC 0.70mm, for A1 and A0 sheets. Drawings keep their widths.
     static long getLineGroup();
     static const long & defaultLineGroup();
     static void removeLineGroup();

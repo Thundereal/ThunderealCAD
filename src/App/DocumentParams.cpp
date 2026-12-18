@@ -843,9 +843,7 @@ static const App::ParamRegistry::Registrar _DocumentParamsRegistrar({
 "fork; ignored without it."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "DedupCongruentShapes", "DedupCongruentShapes", App::ParamInfo::Bool, true)
         .setTitle("Dedup Congruent Shapes")
-        .setDoc("Store one shape file for parts that are the same shape in different\n"
-"places, with each copy's relative placement. Parts are merged only\n"
-"after that placement has been checked sub-shape by sub-shape."),
+        .setDoc("Store one shape file for parts that are the same shape in different places, with each copy's relative placement. Parts are merged only after that placement has been checked sub-shape by sub-shape."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "DedupCrossFileGeometry", "DedupCrossFileGeometry", App::ParamInfo::Bool, false)
         .setTitle("Dedup Cross File Geometry")
         .setDoc("Let a shape file refer to surfaces and curves another shape file of\n"
@@ -1747,9 +1745,7 @@ void DocumentParams::removeStableShapeBytes() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docDedupCongruentShapes() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"Store one shape file for parts that are the same shape in different\n"
-"places, with each copy's relative placement. Parts are merged only\n"
-"after that placement has been checked sub-shape by sub-shape.");
+"Store one shape file for parts that are the same shape in different places, with each copy's relative placement. Parts are merged only after that placement has been checked sub-shape by sub-shape.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

@@ -170,6 +170,8 @@ public:
 protected:
     bool setEdit(int ModNum) override;
     void createMDIViewPage();
+    /// lets go of a view on its way out, released from a split view cell
+    void forgetReleasedView();
 
 private:
     QPointer<MDIViewPage> m_mdiView;

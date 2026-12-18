@@ -173,15 +173,18 @@ TechDraw::DrawPage* pageFor(Gui::Command* cmd, bool findAny);
 //! register 643). Run with a 3D view active -- the solid selected there --
 //! a projection group was that view's step: its page never offered it, and
 //! the 3D view's undo went through the log. Set before the step opens, for
-//! the input the command is handling. The page's number, which any view of
-//! it has (MDIView::undoViewId), open or opened later.
+//! the input the command is handling, and the step itself if it is open
+//! already: Gui::Command opens one under the command's name before the
+//! command runs (AutoTransaction), with the view the command was run from.
+//! The page's number, which any view of it has (MDIView::undoViewId), open
+//! or opened later.
 void bookToPage(TechDraw::DrawPage* page)
 {
     if (!page) {
         return;
     }
     if (auto gdoc = Gui::Application::Instance->getDocument(page->getDocument())) {
-        App::GetApplication().setInputView(gdoc->undoViewIdOf(page));
+        App::GetApplication().rebookActiveTransaction(gdoc->undoViewIdOf(page));
     }
 }
 }// namespace

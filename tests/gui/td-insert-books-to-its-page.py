@@ -19,10 +19,13 @@ back to what Create Projection Group left there.
 Claims, a cylinder seen from the top and a page, the cylinder selected in the
 3D view, the projection group tool's button pressed there and its panel's
 OK:
-  - one page (taken without asking): the page's view lists the step, first;
+  - one page (taken without asking): the step is booked to the page's view,
+    which lists it first;
   - Std_Undo with the page active takes it back: the group is gone;
   - two pages, the second chosen in the page dialog: the group goes on it,
-    its view lists the step, the first page's does not;
+    its step is booked to Page2's view (by number, Document.getStepView
+    against MDIView.undoViewId: the two pages' steps carry one name), not
+    Page1's, and Page2's view lists it;
   - then the user's own steps (644): on Page2 a radius dimension on the
     front view's circle from its toolbar, its label dragged, a recompute;
     both undone on the page; then Std_Undo with the 3D view active takes
@@ -124,7 +127,9 @@ def choose_page(label):
 
 
 def page_view(gdoc, page):
-    """the page's view, opened and made active"""
+    """the page's view, opened and made active. Asked each time: a view area
+    shows one page at a time, and another page's opening replaces its view,
+    so a view held from before may be another page's by now"""
     page.ViewObject.doubleClicked()
     settle(1500)
     return gdoc.activeView()
@@ -235,17 +240,22 @@ def run():
         settle(1000)
         doc.UndoMode = 1
         doc.clearUndos()
-        pv1 = page_view(gdoc, page1)
+        page_view(gdoc, page1)
 
         group = make_group(doc, va, box)
         check("one page: the projection group made from the 3D view's toolbar",
               group is not None, groups(doc))
         step = doc.UndoNames[0] if doc.UndoNames else None
         note("INFO the step: %r; the 3D view lists %s" % (step, va.undoActions()[:3]))
+        sid = doc.getUndoSteps()[0][0] if doc.getUndoSteps() else 0
+        id1 = page_view(gdoc, page1).undoViewId()
+        check("one page: the step is booked to the page's view",
+              doc.getStepView(sid) == id1, "booked %s; the page's view %s"
+              % (doc.getStepView(sid), id1))
         check("one page: the page's view lists the step, first",
-              step is not None and pv1.undoActions()[:1] == [step],
-              (step, pv1.undoActions()[:3]))
-        activate(pv1)
+              step is not None and page_view(gdoc, page1).undoActions()[:1] == [step],
+              (step, page_view(gdoc, page1).undoActions()[:3]))
+        page_view(gdoc, page1)
         FreeCADGui.runCommand("Std_Undo")
         settle(1500)
         check("Std_Undo with the page active takes it back: the group is gone",
@@ -257,18 +267,24 @@ def run():
         page2.Template = template(doc, "Template001")
         doc.recompute()
         settle(500)
-        pv2 = page_view(gdoc, page2)
+        page_view(gdoc, page2)
         choose_page("Page2")
         group2 = make_group(doc, va, box)
         on2 = group2 is not None and doc.getObject(group2) in page2.Views
         check("two pages: the group goes on the page chosen, Page2", on2,
               (group2, [o.Name for o in page2.Views]))
         step2 = doc.UndoNames[0] if doc.UndoNames else None
+        sid2 = doc.getUndoSteps()[0][0] if doc.getUndoSteps() else 0
+        id1 = page_view(gdoc, page1).undoViewId()
+        id2 = page_view(gdoc, page2).undoViewId()
+        booked = doc.getStepView(sid2)
+        # by number: the two pages' steps carry the same name
+        check("two pages: the step is booked to Page2's view, not Page1's nor none",
+              booked == id2 and booked not in (id1, 0),
+              "booked %s; Page1's view %s, Page2's %s" % (booked, id1, id2))
         check("two pages: Page2's view lists the step, first",
-              step2 is not None and pv2.undoActions()[:1] == [step2],
-              (step2, pv2.undoActions()[:3]))
-        check("two pages: Page1's view does not list it",
-              step2 not in pv1.undoActions()[:1], pv1.undoActions()[:3])
+              step2 is not None and page_view(gdoc, page2).undoActions()[:1] == [step2],
+              (step2, page_view(gdoc, page2).undoActions()[:3]))
 
         # The user's own steps on from there (644): on Page2, a radius
         # dimension added from its toolbar and dragged; both undone on the
@@ -305,7 +321,7 @@ def run():
         check("the front view draws the cylinder's circle", circle is not None,
               (front.Name if front else None, circle))
         dims_before = len(doc.findObjects("TechDraw::DrawViewDimension"))
-        activate(pv2)
+        page_view(gdoc, page2)
         FreeCADGui.Selection.clearSelection()
         if circle:
             FreeCADGui.Selection.addSelection(doc.Name, front.Name, circle)
@@ -319,14 +335,14 @@ def run():
         doc.recompute()
         settle(1500)
         note("INFO the drag went to %s; Page2 lists %s; the 3D view %s"
-             % (dragged, pv2.undoActions()[:4], va.undoActions()[:4]))
-        activate(pv2)
+             % (dragged, page_view(gdoc, page2).undoActions()[:4], va.undoActions()[:4]))
+        page_view(gdoc, page2)
         for _ in range(2):
             FreeCADGui.runCommand("Std_Undo")
             settle(1500)
         check("both undone on the page: the dimension is gone",
               len(doc.findObjects("TechDraw::DrawViewDimension")) == dims_before,
-              (doc.UndoNames[:3], pv2.undoActions()[:3]))
+              (doc.UndoNames[:3], page_view(gdoc, page2).undoActions()[:3]))
         activate(va)
         FreeCADGui.runCommand("Std_Undo")
         settle(2000)

@@ -35,6 +35,7 @@
 # include <QFileOpenEvent>
 # include <QSessionManager>
 # include <QTimer>
+# include <QMdiSubWindow>
 # include <QMessageBox>
 #endif
 
@@ -86,6 +87,7 @@
 #include "RenderParams.h"
 #include "SpaceballEvent.h"
 #include "TaskView/TaskPanelHost.h"
+#include "ViewArea.h"
 
 
 using namespace Gui;
@@ -935,6 +937,15 @@ bool GUIApplication::notify (QObject * receiver, QEvent * event)
     default:
         break;
     }
+    // A sub window's style changed -- a style sheet or a style applied,
+    // from anywhere, the Python console's QApplication.setStyleSheet() too --
+    // is shown normal and maximized again by Qt, and the keyboard goes along
+    // the tab chain and back on the way: out of the view worked in and into
+    // the next cell of a split view, which would make that the active view
+    // (register 661)
+    std::optional<ViewArea::FocusHold> keepFocus;
+    if (event->type() == QEvent::StyleChange && qobject_cast<QMdiSubWindow*>(receiver))
+        keepFocus.emplace();
     // Where a step it opens is listed (docs/MultiViewEdit.md sec 12.2 rule 4)
     std::optional<InputDocumentScope> input;
     switch (event->type()) {

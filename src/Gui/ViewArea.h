@@ -317,6 +317,28 @@ public:
      */
     static ViewArea *wrap(MDIView *view);
 
+    /** While one is held, the keyboard moved into another cell does not
+     * make that cell the active one; when the last goes, the focus there
+     * was when the first was taken is given back, if it moved and is still
+     * to be had. For moves nobody asked for: a style sheet applied has Qt
+     * show every maximized sub window normal and maximized again, which
+     * hands the keyboard along the tab chain into the next cell and back,
+     * and the cell it was left in became the active view -- on Windows the
+     * 3D view beside a drawing page, whose task panel then went out of
+     * sight (register 661).
+     */
+    class GuiExport FocusHold
+    {
+    public:
+        FocusHold();
+        ~FocusHold();
+        FocusHold(const FocusHold&) = delete;
+        FocusHold& operator=(const FocusHold&) = delete;
+
+    private:
+        QPointer<QWidget> _focus;
+    };
+
     ViewAreaCell *activeCell() const { return _activeCell; }
     /** Hint the corner zones (ViewAreaCell::showZoneHint) of the cells
      * \a handle borders, clearing every other cell's hint; \a on false
@@ -586,6 +608,8 @@ private:
     QPointer<QWidget> _dragFrames;
     bool _closing = false;
     int _mruCounter = 0;
+    /// The FocusHold objects there are
+    static int _focusHolds;
 
     friend class ViewAreaCell;
     friend class ViewAreaZone;

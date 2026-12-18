@@ -2805,10 +2805,29 @@ void ViewArea::setActiveCell(ViewAreaCell *cell, bool activateWindow)
         getMainWindow()->setActiveWindow(cell->childView());
 }
 
+int ViewArea::_focusHolds = 0;
+
+ViewArea::FocusHold::FocusHold()
+{
+    if (_focusHolds++ == 0)
+        _focus = QApplication::focusWidget();
+}
+
+ViewArea::FocusHold::~FocusHold()
+{
+    // Given back while still held: the cell it is in is the active one
+    // still, and must not be made so again
+    if (_focusHolds == 1 && _focus && _focus != QApplication::focusWidget()
+            && _focus->isVisible() && _focus->isEnabled()
+            && _focus->focusPolicy() != Qt::NoFocus)
+        _focus->setFocus(Qt::OtherFocusReason);
+    --_focusHolds;
+}
+
 void ViewArea::onFocusChanged(QWidget *old, QWidget *now)
 {
     Q_UNUSED(old);
-    if (_closing || pairChanging || !now || !isAncestorOf(now))
+    if (_closing || pairChanging || _focusHolds > 0 || !now || !isAncestorOf(now))
         return;
     // A focus in a task panel host is its view's, wherever the host stands:
     // over its view in the view's cell, or in a panel cell of its own beside

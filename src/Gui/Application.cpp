@@ -4537,6 +4537,12 @@ void Application::setStyleSheet(const QString& qssFile, bool tiledBackground)
         return;
     }
 
+    // Polished again, a maximized sub window is shown normal and maximized
+    // once more, and the keyboard goes along the tab chain and back on the
+    // way: out of the view worked in and into the next cell of a split
+    // view, which would make that the active view (register 661)
+    ViewArea::FocusHold keepFocus;
+
     // Qt's style sheet doesn't support it to define the link color of a QLabel
     // or in the property editor when an expression is set because therefore the
     // link color of the application's palette is used.

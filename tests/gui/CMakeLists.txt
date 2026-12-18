@@ -6081,3 +6081,8 @@ fc_add_gui_test(GuiViewCloseWholeRowOrColumn_tests_run
 fc_add_gui_test(GuiViewDragStaysWithNeighbour_tests_run
                 view-drag-stays-with-neighbour.py
                 --timeout 400)
+
+# register 656: Update Template Fields and Insert Dimension take the page as every page command
+# does -- the one picked, the only one, the one in front, else they wait for one
+fc_add_gui_test(GuiTdFillTemplateFieldsOnePage_tests_run td-fill-template-fields-one-page.py
+                --timeout 240)

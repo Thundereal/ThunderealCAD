@@ -804,7 +804,14 @@ public:
         QObject::connect(menu, &QMenu::aboutToHide, this, [this]() {
             _shown = false;
             for (const auto& action : _changed) {
-                if (action)
+                if (!action)
+                    continue;
+                // set back by the last drop-down up that shows it: another
+                // holding the same entry may still be up, whichever closes
+                // first
+                const int count = action->property(Count).toInt() - 1;
+                action->setProperty(Count, count > 0 ? QVariant(count) : QVariant());
+                if (count <= 0)
                     action->setShortcutVisibleInContextMenu(false);
             }
             _changed.clear();
@@ -831,14 +838,23 @@ protected:
 private:
     void show(QAction* action)
     {
-        if (!action || action->isSeparator() || action->shortcut().isEmpty()
-            || action->isShortcutVisibleInContextMenu())
+        if (!action || action->isSeparator() || action->shortcut().isEmpty())
             return;
+        // counted by the drop-downs up that show it (Count): one shown by
+        // the platform, or by a setting of its own, is left alone
+        const int count = action->property(Count).toInt();
+        if (count == 0 && action->isShortcutVisibleInContextMenu())
+            return;
+        if (std::find(_changed.begin(), _changed.end(), action) != _changed.end())
+            return;   // this one's already
+        action->setProperty(Count, count + 1);
         action->setShortcutVisibleInContextMenu(true);
         _changed.emplace_back(action);
     }
 
     static constexpr const char* Attached = "fc_dropDownShortcuts";
+    /// On an entry: how many drop-downs up show its shortcut
+    static constexpr const char* Count = "fc_dropDownShortcutCount";
     bool _shown {false};
     std::vector<QPointer<QAction>> _changed;
 };

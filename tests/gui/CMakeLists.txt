@@ -5705,3 +5705,7 @@ fc_add_gui_test(GuiTdSpreadsheetViewItem_tests_run
 # register 617: an undo or a redo of Extend Line or Shorten Line draws the line it puts back --
 # in the view's geometry and on the page -- a recompute after it too
 fc_add_gui_test(GuiTdCosmeticEditUndoRedraws_tests_run td-cosmetic-edit-undo-redraws.py --timeout 300)
+
+# the Panels menu lists every panel, two with the same title included -- a second, empty
+# "Transaction log" dock had taken the real one's entry
+fc_add_gui_test(GuiPanelsMenuSameTitle_tests_run panels-menu-same-title.py --timeout 120)

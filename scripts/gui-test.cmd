@@ -178,6 +178,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0run-on-hidden-desktop.
 set "RC=%errorlevel%"
 rem the redirect goes first: "EXIT 0>>" would redirect handle 0
 >> "%OUT%\run.log" echo EXIT %RC%
+rem GT_NEUTRAL_HOME: what the run left in its home that the end checks are
+rem about -- a crash log or dump, the leftovers in FreeCAD's temporary folder
+rem -- comes back into %OUT%\home before the checks and the guard read it,
+rem and stays there for a look as any run's does. Left in the neutral home,
+rem it went with it: a crash reported clean and its stack was deleted (dwin,
+rem 2026-12-19). robocopy by its full path, as find.exe below; its exit code
+rem is non-zero on success and nothing below reads it.
+if not defined NEUTRAL goto :carried
+for %%f in ("%NEUTRAL%\crash*") do move /y "%%~f" "%OUT%\home\" > nul
+"%SystemRoot%\System32\robocopy.exe" "%NEUTRAL%\temp" "%OUT%\home\temp" /e /move /r:0 /w:0 /np /njh /njs /nfl /ndl > nul
+:carried
+rem A crash log or dump FreeCAD wrote in its home (<UserAppData>crash.log,
+rem crash.dmp, MainGui.cpp). Reported; the verdict is the result file's.
+for %%f in ("%OUT%\home\crash*") do echo gui-test: crash file left: %%~f
 rem The checks report; they do not change the test's verdict
 if not defined GT_CHECKS goto :checked
 if not defined FC_PYTHON (
@@ -205,8 +219,8 @@ for /f %%n in ('dir /b /a "%OUT%\home\temp" 2^>nul ^| "%FINDEXE%" /c /v ""') do 
 echo gui-test: temp guard: %LEFT% left in the run's temporary folder, %LEFTOWN% in FreeCAD's own
 for /f "delims=" %%f in ('dir /b /a "%OUT%\tmp" 2^>nul') do echo gui-test: temp left: %OUT%\tmp\%%f
 for /f "delims=" %%f in ('dir /b /a "%OUT%\home\temp" 2^>nul') do echo gui-test: temp left: %OUT%\home\temp\%%f
-if defined NEUTRAL for /f "delims=" %%f in ('dir /b /a "%NEUTRAL%\temp" 2^>nul') do echo gui-test: temp left: %NEUTRAL%\temp\%%f
 rem The neutral home goes: %PUBLIC% is not where a run's leftovers are kept
+rem (what the checks are about was taken out of it above)
 rem (its Mod junction first, so the addons it points to are never touched)
 if defined NEUTRAL if exist "%NEUTRAL%\Mod" rmdir "%NEUTRAL%\Mod"
 if defined NEUTRAL rmdir /s /q "%NEUTRAL%"

@@ -619,6 +619,23 @@ echo "---- $RESULT"
 cat "$RESULT"
 echo "---- exit status $status"
 
+# GT_NEUTRAL_HOME: what the run left in its home that the end checks are
+# about -- a crash log or dump, the leftovers in FreeCAD's temporary folder --
+# comes back into the output folder before the neutral home is removed, so
+# the guard counts it and it stays for a look as any run's does. Left in the
+# neutral home, it went with it: a crash reported clean and its stack was
+# deleted (dwin, 2026-12-19).
+if [ -n "$NEUTRAL" ]; then
+    rm -f "$ISO/home"    # the link
+    mkdir -p "$ISO/home/temp"
+    find "$NEUTRAL/home" -mindepth 1 -maxdepth 1 -name 'crash*' -exec mv -t "$ISO/home" {} +
+    find "$NEUTRAL/home/temp" -mindepth 1 -maxdepth 1 -exec mv -t "$ISO/home/temp" {} +
+fi
+# A crash log or dump FreeCAD wrote in its home (<UserAppData>crash.log,
+# crash.dmp, MainGui.cpp). Reported; the verdict is the result file's.
+for f in "$ISO/home"/crash*; do
+    [ -f "$f" ] && echo "gui-test: crash file left: $f"
+done
 # The temp guard: what the run left in its temporary folders, FreeCAD's
 # own and the system's. It reports, and does not change the verdict.
 temp_left() {
@@ -632,10 +649,10 @@ temp_left | head -n 20 | sed 's|^|gui-test: temp left: |'
 if [ -z "$(ls -A "$RUNTMP" 2>/dev/null)" ]; then
     rm -rf "$RUNTMP" "$ISO/tmp"
 fi
-# The neutral home goes, its link with it: /tmp is not where a run's
-# leftovers are kept for a look
+# The neutral home goes: /tmp is not where a run's leftovers are kept for a
+# look (what the checks are about was taken out of it above)
 if [ -n "$NEUTRAL" ]; then
-    rm -rf "$NEUTRAL" "$ISO/home"
+    rm -rf "$NEUTRAL"
 fi
 
 if ! grep -q "^DONE$" "$RESULT"; then

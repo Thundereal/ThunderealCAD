@@ -1725,7 +1725,14 @@ are removed after the run. Under the output folder, which is often in the
 account's own folders, what FreeCAD shows of its paths -- the transaction
 panel's log, a file dialog -- put `/home/<account>/...` into published
 pictures (2026-12-18). The help site's and the manual's `tools/run-gui-script`
-set it.
+set it. Before the neutral home goes, what the end checks are about -- a
+`crash*` log or dump FreeCAD wrote in it, the leftovers in its temporary
+folder -- is moved into the output folder's home, where the temp guard
+counts it, `gui-test-checks.py` finds it and it stays for a look; both
+launchers say `gui-test: crash file left: <path>` for each crash file, in
+either mode (dwin, 2026-12-19: a crash in a neutral run reported clean and
+its stack went with the folder). `GuiTestNeutralHomeLeftovers` runs the
+launcher on a run that leaves both and judges what it reports and keeps.
 
 **GuiAddonGuiByWorker's OpticsWorkbench.** Its Optics part runs where the
 build's cache names a Mod folder holding the addon, `FC_TEST_OPTICS_MOD`

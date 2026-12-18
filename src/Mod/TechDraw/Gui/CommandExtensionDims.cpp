@@ -1277,7 +1277,12 @@ void execCreateObliqueChainDimension(Gui::Command* cmd) {
     for (auto& subName : selection[0].getSubNames()) {
         refs.emplace_back(objFeat, subName);
     }
-    makeObliqueChainDimension(refs);
+    if (makeObliqueChainDimension(refs).empty()) {
+        // too few: said, nothing left behind (507)
+        Gui::Command::abortCommand();
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select at least two vertices of a view"));
+        return;
+    }
     objFeat->refreshCEGeoms();
     objFeat->requestPaint();
     cmd->getSelection().clearSelection();
@@ -1303,10 +1308,8 @@ TechDrawGui::makeObliqueChainDimension(const std::vector<TechDraw::ReferenceEntr
     std::vector<dimVertex> allVertexes, carrierVertexes;
     allVertexes = _getVertexInfo(objFeat, subNames);
     if (allVertexes.size() < 2) {
-        // too few: said, nothing left behind (507)
-        Gui::Command::abortCommand();
-        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select at least two vertices of a view"));
-        return;
+        // too few: none made; the command says so (507)
+        return dims;
     }
     if (!allVertexes.empty() && allVertexes.size() > 1) {
         Base::Vector3d pMaster = allVertexes[0].point;
@@ -1654,7 +1657,12 @@ void execCreateObliqueCoordDimension(Gui::Command* cmd) {
     for (auto& subName : selection[0].getSubNames()) {
         refs.emplace_back(objFeat, subName);
     }
-    makeObliqueCoordDimension(refs);
+    if (makeObliqueCoordDimension(refs).empty()) {
+        // too few: said, nothing left behind (507)
+        Gui::Command::abortCommand();
+        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select at least two vertices of a view"));
+        return;
+    }
     objFeat->refreshCEGeoms();
     objFeat->requestPaint();
     cmd->getSelection().clearSelection();
@@ -1680,10 +1688,8 @@ TechDrawGui::makeObliqueCoordDimension(const std::vector<TechDraw::ReferenceEntr
     std::vector<dimVertex> allVertexes, carrierVertexes;
     allVertexes = _getVertexInfo(objFeat, subNames);
     if (allVertexes.size() < 2) {
-        // too few: said, nothing left behind (507)
-        Gui::Command::abortCommand();
-        DrawGuiUtil::refuseSelection(cmd, QObject::tr("select at least two vertices of a view"));
-        return;
+        // too few: none made; the command says so (507)
+        return dims;
     }
     if (!allVertexes.empty() && allVertexes.size() > 1) {
         Base::Vector3d pMaster = allVertexes[0].point;

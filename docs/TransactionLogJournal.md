@@ -26923,3 +26923,48 @@ is the clock; the column widths equal (`[0, 32, 64, 64, 100, 47, 69, 45, 48,
 
 **All 67 GUI tests that touch the panel** (the browser ones included) pass,
 with the three ported; none skipped.
+
+### 39.9 The operations tree as a model over the store (register 649 item 11, 2026-12-18)
+
+**Asked (user, via notes, 2026-12-18):** "make the tree view display model
+based, so mass delete do not explode the display". A row that deletes an
+object keeps its content -- every value it had, on the object and on its view
+provider, a set with a value before only (TransactionLogDesign 2.1) -- so a
+row deleting hundreds of objects has tens of thousands of ops.
+
+**Before.** The operations pane was a `QTreeWidget` built whole for the rows
+chosen: a widget item for every op and one for each owner, before it showed.
+
+**What was built.**
+
+- *App* (`TransactionStore`): `opOwners(txn)`, one grouped query a row -- each
+  container its ops name, with how many ops, creates, removes and sets with a
+  value on one side only, in the order the row first names it;
+  `containerOps(txn, ckind, cid, offset, limit)`, one container's ops by
+  idx, its create and remove left out; `findOp(txn, ckind, cid, prop)`, by
+  the `op_container` index, for a made or deleted object's Label.
+- *Gui* (`TransactionOpsModel`, a `QAbstractItemModel`): the owners only, from
+  `opOwners`; an owner's ops read when it is first opened (`fetchMore`), 200
+  a page, the rest behind a `+N more` node that reads the next page when
+  chosen. An object's view provider is a node of its own under it, first,
+  read the same way. Several rows chosen: an owner of more than one row is
+  one node, its ops those of each row in seq order. An owner's line is made
+  when first shown. Only the first page is what `canFetchMore` offers: the
+  view asks it on every layout, and offering the next would read them all.
+- *The panel*: the pane is a `QTreeView` on the model. A tree of five owners
+  or fewer opens them one by one, not with `expandAll()`, which would read a
+  folded (made or deleted) owner's ops too.
+
+**Measured** (`tests/gui/txn-log-ops-scale.py`, the mini, 2000 boxes made in
+one step and deleted in one, view properties logged):
+
+| | before | after |
+| --- | --- | --- |
+| the delete chosen, to its tree shown | 0.29 s | 0.13 s |
+| nodes held for it | 96,000 | 2,000 (the owners) |
+| ops read for it | all | 0 |
+| one owner opened | -- | its 27 ops, 28 nodes |
+| make and delete chosen together | 0.44 s, 188,000 nodes | 0.13 s, 2,000 nodes |
+
+Of the 0.13 s: `opOwners` is 68 ms a row (92,000 ops besides the removes); the row's diff
+(`showRowDiff`, unchanged) reads every op of a single row chosen, 60 ms.

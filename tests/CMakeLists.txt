@@ -171,6 +171,14 @@ if(NOT WIN32)
     add_test(NAME GuiTestVerdict_tests_run
              COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_test_verdict_test.sh)
 endif()
+# The no-non-ASCII post-commit hook (scripts/strip-nonascii.py through
+# scripts/post-commit-hook.sh), installed in scratch repos: it cleans a new
+# line and message, keeps old text git reports as added, and stands down for
+# every commit git replays -- cherry-pick, revert, rebase, --continue too
+# (register 533)
+add_test(NAME StripNonasciiHook_tests_run
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/scripts/strip_nonascii_hook_test.py)
 # The browser GUI tests' stale-viewer check (scripts/wasm-viewer-source.py),
 # on a git tree of its own: builds nothing, runs no browser
 add_test(NAME WasmViewerSource_tests_run

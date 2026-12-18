@@ -43,6 +43,19 @@
 
 using namespace TechDraw;
 
+namespace {
+// The element an editable <text> holds its value in: its first child
+// element, the <tspan> of the usual form -- or the <text> itself when it
+// has none, its value straight in it, as a hand-written template or another
+// editor may have it (499). Before, such a text was handed on as a null
+// element: no field for it, and nothing written.
+QDomElement valueHolder(const QDomElement& text)
+{
+    const QDomElement first = text.firstChildElement();
+    return first.isNull() ? text : first;
+}
+}  // namespace
+
 PROPERTY_SOURCE(TechDraw::DrawSVGTemplate, TechDraw::DrawTemplate)
 
 DrawSVGTemplate::DrawSVGTemplate()
@@ -126,26 +139,28 @@ QString DrawSVGTemplate::processTemplate()
     XMLQuery query(templateDocument);
     std::map<std::string, std::string> substitutions = EditableTexts.getValues();
 
-    // XPath query to select all <tspan> nodes whose <text> parent
-    // has "freecad:editable" attribute
+    // Query all <text> nodes with a "freecad:editable" attribute; the value
+    // is in the first child element (a <tspan>), or in the <text> itself
     query.processItems(QString::fromUtf8(
         "declare default element namespace \"" SVG_NS_URI "\"; "
         "declare namespace freecad=\"" FREECAD_SVG_NS_URI "\"; "
-        "//text[@freecad:editable]/tspan"),
-        [&substitutions, &templateDocument](QDomElement& tspan) -> bool {
+        "//text[@freecad:editable]"),
+        [&substitutions, &templateDocument](QDomElement& text) -> bool {
         // Replace the editable text spans with new nodes holding actual values
-        QString editableName = tspan.parentNode().toElement().attribute(QStringLiteral("freecad:editable"));
+        QString editableName = text.attribute(QStringLiteral("freecad:editable"));
         std::map<std::string, std::string>::iterator item =
             substitutions.find(editableName.toStdString());
         if (item != substitutions.end()) {
+            QDomElement holder = valueHolder(text);
             // Keep all spaces in the text node
-            tspan.setAttribute(QStringLiteral("xml:space"), QStringLiteral("preserve"));
+            holder.setAttribute(QStringLiteral("xml:space"), QStringLiteral("preserve"));
 
             // Remove all child nodes and append text node with editable replacement as the only descendant
-            while (!tspan.lastChild().isNull()) {
-                tspan.removeChild(tspan.lastChild());
+            while (!holder.lastChild().isNull()) {
+                holder.removeChild(holder.lastChild());
             }
-            tspan.appendChild(templateDocument.createTextNode(QString::fromUtf8(item->second.c_str())));
+            holder.appendChild(
+                templateDocument.createTextNode(QString::fromUtf8(item->second.c_str())));
         }
         return true;
     });
@@ -313,15 +328,16 @@ std::map<std::string, std::string> DrawSVGTemplate::getEditableTextsFromTemplate
 
     XMLQuery query(templateDocument);
 
-    // XPath query to select all <tspan> nodes whose <text> parent
-    // has "freecad:editable" attribute
+    // Query all <text> nodes with a "freecad:editable" attribute; the value
+    // is in the first child element (a <tspan>), or in the <text> itself
     query.processItems(QString::fromUtf8(
         "declare default element namespace \"" SVG_NS_URI "\"; "
         "declare namespace freecad=\"" FREECAD_SVG_NS_URI "\"; "
-        "//text[@freecad:editable]/tspan"),
-        [&editables](QDomElement& tspan) -> bool {
-        QString editableName = tspan.parentNode().toElement().attribute(QString::fromUtf8("freecad:editable"));
-        QString editableValue = tspan.firstChild().nodeValue();
+        "//text[@freecad:editable]"),
+        [&editables](QDomElement& text) -> bool {
+        QString editableName = text.attribute(QString::fromUtf8("freecad:editable"));
+        const QDomElement holder = valueHolder(text);
+        QString editableValue = holder == text ? text.text() : holder.firstChild().nodeValue();
 
         editables[std::string(editableName.toUtf8().constData())] =
             std::string(editableValue.toUtf8().constData());

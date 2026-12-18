@@ -5765,3 +5765,12 @@ fc_add_gui_test(GuiTxnListScales_tests_run txn-list-scales.py
 # 578: a page's template text is drawn at the size the template asks for (not about 76%),
 # on screen and in PDF; zooming in never overflows FreeType; the editable fields still open
 fc_add_gui_test(GuiTdTemplateTextTrueSize_tests_run td-template-text-true-size.py --timeout 240)
+# The Stacking group's entries read as the commands' own menu texts and tool
+# tips (register 610)
+fc_add_gui_test(GuiTdStackGroupMenuTexts_tests_run td-stack-group-menu-texts.py
+                --timeout 120)
+
+# A tool bar's drop-down says each entry's shortcut, on macOS too; a context menu with the
+# same entry keeps the platform's way (register 650)
+fc_add_gui_test(GuiToolbarDropdownShortcuts_tests_run toolbar-dropdown-shortcuts.py
+                --timeout 120)

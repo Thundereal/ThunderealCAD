@@ -6290,3 +6290,10 @@ fc_add_gui_test(GuiShaderBindingEmitsOnce_tests_run shader-binding-emits-once.py
 # deg (register 699)
 fc_add_gui_test(GuiTdAlignTurnsLeast_tests_run td-align-turns-least.py
                 --timeout 300)
+
+# A concave fill past +/-32767 device pixels is drawn with no "Painter path
+# exceeds" warning at zoom 20, on the default page route and with
+# PageRendererVgComposite on (register 666: the zero-copy route's QOpenGLWidget
+# had no stencil buffer). Only a Linux GL session takes the zero-copy route.
+fc_add_gui_test(GuiTdPageConcaveFillPastGlLimit_tests_run
+                td-page-concave-fill-past-gl-limit.py --timeout 150)

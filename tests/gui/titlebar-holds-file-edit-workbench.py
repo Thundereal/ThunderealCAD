@@ -116,8 +116,11 @@ def probe():
             "floating": tb.isFloating(),
             "hidden": tb.isHidden(),
             "index": index,
-            "x": pos.x() if pos else None,
-            "y": pos.y() if pos else None,
+            # "is not None", not truthiness: QPoint(0, 0) is false in PySide,
+            # and a toolbar docked at the window's corner is there -- on macOS,
+            # where the menu bar is not in the window, File is.
+            "x": pos.x() if pos is not None else None,
+            "y": pos.y() if pos is not None else None,
             "break": bool(parent is mw and mw.toolBarBreak(tb)),
         }
     top = []
@@ -390,11 +393,17 @@ def run():
 
         docked = probe()["bars"]
         check("Dark applies", apply("Dark"))
+        # 1280 wide, where the three are wider than the title bar gives them.
+        # Set, not taken from the screen: maximized on a 1920 screen they fit
+        # and the tab bar has no arrows to show.
+        mw.showNormal()
+        settle(0.5)
+        mw.resize(1280, mw.height())
+        settle(1.5)
         dark = probe()
         title_claims("Dark", dark)
 
-        # The window here is 1280 wide, where the three are wider than the
-        # title bar gives them: the workbench tab bar gives up the room.
+        # At 1280 the workbench tab bar gives up the room.
         bars = dark["bars"]
         check(
             "Dark at %d px: no File or Edit button in the overflow" % dark["window"][0],

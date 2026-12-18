@@ -90,7 +90,8 @@ def drawn(image, rect=None):
     lighter than a dark surface, darker than a light one, by LINE at least.
     The surface is the lightness most of the image has. A one pixel line is
     antialiased down to a part of its colour, hence the smaller measure."""
-    rect = rect or image.rect()
+    if rect is None:
+        rect = image.rect()
     count = {}
     for y in range(rect.top(), rect.bottom() + 1):
         for x in range(rect.left(), rect.right() + 1):

@@ -30,24 +30,60 @@ OUT = os.environ.get(
 said = []
 
 
+# The step list and the operations tree are views over models (registers 343
+# and 649 item 11), the other lists widget trees: an item of either is taken
+# by the helpers below -- a QTreeWidgetItem, or a model index.
+def isItem(item):
+    return isinstance(item, QtWidgets.QTreeWidgetItem)
+
+
+def text(item, col):
+    if isItem(item):
+        return item.text(col)
+    v = QtCore.QModelIndex(item).siblingAtColumn(col).data()
+    return "" if v is None else str(v)
+
+
+def setCurrent(tree, item):
+    if isItem(item):
+        tree.setCurrentItem(item)
+    else:
+        tree.setCurrentIndex(QtCore.QModelIndex(item))
+
+
+def itemRect(tree, item):
+    if isItem(item):
+        return tree.visualItemRect(item)
+    ix = QtCore.QModelIndex(item)
+    shown = [c for c in range(tree.model().columnCount()) if not tree.isColumnHidden(c)]
+    return tree.visualRect(ix.siblingAtColumn(shown[0] if shown else 0))
+
+
 def opItems(ops):
-    """the ops of the ops pane, under their owners' nodes (register 649)"""
+    """the ops of the ops pane, under their owners' nodes (register 649),
+    each owner's read as it is walked (item 11)"""
+    m = ops.model()
     out = []
 
-    def walk(item):
-        if item.childCount() == 0:
-            out.append(item)
-        for k in range(item.childCount()):
-            walk(item.child(k))
+    def walk(parent):
+        while m.canFetchMore(parent):
+            m.fetchMore(parent)
+        for r in range(m.rowCount(parent)):
+            ix = m.index(r, 0, parent)
+            if ix.data(QtCore.Qt.UserRole + 40) is None and m.rowCount(ix) == 0 \
+                    and not m.canFetchMore(ix):
+                out.append(QtCore.QPersistentModelIndex(ix))
+            else:
+                walk(ix)
 
-    for i in range(ops.topLevelItemCount()):
-        walk(ops.topLevelItem(i))
+    walk(QtCore.QModelIndex())
     return out
 
 
 def opObject(ops, item):
     """the id of the object an op is of, kept on its Container cell"""
-    return item.data(column(ops, "Container"), QtCore.Qt.UserRole)
+    return QtCore.QModelIndex(item).siblingAtColumn(column(ops, "Container")).data(
+        QtCore.Qt.UserRole)
 
 
 def settle(n=30):
@@ -113,15 +149,22 @@ def part(of, name):
 
 
 def column(tree, title):
-    header = tree.headerItem()
-    return [c for c in range(header.columnCount()) if header.text(c) == title][0]
+    m = tree.model()
+    return [c for c in range(m.columnCount())
+            if m.headerData(c, QtCore.Qt.Horizontal) == title][0]
 
 
 def rowNamed(tree, name):
     col = column(tree, "Name")
-    for i in range(tree.topLevelItemCount()):
-        if tree.topLevelItem(i).text(col) == name:
-            return tree.topLevelItem(i)
+    if isinstance(tree, QtWidgets.QTreeWidget):
+        for i in range(tree.topLevelItemCount()):
+            if tree.topLevelItem(i).text(col) == name:
+                return tree.topLevelItem(i)
+        return None
+    m = tree.model()
+    for r in range(m.rowCount()):
+        if m.index(r, col).data() == name:
+            return QtCore.QPersistentModelIndex(m.index(r, 1))
     return None
 
 
@@ -145,13 +188,17 @@ def panel():
     dock.show()
     settle()
     trees = {}
-    for t in dock.findChildren(QtWidgets.QTreeWidget):
-        head = t.headerItem()
-        if head.text(1) == "Seq":
+    for t in dock.findChildren(QtWidgets.QTreeView):
+        m = t.model()
+        if m is None or m.columnCount() < 2:
+            continue
+        first, second = m.headerData(0, QtCore.Qt.Horizontal), m.headerData(1, QtCore.Qt.Horizontal)
+        # the list, not its graph pane: the one showing Seq
+        if second == "Seq" and not t.isColumnHidden(1):
             trees["rows"] = t
-        elif head.text(1) == "Op":
+        elif second == "Op":
             trees["ops"] = t
-        elif head.text(0) == "Num":
+        elif first == "Num":
             trees["versions"] = t
     trees["changes"] = part(dock, "TransactionVersionChanges")
     trees["kept"] = part(dock, "TransactionKept")
@@ -170,7 +217,7 @@ def withMenu(name, tree, item, *widgets):
             said.append("%s: no menu" % name)
 
     QtCore.QTimer.singleShot(500, grab)
-    tree.customContextMenuRequested.emit(tree.visualItemRect(item).center())
+    tree.customContextMenuRequested.emit(itemRect(tree, item).center())
     settle()
 
 
@@ -524,12 +571,12 @@ def run():
             else dock
 
         # 01: the panel, a row selected and one of its ops
-        rows.setCurrentItem(rowNamed(rows, "taller"))
+        setCurrent(rows, rowNamed(rows, "taller"))
         settle()
         prop = column(ops, "Property")
         for item in opItems(ops):
-            if item.text(prop) == "Height":
-                ops.setCurrentItem(item)
+            if text(item, prop) == "Height":
+                setCurrent(ops, item)
         settle()
         shot("01-panel")
         shot("02-bars", part(dock, "qt_spinbox_lineedit") or dock.findChild(QtWidgets.QLineEdit),
@@ -542,8 +589,8 @@ def run():
 
         # 05: an op that is a shape, in the view
         for item in opItems(ops):
-            if item.text(prop) == "Shape" and opObject(ops, item) == cut2.ID:
-                ops.setCurrentItem(item)
+            if text(item, prop) == "Shape" and opObject(ops, item) == cut2.ID:
+                setCurrent(ops, item)
         settle()
         shot("05-op-in-the-view", mdi, frame)
         part(bar, "diffPosition").setValue(0)
@@ -567,18 +614,18 @@ def run():
         Gui.Selection.addSelection(clamp)
         part(bar, "diffAdd").click()
         settle()
-        rows.setCurrentItem(rowNamed(rows, "second hole moved"))
+        setCurrent(rows, rowNamed(rows, "second hole moved"))
         settle()
         shot("08-objects-chosen", mdi, frame)
 
         # 09: the op's menu -- kept in the file
-        rows.setCurrentItem(rowNamed(rows, "taller"))
+        setCurrent(rows, rowNamed(rows, "taller"))
         settle()
         shape = None
         for item in opItems(ops):
-            if item.text(prop) == "Shape" and opObject(ops, item) == cut2.ID:
+            if text(item, prop) == "Shape" and opObject(ops, item) == cut2.ID:
                 shape = item
-        ops.setCurrentItem(shape)
+        setCurrent(ops, shape)
         settle()
         withMenu("09-op-menu", ops, shape, ops)
         taller = [r for r in doc.getTransactionLog() if r["name"] == "taller"][-1]["seq"]
@@ -642,7 +689,7 @@ def run():
             if box2.text() == "All branches":
                 box2.setChecked(True)
         settle()
-        rows.setCurrentItem(rowNamed(rows, "side: clamp taller"))
+        setCurrent(rows, rowNamed(rows, "side: clamp taller"))
         settle()
         Gui.ActiveDocument.ActiveView.fitAll()
         shot("15-branches", tabs)

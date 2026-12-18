@@ -1,0 +1,266 @@
+"""The transaction panel says which objects each step touched and in which view it was
+made (register 649).
+
+The user, verbatim: "I opened transaction panel to look for information, which is not
+very helpful. Tell me if I am using it wrong. There is almost no way to find out which
+object(s)/viewprovider(s) is (are) involved in each transaction step." The rows had no
+object at all; an op's container read "obj:<id> <name>"; the filter, whose placeholder
+says "Filter by object, ...", matched only the row's own columns.
+
+An unsaved document, view changes logged as steps (ViewObjectTransaction), with: a box
+labelled Plate and a cylinder labelled Shaft made in one step; the plate made taller;
+the plate recoloured; five cubes made in one step; a step made with the 3D view the
+active one, one with a drawing page's the active one, and the page then deleted.
+Claims:
+  1. an Objects column beside Name: the plate's step lists "Plate (Box)"; the first step
+     both; the recolour "Plate (Box) (view)"; the five cubes' step three and "+2", all
+     five in its tooltip;
+  2. a View column: the step made in the 3D view says "3D view", the one in the page's
+     view the page's label, and once the page is deleted "a deleted page";
+  3. the filter finds a row by an object it names that its column does not show (the
+     fifth cube's label), and by an internal name (Cylinder) whose label differs;
+  4. the Container of the height op reads "Plate (Box)";
+  5. "Selected objects" on: with Shaft selected only the rows naming it show; with the
+     plate selected the plate's rows; off, every row again.
+"""
+import os
+import time
+import traceback
+
+import FreeCAD
+import FreeCADGui
+from PySide import QtCore, QtWidgets
+
+OUT = os.path.realpath(os.environ["GT_OUT"])
+RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
+DOC = "TxnObjects"
+DOCGROUP = "User parameter:BaseApp/Preferences/Document"
+state = {"done": False}
+
+
+def note(msg):
+    with open(RESULT, "a", encoding="utf-8") as f:
+        f.write(str(msg) + "\n")
+        f.flush()
+
+
+def check(name, cond, detail=""):
+    note(("PASS " if cond else "FAIL ") + name + (" | " + str(detail) if detail else ""))
+    return cond
+
+
+def pump(seconds):
+    loop = QtCore.QEventLoop()
+    QtCore.QTimer.singleShot(int(seconds * 1000), loop.quit)
+    loop.exec()
+
+
+def mw():
+    return FreeCADGui.getMainWindow()
+
+
+def panel():
+    for d in mw().findChildren(QtWidgets.QDockWidget):
+        w = d.widget()
+        if w is not None and w.metaObject().className() == "Gui::DockWnd::TransactionLogView":
+            return d, w
+    return None, None
+
+
+def tree_with(log, column, text):
+    for t in log.findChildren(QtWidgets.QTreeWidget):
+        h = t.headerItem()
+        if h is not None and h.columnCount() > column and h.text(column) == text:
+            return t
+    return None
+
+
+def column_of(tree, title):
+    h = tree.headerItem()
+    for c in range(h.columnCount()):
+        if h.text(c) == title:
+            return c
+    return -1
+
+
+def step(doc, name, fn):
+    doc.openTransaction(name)
+    fn()
+    doc.recompute()
+    doc.commitTransaction()
+
+
+def rows_named(tree, name):
+    return [tree.topLevelItem(i) for i in range(tree.topLevelItemCount())
+            if tree.topLevelItem(i).text(4) == name]
+
+
+def shown_names(tree):
+    return sorted(tree.topLevelItem(i).text(4) for i in range(tree.topLevelItemCount())
+                  if not tree.topLevelItem(i).isHidden())
+
+
+def run():
+    try:
+        FreeCAD.ParamGet(DOCGROUP).SetBool("ViewObjectTransaction", True)
+        doc = FreeCAD.newDocument(DOC)
+        doc.UndoMode = 1
+        gdoc = FreeCADGui.getDocument(DOC)
+        made = {}
+
+        def make():
+            box = doc.addObject("Part::Box", "Box")
+            box.Label = "Plate"
+            cyl = doc.addObject("Part::Cylinder", "Cylinder")
+            cyl.Label = "Shaft"
+            made.update(box=box, cyl=cyl)
+
+        step(doc, "Make", make)
+        box, cyl = made["box"], made["cyl"]
+        step(doc, "Taller plate", lambda: setattr(box, "Height", 20))
+        step(doc, "Recolour plate", lambda: setattr(box.ViewObject, "ShapeColor", (1.0, 0.0, 0.0)))
+
+        def cubes():
+            for i in range(5):
+                c = doc.addObject("Part::Box", "Cube")
+                c.Label = "Cube number %s" % "ABCDE"[i]
+
+        step(doc, "Five cubes", cubes)
+        # a step made with the 3D view the active one
+        mdi = mw().findChild(QtWidgets.QMdiArea)
+        mdi.setActiveSubWindow(mdi.subWindowList()[0])
+        pump(0.3)
+        step(doc, "In the 3D view", lambda: setattr(box, "Width", 12))
+        # one made with a drawing page's view the active one
+        page = doc.addObject("TechDraw::DrawPage", "Page")
+        tmpl = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+        tmpl.Template = os.path.join(FreeCAD.getResourceDir(), "Mod", "TechDraw", "Templates",
+                                     "A4_LandscapeTD.svg")
+        page.Template = tmpl
+        page.Label = "Sheet One"
+        doc.recompute()
+        page.ViewObject.show()
+        pump(1.5)
+        note("INFO the active view: %s" % (mdi.activeSubWindow().windowTitle()
+                                          if mdi.activeSubWindow() else None))
+        step(doc, "In the page", lambda: setattr(box, "Length", 14))
+
+        dock, log = panel()
+        if not check("the transaction panel is there", log is not None):
+            return
+        dock.show()
+        dock.setFloating(True)
+        dock.resize(1400, 700)
+        pump(1.0)
+        rows = tree_with(log, 1, "Seq")
+        ops = tree_with(log, 1, "Op")
+        if not check("its rows and ops are there", None not in (rows, ops)):
+            return
+        end = time.time() + 20
+        while time.time() < end and not rows_named(rows, "In the page"):
+            pump(0.2)
+        objc = column_of(rows, "Objects")
+        viewc = column_of(rows, "View")
+
+        # 1. the Objects column
+        def cell(name, c):
+            found = rows_named(rows, name)
+            return found[0].text(c) if found and c >= 0 else None
+
+        check("1. an Objects column", objc >= 0, [rows.headerItem().text(c)
+                                                    for c in range(rows.headerItem().columnCount())])
+        header = rows.header()
+        check("1. shown beside Name", objc >= 0
+              and header.visualIndex(objc) == header.visualIndex(4) + 1,
+              objc >= 0 and (header.visualIndex(objc), header.visualIndex(4)))
+        check("1. the taller plate's step lists Plate (Box)",
+              cell("Taller plate", objc) == "Plate (Box)", cell("Taller plate", objc))
+        check("1. the first step lists both", cell("Make", objc) == "Plate (Box), Shaft (Cylinder)",
+              cell("Make", objc))
+        check("1. the recolour lists the plate's view provider",
+              cell("Recolour plate", objc) == "Plate (Box) (view)", cell("Recolour plate", objc))
+        five = rows_named(rows, "Five cubes")
+        text = five[0].text(objc) if five and objc >= 0 else ""
+        tip = five[0].toolTip(objc) if five and objc >= 0 else ""
+        check("1. the five cubes' step lists three and counts the rest",
+              text.count("Cube number") == 3 and text.endswith(", +2"), text)
+        check("1. all five in its tooltip", tip.count("Cube number") == 5, tip)
+
+        # 2. the View column
+        check("2. a View column", viewc >= 0)
+        check("2. the step made in the 3D view says so",
+              cell("In the 3D view", viewc) == "3D view", cell("In the 3D view", viewc))
+        check("2. the step made in the page's view names the page",
+              cell("In the page", viewc) == "Sheet One", cell("In the page", viewc))
+
+        # 3. the filter
+        flt = log.findChild(QtWidgets.QLineEdit)
+        flt.setText("Cube number E")
+        pump(0.3)
+        check("3. the filter finds a row by an object its column does not show",
+              shown_names(rows) == ["Five cubes"], shown_names(rows))
+        flt.setText("Cylinder")
+        pump(0.3)
+        check("3. and by an internal name whose label differs", "Make" in shown_names(rows)
+              and "Taller plate" not in shown_names(rows), shown_names(rows))
+        flt.setText("")
+        pump(0.3)
+
+        # 4. the Container
+        taller = rows_named(rows, "Taller plate")
+        container = None
+        if taller:
+            rows.setCurrentItem(taller[0])
+            pump(0.5)
+            for i in range(ops.topLevelItemCount()):
+                if ops.topLevelItem(i).text(3) == "Height":
+                    container = ops.topLevelItem(i).text(2)
+        check("4. the height op's container reads Plate (Box)", container == "Plate (Box)",
+              container)
+
+        # 5. the selection toggle
+        only = log.findChild(QtWidgets.QCheckBox, "TransactionOnlySelection")
+        if check("5. a 'Selected objects' box", only is not None):
+            only.setChecked(True)
+            FreeCADGui.Selection.clearSelection()
+            FreeCADGui.Selection.addSelection(DOC, cyl.Name)
+            pump(0.5)
+            check("5. Shaft selected: only the rows naming it", shown_names(rows) == ["Make"],
+                  shown_names(rows))
+            FreeCADGui.Selection.clearSelection()
+            FreeCADGui.Selection.addSelection(DOC, box.Name)
+            pump(0.5)
+            want = sorted(["Make", "Taller plate", "Recolour plate", "In the 3D view",
+                           "In the page"])
+            check("5. the plate selected: the plate's rows", shown_names(rows) == want,
+                  shown_names(rows))
+            only.setChecked(False)
+            pump(0.3)
+            check("5. off: every row again", "Five cubes" in shown_names(rows),
+                  shown_names(rows))
+            FreeCADGui.Selection.clearSelection()
+
+        # 2 again: the page deleted
+        step(doc, "Delete the page", lambda: (doc.removeObject("Page"),
+                                               doc.removeObject("Template")))
+        # the rows are named again when an object is deleted
+        pump(1.5)
+        check("2. once the page is deleted, its step says so",
+              cell("In the page", viewc) == "a deleted page", cell("In the page", viewc))
+    except Exception:
+        note("ABORT " + traceback.format_exc().replace("\n", " | "))
+    finally:
+        finish()
+
+
+def finish():
+    if state["done"]:
+        return
+    state["done"] = True
+    for name in list(FreeCAD.listDocuments().keys()):
+        FreeCAD.closeDocument(name)
+    note("DONE")
+    QtCore.QTimer.singleShot(300, mw().close)
+
+
+QtCore.QTimer.singleShot(2000, run)

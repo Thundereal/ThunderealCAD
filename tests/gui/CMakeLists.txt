@@ -3350,6 +3350,11 @@ fc_add_gui_test(GuiNotificationAreaSettings_tests_run
                 notification-area-settings.py
                 --timeout 180)
 
+# register 648: a TechDraw command with no page to put its result on waits for one -- a click
+# in a page's window or a page picked in the tree -- in place of the page dialog
+fc_add_gui_test(GuiTdWaitForPage_tests_run td-wait-for-page.py
+                --timeout 300)
+
 # A Qt warning or critical in a logging category of its own (qt.qpa.wayland,
 # qt.text.font.db, ...) goes to the Report view and the log as a developer
 # message, not to the notification area; a plain qWarning() still notifies.

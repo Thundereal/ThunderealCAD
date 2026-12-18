@@ -15,9 +15,9 @@ release.
   04  a complex section's frame label: TaskComplexSection
   05  a detail view's frame label: TaskDetail
   07  the section line: hover names the Section; double-click its panel
-  08  its arrows, the flip's (658; 608 ruled under it): hovered, its hint
-      says the flip; a click flips the section, one step; a double-click
-      flips it once and opens no panel
+  08  its arrows, the flip's (658; 608 ruled under it): hovered, the Section
+      is named (685) and its hint says the flip; a click flips the section,
+      one step; a double-click flips it once and opens no panel
   09  its letters: hover lights the line and names the Section; panel
   10  a complex section's change marks: hover names it; its panel
   11  the detail highlight's shape: hover names the Detail; TaskDetail
@@ -584,7 +584,8 @@ def row08():
     doc = STATE["doc"]
     section = doc.getObject("Section")
     away()
-    hover(pt)
+    # what is drawn under the pointer is named (685): the section, not the view
+    hover_names("08 an arrow", pt, "Section")
     # the hint the arrow shows (658): the input hint's widget
     said = next((w.text() for w in mw().findChildren(QtWidgets.QLabel)
                  if w.metaObject().className() == "Gui::InputHintWidget" and w.isVisible()), "")

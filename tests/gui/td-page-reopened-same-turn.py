@@ -15,7 +15,11 @@ Two pages, Page and Other, in the default split view area:
     active one;
   - show(): the same with ViewObject.show() in place of the double clicks;
   - a page opened twice in a row in one turn keeps one drawing (the view it
-    has is not thrown away when it is not on its way out).
+    has is not thrown away when it is not on its way out);
+  - the page opened again keeps what the user selects on it: the view let go
+    of shares the page's scene, and left connected to it, its own stale list
+    of the scene's selection cleared the user's at the next change (a radius
+    dimension then found "No View of a Part in selection").
 """
 
 import glob
@@ -84,6 +88,12 @@ def make(name):
         t = doc.addObject("TechDraw::DrawSVGTemplate", n + "Template")
         t.Template = tmpl[0]
         p.Template = t
+    import Part
+    box = doc.addObject("Part::Feature", "Box")
+    box.Shape = Part.makeBox(30, 20, 10)
+    view = doc.addObject("TechDraw::DrawViewPart", "View")
+    doc.getObject("Page").addView(view)
+    view.Source = [box]
     doc.recompute()
     return doc
 
@@ -110,9 +120,18 @@ def case(name, open_page, then):
         later(500, second)
 
     def second():
-        # in one turn: Other replaces Page in the view area, Page again
+        # in one turn: Other replaces Page in the view area, Page again, and an
+        # edge of Page's view selected -- the view let go of still waits for
+        # its delete, sharing the page's scene
         open_page(doc, "Other")
         open_page(doc, "Page")
+        view = doc.getObject("View")
+        end = time.monotonic() + 30
+        while view.waitingForResult() and time.monotonic() < end:
+            settle(0.1)
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(doc.Name, "View", "Edge0")
+        settle(0.3)
         later(1500, third)
 
     def third():
@@ -122,6 +141,10 @@ def case(name, open_page, then):
               ("Page", True) in seen, seen)
         check("%s: Page's view is the active one" % name, active_page(gdoc) == "Page",
               active_page(gdoc))
+        seen = [s for o in FreeCADGui.Selection.getSelectionEx(doc.Name)
+                for s in o.SubElementNames]
+        check("%s: an edge selected on Page, opened again in the same turn, stays selected"
+              % name, "Edge0" in seen, seen)
         FreeCAD.closeDocument(doc.Name)
         later(500, then)
 

@@ -27,7 +27,13 @@ Claims:
      (Box) -- 1 change", its Height op under it; the recolour's op under a "view
      provider" node beneath the plate's; the Container column gone; two rows chosen,
      one tree over both; a click on an owner's node selects the object; a tree of five
-     owners open, one of six closed.
+     owners open, one of six closed;
+  7. every list's columns can be sized by the user (the user: "Why I cannot resize the
+     container column"; a Stretch section cannot be dragged): the column of each of the
+     panel's six lists that used to stretch -- rows' Name, operations' Property,
+     versions' Comment, kept's Object, a version's changes' Object, its entries'
+     Entry -- is Interactive and takes a width set on it; and a width the user set on
+     the rows' Name is kept when the list fills again.
 """
 import os
 import time
@@ -280,6 +286,29 @@ def run():
               and not any(x.isExpanded() for x in tops()), len(tops()))
         rows.clearSelection()
 
+        # 7. user-sized columns
+        Interactive = QtWidgets.QHeaderView.ResizeMode.Interactive
+        for title, first, col in (("rows' Name", "Seq", 4), ("operations' Property", "Op", 3),
+                                  ("versions' Comment", "Kind", 3), ("kept's Object", "Object", 1),
+                                  ("changes' Object", "Property", 0),
+                                  ("entries' Entry", "Stored as", 0)):
+            tree = tree_with(log, 1, first)
+            if not check("7. the list of the %s is there" % title, tree is not None):
+                continue
+            header = tree.header()
+            mode = header.sectionResizeMode(col)
+            before = header.sectionSize(col)
+            header.resizeSection(col, before + 37)
+            pump(0.2)
+            after = header.sectionSize(col)
+            check("7. the %s column can be sized by the user" % title,
+                  mode == Interactive and after == before + 37, (mode, before, after))
+        names = rows.header().sectionSize(4)
+        step(doc, "One more", lambda: setattr(box, "Height", 21))
+        pump(1.5)
+        check("7. the width set on the rows' Name kept when the list fills again",
+              rows.header().sectionSize(4) == names, (names, rows.header().sectionSize(4)))
+
         # 5. the selection toggle
         only = log.findChild(QtWidgets.QCheckBox, "TransactionOnlySelection")
         if check("5. a 'Selected objects' box", only is not None):
@@ -293,7 +322,7 @@ def run():
             FreeCADGui.Selection.addSelection(DOC, box.Name)
             pump(0.5)
             want = sorted(["Make", "Taller plate", "Recolour plate", "In the 3D view",
-                           "In the page"])
+                           "In the page", "One more"])
             check("5. the plate selected: the plate's rows", shown_names(rows) == want,
                   shown_names(rows))
             only.setChecked(False)

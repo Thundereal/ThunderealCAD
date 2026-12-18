@@ -175,12 +175,20 @@ name in the filter.
 **Select a row** and its **operations** are listed below it, grouped by what
 they changed. Each object is a line of its own in bold, `Plate (Box) -- 3
 changes`, with its operations under it; hover over it for the object's type.
-Its view properties (colour, visibility) are under a **view provider** line
-beneath it, and the document's own under **Document**, last. Click an
+Its view properties (colour, visibility) are under a **view provider** line,
+first beneath it, and the document's own under **Document**, last. Click an
 object's line to select the object in the tree and the 3D view. Select
 several rows and their operations are listed together, each under its
 object. When a row changed five objects or fewer they are all opened; with
 more, open the ones you want.
+
+An object the step made or deleted is one line, closed: `Made Plate (Box)
+(27 properties and 19 view properties)`, or `Deleted Shaft (Cylinder): 29
+properties and 19 view properties kept` -- what the history keeps of it, so
+that an undo can bring it back. Open it to see those values. An object's
+operations are read when you open its line, 200 at a time: past those a
+`+N more` line lists the next 200 when you click it. A step that deleted
+thousands of objects shows its list at once, a line each.
 
 | Column | Meaning |
 |---|---|

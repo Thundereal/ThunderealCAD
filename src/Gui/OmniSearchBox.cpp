@@ -42,6 +42,7 @@
 # include <QMouseEvent>
 # include <QPainter>
 # include <QPushButton>
+# include <QShowEvent>
 # include <QStandardItemModel>
 # include <QStyle>
 # include <QStyledItemDelegate>
@@ -664,7 +665,6 @@ public:
         pathLabel = new QLabel(this);
         pathLabel->setTextFormat(Qt::PlainText);
         pathLabel->setWordWrap(true);
-        pathLabel->setEnabled(false);
         layout->addWidget(pathLabel);
         auto row = new QHBoxLayout;
         layout->addLayout(row);
@@ -707,6 +707,7 @@ public:
             if (check->text() == title)
                 title.clear();
         }
+        greyDefaultLine();
         pathLabel->setText(title.isEmpty()
                 ? tr("default: %1").arg(def)
                 : tr("%1    default: %2").arg(title, def));
@@ -730,6 +731,25 @@ public:
     {
         if (editor)
             editor->setFocus();
+    }
+
+    /** The "default:" line is greyed by its colour, not by disabling it: a
+     * disabled label takes the style's disabled grey, which on Classic's
+     * ground is 1.6:1 (#bebebe on #efefef). Two thirds of the way from the
+     * box's ground to the title's text reads in every theme (665). The
+     * title's, not the line's own: the line's is what this writes.
+     */
+    void greyDefaultLine()
+    {
+        const QColor ink = label->palette().color(QPalette::WindowText);
+        const QColor ground = window()->palette().color(window()->backgroundRole());
+        auto mix = [](int a, int b) { return b + (a - b) * 2 / 3; };
+        const QColor grey(mix(ink.red(), ground.red()),
+                          mix(ink.green(), ground.green()),
+                          mix(ink.blue(), ground.blue()));
+        const QString sheet = QStringLiteral("color: %1;").arg(grey.name());
+        if (pathLabel->styleSheet() != sheet)
+            pathLabel->setStyleSheet(sheet);
     }
 
 Q_SIGNALS:
@@ -1904,6 +1924,45 @@ void OmniSearchBox::open(const QString &text, TreeWidget *from)
 void OmniSearchBox::dismiss()
 {
     hide();
+}
+
+void OmniSearchBox::showEvent(QShowEvent *event)
+{
+    followTheme();
+    QFrame::showEvent(event);
+}
+
+void OmniSearchBox::changeEvent(QEvent *event)
+{
+    QFrame::changeEvent(event);
+    // A theme applied while the box exists: the main window is polished by
+    // the new sheet in the same pass, not necessarily before this box, so
+    // its ground is read once the pass is over.
+    if ((event->type() == QEvent::StyleChange || event->type() == QEvent::PaletteChange)
+            && !themeQueued) {
+        themeQueued = true;
+        QTimer::singleShot(0, this, [this]() {
+            themeQueued = false;
+            followTheme();
+        });
+    }
+}
+
+void OmniSearchBox::followTheme()
+{
+    auto mw = getMainWindow();
+    if (!mw)
+        return;
+    // The main window's ground as the theme paints it: a style sheet's
+    // background for QMainWindow is written into its palette when the
+    // sheet polishes it, and without a sheet it is the application's.
+    const QColor ground = mw->palette().color(mw->backgroundRole());
+    if (palette().color(QPalette::Window) != ground) {
+        QPalette pal = palette();
+        pal.setColor(QPalette::Window, ground);
+        setPalette(pal);  // a PaletteChange: queued above, and then equal
+    }
+    paramPanel->greyDefaultLine();
 }
 
 void OmniSearchBox::hideEvent(QHideEvent *event)

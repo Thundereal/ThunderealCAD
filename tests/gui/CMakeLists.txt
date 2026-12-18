@@ -5593,3 +5593,8 @@ fc_add_gui_test(GuiTxnListScales_tests_run txn-list-scales.py
 fc_add_gui_test(GuiAppSaveClearsModified_tests_run
                 app-save-clears-modified.py
                 --timeout 300)
+
+# register 658: a click on a section line's arrow flips the section (one step), a drag on
+# it does not; the line's menu has the flip; the arrow is lit alone with a hint in the
+# status bar; the panel's compass follows; simple and complex sections
+fc_add_gui_test(GuiTdSectionArrowFlip_tests_run td-section-arrow-flip.py --timeout 300)

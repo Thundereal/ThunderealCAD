@@ -5388,3 +5388,8 @@ fc_add_gui_test(GuiTdStackOrderDrawn_tests_run td-stack-order-drawn.py
 # tips (register 610)
 fc_add_gui_test(GuiTdStackGroupMenuTexts_tests_run td-stack-group-menu-texts.py
                 --timeout 120)
+
+# An animated effect starts animating by itself once its shader has compiled,
+# and stops when it is taken away (register 673)
+fc_add_gui_test(GuiEffectAnimatesOnceCompiled_tests_run effect-animates-once-compiled.py
+                --timeout 150)

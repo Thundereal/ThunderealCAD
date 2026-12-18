@@ -464,7 +464,9 @@ The versions of this document's log (docs/TransactionLogJournal.md sec 16.3),
 each a dict with num, uuid, branch, kind, name, seq, env, docxml, schema,
 created, cause (what took it: "user" for a save, the Snapshot button, Save to
 History or snapshotTransactionLog(); taken on its own: "auto" every N commits or
-the autosave interval, "open" the file opened, "workers" a recompute in a worker
+the autosave interval, "open" a file opened with no history in it or in an older
+format (a file's own version, taken again by its open, is its save's: "user"),
+"workers" a recompute in a worker
 process, "branch" a branch switch, "merge" a merge; "" for a version from before
 the mark), auto (True for one taken on its own), comment, and manifest: a list of
 (entry, hash).</UserDocu>

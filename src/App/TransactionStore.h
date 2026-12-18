@@ -340,7 +340,9 @@ struct LogVersion
     /// a save, the Snapshot button, Save to History, Python's
     /// snapshotTransactionLog, the browser's snapshot. One taken on its own:
     /// "auto" the cadence (every N commits, or the autosave interval),
-    /// "open" the file opened, "workers" the workers' copy, "branch" the
+    /// "open" a file opened that carried no history or was in an older
+    /// format (one that carried its history is its save's version again,
+    /// "user"), "workers" the workers' copy, "branch" the
     /// tip a branch switch leaves, "merge" one a merge takes. "" for a
     /// version from before the mark: its trigger is not known. The
     /// `version` table's column, added with no new layout number.

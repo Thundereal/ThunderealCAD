@@ -38,6 +38,8 @@
 #include "QGCustomText.h"
 
 
+class QGraphicsSceneContextMenuEvent;
+
 namespace TechDrawGui
 {
 
@@ -50,7 +52,7 @@ class TechDrawGuiExport QGISectionLine : public QGIDecoration
     using inherited = QGIDecoration;
 public:
     explicit QGISectionLine();
-    ~QGISectionLine() override = default;
+    ~QGISectionLine() override;
 
     enum {Type = QGraphicsItem::UserType + 172};
     int type() const override { return Type;}
@@ -108,7 +110,8 @@ protected:
 private:
     const char*        m_symbol;
     QGIEdge          * m_line;
-    QGIEdge          * m_extend;
+    QGIEdge          * m_extend1;   // the first arrow's stem
+    QGIEdge          * m_extend2;
     QGIArrow*          m_arrow1;
     QGIArrow*          m_arrow2;
     QPointF            m_symbolOffset1;
@@ -149,6 +152,20 @@ private:
     bool isDrag(const QGraphicsSceneMouseEvent *ev);
     bool isChangePointMark(const QGraphicsItem *item) const;
     void followChangePoints();
+
+    // An arrow clicked flips the section; the line's own menu (register
+    // 658). The arrow pressed, till its release.
+    // An arrow is its head and its stem, by number: 1, 2, 0 for none.
+    int                m_arrowPressed = 0;
+    // the arrow under the pointer, lit alone; its hint shown
+    int                m_arrowHovered = 0;
+    bool               m_flipHintShown = false;
+    std::vector<QGraphicsItem*> arrowParts() const;
+    int arrowOf(const QGraphicsItem *item) const;
+    void prettyArrow(int arrow);
+    bool arrowEvent(QGraphicsItem *watched, QEvent *event);
+    void flipSection();
+    void showContextMenu(QGraphicsSceneContextMenuEvent *ev);
 };
 
 }

@@ -544,7 +544,12 @@ public:
     void paint(QPainter* painter, const QStyleOptionViewItem& option,
                const QModelIndex& index) const override
     {
-        QStyledItemDelegate::paint(painter, option, index);   // background, selection
+        // background, selection. In the middle of a row that runs on past the
+        // column and into the list, so a style that rounds and insets an item's
+        // selection at the row's ends (Windows 11) joins it to the band
+        QStyleOptionViewItem opt(option);
+        opt.viewItemPosition = QStyleOptionViewItem::Middle;
+        QStyledItemDelegate::paint(painter, opt, index);
         auto row = rowOf(index);
         if (!row)
             return;
@@ -650,7 +655,23 @@ public:
         opt.rect = rect;
         opt.state.setFlag(QStyle::State_Selected,
                           selectionModel() && selectionModel()->isSelected(index));
+        drawBand(painter, opt);
+    }
+
+    /** A row's band, selection and all, in any style: the row's own (the
+     * alternate colour; the selection, where the style draws it there --
+     * macOS, Fusion), then, selected, the item's selection as an item in the
+     * middle of the row. The Windows styles draw a selection only as an
+     * item's, and the band past the column and the seam stayed unselected
+     * beside the blue list (register 649 item 9, seen by g1pro on Windows).
+     */
+    void drawBand(QPainter* painter, QStyleOptionViewItem& opt) const
+    {
         style()->drawPrimitive(QStyle::PE_PanelItemViewRow, &opt, painter, this);
+        if (opt.state & QStyle::State_Selected) {
+            opt.viewItemPosition = QStyleOptionViewItem::Middle;
+            style()->drawPrimitive(QStyle::PE_PanelItemViewItem, &opt, painter, this);
+        }
     }
 
 protected:
@@ -725,7 +746,7 @@ protected:
                              alternatingRowColors() && (place & 1));
         opt.state.setFlag(QStyle::State_Selected,
                           selectionModel() && selectionModel()->isSelected(index));
-        style()->drawPrimitive(QStyle::PE_PanelItemViewRow, &opt, painter, this);
+        drawBand(painter, opt);
     }
 };
 

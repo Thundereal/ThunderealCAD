@@ -2112,7 +2112,7 @@ bool WorkerPool::Private::takeCopy()
                                          << ", unchanged since");
                 }
                 else {
-                    num = doc._snapshotToLog("workers");
+                    num = doc._snapshotToLog("workers", "workers");
                     mark("snapshot");
                 }
                 if (num > 0) {
@@ -2940,7 +2940,7 @@ void WorkerPool::Private::versionForPending(const std::shared_ptr<CopyPending>& 
         doc.commitImplicitTransaction();
         p->marks = staleMarks;
         p->unrecordedMarks = unrecordedMarks;
-        num = doc._snapshotToLog("workers");
+        num = doc._snapshotToLog("workers", "workers");
         p->clock.mark("snapshot");
         if (num <= 0) {
             reason = "no version of the log for the workers";

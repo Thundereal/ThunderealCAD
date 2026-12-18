@@ -1004,8 +1004,8 @@ QJsonObject versionsOp(const QJsonObject& req, const std::string& boundDoc, uint
             item[QLatin1String("num")] = double(v.num);
             item[QLatin1String("named")] = v.kind == "named";
             item[QLatin1String("name")] = QString::fromStdString(v.name);
-            // The cadence's (342) and the user's note (344)
-            if (v.cause == "auto")
+            // One taken on its own (342, 655) and the user's note (344)
+            if (v.takenOnItsOwn())
                 item[QLatin1String("auto")] = true;
             if (!v.comment.empty())
                 item[QLatin1String("comment")] = QString::fromStdString(v.comment);

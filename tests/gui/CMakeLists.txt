@@ -2404,6 +2404,11 @@ fc_add_gui_test(GuiSketchEditDepthRange_tests_run
                 sketch-edit-depth-range.py
                 --timeout 240)
 
+# register 532: a sketch edit entered while a view animation is still running ends
+# looking at the sketch, fit on edit and turn on edit alike
+fc_add_gui_test(GuiSketchEditDuringViewAnimation_tests_run sketch-edit-during-view-animation.py
+                --timeout 240)
+
 # A sketch's face lying on a solid's face is the one drawn and the one
 # picked: its view is a coplanar overlay, with a polygon offset in front
 # of an ordinary face and the win of a depth tie in the pick (upstream

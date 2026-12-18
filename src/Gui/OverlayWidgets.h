@@ -481,6 +481,8 @@ private:
     // NOLINTBEGIN
     static OverlayDragFrame *_DragFrame;
     static QDockWidget *_DragFloating;
+    /// The stand-in gone, at the end of a drag (register 654)
+    static void dropDragFloating();
     static QWidget *_Dragging;
     static bool _tearingDown;
     static OverlayTabWidget *_LeftOverlay;

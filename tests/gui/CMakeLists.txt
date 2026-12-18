@@ -5060,6 +5060,11 @@ fc_add_gui_test(GuiTdCosmeticEraserErases_tests_run
                 td-cosmetic-eraser-erases.py
                 --timeout 900)
 
+# A step opened on a mouse move is the view's under the pointer, not the
+# active view's nor no view's; a stream of moves NOTEs its cost (646)
+fc_add_gui_test(GuiMouseMoveBooksItsView_tests_run mouse-move-books-its-view.py
+                --timeout 240)
+
 # A view's frame flipping with its selection (frames hidden) frees none of
 # its vertex dots: shown or hidden, never made again -- a dot freed by its
 # view's deselect inside the scene's clearSelection() was the next one it

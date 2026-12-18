@@ -230,7 +230,9 @@ public:
         hint = QObject::tr("%1: click a drawing page, or pick one in the tree, to put it on. "
                            "Esc cancels.")
                    .arg(text);
-        Gui::getMainWindow()->showMessage(hint);
+        // as long as it waits: no timeout (a negative one), not the status
+        // bar's 5 s
+        Gui::getMainWindow()->showMessage(hint, -1);
     }
 
     void disarm()

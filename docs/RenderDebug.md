@@ -1828,7 +1828,13 @@ Implementation notes from the first slice (post stage):
   hitches the frame and re-enters Qt's repaint machinery. Compiles are
   asynchronous: `render()` only consults the bin/program caches, missing
   bins queue a compile onto the event loop, and a finished compile bumps
-  a generation that re-dirties the scene for idle-skip clients.
+  a generation that re-dirties the scene for idle-skip clients. A desktop
+  view that drew while a compile was in flight watches that generation
+  and draws again when it moves (`View3DInventorViewer`'s compile watch,
+  polled every 50 ms only while a compile runs). Without it, an effect
+  bound for the first time stood still: its frames drew the stock
+  program, which is not animated, so none asked for the next frame, and
+  the compile landed with nobody drawing (register 673).
 - **pivy ABI.** Adding fields to Coin node classes (the `stage` field)
   changes their object size — a pivy built against older Coin headers
   then heap-overflows on `coin.SoShaderProgram()` (the allocation size is

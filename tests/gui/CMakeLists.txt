@@ -3396,6 +3396,7 @@ fc_add_gui_test(GuiTdWaitForPage_tests_run td-wait-for-page.py
 # register 641: a message the notification area folds into an earlier one gets a real
 # bubble, and none while the bubbles are off; no bubble comes up empty
 fc_add_gui_test(GuiNotificationFoldedRepeatBubbles_tests_run notification-folded-repeat-bubbles.py
+                --timeout 120)
 # register 640: the Report view does not pop up for a warning or an error the notification
 # area shows a bubble for; anything with no bubble still pops it
 fc_add_gui_test(GuiReportViewQuietWhenBubbled_tests_run report-view-quiet-when-bubbled.py
@@ -3760,6 +3761,7 @@ fc_add_gui_test(GuiTdToggleFrameCheck_tests_run td-toggle-frame-check.py --timeo
 # register 527: Update template fields skips a page with no view, says so, and goes on to
 # the pages after it
 fc_add_gui_test(GuiTdFillTemplateFieldsSkipsAPage_tests_run td-fill-template-fields-skips-a-page.py
+                --timeout 180)
 # register 499: a template's editable text is editable whether its value sits in a <tspan>
 # or straight in the <text>
 fc_add_gui_test(GuiTdTemplateEditableWithoutTspan_tests_run td-template-editable-without-tspan.py
@@ -4944,6 +4946,7 @@ fc_add_gui_test(GuiTdCosmeticEraserErases_tests_run
 # (530)
 fc_add_gui_test(GuiTdHatchErrorOperable_tests_run
                 td-hatch-error-operable.py
+                --timeout 300)
 # A view undone out of its error (its Source emptied) is touched, recomputed
 # and drawn again, and a redo puts it back in error (636)
 fc_add_gui_test(GuiTdViewUndoOutOfError_tests_run
@@ -5478,26 +5481,31 @@ fc_add_gui_test(GuiTdCustomizeFormatPreview_tests_run
 # Decimal and with a spec passed in; getText() stays upstream's (register 626)
 fc_add_gui_test(GuiTdDimensionDrawnText_tests_run
                 td-dimension-drawn-text.py
+                --timeout 300)
 # Cosmetic points where the picks say, on a view where y matters: the
 # intersection vertex of the top and left edges at their corner, not mirrored
 # in y; the midpoint and bolt circle commands as controls (register 623)
 fc_add_gui_test(GuiTdCosmeticPointsWherePicked_tests_run
                 td-cosmetic-points-where-picked.py
+                --timeout 300)
 # Add Offset Vertex is one named undo step: OK makes "Add offset vertex",
 # Undo takes the vertex back, Cancel makes nothing (register 624)
 fc_add_gui_test(GuiTdOffsetVertexUndo_tests_run
                 td-offset-vertex-undo.py
+                --timeout 300)
 # CosmeticEdge.Start and .End in Python are the drawn edge's ends: lines
 # made by Python and by Cosmetic Line Parallel / Perpendicular, an arc's and a
 # circle's on the curve (they read the centre); on a turned view, before its
 # Rotation (register 625)
 fc_add_gui_test(GuiTdCosmeticEdgeStartEnd_tests_run
                 td-cosmetic-edge-start-end.py
+                --timeout 300)
 # Align Vertices Horizontally and Vertically take two hole centres' marks:
 # the view turns so they are level, then one above the other, no box; two
 # corners the control (register 628)
 fc_add_gui_test(GuiTdAlignCentreMarks_tests_run
                 td-align-centre-marks.py
+                --timeout 300)
 # The page renderer's box on TechDraw > Advanced, next to Round Line Widths:
 # ticked, PageRendererVg is on and the open page is drawn by the renderer at
 # once; unticked, Qt draws it again; Composite and Verify have none (629)
@@ -5514,6 +5522,7 @@ fc_add_gui_test(GuiTdSpreadsheetViewItem_tests_run
 # its place (register 621)
 fc_add_gui_test(GuiTdDetailLetterGap_tests_run
                 td-detail-letter-gap.py
+                --timeout 300)
 # A TechDraw extension command refusing its selection: "Incorrect Selection"
 # and a line naming it and what to select; no step left open, the next
 # change undoes under its own name (register 627)

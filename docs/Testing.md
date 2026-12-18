@@ -974,7 +974,12 @@ run only once the three platforms have run it with an empty list).
   leave room); `<out>\tmp` on Windows, whose named pipes have no such
   limit -- beside FreeCAD's own under its user home, and the launcher
   prints `gui-test: temp guard: N left ...` and the entries after the run.
-  The verdict does not change.
+  The verdict does not change. On Windows the PowerShell that starts the
+  run (`run-on-hidden-desktop.ps1`) has a temporary folder of its own,
+  `<out>\pstmp`, which the guard does not count: PowerShell 5.1's own files
+  there (csc's Add-Type log, the `__PSScriptPolicyTest_*` probe) sometimes
+  survive their deletion, and were counted as the test's; `launch.cmd` sets
+  the test's `<out>\tmp` itself.
 
 Run it against temporary folders of the run's own -- TMPDIR (TEMP on
 Windows) and FREECAD_USER_TEMP pointed at an empty folder -- since what the

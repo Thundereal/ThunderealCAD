@@ -5075,6 +5075,11 @@ fc_add_gui_test(GuiMouseMoveBooksItsView_tests_run mouse-move-books-its-view.py
 fc_add_gui_test(GuiClosedViewKeepsItsSteps_tests_run closed-view-keeps-its-steps.py
                 --timeout 240)
 
+# TechDraw's default line group is FC 0.50mm: a profile with none stored
+# draws a new view's lines 0.50 / 0.25 / 0.35 and a dimension's 0.25; a
+# stored line group is kept (642)
+fc_add_gui_test(GuiTdLineGroupDefault_tests_run td-line-group-default.py --timeout 240)
+
 # A view's frame flipping with its selection (frames hidden) frees none of
 # its vertex dots: shown or hidden, never made again -- a dot freed by its
 # view's deselect inside the scene's clearSelection() was the next one it

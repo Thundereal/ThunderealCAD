@@ -71,9 +71,13 @@ def page_view():
 
 
 def grab(vp):
-    if hasattr(vp, "grabFramebuffer"):
-        return vp.grabFramebuffer()
-    return vp.grab().toImage()
+    """what the screen shows of the viewport. A QOpenGLWidget's own grab()
+    and grabFramebuffer() come back white on the zero-copy route (dell, xvfb,
+    Mesa): the page is composited on screen, so the screen is what is read."""
+    win = vp.window()
+    top = vp.mapTo(win, QtCore.QPoint(0, 0))
+    return win.windowHandle().screen().grabWindow(
+        win.winId(), top.x(), top.y(), vp.width(), vp.height()).toImage()
 
 
 def scene_of(x, y):

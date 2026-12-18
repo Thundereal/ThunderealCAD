@@ -161,21 +161,70 @@ def tree_texts(tree):
             features = QtWidgets.QStyleOptionViewItem.ViewItemFeature.HasDisplay
             if not item.icon(0).isNull():
                 opt.icon = item.icon(0)
+                # as the tree's delegate has it (TreeWidgetItemDelegate::
+                # initStyleOption): an object's icon is its eye and its own
+                # side by side, as wide as their pixmap at the tree's icon
+                # height -- the icon size alone left the icon's blue face
+                # in the text read, 4.3 on Windows for a white "Box" at 11.4
                 size = tree.iconSize()
-                opt.decorationSize = size if size.isValid() else QtCore.QSize(16, 16)
+                if not size.isValid():
+                    size = QtCore.QSize(16, 16)
+                whole = item.icon(0).actualSize(QtCore.QSize(0xffff, 0xffff))
+                if whole.height() > 0:
+                    size = QtCore.QSize(whole.width() * size.height() // whole.height(),
+                                        size.height())
+                opt.decorationSize = size
                 features |= QtWidgets.QStyleOptionViewItem.ViewItemFeature.HasDecoration
             opt.features = features
             room = tree.style().subElementRect(QtWidgets.QStyle.SE_ItemViewItemText, opt, tree)
             r = tree.fontMetrics().boundingRect(
                 room, int(QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter), text)
+            note("INFO tree row %r: row %s, icon %s, text read at %s" % (
+                text[:30], row.getRect(), (opt.decorationSize.width(),
+                                           opt.decorationSize.height()),
+                (r & room & vp.rect()).getRect()))
             out.append(("tree row %r" % text[:30], vp, r & room & vp.rect()))
         item = tree.itemBelow(item)
     return out
 
 
+def format_inks(console, block, start, length):
+    """The colours the console gives the characters of block from start on,
+    length of them, spaces left out: the highlighter's formats where they
+    lie, else the character's own format, else the console's text colour.
+    The colour a theme specifies is what its contrast is judged by -- a line
+    of one thin glyph, a lone ')', never shows its full colour on the screen
+    (anti-aliasing), so its pixels read lower than the colour is"""
+    text = block.text()
+    # the colour taken while the range lives: its format is the range's own
+    # member, gone with it
+    ranges = []
+    for f in block.layout().formats():
+        brush = f.format.foreground()
+        if brush.style() != QtCore.Qt.NoBrush:
+            ranges.append((f.start, f.start + f.length, brush.color()))
+    plain = console.palette().color(QtGui.QPalette.Text)
+    cursor = QtGui.QTextCursor(block)
+    inks = set()
+    for i in range(start, min(start + length, len(text))):
+        if text[i].isspace():
+            continue
+        c = None
+        for a, b, colour in ranges:
+            if a <= i < b:
+                c = colour
+        if c is None:
+            cursor.setPosition(block.position() + i + 1)
+            brush = cursor.charFormat().foreground()
+            c = brush.color() if brush.style() != QtCore.Qt.NoBrush else plain
+        inks.add((c.red(), c.green(), c.blue()))
+    return sorted(inks)
+
+
 def console_texts(console):
-    """(what, viewport, rect) of every line the console shows with text: its
-    first laid-out line's ink"""
+    """(what, viewport, rect, inks) of every line the console shows with
+    text, each laid-out line of a wrapped one; inks are the colours its
+    characters are given (format_inks)"""
     out = []
     vp = console.viewport()
     offset = console.contentOffset()
@@ -195,7 +244,8 @@ def console_texts(console):
                 if not part.strip():
                     continue
                 r = line.naturalTextRect().translated(geo.topLeft()).toAlignedRect()
-                out.append(("console line %r" % part[:30], vp, r & vp.rect()))
+                inks = format_inks(console, block, line.textStart(), line.textLength())
+                out.append(("console line %r" % part[:30], vp, r & vp.rect(), inks))
         block = block.next()
     return out
 
@@ -213,14 +263,15 @@ def front(dock):
     return tab
 
 
-def read(image, w, rect):
+def read(image, w, rect, inks=None):
     """grounds and ink under rect of w, in the window's grab: the grounds are
     the colours covering a sixth of it at least -- a see-through ground shows
     what lies under it, and the page's black frame through a tab made a
     second ground beside the white's -- and the ink is the darkest or the
     lightest colour (past the 1% tail, 3 pixels at least), whichever lies
     farther from every ground. Returns the ground the ink contrasts least
-    with, and the ink."""
+    with, and the ink. With inks -- the colours the text is given -- the ink
+    is the one of them that contrasts least with a ground."""
     top_left = w.mapTo(mw(), rect.topLeft())
     seen = {}
     for y in range(top_left.y(), top_left.y() + rect.height()):
@@ -234,6 +285,8 @@ def read(image, w, rect):
     total = sum(seen.values())
     ground = max(seen, key=seen.get)
     grounds = [c for c, n in seen.items() if n * 6 >= total] or [ground]
+    if inks:
+        return min(((g, i) for g in grounds for i in inks), key=lambda p: contrast(*p))
     # the ends of the luminance order, past the 1% tail (3 pixels at least):
     # anti-aliased text over two grounds has few pixels of one exact colour
     order = sorted((c for c in seen for _ in range(seen[c])), key=lum)
@@ -265,7 +318,7 @@ def judge(tag, root, found=None):
     screen = QtGui.QGuiApplication.primaryScreen().geometry()
     if found is None:
         found = texts(root)
-    for what, w, rect in found:
+    for what, w, rect, *inks in found:
         # what is shown of it: a text scrolled past a panel's fold is not on
         # the screen, and the grab there is whatever else is drawn
         if rect.isEmpty() or not w.visibleRegion().boundingRect().contains(rect):
@@ -277,7 +330,7 @@ def judge(tag, root, found=None):
                 QtCore.QRect(w.mapToGlobal(rect.topLeft()), rect.size())):
             off.append(what)
             continue
-        ground, ink = read(image, w, rect)
+        ground, ink = read(image, w, rect, inks[0] if inks else None)
         if ground is None:
             continue
         read_ += 1

@@ -426,12 +426,28 @@ private:
     //! the preview is remade: what it was is taken back, a new step opens.
     //! Persistent: the step lives past the input that opened it, across the
     //! moves and picks to the placing click (docs/MultiViewEdit.md sec 12.2
-    //! rule 5), and the tool ends it itself.
+    //! rule 5), and the tool ends it itself. The step it replaces gives it
+    //! its view (sec 12.9, register 646): renamed on a mouse move, it took
+    //! the view of whatever input came last, or none -- "Add distanceX
+    //! dimension" was every view's, and another page's Ctrl+Z took it.
     void restartCommand(const char* name)
     {
         special = Special::None;
+        auto& app = App::GetApplication();
+        const int input = app.getInputView();
+        int view = ownOpen() ? app.getStepView(tid) : input;
+        // none to keep, and no view's input: the page the tool works on
+        if (!view && partFeat) {
+            auto page = partFeat->findParentPage();
+            auto gdoc = page ? Gui::Application::Instance->getDocument(page->getDocument())
+                             : nullptr;
+            if (gdoc)
+                view = gdoc->undoViewIdOf(page);
+        }
         abortOwn();
-        tid = App::GetApplication().setActiveTransaction(name, /*persist*/ true);
+        app.setInputView(view);
+        tid = app.setActiveTransaction(name, /*persist*/ true);
+        app.setInputView(input);
         open = true;
         dims.clear();
     }

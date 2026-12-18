@@ -122,6 +122,14 @@ DrawGeomHatch::DrawGeomHatch()
     FilePattern.setFilter(patFilter);
 }
 
+void DrawGeomHatch::onBeforeChange(const App::Property* prop)
+{
+    if (prop == &Source && !isRestoring()) {
+        m_subsBefore = Source.getSubValues();
+    }
+    App::DocumentObject::onBeforeChange(prop);
+}
+
 void DrawGeomHatch::onChanged(const App::Property* prop)
 {
     if (isRestoring()) {
@@ -141,7 +149,9 @@ void DrawGeomHatch::onChanged(const App::Property* prop)
         // may be put in after this (docs/WorkerProcess.md sec 88)
         if ((!getDocument() || !getDocument()->isPerformingTransaction())
             && !App::RecomputeHook::puttingIn()) {
-            updateSavedNames();
+            // the user's references: what was saved of each goes only with
+            // the same one named again (register 637)
+            updateSavedNames(m_fixing ? nullptr : &m_subsBefore);
         }
     }
     if (prop == &FilePattern) {
@@ -156,16 +166,22 @@ void DrawGeomHatch::onChanged(const App::Property* prop)
 }
 
 //! record the name and the geometry of each face Source points at
-void DrawGeomHatch::updateSavedNames()
+void DrawGeomHatch::updateSavedNames(const std::vector<std::string>* before)
 {
     // a face its name has left is the user's to settle: what was saved of it
     // is what their edit goes by, and is kept (DrawViewPart::mergeSaved())
+    const std::vector<std::string> subs = Source.getSubValues();
+    std::vector<std::string> savedNames = SavedNames.getValues();
+    std::vector<std::string> savedGeometry = SavedGeometry.getValues();
+    if (before) {
+        savedNames = DrawViewPart::savedForReferences(savedNames, *before, subs);
+        savedGeometry = DrawViewPart::savedForReferences(savedGeometry, *before, subs);
+    }
     std::vector<std::string> names = DrawViewPart::mergeSaved(
-        DrawViewPart::geometryNamesOf(Source.getValue(), Source.getSubValues()),
-        SavedNames.getValues(), m_nameOnly);
+        DrawViewPart::geometryNamesOf(Source.getValue(), subs), savedNames, m_nameOnly);
     std::vector<std::string> geometry = DrawViewPart::mergeSaved(
-        DrawViewPart::geometrySignaturesOf(Source.getValue(), Source.getSubValues()),
-        SavedGeometry.getValues(), m_nameOnly);
+        DrawViewPart::geometrySignaturesOf(Source.getValue(), subs), savedGeometry,
+        m_nameOnly);
     if (names != SavedNames.getValues()) {
         SavedNames.setValues(names);
     }
@@ -285,7 +301,7 @@ App::DocumentObjectExecReturn *DrawGeomHatch::execute()
     if (parent && !parent->waitingForResult()) {
         std::string why = whyNameMoved();
         if (why.empty()) {
-            why = parent->hatchFacesWhy(Source.getSubValues());
+            why = parent->hatchFacesWhy(Source.getSubValues(), SavedNames.getValues());
         }
         if (!why.empty()) {
             return new App::DocumentObjectExecReturn(why, this);

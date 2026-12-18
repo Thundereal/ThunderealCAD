@@ -80,6 +80,7 @@ public:
     PropertyHatchLines       TrimmedLines;
 
     App::DocumentObjectExecReturn *execute(void) override;
+    void onBeforeChange(const App::Property* prop) override;
     void onChanged(const App::Property* prop) override;
     const char* getViewProviderName(void) const override {
         return "TechDrawGui::ViewProviderGeomHatch";
@@ -96,7 +97,10 @@ public:
     //! name when the numbering has moved.  Both are driven from the view, in
     //! postFaceExtractionTasks: before the faces exist there is nothing to
     //! record and nothing to find.
-    void updateSavedNames();
+    //! `before`, when given: the references Source had before the user's
+    //! edit, whose saved entries go only with the same references named again
+    //! (DrawViewPart::savedForReferences(), register 637)
+    void updateSavedNames(const std::vector<std::string>* before = nullptr);
     //! the recompute's: repoint only where the geometry agrees
     //! (DrawViewPart::repointByName()); a face found by its name alone is
     //! kept for the user's edit, and said (whyNameMoved())
@@ -160,6 +164,8 @@ private:
     static App::PropertyFloatConstraint::Constraints scaleRange;
     //! what the last fixByName() found by name alone and left, for the edit
     std::vector<ReferenceNameMatch> m_nameOnly;
+    //! Source's references before the change being made to it
+    std::vector<std::string> m_subsBefore;
     //! fixByName() is setting Source
     bool m_fixing = false;
 

@@ -1097,11 +1097,22 @@ QStringList DrawViewPart::lostHatchFaces(const std::vector<std::string>& subName
     return lost;
 }
 
-std::string DrawViewPart::hatchFacesWhy(const std::vector<std::string>& subNames) const
+std::string DrawViewPart::hatchFacesWhy(const std::vector<std::string>& subNames,
+                                        const std::vector<std::string>& saved) const
 {
     const QStringList lost = lostHatchFaces(subNames);
     if (lost.isEmpty() || lost.size() != static_cast<int>(subNames.size())) {
         return {};
+    }
+    // all of them lost here: one ever recorded was in the view once
+    const bool wasThere = saved.size() == subNames.size()
+        && std::any_of(saved.begin(), saved.end(),
+                       [](const std::string& entry) { return !entry.empty(); });
+    if (!wasThere) {
+        return QCoreApplication::translate(
+                   "TechDraw", "The faces it hatches (%1) are not in the view %2")
+            .arg(lost.join(QStringLiteral(", ")), QString::fromUtf8(Label.getValue()))
+            .toStdString();
     }
     return QCoreApplication::translate(
                "TechDraw", "The faces it hatches (%1) are no longer in the view %2")
@@ -1110,7 +1121,8 @@ std::string DrawViewPart::hatchFacesWhy(const std::vector<std::string>& subNames
 }
 
 void DrawViewPart::checkHatchFaces(App::DocumentObject* hatch,
-                                   const std::vector<std::string>& subNames)
+                                   const std::vector<std::string>& subNames,
+                                   const std::vector<std::string>& saved)
 {
     if (!hatch || subNames.empty()) {
         return;
@@ -1120,7 +1132,7 @@ void DrawViewPart::checkHatchFaces(App::DocumentObject* hatch,
         return;
     }
     if (lost.size() == static_cast<int>(subNames.size())) {
-        std::string why = hatchFacesWhy(subNames);
+        std::string why = hatchFacesWhy(subNames, saved);
         Base::Console().Error("%s: %s\n", hatch->Label.getValue(), why.c_str());
         getDocument()->setErrorDescription(hatch, why.c_str());
         getDocument()->signalRecomputedObject(*hatch);
@@ -1159,14 +1171,16 @@ void DrawViewPart::postFaceExtractionTasks()
         hatch->fixByName();
         hatch->updateSavedNames();
         if (!nameMoved(hatch, hatch->whyNameMoved())) {
-            checkHatchFaces(hatch, hatch->Source.getSubValues());
+            checkHatchFaces(hatch, hatch->Source.getSubValues(),
+                            hatch->SavedNames.getValues());
         }
     }
     for (auto& hatch : getGeomHatches()) {
         hatch->fixByName();
         hatch->updateSavedNames();
         if (!nameMoved(hatch, hatch->whyNameMoved())) {
-            checkHatchFaces(hatch, hatch->Source.getSubValues());
+            checkHatchFaces(hatch, hatch->Source.getSubValues(),
+                            hatch->SavedNames.getValues());
         }
         // trimmed to the faces now, once, not at each redraw
         hatch->makeTrimmedLines();
@@ -2011,6 +2025,27 @@ std::vector<std::string> DrawViewPart::mergeSaved(const std::vector<std::string>
         }
     }
     return merged;
+}
+
+std::vector<std::string> DrawViewPart::savedForReferences(const std::vector<std::string>& saved,
+                                                          const std::vector<std::string>& before,
+                                                          const std::vector<std::string>& now)
+{
+    if (saved.size() != before.size()) {
+        return saved;
+    }
+    std::vector<std::string> result(now.size());
+    std::vector<bool> taken(before.size(), false);
+    for (size_t i = 0; i < now.size(); i++) {
+        for (size_t j = 0; j < before.size(); j++) {
+            if (!taken[j] && before[j] == now[i]) {
+                result[i] = saved[j];
+                taken[j] = true;
+                break;
+            }
+        }
+    }
+    return result;
 }
 
 bool DrawViewPart::nameFollowsItsElement(const std::string& geometryName)

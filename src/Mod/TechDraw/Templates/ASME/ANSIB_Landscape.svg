@@ -616,17 +616,17 @@
        y="252.54764">Approved 1</tspan></text>
   <text
      id="BlockE Approved2"
-     x="287.24973"
+     x="287"
      y="257.71671"
      color="#000000"
      fill="#000000"
      fill-rule="evenodd"
      font-family="sans"
-     font-size="3.24px"
+     font-size="2.9px"
      style="line-height:0%"
      freecad:editable="Approved2"><tspan
        id="tspan6981"
-       x="287.24973"
+       x="287"
        y="257.71671">Approved 2</tspan></text>
   <text
      id="BlockH Scale"

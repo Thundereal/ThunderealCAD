@@ -201,6 +201,11 @@ set_tests_properties(ProfileGuardSelfTest_writes_tests_run PROPERTIES ENVIRONMEN
 set_tests_properties(ProfileGuardSelfTest_leaves_tests_run PROPERTIES ENVIRONMENT
                      "FC_TEST_PROFILE_DIR=${CMAKE_CURRENT_BINARY_DIR}/profile-guard-selftest-leaves")
 set_tests_properties(ProfileGuardSelfTest_writes_tests_run PROPERTIES WILL_FAIL TRUE)
+# The default TIMEOUT of a gtest row that sets none: the add_test() rows under
+# tests/src (the walker at the end of tests/src/CMakeLists.txt) and the cases
+# gtest_discover_tests() expands below. A hung test otherwise held the run
+# until somebody stopped it (register 630: 7.5 h in process exit).
+set(FC_GTEST_TIMEOUT 600)
 add_subdirectory(src)
 
 target_include_directories(Tests_run PUBLIC
@@ -307,8 +312,14 @@ include(GoogleTest)
 # discovers tests by asking the compiled test executable to enumerate its tests
 set(CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE PRE_TEST)
 
+# PRE_TEST: the listing runs when ctest starts, not at build time, and only
+# for an executable newer than its cached list. It is bounded by the module's
+# DISCOVERY_TIMEOUT, 5 s per executable, left at the default: a listing that
+# hangs is killed then, and ctest stops with "Error running test executable"
+# and the timeout rather than waiting. The cases themselves get
+# FC_GTEST_TIMEOUT: a discovered case has no way to set a TIMEOUT of its own.
 foreach (exe ${TestExecutables})
-    gtest_discover_tests(${exe})
+    gtest_discover_tests(${exe} PROPERTIES TIMEOUT ${FC_GTEST_TIMEOUT})
 endforeach()
 
 # The pixel-drawing tests (tests/render/CMakeLists.txt): the offscreen

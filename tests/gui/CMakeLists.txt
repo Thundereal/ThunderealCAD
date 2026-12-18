@@ -5065,6 +5065,11 @@ fc_add_gui_test(GuiTdCosmeticEraserErases_tests_run
 fc_add_gui_test(GuiMouseMoveBooksItsView_tests_run mouse-move-books-its-view.py
                 --timeout 240)
 
+# A view that closes keeps its steps: a page's view closed, the page deleted,
+# another page still does not list its step, a 3D view does (647)
+fc_add_gui_test(GuiClosedViewKeepsItsSteps_tests_run closed-view-keeps-its-steps.py
+                --timeout 240)
+
 # A view's frame flipping with its selection (frames hidden) frees none of
 # its vertex dots: shown or hidden, never made again -- a dot freed by its
 # view's deselect inside the scene's clearSelection() was the next one it

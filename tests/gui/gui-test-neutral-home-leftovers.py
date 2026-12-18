@@ -32,9 +32,12 @@ import sys
 def main():
     launcher, script, out = sys.argv[1:4]
     env = dict(os.environ, GT_NEUTRAL_HOME="1", GT_KIND="leftovers")
-    cmd = [launcher, script, out, "--timeout", "120"]
+    # gui-test.sh takes --timeout N; gui-test.cmd its timeout as the bare
+    # third argument (it refuses anything but a number since dwin's run)
     if launcher.lower().endswith(".cmd"):
-        cmd = ["cmd", "/c"] + cmd
+        cmd = ["cmd", "/c", launcher, script, out, "120"]
+    else:
+        cmd = [launcher, script, out, "--timeout", "120"]
     done = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           text=True, errors="replace")
     said = done.stdout

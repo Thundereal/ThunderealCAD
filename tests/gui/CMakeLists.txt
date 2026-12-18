@@ -6120,3 +6120,8 @@ fc_add_gui_test(GuiTdSectionLineDragUndo_tests_run td-section-line-drag-undo.py
 # after a cancelled drag and with the line selected (register 669)
 fc_add_gui_test(GuiTdSectionMarkTurnsCut_tests_run td-section-mark-turns-cut.py
                 --timeout 150)
+
+# A view dragged after another view's drag was aborted with Esc moves as far
+# as it is dragged, not from the scene's origin (register 674)
+fc_add_gui_test(GuiTdViewDragAfterAbort_tests_run td-view-drag-after-abort.py
+                --timeout 150)

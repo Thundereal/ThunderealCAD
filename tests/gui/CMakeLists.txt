@@ -5045,6 +5045,11 @@ fc_add_gui_test(GuiTxnDiffBarEnableAndSaysWhy_tests_run
 # op's container reads "Label (Name)"; a box shows only the rows touching the selection
 fc_add_gui_test(GuiTxnLogObjectsAndViews_tests_run txn-log-objects-and-views.py --timeout 240)
 
+# register 649 item 11: the operations tree is a model over the store -- a row deleting
+# 2000 objects shows its owners only, in under 0.2 s, no op read; an owner's ops read
+# when it is opened, 200 a page, "+N more" reading the next
+fc_add_gui_test(GuiTxnLogOpsScale_tests_run txn-log-ops-scale.py --timeout 600)
+
 # register 649 item 9: a transaction row is one row across the graph pane and the list --
 # a click anywhere in the pane selects it, its highlight one colour across the two
 fc_add_gui_test(GuiTxnLogGraphRowWhole_tests_run txn-log-graph-row-whole.py --timeout 180)

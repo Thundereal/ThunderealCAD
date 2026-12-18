@@ -57,10 +57,12 @@ class QTreeWidgetItem;
 namespace App {
 class Document;
 class TransactionLog;
+struct LogOp;
 }
 
 namespace Gui {
 class TransactionListModel;
+class TransactionOpsModel;
 namespace DockWnd {
 
 class TransactionDiffBar;
@@ -405,7 +407,16 @@ private:
     /// The graph, a pane of its own beside the list (sec 26.7): a second
     /// view on the list's model and selection, scrolled with it.
     QTreeView* _graphView {nullptr};
-    QTreeWidget* _ops {nullptr};
+    QTreeView* _ops {nullptr};
+    Gui::TransactionOpsModel* _opsModel {nullptr};
+    /// The owners the tree opened as it came (few owners): an owner's
+    /// view provider's node opens as it is read
+    std::set<qlonglong> _opsAutoOpen;
+    /// What a save keeps (sec 32.11), read for the ops' Derived cells
+    bool _keptRead {false};
+    std::set<std::string> _keptValueSet;
+    std::set<long> _keptObjectSet;
+    QString derivedText(const App::LogOp& op);
     QTreeWidget* _versions {nullptr};
     QTreeWidget* _manifest {nullptr};
     /// What a version is not now, by object and property (sec 32.13)

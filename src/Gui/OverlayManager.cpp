@@ -1706,8 +1706,7 @@ public:
                     dock->move(pos - dragOffset);
                     dock->show();
                 }
-                if (OverlayTabWidget::_DragFloating)
-                    OverlayTabWidget::_DragFloating->hide();
+                OverlayTabWidget::dropDragFloating();
             } else if (!dock->isFloating()) {
                 if (!OverlayTabWidget::_DragFloating) {
                     OverlayTabWidget::_DragFloating = new QDockWidget(getMainWindow());
@@ -1725,8 +1724,8 @@ public:
         } else if (!drop && OverlayTabWidget::_DragFrame && !OverlayTabWidget::_DragFrame->isVisible()) {
             OverlayTabWidget::_DragFrame->raise();
             OverlayTabWidget::_DragFrame->show();
-            if (OverlayTabWidget::_DragFloating)
-                OverlayTabWidget::_DragFloating->hide();
+            // back over the window: made again if the drag goes out again
+            OverlayTabWidget::dropDragFloating();
         }
 
         int insertDock = 0; // 0: tabify, -1: insert before, 1: insert after

@@ -82,6 +82,22 @@ using namespace Gui;
 
 OverlayDragFrame *OverlayTabWidget::_DragFrame;
 QDockWidget *OverlayTabWidget::_DragFloating;
+
+/// The stand-in that shows where a panel dragged out past the window would
+/// float: gone at the end of every drag, not hidden (register 654). It is a
+/// dock window of the main window, given the dragged panel's title: kept
+/// for the next drag, it was listed in View > Panels under that title, and
+/// one that a drag left shown -- endDrag() hid the drag frame twice and it
+/// never -- stood as a bare "Transaction log" beside the real one.
+void OverlayTabWidget::dropDragFloating()
+{
+    if (!_DragFloating)
+        return;
+    QDockWidget *stand = _DragFloating;
+    _DragFloating = nullptr;
+    stand->hide();
+    stand->deleteLater();
+}
 QWidget *OverlayTabWidget::_Dragging;
 bool OverlayTabWidget::_tearingDown = false;
 OverlayTabWidget *OverlayTabWidget::_LeftOverlay;
@@ -2254,8 +2270,7 @@ void OverlayTitleBar::endDrag()
         setCursor(Qt::OpenHandCursor);
         if (OverlayTabWidget::_DragFrame)
             OverlayTabWidget::_DragFrame->hide();
-        if (OverlayTabWidget::_DragFloating)
-            OverlayTabWidget::_DragFrame->hide();
+        OverlayTabWidget::dropDragFloating();
     }
 }
 
@@ -2369,8 +2384,7 @@ void OverlayTitleBar::mouseReleaseEvent(QMouseEvent *me)
                                                true);
     if (OverlayTabWidget::_DragFrame)
         OverlayTabWidget::_DragFrame->hide();
-    if (OverlayTabWidget::_DragFloating)
-        OverlayTabWidget::_DragFloating->hide();
+    OverlayTabWidget::dropDragFloating();
 }
 
 void OverlayTitleBar::keyPressEvent(QKeyEvent *ke)
@@ -2693,8 +2707,7 @@ void OverlaySplitterHandle::endDrag()
             ?  Qt::SizeHorCursor : Qt::SizeVerCursor);
     if (OverlayTabWidget::_DragFrame)
         OverlayTabWidget::_DragFrame->hide();
-    if (OverlayTabWidget::_DragFloating)
-        OverlayTabWidget::_DragFloating->hide();
+    OverlayTabWidget::dropDragFloating();
 }
 
 void OverlaySplitterHandle::keyPressEvent(QKeyEvent *ke)

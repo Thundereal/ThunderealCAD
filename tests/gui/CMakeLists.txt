@@ -6081,3 +6081,9 @@ fc_add_gui_test(GuiViewCloseWholeRowOrColumn_tests_run
 fc_add_gui_test(GuiViewDragStaysWithNeighbour_tests_run
                 view-drag-stays-with-neighbour.py
                 --timeout 400)
+
+# A weight typed into Change Appearance of Lines' Weight cell is the weight: the
+# live update no longer writes the open editor's text anew after each key, and
+# the editor stays open on its row (register 670)
+fc_add_gui_test(GuiTdLineListWeightTyped_tests_run td-line-list-weight-typed.py
+                --timeout 150)

@@ -75,6 +75,7 @@
 #include "QGIDecoration.h"
 #include "QGIEdge.h"
 #include "QGIFace.h"
+#include "QGISectionLine.h"
 #include "QGIVertex.h"
 #include "QGIViewBalloon.h"
 #include "QGIViewClip.h"
@@ -1331,6 +1332,12 @@ App::DocumentObject* QGIView::editTargetOf(const QGraphicsItem* item)
     }
     for (const QGraphicsItem* at = item; at; at = at->parentItem()) {
         if (auto deco = dynamic_cast<const QGIDecoration*>(at)) {
+            // a section line's arrow is clicked to flip the section: a
+            // double-click there edits nothing (658, ruled over 608)
+            auto line = dynamic_cast<const QGISectionLine*>(deco);
+            if (line && line->isArrowPart(item)) {
+                return nullptr;
+            }
             // a section line or a detail highlight: the view it makes
             App::DocumentObject* made = deco->getFeature();
             if (made && (made->isDerivedFrom<TechDraw::DrawViewSection>()

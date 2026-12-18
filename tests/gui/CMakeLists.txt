@@ -4859,6 +4859,13 @@ fc_add_gui_test(GuiTdCosmeticEraserErases_tests_run
 
 # A step opened on a mouse move is the view's under the pointer, not the
 # active view's nor no view's; a stream of moves NOTEs its cost (646)
+# A TechDraw insert run from a 3D view books its step to the page it goes on:
+# Create Projection Group from the 3D view's toolbar is booked to the page's
+# view and undone there, a page named by the selection too; then the user's
+# own steps on the page and the 3D view's undo of the group, unrefused (643, 644)
+fc_add_gui_test(GuiTdInsertBooksToItsPage_tests_run td-insert-books-to-its-page.py
+                --timeout 300)
+
 fc_add_gui_test(GuiMouseMoveBooksItsView_tests_run mouse-move-books-its-view.py
                 --timeout 240)
 

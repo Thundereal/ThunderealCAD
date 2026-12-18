@@ -437,6 +437,16 @@ int Application::getInputView() const
     return _inputView;
 }
 
+void Application::rebookActiveTransaction(int view)
+{
+    _inputView = view;
+    if (!_activeTransactionID)
+        return;
+    _activeTransactionView = view;
+    if (_lastStep.id == _activeTransactionID)
+        _lastStep.view = view;
+}
+
 int Application::getStepView(int id) const
 {
     if (id && id == _activeTransactionID)

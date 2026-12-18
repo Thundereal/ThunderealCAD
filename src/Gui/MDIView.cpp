@@ -581,11 +581,29 @@ int MDIView::undoViewId() const
 {
     // A view of an object -- a drawing page, a spreadsheet, of which there
     // is one at a time -- the object's, so that one opened again lists the
-    // steps made in the one before
+    // steps made in the one before. What the number stands for is told to
+    // the application, which the transaction log writes with each step in
+    // its place (register 649): the number is this session's only.
     if (auto doc = getGuiDocument()) {
-        if (auto obj = doc->objectOfView(this))
-            return doc->undoViewIdOf(obj);
+        if (auto obj = doc->objectOfView(this)) {
+            const int id = doc->undoViewIdOf(obj);
+            // by type name: the modules may not be loaded, or built
+            auto is = [obj](const char* type) {
+                const Base::Type t = Base::Type::fromName(type);
+                return !t.isBad() && obj->isDerivedFrom(t);
+            };
+            const char* kind = "object";
+            if (is("TechDraw::DrawPage"))
+                kind = "page";
+            else if (is("Spreadsheet::Sheet"))
+                kind = "sheet";
+            App::GetApplication().setUndoViewIdentity(
+                id, std::string(kind) + ":" + std::to_string(obj->getID()));
+            return id;
+        }
     }
+    if (isDerivedFrom(View3DInventor::getClassTypeId()))
+        App::GetApplication().setUndoViewIdentity(undoId, "3d");
     return undoId;
 }
 

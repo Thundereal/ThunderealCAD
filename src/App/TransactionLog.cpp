@@ -4422,6 +4422,8 @@ int64_t TransactionLog::onCommit(const Transaction& txn, const char* kind, const
         t.name = txn.Name;
         t.time = _stamp && _stamp->time > 0 ? _stamp->time : now();
         t.inverts = inverts;
+        // The view it was made in, as known for good (register 649)
+        t.view = GetApplication().undoViewIdentity(txn.View);
         t.mergeFrom = txn.MergeFrom;
         t.script = txn.LogScript;
 

@@ -5800,6 +5800,12 @@ fc_add_gui_test(GuiTdPickByKind_tests_run
                 td-pick-by-kind.py
                 --timeout 300)
 
+# register 683: a view's frame line takes a click on it at any zoom, and an
+# edge's pick band decides only the near misses: at a forced small scale, the
+# frame line inside the edge's band selects and drags the view
+fc_add_gui_test(GuiTdFrameLineOverEdgeBand_tests_run td-frame-line-over-edge-band.py
+                --timeout 180)
+
 # A section line dragged, the page's frames hidden: its base view shows its
 # dots meanwhile, the same items; the drag snaps the line across onto the
 # highlighted vertex or edge, Alt for a free move; Esc puts it back (428)

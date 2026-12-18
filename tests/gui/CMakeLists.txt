@@ -6081,3 +6081,7 @@ fc_add_gui_test(GuiViewCloseWholeRowOrColumn_tests_run
 fc_add_gui_test(GuiViewDragStaysWithNeighbour_tests_run
                 view-drag-stays-with-neighbour.py
                 --timeout 400)
+
+# register 655: every version the user did not ask for is marked, and each says what took it
+# -- "Saved by you", or "Auto saved:" and why
+fc_add_gui_test(GuiTxnVersionCauses_tests_run txn-version-causes.py --timeout 240)

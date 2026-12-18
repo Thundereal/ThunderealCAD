@@ -16469,13 +16469,70 @@ class VersionCauseAndCommentCases(unittest.TestCase):
         auto = [v for v in doc.getTransactionVersions() if v.get("cause") == "auto"]
         self.assertEqual(len(auto), 1, doc.getTransactionVersions())
         self.assertEqual(auto[0]["kind"], "unnamed")
-        # The Snapshot button and a save: no mark
+        self.assertIs(auto[0].get("auto"), True)
+        # The Snapshot button and a save: the user's, no mark (655)
         snap = doc.snapshotTransactionLog()
-        self.assertEqual(self.versions(doc)[snap].get("cause"), "")
+        self.assertEqual(self.versions(doc)[snap].get("cause"), "user")
+        self.assertIs(self.versions(doc)[snap].get("auto"), False)
         doc.saveAs(os.path.join(self.dir, "cadence.FCStd"))
         saved = max(self.versions(doc))
         self.assertNotEqual(saved, snap)
-        self.assertEqual(self.versions(doc)[saved].get("cause"), "")
+        self.assertEqual(self.versions(doc)[saved].get("cause"), "user")
+        self.assertIs(self.versions(doc)[saved].get("auto"), False)
+
+    # Register 655, the user's rule: a version not taken at the user's asking
+    # is marked, whatever took it, and each says what took it.
+
+    def causes(self, doc, before):
+        """the versions taken since `before` (a set of numbers): (cause, auto)"""
+        return [(v.get("cause"), v.get("auto"))
+                for n, v in sorted(self.versions(doc).items()) if n not in before]
+
+    def testSaveToHistoryIsTheUsers(self):
+        doc = self.made("ToHistory")
+        doc.saveAs(os.path.join(self.dir, "tohistory.FCStd"))
+        self.edit(doc, "edit", lambda d: setattr(d.Obj, "Integer", 3))
+        before = set(self.versions(doc))
+        num = doc.saveToLog()
+        self.assertEqual(self.versions(doc)[num].get("cause"), "user")
+        self.assertEqual(self.causes(doc, before), [("user", False)])
+
+    def testAnOpensVersionIsMarkedOpen(self):
+        doc = self.made("Opened")
+        path = os.path.join(self.dir, "opened.FCStd")
+        doc.saveAs(path)
+        self.edit(doc, "edit", lambda d: setattr(d.Obj, "Integer", 4))
+        doc.save()
+        before = set(self.versions(doc))
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(path))
+        self.edit(doc, "after the open", lambda d: setattr(d.Obj, "Integer", 5))
+        taken = self.causes(doc, before)
+        self.assertTrue(taken, "the open took no version")
+        self.assertEqual(set(taken), {("open", True)}, taken)
+
+    def testLeavingABranchIsMarkedBranch(self):
+        doc = self.made("Leaving")
+        self.edit(doc, "edit", lambda d: setattr(d.Obj, "Integer", 6))
+        before = set(self.versions(doc))
+        doc.createTransactionBranch("side")
+        taken = self.causes(doc, before)
+        self.assertIn(("branch", True), taken, taken)
+        self.assertNotIn(("user", False), taken, taken)
+
+    def testAVersionFromBeforeTheMarkIsNotMarked(self):
+        import sqlite3
+
+        path, nums = self.folder("BeforeTheMark")
+        con = sqlite3.connect(os.path.join(path, "History.db"))
+        try:
+            con.execute("UPDATE version SET cause=''")
+            con.commit()
+        finally:
+            con.close()
+        doc = self.track(FreeCAD.openDocument(path))
+        old = [self.versions(doc)[n] for n in nums]
+        self.assertEqual([(v["cause"], v.get("auto")) for v in old], [("", False)] * len(nums))
 
     def testACommentIsKeptAndKeepsTheVersion(self):
         doc = self.made("Comment")

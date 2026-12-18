@@ -11,6 +11,10 @@ sets it). Claims:
     nor the output folder;
   - nor does the transient folder of a document made in the run, the one the
     transaction panel says.
+GT_KIND=leftovers (run by gui-test-neutral-home-leftovers.py, which judges
+the launcher's report): the run also leaves a crash.log where FreeCAD writes
+its own (<UserAppData>, MainGui.cpp) and a file in FreeCAD's temporary
+folder, for the launcher to report and keep after the neutral home is gone.
 """
 import getpass
 import os
@@ -60,6 +64,14 @@ def run():
         check("nor does a document's transient folder", not names(transient),
               names(transient))
         App.closeDocument(doc.Name)
+        if os.environ.get("GT_KIND") == "leftovers":
+            crash = os.path.join(App.getUserAppDataDir(), "crash.log")
+            with open(crash, "w") as f:
+                f.write("a crash log the run leaves on purpose (gui-test-neutral-home)\n")
+            stray = os.path.join(App.getTempPath(), "stray-leftover.txt")
+            with open(stray, "w") as f:
+                f.write("a temporary file the run leaves on purpose\n")
+            note("INFO left on purpose: %s and %s" % (crash, stray))
     except Exception as e:
         note("ABORT %r" % e)
     note("DONE")

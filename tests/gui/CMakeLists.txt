@@ -4423,6 +4423,19 @@ fc_add_gui_test(GuiTestNeutralHome_tests_run gui-test-neutral-home.py
                 --timeout 120)
 set_property(TEST GuiTestNeutralHome_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_NEUTRAL_HOME=1")
+# What such a run leaves in its home -- a crash log, a file in FreeCAD's
+# temporary folder -- is reported by the launcher and kept in the output
+# folder when the neutral home goes (dwin, 2026-12-19: it went with it).
+# The checker runs the launcher itself and judges what it says.
+add_test(NAME GuiTestNeutralHomeLeftovers_tests_run
+         COMMAND ${Python3_EXECUTABLE}
+                 "${CMAKE_CURRENT_SOURCE_DIR}/gui-test-neutral-home-leftovers.py"
+                 "${_fc_gui_run}" "${CMAKE_CURRENT_SOURCE_DIR}/gui-test-neutral-home.py"
+                 "${_fc_gui_work}/GuiTestNeutralHomeLeftovers_tests_run")
+set_tests_properties(GuiTestNeutralHomeLeftovers_tests_run PROPERTIES
+    ENVIRONMENT "FC_BUILD=${CMAKE_BINARY_DIR};GT_LOCK_WAIT=1800;GT_HELD_EXIT=77"
+    TIMEOUT 2040
+    SKIP_RETURN_CODE 77)
 
 # The Dot line pattern is two pixels on, two off, and a stored old Dot
 # (0xaaaa) is read as it: the run starts from a user.cfg that stores the old

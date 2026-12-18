@@ -3650,6 +3650,14 @@ fc_add_gui_test(GuiTdPageTextSnappedDpr2_tests_run td-page-text-snapped.py --tim
 set_property(TEST GuiTdPageTextSnappedDpr2_tests_run APPEND PROPERTY
              ENVIRONMENT "QT_SCALE_FACTOR=2")
 
+# register 659: a TechDraw page opened again in the same turn of the event
+# loop as its view was replaced in the view area -- a macro opening two pages
+# one after the other -- gets its drawing; it got none, the released view it
+# found deleted as the loop ran.
+fc_add_gui_test(GuiTdPageReopenedSameTurn_tests_run
+                td-page-reopened-same-turn.py
+                --timeout 120)
+
 # A TechDraw page drawn by the backend has the Qt page's hatch on a cut face:
 # zoomed out most of its lines were dropped and the rest drawn at full
 # strength, zoomed in it went soft.

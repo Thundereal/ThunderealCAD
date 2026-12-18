@@ -41,6 +41,7 @@
 #include "DockWindowManager.h"
 #include "DownloadItem.h"
 #include "MainWindow.h"
+#include "MiscParams.h"
 
 
 using namespace Gui::Dialog;
@@ -221,7 +222,7 @@ void DownloadManager::setRemovePolicy(RemovePolicy policy)
 }
 
 // What the download manager keeps is in the parameters, under
-// BaseApp/Preferences/DownloadManager: RemoveDownloadsPolicy, Size ("w h")
+// BaseApp/Preferences/DownloadManager: RemoveDownloadsPolicy (MiscParams), Size ("w h")
 // and one sub-group per download (Download0, Download1 ...: Url, Location,
 // Done). It was a nameless QSettings() -- Qt's native store, which no made
 // user home moves; what an account still has there is taken over once
@@ -236,7 +237,7 @@ void DownloadManager::save() const
 {
     ParameterGrp::handle hGrp = downloadParams();
     QMetaEnum removePolicyEnum = staticMetaObject.enumerator(staticMetaObject.indexOfEnumerator("RemovePolicy"));
-    hGrp->SetASCII("RemoveDownloadsPolicy", removePolicyEnum.valueToKey(m_removePolicy));
+    MiscParams::setRemoveDownloadsPolicy(removePolicyEnum.valueToKey(m_removePolicy));
     hGrp->SetASCII("Size", QStringLiteral("%1 %2").arg(width()).arg(height()).toUtf8().constData());
     if (m_removePolicy == Exit)
         return;
@@ -266,7 +267,7 @@ void DownloadManager::load()
         if (size.isValid() && !size.isEmpty())
             resize(size);
     }
-    QByteArray value(hGrp->GetASCII("RemoveDownloadsPolicy", "Never").c_str());
+    QByteArray value(MiscParams::getRemoveDownloadsPolicy().c_str());
     QMetaEnum removePolicyEnum = staticMetaObject.enumerator(staticMetaObject.indexOfEnumerator("RemovePolicy"));
     m_removePolicy = removePolicyEnum.keyToValue(value) == -1 ?
                         Never :

@@ -43,7 +43,8 @@ them.
       diameter, M its radius; the plate's model face its area; the curves'
       whole object their extent; a model vertex + L1's model edge their
       distance. Each with References3D and the right value.
-Every row places one dimension at the end: one step, nothing left open.
+Every row places one dimension at the end: one step, nothing left open,
+and the page's: its view lists it, a second page's view does not (646).
 """
 import math
 import os
@@ -431,6 +432,14 @@ def judge_place():
     check("%s: one step, nothing left open" % name,
           len(doc().UndoNames) == len(before) + 1 and not doc().HasPendingTransaction,
           (doc().UndoNames[:3], doc().HasPendingTransaction))
+    # the step is the page's, the tool renaming it on the moves or not
+    # (register 646): its view lists it, the other page's does not
+    step = doc().UndoNames[0] if doc().UndoNames else None
+    pv, other = STATE.get("pv"), STATE.get("other")
+    if step and pv is not None and other is not None:
+        check("%s: the step is the page's -- its view lists it, the other page's not" % name,
+              pv.undoActions()[:1] == [step] and step not in other.undoActions(),
+              (step, pv.undoActions()[:2], other.undoActions()[:2]))
     STATE["placed"] = len(dims())
     return ok
 
@@ -475,14 +484,29 @@ def make():
     view.ScaleType = "Custom"
     view.Scale = SCALE
     view.X, view.Y = VIEW_X, VIEW_Y
+    # a second page, its view open beside: a step of the first page's is
+    # not listed there (register 646)
+    other = d.addObject("TechDraw::DrawPage", "Other")
+    other_template = d.addObject("TechDraw::DrawSVGTemplate", "OtherTemplate")
+    other_template.Template = template.Template
+    other.Template = other_template
     d.recompute()
     d.UndoMode = 1
     FreeCADGui.activateWorkbench("TechDrawWorkbench")
-    FreeCADGui.getDocument(DOC).getObject("Page").show()
+    gdoc = FreeCADGui.getDocument(DOC)
+    gdoc.getObject("Other").show()
+    gdoc.getObject("Page").show()
 
 
 @step(5000)
 def ready():
+    gdoc = FreeCADGui.getDocument(DOC)
+    doc().getObject("Other").ViewObject.doubleClicked()
+    QtWidgets.QApplication.processEvents()
+    STATE["other"] = gdoc.activeView()
+    doc().getObject("Page").ViewObject.doubleClicked()
+    QtWidgets.QApplication.processEvents()
+    STATE["pv"] = gdoc.activeView()
     v = page_view()
     if not check("the page has its view", v is not None):
         raise RuntimeError("no page view")

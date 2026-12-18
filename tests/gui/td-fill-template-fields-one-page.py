@@ -24,7 +24,10 @@ Claims, Update Template Fields:
 Claims, Insert Dimension (where the command is there -- the smart dimension
 tool, register 541):
   - nothing picked, the 3D window in front: no box, the hint;
-  - a click in P1's window: the tool starts there, its cursor on P1's page.
+  - P1's tab clicked (its window brought to the front): the tool starts
+    there, its cursor on P1's page;
+  - P1's window closed, P1 picked: the window opens, the tool starts in it,
+    no undo step.
 """
 import glob
 import os
@@ -144,16 +147,28 @@ def hint():
 
 
 def page_widget(name):
-    for w in mw().findChildren(QtWidgets.QWidget, name):
-        if w.metaObject().className() == "TechDrawGui::MDIViewPage":
-            return w
-    return None
+    """page `name`'s window: a visible one first -- a closed one may linger,
+    its delete deferred"""
+    found = [w for w in mw().findChildren(QtWidgets.QWidget, name)
+             if w.metaObject().className() == "TechDrawGui::MDIViewPage"]
+    shown = [w for w in found if w.isVisible()]
+    return (shown or found or [None])[0]
 
 
 def viewport(name):
     w = page_widget(name)
     views = w.findChildren(QtWidgets.QGraphicsView) if w else []
     return views[0].viewport() if views else None
+
+
+def front():
+    """the active view, the focus widget's class and its page window, for a check's detail"""
+    f = QtWidgets.QApplication.focusWidget()
+    page = f
+    while page is not None and page.metaObject().className() != "TechDrawGui::MDIViewPage":
+        page = page.parentWidget()
+    return (str(FreeCADGui.activeView())[:40], f.metaObject().className() if f else None,
+            page.objectName() if page is not None else None)
 
 
 def click_page(name):
@@ -221,7 +236,7 @@ def run():
         check("Update Template Fields, nothing picked, the 3D window in front: no dialog, "
               "no box", not SEEN, SEEN)
         check("it waits: the page wait's hint", HINT in hint(), hint())
-        check("P2's window clicked", click_page("P2"))
+        check("P2's window clicked", click_page("P2"), front())
         settle(1500)
         check("P2's dialog, and no other", dialogs() == ["P2"] and not windows(), SEEN)
         texts = {n: dict(doc.getObject(n + "Template").EditableTexts) for n in ("P1", "P2")}
@@ -255,14 +270,40 @@ def run():
             check("Insert Dimension, nothing picked, the 3D window in front: no box",
                   not SEEN, SEEN)
             check("it waits: the page wait's hint", HINT in hint(), hint())
-            check("P1's window clicked", click_page("P1"))
+            # with the 3D window in front, P1's page is behind it: the user
+            # clicks P1's tab, which brings its window to the front
+            hidden = page_widget("P1") is not None and not page_widget("P1").isVisible()
+            mw().setActiveWindow(pv1)
+            settle(1500)
+            check("P1's tab clicked: P1's window in front", page_widget("P1") is not None
+                  and page_widget("P1").isVisible(), (hidden, front()))
             vp = viewport("P1")
             now = vp.cursor().shape() if vp is not None else None
             check("the tool starts on P1: its cursor on P1's page",
-                  now is not None and now != before, (before, now))
+                  now is not None and now != before, (before, now, hint()[:120], front()))
             check("no box at any point", not windows(), SEEN)
             QtTest.QTest.keyClick(vp, Qt.Key_Escape)
             settle(500)
+
+            # P1's window closed, P1 picked in the tree: the tool opens it
+            # and starts in it, and leaves no undo step
+            page_widget("P1").close()
+            settle(1500)
+            closed = page_widget("P1") is None or not page_widget("P1").isVisible()
+            steps = list(doc.UndoNames)
+            start(DIM, picks=("P1",))
+            vp = viewport("P1")
+            now = vp.cursor().shape() if vp is not None else None
+            check("P1's window closed, P1 picked: Insert Dimension opens P1's window",
+                  closed and vp is not None and page_widget("P1").isVisible(),
+                  (closed, front()))
+            check("... the tool starts in it: its cursor on P1's page",
+                  now is not None and now != before, (before, now, hint()[:120]))
+            check("... no undo step, no box", list(doc.UndoNames) == steps and not windows(),
+                  (steps, list(doc.UndoNames), SEEN))
+            if vp is not None:
+                QtTest.QTest.keyClick(vp, Qt.Key_Escape)
+                settle(500)
     except Exception:
         note("ABORT:\n" + traceback.format_exc())
     finish()

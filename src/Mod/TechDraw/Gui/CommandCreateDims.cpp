@@ -447,6 +447,11 @@ private:
         abortOwn();
         app.setInputView(view);
         tid = app.setActiveTransaction(name, /*persist*/ true);
+        // Started with a selection, the first is the step the command opened
+        // as it began (Gui::Command's AutoTransaction), only renamed here:
+        // it keeps the view of the input that ran the command -- none, from
+        // a toolbar or a script -- so it is booked here (register 646)
+        app.rebookActiveTransaction(view);
         app.setInputView(input);
         open = true;
         dims.clear();

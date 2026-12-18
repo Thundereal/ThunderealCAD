@@ -214,15 +214,15 @@ Params = [
               "opened and keeps files smaller."),
     ParamFloat('SnapLimitFactor', 0.05, subpath='General',
         title = "View Snapping Factor",
-        doc = "How close a dragged view must come to lining up with another view\n"
-              "before it snaps into line, as a fraction of the other view's size\n"
-              "(0.05: within 5 percent of its width or height). 0 to 1; raise it\n"
+        doc = "How close a dragged view must come to lining up with another view "
+              "before it snaps into line, as a fraction of the other view's size "
+              "(0.05: within 5 percent of its width or height). 0 to 1; raise it "
               "to snap from farther away. Read during each drag."),
     ParamBool('SnapViews', True, subpath='General',
         title = "Snap View Alignment",
-        doc = "A view dragged on the page snaps into line with another view,\n"
-              "level or above it, and a section view onto the line from its base\n"
-              "view. Hold Alt while dragging to place it freely. Read during each\n"
+        doc = "A view dragged on the page snaps into line with another view, "
+              "level or above it, and a section view onto the line from its base "
+              "view. Hold Alt while dragging to place it freely. Read during each "
               "drag."),
     ParamFloat('TemplateDotSize', 5.0, subpath='General',
         title = "Template Dot Size",
@@ -345,20 +345,20 @@ Params = [
               "are recomputed."),
     ParamBool('SnapDimensions', True, subpath='Dimensions',
         title = "Snap Dimensions",
-        doc = "The text of a new straight dimension snaps, while dragged, to the\n"
-              "middle of its line and into line with parallel dimensions. Sets\n"
-              "each new dimension's Allow Snap; hold Alt while dragging to place\n"
+        doc = "The text of a new straight dimension snaps, while dragged, to the "
+              "middle of its line and into line with parallel dimensions. Sets "
+              "each new dimension's Allow Snap; hold Alt while dragging to place "
               "the text freely."),
     ParamFloat('SnapDimensionsChainFactor', 0.2, subpath='Dimensions',
         title = "Dimension Chain Snapping Factor",
-        doc = "How close a dragged dimension text must come to lining up with a\n"
-              "parallel dimension, or to one stacking distance from it, before it\n"
-              "snaps there, as a fraction of the stacking distance. 0 to 1; read\n"
+        doc = "How close a dragged dimension text must come to lining up with a "
+              "parallel dimension, or to one stacking distance from it, before it "
+              "snaps there, as a fraction of the stacking distance. 0 to 1; read "
               "during each drag."),
     ParamFloat('SnapDimensionsTextFactor', 0.4, subpath='Dimensions',
         title = "Dimension Text Snapping Factor",
-        doc = "How close a dragged dimension text must come to the middle of its\n"
-              "line before it snaps there, as a fraction of the stacking distance.\n"
+        doc = "How close a dragged dimension text must come to the middle of its "
+              "line before it snaps there, as a fraction of the stacking distance. "
               "0 to 1; read during each drag."),
     ParamFloat('SymbolSize', 64.0, subpath='Dimensions',
         title = "Symbol Size",
@@ -386,31 +386,31 @@ Params = [
     # --- the Dimension tool (upstream 26.3's names, register 541)
     ParamBool('SingleDimensioningTool', True, subpath='dimensioning',
         title = "Single Dimensioning Tool",
-        doc = "Show the Dimension tool on the toolbar, which makes whichever\n"
-              "dimension fits what you pick. Alone, it is one button that also\n"
-              "holds every other dimension tool in its list, showing the last\n"
-              "one used. With Separated Dimensioning Tools on too, it is a button\n"
+        doc = "Show the Dimension tool on the toolbar, which makes whichever "
+              "dimension fits what you pick. Alone, it is one button that also "
+              "holds every other dimension tool in its list, showing the last "
+              "one used. With Separated Dimensioning Tools on too, it is a button "
               "of its own. Takes effect when the workbench is activated again."),
     ParamBool('SeparatedDimensioningTools', False, subpath='dimensioning',
         title = "Separated Dimensioning Tools",
-        doc = "Show a button for each kind of dimension -- length, horizontal,\n"
-              "radius and the others -- on the toolbar, rather than one button\n"
-              "holding them all. Takes effect when the workbench is activated\n"
+        doc = "Show a button for each kind of dimension -- length, horizontal, "
+              "radius and the others -- on the toolbar, rather than one button "
+              "holding them all. Takes effect when the workbench is activated "
               "again."),
     ParamBool('DimensioningDiameter', True, subpath='dimensioning',
         title = "Dimensioning Diameter",
-        doc = "The Dimension tool may give a circle or an arc a diameter. With\n"
-              "Dimensioning Radius also on, a circle gets a diameter and an arc a\n"
+        doc = "The Dimension tool may give a circle or an arc a diameter. With "
+              "Dimensioning Radius also on, a circle gets a diameter and an arc a "
               "radius first, and M changes it."),
     ParamBool('DimensioningRadius', True, subpath='dimensioning',
         title = "Dimensioning Radius",
-        doc = "The Dimension tool may give a circle or an arc a radius. With\n"
-              "Dimensioning Diameter also on, a circle gets a diameter and an arc\n"
+        doc = "The Dimension tool may give a circle or an arc a radius. With "
+              "Dimensioning Diameter also on, a circle gets a diameter and an arc "
               "a radius first, and M changes it."),
     ParamBool('ContinuousCreationMode', True,
         title = "Continuous Creation Mode",
-        doc = "After the Dimension tool places a dimension it stays on for the\n"
-              "next one, until Esc or the right button. Off, it ends after\n"
+        doc = "After the Dimension tool places a dimension it stays on for the "
+              "next one, until Esc or the right button. Off, it ends after "
               "each."),
 
     # --- HLR

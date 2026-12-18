@@ -1319,16 +1319,10 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
 "opened and keeps files smaller."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "SnapLimitFactor", "SnapLimitFactor", App::ParamInfo::Float, 0.05)
         .setTitle("View Snapping Factor")
-        .setDoc("How close a dragged view must come to lining up with another view\n"
-"before it snaps into line, as a fraction of the other view's size\n"
-"(0.05: within 5 percent of its width or height). 0 to 1; raise it\n"
-"to snap from farther away. Read during each drag."),
+        .setDoc("How close a dragged view must come to lining up with another view before it snaps into line, as a fraction of the other view's size (0.05: within 5 percent of its width or height). 0 to 1; raise it to snap from farther away. Read during each drag."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "SnapViews", "SnapViews", App::ParamInfo::Bool, true)
         .setTitle("Snap View Alignment")
-        .setDoc("A view dragged on the page snaps into line with another view,\n"
-"level or above it, and a section view onto the line from its base\n"
-"view. Hold Alt while dragging to place it freely. Read during each\n"
-"drag."),
+        .setDoc("A view dragged on the page snaps into line with another view, level or above it, and a section view onto the line from its base view. Hold Alt while dragging to place it freely. Read during each drag."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "TemplateDotSize", "TemplateDotSize", App::ParamInfo::Float, 5.0)
         .setTitle("Template Dot Size")
         .setDoc("Size in mm of the click boxes that mark the editable texts of a\n"
@@ -1438,21 +1432,13 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
 "are recomputed."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Dimensions", "SnapDimensions", "SnapDimensions", App::ParamInfo::Bool, true)
         .setTitle("Snap Dimensions")
-        .setDoc("The text of a new straight dimension snaps, while dragged, to the\n"
-"middle of its line and into line with parallel dimensions. Sets\n"
-"each new dimension's Allow Snap; hold Alt while dragging to place\n"
-"the text freely."),
+        .setDoc("The text of a new straight dimension snaps, while dragged, to the middle of its line and into line with parallel dimensions. Sets each new dimension's Allow Snap; hold Alt while dragging to place the text freely."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Dimensions", "SnapDimensionsChainFactor", "SnapDimensionsChainFactor", App::ParamInfo::Float, 0.2)
         .setTitle("Dimension Chain Snapping Factor")
-        .setDoc("How close a dragged dimension text must come to lining up with a\n"
-"parallel dimension, or to one stacking distance from it, before it\n"
-"snaps there, as a fraction of the stacking distance. 0 to 1; read\n"
-"during each drag."),
+        .setDoc("How close a dragged dimension text must come to lining up with a parallel dimension, or to one stacking distance from it, before it snaps there, as a fraction of the stacking distance. 0 to 1; read during each drag."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Dimensions", "SnapDimensionsTextFactor", "SnapDimensionsTextFactor", App::ParamInfo::Float, 0.4)
         .setTitle("Dimension Text Snapping Factor")
-        .setDoc("How close a dragged dimension text must come to the middle of its\n"
-"line before it snaps there, as a fraction of the stacking distance.\n"
-"0 to 1; read during each drag."),
+        .setDoc("How close a dragged dimension text must come to the middle of its line before it snaps there, as a fraction of the stacking distance. 0 to 1; read during each drag."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Dimensions", "SymbolSize", "SymbolSize", App::ParamInfo::Float, 64.0)
         .setTitle("Symbol Size")
         .setDoc("Nominal size of the welding symbol pictures; the supplied symbols\n"
@@ -1477,32 +1463,19 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
 "zeros are dropped."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/dimensioning", "SingleDimensioningTool", "SingleDimensioningTool", App::ParamInfo::Bool, true)
         .setTitle("Single Dimensioning Tool")
-        .setDoc("Show the Dimension tool on the toolbar, which makes whichever\n"
-"dimension fits what you pick. Alone, it is one button that also\n"
-"holds every other dimension tool in its list, showing the last\n"
-"one used. With Separated Dimensioning Tools on too, it is a button\n"
-"of its own. Takes effect when the workbench is activated again."),
+        .setDoc("Show the Dimension tool on the toolbar, which makes whichever dimension fits what you pick. Alone, it is one button that also holds every other dimension tool in its list, showing the last one used. With Separated Dimensioning Tools on too, it is a button of its own. Takes effect when the workbench is activated again."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/dimensioning", "SeparatedDimensioningTools", "SeparatedDimensioningTools", App::ParamInfo::Bool, false)
         .setTitle("Separated Dimensioning Tools")
-        .setDoc("Show a button for each kind of dimension -- length, horizontal,\n"
-"radius and the others -- on the toolbar, rather than one button\n"
-"holding them all. Takes effect when the workbench is activated\n"
-"again."),
+        .setDoc("Show a button for each kind of dimension -- length, horizontal, radius and the others -- on the toolbar, rather than one button holding them all. Takes effect when the workbench is activated again."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/dimensioning", "DimensioningDiameter", "DimensioningDiameter", App::ParamInfo::Bool, true)
         .setTitle("Dimensioning Diameter")
-        .setDoc("The Dimension tool may give a circle or an arc a diameter. With\n"
-"Dimensioning Radius also on, a circle gets a diameter and an arc a\n"
-"radius first, and M changes it."),
+        .setDoc("The Dimension tool may give a circle or an arc a diameter. With Dimensioning Radius also on, a circle gets a diameter and an arc a radius first, and M changes it."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/dimensioning", "DimensioningRadius", "DimensioningRadius", App::ParamInfo::Bool, true)
         .setTitle("Dimensioning Radius")
-        .setDoc("The Dimension tool may give a circle or an arc a radius. With\n"
-"Dimensioning Diameter also on, a circle gets a diameter and an arc\n"
-"a radius first, and M changes it."),
+        .setDoc("The Dimension tool may give a circle or an arc a radius. With Dimensioning Diameter also on, a circle gets a diameter and an arc a radius first, and M changes it."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw", "ContinuousCreationMode", "ContinuousCreationMode", App::ParamInfo::Bool, true)
         .setTitle("Continuous Creation Mode")
-        .setDoc("After the Dimension tool places a dimension it stays on for the\n"
-"next one, until Esc or the right button. Off, it ends after\n"
-"each."),
+        .setDoc("After the Dimension tool places a dimension it stays on for the next one, until Esc or the right button. Off, it ends after each."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/HLR", "HardHid", "HardHid", App::ParamInfo::Bool, false)
         .setTitle("Hard Hid")
         .setDoc("New views show hidden hard edges. Applies to views created\n"
@@ -2841,10 +2814,7 @@ void TechDrawParams::removeStoreProjectedGeometry() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docSnapLimitFactor() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"How close a dragged view must come to lining up with another view\n"
-"before it snaps into line, as a fraction of the other view's size\n"
-"(0.05: within 5 percent of its width or height). 0 to 1; raise it\n"
-"to snap from farther away. Read during each drag.");
+"How close a dragged view must come to lining up with another view before it snaps into line, as a fraction of the other view's size (0.05: within 5 percent of its width or height). 0 to 1; raise it to snap from farther away. Read during each drag.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2872,10 +2842,7 @@ void TechDrawParams::removeSnapLimitFactor() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docSnapViews() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"A view dragged on the page snaps into line with another view,\n"
-"level or above it, and a section view onto the line from its base\n"
-"view. Hold Alt while dragging to place it freely. Read during each\n"
-"drag.");
+"A view dragged on the page snaps into line with another view, level or above it, and a section view onto the line from its base view. Hold Alt while dragging to place it freely. Read during each drag.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3635,10 +3602,7 @@ void TechDrawParams::removeShowUnits() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docSnapDimensions() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"The text of a new straight dimension snaps, while dragged, to the\n"
-"middle of its line and into line with parallel dimensions. Sets\n"
-"each new dimension's Allow Snap; hold Alt while dragging to place\n"
-"the text freely.");
+"The text of a new straight dimension snaps, while dragged, to the middle of its line and into line with parallel dimensions. Sets each new dimension's Allow Snap; hold Alt while dragging to place the text freely.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3666,10 +3630,7 @@ void TechDrawParams::removeSnapDimensions() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docSnapDimensionsChainFactor() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"How close a dragged dimension text must come to lining up with a\n"
-"parallel dimension, or to one stacking distance from it, before it\n"
-"snaps there, as a fraction of the stacking distance. 0 to 1; read\n"
-"during each drag.");
+"How close a dragged dimension text must come to lining up with a parallel dimension, or to one stacking distance from it, before it snaps there, as a fraction of the stacking distance. 0 to 1; read during each drag.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3697,9 +3658,7 @@ void TechDrawParams::removeSnapDimensionsChainFactor() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docSnapDimensionsTextFactor() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"How close a dragged dimension text must come to the middle of its\n"
-"line before it snaps there, as a fraction of the stacking distance.\n"
-"0 to 1; read during each drag.");
+"How close a dragged dimension text must come to the middle of its line before it snaps there, as a fraction of the stacking distance. 0 to 1; read during each drag.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3878,11 +3837,7 @@ void TechDrawParams::removeformatSpec() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docSingleDimensioningTool() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"Show the Dimension tool on the toolbar, which makes whichever\n"
-"dimension fits what you pick. Alone, it is one button that also\n"
-"holds every other dimension tool in its list, showing the last\n"
-"one used. With Separated Dimensioning Tools on too, it is a button\n"
-"of its own. Takes effect when the workbench is activated again.");
+"Show the Dimension tool on the toolbar, which makes whichever dimension fits what you pick. Alone, it is one button that also holds every other dimension tool in its list, showing the last one used. With Separated Dimensioning Tools on too, it is a button of its own. Takes effect when the workbench is activated again.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3910,10 +3865,7 @@ void TechDrawParams::removeSingleDimensioningTool() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docSeparatedDimensioningTools() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"Show a button for each kind of dimension -- length, horizontal,\n"
-"radius and the others -- on the toolbar, rather than one button\n"
-"holding them all. Takes effect when the workbench is activated\n"
-"again.");
+"Show a button for each kind of dimension -- length, horizontal, radius and the others -- on the toolbar, rather than one button holding them all. Takes effect when the workbench is activated again.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3941,9 +3893,7 @@ void TechDrawParams::removeSeparatedDimensioningTools() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docDimensioningDiameter() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"The Dimension tool may give a circle or an arc a diameter. With\n"
-"Dimensioning Radius also on, a circle gets a diameter and an arc a\n"
-"radius first, and M changes it.");
+"The Dimension tool may give a circle or an arc a diameter. With Dimensioning Radius also on, a circle gets a diameter and an arc a radius first, and M changes it.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3971,9 +3921,7 @@ void TechDrawParams::removeDimensioningDiameter() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docDimensioningRadius() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"The Dimension tool may give a circle or an arc a radius. With\n"
-"Dimensioning Diameter also on, a circle gets a diameter and an arc\n"
-"a radius first, and M changes it.");
+"The Dimension tool may give a circle or an arc a radius. With Dimensioning Diameter also on, a circle gets a diameter and an arc a radius first, and M changes it.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4001,9 +3949,7 @@ void TechDrawParams::removeDimensioningRadius() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docContinuousCreationMode() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"After the Dimension tool places a dimension it stays on for the\n"
-"next one, until Esc or the right button. Off, it ends after\n"
-"each.");
+"After the Dimension tool places a dimension it stays on for the next one, until Esc or the right button. Off, it ends after each.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

@@ -462,6 +462,17 @@ for _side in ('Left', 'Right', 'Top', 'Bottom'):
             title='Overlay ' + _side.lower() + ': ' + _title,
             doc=_doc.replace('this side', 'the ' + _side.lower() + ' side')))
 
+# --- Preferences/DownloadManager: the Downloads window keeps its list (Size
+# and one sub-group per download) here itself, not listed. Last, so the
+# groups above keep their places in the generated code.
+Params.append(ParamString('RemoveDownloadsPolicy', 'Never', subpath='DownloadManager',
+    title = 'Downloads: when finished downloads leave the list',
+    doc = "When the Downloads window takes a finished download off its list. "
+          "Never: it stays until you press Clean up. Exit: the list is "
+          "emptied when the program exits. SuccessFullDownload: a download "
+          "leaves the list as soon as it has finished well; a failed one "
+          "stays. Change it if the list grows long or you never look back at "
+          "it. Another value counts as Never."))
 
 def declare():
     params_utils.declare_begin(sys.modules[__name__])

@@ -5,12 +5,15 @@ every view when that view closes. A view that was neither a 3D view nor an
 object's (a page, a sheet) gave its steps to every view as it closed; a 3D
 view lists every step, so none is stranded.
 
-Two pages, Page1 and Page2, each with its view open; an annotation made
-from the toolbar with Page1's view active, its step Page1's. Claims:
-  - Page1's view lists the step, Page2's does not;
-  - Page1's view closed: Page2's still does not, and the 3D view lists it;
-  - Page1 deleted, its view going with it: Page2's still does not list the
-    annotation's step, and the 3D view does.
+Two pages, Page1 and Page2; an annotation made from the toolbar with
+Page1's view active. A view area shows one page at a time: the view the
+step is booked to is read as a number (Document.getStepView) against each
+page view's (MDIView.undoViewId), taken while that page is shown. Claims:
+  - the two pages' views have numbers of their own;
+  - the step is booked to Page1's view;
+  - Page1's view closed: still Page1's, and the 3D view lists it;
+  - Page1's view opened again and Page1 deleted, its view going with it:
+    still Page1's, and the 3D view lists it.
 """
 import glob
 import os
@@ -85,33 +88,40 @@ def run():
         va = gdoc.mdiViewsOfType("Gui::View3DInventor")[0]
         page2.ViewObject.doubleClicked()
         settle(1200)
-        pv2 = gdoc.activeView()
+        id2 = gdoc.activeView().undoViewId()
         page1.ViewObject.doubleClicked()
         settle(1200)
         pv1 = gdoc.activeView()
+        id1 = pv1.undoViewId()
+        check("the two pages' views have numbers of their own", id1 and id2 and id1 != id2,
+              (id1, id2))
         mw().setActiveWindow(pv1)
         settle(300)
         check("the annotation tool's button pressed with Page1 active",
               press_tool("TechDraw_Annotation"))
         settle(1500)
-        step = doc.UndoNames[0] if doc.UndoNames else None
-        check("Page1's view lists the annotation's step", step is not None
-              and pv1.undoActions()[:1] == [step], (step, pv1.undoActions()[:2]))
-        check("Page2's view does not", step not in pv2.undoActions(), pv2.undoActions()[:2])
+        steps = doc.getUndoSteps()
+        sid = steps[0][0] if steps else 0
+        step = steps[0][1] if steps else None
 
+        def booked(tag):
+            v = doc.getStepView(sid)
+            check("%s: the annotation's step booked to Page1's view, not to Page2's nor none"
+                  % tag, v == id1, "booked %s; Page1 %s, Page2 %s" % (v, id1, id2))
+
+        booked("made")
         pv1.close()
         settle(1000)
-        check("Page1's view closed: Page2's still does not list it",
-              step not in pv2.undoActions(), pv2.undoActions()[:2])
+        booked("Page1's view closed")
         check("Page1's view closed: the 3D view lists it", step in va.undoActions(),
               va.undoActions()[:3])
-
+        page1.ViewObject.doubleClicked()
+        settle(1200)
         doc.openTransaction("Delete Page1")
         doc.removeObject(page1.Name)
         doc.commitTransaction()
         settle(1000)
-        check("Page1 deleted: Page2's view still does not list the annotation's step",
-              step not in pv2.undoActions(), pv2.undoActions()[:3])
+        booked("Page1 deleted, its view with it")
         check("Page1 deleted: the 3D view lists it", step in va.undoActions(),
               va.undoActions()[:3])
         note("DONE")

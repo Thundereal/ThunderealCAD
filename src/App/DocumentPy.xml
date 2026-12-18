@@ -235,6 +235,15 @@ Redo a previously undone step. 'skip' leaves that many of the steps next to
 be redone as they are and redoes the one after.</UserDocu>
       </Documentation>
     </Methode>
+    <Methode Name="getStepView">
+      <Documentation>
+        <UserDocu>getStepView(id) -> int
+
+The view an undo or redo step is listed in (docs/MultiViewEdit.md sec 12.9),
+as MDIView.undoViewId() numbers it: 0 for none, which every view lists;
+-1 for no such step.</UserDocu>
+      </Documentation>
+    </Methode>
     <Methode Name="getUndoSteps">
       <Documentation>
         <UserDocu>getUndoSteps() -> list of (id, name, group)

@@ -2585,6 +2585,16 @@ std::vector<int> Document::getRunIds(bool undo, int skip) const
     return ids;
 }
 
+int Document::stepView(int id) const
+{
+    for (const auto* steps : {&mUndoMap, &mRedoMap}) {
+        auto it = steps->find(id);
+        if (it != steps->end())
+            return it->second->View;
+    }
+    return -1;
+}
+
 bool Document::stepInfo(int id, UndoStep& out) const
 {
     auto it = mUndoMap.find(id);

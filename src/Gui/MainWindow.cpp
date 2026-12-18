@@ -349,6 +349,9 @@ struct MainWindowP
     /// Where a persistent item's show/hide choice is remembered.
     ParameterGrp::handle hStatusBar;
     bool _restoring = false;
+    /// The window's title bar is being swapped (setCustomTitleBar): the
+    /// sub windows' activations on the way are not the user's
+    bool _keepActiveView = false;
     bool _closingAll = false;
     QTime _showNormal;
     /// Set while the title bar is being switched on a window that was
@@ -1983,7 +1986,7 @@ void MainWindow::dropActiveWindow(MDIView* view, Document* own, Document* leavin
 
 void MainWindow::onWindowActivated(QMdiSubWindow* w)
 {
-    if (!w)
+    if (!w || d->_keepActiveView)
         return;
     auto view = dynamic_cast<MDIView*>(w->widget());
     // A container view (Gui::ViewArea) resolves to its focused embedded
@@ -2607,7 +2610,24 @@ void MainWindow::setCustomTitleBar(bool enable)
     // -- reads as invisible, and restoring *that* would hide it for real.
     const bool statusBarHidden = statusBar()->isHidden();
 
-    setMode(enable ? Mode::Custom : Mode::Native);
+    // Hidden and shown again, the MDI area activates no sub window and then
+    // each one it shows, the last not always the one worked in: on the Mac
+    // the Light and Classic looks left the Start page the active view, and
+    // a task panel open for the view worked in went out of sight with its
+    // dialog deactivated (register 661). Nothing is activated on the way,
+    // the sub window worked in is given back, and the keyboard with it.
+    {
+        // The active view's own when the area has none active: it is what
+        // the active view stays, and the area must agree with it after
+        QPointer<QMdiSubWindow> activeSub = d->mdiArea->activeSubWindow();
+        for (QWidget* w = d->activeView; !activeSub && w; w = w->parentWidget())
+            activeSub = qobject_cast<QMdiSubWindow*>(w);
+        Base::StateLocker keeping(d->_keepActiveView);
+        ViewArea::FocusHold keepFocus;
+        setMode(enable ? Mode::Custom : Mode::Native);
+        if (activeSub && d->mdiArea->activeSubWindow() != activeSub)
+            d->mdiArea->setActiveSubWindow(activeSub);
+    }
 
     statusBar()->setVisible(!statusBarHidden);
 
@@ -3748,7 +3768,7 @@ void MainWindow::changeEvent(QEvent *e)
         TipLabel::refreshIcons();
     }
     else if (e->type() == QEvent::ActivationChange) {
-        if (isActiveWindow()) {
+        if (isActiveWindow() && !d->_keepActiveView) {
             QMdiSubWindow* mdi = d->mdiArea->currentSubWindow();
             if (mdi) {
                 auto view = dynamic_cast<MDIView*>(mdi->widget());

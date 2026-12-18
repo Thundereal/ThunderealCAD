@@ -262,6 +262,16 @@ public:
     static std::vector<std::string> mergeSaved(const std::vector<std::string>& fresh,
                                                const std::vector<std::string>& saved,
                                                const std::vector<ReferenceNameMatch>& keep);
+    //! What was saved of the references `before` (one entry each), for the
+    //! references `now` the user put in their place: an entry goes with the
+    //! same reference named again, wherever it is in the list, and with no
+    //! other -- a reference new to the list has nothing saved, so a face it
+    //! names that the view does not have is not found again by the names of
+    //! the face it replaced (register 637). Out of step with `before`,
+    //! `saved` is returned as it is.
+    static std::vector<std::string> savedForReferences(const std::vector<std::string>& saved,
+                                                       const std::vector<std::string>& before,
+                                                       const std::vector<std::string>& now);
 
     //! Whether an element's name stays with the element when the model
     //! changes, so that "this name still names it" can be read as "it is the
@@ -460,12 +470,17 @@ public:
     //! numbers could be checked against
     bool drawingUnchecked() const { return m_drawingUnchecked; }
     virtual void postFaceExtractionTasks();
-    void checkHatchFaces(App::DocumentObject* hatch, const std::vector<std::string>& subNames);
+    void checkHatchFaces(App::DocumentObject* hatch, const std::vector<std::string>& subNames,
+                         const std::vector<std::string>& saved);
     //! the faces of `subNames` this view does not have, once it has faces
     QStringList lostHatchFaces(const std::vector<std::string>& subNames) const;
     //! why a hatch of `subNames` is in error -- none of its faces is in this
-    //! view -- or empty: some left is this view's warning, not the hatch's error
-    std::string hatchFacesWhy(const std::vector<std::string>& subNames) const;
+    //! view -- or empty: some left is this view's warning, not the hatch's error.
+    //! `saved`, what the hatch recorded of each (SavedNames): a face of which
+    //! nothing was ever recorded is "not in" the view, never there to be lost;
+    //! one that was is "no longer" in it (register 637)
+    std::string hatchFacesWhy(const std::vector<std::string>& subNames,
+                              const std::vector<std::string>& saved) const;
     bool waitingForFaces() const { return m_waitingForFaces; }
     bool waitingForHlr() const { return m_waitingForHlr; }
     //! how many makings of its geometry have begun (buildGeometryObject):

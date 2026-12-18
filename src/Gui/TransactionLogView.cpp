@@ -305,6 +305,51 @@ void labelRowView(QTreeWidgetItem* item, App::Document* doc)
     item->setToolTip(TxnView, view.isEmpty() ? QObject::tr("not recorded") : view);
 }
 
+/** The columns of one of the panel's lists, user-sized (register 649, the
+ * user: "Why I cannot resize the container column"): a Stretch section is
+ * one Qt does not let the user drag. Every column is Interactive; on each
+ * fill the columns are sized to their contents and \a filler, the one that
+ * used to stretch, is given what is left of the list's width -- until the
+ * user drags one, after which the widths are theirs while the panel lives.
+ * \a skip: columns left as they are (hidden, or sized otherwise).
+ */
+constexpr const char* UserSized = "fcUserSized";
+constexpr const char* Fitting = "fcFitting";
+
+void watchUserSizing(QTreeView* tree)
+{
+    QHeaderView* header = tree->header();
+    header->setStretchLastSection(false);
+    header->setSectionResizeMode(QHeaderView::Interactive);
+    QObject::connect(header, &QHeaderView::sectionResized, tree, [tree](int, int, int) {
+        if (!tree->property(Fitting).toBool())
+            tree->setProperty(UserSized, true);
+    });
+}
+
+void fitColumns(QTreeView* tree, int filler, std::initializer_list<int> skip = {})
+{
+    if (tree->property(UserSized).toBool())
+        return;
+    tree->setProperty(Fitting, true);
+    QHeaderView* header = tree->header();
+    const int count = header->count();
+    int others = 0;
+    for (int c = 0; c < count; ++c) {
+        if (header->isSectionHidden(c))
+            continue;
+        if (c != filler && std::find(skip.begin(), skip.end(), c) == skip.end())
+            tree->resizeColumnToContents(c);
+        if (c != filler)
+            others += header->sectionSize(c);
+    }
+    const int left = tree->viewport()->width() - others;
+    tree->resizeColumnToContents(filler);
+    if (left > header->sectionSize(filler))
+        header->resizeSection(filler, left);
+    tree->setProperty(Fitting, false);
+}
+
 /// An op's container: the document, or its object, a view provider marked
 QString containerText(const App::LogOp& op, App::Document* doc)
 {
@@ -1615,8 +1660,7 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     // Several rows may be picked to be applied together (sec 31.12).
     _transactions->setSelectionMode(QAbstractItemView::ExtendedSelection);
     _transactions->setContextMenuPolicy(Qt::CustomContextMenu);
-    _transactions->header()->setStretchLastSection(false);
-    _transactions->header()->setSectionResizeMode(TxnName, QHeaderView::Stretch);
+    watchUserSizing(_transactions);
 
     _versions = new QTreeWidget(_tabs);
     _tabs->addTab(_versions, tr("Versions"));
@@ -1631,7 +1675,7 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     _versions->setContextMenuPolicy(Qt::CustomContextMenu);
     _versions->header()->setStretchLastSection(false);
     // The comment takes what is left (344); a name is as wide as it is
-    _versions->header()->setSectionResizeMode(VerComment, QHeaderView::Stretch);
+    watchUserSizing(_versions);
 
     // What a save keeps of the values a recompute wrote (sec 32.12)
     _kept = new QTreeWidget(_tabs);
@@ -1647,8 +1691,7 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     _kept->setUniformRowHeights(true);
     _kept->setSelectionMode(QAbstractItemView::SingleSelection);
     _kept->setContextMenuPolicy(Qt::CustomContextMenu);
-    _kept->header()->setStretchLastSection(false);
-    _kept->header()->setSectionResizeMode(KeptObject, QHeaderView::Stretch);
+    watchUserSizing(_kept);
 
     _detail = new QStackedWidget(splitter);
     _ops = new QTreeWidget(_detail);
@@ -1665,7 +1708,10 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     _ops->setContextMenuPolicy(Qt::CustomContextMenu);
     _ops->header()->setStretchLastSection(false);
     _ops->hideColumn(OpContainer);
-    _ops->header()->setSectionResizeMode(OpProp, QHeaderView::Stretch);
+    watchUserSizing(_ops);
+    // the owners' nodes span it: sized for the ops' numbers alone
+    _ops->header()->resizeSection(OpIdx, _ops->fontMetrics().horizontalAdvance(
+                                             QStringLiteral("99999")) + 2 * _ops->indentation());
 
     // A version's detail: what is not now as it was there, by object -- the
     // whole of it is this list, and the view shows the objects chosen
@@ -1682,8 +1728,7 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     _changes->setAlternatingRowColors(true);
     _changes->setUniformRowHeights(true);
     _changes->setSelectionMode(QAbstractItemView::SingleSelection);
-    _changes->header()->setStretchLastSection(false);
-    _changes->header()->setSectionResizeMode(ChgObject, QHeaderView::Stretch);
+    watchUserSizing(_changes);
 
     _manifest = new QTreeWidget(versionDetail);
     versionDetail->addTab(_manifest, tr("Entries"));
@@ -1693,8 +1738,7 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     _manifest->setAlternatingRowColors(true);
     _manifest->setUniformRowHeights(true);
     _manifest->setSelectionMode(QAbstractItemView::SingleSelection);
-    _manifest->header()->setStretchLastSection(false);
-    _manifest->header()->setSectionResizeMode(ManEntry, QHeaderView::Stretch);
+    watchUserSizing(_manifest);
 
     _value = new QPlainTextEdit(splitter);
     _value->setReadOnly(true);
@@ -2201,10 +2245,7 @@ void TransactionLogView::refreshVersions()
         for (int c : {VerNum, VerSeq, VerSchema, VerEntries})
             item->setTextAlignment(c, Qt::AlignRight | Qt::AlignVCenter);
     }
-    for (int c = 0; c < VerColumns; ++c) {
-        if (c != VerComment)
-            _versions->resizeColumnToContents(c);
-    }
+    fitColumns(_versions, VerComment);
 }
 
 void TransactionLogView::onTabChanged(int index)
@@ -2360,10 +2401,7 @@ void TransactionLogView::refreshKept()
             again = item;
     }
     _kept->expandAll();
-    for (int c = 0; c < KeptColumns; ++c) {
-        if (c != KeptObject)
-            _kept->resizeColumnToContents(c);
-    }
+    fitColumns(_kept, KeptObject);
     _tabs->setTabText(TabKept, kept ? tr("Kept (%1)").arg(kept) : tr("Kept"));
     if (again)
         _kept->setCurrentItem(again);
@@ -2559,10 +2597,7 @@ void TransactionLogView::showManifest(int64_t num)
             item->setText(ManSource, QString::fromStdString(what));
             item->setText(ManHash, QString::fromStdString(e.hash));
         }
-        for (int c = 0; c < ManColumns; ++c) {
-            if (c != ManEntry)
-                _manifest->resizeColumnToContents(c);
-        }
+        fitColumns(_manifest, ManEntry);
     }
     catch (Base::Exception& e) {
         FC_ERR("transaction log view: " << e.what());
@@ -2725,10 +2760,7 @@ void TransactionLogView::appendTransactions(int64_t fromSeq)
     _transactions->insertTopLevelItems(0, made);
     if (lastItem)
         _transactions->scrollToItem(lastItem);
-    for (int c = 0; c < TxnColumns; ++c) {
-        if (c != TxnName && c != TxnGraph)
-            _transactions->resizeColumnToContents(c);
-    }
+    fitColumns(_transactions, TxnName);
 }
 
 void TransactionLogView::onTransactionSelected()
@@ -2861,10 +2893,7 @@ void TransactionLogView::showVersionDiff(int64_t seq)
                               {{true, c.a.empty() ? TransactionDiffBar::NoValue : c.a,
                                 std::string(), seq}}});
         }
-        for (int c = 0; c < ChgColumns; ++c) {
-            if (c != ChgObject)
-                _changes->resizeColumnToContents(c);
-        }
+        fitColumns(_changes, ChgObject);
         *_whole = Whole {tr("the version against now"), std::move(values),
                   gone ? tr("%n object(s) of the version are not in the document", "", gone)
                        : QString()};
@@ -3043,10 +3072,7 @@ void TransactionLogView::showOps(const std::vector<std::pair<int64_t, int64_t>>&
         // open where there are few owners to open
         if (nodes.size() <= OwnersExpanded)
             _ops->expandAll();
-        for (int c = 0; c < OpColumns; ++c) {
-            if (c != OpContainer && c != OpIdx)
-                _ops->resizeColumnToContents(c);
-        }
+        fitColumns(_ops, OpProp, {OpIdx});
     }
     catch (Base::Exception& e) {
         FC_ERR("transaction log view: " << e.what());

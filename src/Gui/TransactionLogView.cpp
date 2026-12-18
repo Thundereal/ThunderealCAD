@@ -64,6 +64,9 @@
 # include <QSlider>
 # include <QTreeView>
 # include <QTreeWidget>
+# include <QHelpEvent>
+# include <QRegularExpression>
+# include <QToolTip>
 # include <QVBoxLayout>
 #endif
 
@@ -101,6 +104,7 @@
 #include "View3DInventorViewer.h"
 #include "ViewProviderDocumentObject.h"
 #include "WaitCursor.h"
+#include "Widgets.h"
 
 FC_LOG_LEVEL_INIT("Gui", true, true)
 
@@ -130,6 +134,10 @@ constexpr int RoleObjectKinds = Qt::UserRole + 7;
 constexpr int RoleObjectCnames = Qt::UserRole + 8;
 // On TxnView: the view the row was made in as stored (LogTransaction::view)
 constexpr int RoleView = Qt::UserRole + 9;
+// On TxnName: the row's summary in words, made when first asked for
+constexpr int RoleSummary = Qt::UserRole + 10;
+/// The owners a summary has a line for; the rest are counted
+constexpr int SummaryOwners = 8;
 /// The objects a row lists in its column; the rest are counted, and all are
 /// in the tooltip
 constexpr int ObjectsShown = 3;
@@ -348,6 +356,67 @@ void fitColumns(QTreeView* tree, int filler, std::initializer_list<int> skip = {
     if (left > header->sectionSize(filler))
         header->resizeSection(filler, left);
     tree->setProperty(Fitting, false);
+}
+
+/// A property's name as the property editor shows it: "FontSize" -> "Font Size"
+QString editorName(const std::string& prop)
+{
+    QString out;
+    const QString name = QString::fromStdString(prop);
+    for (int i = 0; i < name.size(); ++i) {
+        const QChar c = name[i];
+        if (i > 0 && c.isUpper() && (name[i - 1].isLower()
+                                     || (i + 1 < name.size() && name[i + 1].isLower()
+                                         && name[i - 1].isUpper())))
+            out += QLatin1Char(' ');
+        out += c;
+    }
+    return out;
+}
+
+/// The value="..." attributes of a stored value's XML, in order
+QStringList fragmentValues(const std::string& fragment)
+{
+    QStringList out;
+    const QString text = QString::fromStdString(fragment);
+    static const QRegularExpression value(QStringLiteral("\\bvalue=\"([^\"]*)\""));
+    auto it = value.globalMatch(text);
+    while (it.hasNext())
+        out << it.next().captured(1);
+    return out;
+}
+
+/** A simple value in words (register 649 item 8): a number as the editor
+ * would show it, with the unit of its type; true and false as on and off.
+ * Empty where the value is not one simple value.
+ */
+QString simpleValue(const std::string& ptype, const std::string& fragment)
+{
+    // a colour is a packed number, a material many values: named, not shown
+    const QString kind = QString::fromStdString(ptype);
+    if (kind.contains(QLatin1String("Color")) || kind.contains(QLatin1String("Material")))
+        return {};
+    const QStringList values = fragmentValues(fragment);
+    if (values.size() != 1)
+        return {};
+    QString v = values.front();
+    if (v == QLatin1String("true"))
+        return QObject::tr("on");
+    if (v == QLatin1String("false"))
+        return QObject::tr("off");
+    bool number = false;
+    const double d = v.toDouble(&number);
+    if (number) {
+        v = QLocale().toString(d, 'g', 6);
+        const QString type = QString::fromStdString(ptype);
+        if (type.contains(QLatin1String("Length")) || type.contains(QLatin1String("Distance")))
+            v += QStringLiteral(" mm");
+        else if (type.contains(QLatin1String("Angle")))
+            v += QStringLiteral(" deg");
+    }
+    if (v.size() > 24)
+        v = v.left(21) + QStringLiteral("...");
+    return v;
 }
 
 /// An op's container: the document, or its object, a view provider marked
@@ -1661,6 +1730,7 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     _transactions->setSelectionMode(QAbstractItemView::ExtendedSelection);
     _transactions->setContextMenuPolicy(Qt::CustomContextMenu);
     watchUserSizing(_transactions);
+    _transactions->viewport()->installEventFilter(this);
 
     _versions = new QTreeWidget(_tabs);
     _tabs->addTab(_versions, tr("Versions"));
@@ -2734,8 +2804,9 @@ void TransactionLogView::appendTransactions(int64_t fromSeq)
             item->setText(TxnMerged, QString::number(t.mergeFrom));
             item->setTextAlignment(TxnMerged, Qt::AlignRight | Qt::AlignVCenter);
         }
-        if (!t.script.empty())
-            item->setToolTip(TxnName, QString::fromStdString(t.script));
+        // The Name's tooltip is the row's summary in words, made when it
+        // is asked for (eventFilter); the script stays under Copy script
+        // (register 649 item 8)
         item->setText(TxnBranch, branches[t.branch]);
         {
             // What the step touched (register 649): the objects its ops
@@ -2761,6 +2832,187 @@ void TransactionLogView::appendTransactions(int64_t fromSeq)
     if (lastItem)
         _transactions->scrollToItem(lastItem);
     fitColumns(_transactions, TxnName);
+}
+
+QString TransactionLogView::rowSummary(QTreeWidgetItem* row)
+{
+    // The step in words (register 649 item 8, the user: "make it use human
+    // readable words to describe the operations ... at least tell user which
+    // objects/views involved, and what type of operation"): what it was and
+    // where, a line for each object it changed -- made, deleted, changed, its
+    // display -- and its recompute in one.
+    const QVariant cached = row->data(TxnName, RoleSummary);
+    if (cached.isValid())
+        return cached.toString();
+    auto l = log();
+    if (!l)
+        return {};
+    const int64_t seq = row->data(TxnSeq, Qt::UserRole).toLongLong();
+    const QString kind = row->text(TxnKind);
+    QString what;
+    if (kind == QLatin1String("user")) {
+        what = tr("your step");
+    }
+    else if (kind == QLatin1String("implicit")) {
+        what = tr("a change made without a step of its own");
+    }
+    else if (kind == QLatin1String("recompute")) {
+        what = tr("a recompute");
+    }
+    else if (kind == QLatin1String("undo") || kind == QLatin1String("redo")) {
+        // what it undid or redid, by its name
+        QString of;
+        const qlonglong inverts = row->text(TxnInverts).toLongLong();
+        for (int i = 0; inverts && i < _transactions->topLevelItemCount(); ++i) {
+            auto other = _transactions->topLevelItem(i);
+            if (other->data(TxnSeq, Qt::UserRole).toLongLong() == inverts)
+                of = other->text(TxnName);
+        }
+        what = of.isEmpty() ? (kind == QLatin1String("undo") ? tr("an undo") : tr("a redo"))
+            : kind == QLatin1String("undo") ? tr("undo of '%1'").arg(of)
+                                            : tr("redo of '%1'").arg(of);
+    }
+    else {
+        what = kind;
+    }
+    const QString view = row->text(TxnView);
+    if (view == tr("3D view"))
+        what += tr(", in the 3D view");
+    else if (!view.isEmpty() && view != tr("every view"))
+        what += tr(", in %1").arg(view);
+    QStringList lines {QStringLiteral("%1 -- %2").arg(row->text(TxnName), what)};
+    try {
+        struct Owner
+        {
+            bool made {false};
+            bool deleted {false};
+            QStringList changes;
+            QStringList display;
+            std::string cname;
+        };
+        std::map<long, Owner> owners;
+        std::vector<long> order;
+        QStringList documentChanges;
+        std::set<long> recomputed;
+        auto read = [&l](const std::string& ref) {
+            App::CapturedValue v;
+            return !ref.empty() && l->readValue(ref, v) ? v.fragment : std::string();
+        };
+        for (const auto& op : l->store().ops(seq)) {
+            if (op.derived) {
+                recomputed.insert(op.cid);
+                continue;
+            }
+            QString change;
+            if (op.op == "addprop") {
+                change = tr("added %1").arg(editorName(op.prop));
+            }
+            else if (op.op == "delprop") {
+                change = tr("removed %1").arg(editorName(op.prop));
+            }
+            else if (op.op == "set") {
+                const QString name = editorName(op.prop);
+                const QString type = QString::fromStdString(op.ptype);
+                if (type.contains(QLatin1String("Shape"))) {
+                    change = tr("%1 (shape)").arg(name);
+                }
+                else if (type.contains(QLatin1String("LinkList"))) {
+                    // the members put in and taken out, by internal name
+                    const QStringList before = fragmentValues(read(op.vbefore));
+                    const QStringList after = fragmentValues(read(op.vafter));
+                    QStringList moved;
+                    for (const auto& n : after) {
+                        if (!before.contains(n))
+                            moved << QStringLiteral("+") + n;
+                    }
+                    for (const auto& n : before) {
+                        if (!after.contains(n))
+                            moved << QStringLiteral("-") + n;
+                    }
+                    change = moved.isEmpty() ? name
+                                             : QStringLiteral("%1 (%2)").arg(name, moved.join(
+                                                   QStringLiteral(", ")));
+                }
+                else {
+                    const QString b = simpleValue(op.ptype, read(op.vbefore));
+                    const QString a = simpleValue(op.ptype, read(op.vafter));
+                    change = !a.isEmpty() && !b.isEmpty() ? QStringLiteral("%1 %2 -> %3").arg(name, b, a)
+                        : !a.isEmpty() ? QStringLiteral("%1 -> %2").arg(name, a)
+                                       : name;
+                }
+            }
+            if (op.ckind == "doc") {
+                if (!change.isEmpty())
+                    documentChanges << change;
+                continue;
+            }
+            auto found = owners.find(op.cid);
+            if (found == owners.end()) {
+                order.push_back(op.cid);
+                found = owners.emplace(op.cid, Owner()).first;
+            }
+            Owner& owner = found->second;
+            if (owner.cname.empty())
+                owner.cname = op.cname;
+            if (op.op == "create")
+                owner.made = true;
+            else if (op.op == "remove")
+                owner.deleted = true;
+            else if (!change.isEmpty())
+                (op.ckind == "view" ? owner.display : owner.changes) << change;
+        }
+        QStringList made;
+        QStringList deleted;
+        QStringList others;
+        for (long cid : order) {
+            const Owner& owner = owners[cid];
+            const QString name = logObjectText(_doc, cid, owner.cname);
+            if (owner.made)
+                made << name;
+            else if (owner.deleted)
+                deleted << name;
+            else if (!owner.changes.isEmpty())
+                others << tr("Changed %1: %2").arg(name, owner.changes.join(QStringLiteral(", ")));
+            if (!owner.display.isEmpty())
+                others << tr("Display of %1: %2").arg(name, owner.display.join(QStringLiteral(", ")));
+        }
+        if (!documentChanges.isEmpty())
+            others << tr("Changed the document: %1").arg(documentChanges.join(QStringLiteral(", ")));
+        // one line for the objects made, one for those deleted, then the rest
+        QStringList owned;
+        if (!made.isEmpty())
+            owned << tr("Made %1").arg(made.join(QStringLiteral(", ")));
+        if (!deleted.isEmpty())
+            owned << tr("Deleted %1").arg(deleted.join(QStringLiteral(", ")));
+        owned << others;
+        for (int i = 0; i < owned.size() && i < SummaryOwners; ++i)
+            lines << owned[i];
+        if (owned.size() > SummaryOwners)
+            lines << tr("+%1 more").arg(owned.size() - SummaryOwners);
+        if (!recomputed.empty())
+            lines << tr("and the recompute of %n object(s)", "", static_cast<int>(recomputed.size()));
+    }
+    catch (Base::Exception& e) {
+        FC_ERR("transaction log view: " << e.what());
+    }
+    const QString text = wrapToolTip(lines.join(QLatin1Char('\n')), true);
+    row->setData(TxnName, RoleSummary, text);
+    return text;
+}
+
+bool TransactionLogView::eventFilter(QObject* obj, QEvent* ev)
+{
+    // The Name's tooltip: the row's summary, made the first time it is
+    // asked for -- a long log is not read whole for tips no one hovers
+    if (ev->type() == QEvent::ToolTip && obj == _transactions->viewport()) {
+        auto help = static_cast<QHelpEvent*>(ev);
+        auto item = _transactions->itemAt(help->pos());
+        if (item && _transactions->columnAt(help->pos().x()) == TxnName) {
+            QToolTip::showText(help->globalPos(), rowSummary(item), _transactions->viewport());
+            return true;
+        }
+    }
+    return DockWindow::eventFilter(obj, ev);
 }
 
 void TransactionLogView::onTransactionSelected()

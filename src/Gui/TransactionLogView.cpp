@@ -2928,7 +2928,8 @@ QString TransactionLogView::rowSummary(QTreeWidgetItem* row)
                 const QString name = editorName(op.prop);
                 const QString type = QString::fromStdString(op.ptype);
                 if (type.contains(QLatin1String("Shape"))) {
-                    change = tr("%1 (shape)").arg(name);
+                    // a shape is named, not shown
+                    change = name;
                 }
                 else if (type.contains(QLatin1String("LinkList"))) {
                     // the members put in and taken out, by internal name
@@ -3310,7 +3311,6 @@ void TransactionLogView::showOps(const std::vector<std::pair<int64_t, int64_t>>&
         auto label = [](QTreeWidgetItem* node, const QString& text, int count) {
             node->setText(OpIdx, count == 1 ? tr("%1 -- 1 change").arg(text)
                                             : tr("%1 -- %2 changes").arg(text).arg(count));
-            node->setFirstColumnSpanned(true);
             QFont font = node->font(OpIdx);
             font.setBold(true);
             node->setFont(OpIdx, font);
@@ -3338,6 +3338,15 @@ void TransactionLogView::showOps(const std::vector<std::pair<int64_t, int64_t>>&
             nodes << document;
         }
         _ops->addTopLevelItems(nodes);
+        // the owners' lines across the columns: Qt spans an item's first
+        // column only once it is in the tree
+        for (auto node : nodes) {
+            node->setFirstColumnSpanned(true);
+            for (int i = 0; i < node->childCount(); ++i) {
+                if (node->child(i)->data(OpIdx, RoleOwner).isValid())
+                    node->child(i)->setFirstColumnSpanned(true);
+            }
+        }
         // open where there are few owners to open
         if (nodes.size() <= OwnersExpanded)
             _ops->expandAll();

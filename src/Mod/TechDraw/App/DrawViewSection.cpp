@@ -1462,6 +1462,65 @@ void DrawViewSection::setCSFromBase(const Base::Vector3d localUnit)
     XDirection.setValue(vXDir);// XDir is for projection
 }
 
+namespace
+{
+/** The view's turn the section's panel gives for its direction
+ * (TaskSectionView::requiredRotation): the direction's angle in the base
+ * view, from its compass, less 90 degrees; 270 needs none. */
+double panelRotation(const DrawViewPart* base, const Base::Vector3d& normal)
+{
+    Base::Vector3d p = base->projectPoint(normal, false);
+    double angle = atan2(-p.y, -p.x) * 180.0 / M_PI;
+    if (angle < 0.0) {
+        angle += 360.0;
+    }
+    const double rotation = angle - 90.0;
+    return std::fabs(rotation - 180.0) < 1e-6 ? 0.0 : rotation;
+}
+}  // namespace
+
+/** The section seen from the other side of its plane (register 658, the
+ * user: "how about clicking the arrow to flip"): the normal and the view's
+ * X direction reversed, the plane and its origin kept. A section along one
+ * of the base view's directions that still has it turns to the opposite
+ * one, made as the panel makes it (getCSFromBase); one turned since by
+ * other means, or Aligned, has both reversed and is Aligned. The view's
+ * Rotation follows where it is the one the panel gave the old direction,
+ * and is left as set otherwise.
+ */
+void DrawViewSection::flipDirection()
+{
+    const DrawViewPart* base = getBaseDVP();
+    const Base::Vector3d oldNormal = SectionNormal.getValue();
+    const std::string name = SectionDirection.getValueAsString();
+    const char* opposite = name == "Up" ? "Down"
+        : name == "Down"                ? "Up"
+        : name == "Left"                ? "Right"
+        : name == "Right"               ? "Left"
+                                        : nullptr;
+    bool preset = false;
+    if (opposite && base) {
+        const gp_Dir now = getCSFromBase(name).Direction();
+        preset = now.IsEqual(DrawUtil::togp_Dir(oldNormal), Precision::Angular());
+    }
+    const double rotationWas = base ? panelRotation(base, oldNormal) : 0.0;
+    if (preset) {
+        SectionDirection.setValue(opposite);
+        setCSFromBase(std::string(opposite));
+    }
+    else {
+        const Base::Vector3d xDir = getXDirection();
+        SectionNormal.setValue(oldNormal * -1.0);   // Direction follows (onChanged)
+        XDirection.setValue(xDir * -1.0);
+        if (name != "Aligned") {
+            SectionDirection.setValue("Aligned");
+        }
+    }
+    if (base && std::fabs(Rotation.getValue() - rotationWas) < 1e-6) {
+        Rotation.setValue(panelRotation(base, SectionNormal.getValue()));
+    }
+}
+
 // reset the section CS based on an XY vector in current section CS
 void DrawViewSection::setCSFromLocalUnit(const Base::Vector3d localUnit)
 {

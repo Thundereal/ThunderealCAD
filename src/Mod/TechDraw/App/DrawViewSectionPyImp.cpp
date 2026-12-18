@@ -71,6 +71,19 @@ PyObject* DrawViewSectionPy::getCutFaces(PyObject* args)
     return Py::new_reference_to(Part::shape2pyshape(dvs->getSectionTopoDSFaces()));
 }
 
+PyObject* DrawViewSectionPy::flipDirection(PyObject* args)
+{
+    if (!PyArg_ParseTuple(args, "")) {
+        return nullptr;
+    }
+    PY_TRY
+    {
+        getDrawViewSectionPtr()->flipDirection();
+        Py_Return;
+    }
+    PY_CATCH;
+}
+
 PyObject* DrawViewSectionPy::getCustomAttributes(const char* /*attr*/) const
 {
     return nullptr;

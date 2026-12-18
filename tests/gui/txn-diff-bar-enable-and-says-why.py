@@ -133,8 +133,13 @@ class Bar:
             row = self.rows.topLevelItem(i)
             self.rows.setCurrentItem(row)
             pump(0.3)
-            for j in range(self.ops.topLevelItemCount()):
-                o = self.ops.topLevelItem(j)
+            # the ops under their owners' nodes (register 649)
+            it = QtWidgets.QTreeWidgetItemIterator(self.ops)
+            found = []
+            while it.value():
+                found.append(it.value())
+                it += 1
+            for o in found:
                 # an op with no value before made the property: nothing to
                 # compare, and the bar is given none
                 if o.text(3) == prop and o.data(2, QtCore.Qt.UserRole) == obj.ID \

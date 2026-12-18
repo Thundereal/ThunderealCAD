@@ -40,6 +40,9 @@ Claims:
      properties kept" -- the content the log keeps of it under that line, the make or
      the remove not listed again; the delete's tip says "Deleted Shaft (Cylinder)" and
      nothing of its kept display;
+  12. a row of 300 objects: its Objects tip lists 20, each line at most 80 long, then
+     "... and 280 more" (21 lines); its Name tip lists 20 of those it made, each clipped,
+     and counts the rest (the user: the tip had no limit and ran past the screen);
   8. the Name's tooltip says the step in words (the user: "make it use human readable
      words to describe the operations"), not its script: the taller plate's
      "Taller plate -- your step", "Changed Plate (Box): Height 10 mm -> 20 mm" and "and
@@ -47,6 +50,7 @@ Claims:
      the recolour "Display of Plate (Box): Line Width 2 -> 4".
 """
 import os
+import re
 import time
 import traceback
 
@@ -259,6 +263,14 @@ def run():
 
         step(doc, "Six cones", cones)
 
+        def many():
+            for i in range(300):
+                o = doc.addObject("App::FeaturePython", "Item")
+                o.Label = ("Item %03d of three hundred, a label long enough to be clipped in "
+                           "the tooltip at eighty characters" % i)
+
+        step(doc, "Three hundred", many)
+
         def taller(prefix, n):
             def fn():
                 for o in doc.Objects:
@@ -333,6 +345,18 @@ def run():
         check("1. the five cubes' step lists three and counts the rest",
               text.count("Cube number") == 3 and text.endswith(", +2"), text)
         check("1. all five in its tooltip", tip.count("Cube number") == 5, tip)
+
+        # 12. a row of hundreds of objects: its tips bounded
+        many_row = rows_named(rows, "Three hundred")
+        tip_objects = many_row[0].toolTip(objc).split("\n") if many_row and objc >= 0 else []
+        note("INFO the 300 objects' tip: %d lines, last %r" % (
+            len(tip_objects), tip_objects[-1] if tip_objects else None))
+        check("12. the Objects tip of a row of 300: 21 lines ending '... and 280 more'",
+              len(tip_objects) == 21 and tip_objects[-1] == "... and 280 more",
+              (len(tip_objects), tip_objects[-1:] if tip_objects else None))
+        check("12. ... each line at most 80 long", tip_objects
+              and max(len(x) for x in tip_objects) <= 80,
+              max(len(x) for x in tip_objects) if tip_objects else None)
 
         # 2. the View column
         check("2. a View column", viewc >= 0)
@@ -485,6 +509,12 @@ def run():
         t = tip("Recolour plate")
         check("8. the recolour: the plate's display",
               "Display of Plate (Box): Line Width 2 -> 4" in t, t)
+        rows.scrollToTop()
+        t = tip("Three hundred")
+        note("INFO the 300 objects' Name tip: %d lines" % len(t.split("\n")))
+        check("12. the Name tip of a row of 300: 20 of the objects it made, then '... and 280 "
+              "more'", len(re.findall(r"Item\s+\d{3}\s", t)) == 20 and "... and 280 more" in t,
+              (len(re.findall(r"Item\s+\d{3}\s", t)), t[-120:]))
 
         # 5. the selection toggle
         only = log.findChild(QtWidgets.QCheckBox, "TransactionOnlySelection")

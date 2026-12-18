@@ -892,6 +892,129 @@ private:
     static constexpr int Least = 4;
     static constexpr int Asked = 14;
 };
+
+/** Two parts side by side while the width has room for both, the second
+ * under the first when not (register 649 item 13, the user: "think of a
+ * better layout for the relevant widgets. right now when docked in bottom,
+ * it's wasting vertical space"): one line docked at the bottom, two docked
+ * at a side, never three. The first part is given what it asks for; the
+ * second the rest of its line, at least its own least width -- a part that
+ * stretches (the status) takes what is left and asks for nothing. Its
+ * height follows its width (heightForWidth); its least width is the wider
+ * part's least, so it never makes the panel wider than the two stacked do.
+ */
+class TwoPartRow: public QLayout
+{
+public:
+    explicit TwoPartRow(QWidget* parent)
+        : QLayout(parent)
+    {
+        setContentsMargins(0, 0, 0, 0);
+    }
+    ~TwoPartRow() override
+    {
+        while (QLayoutItem* item = takeAt(0))
+            delete item;
+    }
+
+    void addItem(QLayoutItem* item) override
+    {
+        _items.append(item);
+    }
+    int count() const override
+    {
+        return int(_items.size());
+    }
+    QLayoutItem* itemAt(int index) const override
+    {
+        return _items.value(index);
+    }
+    QLayoutItem* takeAt(int index) override
+    {
+        return index >= 0 && index < _items.size() ? _items.takeAt(index) : nullptr;
+    }
+    Qt::Orientations expandingDirections() const override
+    {
+        return Qt::Horizontal;
+    }
+    bool hasHeightForWidth() const override
+    {
+        return true;
+    }
+    int heightForWidth(int width) const override
+    {
+        return arrange(QRect(0, 0, width, 0), false);
+    }
+    QSize sizeHint() const override
+    {
+        if (_items.size() < 2)
+            return _items.isEmpty() ? QSize() : _items[0]->sizeHint();
+        const QSize a = _items[0]->sizeHint();
+        const QSize b = _items[1]->sizeHint();
+        return {a.width() + gap() + b.width(), std::max(a.height(), b.height())};
+    }
+    QSize minimumSize() const override
+    {
+        if (_items.size() < 2)
+            return _items.isEmpty() ? QSize() : _items[0]->minimumSize();
+        const QSize a = _items[0]->minimumSize();
+        const QSize b = _items[1]->minimumSize();
+        return {std::max(a.width(), b.width()),
+                _items[0]->sizeHint().height() + gap() + _items[1]->sizeHint().height()};
+    }
+    void setGeometry(const QRect& rect) override
+    {
+        QLayout::setGeometry(rect);
+        arrange(rect, true);
+    }
+
+    /// Whether the two go on one line at \a width
+    bool oneLine(int width) const
+    {
+        return _items.size() < 2
+            || _items[0]->sizeHint().width() + gap() + _items[1]->minimumSize().width() <= width;
+    }
+
+private:
+    int gap() const
+    {
+        const int s = spacing();
+        return s >= 0 ? s : 6;
+    }
+
+    int arrange(const QRect& rect, bool apply) const
+    {
+        if (_items.isEmpty())
+            return 0;
+        if (_items.size() < 2) {
+            const int h = _items[0]->sizeHint().height();
+            if (apply)
+                _items[0]->setGeometry(QRect(rect.x(), rect.y(), rect.width(), h));
+            return h;
+        }
+        QLayoutItem* a = _items[0];
+        QLayoutItem* b = _items[1];
+        if (oneLine(rect.width())) {
+            const int h = std::max(a->sizeHint().height(), b->sizeHint().height());
+            const int aw = a->sizeHint().width();
+            if (apply) {
+                a->setGeometry(QRect(rect.x(), rect.y(), aw, h));
+                b->setGeometry(QRect(rect.x() + aw + gap(), rect.y(),
+                                     rect.width() - aw - gap(), h));
+            }
+            return h;
+        }
+        const int ha = a->sizeHint().height();
+        const int hb = b->sizeHint().height();
+        if (apply) {
+            a->setGeometry(QRect(rect.x(), rect.y(), rect.width(), ha));
+            b->setGeometry(QRect(rect.x(), rect.y() + ha + gap(), rect.width(), hb));
+        }
+        return ha + gap() + hb;
+    }
+
+    QList<QLayoutItem*> _items;
+};
 }  // namespace
 
 class Gui::DockWnd::TransactionDiffBar: public QWidget, public Gui::SelectionObserver
@@ -930,39 +1053,56 @@ public:
         : QWidget(parent)
     {
         setObjectName(QStringLiteral("TransactionDiffBar"));
-        auto rows = new QVBoxLayout(this);
-        rows->setContentsMargins(0, 0, 0, 0);
-        rows->setSpacing(2);
-        auto objects = new QHBoxLayout();
+        // One line while the panel is wide, two when it is not (register
+        // 649 item 13): what is compared and how, then of which objects and
+        // what was found. The box is the section's title; the objects come
+        // after it, "compare ... of these"
+        auto rows = new TwoPartRow(this);
+        auto compare = new QWidget(this);
+        auto layout = new QHBoxLayout(compare);
+        layout->setContentsMargins(0, 0, 0, 0);
+        auto of = new QWidget(this);
+        auto objects = new QHBoxLayout(of);
         objects->setContentsMargins(0, 0, 0, 0);
-        objects->addWidget(new QLabel(QObject::tr("Objects:"), this));
+        rows->addWidget(compare);
+        rows->addWidget(of);
+        objects->addWidget(new QLabel(QObject::tr("Of:"), of));
         _slots = new QHBoxLayout();
         _slots->setContentsMargins(0, 0, 0, 0);
         objects->addLayout(_slots);
-        _add = new QPushButton(QObject::tr("Add..."), this);
+        _add = new QPushButton(QObject::tr("Add..."), of);
         _add->setObjectName(QStringLiteral("diffAdd"));
         _add->setCheckable(true);
         _add->setToolTip(QObject::tr("Choose the objects to see the changes of: those selected, "
                                      "or with none selected the next one picked in the tree or "
                                      "the view"));
         objects->addWidget(_add);
-        objects->addStretch(1);
-        rows->addLayout(objects);
         QObject::connect(_add, &QPushButton::clicked, this, [this]() { pick(Adding); });
-        auto layout = new QHBoxLayout();
-        layout->setContentsMargins(0, 0, 0, 0);
-        rows->addLayout(layout);
         // On or off, in front of what it shows: it was the pair list's last
         // item, "nothing" (336, the user: "if 'nothing' means off, why not
         // just use a checkbox as enable/disable"), and is kept as left
-        _inView = new QCheckBox(QObject::tr("Show in the 3D view:"), this);
+        _inView = new QCheckBox(QObject::tr("Compare in the 3D view:"), compare);
         _inView->setObjectName(QStringLiteral("diffInView"));
         _inView->setToolTip(QObject::tr("Draw the two values compared over their objects"));
         _inView->setChecked(TransactionLogViewParams::getDiffInView());
         layout->addWidget(_inView);
-        _pair = new ShortCombo(this);
+        // One pair -- the panel's -- is said, not chosen (the user: "why do
+        // we still keep the combobox with just one item"); two or more --
+        // the merge's -- are a combo
+        _pairText = new ElidedLabel(compare);
+        _pairText->setObjectName(QStringLiteral("diffPairText"));
+        _pairText->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+        layout->addWidget(_pairText);
+        _pair = new ShortCombo(compare);
         _pair->setObjectName(QStringLiteral("diffPair"));
         _pair->addItems(pairs);
+        if (pairs.size() == 1) {
+            _pair->hide();
+            sayPair(pairs.front());
+        }
+        else {
+            _pairText->hide();
+        }
         // As wide as some 14 characters when there is room, a few when
         // not, whatever the pairs are named: setPairLabel() names them
         // again, and a combo as wide as its longest item made the panel's
@@ -972,7 +1112,7 @@ public:
         for (int i = 0; i < _pair->count(); ++i)
             _pair->setItemData(i, _pair->itemText(i), Qt::ToolTipRole);
         layout->addWidget(_pair);
-        _mode = new QComboBox(this);
+        _mode = new QComboBox(compare);
         _mode->setObjectName(QStringLiteral("diffMode"));
         _mode->addItem(QObject::tr("Material"), QStringLiteral("material"));
         _mode->addItem(QObject::tr("Faces"), QStringLiteral("faces"));
@@ -981,26 +1121,29 @@ public:
                                       "was, changed, new or gone. It is what is shown of "
                                       "anything that is not two solids."));
         layout->addWidget(_mode);
-        _position = new QSlider(Qt::Horizontal, this);
+        _position = new QSlider(Qt::Horizontal, compare);
         _position->setObjectName(QStringLiteral("diffPosition"));
         _position->setRange(0, 100);
         _position->setValue(100);
-        _position->setFixedWidth(120);
+        // 120 where there is room, down to 60 where not: the bar's first
+        // part fits a panel docked at a side (register 649 item 13)
+        _position->setMinimumWidth(60);
+        _position->setMaximumWidth(120);
         _position->setToolTip(QObject::tr("From the first of the two to the second"));
         layout->addWidget(_position);
-        _only = new QCheckBox(QObject::tr("Differences only"), this);
+        _only = new QCheckBox(QObject::tr("Differences only"), compare);
         _only->setObjectName(QStringLiteral("diffOnly"));
         layout->addWidget(_only);
-        layout->addStretch(1);
-        // What it says -- what to do next, what a comparison found -- has a
-        // row of its own under the controls, the panel's whole width, one
-        // line high whether it says anything or not, cut short only where
-        // that width ends: a label as wide as its text made the panel's
-        // minimum width follow whatever it last said, and a row that came
-        // and went would move its height
-        _said = new ElidedLabel(this);
+        // What it says -- what to do next, what a comparison found -- ends
+        // the objects' line, taking what is left of it and asking for
+        // nothing: one line high whether it says anything or not, cut short
+        // where its room ends, in full in its tooltip. A label as wide as
+        // its text made the panel's minimum width follow whatever it last
+        // said (it had a row of its own before item 13)
+        _said = new ElidedLabel(of);
         _said->setObjectName(QStringLiteral("diffStatus"));
-        rows->addWidget(_said);
+        objects->addSpacing(6);
+        objects->addWidget(_said, 1);
         QObject::connect(_pair, qOverload<int>(&QComboBox::currentIndexChanged), this,
                          [this](int index) {
                              // Whoever gives the values may have this pair's
@@ -1086,6 +1229,22 @@ public:
             _pair->setItemText(index, text);
             _pair->setItemData(index, text, Qt::ToolTipRole);
         }
+        if (index == 0 && _pair->count() == 1 && _pairText->text() != text)
+            sayPair(text);
+    }
+
+    /** The one pair's name after the box: at least as wide as some 14
+     * characters, or the name if shorter -- given nothing at least, a bar
+     * docked at a side squeezed it out first -- and in full in its tooltip.
+     */
+    void sayPair(const QString& text)
+    {
+        _pairText->setText(text);
+        _pairText->setToolTip(text);
+        const QFontMetrics fm = _pairText->fontMetrics();
+        _pairText->setMinimumWidth(std::min(fm.horizontalAdvance(text),
+                                            fm.horizontalAdvance(QString(14, QLatin1Char('x')))));
+        _pairText->updateGeometry();
     }
 
     /** The values to show, of `doc`. With `chosenOnly`, those of the
@@ -1177,8 +1336,9 @@ private:
     void enableControls()
     {
         const bool on = _inView->isChecked();
-        for (QWidget* control : {static_cast<QWidget*>(_pair), static_cast<QWidget*>(_mode),
-                                 static_cast<QWidget*>(_position), static_cast<QWidget*>(_only)})
+        for (QWidget* control : {static_cast<QWidget*>(_pair), static_cast<QWidget*>(_pairText),
+                                 static_cast<QWidget*>(_mode), static_cast<QWidget*>(_position),
+                                 static_cast<QWidget*>(_only)})
             control->setEnabled(on);
     }
 
@@ -1606,6 +1766,7 @@ private:
 
     QCheckBox* _inView {nullptr};
     QComboBox* _pair {nullptr};
+    ElidedLabel* _pairText {nullptr};   // the pair's name, when there is one
     QComboBox* _mode {nullptr};
     QSlider* _position {nullptr};
     QCheckBox* _only {nullptr};

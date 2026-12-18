@@ -95,8 +95,8 @@ From top to bottom:
 5. **The detail** of what is selected in the tab: a row's operations, or a
    version's changes.
 6. **The value pane:** the stored text of the value selected.
-7. **The bar for the 3D view** -- two lines at the bottom, "Objects:" and
-   "In the 3D view:" -- section 6.
+7. **The bar for the 3D view** -- at the bottom, "Compare in the 3D view:"
+   and "Of:", one line or two as the panel is wide or narrow -- section 6.
 
 ### Wide or tall: the panes follow the panel
 
@@ -262,16 +262,18 @@ The two values are drawn over the object by their **material**:
 Here the bracket was made taller: what was added is the slab on top, and
 the status says how much.
 
-The line "Show in the 3D view:" has:
+The comparison is one line when the panel is wide (docked at the bottom)
+and two when it is narrow (docked at a side). It has:
 
 | Control | What it does |
 |---|---|
-| **Show in the 3D view:** | Draws the two values over their objects, or not. Off, the controls after it are greyed out; it stays as you left it, also in the next session. |
-| The first list (`before against after`) | Which two values are compared. |
+| **Compare in the 3D view:** | Draws the two values over their objects, or not. Off, the controls after it are greyed out; it stays as you left it, also in the next session. |
+| The two compared (`before against after`) | Which two values are compared: the row's before and after, a version against now. A merge's preview, which has more than one pair, has a list to choose them. |
 | The second list (`Material` / `Faces`) | How a shape is shown: see below. |
 | The slider | From the first of the two (left) to the second (right): which one is drawn solid and which as a ghost. |
 | **Differences only** | Leaves out what did not change. |
-| The text | What was found: `2.97 ml added, 0.00 ml removed, 7.43 ml in both`, in the units of your preferences. |
+| **Of:** and the objects' buttons | Which objects are compared: see below. |
+| The text, at the end | What was found: `2.97 ml added, 0.00 ml removed, 7.43 ml in both`, in the units of your preferences. Cut short where it has no room; hover over it for all of it. |
 
 ![The slider at the left: the value before](images/transaction-log/06-slider-at-before.png)
 
@@ -336,7 +338,7 @@ says little. The bar tells you how many objects have changes:
 
 ![Nothing chosen yet](images/transaction-log/07-nothing-chosen.png)
 
-Choose the objects to look at on the line **"Objects:"**. It works like the
+Choose the objects to compare after **"Of:"**. It works like the
 references of an attachment:
 
 1. Select one or more objects, in the tree or the 3D view.
@@ -413,7 +415,7 @@ carries its history -- saved once with the log written into it.
   by object and property: `changed`, `new`, `gone`, an object `made` or
   `removed` since; "by a recompute" where it is a shape and not something
   you set. The 3D view shows the version against now, for the objects chosen
-  in "Objects:" (section 6).
+  after "Of:" (section 6).
 - **Entries** -- the files the version is made of. For looking under the
   hood.
 
@@ -576,8 +578,8 @@ as one step that can be undone. **Cancel** does nothing.
 
 ### Looking at it in the 3D view
 
-The preview has the same two lines as the panel. Choose objects in
-"Objects:" and the view shows `ours against theirs` for them; the list
+The preview has the same comparison bar as the panel. Choose objects after
+"Of:" and the view shows `ours against theirs` for them; the list
 offers `base against ours` and `base against theirs` too. Select a line of
 the list to see that one change over its object. An object the other
 branch removes, or that the merge would remove, is drawn as it is here,
@@ -1076,7 +1078,7 @@ object on the other.
 | see the last thing that changed an object, quickly | right-click the object in the 3D view, **Show last change** |
 | see how much material a step added or removed | the same, with **Material** in the bar's second list; the status says the volumes |
 | see which faces a step changed | the same, with **Faces** |
-| follow one object through the history | add it to "Objects:", then step through the rows |
+| follow one object through the history | add it after "Of:", then step through the rows |
 | compare the document now with an earlier state | Versions: select the version; "Changed since" |
 | undo one step that is not the last | right-click the row, **Undo row N** |
 | undo several steps that are not the last, together | select the rows, right-click, **Undo N rows** |
@@ -1121,7 +1123,7 @@ Edit parameters...**).
 | `Preferences/SceneShare/UploadLimitMB` | 16 | **Clients may send files up to:**, in the sharing panel (section 12) |
 | `Preferences/TransactionLogView/PanesSideBySide` | empty | the panes' widths side by side, as you left them, comma separated; empty 3:2:2 (section 3) |
 | `Preferences/TransactionLogView/PanesStacked` | empty | the same of their heights one above the other |
-| `Preferences/TransactionLogView/DiffInView` | true | **Show in the 3D view:**, in the panel and a merge's preview (section 6) |
+| `Preferences/TransactionLogView/DiffInView` | true | **Compare in the 3D view:**, in the panel and a merge's preview (section 6) |
 
 ## 19. The same from Python
 

@@ -174,16 +174,32 @@ if not defined GT_CLONE if not defined QT_FONT_DPI set "QT_FONT_DPI=96"
 
 set "RUNCALL="
 if defined FC_RUNNER set RUNCALL=call "%FC_RUNNER%"
-> "%OUT%\launch.cmd" echo @%RUNCALL% "%FC_EXE%" --user-cfg "%OUT%\home\user.cfg" --system-cfg "%OUT%\home\system.cfg" --log-file "%OUT%\FreeCAD.log" "%~dp0gui-test-guard.py" ^> "%OUT%\run.log" 2^>^&1
+rem The test's temporary folder is set in launch.cmd itself: the powershell
+rem below runs with one of its own (%OUT%\pstmp), and the test must not
+rem inherit that.
+> "%OUT%\launch.cmd" echo @set "TEMP=%OUT%\tmp"
+>> "%OUT%\launch.cmd" echo @set "TMP=%OUT%\tmp"
+>> "%OUT%\launch.cmd" echo @%RUNCALL% "%FC_EXE%" --user-cfg "%OUT%\home\user.cfg" --system-cfg "%OUT%\home\system.cfg" --log-file "%OUT%\FreeCAD.log" "%~dp0gui-test-guard.py" ^> "%OUT%\run.log" 2^>^&1
 echo gui-test: %~nx1 on the %GT_DESKTOP% desktop, %GT_TIMEOUT% s, in %OUT%
 rem Every mode through run-on-hidden-desktop.ps1: it runs the test in a job
 rem object, and what the test started -- a browser driver's node, its Chrome --
 rem is ended with it, and past GT_TIMEOUT + 60 s the whole tree is (2026-11-30).
 set "GT_ON=hidden"
 if /i not "%GT_DESKTOP%"=="hidden" set "GT_ON=current"
+rem PowerShell 5.1 with a temporary folder of its own, %OUT%\pstmp, which the
+rem guard does not count: what it leaves there -- csc's Add-Type log, the
+rem __PSScriptPolicyTest_*.psm1 probe, which sometimes survive their deletion
+rem on these boxes -- is the launcher's, not the test's (dwin, 2026-12-19).
+if exist "%OUT%\pstmp" rmdir /s /q "%OUT%\pstmp"
+mkdir "%OUT%\pstmp"
+setlocal
+set "TEMP=%OUT%\pstmp"
+set "TMP=%OUT%\pstmp"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0run-on-hidden-desktop.ps1" "%OUT%\launch.cmd" -Desktop %GT_ON%
+endlocal & set "PSRC=%errorlevel%"
+rmdir /s /q "%OUT%\pstmp" 2> nul
 :ran
-set "RC=%errorlevel%"
+set "RC=%PSRC%"
 rem the redirect goes first: "EXIT 0>>" would redirect handle 0
 >> "%OUT%\run.log" echo EXIT %RC%
 rem GT_NEUTRAL_HOME: what the run left in its home that the end checks are

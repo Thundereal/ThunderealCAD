@@ -35,6 +35,15 @@ view coordinates the cut surface is drawn in.  Empty until the cut has run, or
 until a stored projection has been read back (docs/TechDrawStoredGeometry.md).</UserDocu>
       </Documentation>
     </Methode>
+    <Methode Name="flipDirection">
+      <Documentation>
+        <UserDocu>flipDirection() - the section seen from the other side of its plane: its
+arrows turned round, its normal and its X direction reversed, the plane kept.
+A section along one of the base view's directions turns to the opposite one.
+The view's Rotation follows where it is the one the section's panel gave.
+The caller recomputes.</UserDocu>
+      </Documentation>
+    </Methode>
     <CustomAttributes />
   </PythonExport>
 </GenerateModel>

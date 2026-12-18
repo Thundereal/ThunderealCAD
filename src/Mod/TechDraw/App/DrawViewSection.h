@@ -169,6 +169,9 @@ public:
     void setCSFromBase(const std::string sectionName);
     void setCSFromBase(Base::Vector3d localUnit);
     void setCSFromLocalUnit(const Base::Vector3d localUnit);
+    /** The section seen from the other side of its plane (register 658):
+     * the arrows turned round, the cut kept. See the .cpp. */
+    void flipDirection();
     virtual gp_Ax2 getCSFromBase(const std::string sectionName) const;
     gp_Ax2 getSectionCS() const;
     Base::Vector3d getXDirection() const override;//don't use XDirection.getValue()

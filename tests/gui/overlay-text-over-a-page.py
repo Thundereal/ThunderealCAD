@@ -24,9 +24,10 @@ the sheet's white. Claims:
     way, the overlays' transparent mode on: what g1pro's report named, on
     Windows (479 left their ground, the overlay's item ground, as it was).
 GT_KIND Dark3D and Light3D: the same over the 3D view and its own background
-(the log's panel only, read from the screen, which has the GL picture; on
-Windows from the window's own grab, see judge()): the ground made more opaque for a page must leave text over a light 3D background
-as readable. The window is fitted to the screen there, and a text to be
+(the log's panel only, read as window_picture.py has it: the screen, which
+has the GL picture, or on Windows the window's own grab): the ground made
+more opaque for a page must leave text over a light 3D background as
+readable. The window is fitted to the screen there, and a text to be
 judged that lies past the screen's edge fails the row: read from the
 screen, it would be the black beyond it.
 A disabled control's text is grey by design and is left out, as WCAG does;
@@ -43,6 +44,9 @@ import traceback
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import window_image  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -303,21 +307,11 @@ def read(image, w, rect, inks=None):
 
 
 def judge(tag, root, found=None):
-    if OVER3D and sys.platform == "win32":
-        # Windows: the window's own grab. The rows run on gui-test.cmd's
-        # hidden desktop, where a screen read is the desktop on display --
-        # the user's, or black (every pixel 0,0,0: register 687) -- and is
-        # never taken. There the 3D view's viewport is a QOpenGLWidget and
-        # the overlays plain children over it, and the grab composes the
-        # view's picture under them as the window does (checked against the
-        # view's saveRenderDump: 8 of 57025 samples apart, at the cube's edge)
-        image = mw().grab().toImage().convertToFormat(QtGui.QImage.Format_RGB32)
-    elif OVER3D:
-        # the screen, as the X server shows it: a widget grab has no GL picture
-        top_left = mw().mapToGlobal(QtCore.QPoint(0, 0))
-        image = QtGui.QGuiApplication.primaryScreen().grabWindow(
-            0, top_left.x(), top_left.y(), mw().width(), mw().height()).toImage()
-        image = image.convertToFormat(QtGui.QImage.Format_RGB32)
+    if OVER3D:
+        # what is shown over the 3D view: the screen under Xvfb (a widget
+        # grab has no GL picture there), the window's own grab on Windows,
+        # where the screen is the user's or black (window_picture.py)
+        image = window_image()
     else:
         image = mw().grab().toImage().convertToFormat(QtGui.QImage.Format_RGB32)
     image.save(os.path.join(OUT, "%s-%s.png" % (THEME.lower(), tag)))

@@ -35,6 +35,11 @@ Claims:
      versions' Comment, kept's Object, a version's changes' Object, its entries'
      Entry -- is Interactive and takes a width set on it; and a width the user set on
      the rows' Name is kept when the list fills again;
+  10. an object a row made or deleted is one line in the operations tree, closed: "Made
+     Plate (Box) (N properties ...)", "Deleted Shaft (Cylinder): N properties and M view
+     properties kept" -- the content the log keeps of it under that line, the make or
+     the remove not listed again; the delete's tip says "Deleted Shaft (Cylinder)" and
+     nothing of its kept display;
   8. the Name's tooltip says the step in words (the user: "make it use human readable
      words to describe the operations"), not its script: the taller plate's
      "Taller plate -- your step", "Changed Plate (Box): Height 10 mm -> 20 mm" and "and
@@ -178,6 +183,17 @@ def run():
                 doc.addObject("Part::Cone", "Cone")
 
         step(doc, "Six cones", cones)
+
+        def taller(prefix, n):
+            def fn():
+                for o in doc.Objects:
+                    if o.Name.startswith(prefix):
+                        o.Height = o.Height.Value + 1
+            return fn
+
+        # changes to five and to six objects made before: the trees' open and closed
+        step(doc, "Five cubes taller", taller("Cube", 5))
+        step(doc, "Six cones taller", taller("Cone", 6))
         # a step made with the 3D view the active one
         mdi = mw().findChild(QtWidgets.QMdiArea)
         # the document's 3D view, active since it was made (the first
@@ -260,7 +276,7 @@ def run():
         flt.setText("Cube number E")
         pump(0.3)
         check("3. the filter finds a row by an object its column does not show",
-              shown_names(rows) == ["Five cubes"], shown_names(rows))
+              shown_names(rows) == ["Five cubes", "Five cubes taller"], shown_names(rows))
         flt.setText("Cylinder")
         pump(0.3)
         check("3. and by an internal name whose label differs", "Make" in shown_names(rows)
@@ -312,12 +328,12 @@ def run():
               ([x.text(0) for x in t], [x.text(0) for x in sub]))
         choose("Make", "Taller plate")
         t = tops()
-        plate = [x for x in t if x.text(0).startswith("Plate (Box)")]
+        plate = [x for x in t if "Plate (Box)" in x.text(0)]
         props = [plate[0].child(k).text(3) for k in range(plate[0].childCount())] if plate else []
         check("6. two rows chosen: one tree over both, the plate's ops of both under it",
               len(t) == 2 and plate and "Height" in props and "Label" in props,
               ([x.text(0) for x in t], props))
-        shaft = [x for x in t if x.text(0).startswith("Shaft (Cylinder)")]
+        shaft = [x for x in t if "Shaft (Cylinder)" in x.text(0)]
         if shaft:
             FreeCADGui.Selection.clearSelection()
             ops.setCurrentItem(shaft[0])
@@ -325,12 +341,22 @@ def run():
         picked = [o.Name for o in FreeCADGui.Selection.getSelection(DOC)]
         check("6. a click on an owner's node selects the object", picked == [cyl.Name], picked)
         FreeCADGui.Selection.clearSelection()
-        choose("Five cubes")
+        choose("Five cubes taller")
         check("6. a tree of five owners open", len(tops()) == 5
               and all(x.isExpanded() for x in tops()), len(tops()))
-        choose("Six cones")
+        choose("Six cones taller")
         check("6. one of six closed", len(tops()) == 6
               and not any(x.isExpanded() for x in tops()), len(tops()))
+        # 10. made in the row: one line, closed
+        choose("Make")
+        t = tops()
+        made = [x for x in t if x.text(0).startswith("Made Plate (Box) (")]
+        check("10. an object the row made: one line, 'Made Plate (Box) (N properties ...)'",
+              bool(made), [x.text(0) for x in t])
+        check("10. ... closed, its properties under it", bool(made) and not made[0].isExpanded()
+              and made[0].childCount() > 0 and not any(
+                  made[0].child(k).text(1) == "create" for k in range(made[0].childCount())),
+              made and (made[0].isExpanded(), made[0].childCount()))
         rows.clearSelection()
 
         # 7. user-sized columns
@@ -418,6 +444,30 @@ def run():
         step(doc, "Delete the page", delete_page)
         # the rows are named again when an object is deleted
         pump(1.5)
+
+        # 10. deleted in the row: one line, closed, its kept content under it
+        step(doc, "Delete the shaft", lambda: doc.removeObject(cyl.Name))
+        pump(1.5)
+        choose("Delete the shaft")
+        t = tops()
+        gone = [x for x in t if x.text(0).startswith("Deleted Shaft (Cylinder): ")]
+        check("10. an object the row deleted: one line, 'Deleted Shaft (Cylinder): N "
+              "properties and M view properties kept'",
+              bool(gone) and gone[0].text(0).endswith(" kept")
+              and "view propert" in gone[0].text(0), [x.text(0) for x in t])
+        kids = []
+        if gone:
+            it = QtWidgets.QTreeWidgetItemIterator(gone[0])
+            while it.value():
+                kids.append(it.value().text(1))
+                it += 1
+        check("10. ... closed, the remove not listed again under it",
+              bool(gone) and not gone[0].isExpanded() and "remove" not in kids,
+              gone and (gone[0].isExpanded(), sorted(set(kids))))
+        t = tip("Delete the shaft")
+        note("INFO the delete's tip: %s" % t.replace("\n", " / "))
+        check("10. its tip: 'Deleted Shaft (Cylinder)', no line of its kept display",
+              "Deleted Shaft (Cylinder)" in t and "Display of" not in t, t)
         check("2. once the page is deleted, its step says so",
               cell("In the page", viewc) == "a deleted page", cell("In the page", viewc))
     except Exception:

@@ -17,9 +17,16 @@ distance again with undo off (Esc):
     open step, no recompute mark, the sketch drawn as before the press,
     the camera where it was (no pan), no menu, the edit still on;
   - a normal drag then moves the label in one step, "Drag Constraint",
-    which an undo takes back.
+    which an undo takes back;
+  - (control, for a label) the view shows the drag before the abort: so
+    "drawn as before the press" can see a label left where the drag had it.
+The view is read as window_picture.py has it: the screen under Xvfb, the
+window's own grab on Windows (the hidden desktop's screen is the user's or
+black). That grab paints the view anew, so it sees a label not put back,
+not a missed screen update.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -31,6 +38,9 @@ try:
     from PySide6 import QtTest
 except ImportError:
     from PySide2 import QtTest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import widget_image  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -138,15 +148,11 @@ def grid(x0, x1, y0, y1, step):
 
 
 def screen():
-    """The view's pixels as the screen shows them"""
+    """The view's pixels as shown (window_picture.py)"""
     import numpy
 
     settle(0.5)
-    g = gl()
-    p = g.mapToGlobal(QtCore.QPoint(0, 0))
-    img = QtGui.QGuiApplication.primaryScreen().grabWindow(
-        0, p.x(), p.y(), g.width(), g.height()).toImage().convertToFormat(
-            QtGui.QImage.Format_RGB32)
+    img = widget_image(gl())
     return numpy.frombuffer(bytes(img.constBits()), numpy.uint8).reshape(
         img.height(), img.bytesPerLine())[:, :img.width() * 4].copy()
 
@@ -209,9 +215,9 @@ def camera():
     return view3d().getCamera()
 
 
-def gesture(start, how):
-    """Press the left button on start, move, abort by how (or release when
-    how is None), then move on and release"""
+def gesture(start, how, mid=None):
+    """Press the left button on start, move, call mid() if given, abort by
+    how (or release when how is None), then move on and release"""
     settle(0.8)  # past the double-click interval
     move(start + QtCore.QPoint(10, 10))
     move(start + QtCore.QPoint(4, 4))
@@ -221,6 +227,8 @@ def gesture(start, how):
     settle(0.1)
     for i in range(1, 7):
         move(start + QtCore.QPoint(6 * i, 4 * i), True)
+    if mid is not None:
+        mid()
     here = start + QtCore.QPoint(36, 24)
     with Popups() as pops:
         if how == "esc":
@@ -251,10 +259,18 @@ def aborts(doc, sk, what, name, place, how):
     lab0, pts0, cam0 = labels(sk), points(sk), camera()
     undo0 = doc.UndoCount
     touched0 = "Touched" in sk.State
-    seen = gesture(p, how)
+    held = []
+    seen = gesture(p, how, mid=lambda: held.append(screen()))
     away()
     after = screen()
     tag = "%s, %s" % (what, how)
+    shown = differing(before, held[0]) if held else 0
+    if what == "constraint icon":
+        # an icon drag moves nothing to see
+        note("INFO %s: the view before the abort, %d pixels differ" % (tag, shown))
+    else:
+        check("%s: (control) the view shows the drag before the abort" % tag, shown >= 30,
+              "%d pixels differ" % shown)
     check("%s: the labels are as at the press" % tag, labels(sk) == lab0,
           (lab0[int(name[10:]) - 1], labels(sk)[int(name[10:]) - 1]))
     check("%s: every point as at the press" % tag, points(sk) == pts0)

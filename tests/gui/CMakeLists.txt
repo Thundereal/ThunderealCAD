@@ -4443,6 +4443,11 @@ fc_add_gui_test(GuiTreeErrorTooltipWraps_tests_run tree-error-tooltip-wraps.py
                 --timeout 180)
 set_property(TEST GuiTreeErrorTooltipWraps_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/tree-error-tooltip-wraps.user.cfg")
+# Every plain-text tooltip is wrapped some 70 characters wide, whatever
+# shows it: the save dialog's, a tool bar action's, a tree item's; rich
+# text is laid out by Qt as before (register 471).
+fc_add_gui_test(GuiTooltipWrapEverywhere_tests_run tooltip-wrap-everywhere.py
+                --timeout 180)
 # The custom title bar keeps its room: it needs the bar from the start, which
 # the main window takes when it is built -- so the run starts from a user.cfg
 # that has it on (GT_SEED_CFG, both launchers). Where the platform gives no

@@ -136,11 +136,13 @@ public:
     /// view when it leaves the cell.
     TaskView::TaskPanelHost *taskHost() const;
 
-    /** The least a border drag or a shrinking window leaves a cell: the
-     * minimum cell size (View/OpenView/MinimumCellSize), in place of the
-     * 400 x 300 every MDIView asks for as a tab -- and never more than
-     * that, so that a large setting refuses splits without pushing the
-     * main window off the screen.
+    /** The least a split or a border drag leaves a cell: the minimum cell
+     * size (View/OpenView/MinimumCellSize), and never more than 400 x 300,
+     * so that a large setting refuses splits without pushing the main
+     * window off the screen. Not the least a shrinking window leaves it: a
+     * maximized area asks no least size of the MDI area (MDIView::
+     * minimumSizeHint, register 492), and where the window is smaller than
+     * the split needs the cells share what there is, under this.
      */
     QSize minimumSizeHint() const override;
 

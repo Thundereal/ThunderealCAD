@@ -88,8 +88,11 @@ else:
 
 
 class TaskFillTemplateFields:
-    def __init__(self):
-        objs = App.ActiveDocument.Objects
+    def __init__(self, pages=None):
+        # the pages the command acts on (register 656): those picked in the
+        # tree, each in turn, or the one page every TechDraw command takes;
+        # given none, every page of the document, as before
+        objs = pages if pages is not None else App.ActiveDocument.Objects
         for obj in objs:
             if (
                 obj.TypeId == "TechDraw::DrawPage"

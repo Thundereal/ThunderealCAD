@@ -253,12 +253,25 @@ QGraphicsItem* PagePick::pick(const QList<QGraphicsItem*>& under, const QPointF&
     }
     // On nothing of the order itself but on a view's frame line: the frame,
     // which drags its view -- the bands of what is near decide only where
-    // the pointer is on neither (683, 631's rule for the frame)
+    // the pointer is on neither (683, 631's rule for the frame). Only a frame
+    // nothing else lies over at the pointer: \a under is topmost first, and
+    // an item drawn over the line that is none of the order -- a complex
+    // section's change mark, a view's label -- keeps it, as Qt gives it.
     if (!anyDirect) {
         for (QGraphicsItem* item : under) {
+            if (!item->isVisible()) {
+                continue;
+            }
             if (onFrameLine(item, scenePos)) {
                 return item;
             }
+            const int type = item->type();
+            const bool bandOnly = dynamic_cast<const QGIPrimPath*>(item)
+                && !onItself(item, under, scenePos);
+            if (bandOnly || isView(type) || type == tBorder || kindOf(item) == Kind::Face) {
+                continue;
+            }
+            break;
         }
     }
     QGraphicsItem* best = nullptr;

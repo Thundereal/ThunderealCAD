@@ -3703,6 +3703,10 @@ fc_add_gui_test(GuiTechdrawFramesDefaultOff_tests_run
                 techdraw-frames-default-off.py
                 --timeout 180)
 
+# register 538: Turn View Frames On/Off is checked while the page's frames are shown,
+# on every page it is shown for
+fc_add_gui_test(GuiTdToggleFrameCheck_tests_run td-toggle-frame-check.py --timeout 180)
+
 # The ground of a TechDraw page view, around the sheet, is the 3D view's
 # background.
 fc_add_gui_test(GuiTechdrawPageGroundAs3dView_tests_run

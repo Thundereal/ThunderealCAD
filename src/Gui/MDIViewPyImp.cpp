@@ -159,6 +159,15 @@ PyObject *MDIViewPy::printPreview(PyObject *args)
     } PY_CATCH
 }
 
+PyObject *MDIViewPy::undoViewId(PyObject *args)
+{
+    if (!PyArg_ParseTuple(args, ""))
+        return nullptr;
+    try {
+        return Py::new_reference_to(Py::Long(getMDIViewPtr()->undoViewId()));
+    } PY_CATCH
+}
+
 PyObject *MDIViewPy::undoActions(PyObject *args)
 {
     if (!PyArg_ParseTuple(args, ""))

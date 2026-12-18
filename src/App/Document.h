@@ -2050,6 +2050,9 @@ public:
      * and, when not the one asking's, its author. False for no such step.
      */
     bool stepInfo(int id, UndoStep& out) const;
+    /// The view step \a id is listed in (Transaction::View, docs/MultiViewEdit.md
+    /// sec 12.9): 0 for none, which every view lists; -1 for no such step
+    int stepView(int id) const;
     /** The next undo with what was changed since by others left as it is
      * now ("keep theirs", sec 12.11): a property a step made since set
      * again keeps that step's value, the rest goes back. A link or a

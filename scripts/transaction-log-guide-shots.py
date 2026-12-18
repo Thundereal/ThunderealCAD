@@ -30,6 +30,26 @@ OUT = os.environ.get(
 said = []
 
 
+def opItems(ops):
+    """the ops of the ops pane, under their owners' nodes (register 649)"""
+    out = []
+
+    def walk(item):
+        if item.childCount() == 0:
+            out.append(item)
+        for k in range(item.childCount()):
+            walk(item.child(k))
+
+    for i in range(ops.topLevelItemCount()):
+        walk(ops.topLevelItem(i))
+    return out
+
+
+def opObject(ops, item):
+    """the id of the object an op is of, kept on its Container cell"""
+    return item.data(column(ops, "Container"), QtCore.Qt.UserRole)
+
+
 def settle(n=30):
     for _ in range(n):
         QtWidgets.QApplication.processEvents()
@@ -507,9 +527,9 @@ def run():
         rows.setCurrentItem(rowNamed(rows, "taller"))
         settle()
         prop = column(ops, "Property")
-        for i in range(ops.topLevelItemCount()):
-            if ops.topLevelItem(i).text(prop) == "Height":
-                ops.setCurrentItem(ops.topLevelItem(i))
+        for item in opItems(ops):
+            if item.text(prop) == "Height":
+                ops.setCurrentItem(item)
         settle()
         shot("01-panel")
         shot("02-bars", part(dock, "qt_spinbox_lineedit") or dock.findChild(QtWidgets.QLineEdit),
@@ -521,9 +541,8 @@ def run():
         withMenu("04-row-menu", rows, rowNamed(rows, "taller"), tabs)
 
         # 05: an op that is a shape, in the view
-        for i in range(ops.topLevelItemCount()):
-            item = ops.topLevelItem(i)
-            if item.text(prop) == "Shape" and str(cut2.ID) in item.text(column(ops, "Container")):
+        for item in opItems(ops):
+            if item.text(prop) == "Shape" and opObject(ops, item) == cut2.ID:
                 ops.setCurrentItem(item)
         settle()
         shot("05-op-in-the-view", mdi, frame)
@@ -556,9 +575,8 @@ def run():
         rows.setCurrentItem(rowNamed(rows, "taller"))
         settle()
         shape = None
-        for i in range(ops.topLevelItemCount()):
-            item = ops.topLevelItem(i)
-            if item.text(prop) == "Shape" and str(cut2.ID) in item.text(column(ops, "Container")):
+        for item in opItems(ops):
+            if item.text(prop) == "Shape" and opObject(ops, item) == cut2.ID:
                 shape = item
         ops.setCurrentItem(shape)
         settle()

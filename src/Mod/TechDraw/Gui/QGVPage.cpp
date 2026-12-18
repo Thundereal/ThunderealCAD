@@ -1295,9 +1295,12 @@ void QGVPage::setRenderer(RendererType type)
         // convex through. Without one it cuts the path into triangles
         // instead, and one whose device coordinates pass +/-32767 pixels it
         // skips whole, with "Painter path exceeds +/-32767 pixels." -- 233
-        // times in one redraw of a zoomed-in page (register 666), an A4
-        // sheet being past it from a zoom of about 3.7. And samples, for
-        // edges as smooth as the raster viewport draws them.
+        // times in one redraw of a zoomed-in page (register 666); the A4
+        // sheet itself (2970 scene units) is past it from a zoom of about
+        // 11. And samples, for antialiased edges: 4x is not the raster
+        // viewport's look, a dark core and a light fringe on a thin line
+        // where raster gives two half-grey pixels, but within the picture
+        // gate 666 set against the copy route.
         auto glvp = new QOpenGLWidget;
         QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
         if (fmt.stencilBufferSize() < 8)

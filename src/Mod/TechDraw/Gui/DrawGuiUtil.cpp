@@ -387,9 +387,41 @@ TechDraw::DrawPage* activePage()
     return mvp->getViewProviderPage()->getDrawPage();
 }
 
+//! The page a command's result goes on books the command's step: that
+//! page's view, not the view the command was run from (docs/MultiViewEdit.md
+//! sec 12.9, register 643). Run with a 3D view active -- the solid selected
+//! there -- a projection group was that view's step: its page never offered
+//! it. Gui::Command opens the step under the command's name before the
+//! command runs (AutoTransaction), with the view it was run from: the input's
+//! view is set and that step rebooked. The page's number, which any view of
+//! it has (MDIView::undoViewId), open or opened later.
+void bookToPage(TechDraw::DrawPage* page)
+{
+    if (!page) {
+        return;
+    }
+    if (auto gdoc = Gui::Application::Instance->getDocument(page->getDocument())) {
+        App::GetApplication().rebookActiveTransaction(gdoc->undoViewIdOf(page));
+    }
+}
+
+TechDraw::DrawPage* pageFor(Gui::Command* cmd, bool findAny);
+
 }  // namespace
 
+//! The page a command's result goes on, its step booked to it (bookToPage);
+//! null while the command waits for one (PageWaiter)
 TechDraw::DrawPage* DrawGuiUtil::findPage(Gui::Command* cmd, bool findAny)
+{
+    TechDraw::DrawPage* page = pageFor(cmd, findAny);
+    bookToPage(page);
+    return page;
+}
+
+namespace
+{
+
+TechDraw::DrawPage* pageFor(Gui::Command* cmd, bool findAny)
 {
     //    Base::Console().Message("DGU::findPage()\n");
     // run again for the page that was waited for
@@ -469,6 +501,8 @@ TechDraw::DrawPage* DrawGuiUtil::findPage(Gui::Command* cmd, bool findAny)
     //we can not actually reach this point.
     return nullptr;
 }
+
+}  // namespace
 
 bool DrawGuiUtil::isDraftObject(App::DocumentObject* obj)
 {

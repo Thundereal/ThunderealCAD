@@ -471,6 +471,16 @@ std::string Application::undoViewIdentity(int view) const
     return it == _undoViewIdentities.end() ? std::string() : it->second;
 }
 
+void Application::rebookActiveTransaction(int view)
+{
+    _inputView = view;
+    if (!_activeTransactionID)
+        return;
+    _activeTransactionView = view;
+    if (_lastStep.id == _activeTransactionID)
+        _lastStep.view = view;
+}
+
 int Application::getStepView(int id) const
 {
     if (id && id == _activeTransactionID)

@@ -209,7 +209,31 @@ def on_top(view):
     return seen
 
 
+def to_front(type_name):
+    """Make the document's first view of that type the active one, as a click
+    on its tab does; True when there was one"""
+    gdoc = FreeCADGui.getDocument(DOC)
+    views = gdoc.mdiViewsOfType(type_name) if gdoc is not None else []
+    if not views:
+        return False
+    FreeCADGui.getMainWindow().setActiveWindow(views[0])
+    settle(1.0)
+    return True
+
+
 def sheet_hover_overlaid():
+    # The page opened over the sheet, in the same cell: the sheet is brought
+    # to the front first, so that its bars are judged overlaid where a user
+    # sees them, and the page put back after for the steps that follow
+    check("the sheet's view is brought to the front",
+          to_front("SpreadsheetGui::SheetView"))
+    try:
+        sheet_overlaid_judged()
+    finally:
+        to_front("TechDrawGui::MDIViewPage")
+
+
+def sheet_overlaid_judged():
     view = find("SpreadsheetGui::SheetTableView")
     if view is None:
         note("INFO the sheet's view is not shown now, not tried")
@@ -219,7 +243,8 @@ def sheet_hover_overlaid():
     # faded in at a 182 x 104 least size since 492, under the bottom overlay
     # since 640 too (register: batch K3's red, 2026-12-19).
     covered = on_top(view)
-    if covered is not None:
+    if not check("the sheet's view is seen, nothing over its middle", covered is None,
+                 covered is not None and cls(covered)):
         chain, w = [], covered
         while w is not None and len(chain) < 6:
             chain.append(cls(w))

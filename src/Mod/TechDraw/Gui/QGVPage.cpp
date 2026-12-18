@@ -1712,6 +1712,12 @@ void QGVPage::mousePressEvent(QMouseEvent* event)
 
 void QGVPage::mouseDoubleClickEvent(QMouseEvent* event)
 {
+    if (m_toolHandler) {
+        // a tool's second click is a click: no item's double click (a view's
+        // dialog) while it picks
+        mousePressEvent(event);
+        return;
+    }
     if (m_pointMode) {
         QGraphicsView::mouseDoubleClickEvent(event);
         return;
@@ -1849,7 +1855,8 @@ void QGVPage::mouseReleaseEvent(QMouseEvent* event)
             if (m_toolDeferredPress) {
                 // the click's pick, at the press's place
                 std::unique_ptr<QMouseEvent> pressed = std::move(m_toolDeferredPress);
-                QGraphicsView::mousePressEvent(pressed.get());
+                // picked as the page picks (442): the item the hover lit
+                steeredPress(pressed.get(), false);
             }
             QGraphicsView::mouseReleaseEvent(event);
         }

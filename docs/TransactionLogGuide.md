@@ -126,7 +126,7 @@ selected, the list's scroll and the tab shown are kept across a flip.
 
 | Control | What it does |
 |---|---|
-| **Filter** | Shows only the rows that mention the text: an object, a property, a row's name or its kind. |
+| **Filter** | Shows only the rows that mention the text: a row's name or its kind, or any object the row changed -- by its label or its internal name, also one its Objects column has no room for. |
 | **Resolve pending** | A value a recompute wrote is not serialised until something needs it; its "After" reads `pending`. This writes them all now. You rarely need it. |
 | **Snapshot** | Takes an unnamed version of the document as it stands (section 7). |
 | **Branch:** (list) | The branch the document is on. Choosing another switches the document to it, in place. |
@@ -138,6 +138,7 @@ selected, the list's scroll and the tab shown are kept across a flip.
 | **All branches** | Show the rows of every branch, not only this branch's history. |
 | **Hide records** | Hide the rows that changed nothing: recomputes, saves, snapshots, switches, and the records of a linked set (section 15). |
 | **Logins** | Show the rows that record a connection to a shared session. |
+| **Selected objects** | Show only the rows that changed an object you have selected, in the tree or the 3D view. While it is on, the list follows the selection: select another object and its rows show. |
 
 When the panel is too narrow for the branch bar, the controls that do not fit go under a **>>** button at its end: click it -- or Tab to it and press Space -- to use them, and Escape to close it.
 
@@ -154,19 +155,36 @@ lines, with a label at each branch's head and at each version.
 |---|---|
 | Seq | The row's number in this log. |
 | Kind | `user`: a step you made. `implicit`: one made without a name -- a change from the Python console, a recompute. It is not in Edit > Undo: it goes with the step before it, and one undo takes both. `undo`, `redo`. `recompute`: a record that a recompute ran. `save`, `snapshot`, `switch` (of branch), `merge`, `pick` (rows applied from another branch), `squash`, `restore`. `import`: a row brought in from another copy of the file. `set`: a record of a linked set imported or merged (section 15). `recover`: the document was recovered from the log after a crash; **Copy script** on it lists any row the recovery had to leave out. Records that changed nothing are grey. |
-| Name | The step's name, as in Edit > Undo. |
+| Name | The step's name, as in Edit > Undo. Hover over it for the step in words: what kind of step it was and where it was made, the objects it made or deleted, what it changed in each (`Changed Plate (Box): Height 10 mm -> 20 mm`), their display (`Display of Body: Visibility on -> off`), and how many objects its recompute rebuilt. The script it carries, if any, is under **Copy script** in the row's menu. |
+| Objects | What the step changed: each object by its label and, when the two differ, its internal name -- `Plate (Box)`. `(view)` after one means its view properties (colour, visibility) changed, not the object. The first three are listed and the rest counted (`, +2`); hover over the cell to see them all. An object deleted since says `(deleted)`. |
+| View | Where the step was made: the drawing page's or the spreadsheet's name, `3D view`, or `every view` for one made outside any view (the Python console, a dialog). A page deleted since says `a deleted page`. Empty for a record, and for a step made before the log kept this. |
 | Author | Who made it; `host` is you, at this machine. |
 | Parent | The row before it on its branch. |
 | Inverts | For an undo: the row it undid. Empty for one that undid several rows together (**Undo N rows**); its name lists them, `Undo A, B, C and 2 more`. |
 | Merged | For a merge: the head of the branch merged in. |
 | Branch | The branch it was made on. |
 
-**Select a row** and its **operations** are listed below it:
+Every column of the panel's lists can be widened or narrowed by dragging
+the line between two column titles. The panel keeps the widths you set
+until it is closed.
+
+**To find the steps that changed one object**: select it in the tree or the
+3D view and tick **Selected objects** (section 4), or type its label or
+name in the filter.
+
+**Select a row** and its **operations** are listed below it, grouped by what
+they changed. Each object is a line of its own in bold, `Plate (Box) -- 3
+changes`, with its operations under it; hover over it for the object's type.
+Its view properties (colour, visibility) are under a **view provider** line
+beneath it, and the document's own under **Document**, last. Click an
+object's line to select the object in the tree and the 3D view. Select
+several rows and their operations are listed together, each under its
+object. When a row changed five objects or fewer they are all opened; with
+more, open the ones you want.
 
 | Column | Meaning |
 |---|---|
 | Op | `set`, or an object or a property made or removed. |
-| Container | The object: `obj:` and its number, or `doc`, or `view:` for a view property. |
 | Property, Type | Which property, and its type. |
 | Before, After | The two values, as short references. |
 | Derived | `yes`: a recompute wrote it (a shape), you did not. `yes, kept`: section 8. `followed`: moved along with something else. |

@@ -214,6 +214,9 @@ private:
     void detach();
     void reload();
     void appendTransactions(int64_t fromSeq);
+    /// The row's summary in words, the Name's tooltip (register 649 item 8)
+    QString rowSummary(QTreeWidgetItem* row);
+    bool eventFilter(QObject* obj, QEvent* ev) override;
     /// The ops of the rows (seq, parent) as a tree by owner (register 649)
     void showOps(const std::vector<std::pair<int64_t, int64_t>>& rows);
     /// In the 3D view (sec 32.10): what row `seq` made of every value it

@@ -6190,3 +6190,9 @@ fc_add_gui_test(GuiEffectAnimatesOnceCompiled_tests_run effect-animates-once-com
 # else animating; frozen, it goes quiet at its warm-up (register 664)
 fc_add_gui_test(GuiParticleEmitterKeepsAnimating_tests_run particle-emitter-keeps-animating.py
                 --timeout 180)
+
+# A hatch whose face reference is in error never fills the face that has its
+# old number now: its last good region in the error colour, its reason a tool
+# tip; Reattach repairs it (register 681)
+fc_add_gui_test(GuiTdHatchErrorLastRegion_tests_run td-hatch-error-last-region.py
+                --timeout 180)

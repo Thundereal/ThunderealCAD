@@ -3350,6 +3350,11 @@ fc_add_gui_test(GuiNotificationAreaSettings_tests_run
                 notification-area-settings.py
                 --timeout 180)
 
+# register 640: the Report view does not pop up for a warning or an error the notification
+# area shows a bubble for; anything with no bubble still pops it
+fc_add_gui_test(GuiReportViewQuietWhenBubbled_tests_run report-view-quiet-when-bubbled.py
+                --timeout 120)
+
 # A Qt warning or critical in a logging category of its own (qt.qpa.wayland,
 # qt.text.font.db, ...) goes to the Report view and the log as a developer
 # message, not to the notification area; a plain qWarning() still notifies.

@@ -75,6 +75,7 @@
 #include "QGILeaderLine.h"
 #include "QGIProjGroup.h"
 #include "QGIRichAnno.h"
+#include "QGISectionLine.h"
 #include "QGISVGTemplate.h"
 #include "QGITemplate.h"
 #include "QGIViewAnnotation.h"
@@ -131,6 +132,24 @@ void QGSPage::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event)
                                     : nullptr;
         QGraphicsItem* top = view ? view->itemAt(view->mapFromScene(event->scenePos()))
                                   : itemAt(event->scenePos(), QTransform());
+        // A section line's arrow under the pointer -- its head or its stem,
+        // whatever is on top there -- is the flip's: its first click flipped
+        // the section, and the double-click edits nothing (608, ruled under
+        // 658). The arrow takes the second press itself.
+        const QList<QGraphicsItem*> under = view
+            ? view->items(view->mapFromScene(event->scenePos()))
+            : items(event->scenePos());
+        for (QGraphicsItem* item : under) {
+            for (QGraphicsItem* at = item->parentItem(); at; at = at->parentItem()) {
+                if (auto line = dynamic_cast<QGISectionLine*>(at)) {
+                    if (line->isArrowPart(item)) {
+                        QGraphicsScene::mouseDoubleClickEvent(event);
+                        return;
+                    }
+                    break;
+                }
+            }
+        }
         if (App::DocumentObject* target = QGIView::editTargetOf(top)) {
             event->accept();
             QGIView::openEditOf(target);

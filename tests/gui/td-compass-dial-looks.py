@@ -17,6 +17,20 @@ On the Mac each look gives the dial a matching palette, so the three pass
 there before the fix too. The Dark look on Linux did not: Window light,
 the text white. That palette, set on the dial itself -- Window and Base
 light, WindowText and Text white -- is the fourth case, and the same claim.
+
+A look applied must also leave the panel where it was (661). On Windows the
+Dark look left the dialog's page hidden: the style sheet applied has Qt show
+the maximized sub window normal and maximized again, the keyboard went along
+the tab chain into the box's 3D view in the next cell of the split view, that
+became the active view, and the task view showed the page for it -- its
+other one. On the Mac the keyboard came back to the page, but the 3D view
+was the active one in between all the same. Claims, for each look: the
+dialog's own page is the one its task view shows; the page stays the active
+view while the look is applied (the active view read at each move of the
+focus); the task view does not leave the dialog meanwhile, which is what
+deactivates a dialog. The active view before, just after and once settled,
+and each move of the focus, are noted. Then a Python task panel on the
+page, through Light, Dark and Classic: it is not deactivated by any.
 """
 import os
 import time
@@ -114,6 +128,65 @@ def why_no_dial(theme):
          % (theme, active, docks))
 
 
+FOCUS = []
+FOCUS_T0 = [0.0]
+
+
+def short(w, parts=4):
+    """a widget and its first few parents, for a line of the focus log"""
+    if w is None:
+        return "None"
+    chain = []
+    while w is not None and len(chain) < parts:
+        chain.append(w.metaObject().className() + ("(%s)" % w.objectName() if w.objectName() else ""))
+        w = w.parentWidget()
+    return " < ".join(chain)
+
+
+ACTIVE_SEEN = []
+SWITCHES = []
+
+
+def on_shown(dialog):
+    if not dialog:
+        SWITCHES.append("+%.2f s" % (time.time() - FOCUS_T0[0]))
+
+
+def task_views():
+    return [w for w in QtWidgets.QApplication.allWidgets()
+            if w.metaObject().className() == "Gui::TaskView::TaskView"]
+
+
+class ProbePanel:
+    """a Python task panel that counts what its task view tells it"""
+
+    def __init__(self):
+        self.form = QtWidgets.QWidget()
+        self.form.setWindowTitle("Look probe")
+        QtWidgets.QVBoxLayout(self.form).addWidget(QtWidgets.QLabel("Look probe", self.form))
+        self.activated = 0
+        self.deactivated = 0
+
+    def panelActivated(self):
+        self.activated += 1
+
+    def panelDeactivated(self):
+        self.deactivated += 1
+
+    def reject(self):
+        FreeCADGui.Control.closeDialog()
+
+
+PANEL = []
+
+
+def on_focus(old, now):
+    v = FreeCADGui.activeView()
+    ACTIVE_SEEN.append(type(v).__name__ if v is not None else "None")
+    FOCUS.append("+%.2f s %s -> %s, then %s" % (time.time() - FOCUS_T0[0], short(old), short(now),
+                                              active_view()))
+
+
 def active_view():
     """the view the main window works in, as Gui and the MDI area each say"""
     try:
@@ -184,6 +257,9 @@ def step(delay):
 
 @step(3000)
 def make():
+    QtWidgets.QApplication.instance().focusChanged.connect(on_focus)
+    for tv in task_views():
+        QtCore.QObject.connect(tv, QtCore.SIGNAL("shownDialogChanged(bool)"), on_shown)
     import TechDrawGui  # noqa: F401
     d = FreeCAD.newDocument(DOC)
     box = d.addObject("Part::Box", "Box")
@@ -215,6 +291,11 @@ def found():
 def look(theme):
     def apply_it():
         before = active_view()
+        note("INFO %s: the focus before: %s" % (theme, short(QtWidgets.QApplication.focusWidget())))
+        FOCUS[:] = []
+        ACTIVE_SEEN[:] = []
+        SWITCHES[:] = []
+        FOCUS_T0[0] = time.time()
         check("%s applies" % theme, FreeCADGui.applyTheme(theme))
         note("INFO %s: the active view before: %s; just after: %s" % (theme, before, active_view()))
 
@@ -222,6 +303,19 @@ def look(theme):
         w, waited = wait_dial(10)
         shown, why = page_shown()
         note("INFO %s: the active view now: %s" % (theme, active_view()))
+        note("INFO %s: the focus moved %d times since the look: %s" % (
+            theme, len(FOCUS), "; ".join(FOCUS) if FOCUS else "-"))
+        # On the Mac the focus comes back to the page, and the active view
+        # with it; the 3D view was the active one in between all the same,
+        # and the task view showed its other page meanwhile
+        others = sorted(set(a for a in ACTIVE_SEEN if a != "MDIViewPagePy"))
+        check("%s: the page stays the active view while the look is applied" % theme,
+              not others, "also active: %s" % ", ".join(others))
+        # A dialog is deactivated when its task view goes to another page
+        # (TaskView::syncActivation): the Section View's has no hook to
+        # count, its task view's switches are
+        check("%s: the task view does not leave the dialog while the look is applied" % theme,
+              not SWITCHES, "left it at %s" % ", ".join(SWITCHES))
         check("%s: the Section View dialog's own page is the one its task view shows" % theme,
               shown, why)
         if w is None:
@@ -257,7 +351,7 @@ def odd_palette():
     if w is None:
         why_no_dial("the odd palette")
         check("the odd palette: the dial is there", False)
-        STEPS[:] = [x for x in STEPS if x[1].__name__ == "faces"]
+        STEPS[:] = [x for x in STEPS if x[1].__name__ not in ("judge_odd_palette",)]
         return
     SEEN["palette"] = QtGui.QPalette(w.palette())
     p = QtGui.QPalette(w.palette())
@@ -285,7 +379,54 @@ def faces():
     note("INFO faces: %s" % SEEN)
 
 
+@step(500)
+def probe_panel():
+    FreeCADGui.Control.closeDialog()
+    FreeCADGui.getDocument(DOC).getObject("Page").show()
+
+
+@step(1500)
+def probe_panel_open():
+    panel = ProbePanel()
+    PANEL.append(panel)
+    FreeCADGui.Control.showDialog(panel)
+
+
+@step(1500)
+def probe_panel_shown():
+    panel = PANEL[0]
+    note("INFO the Python panel: activated %d, deactivated %d; the active view: %s"
+         % (panel.activated, panel.deactivated, active_view()))
+    check("a Python task panel on the page is active", panel.activated == 1 and not panel.deactivated,
+          "activated %d, deactivated %d" % (panel.activated, panel.deactivated))
+
+
+def panel_look(theme):
+    def apply_it():
+        PANEL[0].deactivated = 0
+        check("%s applies, the Python panel open" % theme, FreeCADGui.applyTheme(theme))
+
+    def judge():
+        loop = QtCore.QEventLoop()
+        QtCore.QTimer.singleShot(500, loop.quit)
+        loop.exec()
+        panel = PANEL[0]
+        check("%s: the Python panel is not deactivated by the look" % theme, not panel.deactivated,
+              "deactivated %d times; the active view: %s" % (panel.deactivated, active_view()))
+
+    apply_it.__name__ = "panel_apply_" + theme
+    judge.__name__ = "panel_judge_" + theme
+    STEPS.append((500, apply_it))
+    STEPS.append((2500, judge))
+
+
+for _t in ("Light", "Dark", "Classic"):
+    panel_look(_t)
+
+
 def finish():
+    # Not while the views close
+    QtWidgets.QApplication.instance().focusChanged.disconnect(on_focus)
     try:
         FreeCADGui.applyTheme("Classic")
     except Exception:

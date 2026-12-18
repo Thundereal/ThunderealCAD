@@ -299,8 +299,18 @@ void LineListDelegate::setEditorData(QWidget* editor, const QModelIndex& index) 
         QTimer::singleShot(0, combo, [combo]() { combo->showPopup(); });
     }
     else if (auto spin = qobject_cast<QDoubleSpinBox*>(editor)) {
+        // The box's own value, put on the page as it was taken and written
+        // back into its row, comes back here while it is still being typed:
+        // set again, it rewrote the text under the keys, "1" as "1.00 mm",
+        // and ".4" could not follow (register 670). What the box holds
+        // already, to the places it shows, is left as the user has it.
+        const double value = index.data(ValueRole).toDouble();
+        const double half = 0.5 * std::pow(10.0, -spin->decimals());
+        if (std::abs(spin->value() - value) < half) {
+            return;
+        }
         QSignalBlocker block(spin);
-        spin->setValue(index.data(ValueRole).toDouble());
+        spin->setValue(value);
     }
 }
 

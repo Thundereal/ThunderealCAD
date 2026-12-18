@@ -13,9 +13,11 @@ command run as a toolbar button runs it, the 3D view the active one:
     asked (no page chooser, no message box), PageA's view made the active
     one, the point mode on there;
   - PageA's view already the active one: the mode on, nothing asked;
-  - PageA and PageC both in cells: the page chooser, as before; let go
-    without a choice, no mode, the 3D view still the active one;
-  - a second 3D view's tab in front, every page behind: the chooser.
+  - PageA and PageC both in cells: the command waits for a page (648's
+    wait, which replaced the page chooser): its hint in the status bar, no
+    chooser and no box; Esc ends the wait, no mode, the 3D view still the
+    active one;
+  - a second 3D view's tab in front, every page behind: the wait, the same.
 """
 import os
 import re
@@ -24,7 +26,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -202,16 +204,30 @@ def open_page(page, target):
     settle(2.0)
 
 
-def chooser_row(name):
-    to_front(view3d())
+def waits(name, view):
+    """the command run with \a view active waits for a page (648): its hint
+    in the status bar, nothing asked; Esc ends it, no mode, \a view still
+    the active one"""
     asked()
     run_cmd("TechDraw_CosmeticVertex")
     settle(0.8)
     boxes, choosers = asked()
-    check(name + ": the page chooser asked", choosers >= 1, (boxes, choosers))
-    check("... let go without a choice: no mode, the 3D view still the active one",
-          not mode_on() and active_is(view3d()), (active_name(), mode_on()))
+    bar = mw().statusBar().currentMessage()
+    check(name + ": the command waits for a page, its hint in the status bar, nothing asked",
+          "click a drawing page" in bar and not boxes and choosers == 0, (bar, boxes, choosers))
+    key = QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Escape, QtCore.Qt.NoModifier)
+    QtWidgets.QApplication.sendEvent(mw(), key)
+    settle(0.5)
+    check("... Esc ends the wait: no mode, that view still the active one, the hint gone",
+          not mode_on() and active_is(view)
+          and "click a drawing page" not in mw().statusBar().currentMessage(),
+          (active_name(), mode_on(), mw().statusBar().currentMessage()))
     end_mode()
+
+
+def chooser_row(name):
+    to_front(view3d())
+    waits(name, view3d())
 
 
 def run():
@@ -256,7 +272,7 @@ def run():
               (active_name(), mode_on(), boxes, choosers))
         end_mode()
 
-        # two pages shown: the chooser, as before
+        # two pages shown: the command waits for one (648)
         open_page(c, "NewSplit")
         to_front(view3d())
         check("set up: PageA and PageC both in cells, shown; PageB behind",
@@ -276,15 +292,7 @@ def run():
               second is not None and active_is(second)
               and not (shown(a) or shown(b) or shown(c)),
               (len(views), active_name(), shown(a), shown(b), shown(c)))
-        asked()
-        run_cmd("TechDraw_CosmeticVertex")
-        settle(0.8)
-        boxes, choosers = asked()
-        check("no page shown, a 3D view active: the page chooser asked",
-              choosers >= 1, (boxes, choosers))
-        check("... let go without a choice: no mode, that 3D view still the active one",
-              not mode_on() and active_is(second), (active_name(), mode_on()))
-        end_mode()
+        waits("no page shown, a 3D view active", second)
         note("INFO %d passed, %d failed" % (counts["pass"], counts["fail"]))
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

@@ -837,6 +837,18 @@ struct View3DInventorViewer::Private
     // signal, and this is the wait after it.
     QTimer bgReleaseTimer;
 
+    // A user shader compiles in the background (docs/RenderDebug.md sec 6),
+    // and a frame drawn meanwhile draws the stock program in its place.
+    // That frame is not animated, so it asks for no next one: the compile
+    // then finished with nobody drawing, and an effect bound for the first
+    // time stood still until something else drew (register 673). The
+    // compile's end is an event outside any frame, so it is watched from
+    // here: armed by a frame drawn while a compile is in flight, it redraws
+    // once the backend's compile counter moves. Polled, like the shader
+    // graph preview does (ShaderGraphHost), and only while one is in flight.
+    QTimer compileWatch;
+    int compileGeneration = 0;
+
     Private(View3DInventorViewer *owner)
         :view(qobject_cast<View3DInventor*>(owner->parent()))
         ,owner(owner)
@@ -1758,6 +1770,21 @@ void View3DInventorViewer::init()
     _pimpl->bgReleaseTimer.setSingleShot(true);
     connect(&_pimpl->bgReleaseTimer, &QTimer::timeout, this,
             [this] { releaseRenderTargets(); });
+
+    // A compile in flight when this view last drew has landed (or none is
+    // in flight any more): draw again, with the program this time. The
+    // frame re-arms the watch if another compile is still running.
+    _pimpl->compileWatch.setInterval(50);
+    connect(&_pimpl->compileWatch, &QTimer::timeout, this, [this] {
+        Render::Renderer *renderer = _pimpl->renderer.get();
+        if (renderer
+                && renderer->shaderCompileGeneration() == _pimpl->compileGeneration
+                && renderer->shaderCompilePending())
+            return;
+        _pimpl->compileWatch.stop();
+        if (renderer)
+            redraw();
+    });
 
     static bool _cacheModeInited;
     if (!_cacheModeInited) {
@@ -7936,6 +7963,13 @@ void View3DInventorViewer::renderScene()
         // advancing by itself: schedule the follow-up frame.
         if (externalRendered && _pimpl->renderer->animating())
             getSoRenderManager()->scheduleRedraw();
+        // A draw may have stood in for a program still compiling: draw
+        // again when the compile lands (compileWatch, register 673).
+        if (externalRendered && !_pimpl->compileWatch.isActive()
+                && _pimpl->renderer->shaderCompilePending()) {
+            _pimpl->compileGeneration = _pimpl->renderer->shaderCompileGeneration();
+            _pimpl->compileWatch.start();
+        }
         if (!externalRendered) {
             // Backend failed this frame. Clear like the plain GL path so the
             // fixed-function renderer (not skipped in this case) draws on a

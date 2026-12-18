@@ -2444,7 +2444,15 @@ TEST_F(TransactionLogTest, aLinkMadeSinceToWhatAStepMadeStandsInItsWay)
     const int link = stepNamed(doc(), "link to A");
     EXPECT_FALSE(doc()->undoSteps({makeA}));
     EXPECT_NE(doc()->getObject("A"), nullptr);
-    EXPECT_NE(doc()->undoRefusal().find("links to"), std::string::npos) << doc()->undoRefusal();
+    // by the labels the user knows, the step in the way by its name, and what
+    // to do -- no ids, no rows (register 645)
+    EXPECT_NE(doc()->undoRefusal().find("B.Link refers to A, which this step made"),
+              std::string::npos)
+        << doc()->undoRefusal();
+    EXPECT_NE(doc()->undoRefusal().find("by \"link to A\": undo that first"), std::string::npos)
+        << doc()->undoRefusal();
+    EXPECT_EQ(doc()->undoRefusal().find(" id "), std::string::npos) << doc()->undoRefusal();
+    EXPECT_EQ(doc()->undoRefusal().find("row"), std::string::npos) << doc()->undoRefusal();
     const auto inTheWay = doc()->stepsInTheWay();
     ASSERT_EQ(inTheWay.size(), 1u);
     EXPECT_EQ(inTheWay[0].id, link);
@@ -6590,10 +6598,12 @@ TEST_F(TransactionLogTest, anUndoOverAnothersWriteIsRefused)
         edit(doc(), "his over hers", [&]() { featureOf(doc(), "A")->Integer.setValue(5); });
     }
     const int64_t his = rowNamed(log(), "his over hers");
+    EXPECT_GT(his, 0);
     {
         App::ActorScope scope(alice);
         EXPECT_FALSE(doc()->undo());
-        EXPECT_NE(doc()->undoRefusal().find("by row " + std::to_string(his)), std::string::npos)
+        // the step in the way by its name, not its row (register 645)
+        EXPECT_NE(doc()->undoRefusal().find("by \"his over hers\""), std::string::npos)
             << doc()->undoRefusal();
         EXPECT_EQ(doc()->getAvailableUndoNames(), (Names {"hers"}));
         EXPECT_EQ(doc()->getAvailableRedoNames(), (Names {}));

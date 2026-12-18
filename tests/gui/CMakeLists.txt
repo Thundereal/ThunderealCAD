@@ -5616,3 +5616,9 @@ fc_add_gui_test(GuiTdSectionArrowFlip_tests_run td-section-arrow-flip.py --timeo
 # same entry keeps the platform's way (register 650)
 fc_add_gui_test(GuiToolbarDropdownShortcuts_tests_run toolbar-dropdown-shortcuts.py
                 --timeout 120)
+
+# A macro's focusChanged slot asking Gui.activeView() while a document closes
+# makes no 3D view of the closing document, and the window then closes with
+# the slot still connected without a crash (register 662)
+fc_add_gui_test(GuiActiveViewFromFocusSlotAtClose_tests_run
+                active-view-from-focus-slot-at-close.py --timeout 120)

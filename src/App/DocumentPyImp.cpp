@@ -712,16 +712,6 @@ Py::List stepList(const std::vector<App::UndoStep>& steps)
 }
 }  // namespace
 
-PyObject* DocumentPy::getStepView(PyObject* args)
-{
-    int id = 0;
-    if (!PyArg_ParseTuple(args, "i", &id))
-        return nullptr;
-    PY_TRY {
-        return Py::new_reference_to(Py::Long(getDocumentPtr()->stepView(id)));
-    } PY_CATCH;
-}
-
 PyObject* DocumentPy::getUndoSteps(PyObject* args)
 {
     if (!PyArg_ParseTuple(args, ""))

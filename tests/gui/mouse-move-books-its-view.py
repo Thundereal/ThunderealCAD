@@ -8,17 +8,12 @@ step takes its view from the input being handled (docs/MultiViewEdit.md sec
 listed it -- a page's Ctrl+Z took another page's "Add distanceX dimension".
 The user: "both count mouse move and have tool renamed step keep the view".
 
-A tool's mouse-move step stood in for by an event filter on Page1's view,
-which opens and commits a step on the first move it sees. The input before
-the move is a key to the tree -- no view's -- and both are posted, delivered
-by the event loop as the user's own. The view a step is booked to is read as
-a number (Document.getStepView) against each page view's (MDIView.undoViewId),
-taken while that page is shown: a view area shows one page at a time.
-Claims:
-  - the two pages' views have numbers of their own;
-  - the step is made on a move over Page1's view;
-  - it is booked to Page1's view;
-  - not to no view, which every view lists;
+A tool's mouse-move step stood in for by an event filter on Page2's view,
+which opens and commits a step on the first move it sees; Page1's view is
+the active one, as the tool's own input left it. Claims:
+  - the step is made on a move over Page2's view;
+  - Page2's view lists it;
+  - Page1's view does not;
   - the cost, a stream of moves over the page: NOTEd per move.
 """
 import glob
@@ -84,7 +79,7 @@ class OnMove(QtCore.QObject):
         if event.type() == QtCore.QEvent.MouseMove and not self.done:
             self.done = True
             self.doc.openTransaction(STEP)
-            self.page.Label = "Page1 moved"
+            self.page.Label = "Page2 moved"
             self.doc.commitTransaction()
         return False
 
@@ -115,42 +110,24 @@ def run():
         gdoc = FreeCADGui.getDocument(doc.Name)
         page2.ViewObject.doubleClicked()
         settle(1200)
-        id2 = gdoc.activeView().undoViewId()
+        pv2 = gdoc.activeView()
+        qgv = visible_qgv()   # Page2's drawing, the one shown now
         page1.ViewObject.doubleClicked()
         settle(1200)
         pv1 = gdoc.activeView()
-        id1 = pv1.undoViewId()
-        qgv = visible_qgv()   # Page1's drawing, shown and active
-        check("the two pages' views have numbers of their own", id1 and id2 and id1 != id2,
-              (id1, id2))
-        if not check("Page1's drawing is there", qgv is not None):
+        if not check("Page2's drawing is there", qgv is not None):
             return
-        # The user's case: the input before the move was no view's. A key to
-        # the tree, posted -- delivered by the event loop as the user's own --
-        # leaves no view once its input is done.
-        tree = next((t for t in mw().findChildren(QtWidgets.QTreeWidget) if t.isVisible()), None)
-        if tree is not None:
-            for kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
-                QtWidgets.QApplication.postEvent(
-                    tree, QtGui.QKeyEvent(kind, QtCore.Qt.Key_Shift, QtCore.Qt.NoModifier))
-        settle(500)
-        watcher = OnMove(doc, page1)
+        mw().setActiveWindow(pv1)
+        settle(300)
+        watcher = OnMove(doc, page2)
         qgv.viewport().installEventFilter(watcher)
-        p = QtCore.QPoint(200, 200)
-        vp = qgv.viewport()
-        QtWidgets.QApplication.postEvent(vp, QtGui.QMouseEvent(
-            QtCore.QEvent.MouseMove, QtCore.QPointF(p), QtCore.QPointF(vp.mapToGlobal(p)),
-            QtCore.Qt.NoButton, QtCore.Qt.NoButton, QtCore.Qt.NoModifier))
-        settle(500)
+        move(qgv, QtCore.QPoint(200, 200))
+        settle(300)
         qgv.viewport().removeEventFilter(watcher)
-        check("the step is made on a move over Page1's view",
+        check("the step is made on a move over Page2's view",
               watcher.done and doc.UndoNames[:1] == [STEP], doc.UndoNames[:2])
-        steps = doc.getUndoSteps()
-        booked = doc.getStepView(steps[0][0]) if steps else None
-        check("it is booked to Page1's view, the one under the pointer",
-              booked == id1, "booked %s; Page1 %s, Page2 %s" % (booked, id1, id2))
-        check("not to no view, which every view lists -- Page2's too",
-              booked not in (0, id2), "booked %s" % booked)
+        check("Page2's view lists it", pv2.undoActions()[:1] == [STEP], pv2.undoActions()[:2])
+        check("Page1's view does not", STEP not in pv1.undoActions(), pv1.undoActions()[:2])
 
         # the cost: a stream of moves over the page, none opening a step
         n = 3000

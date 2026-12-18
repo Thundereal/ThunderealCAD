@@ -60,6 +60,7 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 ROW = os.environ.get("GT_SMART_ROW", "")
 DOC = "SmartDimensionPicks"
 GEN = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
+OPEN_VIEW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/OpenView")
 HAD = GEN.GetBool("PageRendererVg", False)
 VIEW_X, VIEW_Y, SCALE = 150.0, 110.0, 2.0
 EDGE, FACE, LABEL = 65536 + 103, 65536 + 104, 65536 + 107
@@ -92,8 +93,15 @@ def doc():
 
 
 def page_view():
+    """the drawing of the page "Page", by its page: there is a second page,
+    Other (646), and its drawing may be there too"""
     for v in FreeCADGui.getMainWindow().findChildren(QtWidgets.QGraphicsView):
-        if v.metaObject().className() == "TechDrawGui::QGVPage":
+        if v.metaObject().className() != "TechDrawGui::QGVPage":
+            continue
+        w = v.parentWidget()
+        while w is not None and w.metaObject().className() != "TechDrawGui::MDIViewPage":
+            w = w.parentWidget()
+        if w is not None and w.objectName() == "Page":
             return v
     return None
 
@@ -501,6 +509,10 @@ def make():
     d.recompute()
     d.UndoMode = 1
     FreeCADGui.activateWorkbench("TechDrawWorkbench")
+    # each page in a tab of its own, as GuiTdWaitForPage opens them: in the
+    # split view area a page opened replaces the one shown, and on the stage
+    # line the second never came up (646)
+    OPEN_VIEW.SetString("DocViewTarget", "Tab")
     gdoc = FreeCADGui.getDocument(DOC)
     gdoc.getObject("Other").show()
     gdoc.getObject("Page").show()
@@ -822,6 +834,7 @@ def last():
 
 def finish():
     GEN.SetBool("PageRendererVg", HAD)
+    OPEN_VIEW.RemString("DocViewTarget")
     try:
         FreeCAD.closeDocument(DOC)
     except Exception:

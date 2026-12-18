@@ -8180,7 +8180,10 @@ public:
     // every draw on the legacy flat floor.
     uint32_t viewAmbient = 0x333333ff;
     bool viewAmbientFed = false;
-    float shadowMtx[16];       // camera view space -> shadow uv/depth
+    // camera view space -> shadow uv/depth. Identity until a shadow is
+    // rendered: the reflection shadow matrices are built from it and
+    // it is uploaded with every shadow-capable draw either way (632).
+    float shadowMtx[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     // Cached shadow map: hash of the light camera + caster set of the
     // moments currently in shadowTex; the caster pass (and blur) only
     // re-runs when it changes. 0 = nothing rendered yet.

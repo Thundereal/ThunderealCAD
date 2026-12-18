@@ -14,6 +14,7 @@
 #ifndef GUI_CONTROLROW_H
 #define GUI_CONTROLROW_H
 
+#include <map>
 #include <set>
 #include <vector>
 
@@ -84,6 +85,9 @@ private:
     std::vector<QPointer<QWidget>> overflowed;
     // hidden by their owner: not the row's to show
     std::set<QWidget*> ownerHidden;
+    /// Each control's height as the row's layout takes it, the last time it
+    /// was shown (register 651): a control the row hides measures 0 there
+    mutable std::map<QWidget*, int> layoutHeights;
     // in the popup, with where they stood in the row's layout
     struct Moved
     {

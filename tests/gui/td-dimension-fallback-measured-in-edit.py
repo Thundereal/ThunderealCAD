@@ -305,15 +305,18 @@ def look(doc, name, shot):
     if it is None:
         return None
     got = {"text": "", "lines": None, "red": None}
-    rect = None
+
+    def lines_rect():
+        for child in it.childItems():
+            if child.type() == LINES and child.isVisible():
+                return child.sceneBoundingRect()
+        return None
+
     for child in it.childItems():
         if child.type() == LABEL:
             got["text"] = " ".join(plain_text(t) for t in child.childItems()
                                    if t.type() == TEXT and t.isVisible() and plain_text(t))
-        elif child.type() == LINES and child.isVisible():
-            rect = child.sceneBoundingRect()
-            got["lines"] = tuple(round(v, 1) for v in (rect.left(), rect.top(),
-                                                       rect.right(), rect.bottom()))
+    rect = lines_rect()
     if rect is not None:
         # The lines at one fixed scale, centred: the pixels counted depend on
         # the drawing alone, not on the view's size, which the task panel can
@@ -325,6 +328,17 @@ def look(doc, name, shot):
         gv.scale(LOOK_SCALE, LOOK_SCALE)
         gv.centerOn(rect.center())
         pump(0.8)
+        # Their rectangle read at that scale too: it holds the lines' pick
+        # band, a few screen pixels wide at the zoom the page last settled at
+        # (602), and the page's own zoom follows the view's size -- read at
+        # that zoom, the same lines measured 2 units wider after Cancel than
+        # before the edit (register 679). The band follows this scale once
+        # the page has painted at it (QGVPage::syncPickScale, 150 ms).
+        rect = lines_rect()
+        if rect is None:
+            return got
+        got["lines"] = tuple(round(v, 1) for v in (rect.left(), rect.top(),
+                                                   rect.right(), rect.bottom()))
         port = gv.viewport()
         port.repaint()
         pump(0.3)

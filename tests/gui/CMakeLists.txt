@@ -5864,3 +5864,9 @@ fc_add_gui_test(GuiTdViewDragAfterAbort_tests_run td-view-drag-after-abort.py
 # new detail is a step of its own, and Undo takes only that (register 676)
 fc_add_gui_test(GuiTdDetailOkClosesStep_tests_run td-detail-ok-closes-step.py
                 --timeout 150)
+
+# A section line dragged while another panel's edit is open makes its own
+# "Move section line" step, which that panel's Cancel leaves and Undo takes
+# back (register 675)
+fc_add_gui_test(GuiTdSectionLineDragInEdit_tests_run td-section-line-drag-in-edit.py
+                --timeout 150)

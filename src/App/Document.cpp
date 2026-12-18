@@ -731,6 +731,35 @@ struct TouchedFold
             }
             obj->setLogTouchedBits(bits);
         }
+        touchErrorsLeft(doc);
+    }
+
+    /// Each object the walk leaves in error, where a crossed row wrote it or
+    /// something it depends on, touched last (register 636): the rows carry
+    /// the touched state, not the error, which only a recompute can say
+    /// still stands -- put back clean, it was skipped by every recompute and
+    /// read Invalid until something touched it. A clean object keeps the
+    /// state the rows give it (sec 27.63).
+    void touchErrorsLeft(Document& doc) const
+    {
+        if (objects.empty())
+            return;
+        for (auto obj : doc.getObjects()) {
+            if (!obj->isError())
+                continue;
+            bool written = objects.count(obj->getID()) != 0;
+            if (!written) {
+                for (auto dep : obj->getOutListRecursive()) {
+                    if (objects.count(dep->getID())) {
+                        written = true;
+                        break;
+                    }
+                }
+            }
+            if (written)
+                obj->setLogTouchedBits(obj->getLogTouchedBits() | DocumentObject::LogTouch
+                                       | DocumentObject::LogEnforce);
+        }
     }
 };
 

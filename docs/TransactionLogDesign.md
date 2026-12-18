@@ -184,7 +184,11 @@ or document writes). A recompute record carries per object the state before
 write such a record, which is also where flag-only changes go. Every walk
 (undo/redo, switch, restore, recovery) folds these (`TouchedFold`) and lands on
 exactly the touched state the document had; an object whose derived value
-could not be written back is touched last (user, 2026-09-28). The log's
+could not be written back is touched last (user, 2026-09-28). An object the
+walk leaves in error, where a crossed row wrote it or something it depends
+on, is touched last too: the rows carry the touched state, not the error,
+which only a recompute can say still stands (register 636, 2026-12-18;
+`TouchedFold::touchErrorsLeft`). The log's
 "touched" is the property's own bit, not `PropertyLink::isTouched()`.
 
 Why: the old rules (purge objects whose derived values came back; compare last

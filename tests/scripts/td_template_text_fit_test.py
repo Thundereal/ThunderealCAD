@@ -11,8 +11,18 @@ where a text's ink crosses a line or lands on another text's ink, and a text wit
 line is said (a near miss: fonts are drawn a little differently on other systems). No
 exceptions: a template that fails is fixed.
 
+In the fonts users get (register 667). Most templates' text asks for a generic family --
+sans-serif, sans, Sans -- and the page draws a template through QSvgRenderer, so the desktop's
+font matching picks the font: Tahoma on Windows, DejaVu Sans on Linux (fontconfig), Helvetica on
+macOS. Offscreen there is no such matching on Windows -- no system fonts at all; the generic
+families fell back to osifont, a font no Windows user sees, and the ASME ANSI B block that
+overlapped its lines on every Windows desktop passed. So every template is checked once in
+offscreen's own fallback (as before) and once more in each of those desktop families present on
+this box -- found in the font database, or loaded from its usual file -- with the generic
+families mapped to it. The families checked are said; none of them present fails the test.
+
 Usage: python td_template_text_fit_test.py <Templates folder> [<fonts folder>]
-Every template in the folder and its subfolders (all of them take about 30 s).
+Every template in the folder and its subfolders (all of them take about 30 s a family).
 """
 import os
 import re
@@ -36,6 +46,17 @@ NAMESPACES = {
     "dc": "http://purl.org/dc/elements/1.1/",
     "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
 }
+# The generic families the shipped templates name, and what a desktop draws them in, with the
+# files to load one from where the font database lacks it (offscreen on Windows has none).
+GENERIC = ("sans-serif", "sans", "Sans")
+DESKTOP_FAMILIES = (
+    ("Tahoma", (os.path.join(os.environ.get("WINDIR", "C:/Windows"), "Fonts", "tahoma.ttf"),)),
+    ("DejaVu Sans", ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                     "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+                     "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
+                     "/usr/share/fonts/TTF/DejaVuSans.ttf")),
+    ("Helvetica", ("/System/Library/Fonts/Helvetica.ttc",)),
+)
 
 
 # ---- the drawing's rewrite: QGISVGTemplate::textAtItsSize, in Python ----
@@ -127,7 +148,7 @@ def check(path):
     lines_r = QtSvg.QSvgRenderer(QtCore.QByteArray(lines_svg))
     renderer = QtSvg.QSvgRenderer(QtCore.QByteArray(at_its_size(raw)))
     if not lines_r.isValid() or not renderer.isValid():
-        return ["the template cannot be read"]
+        return ["the template cannot be read"], []
     box = lines_r.viewBoxF()
     width, height = int(box.width() * PX_PER_MM), int(box.height() * PX_PER_MM)
     lines = QtGui.QImage(width, height, QtGui.QImage.Format_RGB32)
@@ -198,6 +219,36 @@ def main():
     paths = sorted(os.path.join(d, f) for d, _, fs in os.walk(folder) for f in fs
                    if f.endswith(".svg"))
     failed = 0
+    # offscreen's own fallback first, before any desktop font is loaded: the check as it was
+    failed += check_all(paths, folder, "offscreen's fallback, sans-serif drawn in %s"
+                        % drawn_family())
+    checked = []
+    for family, files in DESKTOP_FAMILIES:
+        if not present(family, files):
+            print("INFO %s is not on this box: not checked" % family)
+            continue
+        map_generic(family)
+        reached = probe_width("sans-serif"), probe_width(family)
+        if abs(reached[0] - reached[1]) > 1e-6:
+            print("FAIL %s: sans-serif mapped to it is not drawn in it (probe %.3f mm, %.3f mm)"
+                  % ((family,) + reached))
+            failed += 1
+            continue
+        checked.append(family)
+        failed += check_all(paths, folder, "%s, sans-serif drawn in it" % family)
+    map_generic(None)
+    if not checked:
+        print("FAIL none of the desktop families (%s) is on this box: the fonts users get were "
+              "not checked" % ", ".join(f for f, _ in DESKTOP_FAMILIES))
+        return 1
+    print("desktop families checked: %s" % ", ".join(checked))
+    return 1 if failed else 0
+
+
+def check_all(paths, folder, label):
+    """every template checked in the fonts as they stand; the count of those that fail"""
+    print("-- %s" % label)
+    failed = 0
     for path in paths:
         faults, near = check(path)
         name = os.path.relpath(path, folder)
@@ -206,8 +257,40 @@ def main():
         for miss in near:
             print("NOTE %s: %s" % (name, miss))
         failed += bool(faults)
-    print("%d templates checked, %d with text that does not fit" % (len(paths), failed))
-    return 1 if failed else 0
+    print("%d templates checked (%s), %d with text that does not fit" % (len(paths), label,
+                                                                          failed))
+    return failed
+
+
+def drawn_family():
+    return QtGui.QFontInfo(QtGui.QFont("sans-serif")).family()
+
+
+def present(family, files):
+    """whether `family` is in the font database, loading it from the first of `files` there"""
+    if family in QtGui.QFontDatabase.families():
+        return True
+    for path in files:
+        if os.path.isfile(path) and QtGui.QFontDatabase.addApplicationFont(path) >= 0:
+            return family in QtGui.QFontDatabase.families()
+    return False
+
+
+def map_generic(family):
+    """the generic families drawn in `family`, as a desktop's font matching would (None: undone)"""
+    for generic in GENERIC:
+        QtGui.QFont.removeSubstitutions(generic)
+        if family:
+            QtGui.QFont.insertSubstitution(generic, family)
+
+
+def probe_width(family):
+    """the width of a probe word as QSvgRenderer draws it in `family`, at its size, in mm"""
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="20mm" '
+           'viewBox="0 0 100 20"><text id="t" x="10" y="10" font-family="%s" '
+           'font-size="3.24"><tspan x="10" y="10">Weight Scale</tspan></text></svg>' % family)
+    r = QtSvg.QSvgRenderer(QtCore.QByteArray(at_its_size(svg.encode())))
+    return r.transformForElement("t").mapRect(r.boundsOnElement("t")).width()
 
 
 if __name__ == "__main__":

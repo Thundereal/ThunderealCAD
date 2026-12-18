@@ -235,6 +235,16 @@ QString versionTip(const App::LogVersion& v, const QString& branch, size_t entri
  * create or remove op carried, else its id, said deleted. \a name gets its
  * internal name, for the filter.
  */
+/// An object's internal name from an op: a view provider's op names it
+/// "?Name.ViewObject"
+QString internalName(const std::string& cname)
+{
+    QString name = QString::fromStdString(cname);
+    if (name.startsWith(QLatin1Char('?')) && name.endsWith(QLatin1String(".ViewObject")))
+        name = name.mid(1, name.size() - 1 - int(strlen(".ViewObject")));
+    return name;
+}
+
 QString logObjectText(App::Document* doc, long cid, const std::string& cname,
                    QString* name = nullptr)
 {
@@ -245,8 +255,7 @@ QString logObjectText(App::Document* doc, long cid, const std::string& cname,
         const QString label = QString::fromUtf8(obj->Label.getValue());
         return label == internal ? label : QStringLiteral("%1 (%2)").arg(label, internal);
     }
-    const QString internal = cname.empty() ? QStringLiteral("#%1").arg(cid)
-                                           : QString::fromStdString(cname);
+    const QString internal = cname.empty() ? QStringLiteral("#%1").arg(cid) : internalName(cname);
     if (name)
         *name = internal;
     return QObject::tr("%1 (deleted)").arg(internal);
@@ -422,6 +431,39 @@ QString simpleValue(const std::string& ptype, const std::string& fragment)
     if (v.size() > 24)
         v = v.left(21) + QStringLiteral("...");
     return v;
+}
+
+/** An object of a row by the name it had (register 649 item 10): as it is
+ * now while it is in the document; once deleted, by the label its kept
+ * content in the log has (\a labelRef, its Label's value) and its internal
+ * name, with no "(deleted)" -- the line says so.
+ */
+QString loggedName(App::Document* doc, App::TransactionLog* log, long cid, const std::string& cname,
+                   const std::string& labelRef)
+{
+    if (doc && doc->getObjectByID(cid))
+        return logObjectText(doc, cid, cname);
+    const QString name = cname.empty() ? QStringLiteral("#%1").arg(cid) : internalName(cname);
+    App::CapturedValue v;
+    if (log && !labelRef.empty() && log->readValue(labelRef, v)) {
+        const QStringList values = fragmentValues(v.fragment);
+        if (!values.isEmpty() && !values.front().isEmpty() && values.front() != name)
+            return QStringLiteral("%1 (%2)").arg(values.front(), name);
+    }
+    return name;
+}
+
+/// "39 properties and 22 view properties", "1 property"
+QString propertyCount(int properties, int viewProperties)
+{
+    QStringList parts;
+    if (properties || !viewProperties)
+        parts << (properties == 1 ? QObject::tr("1 property")
+                                  : QObject::tr("%1 properties").arg(properties));
+    if (viewProperties)
+        parts << (viewProperties == 1 ? QObject::tr("1 view property")
+                                      : QObject::tr("%1 view properties").arg(viewProperties));
+    return parts.join(QObject::tr(" and "));
 }
 
 /// An op's container: the document, or its object, a view provider marked
@@ -3012,6 +3054,7 @@ QString TransactionLogView::rowSummary(QTreeWidgetItem* row)
             QStringList changes;
             QStringList display;
             std::string cname;
+            std::string labelRef;
         };
         std::map<long, Owner> owners;
         std::vector<long> order;
@@ -3078,6 +3121,8 @@ QString TransactionLogView::rowSummary(QTreeWidgetItem* row)
             Owner& owner = found->second;
             if (owner.cname.empty())
                 owner.cname = op.cname;
+            if (op.ckind == "obj" && op.prop == "Label")
+                owner.labelRef = op.vbefore.empty() ? op.vafter : op.vbefore;
             if (op.op == "create")
                 owner.made = true;
             else if (op.op == "remove")
@@ -3090,12 +3135,19 @@ QString TransactionLogView::rowSummary(QTreeWidgetItem* row)
         QStringList others;
         for (long cid : order) {
             const Owner& owner = owners[cid];
-            const QString name = logObjectText(_doc, cid, owner.cname);
-            if (owner.made)
+            // one made or deleted is its line alone: what it kept of its
+            // properties, and of its display, is no change of their own
+            // (register 649 item 10)
+            const QString name = loggedName(_doc, l, cid, owner.cname, owner.labelRef);
+            if (owner.made) {
                 made << name;
-            else if (owner.deleted)
+                continue;
+            }
+            if (owner.deleted) {
                 deleted << name;
-            else if (!owner.changes.isEmpty())
+                continue;
+            }
+            if (!owner.changes.isEmpty())
                 others << tr("Changed %1: %2").arg(name, owner.changes.join(QStringLiteral(", ")));
             if (!owner.display.isEmpty())
                 others << tr("Display of %1: %2").arg(name, owner.display.join(QStringLiteral(", ")));
@@ -3334,6 +3386,14 @@ void TransactionLogView::showOps(const std::vector<std::pair<int64_t, int64_t>>&
             int viewCount {0};
             std::string cname;
             std::string ctype;
+            // Made or deleted in these rows (register 649 item 10): its
+            // content is kept as sets with a value on one side only --
+            // folded under one line, not a change each
+            bool made {false};
+            bool deleted {false};
+            int oneSided {0};
+            int oneSidedView {0};
+            std::string labelRef;
         };
         std::map<long, Owner> owners;
         std::vector<long> order;
@@ -3364,6 +3424,16 @@ void TransactionLogView::showOps(const std::vector<std::pair<int64_t, int64_t>>&
                         owner.cname = op.cname;
                     if (owner.ctype.empty())
                         owner.ctype = op.ctype;
+                    if (op.ckind == "obj" && op.prop == "Label")
+                        owner.labelRef = op.vbefore.empty() ? op.vafter : op.vbefore;
+                    // the make or the delete itself is the owner's line, not
+                    // an op of its own under it
+                    if (op.op == "create" || op.op == "remove") {
+                        (op.op == "create" ? owner.made : owner.deleted) = true;
+                        continue;
+                    }
+                    if (op.op == "set" && (op.vbefore.empty() != op.vafter.empty()))
+                        ++(op.ckind == "view" ? owner.oneSidedView : owner.oneSided);
                     ++owner.count;
                     if (op.ckind == "view") {
                         if (!owner.view) {
@@ -3425,9 +3495,18 @@ void TransactionLogView::showOps(const std::vector<std::pair<int64_t, int64_t>>&
             node->setFont(OpIdx, font);
         };
         QList<QTreeWidgetItem*> nodes;
+        QList<QTreeWidgetItem*> folded;
         for (long cid : order) {
             Owner& owner = owners[cid];
             label(owner.node, logObjectText(_doc, cid, owner.cname), owner.count);
+            // made or deleted: one line, closed, its content under it
+            if (owner.deleted || owner.made) {
+                const QString name = loggedName(_doc, l, cid, owner.cname, owner.labelRef);
+                const QString count = propertyCount(owner.oneSided, owner.oneSidedView);
+                owner.node->setText(OpIdx, owner.deleted ? tr("Deleted %1: %2 kept").arg(name, count)
+                                                         : tr("Made %1 (%2)").arg(name, count));
+                folded << owner.node;
+            }
             auto obj = _doc ? _doc->getObjectByID(cid) : nullptr;
             owner.node->setToolTip(OpIdx, obj ? QString::fromLatin1(obj->getTypeId().getName())
                                               : QString::fromStdString(owner.ctype));
@@ -3459,6 +3538,8 @@ void TransactionLogView::showOps(const std::vector<std::pair<int64_t, int64_t>>&
         // open where there are few owners to open
         if (nodes.size() <= OwnersExpanded)
             _ops->expandAll();
+        for (auto node : folded)
+            node->setExpanded(false);
         fitColumns(_ops, OpProp, {OpIdx});
     }
     catch (Base::Exception& e) {

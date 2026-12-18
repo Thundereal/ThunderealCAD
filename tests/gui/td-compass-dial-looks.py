@@ -30,7 +30,9 @@ view while the look is applied (the active view read at each move of the
 focus); the task view does not leave the dialog meanwhile, which is what
 deactivates a dialog. The active view before, just after and once settled,
 and each move of the focus, are noted. Then a Python task panel on the
-page, through Light, Dark and Classic: it is not deactivated by any.
+page, through Light, Dark and Classic: it is not deactivated by any. Last,
+the application's style sheet changed straight from Python, as the console
+can, and put back, the keyboard in the page: the same three claims.
 """
 import os
 import time
@@ -422,6 +424,48 @@ def panel_look(theme):
 
 for _t in ("Light", "Dark", "Classic"):
     panel_look(_t)
+
+
+def raw_sheet(what, sheet_of):
+    """the application's style sheet set straight from Python, as the
+    console can, around Application::setStyleSheet: the keyboard in the
+    page first, which is what the repolish took into the next cell"""
+    def apply_it():
+        pages = [w for w in QtWidgets.QApplication.allWidgets()
+                 if w.metaObject().className() == "TechDrawGui::QGVPage" and w.isVisible()]
+        if pages:
+            pages[0].setFocus()
+        app = QtWidgets.QApplication.instance()
+        if "sheet" not in SEEN:
+            SEEN["sheet"] = app.styleSheet()
+        PANEL[0].deactivated = 0
+        FOCUS[:] = []
+        ACTIVE_SEEN[:] = []
+        SWITCHES[:] = []
+        FOCUS_T0[0] = time.time()
+        note("INFO %s: the focus before: %s" % (what, short(QtWidgets.QApplication.focusWidget())))
+        app.setStyleSheet(sheet_of(SEEN["sheet"]))
+
+    def judge():
+        note("INFO %s: the focus moved %d times: %s" % (
+            what, len(FOCUS), "; ".join(FOCUS) if FOCUS else "-"))
+        others = sorted(set(a for a in ACTIVE_SEEN if a != "MDIViewPagePy"))
+        check("%s: the page stays the active view" % what, not others,
+              "also active: %s" % ", ".join(others))
+        check("%s: the task view does not leave the Python panel" % what, not SWITCHES,
+              "left it at %s" % ", ".join(SWITCHES))
+        check("%s: the Python panel is not deactivated" % what, not PANEL[0].deactivated,
+              "deactivated %d times; the active view: %s" % (PANEL[0].deactivated, active_view()))
+
+    apply_it.__name__ = "raw_apply_" + what.split()[0]
+    judge.__name__ = "raw_judge_" + what.split()[0]
+    STEPS.append((500, apply_it))
+    STEPS.append((1500, judge))
+
+
+raw_sheet("changed: QApplication.setStyleSheet() from Python",
+          lambda sheet: sheet + "\n/* 661 */ QToolTip { border: 1px solid gray; }\n")
+raw_sheet("restored: QApplication.setStyleSheet() from Python", lambda sheet: sheet)
 
 
 def finish():

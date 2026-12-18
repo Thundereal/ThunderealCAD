@@ -357,6 +357,14 @@ public:
     void setUndoViewIdentity(int view, const std::string& identity);
     /// The identity set for \a view; "all" for 0 (no view); "" unknown
     std::string undoViewIdentity(int view) const;
+    /** The application's active transaction, opened and not yet written to
+     * a document, listed in \a view instead (docs/MultiViewEdit.md sec
+     * 12.9): a command whose step goes on a page it chose -- a TechDraw
+     * insert -- run from another view, the step opened as the command
+     * started (Gui::Command's AutoTransaction). The input's view is set
+     * too, for the rest of the input.
+     */
+    void rebookActiveTransaction(int view);
     /** At the end of an input's group: commit the application's active
      * transaction when an input's group set it and nothing holds it -- a
      * running command, a TransactionLocker, setActiveTransaction() with

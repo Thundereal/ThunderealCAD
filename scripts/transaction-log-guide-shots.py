@@ -15,6 +15,7 @@
 # What was taken is listed in $GUIDE_OUT/shots.txt.
 import os
 import re
+import sys
 import tempfile
 import time
 import traceback
@@ -108,13 +109,23 @@ def rectOf(*widgets, pad=3):
 
 
 def shot(name, *widgets):
-    """The screen, or the part of it the widgets cover."""
+    """The screen, or the part of it the widgets cover. On Windows the main
+    window's own grab instead, never the screen: run on gui-test.cmd's hidden
+    desktop, the screen is the user's or black (tests/gui/window_picture.py),
+    and a popup outside the window is not in the picture."""
     settle()
     Gui.updateGui()
     settle()
-    pix = QtGui.QGuiApplication.primaryScreen().grabWindow(0)
-    if widgets:
-        pix = pix.copy(rectOf(*widgets).intersected(pix.rect()))
+    if sys.platform == "win32":
+        mw = Gui.getMainWindow()
+        pix = mw.grab()
+        if widgets:
+            at = mw.mapToGlobal(QtCore.QPoint(0, 0))
+            pix = pix.copy(rectOf(*widgets).translated(-at).intersected(pix.rect()))
+    else:
+        pix = QtGui.QGuiApplication.primaryScreen().grabWindow(0)
+        if widgets:
+            pix = pix.copy(rectOf(*widgets).intersected(pix.rect()))
     path = os.path.join(OUT, name + ".png")
     pix.save(path)
     try:

@@ -17,7 +17,10 @@ the screen then showed that page without its dimension and hatch -- the grab
 itself spoiled the drawing that followed (techdraw-colour-without-opacity.py,
 2026-12-09). Where the screen cannot be read, the widget's grab is returned
 as it is and the log says the GL viewport was not read: a test reading it
-then fails rather than passing on a picture of something else.
+then fails rather than passing on a picture of something else. On Windows
+the screen is never read: gui-test.cmd's hidden desktop shows the user's
+screen there, or black (register 687, window_picture.py). The page's
+viewport there has been a plain QWidget in every run, so the widget path.
 
     import os, sys
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -26,6 +29,8 @@ then fails rather than passing on a picture of something else.
     img = page_image(view)  # a QImage
     img = viewport_image(view)  # the viewport's part, in its coordinates
 """
+
+import sys
 
 import FreeCAD
 from PySide import QtCore, QtGui
@@ -62,6 +67,10 @@ def page_image(view):
     img = view.grab().toImage()
     if not is_gl(view):
         _say("widget", view)
+        return img
+    if sys.platform == "win32":
+        # the screen there is the user's or black: never read
+        _say("widget, GL viewport not read", view)
         return img
     shot = _from_screen(view)
     if shot.isNull() or shot.size() != img.size():

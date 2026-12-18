@@ -61,6 +61,7 @@ before each popup the pointer is put off the menu, at the window's upper
 right, and the pick moves it onto the entry as a hand would.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -69,6 +70,9 @@ import FreeCADGui
 import shiboken6
 from PySide import QtCore, QtGui, QtWidgets
 from PySide6.QtTest import QTest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import window_image  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -659,10 +663,9 @@ def after_narrow():
           members_in_slots("OverlayBottom") == [], members_in_slots("OverlayBottom"))
     check_fit("a narrow window", "OverlayBottom")
     try:
-        screen = QtGui.QGuiApplication.primaryScreen()
-        at = mw().mapToGlobal(QtCore.QPoint(0, 0))
-        screen.grabWindow(0, at.x(), at.y(), mw().width(), mw().height()).save(
-            os.path.join(OUT, "narrow.png"))
+        # the screen under Xvfb, the window's own grab on Windows, where the
+        # screen is the user's or black (window_picture.py)
+        window_image().save(os.path.join(OUT, "narrow.png"))
     except Exception as e:
         note("INFO no picture: %r" % e)
 

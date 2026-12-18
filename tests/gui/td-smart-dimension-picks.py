@@ -434,20 +434,12 @@ def judge_place():
           (doc().UndoNames[:3], doc().HasPendingTransaction))
     # the step is the page's, the tool renaming it on the moves or not
     # (register 646): its view lists it, the other page's does not
-    # Each page's view asked as it is shown: a view area shows one page at a
-    # time, and the page shown last is shown again after
     step = doc().UndoNames[0] if doc().UndoNames else None
-    gdoc = FreeCADGui.getDocument(DOC)
-    if step:
-        doc().getObject("Other").ViewObject.doubleClicked()
-        QtWidgets.QApplication.processEvents()
-        other_lists = gdoc.activeView().undoActions()
-        doc().getObject("Page").ViewObject.doubleClicked()
-        QtWidgets.QApplication.processEvents()
-        page_lists = gdoc.activeView().undoActions()
+    pv, other = STATE.get("pv"), STATE.get("other")
+    if step and pv is not None and other is not None:
         check("%s: the step is the page's -- its view lists it, the other page's not" % name,
-              page_lists[:1] == [step] and step not in other_lists,
-              (step, page_lists[:2], other_lists[:2]))
+              pv.undoActions()[:1] == [step] and step not in other.undoActions(),
+              (step, pv.undoActions()[:2], other.undoActions()[:2]))
     STATE["placed"] = len(dims())
     return ok
 
@@ -508,10 +500,13 @@ def make():
 
 @step(5000)
 def ready():
+    gdoc = FreeCADGui.getDocument(DOC)
     doc().getObject("Other").ViewObject.doubleClicked()
     QtWidgets.QApplication.processEvents()
+    STATE["other"] = gdoc.activeView()
     doc().getObject("Page").ViewObject.doubleClicked()
     QtWidgets.QApplication.processEvents()
+    STATE["pv"] = gdoc.activeView()
     v = page_view()
     if not check("the page has its view", v is not None):
         raise RuntimeError("no page view")

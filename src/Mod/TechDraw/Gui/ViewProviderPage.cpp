@@ -299,6 +299,7 @@ bool ViewProviderPage::doubleClicked(void)
     // Whether the page was already open decides what Alt means here: a
     // view the policy just placed is placed inverted already, an
     // existing one gets relocated (docs/ViewPlacement.md sec 4.2).
+    forgetReleasedView();
     const bool alreadyOpen = (m_mdiView != nullptr);
     show();
     if (m_mdiView) {
@@ -348,6 +349,7 @@ void ViewProviderPage::hide(void)
 
 bool ViewProviderPage::showMDIViewPage()
 {
+    forgetReleasedView();
     if (m_mdiView.isNull()) {
         createMDIViewPage();
         m_graphicsScene->addChildrenToPage();
@@ -373,6 +375,24 @@ bool ViewProviderPage::showMDIViewPage()
     Visibility.setValue(true);
 
     return true;
+}
+
+//! A view replaced out of a split view cell by another one -- another page
+//! opened there -- is on its way out: no parent, still a child view (not
+//! undocked), its deferred delete pending until the event loop runs. A
+//! page opened again before that, in the same turn -- a macro, Python
+//! opening two pages one after the other -- showed that view, which is
+//! nowhere, and then lost it: no drawing at all (register 659). It is let
+//! go of, as removeMDIView() does, and a new view is made.
+void ViewProviderPage::forgetReleasedView()
+{
+    if (m_mdiView.isNull() || m_mdiView->parentWidget()
+        || m_mdiView->currentViewMode() != Gui::MDIView::Child) {
+        return;
+    }
+    m_mdiView->forgetViewProvider();
+    m_mdiView = nullptr;
+    m_graphicsView = nullptr;
 }
 
 void ViewProviderPage::createMDIViewPage()

@@ -3151,6 +3151,18 @@ QString TransactionLogView::rowSummary(int64_t seq)
             else if (!change.isEmpty())
                 (op.ckind == "view" ? owner.display : owner.changes) << change;
         }
+        // a list in the tip: its first names, the rest counted (register 649
+        // item 12: a row of hundreds of objects ran past the screen)
+        auto listed = [](const QStringList& names) {
+            constexpr int limit = Gui::TransactionListModel::TipNames;
+            QStringList shown;
+            for (const QString& name : names.mid(0, limit))
+                shown << Gui::TransactionListModel::clipTipLine(name);
+            QString text = shown.join(QStringLiteral(", "));
+            if (names.size() > limit)
+                text = tr("%1 ... and %2 more").arg(text).arg(names.size() - limit);
+            return text;
+        };
         QStringList made;
         QStringList deleted;
         QStringList others;
@@ -3169,18 +3181,18 @@ QString TransactionLogView::rowSummary(int64_t seq)
                 continue;
             }
             if (!owner.changes.isEmpty())
-                others << tr("Changed %1: %2").arg(name, owner.changes.join(QStringLiteral(", ")));
+                others << tr("Changed %1: %2").arg(name, listed(owner.changes));
             if (!owner.display.isEmpty())
-                others << tr("Display of %1: %2").arg(name, owner.display.join(QStringLiteral(", ")));
+                others << tr("Display of %1: %2").arg(name, listed(owner.display));
         }
         if (!documentChanges.isEmpty())
-            others << tr("Changed the document: %1").arg(documentChanges.join(QStringLiteral(", ")));
+            others << tr("Changed the document: %1").arg(listed(documentChanges));
         // one line for the objects made, one for those deleted, then the rest
         QStringList owned;
         if (!made.isEmpty())
-            owned << tr("Made %1").arg(made.join(QStringLiteral(", ")));
+            owned << tr("Made %1").arg(listed(made));
         if (!deleted.isEmpty())
-            owned << tr("Deleted %1").arg(deleted.join(QStringLiteral(", ")));
+            owned << tr("Deleted %1").arg(listed(deleted));
         owned << others;
         for (int i = 0; i < owned.size() && i < SummaryOwners; ++i)
             lines << owned[i];

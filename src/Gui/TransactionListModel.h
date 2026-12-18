@@ -138,6 +138,13 @@ public:
     QString rowView(int64_t seq) const;
     /// The objects shown in a row's Objects cell; the rest are counted
     static constexpr int ObjectsShown = 3;
+    /// The names a row's tooltip lists, each at most TipLineWidth long; the
+    /// rest are counted (register 649 item 12: a row of hundreds of objects
+    /// ran past the screen). The filter still matches every one.
+    static constexpr int TipNames = 20;
+    static constexpr int TipLineWidth = 80;
+    /// \a line cut to TipLineWidth, "..." at its end where cut
+    static QString clipTipLine(const QString& line);
 
     explicit TransactionListModel(QObject* parent = nullptr);
     ~TransactionListModel() override;

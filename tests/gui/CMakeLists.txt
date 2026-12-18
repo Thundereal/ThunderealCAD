@@ -5045,6 +5045,11 @@ fc_add_gui_test(GuiTxnLogObjectsAndViews_tests_run txn-log-objects-and-views.py 
 # when it is opened, 200 a page, "+N more" reading the next
 fc_add_gui_test(GuiTxnLogOpsScale_tests_run txn-log-ops-scale.py --timeout 600)
 
+# register 649 item 13: the panel's 3D-view comparison is one line docked at the bottom,
+# two at a side; one pair is said after "Compare in the 3D view:", not a combo of one;
+# the objects are "Of:", the status ends their line
+fc_add_gui_test(GuiTxnDiffBarLayout_tests_run txn-diff-bar-layout.py --timeout 240)
+
 # register 649 item 9: a transaction row is one row across the graph pane and the list --
 # a click anywhere in the pane selects it, its highlight one colour across the two
 fc_add_gui_test(GuiTxnLogGraphRowWhole_tests_run txn-log-graph-row-whole.py --timeout 180)

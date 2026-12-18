@@ -172,6 +172,12 @@ def run():
                 QtCore.QTimer.singleShot(200, drive)
                 return
             seen["found"] = True
+            # its comparison keeps a combo: a merge has two pairs and more
+            # (register 649 item 13: one pair is said, not offered)
+            pairs = dialog.findChild(QtWidgets.QComboBox, "diffPair")
+            seen["pairs"] = ([pairs.itemText(i) for i in range(pairs.count())]
+                             if pairs is not None and pairs.isVisible() else None)
+            dialog.grab().save(os.path.join(OUT, "merge-dialog.png"))
             tree = dialog.findChild(QtWidgets.QTreeWidget)
             rows = []
             for i in range(tree.topLevelItemCount()):
@@ -199,6 +205,8 @@ def run():
             untouched = f.read() == before
         check("the save that conflicts writes nothing", untouched)
         check("and shows no error box", seen.get("box") != "QMessageBox", seen.get("box"))
+        check("the merge's comparison keeps its combo of pairs",
+              seen.get("pairs") is not None and len(seen["pairs"]) >= 2, seen.get("pairs"))
         check("the log panel opens the merge with the conflict to pick",
               seen.get("found") and any(r[0].startswith("conflict") and r[2] == "Height"
                                         for r in seen.get("rows", [])),

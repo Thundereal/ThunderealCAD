@@ -3970,6 +3970,11 @@ set_property(TEST GuiOverlayExitLight_tests_run APPEND PROPERTY ENVIRONMENT "GT_
 # laid-over scroll bars are placed clear of the overlays after it
 fc_add_gui_test(GuiOverlayExitRelay_tests_run overlay-exit-scroll-bars.py --timeout 240)
 set_property(TEST GuiOverlayExitRelay_tests_run APPEND PROPERTY ENVIRONMENT "GT_KIND=Relay")
+# A drag of an overlaid panel out past the window, ended by a lost release,
+# Escape, F4 or a drop, leaves no dock window without content behind, shown
+# or kept (register 654: a bare "Transaction log" stood beside the panel).
+fc_add_gui_test(GuiOverlayDragPreviewGone_tests_run overlay-drag-preview-gone.py
+                --timeout 180)
 # Text in a see-through overlay reads over a TechDraw page (register 479): a
 # label, a check box's text, a group box title and a tab have the ground the
 # report view's lines have; with none, light ink stood on the page's white

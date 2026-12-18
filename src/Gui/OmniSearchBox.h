@@ -229,7 +229,9 @@ public:
 protected:
     bool event(QEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
+    void showEvent(QShowEvent *event) override;
     void hideEvent(QHideEvent *event) override;
+    void changeEvent(QEvent *event) override;
 
 private Q_SLOTS:
     void onModeChanged(OmniSearch::Mode mode);
@@ -246,6 +248,12 @@ private:
     ~OmniSearchBox() override;
 
     void place();
+    /** Take the main window's ground (665). The box is a window of its
+     * own, and a window takes neither its parent's palette nor, under a
+     * theme's style sheet, the ground the sheet gives the main window: it
+     * kept the application's light palette under the sheet's light text.
+     */
+    void followTheme();
     void showPanel(QWidget *panel);
     void hidePanels();
     void selectObject(const OmniSearch::ObjectMatch &match);
@@ -259,6 +267,7 @@ private:
     /// The tree view the box was opened from, while it is open
     QPointer<TreeWidget> launchTree;
     bool menuRunning = false;
+    bool themeQueued = false;
 };
 
 } // namespace Gui

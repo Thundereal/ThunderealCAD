@@ -942,10 +942,31 @@ void addResultsNotKept(const Document& doc, const Transaction& applied, std::set
  * `conflicted` gets the (kind, id, property) of each conflict.
  */
 using PropKey = std::tuple<std::string, long, std::string>;
+
+/// A property as the user knows it (register 645): its object's label and
+/// the property's name, "Page010.Views"; the id when the object is gone.
+std::string propertyNamed(const Document* doc, long cid, const std::string& prop)
+{
+    if (const DocumentObject* obj = doc ? doc->getObjectByID(cid) : nullptr)
+        return std::string(obj->Label.getValue()) + "." + prop;
+    return "object " + std::to_string(cid) + "." + prop;
+}
+
+/// A step of the log as the undo list names it, quoted: "Add Dimension"
+std::string stepNamed(TransactionLog& log, int64_t row)
+{
+    for (const auto& t : log.store().transactions(row, 1)) {
+        if (t.seq == row && !t.name.empty())
+            return "\"" + t.name + "\"";
+    }
+    return "a later step";
+}
+
 std::string checkSelective(TransactionLog& log, int64_t seq, const std::vector<LogOp>& ops,
                            const std::set<int64_t>* together = nullptr,
                            std::set<PropKey>* conflicted = nullptr,
-                           std::set<int64_t>* inTheWay = nullptr)
+                           std::set<int64_t>* inTheWay = nullptr,
+                           const Document* doc = nullptr)
 {
     // The state each property is left in by the row: its last op's after,
     // or "gone" for a dynamic property it removed.
@@ -996,8 +1017,9 @@ std::string checkSelective(TransactionLog& log, int64_t seq, const std::vector<L
                         : later.op == "set"     ? later.vafter
                                                 : std::string("+");
         if (now != kv.second) {
-            why << " " << std::get<2>(kv.first) << " of id " << std::get<1>(kv.first)
-                << " was changed since, by row " << later.txn << ";";
+            why << " " << propertyNamed(doc, std::get<1>(kv.first), std::get<2>(kv.first))
+                << " was changed since, by " << stepNamed(log, later.txn)
+                << ": undo that first;";
             if (conflicted)
                 conflicted->insert(kv.first);
             if (inTheWay)
@@ -1140,8 +1162,9 @@ std::string Document::linksMadeSince(TransactionLog& log, int64_t seq, ColdRever
                 if (leftAsTheRowLeft(log, seq, revert.log.ops, in->getID(), prop->getName()))
                     continue;
                 revert.inTheWay.insert(row);
-                why << " " << prop->getName() << " of id " << in->getID() << " links to id "
-                    << cid << ", made by it, since row " << row << ";";
+                why << " " << propertyNamed(this, in->getID(), prop->getName()) << " refers to "
+                    << obj->Label.getValue() << ", which this step made, and was changed since, by "
+                    << stepNamed(log, row) << ": undo that first;";
             }
         }
     }
@@ -1231,7 +1254,7 @@ bool Document::_prepareRevert(int64_t seq, const std::string& name, ColdRevert& 
         if (revert.selective) {
             std::set<PropKey> conflicted;
             const std::string changed = checkSelective(*log, seq, revert.log.ops, revert.together,
-                                                       &conflicted, &revert.inTheWay);
+                                                       &conflicted, &revert.inTheWay, this);
             if (revert.conflicts == UndoConflicts::Refuse)
                 why << changed;
             else if (revert.conflicts == UndoConflicts::Skip && !conflicted.empty()) {
@@ -1572,7 +1595,7 @@ bool Document::undoLogged(const std::vector<int64_t>& seqs, UndoConflicts confli
         std::set<int64_t> inTheWay;
         for (auto it = rows.rbegin(); it != rows.rend(); ++it) {
             const std::string why = checkSelective(*log, *it, log->store().ops(*it), &rows,
-                                                   nullptr, &inTheWay);
+                                                   nullptr, &inTheWay, this);
             if (why.empty())
                 continue;
             FC_ERR("Cannot undo '" << names[*it] << "' of " << getName() << " from the log:"
@@ -1672,8 +1695,9 @@ bool Document::undoLogged(const std::vector<int64_t>& seqs, UndoConflicts confli
                 if (!row)
                     continue;
                 revert.inTheWay.insert(row);
-                broken << " " << std::get<2>(r) << " of id " << std::get<0>(r)
-                       << " would no longer resolve, set since by row " << row << ";";
+                broken << " " << propertyNamed(this, std::get<0>(r), std::get<1>(r))
+                       << " would no longer find " << std::get<2>(r) << ", as set since by "
+                       << stepNamed(*log, row) << ": undo that first;";
             }
         }
         if (!broken.str().empty()) {
@@ -1847,8 +1871,9 @@ bool Document::_revertStep(bool undo, Transaction* step)
             if (!row)
                 continue;
             revert.inTheWay.insert(row);
-            broken << " " << std::get<2>(r) << " of id " << std::get<0>(r)
-                   << " would no longer resolve, set since by row " << row << ";";
+            broken << " " << propertyNamed(this, std::get<0>(r), std::get<1>(r))
+                   << " would no longer find " << std::get<2>(r) << ", as set since by "
+                   << stepNamed(*log, row) << ": undo that first;";
         }
     }
     if (!broken.str().empty()) {

@@ -1707,6 +1707,16 @@ launcher refuses one in the user's `~/.local/share`, `~/.config`,
 missing, either fails the run at once. `GuiTestAddonsLinked` loads the
 fixture addon in `tests/gui/addons-fixture` through it.
 
+`GT_NEUTRAL_HOME=1`, read by both, is for runs whose pictures get published
+(the manual's, the guides'): the run's FreeCAD home and temporary folder (and
+on Linux and macOS its XDG folders) go into a fresh folder that names
+nobody -- `/tmp/fc-shot.XXXXXX`, on Windows `%PUBLIC%\fc-shot.<n>` -- and
+are removed after the run. Under the output folder, which is often in the
+account's own folders, what FreeCAD shows of its paths -- the transaction
+panel's log, a file dialog -- put `/home/<account>/...` into published
+pictures (2026-12-18). The help site's and the manual's `tools/run-gui-script`
+set it.
+
 **GuiAddonGuiByWorker's OpticsWorkbench.** Its Optics part runs where the
 build's cache names a Mod folder holding the addon, `FC_TEST_OPTICS_MOD`
 (empty: the part skips, "OpticsWorkbench not installed"). The addon is the

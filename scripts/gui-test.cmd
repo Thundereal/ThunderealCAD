@@ -110,6 +110,23 @@ rem FREECAD_USER_TEMP from the caller FreeCAD took that as its temporary and
 rem cache folder while the guard watched %OUT%\home\temp (dell, 2026-11-29)
 if not exist "%OUT%\home\temp" mkdir "%OUT%\home\temp"
 set "FREECAD_USER_TEMP=%OUT%\home\temp"
+rem GT_NEUTRAL_HOME=1: FreeCAD's home and temporary folder under
+rem %PUBLIC%\fc-shot.<n>, a folder that names nobody -- for pictures (the
+rem manual's, the guides'). FreeCAD says paths under its home in the window
+rem -- the transaction panel's log, a file dialog -- and %OUT% is often under
+rem C:\Users\<account>; runs like that put the account's name into
+rem published pictures (2026-12-18). C:\Users\Public needs no admin and names
+rem no one. The configuration stays in %OUT%\home (--user-cfg names it);
+rem removed after the run.
+set "NEUTRAL="
+if not "%GT_NEUTRAL_HOME%"=="1" goto :homed
+set "NEUTRAL=%PUBLIC%\fc-shot.%RANDOM%%RANDOM%"
+mkdir "%NEUTRAL%\temp" || goto :no_neutral
+if defined GT_ADDONS if exist "%GT_ADDONS%" mklink /J "%NEUTRAL%\Mod" "%GT_ADDONS%" > nul
+set "FREECAD_USER_HOME=%NEUTRAL%"
+set "FREECAD_USER_TEMP=%NEUTRAL%\temp"
+echo gui-test: the run's home %NEUTRAL% (GT_NEUTRAL_HOME)
+:homed
 rem And FREECAD_USER_DATA not inherited at all: one set in the caller's
 rem environment wins over FREECAD_USER_HOME (Application.cpp, getCustomPaths)
 rem and the run would write its data wherever it names, a user's real
@@ -188,6 +205,11 @@ for /f %%n in ('dir /b /a "%OUT%\home\temp" 2^>nul ^| "%FINDEXE%" /c /v ""') do 
 echo gui-test: temp guard: %LEFT% left in the run's temporary folder, %LEFTOWN% in FreeCAD's own
 for /f "delims=" %%f in ('dir /b /a "%OUT%\tmp" 2^>nul') do echo gui-test: temp left: %OUT%\tmp\%%f
 for /f "delims=" %%f in ('dir /b /a "%OUT%\home\temp" 2^>nul') do echo gui-test: temp left: %OUT%\home\temp\%%f
+if defined NEUTRAL for /f "delims=" %%f in ('dir /b /a "%NEUTRAL%\temp" 2^>nul') do echo gui-test: temp left: %NEUTRAL%\temp\%%f
+rem The neutral home goes: %PUBLIC% is not where a run's leftovers are kept
+rem (its Mod junction first, so the addons it points to are never touched)
+if defined NEUTRAL if exist "%NEUTRAL%\Mod" rmdir "%NEUTRAL%\Mod"
+if defined NEUTRAL rmdir /s /q "%NEUTRAL%"
 
 if not exist "%GT_RESULT%" goto :no_result
 type "%GT_RESULT%"
@@ -231,6 +253,9 @@ echo gui-test: no program "%FC_EXE%" (set FC_BUILD or FC_EXE)
 exit /b 2
 :no_clone
 echo gui-test: GT_CLONE "%GT_CLONE%" has no user.cfg
+exit /b 2
+:no_neutral
+echo gui-test: FAIL, no neutral home made: "%NEUTRAL%"
 exit /b 2
 :no_seed
 echo gui-test: FAIL, GT_SEED_CFG names no file: "%GT_SEED_CFG%"

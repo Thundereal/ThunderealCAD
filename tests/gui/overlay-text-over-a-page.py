@@ -24,8 +24,8 @@ the sheet's white. Claims:
     way, the overlays' transparent mode on: what g1pro's report named, on
     Windows (479 left their ground, the overlay's item ground, as it was).
 GT_KIND Dark3D and Light3D: the same over the 3D view and its own background
-(the log's panel only, read from the screen, which has the GL picture): the
-ground made more opaque for a page must leave text over a light 3D background
+(the log's panel only, read from the screen, which has the GL picture; on
+Windows from the window's own grab, see judge()): the ground made more opaque for a page must leave text over a light 3D background
 as readable. The window is fitted to the screen there, and a text to be
 judged that lies past the screen's edge fails the row: read from the
 screen, it would be the black beyond it.
@@ -36,6 +36,7 @@ included (a 3D view's GL picture would not be in it, so no 3D view is under
 the panels here).
 """
 import os
+import sys
 import time
 import traceback
 
@@ -302,7 +303,16 @@ def read(image, w, rect, inks=None):
 
 
 def judge(tag, root, found=None):
-    if OVER3D:
+    if OVER3D and sys.platform == "win32":
+        # Windows: the window's own grab. The rows run on gui-test.cmd's
+        # hidden desktop, where a screen read is the desktop on display --
+        # the user's, or black (every pixel 0,0,0: register 687) -- and is
+        # never taken. There the 3D view's viewport is a QOpenGLWidget and
+        # the overlays plain children over it, and the grab composes the
+        # view's picture under them as the window does (checked against the
+        # view's saveRenderDump: 8 of 57025 samples apart, at the cube's edge)
+        image = mw().grab().toImage().convertToFormat(QtGui.QImage.Format_RGB32)
+    elif OVER3D:
         # the screen, as the X server shows it: a widget grab has no GL picture
         top_left = mw().mapToGlobal(QtCore.QPoint(0, 0))
         image = QtGui.QGuiApplication.primaryScreen().grabWindow(

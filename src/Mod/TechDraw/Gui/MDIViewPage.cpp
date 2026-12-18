@@ -797,6 +797,13 @@ void MDIViewPage::forgetViewProvider()
 {
     m_vpPage = nullptr;
     detachSelection();
+    // The scene is the page's, not this window's: a view made again for the
+    // page shares it (register 659). Left connected, this window's own list
+    // of the scene's selection, stale, rewrote the user's selection at every
+    // change of the scene's until its delete ran.
+    if (m_scene) {
+        QObject::disconnect(m_scene, nullptr, this, nullptr);
+    }
 }
 
 void MDIViewPage::onSelectionChanged(const Gui::SelectionChanges& msg)

@@ -111,8 +111,12 @@ class TaskFillTemplateFields:
                     msgBox.setText(msg)
                     msgBox.setWindowTitle(msgTitle)
                     msgBox.exec_()
-                    break
+                    # skip only this page: the pages after it are still
+                    # offered (527)
+                    continue
 
+                # this page's own, never one left from the page before
+                projgrp_view = None
                 for pageObj in obj.Views:
                     if pageObj.isDerivedFrom("TechDraw::DrawViewPart"):
                         projgrp_view = self.page.Views[0]

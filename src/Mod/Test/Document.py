@@ -16513,6 +16513,26 @@ class VersionCauseAndCommentCases(unittest.TestCase):
         self.assertTrue(taken, "the open took no version")
         self.assertEqual(set(taken), {("open", True)}, taken)
 
+    def testAReopenedSaveKeepsTheSavesMark(self):
+        # 660: a file that carries its history is the version its save
+        # became; the open takes it again from the file, and it is the
+        # user's save, not one the open took on its own
+        for name, path in (("ReArchive", os.path.join(self.dir, "re.FCStd")),
+                           ("ReFolder", os.path.join(self.dir, "ReFolder"))):
+            if not path.endswith(".FCStd"):
+                os.makedirs(path)
+            doc = self.made(name)
+            doc.saveAs(path)
+            self.edit(doc, "edit", lambda d: setattr(d.Obj, "Integer", 5))
+            doc.save()
+            saved = {v["seq"]: (v["cause"], v.get("auto")) for v in doc.getTransactionVersions()}
+            FreeCAD.closeDocument(doc.Name)
+            doc = self.track(FreeCAD.openDocument(path))
+            reopened = {v["seq"]: (v["cause"], v.get("auto"))
+                        for v in doc.getTransactionVersions()}
+            self.assertEqual(reopened, saved, name)
+            FreeCAD.closeDocument(doc.Name)
+
     def testLeavingABranchIsMarkedBranch(self):
         doc = self.made("Leaving")
         self.edit(doc, "edit", lambda d: setattr(d.Obj, "Integer", 6))
@@ -16536,9 +16556,9 @@ class VersionCauseAndCommentCases(unittest.TestCase):
         held = self.versions(doc)
         old = [held[n] for n in nums]
         self.assertEqual([(v["cause"], v.get("auto")) for v in old], [("", False)] * len(nums))
-        # The open does not mark the file's versions; one it took itself is
-        # its own, marked "open"
-        self.assertTrue(all((v["cause"], v.get("auto")) == ("open", True)
+        # The open does not mark the file's versions; the file's own, its
+        # save's, is the user's (660)
+        self.assertTrue(all((v["cause"], v.get("auto")) == ("user", False)
                             for n, v in held.items() if n not in nums), held)
 
     def testACommentIsKeptAndKeepsTheVersion(self):
@@ -16573,10 +16593,10 @@ class VersionCauseAndCommentCases(unittest.TestCase):
         doc.save()
         FreeCAD.closeDocument(doc.Name)
         # The versions the folder's store holds, not the session's: the
-        # save's own version need not be among them, and an open that finds
-        # no history matching the file then takes one of its own -- numbered
-        # next in the reopened log, which may well be a number the closed
-        # session had used (655: that one is marked "open", rightly)
+        # save's own version is not among them -- the file is that version,
+        # and the open takes it again from the file, numbered next in the
+        # reopened log (the same number the closed session had), marked as
+        # the user's save (655, 660)
         import sqlite3
 
         con = sqlite3.connect(os.path.join(path, "History.db"))
@@ -16613,7 +16633,7 @@ class VersionCauseAndCommentCases(unittest.TestCase):
         finally:
             con.close()
         doc = self.track(FreeCAD.openDocument(path))
-        # the file's versions, and the open's own if it took one
+        # the file's versions, and the file's own, its save's
         self.assertTrue(set(nums) <= set(self.versions(doc)), (nums, self.versions(doc)))
         self.edit(doc, "edit", lambda d: setattr(d.Obj, "Integer", 6))
         doc.save()
@@ -16652,8 +16672,8 @@ class VersionCauseAndCommentCases(unittest.TestCase):
         self.assertTrue(set(nums) <= set(held), (nums, held))
         self.assertTrue(all(held[n]["cause"] == "" and held[n]["comment"] == "" for n in nums),
                         held)
-        # Any other is the open's own, and says so
-        self.assertTrue(all(v["cause"] == "open" for n, v in held.items() if n not in nums),
+        # Any other is the file's own, its save's: the user's (660)
+        self.assertTrue(all(v["cause"] == "user" for n, v in held.items() if n not in nums),
                         held)
         self.assertTrue(doc.commentTransactionVersion(nums[0], "later"))
         self.assertEqual(self.versions(doc)[nums[0]]["comment"], "later")

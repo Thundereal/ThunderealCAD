@@ -2791,6 +2791,12 @@ fc_add_gui_test(GuiTaskPanelCombo_tests_run task-panel-combo.py
 fc_add_gui_test(GuiTaskPanelInView_tests_run task-panel-in-view.py
                 --timeout 400)
 
+# The view area fits a small screen: the main window at 1280 x 720, a split
+# view's two cells inside the MDI area, no scroll bar, also after growing and
+# shrinking again; a tiled sub-window still keeps a least size (492)
+fc_add_gui_test(GuiViewAreaFitsASmallScreen_tests_run view-area-fits-a-small-screen.py
+                --timeout 240)
+
 # A press inside a view's task panel keeps that view the active one: a1 made
 # active without a click into it, the focus last in a2, then a press on what
 # in a1's panel takes no focus (its button, its title bar, a tool button, a

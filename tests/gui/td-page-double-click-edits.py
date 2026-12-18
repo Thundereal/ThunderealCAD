@@ -15,9 +15,9 @@ release.
   04  a complex section's frame label: TaskComplexSection
   05  a detail view's frame label: TaskDetail
   07  the section line: hover names the Section; double-click its panel
-  08  its arrows, the flip's (658; 608 ruled under it): hover lights the
-      arrow alone, not the line; a click flips the section, one step; a
-      double-click flips it once and opens no panel
+  08  its arrows, the flip's (658; 608 ruled under it): hovered, its hint
+      says the flip; a click flips the section, one step; a double-click
+      flips it once and opens no panel
   09  its letters: hover lights the line and names the Section; panel
   10  a complex section's change marks: hover names it; its panel
   11  the detail highlight's shape: hover names the Detail; TaskDetail
@@ -566,8 +566,8 @@ def row07():
 
 def row08():
     # A section line's arrow is the flip's, not the line's (658, the ruled
-    # merge of 608 under it): hovered, it is lit alone, not the line; a click
-    # flips the section; a double-click flips it once and opens no panel.
+    # merge of 608 under it): hovered, its hint says the flip; a click flips
+    # the section; a double-click flips it once and opens no panel.
     # Editing is the line's double-click (row 07) and its menu.
     line = by_feature_line("Section")
     arrows = under(line, ARROW) if line else []
@@ -585,11 +585,10 @@ def row08():
     section = doc.getObject("Section")
     away()
     hover(pt)
-    gv().viewport().repaint()
-    settle(0.3)
-    note("INFO the hovered arrow lit: %s" % [lit(a) for a in arrows])
-    seen = [lit(e) for e in under(line, EDGE)]
-    check("08 an arrow hovered: lit alone, the line not", True not in seen, seen)
+    # the hint the arrow shows (658): the input hint's widget
+    said = next((w.text() for w in mw().findChildren(QtWidgets.QLabel)
+                 if w.metaObject().className() == "Gui::InputHintWidget" and w.isVisible()), "")
+    check("08 an arrow hovered: the hint says the flip", "flip the section" in said, said)
     away()
     before = FreeCAD.Vector(section.SectionNormal)
     steps = len(doc.UndoNames)
@@ -599,14 +598,17 @@ def row08():
     check("08 a click on an arrow flips the section, one step",
           (flipped + before).Length < 1e-6 and len(doc.UndoNames) == steps + 1,
           (tuple(before), tuple(flipped), doc.UndoNames[:2]))
+    # back as it was, the arrow where it was aimed at: a flip turns it round
+    doc.undo()
+    settle(0.5)
     close_panel()
     STATE["modal"] = []
     double_click(pt)
     settle(0.5)
     got = panel()
-    check("08 a double-click on an arrow flips the section once more and opens no panel",
-          (FreeCAD.Vector(section.SectionNormal) - before).Length < 1e-6
-          and len(doc.UndoNames) == steps + 2 and not got,
+    check("08 a double-click on an arrow flips the section once and opens no panel",
+          (FreeCAD.Vector(section.SectionNormal) + before).Length < 1e-6
+          and len(doc.UndoNames) == steps + 1 and not got,
           (tuple(section.SectionNormal), doc.UndoNames[:3], got))
     close_panel()
 

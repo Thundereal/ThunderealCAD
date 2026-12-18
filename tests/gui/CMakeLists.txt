@@ -5742,3 +5742,8 @@ fc_add_gui_test(GuiPanelsMenuSameTitle_tests_run panels-menu-same-title.py --tim
 # register 655: every version the user did not ask for is marked, and each says what took it
 # -- "Saved by you", or "Auto saved:" and why
 fc_add_gui_test(GuiTxnVersionCauses_tests_run txn-version-causes.py --timeout 240)
+
+# register 656: Update Template Fields and Insert Dimension take the page as every page command
+# does -- the one picked, the only one, the one in front, else they wait for one
+fc_add_gui_test(GuiTdFillTemplateFieldsOnePage_tests_run td-fill-template-fields-one-page.py
+                --timeout 240)

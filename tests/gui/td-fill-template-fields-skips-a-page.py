@@ -3,7 +3,8 @@ the pages after it.
 
 Register 527: the command walks every page of the document; at a page with
 no view it showed "View or Projection Group missing" and stopped, so the
-pages after that one were never offered.
+pages after that one were never offered. Since 656 it walks the pages
+picked in the tree, and the four are picked.
 
 A document with three pages, each on a template with editable texts
 (A4_LandscapeTD: the designer's name, the scale, the date): Page with a
@@ -136,6 +137,11 @@ def run_command():
     timer.timeout.connect(answer)
     timer.start(150)
     STATE["timer"] = timer
+    # the four pages picked in the tree: the command walks the pages picked
+    # (register 656; with none picked it takes the one page it acts on)
+    FreeCADGui.Selection.clearSelection()
+    for name in ("Page", "Page2", "Page3", "Page4"):
+        FreeCADGui.Selection.addSelection(DOC, name)
     FreeCADGui.runCommand(CMD)
 
 

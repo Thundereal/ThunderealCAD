@@ -31,7 +31,6 @@
 # include <QGraphicsSceneHoverEvent>
 #endif
 
-#include <QGraphicsRectItem>
 #include <Gui/DragAbort.h>
 
 #include "QGIDecoration.h"
@@ -413,40 +412,9 @@ void QGIDecoration::abortDrag()
         if (QGraphicsItem *grabber = scene()->mouseGrabberItem()) {
             grabber->ungrabMouse();
         }
-        forgetQtMove(scene());
+        QGIView::forgetQtMove(scene());
     }
     onDragAborted(item);
-}
-
-namespace {
-/// An item that is nothing on the page: Qt's own handling of a release, and
-/// nothing else
-class ReleaseOnly : public QGraphicsRectItem
-{
-public:
-    void release(QGraphicsSceneMouseEvent *event) { QGraphicsItem::mouseReleaseEvent(event); }
-};
-}
-
-void QGIDecoration::forgetQtMove(QGraphicsScene *scene)
-{
-    // Qt keeps where each item it moves stood when its move began, from the
-    // first move to the release, which is where it forgets them. An aborted
-    // drag's release is taken by Gui::DragAbort, so Qt went on keeping the
-    // line's, and the next drag -- an end mark's -- was not added: Qt moved
-    // the mark from (0, 0), and the turn worked out from it came out a quarter
-    // turn (register 669). A release of Qt's own, on an item that is nothing
-    // here, makes it forget.
-    if (!scene) {
-        return;
-    }
-    ReleaseOnly helper;
-    scene->addItem(&helper);
-    QGraphicsSceneMouseEvent release(QEvent::GraphicsSceneMouseRelease);
-    release.setButton(Qt::LeftButton);
-    release.setButtons(Qt::NoButton);
-    helper.release(&release);
-    scene->removeItem(&helper);
 }
 
 void QGIDecoration::holdAncestors(QGraphicsItem *item)

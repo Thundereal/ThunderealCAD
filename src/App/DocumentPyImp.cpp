@@ -1396,6 +1396,7 @@ PyObject* DocumentPy::getTransactionVersions(PyObject *args)
             d.setItem("schema", Py::Long(v.schema));
             d.setItem("created", Py::Float(v.created));
             d.setItem("cause", Py::String(v.cause));
+            d.setItem("auto", Py::Boolean(v.takenOnItsOwn()));
             d.setItem("comment", Py::String(v.comment));
             Py::List manifest;
             for (auto& e : store.manifest(v.num)) {

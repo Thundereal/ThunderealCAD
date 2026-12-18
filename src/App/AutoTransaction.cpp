@@ -462,15 +462,11 @@ void Application::setUndoViewIdentity(int view, const std::string& identity)
     if (view)
         _undoViewIdentities[view] = identity;
 }
-
 std::string Application::undoViewIdentity(int view) const
-{
     if (!view)
         return "all";
     auto it = _undoViewIdentities.find(view);
     return it == _undoViewIdentities.end() ? std::string() : it->second;
-}
-
 void Application::rebookActiveTransaction(int view)
 {
     _inputView = view;

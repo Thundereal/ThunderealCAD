@@ -6136,4 +6136,11 @@ fc_add_gui_test(GuiTxnVersionCauses_tests_run txn-version-causes.py --timeout 24
 # live update no longer writes the open editor's text anew after each key, and
 # the editor stays open on its row (register 670)
 fc_add_gui_test(GuiTdLineListWeightTyped_tests_run td-line-list-weight-typed.py
+# A section line dragged after Insert Section View's OK is one undo step, and
+# Undo puts it back (register 668)
+fc_add_gui_test(GuiTdSectionLineDragUndo_tests_run td-section-line-drag-undo.py
+                --timeout 150)
+# A section line's end mark dragged aside turns the cut by the angle dragged,
+# after a cancelled drag and with the line selected (register 669)
+fc_add_gui_test(GuiTdSectionMarkTurnsCut_tests_run td-section-mark-turns-cut.py
                 --timeout 150)

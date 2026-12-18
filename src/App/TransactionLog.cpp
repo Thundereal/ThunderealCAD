@@ -280,6 +280,20 @@ public:
     {
         return inner().rowsTouching(cids);
     }
+    std::vector<LogOpOwner> opOwners(int64_t txn) override
+    {
+        return inner().opOwners(txn);
+    }
+    std::vector<LogOp> containerOps(int64_t txn, const std::string& ckind, long cid, int offset,
+                                    int limit) override
+    {
+        return inner().containerOps(txn, ckind, cid, offset, limit);
+    }
+    bool findOp(int64_t txn, const std::string& ckind, long cid, const std::string& prop,
+                LogOp& op) override
+    {
+        return inner().findOp(txn, ckind, cid, prop, op);
+    }
     bool getOp(int64_t txn, int idx, LogOp& op) override { return inner().getOp(txn, idx, op); }
     std::vector<LogTransaction> chain(int64_t head, int64_t from) override
     { return inner().chain(head, from); }

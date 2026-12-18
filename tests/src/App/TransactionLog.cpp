@@ -8748,3 +8748,105 @@ TEST_F(TransactionLogTest, rowHeadsAndRangesAgreeWithTheFullRows)
     }
     Base::FileInfo(path).deleteFile();
 }
+
+TEST_F(TransactionLogTest, opOwnersAndPagesAgreeWithTheRowsOps)
+{
+    // Register 649 item 11: the operations tree counts a row's owners in one
+    // query and reads an owner's ops a page at a time. Each answer is the
+    // row's ops, grouped or cut: the same counts, the same ops in idx order.
+    const std::string path = Base::FileInfo::getTempFileName("txnlog-owners") + ".db";
+    {
+        auto store = App::TransactionStore::openSQLite(path);
+        App::LogTransaction t;
+        t.kind = "user";
+        t.name = "mixed";
+        t.origin = "python";
+        std::vector<App::LogOp> ops;
+        auto op = [&](const char* what, const char* ckind, long cid, const char* prop,
+                      const char* before, const char* after) {
+            App::LogOp o;
+            o.op = what;
+            o.ckind = ckind;
+            o.cid = cid;
+            o.prop = prop;
+            o.vbefore = before;
+            o.vafter = after;
+            if (o.op == "create" || o.op == "remove") {
+                o.cname = cid == 5 ? "Gone" : "Made";
+                o.ctype = "Part::Box";
+            }
+            ops.push_back(o);
+        };
+        // object 7 changed; object 5 deleted, its content kept (a value
+        // before only), its view provider's too; object 9 made; the document
+        op("set", "obj", 7, "Length", "1", "2");
+        op("set", "obj", 5, "Label", "Plate", "");
+        op("set", "obj", 5, "Height", "10", "");
+        op("set", "view", 5, "LineWidth", "2", "");
+        op("remove", "view", 5, "", "", "");
+        op("remove", "obj", 5, "", "", "");
+        op("create", "obj", 9, "", "", "");
+        op("set", "obj", 9, "Width", "", "3");
+        op("set", "doc", 0, "Comment", "a", "b");
+        for (int k = 0; k < 7; ++k)
+            op("set", "obj", 7, ("P" + std::to_string(k)).c_str(), "x", "y");
+        const int64_t seq = store->append(t, ops);
+
+        const auto owners = store->opOwners(seq);
+        // in the order the row first names them, once per kind and id
+        ASSERT_EQ(owners.size(), 5U);
+        EXPECT_EQ(owners[0].ckind, "obj");
+        EXPECT_EQ(owners[0].cid, 7);
+        EXPECT_EQ(owners[0].ops, 8);
+        EXPECT_EQ(owners[0].oneSided, 0);
+        EXPECT_EQ(owners[1].cid, 5);
+        EXPECT_EQ(owners[1].ckind, "obj");
+        EXPECT_EQ(owners[1].ops, 3);
+        EXPECT_EQ(owners[1].removes, 1);
+        EXPECT_EQ(owners[1].oneSided, 2);
+        EXPECT_EQ(owners[1].cname, "Gone");
+        EXPECT_EQ(owners[1].ctype, "Part::Box");
+        EXPECT_EQ(owners[2].ckind, "view");
+        EXPECT_EQ(owners[2].ops, 2);
+        EXPECT_EQ(owners[2].oneSided, 1);
+        EXPECT_EQ(owners[3].cid, 9);
+        EXPECT_EQ(owners[3].creates, 1);
+        EXPECT_EQ(owners[3].oneSided, 1);
+        EXPECT_EQ(owners[4].ckind, "doc");
+
+        // an owner's ops a page at a time, its create and remove left out
+        auto idx = [](const std::vector<App::LogOp>& page) {
+            std::vector<int> out;
+            for (const auto& o : page)
+                out.push_back(o.idx);
+            return out;
+        };
+        std::vector<int> all;
+        for (const auto& o : store->ops(seq)) {
+            if (o.ckind == "obj" && o.cid == 7)
+                all.push_back(o.idx);
+        }
+        const auto first = store->containerOps(seq, "obj", 7, 0, 3);
+        const auto rest = store->containerOps(seq, "obj", 7, 3, 100);
+        std::vector<int> paged = idx(first);
+        for (int i : idx(rest))
+            paged.push_back(i);
+        EXPECT_EQ(first.size(), 3U);
+        EXPECT_EQ(paged, all);
+        EXPECT_EQ(first[0].prop, "Length");
+        EXPECT_EQ(first[0].vafter, "2");
+        const auto gone = store->containerOps(seq, "obj", 5, 0, 100);
+        ASSERT_EQ(gone.size(), 2U);
+        EXPECT_EQ(gone[0].op, "set");
+        EXPECT_EQ(store->containerOps(seq, "view", 5, 0, 100).size(), 1U);
+        EXPECT_EQ(store->containerOps(seq, "obj", 9, 0, 100).size(), 1U);
+
+        // one op by its property: the deleted object's label as kept
+        App::LogOp label;
+        ASSERT_TRUE(store->findOp(seq, "obj", 5, "Label", label));
+        EXPECT_EQ(label.vbefore, "Plate");
+        EXPECT_FALSE(store->findOp(seq, "view", 5, "Label", label));
+        EXPECT_FALSE(store->findOp(seq, "obj", 5, "NoSuchProperty", label));
+    }
+    Base::FileInfo(path).deleteFile();
+}

@@ -5142,6 +5142,11 @@ fc_add_gui_test(GuiTxnDiffBarEnableAndSaysWhy_tests_run
                 txn-diff-bar-enable-and-says-why.py
                 --timeout 300)
 
+# register 649: the transaction panel says which objects each step touched (view providers
+# marked) and in which view it was made; its filter finds a row by any object it names; an
+# op's container reads "Label (Name)"; a box shows only the rows touching the selection
+fc_add_gui_test(GuiTxnLogObjectsAndViews_tests_run txn-log-objects-and-views.py --timeout 240)
+
 # Registers 342 and 344: the versions the cadence took marked "*" with
 # "Auto saved" first in one tooltip a row; a comment on a version, from
 # "Edit comment...", in its column and the tooltip, clipped when long.

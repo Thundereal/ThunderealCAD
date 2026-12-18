@@ -514,10 +514,7 @@ public:
     //@{
     /// Accessor for parameter SnapLimitFactor
     ///
-    /// How close a dragged view must come to lining up with another view
-    /// before it snaps into line, as a fraction of the other view's size
-    /// (0.05: within 5 percent of its width or height). 0 to 1; raise it
-    /// to snap from farther away. Read during each drag.
+    /// How close a dragged view must come to lining up with another view before it snaps into line, as a fraction of the other view's size (0.05: within 5 percent of its width or height). 0 to 1; raise it to snap from farther away. Read during each drag.
     static double getSnapLimitFactor();
     static const double & defaultSnapLimitFactor();
     static void removeSnapLimitFactor();
@@ -529,10 +526,7 @@ public:
     //@{
     /// Accessor for parameter SnapViews
     ///
-    /// A view dragged on the page snaps into line with another view,
-    /// level or above it, and a section view onto the line from its base
-    /// view. Hold Alt while dragging to place it freely. Read during each
-    /// drag.
+    /// A view dragged on the page snaps into line with another view, level or above it, and a section view onto the line from its base view. Hold Alt while dragging to place it freely. Read during each drag.
     static bool getSnapViews();
     static const bool & defaultSnapViews();
     static void removeSnapViews();
@@ -876,10 +870,7 @@ public:
     //@{
     /// Accessor for parameter SnapDimensions
     ///
-    /// The text of a new straight dimension snaps, while dragged, to the
-    /// middle of its line and into line with parallel dimensions. Sets
-    /// each new dimension's Allow Snap; hold Alt while dragging to place
-    /// the text freely.
+    /// The text of a new straight dimension snaps, while dragged, to the middle of its line and into line with parallel dimensions. Sets each new dimension's Allow Snap; hold Alt while dragging to place the text freely.
     static bool getSnapDimensions();
     static const bool & defaultSnapDimensions();
     static void removeSnapDimensions();
@@ -891,10 +882,7 @@ public:
     //@{
     /// Accessor for parameter SnapDimensionsChainFactor
     ///
-    /// How close a dragged dimension text must come to lining up with a
-    /// parallel dimension, or to one stacking distance from it, before it
-    /// snaps there, as a fraction of the stacking distance. 0 to 1; read
-    /// during each drag.
+    /// How close a dragged dimension text must come to lining up with a parallel dimension, or to one stacking distance from it, before it snaps there, as a fraction of the stacking distance. 0 to 1; read during each drag.
     static double getSnapDimensionsChainFactor();
     static const double & defaultSnapDimensionsChainFactor();
     static void removeSnapDimensionsChainFactor();
@@ -906,9 +894,7 @@ public:
     //@{
     /// Accessor for parameter SnapDimensionsTextFactor
     ///
-    /// How close a dragged dimension text must come to the middle of its
-    /// line before it snaps there, as a fraction of the stacking distance.
-    /// 0 to 1; read during each drag.
+    /// How close a dragged dimension text must come to the middle of its line before it snaps there, as a fraction of the stacking distance. 0 to 1; read during each drag.
     static double getSnapDimensionsTextFactor();
     static const double & defaultSnapDimensionsTextFactor();
     static void removeSnapDimensionsTextFactor();
@@ -987,11 +973,7 @@ public:
     //@{
     /// Accessor for parameter SingleDimensioningTool
     ///
-    /// Show the Dimension tool on the toolbar, which makes whichever
-    /// dimension fits what you pick. Alone, it is one button that also
-    /// holds every other dimension tool in its list, showing the last
-    /// one used. With Separated Dimensioning Tools on too, it is a button
-    /// of its own. Takes effect when the workbench is activated again.
+    /// Show the Dimension tool on the toolbar, which makes whichever dimension fits what you pick. Alone, it is one button that also holds every other dimension tool in its list, showing the last one used. With Separated Dimensioning Tools on too, it is a button of its own. Takes effect when the workbench is activated again.
     static bool getSingleDimensioningTool();
     static const bool & defaultSingleDimensioningTool();
     static void removeSingleDimensioningTool();
@@ -1003,10 +985,7 @@ public:
     //@{
     /// Accessor for parameter SeparatedDimensioningTools
     ///
-    /// Show a button for each kind of dimension -- length, horizontal,
-    /// radius and the others -- on the toolbar, rather than one button
-    /// holding them all. Takes effect when the workbench is activated
-    /// again.
+    /// Show a button for each kind of dimension -- length, horizontal, radius and the others -- on the toolbar, rather than one button holding them all. Takes effect when the workbench is activated again.
     static bool getSeparatedDimensioningTools();
     static const bool & defaultSeparatedDimensioningTools();
     static void removeSeparatedDimensioningTools();
@@ -1018,9 +997,7 @@ public:
     //@{
     /// Accessor for parameter DimensioningDiameter
     ///
-    /// The Dimension tool may give a circle or an arc a diameter. With
-    /// Dimensioning Radius also on, a circle gets a diameter and an arc a
-    /// radius first, and M changes it.
+    /// The Dimension tool may give a circle or an arc a diameter. With Dimensioning Radius also on, a circle gets a diameter and an arc a radius first, and M changes it.
     static bool getDimensioningDiameter();
     static const bool & defaultDimensioningDiameter();
     static void removeDimensioningDiameter();
@@ -1032,9 +1009,7 @@ public:
     //@{
     /// Accessor for parameter DimensioningRadius
     ///
-    /// The Dimension tool may give a circle or an arc a radius. With
-    /// Dimensioning Diameter also on, a circle gets a diameter and an arc
-    /// a radius first, and M changes it.
+    /// The Dimension tool may give a circle or an arc a radius. With Dimensioning Diameter also on, a circle gets a diameter and an arc a radius first, and M changes it.
     static bool getDimensioningRadius();
     static const bool & defaultDimensioningRadius();
     static void removeDimensioningRadius();
@@ -1046,9 +1021,7 @@ public:
     //@{
     /// Accessor for parameter ContinuousCreationMode
     ///
-    /// After the Dimension tool places a dimension it stays on for the
-    /// next one, until Esc or the right button. Off, it ends after
-    /// each.
+    /// After the Dimension tool places a dimension it stays on for the next one, until Esc or the right button. Off, it ends after each.
     static bool getContinuousCreationMode();
     static const bool & defaultContinuousCreationMode();
     static void removeContinuousCreationMode();

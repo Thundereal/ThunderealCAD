@@ -33,7 +33,12 @@ Claims:
      panel's six lists that used to stretch -- rows' Name, operations' Property,
      versions' Comment, kept's Object, a version's changes' Object, its entries'
      Entry -- is Interactive and takes a width set on it; and a width the user set on
-     the rows' Name is kept when the list fills again.
+     the rows' Name is kept when the list fills again;
+  8. the Name's tooltip says the step in words (the user: "make it use human readable
+     words to describe the operations"), not its script: the taller plate's
+     "Taller plate -- your step", "Changed Plate (Box): Height 10 mm -> 20 mm" and "and
+     the recompute of" its shape; the first step "Made Plate (Box), Shaft (Cylinder)";
+     the recolour "Display of Plate (Box): Shape Color".
 """
 import os
 import time
@@ -41,7 +46,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 OUT = os.path.realpath(os.environ["GT_OUT"])
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -308,6 +313,36 @@ def run():
         pump(1.5)
         check("7. the width set on the rows' Name kept when the list fills again",
               rows.header().sectionSize(4) == names, (names, rows.header().sectionSize(4)))
+
+        # 8. the Name's tooltip in words
+        def tip(name):
+            found = rows_named(rows, name)
+            if not found:
+                return ""
+            r = rows.visualItemRect(found[0])
+            nx = rows.header().sectionViewportPosition(4) + 5
+            pos = QtCore.QPoint(nx, r.center().y())
+            ev = QtGui.QHelpEvent(QtCore.QEvent.ToolTip, pos, rows.viewport().mapToGlobal(pos))
+            QtWidgets.QApplication.sendEvent(rows.viewport(), ev)
+            pump(0.3)
+            text = QtWidgets.QToolTip.text()
+            QtWidgets.QToolTip.hideText()
+            return text
+
+        rows.scrollToTop()
+        t = tip("Taller plate")
+        note("INFO the taller plate's tip: %s" % t.replace("\n", " / "))
+        check("8. the taller plate's tip: its name and kind in words",
+              "Taller plate -- your step" in t, t)
+        check("8. what it changed, before and after",
+              "Changed Plate (Box): Height 10 mm -> 20 mm" in t, t)
+        check("8. and its recompute in one line", "and the recompute of" in t, t)
+        t = tip("Make")
+        check("8. the first step: the objects it made", "Made Plate (Box), Shaft (Cylinder)" in t,
+              t)
+        t = tip("Recolour plate")
+        check("8. the recolour: the plate's display", "Display of Plate (Box): Shape Color" in t,
+              t)
 
         # 5. the selection toggle
         only = log.findChild(QtWidgets.QCheckBox, "TransactionOnlySelection")

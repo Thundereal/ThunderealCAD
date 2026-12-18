@@ -117,8 +117,11 @@ that text was not already in the file -- fixes the commit message, and amends
 the commit. The pre-image check matters because "added" is git's answer, not
 yours: flatten a CRLF file with an editor that writes LF, reindent, or move a
 block, and git calls every line added, at which point the hook would rewrite
-upstream author names it is meant to preserve. It stands down during rebase/merge/cherry-pick, skips
-merge commits, skips files edited since the commit, and skips translations. A line
+upstream author names it is meant to preserve. It stands down during rebase/merge/cherry-pick/revert,
+and for any commit git replays (a --continue too), skips
+merge commits, skips files edited since the commit, and skips translations. A character
+with no ASCII form is never deleted: its line is left as written and the hook prints a
+WARNING naming file:line -- write it as an escape, or mark the line `nonascii-ok`. A line
 containing `nonascii-ok` is left alone; `NO_STRIP_NONASCII=1` skips a commit. Use
 `python3 scripts/strip-nonascii.py --check` to see what it would rewrite.
 

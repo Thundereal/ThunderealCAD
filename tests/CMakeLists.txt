@@ -201,8 +201,8 @@ set_tests_properties(ProfileGuardSelfTest_writes_tests_run PROPERTIES ENVIRONMEN
 set_tests_properties(ProfileGuardSelfTest_leaves_tests_run PROPERTIES ENVIRONMENT
                      "FC_TEST_PROFILE_DIR=${CMAKE_CURRENT_BINARY_DIR}/profile-guard-selftest-leaves")
 set_tests_properties(ProfileGuardSelfTest_writes_tests_run PROPERTIES WILL_FAIL TRUE)
-# The default TIMEOUT of a gtest row that sets none: the add_test() rows under
-# tests/src (the walker at the end of tests/src/CMakeLists.txt) and the cases
+# The default TIMEOUT of a test row that sets none: every add_test() row in
+# this tree (fc_default_test_timeout at the end of this file) and the cases
 # gtest_discover_tests() expands below. A hung test otherwise held the run
 # until somebody stopped it (register 630: 7.5 h in process exit).
 set(FC_GTEST_TIMEOUT 600)
@@ -355,4 +355,27 @@ set_tests_properties(TestsGuiRowsKeepLockKeys_tests_run PROPERTIES SKIP_RETURN_C
 if(FC_TESTS_CARRY_DLL_PATH)
     # Last, so that every add_test() in the tree above has run.
     fc_add_test_dll_path(${CMAKE_CURRENT_SOURCE_DIR})
+endif()
+
+# FC_GTEST_TIMEOUT for every add_test() row in this tree -- here, tests/src,
+# tests/render, tests/gui -- that sets no TIMEOUT of its own; a row's own is
+# left alone. Last, for the same reason as the walker above. 3.28 for
+# get_property/set_property(TEST ... DIRECTORY); the project asks for 3.16,
+# and an older cmake keeps what it had: no default for these rows.
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.28)
+    function(fc_default_test_timeout dir)
+        get_property(_tests DIRECTORY ${dir} PROPERTY TESTS)
+        foreach(_test IN LISTS _tests)
+            get_property(_own TEST ${_test} DIRECTORY ${dir} PROPERTY TIMEOUT SET)
+            if(NOT _own)
+                set_property(TEST ${_test} DIRECTORY ${dir}
+                             PROPERTY TIMEOUT ${FC_GTEST_TIMEOUT})
+            endif()
+        endforeach()
+        get_property(_subdirs DIRECTORY ${dir} PROPERTY SUBDIRECTORIES)
+        foreach(_subdir IN LISTS _subdirs)
+            fc_default_test_timeout(${_subdir})
+        endforeach()
+    endfunction()
+    fc_default_test_timeout(${CMAKE_CURRENT_SOURCE_DIR})
 endif()

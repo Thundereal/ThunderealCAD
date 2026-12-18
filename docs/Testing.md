@@ -1153,14 +1153,13 @@ Counting individual test cases instead, across all 32 binaries, gives
 
 **Default timeout.** Since register 630, the C++ rows have a TIMEOUT of 600 s
 unless a row sets one of its own: `FC_GTEST_TIMEOUT` in `tests/CMakeLists.txt`. It
-covers the `add_test()` rows under `tests/src` (a walker at the end of
-`tests/src/CMakeLists.txt`, CMake 3.28 and later) and every case
-`gtest_discover_tests()` expands. Before it, a test hung in process exit held
-the run: `SceneDump_tests_run` sat there for 7.5 h with every case passed.
+covers every `add_test()` row under `tests/` (a walker at the end of
+`tests/CMakeLists.txt`, CMake 3.28 and later) and every case
+`gtest_discover_tests()` expands; no row is left without a limit. Before it, a
+test hung in process exit held the run: `SceneDump_tests_run` sat there for
+7.5 h with every case passed.
 Discovery itself runs when ctest starts, and only for an executable newer than
 its cached list. It has the GoogleTest module's own limit, 5 s per executable.
-Seven rows are outside both and still have no limit: the six `tests/CMakeLists.txt`
-registers itself, and `ShaderSamplerUnits_tests_run` in `tests/render`.
 
 ### The render tests (`tests/render/`)
 

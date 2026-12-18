@@ -499,7 +499,7 @@ std::atomic<long> supersededDropped {0};
 //! dropped) while it waited in the pool: nothing it made would be drawn,
 //! so it is not begun. One already running still runs to its end -- the
 //! hidden line projection has no point to stop at -- and is counted
-//! (docs/TechDrawStoredGeometry.md sec 11)
+//! (docs/TechDrawStoredGeometry.md sec 12)
 bool supersededBeforeItBegan(const Base::SequencerLauncher& progress)
 {
     if (!progress.wasCanceled()) {

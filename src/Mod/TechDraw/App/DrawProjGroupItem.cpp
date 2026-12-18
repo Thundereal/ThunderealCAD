@@ -196,7 +196,7 @@ void DrawProjGroupItem::onDocumentRestored()
     // -- the page's onDocumentRestored makes this item with its other views
     // (DrawPage::updateAllViews). Made here as well, it was made twice when
     // views are made inline; in threads the page's second making returned
-    // at once (docs/TechDrawStoredGeometry.md sec 12)
+    // at once (docs/TechDrawStoredGeometry.md sec 13)
     DrawViewPart::onDocumentRestored();
     if (canReuseStoredGeometry()) {
         // the projection came back with the document, so there is nothing

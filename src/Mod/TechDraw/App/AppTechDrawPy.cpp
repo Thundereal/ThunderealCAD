@@ -130,7 +130,7 @@ public:
             "dict = _makingCounts(reset=False) -- for the tests: the projections this process began, "
             "and the makings a later one superseded that still ran (supersededRan) or were dropped "
             "in the thread pool before they began (supersededDropped). reset=True zeroes them "
-            "after reading (docs/TechDrawStoredGeometry.md sec 11)."
+            "after reading (docs/TechDrawStoredGeometry.md sec 12)."
         );
         add_varargs_method("edgeWalker", &Module::edgeWalker,
             "[wires] = edgeWalker(edgePile, inclBiggest) -- Planar graph traversal finds wires in edge pile."

@@ -1160,9 +1160,18 @@ void QGISectionLine::onItemMoved(QGraphicsItem *item, QPointF &oldPos, QGraphics
         QTimer::singleShot(0, [changePointData, objT, msg]() {
             if (auto drawSection = Base::freecad_dynamic_cast<TechDraw::DrawViewSection>(objT.getObject())) {
                 try {
-                    App::AutoTransaction guard(msg);
-                    drawSection->setChangePoints(changePointData);
+                    // the drag's step is the section's own, named for the move,
+                    // as a symbol's drag is: an AutoTransaction alone joined the
+                    // step another panel open in the page had booked, took its
+                    // name, and went with it (registers 358, 362, 675)
+                    DragStepOwner owner(drawSection);
+                    Gui::Command::openCommand(msg);
+                    {
+                        App::AutoTransaction guard(msg);
+                        drawSection->setChangePoints(changePointData);
+                    }
                     Gui::Command::updateActive();
+                    Gui::Command::commitCommand();
                 } catch (Base::Exception &e) {
                     e.ReportException();
                 }

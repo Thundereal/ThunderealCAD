@@ -19,6 +19,7 @@ the text white. That palette, set on the dial itself -- Window and Base
 light, WindowText and Text white -- is the fourth case, and the same claim.
 """
 import os
+import time
 import traceback
 
 import FreeCAD
@@ -56,11 +57,60 @@ def contrast(a, b):
     return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 
 
+def dials():
+    return [w for w in QtWidgets.QApplication.allWidgets()
+            if w.metaObject().className() == "TechDrawGui::CompassDialWidget"]
+
+
 def dial():
-    for w in QtWidgets.QApplication.allWidgets():
-        if w.metaObject().className() == "TechDrawGui::CompassDialWidget" and w.isVisible():
+    for w in dials():
+        if w.isVisible():
             return w
     return None
+
+
+def wait_dial(seconds):
+    """the dial shown, waited for up to `seconds`: a look applied lays the
+    window out again (the overlay layout, register 477), and the panel can
+    come back later than the step's delay"""
+    start = time.time()
+    while time.time() - start < seconds:
+        w = dial()
+        if w is not None:
+            return w, time.time() - start
+        loop = QtCore.QEventLoop()
+        QtCore.QTimer.singleShot(100, loop.quit)
+        loop.exec()
+    return None, time.time() - start
+
+
+def where(w):
+    """the widget and its parents up to the window, each with its class,
+    name and whether it is hidden"""
+    chain = []
+    while w is not None:
+        chain.append("%s%s%s" % (w.metaObject().className(),
+                                 "(%s)" % w.objectName() if w.objectName() else "",
+                                 " HIDDEN" if w.isHidden() else ""))
+        w = w.parentWidget()
+    return " < ".join(chain)
+
+
+def why_no_dial(theme):
+    """what there is when no dial shows: the dials made, where each sits and
+    what of it is hidden; the task dialog; the docks shown"""
+    ds = dials()
+    note("INFO %s: no dial shown; %d made%s" % (theme, len(ds), "".join(
+        "; [%d] visible %s: %s" % (i, d.isVisible(), where(d)) for i, d in enumerate(ds))))
+    try:
+        active = FreeCADGui.Control.activeDialog()
+    except Exception as e:
+        active = "?" + str(e)
+    docks = [(d.objectName(), d.isVisible(), d.isFloating())
+             for d in FreeCADGui.getMainWindow().findChildren(QtWidgets.QDockWidget)
+             if d.objectName()]
+    note("INFO %s: a task dialog active: %s; docks (name, shown, floating): %s"
+         % (theme, active, docks))
 
 
 def face_and_ink(img):
@@ -130,10 +180,13 @@ def look(theme):
         check("%s applies" % theme, FreeCADGui.applyTheme(theme))
 
     def judge():
-        w = dial()
+        w, waited = wait_dial(10)
         if w is None:
-            check("%s: the dial is there" % theme, False)
+            why_no_dial(theme)
+            check("%s: the dial is there" % theme, False, "none shown in %.1f s more" % waited)
             return
+        if waited > 0.05:
+            note("INFO %s: the dial shown %.1f s after the step's time" % (theme, waited))
         img = w.grab().toImage()
         img.save(os.path.join(OUT, "dial-%s.png" % theme))
         p = w.palette()
@@ -157,7 +210,12 @@ for _t in ("Classic", "Light", "Dark"):
 
 @step(500)
 def odd_palette():
-    w = dial()
+    w, _ = wait_dial(10)
+    if w is None:
+        why_no_dial("the odd palette")
+        check("the odd palette: the dial is there", False)
+        STEPS[:] = [x for x in STEPS if x[1].__name__ == "faces"]
+        return
     SEEN["palette"] = QtGui.QPalette(w.palette())
     p = QtGui.QPalette(w.palette())
     for role, colour in ((QtGui.QPalette.Window, "#ececec"), (QtGui.QPalette.Base, "#ffffff"),

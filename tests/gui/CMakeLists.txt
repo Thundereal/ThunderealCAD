@@ -4832,10 +4832,9 @@ fc_add_gui_test(GuiParamSlotRaisesInPython_tests_run
 # documents, one dropped by an edit (docs/WorkerProcess.md sec 104).
 fc_add_gui_test(GuiWorkerProgressBar_tests_run
                 worker-progress-bar.py --timeout 600)
-# Esc while a recompute is with the workers asks the abort question, opened
-# without an event loop of its own: Yes cancels it, No lets it go on, one
-# left unanswered closes itself when it is over, and a sketch in edit keeps
-# its Esc (docs/WorkerProcess.md sec 104).
+# A recompute with the workers: Edit > Stop cancels it asking nothing, Esc
+# does not stop it, a sketch in edit keeps its Esc, Stop cancels two
+# documents' at once (docs/WorkerProcess.md sec 104; 567).
 fc_add_gui_test(GuiWorkerProgressEsc_tests_run
                 worker-progress-esc.py --timeout 600)
 

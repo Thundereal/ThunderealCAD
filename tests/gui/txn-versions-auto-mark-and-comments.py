@@ -190,7 +190,7 @@ def run():
             return
         auto = before[0]
         check("... marked auto in the store, the snapshot not",
-              held[auto].get("cause") == "auto" and held[snap].get("cause") == "",
+              held[auto].get("cause") == "auto" and held[snap].get("cause") == "user",
               (held[auto].get("cause"), held[snap].get("cause")))
 
         dock, log = panel()
@@ -221,9 +221,10 @@ def run():
         note("INFO the auto row's tooltip:\n" + tip)
         fields = ("Version", "Kind", "Branch", "Seq", "Created", "Document.xml", "Entries",
                   "Size")
+        # the first line says what took it (655): "Auto saved: ..."
         check("the auto row's tooltip: 'Auto saved' first, a line for each field, the same "
               "on every column",
-              len(tips) == 1 and lines(tip)[:1] == ["Auto saved"]
+              len(tips) == 1 and lines(tip)[:1] and lines(tip)[0].startswith("Auto saved")
               and all(any(l.startswith(f + ":") for l in lines(tip)) for f in fields),
               (len(tips), lines(tip)))
         check("... no line longer than 80 characters",

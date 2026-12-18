@@ -41,6 +41,7 @@
 # include <QMenu>
 # include <QMenuBar>
 # include <QMessageBox>
+# include <QPointer>
 # include <QRadioButton>
 # include <QRegularExpression>
 # include <QWindow>
@@ -56,6 +57,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <vector>
 #include <QSet>
 #include <boost/algorithm/string/predicate.hpp>
 #include <boost/algorithm/string/replace.hpp>
@@ -773,6 +775,75 @@ static void fillGroupMenu(QMenu *menu, const QList<QAction*> &actions,
  * run by none, its mark drawn over its icon (Std_SelUp,
  * docs/HandsOnQueue.md entry 90).
  */
+namespace {
+/** A tool button's drop-down says each entry's shortcut, on macOS too
+ * (register 650, the user's ruling: "toolbar group drop-downs show their
+ * shortcuts on mac; context menus keep the mac convention"). QMenu takes a
+ * menu that no menu bar or other menu opened for a context menu, and
+ * leaves out a context menu's shortcuts where
+ * Qt::AA_DontShowShortcutsInContextMenus is set -- on macOS, by default:
+ * the drop-down of View selection had no "V, S" beside Fit selection. The
+ * entries are the commands' own actions, also in the context menus, so
+ * each is set to show its shortcut while the drop-down is up only, put
+ * back when it closes. One added while it is up -- a group fills its menu
+ * as it opens -- is set as it comes in. Elsewhere nothing changes: an
+ * action shows its shortcut in a context menu there already.
+ */
+class DropDownShortcuts: public QObject
+{
+public:
+    explicit DropDownShortcuts(QMenu* menu)
+        : QObject(menu)
+    {
+        menu->installEventFilter(this);
+        QObject::connect(menu, &QMenu::aboutToShow, this, [this, menu]() {
+            _shown = true;
+            for (auto action : menu->actions())
+                show(action);
+        });
+        QObject::connect(menu, &QMenu::aboutToHide, this, [this]() {
+            _shown = false;
+            for (const auto& action : _changed) {
+                if (action)
+                    action->setShortcutVisibleInContextMenu(false);
+            }
+            _changed.clear();
+        });
+    }
+
+    /// The drop-down of a tool button \a menu, set up once
+    static void attach(QMenu* menu)
+    {
+        if (menu && !menu->property(Attached).toBool()) {
+            menu->setProperty(Attached, true);
+            new DropDownShortcuts(menu);
+        }
+    }
+
+protected:
+    bool eventFilter(QObject* obj, QEvent* ev) override
+    {
+        if (_shown && ev->type() == QEvent::ActionAdded)
+            show(static_cast<QActionEvent*>(ev)->action());
+        return QObject::eventFilter(obj, ev);
+    }
+
+private:
+    void show(QAction* action)
+    {
+        if (!action || action->isSeparator() || action->shortcut().isEmpty()
+            || action->isShortcutVisibleInContextMenu())
+            return;
+        action->setShortcutVisibleInContextMenu(true);
+        _changed.emplace_back(action);
+    }
+
+    static constexpr const char* Attached = "fc_dropDownShortcuts";
+    bool _shown {false};
+    std::vector<QPointer<QAction>> _changed;
+};
+}  // namespace
+
 static inline QToolButton *setupMenuToolButton(QWidget *w, QAction *action)
 {
     auto bar = qobject_cast<QToolBar*>(w);
@@ -780,6 +851,8 @@ static inline QToolButton *setupMenuToolButton(QWidget *w, QAction *action)
     if (tb) {
         tb->setPopupMode(QToolButton::MenuButtonPopup);
         tb->setObjectName(QStringLiteral("qt_toolbutton_menubutton"));
+        // its drop-down says the shortcuts (register 650)
+        DropDownShortcuts::attach(tb->menu() ? tb->menu() : action->menu());
     }
     return tb;
 }
@@ -820,6 +893,7 @@ void ActionGroup::addTo(QWidget *widget)
             auto menu = new QMenu(widget);
             fillGroupMenu(menu, actions(), isExclusive());
             tb->setMenu(menu);
+            DropDownShortcuts::attach(menu);
             ToolBarManager::getInstance()->checkToolBarIconSize(static_cast<QToolBar*>(widget));
 
             QObject::connect(menu, &QMenu::aboutToShow, [this, menu]() {

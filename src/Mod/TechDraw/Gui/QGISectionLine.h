@@ -58,6 +58,10 @@ public:
     int type() const override { return Type;}
     QPainterPath shape() const override;
     void draw() override;
+    /// Whether \a item is one of the arrows, a head or its stem: a click on
+    /// one flips the section, and a double-click there edits nothing
+    /// (registers 658, 608)
+    bool isArrowPart(const QGraphicsItem *item) const { return arrowOf(item) != 0; }
 
     void setEnds(const Base::Vector3d &l1, const Base::Vector3d &l2);
     void setEnds(const QPointF &start, const QPointF &end);

@@ -311,6 +311,12 @@ bool QGISectionLine::arrowEvent(QGraphicsItem *watched, QEvent *event)
             flipSection();
         return true;
     }
+    case QEvent::GraphicsSceneMouseDoubleClick:
+        // The second press of a double-click: the first click flipped the
+        // section, this one does nothing -- no second flip, no edit (the
+        // page's double-click passes an arrow by, QGIView::editTargetOf).
+        // Editing is the line's double-click and its menu (608, 658).
+        return static_cast<QGraphicsSceneMouseEvent*>(event)->button() == Qt::LeftButton;
     default:
         return false;
     }

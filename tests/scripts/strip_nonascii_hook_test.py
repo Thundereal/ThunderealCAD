@@ -13,6 +13,10 @@ What it must leave alone, byte for byte:
   - a block of old non-ASCII lines the commit only moves;
   - a line carrying the nonascii-ok token;
   - a message that names an escape (a backslash-u sequence): it is ASCII;
+  - a line holding a character with no ASCII form -- a string literal's
+    diameter sign: the line whole, with a warning naming file:line and
+    the code point, and a non-zero exit (533: deleting it emptied a
+    literal that still compiled); the message's such line likewise;
   - every commit git replays: a clean cherry-pick, one finished with
     --continue after a conflict, one finished with "git commit", a range
     with a conflict on its first pick, a clean revert, a revert finished
@@ -179,6 +183,37 @@ def main():
             r.commit(msg, "e.txt")
             row("a message naming an escape is kept byte for byte", r.message() == msg,
                 repr(r.message()))
+
+        # a character with no ASCII form is never deleted: its line stays
+        with guarded("unmappable"):
+            r = Repo(root, "unmappable")
+            r.write("u.cpp", 'insert(this, "%s");\nx = 1; // a %s b\ny = 2; // %s and %s\n'
+                    % (DIAMETER, EM, EM, SQUARE))
+            r.git("add", "u.cpp")
+            res = r.git("commit", "-q", "-m", "subject %s\n\nbody %s" % (EM, DIAMETER), raw=True)
+            err = res.stderr.decode("utf-8", "replace")
+            text = r.read("HEAD", "u.cpp")
+            row("an unmappable character's line is left as it is (a string literal kept)",
+                'insert(this, "%s");' % DIAMETER in text, repr(text))
+            row("a line with a mappable and an unmappable character is left whole",
+                "y = 2; // %s and %s" % (EM, SQUARE) in text, repr(text))
+            row("a line with only a mappable character is still rewritten",
+                "x = 1; // a -- b" in text, repr(text))
+            msg = r.message()
+            row("the message: a line with an unmappable character is left, the rest rewritten",
+                msg == "subject --\n\nbody %s" % DIAMETER, repr(msg))
+            row("the warning names file:line and the code point",
+                "LEFT AS IS" in err and "U+2300 at u.cpp:1" in err
+                and "U+25A1 at u.cpp:3" in err, err)
+            # the hook's exit, run as the hook runs it, on a commit it skipped
+            r.write("w.txt", "w %s\n" % DIAMETER)
+            r.commit("plain", "w.txt", hook=False)
+            run = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "strip-nonascii.py")],
+                                 cwd=r.dir, env=r.env, stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE)
+            row("the hook exits non-zero while such a line stays", run.returncode == 1,
+                "rc %d" % run.returncode)
+            row("and the line is still as written", DIAMETER in r.read("HEAD", "w.txt"))
 
         # replays
         with guarded("pick-clean"):

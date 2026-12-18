@@ -17,6 +17,12 @@ block, and git reports every line as added.  Without the pre-image check the
 hook would then rewrite upstream author names it is meant to preserve, which
 is exactly what happened before it was added.
 
+A character with no ASCII form (no mapping below, no accent to fold) is
+never deleted: its line is left as it is, a warning names file:line and the
+code point, and the hook exits non-zero. Deleting it emptied a string
+literal that still compiled (533); only the author can say what it should
+be -- an escape, or the line marked nonascii-ok.
+
 Escape hatches:
   * a line containing the token ``nonascii-ok`` is left alone;
   * paths matching EXCLUDED_GLOBS are never touched;
@@ -52,7 +58,8 @@ EXCLUDED_GLOBS = [
 ALLOW_TOKEN = "nonascii-ok"
 
 # Deliberate transliterations.  Anything not listed falls through to NFKD accent
-# folding (e-acute becomes e), and whatever survives is dropped with a warning.
+# folding (e-acute becomes e); a line with anything left after that is left
+# as it is, with a warning.
 TRANSLITERATIONS = {
     # dashes and hyphens
     "\u2014": "--",  # EM DASH
@@ -275,7 +282,11 @@ def preimage_bodies(path):
 
 
 def clean_file(path, linenos=None, write=True, preexisting=None):
-    """Rewrite `path` in place. Returns (changed, [(lineno, dropped_chars)])."""
+    """Rewrite `path` in place. Returns (changed, [(lineno, unmappable_chars)]).
+
+    A line holding a character with no ASCII form is left as it is and
+    reported instead.
+    """
     with open(path, "rb") as fh:
         data = fh.read()
     if b"\x00" in data:
@@ -295,11 +306,16 @@ def clean_file(path, linenos=None, write=True, preexisting=None):
         if preexisting is not None and body in preexisting:
             continue  # not local change: this exact text was already in the file
         new, dropped = transliterate(body)
+        if dropped:
+            # A character with no ASCII form is left where it is, and with it
+            # the whole line: dropping it changed what code does -- a string
+            # literal emptied, still compiling (533). The author writes it
+            # as an escape, or marks the line nonascii-ok.
+            warnings.append((lineno, dropped))
+            continue
         if new != body:
             lines[idx] = new + "\r" if crlf else new
             changed = True
-            if dropped:
-                warnings.append((lineno, dropped))
     if changed and write:
         with open(path, "wb") as fh:
             fh.write("\n".join(lines).encode("utf-8", "surrogateescape"))
@@ -415,10 +431,30 @@ def hook_main(check_only):
     # The message as git stores it: only characters already outside ASCII
     # are touched. Text that merely names one -- a backslash-u escape, say --
     # is ASCII and is left exactly as written.
-    new_message, msg_dropped = transliterate(message)
+    new_lines = []
+    for number, line in enumerate(message.split("\n"), 1):
+        new, dropped = transliterate(line)
+        if dropped:
+            all_warnings.append(("<commit message>", number, dropped))
+            new = line  # left as it is, as in a file
+        new_lines.append(new)
+    new_message = "\n".join(new_lines)
     message_changed = new_message != message
-    if msg_dropped:
-        all_warnings.append(("<commit message>", 0, msg_dropped))
+
+    def report_unmappable():
+        # loud: the line keeps a character the rule forbids, and only its
+        # author can say what it should be
+        for path, lineno, chars in all_warnings:
+            sys.stderr.write(
+                "strip-nonascii: WARNING: LEFT AS IS, no ASCII form for %s at %s:%d --"
+                " write it as an escape, or mark the line nonascii-ok\n"
+                % (" ".join("U+%04X" % ord(c) for c in chars), path, lineno)
+            )
+
+    # non-zero while a line keeps a character with no ASCII form (git does
+    # not undo a commit for a post-commit hook's exit; the warning is the
+    # message)
+    status = 1 if all_warnings else 0
 
     if not touched and not message_changed:
         if skipped:
@@ -426,18 +462,15 @@ def hook_main(check_only):
                 "strip-nonascii: skipped %d file(s) modified since the commit: %s\n"
                 % (len(skipped), ", ".join(skipped))
             )
-        return 0
+        report_unmappable()
+        return status
 
     label = "would rewrite" if check_only else "rewrote"
     for path in touched:
         sys.stderr.write("strip-nonascii: %s %s\n" % (label, path))
     if message_changed:
         sys.stderr.write("strip-nonascii: %s the commit message\n" % label)
-    for path, lineno, dropped in all_warnings:
-        sys.stderr.write(
-            "strip-nonascii: dropped unmappable %s at %s:%d\n"
-            % (" ".join("U+%04X" % ord(c) for c in dropped), path, lineno)
-        )
+    report_unmappable()
     if skipped:
         sys.stderr.write(
             "strip-nonascii: NOT cleaned (modified since the commit): %s\n"
@@ -466,7 +499,7 @@ def hook_main(check_only):
         )
         return 0  # never fail the commit that already happened
     sys.stderr.write("strip-nonascii: amended %s\n" % git("rev-parse", "--short", "HEAD").strip())
-    return 0
+    return status
 
 
 def main(argv):
@@ -475,16 +508,18 @@ def main(argv):
         if not paths:
             sys.stderr.write("usage: strip-nonascii.py --files <path>...\n")
             return 2
+        status = 0
         for path in paths:
             changed, warnings = clean_file(path)
             if changed:
                 sys.stderr.write("strip-nonascii: rewrote %s\n" % path)
-            for lineno, dropped in warnings:
+            for lineno, chars in warnings:
+                status = 1
                 sys.stderr.write(
-                    "strip-nonascii: dropped unmappable %s at %s:%d\n"
-                    % (" ".join("U+%04X" % ord(c) for c in dropped), path, lineno)
+                    "strip-nonascii: WARNING: LEFT AS IS, no ASCII form for %s at %s:%d\n"
+                    % (" ".join("U+%04X" % ord(c) for c in chars), path, lineno)
                 )
-        return 0
+        return status
     return hook_main(check_only="--check" in argv)
 
 

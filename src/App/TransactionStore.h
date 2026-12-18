@@ -84,6 +84,24 @@ struct LogRowObject
     std::string cname;   ///< the internal name a create or remove op carried, else empty
 };
 
+/// A container the ops of one row name, counted (register 649 item 11):
+/// what the transaction panel's operations tree shows of a row before any
+/// op of it is read. Once per kind and id, `doc` the document.
+struct LogOpOwner
+{
+    std::string ckind;   ///< "doc", "obj" or "view"
+    long cid {0};
+    std::string cname;   ///< the internal name a create or remove op carried, else empty
+    std::string ctype;   ///< the type a create or remove op carried, else empty
+    int ops {0};         ///< every op on it
+    int creates {0};
+    int removes {0};
+    /// sets with a value on one side only: a made or removed object's
+    /// content as the log keeps it (TransactionLogDesign 2.1)
+    int oneSided {0};
+    int first {0};       ///< the idx of its first op, for the order
+};
+
 /// The skeleton of a row (register 343): what the transaction panel keeps
 /// of every row -- its place in the graph and what its filters ask -- with
 /// none of its texts, which it reads for the rows it shows.
@@ -468,6 +486,17 @@ public:
     /// view provider), in seq order: the panel's "Selected objects" filter
     /// asks the store, not every row (register 649).
     virtual std::vector<int64_t> rowsTouching(const std::vector<long>& cids) = 0;
+    /// The containers row `txn`'s ops name, counted, in the order the row
+    /// first names them (register 649 item 11): one query, no op read.
+    virtual std::vector<LogOpOwner> opOwners(int64_t txn) = 0;
+    /// Row `txn`'s ops on one container, by idx, its create and remove left
+    /// out, `limit` of them from the `offset`th (register 649 item 11).
+    virtual std::vector<LogOp> containerOps(int64_t txn, const std::string& ckind, long cid,
+                                            int offset, int limit) = 0;
+    /// Row `txn`'s op on property `prop` of a container, the first; false
+    /// for none.
+    virtual bool findOp(int64_t txn, const std::string& ckind, long cid, const std::string& prop,
+                        LogOp& op) = 0;
     virtual bool getOp(int64_t txn, int idx, LogOp& op) = 0;
     /// The transactions on the parent chain ending at `head`, oldest
     /// first, those with seq >= from (sec 26): one branch's history. A

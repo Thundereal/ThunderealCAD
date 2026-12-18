@@ -1193,27 +1193,99 @@ public:
                          "derived,touched FROM op WHERE txn=? ORDER BY idx");
         sqlite3_bind_int64(s, 1, txn);
         std::vector<LogOp> out;
+        while (stepRow(s))
+            out.push_back(readOp(s, txn));
+        sqlite3_reset(s);
+        return out;
+    }
+
+    /// An op from a row of "SELECT idx,op,ckind,cid,cname,ctype,prop,ptype,
+    /// meta,vbefore,vafter,derived,touched"
+    LogOp readOp(sqlite3_stmt* s, int64_t txn)
+    {
+        LogOp o;
+        o.txn = txn;
+        o.idx = sqlite3_column_int(s, 0);
+        o.op = text(s, 1);
+        o.ckind = text(s, 2);
+        o.cid = static_cast<long>(sqlite3_column_int64(s, 3));
+        o.cname = text(s, 4);
+        o.ctype = columnName(s, 5);
+        o.prop = columnName(s, 6);
+        o.ptype = columnName(s, 7);
+        o.meta = text(s, 8);
+        o.vbefore = columnHash(s, 9);
+        o.vafter = columnHash(s, 10);
+        o.derived = sqlite3_column_int(s, 11) == OpDerived;
+        o.followed = sqlite3_column_int(s, 11) == OpFollowed;
+        o.touched = sqlite3_column_type(s, 12) == SQLITE_NULL ? -1 : sqlite3_column_int(s, 12);
+        return o;
+    }
+
+    std::vector<LogOpOwner> opOwners(int64_t txn) override
+    {
+        // an empty value is stored as empty text (bindHash): its length 0
+        auto s = prepare("SELECT ckind,cid,MAX(cname),MAX(ctype),COUNT(*),"
+                         "SUM(op='create'),SUM(op='remove'),"
+                         "SUM(op='set' AND (IFNULL(length(vbefore),0)=0)"
+                         " <> (IFNULL(length(vafter),0)=0)),"
+                         "MIN(idx) AS first FROM op WHERE txn=? GROUP BY ckind,cid ORDER BY first");
+        sqlite3_bind_int64(s, 1, txn);
+        std::vector<LogOpOwner> out;
         while (stepRow(s)) {
-            LogOp o;
-            o.txn = txn;
-            o.idx = sqlite3_column_int(s, 0);
-            o.op = text(s, 1);
-            o.ckind = text(s, 2);
-            o.cid = static_cast<long>(sqlite3_column_int64(s, 3));
-            o.cname = text(s, 4);
-            o.ctype = columnName(s, 5);
-            o.prop = columnName(s, 6);
-            o.ptype = columnName(s, 7);
-            o.meta = text(s, 8);
-            o.vbefore = columnHash(s, 9);
-            o.vafter = columnHash(s, 10);
-            o.derived = sqlite3_column_int(s, 11) == OpDerived;
-            o.followed = sqlite3_column_int(s, 11) == OpFollowed;
-            o.touched = sqlite3_column_type(s, 12) == SQLITE_NULL ? -1 : sqlite3_column_int(s, 12);
+            LogOpOwner o;
+            o.ckind = text(s, 0);
+            o.cid = static_cast<long>(sqlite3_column_int64(s, 1));
+            o.cname = text(s, 2);
+            o.ctype = columnName(s, 3);
+            o.ops = sqlite3_column_int(s, 4);
+            o.creates = sqlite3_column_int(s, 5);
+            o.removes = sqlite3_column_int(s, 6);
+            o.oneSided = sqlite3_column_int(s, 7);
+            o.first = sqlite3_column_int(s, 8);
             out.push_back(std::move(o));
         }
         sqlite3_reset(s);
         return out;
+    }
+
+    std::vector<LogOp> containerOps(int64_t txn, const std::string& ckind, long cid, int offset,
+                                    int limit) override
+    {
+        auto s = prepare("SELECT idx,op,ckind,cid,cname,ctype,prop,ptype,meta,vbefore,vafter,"
+                         "derived,touched FROM op WHERE txn=? AND ckind=? AND cid=?"
+                         " AND op NOT IN ('create','remove') ORDER BY idx LIMIT ? OFFSET ?");
+        sqlite3_bind_int64(s, 1, txn);
+        bindText(s, 2, ckind);
+        sqlite3_bind_int64(s, 3, cid);
+        sqlite3_bind_int(s, 4, limit);
+        sqlite3_bind_int(s, 5, offset);
+        std::vector<LogOp> out;
+        while (stepRow(s))
+            out.push_back(readOp(s, txn));
+        sqlite3_reset(s);
+        return out;
+    }
+
+    bool findOp(int64_t txn, const std::string& ckind, long cid, const std::string& prop,
+                LogOp& op) override
+    {
+        int64_t propId = 0;
+        if (!findName(prop, propId))
+            return false;   // no op names it
+        // by the op_container index: (cid, prop)
+        auto s = prepare("SELECT idx,op,ckind,cid,cname,ctype,prop,ptype,meta,vbefore,vafter,"
+                         "derived,touched FROM op WHERE cid=? AND prop=? AND txn=? AND ckind=?"
+                         " ORDER BY idx LIMIT 1");
+        sqlite3_bind_int64(s, 1, cid);
+        sqlite3_bind_int64(s, 2, propId);
+        sqlite3_bind_int64(s, 3, txn);
+        bindText(s, 4, ckind);
+        const bool found = stepRow(s);
+        if (found)
+            op = readOp(s, txn);
+        sqlite3_reset(s);
+        return found;
     }
 
     bool lastOpOn(const std::string& ckind, long cid, const std::string& prop, int64_t after,

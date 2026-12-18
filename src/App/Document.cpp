@@ -3091,7 +3091,7 @@ void Document::_commitTransaction(bool notify)
         // reaches back to it and no further
         if (d->openVersionPending && !d->activeUndoTransaction && !isPerformingTransaction()) {
             d->openVersionPending = false;
-            if (_snapshotToLog("restore")) {
+            if (_snapshotToLog("restore", "open")) {
                 if (auto log = getTransactionLog())
                     d->undoFloor = log->lastSeq();
             }
@@ -7666,7 +7666,7 @@ bool Document::saveToFile(const char* filename) const
     // choice -- is not what the log keeps: the version of this save is the
     // document as it is, serialised at the current schema (sec 27.62).
     if (getSaveSchemaVersion() < getCurrentSchemaVersion() && getTransactionLog())
-        const_cast<Document*>(this)->_snapshotToLog("save");
+        const_cast<Document*>(this)->_snapshotToLog("save", "user");
 
     // Every write of a project file says so, and by whom (docs/HandsOnQueue.md
     // entry 167): a save writes no other console line, and a console log kept
@@ -8841,10 +8841,10 @@ Document::DrainPumpScope::~DrainPumpScope()
     }
 }
 
-int64_t Document::snapshotToLog()
+int64_t Document::snapshotToLog(const char* cause)
 {
     checkNotFrozen("take a snapshot");
-    return _snapshotToLog("snapshot");
+    return _snapshotToLog("snapshot", cause);
 }
 
 bool Document::commentLogVersion(int64_t num, const std::string& comment)
@@ -10437,7 +10437,7 @@ int64_t Document::saveToLog(const char* name)
 
     FC_TIME_INIT(tSnap);
     log->takeBranch();
-    const int64_t num = _snapshotToLog("history");
+    const int64_t num = _snapshotToLog("history", "user");
     if (!num)
         THROWM(Base::RuntimeError, "'" + Label.getStrValue() + "' cannot be saved to the log now");
     // Kept: a version the file does not hold must travel in its history.
@@ -11038,7 +11038,7 @@ void Document::_leaveBranch()
     for (auto it = rows.rbegin(); atVersion && it != rows.rend() && it->seq > newest; ++it)
         atVersion = store.ops(it->seq).empty();
     if (!atVersion)
-        snapshotToLog();
+        snapshotToLog("branch");
     LogBranch branch;
     if (log->store().getBranch(log->branch(), branch)) {
         branch.lastId = d->lastObjectId;
@@ -11716,7 +11716,7 @@ int64_t Document::createBranch(const std::string& name, int64_t version, int64_t
     }
     if (!fork.num) {
         // A row with no version: the one the document now is, named below.
-        snapshotToLog();
+        snapshotToLog("branch");
         for (const auto& v : store.versions()) {
             if (v.seq == forkSeq)
                 fork = v;
@@ -17663,7 +17663,7 @@ Document::ImportResult Document::importFork(const std::string& path, const std::
         auto versionsAt = [&](int64_t seq) {
             const auto range = named.equal_range(seq);
             for (auto it = range.first; it != range.second; ++it) {
-                const int64_t num = replay->snapshotToLog();
+                const int64_t num = replay->snapshotToLog("merge");
                 if (!num)
                     continue;
                 rlog->flush();
@@ -18716,7 +18716,7 @@ bool Document::afterRestore(bool checkPartial) {
     // scanner.FCStd -- serialised every shape (docs/WorkerProcess.md sec 21).
     if (d->openVersionPending && !d->activeUndoTransaction && !isPerformingTransaction()) {
         d->openVersionPending = false;
-        if (_snapshotToLog("restore")) {
+        if (_snapshotToLog("restore", "open")) {
             if (auto log = getTransactionLog())
                 d->undoFloor = log->lastSeq();
         }

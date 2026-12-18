@@ -186,19 +186,45 @@ QString byteSize(uint64_t bytes)
     return QObject::tr("%1 MB").arg(double(bytes) / (1024 * 1024), 0, 'f', 1);
 }
 
+/** What took a version, as its tooltip's first line says (register 655, the
+ * user: "give special name for non-user initiated saves", "include 'user
+ * save' as one of the reason"): "Saved by you" for the user's, "Auto saved:
+ * ..." for one taken on its own, nothing for one from before the mark.
+ */
+QString versionCauseText(const App::LogVersion& v)
+{
+    const std::string& c = v.cause;
+    if (c == "user")
+        return QObject::tr("Saved by you");
+    if (c == "auto")
+        return QObject::tr("Auto saved: every so many steps, or after the autosave interval");
+    if (c == "open")
+        return QObject::tr("Auto saved: when the file was opened");
+    if (c == "workers")
+        return QObject::tr("Auto saved: for a recompute in a worker process");
+    if (c == "branch")
+        return QObject::tr("Auto saved: before switching branch");
+    if (c == "merge")
+        return QObject::tr("Auto saved: before taking a branch's changes");
+    if (v.takenOnItsOwn())
+        return QObject::tr("Auto saved");
+    return {};
+}
+
 /** One tooltip for a version's row, every column the same (342: "combine
  * all the column informations to spare the user for scrolling, and show
- * 'Auto saved' for those * versions"): "Auto saved" first on one the
- * cadence took, a line per field, the comment's first lines (344), and the
- * version's own size -- its Document.xml as stored whole and its entry
- * list (344). No line is longer than TipLineWidth.
+ * 'Auto saved' for those * versions"): what took it first (655), a line per
+ * field, the comment's first lines (344), and the version's own size -- its
+ * Document.xml as stored whole and its entry list (344). No line is longer
+ * than TipLineWidth.
  */
 QString versionTip(const App::LogVersion& v, const QString& branch, size_t entries,
                    uint64_t docBytes, uint64_t manifestBytes)
 {
     QStringList lines;
-    if (v.cause == "auto")
-        lines << QObject::tr("Auto saved");
+    const QString cause = versionCauseText(v);
+    if (!cause.isEmpty())
+        lines << clipLine(cause);
     auto field = [&lines](const QString& name, const QString& value) {
         lines << clipLine(name + QStringLiteral(": ") + value);
     };
@@ -2424,8 +2450,8 @@ void TransactionLogView::refreshVersions()
         branches[b.id] = b.name;
     for (const auto& v : versions) {
         auto item = new QTreeWidgetItem(_versions);
-        // One the cadence took, "*3" (342: "how about prefix with a *")
-        item->setText(VerNum, v.cause == "auto" ? QStringLiteral("*%1").arg(v.num)
+        // One taken on its own, "*3" (342: "how about prefix with a *"; 655)
+        item->setText(VerNum, v.takenOnItsOwn() ? QStringLiteral("*%1").arg(v.num)
                                                 : QString::number(v.num));
         item->setData(VerNum, Qt::UserRole, QVariant::fromValue(static_cast<qlonglong>(v.num)));
         item->setText(VerKind, QString::fromStdString(v.kind));
@@ -3730,9 +3756,9 @@ void TransactionLogView::layoutGraph()
         for (const auto& v : l->store().versions()) {
             if (!shown.count(v.seq))
                 continue;
-            // One the cadence took, "*v3" (342)
+            // One taken on its own, "*v3" (342, 655)
             QString text = QStringLiteral("%1v%2")
-                               .arg(v.cause == "auto" ? QStringLiteral("*") : QString())
+                               .arg(v.takenOnItsOwn() ? QStringLiteral("*") : QString())
                                .arg(v.num);
             if (!v.name.empty())
                 text += QLatin1Char(' ') + QString::fromStdString(v.name);

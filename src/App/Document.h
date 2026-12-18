@@ -527,8 +527,10 @@ public:
      * the store. Taken on the cadence DocumentParams::TransactionLogSnapshot*
      * gives, at commit, or on demand. Returns the version number, 0 when
      * there is no log or the document is not in a state to snapshot.
+     * `cause` is what took it (LogVersion::cause, register 655): "user"
+     * for one the user asked for, else what took it on its own.
      */
-    int64_t snapshotToLog();
+    int64_t snapshotToLog(const char* cause = "user");
     /** Why the document cannot be read again from its file in place now --
      * File > Revert, Document.restore(), Document.load() -- or empty when it
      * can. Only on re-entry: a snapshot of it is being taken, the call comes

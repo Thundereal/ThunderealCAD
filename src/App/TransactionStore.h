@@ -64,6 +64,12 @@ struct LogTransaction
     /// sec 12.11): the seq of the group's oldest row, 0 for none. Set when
     /// the edit ends, after the row is written (setGroup).
     int64_t group {0};
+    /// The view the step was made in (register 649), as it is known for
+    /// good: "page:<id>" or "sheet:<id>" for a drawing page's or a
+    /// spreadsheet's view (its object's id), "object:<id>" for another
+    /// object's, "3d" for a 3D view, "all" for none (a step every view
+    /// lists). Empty: not recorded -- a record, or a row from before.
+    std::string view;
 };
 
 /// An object the ops of a row name (register 649): what the log view lists

@@ -5845,3 +5845,12 @@ fc_add_gui_test(GuiTdDblClickEdgePanelMakesWay_tests_run
                 --timeout 300)
 set_property(TEST GuiTdDblClickEdgePanelMakesWay_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_608_ROW=b")
+
+# A section line dragged after Insert Section View's OK is one undo step, and
+# Undo puts it back (register 668)
+fc_add_gui_test(GuiTdSectionLineDragUndo_tests_run td-section-line-drag-undo.py
+                --timeout 150)
+# A section line's end mark dragged aside turns the cut by the angle dragged,
+# after a cancelled drag and with the line selected (register 669)
+fc_add_gui_test(GuiTdSectionMarkTurnsCut_tests_run td-section-mark-turns-cut.py
+                --timeout 150)

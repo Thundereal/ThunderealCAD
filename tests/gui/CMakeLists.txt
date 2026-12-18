@@ -3743,6 +3743,9 @@ fc_add_gui_test(GuiTdToggleFrameCheck_tests_run td-toggle-frame-check.py --timeo
 # register 527: Update template fields skips a page with no view, says so, and goes on to
 # the pages after it
 fc_add_gui_test(GuiTdFillTemplateFieldsSkipsAPage_tests_run td-fill-template-fields-skips-a-page.py
+# register 499: a template's editable text is editable whether its value sits in a <tspan>
+# or straight in the <text>
+fc_add_gui_test(GuiTdTemplateEditableWithoutTspan_tests_run td-template-editable-without-tspan.py
                 --timeout 180)
 
 # The ground of a TechDraw page view, around the sheet, is the 3D view's

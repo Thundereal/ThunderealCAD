@@ -137,7 +137,7 @@ class Bar:
                 o = self.ops.topLevelItem(j)
                 # an op with no value before made the property: nothing to
                 # compare, and the bar is given none
-                if o.text(3) == prop and o.text(2).split(" ")[0] == "obj:%d" % obj.ID \
+                if o.text(3) == prop and o.data(2, QtCore.Qt.UserRole) == obj.ID \
                         and o.data(5, QtCore.Qt.UserRole):
                     self.ops.setCurrentItem(o)
                     pump(0.8)

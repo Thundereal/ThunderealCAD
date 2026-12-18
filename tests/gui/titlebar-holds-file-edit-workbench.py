@@ -19,7 +19,8 @@ Claims, state only (no screen grab, no pointer):
   - Classic: the three docked at the top, on the first row, in the
     workbench's own order (File before Edit before Workbench), shown, and
     nothing written into MainWindow/ToolBars as switched off;
-  - Dark at 1280 px, where the three are wider than the title bar: no File
+  - Dark at a width worked out to be under what the three need (File,
+    Edit, every workbench tab, the rest of the title bar): no File
     or Edit button in the overflow, the workbench tab bar shows its scroll
     arrows; at 800 px every part of the title bar, the window controls' end
     too, is still inside the window (on Linux the kit hands that end to
@@ -241,6 +242,36 @@ def dock_claims(tag, report):
     )
 
 
+def crowded_width(mw, margin=60):
+    """A window width under what the title bar needs to show File, Edit and
+    every workbench tab: File and Edit as they are, the tab bar's own
+    sizeHint (all its tabs), the rest of the title bar -- the window
+    controls, and the menu bar where the kit puts it there -- and the
+    window's frame, less a margin. Returns (width, the parts)."""
+    bar = next((w for w in mw.findChildren(QtWidgets.QWidget)
+                if w.metaObject().className().endswith("TitleBarWidget") and w.isVisible()),
+               None)
+    left = mw.findChild(QtWidgets.QWidget, "MenuBarLeftArea")
+    tbs = {tb.objectName(): tb for tb in mw.findChildren(QtWidgets.QToolBar)
+           if tb.objectName() in NAMES and tb.actions()}
+    tabs = tbs["Workbench"].findChildren(QtWidgets.QTabBar) if "Workbench" in tbs else []
+    parts = {
+        "File": tbs["File"].width() if "File" in tbs else 0,
+        "Edit": tbs["Edit"].width() if "Edit" in tbs else 0,
+        "tabs": max((t.sizeHint().width() for t in tabs), default=0),
+        "rest": 0,
+        "frame": mw.width() - bar.width() if bar is not None else 0,
+    }
+    if bar is not None:
+        for w in bar.children():
+            if isinstance(w, QtWidgets.QWidget) and w.isVisible() and w is not left \
+                    and not (left is not None and w.isAncestorOf(left)):
+                parts["rest"] += w.width()
+    need = sum(parts.values())
+    parts["need"] = need
+    return max(400, need - margin), parts
+
+
 def apply(theme):
     ok = FreeCADGui.applyTheme(theme)
     settle(2.0)
@@ -393,17 +424,20 @@ def run():
 
         docked = probe()["bars"]
         check("Dark applies", apply("Dark"))
-        # 1280 wide, where the three are wider than the title bar gives them.
-        # Set, not taken from the screen: maximized on a 1920 screen they fit
-        # and the tab bar has no arrows to show.
+        # A width where the three are wider than the title bar gives them,
+        # worked out from what they need rather than fixed: 1280 was xvfb's
+        # screen, and on the Mac the three fit in 1280 (157 + 195 + 843).
+        crowd, parts = crowded_width(mw)
+        note("INFO the crowded width: %d px from %s" % (crowd, parts))
         mw.showNormal()
         settle(0.5)
-        mw.resize(1280, mw.height())
+        mw.resize(crowd, mw.height())
         settle(1.5)
         dark = probe()
         title_claims("Dark", dark)
 
-        # At 1280 the workbench tab bar gives up the room.
+        # There the workbench tab bar gives up the room, and File and Edit
+        # keep theirs.
         bars = dark["bars"]
         check(
             "Dark at %d px: no File or Edit button in the overflow" % dark["window"][0],

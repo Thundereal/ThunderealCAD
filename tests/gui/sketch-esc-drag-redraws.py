@@ -10,12 +10,20 @@ or curve could be dragged from where it really is until something redrew
 the sketch. Claims, for a point and for a curve:
   - (control) the same drag without Escape moves it, in one undo step;
   - Escape while the button is down: it stays, and no undo step;
+  - (control) the view shows the drag: a grab before Escape differs from
+    the grab before the drag -- so the next claim can see a picture left
+    as the drag had it;
   - the view shows it back: a grab after the cancel is the grab before the
     drag;
+The view is read as window_picture.py has it: the screen under Xvfb, the
+window's own grab on Windows (the hidden desktop's screen is the user's or
+black). That grab paints the view anew, so it sees a sketch not drawn back
+(this fix: cancelDragMove draws the sketch), not a missed screen update.
   - it is drawn where it is: hovering it preselects it;
   - the next drag from there moves it, in one undo step.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -27,6 +35,9 @@ try:
     from PySide6 import QtTest
 except ImportError:
     from PySide2 import QtTest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import widget_image  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -107,9 +118,9 @@ def hover(world):
     return p
 
 
-def drag(world, with_escape):
-    """Press on a sketch point, move 35, 21 pixels, Escape while held if
-    asked, release"""
+def drag(world, with_escape, mid=None):
+    """Press on a sketch point, move 35, 21 pixels, call mid() if given,
+    Escape while held if asked, release"""
     settle(0.8)  # past the double-click interval
     start = hover(world)
     QtTest.QTest.mousePress(win(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, start)
@@ -117,6 +128,8 @@ def drag(world, with_escape):
     for i in range(1, 8):
         QtTest.QTest.mouseMove(win(), start + QtCore.QPoint(5 * i, 3 * i))
         settle(0.05)
+    if mid is not None:
+        mid()
     if with_escape:
         escape()
     QtTest.QTest.mouseRelease(win(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier,
@@ -132,15 +145,11 @@ def away():
 
 
 def screen():
-    """The view's pixels as the screen shows them"""
+    """The view's pixels as shown (window_picture.py)"""
     import numpy
 
     settle(0.5)
-    g = gl()
-    p = g.mapToGlobal(QtCore.QPoint(0, 0))
-    img = QtGui.QGuiApplication.primaryScreen().grabWindow(
-        0, p.x(), p.y(), g.width(), g.height()).toImage().convertToFormat(
-            QtGui.QImage.Format_RGB32)
+    img = widget_image(gl())
     return numpy.frombuffer(bytes(img.constBits()), numpy.uint8).reshape(
         img.height(), img.bytesPerLine())[:, :img.width() * 4].copy()
 
@@ -179,11 +188,15 @@ def case(doc, sk, what, grab, read, home, sub):
     doc.clearUndos()
 
     before = screen()
-    drag(grab, with_escape=True)
+    held = []
+    drag(grab, with_escape=True, mid=lambda: held.append(screen()))
     check("%s: Escape while dragging: it stays" % what, not moved(), read())
     check("%s: and no undo step" % what, doc.UndoCount == 0, doc.UndoNames)
     away()
     after = screen()
+    shown = differing(before, held[0]) if held else 0
+    check("%s: (control) the view shows the drag before Escape" % what, shown >= 40,
+          "%d pixels differ" % shown)
     n = differing(before, after)
     if n >= 40:
         save_pair(what, before, after)

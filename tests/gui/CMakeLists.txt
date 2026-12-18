@@ -4318,6 +4318,12 @@ fc_add_gui_test(GuiOmniSearchFloatText_tests_run
                 omni-search-float-text.py
                 --timeout 180)
 
+# The omni search box and its panels follow the theme: Dark, Light and
+# Classic, docks overlaid and not, every text 4.7:1 on its ground (665).
+fc_add_gui_test(GuiOmniSearchFollowsTheme_tests_run
+                omni-search-follows-theme.py
+                --timeout 400)
+
 # Ctrl+F in the tree view and in the property view opens the omni search.
 fc_add_gui_test(GuiOmniSearchFromTreeAndPropertyView_tests_run
                 omni-search-from-tree-and-property-view.py

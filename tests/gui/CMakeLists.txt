@@ -5388,3 +5388,8 @@ fc_add_gui_test(GuiTdStackOrderDrawn_tests_run td-stack-order-drawn.py
 # tips (register 610)
 fc_add_gui_test(GuiTdStackGroupMenuTexts_tests_run td-stack-group-menu-texts.py
                 --timeout 120)
+
+# A stateful particle emitter keeps its view drawing while it runs, with nothing
+# else animating; frozen, it goes quiet at its warm-up (register 664)
+fc_add_gui_test(GuiParticleEmitterKeepsAnimating_tests_run particle-emitter-keeps-animating.py
+                --timeout 180)

@@ -379,8 +379,90 @@ void QGIViewPart::drawAllFaces(void)
         faceColor.setAlpha((100 - vpp->FaceTransparency.getValue())*255/100);
     }
 
-    std::vector<TechDraw::DrawHatch*> regularHatches = dvp->getHatches();
-    std::vector<TechDraw::DrawGeomHatch*> geomHatches = dvp->getGeomHatches();
+    // A hatch whose face reference is in error does not fill the face that
+    // has its old number now: that is another face, filled as if it were
+    // right (register 681). It is drawn as its last good region instead,
+    // after the view's faces. Its edit's guess is drawn, as the edit shows
+    // it, in the error colour until OK accepts it (register 449).
+    auto guessing = [](const std::vector<std::string>& drawn,
+                       const std::vector<std::string>& source) { return drawn != source; };
+    std::vector<TechDraw::DrawHatch*> regularHatches;
+    std::vector<TechDraw::DrawHatch*> regularInError;
+    for (auto h : dvp->getHatches()) {
+        if (h->isError() && !guessing(h->drawnSubNames(), h->Source.getSubValues())) {
+            regularInError.push_back(h);
+        }
+        else {
+            regularHatches.push_back(h);
+        }
+    }
+    std::vector<TechDraw::DrawGeomHatch*> geomHatches;
+    std::vector<TechDraw::DrawGeomHatch*> geomInError;
+    for (auto h : dvp->getGeomHatches()) {
+        if (h->isError() && !guessing(h->drawnSubNames(), h->Source.getSubValues())) {
+            geomInError.push_back(h);
+        }
+        else {
+            geomHatches.push_back(h);
+        }
+    }
+
+    auto applyGeom = [this](QGIFace* newFace, TechDraw::DrawGeomHatch* fGeom,
+                            std::vector<TechDraw::LineSet> lineSets) {
+        // geometric hatch (from PAT hatch specification)
+        newFace->isHatched(true);
+        newFace->setFillMode(QGIFace::GeomHatchFill);
+        if (!lineSets.empty()) {
+            // this face has geometric hatch lines
+            newFace->clearLineSets();
+            for (auto& ls : lineSets) {
+                newFace->addLineSet(ls);
+            }
+        }
+        double hatchScale = fGeom->ScalePattern.getValue();
+        if (hatchScale > 0.0) {
+            newFace->setHatchScale(fGeom->ScalePattern.getValue());
+        }
+        newFace->setHatchRotation(fGeom->PatternRotation.getValue());
+        newFace->setHatchOffset(fGeom->PatternOffset.getValue());
+        newFace->setHatchFile(fGeom->PatIncluded.getValue());
+        Gui::ViewProvider* gvp = QGIView::getViewProvider(fGeom);
+        ViewProviderGeomHatch* geomVp = dynamic_cast<ViewProviderGeomHatch*>(gvp);
+        if (geomVp) {
+            newFace->setHatchColor(geomVp->ColorPattern.getValue());
+            newFace->setLineWeight(geomVp->WeightPattern.getValue());
+        }
+        m_hatchedFaces[fGeom].push_back(newFace);
+    };
+    auto applyRegular = [this](QGIFace* newFace, TechDraw::DrawHatch* fHatch) {
+        // svg or bitmap hatch
+        newFace->isHatched(true);
+        if (!fHatch->SvgIncluded.isEmpty()) {
+            newFace->setHatchFile(fHatch->SvgIncluded.getValue());
+        }
+        if (fHatch->isSvgHatch()) {
+            // svg tile hatch
+            newFace->setFillMode(QGIFace::SvgFill);
+            newFace->hideSvg(false);
+        } else {
+            //bitmap hatch
+            newFace->setFillMode(QGIFace::BitmapFill);
+        }
+
+        // get the properties from the hatch viewprovider
+        Gui::ViewProvider* gvp = QGIView::getViewProvider(fHatch);
+        ViewProviderHatch* hatchVp = dynamic_cast<ViewProviderHatch*>(gvp);
+        if (hatchVp) {
+            if (hatchVp->HatchScale.getValue() > 0.0) {
+                newFace->setHatchScale(hatchVp->HatchScale.getValue());
+            }
+            newFace->setHatchColor(hatchVp->HatchColor.getValue());
+            newFace->setHatchRotation(hatchVp->HatchRotation.getValue());
+            newFace->setHatchOffset(hatchVp->HatchOffset.getValue());
+        }
+        m_hatchedFaces[fHatch].push_back(newFace);
+    };
+
     const std::vector<TechDraw::FacePtr>& faceGeoms = dvp->getFaceGeometry();
     int iFace(0);
     for (auto& face : faceGeoms) {
@@ -398,58 +480,22 @@ void QGIViewPart::drawAllFaces(void)
         TechDraw::DrawHatch* fHatch = faceIsHatched(iFace, regularHatches);
         TechDraw::DrawGeomHatch* fGeom = faceIsGeomHatched(iFace, geomHatches);
         if (fGeom) {
-            // geometric hatch (from PAT hatch specification)
-            newFace->isHatched(true);
-            newFace->setFillMode(QGIFace::GeomHatchFill);
-            std::vector<LineSet> lineSets = fGeom->getTrimmedLines(iFace);
-            if (!lineSets.empty()) {
-                // this face has geometric hatch lines
-                newFace->clearLineSets();
-                for (auto& ls : lineSets) {
-                    newFace->addLineSet(ls);
-                }
+            std::vector<TechDraw::LineSet> lineSets = fGeom->getTrimmedLines(iFace);
+            applyGeom(newFace, fGeom, lineSets);
+            if (fGeom->isError()) {
+                markHatchError(newFace, fGeom);
             }
-            double hatchScale = fGeom->ScalePattern.getValue();
-            if (hatchScale > 0.0) {
-                newFace->setHatchScale(fGeom->ScalePattern.getValue());
+            else {
+                m_lastHatchRegion[fGeom->getNameInDocument()] = {face, lineSets};
             }
-            newFace->setHatchRotation(fGeom->PatternRotation.getValue());
-            newFace->setHatchOffset(fGeom->PatternOffset.getValue());
-            newFace->setHatchFile(fGeom->PatIncluded.getValue());
-            Gui::ViewProvider* gvp = QGIView::getViewProvider(fGeom);
-            ViewProviderGeomHatch* geomVp = dynamic_cast<ViewProviderGeomHatch*>(gvp);
-            if (geomVp) {
-                newFace->setHatchColor(geomVp->ColorPattern.getValue());
-                newFace->setLineWeight(geomVp->WeightPattern.getValue());
-            }
-            m_hatchedFaces[fGeom].push_back(newFace);
         } else if (fHatch) {
-            // svg or bitmap hatch
-            newFace->isHatched(true);
-            if (!fHatch->SvgIncluded.isEmpty()) {
-                newFace->setHatchFile(fHatch->SvgIncluded.getValue());
+            applyRegular(newFace, fHatch);
+            if (fHatch->isError()) {
+                markHatchError(newFace, fHatch);
             }
-            if (fHatch->isSvgHatch()) {
-                // svg tile hatch
-                newFace->setFillMode(QGIFace::SvgFill);
-                newFace->hideSvg(false);
-            } else {
-                //bitmap hatch
-                newFace->setFillMode(QGIFace::BitmapFill);
+            else {
+                m_lastHatchRegion[fHatch->getNameInDocument()] = {face, {}};
             }
-
-            // get the properties from the hatch viewprovider
-            Gui::ViewProvider* gvp = QGIView::getViewProvider(fHatch);
-            ViewProviderHatch* hatchVp = dynamic_cast<ViewProviderHatch*>(gvp);
-            if (hatchVp) {
-                if (hatchVp->HatchScale.getValue() > 0.0) {
-                    newFace->setHatchScale(hatchVp->HatchScale.getValue());
-                }
-                newFace->setHatchColor(hatchVp->HatchColor.getValue());
-                newFace->setHatchRotation(hatchVp->HatchRotation.getValue());
-                newFace->setHatchOffset(hatchVp->HatchOffset.getValue());
-            }
-            m_hatchedFaces[fHatch].push_back(newFace);
         }
 
         newFace->setDrawEdges(prefFaceEdges());
@@ -457,6 +503,48 @@ void QGIViewPart::drawAllFaces(void)
         newFace->setPrettyNormal();
         newFace->draw();
         iFace++;
+    }
+
+    // The hatches in error, each as its last good region, or not at all
+    auto lastRegion = [this](const App::DocumentObject* hatch) -> const LastHatchRegion* {
+        auto it = m_lastHatchRegion.find(hatch->getNameInDocument());
+        return it == m_lastHatchRegion.end() || !it->second.face ? nullptr : &it->second;
+    };
+    auto drawRegion = [this](QGIFace* newFace) {
+        newFace->setZValue(ZVALUE::FACE);
+        newFace->setPrettyNormal();
+        newFace->draw();
+    };
+    for (auto h : regularInError) {
+        if (auto last = lastRegion(h)) {
+            QGIFace* newFace = drawFace(last->face, ErrorRegionIndex);
+            applyRegular(newFace, h);
+            markHatchError(newFace, h);
+            drawRegion(newFace);
+        }
+    }
+    for (auto h : geomInError) {
+        if (auto last = lastRegion(h)) {
+            QGIFace* newFace = drawFace(last->face, ErrorRegionIndex);
+            applyGeom(newFace, h, last->lineSets);
+            markHatchError(newFace, h);
+            drawRegion(newFace);
+        }
+    }
+}
+
+void QGIViewPart::markHatchError(QGIFace* face, const App::DocumentObject* hatch) const
+{
+    App::Color error;
+    error.setPackedValue(TechDraw::TechDrawParams::getDimensionErrorColor());
+    face->setHatchColor(error);
+    face->setNormalColor(error.asValue<QColor>());
+    face->setDrawEdges(true);
+    face->setToolTip(QString::fromUtf8(hatch->getStatusString()));
+    if (face->getProjIndex() == ErrorRegionIndex) {
+        // not a face of the view: a click on it selects no face by an old
+        // number; the hatch is edited from the tree, as before
+        face->setFlag(QGraphicsItem::ItemIsSelectable, false);
     }
 }
 

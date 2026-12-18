@@ -23,11 +23,13 @@
 #ifndef DRAWINGGUI_QGRAPHICSITEMVIEWPART_H
 #define DRAWINGGUI_QGRAPHICSITEMVIEWPART_H
 
+#include <map>
 #include <set>
 #include <unordered_map>
 #include <Mod/TechDraw/TechDrawGlobal.h>
 
 #include <Mod/TechDraw/App/Geometry.h>
+#include <Mod/TechDraw/App/HatchLine.h>
 #include <Mod/TechDraw/App/LineGenerator.h>
 
 #include <QPainter>
@@ -165,6 +167,23 @@ private:
     QList<QGraphicsItem*> deleteItems;
     QGCustomImage* m_underlay = nullptr;
     std::unordered_map<const App::DocumentObject*, std::vector<QGIFace*>> m_hatchedFaces;
+    /// Each hatch's region as last drawn while it was in order, by the
+    /// hatch's name: what it is drawn as, in the error colour, while its
+    /// face reference is in error -- never the face that has its old number
+    /// now (register 681). For the session: a file opened already broken has
+    /// none, and such a hatch draws nothing on the page.
+    struct LastHatchRegion
+    {
+        TechDraw::FacePtr face;
+        std::vector<TechDraw::LineSet> lineSets;
+    };
+    std::map<std::string, LastHatchRegion> m_lastHatchRegion;
+    /// The index of a face drawn for a hatch's last good region: no face of
+    /// the view (-1 is a section's cut face)
+    static constexpr int ErrorRegionIndex = -2;
+    /// A face of a hatch in error: its last good region, or the guess its
+    /// edit shows, in the error colour, with the reason as its tool tip
+    void markHatchError(QGIFace* face, const App::DocumentObject* hatch) const;
     PathBuilder* m_pathBuilder;
     TechDraw::LineGenerator* m_dashedLineGenerator;
     /// A draw skipped for a restoring document asked to be done once the

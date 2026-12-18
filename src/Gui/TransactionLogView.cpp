@@ -664,13 +664,23 @@ public:
      * middle of the row. The Windows styles draw a selection only as an
      * item's, and the band past the column and the seam stayed unselected
      * beside the blue list (register 649 item 9, seen by g1pro on Windows).
+     * Drawn as the whole item, with nothing in it: the windows11 style fills
+     * a selected item in CE_ItemViewItem, PE_PanelItemViewItem only its
+     * background brush, and the seam stayed the window's colour.
      */
     void drawBand(QPainter* painter, QStyleOptionViewItem& opt) const
     {
         style()->drawPrimitive(QStyle::PE_PanelItemViewRow, &opt, painter, this);
         if (opt.state & QStyle::State_Selected) {
-            opt.viewItemPosition = QStyleOptionViewItem::Middle;
-            style()->drawPrimitive(QStyle::PE_PanelItemViewItem, &opt, painter, this);
+            QStyleOptionViewItem item(opt);
+            item.viewItemPosition = QStyleOptionViewItem::Middle;
+            item.features &= ~(QStyleOptionViewItem::HasDisplay
+                               | QStyleOptionViewItem::HasDecoration
+                               | QStyleOptionViewItem::HasCheckIndicator);
+            item.text.clear();
+            item.icon = QIcon();
+            item.state &= ~QStyle::State_HasFocus;
+            style()->drawControl(QStyle::CE_ItemViewItem, &item, painter, this);
         }
     }
 

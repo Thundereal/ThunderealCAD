@@ -763,6 +763,16 @@ bool TaskSectionView::accept()
         return true;
     }
     Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
+    // The panel's step, opened by the panel, closed by it: left open, what came
+    // after OK went into it -- a drag of the section's line on the page made
+    // no step of its own, and Undo did not take it back (register 668)
+    if (m_transactionID) {
+        int tid = 0;
+        App::GetApplication().getActiveTransaction(&tid);
+        if (tid == m_transactionID) {
+            App::GetApplication().closeActiveTransaction(false, m_transactionID);
+        }
+    }
     return true;
 }
 

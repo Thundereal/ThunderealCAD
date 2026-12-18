@@ -6219,6 +6219,13 @@ void Document::addRootObjectsToGroup(const std::vector<App::DocumentObject*>& ob
 
 View3DInventor *Document::createView3D()
 {
+    // Not for a document on its way out: its views are being closed, and
+    // what one of them runs as it goes -- a macro's focusChanged slot asking
+    // Gui.activeView(), which makes a 3D view when none is active -- made a
+    // new one, which outlived the document and drew from freed memory
+    // later (register 662)
+    if (d->_isClosing)
+        return nullptr;
     std::list<MDIView*> theViews =
         this->getMDIViewsOfType(View3DInventor::getClassTypeId());
     {

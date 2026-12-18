@@ -2517,6 +2517,36 @@ TEST_F(TransactionLogTest, aLinkMadeSinceToWhatAStepMadeStandsInItsWay)
     EXPECT_FLOAT_EQ(b->Float.getValue(), 3.0);   // the step after stays
 }
 
+TEST_F(TransactionLogTest, aLinkSetSinceBackToWhatTheStepLeftIsNoConflict)
+{
+    // Register 644, the user's case on stage 21: a step made an object and
+    // linked to it (Create Projection Group: the group, and the page's
+    // Views); a later step changed the link and was undone, writing it back
+    // to what the step left. The link is the step's own: undone from under
+    // the steps after it, the step goes, and the link with it.
+    doc()->openTransaction("make B");
+    auto b = make("B");
+    doc()->commitTransaction();
+    doc()->openTransaction("make A and link to it");
+    auto a = make("A");
+    b->Link.setValue(a);
+    doc()->commitTransaction();
+    doc()->openTransaction("unlink");
+    b->Link.setValue(nullptr);
+    doc()->commitTransaction();
+    ASSERT_TRUE(doc()->undo());   // the link written back, to A
+    ASSERT_EQ(b->Link.getValue(), a);
+    doc()->openTransaction("after");
+    b->Float.setValue(3.0);
+    doc()->commitTransaction();
+
+    const int makeA = stepNamed(doc(), "make A and link to it");
+    ASSERT_TRUE(doc()->undoSteps({makeA})) << doc()->undoRefusal();
+    EXPECT_EQ(doc()->getObject("A"), nullptr);
+    EXPECT_EQ(b->Link.getValue(), nullptr);
+    EXPECT_FLOAT_EQ(b->Float.getValue(), 3.0);   // the step after stays
+}
+
 TEST_F(TransactionLogTest, aReferenceTheUndoWouldBreakStandsInItsWay)
 {
     // An expression set since on what the step added: its undo would leave

@@ -268,6 +268,10 @@ bool QGISectionLine::arrowEvent(QGraphicsItem *watched, QEvent *event)
         // line"), the hand, and the hint in the status bar
         m_arrowHovered = arrow;
         prettyArrow(arrow);
+        // what is under the pointer is named: the section the arrow is of,
+        // drawn there over its view (register 685) -- not the view, and not
+        // the line lit with it (the page's own preselection lights nothing)
+        QGIView::preselectItem(this, static_cast<QGraphicsSceneHoverEvent*>(event)->scenePos());
         using UI = Gui::InputHint::UserInput;
         Gui::getMainWindow()->showHints(
             {{QObject::tr("%1 flip the section direction"), {UI::MouseLeft}}});
@@ -279,6 +283,7 @@ bool QGISectionLine::arrowEvent(QGraphicsItem *watched, QEvent *event)
         if (m_arrowHovered == arrow)
             m_arrowHovered = 0;
         prettyArrow(arrow);
+        QGIView::unpreselectItem(this);
         if (m_flipHintShown) {
             m_flipHintShown = false;
             Gui::getMainWindow()->hideHints();

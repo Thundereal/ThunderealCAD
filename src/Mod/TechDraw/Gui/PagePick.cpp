@@ -244,13 +244,24 @@ QGraphicsItem* PagePick::pick(const QList<QGraphicsItem*>& under, const QPointF&
     std::vector<bool> direct;
     direct.reserve(under.size());
     bool anyDirect = false;
+    // the first kind of the order the pointer is directly on
+    Kind directKind = Kind::None;
     for (QGraphicsItem* item : under) {
         const Kind kind = item->isVisible() ? kindOf(item) : Kind::None;
         const bool on = kind != Kind::None && kind != Kind::Face
             && onItself(item, under, scenePos);
         direct.push_back(on);
         anyDirect = anyDirect || on;
+        if (on && (directKind == Kind::None || kind < directKind)) {
+            directKind = kind;
+        }
     }
+    // A point's band over the edge the pointer is on: the point, at any zoom
+    // (register 677, points before edges) -- an edge ends at its vertexes, so
+    // their bands always overlap it there. Not over a leader or a label the
+    // pointer is on: 631's arrow head with a vertex's band over it stays the
+    // dimension's.
+    const bool pointsOverEdge = directKind == Kind::Edge;
     // On nothing of the order itself but on a view's frame line: the frame,
     // which drags its view -- the bands of what is near decide only where
     // the pointer is on neither (683, 631's rule for the frame). Only a frame
@@ -286,7 +297,8 @@ QGraphicsItem* PagePick::pick(const QList<QGraphicsItem*>& under, const QPointF&
         if (kind == Kind::None || (best && kind > bestKind)) {
             continue;
         }
-        if (anyDirect && kind != Kind::Face && !direct[i]) {
+        if (anyDirect && kind != Kind::Face && !direct[i]
+            && !(pointsOverEdge && kind == Kind::Point)) {
             continue;
         }
         const double distance = distanceTo(item, kind, scenePos);

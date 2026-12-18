@@ -29,8 +29,8 @@ release.
   27  a template's editable field: hover lights its area; a click still
       opens its dialog
   b   a geometry edge double-clicked with the detail's panel open: that
-      panel is closed (kept) and the line's panel opens, found by its title
-      "Line Decoration" (a later change reworks its widgets)
+      panel is closed (kept) and the line's panel opens, found by its class
+      TaskLineDecor (its title names the view since 594)
 Rows 21 and 22 of the table were dropped (notes, 12-18): a cosmetic line or
 circle and a centre line keep opening the line's panel on a double-click,
 as the user hides one (371).
@@ -111,22 +111,6 @@ def panel():
             if c.isVisible() and n.startswith("TechDrawGui::Task") and n not in names:
                 names.append(n)
     return names or ["(a dialog)"]
-
-
-def panel_titles():
-    """the titles of the task boxes the open panel shows"""
-    if not FreeCADGui.Control.activeDialog():
-        return []
-    texts = []
-    for t in mw().findChildren(QtWidgets.QWidget):
-        if t.metaObject().className() != "Gui::TaskView::TaskView":
-            continue
-        # a task box's header is a button (QSint's ActionLabel), its
-        # fields labels
-        for w in t.findChildren(QtWidgets.QLabel) + t.findChildren(QtWidgets.QAbstractButton):
-            if w.isVisible() and w.text():
-                texts.append(w.text())
-    return texts
 
 
 def close_panel():
@@ -766,10 +750,9 @@ def rowb():
         return
     double_click(pt)
     got = panel()
-    titles = panel_titles()
     check("b a double-click on an edge: the detail's panel closed, the line's opened",
-          "Line Decoration" in titles and "TechDrawGui::TaskDetail" not in got,
-          (titles, got, STATE["modal"]))
+          "TechDrawGui::TaskLineDecor" in got and "TechDrawGui::TaskDetail" not in got,
+          (got, STATE["modal"]))
     close_panel()
 
 

@@ -32,6 +32,13 @@ too: the layer draws the annotation as it draws the same text straight, and
 neither shimmers. A text at 30 degrees cannot meet the grid: it is drawn at
 its device size, unsnapped, and only its numbers are noted.
 Each text's crop is saved, six times enlarged, for the eye.
+
+The page view is given the window's width (the docks hidden, put back at the
+end), and every text read must lie wholly inside it: at a device pixel ratio
+of 2 the screen is 960 by 540, and with the docks shown the page view was 268
+wide, narrower than the double-size annotation at zoom 0.5 -- its ink, cut by
+the view's edge, varied with the scroll, a shimmer of the measurement, not of
+the text (492's window fits the screen; it used to grow past it).
 """
 import json
 import os
@@ -91,6 +98,24 @@ def pump(seconds):
 
 def mw():
     return FreeCADGui.getMainWindow()
+
+
+state_docks = []
+
+
+def hide_docks():
+    """every dock shown, hidden: the page view takes the window's width"""
+    for d in mw().findChildren(QtWidgets.QDockWidget):
+        if d.isVisible() and not d.isFloating():
+            state_docks.append(d.objectName())
+            d.hide()
+
+
+def show_docks():
+    for d in mw().findChildren(QtWidgets.QDockWidget):
+        if d.objectName() in state_docks:
+            d.show()
+    del state_docks[:]
 
 
 def page_view():
@@ -320,9 +345,15 @@ def run():
         page, texts = build(doc, base)
         page.ViewObject.doubleClicked()
         pump(3)
+        hide_docks()
+        pump(1)
         gv = page_view()
         if not check("the page is shown", gv is not None):
             return
+        note("INFO page view %d x %d on a screen of %d x %d" % (
+            gv.viewport().width(), gv.viewport().height(),
+            mw().screen().geometry().width(), mw().screen().geometry().height()))
+        cut = []
         dpr = gv.viewport().devicePixelRatioF()
         for zoom in ZOOMS:
             gv.resetTransform()
@@ -348,6 +379,11 @@ def run():
                         gv.centerOn(r.center())
                         pump(0.8)
                         img = picture(gv)
+                        port = QtCore.QRectF(gv.viewport().rect())
+                        seen = QtCore.QRectF(gv.mapFromScene(r.topLeft()),
+                                             gv.mapFromScene(r.bottomRight()))
+                        if not port.contains(seen):
+                            cut.append("zoom %.2f %s %s q%d" % (zoom, kind, tag, q))
                         got, crop = measure(img, gv, r)
                         if q == 0:
                             crop.scaled(crop.width() * 6, crop.height() * 6).save(
@@ -360,6 +396,8 @@ def run():
                     doc.recompute()
                     settle(doc, 10)
             judge(zoom, rows)
+        check("every text read lies wholly inside the page view, none cut by its edge",
+              not cut, cut[:6])
         TDGEN.SetBool("PageRendererVg", False)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
@@ -372,6 +410,7 @@ def finish():
         return
     state["done"] = True
     TDGEN.SetBool("PageRendererVg", False)
+    show_docks()
     for name in list(FreeCAD.listDocuments().keys()):
         FreeCAD.closeDocument(name)
     note("DONE")

@@ -6111,3 +6111,8 @@ fc_add_gui_test(GuiViewDragStaysWithNeighbour_tests_run
 # register 655: every version the user did not ask for is marked, and each says what took it
 # -- "Saved by you", or "Auto saved:" and why
 fc_add_gui_test(GuiTxnVersionCauses_tests_run txn-version-causes.py --timeout 240)
+# A weight typed into Change Appearance of Lines' Weight cell is the weight: the
+# live update no longer writes the open editor's text anew after each key, and
+# the editor stays open on its row (register 670)
+fc_add_gui_test(GuiTdLineListWeightTyped_tests_run td-line-list-weight-typed.py
+                --timeout 150)

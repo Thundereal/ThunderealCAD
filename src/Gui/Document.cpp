@@ -1924,14 +1924,6 @@ int Document::undoViewIdOf(const App::DocumentObject *obj) const
     return id;
 }
 
-void Document::releaseUndoViewOf(const MDIView *view) const
-{
-    if (!view || view->isDerivedFrom(View3DInventor::getClassTypeId())
-            || objectOfView(view))
-        return;
-    getDocument()->releaseStepView(view->undoViewId());
-}
-
 MDIView *Document::editViewOf(const ViewProvider *vp) const
 {
     for (auto &s : d->_editSessions) {

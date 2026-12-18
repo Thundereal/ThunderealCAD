@@ -530,11 +530,6 @@ public:
     int undoViewIdOf(const App::DocumentObject *obj) const;
     /// The object whose view \a view is (a page, a sheet), null for none
     App::DocumentObject *objectOfView(const MDIView *view) const;
-    /** A view closes: the steps made in it are every view's, unless it is
-     * a 3D view (whose steps no 3D view tells apart) or a view of an object
-     * (whose steps the object keeps for its next view)
-     */
-    void releaseUndoViewOf(const MDIView *view) const;
     /** Take back an edit's own undo steps, transaction ids \a tids: its
      * Cancel, where each change of it was a step of its own
      * (docs/HandsOnQueue.md entry 232).

@@ -17,6 +17,8 @@ bar's hint, and the section panel's compass. Claims:
      is lit and the arrows are not, and no flip hint; away, the hint is gone;
   2. a click on an arrow flips the section: SectionNormal reversed, one undo step "Flip
      section direction"; Undo puts it back;
+  2b. a double-click on an arrow flips it once and opens no edit panel (608, ruled
+     under 658: the arrows are the flip's, the line's double-click and menu edit);
   3. a drag that starts on an arrow flips nothing and leaves no step;
   4. the line's context menu has "Flip section direction", and it flips;
   5. with the section's panel open, a click on an arrow turns its compass by 180
@@ -335,6 +337,31 @@ def run():
         doc().undo()
         settle()
         check("2. Undo puts it back", (normal("Section") - before).Length < 1e-6,
+              tuple(normal("Section")))
+
+        # 2b. a double-click on an arrow flips it once and opens nothing (608
+        # ruled under 658): the second press neither flips again nor edits
+        p = parts(BASE1)
+        steps = len(doc().UndoNames)
+        pos = p["arrow1"]
+        mouse(QtCore.QEvent.MouseMove, pos)
+        mouse(QtCore.QEvent.MouseButtonPress, pos, QtCore.Qt.LeftButton, QtCore.Qt.LeftButton)
+        mouse(QtCore.QEvent.MouseButtonRelease, pos, QtCore.Qt.LeftButton, QtCore.Qt.NoButton)
+        mouse(QtCore.QEvent.MouseButtonDblClick, pos, QtCore.Qt.LeftButton, QtCore.Qt.LeftButton)
+        mouse(QtCore.QEvent.MouseButtonRelease, pos, QtCore.Qt.LeftButton, QtCore.Qt.NoButton)
+        settle()
+        check("2b. a double-click on an arrow flips the section once",
+              (normal("Section") + before).Length < 1e-6, tuple(normal("Section")))
+        check("2b. ... one step", len(doc().UndoNames) == steps + 1
+              and doc().UndoNames[:1] == [FLIP], doc().UndoNames[:3])
+        dlg = FreeCADGui.Control.activeDialog()
+        check("2b. ... and opens no edit panel", not dlg, dlg)
+        if dlg:
+            FreeCADGui.Control.closeDialog()
+            settle()
+        doc().undo()
+        settle()
+        check("2b. Undo puts it back", (normal("Section") - before).Length < 1e-6,
               tuple(normal("Section")))
 
         # 3. a drag on an arrow

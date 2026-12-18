@@ -319,9 +319,10 @@ void CmdTechDrawToggleFrame::activated(int iMsg)
     }
     vpp->toggleFrameState();
 
+    // checked means the page's frames are shown (538)
     Gui::Action *action = this->getAction();
     if (action) {
-        action->setChecked(!vpp->getFrameState(), true);
+        action->setChecked(vpp->ShowFrames.getValue(), true);
     }
 }
 
@@ -335,7 +336,7 @@ bool CmdTechDrawToggleFrame::isActive()
     ViewProviderPage* vpp = mvp->getViewProviderPage();
     Gui::Action *action = this->getAction();
     if (action) {
-        action->setChecked(vpp && !vpp->getFrameState(), true);
+        action->setChecked(vpp && vpp->ShowFrames.getValue(), true);
     }
 
     return true;

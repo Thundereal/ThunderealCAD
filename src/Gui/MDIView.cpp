@@ -602,8 +602,10 @@ int MDIView::undoViewId() const
             return id;
         }
     }
-    if (isDerivedFrom(View3DInventor::getClassTypeId()))
-        App::GetApplication().setUndoViewIdentity(undoId, "3d");
+    // another view of no object -- a start page, a web page -- is known
+    // only as such
+    App::GetApplication().setUndoViewIdentity(
+        undoId, isDerivedFrom(View3DInventor::getClassTypeId()) ? "3d" : "view");
     return undoId;
 }
 

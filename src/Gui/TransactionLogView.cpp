@@ -297,6 +297,9 @@ void labelRowView(QTreeWidgetItem* item, App::Document* doc)
     else if (view == QLatin1String("3d")) {
         text = QObject::tr("3D view");
     }
+    else if (view == QLatin1String("view")) {
+        text = QObject::tr("another view");
+    }
     else if (!view.isEmpty()) {
         const QString kind = view.section(QLatin1Char(':'), 0, 0);
         const long id = view.section(QLatin1Char(':'), 1).toLong();
@@ -2811,13 +2814,24 @@ void TransactionLogView::appendTransactions(int64_t fromSeq)
         {
             // What the step touched (register 649): the objects its ops
             // name, kept on the row and named from there
+            // once per object: "obj" where the object itself changed (its
+            // display with it or not), "view" where only its display did
             QVariantList ids;
             QStringList kinds;
             QStringList cnames;
             for (const auto& o : rowObjects[t.seq]) {
-                ids << QVariant::fromValue(static_cast<qlonglong>(o.cid));
-                kinds << QString::fromStdString(o.ckind);
-                cnames << QString::fromStdString(o.cname);
+                const auto id = QVariant::fromValue(static_cast<qlonglong>(o.cid));
+                const int at = ids.indexOf(id);
+                if (at < 0) {
+                    ids << id;
+                    kinds << QString::fromStdString(o.ckind);
+                    cnames << QString::fromStdString(o.cname);
+                    continue;
+                }
+                if (o.ckind == "obj")
+                    kinds[at] = QStringLiteral("obj");
+                if (cnames[at].isEmpty())
+                    cnames[at] = QString::fromStdString(o.cname);
             }
             item->setData(TxnObjects, RoleObjectIds, ids);
             item->setData(TxnObjects, RoleObjectKinds, kinds);
@@ -2990,7 +3004,9 @@ QString TransactionLogView::rowSummary(QTreeWidgetItem* row)
         if (owned.size() > SummaryOwners)
             lines << tr("+%1 more").arg(owned.size() - SummaryOwners);
         if (!recomputed.empty())
-            lines << tr("and the recompute of %n object(s)", "", static_cast<int>(recomputed.size()));
+            lines << (recomputed.size() == 1
+                          ? tr("and the recompute of 1 object")
+                          : tr("and the recompute of %1 objects").arg(recomputed.size()));
     }
     catch (Base::Exception& e) {
         FC_ERR("transaction log view: " << e.what());
@@ -3292,7 +3308,8 @@ void TransactionLogView::showOps(const std::vector<std::pair<int64_t, int64_t>>&
         }
         // The owners, as the user knows them, with how many changes each
         auto label = [](QTreeWidgetItem* node, const QString& text, int count) {
-            node->setText(OpIdx, tr("%1 -- %n change(s)", "", count).arg(text));
+            node->setText(OpIdx, count == 1 ? tr("%1 -- 1 change").arg(text)
+                                            : tr("%1 -- %2 changes").arg(text).arg(count));
             node->setFirstColumnSpanned(true);
             QFont font = node->font(OpIdx);
             font.setBold(true);

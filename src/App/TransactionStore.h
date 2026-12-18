@@ -67,8 +67,9 @@ struct LogTransaction
     /// The view the step was made in (register 649), as it is known for
     /// good: "page:<id>" or "sheet:<id>" for a drawing page's or a
     /// spreadsheet's view (its object's id), "object:<id>" for another
-    /// object's, "3d" for a 3D view, "all" for none (a step every view
-    /// lists). Empty: not recorded -- a record, or a row from before.
+    /// object's, "3d" for a 3D view, "view" for another view of no object
+    /// (a start page), "all" for none (a step every view lists). Empty: not
+    /// recorded -- a record, or a row from before.
     std::string view;
 };
 

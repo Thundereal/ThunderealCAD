@@ -281,6 +281,7 @@ View3DInventor::~View3DInventor()
         Base::PyGILStateLocker lock;
         _viewerPy->setInvalid();
         _viewerPy->DecRef();
+        _viewerPy = nullptr;
     }
 
     // here is from time to time trouble!!!

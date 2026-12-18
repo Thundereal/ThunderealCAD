@@ -131,9 +131,13 @@ Params = [
               "scene items. Applies at once to open pages."),
     ParamBool('PageRendererVgComposite', True, subpath='General',
         title = "Page Renderer Vg Composite",
-        doc = "With the backend page renderer, compose its picture on the\n"
-              "graphics card instead of reading it back as an image. Applies at\n"
-              "once."),
+        doc = "With the backend page renderer, show its picture of the page\n"
+              "straight from the graphics card, without copying it back to be\n"
+              "shown like the rest of the window. It saves that copy at each\n"
+              "redraw, and works only where the picture is drawn with OpenGL\n"
+              "(Linux): elsewhere the page is copied back all the same. Turn it\n"
+              "off if a page drawn this way looks different from the same page\n"
+              "with the setting off. Applies at once."),
     ParamBool('PageRendererVgVerify', False, subpath='General',
         title = "Testing: page renderer drawn under the usual one",
         doc = "For testing the page renderer: also draws TechDraw pages the usual way, on top of "

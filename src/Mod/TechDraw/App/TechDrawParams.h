@@ -316,9 +316,13 @@ public:
     //@{
     /// Accessor for parameter PageRendererVgComposite
     ///
-    /// With the backend page renderer, compose its picture on the
-    /// graphics card instead of reading it back as an image. Applies at
-    /// once.
+    /// With the backend page renderer, show its picture of the page
+    /// straight from the graphics card, without copying it back to be
+    /// shown like the rest of the window. It saves that copy at each
+    /// redraw, and works only where the picture is drawn with OpenGL
+    /// (Linux): elsewhere the page is copied back all the same. Turn it
+    /// off if a page drawn this way looks different from the same page
+    /// with the setting off. Applies at once.
     static bool getPageRendererVgComposite();
     static const bool & defaultPageRendererVgComposite();
     static void removePageRendererVgComposite();

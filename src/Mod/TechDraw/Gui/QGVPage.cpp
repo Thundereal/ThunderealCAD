@@ -73,6 +73,7 @@
 #include <QOpenGLFunctions>
 #include <QOpenGLTextureBlitter>
 #include <QOpenGLWidget>
+#include <QSurfaceFormat>
 #include <QPaintEngine>
 #include <QStyleOptionGraphicsItem>
 
@@ -1242,7 +1243,21 @@ void QGVPage::setRenderer(RendererType type)
 
     if (m_renderer == OpenGL) {
 #ifndef QT_NO_OPENGL
-        setViewport(new QOpenGLWidget);
+        // A stencil buffer, which Qt's GL engine fills a path that is not
+        // convex through. Without one it cuts the path into triangles
+        // instead, and one whose device coordinates pass +/-32767 pixels it
+        // skips whole, with "Painter path exceeds +/-32767 pixels." -- 233
+        // times in one redraw of a zoomed-in page (register 666), an A4
+        // sheet being past it from a zoom of about 3.7. And samples, for
+        // edges as smooth as the raster viewport draws them.
+        auto glvp = new QOpenGLWidget;
+        QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
+        if (fmt.stencilBufferSize() < 8)
+            fmt.setStencilBufferSize(8);
+        if (fmt.samples() < 4)
+            fmt.setSamples(4);
+        glvp->setFormat(fmt);
+        setViewport(glvp);
         setViewportUpdateMode(QGraphicsView::SmartViewportUpdate);
 #endif
     }

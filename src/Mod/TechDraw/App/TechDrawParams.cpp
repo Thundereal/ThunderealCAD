@@ -1172,9 +1172,13 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
 "scene items. Applies at once to open pages."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PageRendererVgComposite", "PageRendererVgComposite", App::ParamInfo::Bool, true)
         .setTitle("Page Renderer Vg Composite")
-        .setDoc("With the backend page renderer, compose its picture on the\n"
-"graphics card instead of reading it back as an image. Applies at\n"
-"once."),
+        .setDoc("With the backend page renderer, show its picture of the page\n"
+"straight from the graphics card, without copying it back to be\n"
+"shown like the rest of the window. It saves that copy at each\n"
+"redraw, and works only where the picture is drawn with OpenGL\n"
+"(Linux): elsewhere the page is copied back all the same. Turn it\n"
+"off if a page drawn this way looks different from the same page\n"
+"with the setting off. Applies at once."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PageRendererVgVerify", "PageRendererVgVerify", App::ParamInfo::Bool, false)
         .setTitle("Testing: page renderer drawn under the usual one")
         .setDoc("For testing the page renderer: also draws TechDraw pages the usual way, on top of it. Leave it off. On, while the 'Page Renderer Vg' setting is on, any difference between the two drawings shows on the page. Applies at once."),
@@ -2257,9 +2261,13 @@ void TechDrawParams::removePageRendererVg() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docPageRendererVgComposite() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"With the backend page renderer, compose its picture on the\n"
-"graphics card instead of reading it back as an image. Applies at\n"
-"once.");
+"With the backend page renderer, show its picture of the page\n"
+"straight from the graphics card, without copying it back to be\n"
+"shown like the rest of the window. It saves that copy at each\n"
+"redraw, and works only where the picture is drawn with OpenGL\n"
+"(Linux): elsewhere the page is copied back all the same. Turn it\n"
+"off if a page drawn this way looks different from the same page\n"
+"with the setting off. Applies at once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

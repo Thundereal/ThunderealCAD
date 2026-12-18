@@ -15,6 +15,11 @@ A box seen from the front (one face, Face0), a hatch on it. Claims:
     is register 636: an undo out of an error leaves any object Invalid and
     untouched);
   - pointed at Face99 again and in error, Std_Delete on it removes it;
+  - (637) re-pointed at Face99 and its view made again: it stays on Face99,
+    in error -- what was saved of Face0 did not put it back there -- and its
+    edit, opened, takes no face by name for it; the error says Face99 is
+    "not in" the view, never there to be lost ("no longer" is for a face
+    that was);
   - a worker's recompute (Std_Refresh, Preferences/Workers RecomputeCommand,
     the projection stored as the user's files have it), the box changed and
     the hatch pointed at Face99 in the same edit: the result is put in, and
@@ -161,6 +166,42 @@ def operable(doc):
           [o.Name for o in doc.Objects])
 
 
+def repointed(path):
+    """637: the user's new face kept over what was saved of the old one"""
+    doc = FreeCAD.openDocument(path)
+    settle(doc)
+    FreeCADGui.getDocument(doc.Name).getObject("Page").doubleClicked()
+    pump(2.0)
+    hatch = doc.getObject("Hatch")
+    view = doc.getObject("View")
+    gdoc = FreeCADGui.getDocument(doc.Name)
+    doc.openTransaction("Face99")
+    hatch.Source = (view, ["Face99"])
+    doc.commitTransaction()
+    note("INFO re-pointed: saved %s" % [n[:24] for n in hatch.SavedNames])
+    view.touch()
+    recompute(doc)
+    check("re-pointed at Face99, the view made again: still on Face99",
+          list(hatch.Source[1]) == ["Face99"], list(hatch.Source[1]))
+    check("re-pointed at Face99, the view made again: in error, naming it", in_error(hatch),
+          state(hatch))
+    check("re-pointed at Face99: Face99 is not in the view, never there to be lost",
+          "are not in the view" in hatch.getStatusString()
+          and "no longer" not in hatch.getStatusString(), state(hatch))
+    QtCore.QTimer.singleShot(4000, close_modal)
+    gdoc.setEdit("Hatch")
+    pump(1.5)
+    check("its edit opened: no face taken by name for it", list(hatch.Source[1]) == ["Face99"],
+          list(hatch.Source[1]))
+    FreeCADGui.Control.closeDialog()
+    gdoc.resetEdit()
+    pump(1.0)
+    check("its edit closed: still on Face99", list(hatch.Source[1]) == ["Face99"],
+          list(hatch.Source[1]))
+    name = doc.Name
+    FreeCAD.closeDocument(name)
+
+
 def by_worker(path):
     doc = FreeCAD.openDocument(path)
     settle(doc)
@@ -205,6 +246,7 @@ def run():
         name = doc.Name
         FreeCAD.closeDocument(name)
         names.remove(name)
+        repointed(path)
         doc = by_worker(path)
         names.append(doc.Name)
         note("DONE")

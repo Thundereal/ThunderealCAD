@@ -12,6 +12,12 @@ DrawViewPartTest.testAHatchOfAFaceNotInTheViewSaysWhy, in TestTechDrawGui.
 The error keeps the hatch operable: it comes back Up-to-date when it is
 re-pointed at a face of the view, and it can be deleted. (Back by an undo is
 register 636: an undo out of an error leaves any object Invalid, untouched.)
+
+637: a hatch the user re-points at a face the view does not have keeps that
+face. What was saved of its old face stayed with the new reference, and the
+view, made again, found the old face by those names and put the hatch back
+on it, quietly: the user's edit undone. What was saved of a face is kept only
+for the same face named again.
 """
 
 import os
@@ -99,6 +105,63 @@ class HatchErrorKeptTest(unittest.TestCase):
         h.Source = (self.view, ["Face0"])
         self.doc.recompute()
         self.assertFine(h)
+
+    def repointedKeepsItsFace(self, kind, name):
+        h = self.hatch(["Face0"], kind, name)
+        self.doc.recompute()
+        self.assertFine(h)
+        self.assertTrue(list(h.SavedNames)[0], list(h.SavedNames))
+        h.Source = (self.view, ["Face99"])
+        self.assertEqual(list(h.SavedNames), [""], "nothing of Face0 kept for Face99")
+        self.view.touch()
+        self.doc.recompute()
+        self.assertEqual(list(h.Source[1]), ["Face99"], "the face the user named")
+        self.assertInError(h, "Face99")
+
+    def testARepointedHatchKeepsTheFaceTheUserNamed(self):
+        self.repointedKeepsItsFace("TechDraw::DrawHatch", "Hatch")
+
+    def testARepointedGeometricHatchKeepsTheFaceTheUserNamed(self):
+        self.repointedKeepsItsFace("TechDraw::DrawGeomHatch", "GeomHatch")
+
+    def testAFaceAddedKeepsWhatWasSavedOfTheOther(self):
+        h = self.hatch(["Face0"])
+        self.doc.recompute()
+        saved = list(h.SavedNames)
+        h.Source = (self.view, ["Face0", "Face99"])
+        self.assertEqual(list(h.SavedNames), [saved[0], ""])
+        self.view.touch()
+        self.doc.recompute()
+        self.assertEqual(list(h.Source[1]), ["Face0", "Face99"])
+        self.assertFine(h)
+
+    def testAFaceNeverInTheViewIsNotInIt(self):
+        """637: the error says "not in" the view for a face never recorded,
+        "no longer" only for one that was there"""
+        h = self.hatch(["Face99"])
+        self.doc.recompute()
+        self.assertInError(h, "Face99")
+        self.assertIn("are not in the view", h.getStatusString())
+        self.assertNotIn("no longer", h.getStatusString())
+
+    def testAFaceGoneFromTheViewIsNoLongerInIt(self):
+        """a second box beside the first: two faces seen from the front, the
+        hatch on the smaller; the second box taken out of the view, its face
+        is gone"""
+        small = self.doc.addObject("Part::Box", "Small")
+        small.Length = 4
+        small.Height = 4
+        small.Placement.Base = FreeCAD.Vector(20, 0, 0)
+        self.view.Source = [self.doc.getObject("Box"), small]
+        self.doc.recompute()
+        h = self.hatch(["Face1"])
+        self.doc.recompute()
+        self.assertFine(h)
+        self.assertTrue(list(h.SavedNames)[0], "Face1 recorded")
+        self.view.Source = [self.doc.getObject("Box")]
+        self.doc.recompute()
+        self.assertInError(h, "Face1")
+        self.assertIn("no longer in the view", h.getStatusString())
 
     def testAHatchInErrorCanBeDeleted(self):
         h = self.hatch(["Face99"])

@@ -5388,3 +5388,8 @@ fc_add_gui_test(GuiTdStackOrderDrawn_tests_run td-stack-order-drawn.py
 # tips (register 610)
 fc_add_gui_test(GuiTdStackGroupMenuTexts_tests_run td-stack-group-menu-texts.py
                 --timeout 120)
+
+# A tool bar's drop-down says each entry's shortcut, on macOS too; a context menu with the
+# same entry keeps the platform's way (register 650)
+fc_add_gui_test(GuiToolbarDropdownShortcuts_tests_run toolbar-dropdown-shortcuts.py
+                --timeout 120)

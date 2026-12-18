@@ -1050,6 +1050,25 @@ int64_t rowSetSince(TransactionLog& log, int64_t seq, long cid, const std::strin
     return later.txn;
 }
 
+/// Whether property `prop` of object `cid` holds now what row `seq` left in
+/// it -- its last op's after on it -- the newest op since being a set to the
+/// same value (register 644)
+bool leftAsTheRowLeft(TransactionLog& log, int64_t seq, const std::vector<LogOp>& rowOps,
+                      long cid, const std::string& prop)
+{
+    const LogOp* own = nullptr;
+    for (const auto& o : rowOps) {
+        if (o.op == "set" && o.ckind == "obj" && o.cid == cid && o.prop == prop)
+            own = &o;
+    }
+    if (!own || own->vafter.empty())
+        return false;
+    LogOp later;
+    if (!log.store().lastOpOn("obj", cid, prop, seq, log.head(), later) || later.txn <= seq)
+        return true;
+    return later.op == "set" && later.vafter == own->vafter;
+}
+
 } // namespace
 
 /// Each link made after row `seq` to an object the row made: the row's undo
@@ -1083,6 +1102,13 @@ std::string Document::linksMadeSince(TransactionLog& log, int64_t seq, ColdRever
                 const int64_t row = rowSetSince(log, seq, in->getID(), prop->getName(),
                                                 revert.together);
                 if (!row)
+                    continue;
+                // Set since, but to what this row left there -- a write
+                // undone since, an undo writing it back (register 644): the
+                // link is the row's own, and its undo takes it back with
+                // the object. Only a value of a later step's stands in the
+                // way.
+                if (leftAsTheRowLeft(log, seq, revert.log.ops, in->getID(), prop->getName()))
                     continue;
                 revert.inTheWay.insert(row);
                 why << " " << prop->getName() << " of id " << in->getID() << " links to id "

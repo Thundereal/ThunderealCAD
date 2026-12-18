@@ -183,10 +183,51 @@ def sheet_hover():
         near_bars(view, "the sheet")
 
 
+def seen_at(widget, gpos):
+    """The deepest shown widget at a point of the screen, looking through the
+    overlays: each level's children topmost first (raise() reorders them), a
+    Gui::Overlay* widget and what it holds skipped, a window of its own too"""
+    for c in reversed(widget.children()):
+        if not isinstance(c, QtWidgets.QWidget) or not c.isVisible() or c.isWindow():
+            continue
+        if cls(c).startswith("Gui::Overlay"):
+            continue
+        if c.rect().contains(c.mapFromGlobal(gpos)):
+            return seen_at(c, gpos)
+    return widget
+
+
+def on_top(view):
+    """What is seen at the middle of a view, the overlays looked through, if
+    not the view: None when it is the view or a part of it. isVisible() is
+    true for a view another one covers -- the page opens over the sheet in
+    the same cell here -- and its geometry there is whatever the layout last
+    left it."""
+    seen = seen_at(mw(), view.mapToGlobal(view.rect().center()))
+    if seen is view or view.isAncestorOf(seen):
+        return None
+    return seen
+
+
 def sheet_hover_overlaid():
     view = find("SpreadsheetGui::SheetTableView")
     if view is None:
         note("INFO the sheet's view is not shown now, not tried")
+        return
+    # Covered, it is not shown either. Judged there, its bars stood wherever
+    # the covered view was last laid out: clear of the overlays on main,
+    # faded in at a 182 x 104 least size since 492, under the bottom overlay
+    # since 640 too (register: batch K3's red, 2026-12-19).
+    covered = on_top(view)
+    if covered is not None:
+        chain, w = [], covered
+        while w is not None and len(chain) < 6:
+            chain.append(cls(w))
+            if "MDIView" in cls(w):
+                break
+            w = w.parentWidget()
+        note("INFO the sheet's view is covered (%s at its middle), not tried"
+             % " < ".join(chain))
         return
     bars_clear(view, "the sheet, docks overlaid")
     near_bars(view, "the sheet, docks overlaid", True)

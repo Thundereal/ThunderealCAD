@@ -5635,6 +5635,7 @@ fc_add_gui_test(GuiPanelsMenuSameTitle_tests_run panels-menu-same-title.py --tim
 # (register 343).
 fc_add_gui_test(GuiTxnListScales_tests_run txn-list-scales.py
                 --timeout 600)
+
 # A save of the document's own file through App clears the modified mark;
 # saveCopy, a log snapshot and an auto-save leave it (520)
 fc_add_gui_test(GuiAppSaveClearsModified_tests_run
@@ -5656,6 +5657,7 @@ fc_add_gui_test(GuiToolbarDropdownShortcuts_tests_run toolbar-dropdown-shortcuts
 # the slot still connected without a crash (register 662)
 fc_add_gui_test(GuiActiveViewFromFocusSlotAtClose_tests_run
                 active-view-from-focus-slot-at-close.py --timeout 120)
+
 # 578: a page's template text is drawn at the size the template asks for (not about 76%),
 # on screen and in PDF; zooming in never overflows FreeType; the editable fields still open
 fc_add_gui_test(GuiTdTemplateTextTrueSize_tests_run td-template-text-true-size.py --timeout 240)

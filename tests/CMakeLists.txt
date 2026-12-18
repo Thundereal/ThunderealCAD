@@ -189,8 +189,6 @@ endif()
 add_test(NAME StripNonasciiHook_tests_run
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/scripts/strip_nonascii_hook_test.py)
-                 ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_rows_lock_keys_test.py
-                 ${CMAKE_CTEST_COMMAND} ${CMAKE_BINARY_DIR})
 # Every shipped TechDraw template's text fits its cell at the size it asks for:
 # no text across a line or over another text, drawn as the page draws it
 # (578/599). Offscreen, the built templates in TechDraw's own fonts; no GUI.

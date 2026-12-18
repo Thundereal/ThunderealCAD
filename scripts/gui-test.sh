@@ -99,6 +99,12 @@
 # Named and missing, the run fails at once. The addons are run in place: a
 # Python cache they write lands in that folder.
 #
+# GT_NEUTRAL_HOME=1: the run's home, temporary and XDG folders in a fresh
+# /tmp/fc-shot.XXXXXX instead of under the output folder, removed after the
+# run -- for pictures that get published (the manual's, the guides'): what
+# FreeCAD shows of its paths then names neither the account nor the box's
+# folders. gui-test.cmd: %PUBLIC%\fc-shot.<n>.
+#
 # GT_PRIVATE_DISPLAY=1 is set for the test when the display is this run's own
 # (its Xvfb, or the headless compositor it started): only there may a test
 # write or read the clipboard. On the user's display (--window), on macOS
@@ -322,18 +328,46 @@ mkdir -p "$ISO/cache" "$ISO/config" "$ISO/data"
 # (close-during-view-provider-drain failed on it, 2026-11-28). Wiped each
 # run like the rest.
 rm -rf "$ISO/home"
-mkdir -p "$ISO/home"
+# GT_NEUTRAL_HOME=1: the run's home, temporary and XDG folders out of the
+# output folder, in a folder of their own under /tmp that names nobody --
+# for pictures (the manual's, the guides'). FreeCAD says paths under its
+# home in the window -- the transaction panel's log, a file dialog -- and
+# runs with the home in the account's folders put /home/<account>/... into
+# published pictures (2026-12-18). Linked as $ISO/home, so what reads it
+# below still finds it; removed after the run.
+NEUTRAL=
+if [ "${GT_NEUTRAL_HOME:-}" = 1 ]; then
+    NEUTRAL=$(mktemp -d /tmp/fc-shot.XXXXXX) \
+        || { echo "GUI TEST FAILED: no neutral home"; exit 2; }
+    mkdir -p "$NEUTRAL/home" "$NEUTRAL/cache" "$NEUTRAL/config" "$NEUTRAL/data"
+    ln -s "$NEUTRAL/home" "$ISO/home"
+    echo "gui-test: the run's home $NEUTRAL/home (GT_NEUTRAL_HOME)"
+else
+    mkdir -p "$ISO/home"
+fi
+HOMEDIR=${NEUTRAL:+$NEUTRAL/home}
+HOMEDIR=${HOMEDIR:-$ISO/home}
+XCACHE=${NEUTRAL:+$NEUTRAL/cache}
+XCACHE=${XCACHE:-$ISO/cache}
+XCONFIG=${NEUTRAL:+$NEUTRAL/config}
+XCONFIG=${XCONFIG:-$ISO/config}
+XDATA=${NEUTRAL:+$NEUTRAL/data}
+XDATA=${XDATA:-$ISO/data}
 # GT_ADDONS: the folder linked as the made home's Mod, as gui-test.cmd has it
 # (rm -rf above takes an earlier run's link, never what it points to). The
 # home must be the run's own, under the output folder and in none of the
 # user's profile folders: the link is never made anywhere else.
 if [ -n "${GT_ADDONS:-}" ]; then
     MADE=$(cd "$ISO/home" && pwd -P)
-    case "$MADE/" in
-        "$(cd "$OUT" && pwd -P)"/*) ;;
-        *) echo "GUI TEST FAILED: the run's home $MADE is not under $OUT: no addons linked"
-           exit 2;;
-    esac
+    if [ -n "$NEUTRAL" ] && [ "$MADE" = "$(cd "$NEUTRAL/home" && pwd -P)" ]; then
+        :   # the neutral home, made above for this run alone
+    else
+        case "$MADE/" in
+            "$(cd "$OUT" && pwd -P)"/*) ;;
+            *) echo "GUI TEST FAILED: the run's home $MADE is not under $OUT: no addons linked"
+               exit 2;;
+        esac
+    fi
     for real in "$HOME/.local/share" "$HOME/.config" "$HOME/.FreeCAD" "$HOME/Library"; do
         case "$MADE/" in
             "$real"/*) echo "GUI TEST FAILED: the run's home $MADE is in $real: no addons linked"
@@ -397,9 +431,9 @@ mkdir -p "$ISO/home/temp"
 # GT_TEMP_LEAF: the made home's temporary folder one folder deeper, named so --
 # a document's transient folder (its transaction log among it) then lives
 # under that name, as under a deep profile path (Windows' AppData\Local\Temp)
-USER_TEMP="$ISO/home/temp${GT_TEMP_LEAF:+/$GT_TEMP_LEAF}"
+USER_TEMP="$HOMEDIR/temp${GT_TEMP_LEAF:+/$GT_TEMP_LEAF}"
 mkdir -p "$USER_TEMP"
-HOME_ENV=(FREECAD_USER_HOME="$ISO/home" FREECAD_USER_TEMP="$USER_TEMP" TMPDIR="$RUNTMP")
+HOME_ENV=(FREECAD_USER_HOME="$HOMEDIR" FREECAD_USER_TEMP="$USER_TEMP" TMPDIR="$RUNTMP")
 # And FREECAD_USER_DATA not inherited at all: one set in the caller's shell
 # wins over FREECAD_USER_HOME (Application.cpp, getCustomPaths), and the
 # run would write its data -- the transient folders, a crash log, the macros
@@ -523,7 +557,7 @@ elif [ "$(uname -s)" = Darwin ]; then
     # under set -u)
     env ${MESA_ENV[@]+"${MESA_ENV[@]}"} ${FONT_ENV[@]+"${FONT_ENV[@]}"} "${HOME_ENV[@]}" \
         ${PLATFORM_ENV[@]+"${PLATFORM_ENV[@]}"} \
-        XDG_CACHE_HOME="$ISO/cache" XDG_CONFIG_HOME="$ISO/config" XDG_DATA_HOME="$ISO/data" \
+        XDG_CACHE_HOME="$XCACHE" XDG_CONFIG_HOME="$XCONFIG" XDG_DATA_HOME="$XDATA" \
         GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" \
         "${OWN_GROUP[@]}" "$RUN" "$FCBIN" --user-cfg "$ISO/user.cfg" \
         "$REPO/scripts/gui-test-profile.py" "$SCRIPT" \
@@ -537,7 +571,7 @@ elif [ "$(uname -s)" = Darwin ]; then
 elif [ "$WINDOW" = 1 ]; then
     env -u WAYLAND_DISPLAY DISPLAY="${GT_DISPLAY:-:0}" "${GL[@]}" "${MESA_ENV[@]}" "${FONT_ENV[@]}" \
         "${HOME_ENV[@]}" \
-        XDG_CACHE_HOME="$ISO/cache" XDG_CONFIG_HOME="$ISO/config" XDG_DATA_HOME="$ISO/data" \
+        XDG_CACHE_HOME="$XCACHE" XDG_CONFIG_HOME="$XCONFIG" XDG_DATA_HOME="$XDATA" \
         GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" \
         QT_QPA_PLATFORM="$LINUX_PLATFORM" \
         "${OWN_GROUP[@]}" timeout -k 15 "$TIMEOUT" \
@@ -547,7 +581,7 @@ elif [ "$WINDOW" = 1 ]; then
 elif [ "$WAYLAND" = 1 ]; then
     env "${GL[@]}" "${MESA_ENV[@]}" "${FONT_ENV[@]}" \
         "${HOME_ENV[@]}" \
-        XDG_CACHE_HOME="$ISO/cache" XDG_CONFIG_HOME="$ISO/config" XDG_DATA_HOME="$ISO/data" \
+        XDG_CACHE_HOME="$XCACHE" XDG_CONFIG_HOME="$XCONFIG" XDG_DATA_HOME="$XDATA" \
         GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" GT_PRIVATE_DISPLAY=1 \
         "${OWN_GROUP[@]}" timeout -k 15 "$TIMEOUT" \
         bash "$REPO/scripts/gui-test-wayland.sh" \
@@ -557,7 +591,7 @@ elif [ "$WAYLAND" = 1 ]; then
 elif [ "$WAYLAND" = 2 ]; then
     env -u WAYLAND_DISPLAY "${GL[@]}" "${MESA_ENV[@]}" "${FONT_ENV[@]}" \
         "${HOME_ENV[@]}" \
-        XDG_CACHE_HOME="$ISO/cache" XDG_CONFIG_HOME="$ISO/config" XDG_DATA_HOME="$ISO/data" \
+        XDG_CACHE_HOME="$XCACHE" XDG_CONFIG_HOME="$XCONFIG" XDG_DATA_HOME="$XDATA" \
         GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" GT_PRIVATE_DISPLAY=1 \
         "${OWN_GROUP[@]}" timeout -k 15 "$TIMEOUT" \
         xvfb-run -a -s "-screen 0 1280x1024x24" \
@@ -568,7 +602,7 @@ elif [ "$WAYLAND" = 2 ]; then
 else
     env -u WAYLAND_DISPLAY "${GL[@]}" "${MESA_ENV[@]}" "${FONT_ENV[@]}" \
         "${HOME_ENV[@]}" \
-        XDG_CACHE_HOME="$ISO/cache" XDG_CONFIG_HOME="$ISO/config" XDG_DATA_HOME="$ISO/data" \
+        XDG_CACHE_HOME="$XCACHE" XDG_CONFIG_HOME="$XCONFIG" XDG_DATA_HOME="$XDATA" \
         GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" GT_PRIVATE_DISPLAY=1 \
         QT_QPA_PLATFORM="$LINUX_PLATFORM" \
         "${OWN_GROUP[@]}" timeout -k 15 "$TIMEOUT" \
@@ -597,6 +631,11 @@ temp_left | head -n 20 | sed 's|^|gui-test: temp left: |'
 # output folder's next run
 if [ -z "$(ls -A "$RUNTMP" 2>/dev/null)" ]; then
     rm -rf "$RUNTMP" "$ISO/tmp"
+fi
+# The neutral home goes, its link with it: /tmp is not where a run's
+# leftovers are kept for a look
+if [ -n "$NEUTRAL" ]; then
+    rm -rf "$NEUTRAL" "$ISO/home"
 fi
 
 if ! grep -q "^DONE$" "$RESULT"; then

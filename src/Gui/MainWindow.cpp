@@ -1060,7 +1060,10 @@ void populateMenu(QMenu *menu, MenuType type, bool popup,
                   const QString &shortcutPrefix = QString())
 {
     auto mw = getMainWindow();
-    QMap<QString, QAction*> actions;
+    // sorted by title, and a title may repeat: two panels titled the same each get an
+    // entry, or the later replaces the earlier's and nothing reaches it any more (the
+    // user, 2026-12-18: an empty "Transaction log" took the real one's entry)
+    QMultiMap<QString, QAction*> actions;
     QString tooltip, ltooltip;
     QMenu *hiddenMenu = nullptr;
     QMenu *lockMenu = nullptr;
@@ -1141,7 +1144,7 @@ void populateMenu(QMenu *menu, MenuType type, bool popup,
                 // to switch it off. We'll just include those actions anyway.
                 if ((action->isVisible() || toolbar->isVisible()) && action->text().size()) {
                     action->setVisible(true);
-                    actions[action->text()] = action;
+                    actions.insert(action->text(), action);
                     auto cb = [toolbar](bool checked) {toolbar->setMovable(!checked);};
                     if (!popup) {
                         auto act = lockMenu->addAction(action->text());
@@ -1163,7 +1166,7 @@ void populateMenu(QMenu *menu, MenuType type, bool popup,
                 }
 #ifdef FC_DEBUG
                 else {
-                    actions[action->text().size() ? action->text() : toolbar->objectName()] = action;
+                    actions.insert(action->text().size() ? action->text() : toolbar->objectName(), action);
                     if (!hiddenMenu) {
                         hiddenMenu = new QMenu(QObject::tr("Other toolbars"), menu);
                         hiddenMenu->setToolTipsVisible(true);
@@ -1195,7 +1198,7 @@ void populateMenu(QMenu *menu, MenuType type, bool popup,
         tooltip = QObject::tr("Toggles this dockable window");
         for(auto dock : mw->findChildren<QDockWidget*>()) {
             auto action = dock->toggleViewAction();
-            actions[action->text()] = action;
+            actions.insert(action->text(), action);
             if (!hiddenMenu && !action->isVisible()) {
                 hiddenMenu = new QMenu(QObject::tr("Other dockables"), menu);
                 hiddenMenu->setToolTipsVisible(true);

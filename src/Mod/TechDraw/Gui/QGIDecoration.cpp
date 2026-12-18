@@ -31,6 +31,7 @@
 # include <QGraphicsSceneHoverEvent>
 #endif
 
+#include <QGraphicsRectItem>
 #include <Gui/DragAbort.h>
 
 #include "QGIDecoration.h"
@@ -140,6 +141,7 @@ QGIDecoration::~QGIDecoration()
 {
     // a drag still registered calls back into this item no more
     Gui::DragAbort::end(m_dragToken);
+    releaseAncestors();
 }
 
 void QGIDecoration::mousePressEvent(QGraphicsSceneMouseEvent * event)
@@ -354,6 +356,7 @@ void QGIDecoration::dragPressed(QGraphicsItem *item)
 {
     Gui::DragAbort::end(m_dragToken);
     m_dragToken = 0;
+    holdAncestors(item);
     m_dragItem = item;
     m_dragStart = item == m_moveProxy ? pos() : item->pos();
     m_dragHasMoved = false;
@@ -381,6 +384,7 @@ void QGIDecoration::dragEnded()
 {
     Gui::DragAbort::end(m_dragToken);
     m_dragToken = 0;
+    releaseAncestors();
     m_dragItem = nullptr;
     m_dragHasMoved = false;
 }
@@ -394,6 +398,7 @@ void QGIDecoration::abortDrag()
     QGraphicsItem *item = m_dragItem;
     m_dragToken = 0;
     m_dragItem = nullptr;
+    releaseAncestors();
     if (!item) {
         return;
     }
@@ -408,8 +413,63 @@ void QGIDecoration::abortDrag()
         if (QGraphicsItem *grabber = scene()->mouseGrabberItem()) {
             grabber->ungrabMouse();
         }
+        forgetQtMove(scene());
     }
     onDragAborted(item);
+}
+
+namespace {
+/// An item that is nothing on the page: Qt's own handling of a release, and
+/// nothing else
+class ReleaseOnly : public QGraphicsRectItem
+{
+public:
+    void release(QGraphicsSceneMouseEvent *event) { QGraphicsItem::mouseReleaseEvent(event); }
+};
+}
+
+void QGIDecoration::forgetQtMove(QGraphicsScene *scene)
+{
+    // Qt keeps where each item it moves stood when its move began, from the
+    // first move to the release, which is where it forgets them. An aborted
+    // drag's release is taken by Gui::DragAbort, so Qt went on keeping the
+    // line's, and the next drag -- an end mark's -- was not added: Qt moved
+    // the mark from (0, 0), and the turn worked out from it came out a quarter
+    // turn (register 669). A release of Qt's own, on an item that is nothing
+    // here, makes it forget.
+    if (!scene) {
+        return;
+    }
+    ReleaseOnly helper;
+    scene->addItem(&helper);
+    QGraphicsSceneMouseEvent release(QEvent::GraphicsSceneMouseRelease);
+    release.setButton(Qt::LeftButton);
+    release.setButtons(Qt::NoButton);
+    helper.release(&release);
+    scene->removeItem(&helper);
+}
+
+void QGIDecoration::holdAncestors(QGraphicsItem *item)
+{
+    releaseAncestors();
+    // the move proxy's drag moves this whole item, as it is meant to
+    if (!item || item == m_moveProxy) {
+        return;
+    }
+    for (QGraphicsItem *p = item->parentItem(); p; p = p->parentItem()) {
+        if ((p->flags() & QGraphicsItem::ItemIsMovable) && p->isSelected()) {
+            p->setFlag(QGraphicsItem::ItemIsMovable, false);
+            m_heldMovable.push_back(p);
+        }
+    }
+}
+
+void QGIDecoration::releaseAncestors()
+{
+    for (QGraphicsItem *p : m_heldMovable) {
+        p->setFlag(QGraphicsItem::ItemIsMovable, true);
+    }
+    m_heldMovable.clear();
 }
 
 void QGIDecoration::hoverEnterEvent(QGraphicsSceneHoverEvent *event)

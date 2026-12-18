@@ -5388,3 +5388,9 @@ fc_add_gui_test(GuiTdStackOrderDrawn_tests_run td-stack-order-drawn.py
 # tips (register 610)
 fc_add_gui_test(GuiTdStackGroupMenuTexts_tests_run td-stack-group-menu-texts.py
                 --timeout 120)
+
+# A macro's focusChanged slot asking Gui.activeView() while a document closes
+# makes no 3D view of the closing document, and the window then closes with
+# the slot still connected without a crash (register 662)
+fc_add_gui_test(GuiActiveViewFromFocusSlotAtClose_tests_run
+                active-view-from-focus-slot-at-close.py --timeout 120)

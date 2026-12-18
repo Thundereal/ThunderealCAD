@@ -2304,3 +2304,48 @@ with `v.saveImage(p)` and NO size argument (a size sends the capture through
 `imageFromRenderer`'s scale step -- see section 4). Metric: pixels differing
 from the background column by more than 24, of which those under 60 in all
 channels are black edges. 66 = broken, ~2793 = correct.
+
+## 9. The discard-view line, and what a dead pass leaves behind
+
+```
+bgfx pass map: 1 draw(s) went to the discard view from pass(es) 6 -- those
+passes were not declared for this frame and did not render
+```
+
+Each frame declares which passes it draws (the pass table in
+`BGFXFrame.cpp`, `declPass`; docs/RenderEngine.md section 3.1). A pass
+not declared live gets no bgfx view id of its own: everything submitted
+or touched into it goes to a 1x1 discard target and is counted. The line
+says how many such draws or touches there were and which passes they came
+from. It is printed once per view, so one line can stand for a mistake
+repeated every frame. The numbers are `BGFXView::PassView` values
+(`BGFXRendererP.h`): 0-5 are the particle state steps
+(`ViewParticleSim0` .. `ViewParticleSimLast`), 6 is `ViewParticleImpact`,
+and so on down the enum.
+
+The line always means the declaration and the submitting code disagree
+about when that pass runs. Most of the time the cost is only that the
+pass draws nothing. The case that costs more: a resource that is created
+and cleared only inside the dead pass. Its clear goes to the discard
+target, so the resource is never written, and whatever samples it reads
+what the driver left in fresh memory. That differs by backend:
+
+- D3D11 zero-fills a new texture, so the reader sees zeros and the bug
+  stays invisible.
+- OpenGL makes no such promise. On an Intel UHD 770 the contents differ
+  from process to process. Some processes draw correctly, others get
+  NaN from the garbage, and the picture breaks.
+
+That was 632. The water impact map was created and cleared in pass 6,
+and pass 6 was declared only for scenes with a stateful emitter. Without
+one, the water shader read the uncleared map:
+
+- GL: about half the processes drew flat, dull or black water.
+- D3D11: never.
+- Every log on every backend: the line above.
+
+So when the line names a pass, check what that pass creates or clears,
+not only what it draws. The fix is to make the declaration and the code
+that touches the pass read the same flag (`impactLive` in
+`BGFXFrame.cpp`). A per-frame clear would not have helped, because that
+clear goes to the same dead pass.

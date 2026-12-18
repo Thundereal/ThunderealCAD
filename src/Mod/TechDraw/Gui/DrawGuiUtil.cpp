@@ -25,17 +25,22 @@
 #ifndef _PreComp_
 # include <sstream>
 
+# include <QApplication>
 # include <QBitmap>
 # include <QComboBox>
+# include <QKeyEvent>
 # include <QMessageBox>
 # include <QPointF>
 # include <QRectF>
 # include <QString>
+# include <QTimer>
 
 # include <BRepAdaptor_Surface.hxx>
 # include <BRepLProp_SLProps.hxx>
 # include <gp_Dir.hxx>
 #endif
+
+#include <set>
 
 #include <App/Application.h>
 #include <App/Document.h>
@@ -65,7 +70,6 @@
 #include <Mod/TechDraw/App/DrawViewPart.h>
 #include <Mod/TechDraw/App/LineGenerator.h>
 
-#include "DlgPageChooser.h"
 #include "DrawGuiUtil.h"
 #include "MDIViewPage.h"
 #include "QGIEdge.h"
@@ -165,12 +169,231 @@ QIcon DrawGuiUtil::iconForLine(size_t lineNumber, TechDraw::LineGenerator* gener
 //===========================================================================
 
 //find a page in Selection, Document or CurrentWindow.
+namespace
+{
+
+/// A command that finds no page to put its result on waits for one to be
+/// chosen (register 648), in place of the page dialog: a hint in the status
+/// bar, and the command runs again for the page whose view is activated next
+/// -- a click in it -- or that is picked in the tree, whose view is opened.
+/// The selection it started with is put back first: a click on a page's
+/// empty spot clears it, and e.g. a projection group needs the solid picked
+/// in the 3D view. Its step is the page view's, as the input of a click in
+/// that view makes a step (docs/MultiViewEdit.md sec 12.9), the tree's pick
+/// included. Esc cancels; so does a document closed.
+class PageWaiter: public QObject, public Gui::SelectionObserver
+{
+public:
+    static PageWaiter& instance()
+    {
+        // as long as the program: it is a filter of the application's
+        static auto* waiter = new PageWaiter;
+        return *waiter;
+    }
+
+    void arm(Gui::Command* cmd, const std::vector<App::DocumentObject*>& candidates)
+    {
+        disarm();
+        command = cmd->getName();
+        for (auto obj : candidates) {
+            pages.emplace(obj->getDocument()->getName(), obj->getNameInDocument());
+        }
+        for (auto& sel : Gui::Selection().getCompleteSelection(Gui::ResolveMode::NoResolve)) {
+            selection.push_back({sel.DocName ? sel.DocName : "", sel.FeatName ? sel.FeatName : "",
+                                 sel.SubName ? sel.SubName : ""});
+        }
+        qApp->installEventFilter(this);
+        attachSelection();
+        activated = Gui::Application::Instance->signalActivateView.connect(
+            [this](const Gui::MDIView* view) {
+                onActivated(view);
+            });
+        closing = Gui::Application::Instance->signalDeleteDocument.connect(
+            [this](const Gui::Document&) {
+                disarm();
+            });
+        QString text = QCoreApplication::translate(cmd->className(), cmd->getMenuText());
+        text.remove(QLatin1Char('&'));
+        hint = QObject::tr("%1: click a drawing page, or pick one in the tree, to put it on. "
+                           "Esc cancels.")
+                   .arg(text);
+        Gui::getMainWindow()->showMessage(hint);
+    }
+
+    void disarm()
+    {
+        if (command.empty()) {
+            return;
+        }
+        command.clear();
+        pages.clear();
+        selection.clear();
+        qApp->removeEventFilter(this);
+        detachSelection();
+        activated.disconnect();
+        closing.disconnect();
+        if (Gui::getMainWindow()) {
+            Gui::getMainWindow()->showMessage(QString());
+        }
+    }
+
+    /// The page chosen for `cmd` while it runs again, else null
+    TechDraw::DrawPage* chosenFor(const Gui::Command* cmd) const
+    {
+        if (!running || !cmd || runName != cmd->getName()) {
+            return nullptr;
+        }
+        auto doc = App::GetApplication().getDocument(chosenDoc.c_str());
+        auto obj = doc ? doc->getObject(chosenName.c_str()) : nullptr;
+        return dynamic_cast<TechDraw::DrawPage*>(obj);
+    }
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (!command.empty() && event->type() == QEvent::KeyPress
+            && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
+            disarm();
+            return true;
+        }
+        return QObject::eventFilter(watched, event);
+    }
+
+    void onSelectionChanged(const Gui::SelectionChanges& msg) override
+    {
+        // a page picked, in the tree or anywhere
+        if (command.empty() || msg.Type != Gui::SelectionChanges::AddSelection
+            || !msg.pDocName || !msg.pObjectName) {
+            return;
+        }
+        auto doc = App::GetApplication().getDocument(msg.pDocName);
+        auto obj = doc ? doc->getObject(msg.pObjectName) : nullptr;
+        if (obj && msg.pSubName && *msg.pSubName) {
+            obj = obj->getSubObject(msg.pSubName);
+        }
+        if (auto page = dynamic_cast<TechDraw::DrawPage*>(obj)) {
+            choose(page, true);
+        }
+    }
+
+private:
+    PageWaiter()
+        : Gui::SelectionObserver(false, Gui::ResolveMode::NoResolve)
+    {}
+
+    void onActivated(const Gui::MDIView* view)
+    {
+        auto mdi = const_cast<Gui::MDIView*>(view);
+        auto pageView = dynamic_cast<MDIViewPage*>(mdi ? mdi->activeSubView() : nullptr);
+        if (pageView && pageView->getViewProviderPage()) {
+            choose(pageView->getViewProviderPage()->getDrawPage(), false);
+        }
+    }
+
+    void choose(TechDraw::DrawPage* page, bool openView)
+    {
+        if (!page || !page->isAttachedToDocument()
+            || !pages.count({page->getDocument()->getName(), page->getNameInDocument()})) {
+            return;
+        }
+        std::string name = command;
+        auto picked = selection;
+        disarm();
+        if (openView) {
+            // picked in the tree: its view, opened or brought to the front
+            if (auto vpp = dynamic_cast<ViewProviderPage*>(
+                    Gui::Application::Instance->getViewProvider(page))) {
+                vpp->showMDIViewPage();
+                if (auto mdi = vpp->getMDIViewPage()) {
+                    Gui::getMainWindow()->setActiveWindow(mdi);
+                }
+            }
+        }
+        // after the input that chose it is done with: a click on the page
+        // may still clear the selection, the tree's pick still be told
+        std::string docName = page->getDocument()->getName();
+        std::string pageName = page->getNameInDocument();
+        QTimer::singleShot(0, [this, name, picked, docName, pageName]() {
+            run(name, picked, docName, pageName);
+        });
+    }
+
+    struct Picked
+    {
+        std::string doc, obj, sub;
+    };
+
+    void run(const std::string& name, const std::vector<Picked>& picked,
+             const std::string& docName, const std::string& pageName)
+    {
+        auto doc = App::GetApplication().getDocument(docName.c_str());
+        auto page = dynamic_cast<TechDraw::DrawPage*>(doc ? doc->getObject(pageName.c_str())
+                                                          : nullptr);
+        auto cmd = Gui::Application::Instance->commandManager().getCommandByName(name.c_str());
+        auto vpp = page ? dynamic_cast<ViewProviderPage*>(
+                              Gui::Application::Instance->getViewProvider(page))
+                        : nullptr;
+        if (!page || !cmd || !vpp) {
+            return;
+        }
+        Gui::Selection().clearSelection();
+        for (auto& sel : picked) {
+            Gui::Selection().addSelection(sel.doc.c_str(), sel.obj.c_str(), sel.sub.c_str());
+        }
+        auto& app = App::GetApplication();
+        App::Document* inputDoc = app.getInputDocument();
+        const int inputView = app.getInputView();
+        app.setInputDocument(page->getDocument());
+        if (auto mdi = vpp->getMDIViewPage()) {
+            app.setInputView(mdi->undoViewId());
+        }
+        running = true;
+        runName = name;
+        chosenDoc = docName;
+        chosenName = pageName;
+        try {
+            cmd->invoke(0);
+        }
+        catch (...) {
+            running = false;
+            app.setInputDocument(inputDoc);
+            app.setInputView(inputView);
+            throw;
+        }
+        running = false;
+        app.setInputDocument(inputDoc);
+        app.setInputView(inputView);
+    }
+
+    std::string command;
+    std::set<std::pair<std::string, std::string>> pages;
+    std::vector<Picked> selection;
+    QString hint;
+    bool running = false;
+    std::string runName, chosenDoc, chosenName;
+    fastsignals::connection activated, closing;
+};
+
+/// The page of the active view, a split view's active cell's too
+TechDraw::DrawPage* activePage()
+{
+    Gui::MDIView* mv = Gui::getMainWindow()->activeWindow();
+    auto mvp = dynamic_cast<MDIViewPage*>(mv ? mv->activeSubView() : nullptr);
+    if (!mvp || !mvp->getViewProviderPage()) {
+        return nullptr;
+    }
+    return mvp->getViewProviderPage()->getDrawPage();
+}
+
+}  // namespace
+
 TechDraw::DrawPage* DrawGuiUtil::findPage(Gui::Command* cmd, bool findAny)
 {
     //    Base::Console().Message("DGU::findPage()\n");
-    std::vector<std::string> names;
-    std::vector<std::string> labels;
-    auto docs = App::GetApplication().getDocuments();
+    // run again for the page that was waited for
+    if (auto page = PageWaiter::instance().chosenFor(cmd)) {
+        return page;
+    }
 
     if (findAny) {
         //find a page in any open document
@@ -192,19 +415,12 @@ TechDraw::DrawPage* DrawGuiUtil::findPage(Gui::Command* cmd, bool findAny)
             return nullptr;
         }
         else if (foundPageObjects.size() > 1) {
-            //multiple pages available, ask for help
-            for (auto obj : foundPageObjects) {
-                std::string name = obj->getNameInDocument();
-                names.push_back(name);
-                std::string label = obj->Label.getValue();
-                labels.push_back(label);
+            //multiple pages available: the active one, else wait for one
+            if (auto page = activePage()) {
+                return page;
             }
-            DlgPageChooser dlg(labels, names, Gui::getMainWindow());
-            if (dlg.exec() == QDialog::Accepted) {
-                std::string selName = dlg.getSelection();
-                App::Document* doc = cmd->getDocument();
-                return static_cast<TechDraw::DrawPage*>(doc->getObject(selName.c_str()));
-            }
+            PageWaiter::instance().arm(cmd, foundPageObjects);
+            return nullptr;
         }
         else {
             //only 1 page found
@@ -226,29 +442,12 @@ TechDraw::DrawPage* DrawGuiUtil::findPage(Gui::Command* cmd, bool findAny)
         }
         else if (docPages.size() > 1) {
             //multiple pages in document, use active page if there is one
-            Gui::MainWindow* w = Gui::getMainWindow();
-            Gui::MDIView* mv = w->activeWindow();
-            MDIViewPage* mvp = dynamic_cast<MDIViewPage*>(mv);
-            if (mvp) {
-                QGSPage* qp = mvp->getViewProviderPage()->getQGSPage();
-                return qp->getDrawPage();
+            if (auto page = activePage()) {
+                return page;
             }
-            else {
-                // none of pages in document is active, ask for help
-                for (auto obj : docPages) {
-                    std::string name = obj->getNameInDocument();
-                    names.push_back(name);
-                    std::string label = obj->Label.getValue();
-                    labels.push_back(label);
-                }
-                DlgPageChooser dlg(labels, names, Gui::getMainWindow());
-                if (dlg.exec() == QDialog::Accepted) {
-                    std::string selName = dlg.getSelection();
-                    App::Document* doc = cmd->getDocument();
-                    return static_cast<TechDraw::DrawPage*>(doc->getObject(selName.c_str()));
-                }
-                return nullptr;
-            }
+            // none of pages in document is active: wait for one
+            PageWaiter::instance().arm(cmd, docPages);
+            return nullptr;
         }
         else {
             //only 1 page in document - use it
@@ -256,19 +455,9 @@ TechDraw::DrawPage* DrawGuiUtil::findPage(Gui::Command* cmd, bool findAny)
         }
     }
     else if (selPages.size() > 1) {
-        //multiple pages in selection
-        for (auto obj : selPages) {
-            std::string name = obj->getNameInDocument();
-            names.push_back(name);
-            std::string label = obj->Label.getValue();
-            labels.push_back(label);
-        }
-        DlgPageChooser dlg(labels, names, Gui::getMainWindow());
-        if (dlg.exec() == QDialog::Accepted) {
-            std::string selName = dlg.getSelection();
-            App::Document* doc = cmd->getDocument();
-            return static_cast<TechDraw::DrawPage*>(doc->getObject(selName.c_str()));
-        }
+        //multiple pages in selection: wait for one of them
+        PageWaiter::instance().arm(cmd, selPages);
+        return nullptr;
     }
     else {
         //exactly 1 page in selection, use it

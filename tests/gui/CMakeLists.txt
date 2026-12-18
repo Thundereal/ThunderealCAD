@@ -3729,13 +3729,6 @@ fc_add_gui_test(GuiTechDrawPageBackendLineWidths_tests_run
 fc_add_gui_test(GuiTdPageTextSnapped_tests_run td-page-text-snapped.py --timeout 1300)
 # the same at a device pixel ratio of 2
 fc_add_gui_test(GuiTdPageTextSnappedDpr2_tests_run td-page-text-snapped.py --timeout 1300)
-# on the device, the text's origin on a whole device pixel (register 310)
-fc_add_gui_test(GuiTdPageTextSnapped_tests_run td-page-text-snapped.py --timeout 500)
-# the same at a device pixel ratio of 2. Four times the pixels to grab and
-# read per offset: on Windows the run takes about 560 s whole, alone or at
-# 6 jobs, so a 500 s guard ended it after its last claim and failed a row
-# whose claims had all passed (register 518).
-fc_add_gui_test(GuiTdPageTextSnappedDpr2_tests_run td-page-text-snapped.py --timeout 800)
 set_property(TEST GuiTdPageTextSnappedDpr2_tests_run APPEND PROPERTY
              ENVIRONMENT "QT_SCALE_FACTOR=2")
 
@@ -5025,6 +5018,7 @@ fc_add_gui_test(GuiTdSectionOkOtherName_tests_run td-section-ok-other-name.py
 # page whose section fails still opens (register 584)
 fc_add_gui_test(GuiTdComplexSectionClosedProfile_tests_run
                 td-complex-section-closed-profile.py --timeout 200)
+
 # Every TechDraw task panel fits the task view's usual width: under the
 # larger of 300 px and PartDesign's Pad panel
 fc_add_gui_test(GuiTdTaskPanelWidth_tests_run td-task-panel-width.py
@@ -5908,6 +5902,7 @@ fc_add_gui_test(GuiTdDblClickEdgePanelMakesWay_tests_run
                 --timeout 300)
 set_property(TEST GuiTdDblClickEdgePanelMakesWay_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_608_ROW=b")
+
 # The Area dimension in the page: the command on a face, one step, undone and
 # redone; two faces take the first; an edge makes none; the label's drag and
 # the leader end's drag aborted by Esc or another button, released as one
@@ -6047,10 +6042,13 @@ fc_add_gui_test(GuiTdSmartDimPickModelGeometry_tests_run
                 --timeout 300)
 set_property(TEST GuiTdSmartDimPickModelGeometry_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SMART_ROW=22")
+
 # A drag with mouse buttons held navigates the page while a page tool runs:
 # the tool stays with its picks; plain clicks act as before (register 603)
 fc_add_gui_test(GuiTdPageToolDragNavigates_tests_run
                 td-page-tool-drag-navigates.py
+                --timeout 300)
+
 # An area dimension's text keeps the gap from its leader the other
 # dimensions keep, whichever way its label turns (register 589)
 fc_add_gui_test(GuiTdAreaTextOffItsLeader_tests_run
@@ -6062,12 +6060,15 @@ fc_add_gui_test(GuiTdAreaTextOffItsLeader_tests_run
 # runs across the hole (register 591)
 fc_add_gui_test(GuiTdAreaLeaderLabelSide_tests_run
                 td-area-leader-label-side.py
+                --timeout 300)
+
 # An item the pick order switches off under the pointer is told the pointer
 # left it, however it came to be hovered -- a dimension hovered by Qt's replay
 # after a redraw stayed lit with nothing under the pointer (stage 12f)
 fc_add_gui_test(GuiTdSteerLeavesWhatItSwitchesOff_tests_run
                 td-steer-leaves-what-it-switches-off.py
                 --timeout 300)
+
 # Change Appearance of Lines: a list of all the view's edges, hover shows,
 # a page click checks, one undo step, kept across a recompute (485, 393)
 fc_add_gui_test(GuiTdDecorateLineList_tests_run
@@ -6086,6 +6087,7 @@ fc_add_gui_test(GuiTdDecorateLineListColumns_tests_run td-decorate-line-list-col
 fc_add_gui_test(GuiTdDecorateLineListOnly_tests_run
                 td-decorate-line-list-only.py
                 --timeout 300)
+
 # A corner handle or a border closes a whole row or column: a neighbour's
 # past its minimum, a view's own dragged across it, and from the border's
 # menu (register 439)

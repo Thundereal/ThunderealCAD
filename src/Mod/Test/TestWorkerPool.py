@@ -1404,6 +1404,16 @@ class TestWorkerPool(unittest.TestCase):
         self.assertTrue(self.pool.wait(120))
         self.assertEqual(self.pool.result(job)["Output"]["Value"], 43)
 
+    def testTheCopysOwnVersionIsMarkedWorkers(self):
+        """A version taken for the workers' copy was not asked for by the
+        user: it is marked, and says the workers took it (register 655)"""
+        before = {v["num"] for v in self.doc.getTransactionVersions()}
+        self.obj.Integer = 44
+        self.assertTrue(self.pool.start())
+        taken = [(v.get("cause"), v.get("auto")) for v in self.doc.getTransactionVersions()
+                 if v["num"] not in before]
+        self.assertEqual(taken, [("workers", True)])
+
     def testTheCopyIsAVersionOfTheLog(self):
         """Without the store read by the workers, the version written out
         here as an unpacked project: the fallback (sec 3)"""

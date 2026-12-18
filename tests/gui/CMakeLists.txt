@@ -5388,3 +5388,7 @@ fc_add_gui_test(GuiTdStackOrderDrawn_tests_run td-stack-order-drawn.py
 # tips (register 610)
 fc_add_gui_test(GuiTdStackGroupMenuTexts_tests_run td-stack-group-menu-texts.py
                 --timeout 120)
+
+# register 655: every version the user did not ask for is marked, and each says what took it
+# -- "Saved by you", or "Auto saved:" and why
+fc_add_gui_test(GuiTxnVersionCauses_tests_run txn-version-causes.py --timeout 240)

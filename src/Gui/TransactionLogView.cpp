@@ -54,7 +54,9 @@
 # include <QPlainTextEdit>
 # include <QStyledItemDelegate>
 # include <QPushButton>
+# include <QMouseEvent>
 # include <QSplitter>
+# include <QSplitterHandle>
 # include <QStackedWidget>
 # include <QStandardItemModel>
 # include <QStyleOptionComboBox>
@@ -608,7 +610,59 @@ class GraphView: public QTreeView
 public:
     using QTreeView::QTreeView;
 
+    /// The list beside it, whose rows these are (register 649 item 9)
+    QAbstractItemView* partner = nullptr;
+
+    /** A row's band at \a rect, drawn as the rows here draw theirs: for the
+     * splitter's handle between the pane and the list, so a selected row
+     * has no seam (register 649 item 9).
+     */
+    void paintBand(QPainter* painter, const QRect& rect, const QModelIndex& index) const
+    {
+        QStyleOptionViewItem opt;
+        initViewItemOption(&opt);
+        opt.rect = rect;
+        opt.state.setFlag(QStyle::State_Selected,
+                          selectionModel() && selectionModel()->isSelected(index));
+        style()->drawPrimitive(QStyle::PE_PanelItemViewRow, &opt, painter, this);
+    }
+
 protected:
+    /** Drawn in the list's state: on macOS a view without the focus draws
+     * its selection in the inactive colour, and the pane never has the
+     * focus -- its rows are the list's (register 649 item 9).
+     */
+    void initViewItemOption(QStyleOptionViewItem* option) const override
+    {
+        QTreeView::initViewItemOption(option);
+        if (partner && partner->hasFocus() && partner->isActiveWindow())
+            option->state |= QStyle::State_Active;
+    }
+
+    /** A click anywhere in the pane is a click on its row in the list (register
+     * 649 item 9, the user: "make the graph view whole row selection"): past
+     * the lanes it hit no item, and on them it took the focus from the list.
+     */
+    void mousePressEvent(QMouseEvent* event) override
+    {
+        if (event->button() != Qt::LeftButton || !partner) {
+            QTreeView::mousePressEvent(event);
+            return;
+        }
+        const QModelIndex index =
+            indexAt(QPoint(header()->sectionViewportPosition(TxnGraph) + 1, event->pos().y()));
+        if (!index.isValid()) {
+            event->accept();
+            return;
+        }
+        partner->setFocus(Qt::MouseFocusReason);
+        const auto flags = (event->modifiers() & Qt::ControlModifier)
+            ? QItemSelectionModel::Toggle | QItemSelectionModel::Rows
+            : QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows;
+        partner->selectionModel()->setCurrentIndex(index.sibling(index.row(), TxnSeq), flags);
+        event->accept();
+    }
+
     /// What a selection change repaints: each row whole, its band past the
     /// column with it. The tree's own covers the visible column only, and
     /// the band kept the selection it had until the pane was painted again
@@ -646,6 +700,52 @@ protected:
         opt.state.setFlag(QStyle::State_Selected,
                           selectionModel() && selectionModel()->isSelected(index));
         style()->drawPrimitive(QStyle::PE_PanelItemViewRow, &opt, painter, this);
+    }
+};
+
+/** The splitter between the graph pane and the list: its handle carries the
+ * selected rows' band across, so a row is one from the pane to the list
+ * (register 649 item 9).
+ */
+class RowSplitter: public QSplitter
+{
+public:
+    using QSplitter::QSplitter;
+    GraphView* graph = nullptr;
+
+protected:
+    class Handle: public QSplitterHandle
+    {
+    public:
+        Handle(Qt::Orientation o, RowSplitter* parent)
+            : QSplitterHandle(o, parent), _owner(parent)
+        {}
+
+    protected:
+        void paintEvent(QPaintEvent* event) override
+        {
+            QSplitterHandle::paintEvent(event);
+            GraphView* graph = _owner->graph;
+            if (!graph || !graph->selectionModel())
+                return;
+            QPainter painter(this);
+            for (const QModelIndex& index : graph->selectionModel()->selectedRows(TxnGraph)) {
+                const QRect r = graph->visualRect(index);
+                if (!r.isValid())
+                    continue;
+                // a sibling, not a child: through the screen
+                const QPoint at = mapFromGlobal(graph->viewport()->mapToGlobal(r.topLeft()));
+                graph->paintBand(&painter, QRect(0, at.y(), width(), r.height()), index);
+            }
+        }
+
+    private:
+        RowSplitter* _owner;
+    };
+
+    QSplitterHandle* createHandle() override
+    {
+        return new Handle(orientation(), this);
     }
 };
 
@@ -1681,10 +1781,14 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     // The graph and the list side by side: the graph a pane of its own, so
     // lanes and labels scroll sideways without moving the list, and the
     // splitter sizes it or folds it away.
-    auto txnSplitter = new QSplitter(Qt::Horizontal, _tabs);
+    auto txnSplitter = new RowSplitter(Qt::Horizontal, _tabs);
     _tabs->addTab(txnSplitter, tr("Transactions"));
-    _graphView = new GraphView(txnSplitter);
+    auto graphView = new GraphView(txnSplitter);
+    _graphView = graphView;
     _transactions = new QTreeWidget(txnSplitter);
+    // one row across the two (register 649 item 9)
+    graphView->partner = _transactions;
+    txnSplitter->graph = graphView;
     _transactions->setColumnCount(TxnColumns);
     _transactions->setHeaderLabels({tr("Graph"), tr("Seq"), tr("Kind"), tr("Origin"), tr("Name"),
                                     tr("Author"), tr("Time"), tr("Parent"), tr("Inverts"),
@@ -1714,6 +1818,11 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     _graphView->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
     connect(_transactions->verticalScrollBar(), &QScrollBar::valueChanged,
             _graphView->verticalScrollBar(), &QScrollBar::setValue);
+    // the handle's band follows the selection and the scroll
+    connect(_transactions->selectionModel(), &QItemSelectionModel::selectionChanged, txnSplitter,
+            [txnSplitter]() { txnSplitter->handle(1)->update(); });
+    connect(_transactions->verticalScrollBar(), &QScrollBar::valueChanged, txnSplitter,
+            [txnSplitter]() { txnSplitter->handle(1)->update(); });
     connect(_graphView->verticalScrollBar(), &QScrollBar::valueChanged,
             _transactions->verticalScrollBar(), &QScrollBar::setValue);
     connect(_graphView, &QWidget::customContextMenuRequested, this, [this](const QPoint& pos) {

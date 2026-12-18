@@ -5704,6 +5704,7 @@ fc_add_gui_test(GuiActiveViewFromFocusSlotAtClose_tests_run
 # 578: a page's template text is drawn at the size the template asks for (not about 76%),
 # on screen and in PDF; zooming in never overflows FreeType; the editable fields still open
 fc_add_gui_test(GuiTdTemplateTextTrueSize_tests_run td-template-text-true-size.py --timeout 240)
+
 # Add Cosmetic Vertex is a point mode on the page: no task panel, no view to
 # select first; a click adds a point to the view under it, snapped to the
 # highlighted vertex, centre mark or edge, Alt for exactly at the click; the
@@ -5744,12 +5745,14 @@ fc_add_gui_test(GuiTdSectionLineDragSnaps_tests_run
 fc_add_gui_test(GuiTdPanelsEscLikePd_tests_run
                 td-panels-esc-like-pd.py
                 --timeout 400)
+
 # The page's frames hidden, a view shows its vertex dots and centre marks
 # while the pointer is in its region -- not its frame or label -- on Qt's
 # page and the page renderer's; a selected view keeps them (469)
 fc_add_gui_test(GuiTdViewDotsUnderPointer_tests_run
                 td-view-dots-under-pointer.py
                 --timeout 300)
+
 # register 602: on a TechDraw page an edge, a vertex or a centre mark is picked within a
 # radius in screen pixels at any zoom, Qt and the page renderer
 fc_add_gui_test(GuiTdPickRadiusPixels_tests_run td-pick-radius-pixels.py --timeout 300)

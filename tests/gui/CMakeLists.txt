@@ -4476,6 +4476,12 @@ fc_add_gui_test(GuiTestAddonsLinked_tests_run gui-test-addons-linked.py
                 --timeout 120)
 set_property(TEST GuiTestAddonsLinked_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_ADDONS=${CMAKE_CURRENT_SOURCE_DIR}/addons-fixture")
+# GT_NEUTRAL_HOME=1 puts the run's home where no path names the account or
+# the output folder: for pictures that get published (docs/Testing.md).
+fc_add_gui_test(GuiTestNeutralHome_tests_run gui-test-neutral-home.py
+                --timeout 120)
+set_property(TEST GuiTestNeutralHome_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_NEUTRAL_HOME=1")
 
 # The Dot line pattern is two pixels on, two off, and a stored old Dot
 # (0xaaaa) is read as it: the run starts from a user.cfg that stores the old

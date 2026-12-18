@@ -640,6 +640,24 @@ std::vector<App::UndoStep> MDIView::undoSteps(bool redo) const
 
 QSize MDIView::minimumSizeHint () const
 {
+    // Docked in the MDI area and maximized, as every tab is, a view asks no
+    // least size: it takes the area whatever its size. Any least there made
+    // the area scroll and cut the view off on a small screen -- 1280 x 720
+    // with the usual docks leaves it under 300 high (register 492) -- and
+    // scroll bars round a 3D view or a page are no use. A split view area's
+    // cells then share what there is, under the minimum cell size when the
+    // window is smaller than the split needs; the minimum still rules splits
+    // and border drags (ViewAreaCell::minimumSizeHint). Tiled or cascaded, a
+    // view asks what its contents need -- a view area its cells -- and at
+    // least a small window's, so a tiled window does not collapse to its
+    // title bar.
+    if (auto sub = qobject_cast<QMdiSubWindow*>(parentWidget())) {
+        if (sub->isMaximized())
+            return {0, 0};
+        return QMainWindow::minimumSizeHint().expandedTo(QSize(200, 150));
+    }
+    // A window of its own, or a view embedded elsewhere: the size it always
+    // asked
     return {400, 300};
 }
 

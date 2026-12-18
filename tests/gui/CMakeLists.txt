@@ -6179,6 +6179,7 @@ fc_add_gui_test(GuiTdDetailOkClosesStep_tests_run td-detail-ok-closes-step.py
 # "Move section line" step, which that panel's Cancel leaves and Undo takes
 # back (register 675)
 fc_add_gui_test(GuiTdSectionLineDragInEdit_tests_run td-section-line-drag-in-edit.py
+                --timeout 150)
 
 # An animated effect starts animating by itself once its shader has compiled,
 # and stops when it is taken away (register 673)

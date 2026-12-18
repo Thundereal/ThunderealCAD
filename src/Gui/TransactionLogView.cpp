@@ -1860,6 +1860,12 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     // height and a row sits level in both.
     _transactions->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
     _graphView->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+    // The two scroll by one value, so by one unit: set, not the style's.
+    // macOS's scrolls by pixel and others by row, and a pane given a style
+    // of its own -- the per-pane style the strip test sets -- took that
+    // style's unit, and 31 pixels down the list were 31 rows down the pane.
+    _transactions->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    _graphView->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     connect(_transactions->verticalScrollBar(), &QScrollBar::valueChanged,
             _graphView->verticalScrollBar(), &QScrollBar::setValue);
     // the handle's band follows the selection and the scroll

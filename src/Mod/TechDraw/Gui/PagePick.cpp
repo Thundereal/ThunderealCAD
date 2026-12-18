@@ -45,6 +45,7 @@ enum : int
     tBalloonLabel = base + 141,
     tSectionLine = base + 172,
     tCenterLine = base + 174,
+    tAreaLeaderHandle = base + 181,  // an area dimension's leader end (542)
     tDimLines = base + 175,
     tBreakLine = base + 178,
     tLeader = base + 232,
@@ -62,6 +63,9 @@ Kind ownKind(int type)
 {
     switch (type) {
         case tVertex:
+        // the leader end a selected area dimension shows, to drag: a point,
+        // or the face's edge under it takes the press (542)
+        case tAreaLeaderHandle:
             return Kind::Point;
         case tEdge:
         case tSectionLine:

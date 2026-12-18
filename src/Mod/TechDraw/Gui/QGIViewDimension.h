@@ -265,13 +265,13 @@ public:
     TechDraw::DrawViewDimension* getDimFeat() { return dvDimension; }
 
     void setPreselect(bool enable) override;
+    //! its own hover, or its view's (QGIView)
+    bool holdsHover() const override { return hasHover || QGIView::holdsHover(); }
     /** Whether it takes the mouse: not while a page tool picks (upstream's
      * setSelectability), so a click on it reaches the edge under it, and a
      * tool's preview, following the mouse, does not take the placing click.
      */
     void setPickable(bool pickable);
-    //! its own hover, or its view's (QGIView)
-    bool holdsHover() const override { return hasHover || QGIView::holdsHover(); }
 
 public Q_SLOTS:
     void onPrettyChanged(int state);

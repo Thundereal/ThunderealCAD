@@ -162,6 +162,16 @@ bool setFormOf(const std::string& type, SetForm& form)
             QCoreApplication::translate("TechDrawGui::TaskDimension", "three vertices, the corner second");
         return true;
     }
+    if (type == "Area") {
+        // one face, and only a face (register 542); the validators know no
+        // faces, checkSet() checks it is the view's
+        form.kinds = {"Face"};
+        form.minimum = {1};
+        form.full = 1;
+        form.noun = QCoreApplication::translate("TechDrawGui::TaskDimension", "area");
+        form.empty = QCoreApplication::translate("TechDrawGui::TaskDimension", "a face");
+        return true;
+    }
     // DistanceZ: of 3D references, not picked on the page
     return false;
 }
@@ -193,7 +203,16 @@ ReattachPicker::SetVerdict checkSet(TechDraw::DrawViewDimension* dim,
     const QString others = names.join(QStringLiteral(", "));
     const std::string kind = TechDraw::DrawUtil::getGeomTypeFromName(subs.back());
     bool valid = false;
-    if (std::find(form.kinds.begin(), form.kinds.end(), kind) != form.kinds.end()) {
+    if (kind == "Face" && std::find(form.kinds.begin(), form.kinds.end(), kind) != form.kinds.end()) {
+        // an area's face: one, of the view
+        const int index = TechDraw::DrawUtil::getIndexFromName(subs.back());
+        valid = subs.size() == 1 && index >= 0
+            && size_t(index) < dvp->getFaceGeometry().size();
+        if (!valid) {
+            verdict.refused = true;
+        }
+    }
+    else if (std::find(form.kinds.begin(), form.kinds.end(), kind) != form.kinds.end()) {
         TechDraw::ReferenceVector refs;
         for (const std::string& sub : subs) {
             refs.emplace_back(dvp, sub);
@@ -358,13 +377,17 @@ TaskDimension::TaskDimension(QGIViewDimension *parent, ViewProviderDimension *di
     // References
     // 3D references are listed, not reattached here: their rows are disabled
     // and not walked (TechDraw_DimensionRepair picks them in the model)
+    // an area dimension measures a face, the others edges and vertices
+    const bool areaDim = getDim() && getDim()->Type.isValue("Area");
     m_picker = new ReattachPicker(
         ui->lwReferences, ui->pbReattach,
         [this]() -> TechDraw::DrawViewPart* {
             auto dim = getDim();
             return dim ? dim->getViewPart() : nullptr;
         },
-        {QStringLiteral("Edge"), QStringLiteral("Vertex")}, tr("an edge or a vertex"),
+        areaDim ? QStringList{QStringLiteral("Face")}
+                : QStringList{QStringLiteral("Edge"), QStringLiteral("Vertex")},
+        areaDim ? tr("a face") : tr("an edge or a vertex"),
         [this](int index, const std::string& sub) { return reattach(index, sub); }, this);
     // A new set of references gathered from the picks, not replaced one for
     // one: a distance on an edge may become one between two vertices (the
@@ -608,29 +631,6 @@ bool TaskDimension::reattach(int index, const std::string& sub)
     if (!dim) {
         return false;
     }
-    TechDraw::DrawViewPart* dvp = dim->getViewPart();
-    std::string sub(msg.pSubName);
-    std::string::size_type dot = sub.rfind('.');
-    if (dot != std::string::npos) {
-        sub = sub.substr(dot + 1);
-    }
-    const std::string kind = DrawUtil::getGeomTypeFromName(sub);
-    // an area dimension measures a face, the others edges and vertices
-    const bool area = dim->Type.isValue("Area");
-    const bool fits = area ? kind == "Face" : (kind == "Edge" || kind == "Vertex");
-    if (!dvp || dvp->getDocument() != dim->getDocument()
-        || std::string(msg.pDocName ? msg.pDocName : "") != dim->getDocument()->getName()
-        || std::string(msg.pObjectName) != dvp->getNameInDocument() || !fits) {
-        // not an element of the dimension's view: wait for one, and say so
-        // -- not silently (register 305)
-        const QString view =
-            dvp ? QString::fromUtf8(dvp->Label.getValue()) : tr("the dimension's view");
-        Gui::getMainWindow()->showMessage(area ? tr("Reattach: pick a face of %1").arg(view)
-                                               : tr("Reattach: pick an edge or a vertex of %1")
-                                                     .arg(view),
-                                          5000);
-        return;
-    const int index = item->data(Qt::UserRole).toInt();
     TechDraw::ReferenceVector refs = dim->getReferences2d();
     if (index < 0 || index >= int(refs.size())) {
         return false;

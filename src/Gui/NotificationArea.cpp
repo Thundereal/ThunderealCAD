@@ -248,6 +248,11 @@ public:
     }
 
     void toggle();
+    /// whether it is attached to the console: the area is on
+    bool isAttached() const
+    {
+        return attached;
+    }
 
 private:
     NotificationArea* notificationArea;
@@ -297,19 +302,7 @@ void NotificationAreaObserver::SendLog(const std::string& notifiername, const st
     // "\n", as this generates problems with the translation system. Then the string must be
     // stripped of "\n" before translation.
 
-    bool violatesBasicPolicy = (recipient == Base::IntendedRecipient::Developer
-                                || content == Base::ContentType::Untranslatable);
-
-    // We allow derogations for debug purposes according to user preferences
-    bool meetsDerogationCriteria = false;
-
-    if (violatesBasicPolicy) {
-        meetsDerogationCriteria =
-            (level == Base::LogStyle::Warning && notificationArea->areDeveloperWarningsActive())
-            || (level == Base::LogStyle::Error && notificationArea->areDeveloperErrorsActive());
-    }
-
-    if (violatesBasicPolicy && !meetsDerogationCriteria) {
+    if (!notificationArea->takesMessage(level, recipient, content)) {
         return;
     }
 
@@ -1158,6 +1151,37 @@ bool NotificationArea::areDeveloperWarningsActive() const
 bool NotificationArea::areDeveloperErrorsActive() const
 {
     return pImp->developerErrorSubscriptionEnabled;
+}
+
+bool NotificationArea::takesMessage(Base::LogStyle level, Base::IntendedRecipient recipient,
+                                    Base::ContentType content) const
+{
+    bool violatesBasicPolicy = (recipient == Base::IntendedRecipient::Developer
+                                || content == Base::ContentType::Untranslatable);
+    if (!violatesBasicPolicy) {
+        return true;
+    }
+    // We allow derogations for debug purposes according to user preferences
+    return (level == Base::LogStyle::Warning && areDeveloperWarningsActive())
+        || (level == Base::LogStyle::Error && areDeveloperErrorsActive());
+}
+
+bool NotificationArea::bubbles(Base::LogStyle level, Base::IntendedRecipient recipient,
+                               Base::ContentType content) const
+{
+    // the same conditions the way to a bubble passes: the observer takes
+    // the message (attached, takesMessage), pushNotification stops short
+    // of a bubble while they are disabled, and showInNotificationArea asks
+    // the main window to be active under that setting
+    if (!pImp->observer || !pImp->observer->isAttached() || pImp->notificationsDisabled
+        || !takesMessage(level, recipient, content)) {
+        return false;
+    }
+    if (pImp->preventNonIntrusiveNotificationsWhenWindowNotActive) {
+        auto main = getMainWindow();
+        return main && main->isActiveWindow();
+    }
+    return true;
 }
 
 void NotificationArea::pushNotification(const QString& notifiername, const QString& message,

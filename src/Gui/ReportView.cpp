@@ -62,6 +62,8 @@
 #include "EditorParams.h"
 #include "ReportViewParams.h"
 #include "Command.h"
+#include "MainWindow.h"
+#include "NotificationArea.h"
 
 
 using namespace Gui;
@@ -295,8 +297,14 @@ namespace {
 class CustomReportEvent : public QEvent
 {
 public:
-    CustomReportEvent(ReportHighlighter::Paragraph p, const QString& s)
+    CustomReportEvent(ReportHighlighter::Paragraph p, const QString& s,
+                      Base::LogStyle level = Base::LogStyle::Log,
+                      Base::IntendedRecipient recipient = Base::IntendedRecipient::All,
+                      Base::ContentType content = Base::ContentType::Untranslated)
     : QEvent(eventType())
+    , level(level)
+    , recipient(recipient)
+    , content(content)
     {
         par = p;
         msg = s;
@@ -310,6 +318,16 @@ public:
     { return msg; }
     ReportHighlighter::Paragraph messageType() const
     { return par; }
+    /// whether the notification area shows a bubble for it (640)
+    bool bubbled() const
+    {
+        auto main = getMainWindow();
+        // by its name: NotificationArea has no Q_OBJECT of its own
+        auto button = main ? main->findChild<QPushButton*>(QStringLiteral("notificationArea"))
+                           : nullptr;
+        auto area = dynamic_cast<NotificationArea*>(button);
+        return area && area->bubbles(level, recipient, content);
+    }
     static QEvent::Type eventType() {
         static int _type = QEvent::registerEventType();
         return static_cast<QEvent::Type>(_type);
@@ -321,6 +339,9 @@ public:
 private:
     ReportHighlighter::Paragraph par;
     QString msg;
+    Base::LogStyle level;
+    Base::IntendedRecipient recipient;
+    Base::ContentType content;
 };
 
 std::atomic<int> CustomReportEvent::counter;
@@ -382,13 +403,18 @@ bool ReportOutputObserver::eventFilter(QObject *obj, QEvent *event)
                 return true;
             }
 
+            // A warning or an error the notification area shows a bubble for
+            // is told there already: the Report view does not pop up for it
+            // too (640). One with no bubble -- the area off, its pop-ups off,
+            // a developer message it does not take, the window not active
+            // where the bubbles wait for that -- still pops it.
             switch(cr->messageType()) {
             case ReportHighlighter::Warning:
-                if(ReportViewParams::getcheckShowReportViewOnWarning())
+                if(ReportViewParams::getcheckShowReportViewOnWarning() && !cr->bubbled())
                     showReportView();
                 break;
             case ReportHighlighter::Error:
-                if(ReportViewParams::getcheckShowReportViewOnError())
+                if(ReportViewParams::getcheckShowReportViewOnError() && !cr->bubbled())
                     showReportView();
                 break;
             case ReportHighlighter::Message:
@@ -631,7 +657,7 @@ void ReportOutput::SendLog(const std::string& notifiername, const std::string& m
     }
 
     // Send the event to itself to allow thread-safety. Qt will delete it when done.
-    auto ev = new CustomReportEvent(style, qMsg);
+    auto ev = new CustomReportEvent(style, qMsg, level, recipient, content);
     QApplication::postEvent(this, ev);
 }
 

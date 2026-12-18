@@ -29,6 +29,7 @@
 #include <Base/Exception.h>
 #include <Base/FileInfo.h>
 #include <Gui/Application.h>
+#include <Gui/Command.h>
 #include <Gui/Document.h>
 #include <Gui/ViewProvider.h>
 #include <Gui/PythonWrapper.h>
@@ -38,6 +39,7 @@
 #include <Mod/TechDraw/App/DrawViewPart.h>
 #include <Mod/TechDraw/App/DrawViewPy.h>  // generated from DrawViewPy.xml
 
+#include "DrawGuiUtil.h"
 #include "MDIViewPage.h"
 #include "QGIView.h"
 #include "QGSPage.h"
@@ -102,6 +104,13 @@ public:
         );
         add_varargs_method("getSceneForPage", &Module::getSceneForPage,
             "QGSPage = getSceneForPage(page) -- get the scene for a DrawPage."
+        );
+        add_varargs_method("findPage", &Module::findPage,
+            "page = findPage(commandName) -- the page the command acts on, as every TechDraw\n"
+            "command takes it: the one picked, the only one of the document, or the one in\n"
+            "front. With none of those it waits for a click on a page or a pick in the tree,\n"
+            "and runs the command again for that page, and None is returned: the command\n"
+            "ends there and goes on when it runs again (register 656)."
         );
         initialize("This is a module for displaying drawings"); // register with Python
     }
@@ -632,6 +641,33 @@ private:
         }
 
         return Py::None();
+    }
+
+    /// DrawGuiUtil::findPage for a command written in Python (register 656):
+    /// Update Template Fields and any other take the page wait as the C++
+    /// commands do
+    Py::Object findPage(const Py::Tuple& args)
+    {
+        const char* name = nullptr;
+        if (!PyArg_ParseTuple(args.ptr(), "s", &name)) {
+            throw Py::TypeError("expected (commandName)");
+        }
+        Gui::Command* cmd =
+            Gui::Application::Instance->commandManager().getCommandByName(name);
+        if (!cmd) {
+            throw Py::ValueError(std::string("no command named ") + name);
+        }
+        try {
+            TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd);
+            if (!page) {
+                return Py::None();
+            }
+            return Py::asObject(page->getPyObject());
+        }
+        catch (Base::Exception& e) {
+            e.setPyException();
+            throw Py::Exception();
+        }
     }
 
     Py::Object getSceneForPage(const Py::Tuple& args)

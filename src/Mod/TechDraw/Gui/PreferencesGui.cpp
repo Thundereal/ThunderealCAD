@@ -226,19 +226,22 @@ void PreferencesGui::convertOldPickParams()
         }
         return false;
     };
+    // the old keys are read by name (no table has them any more); the new
+    // value goes in through its own setter (639)
     auto convert = [&group, &has](const char* old, double oldDefault, const char* now,
-                                  double nowDefault) {
+                                  double nowDefault, void (*set)(const double&)) {
         if (!has(old)) {
             return;
         }
         if (!has(now)) {
-            group->SetFloat(now, pickRadiusInRange(group->GetFloat(old, oldDefault)
-                                                   * nowDefault / oldDefault));
+            set(pickRadiusInRange(group->GetFloat(old, oldDefault) * nowDefault / oldDefault));
         }
         group->RemoveFloat(old);
     };
-    convert("EdgeFuzz", 10.0, "EdgePickRadius", TechDraw::TechDrawParams::defaultEdgePickRadius());
-    convert("MarkFuzz", 5.0, "MarkPickRadius", TechDraw::TechDrawParams::defaultMarkPickRadius());
+    convert("EdgeFuzz", 10.0, "EdgePickRadius", TechDraw::TechDrawParams::defaultEdgePickRadius(),
+            &TechDraw::TechDrawParams::setEdgePickRadius);
+    convert("MarkFuzz", 5.0, "MarkPickRadius", TechDraw::TechDrawParams::defaultMarkPickRadius(),
+            &TechDraw::TechDrawParams::setMarkPickRadius);
 }
 
 

@@ -282,6 +282,9 @@ private:
     void scheduleRefresh();
     /// A reload on the refresh timer (sec 37.7 item 14).
     void scheduleReload();
+    /// Name the rows' objects again (register 649), on the next turn
+    void scheduleRelabel();
+    void relabelRows();
 
     App::Document* _doc {nullptr};
     int64_t _lastSeq {0};
@@ -335,6 +338,9 @@ private:
     QCheckBox* _allBranches {nullptr};
     QCheckBox* _hideRecords {nullptr};
     QCheckBox* _showLogins {nullptr};
+    /// Only the rows whose ops name an object selected (register 649)
+    QCheckBox* _onlySelection {nullptr};
+    fastsignals::scoped_connection _connSelection;
 public:
     /// The graph column's lanes, nodes and labels per row, for its delegate.
     struct GraphLayout;
@@ -369,6 +375,7 @@ private:
     App::Document* _mergeDoc {nullptr};
     /// The lists are to be rebuilt whole at the next refresh.
     bool _reloadWanted {false};
+    bool _relabelWanted {false};
     /// The status when the reload was asked for (scheduleReload)
     QString _statusBeforeReload;
 };

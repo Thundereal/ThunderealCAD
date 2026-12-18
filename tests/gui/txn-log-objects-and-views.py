@@ -424,6 +424,7 @@ def run():
         choose("Make")
         t = tops()
         made = [x for x in t if x.text(0).startswith("Made Plate (Box) (")]
+        note("INFO the make's lines: %s" % [x.text(0) for x in t])
         check("10. an object the row made: one line, 'Made Plate (Box) (N properties ...)'",
               bool(made), [x.text(0) for x in t])
         check("10. ... closed, its properties under it", bool(made) and not made[0].isExpanded()
@@ -524,6 +525,7 @@ def run():
         choose("Delete the shaft")
         t = tops()
         gone = [x for x in t if x.text(0).startswith("Deleted Shaft (Cylinder): ")]
+        note("INFO the delete's lines: %s" % [x.text(0) for x in t])
         check("10. an object the row deleted: one line, 'Deleted Shaft (Cylinder): N "
               "properties and M view properties kept'",
               bool(gone) and gone[0].text(0).endswith(" kept")

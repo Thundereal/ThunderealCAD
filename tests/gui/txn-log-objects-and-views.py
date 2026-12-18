@@ -9,7 +9,7 @@ says "Filter by object, ...", matched only the row's own columns.
 
 An unsaved document, view changes logged as steps (ViewObjectTransaction), with: a box
 labelled Plate and a cylinder labelled Shaft made in one step; the plate made taller;
-the plate recoloured; five cubes made in one step; a step made with the 3D view the
+the plate's lines made wider (a view property alone); five cubes made in one step; a step made with the 3D view the
 active one, one with a drawing page's the active one, and the page then deleted.
 Claims:
   1. an Objects column beside Name: the plate's step lists "Plate (Box)"; the first step
@@ -24,8 +24,9 @@ Claims:
      plate selected the plate's rows; off, every row again;
   6. the operations are a tree by owner (the user: "use a tree to show the transaction
      content to group the owner object or view"): the plate's step one node, "Plate
-     (Box) -- 1 change", its Height op under it; the recolour's op under a "view
-     provider" node beneath the plate's; the Container column gone; two rows chosen,
+     (Box) -- 2 changes" (its height, and the shape its recompute made), its Height op
+     under it; the recolour's op under a "view
+     provider" node beneath the plate's (the line width); the Container column gone; two rows chosen,
      one tree over both; a click on an owner's node selects the object; a tree of five
      owners open, one of six closed;
   7. every list's columns can be sized by the user (the user: "Why I cannot resize the
@@ -38,7 +39,7 @@ Claims:
      words to describe the operations"), not its script: the taller plate's
      "Taller plate -- your step", "Changed Plate (Box): Height 10 mm -> 20 mm" and "and
      the recompute of" its shape; the first step "Made Plate (Box), Shaft (Cylinder)";
-     the recolour "Display of Plate (Box): Shape Color".
+     the recolour "Display of Plate (Box): Line Width 2 -> 4".
 """
 import os
 import time
@@ -47,12 +48,14 @@ import traceback
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
+from PySide6 import QtTest
 
 OUT = os.path.realpath(os.environ["GT_OUT"])
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "TxnObjects"
 DOCGROUP = "User parameter:BaseApp/Preferences/Document"
 state = {"done": False}
+STATE3D = {}
 
 
 def note(msg):
@@ -107,6 +110,29 @@ def step(doc, name, fn):
     doc.commitTransaction()
 
 
+class Doer(QtCore.QObject):
+    """runs `fn` inside a key press the widget gets: a step it makes is the
+    view's, as one a user makes there is (docs/MultiViewEdit.md sec 12.9)"""
+
+    def __init__(self, fn):
+        super().__init__()
+        self.fn = fn
+
+    def eventFilter(self, obj, ev):
+        if ev.type() == QtCore.QEvent.KeyPress and ev.key() == QtCore.Qt.Key_F35:
+            self.fn()
+            return True
+        return False
+
+
+def in_view(widget, fn):
+    doer = Doer(fn)
+    widget.installEventFilter(doer)
+    QtTest.QTest.keyClick(widget, QtCore.Qt.Key_F35)
+    widget.removeEventFilter(doer)
+    pump(0.3)
+
+
 def rows_named(tree, name):
     return [tree.topLevelItem(i) for i in range(tree.topLevelItemCount())
             if tree.topLevelItem(i).text(4) == name]
@@ -123,6 +149,8 @@ def run():
         doc = FreeCAD.newDocument(DOC)
         doc.UndoMode = 1
         gdoc = FreeCADGui.getDocument(DOC)
+        pump(0.5)
+        STATE3D["window"] = mw().findChild(QtWidgets.QMdiArea).activeSubWindow()
         made = {}
 
         def make():
@@ -135,7 +163,8 @@ def run():
         step(doc, "Make", make)
         box, cyl = made["box"], made["cyl"]
         step(doc, "Taller plate", lambda: setattr(box, "Height", 20))
-        step(doc, "Recolour plate", lambda: setattr(box.ViewObject, "ShapeColor", (1.0, 0.0, 0.0)))
+        # a view property alone (a Part box's ShapeColor is the object's too)
+        step(doc, "Recolour plate", lambda: setattr(box.ViewObject, "LineWidth", 4.0))
 
         def cubes():
             for i in range(5):
@@ -151,9 +180,14 @@ def run():
         step(doc, "Six cones", cones)
         # a step made with the 3D view the active one
         mdi = mw().findChild(QtWidgets.QMdiArea)
-        mdi.setActiveSubWindow(mdi.subWindowList()[0])
+        # the document's 3D view, active since it was made (the first
+        # window may be another: a start page)
+        view3d = STATE3D["window"]
+        note("INFO the 3D view's window: %s" % view3d.widget().metaObject().className())
+        mdi.setActiveSubWindow(view3d)
         pump(0.3)
-        step(doc, "In the 3D view", lambda: setattr(box, "Width", 12))
+        in_view(view3d.widget(), lambda: step(doc, "In the 3D view",
+                                               lambda: setattr(box, "Width", 12)))
         # one made with a drawing page's view the active one
         page = doc.addObject("TechDraw::DrawPage", "Page")
         tmpl = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
@@ -166,7 +200,8 @@ def run():
         pump(1.5)
         note("INFO the active view: %s" % (mdi.activeSubWindow().windowTitle()
                                           if mdi.activeSubWindow() else None))
-        step(doc, "In the page", lambda: setattr(box, "Length", 14))
+        sub = mdi.activeSubWindow()
+        in_view(sub.widget(), lambda: step(doc, "In the page", lambda: setattr(box, "Length", 14)))
 
         dock, log = panel()
         if not check("the transaction panel is there", log is not None):
@@ -211,6 +246,10 @@ def run():
 
         # 2. the View column
         check("2. a View column", viewc >= 0)
+        for name in ("In the 3D view", "In the page"):
+            found = rows_named(rows, name)
+            note("INFO %s: View %r, stored %r" % (name, found[0].text(viewc) if found else None,
+                                                   found[0].toolTip(viewc) if found else None))
         check("2. the step made in the 3D view says so",
               cell("In the 3D view", viewc) == "3D view", cell("In the 3D view", viewc))
         check("2. the step made in the page's view names the page",
@@ -235,9 +274,11 @@ def run():
         if taller:
             rows.setCurrentItem(taller[0])
             pump(0.5)
-            for i in range(ops.topLevelItemCount()):
-                if ops.topLevelItem(i).text(3) == "Height":
-                    container = ops.topLevelItem(i).text(2)
+            it = QtWidgets.QTreeWidgetItemIterator(ops)
+            while it.value():
+                if it.value().text(3) == "Height":
+                    container = it.value().text(2)
+                it += 1
         check("4. the height op's container reads Plate (Box)", container == "Plate (Box)",
               container)
 
@@ -254,10 +295,11 @@ def run():
 
         choose("Taller plate")
         t = tops()
-        check("6. the taller plate's step: one owner, Plate (Box) -- 1 change",
-              [x.text(0) for x in t] == ["Plate (Box) -- 1 change"], [x.text(0) for x in t])
-        check("6. its Height op under it", len(t) == 1 and t[0].childCount() == 1
-              and t[0].child(0).text(3) == "Height",
+        check("6. the taller plate's step: one owner, Plate (Box), its height and the shape "
+              "the recompute made", [x.text(0) for x in t] == ["Plate (Box) -- 2 changes"],
+              [x.text(0) for x in t])
+        check("6. its Height op under it", len(t) == 1
+              and "Height" in [t[0].child(k).text(3) for k in range(t[0].childCount())],
               t and [t[0].child(k).text(3) for k in range(t[0].childCount())])
         check("6. the Container column gone", ops.isColumnHidden(2))
         choose("Recolour plate")
@@ -266,7 +308,7 @@ def run():
         check("6. the recolour's op under a view provider node beneath the plate's",
               [x.text(0) for x in t] == ["Plate (Box) -- 1 change"]
               and [x.text(0) for x in sub] == ["view provider -- 1 change"]
-              and sub[0].child(0).text(3) == "ShapeColor",
+              and sub[0].child(0).text(3) == "LineWidth",
               ([x.text(0) for x in t], [x.text(0) for x in sub]))
         choose("Make", "Taller plate")
         t = tops()
@@ -341,8 +383,8 @@ def run():
         check("8. the first step: the objects it made", "Made Plate (Box), Shaft (Cylinder)" in t,
               t)
         t = tip("Recolour plate")
-        check("8. the recolour: the plate's display", "Display of Plate (Box): Shape Color" in t,
-              t)
+        check("8. the recolour: the plate's display",
+              "Display of Plate (Box): Line Width 2 -> 4" in t, t)
 
         # 5. the selection toggle
         only = log.findChild(QtWidgets.QCheckBox, "TransactionOnlySelection")

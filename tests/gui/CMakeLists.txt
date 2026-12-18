@@ -5741,6 +5741,12 @@ fc_add_gui_test(GuiTdPickByKind_tests_run
 fc_add_gui_test(GuiTdFrameLineOverEdgeBand_tests_run td-frame-line-over-edge-band.py
                 --timeout 180)
 
+# register 677: a vertex wins where its pick band overlaps the edge the pointer
+# is on, at any zoom -- at a forced small scale, 3 px from a corner along its
+# edge, the vertex is preselected and picked; the edge's middle is the edge
+fc_add_gui_test(GuiTdVertexBandOverEdge_tests_run td-vertex-band-over-edge.py
+                --timeout 180)
+
 # A section line dragged, the page's frames hidden: its base view shows its
 # dots meanwhile, the same items; the drag snaps the line across onto the
 # highlighted vertex or edge, Alt for a free move; Esc puts it back (428)

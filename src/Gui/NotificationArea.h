@@ -33,6 +33,7 @@
 
 #include <fastsignals/signal.h>
 
+#include <Base/Console.h>
 #include <Base/Observer.h>
 #include <Base/Parameter.h>
 
@@ -73,6 +74,21 @@ public:
 
     bool areDeveloperWarningsActive () const;
     bool areDeveloperErrorsActive () const;
+
+    /// Whether a console message of this kind is one the area takes in at
+    /// all: one meant for developers, or untranslatable, only while the
+    /// developer subscription of its level is on (DeveloperWarning- and
+    /// DeveloperErrorSubscriptionEnabled).
+    bool takesMessage(Base::LogStyle level, Base::IntendedRecipient recipient,
+                      Base::ContentType content) const;
+    /// Whether a message of this kind, sent now, gets a pop-up bubble: the
+    /// area is on, its non-intrusive notifications are, it takes the
+    /// message in, and the main window is active where the bubbles wait for
+    /// that (PreventNonIntrusiveNotificationsWhenWindowNotActive). The Report
+    /// view does not pop up for a warning or an error that gets one: the
+    /// bubble says it already (640).
+    bool bubbles(Base::LogStyle level, Base::IntendedRecipient recipient,
+                 Base::ContentType content) const;
 
 private:
     void showInNotificationArea();

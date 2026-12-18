@@ -92,20 +92,38 @@ int ControlRow::rowHeight() const
     if (!inner || !inner->layout()) {
         return 0;
     }
-    // as high as the row's controls, those it hid among them: the height
-    // does not change with what fits
+    // As high as the row's controls laid out, those it hid among them: the
+    // height does not change with what fits. The inner widget's own size
+    // hint is the measure (register 651): besides the controls it has the
+    // layout's margins and, on macOS, the room the style keeps around a
+    // layout for its controls' focus rings and shadows -- 6 px a row the
+    // sum of the controls' heights left out, so the row stood shorter than
+    // its controls. A control the row hid is not in that hint: where one
+    // laid out is taller than every one shown, the row grows by the
+    // difference. Each control's height is the layout's, kept from when it
+    // was last shown (a hidden one measures 0 there), else its own.
     auto lay = inner->layout();
-    int h = 0;
+    int shown = 0;
+    int hidden = 0;
     for (int i = 0; i < lay->count(); ++i) {
         auto item = lay->itemAt(i);
         auto w = item->widget();
         if (w && ownerHidden.count(w)) {
             continue;
         }
-        h = std::max(h, w ? w->sizeHint().height() : item->sizeHint().height());
+        if (!w || !w->isHidden()) {
+            const int at = item->sizeHint().height();
+            if (w && at > 0)
+                layoutHeights[w] = at;
+            shown = std::max(shown, at);
+        }
+        else {
+            auto known = layoutHeights.find(w);
+            hidden = std::max(hidden, known != layoutHeights.end() ? known->second
+                                                                   : w->sizeHint().height());
+        }
     }
-    const QMargins m = lay->contentsMargins();
-    return h + m.top() + m.bottom();
+    return inner->sizeHint().height() + std::max(0, hidden - shown);
 }
 
 QSize ControlRow::sizeHint() const

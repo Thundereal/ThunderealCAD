@@ -1251,7 +1251,7 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
         .setDoc("Draws drawing pages through the 3D view's renderer instead of Qt's scene items. Where the 3D view draws with OpenGL, a big page with many views moves and zooms several times faster. With Vulkan, Metal or Direct3D the page is read back from the graphics card on every frame, and a big page can move slower than with this off. Turn it on for large drawings when the 3D view uses OpenGL. Applies at once to open pages."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PageRendererVgComposite", "PageRendererVgComposite", App::ParamInfo::Bool, true)
         .setTitle("Page Renderer Vg Composite")
-        .setDoc("With the backend page renderer, compose its picture on the graphics card instead of reading it back as an image. This works only where the 3D view draws with OpenGL; with Vulkan, Metal or Direct3D the picture is always read back. Applies at once."),
+        .setDoc("With the backend page renderer, show its picture of the page straight from the graphics card instead of copying it back to be shown like the rest of the window, which saves that copy at each redraw. This works only where the 3D view draws with OpenGL; with Vulkan, Metal or Direct3D the picture is always copied back. Turn it off if a page drawn this way looks different from the same page with the setting off. Applies at once."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PageRendererVgVerify", "PageRendererVgVerify", App::ParamInfo::Bool, false)
         .setTitle("Testing: page renderer drawn under the usual one")
         .setDoc("For testing the page renderer: also draws TechDraw pages the usual way, on top of it. Leave it off. On, while the 'Draw Pages with the 3D Renderer' setting is on, any difference between the two drawings shows on the page. Applies at once."),
@@ -2382,7 +2382,7 @@ void TechDrawParams::removePageRendererVg() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docPageRendererVgComposite() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"With the backend page renderer, compose its picture on the graphics card instead of reading it back as an image. This works only where the 3D view draws with OpenGL; with Vulkan, Metal or Direct3D the picture is always read back. Applies at once.");
+"With the backend page renderer, show its picture of the page straight from the graphics card instead of copying it back to be shown like the rest of the window, which saves that copy at each redraw. This works only where the 3D view draws with OpenGL; with Vulkan, Metal or Direct3D the picture is always copied back. Turn it off if a page drawn this way looks different from the same page with the setting off. Applies at once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

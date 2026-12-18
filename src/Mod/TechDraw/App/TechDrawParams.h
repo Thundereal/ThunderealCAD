@@ -324,7 +324,7 @@ public:
     //@{
     /// Accessor for parameter PageRendererVgComposite
     ///
-    /// With the backend page renderer, compose its picture on the graphics card instead of reading it back as an image. This works only where the 3D view draws with OpenGL; with Vulkan, Metal or Direct3D the picture is always read back. Applies at once.
+    /// With the backend page renderer, show its picture of the page straight from the graphics card instead of copying it back to be shown like the rest of the window, which saves that copy at each redraw. This works only where the 3D view draws with OpenGL; with Vulkan, Metal or Direct3D the picture is always copied back. Turn it off if a page drawn this way looks different from the same page with the setting off. Applies at once.
     static bool getPageRendererVgComposite();
     static const bool & defaultPageRendererVgComposite();
     static void removePageRendererVgComposite();

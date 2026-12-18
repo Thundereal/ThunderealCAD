@@ -6158,3 +6158,8 @@ fc_add_gui_test(GuiTdSectionLineDragInEdit_tests_run td-section-line-drag-in-edi
 # and stops when it is taken away (register 673)
 fc_add_gui_test(GuiEffectAnimatesOnceCompiled_tests_run effect-animates-once-compiled.py
                 --timeout 150)
+
+# A stateful particle emitter keeps its view drawing while it runs, with nothing
+# else animating; frozen, it goes quiet at its warm-up (register 664)
+fc_add_gui_test(GuiParticleEmitterKeepsAnimating_tests_run particle-emitter-keeps-animating.py
+                --timeout 180)

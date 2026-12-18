@@ -165,6 +165,7 @@ public:
     std::atomic<bool> OverlayBottomTaskShow;
     std::atomic<bool> OverlayBottomClosed;
     std::atomic<bool> OverlayBottomTransparent;
+    std::string RemoveDownloadsPolicy;
     mutable std::shared_mutex valueLock;
 
     // Auto generated code (Tools/params_utils.py:define)
@@ -172,7 +173,7 @@ public:
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences");
         handle->Attach(this);
 
-        subHandles.resize(30);
+        subHandles.resize(31);
         subHandles[0] = handle->GetGroup("RecentMacros");
         subHandles[0]->Attach(this);
         subHandles[1] = handle->GetGroup("Gui/Gizmos");
@@ -233,6 +234,8 @@ public:
         subHandles[28]->Attach(this);
         subHandles[29] = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/MainWindow/DockWindows/OverlayBottom");
         subHandles[29]->Attach(this);
+        subHandles[30] = handle->GetGroup("DownloadManager");
+        subHandles[30]->Attach(this);
         RecentMacros = this->subHandles[0]->GetInt("RecentMacros", 12);
         funcs["RecentMacros"] = &MiscParamsP::updateRecentMacros;
         ShortcutCount = this->subHandles[0]->GetInt("ShortcutCount", 3);
@@ -473,6 +476,8 @@ public:
         funcs["Closed"] = &MiscParamsP::updateOverlayBottomClosed;
         OverlayBottomTransparent = this->subHandles[29]->GetBool("Transparent", false);
         funcs["Transparent"] = &MiscParamsP::updateOverlayBottomTransparent;
+        RemoveDownloadsPolicy = this->subHandles[30]->GetASCII("RemoveDownloadsPolicy", "Never");
+        funcs["RemoveDownloadsPolicy"] = &MiscParamsP::updateRemoveDownloadsPolicy;
     }
 
     // Auto generated code (Tools/params_utils.py:define)
@@ -1007,6 +1012,12 @@ public:
     static void updateOverlayBottomTransparent(MiscParamsP *self) {
         self->OverlayBottomTransparent = self->subHandles[29]->GetBool("Transparent", false);
     }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateRemoveDownloadsPolicy(MiscParamsP *self) {
+        auto v = self->subHandles[30]->GetASCII("RemoveDownloadsPolicy", "Never");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->RemoveDownloadsPolicy = std::move(v);
+    }
 };
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -1517,6 +1528,9 @@ static const App::ParamRegistry::Registrar _MiscParamsRegistrar({
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/MainWindow/DockWindows/OverlayBottom", "OverlayBottomTransparent", "Transparent", App::ParamInfo::Bool, false)
         .setTitle("Overlay bottom: transparent")
         .setDoc("The overlay panel of the bottom side lets the 3D view show through."),
+    App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/DownloadManager", "RemoveDownloadsPolicy", "RemoveDownloadsPolicy", App::ParamInfo::String, "Never")
+        .setTitle("Downloads: when finished downloads leave the list")
+        .setDoc("When the Downloads window takes a finished download off its list. Never: it stays until you press Clean up. Exit: the list is emptied when the program exits. SuccessFullDownload: a download leaves the list as soon as it has finished well; a failed one stays. Change it if the list grows long or you never look back at it. Another value counts as Never."),
 }, [] { (void)instance(); }, true);
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -5094,5 +5108,37 @@ void MiscParams::setOverlayBottomTransparent(const bool &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayBottomTransparent() {
     instance()->subHandles[29]->RemoveBool("Transparent");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *MiscParams::docRemoveDownloadsPolicy() {
+    return QT_TRANSLATE_NOOP("MiscParams",
+"When the Downloads window takes a finished download off its list. Never: it stays until you press Clean up. Exit: the list is emptied when the program exits. SuccessFullDownload: a download leaves the list as soon as it has finished well; a failed one stays. Change it if the list grows long or you never look back at it. Another value counts as Never.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+std::string MiscParams::getRemoveDownloadsPolicy() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->RemoveDownloadsPolicy;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const std::string & MiscParams::defaultRemoveDownloadsPolicy() {
+    const static std::string def = "Never";
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void MiscParams::setRemoveDownloadsPolicy(const std::string &v) {
+    instance()->subHandles[30]->SetASCII("RemoveDownloadsPolicy",v);
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->RemoveDownloadsPolicy = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void MiscParams::removeRemoveDownloadsPolicy() {
+    instance()->subHandles[30]->RemoveASCII("RemoveDownloadsPolicy");
 }
 //[[[end]]]

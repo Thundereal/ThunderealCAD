@@ -1060,6 +1060,25 @@ public:
         return out;
     }
 
+    std::vector<LogRowObject> rowObjects(int64_t from) override
+    {
+        auto s = prepare("SELECT txn,ckind,cid,MAX(cname),MIN(idx) AS first FROM op"
+                         " WHERE txn>=? AND ckind IN ('obj','view')"
+                         " GROUP BY txn,ckind,cid ORDER BY txn,first");
+        sqlite3_bind_int64(s, 1, from);
+        std::vector<LogRowObject> out;
+        while (stepRow(s)) {
+            LogRowObject o;
+            o.txn = sqlite3_column_int64(s, 0);
+            o.ckind = text(s, 1);
+            o.cid = static_cast<long>(sqlite3_column_int64(s, 2));
+            o.cname = text(s, 3);
+            out.push_back(std::move(o));
+        }
+        sqlite3_reset(s);
+        return out;
+    }
+
     std::vector<LogOp> ops(int64_t txn) override
     {
         auto s = prepare("SELECT idx,op,ckind,cid,cname,ctype,prop,ptype,meta,vbefore,vafter,"

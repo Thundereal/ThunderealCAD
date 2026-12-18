@@ -154,7 +154,9 @@ def run():
         img.save(os.path.join(OUT, "selected-row.png"))
         gy = y + rows.viewport().mapTo(splitter, QtCore.QPoint(0, 0)).y() \
             - graph.viewport().mapTo(splitter, QtCore.QPoint(0, 0)).y()
-        left = colour_at(img, graph.viewport(), splitter, 1, gy)
+        # a few pixels in from the pane's edge: Windows 11 draws an item's selection
+        # inset by a margin, which x 1 fell in on that style (g1pro)
+        left = colour_at(img, graph.viewport(), splitter, 12, gy)
         handle = splitter.handle(1)
         seam_x = handle.mapTo(splitter, QtCore.QPoint(handle.width() // 2, 0)).x()
         seam_y = rows.viewport().mapTo(splitter, QtCore.QPoint(0, y)).y()

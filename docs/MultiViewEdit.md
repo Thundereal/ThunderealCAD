@@ -725,10 +725,11 @@ is open): opened again, it lists the steps made in it before. Several
 browser clients may be served one page (`TechDrawGui::PageServe`) or one
 sheet, but a client is no MDIView: its undo is the `undo` op, which runs
 as the connection's actor and lists that user's steps (sec 30.10 of the
-journal), so clients are told apart by who they are, not by a view. Any
-other view that is not a 3D view hands its steps to every view as it
-closes (`App::Document::releaseStepView`); a 3D view keeps them, as no 3D
-view tells them apart, and a page does not list them.
+journal), so clients are told apart by who they are, not by a view. A
+view that closes keeps its steps, whatever it was: a step booked to a view
+is never handed to every view (register 647, the user 2026-12-18, "fix
+all"). A 3D view lists every step, so none is stranded; another page or
+sheet does not list them.
 
 An edit's Cancel with another view's step among the edit's goes through
 the log, as a step of its own that takes the edit's rows back

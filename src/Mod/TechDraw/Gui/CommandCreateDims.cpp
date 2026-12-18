@@ -33,6 +33,7 @@
 #include <vector>
 
 #include <QApplication>
+#include <QTimer>
 #include <QKeyEvent>
 #include <QMessageBox>
 #include <QMouseEvent>
@@ -1427,15 +1428,45 @@ void CmdTechDrawDimension::activated(int iMsg)
                              QObject::tr("Close active task dialog and try again."));
         return;
     }
-    auto mdi = qobject_cast<MDIViewPage*>(Gui::getMainWindow()->activeWindow());
-    ViewProviderPage* vpp = mdi ? mdi->getViewProviderPage() : nullptr;
-    QGVPage* page = vpp ? vpp->getQGVPage() : nullptr;
-    if (!page) {
-        QMessageBox::warning(Gui::getMainWindow(),
-                             QObject::tr("No page"),
-                             QObject::tr("Open the page to dimension in its window first."));
+    // The page as every page command takes it (register 656): the one
+    // picked, the only one, the one in front -- else a wait for a click on
+    // a page or a pick in the tree, after which this runs again for it
+    TechDraw::DrawPage* drawPage = DrawGuiUtil::findPage(this);
+    auto vpp = drawPage ? dynamic_cast<ViewProviderPage*>(
+                              Gui::Application::Instance->getViewProvider(drawPage))
+                        : nullptr;
+    if (!vpp) {
         return;
     }
+    // the tool works in the page's window. One not open yet is opened after
+    // this command is done, and the command run again in it: opening a
+    // window redraws the page and sets its view's Visibility, which inside
+    // the command would be an undo step of its own
+    MDIViewPage* mdi = vpp->getMDIViewPage();
+    QGVPage* page = vpp->getQGVPage();
+    if (!mdi || !page) {
+        std::string docName = drawPage->getDocument()->getName();
+        std::string pageName = drawPage->getNameInDocument();
+        QTimer::singleShot(0, [docName, pageName]() {
+            auto doc = App::GetApplication().getDocument(docName.c_str());
+            auto pageObj = doc ? doc->getObject(pageName.c_str()) : nullptr;
+            auto vp = pageObj ? dynamic_cast<ViewProviderPage*>(
+                                    Gui::Application::Instance->getViewProvider(pageObj))
+                              : nullptr;
+            if (!vp) {
+                return;
+            }
+            vp->showMDIViewPage();
+            if (auto opened = vp->getMDIViewPage()) {
+                Gui::getMainWindow()->setActiveWindow(opened);
+                Gui::Application::Instance->commandManager().runCommandByName(
+                    "TechDraw_Dimension");
+            }
+        });
+        return;
+    }
+    // one open: brought to the front as it is, its zoom kept
+    Gui::getMainWindow()->setActiveWindow(mdi);
     ReferenceVector references2d;
     ReferenceVector references3d;
     TechDraw::DrawViewPart* partFeat =

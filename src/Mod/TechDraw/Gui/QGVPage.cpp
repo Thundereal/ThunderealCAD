@@ -1966,6 +1966,13 @@ void QGVPage::vgFrameStatesChanged()
 
 void QGVPage::resetCursor()
 {
+    // a tool running keeps its own: a focus out of the page (a click in the
+    // tree, a window brought forward) cancels a balloon's placing and lands
+    // here, and must not leave the tool with the page's arrow (register 656)
+    if (m_toolHandler) {
+        m_toolHandler->updateCursor();
+        return;
+    }
     const Qt::CursorShape shape = (m_pointMode || m_pickCursor) ? Qt::CrossCursor : Qt::ArrowCursor;
     this->setCursor(shape);
     viewport()->setCursor(shape);

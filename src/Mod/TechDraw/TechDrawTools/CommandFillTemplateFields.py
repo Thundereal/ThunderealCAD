@@ -56,7 +56,24 @@ class CommandFillTemplateFields:
 
     def Activated(self):
         """Run the following code when the command is activated (button press)."""
-        TechDrawTools.TaskFillTemplateFields()
+        # The pages it acts on (register 656): several picked in the tree,
+        # each in turn; otherwise the page every TechDraw command takes --
+        # the one picked, the only one, the one in front -- or, with none of
+        # those, a wait for a click on a page or a pick in the tree, after
+        # which the command runs again for that page
+        picked = [
+            o for o in Gui.Selection.getSelection() if o.isDerivedFrom("TechDraw::DrawPage")
+        ]
+        if len(picked) > 1:
+            pages = picked
+        else:
+            import TechDrawGui
+
+            page = TechDrawGui.findPage("TechDraw_FillTemplateFields")
+            if page is None:
+                return
+            pages = [page]
+        TechDrawTools.TaskFillTemplateFields(pages)
 
     def IsActive(self):
         """Return True when the command should be active

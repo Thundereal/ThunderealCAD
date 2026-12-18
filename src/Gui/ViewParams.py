@@ -759,10 +759,11 @@ Params = [
         doc = "Let the Up and Down arrow keys move the keyboard focus through the\n"
               "task panel, the way Shift+Tab and Tab do."),
     ParamBool('EscapeEndsEdit',  False,
-        doc = "Let a plain Escape end the edit in progress. In a task panel it\n"
-              "cancels the edit; on a TechDraw page it ends the edit and keeps the\n"
-              "changes, as End edit (Shift+Esc) does. Off: Escape only cancels what\n"
-              "is going on inside the edit and says what ends it, and a task panel\n"
+        title="Escape Ends Edit",
+        doc = "Let a plain Escape end the edit in progress. In a task panel it "
+              "cancels the edit; on a TechDraw page it ends the edit and keeps the "
+              "changes, as End edit (Shift+Esc) does. Off: Escape only cancels what "
+              "is going on inside the edit and says what ends it, and a task panel "
               "that is not an edit still closes on it."),
     ParamBool('EnableMenuBarCheckBox',  'FC_ENABLE_MENUBAR_CHECKBOX',
         title="Menu bar check boxes",

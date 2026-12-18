@@ -2314,10 +2314,7 @@ public:
     //@{
     /// Accessor for parameter EscapeEndsEdit
     ///
-    /// Let a plain Escape end the edit in progress, the way it did before
-    /// the Std_ResetEdit command (End edit, Shift+Esc). Off: Escape only
-    /// cancels what is going on inside the edit, and a task dialog that is
-    /// not an edit still takes its Cancel on it.
+    /// Let a plain Escape end the edit in progress. In a task panel it cancels the edit; on a TechDraw page it ends the edit and keeps the changes, as End edit (Shift+Esc) does. Off: Escape only cancels what is going on inside the edit and says what ends it, and a task panel that is not an edit still closes on it.
     static bool getEscapeEndsEdit();
     static const bool & defaultEscapeEndsEdit();
     static void removeEscapeEndsEdit();

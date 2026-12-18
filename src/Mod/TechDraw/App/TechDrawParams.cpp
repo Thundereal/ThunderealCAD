@@ -1126,13 +1126,7 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
 "Takes effect when a view is redrawn."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "EdgePickRadius", "EdgePickRadius", App::ParamInfo::Float, 5.0)
         .setTitle("Edge pick radius (px)")
-        .setDoc("How far from an edge or a vertex of a drawing page, in screen\n"
-"pixels, the pointer still highlights and picks it. The same at any\n"
-"zoom: zoom in to tell apart edges that lie close together on the\n"
-"paper. Larger makes edges and vertices easier to hit but may catch a\n"
-"neighbouring one; 5 matches the 3D view's pick radius. Range 1 to\n"
-"50. Applies to pages drawn afterwards. Replaces Edge Fuzz, which\n"
-"was a width on the paper: a stored Edge Fuzz is converted once."),
+        .setDoc("How far from an edge or a vertex of a drawing page, in screen pixels, the pointer still highlights and picks it. The same at any zoom: zoom in to tell apart edges that lie close together on the paper. Larger makes edges and vertices easier to hit but may catch a neighbouring one; 5 matches the 3D view's pick radius. Range 1 to 50. Applies to pages drawn afterwards. Replaces Edge Fuzz, which was a width on the paper: a stored Edge Fuzz is converted once."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "FixColorAlphaOnLoad", "FixColorAlphaOnLoad", App::ParamInfo::Bool, true)
         .setTitle("Fix Color Alpha On Load")
         .setDoc("When opening a document, read colours stored with zero opacity as\n"
@@ -1172,11 +1166,7 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
 "created afterwards; each page has its own Keep Updated property."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "MarkPickRadius", "MarkPickRadius", App::ParamInfo::Float, 5.0)
         .setTitle("Center mark pick radius (px)")
-        .setDoc("How far from a centre mark's cross, in screen pixels, the pointer\n"
-"still highlights and picks it. The same at any zoom. Larger makes\n"
-"marks easier to hit but may cover what lies next to them. Range 1\n"
-"to 50. Applies to pages drawn afterwards. Replaces Mark Fuzz, which\n"
-"was a width on the paper: a stored Mark Fuzz is converted once."),
+        .setDoc("How far from a centre mark's cross, in screen pixels, the pointer still highlights and picks it. The same at any zoom. Larger makes marks easier to hit but may cover what lies next to them. Range 1 to 50. Applies to pages drawn afterwards. Replaces Mark Fuzz, which was a width on the paper: a stored Mark Fuzz is converted once."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PickByKind", "PickByKind", App::ParamInfo::Bool, true)
         .setTitle("Pick By Kind")
         .setDoc("When several things lie under the pointer on a page, highlights and picks a point first (vertex, cosmetic vertex or centre mark), then an edge, then a leader line or arrow, then a label (dimension text, balloon or annotation), then a face; the nearest of one kind. A label over an edge is then grabbed beside the edge, not on it. Turn off to pick what is drawn on top. Applies at once."),
@@ -1926,13 +1916,7 @@ void TechDrawParams::removeDrawFaceEdges() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docEdgePickRadius() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"How far from an edge or a vertex of a drawing page, in screen\n"
-"pixels, the pointer still highlights and picks it. The same at any\n"
-"zoom: zoom in to tell apart edges that lie close together on the\n"
-"paper. Larger makes edges and vertices easier to hit but may catch a\n"
-"neighbouring one; 5 matches the 3D view's pick radius. Range 1 to\n"
-"50. Applies to pages drawn afterwards. Replaces Edge Fuzz, which\n"
-"was a width on the paper: a stored Edge Fuzz is converted once.");
+"How far from an edge or a vertex of a drawing page, in screen pixels, the pointer still highlights and picks it. The same at any zoom: zoom in to tell apart edges that lie close together on the paper. Larger makes edges and vertices easier to hit but may catch a neighbouring one; 5 matches the 3D view's pick radius. Range 1 to 50. Applies to pages drawn afterwards. Replaces Edge Fuzz, which was a width on the paper: a stored Edge Fuzz is converted once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2197,11 +2181,7 @@ void TechDrawParams::removeKeepPagesUpToDate() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docMarkPickRadius() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"How far from a centre mark's cross, in screen pixels, the pointer\n"
-"still highlights and picks it. The same at any zoom. Larger makes\n"
-"marks easier to hit but may cover what lies next to them. Range 1\n"
-"to 50. Applies to pages drawn afterwards. Replaces Mark Fuzz, which\n"
-"was a width on the paper: a stored Mark Fuzz is converted once.");
+"How far from a centre mark's cross, in screen pixels, the pointer still highlights and picks it. The same at any zoom. Larger makes marks easier to hit but may cover what lies next to them. Range 1 to 50. Applies to pages drawn afterwards. Replaces Mark Fuzz, which was a width on the paper: a stored Mark Fuzz is converted once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

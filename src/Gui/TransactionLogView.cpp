@@ -108,14 +108,28 @@ using namespace Gui::DockWnd;
 
 namespace {
 
+// TxnObjects is shown after TxnName (a moved section): added last so the
+// columns before keep their numbers
 enum TxnColumn { TxnGraph, TxnSeq, TxnKind, TxnOrigin, TxnName, TxnAuthor, TxnTime, TxnParent,
-                 TxnInverts, TxnMerged, TxnBranch, TxnColumns };
+                 TxnInverts, TxnMerged, TxnBranch, TxnObjects, TxnColumns };
 
 // Item data roles of a transaction row, besides the seq on TxnSeq.
 constexpr int RoleParent = Qt::UserRole + 1;   // on TxnParent: the parent seq
 constexpr int RoleBranch = Qt::UserRole + 2;   // on TxnBranch: the branch id
 constexpr int RoleRecord = Qt::UserRole + 3;   // on TxnKind: true for a row with no ops
 constexpr int RoleMerged = Qt::UserRole + 4;   // on TxnMerged: a merge's second parent
+// On TxnObjects (register 649): the ids of the objects the row's ops name,
+// and their labels and internal names, for the filter
+// and, kept to name them again when one is renamed or deleted, the kind of
+// each ("obj", or "view" for its view provider) and the internal name a
+// create or remove op carried
+constexpr int RoleObjectIds = Qt::UserRole + 5;
+constexpr int RoleObjectNames = Qt::UserRole + 6;
+constexpr int RoleObjectKinds = Qt::UserRole + 7;
+constexpr int RoleObjectCnames = Qt::UserRole + 8;
+/// The objects a row lists in its column; the rest are counted, and all are
+/// in the tooltip
+constexpr int ObjectsShown = 3;
 enum OpColumn { OpIdx, OpOp, OpContainer, OpProp, OpType, OpBefore, OpAfter, OpDerived, OpColumns };
 enum VerColumn { VerNum, VerKind, VerName, VerComment, VerBranch, VerSeq, VerSchema, VerCreated,
                  VerDocXml, VerEntries, VerColumns };
@@ -195,13 +209,68 @@ QString versionTip(const App::LogVersion& v, const QString& branch, size_t entri
     return lines.join(QLatin1Char('\n'));
 }
 
-QString containerText(const App::LogOp& op)
+/** An object of the log as the user knows it (register 649): "Label
+ * (Name)" while it is in the document; once it is gone, the internal name a
+ * create or remove op carried, else its id, said deleted. \a name gets its
+ * internal name, for the filter.
+ */
+QString logObjectText(App::Document* doc, long cid, const std::string& cname,
+                   QString* name = nullptr)
+{
+    if (auto obj = doc ? doc->getObjectByID(cid) : nullptr) {
+        const QString internal = QString::fromUtf8(obj->getNameInDocument());
+        if (name)
+            *name = internal;
+        const QString label = QString::fromUtf8(obj->Label.getValue());
+        return label == internal ? label : QStringLiteral("%1 (%2)").arg(label, internal);
+    }
+    const QString internal = cname.empty() ? QStringLiteral("#%1").arg(cid)
+                                           : QString::fromStdString(cname);
+    if (name)
+        *name = internal;
+    return QObject::tr("%1 (deleted)").arg(internal);
+}
+
+/** A row's Objects cell from the objects kept on it (register 649): the
+ * first few as the user knows them, a view provider marked, the rest
+ * counted, every one in the tooltip; and the labels and internal names the
+ * filter matches.
+ */
+void labelRowObjects(QTreeWidgetItem* item, App::Document* doc)
+{
+    const QVariantList ids = item->data(TxnObjects, RoleObjectIds).toList();
+    const QStringList kinds = item->data(TxnObjects, RoleObjectKinds).toStringList();
+    const QStringList cnames = item->data(TxnObjects, RoleObjectCnames).toStringList();
+    QStringList shown;
+    QStringList all;
+    QStringList names;
+    for (int i = 0; i < ids.size() && i < kinds.size() && i < cnames.size(); ++i) {
+        QString name;
+        QString text = logObjectText(doc, static_cast<long>(ids[i].toLongLong()),
+                                     cnames[i].toStdString(), &name);
+        if (kinds[i] == QLatin1String("view"))
+            text = QObject::tr("%1 (view)").arg(text);
+        all << text;
+        if (shown.size() < ObjectsShown)
+            shown << text;
+        names << text << name;
+    }
+    QString cell = shown.join(QStringLiteral(", "));
+    if (all.size() > shown.size())
+        cell += QObject::tr(", +%1").arg(all.size() - shown.size());
+    item->setText(TxnObjects, cell);
+    item->setToolTip(TxnObjects, all.join(QLatin1Char('\n')));
+    item->setData(TxnObjects, RoleObjectNames, names.join(QLatin1Char('\n')));
+}
+
+/// An op's container: the document, or its object, a view provider marked
+QString containerText(const App::LogOp& op, App::Document* doc)
 {
     if (op.ckind == "doc")
-        return QStringLiteral("doc");
-    QString s = QStringLiteral("%1:%2").arg(QString::fromStdString(op.ckind)).arg(op.cid);
-    if (!op.cname.empty())
-        s += QStringLiteral(" %1").arg(QString::fromStdString(op.cname));
+        return QObject::tr("document");
+    QString s = logObjectText(doc, op.cid, op.cname);
+    if (op.ckind == "view")
+        s = QObject::tr("%1 (view)").arg(s);
     return s;
 }
 
@@ -1381,6 +1450,11 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     _showLogins->setToolTip(tr("Show the rows that record a connection being admitted to a "
                                "shared session (sec 30.6)"));
     branchBar->addWidget(_showLogins);
+    _onlySelection = new QCheckBox(tr("Selected objects"), this);
+    _onlySelection->setObjectName(QStringLiteral("TransactionOnlySelection"));
+    _onlySelection->setToolTip(tr("Show only the rows that touch an object selected in the "
+                                  "tree or the 3D view, and follow the selection"));
+    branchBar->addWidget(_onlySelection);
     branchBar->addStretch(1);
     branchRow->setWidget(branchWidget);
     layout->addWidget(branchRow);
@@ -1455,7 +1529,9 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     _transactions->setColumnCount(TxnColumns);
     _transactions->setHeaderLabels({tr("Graph"), tr("Seq"), tr("Kind"), tr("Origin"), tr("Name"),
                                     tr("Author"), tr("Time"), tr("Parent"), tr("Inverts"),
-                                    tr("Merged"), tr("Branch")});
+                                    tr("Merged"), tr("Branch"), tr("Objects")});
+    // what each step touched, beside its name (register 649)
+    _transactions->header()->moveSection(TxnObjects, TxnName + 1);
     _transactions->hideColumn(TxnGraph);
     _graphView->setModel(_transactions->model());
     _graphView->setSelectionModel(_transactions->selectionModel());
@@ -1637,6 +1713,12 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     _diskTimer.start();
     connect(_allBranches, &QCheckBox::toggled, this, &TransactionLogView::applyVisibility);
     connect(_hideRecords, &QCheckBox::toggled, this, &TransactionLogView::applyVisibility);
+    connect(_onlySelection, &QCheckBox::toggled, this, &TransactionLogView::applyVisibility);
+    _connSelection = Gui::Selection().signalSelectionChanged.connect(
+        [this](const SelectionChanges&) {
+            if (_onlySelection->isChecked())
+                applyVisibility();
+        });
     connect(_showLogins, &QCheckBox::toggled, this, &TransactionLogView::applyVisibility);
 
     //NOLINTBEGIN
@@ -1707,6 +1789,12 @@ void TransactionLogView::attach(App::Document* doc)
         }));
     _connections.emplace_back(_doc->signalUndo.connect(
         [this](const App::Document&) { scheduleRefresh(); }));
+    // The rows name objects by their labels (register 649): named again when
+    // one is renamed, deleted or put back, after the signal
+    auto relabel = [this](const App::DocumentObject&) { scheduleRelabel(); };
+    _connections.emplace_back(_doc->signalRelabelObject.connect(relabel));
+    _connections.emplace_back(_doc->signalDeletedObject.connect(relabel));
+    _connections.emplace_back(_doc->signalNewObject.connect(relabel));
     _connections.emplace_back(_doc->signalRedo.connect(
         [this](const App::Document&) { scheduleRefresh(); }));
     // Rows can go as well as come (a trim, a deleted branch): rebuilt whole,
@@ -1754,6 +1842,25 @@ void TransactionLogView::detach()
 void TransactionLogView::onUpdate()
 {
     scheduleRefresh();
+}
+
+void TransactionLogView::scheduleRelabel()
+{
+    if (_relabelWanted)
+        return;
+    _relabelWanted = true;
+    QTimer::singleShot(0, this, &TransactionLogView::relabelRows);
+}
+
+void TransactionLogView::relabelRows()
+{
+    _relabelWanted = false;
+    if (!_doc)
+        return;
+    for (int i = 0; i < _transactions->topLevelItemCount(); ++i)
+        labelRowObjects(_transactions->topLevelItem(i), _doc);
+    if (_onlySelection->isChecked() || !_filter->text().trimmed().isEmpty())
+        applyVisibility();
 }
 
 void TransactionLogView::scheduleReload()
@@ -2486,6 +2593,10 @@ void TransactionLogView::appendTransactions(int64_t fromSeq)
     std::set<int64_t> changing;
     for (int64_t seq : l->store().rowsWithOps(fromSeq))
         changing.insert(seq);
+    // The objects each row names, also in one query (register 649)
+    std::map<int64_t, std::vector<App::LogRowObject>> rowObjects;
+    for (auto& o : l->store().rowObjects(fromSeq))
+        rowObjects[o.txn].push_back(std::move(o));
     // Newest first, as git lists history: the new rows go on top, put in
     // in one go.
     QList<QTreeWidgetItem*> made;
@@ -2543,6 +2654,22 @@ void TransactionLogView::appendTransactions(int64_t fromSeq)
         if (!t.script.empty())
             item->setToolTip(TxnName, QString::fromStdString(t.script));
         item->setText(TxnBranch, branches[t.branch]);
+        {
+            // What the step touched (register 649): the objects its ops
+            // name, kept on the row and named from there
+            QVariantList ids;
+            QStringList kinds;
+            QStringList cnames;
+            for (const auto& o : rowObjects[t.seq]) {
+                ids << QVariant::fromValue(static_cast<qlonglong>(o.cid));
+                kinds << QString::fromStdString(o.ckind);
+                cnames << QString::fromStdString(o.cname);
+            }
+            item->setData(TxnObjects, RoleObjectIds, ids);
+            item->setData(TxnObjects, RoleObjectKinds, kinds);
+            item->setData(TxnObjects, RoleObjectCnames, cnames);
+            labelRowObjects(item, _doc);
+        }
         lastItem = item;
     }
     _transactions->insertTopLevelItems(0, made);
@@ -2734,9 +2861,16 @@ void TransactionLogView::showOps(int64_t seq)
             auto item = new QTreeWidgetItem(_ops);
             item->setText(OpIdx, QString::number(op.idx));
             item->setText(OpOp, QString::fromStdString(op.op));
-            item->setText(OpContainer, containerText(op));
-            if (!op.ctype.empty())
-                item->setToolTip(OpContainer, QString::fromStdString(op.ctype));
+            item->setText(OpContainer, containerText(op, _doc));
+            {
+                // what it is by: its kind and id, and its type when known
+                QString tip = op.ckind == "doc"
+                    ? QStringLiteral("doc")
+                    : QStringLiteral("%1:%2").arg(QString::fromStdString(op.ckind)).arg(op.cid);
+                if (!op.ctype.empty())
+                    tip += QStringLiteral(", ") + QString::fromStdString(op.ctype);
+                item->setToolTip(OpContainer, tip);
+            }
             item->setText(OpProp, QString::fromStdString(op.prop));
             item->setText(OpType, QString::fromStdString(op.ptype));
             item->setText(OpBefore, shortRef(op.vbefore));
@@ -2825,6 +2959,18 @@ void TransactionLogView::applyVisibility()
             FC_ERR("transaction log view: " << e.what());
         }
     }
+    // The objects selected in this document (register 649): their ids, the
+    // object picked and the sub-object it resolves to alike
+    std::set<qlonglong> selected;
+    const bool onlySelection = _onlySelection->isChecked();
+    if (onlySelection && _doc) {
+        for (const auto& sel : Gui::Selection().getSelection(_doc->getName())) {
+            for (auto obj : {sel.pObject, sel.pResolvedObject}) {
+                if (obj && obj->getDocument() == _doc)
+                    selected.insert(obj->getID());
+            }
+        }
+    }
     for (int i = 0; i < _transactions->topLevelItemCount(); ++i) {
         auto item = _transactions->topLevelItem(i);
         bool match = filter.isEmpty();
@@ -2832,6 +2978,21 @@ void TransactionLogView::applyVisibility()
             match = item->text(c).contains(filter, Qt::CaseInsensitive);
         if (!match)
             match = item->data(TxnName, Qt::UserRole).toString().contains(filter, Qt::CaseInsensitive);
+        // the placeholder says object: every object the row's ops name, by
+        // label and by internal name, not only those its column shows
+        if (!match)
+            match = item->data(TxnObjects, RoleObjectNames).toString().contains(
+                filter, Qt::CaseInsensitive);
+        if (match && onlySelection) {
+            bool touches = false;
+            for (const auto& id : item->data(TxnObjects, RoleObjectIds).toList()) {
+                if (selected.count(id.toLongLong())) {
+                    touches = true;
+                    break;
+                }
+            }
+            match = touches;
+        }
         if (match && !all && l)
             match = chain.count(item->data(TxnSeq, Qt::UserRole).toLongLong()) != 0;
         if (match && _hideRecords->isChecked())

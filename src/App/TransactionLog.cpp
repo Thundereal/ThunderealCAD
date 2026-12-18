@@ -268,6 +268,10 @@ public:
     { return inner().transactions(from, limit); }
     std::vector<LogOp> ops(int64_t txn) override { return inner().ops(txn); }
     std::vector<int64_t> rowsWithOps(int64_t from) override { return inner().rowsWithOps(from); }
+    std::vector<LogRowObject> rowObjects(int64_t from) override
+    {
+        return inner().rowObjects(from);
+    }
     bool getOp(int64_t txn, int idx, LogOp& op) override { return inner().getOp(txn, idx, op); }
     std::vector<LogTransaction> chain(int64_t head, int64_t from) override
     { return inner().chain(head, from); }

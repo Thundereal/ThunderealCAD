@@ -1504,7 +1504,7 @@ SetMergeResult App::mergeSet(Document& ourTop, const std::vector<SetMergeFile>& 
                         // restore is; then the branch is taken in.
                         Document* tip = app.openDocument(
                             (keyOf(f.ourFile) + "@" + f.branch + "@").c_str(), false);
-                        const int64_t num = tip ? tip->snapshotToLog() : 0;
+                        const int64_t num = tip ? tip->snapshotToLog("merge") : 0;
                         if (!num) {
                             r.error = "no version of the branch's head";
                             break;

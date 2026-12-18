@@ -2953,7 +2953,7 @@ void TransactionLog::onRecompute(const std::vector<RecomputedObject>& objects, d
 int64_t TransactionLog::onSave(const std::string& path, const Captures& entries,
                                const Blobs& blobs, int schema)
 {
-    return snapshot("save", path, entries, blobs, schema);
+    return snapshot("save", path, entries, blobs, schema, "user");
 }
 
 bool TransactionLogCore::readRevert(int64_t seq, TransactionLog::Revert& out)
@@ -3083,7 +3083,7 @@ int64_t TransactionLog::onRestore(const std::string& path, const Entries& entrie
     Captures captures;
     for (const auto& e : entries)
         captures.emplace_back(e.first, Base::EntryCapture(e.second));
-    return snapshot("restore", path, captures, blobs, schema);
+    return snapshot("restore", path, captures, blobs, schema, "open");
 }
 
 int64_t TransactionLog::snapshot(const char* kind, const std::string& path,
@@ -3122,7 +3122,7 @@ int64_t TransactionLog::snapshot(const char* kind, const std::string& path,
         v.env = _c._environment;
         v.schema = schema;
         v.created = now();
-        // The cadence's is marked (342); its record is a `snapshot` as before
+        // What took it (342, 655): LogVersion::cause
         v.cause = cause ? cause : "";
 
         LogTransaction t;

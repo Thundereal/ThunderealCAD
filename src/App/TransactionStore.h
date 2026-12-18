@@ -318,14 +318,25 @@ struct LogVersion
     int schema {0};                 ///< the document schema it was written under
     double created {0};
     std::string manifest;           ///< the entity holding its entries (sec 27.54)
-    /// What took it (registers 342, 344): "auto" for the cadence -- every N
-    /// commits, or the autosave interval -- and "" for a save, the Snapshot
-    /// button, and a version from before the mark (its trigger not known).
-    /// The `version` table's column, added with no new layout number.
+    /// What took it (registers 342, 655): "user" for one the user asked for --
+    /// a save, the Snapshot button, Save to History, Python's
+    /// snapshotTransactionLog, the browser's snapshot. One taken on its own:
+    /// "auto" the cadence (every N commits, or the autosave interval),
+    /// "open" the file opened, "workers" the workers' copy, "branch" the
+    /// tip a branch switch leaves, "merge" one a merge takes. "" for a
+    /// version from before the mark: its trigger is not known. The
+    /// `version` table's column, added with no new layout number.
     std::string cause;
     /// The user's comment, free text: an unnamed version with one is not
     /// evicted, as a named one is not (344). A column like `cause`.
     std::string comment;
+
+    /// Taken on its own, not at the user's asking (655): marked as such
+    /// wherever versions are listed. Not one from before the mark.
+    bool takenOnItsOwn() const
+    {
+        return !cause.empty() && cause != "user";
+    }
 };
 
 /// One entry of a version's manifest: archive entry name -> entity hash.

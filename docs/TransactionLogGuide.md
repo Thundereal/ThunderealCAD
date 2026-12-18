@@ -414,16 +414,20 @@ value pane.
 
 ### Which were saved by you, and what you wrote on them
 
-A version is taken when you save, when you press **Snapshot**, and on its
-own while you work: every so many steps, and when the autosave interval has
-passed since the last one. Those taken on their own are marked with a `*`
-before their number -- `*3` in the list, `*v3` in the history graph -- so
-that they do not read as saves.
+A version is taken when you ask for one -- a save, **Snapshot**, **Save to
+History** -- and on its own: every so many steps, when the autosave interval
+has passed since the last one, when the file is opened, for a recompute that
+runs in a worker process, when you switch branch (the tip you leave), and
+when you take a branch's changes. Every version taken on its own is marked
+with a `*` before its number -- `*3` in the list, `*v3` in the history graph
+-- so that none reads as a save. A version from a build older than the mark
+is shown without one: what took it is not known.
 
 ![The versions list: version 1 taken on its own, a comment on each](images/transaction-log/10-versions-marked.png)
 
 Rest the pointer on a version for all it has in one tooltip, so you need not
-scroll the columns: **Auto saved** first on one taken on its own, then its
+scroll the columns: first what took it -- **Saved by you**, or **Auto saved:**
+and why, such as "when the file was opened" -- then its
 number, kind, name, branch, row, when, its entries and **Size** -- what the
 version itself holds, its `Document.xml` and its list of entries -- then the
 first lines of its comment. Long lines and long comments are cut short.

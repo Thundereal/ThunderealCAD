@@ -631,9 +631,12 @@ def other_group_view_frame():
     QtWidgets.QApplication.processEvents()
     v.grab().save(os.path.join(OUT, "group-other-view-frame.png"))
     got = raw_click_mm(gx + tx, gy + ty + dy)
+    # the hidden frame takes nothing: the view itself is not selected. What
+    # lies near is picked as anywhere -- an edge of the view whose pick band
+    # (602) reaches the place, at the page's zoom
     check("entry 204: frames hidden, the Front's edge selected: the group's Right view shows"
-          " no frame (a click where its line was goes through)",
-          not any(n == name for n, _ in got), got)
+          " no frame (a click where its line was does not select the view)",
+          not any(n == name and subs in ([], [""]) for n, subs in got), got)
 
 
 # entry 192 (the reporter, 2026-10-20): "keep it everywhere, i.e. when frame

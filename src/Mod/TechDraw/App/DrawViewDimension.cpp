@@ -218,7 +218,7 @@ std::string whyReferences2DInvalid(const DrawViewDimension* dim)
         }
         if (kind == "Face"
             && (!view || index < 0 || std::size_t(index) >= view->getFaceGeometry().size())) {
-            return notInView(sub);
+            return notInView(sub, view);
         }
     }
     return {};
@@ -2200,7 +2200,7 @@ areaPoint DrawViewDimension::getAreaParameters(ReferenceVector references)
         face = TopoDS::Face(m_drawFrom.front().getShape());
     }
     if (face.IsNull()) {
-        THROWM(Base::RuntimeError, notInView(reference.getSubName()))
+        THROWM(Base::RuntimeError, notInView(reference))
     }
     // the view's faces are drawn to its scale; the area is the model's
     areaPoint pts = areaOfFace(face);

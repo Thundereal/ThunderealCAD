@@ -212,7 +212,7 @@ def find_spot():
         row = area.mapToGlobal(QtCore.QPoint(r.left() + 20, r.center().y()))
     STATE.update(tab=tab, spot=spot, row=row, tree=tree)
     note("INFO the clear spot %s over %s; a painted row at %s"
-         % (spot.toTuple(), shown(spot)[1], row.toTuple() if row else None))
+         % (spot.toTuple(), shown(spot)[1], row.toTuple() if row is not None else None))
     return True
 
 
@@ -341,7 +341,7 @@ def techdraw():
     note("INFO the page's viewport at %s; the Tasks panel at %s; the spot %s"
          % (rect.getRect(), QtCore.QRect(tab.mapToGlobal(QtCore.QPoint(0, 0)),
                                          tab.size()).getRect(),
-            spot.toTuple() if spot else None))
+            spot.toTuple() if spot is not None else None))
     if not check("a clear spot of the Tasks panel over the page", spot is not None
                  and rect.contains(spot)):
         return

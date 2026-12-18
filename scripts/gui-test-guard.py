@@ -71,7 +71,7 @@ if _screen != "full":
     def _lifted(call):
         def sized(*args):
             r = QtCore.QRect(*args) if len(args) == 4 else None
-            size = r.size() if r else (QtCore.QSize(*args) if len(args) == 2 else args[-1])
+            size = r.size() if r is not None else (QtCore.QSize(*args) if len(args) == 2 else args[-1])
             if hasattr(size, "size"):
                 size = size.size()
             if size.width() > _sw or size.height() > _sh:

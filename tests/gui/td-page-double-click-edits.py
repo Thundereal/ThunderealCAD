@@ -15,8 +15,9 @@ release.
   04  a complex section's frame label: TaskComplexSection
   05  a detail view's frame label: TaskDetail
   07  the section line: hover names the Section; double-click its panel
-  08  its arrows: hover lights the line too and names the Section; a click
-      selects the Section; a double-click opens its panel
+  08  its arrows, the flip's (658; 608 ruled under it): hover lights the
+      arrow alone, not the line; a click flips the section, one step; a
+      double-click flips it once and opens no panel
   09  its letters: hover lights the line and names the Section; panel
   10  a complex section's change marks: hover names it; its panel
   11  the detail highlight's shape: hover names the Detail; TaskDetail
@@ -564,9 +565,12 @@ def row07():
 
 
 def row08():
+    # A section line's arrow is the flip's, not the line's (658, the ruled
+    # merge of 608 under it): hovered, it is lit alone, not the line; a click
+    # flips the section; a double-click flips it once and opens no panel.
+    # Editing is the line's double-click (row 07) and its menu.
     line = by_feature_line("Section")
     arrows = under(line, ARROW) if line else []
-    # wide enough round the arrow that the line it ends is in view
     pt = None
     for a in arrows:
         zoom_to(a, 8.0)
@@ -577,20 +581,34 @@ def row08():
           pt is not None)
     if pt is None:
         return
-    hover_names("08 an arrow", pt, "Section")
-    # the line lit too: drawn in the preselection colour along it, at this
-    # zoom, while the mouse is on the arrow
+    doc = STATE["doc"]
+    section = doc.getObject("Section")
+    away()
+    hover(pt)
     gv().viewport().repaint()
     settle(0.3)
     note("INFO the hovered arrow lit: %s" % [lit(a) for a in arrows])
     seen = [lit(e) for e in under(line, EDGE)]
-    check("08 an arrow hovered: the line lit too", True in seen, seen)
+    check("08 an arrow hovered: lit alone, the line not", True not in seen, seen)
     away()
-    FreeCADGui.Selection.clearSelection()
+    before = FreeCAD.Vector(section.SectionNormal)
+    steps = len(doc.UndoNames)
     click(pt)
-    check("08 a click on an arrow selects the Section", selected() == ["Section"], selected())
-    FreeCADGui.Selection.clearSelection()
-    opens("08 an arrow", pt, "TechDrawGui::TaskSectionView")
+    settle(0.5)
+    flipped = FreeCAD.Vector(section.SectionNormal)
+    check("08 a click on an arrow flips the section, one step",
+          (flipped + before).Length < 1e-6 and len(doc.UndoNames) == steps + 1,
+          (tuple(before), tuple(flipped), doc.UndoNames[:2]))
+    close_panel()
+    STATE["modal"] = []
+    double_click(pt)
+    settle(0.5)
+    got = panel()
+    check("08 a double-click on an arrow flips the section once more and opens no panel",
+          (FreeCAD.Vector(section.SectionNormal) - before).Length < 1e-6
+          and len(doc.UndoNames) == steps + 2 and not got,
+          (tuple(section.SectionNormal), doc.UndoNames[:3], got))
+    close_panel()
 
 
 def row09():

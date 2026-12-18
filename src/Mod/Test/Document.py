@@ -16442,8 +16442,13 @@ class VersionCauseAndCommentCases(unittest.TestCase):
         finally:
             con.close()
         doc = self.track(FreeCAD.openDocument(path))
-        old = [self.versions(doc)[n] for n in nums]
+        held = self.versions(doc)
+        old = [held[n] for n in nums]
         self.assertEqual([(v["cause"], v.get("auto")) for v in old], [("", False)] * len(nums))
+        # The open does not mark the file's versions; one it took itself is
+        # its own, marked "open"
+        self.assertTrue(all((v["cause"], v.get("auto")) == ("open", True)
+                            for n, v in held.items() if n not in nums), held)
 
     def testACommentIsKeptAndKeepsTheVersion(self):
         doc = self.made("Comment")
@@ -16475,8 +16480,19 @@ class VersionCauseAndCommentCases(unittest.TestCase):
         doc.saveAs(path)
         self.edit(doc, "edit", lambda d: setattr(d.Obj, "Integer", 5))
         doc.save()
-        nums = sorted(self.versions(doc))
         FreeCAD.closeDocument(doc.Name)
+        # The versions the folder's store holds, not the session's: the
+        # save's own version need not be among them, and an open that finds
+        # no history matching the file then takes one of its own -- numbered
+        # next in the reopened log, which may well be a number the closed
+        # session had used (655: that one is marked "open", rightly)
+        import sqlite3
+
+        con = sqlite3.connect(os.path.join(path, "History.db"))
+        try:
+            nums = sorted(r[0] for r in con.execute("SELECT num FROM version"))
+        finally:
+            con.close()
         return path, nums
 
     def columns(self, path):
@@ -16506,7 +16522,8 @@ class VersionCauseAndCommentCases(unittest.TestCase):
         finally:
             con.close()
         doc = self.track(FreeCAD.openDocument(path))
-        self.assertEqual(sorted(self.versions(doc)), nums)
+        # the file's versions, and the open's own if it took one
+        self.assertTrue(set(nums) <= set(self.versions(doc)), (nums, self.versions(doc)))
         self.edit(doc, "edit", lambda d: setattr(d.Obj, "Integer", 6))
         doc.save()
         self.assertGreater(len(self.versions(doc)), len(nums) - 1)
@@ -16541,8 +16558,11 @@ class VersionCauseAndCommentCases(unittest.TestCase):
         self.assertNotIn("comment", self.columns(path))
         doc = self.track(FreeCAD.openDocument(path))
         held = self.versions(doc)
-        self.assertEqual(sorted(held), nums)
-        self.assertTrue(all(v["cause"] == "" and v["comment"] == "" for v in held.values()),
+        self.assertTrue(set(nums) <= set(held), (nums, held))
+        self.assertTrue(all(held[n]["cause"] == "" and held[n]["comment"] == "" for n in nums),
+                        held)
+        # Any other is the open's own, and says so
+        self.assertTrue(all(v["cause"] == "open" for n, v in held.items() if n not in nums),
                         held)
         self.assertTrue(doc.commentTransactionVersion(nums[0], "later"))
         self.assertEqual(self.versions(doc)[nums[0]]["comment"], "later")

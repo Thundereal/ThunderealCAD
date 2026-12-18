@@ -129,9 +129,13 @@ def count(views):
         for y in range(max(0, tl.y()), min(img.height(), br.y())):
             for x in range(max(0, tl.x()), min(img.width(), br.x())):
                 c = img.pixelColor(x, y)
-                if c.red() > 180 and c.green() < 110 and c.blue() < 110:
+                r, g, b = c.red(), c.green(), c.blue()
+                # by the colour that stands out, not its depth: a mark a pixel
+                # wide at a small page scale is drawn light blue on white;
+                # the other two alike keeps out an orange or a green
+                if r > 150 and r - max(g, b) > 60 and abs(g - b) < 40:
                     reds += 1
-                elif c.blue() > 180 and c.red() < 110 and c.green() < 110:
+                elif b > 150 and b - max(r, g) > 60 and abs(r - g) < 40:
                     blues += 1
         out[view.Name] = (reds, blues)
     return out
@@ -166,11 +170,16 @@ def leave():
 
 def centre(view):
     """a point inside the view on nothing that lights up when hovered: in
-    View right of its middle, between the hole's centre mark and the side
-    (12 mm off; its hole has a radius of 5 mm, its side is 20 mm off); in
-    the section its middle, on the cut face"""
-    dx = 120.0 if view.Name == "View" else 0.0
-    return QtCore.QPointF(view.X.Value * 10.0 + dx, -view.Y.Value * 10.0)
+    View right of its middle and below it, as far from every edge as it
+    goes: 12 mm right, between the hole (a radius of 5 mm) and the side
+    (20 mm off), and 5 mm down, between the section line drawn across it
+    (5 mm up) and its bottom edge (15 mm down) -- an edge highlights when
+    hovered, in a band of pixels that is wider in the page at a small scale
+    (the page's window on the Windows test desktop); in the section its
+    middle, on the cut face"""
+    if view.Name == "View":
+        return QtCore.QPointF(view.X.Value * 10.0 + 120.0, -view.Y.Value * 10.0 + 50.0)
+    return QtCore.QPointF(view.X.Value * 10.0, -view.Y.Value * 10.0)
 
 
 def between(views):
@@ -235,7 +244,8 @@ def leg(tag, doc, page, views):
 
     # moves inside the view: nothing fed again, no item made again
     fed, items = feeds(), children(view)
-    for d in ((30, 20), (-40, 10), (10, -30), (0, 0)):
+    # each 2.5 mm at most from the point, kept off every edge (centre())
+    for d in ((20, 15), (-25, 10), (15, -20), (0, 0)):
         mouse_to(centre(view) + QtCore.QPointF(*d))
     seen = count(views)
     check("%s: moves inside View feed nothing more and make no new items" % tag,

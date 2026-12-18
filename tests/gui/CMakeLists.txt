@@ -6125,6 +6125,7 @@ fc_add_gui_test(GuiTdSectionMarkTurnsCut_tests_run td-section-mark-turns-cut.py
 # as it is dragged, not from the scene's origin (register 674)
 fc_add_gui_test(GuiTdViewDragAfterAbort_tests_run td-view-drag-after-abort.py
                 --timeout 150)
+
 # register 656: Update Template Fields and Insert Dimension take the page as every page command
 # does -- the one picked, the only one, the one in front, else they wait for one
 fc_add_gui_test(GuiTdFillTemplateFieldsOnePage_tests_run td-fill-template-fields-one-page.py

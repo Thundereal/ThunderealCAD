@@ -21,7 +21,13 @@ Claims:
      fifth cube's label), and by an internal name (Cylinder) whose label differs;
   4. the Container of the height op reads "Plate (Box)";
   5. "Selected objects" on: with Shaft selected only the rows naming it show; with the
-     plate selected the plate's rows; off, every row again.
+     plate selected the plate's rows; off, every row again;
+  6. the operations are a tree by owner (the user: "use a tree to show the transaction
+     content to group the owner object or view"): the plate's step one node, "Plate
+     (Box) -- 1 change", its Height op under it; the recolour's op under a "view
+     provider" node beneath the plate's; the Container column gone; two rows chosen,
+     one tree over both; a click on an owner's node selects the object; a tree of five
+     owners open, one of six closed.
 """
 import os
 import time
@@ -126,6 +132,12 @@ def run():
                 c.Label = "Cube number %s" % "ABCDE"[i]
 
         step(doc, "Five cubes", cubes)
+
+        def cones():
+            for i in range(6):
+                doc.addObject("Part::Cone", "Cone")
+
+        step(doc, "Six cones", cones)
         # a step made with the 3D view the active one
         mdi = mw().findChild(QtWidgets.QMdiArea)
         mdi.setActiveSubWindow(mdi.subWindowList()[0])
@@ -217,6 +229,56 @@ def run():
                     container = ops.topLevelItem(i).text(2)
         check("4. the height op's container reads Plate (Box)", container == "Plate (Box)",
               container)
+
+        # 6. the tree by owner
+        def tops():
+            return [ops.topLevelItem(i) for i in range(ops.topLevelItemCount())]
+
+        def choose(*names):
+            rows.clearSelection()
+            for n in names:
+                for r in rows_named(rows, n):
+                    r.setSelected(True)
+            pump(0.6)
+
+        choose("Taller plate")
+        t = tops()
+        check("6. the taller plate's step: one owner, Plate (Box) -- 1 change",
+              [x.text(0) for x in t] == ["Plate (Box) -- 1 change"], [x.text(0) for x in t])
+        check("6. its Height op under it", len(t) == 1 and t[0].childCount() == 1
+              and t[0].child(0).text(3) == "Height",
+              t and [t[0].child(k).text(3) for k in range(t[0].childCount())])
+        check("6. the Container column gone", ops.isColumnHidden(2))
+        choose("Recolour plate")
+        t = tops()
+        sub = [t[0].child(k) for k in range(t[0].childCount())] if t else []
+        check("6. the recolour's op under a view provider node beneath the plate's",
+              [x.text(0) for x in t] == ["Plate (Box) -- 1 change"]
+              and [x.text(0) for x in sub] == ["view provider -- 1 change"]
+              and sub[0].child(0).text(3) == "ShapeColor",
+              ([x.text(0) for x in t], [x.text(0) for x in sub]))
+        choose("Make", "Taller plate")
+        t = tops()
+        plate = [x for x in t if x.text(0).startswith("Plate (Box)")]
+        props = [plate[0].child(k).text(3) for k in range(plate[0].childCount())] if plate else []
+        check("6. two rows chosen: one tree over both, the plate's ops of both under it",
+              len(t) == 2 and plate and "Height" in props and "Label" in props,
+              ([x.text(0) for x in t], props))
+        shaft = [x for x in t if x.text(0).startswith("Shaft (Cylinder)")]
+        if shaft:
+            FreeCADGui.Selection.clearSelection()
+            ops.setCurrentItem(shaft[0])
+            pump(0.4)
+        picked = [o.Name for o in FreeCADGui.Selection.getSelection(DOC)]
+        check("6. a click on an owner's node selects the object", picked == [cyl.Name], picked)
+        FreeCADGui.Selection.clearSelection()
+        choose("Five cubes")
+        check("6. a tree of five owners open", len(tops()) == 5
+              and all(x.isExpanded() for x in tops()), len(tops()))
+        choose("Six cones")
+        check("6. one of six closed", len(tops()) == 6
+              and not any(x.isExpanded() for x in tops()), len(tops()))
+        rows.clearSelection()
 
         # 5. the selection toggle
         only = log.findChild(QtWidgets.QCheckBox, "TransactionOnlySelection")

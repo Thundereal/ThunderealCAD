@@ -147,6 +147,12 @@ def make():
     gdoc = FreeCADGui.getDocument(doc.Name)
     gdoc.getObject("Page").show()
     gdoc.getObject("Dim").Color = (1.0, 0.0, 0.0, 1.0)
+    # Its width named, not the line group's: the counts below were made at
+    # 0.35 (FC 0.70mm's thin line), and the default group is FC 0.50mm since
+    # 642, whose 0.25 is a sub-pixel line at this zoom -- pale, 11 pixels red
+    # by the hue test where 0.35 gave 150 (register 678). The colour is the
+    # claim here, not the width.
+    gdoc.getObject("Dim").LineWidth = 0.35
     gdoc.getObject("GeomHatch").ColorPattern = (0.0, 0.0, 1.0, 1.0)
 
 

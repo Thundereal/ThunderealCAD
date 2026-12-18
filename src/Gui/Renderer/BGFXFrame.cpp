@@ -4284,9 +4284,13 @@ bool BGFXRenderer::Private::render(const QColor &col,
     declPasses(V::ViewParticleSim0,
                int(V::ViewParticleSim0) + int(V::kParticleViews) - 1,
                statefulParticles, nullptr);
-    declPass(V::ViewParticleImpact,
-             statefulParticles && hasWaterBody && waterSurfActive,
-             nullptr);
+    // The impact map is cleared and splatted in its own pass, so the
+    // water may only be handed a footprint on a frame that declares it:
+    // splatImpacts() otherwise creates the map with its clear in the
+    // discard view and the water samples memory nobody wrote (632).
+    const bool impactLive =
+        statefulParticles && hasWaterBody && waterSurfActive;
+    declPass(V::ViewParticleImpact, impactLive, nullptr);
     declPass(V::ViewBackground, true, configScene);
     declPass(V::ViewSunDisc, true, configScene);
     declPass(V::ViewShadow, shadowRender, configShadow);
@@ -4459,8 +4463,7 @@ bool BGFXRenderer::Private::render(const QColor &col,
     // ... and immediately hand what they hit to the water, which is
     // the only consumer that has to see it before anything draws.
     view->splatImpacts(animTime, debugconf.freezeFrame,
-                       hasWaterBody && waterSurfActive ? waterFoot
-                                                       : nullptr);
+                       impactLive ? waterFoot : nullptr);
     // The mirrored render is cached against a static frame, and a
     // live emitter changes the picture every frame without ever
     // touching the dirty flags — its motion is in state textures,

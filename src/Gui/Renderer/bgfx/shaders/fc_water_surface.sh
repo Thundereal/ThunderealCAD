@@ -231,6 +231,13 @@ vec4 fcWaterShadeFragment(vec3 normal, vec3 vpos, vec2 fragCoord)
 		float sig = lam * 0.8;
 		vec2 gc = floor((wp.xy - u_waterImpact.xy) * u_waterImpact.z
 		                * res);
+		// The block sums on its own and joins the waves only if what
+		// it summed is finite: a record nobody wrote can hold any bit
+		// pattern, and one NaN here turns the whole refraction into a
+		// single texel (632). A multiply by a 0/1 mask would not do,
+		// NaN * 0 being NaN.
+		float hqI = 0.0;
+		vec2 gradI = vec2(0.0, 0.0);
 		for (int j = -2; j <= 2; ++j)
 		{
 			for (int m = -2; m <= 2; ++m)
@@ -239,7 +246,9 @@ vec4 fcWaterShadeFragment(vec3 normal, vec3 vpos, vec2 fragCoord)
 				vec4 rec = texture2DLod(s_texImpact,
 				                        (cc + 0.5) / res, 0.0);
 				float age = u_waterImpactCfg.y - rec.z;
-				if (rec.w <= 0.0 || age <= 0.0 || age >= life)
+				// Written as "not inside" so that a NaN fails it too.
+				if (!(rec.w > 0.0) || !(age > 0.0) || !(age < life)
+				    || !(abs(rec.x) + abs(rec.y) < 1.0e30))
 					continue;
 				vec3 dw3 = vec3(wp.xy - rec.xy, 0.0);
 				vec2 dq = vec2(dot(dw3, t1), dot(dw3, t2));
@@ -262,11 +271,17 @@ vec4 fcWaterShadeFragment(vec3 normal, vec3 vpos, vec2 fragCoord)
 				float amp = 3.0 * u_waterImpactCfg.w * rec.w * fade
 				    / sqrt(1.0 + rw / lam);
 				float ph = kk * x;
-				hq += amp * packet * sin(ph);
+				hqI += amp * packet * sin(ph);
 				float dh = amp * packet
 				    * (kk * cos(ph) - (x / (sig * sig)) * sin(ph));
-				grad += (dq / rw) * (dh / max(u_waterSurf.y, 1.0e-4));
+				gradI += (dq / rw) * (dh / max(u_waterSurf.y, 1.0e-4));
 			}
+		}
+		// abs() < big is false for NaN and for either infinity.
+		if (abs(hqI) + abs(gradI.x) + abs(gradI.y) < 1.0e30)
+		{
+			hq += hqI;
+			grad += gradI;
 		}
 	}
 	grad *= u_waterSurf.x * 0.02;

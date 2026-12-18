@@ -47,6 +47,14 @@ Remove a dynamic property previously added with addProperty().</UserDocu>
         <UserDocu>Check if this view support a message</UserDocu>
       </Documentation>
     </Methode>
+    <Methode Name="undoViewId">
+      <Documentation>
+        <UserDocu>undoViewId() -> int
+
+The number the undo steps made in this view carry (docs/MultiViewEdit.md
+sec 12.9): a page's or a sheet's is its object's.</UserDocu>
+      </Documentation>
+    </Methode>
     <Methode Name="undoActions">
       <Documentation>
         <UserDocu>Undo actions </UserDocu>

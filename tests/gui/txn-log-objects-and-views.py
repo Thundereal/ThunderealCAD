@@ -367,8 +367,13 @@ def run():
             FreeCADGui.Selection.clearSelection()
 
         # 2 again: the page deleted
-        step(doc, "Delete the page", lambda: (doc.removeObject("Page"),
-                                               doc.removeObject("Template")))
+        def delete_page():
+            doc.removeObject("Page")
+            # the page may take its template with it
+            if doc.getObject("Template"):
+                doc.removeObject("Template")
+
+        step(doc, "Delete the page", delete_page)
         # the rows are named again when an object is deleted
         pump(1.5)
         check("2. once the page is deleted, its step says so",

@@ -33,6 +33,11 @@ from PySide import QtCore, QtGui, QtWidgets
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
+# Drawn with the line widths this row was written for, FC 0.70mm: what it
+# measures follows them, and the default became FC 0.50mm (register 642).
+# The row's profile is its own.
+FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Decorations").SetInt(
+    "LineGroup", 3)
 DOC = "HideShow"
 GEN = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
 KEYS = (("PageRendererVg", False), ("PageRendererVgComposite", True),

@@ -25,6 +25,7 @@
 
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 #include <Mod/TechDraw/TechDrawGlobal.h>
 
@@ -163,10 +164,24 @@ private:
     void dragMoved(QGraphicsItem *item);
     void dragEnded();
     void abortDrag();
+    /// A part's drag (a section line's end mark, a symbol): the selected
+    /// movable items it is inside are not movable meanwhile. Qt moves a
+    /// selected movable ancestor of a dragged item instead of the item, so
+    /// with the section line selected -- clicked, or left so by a drag Esc
+    /// aborted -- a mark's drag moved the whole line, and the turn worked
+    /// out from the mark came out a quarter turn (register 669).
+    void holdAncestors(QGraphicsItem *item);
+    void releaseAncestors();
+    /// What Qt keeps of a move until its release, let go of: an aborted
+    /// drag's release never reaches Qt (register 669)
+    static void forgetQtMove(QGraphicsScene *scene);
 
     // the item pressed, where it was then, and the drag's registration once
     // it moved (Gui::DragAbort)
     QGraphicsItem *m_dragItem = nullptr;
+    // what holdAncestors() made not movable; each an ancestor, so alive while
+    // this is
+    std::vector<QGraphicsItem*> m_heldMovable;
     QPointF m_dragStart;
     quint64 m_dragToken = 0;
     bool m_dragHasMoved = false;

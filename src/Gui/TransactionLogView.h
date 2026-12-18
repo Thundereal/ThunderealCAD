@@ -214,7 +214,8 @@ private:
     void detach();
     void reload();
     void appendTransactions(int64_t fromSeq);
-    void showOps(int64_t seq);
+    /// The ops of the rows (seq, parent) as a tree by owner (register 649)
+    void showOps(const std::vector<std::pair<int64_t, int64_t>>& rows);
     /// In the 3D view (sec 32.10): what row `seq` made of every value it
     /// set, and the version at row `seq` against the document as it is.
     void showRowDiff(int64_t seq);

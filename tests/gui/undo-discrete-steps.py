@@ -89,14 +89,22 @@ def pause():
     settle(3.5)
 
 
+def steps_since(doc, before):
+    """the steps made since \a before, the ids of the undo list then, newest
+    first: counted by id, not by the list's length, which stops growing at
+    the document's MaxUndoSize (20), dropping its oldest step for each new
+    one -- a row late in a long run counted one step for two"""
+    return [n for (i, n, _g) in doc.getUndoSteps() if i not in before]
+
+
 def twice(doc, name, first, second, expect=2):
     pause()
-    before = len(doc.UndoNames)
+    before = {i for (i, _n, _g) in doc.getUndoSteps()}
     first()
     settle()
     second()
     settle()
-    made = len(doc.UndoNames) - before
+    made = len(steps_since(doc, before))
     check("%s: %d undo step%s" % (name, expect, "s" if expect > 1 else ""), made == expect,
           "%d made: %s" % (made, doc.UndoNames[:3]))
 
@@ -470,12 +478,12 @@ def extendTwice(setting):
     FreeCADGui.runCommand("Sketcher_Extend")
     settle(0.5)
     pause()
-    before = len(doc.UndoNames)
+    before = {i for (i, _n, _g) in doc.getUndoSteps()}
     for y in (10, -10):
         click(view, V(-3, y, 0))  # the line, near the end to extend
         click(view, V(12, y, 0))  # where it is extended to
     settle()
-    made = len(doc.UndoNames) - before
+    made = len(steps_since(doc, before))
     ends = [sk.Geometry[0].EndPoint.x, sk.Geometry[1].EndPoint.x]
     check("Extend edge twice in one run of the tool, %s: both lines extended" % setting,
           all(abs(x - 12) < 0.5 for x in ends), ends)

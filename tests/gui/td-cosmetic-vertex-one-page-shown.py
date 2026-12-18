@@ -204,6 +204,13 @@ def open_page(page, target):
     settle(2.0)
 
 
+def status_text():
+    """what the status bar's labels show: MainWindow::showMessage writes its
+    action label, not QStatusBar's own message"""
+    return " | ".join(w.text() for w in mw().statusBar().findChildren(QtWidgets.QLabel)
+                      if w.text())
+
+
 def waits(name, view):
     """the command run with \a view active waits for a page (648): its hint
     in the status bar, nothing asked; Esc ends it, no mode, \a view still
@@ -212,7 +219,7 @@ def waits(name, view):
     run_cmd("TechDraw_CosmeticVertex")
     settle(0.8)
     boxes, choosers = asked()
-    bar = mw().statusBar().currentMessage()
+    bar = status_text()
     check(name + ": the command waits for a page, its hint in the status bar, nothing asked",
           "click a drawing page" in bar and not boxes and choosers == 0, (bar, boxes, choosers))
     key = QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Escape, QtCore.Qt.NoModifier)
@@ -220,8 +227,8 @@ def waits(name, view):
     settle(0.5)
     check("... Esc ends the wait: no mode, that view still the active one, the hint gone",
           not mode_on() and active_is(view)
-          and "click a drawing page" not in mw().statusBar().currentMessage(),
-          (active_name(), mode_on(), mw().statusBar().currentMessage()))
+          and "click a drawing page" not in status_text(),
+          (active_name(), mode_on(), status_text()))
     end_mode()
 
 

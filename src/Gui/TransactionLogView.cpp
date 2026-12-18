@@ -108,10 +108,10 @@ using namespace Gui::DockWnd;
 
 namespace {
 
-// TxnObjects is shown after TxnName (a moved section): added last so the
-// columns before keep their numbers
+// TxnObjects and TxnView are shown after TxnName (moved sections): added
+// last so the columns before keep their numbers
 enum TxnColumn { TxnGraph, TxnSeq, TxnKind, TxnOrigin, TxnName, TxnAuthor, TxnTime, TxnParent,
-                 TxnInverts, TxnMerged, TxnBranch, TxnObjects, TxnColumns };
+                 TxnInverts, TxnMerged, TxnBranch, TxnObjects, TxnView, TxnColumns };
 
 // Item data roles of a transaction row, besides the seq on TxnSeq.
 constexpr int RoleParent = Qt::UserRole + 1;   // on TxnParent: the parent seq
@@ -127,6 +127,8 @@ constexpr int RoleObjectIds = Qt::UserRole + 5;
 constexpr int RoleObjectNames = Qt::UserRole + 6;
 constexpr int RoleObjectKinds = Qt::UserRole + 7;
 constexpr int RoleObjectCnames = Qt::UserRole + 8;
+// On TxnView: the view the row was made in as stored (LogTransaction::view)
+constexpr int RoleView = Qt::UserRole + 9;
 /// The objects a row lists in its column; the rest are counted, and all are
 /// in the tooltip
 constexpr int ObjectsShown = 3;
@@ -261,6 +263,37 @@ void labelRowObjects(QTreeWidgetItem* item, App::Document* doc)
     item->setText(TxnObjects, cell);
     item->setToolTip(TxnObjects, all.join(QLatin1Char('\n')));
     item->setData(TxnObjects, RoleObjectNames, names.join(QLatin1Char('\n')));
+}
+
+/** A row's View cell from the view kept on it (register 649): the page's or
+ * the spreadsheet's label while its object is in the document, said
+ * deleted once it is not; "3D view"; "every view" for a step made in none;
+ * nothing where the row did not record it (a record, a row from before).
+ */
+void labelRowView(QTreeWidgetItem* item, App::Document* doc)
+{
+    const QString view = item->data(TxnView, RoleView).toString();
+    QString text;
+    if (view == QLatin1String("all")) {
+        text = QObject::tr("every view");
+    }
+    else if (view == QLatin1String("3d")) {
+        text = QObject::tr("3D view");
+    }
+    else if (!view.isEmpty()) {
+        const QString kind = view.section(QLatin1Char(':'), 0, 0);
+        const long id = view.section(QLatin1Char(':'), 1).toLong();
+        if (auto obj = doc ? doc->getObjectByID(id) : nullptr)
+            text = QString::fromUtf8(obj->Label.getValue());
+        else if (kind == QLatin1String("page"))
+            text = QObject::tr("a deleted page");
+        else if (kind == QLatin1String("sheet"))
+            text = QObject::tr("a deleted spreadsheet");
+        else
+            text = QObject::tr("a deleted object's view");
+    }
+    item->setText(TxnView, text);
+    item->setToolTip(TxnView, view.isEmpty() ? QObject::tr("not recorded") : view);
 }
 
 /// An op's container: the document, or its object, a view provider marked
@@ -1529,9 +1562,10 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     _transactions->setColumnCount(TxnColumns);
     _transactions->setHeaderLabels({tr("Graph"), tr("Seq"), tr("Kind"), tr("Origin"), tr("Name"),
                                     tr("Author"), tr("Time"), tr("Parent"), tr("Inverts"),
-                                    tr("Merged"), tr("Branch"), tr("Objects")});
-    // what each step touched, beside its name (register 649)
+                                    tr("Merged"), tr("Branch"), tr("Objects"), tr("View")});
+    // what each step touched and where, beside its name (register 649)
     _transactions->header()->moveSection(TxnObjects, TxnName + 1);
+    _transactions->header()->moveSection(TxnView, TxnName + 2);
     _transactions->hideColumn(TxnGraph);
     _graphView->setModel(_transactions->model());
     _graphView->setSelectionModel(_transactions->selectionModel());
@@ -1857,8 +1891,10 @@ void TransactionLogView::relabelRows()
     _relabelWanted = false;
     if (!_doc)
         return;
-    for (int i = 0; i < _transactions->topLevelItemCount(); ++i)
+    for (int i = 0; i < _transactions->topLevelItemCount(); ++i) {
         labelRowObjects(_transactions->topLevelItem(i), _doc);
+        labelRowView(_transactions->topLevelItem(i), _doc);
+    }
     if (_onlySelection->isChecked() || !_filter->text().trimmed().isEmpty())
         applyVisibility();
 }
@@ -2669,6 +2705,8 @@ void TransactionLogView::appendTransactions(int64_t fromSeq)
             item->setData(TxnObjects, RoleObjectKinds, kinds);
             item->setData(TxnObjects, RoleObjectCnames, cnames);
             labelRowObjects(item, _doc);
+            item->setData(TxnView, RoleView, QString::fromStdString(t.view));
+            labelRowView(item, _doc);
         }
         lastItem = item;
     }

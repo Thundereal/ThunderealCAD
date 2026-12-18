@@ -338,6 +338,15 @@ public:
     /// The view the step \a id was made in: the input's as the step was
     /// set active, else the input's now (Transaction::View)
     int getStepView(int id) const;
+    /** What view number \a view stands for, for good (register 649): set by
+     * the Gui as it numbers a view -- "page:<id>", "sheet:<id>" or
+     * "object:<id>" for a view of an object, "3d" for a 3D view -- and
+     * written with each step the transaction log keeps (LogTransaction::view)
+     * instead of the number, which means nothing once the session ends.
+     */
+    void setUndoViewIdentity(int view, const std::string& identity);
+    /// The identity set for \a view; "all" for 0 (no view); "" unknown
+    std::string undoViewIdentity(int view) const;
     /** At the end of an input's group: commit the application's active
      * transaction when an input's group set it and nothing holds it -- a
      * running command, a TransactionLocker, setActiveTransaction() with
@@ -894,6 +903,8 @@ private:
     /// active transaction was set in
     int _inputView{0};
     int _activeTransactionView{0};
+    /// setUndoViewIdentity()
+    std::map<int, std::string> _undoViewIdentities;
     /// The input's group (setInputGroup), the one the application's active
     /// transaction was set in, whether it is held, and the step
     /// closeGroupStep() committed last

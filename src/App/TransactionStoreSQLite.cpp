@@ -134,7 +134,8 @@ const TableDef Tables[] = {
      "(seq INTEGER PRIMARY KEY, parent INTEGER, id INTEGER,"
      " kind TEXT, origin TEXT, name TEXT, time REAL, script TEXT, session INTEGER,"
      " inverts INTEGER DEFAULT 0, branch INTEGER DEFAULT 1,"
-     " merge_from INTEGER DEFAULT 0, ord INTEGER DEFAULT 0, grp INTEGER DEFAULT 0)"},
+     " merge_from INTEGER DEFAULT 0, ord INTEGER DEFAULT 0, grp INTEGER DEFAULT 0,"
+     " view TEXT DEFAULT '')"},
     {"environment", "(id INTEGER PRIMARY KEY, json TEXT UNIQUE)"},
     // Sec 30.6: a session is one login of one user.
     // (sec 32.32: `parent`, the group a user is in)
@@ -322,6 +323,7 @@ public:
             // Read as they are wherever the store is not written: no ALTER,
             // nothing said (a store without them reads '' for both)
             versionExtras = hasColumn("version", "cause") && hasColumn("version", "comment");
+            txnView = hasColumn("txn", "view");
         }
         catch (...) {
             for (auto& st : stmts)
@@ -574,6 +576,19 @@ public:
                 exec(std::string("ALTER TABLE main.version ADD COLUMN ") + column
                      + " TEXT DEFAULT ''");
         }
+        // The view a row was made in (register 649), the same way: no new
+        // layout number, the rows before read '' -- not recorded
+        if (!hasColumn("txn", "view"))
+            exec("ALTER TABLE main.txn ADD COLUMN view TEXT DEFAULT ''");
+    }
+
+    /// What rows are read with: their view, or '' where the store has no
+    /// column for it (read as it is)
+    std::string txnColumns() const
+    {
+        return std::string("seq,parent,id,kind,origin,name,time,script,session,inverts,branch,"
+                           "merge_from,ord,grp,")
+            + (txnView ? "view" : "''");
     }
 
     /// What versions are read with: the two columns, or '' for each where
@@ -720,7 +735,8 @@ public:
             // A preset seq is honoured (the writer thread's caller numbers
             // ahead, TransactionLog); NULL takes the next rowid.
             auto ins = prepare("INSERT INTO txn(seq,parent,id,kind,origin,name,time,script,session,"
-                               "inverts,branch,merge_from,ord) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)");
+                               "inverts,branch,merge_from,ord,view)"
+                               " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
             if (txn.seq > 0)
                 sqlite3_bind_int64(ins, 1, txn.seq);
             else
@@ -737,6 +753,7 @@ public:
             sqlite3_bind_int64(ins, 11, txn.branch);
             sqlite3_bind_int64(ins, 12, txn.mergeFrom);
             sqlite3_bind_int64(ins, 13, txn.ordinal);
+            bindText(ins, 14, txn.view);
             step(ins);
             txn.seq = sqlite3_last_insert_rowid(db);
             auto head = prepare("UPDATE branch SET head_seq=? WHERE id=?");
@@ -980,13 +997,13 @@ public:
         t.mergeFrom = sqlite3_column_int64(s, 11);
         t.ordinal = sqlite3_column_int64(s, 12);
         t.group = sqlite3_column_int64(s, 13);
+        t.view = text(s, 14);
         return t;
     }
 
     std::vector<LogTransaction> transactions(int64_t from, int limit) override
     {
-        auto s = prepare("SELECT seq,parent,id,kind,origin,name,time,script,session,inverts,branch,"
-                         "merge_from,ord,grp FROM txn WHERE seq>=? ORDER BY seq LIMIT ?");
+        auto s = prepare("SELECT " + txnColumns() + " FROM txn WHERE seq>=? ORDER BY seq LIMIT ?");
         sqlite3_bind_int64(s, 1, from);
         sqlite3_bind_int(s, 2, limit > 0 ? limit : -1);
         std::vector<LogTransaction> out;
@@ -1004,10 +1021,8 @@ public:
 
     std::vector<LogTransaction> chain(int64_t head, int64_t from) override
     {
-        auto s = prepare(FC_TXN_CHAIN
-                         "SELECT seq,parent,id,kind,origin,name,time,script,session,inverts,"
-                         "branch,merge_from,ord,grp FROM txn WHERE seq IN (SELECT seq FROM chain)"
-                         " AND seq>=?2 ORDER BY seq");
+        auto s = prepare(FC_TXN_CHAIN "SELECT " + txnColumns()
+                         + " FROM txn WHERE seq IN (SELECT seq FROM chain) AND seq>=?2 ORDER BY seq");
         sqlite3_bind_int64(s, 1, head);
         sqlite3_bind_int64(s, 2, from);
         std::vector<LogTransaction> out;
@@ -1027,9 +1042,8 @@ public:
                          " FROM txn t JOIN hist h ON t.seq=h.seq,"
                          " (SELECT 0 AS k UNION ALL SELECT 1) e"
                          " WHERE CASE e.k WHEN 0 THEN t.parent ELSE t.merge_from END>0) "
-                         "SELECT seq,parent,id,kind,origin,name,time,script,session,inverts,"
-                         "branch,merge_from,ord,grp FROM txn WHERE seq IN (SELECT seq FROM hist)"
-                         " ORDER BY seq");
+                         "SELECT " + txnColumns()
+                         + " FROM txn WHERE seq IN (SELECT seq FROM hist) ORDER BY seq");
         sqlite3_bind_int64(s, 1, head);
         std::vector<LogTransaction> out;
         while (stepRow(s))
@@ -3698,6 +3712,8 @@ private:
     bool copy {false};
     /// `version` has `cause` and `comment` (versionColumns())
     bool versionExtras {false};
+    /// The store has txn.view (register 649); one read as it is may not
+    bool txnView {false};
 #ifdef FC_SQLITE_SESSION
     /// What changed since beginChanges().
     sqlite3_session* session {nullptr};

@@ -5733,3 +5733,7 @@ fc_add_gui_test(GuiTdCosmeticEditUndoRedraws_tests_run td-cosmetic-edit-undo-red
 # the Panels menu lists every panel, two with the same title included -- a second, empty
 # "Transaction log" dock had taken the real one's entry
 fc_add_gui_test(GuiPanelsMenuSameTitle_tests_run panels-menu-same-title.py --timeout 120)
+
+# register 655: every version the user did not ask for is marked, and each says what took it
+# -- "Saved by you", or "Auto saved:" and why
+fc_add_gui_test(GuiTxnVersionCauses_tests_run txn-version-causes.py --timeout 240)

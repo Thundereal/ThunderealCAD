@@ -35,7 +35,10 @@ Claims:
     again, the error no longer standing) the Report view not popped;
   - a fillet beside a missing edge (in error throughout) with one of its
     working edges dragged: no pop during the drag, the view the same; after
-    the release, the error standing, the Report view popped.
+    the release, the error standing, the Report view popped -- with the
+    notification area's bubbles off. With them on (register 640, and 491's
+    case: an error mid-drag), the error comes up in a bubble and the Report
+    view is not popped, in the drag or after it.
 """
 import math
 import os
@@ -386,7 +389,12 @@ def wedge_edges(wedge):
     return top, bottom
 
 
-def fillet_leg():
+def bubble_up():
+    return any(w.objectName() == "NotificationBox_label" and w.isVisible()
+               for w in QtWidgets.QApplication.allWidgets())
+
+
+def fillet_leg(bubbles):
     """A fillet in error throughout (its other edge missing): the error
     stands after the release, and the pop comes then"""
     doc = FreeCAD.newDocument(DOC)
@@ -409,8 +417,14 @@ def fillet_leg():
     gdoc = FreeCADGui.getDocument(DOC)
     gdoc.setEdit(fillet, 0)
     pump(80)
+    area = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/NotificationArea")
+    area.SetBool("NonIntrusiveNotificationsEnabled", bubbles)
+    # the bubbles shown whether or not the rig's window is the active one
+    area.SetBool("PreventNonIntrusiveNotificationsWhenWindowNotActive", False)
+    area.SetBool("HideNonIntrusiveNotificationsWhenWindowDeactivated", False)
     set_report("hidden")
-    what = "a fillet beside a missing edge, the Report view hidden"
+    what = "a fillet beside a missing edge, the Report view hidden, bubbles %s" % (
+        "on" if bubbles else "off")
     middle = bottom_edge.valueAt((bottom_edge.FirstParameter + bottom_edge.LastParameter) / 2)
     cx, cy = view().getPointOnViewport(middle)
     arrow = None
@@ -427,6 +441,7 @@ def fillet_leg():
     win = mw().windowHandle()
     places = []
     up_in_drag = False
+    bubbled = False
     dx, dy = cx - arrow[0], cy - arrow[1]
     length = max(1.0, (dx * dx + dy * dy) ** 0.5)
     p = to_window(*arrow)
@@ -445,6 +460,7 @@ def fillet_leg():
             pump(20)
             places.append(view_place())
             up_in_drag = up_in_drag or report_up()
+            bubbled = bubbled or bubble_up()
         # in error throughout: a recompute in the drag fails, which is what
         # would pop the Report view -- rested for, not assumed (Failures.rest)
         rested = failures.count > 0 or failures.rest(0)
@@ -452,7 +468,9 @@ def fillet_leg():
         up_in_drag = up_in_drag or report_up()
         pump(60)
         QtTest.QTest.mouseRelease(win, Qt.LeftButton, Qt.NoModifier, q)
-        pump(250)
+        for _ in range(25):
+            pump(10)
+            bubbled = bubbled or bubble_up()
     finally:
         FreeCAD.removeDocumentObserver(failures)
     check("%s: a recompute failed in the drag (rested for it up to 4 s)" % what, rested,
@@ -462,8 +480,13 @@ def fillet_leg():
     check("%s: the Report view not popped in the drag" % what, not up_in_drag)
     check("%s: the view's size and place the same in the drag" % what, len(set(places)) == 1,
           sorted(set(places)))
-    check("%s: after the release, the error standing, the Report view popped" % what,
-          not fillet.isValid() and report_up(), (fillet.State, report_up()))
+    if bubbles:
+        check("%s: the error came up in a bubble" % what, bubbled)
+        check("%s: after the release, the error standing, the Report view not popped" % what,
+              not fillet.isValid() and not report_up(), (fillet.State, report_up()))
+    else:
+        check("%s: after the release, the error standing, the Report view popped" % what,
+              not fillet.isValid() and report_up(), (fillet.State, report_up()))
     gdoc.resetEdit()
     pump(40)
     FreeCAD.closeDocument(DOC)
@@ -483,7 +506,8 @@ def run():
         # shown by a pop then takes room of its own
         pad_leg("hidden")
         pad_leg("behind")
-        fillet_leg()
+        fillet_leg(bubbles=False)
+        fillet_leg(bubbles=True)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

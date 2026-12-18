@@ -696,6 +696,40 @@ TEST(SceneDump, aSnapshotFromBeforeTheGridLoadsWithNone)
         EXPECT_EQ(d.material.grid, nullptr);
 }
 
+/// The same in the manifest layout, the one a server streams: a page
+/// that was given an old server's address reads its publish and the
+/// chunks it names. Each chunk says its layout revision (27 for v93); the
+/// reader took only its own (28), so every group, material and shader of
+/// a v93 publish failed to parse and the page drew nothing (the browser
+/// row GuiSketchGridBrowser, an old server's GET /scene).
+TEST(SceneDump, aManifestFromBeforeTheGridLoadsWithNone)
+{
+    BlobStore store;
+    Render::SceneSnapshot snap = makeScene();
+    snap.scene[0].material.grid = std::make_shared<Render::GridPayload>();
+    attachSinks(snap, store);
+
+    std::vector<uint8_t> payload;
+    Render::setSnapshotWriteVersionForTest(93);
+    const bool saved = Render::saveSceneSnapshot(payload, snap);
+    Render::setSnapshotWriteVersionForTest(0);
+    ASSERT_TRUE(saved);
+    uint32_t version = 0;
+    ASSERT_GE(payload.size(), 8u);
+    std::memcpy(&version, payload.data() + 4, sizeof(version));
+    EXPECT_EQ(version, 93u) << "the instrument: a v93 publish was written";
+
+    Render::SceneSnapshot loaded;
+    ASSERT_TRUE(Render::loadSceneSnapshot(payload.data(), payload.size(), loaded));
+    EXPECT_FALSE(loaded.deferredChunks.empty())
+        << "the instrument: the manifest layout names its payloads";
+    Render::SceneObjectModel model;
+    ASSERT_TRUE(resolveInto(loaded, store, model));
+    expectScene(loaded);
+    for (const auto& d : loaded.scene)
+        EXPECT_EQ(d.material.grid, nullptr);
+}
+
 /// The output colour transform crosses the wire (v60).
 ///
 /// It has to: the desktop, the headless-serve backend and the browser

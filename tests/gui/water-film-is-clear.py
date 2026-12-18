@@ -24,6 +24,12 @@ is drawn with the water and without it:
     or passed on samples that happened to land on good pixels (register
     549; the capture itself is register 632). A bad capture now fails as
     one, with its numbers, before the claims below read it;
+  - each picture has no band of near-black rows over the floor
+    (render_capture.no_dark_bands): on the same GPU some processes drew
+    black bands about 64 rows high, the same in every dump and in the view's
+    own framebuffer -- the frame itself, which two dumps agreeing cannot see
+    (opwin, register 632). The floor is white and lit, under the water or
+    not: no black of its own;
   - the floor under the deep water is tinted, and clearly (the absorption
     runs at all);
   - the plate under the film is tinted under a fifth of that.
@@ -40,7 +46,7 @@ import FreeCADGui
 from PySide import QtCore
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from render_capture import dump_whole  # noqa: E402 -- beside this script
+from render_capture import dump_whole, no_dark_bands  # noqa: E402 -- beside this script
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -147,6 +153,7 @@ def run():
         view.fitAll()
         settle(3.0)
         shots = {}
+        raw = {}
         for tag in ("water", "dry"):
             if tag == "dry":
                 graph.removeChild(water)
@@ -157,7 +164,19 @@ def run():
             check("the %s picture's capture is whole: two dumps of the still scene agree"
                   % tag, whole, detail)
             shots[tag] = linear(first)
+            raw[tag] = first
         h = shots["water"].shape[0]
+
+        # the floor's square as the view draws it, at the water's top, a
+        # little inside its edges
+        corners = [view.getPointOnViewport(FreeCAD.Vector(x, y, DEPTH))
+                   for x in (-55.0, 55.0) for y in (-55.0, 55.0)]
+        xs = [c[0] for c in corners]
+        ys = [h - 1 - c[1] for c in corners]
+        box = (min(xs), min(ys), max(xs), max(ys))
+        for tag in ("water", "dry"):
+            clear, detail = no_dark_bands(raw[tag], box)
+            check("the %s picture has no black band over the floor" % tag, clear, detail)
 
         def spot(point):
             x, y = view.getPointOnViewport(FreeCAD.Vector(*point))

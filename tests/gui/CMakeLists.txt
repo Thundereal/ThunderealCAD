@@ -3703,6 +3703,11 @@ fc_add_gui_test(GuiTechdrawFramesDefaultOff_tests_run
                 techdraw-frames-default-off.py
                 --timeout 180)
 
+# register 499: a template's editable text is editable whether its value sits in a <tspan>
+# or straight in the <text>
+fc_add_gui_test(GuiTdTemplateEditableWithoutTspan_tests_run td-template-editable-without-tspan.py
+                --timeout 180)
+
 # The ground of a TechDraw page view, around the sheet, is the 3D view's
 # background.
 fc_add_gui_test(GuiTechdrawPageGroundAs3dView_tests_run

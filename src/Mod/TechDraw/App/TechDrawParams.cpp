@@ -429,7 +429,7 @@ public:
         funcs["Color"] = &TechDrawParamsP::updateLeaderLineColor;
         TrackerColor = this->subHandles[9]->GetUnsigned("TrackerColor", 0xFF0000FF);
         funcs["TrackerColor"] = &TechDrawParamsP::updateTrackerColor;
-        LineGroup = this->subHandles[1]->GetInt("LineGroup", 3);
+        LineGroup = this->subHandles[1]->GetInt("LineGroup", 2);
         funcs["LineGroup"] = &TechDrawParamsP::updateLineGroup;
         LineStyleCenter = this->subHandles[1]->GetInt("LineStyleCenter", 4);
         funcs["LineStyleCenter"] = &TechDrawParamsP::updateLineStyleCenter;
@@ -939,7 +939,7 @@ public:
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateLineGroup(TechDrawParamsP *self) {
-        self->LineGroup = self->subHandles[1]->GetInt("LineGroup", 3);
+        self->LineGroup = self->subHandles[1]->GetInt("LineGroup", 2);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateLineStyleCenter(TechDrawParamsP *self) {
@@ -1583,10 +1583,13 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
 "mouse on a page.")
         .setProxy("Color")
         .setTransparency(false),
-    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Decorations", "LineGroup", "LineGroup", App::ParamInfo::Int, 3)
+    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Decorations", "LineGroup", "LineGroup", App::ParamInfo::Int, 2)
         .setTitle("Line group")
-        .setDoc("Index of the line group -- a set of thin, graphic and thick line\n"
-"widths -- in the line group file. Read at each width lookup."),
+        .setDoc("The set of line widths new drawing objects start with, named by\n"
+"its thick line: FC 0.50mm (the default) draws visible edges 0.50,\n"
+"dimensions and hidden lines 0.25, text and symbols 0.35 mm. Pick a\n"
+"heavier group, FC 0.70mm, for A1 and A0 sheets. Drawings keep\n"
+"their widths."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Decorations", "LineStyleCenter", "LineStyleCenter", App::ParamInfo::Int, 4)
         .setTitle("Centre line style")
         .setDoc("Line style of centre lines, as an index into the lines of the\n"
@@ -4840,8 +4843,11 @@ void TechDrawParams::removeTrackerColor() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docLineGroup() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"Index of the line group -- a set of thin, graphic and thick line\n"
-"widths -- in the line group file. Read at each width lookup.");
+"The set of line widths new drawing objects start with, named by\n"
+"its thick line: FC 0.50mm (the default) draws visible edges 0.50,\n"
+"dimensions and hidden lines 0.25, text and symbols 0.35 mm. Pick a\n"
+"heavier group, FC 0.70mm, for A1 and A0 sheets. Drawings keep\n"
+"their widths.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4851,7 +4857,7 @@ long TechDrawParams::getLineGroup() {
 
 // Auto generated code (Tools/params_utils.py:define)
 const long & TechDrawParams::defaultLineGroup() {
-    const static long def = 3;
+    const static long def = 2;
     return def;
 }
 

@@ -4932,6 +4932,10 @@ fc_add_gui_test(GuiTdHatchErrorOperable_tests_run
 fc_add_gui_test(GuiTdViewUndoOutOfError_tests_run
                 td-view-undo-out-of-error.py
                 --timeout 300)
+# TechDraw's default line group is FC 0.50mm: a profile with none stored
+# draws a new view's lines 0.50 / 0.25 / 0.35 and a dimension's 0.25; a
+# stored line group is kept (642)
+fc_add_gui_test(GuiTdLineGroupDefault_tests_run td-line-group-default.py --timeout 240)
 
 # A view's frame flipping with its selection (frames hidden) frees none of
 # its vertex dots: shown or hidden, never made again -- a dot freed by its

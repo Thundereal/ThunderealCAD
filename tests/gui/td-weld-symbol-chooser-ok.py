@@ -12,6 +12,13 @@ A box drawn from the top, two leader lines from it. Claims, each panel's own wid
     symbol is filletUp.svg, its text 5, and its symbol is drawn: ink where the blank has none;
   - that weld edited, the chooser's Cancel: it keeps the fillet;
   - edited again, OK with no symbol selected: it keeps the fillet.
+
+The ink is read off the page as drawn, by Qt or by the backend layer (PageRendererVg). With
+the layer on a session whose device shares Qt's GL, the page composites into a GL viewport,
+and no grab reads that: a widget grab paints it without the layer, grabFramebuffer() finds
+it white -- the drawn symbol and the blank one both read 0. So the run reads the layer back
+into a raster viewport (PageRendererVgComposite off, as the techdraw-page-backend rows do),
+which the grab reads; the layer still draws the page.
 """
 import os
 import time
@@ -26,6 +33,9 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 V = FreeCAD.Vector
 TEMPLATE = FreeCAD.getResourceDir() + "Mod/TechDraw/Templates/A4_LandscapeTD.svg"
 WELD_ITEM = QtWidgets.QGraphicsItem.UserType + 340
+GEN = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
+COMPOSITE_HAD = ("PageRendererVgComposite" in GEN.GetBools(),
+                 GEN.GetBool("PageRendererVgComposite", True))
 counts = {"pass": 0, "fail": 0}
 
 
@@ -103,7 +113,8 @@ SVG_ITEM = QtWidgets.QGraphicsItem.UserType + 131
 
 def symbol_ink():
     """dark pixels in the symbol of each weld shown (the others are hidden): the largest
-    symbol picture among its tiles, the arrow side's, grabbed as the page draws it"""
+    symbol picture among its tiles, the arrow side's, grabbed as the page draws it (a raster
+    viewport, run() sees to that)"""
     gv = [w for w in mw().findChildren(QtWidgets.QGraphicsView) if w.objectName() == "PageView"][0]
     found = []
     for it in gv.scene().items():
@@ -185,6 +196,9 @@ def edit_weld(weld, pick, button):
 
 def run():
     try:
+        # read back into a raster viewport: no grab reads a GL one (the docstring)
+        GEN.SetBool("PageRendererVgComposite", False)
+        note("INFO page renderer %s" % GEN.GetBool("PageRendererVg", False))
         FreeCADGui.activateWorkbench("TechDrawWorkbench")
         doc, leaders = setup()
         Cancel, Ok = QtWidgets.QDialogButtonBox.Cancel, QtWidgets.QDialogButtonBox.Ok
@@ -229,6 +243,10 @@ def run():
         except Exception:
             pass
         FreeCAD.closeDocument(n)
+    if COMPOSITE_HAD[0]:
+        GEN.SetBool("PageRendererVgComposite", COMPOSITE_HAD[1])
+    else:
+        GEN.RemBool("PageRendererVgComposite")
     note("DONE")
     QtCore.QTimer.singleShot(300, mw().close)
 

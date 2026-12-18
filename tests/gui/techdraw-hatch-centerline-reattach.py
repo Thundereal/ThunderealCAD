@@ -10,12 +10,14 @@ centre line on Face0; each moved to Face1 with Face0's name and a saved
 geometry that is nothing in the view. Register 449 ruled: "guess/fallback
 only happen on edit. Cancel just revert back to before editing state", the
 guess shown as its result while the edit is open. Claims, for each:
-  - the recompute leaves it on Face1 (the hatch drawn there);
+  - the recompute leaves it on Face1, in error: the hatch is drawn not on Face1 but
+    as its last good region, Face0 where it was made, in the error colour (681);
   - its edit's panel guesses Face0 by its name, changing nothing -- the
     reference on Face1 -- and says so in red under "Reference guessed", not
     repeating the recompute's error (the user), the row showing the guess;
     the hatch is drawn on Face0 while the edit is open;
-  - Cancel: on Face1, what was saved of it as it was, the hatch drawn there;
+  - Cancel: on Face1, what was saved of it as it was, the hatch drawn as its last
+    good region again;
   - edited again, OK accepts the guess: on Face0 (the hatch drawn there);
   - edited again, Reattach with the row selected and Face1 picked in the view
     puts it on Face1, and OK keeps it.
@@ -213,8 +215,12 @@ def hatch_round(doc, view):
     doc.commitTransaction()
     again(doc, view)
     drawn = ink(view, "hatch-before")
-    check("hatch: the recompute leaves it on Face1, drawn there",
-          list(hatch.Source[1]) == ["Face1"] and on(drawn, 1), (hatch.Source[1], drawn))
+    # In error, it fills not the face its reference has a number for: its last
+    # good region, Face0 where it was made, in the error colour (681's ruling)
+    check("hatch: the recompute leaves it on Face1, in error; drawn not on Face1 but as its "
+          "last good region, Face0",
+          list(hatch.Source[1]) == ["Face1"] and "Invalid" in hatch.State and on(drawn, 0),
+          (hatch.Source[1], hatch.State, drawn))
 
     hatch.ViewObject.doubleClicked()
     settle(2)
@@ -228,8 +234,8 @@ def hatch_round(doc, view):
     check("hatch: drawn on the guess, Face0, while the edit is open", on(drawn, 0), drawn)
     check("hatch: Cancel pressed", press(QtWidgets.QDialogButtonBox.Cancel))
     drawn = ink(view, "hatch-cancelled")
-    check("hatch: Cancel leaves it on Face1, drawn there", list(hatch.Source[1]) == ["Face1"]
-          and on(drawn, 1), (hatch.Source[1], drawn))
+    check("hatch: Cancel leaves it on Face1, in error, drawn as its last good region, Face0",
+          list(hatch.Source[1]) == ["Face1"] and on(drawn, 0), (hatch.Source[1], drawn))
     check("hatch: and what was saved of it", list(hatch.SavedGeometry) == [NOWHERE],
           list(hatch.SavedGeometry))
 

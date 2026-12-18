@@ -5147,6 +5147,10 @@ fc_add_gui_test(GuiTxnDiffBarEnableAndSaysWhy_tests_run
 # op's container reads "Label (Name)"; a box shows only the rows touching the selection
 fc_add_gui_test(GuiTxnLogObjectsAndViews_tests_run txn-log-objects-and-views.py --timeout 240)
 
+# register 649 item 9: a transaction row is one row across the graph pane and the list --
+# a click anywhere in the pane selects it, its highlight one colour across the two
+fc_add_gui_test(GuiTxnLogGraphRowWhole_tests_run txn-log-graph-row-whole.py --timeout 180)
+
 # Registers 342 and 344: the versions the cadence took marked "*" with
 # "Auto saved" first in one tooltip a row; a comment on a version, from
 # "Edit comment...", in its column and the tooltip, clipped when long.

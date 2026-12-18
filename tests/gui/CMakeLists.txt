@@ -5598,3 +5598,8 @@ fc_add_gui_test(GuiAppSaveClearsModified_tests_run
 # it does not; the line's menu has the flip; the arrow is lit alone with a hint in the
 # status bar; the panel's compass follows; simple and complex sections
 fc_add_gui_test(GuiTdSectionArrowFlip_tests_run td-section-arrow-flip.py --timeout 300)
+
+# A tool bar's drop-down says each entry's shortcut, on macOS too; a context menu with the
+# same entry keeps the platform's way (register 650)
+fc_add_gui_test(GuiToolbarDropdownShortcuts_tests_run toolbar-dropdown-shortcuts.py
+                --timeout 120)

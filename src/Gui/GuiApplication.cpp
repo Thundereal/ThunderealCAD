@@ -211,6 +211,40 @@ int inputViewOf(QObject *receiver)
     return view ? view->activeSubView()->undoViewId() : 0;
 }
 
+/** A mouse move's view, and only that (docs/MultiViewEdit.md sec 12.9,
+ * register 646): a tool that opens or renames its step as the pointer moves
+ * -- TechDraw's dimension tool, choosing the dimension it places -- books it
+ * to the view under the pointer. A move is no input of its own: no group, no
+ * document, and the view is put back once it is handled. Kept cheap, as
+ * moves come often: the receiver's parents walked to a view, nothing else.
+ */
+class InputViewScope
+{
+public:
+    explicit InputViewScope(QObject *receiver)
+        : prev(App::GetApplication().getInputView())
+    {
+        for (QObject *o = receiver; o; o = o->parent()) {
+            if (auto view = qobject_cast<MDIView*>(o)) {
+                App::GetApplication().setInputView(view->activeSubView()->undoViewId());
+                set = true;
+                return;
+            }
+        }
+    }
+    ~InputViewScope()
+    {
+        if (set)
+            App::GetApplication().setInputView(prev);
+    }
+    InputViewScope(const InputViewScope&) = delete;
+    InputViewScope& operator=(const InputViewScope&) = delete;
+
+private:
+    int prev;
+    bool set = false;
+};
+
 /// What keeps a step past its input's group that only the Gui knows (sec
 /// 12.2 rule 5): a mouse button down -- a drag, closed on the release --
 /// an open task dialog, an edit
@@ -953,6 +987,9 @@ bool GUIApplication::notify (QObject * receiver, QEvent * event)
     default:
         break;
     }
+    std::optional<InputViewScope> moveView;
+    if (event->type() == QEvent::MouseMove)
+        moveView.emplace(receiver);
     try {
 #if defined(_MSC_VER)
         return guardedDispatch(this, receiver, event);

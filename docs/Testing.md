@@ -1833,6 +1833,26 @@ hatch test reads its strip where the view draws it`). A test that maps
 scene or widget points into a `grab()` of a scroll area takes the
 viewport's offset in it, which is the style's frame width.
 
+**A TechDraw page on its GL viewport cannot be read by `grab()`**
+(2026-12-19, register 666). With the page renderer's composite on and a
+device that shares Qt's GL (Linux), the page's viewport is a
+`QOpenGLWidget`, and its own `grab()` and `grabFramebuffer()` came back all
+white on dell -- llvmpipe and the RTX 3060 alike, at any zoom, with the page
+plainly drawn on the screen. A row that judges pixels of that route reads
+the screen over the viewport instead (`QScreen::grabWindow()` of the window
+at the viewport's offset), the same way for both routes, as
+`td-page-concave-fill-past-gl-limit.py` and the probe
+`tests/gui/probes/td-page-gl/zero-copy-gate.py` do; its old pixel claim was
+blind to the route it was about. Timing that route has traps of its own:
+`repaint()` from Python returned in 0.00 ms on both routes having painted
+nothing; an update's time to its paint is paced by the window's compositing
+once the window holds any GL widget (50 / 137 ms flat on the GPU whatever
+was drawn); and under VirtualGL `glFinish` is where the faker reads the
+frame back, so a GL paint timed to its finish measures VirtualGL. The probe
+times the paint inside the paint event (an event filter handing it to the
+view's `viewportEvent()`); a frame-time number for the GL route still wants
+a real X server on the GPU, not VirtualGL.
+
 **Under an endpoint scanner, re-run every failure alone before reporting it**
 (2026-12-10). The whole column through `scripts/gui-test-suite.py` at 3 jobs,
 on a box with an endpoint scanner: about 3 of 655 tests never started within

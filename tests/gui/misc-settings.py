@@ -20,7 +20,11 @@ Claims:
 
   - "/param size of recent macro list", "/param cache size limit" and
     "/param shortcut sequence timeout" list the settings of those names,
-    each under its own group.
+    each under its own group;
+  - "/param finished downloads leave the list" lists the Downloads window's
+    RemoveDownloadsPolicy under Preferences/DownloadManager (register 638:
+    it was read and written by name and in no table, so the search could
+    not find it).
 
 Scored against the tree before the change: see the commit message.
 """
@@ -93,6 +97,9 @@ def run():
         check("the cache directory's limit", any("Preferences/CacheDirectory/" in r for r in rows), rows[:6])
         rows = param_rows("shortcut sequence timeout")
         check("and the shortcut timeout", any("Preferences/Shortcut/Settings/" in r for r in rows), rows[:6])
+        rows = param_rows("finished downloads leave the list")
+        check("and when finished downloads leave the Downloads window's list",
+              any("Preferences/DownloadManager/RemoveDownloadsPolicy" in r for r in rows), rows[:6])
     except Exception:
         note("FAIL the test ran | " + traceback.format_exc().replace("\n", " | "))
     finally:

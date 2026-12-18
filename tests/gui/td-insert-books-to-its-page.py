@@ -40,7 +40,7 @@ import traceback
 import FreeCAD
 import FreeCADGui
 import Part
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtTest
 
 OUT = os.path.realpath(os.environ["GT_OUT"])
@@ -89,7 +89,7 @@ def press_tool(command):
     button = tool_button(command)
     if button is None:
         note("INFO no visible button for %s: run through its action" % command)
-        for a in mw().findChildren(QtWidgets.QAction):
+        for a in mw().findChildren(QtGui.QAction):
             if a.objectName() == command:
                 a.trigger()
                 return True

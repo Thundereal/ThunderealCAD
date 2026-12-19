@@ -2292,6 +2292,13 @@ public:
     {
         pendingRemoves.emplace_back(tex, freeTextureFunc);
     }
+
+    /// Same deferral, for the direct sharing's GL memory objects and
+    /// semaphores (BGFXViewLifecycle.cpp provides the deleters).
+    void freeResource(GLuint id, void (*func)(QOpenGLFunctions *, GLuint))
+    {
+        pendingRemoves.emplace_back(id, func);
+    }
 #endif // !FC_RENDERER_STANDALONE
 
     std::string resource()
@@ -6817,6 +6824,17 @@ public:
         std::vector<unsigned char> pixels;
         uint32_t readyFrame = 0;
         uint32_t queuedFrame = 0;
+        /// Direct sharing (readbackShare, docs/DeviceAdoption.md sec 16):
+        /// the slot's texture opened in the widget's GL -- its memory,
+        /// the texture over it, and the two semaphores that order the
+        /// two APIs. 0 until imported, which is the first frame it lands.
+        GLuint glMemory = 0;
+        GLuint glTex = 0;
+        GLuint glReady = 0;
+        GLuint glReleased = 0;
+        /// GL shows it, or showed it last: bgfx may not write it again
+        /// until GL has said it is done (interopRelease).
+        bool held = false;
     };
     /// A RING, not a single buffer, and that is the difference between
     /// a composite that shows every frame and one that shows every
@@ -6838,6 +6856,15 @@ public:
     bgfx::TextureFormat::Enum readbackFormat = bgfx::TextureFormat::Count;
     uint16_t readbackW = 0;
     uint16_t readbackH = 0;
+    /// Direct sharing, decided when the ring is built: -1 not yet, 0
+    /// the copy (bgfx reads back, we upload), 1 the ring's textures are
+    /// shared with GL and nothing is copied (readbackShareUsable).
+    /// Falls back to 0 for good, with one warning, if an import fails.
+    int readbackShare = -1;
+    /// What the ring was built for, so a change of route rebuilds it.
+    bool readbackRingShared = false;
+    /// The slot GL shows under direct sharing, -1 none yet.
+    int readbackShown = -1;
     /// This frame's copy was not queued: the ring is at another size
     /// (or format) than the view, and a copy of the old one is still in
     /// flight, so the ring could not be rebuilt (ensureReadbackTarget).
@@ -6882,6 +6909,7 @@ public:
         uint32_t landed = 0;   ///< frames a new image arrived in
         uint32_t stale = 0;    ///< frames that redrew the previous one
         uint32_t latencySum = 0; ///< sum of (ready - queued), in frames
+        uint32_t shared = 0;   ///< frames composited by direct sharing
         /// FC_BGFX_READBACK_VERIFY, the synthetic-pattern probe. This
         /// is the only instrument that can say the composite DREW --
         /// readbackVerifyPeriod() records why every instrument outside
@@ -6980,6 +7008,26 @@ public:
     /// Release the GL texture (deferred into the bgfx context, like
     /// freeFBO) and the staging texture.
     void freeReadbackTargets();
+
+    /// ---- Direct sharing (docs/DeviceAdoption.md section 16) ----
+    ///
+    /// Where the backend can export a texture and the widget's GL can
+    /// import it on the same GPU (Vulkan -> GL_EXT_memory_object_fd), the
+    /// ring's textures ARE the GL textures the quad samples: no readback,
+    /// no upload, and the GPU-side semaphores replace the CPU wait.
+    /// Must be called with the widget's context current.
+    bool readbackShareUsable();
+    /// Open a landed slot in GL (first time only). False: it cannot be,
+    /// and the caller falls back to the copy for good.
+    bool interopImport(ReadbackSlot &slot);
+    /// GL is done with the slot: signal its semaphore and tell bgfx.
+    void interopRelease(ReadbackSlot &slot);
+    /// Hand the slot's GL objects to the deferred free.
+    void interopDropGL(ReadbackSlot &slot);
+    /// The direct-sharing half of blitReadback: wait (on the GPU) for
+    /// what landed, release what is no longer shown, and return the GL
+    /// texture to draw, 0 for none yet.
+    GLuint interopLand(uint32_t frameNum);
 #endif // !FC_RENDERER_STANDALONE
 
     /// Rasterize one scene triangle draw into the debug scene target

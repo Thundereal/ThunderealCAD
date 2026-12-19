@@ -3351,6 +3351,12 @@ fc_add_gui_test(GuiTitleBarSwitchMaximized_tests_run
 fc_add_gui_test(GuiReadbackFrameMode_tests_run
                 readback-frame-mode.py
                 --timeout 300)
+# A Vulkan view whose widget GL can import its textures shares them instead
+# of copying (docs/DeviceAdoption.md section 16): the report says so, and a
+# still view, a new size and a stopped spin each hold the backend's picture.
+# SKIP where the widget's GL lacks GL_EXT_memory_object_fd/_semaphore_fd.
+fc_add_gui_test(GuiReadbackShare_tests_run readback-share.py --timeout 300)
+set_property(TEST GuiReadbackShare_tests_run APPEND PROPERTY ENVIRONMENT "FC_BGFX_VULKAN=1")
 
 # What a theme leaves dark on dark: the custom title bar's buttons, a check
 # box's edge, the navigation icon, a spreadsheet's text, the report view's

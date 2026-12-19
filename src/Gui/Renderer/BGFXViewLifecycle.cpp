@@ -21,6 +21,11 @@
  ****************************************************************************/
 
 #include <cstdlib>
+#include <cstring>
+#include <type_traits>
+#if defined(__unix__) || defined(__APPLE__)
+#include <unistd.h>  // close(), for descriptors the direct sharing does not import
+#endif
 
 #include "BGFXRendererP.h"
 
@@ -2223,8 +2228,15 @@ bool BGFXView::ensureReadbackTarget()
     const bgfx::TextureFormat::Enum want = (!encoded && hdrScene)
         ? bgfx::TextureFormat::RGBA16F : bgfx::TextureFormat::RGBA8;
     const int slots = readbackSlotCount();
+    // Direct sharing or the copy: decided once, with the widget's
+    // context current (the caller's), and revisited only if an import
+    // fails, which turns it off for good.
+    if (readbackShare < 0)
+        readbackShare = readbackShareUsable() ? 1 : 0;
+    const bool shared = readbackShare == 1;
     if (int(readbackSlots.size()) == slots && readbackW == width
-            && readbackH == height && readbackFormat == want)
+            && readbackH == height && readbackFormat == want
+            && readbackRingShared == shared)
         return true;
     // A copy in flight owns its buffer: bgfx writes into it from the
     // render thread, at a frame that has not arrived. Resizing or
@@ -2235,22 +2247,30 @@ bool BGFXView::ensureReadbackTarget()
         readbackDeferred = true;
         return false;
     }
-    for (auto &slot : readbackSlots)
+    for (auto &slot : readbackSlots) {
+        interopDropGL(slot);
         if (bgfx::isValid(slot.tex))
             bgfx::destroy(slot.tex);
+    }
     readbackSlots.clear();
     readbackSlots.resize(size_t(slots));
+    readbackShown = -1;
+    readbackRingShared = shared;
     const size_t texel = (want == bgfx::TextureFormat::RGBA16F) ? 8 : 4;
     for (auto &slot : readbackSlots) {
+        // Shared: GL samples the texture itself, so there is no buffer
+        // to read back into and nothing for the CPU to hold.
         slot.tex = bgfx::createTexture2D(width, height, false, 1, want,
-                BGFX_TEXTURE_BLIT_DST | BGFX_TEXTURE_READ_BACK);
+                shared ? (BGFX_TEXTURE_BLIT_DST | BGFX_TEXTURE_EXTERNAL_SHARED)
+                       : (BGFX_TEXTURE_BLIT_DST | BGFX_TEXTURE_READ_BACK));
         if (!bgfx::isValid(slot.tex)) {
             RENDER_ERR("could not create the readback composite's staging"
                        " texture; this backend cannot reach the screen");
             readbackSlots.clear();
             return false;
         }
-        slot.pixels.assign(size_t(width) * height * texel, 0);
+        if (!shared)
+            slot.pixels.assign(size_t(width) * height * texel, 0);
     }
     readbackNextSlot = 0;
     readbackW = width;
@@ -2278,7 +2298,10 @@ void BGFXView::queueReadbackComposite()
     int pick = -1;
     for (int i = 0; i < n; ++i) {
         const int idx = (readbackNextSlot + i) % n;
-        if (!readbackSlots[size_t(idx)].readyFrame) {
+        const ReadbackSlot &s = readbackSlots[size_t(idx)];
+        // A slot GL still shows is not free under direct sharing: it is
+        // the picture on screen until a newer one replaces it.
+        if (!s.readyFrame && !s.held) {
             pick = idx;
             break;
         }
@@ -2294,7 +2317,16 @@ void BGFXView::queueReadbackComposite()
     // ViewCapture is the last view id, so this copies the finished
     // image -- present pass included -- and not a frame in progress.
     bgfx::blit(vid(ViewCapture), slot.tex, 0, 0, source);
-    slot.readyFrame = bgfx::readTexture(slot.tex, slot.pixels.data());
+    if (readbackRingShared) {
+        // Nothing to read back: the copy is in GL's hands the moment the
+        // frame that executes it has been submitted, GL waiting for it on
+        // the GPU. noteReadbackFrame stamps that frame as the ready one;
+        // until then any non-zero value says "in flight".
+        slot.readyFrame = 1;
+    }
+    else {
+        slot.readyFrame = bgfx::readTexture(slot.tex, slot.pixels.data());
+    }
     if (!slot.readyFrame)
         return;
     // Stamped by noteReadbackFrame once the boundary has run: the frame
@@ -2309,8 +2341,11 @@ void BGFXView::queueReadbackComposite()
 void BGFXView::noteReadbackFrame(uint32_t frameNum)
 {
     for (auto &slot : readbackSlots)
-        if (slot.readyFrame && !slot.queuedFrame)
+        if (slot.readyFrame && !slot.queuedFrame) {
             slot.queuedFrame = frameNum;
+            if (readbackRingShared)
+                slot.readyFrame = frameNum;
+        }
 }
 
 int BGFXView::readbackSyncForced()
@@ -2450,10 +2485,14 @@ void BGFXView::freeReadbackTargets()
     // capture and the cull audit already carry, and the same mitigation
     // -- teardown happens on the main thread with the frame loop
     // stopped, so there is no frame in flight to land.
-    for (auto &slot : readbackSlots)
+    for (auto &slot : readbackSlots) {
+        interopDropGL(slot);
         if (bgfx::isValid(slot.tex))
             bgfx::destroy(slot.tex);
+    }
     readbackSlots.clear();
+    readbackShown = -1;
+    readbackRingShared = false;
     readbackFormat = bgfx::TextureFormat::Count;
     readbackW = readbackH = 0;
     readbackNextSlot = 0;
@@ -2526,6 +2565,348 @@ void BGFXView::readbackProbeSample(uint32_t nonce, bool flip,
     }
 }
 
+// ---- Direct sharing (docs/DeviceAdoption.md section 16) ----
+//
+// The copy above exists because the widget is GL and the frame is not.
+// Where the backend can export the ring's textures (bgfx's
+// BGFX_TEXTURE_EXTERNAL_SHARED, Vulkan's opaque descriptors) and the
+// widget's GL can import them on the same GPU (GL_EXT_memory_object_fd,
+// GL_EXT_semaphore_fd), the texture the quad samples IS the one bgfx
+// blitted into: no read back, no upload, and the wait moves from the CPU
+// to the GPU -- GL waits on the semaphore bgfx signals with the frame,
+// bgfx waits on the one GL signals when it lets a slot go. The ring,
+// the quad, the flip and the clear are the copy's own; only where the
+// pixels come from changes.
+
+namespace
+{
+
+#ifndef GL_TEXTURE_TILING_EXT
+#define GL_TEXTURE_TILING_EXT 0x9580
+#endif
+#ifndef GL_DEDICATED_MEMORY_OBJECT_EXT
+#define GL_DEDICATED_MEMORY_OBJECT_EXT 0x9581
+#endif
+#ifndef GL_OPTIMAL_TILING_EXT
+#define GL_OPTIMAL_TILING_EXT 0x9584
+#endif
+#ifndef GL_HANDLE_TYPE_OPAQUE_FD_EXT
+#define GL_HANDLE_TYPE_OPAQUE_FD_EXT 0x9586
+#endif
+#ifndef GL_LAYOUT_GENERAL_EXT
+#define GL_LAYOUT_GENERAL_EXT 0x958D
+#endif
+#ifndef GL_NUM_DEVICE_UUIDS_EXT
+#define GL_NUM_DEVICE_UUIDS_EXT 0x9596
+#endif
+#ifndef GL_DEVICE_UUID_EXT
+#define GL_DEVICE_UUID_EXT 0x9597
+#endif
+#ifndef GL_RGBA16F
+#define GL_RGBA16F 0x881A
+#endif
+
+/// The GL_EXT_memory_object(_fd) and GL_EXT_semaphore(_fd) entry points,
+/// looked up once from the first context that has the extensions. They
+/// are context-independent where these extensions exist (GLX and EGL).
+struct InteropGL {
+    void (QOPENGLF_APIENTRYP CreateMemoryObjectsEXT)(GLsizei, GLuint *) = nullptr;
+    void (QOPENGLF_APIENTRYP DeleteMemoryObjectsEXT)(GLsizei, const GLuint *) = nullptr;
+    void (QOPENGLF_APIENTRYP MemoryObjectParameterivEXT)(GLuint, GLenum, const GLint *) = nullptr;
+    void (QOPENGLF_APIENTRYP ImportMemoryFdEXT)(GLuint, uint64_t, GLenum, GLint) = nullptr;
+    void (QOPENGLF_APIENTRYP TexStorageMem2DEXT)(GLenum, GLsizei, GLenum, GLsizei, GLsizei,
+                                                 GLuint, uint64_t) = nullptr;
+    void (QOPENGLF_APIENTRYP GenSemaphoresEXT)(GLsizei, GLuint *) = nullptr;
+    void (QOPENGLF_APIENTRYP DeleteSemaphoresEXT)(GLsizei, const GLuint *) = nullptr;
+    void (QOPENGLF_APIENTRYP ImportSemaphoreFdEXT)(GLuint, GLenum, GLint) = nullptr;
+    void (QOPENGLF_APIENTRYP WaitSemaphoreEXT)(GLuint, GLuint, const GLuint *, GLuint,
+                                               const GLuint *, const GLenum *) = nullptr;
+    void (QOPENGLF_APIENTRYP SignalSemaphoreEXT)(GLuint, GLuint, const GLuint *, GLuint,
+                                                 const GLuint *, const GLenum *) = nullptr;
+    void (QOPENGLF_APIENTRYP GetUnsignedBytei_vEXT)(GLenum, GLuint, GLubyte *) = nullptr;
+    bool loaded = false;
+    bool ok = false;
+};
+
+InteropGL &interopGL()
+{
+    static InteropGL gl;
+    return gl;
+}
+
+const InteropGL &loadInteropGL(QOpenGLContext *ctx)
+{
+    InteropGL &gl = interopGL();
+    if (gl.loaded)
+        return gl;
+    gl.loaded = true;
+    const auto get = [ctx](auto &fn, const char *name) {
+        fn = reinterpret_cast<std::remove_reference_t<decltype(fn)>>(ctx->getProcAddress(name));
+        return fn != nullptr;
+    };
+    gl.ok = get(gl.CreateMemoryObjectsEXT, "glCreateMemoryObjectsEXT")
+        && get(gl.DeleteMemoryObjectsEXT, "glDeleteMemoryObjectsEXT")
+        && get(gl.MemoryObjectParameterivEXT, "glMemoryObjectParameterivEXT")
+        && get(gl.ImportMemoryFdEXT, "glImportMemoryFdEXT")
+        && get(gl.TexStorageMem2DEXT, "glTexStorageMem2DEXT")
+        && get(gl.GenSemaphoresEXT, "glGenSemaphoresEXT")
+        && get(gl.DeleteSemaphoresEXT, "glDeleteSemaphoresEXT")
+        && get(gl.ImportSemaphoreFdEXT, "glImportSemaphoreFdEXT")
+        && get(gl.WaitSemaphoreEXT, "glWaitSemaphoreEXT")
+        && get(gl.SignalSemaphoreEXT, "glSignalSemaphoreEXT")
+        && get(gl.GetUnsignedBytei_vEXT, "glGetUnsignedBytei_vEXT");
+    return gl;
+}
+
+void freeGLMemoryObject(QOpenGLFunctions *, GLuint id)
+{
+    if (interopGL().DeleteMemoryObjectsEXT)
+        interopGL().DeleteMemoryObjectsEXT(1, &id);
+}
+
+void freeGLSemaphore(QOpenGLFunctions *, GLuint id)
+{
+    if (interopGL().DeleteSemaphoresEXT)
+        interopGL().DeleteSemaphoresEXT(1, &id);
+}
+
+/// Descriptors bgfx exported and GL did not take: they are ours to close.
+void closeDescriptor(uint64_t fd)
+{
+#if defined(__unix__) || defined(__APPLE__)
+    if (int(fd) >= 0)
+        ::close(int(fd));
+#else
+    (void)fd;
+#endif
+}
+
+/// FC_BGFX_READBACK_SHARE: 0 keeps the copy even where direct sharing
+/// would work -- the A/B against it, and the way out if a driver
+/// misbehaves. Unset or 1: share wherever it can.
+bool readbackShareAllowed()
+{
+    static const bool allowed = [] {
+        const char *v = getenv("FC_BGFX_READBACK_SHARE");
+        return !(v && *v == '0');
+    }();
+    return allowed;
+}
+
+/// Says once per process which route the composite took and why.
+void noteReadbackRoute(const char *why)
+{
+    static bool said = false;
+    if (said)
+        return;
+    said = true;
+    FC_RENDER_MSG("render readback composite: %s\n", why);
+}
+
+}  // namespace
+
+bool BGFXView::readbackShareUsable()
+{
+    if (!readbackShareAllowed()) {
+        noteReadbackRoute("the copy (FC_BGFX_READBACK_SHARE=0)");
+        return false;
+    }
+    // The instruments live on the copy: the verify uploads a pattern in
+    // place of the frame, and the delay holds the upload back.
+    if (readbackVerifyPeriod() > 0 || readbackDelayFrames() > 0) {
+        noteReadbackRoute("the copy (FC_BGFX_READBACK_VERIFY/_DELAY need it)");
+        return false;
+    }
+    if (!(bgfx::getCaps()->supported & BGFX_CAPS_TEXTURE_EXTERNAL_SHARED)) {
+        noteReadbackRoute("the copy (this backend cannot export a texture)");
+        return false;
+    }
+    QOpenGLContext *ctx = QOpenGLContext::currentContext();
+    if (!ctx || !ctx->hasExtension("GL_EXT_memory_object_fd")
+            || !ctx->hasExtension("GL_EXT_semaphore_fd")) {
+        noteReadbackRoute("the copy (GL has no GL_EXT_memory_object_fd"
+                          " / GL_EXT_semaphore_fd)");
+        return false;
+    }
+    if (!loadInteropGL(ctx).ok) {
+        noteReadbackRoute("the copy (GL lists the interop extensions but"
+                          " not their functions)");
+        return false;
+    }
+    noteReadbackRoute("direct sharing (GL_EXT_memory_object_fd), no copy");
+    return true;
+}
+
+bool BGFXView::interopImport(ReadbackSlot &slot)
+{
+    const InteropGL &gl = interopGL();
+    bgfx::ExternalTexture ext;
+    if (!bgfx::getExternalTexture(slot.tex, ext)) {
+        RENDER_WARN("direct sharing: bgfx did not export the ring's texture;"
+                    " the composite copies instead");
+        return false;
+    }
+    const auto closeAll = [&] {
+        closeDescriptor(ext.memory);
+        closeDescriptor(ext.ready);
+        closeDescriptor(ext.released);
+    };
+    if (ext.type != bgfx::ExternalTexture::Handle::OpaqueFd) {
+        closeAll();
+        RENDER_WARN("direct sharing: the export is not a descriptor GL can"
+                    " import; the composite copies instead");
+        return false;
+    }
+    // The same GPU, or the import means nothing: GL lists the devices it
+    // drives and one of them has to be the one bgfx rendered on.
+    GLint devices = 0;
+    glGetIntegerv(GL_NUM_DEVICE_UUIDS_EXT, &devices);
+    bool same = false;
+    for (GLint i = 0; i < devices && !same; ++i) {
+        GLubyte uuid[16] = {};
+        gl.GetUnsignedBytei_vEXT(GL_DEVICE_UUID_EXT, GLuint(i), uuid);
+        same = std::memcmp(uuid, ext.deviceUuid, sizeof(uuid)) == 0;
+    }
+    if (!same) {
+        closeAll();
+        RENDER_WARN("direct sharing: GL runs on another GPU than bgfx ("
+                    << devices << " GL device(s), none matches); the"
+                    " composite copies instead");
+        return false;
+    }
+
+    while (glGetError() != GL_NO_ERROR) { }
+    gl.CreateMemoryObjectsEXT(1, &slot.glMemory);
+    if (ext.dedicated) {
+        const GLint yes = GL_TRUE;
+        gl.MemoryObjectParameterivEXT(slot.glMemory, GL_DEDICATED_MEMORY_OBJECT_EXT, &yes);
+    }
+    // GL takes the descriptor on success, so from here on only the ones
+    // not yet imported are ours to close.
+    gl.ImportMemoryFdEXT(slot.glMemory, ext.size, GL_HANDLE_TYPE_OPAQUE_FD_EXT,
+                         GLint(ext.memory));
+    if (glGetError() != GL_NO_ERROR) {
+        closeDescriptor(ext.ready);
+        closeDescriptor(ext.released);
+        interopDropGL(slot);
+        RENDER_WARN("direct sharing: GL could not import the texture's"
+                    " memory; the composite copies instead");
+        return false;
+    }
+    glGenTextures(1, &slot.glTex);
+    glBindTexture(GL_TEXTURE_2D, slot.glTex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_TILING_EXT, GL_OPTIMAL_TILING_EXT);
+    gl.TexStorageMem2DEXT(GL_TEXTURE_2D, 1,
+                          readbackFormat == bgfx::TextureFormat::RGBA16F ? GL_RGBA16F
+                                                                        : GL_RGBA8,
+                          readbackW, readbackH, slot.glMemory, 0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    gl.GenSemaphoresEXT(1, &slot.glReady);
+    gl.ImportSemaphoreFdEXT(slot.glReady, GL_HANDLE_TYPE_OPAQUE_FD_EXT, GLint(ext.ready));
+    gl.GenSemaphoresEXT(1, &slot.glReleased);
+    gl.ImportSemaphoreFdEXT(slot.glReleased, GL_HANDLE_TYPE_OPAQUE_FD_EXT,
+                            GLint(ext.released));
+    const GLenum err = glGetError();
+    if (err != GL_NO_ERROR) {
+        interopDropGL(slot);
+        RENDER_WARN("direct sharing: GL could not open the shared texture ("
+                    << Render::glErrorName(err) << "); the composite copies"
+                    " instead");
+        return false;
+    }
+    return true;
+}
+
+void BGFXView::interopRelease(ReadbackSlot &slot)
+{
+    if (!slot.held)
+        return;
+    slot.held = false;
+    const GLenum layout = GL_LAYOUT_GENERAL_EXT;
+    interopGL().SignalSemaphoreEXT(slot.glReleased, 0, nullptr, 1, &slot.glTex, &layout);
+    // Submitted now: Vulkan may not wait on a binary semaphore whose
+    // signal has not been submitted yet, and the frame that reuses this
+    // slot can come before the widget's swap would have flushed it.
+    glFlush();
+    bgfx::releaseExternalTexture(slot.tex);
+}
+
+void BGFXView::interopDropGL(ReadbackSlot &slot)
+{
+    if (slot.glTex)
+        _BGFXLib.freeTexture(slot.glTex);
+    if (slot.glMemory)
+        _BGFXLib.freeResource(slot.glMemory, freeGLMemoryObject);
+    if (slot.glReady)
+        _BGFXLib.freeResource(slot.glReady, freeGLSemaphore);
+    if (slot.glReleased)
+        _BGFXLib.freeResource(slot.glReleased, freeGLSemaphore);
+    slot.glTex = slot.glMemory = slot.glReady = slot.glReleased = 0;
+    slot.held = false;
+}
+
+GLuint BGFXView::interopLand(uint32_t frameNum)
+{
+    ++readbackStats.shared;
+    // Same choice as the copy: the newest that has landed is shown, and
+    // every other landed one goes straight back. Landed here means the
+    // frame that wrote it has been submitted -- the frame just returned
+    // -- so a copy queued this frame is shown this frame.
+    int fresh = -1;
+    for (int i = 0; i < int(readbackSlots.size()); ++i) {
+        const ReadbackSlot &slot = readbackSlots[size_t(i)];
+        if (!slot.readyFrame || frameNum < slot.readyFrame)
+            continue;
+        if (fresh < 0 || slot.readyFrame > readbackSlots[size_t(fresh)].readyFrame)
+            fresh = i;
+    }
+    if (fresh < 0) {
+        ++readbackStats.stale;
+        return readbackShown >= 0 ? readbackSlots[size_t(readbackShown)].glTex : 0;
+    }
+    const InteropGL &gl = interopGL();
+    for (int i = 0; i < int(readbackSlots.size()); ++i) {
+        ReadbackSlot &slot = readbackSlots[size_t(i)];
+        if (!slot.readyFrame || frameNum < slot.readyFrame)
+            continue;
+        if (!slot.glTex && !interopImport(slot)) {
+            // For good: the ring is rebuilt for the copy by the next
+            // frame's queue (ensureReadbackTarget sees the route change).
+            readbackShare = 0;
+            for (auto &s : readbackSlots) {
+                interopDropGL(s);
+                s.readyFrame = 0;
+                s.queuedFrame = 0;
+            }
+            readbackShown = -1;
+            return 0;
+        }
+        // Every write bgfx signalled is waited for exactly once, the
+        // skipped ones too: a binary semaphore left signalled could not
+        // be signalled again.
+        const GLenum layout = GL_LAYOUT_GENERAL_EXT;
+        gl.WaitSemaphoreEXT(slot.glReady, 0, nullptr, 1, &slot.glTex, &layout);
+        if (i == fresh) {
+            ++readbackStats.landed;
+            if (slot.queuedFrame)
+                readbackStats.latencySum += uint32_t(slot.readyFrame - slot.queuedFrame);
+        }
+        slot.readyFrame = 0;
+        slot.queuedFrame = 0;
+        slot.held = true;
+        if (i != fresh)
+            interopRelease(slot);
+    }
+    if (readbackShown >= 0 && readbackShown != fresh)
+        interopRelease(readbackSlots[size_t(readbackShown)]);
+    readbackShown = fresh;
+    return readbackSlots[size_t(fresh)].glTex;
+}
+
 void BGFXView::blitReadback(uint32_t frameNum, int dstX, int dstY,
                             int dstH)
 {
@@ -2539,139 +2920,156 @@ void BGFXView::blitReadback(uint32_t frameNum, int dstX, int dstY,
     // is only ever the frame that uploaded one.
     readbackProbeNonce = 0;
 
-    // ---- has anything landed? ----
-    //
-    // bgfx says which frame will have filled each buffer, and until
-    // then it is being written from the render thread. Show the NEWEST
-    // that has landed and free every other landed one unread: an older
-    // copy is a picture of a camera the user has already turned past,
-    // and uploading it would put the frame backwards.
-    //
-    // A frame that finds nothing landed redraws the previous image
-    // rather than waiting. That is the pipelined form: what is on
-    // screen trails the scene by a frame or two, and that lag is as
-    // much its cost as the milliseconds are. A frame that waited
-    // (syncReadback) finds its own copy here and trails nothing.
-    int fresh = -1;
-    for (int i = 0; i < int(readbackSlots.size()); ++i) {
-        ReadbackSlot &slot = readbackSlots[size_t(i)];
-        if (!slot.readyFrame || frameNum < slot.readyFrame)
-            continue;
-        if (fresh < 0
-                || slot.readyFrame > readbackSlots[size_t(fresh)].readyFrame)
-            fresh = i;
-    }
-    // The hold (FC_BGFX_READBACK_DELAY) pretends nothing has landed, so
-    // the not-yet-filled path below runs for as long as asked.
-    if (fresh >= 0 && readbackDelayFrames() > 0
-            && int(readbackStats.frames) <= readbackDelayFrames())
-        fresh = -1;
-    if (fresh >= 0) {
-        ++readbackStats.landed;
-        ReadbackSlot &slot = readbackSlots[size_t(fresh)];
-        if (slot.queuedFrame)
-            readbackStats.latencySum +=
-                uint32_t(slot.readyFrame - slot.queuedFrame);
-
-        const unsigned char *rgba = slot.pixels.data();
-        if (readbackFormat == bgfx::TextureFormat::RGBA16F) {
-            // The colour-managed case: the scene colour is linear
-            // half-float and no GL upload takes that. Decoding it here
-            // is the honest cost of running the composite without an
-            // output transform to do it on the GPU, and it is why the
-            // report prints convert separately -- it is not the route's
-            // cost, it is the configuration's.
-            const int64_t t0 = bx::getHPCounter();
-            const size_t n = size_t(readbackW) * readbackH * 4;
-            const uint16_t *src =
-                reinterpret_cast<const uint16_t *>(slot.pixels.data());
-            for (size_t i = 0; i < n; ++i) {
-                const float v = bx::halfToFloat(src[i]);
-                // NaN walks through min/max untouched and lround(NaN)
-                // is undefined -- the same trap the capture decode
-                // already paid for.
-                const float f = (v == v && v - v == 0.0f)
-                    ? std::min(std::max(v, 0.0f), 1.0f) : 0.0f;
-                readbackRGBA[i] = (unsigned char) std::lround(f * 255.0f);
-            }
-            rgba = readbackRGBA.data();
-            readbackStats.convertMs +=
-                1000.0 * double(bx::getHPCounter() - t0)
-                / double(bx::getHPFrequency());
-        }
-
-        // ---- the copy ----
-        //
-        // RGBA8 / UNSIGNED_BYTE deliberately, not BGRA: section 2
-        // measured RGBA 2.9x faster here and 3.5x on the discrete box,
-        // because BGRA falls off the driver's fast DMA route rather
-        // than merely costing a swizzle. bgfx hands back RGBA already,
-        // so there is nothing to trade away for it.
-        // ---- probe frames (FC_BGFX_READBACK_VERIFY) ----
-        //
-        // Every Nth landed frame uploads a synthetic pattern INSTEAD of
-        // the scene, and the verify below then asks whether that exact
-        // pattern reached the destination framebuffer. Replacing the
-        // real frame is the point: the pattern travels the whole path
-        // the frame travels -- this texture, this upload, this quad --
-        // so a pass means that path works, and nothing but this quad
-        // could have put those texels there.
-        //
-        // Generated before the upload timer starts: the hashing is the
-        // instrument's cost, not the composite's.
-        const int verifyPeriod = readbackVerifyPeriod();
-        if (verifyPeriod > 0
-                && (readbackStats.landed % uint32_t(verifyPeriod)) == 0) {
-            // Never 0 -- that is the "not a probe frame" value.
-            readbackProbeNonce = (readbackStats.landed << 1) | 1u;
-            readbackProbePixels.resize(size_t(readbackW) * readbackH * 4);
-            for (int y = 0; y < int(readbackH); ++y) {
-                unsigned char *row = readbackProbePixels.data()
-                    + size_t(y) * readbackW * 4;
-                for (int x = 0; x < int(readbackW); ++x)
-                    readbackProbeTexel(readbackProbeNonce, x, y, row + x * 4);
-            }
-            rgba = readbackProbePixels.data();
-        }
-
-        const int64_t t0 = bx::getHPCounter();
-        if (!readbackGLTex) {
-            glGenTextures(1, &readbackGLTex);
-            readbackGLW = readbackGLH = 0;
-            readbackGLFilled = false;
-        }
-        glBindTexture(GL_TEXTURE_2D, readbackGLTex);
-        if (readbackGLW != readbackW || readbackGLH != readbackH) {
-            // Re-specify only on a resize; the steady state below is a
-            // single glTexSubImage2D into storage that already exists.
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, readbackW, readbackH, 0,
-                         GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    // Direct sharing: the slot's texture is itself the GL texture, so
+    // there is nothing to upload -- GL waits on the GPU for whatever has
+    // landed and the quad samples the newest (interopLand).
+    GLuint drawTex = 0;
+    bool haveImage = false;
+    if (readbackRingShared) {
+        drawTex = interopLand(frameNum);
+        haveImage = drawTex != 0;
+        if (haveImage) {
             readbackGLW = readbackW;
             readbackGLH = readbackH;
         }
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, readbackW, readbackH,
-                        GL_RGBA, GL_UNSIGNED_BYTE, rgba);
-        readbackGLFilled = true;
-        readbackStats.uploadMs += 1000.0 * double(bx::getHPCounter() - t0)
-            / double(bx::getHPFrequency());
     }
     else {
-        ++readbackStats.stale;
-    }
-    // Every landed slot goes back to the ring, read or skipped.
-    for (auto &slot : readbackSlots) {
-        if (slot.readyFrame && frameNum >= slot.readyFrame) {
-            slot.readyFrame = 0;
-            slot.queuedFrame = 0;
+        // ---- has anything landed? ----
+        //
+        // bgfx says which frame will have filled each buffer, and until
+        // then it is being written from the render thread. Show the NEWEST
+        // that has landed and free every other landed one unread: an older
+        // copy is a picture of a camera the user has already turned past,
+        // and uploading it would put the frame backwards.
+        //
+        // A frame that finds nothing landed redraws the previous image
+        // rather than waiting. That is the pipelined form: what is on
+        // screen trails the scene by a frame or two, and that lag is as
+        // much its cost as the milliseconds are. A frame that waited
+        // (syncReadback) finds its own copy here and trails nothing.
+        int fresh = -1;
+        for (int i = 0; i < int(readbackSlots.size()); ++i) {
+            ReadbackSlot &slot = readbackSlots[size_t(i)];
+            if (!slot.readyFrame || frameNum < slot.readyFrame)
+                continue;
+            if (fresh < 0
+                    || slot.readyFrame > readbackSlots[size_t(fresh)].readyFrame)
+                fresh = i;
         }
+        // The hold (FC_BGFX_READBACK_DELAY) pretends nothing has landed, so
+        // the not-yet-filled path below runs for as long as asked.
+        if (fresh >= 0 && readbackDelayFrames() > 0
+                && int(readbackStats.frames) <= readbackDelayFrames())
+            fresh = -1;
+        if (fresh >= 0) {
+            ++readbackStats.landed;
+            ReadbackSlot &slot = readbackSlots[size_t(fresh)];
+            if (slot.queuedFrame)
+                readbackStats.latencySum +=
+                    uint32_t(slot.readyFrame - slot.queuedFrame);
+
+            const unsigned char *rgba = slot.pixels.data();
+            if (readbackFormat == bgfx::TextureFormat::RGBA16F) {
+                // The colour-managed case: the scene colour is linear
+                // half-float and no GL upload takes that. Decoding it here
+                // is the honest cost of running the composite without an
+                // output transform to do it on the GPU, and it is why the
+                // report prints convert separately -- it is not the route's
+                // cost, it is the configuration's.
+                const int64_t t0 = bx::getHPCounter();
+                const size_t n = size_t(readbackW) * readbackH * 4;
+                const uint16_t *src =
+                    reinterpret_cast<const uint16_t *>(slot.pixels.data());
+                for (size_t i = 0; i < n; ++i) {
+                    const float v = bx::halfToFloat(src[i]);
+                    // NaN walks through min/max untouched and lround(NaN)
+                    // is undefined -- the same trap the capture decode
+                    // already paid for.
+                    const float f = (v == v && v - v == 0.0f)
+                        ? std::min(std::max(v, 0.0f), 1.0f) : 0.0f;
+                    readbackRGBA[i] = (unsigned char) std::lround(f * 255.0f);
+                }
+                rgba = readbackRGBA.data();
+                readbackStats.convertMs +=
+                    1000.0 * double(bx::getHPCounter() - t0)
+                    / double(bx::getHPFrequency());
+            }
+
+            // ---- the copy ----
+            //
+            // RGBA8 / UNSIGNED_BYTE deliberately, not BGRA: section 2
+            // measured RGBA 2.9x faster here and 3.5x on the discrete box,
+            // because BGRA falls off the driver's fast DMA route rather
+            // than merely costing a swizzle. bgfx hands back RGBA already,
+            // so there is nothing to trade away for it.
+            // ---- probe frames (FC_BGFX_READBACK_VERIFY) ----
+            //
+            // Every Nth landed frame uploads a synthetic pattern INSTEAD of
+            // the scene, and the verify below then asks whether that exact
+            // pattern reached the destination framebuffer. Replacing the
+            // real frame is the point: the pattern travels the whole path
+            // the frame travels -- this texture, this upload, this quad --
+            // so a pass means that path works, and nothing but this quad
+            // could have put those texels there.
+            //
+            // Generated before the upload timer starts: the hashing is the
+            // instrument's cost, not the composite's.
+            const int verifyPeriod = readbackVerifyPeriod();
+            if (verifyPeriod > 0
+                    && (readbackStats.landed % uint32_t(verifyPeriod)) == 0) {
+                // Never 0 -- that is the "not a probe frame" value.
+                readbackProbeNonce = (readbackStats.landed << 1) | 1u;
+                readbackProbePixels.resize(size_t(readbackW) * readbackH * 4);
+                for (int y = 0; y < int(readbackH); ++y) {
+                    unsigned char *row = readbackProbePixels.data()
+                        + size_t(y) * readbackW * 4;
+                    for (int x = 0; x < int(readbackW); ++x)
+                        readbackProbeTexel(readbackProbeNonce, x, y, row + x * 4);
+                }
+                rgba = readbackProbePixels.data();
+            }
+
+            const int64_t t0 = bx::getHPCounter();
+            if (!readbackGLTex) {
+                glGenTextures(1, &readbackGLTex);
+                readbackGLW = readbackGLH = 0;
+                readbackGLFilled = false;
+            }
+            glBindTexture(GL_TEXTURE_2D, readbackGLTex);
+            if (readbackGLW != readbackW || readbackGLH != readbackH) {
+                // Re-specify only on a resize; the steady state below is a
+                // single glTexSubImage2D into storage that already exists.
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, readbackW, readbackH, 0,
+                             GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+                readbackGLW = readbackW;
+                readbackGLH = readbackH;
+            }
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, readbackW, readbackH,
+                            GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+            readbackGLFilled = true;
+            readbackStats.uploadMs += 1000.0 * double(bx::getHPCounter() - t0)
+                / double(bx::getHPFrequency());
+        }
+        else {
+            ++readbackStats.stale;
+        }
+        // Every landed slot goes back to the ring, read or skipped.
+        for (auto &slot : readbackSlots) {
+            if (slot.readyFrame && frameNum >= slot.readyFrame) {
+                slot.readyFrame = 0;
+                slot.queuedFrame = 0;
+            }
+        }
+        drawTex = readbackGLTex;
+        haveImage = readbackGLFilled;
     }
 
-    if (!readbackGLFilled) {
+    if (!haveImage) {
         // Nothing has landed YET -- the first frames of a pipelined
         // route legitimately have no image to show. Returning here is
         // what left the viewport holding uninitialized garbage until
@@ -2768,7 +3166,7 @@ void BGFXView::blitReadback(uint32_t frameNum, int dstX, int dstY,
     glDepthMask(GL_FALSE);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     glEnable(GL_TEXTURE_2D);
-    glBindTexture(GL_TEXTURE_2D, readbackGLTex);
+    glBindTexture(GL_TEXTURE_2D, drawTex);
     // REPLACE, not the default MODULATE: whatever colour the previous
     // traversal left current would otherwise tint the frame.
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);

@@ -985,3 +985,93 @@ camera, not the one before: mean channel difference 0.004 against 4.44
 Vulkan is ported. Direct3D 11 (the Windows default) and Metal (the macOS
 default) composite through this readback always and are next, on their own
 boxes; then Direct3D 12 and WebGPU.
+
+## 16. Direct sharing: the Vulkan frame is not copied at all (2026-12-19)
+
+Section 15 took the GPU wait out of a pipelined frame, but two costs were
+left: every frame still uploaded a whole image (about 1.8 ms at 1080p), and a
+frame that waits for its own copy -- a selection, an edit, the frame that
+settles a camera run, in the default ReadbackFrameMode -- still waited for the
+GPU on the CPU, which on MiSTer made such a frame 20-35% slower than on GL.
+Both come from the copy itself. Where the backend can export a texture and
+the widget's GL can import it on the same GPU, there is nothing to copy.
+
+**The route.** The composite keeps its ring, its quad, its flip and its
+clear (sections 2 and 10); only where the pixels come from changes:
+
+- The ring's textures are created with `BGFX_TEXTURE_EXTERNAL_SHARED`
+  instead of `BGFX_TEXTURE_READ_BACK`. The frame's finished image is blitted
+  into one exactly as before.
+- The first time a slot lands, `bgfx::getExternalTexture()` hands over
+  descriptors for its memory and two semaphores, and the widget's context
+  imports them (`GL_EXT_memory_object_fd`, `GL_EXT_semaphore_fd`): a GL
+  texture over the same memory (`glTexStorageMem2DEXT`, optimal tiling,
+  dedicated), and the semaphores.
+- A slot has landed as soon as the frame that blitted into it has been
+  submitted -- the frame `bgfx::frame()` just returned -- because GL waits
+  for it on the GPU (`glWaitSemaphoreEXT` on `ready`, layout GENERAL) before
+  the quad samples it. So nothing spins and the latency is 0 frames: what
+  is drawn this frame is shown this frame.
+- The slot shown stays held until a newer one is shown; then GL signals its
+  `released` semaphore (and flushes, so that the signal is submitted before
+  Vulkan can wait on it) and calls `bgfx::releaseExternalTexture()`; bgfx's
+  next blit into it waits for that signal on the GPU. A landed slot that is
+  not the newest is waited for and released at once: every signal of a
+  binary semaphore is waited for exactly once.
+- The two APIs must be on the same GPU: GL's `GL_DEVICE_UUID_EXT` list has to
+  contain the device UUID bgfx reports. Anything that does not work -- no
+  export capability, no GL extension, another GPU, an import error -- falls
+  back to the copy for good, with one line in the log saying which route was
+  taken and why ("render readback composite: ..."). The composite's report
+  line ends in `route shared`, `route copy` or `route mixed`.
+- `FC_BGFX_READBACK_SHARE=0` keeps the copy (the A/B, and the way out if a
+  driver misbehaves). `FC_BGFX_READBACK_VERIFY` and `FC_BGFX_READBACK_DELAY`
+  also keep it: those instruments live on the upload.
+
+**The bgfx side** (fork branch `fc-vk-gl-interop`, on `fc-deferred-readback`),
+one shape in the common layer like section 15: `bgfx::ExternalTexture`,
+`getExternalTexture()` and `releaseExternalTexture()`, with
+`RendererContextI` defaults that export nothing. Vulkan implements it with
+`VK_KHR_external_memory_fd` / `VK_KHR_external_semaphore_fd`: a dedicated
+exportable allocation (freed, never recycled into bgfx's memory LRU), two
+exportable semaphores, a release barrier to `VK_QUEUE_FAMILY_EXTERNAL` in
+GENERAL plus the `ready` signal at the end of a submission that wrote the
+texture, and the `released` wait plus an acquire barrier before the next use.
+Ports are the same pattern with other handles: Direct3D 11 already creates
+`BGFX_TEXTURE_EXTERNAL_SHARED` textures as shared resources, and GL opens
+those with `WGL_NV_DX_interop2` (supported by AMD and Intel too); Metal and GL
+share an IOSurface on macOS.
+
+**Measured** (dell, RTX 3060, 1920x1080, vdesk, one binary, legs in mirrored
+order: GL, shared pipelined, shared default, copy default, copy pipelined,
+and back). "Pipelined" is `FC_BGFX_READBACK_SYNC=0`, a camera run's frames;
+"default" is every bench frame waiting for its copy, the way a still redraw
+does:
+
+| ms per frame | GL | VK shared, pipelined | VK shared, default | VK copy, pipelined | VK copy, default |
+| --- | --- | --- | --- | --- | --- |
+| MiSTer, 45945 draws | 155.2 / 151.8 | 153.7 / 145.5 | 161.1 / 143.4 | 145.7 / 145.7 | 207.6 / 209.5 |
+| 4000 boxes | 31.1 / 31.0 | 28.4 / 27.7 | 27.8 / 27.7 | 28.5 / 30.3 | 38.5 / 37.5 |
+
+The composite's own cost goes from 1.8-1.9 ms to 0.05 ms (the quad), the
+latency from 2.0 frames to 0, and 0 stale frames either way. The frame that
+waits is no longer slower than one that does not: on MiSTer 143-161 ms
+against 208-210 ms copied, which is GL's 152-155 within this box's noise.
+On 4000 boxes Vulkan is now about 10% ahead of GL. The same session measured
+GL against the copy alone (deferred readback) at 154-162 against 149
+pipelined and 197-209 waiting.
+
+**Correctness.** `GuiReadbackShare` (tests/gui/readback-share.py), on the
+Vulkan backend wherever the widget's GL has both extensions: the route is
+shared; a still view, the view after each of three new sizes, and the view
+after a spin of pipelined frames stops each hold the backend's own picture
+of that frame (mean channel difference 0.000 on dell), and after the spin
+not the camera before it. It fails on the copy route (scored with
+`FC_BGFX_READBACK_SHARE=0`) and says SKIP under xvfb, whose GL has no
+`GL_EXT_semaphore_fd`. `GuiReadbackFrameMode` passes on both Vulkan routes;
+with sharing even 'Wait' waits 0 ms, so its comparison between the modes is
+made only on the copy.
+
+Not exercised: the half-float ring. A colour-managed frame is encoded to
+RGBA8 by the present pass before the copy, so the ring is RGBA16F only when
+that target failed to allocate; the import then asks GL for `GL_RGBA16F`.

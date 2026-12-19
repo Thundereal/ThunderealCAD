@@ -68,11 +68,8 @@ skip() {
 }
 SHELL_BIN=$(command -v gnome-shell 2>/dev/null || true)
 [ -n "$SHELL_BIN" ] || skip "no gnome-shell on PATH: a Wayland test needs its headless compositor"
-DBUS_RUN=$(command -v dbus-run-session 2> /dev/null || true)
-if [ "$VDESK" = 1 ]; then
-    # the system's, with the system's daemon and service files (SHELL_CLEAR, below)
-    DBUS_RUN=$(PATH=/usr/local/bin:/usr/bin:/bin command -v dbus-run-session 2> /dev/null || true)
-fi
+# the system's, with the system's daemon and service files (SHELL_KEEP, below)
+DBUS_RUN=$(PATH=/usr/local/bin:/usr/bin:/bin command -v dbus-run-session 2> /dev/null || true)
 [ -n "$DBUS_RUN" ] \
     || skip "no dbus-run-session on PATH: the compositor needs a session bus of its own"
 
@@ -98,25 +95,23 @@ X_DISPLAYS=()
 # and every service its bus activated together. The group's id is read from
 # inside it: setsid forks when it is started as a group leader, and then $! is
 # not the group.
-# --vdesk: the shell and its Xwayland in the system's environment, not the
-# caller's. Run from inside the conda env, the shell found conda's
-# dbus-run-session and dbus-daemon first on PATH and conda's
-# GSETTINGS_SCHEMA_DIR; its services then timed out one by one, the Overview
-# would not close, and the X client waited on the shell until the deadline.
-# GT_OUT is kept: the launcher's sweep finds what is left by it.
-# (env takes its options before the first NAME=VALUE: -i leads, the kept
-# variables follow the -u's)
-SHELL_CLEAR=()
-SHELL_KEEP=()
-if [ "$VDESK" = 1 ]; then
-    SHELL_CLEAR=(-i)
-    SHELL_KEEP=(PATH=/usr/local/bin:/usr/bin:/bin LANG="${LANG:-C.UTF-8}"
-                USER="${USER:-$(id -un)}" GT_OUT="${GT_OUT:-}")
-fi
-env ${SHELL_CLEAR[@]+"${SHELL_CLEAR[@]}"} \
-    -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY -u DBUS_SESSION_BUS_ADDRESS \
-    -u XDG_SESSION_ID -u XDG_SEAT -u XDG_VTNR -u XDG_SESSION_TYPE \
-    ${SHELL_KEEP[@]+"${SHELL_KEEP[@]}"} \
+# The shell (and, with --vdesk, its Xwayland) in the system's environment,
+# not the caller's. Run from inside the conda env (--vdesk, 2026-12-19), the
+# shell found conda's dbus-run-session and dbus-daemon first on PATH and
+# conda's GSETTINGS_SCHEMA_DIR; its services then timed out one by one, the
+# Overview would not close, and the X client waited on the shell until the
+# deadline. The Wayland tests' shell got the caller's environment too, and
+# passed, but on the same footing. GT_OUT is kept: the launcher's sweep finds
+# what is left by it. Only the command below gets the caller's environment.
+SHELL_KEEP=(PATH=/usr/local/bin:/usr/bin:/bin LANG="${LANG:-C.UTF-8}"
+            USER="${USER:-$(id -un)}" GT_OUT="${GT_OUT:-}")
+# and the GL driver's choice, which is the launcher's (--gl: Mesa's D3D12 on
+# WSL) and the shell composites with: MESA_*, LIBGL_*, GALLIUM_*, __GLX_*,
+# __EGL_*, __GL_*
+while IFS= read -r name; do
+    SHELL_KEEP+=("$name=${!name}")
+done < <(compgen -e | grep -E '^(MESA_|LIBGL_|GALLIUM_|__GLX_|__EGL_|__GL_)')
+env -i "${SHELL_KEEP[@]}" \
     HOME="$WL/home" XDG_CONFIG_HOME="$WL/config" XDG_DATA_HOME="$WL/data" \
     XDG_CACHE_HOME="$WL/cache" XDG_STATE_HOME="$WL/state" XDG_RUNTIME_DIR="$WL/run" \
     GT_WL_BUS_FILE="$BUS_FILE" GT_WL_GROUP_FILE="$GROUP_FILE" \

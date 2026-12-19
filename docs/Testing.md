@@ -2236,11 +2236,12 @@ Traps met on the way:
   `.conda/run.sh`, it found conda's `dbus-run-session` and `dbus-daemon`
   first on PATH, and conda's `GSETTINGS_SCHEMA_DIR`. Its services then timed
   out one by one, the Overview stayed open, and the test's FreeCAD waited on
-  the X server until the deadline, writing nothing. With `--vdesk` the
-  shell starts from an empty environment (`env -i`, the system's PATH), and
-  GT_OUT is kept so the launcher's sweep still finds what is left. The
-  `# gui-test: wayland` path still hands the shell the caller's environment.
-  It has passed that way, and it was not changed here.
+  the X server until the deadline, writing nothing. The shell now starts
+  from an empty environment (`env -i`, the system's PATH), for `--vdesk` and
+  the Wayland tests alike. It keeps GT_OUT, so the launcher's sweep still
+  finds what is left, and the GL driver's variables (`MESA_*`, `LIBGL_*`,
+  `GALLIUM_*`, `__GLX_*`, `__EGL_*`, `__GL_*`), which `--gl` sets. Only the
+  test's own command gets the caller's environment.
 - **A killed Xwayland leaves `/tmp/.X<n>-lock` and its socket behind.** The
   launcher removes the two displays it noted, the public one and the one for
   managed services, but only when the lock names the shell's own process and

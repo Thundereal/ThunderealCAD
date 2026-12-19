@@ -5556,3 +5556,8 @@ set_property(TEST GuiTdCentreLineStyleDefault_tests_run APPEND PROPERTY ENVIRONM
 # the Panels menu lists every panel, two with the same title included -- a second, empty
 # "Transaction log" dock had taken the real one's entry
 fc_add_gui_test(GuiPanelsMenuSameTitle_tests_run panels-menu-same-title.py --timeout 120)
+
+# A TechDraw page draws and prints a line at the width asked for, not cut to
+# a whole tenth of a millimetre (register 701)
+fc_add_gui_test(GuiTdExactLineWidths_tests_run td-exact-line-widths.py
+                --timeout 150)

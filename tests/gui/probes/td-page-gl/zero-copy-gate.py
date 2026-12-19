@@ -13,6 +13,7 @@ difference picture saved. Per route the ms per paint (c): 20 synchronous repaint
 5 to warm up, and 10 grabs (a paint forced plus its copy out; on the GL viewport
 grabFramebuffer adds a read-back of its own), median and max.
 Writes INFO lines and DONE, no claims. Never the scanner model.
+Never run on Windows' hidden desktop: it reads the screen, which reads back black there.
 """
 import os
 import statistics

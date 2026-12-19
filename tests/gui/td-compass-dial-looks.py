@@ -7,7 +7,8 @@ white (seen by oplab on stage 17).
 
 A box, a page, a view of it; the view selected, Section View started, its
 panel open. For each look, Classic, Light and Dark, applied in turn while
-the panel is open: the dial drawn (the widget's own rendering, grab()),
+the panel is open, and the page's view then made active again (707, at
+PAGE_VIEW below): the dial drawn (the widget's own rendering, grab()),
 its face read as the colour most of the disc has, its ink as the darkest
 or lightest colour in the ring of its ticks and letters.
 Claim, for each look: the ink stands 4.5 to 1 or better against the face.
@@ -287,7 +288,19 @@ def start_section():
 
 @step(2000)
 def found():
+    PAGE_VIEW.append(FreeCADGui.activeView())
     check("the Section View panel shows its direction dial", dial() is not None)
+
+
+# The page's view, made active again after each look (register 707): Qt's
+# MDI area can hold another sub-window as its active one than FreeCAD's
+# active view -- here the 3D view, the page having been made active while
+# the application was not in front on the hidden desktop. A look that
+# changes the colour scheme (Dark) has Qt activate that sub-window again,
+# the 3D view becomes the active view, and the Section View panel, which
+# belongs to the page's view, is hidden with the dial in it. The dial is
+# still judged by being visible, as the user would see it.
+PAGE_VIEW = []
 
 
 def look(theme):
@@ -300,6 +313,14 @@ def look(theme):
         FOCUS_T0[0] = time.time()
         check("%s applies" % theme, FreeCADGui.applyTheme(theme))
         note("INFO %s: the active view before: %s; just after: %s" % (theme, before, active_view()))
+
+    def reactivate():
+        page = PAGE_VIEW[0]
+        now = FreeCADGui.activeView()
+        if type(now).__name__ != type(page).__name__:
+            note("INFO %s: the active view had moved to a %s; the page's view made active "
+                 "again (707)" % (theme, type(now).__name__))
+        FreeCADGui.getMainWindow().setActiveWindow(page)
 
     def judge():
         w, waited = wait_dial(10)
@@ -338,9 +359,11 @@ def look(theme):
               contrast(face, ink) >= 4.5, "face %s, ink %s, %.1f to 1" % (face, ink, contrast(face, ink)))
 
     apply_it.__name__ = "apply_" + theme
+    reactivate.__name__ = "reactivate_" + theme
     judge.__name__ = "judge_" + theme
     STEPS.append((500, apply_it))
-    STEPS.append((2500, judge))
+    STEPS.append((1500, reactivate))
+    STEPS.append((1000, judge))
 
 
 for _t in ("Classic", "Light", "Dark"):

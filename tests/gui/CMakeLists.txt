@@ -6210,3 +6210,8 @@ fc_add_gui_test(GuiParticleEmitterKeepsAnimating_tests_run particle-emitter-keep
 # tip; Reattach repairs it (register 681)
 fc_add_gui_test(GuiTdHatchErrorLastRegion_tests_run td-hatch-error-last-region.py
                 --timeout 180)
+
+# A TechDraw page draws and prints a line at the width asked for, not cut to
+# a whole tenth of a millimetre (register 701)
+fc_add_gui_test(GuiTdExactLineWidths_tests_run td-exact-line-widths.py
+                --timeout 150)

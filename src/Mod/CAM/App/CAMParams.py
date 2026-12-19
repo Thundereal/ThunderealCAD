@@ -47,64 +47,65 @@ ClassDoc = 'Convenient class to obtain the settings of the CAM workbench that C+
 Params = [
     ParamHex('DefaultNormalPathColor', 0x00AA00FF, proxy=ParamColor(transparency=False),
         title = "Feed move colour",
-        doc = "Colour of the feed moves of a toolpath. Path objects take it when\n"
-              "they are created; the CAM simulator follows a change at once."),
+        doc = "Colour of the feed moves of a toolpath, the moves that cut. Change it "
+              "when they are hard to tell from the model. Path objects take it when they are "
+              "created; the CAM simulator follows a change at once."),
     ParamHex('DefaultRapidPathColor', 0xAA0000FF, proxy=ParamColor(transparency=False),
         title = "Rapid move colour",
-        doc = "Colour of the rapid moves of a toolpath. Paths in the 3D view pick\n"
-              "it up the next time their colours are rebuilt; the CAM simulator\n"
-              "follows a change at once."),
+        doc = "Colour of the rapid moves of a toolpath. Change it to tell them apart "
+              "from the feed moves. Paths in the 3D view pick it up the next time their "
+              "colours are rebuilt; the CAM simulator follows a change at once."),
     ParamHex('DefaultProbePathColor', 0xFFEB00FF, proxy=ParamColor(transparency=False),
         title = "Probe move colour",
-        doc = "Colour of the probe moves of a toolpath. Paths in the 3D view pick\n"
-              "it up the next time their colours are rebuilt."),
+        doc = "Colour of the probe moves of a toolpath. Change it to tell them apart "
+              "from the feed and rapid moves. Paths in the 3D view pick it up the next time "
+              "their colours are rebuilt."),
     ParamHex('DefaultPathMarkerColor', 0x55FF00FF, proxy=ParamColor(transparency=False),
         title = "Path marker colour",
-        doc = "Colour of the node markers of a toolpath. Applies to path objects\n"
-              "created afterwards."),
+        doc = "Colour of the node markers of a toolpath. Change it when the markers "
+              "are hard to see against the path. Applies to path objects created afterwards."),
     ParamInt('DefaultPathLineWidth', 1,
         title = "Path line width",
-        doc = "Line width in pixels of a toolpath in the 3D view. Applies to path\n"
-              "objects created afterwards."),
+        doc = "Line width in pixels of a toolpath in the 3D view. Raise it to see "
+              "the path better on a high-resolution screen. Applies to path objects created "
+              "afterwards."),
     ParamFloat('DefaultArrowScale', 3.0,
         title = "Path arrow size",
-        doc = "Size factor of the direction arrow drawn on a toolpath. Applies to\n"
-              "path objects created afterwards."),
+        doc = "Size factor of the direction arrow drawn on a toolpath. Raise it when "
+              "the arrow is too small to see. Applies to path objects created afterwards."),
     ParamInt('DefaultSelectionStyle', 0,
         title = "Path selection style",
-        doc = "How a toolpath is selected in the 3D view: 0 by its shape, 1 by\n"
-              "its bounding box, 2 not at all. Applies to path objects created\n"
-              "afterwards."),
+        doc = "How a toolpath is selected in the 3D view: 0 by its shape, 1 by its "
+              "bounding box, 2 not at all. Choose 2 to keep paths from getting in the way "
+              "when picking the model. Applies to path objects created afterwards."),
     ParamHex('DefaultBBoxNormalColor', 0xFFFFFFFF, proxy=ParamColor(transparency=False),
         title = "Bounding box colour",
-        doc = "Colour of the bounding box of a toolpath that is selected by shape\n"
-              "or cannot be selected. Takes effect the next time the bounding box\n"
-              "is drawn."),
+        doc = "Colour of the bounding box of a toolpath that is selected by shape "
+              "or cannot be selected. Takes effect the next time the bounding box is drawn."),
     ParamHex('DefaultBBoxSelectionColor', 0xC8FFFFFF, proxy=ParamColor(transparency=False),
         title = "Bounding box selection colour",
-        doc = "Colour of the bounding box of a toolpath that is selected by its\n"
-              "bounding box. Takes effect the next time the bounding box is\n"
-              "drawn."),
+        doc = "Colour of the bounding box of a toolpath that is selected by its "
+              "bounding box. Takes effect the next time the bounding box is drawn."),
     ParamBool('HideFirstRapid', False,
         title = "Hide first rapid move",
-        doc = "Hides the initial rapid move of a toolpath by starting the display\n"
-              "at the first feed move. Takes effect the next time the path\n"
-              "changes."),
+        doc = "Hides the initial rapid move of a toolpath by starting the display "
+              "at the first feed move. Turn it on when that move clutters the view. Takes "
+              "effect the next time the path changes."),
     ParamBool('WarningSuppressAllSpeeds', True,
         title = "Suppress missing speeds warning",
-        doc = "Suppresses the warning that a tool controller has no feed rate\n"
-              "when the cycle time of a toolpath is estimated. Takes effect at\n"
-              "the next estimate."),
+        doc = "Suppresses the warning that a tool controller has no feed rate "
+              "when the cycle time of a toolpath is estimated. Turn it off to be told which "
+              "tool controllers lack a feed rate. Takes effect at the next estimate."),
     ParamBool('SimulatorShowInDocumentView', True,
         title = "Simulate in document view",
-        doc = "Shows the simulated stock in the 3D view of the document while the\n"
-              "CAM simulator runs. The button in the simulator follows a change\n"
-              "at once; the view is attached at the next simulation."),
+        doc = "Shows the simulated stock in the 3D view of the document while the "
+              "CAM simulator runs. The button in the simulator follows a change at once; "
+              "the view is attached at the next simulation."),
     ParamBool('ForceLegacyGLRender', False,
         title = "Force legacy simulator rendering",
-        doc = "Makes the CAM simulator draw with its legacy OpenGL renderer\n"
-              "instead of the render backend. Takes effect the next time the\n"
-              "simulator is opened."),
+        doc = "Makes the CAM simulator draw with its legacy OpenGL renderer instead "
+              "of the render backend. Turn it on when the simulator draws wrongly or not at "
+              "all. Takes effect the next time the simulator is opened."),
 ]
 
 def declare():

@@ -74,8 +74,7 @@ public:
     //@{
     /// Accessor for parameter DefaultNormalPathColor
     ///
-    /// Colour of the feed moves of a toolpath. Path objects take it when
-    /// they are created; the CAM simulator follows a change at once.
+    /// Colour of the feed moves of a toolpath, the moves that cut. Change it when they are hard to tell from the model. Path objects take it when they are created; the CAM simulator follows a change at once.
     static unsigned long getDefaultNormalPathColor();
     static const unsigned long & defaultDefaultNormalPathColor();
     static void removeDefaultNormalPathColor();
@@ -87,9 +86,7 @@ public:
     //@{
     /// Accessor for parameter DefaultRapidPathColor
     ///
-    /// Colour of the rapid moves of a toolpath. Paths in the 3D view pick
-    /// it up the next time their colours are rebuilt; the CAM simulator
-    /// follows a change at once.
+    /// Colour of the rapid moves of a toolpath. Change it to tell them apart from the feed moves. Paths in the 3D view pick it up the next time their colours are rebuilt; the CAM simulator follows a change at once.
     static unsigned long getDefaultRapidPathColor();
     static const unsigned long & defaultDefaultRapidPathColor();
     static void removeDefaultRapidPathColor();
@@ -101,8 +98,7 @@ public:
     //@{
     /// Accessor for parameter DefaultProbePathColor
     ///
-    /// Colour of the probe moves of a toolpath. Paths in the 3D view pick
-    /// it up the next time their colours are rebuilt.
+    /// Colour of the probe moves of a toolpath. Change it to tell them apart from the feed and rapid moves. Paths in the 3D view pick it up the next time their colours are rebuilt.
     static unsigned long getDefaultProbePathColor();
     static const unsigned long & defaultDefaultProbePathColor();
     static void removeDefaultProbePathColor();
@@ -114,8 +110,7 @@ public:
     //@{
     /// Accessor for parameter DefaultPathMarkerColor
     ///
-    /// Colour of the node markers of a toolpath. Applies to path objects
-    /// created afterwards.
+    /// Colour of the node markers of a toolpath. Change it when the markers are hard to see against the path. Applies to path objects created afterwards.
     static unsigned long getDefaultPathMarkerColor();
     static const unsigned long & defaultDefaultPathMarkerColor();
     static void removeDefaultPathMarkerColor();
@@ -127,8 +122,7 @@ public:
     //@{
     /// Accessor for parameter DefaultPathLineWidth
     ///
-    /// Line width in pixels of a toolpath in the 3D view. Applies to path
-    /// objects created afterwards.
+    /// Line width in pixels of a toolpath in the 3D view. Raise it to see the path better on a high-resolution screen. Applies to path objects created afterwards.
     static long getDefaultPathLineWidth();
     static const long & defaultDefaultPathLineWidth();
     static void removeDefaultPathLineWidth();
@@ -140,8 +134,7 @@ public:
     //@{
     /// Accessor for parameter DefaultArrowScale
     ///
-    /// Size factor of the direction arrow drawn on a toolpath. Applies to
-    /// path objects created afterwards.
+    /// Size factor of the direction arrow drawn on a toolpath. Raise it when the arrow is too small to see. Applies to path objects created afterwards.
     static double getDefaultArrowScale();
     static const double & defaultDefaultArrowScale();
     static void removeDefaultArrowScale();
@@ -153,9 +146,7 @@ public:
     //@{
     /// Accessor for parameter DefaultSelectionStyle
     ///
-    /// How a toolpath is selected in the 3D view: 0 by its shape, 1 by
-    /// its bounding box, 2 not at all. Applies to path objects created
-    /// afterwards.
+    /// How a toolpath is selected in the 3D view: 0 by its shape, 1 by its bounding box, 2 not at all. Choose 2 to keep paths from getting in the way when picking the model. Applies to path objects created afterwards.
     static long getDefaultSelectionStyle();
     static const long & defaultDefaultSelectionStyle();
     static void removeDefaultSelectionStyle();
@@ -167,9 +158,7 @@ public:
     //@{
     /// Accessor for parameter DefaultBBoxNormalColor
     ///
-    /// Colour of the bounding box of a toolpath that is selected by shape
-    /// or cannot be selected. Takes effect the next time the bounding box
-    /// is drawn.
+    /// Colour of the bounding box of a toolpath that is selected by shape or cannot be selected. Takes effect the next time the bounding box is drawn.
     static unsigned long getDefaultBBoxNormalColor();
     static const unsigned long & defaultDefaultBBoxNormalColor();
     static void removeDefaultBBoxNormalColor();
@@ -181,9 +170,7 @@ public:
     //@{
     /// Accessor for parameter DefaultBBoxSelectionColor
     ///
-    /// Colour of the bounding box of a toolpath that is selected by its
-    /// bounding box. Takes effect the next time the bounding box is
-    /// drawn.
+    /// Colour of the bounding box of a toolpath that is selected by its bounding box. Takes effect the next time the bounding box is drawn.
     static unsigned long getDefaultBBoxSelectionColor();
     static const unsigned long & defaultDefaultBBoxSelectionColor();
     static void removeDefaultBBoxSelectionColor();
@@ -195,9 +182,7 @@ public:
     //@{
     /// Accessor for parameter HideFirstRapid
     ///
-    /// Hides the initial rapid move of a toolpath by starting the display
-    /// at the first feed move. Takes effect the next time the path
-    /// changes.
+    /// Hides the initial rapid move of a toolpath by starting the display at the first feed move. Turn it on when that move clutters the view. Takes effect the next time the path changes.
     static bool getHideFirstRapid();
     static const bool & defaultHideFirstRapid();
     static void removeHideFirstRapid();
@@ -209,9 +194,7 @@ public:
     //@{
     /// Accessor for parameter WarningSuppressAllSpeeds
     ///
-    /// Suppresses the warning that a tool controller has no feed rate
-    /// when the cycle time of a toolpath is estimated. Takes effect at
-    /// the next estimate.
+    /// Suppresses the warning that a tool controller has no feed rate when the cycle time of a toolpath is estimated. Turn it off to be told which tool controllers lack a feed rate. Takes effect at the next estimate.
     static bool getWarningSuppressAllSpeeds();
     static const bool & defaultWarningSuppressAllSpeeds();
     static void removeWarningSuppressAllSpeeds();
@@ -223,9 +206,7 @@ public:
     //@{
     /// Accessor for parameter SimulatorShowInDocumentView
     ///
-    /// Shows the simulated stock in the 3D view of the document while the
-    /// CAM simulator runs. The button in the simulator follows a change
-    /// at once; the view is attached at the next simulation.
+    /// Shows the simulated stock in the 3D view of the document while the CAM simulator runs. The button in the simulator follows a change at once; the view is attached at the next simulation.
     static bool getSimulatorShowInDocumentView();
     static const bool & defaultSimulatorShowInDocumentView();
     static void removeSimulatorShowInDocumentView();
@@ -237,9 +218,7 @@ public:
     //@{
     /// Accessor for parameter ForceLegacyGLRender
     ///
-    /// Makes the CAM simulator draw with its legacy OpenGL renderer
-    /// instead of the render backend. Takes effect the next time the
-    /// simulator is opened.
+    /// Makes the CAM simulator draw with its legacy OpenGL renderer instead of the render backend. Turn it on when the simulator draws wrongly or not at all. Takes effect the next time the simulator is opened.
     static bool getForceLegacyGLRender();
     static const bool & defaultForceLegacyGLRender();
     static void removeForceLegacyGLRender();

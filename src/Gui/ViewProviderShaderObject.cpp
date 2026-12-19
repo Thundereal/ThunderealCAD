@@ -75,6 +75,7 @@
 # include "ShaderGraphView.h"
 #endif
 #include "ActionFunction.h"
+#include "Inventor/SoFCSwitch.h"
 #include "MainWindow.h"
 #include "OwnNodesPath.h"
 #include "ViewPlacement.h"
@@ -2022,13 +2023,21 @@ void ViewProviderShaderBinding::applyDirectBindings(
         }
         if (emitters.empty())
             continue;
-        // Target bounds in the root frame (the same frame a child-0
-        // separator's coordinates live in — before the placement
-        // transform child applies to later siblings, so the
-        // placement-inclusive view-provider bbox matches). A bare
-        // SoGetBoundingBoxAction on the root would come back empty:
-        // the geometry hides inside the display-mode SoFCSwitch.
-        Base::BoundBox3d bb = vpd->getBoundingBox();
+        // The seeds go where the target's geometry is: into each of its
+        // display modes, the children of its display-mode switch, so they
+        // are drawn exactly where the target is (register 672). At the
+        // head of the root they were drawn by every occurrence of the
+        // root, also one that shows nothing of the target: a plain target
+        // the binding claims is hidden on its own, its mode switch off,
+        // and drawn through the binding's instance -- one bound box gave
+        // two emitters, two particle states, both simulated. A link's
+        // snapshot shares the root's other children but has a mode switch
+        // of its own, whose children are these same mode groups, so every
+        // instance a user made still emits.
+        //
+        // Below the switch the placement transform has applied, so the
+        // bounds are the target's own, without its placement.
+        Base::BoundBox3d bb = vpd->getBoundingBox(nullptr, nullptr, false);
         if (!bb.IsValid()) {
             FC_WARN("particle emitter: empty bounds on "
                     << t->getFullName() << ", seeds skipped");
@@ -2040,11 +2049,31 @@ void ViewProviderShaderBinding::applyDirectBindings(
                << box.getMin()[0] << "," << box.getMin()[1] << ","
                << box.getMin()[2] << ")-(" << box.getMax()[0] << ","
                << box.getMax()[1] << "," << box.getMax()[2] << ")");
-        // Inserted at child 0 (root frame, matching the bounds).
+        auto modeSwitch = vpd->getModeSwitch();
+        if (!modeSwitch)
+            continue;
+        std::vector<SoGroup*> modes;
+        int head = -1, tail = -1;
+        if (modeSwitch->isOfType(SoFCSwitch::getClassTypeId())) {
+            head = static_cast<SoFCSwitch*>(modeSwitch)->headChild.getValue();
+            tail = static_cast<SoFCSwitch*>(modeSwitch)->tailChild.getValue();
+        }
+        for (int i = 0, n = modeSwitch->getNumChildren(); i < n; ++i) {
+            auto child = modeSwitch->getChild(i);
+            if (i == head || i == tail || !child->isOfType(SoGroup::getClassTypeId()))
+                continue;
+            modes.push_back(static_cast<SoGroup*>(child));
+        }
+        if (modes.empty())
+            continue;
         for (auto p : emitters) {
-            if (auto sep = buildEmitterRoot(p, box)) {
-                root->insertChild(sep, 0);
-                attached.emplace_back(root, sep);
+            auto sep = buildEmitterRoot(p, box);
+            if (!sep)
+                continue;
+            CoinPtr<SoNode> hold(sep);
+            for (auto mode : modes) {
+                mode->addChild(sep);
+                attached.emplace_back(mode, sep);
             }
         }
     }

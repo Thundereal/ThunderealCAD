@@ -1653,7 +1653,14 @@ private:
                 after.moveLeft(area.left());
             }
         }
-        label->setGeometry(after);
+        // Moved by as much as the wrap moves it, frame and all: Qt placed the
+        // tip by its frame (placeTip(), move()), and setGeometry() would pin
+        // the client area instead. Where the frame is not known yet when the
+        // tip is shown (the Windows offscreen platform: geometry() is pos()
+        // then, the 2 px frame comes after), that put the tip 2 px up and
+        // left of where Qt puts one; where it is known (Linux) it did not.
+        label->resize(after.size());
+        label->move(label->pos() + (after.topLeft() - before.topLeft()));
     }
 
     bool busy = false;

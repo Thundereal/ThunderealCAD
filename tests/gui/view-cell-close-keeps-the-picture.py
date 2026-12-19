@@ -21,8 +21,9 @@ reads the main window's pixels off the screen -- when the screen shows the
 window: each read first finds the menu bar there as the window draws it.
 On a desktop not on display (gui-test.cmd's hidden one, its default) a
 window has nothing composed to read, and Windows hands out the pixels of the
-desktop that is on display, the user's; the test says SKIP there instead of
-judging them (GT_DESKTOP=screen runs it).
+desktop that is on display, the user's. So on Windows the test says SKIP
+before it reads the screen at all, unless GT_DESKTOP=screen runs it on the
+user's screen; elsewhere the menu bar check guards each read.
 
 Claims, on a document with a box, the main window 1400 x 900 and in front:
   - to start from, the 3D view is not black on the screen (the screen can
@@ -34,6 +35,7 @@ Claims, on a document with a box, the main window 1400 x 900 and in front:
   - closed down to one cell again, that one is not black either.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -112,6 +114,10 @@ def on_screen(tag):
     """Per 3D view: its place, and the share of it that is black ON THE SCREEN.
     Returns (texts, the blackest share, how many views); raises NotShown when
     the screen does not show the window."""
+    if sys.platform == "win32" and os.environ.get("GT_DESKTOP", "").lower() != "screen":
+        # gui-test.cmd's hidden desktop: a screen read is the user's screen,
+        # so none is made
+        raise NotShown()
     mw = FreeCADGui.getMainWindow()
     shot = mw.screen().grabWindow(int(mw.winId())).toImage()
     scale = shot.width() / float(max(mw.width(), 1))

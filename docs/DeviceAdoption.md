@@ -1139,46 +1139,13 @@ of this kind must close what it opens: `Std_ViewCreate` adds a pane to the
 view area, and only `Std_ViewSplitClose` (or closing the whole window) takes
 it away again -- views left open read as a leak of about 15 MiB a view.
 
-## 17. Direct sharing on Direct3D 11, opt-in (2026-12-20)
+## 17. Direct sharing on Direct3D 11 (2026-12-20)
 
 Section 16's sharing, ported to the Windows default backend: bgfx fork
 `fc-vk-gl-interop-d3d11` (the Direct3D 11 deferred readback of section 15
 under it, so the copy it falls back to is the deferred one), FreeCAD's
 import next to `interopImport` (`interopImportD3D11`). The ring, the quad,
 the fall-back and the report line are section 16's.
-
-**Opt-in, and why (706).** On NVIDIA's GL (596.71, RTX 2000 Ada laptop)
-every GL import of a Direct3D 11 texture keeps its GPU memory after
-everything is released: bgfx destroys the texture with no reference but its
-own, WGL unregisters it and closes the device, GL deletes its objects, and
-`IDXGIDevice3::Trim()` runs -- and the process's dedicated memory still
-grows by the texture. The ring is rebuilt for every view and every size, so
-`GuiD3D11TrimAfterViewRelease` failed with sharing on: +4.8 to +7.0 MiB an
-open on WGL_NV_DX_interop2 (about one 860x594 ring), +13.8 MiB on
-GL_EXT_memory_object_win32, against +0.08 copied. Taken apart with that row:
-deleting the GL objects at once with a glFinish, importing in the library's
-context instead of the widget's, no fences, no `D3D11_RESOURCE_MISC_SHARED`,
-or both -- the same growth; the shared ring blitted every frame and never
-imported -- none. So on Direct3D 11 the composite copies unless
-`FC_BGFX_READBACK_SHARE` names a route, and says so in its route line.
-
-**Not the driver's doing, as far as a release order goes.**
-`scripts/d3d11-gl-interop-leak.cpp` does the ring's life outside FreeCAD, one
-texture a round, and measures the process's own use of the adapter
-(`IDXGIAdapter3::QueryVideoMemoryInfo`) after a flush, a glFinish and a
-Trim. On the same box and driver every variant gives back what it takes,
-+0.00 MiB a round over 20 rounds, twice: both routes; unregister before or
-after the Direct3D release; the GL texture deleted before the unregister;
-`wglDXOpenDeviceNV`/`wglDXCloseDeviceNV` once or every round; a
-`D3D11_RESOURCE_MISC_SHARED` texture or a plain one; KMT or NT handles; the
-import in a new GL context sharing with a long-lived one, that context
-deleted before or after the releases, the releases in either; a new
-Direct3D 11 device a round; and 40 frames a round of blit, flush, lock,
-sample, unlock. One variant keeps memory, +6.38 MiB a round: unregistering
-and closing the device with NO GL context current. FreeCAD's teardown asked
-Qt, which said a context was current; whether WGL agreed is the open lead.
-So the leak is in how FreeCAD drives the import, not a limit of the driver,
-and the opt-in stands until it is found.
 
 **The routes,** in the order the first import tries them when both are
 allowed:
@@ -1225,6 +1192,61 @@ the adapter a headless backend creates its device on (bgfx::Init's
 `vendorId`/`deviceId`), logged when used. It puts Direct3D 11 on the
 integrated GPU of a hybrid laptop to prove the fall-back.
 
+**Memory: a counter that only adds (706).** Windows' per-process counter
+`GPU Process Memory(pid_*)\Dedicated Usage` -- the figure Task Manager shows
+as a process's "Dedicated GPU memory" -- adds every GL open of a Direct3D 11
+allocation (a `wglDXRegisterObjectNV`, a `glImportMemoryWin32HandleEXT`) and
+never subtracts it. A sharing session's figure therefore climbs by a ring
+each time a view opens or changes size, while the card's use does not. A
+user or tester watching Task Manager will see FreeCAD's "Dedicated GPU
+memory" grow with every view opened; it is not memory taken. What is taken
+is the whole adapter's counter (`GPU Adapter Memory(*)\Dedicated Usage`),
+DXGI's figure for the process (`IDXGIAdapter3::QueryVideoMemoryInfo`), or
+nvidia-smi.
+
+`GuiD3D11TrimAfterViewRelease` reads that per-process counter, and with
+sharing on it reported +4.8 to +7.0 MiB an open on WGL_NV_DX_interop2 and
++13.8 on GL_EXT_memory_object_win32 (+0.08 copied); for a while that was
+taken for a leak and sharing on Direct3D 11 was made opt-in. It is not one:
+
+- `scripts/d3d11-gl-interop-leak.cpp` does a ring slot's life outside
+  FreeCAD and reads all three measures. Every variant -- both routes, every
+  release order, a context or a device a round, 40 frames a round -- shows
+  the counter growing about a texture an import (two on the memory
+  object), DXGI and the whole adapter flat. `--long 6000 nvdx` took the
+  counter to 11676 MiB on an 8188 MiB card, with the whole adapter at
+  1780.5 MiB from the first round to the last and nvidia-smi at 1760 ->
+  1778. (Its one variant that keeps memory on every measure,
+  unregistering and closing the interop device with no GL context
+  current, FreeCAD does not do: WGL has the view's context current at each
+  unregister and close, and the library's at each deferred delete.)
+- FreeCAD, the row per route with nvidia-smi sampling every 2 s: the card
+  traced the same plateau on nvdx, memobj and the copy (about 1830-1838 MiB,
+  then 1804-1810 in the trimmed phase), flat over the 16 opens, where the
+  counter claimed +110 and +220 MiB.
+- A sharing-default session (WGL_NV_DX_interop2), against the same with
+  the copy: 40 opens and closes of a box document, then one view resized in
+  50 steps (the ring rebuilt at every size), every step a timer callback
+  through the main loop, the live `Gui::View3DInventor` count back to its
+  baseline (0) after every close. Over the 40 opens DXGI's figure for the
+  process went 43.0 -> 40.2 MiB shared and 43.0 -> 42.4 copied, the whole
+  adapter 1813.2 -> 1813.0 and 1813.1 -> 1815.1: under 0.1 MiB a view on
+  every true measure, no linear growth, where the per-process counter
+  climbed 46.6 -> 238.2 shared (+4.8 a view) and stayed flat copied. The
+  resize raised both routes alike while it went on (DXGI 86 -> 329 shared,
+  73 -> 356 copied: the old-size targets the driver keeps until the trim
+  after a resize settles) and both came back once it settled and the view
+  closed (48.4 and 51.0 MiB; the adapter 1821.2 and 1823.7).
+
+  A probe that drives the opens from inside one callback with
+  `processEvents()` measures something else: the closed views' deferred
+  deletes never run in a nested loop, the views stay alive, and the whole
+  adapter climbed +6.4 MiB a view on both routes. Count the live views.
+
+The row measures the render targets a D3D11 driver keeps, which has nothing
+to do with how the frame reaches the widget, so it is registered with
+`FC_BGFX_READBACK_SHARE=0`, and says SKIP if run with a route named.
+
 **Measured** (dwin, RTX 2000 Ada laptop, 596.71, hidden desktop, legs in
 mirrored order; a route named in the shared legs):
 
@@ -1235,7 +1257,8 @@ mirrored order; a route named in the shared legs):
 | latency, frames / stale | 2.0 / 0 | 0.0 / 0 | 0.0 / 0 |
 | render dumps | | byte-identical to the copy's | byte-identical to the copy's |
 | camera stop (held vs final / vs before) | 0.0000 / 6.78 | 0.0000 / 6.78 | 0.0000 / 6.78 |
-| trim row, MiB an open | +0.08 (SKIP) | +4.8 to +7.0 (FAIL, 706) | +13.8 (FAIL, 706) |
+| per-process counter, MiB an open (not memory taken) | +0.08 | +4.8 to +7.0 | +13.8 |
+| nvidia-smi over 16 opens | flat | flat | flat |
 
 On the Intel (`FC_BGFX_ADAPTER=0x8086`, nvdx named): the copy, one line
 ("GL runs on another GPU than Direct3D 11 (their adapter LUIDs differ)"),
@@ -1244,9 +1267,8 @@ byte-comparable with NVIDIA's: another GPU, and the fall-back's warning
 opens the Report view, which takes 24 px from the 3D view.
 
 **Correctness.** `GuiReadbackShare` on Windows: with no route named the
-composite copies and says why; `_nvdx` and `_memobj` claim the shared route
-and the route line naming it, and both hold the backend's own picture still,
-after three new sizes and after a stopped spin (0.000); `_otheradapter`
-claims the copy with one line and the same pictures (SKIP where both land
-on one adapter, or the copy is named). `GuiD3D11TrimAfterViewRelease` says,
-in a leg with a route named, that a FAIL is this known leak.
+composite shares (WGL_NV_DX_interop2 here); `_nvdx` and `_memobj` claim the
+shared route and the route line naming it; all three hold the backend's
+own picture still, after three new sizes and after a stopped spin (0.000);
+`_otheradapter` claims the copy with one line and the same pictures (SKIP
+where both land on one adapter, or the copy is named).

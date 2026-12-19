@@ -524,6 +524,11 @@ fc_add_gui_test(GuiClosedViewLetsGoOfItsRoot_tests_run
 fc_add_gui_test(GuiD3D11TrimAfterViewRelease_tests_run
                 d3d11-trim-after-view-release.py
                 --timeout 400)
+# The copy, always: the row measures the targets the driver keeps, which
+# has nothing to do with how the frame reaches the widget, and the counter
+# it reads miscounts a sharing session (docs/DeviceAdoption.md sec 17).
+set_property(TEST GuiD3D11TrimAfterViewRelease_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
 
 # The user, 2026-12-03: "Yes datum point through solid". A datum point of
 # PartDesign inside its body's solid is seen through it and picked through
@@ -3358,9 +3363,8 @@ fc_add_gui_test(GuiReadbackFrameMode_tests_run
 # SKIP where the widget's GL lacks GL_EXT_memory_object_fd/_semaphore_fd.
 # On Windows the same claims on Direct3D 11 (section 17).
 fc_add_gui_test(GuiReadbackShare_tests_run readback-share.py --timeout 300)
-# Direct3D 11 shares only where a route is named (section 17): the row
-# above claims the copy there. Each route named in turn, and the fall-back
-# to the copy when FC_BGFX_ADAPTER puts Direct3D 11 on the integrated GPU
+# Each Direct3D 11 route named in turn (section 17), and the fall-back to
+# the copy when FC_BGFX_ADAPTER puts Direct3D 11 on the integrated GPU
 # (Intel, 0x8086) of a hybrid laptop whose GL is on the other one, a route
 # named; that row says SKIP where both end up on one adapter. All three say
 # SKIP off Windows. Spelled out, not a foreach: the Windows suite

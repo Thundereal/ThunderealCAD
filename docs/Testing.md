@@ -1821,6 +1821,20 @@ times the paint inside the paint event (an event filter handing it to the
 view's `viewportEvent()`); a frame-time number for the GL route still wants
 a real X server on the GPU, not VirtualGL.
 
+**Pictures in GUI tests: never the screen where it cannot be read**
+(2026-12-19, registers 666 and 687). Reading the screen is right only where
+the screen holds what the test drew. On Windows' hidden desktop it does not:
+the read comes back all black, or as the user's own screen. Nor on rootless
+Xwayland -- a GNOME Wayland desktop, its `:0` included, and a headless
+gnome-shell alike: an X read of the screen (`QScreen::grabWindow()`, `xwd`)
+comes back all black, both for a raster window and for a GL one. So a row reads
+the window's own `grab()` there, and where that is blind too (the GL page
+above), its picture claim is a SKIP that names the reason; the row's other
+claims still run. Xvfb's screen reads fine, which is why the Linux column
+can read the screen at all. `td-page-concave-fill-past-gl-limit.py` does this
+on win32. The shared helper `tests/gui/window_picture.py`, which makes the
+choice once for every row, arrives with batch M; rows move onto it then.
+
 **Under an endpoint scanner, re-run every failure alone before reporting it**
 (2026-12-10). The whole column through `scripts/gui-test-suite.py` at 3 jobs,
 on a box with an endpoint scanner: about 3 of 655 tests never started within

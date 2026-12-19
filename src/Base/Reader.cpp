@@ -300,6 +300,11 @@ void Base::XMLReader::serveEntry(Base::Reader& entry, Base::Persistence* object,
         object->RestoreDocFile(entry);
         return;
     }
+    // The name is held before the owner reads: `name` is usually the
+    // entry in the top reader's FileList, and an owner that restores a
+    // nested document registers that document's files there -- the list
+    // grows while it is walked and may move (register 692).
+    const std::string held(name);
     std::string bytes;
     entry.beginTap([&bytes](const char* p, std::size_t n) { bytes.append(p, n); });
     try {
@@ -310,7 +315,7 @@ void Base::XMLReader::serveEntry(Base::Reader& entry, Base::Persistence* object,
         throw;
     }
     entry.endTap();
-    _entrySink(name, std::move(bytes));
+    _entrySink(held, std::move(bytes));
 }
 
 void Base::XMLReader::noteFailure(const std::string& what, long line)
@@ -1497,7 +1502,10 @@ void Base::FileReader::readFiles(Base::XMLReader &xmlReader) {
     Base::SequencerLauncher seq("Importing project files...", FileList.size());
     std::string dirname = Base::FileInfo(_dir).fileName();
     for(size_t i=0; i<FileList.size(); ++i) {
-        const auto &entry = FileList[i];
+        // A copy: the list grows while it is walked -- a nested document
+        // restored from one entry registers entries of its own -- and may
+        // move under a reference (register 692)
+        const FileEntry entry = FileList[i];
         Base::FileInfo fi(_dir+'/'+entry.FileName);
         try {
             Base::FileReader freader(fi, dirname+'/'+entry.FileName, &xmlReader);

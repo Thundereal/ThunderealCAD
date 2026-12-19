@@ -253,7 +253,11 @@ Base::Reference<ParameterGrp> QGIPrimPath::getParmGroup()
 
 void QGIPrimPath::setTools() const
 {
-    m_pen.setWidth(m_width);
+    // The width as asked, fractions and all: QPen::setWidth(int) cut it to
+    // whole scene units, so a 0.35 mm line drew and printed at 0.3 mm and
+    // one under 0.1 mm turned into a hairline (register 701). A width of 0
+    // is still Qt's cosmetic pen, one device pixel at any zoom.
+    m_pen.setWidthF(m_width);
     m_pen.setColor(m_colCurrent);
     m_pen.setStyle(m_styleCurrent);
     m_pen.setCapStyle(m_capStyle);

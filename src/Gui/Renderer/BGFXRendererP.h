@@ -2183,6 +2183,12 @@ public:
                                      " view's GL (FC_BGFX_READBACK_SHARE=0)");
             // Extensions are read with the context current; the caller's
             // is current again after, as the device path leaves it.
+            // An OpenGL ES view stays with the GL path, which refuses it
+            // and says so: the shared composite is built and checked on
+            // desktop GL only.
+            if (context->isOpenGLES())
+                return declineVulkan(widget, "cannot share its frame with the"
+                                     " view's GL (the context is OpenGL ES)");
             QOpenGLContext *was = QOpenGLContext::currentContext();
             QSurface *wasSurface = was ? was->surface() : nullptr;
             makeCurrent();

@@ -727,7 +727,10 @@ two-segment stroke items):
 Replay is 0.11-0.26 us/item against the 3-4 us/item Qt raster tax of
 section 15 -- ~25x -- and, unlike Qt's FullViewportUpdate, an
 unchanged frame does not rescale with hover or selection churn at
-all. Command list slots take the whole uint16 handle space (65534; a
+all. That is the replay alone: it reaches the screen at that speed only
+where the device is Qt's GL and the page is composited (section 23). On
+any other device the page is read back every frame, which can cost more
+than Qt's own drawing (section 36, "What the read-back costs a big page"). Command list slots take the whole uint16 handle space (65534; a
 page beyond that drops items and counts them in
 `Counters::droppedItems` -- found by the 20k bench crashing at the
 old 16384 cap with `VG_CHECK` compiled out).
@@ -2534,6 +2537,26 @@ same size, two runs each:
 (MB, private. The full-screen "layer off again" before is lost in what the
 window change itself frees.) Paint time, the median of 60 forced paints:
 3.3 / 3.3 -> 3.2 / 3.0 ms windowed, 26.7 / 26.0 -> 19.0 / 19.5 ms at full screen.
+
+**What the read-back costs a big page (2026-12-20).** Measured on Linux,
+RTX 3060, the 3D view on Vulkan (read-back) against OpenGL (composite),
+viewport 745 x 526-552: each frame one synchronous grab of the page view,
+30 pan steps and 10 zoom steps, the median in ms (p90 in brackets).
+
+| page | layer off, either device | on, OpenGL | on, Vulkan |
+|---|---|---|---|
+| 24 views, 8796 edges: pan | 11.2-11.4 | 1.5 (1.6) | 19.8-20.2 (20.4) |
+| 24 views, 8796 edges: zoom | 9.2-9.3 | 1.5 (1.6) | 20.1-20.3 (40.4-41.0) |
+| 16 views, 1620 edges: pan | 17.0-17.6 | 1.5 | 8.5-9.5 (8.7-11.3) |
+| 16 views, 1620 edges: zoom | 11.6-11.8 | 1.5-1.6 | 8.7-8.8 (19.2) |
+
+So with the layer on, the big page is 6-8x faster than off on OpenGL
+and about 2x SLOWER than off on Vulkan: the read-back of a full viewport
+costs more than Qt drawing the page. The small page still gains on Vulkan,
+but stays about 6x slower than on OpenGL. A Mac mini M2 on Metal shows the same
+shape (the big page 7.5 ms on against 5.8 off). The preference's text says
+so: on for large drawings where the 3D view uses OpenGL. With the layer off,
+the default, every device draws the page the same way.
 
 Owner and lifetime. The target is the page's (`Page2D::Private`, `rb*`, the
 same as the compositor's `rt*`): colour BGRA8, depth D24S8, a frame buffer

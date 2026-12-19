@@ -192,7 +192,7 @@ still picks it. The same at any zoom: zoom in to tell close edges apart.</string
         <item row="3" column="2">
          <widget class="Gui::PrefCheckBox" name="cbPageRendererVg">
           <property name="toolTip">
-           <string>Draws drawing pages through the 3D view's renderer instead of Qt's scene items: lines come out exactly as wide as asked, and a big page with many views moves and zooms faster. Turn it on for large drawings, or to see line widths as they print. Applies at once to open pages.</string>
+           <string>Draws drawing pages through the 3D view's renderer instead of Qt's scene items. Where the 3D view draws with OpenGL, a big page with many views moves and zooms several times faster. With Vulkan, Metal or Direct3D the page is read back from the graphics card on every frame, and a big page can move slower than with this off. Turn it on for large drawings when the 3D view uses OpenGL. Applies at once to open pages.</string>
           </property>
           <property name="text">
            <string>Draw Pages with the 3D Renderer</string>

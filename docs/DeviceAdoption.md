@@ -987,9 +987,12 @@ subresource is copied into a staging texture of the read's own and mapped in
 `finishReadbacks()` (four kept for reuse; a 3D texture keeps the blocking
 form); on the Windows box dumps are byte-identical old and new, a camera run
 shows 102 frames, 0 stale, mean latency 2.0, and the view after a camera stop
-holds the final camera's picture (698). Metal (the macOS default) composites
-through this readback always and is next, on its own box; then Direct3D 12
-and WebGPU.
+holds the final camera's picture (698). Metal (the macOS default) is ported
+too, on the Mac mini: `readTexture()` commits the managed texture's
+synchronize without waiting, and `finishReadbacks()` waits on that command
+buffer -- normally done by then -- and reads the bytes the frame after.
+Shared storage (iOS, visionOS) is read live and still waits at once, as does
+anything not managed. Direct3D 12 and WebGPU are next.
 
 ## 16. Direct sharing: the Vulkan frame is not copied at all (2026-12-19)
 

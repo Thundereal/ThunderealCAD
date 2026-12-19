@@ -900,21 +900,29 @@ void DrawGuiUtil::rotateToAlign(DrawViewPart* view, const Base::Vector2d& oldDir
         return;
     }
 
-    // pointing counterclockwise means we have to rotate clockwise, and back
-    int cw = newDirection.Angle() > oldDirection.Angle() ? -1 : 1;
+    // the signed angle from the old direction to the new one: which way to
+    // turn follows from the two directions alone, not from which vertex was
+    // picked first or which way an edge's ends run (register 699). The old
+    // comparison of the two Angle()s took the wrong sense once folding by 180
+    // applied: with the lower vertex first, a line at 110 deg aligned
+    // vertically turned to 130.
+    const double cross = oldDirection.x * newDirection.y - oldDirection.y * newDirection.x;
+    const double dot = oldDirection * newDirection;
+    double toRotate = Base::toDegrees(std::atan2(cross, dot));
 
-    double toRotate = Base::toDegrees(newDirection.GetAngle(oldDirection));
-
-    // rotate the least amount that achieves the alignment: correct by -35
-    // rather than by 145
+    // a line has no way along it: turn the least amount that aligns it,
+    // within (-90, 90] -- correct by -35 rather than by 145
     if (toRotate > 90.0) {
         toRotate -= 180.0;
     }
-    else if (toRotate < -90.0) {
+    else if (toRotate <= -90.0) {
         toRotate += 180.0;
     }
 
-    view->Rotation.setValue(view->Rotation.getValue() + toRotate * cw);
+    // the directions are the page's, Y down, so a turn that is anticlockwise
+    // there is clockwise on the drawing; Rotation is anticlockwise on the
+    // drawing for a positive value, hence the minus
+    view->Rotation.setValue(view->Rotation.getValue() - toRotate);
 }
 
 void DrawGuiUtil::entriesAsTheirCommands(Gui::ActionGroup* group)

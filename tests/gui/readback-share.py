@@ -1,4 +1,4 @@
-"""A Vulkan view shares its frame with the Qt widget's GL instead of copying it.
+"""A Vulkan or Direct3D 11 view shares its frame with the Qt widget's GL instead of copying it.
 
 On a backend whose frame is not a GL texture the frame reaches the widget
 through the readback composite (docs/DeviceAdoption.md section 2). Where
@@ -7,8 +7,19 @@ the same GPU -- Vulkan with GL_EXT_memory_object_fd and
 GL_EXT_semaphore_fd -- the texture the quad samples is the one bgfx
 blitted into, and nothing is read back or uploaded (section 16).
 
-Claims, on the Vulkan backend, wherever the widget's GL has both
-extensions (anywhere else the test says SKIP and why):
+On Windows the backend is Direct3D 11 and the routes are two (section 17):
+WGL_NV_DX_interop2, then GL_EXT_memory_object_win32 with shared fences.
+FC_BGFX_READBACK_SHARE=nvdx or =memobj names one, and the row that names
+it also claims the route line says that one was taken.
+
+GT_SHARE_EXPECT=copy is the row for the fall-back: FC_BGFX_ADAPTER puts
+Direct3D 11 on another GPU than the widget's GL (a hybrid laptop), and the
+claims become: the composite copies, the log says why in one line, and
+the pictures below still hold. Where both land on one adapter anyway,
+that row says SKIP.
+
+Claims, on the Vulkan backend wherever the widget's GL has both
+extensions, and on Direct3D 11 (anywhere else the test says SKIP and why):
 
   - the composite takes the direct-sharing route: its report says
     "route shared";
@@ -44,7 +55,10 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 RENDER = "User parameter:BaseApp/Preferences/View/Render"
 VIEW = "User parameter:BaseApp/Preferences/View"
-BACKEND = "bgfx - Vulkan"
+BACKEND = "bgfx - Direct3D11" if sys.platform == "win32" else "bgfx - Vulkan"
+# "shared", or "copy" for the fall-back row (the docstring).
+EXPECT = os.environ.get("GT_SHARE_EXPECT", "shared")
+NAMED = os.environ.get("FC_BGFX_READBACK_SHARE", "")
 
 FreeCAD.ParamGet(RENDER).SetString("Type", BACKEND)
 FreeCAD.ParamGet(VIEW).SetInt("RenderCache", 3)
@@ -86,7 +100,7 @@ def gl_widget():
 def held(tag):
     """What the view's GL widget holds for the screen, as it stands."""
     w = gl_widget()
-    gl = ctypes.CDLL("libGL.so.1")
+    gl = ctypes.windll.opengl32 if os.name == "nt" else ctypes.CDLL("libGL.so.1")
     w.makeCurrent()
     resolved = None
     try:
@@ -111,7 +125,10 @@ def held(tag):
     finally:
         resolved = None
         w.doneCurrent()
-    img = QtGui.QImage(bytes(buf), pw, ph, pw * 4, QtGui.QImage.Format_RGBA8888).mirrored(False, True)
+    img = QtGui.QImage(bytes(buf), pw, ph, pw * 4, QtGui.QImage.Format_RGBA8888)
+    # flipped(), where there is one: mirrored() is deprecated in PySide6, and
+    # its warning opens the Report view, which takes 24 px from the 3D view.
+    img = img.flipped(QtCore.Qt.Vertical) if hasattr(img, "flipped") else img.mirrored(False, True)
     img = img.convertToFormat(QtGui.QImage.Format_RGB32)
     img.save(os.path.join(OUT, tag + ".png"))
     return img
@@ -147,17 +164,27 @@ def flush_stdio():
 
 
 def log_text():
+    """The console as the run wrote it: run.log under xvfb, FreeCAD.log
+    (the --log-file) on Windows, whose GUI build has no stdout."""
     flush_stdio()
-    try:
-        with open(os.path.join(OUT, "run.log"), errors="replace") as f:
-            return f.read()
-    except OSError:
-        return ""
+    text = ""
+    # One of the two: on Windows a warning reaches both.
+    for name in (("FreeCAD.log",) if sys.platform == "win32" else ("run.log",)):
+        try:
+            with open(os.path.join(OUT, name), errors="replace") as f:
+                text += f.read()
+        except OSError:
+            pass
+    return text
 
 
 def run():
-    if sys.platform != "linux":
-        note("SKIP direct sharing is the Vulkan -> GL_EXT_memory_object_fd route, Linux only")
+    if sys.platform not in ("linux", "win32"):
+        note("SKIP direct sharing is Vulkan's on Linux and Direct3D 11's on Windows")
+        return
+    if sys.platform != "win32" and (NAMED in ("nvdx", "memobj") or EXPECT == "copy"):
+        note("SKIP a Direct3D 11 row (FC_BGFX_READBACK_SHARE=%s, GT_SHARE_EXPECT=%s)"
+             % (NAMED, EXPECT))
         return
     if FreeCAD.ParamGet(RENDER).GetString("Type") != BACKEND:
         note("SKIP the %s backend is not available here" % BACKEND)
@@ -176,7 +203,7 @@ def run():
     w = gl_widget()
     ctx = w.context()
     missing = [e for e in ("GL_EXT_memory_object_fd", "GL_EXT_semaphore_fd")
-               if not ctx.hasExtension(e.encode())]
+               if sys.platform == "linux" and not ctx.hasExtension(e.encode())]
     if missing:
         note("SKIP the widget's GL has no %s: the composite copies here by design"
              % ", ".join(missing))
@@ -197,9 +224,29 @@ def run():
     routes = [m.group(1) if m else "none"
               for m in (re.search(r"\| route (\w+)", ln) for ln in lines)]
     said = re.findall(r"render readback composite: (.*)", text)
-    check("the composite takes the direct-sharing route",
-          all(r == "shared" for r in routes),
-          "report routes %s; %s" % (sorted(set(routes)), said[:1] or "no route line"))
+    fell = re.findall(r"direct sharing: (.*); the composite copies instead", text)
+    if sys.platform == "win32" and any("GL has neither" in w for w in said):
+        note("SKIP the widget's GL has no route to share Direct3D 11's frame: %s" % said[0])
+        return
+    if EXPECT == "copy":
+        if all(r == "shared" for r in routes):
+            note("SKIP Direct3D 11 and the widget's GL are on one adapter here"
+                 " (FC_BGFX_ADAPTER=%s): %s" % (os.environ.get("FC_BGFX_ADAPTER"), said[:1]))
+            return
+        check("on another adapter the composite copies, and says why in one line",
+              all(r == "copy" for r in routes) and len(fell) == 1
+              and "another GPU" in fell[0],
+              "report routes %s; fall-back lines %s" % (sorted(set(routes)), fell))
+    else:
+        check("the composite takes the direct-sharing route",
+              all(r == "shared" for r in routes),
+              "report routes %s; %s; %s" % (sorted(set(routes)), said[:1] or "no route line",
+                                            fell[:1]))
+    if NAMED in ("nvdx", "memobj") and EXPECT != "copy":
+        want = {"nvdx": "WGL_NV_DX_interop2", "memobj": "GL_EXT_memory_object_win32"}[NAMED]
+        check("FC_BGFX_READBACK_SHARE=%s takes that route" % NAMED,
+              bool(said) and said[0].startswith("direct sharing (" + want),
+              said[:1] or "no route line")
 
     still = diff(held("still-held"), dumped(view, "still-dump"))
     check("a still view holds the frame the backend drew", 0 <= still < 2.0,

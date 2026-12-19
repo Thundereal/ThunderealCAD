@@ -130,7 +130,10 @@ def held(tag):
     finally:
         resolved = None
         w.doneCurrent()
-    img = QtGui.QImage(bytes(buf), pw, ph, pw * 4, QtGui.QImage.Format_RGBA8888).mirrored(False, True)
+    img = QtGui.QImage(bytes(buf), pw, ph, pw * 4, QtGui.QImage.Format_RGBA8888)
+    # flipped(), where there is one: mirrored() is deprecated in PySide6, and
+    # its warning opens the Report view, which takes 24 px from the 3D view.
+    img = img.flipped(QtCore.Qt.Vertical) if hasattr(img, "flipped") else img.mirrored(False, True)
     img = img.convertToFormat(QtGui.QImage.Format_RGB32)
     img.save(os.path.join(OUT, tag + ".png"))
     return img
@@ -220,12 +223,16 @@ def shared_route():
     """Does the composite share its frames with GL rather than copy them?
     Every report line says "route shared" then (docs/DeviceAdoption.md
     section 16)."""
-    log = os.path.join(OUT, "run.log")
-    if not os.path.exists(log):
-        return False
     flush_stdio()
-    with open(log, errors="replace") as f:
-        routes = re.findall(r"render readback composite \(ms/frame\):.*\| route (\w+)", f.read())
+    text = ""
+    # run.log under xvfb, FreeCAD.log (the --log-file) on Windows.
+    for name in (("FreeCAD.log",) if sys.platform == "win32" else ("run.log",)):
+        try:
+            with open(os.path.join(OUT, name), errors="replace") as f:
+                text += f.read()
+        except OSError:
+            pass
+    routes = re.findall(r"render readback composite \(ms/frame\):.*\| route (\w+)", text)
     return bool(routes) and all(r == "shared" for r in routes)
 
 

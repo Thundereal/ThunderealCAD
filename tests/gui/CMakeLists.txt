@@ -5747,6 +5747,15 @@ fc_add_gui_test(GuiTdFrameLineOverEdgeBand_tests_run td-frame-line-over-edge-ban
 fc_add_gui_test(GuiTdVertexBandOverEdge_tests_run td-vertex-band-over-edge.py
                 --timeout 180)
 
+# register 694: a press on a dimension's text lying across an edge, at a forced
+# small zoom, along the tutorial's path (the view dragged by its frame line,
+# the dimensions made by their commands) -- decided where it is, however the
+# pointer came there (from an empty corner, or in one move from another
+# dimension's text just dragged), and the text where it and the edge are both
+# under the pointer; the edge clear of the text is the edge
+fc_add_gui_test(GuiTdLabelOverEdgePress_tests_run td-label-over-edge-press.py
+                --timeout 180)
+
 # A section line dragged, the page's frames hidden: its base view shows its
 # dots meanwhile, the same items; the drag snaps the line across onto the
 # highlighted vertex or edge, Alt for a free move; Esc puts it back (428)

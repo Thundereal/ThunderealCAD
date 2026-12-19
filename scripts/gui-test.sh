@@ -4,7 +4,7 @@
 # result file the script writes.
 #
 # Usage:
-#   scripts/gui-test.sh <test.py> <outdir> [--timeout N] [--window]
+#   scripts/gui-test.sh <test.py> <outdir> [--timeout N] [--window | --vdesk]
 #                       [--gl nvidia|radeon|sw]
 #
 # The script gets GT_OUT (the output directory) and GT_RESULT (the result
@@ -31,6 +31,20 @@
 # server (GT_DISPLAY, :0 by default) and no Xvfb. For a measurement that
 # has to be seen, or checked against what Xvfb says
 # (docs/DocumentLoad.md sec 18.14). No ctest entry uses it.
+#
+# --vdesk (Linux, opt-in, off by default): no Xvfb, and not the desktop's
+# X server either -- a private headless GNOME Shell with a virtual monitor
+# (scripts/gui-test-wayland.sh --vdesk: its own bus, HOME, XDG and runtime
+# folders, ended with the run, never the desktop session's), the test an X
+# client of the shell's Xwayland. The shell composites on the GPU and its
+# Xwayland gives the GPU's GL, so a test runs on the real GPU with the
+# monitor off or none at all -- for a frame time or a picture that llvmpipe
+# cannot stand in for. An X read of its screen is all black: a test reads
+# pictures through the shell's screenshot service (tests/gui/vdesk_screen.py).
+# GT_VDESK_SIZE sets the monitor (1920x1080). No gnome-shell: a SKIP with the
+# reason. Not with --window, nor for a `# gui-test: wayland` test (that has
+# its own shell). No ctest entry uses it. docs/Testing.md, "Testing on the
+# GPU with no monitor".
 #
 # --gl picks the GL driver, under Xvfb or in a window: `sw` is what a
 # plain run gets (llvmpipe), `radeon` and `nvidia` are Mesa's D3D12
@@ -200,11 +214,13 @@ OUT=${2:?usage: gui-test.sh <test.py> <outdir> [--timeout N]}
 shift 2
 TIMEOUT=300
 WINDOW=0
+VDESK=0
 GL=()
 while [ $# -gt 0 ]; do
     case "$1" in
         --timeout) TIMEOUT=$2; shift 2;;
         --window) WINDOW=1; shift;;
+        --vdesk) VDESK=1; shift;;
         --gl)
             case "$2" in
                 sw) GL=();;
@@ -282,6 +298,21 @@ elif [ -n "${GT_FORCE_WAYLAND:-}" ] && [ "$GT_FORCE_WAYLAND" != 0 ] \
     # asked for: an xcb test as a native client (the header, GT_FORCE_WAYLAND)
     WAYLAND=1
     echo "gui-test: GT_FORCE_WAYLAND: this test runs as a native Wayland client"
+fi
+if [ "$VDESK" = 1 ]; then
+    if [ "$(uname -s)" != Linux ]; then
+        echo "--vdesk runs on Linux only"
+        exit 2
+    fi
+    if [ "$WINDOW" = 1 ]; then
+        echo "--vdesk and --window are two different displays: name one"
+        exit 2
+    fi
+    if [ "$WAYLAND" != 0 ]; then
+        echo "a Wayland test (# gui-test: wayland) runs on its own headless compositor;" \
+             "--vdesk does not apply to it"
+        exit 2
+    fi
 fi
 if [ "$WAYLAND" != 0 ]; then
     if [ "$WINDOW" = 1 ]; then
@@ -585,6 +616,17 @@ elif [ "$WINDOW" = 1 ]; then
         GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" \
         QT_QPA_PLATFORM="$LINUX_PLATFORM" \
         "${OWN_GROUP[@]}" timeout -k 15 "$TIMEOUT" \
+        "$RUN" "$FCBIN" --user-cfg "$ISO/user.cfg" \
+        "$REPO/scripts/gui-test-profile.py" "$SCRIPT" \
+        > "$LOG" 2>&1 </dev/null
+elif [ "$VDESK" = 1 ]; then
+    env -u WAYLAND_DISPLAY "${GL[@]}" "${MESA_ENV[@]}" "${FONT_ENV[@]}" \
+        "${HOME_ENV[@]}" \
+        XDG_CACHE_HOME="$ISO/cache" XDG_CONFIG_HOME="$ISO/config" XDG_DATA_HOME="$ISO/data" \
+        GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" GT_PRIVATE_DISPLAY=1 \
+        QT_QPA_PLATFORM="$LINUX_PLATFORM" \
+        "${OWN_GROUP[@]}" timeout -k 15 "$TIMEOUT" \
+        bash "$REPO/scripts/gui-test-wayland.sh" --vdesk \
         "$RUN" "$FCBIN" --user-cfg "$ISO/user.cfg" \
         "$REPO/scripts/gui-test-profile.py" "$SCRIPT" \
         > "$LOG" 2>&1 </dev/null

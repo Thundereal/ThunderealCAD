@@ -96,6 +96,19 @@ bool isView(int type)
         || type == tClip;
 }
 
+// a dimension's label or its text (694): the item, or what it is part of up
+// to its view, a dimension's label. Not the dimension itself, which is under
+// the pointer along its lines and arrows too.
+bool ofDimensionLabel(const QGraphicsItem* item)
+{
+    for (const QGraphicsItem* it = item; it && !isView(it->type()); it = it->parentItem()) {
+        if (it->type() == tDatumLabel) {
+            return true;
+        }
+    }
+    return false;
+}
+
 double segmentDistance(const QPointF& p, const QPointF& a, const QPointF& b)
 {
     const QPointF ab = b - a;
@@ -243,6 +256,8 @@ QGraphicsItem* PagePick::pick(const QList<QGraphicsItem*>& under, const QPointF&
     // whether the pointer is directly on edges only: no leader or label too
     bool directEdge = false;
     bool directOther = false;
+    // whether it is directly on a dimension's text or label (694)
+    bool directDimensionLabel = false;
     for (QGraphicsItem* item : under) {
         const Kind kind = item->isVisible() ? kindOf(item) : Kind::None;
         const bool on = kind != Kind::None && kind != Kind::Face
@@ -252,6 +267,8 @@ QGraphicsItem* PagePick::pick(const QList<QGraphicsItem*>& under, const QPointF&
         if (on) {
             directEdge = directEdge || kind == Kind::Edge;
             directOther = directOther || (kind != Kind::Edge && kind != Kind::Point);
+            directDimensionLabel =
+                directDimensionLabel || (kind == Kind::Label && ofDimensionLabel(item));
         }
     }
     // A point's band over the edge the pointer is on: the point, at any zoom
@@ -297,6 +314,15 @@ QGraphicsItem* PagePick::pick(const QList<QGraphicsItem*>& under, const QPointF&
         }
         if (anyDirect && kind != Kind::Face && !direct[i]
             && !(pointsOverEdge && kind == Kind::Point)) {
+            continue;
+        }
+        // A dimension's text lying on an edge, the pointer on both: the
+        // text (694; the user: "Text wins, only there"). The edge is had
+        // anywhere along its length, the text only in its box (631's
+        // point). Elsewhere the order stands (442): a point the pointer is
+        // on still comes first, and a dimension's line crossing an edge is
+        // a leader, not its label: the edge there (677).
+        if (directDimensionLabel && kind == Kind::Edge) {
             continue;
         }
         const double distance = distanceTo(item, kind, scenePos);

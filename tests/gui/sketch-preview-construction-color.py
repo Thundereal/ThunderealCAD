@@ -18,17 +18,25 @@ colours set, after a first click and a pointer move with the Line tool:
 edge colour in normal mode, the construction colour right after the
 toggle with no move in between, still that after a move, and back after
 a second toggle. Before the change every reading was CreateLineColor.
+A control first: the places the pointer goes are inside the view and clear
+of the navigation cube (navi_cube_box.py; the empty sketch is not framed,
+and a wider task panel once put the first click past the view's left edge,
+register 689); the view is zoomed out about its middle as far as that takes.
 
 Run through scripts/gui-test.sh (xvfb, isolated configuration, external
 timeout); registered in ctest by tests/gui/CMakeLists.txt.
 """
 import os
+import sys
 import time
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from navi_cube_box import frame_clear  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -130,6 +138,14 @@ def run():
 def probe():
     try:
         view = state["view"]
+        framed, why = frame_clear(view, [FreeCAD.Vector(x, y, 0)
+                                         for x, y in ((-3, 2), (4, 3), (5, 1))], tries=10)
+        if not check("(control) where the pointer goes is inside the view, clear of the "
+                     "navigation cube", framed, why):
+            FreeCADGui.activeDocument().resetEdit()
+            finish()
+            return
+        settle(0.3)
         FreeCADGui.Selection.clearSelection()
         FreeCADGui.runCommand("Sketcher_CreateLine")
         settle(0.3)

@@ -2278,6 +2278,10 @@ void NaviCubeImplementation::rotateView(const SbRotation& rot) {
 }
 
 bool NaviCubeImplementation::mouseReleased(short x, short y) {
+	// a press is decided by where it lands (register 693): a release over a
+	// face or a button is the cube's only when the press began on the cube;
+	// a drag that began in the scene (a box selection, an orbit) keeps it
+	const bool pressOnCube = m_PressOnCube;
 	setHilite(0);
 	m_MouseDown = false;
 	m_PressOnCube = false;
@@ -2298,6 +2302,8 @@ bool NaviCubeImplementation::mouseReleased(short x, short y) {
 		m_View3DInventorViewer->setNaviCubePosition(std::clamp(relX, 0.0f, 1.0f),
 		                                            std::clamp(relY, 0.0f, 1.0f));
     } else {
+        if (!pressOnCube)
+            return false;
         // get the current view
         SbMatrix ViewRotMatrix;
         SbRotation CurrentViewRot = m_View3DInventorViewer->getCameraOrientation();

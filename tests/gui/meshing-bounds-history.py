@@ -23,7 +23,8 @@ built fresh. Claims:
   - the premeshed shape carries its coarse polygons: its mesh box is
     smaller than the geometry's (else nothing below tests the box);
   - once both are built and refined, the two draw the same number of
-    line points.
+    line points (read after a capture of the view, which waits for the
+    refines; see captured()).
 
 Scored against the tree before the fix: the premeshed object draws 810
 points, the fresh one 780.
@@ -102,6 +103,19 @@ def settled(vps, limit=30.0):
     return last
 
 
+def captured(doc, vps):
+    """The counts once a capture of the view has been taken. Which shape
+    refines first varies, and the second can land 1.5 to 2.3 s after it,
+    so a quiet spell of 2 s could end on a half-refined pair (690 against
+    780). A capture waits for the refines its level plan still has
+    (capture-waits-for-exact-edges, up to 10 s), so the counts are read
+    with nothing left to refine."""
+    path = os.path.join(tempfile.mkdtemp(dir=OUT), "capture.png")
+    FreeCADGui.getDocument(doc.Name).ActiveView.saveImage(path, 400, 300, "Current")
+    wait(0.25)
+    return tuple(line_points(vp) for vp in vps)
+
+
 def run():
     doc = FreeCAD.newDocument("MeshBox")
     premeshed = curves()
@@ -122,7 +136,9 @@ def run():
     a.Shape = premeshed
     b.Shape = curves()
     doc.recompute()
-    na, nb = settled([a.ViewObject, b.ViewObject])
+    quiet = settled([a.ViewObject, b.ViewObject])
+    na, nb = captured(doc, [a.ViewObject, b.ViewObject])
+    note("NOTE after a quiet spell %s/%s, after the capture %s/%s" % (quiet + (na, nb)))
     check("a premeshed shape draws as many line points as a fresh one",
           na == nb and na > 0, "premeshed %s, fresh %s" % (na, nb))
     FreeCAD.closeDocument(doc.Name)

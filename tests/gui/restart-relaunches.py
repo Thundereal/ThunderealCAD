@@ -71,6 +71,10 @@ else:
             home = os.path.join(OUT, "second-home")
             os.makedirs(home, exist_ok=True)
             mark = os.path.join(OUT, "restarted.txt")
+            # The row's folder outlives a run: a file left by the last one
+            # would end the wait below at once and pass for this run's.
+            if os.path.exists(mark):
+                os.remove(mark)
             env = dict(os.environ)
             env.update(GT_RESTART_STAGE="1", GT_RESTART_MARK=mark, FREECAD_USER_HOME=home)
             exe = QtCore.QCoreApplication.applicationFilePath()

@@ -7,21 +7,28 @@ on a QOpenGLWidget viewport (the zero-copy route), and Qt painted its own items 
 through its GL engine; that viewport had no stencil buffer, so the engine cut a path
 that is not convex into triangles, and skipped whole any whose device coordinates pass
 +/-32767 pixels -- neither drawn nor clipped (Qt 6.11's QOpenGL2PaintEngineEx, read by
-dell). An A4 sheet is past that from a zoom of about 3.7.
+dell). An A4 sheet is past that from a zoom of about 11.
 
-Now the picture is copied back into a raster viewport by default (PageRendererVgComposite
-off), and the zero-copy route, kept as a setting, has a stencil buffer.
+The zero-copy route (PageRendererVgComposite, on by default) now has a stencil buffer;
+the copy route (the setting off) lays the backend's picture on a raster viewport.
 
 An A4 page (A4_LandscapeTD), a view on it, PageRendererVg on; on the page's scene an
 L-shaped fill across most of the sheet, an item the backend does not draw, so Qt paints
-it. At zoom 20 on a point inside the L's upright, for each route -- the default, then
-PageRendererVgComposite on: the L reaches past +/-32767 device pixels (at zoom 10 an A4
+it. At zoom 20 on a point inside the L's upright, for each route -- the copy route, then
+the zero-copy route: the L reaches past +/-32767 device pixels (at zoom 10 an A4
 sheet is some 29700 pixels across: not yet), no "exceeds" warning in a redraw, and the
 middle of the viewport is the fill's colour. Where the zero-copy route cannot engage (its viewport
 stays raster: Metal, Direct3D, an OpenGL below 3.1) that is noted, and the claims hold
 of the page as it is drawn there.
+
+The picture is read from the screen, where the zero-copy page is composited (a
+QOpenGLWidget's own grab() comes back white). On Windows the test runs on a hidden
+desktop, where the screen reads back black or as the user's own screen; there a raster
+viewport is read with its own grab(), and a zero-copy page, which is only on the screen,
+gives no picture: its picture claim is a SKIP with the reason, the warning claim runs.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -71,9 +78,16 @@ def page_view():
 
 
 def grab(vp):
-    """what the screen shows of the viewport. A QOpenGLWidget's own grab()
-    and grabFramebuffer() come back white on the zero-copy route (dell, xvfb,
-    Mesa): the page is composited on screen, so the screen is what is read."""
+    """what the screen shows of the viewport, or None where it cannot be read. A
+    QOpenGLWidget's own grab() and grabFramebuffer() come back white on the
+    zero-copy route (dell, xvfb, Mesa): the page is composited on screen, so the
+    screen is what is read. Not on Windows: the hidden desktop's screen reads back
+    black, or as the user's own screen (687), so a raster viewport is read with its
+    own grab(), and a QOpenGLWidget there gives None."""
+    if sys.platform == "win32":
+        if vp.metaObject().className() == "QOpenGLWidget":
+            return None
+        return vp.grab().toImage()
     win = vp.window()
     top = vp.mapTo(win, QtCore.QPoint(0, 0))
     return win.windowHandle().screen().grabWindow(
@@ -126,9 +140,13 @@ def route(name, composite):
     gv.viewport().repaint()
     pump(0.5)
     img = grab(gv.viewport())
-    img.save(os.path.join(OUT, "%s.png" % name))
     check("%s: no 'Painter path exceeds' warning in a redraw at zoom %g" % (name, ZOOM), not WARN,
           "%d warnings, the first: %s" % (len(WARN), WARN[0] if WARN else ""))
+    if img is None:
+        note("SKIP %s: the L is drawn -- the zero-copy page is only on the screen, and "
+             "the screen of Windows' hidden desktop cannot be read" % name)
+        return
+    img.save(os.path.join(OUT, "%s.png" % name))
     c = img.pixelColor(img.width() // 2, img.height() // 2)
     near = (abs(c.red() - FILL.red()) < 24 and abs(c.green() - FILL.green()) < 24
             and abs(c.blue() - FILL.blue()) < 24)
@@ -163,7 +181,7 @@ def run():
     HELD.append(item)
     gv.scene().addItem(item)
     pump(0.5)
-    route("the default route", False)
+    route("the copy route", False)
     route("the zero-copy route", True)
     gv = page_view()
     gv.scene().removeItem(item)

@@ -5556,3 +5556,8 @@ set_property(TEST GuiTdCentreLineStyleDefault_tests_run APPEND PROPERTY ENVIRONM
 # the Panels menu lists every panel, two with the same title included -- a second, empty
 # "Transaction log" dock had taken the real one's entry
 fc_add_gui_test(GuiPanelsMenuSameTitle_tests_run panels-menu-same-title.py --timeout 120)
+# register 672: a plain object bound to a particle effect (rendereffects.activate) is drawn
+# once and emits once -- its emitter seed sat ahead of the display-mode switch, so the
+# target's hidden root occurrence emitted beside the binding's instance -- and a link to
+# it emits at the link's own placement
+fc_add_gui_test(GuiShaderBindingEmitsOnce_tests_run shader-binding-emits-once.py --timeout 150)

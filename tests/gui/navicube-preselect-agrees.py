@@ -17,13 +17,14 @@ edit with a point under the middle of the cube:
   - moving from there onto the middle of the cube (its top face): nothing
     in the scene is preselected;
   - (control) a click there selects nothing in the scene;
+  - the square's points off the faces and buttons still pick the scene: on
+    a 12 px grid over the square some hover to the box, not all (before the
+    fix all of them did: 121 of 121; after, 77);
   - (control) in the sketch, hovering a point at the view's middle
     preselects it;
   - moving from there onto the point under the cube: no sketch element is
     preselected;
   - (control) a click there selects nothing in the sketch.
-The points of the cube's square that still pick the scene (off its faces
-and buttons) are counted in an INFO line.
 """
 import os
 import sys
@@ -190,8 +191,9 @@ def run():
         check("(control) a click there selects nothing in the scene", selected() == [],
               selected())
         hits, total = count_square(sq, "Box")
-        note("INFO points of the cube's square that preselect the box (off its faces and "
-             "buttons): %d of %d" % (hits, total))
+        check("the cube's square off its faces and buttons still picks the scene: some of "
+              "its points preselect the box, not all", 0 < hits < total,
+              "%d of %d" % (hits, total))
         glide(cube, mid, steps=30)
         doc.removeObject("Box")
         doc.recompute()

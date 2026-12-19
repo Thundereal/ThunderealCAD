@@ -2542,7 +2542,7 @@ TEST_F(TransactionLogTest, aLinkSetSinceBackToWhatTheStepLeftIsNoConflict)
     doc()->openTransaction("unlink");
     b->Link.setValue(nullptr);
     doc()->commitTransaction();
-    ASSERT_TRUE(doc()->undo());   // the link written back, to A
+    ASSERT_TRUE(doc()->undo());  // the link written back, to A
     ASSERT_EQ(b->Link.getValue(), a);
     doc()->openTransaction("after");
     b->Float.setValue(3.0);
@@ -2552,7 +2552,7 @@ TEST_F(TransactionLogTest, aLinkSetSinceBackToWhatTheStepLeftIsNoConflict)
     ASSERT_TRUE(doc()->undoSteps({makeA})) << doc()->undoRefusal();
     EXPECT_EQ(doc()->getObject("A"), nullptr);
     EXPECT_EQ(b->Link.getValue(), nullptr);
-    EXPECT_FLOAT_EQ(b->Float.getValue(), 3.0);   // the step after stays
+    EXPECT_FLOAT_EQ(b->Float.getValue(), 3.0);  // the step after stays
 }
 
 TEST_F(TransactionLogTest, aReferenceTheUndoWouldBreakStandsInItsWay)

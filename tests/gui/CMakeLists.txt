@@ -3358,11 +3358,13 @@ fc_add_gui_test(GuiReadbackFrameMode_tests_run
 # SKIP where the widget's GL lacks GL_EXT_memory_object_fd/_semaphore_fd.
 # On Windows the same claims on Direct3D 11 (section 17).
 fc_add_gui_test(GuiReadbackShare_tests_run readback-share.py --timeout 300)
-# Each Direct3D 11 route named in turn, and the fall-back to the copy when
-# FC_BGFX_ADAPTER puts Direct3D 11 on the integrated GPU (Intel, 0x8086) of
-# a hybrid laptop whose GL is on the other one; that row says SKIP where both
-# end up on one adapter. All three say SKIP off Windows. Spelled out, not a
-# foreach: the Windows suite (scripts/gui-test-suite.py) reads names as written.
+# Direct3D 11 shares only where a route is named (section 17): the row
+# above claims the copy there. Each route named in turn, and the fall-back
+# to the copy when FC_BGFX_ADAPTER puts Direct3D 11 on the integrated GPU
+# (Intel, 0x8086) of a hybrid laptop whose GL is on the other one, a route
+# named; that row says SKIP where both end up on one adapter. All three say
+# SKIP off Windows. Spelled out, not a foreach: the Windows suite
+# (scripts/gui-test-suite.py) reads names as written.
 fc_add_gui_test(GuiReadbackShare_nvdx_tests_run readback-share.py --timeout 300)
 set_property(TEST GuiReadbackShare_nvdx_tests_run APPEND PROPERTY
              ENVIRONMENT "FC_BGFX_READBACK_SHARE=nvdx")
@@ -3371,7 +3373,7 @@ set_property(TEST GuiReadbackShare_memobj_tests_run APPEND PROPERTY
              ENVIRONMENT "FC_BGFX_READBACK_SHARE=memobj")
 fc_add_gui_test(GuiReadbackShare_otheradapter_tests_run readback-share.py --timeout 300)
 set_property(TEST GuiReadbackShare_otheradapter_tests_run APPEND PROPERTY
-             ENVIRONMENT "FC_BGFX_ADAPTER=0x8086;GT_SHARE_EXPECT=copy")
+             ENVIRONMENT "FC_BGFX_ADAPTER=0x8086;GT_SHARE_EXPECT=copy;FC_BGFX_READBACK_SHARE=nvdx")
 # Vulkan is the Linux default and steps down to OpenGL where it cannot
 # share its frame or does not come up; a backend named in the
 # preferences is obeyed. One row per case (the script's docstring).

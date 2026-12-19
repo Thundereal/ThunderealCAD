@@ -8,15 +8,17 @@ GL_EXT_semaphore_fd -- the texture the quad samples is the one bgfx
 blitted into, and nothing is read back or uploaded (section 16).
 
 On Windows the backend is Direct3D 11 and the routes are two (section 17):
-WGL_NV_DX_interop2, then GL_EXT_memory_object_win32 with shared fences.
-FC_BGFX_READBACK_SHARE=nvdx or =memobj names one, and the row that names
-it also claims the route line says that one was taken.
+WGL_NV_DX_interop2 and GL_EXT_memory_object_win32 with shared fences.
+Sharing there is opt-in (NVIDIA's GL keeps each import's GPU memory), so
+the row with no route named claims the copy and the line that says why;
+FC_BGFX_READBACK_SHARE=nvdx or =memobj names one, and that row claims the
+shared route and that the route line names the one taken.
 
 GT_SHARE_EXPECT=copy is the row for the fall-back: FC_BGFX_ADAPTER puts
-Direct3D 11 on another GPU than the widget's GL (a hybrid laptop), and the
-claims become: the composite copies, the log says why in one line, and
-the pictures below still hold. Where both land on one adapter anyway,
-that row says SKIP.
+Direct3D 11 on another GPU than the widget's GL (a hybrid laptop) with a
+route named, and the claims become: the composite copies, the log says why
+in one line, and the pictures below still hold. Where both land on one
+adapter anyway, or the copy itself is named, that row says SKIP.
 
 Claims, on the Vulkan backend wherever the widget's GL has both
 extensions, and on Direct3D 11 (anywhere else the test says SKIP and why):
@@ -229,6 +231,9 @@ def run():
         note("SKIP the widget's GL has no route to share Direct3D 11's frame: %s" % said[0])
         return
     if EXPECT == "copy":
+        if NAMED == "0":
+            note("SKIP the copy is named (FC_BGFX_READBACK_SHARE=0): nothing falls back")
+            return
         if all(r == "shared" for r in routes):
             note("SKIP Direct3D 11 and the widget's GL are on one adapter here"
                  " (FC_BGFX_ADAPTER=%s): %s" % (os.environ.get("FC_BGFX_ADAPTER"), said[:1]))
@@ -237,6 +242,10 @@ def run():
               all(r == "copy" for r in routes) and len(fell) == 1
               and "another GPU" in fell[0],
               "report routes %s; fall-back lines %s" % (sorted(set(routes)), fell))
+    elif sys.platform == "win32" and NAMED not in ("nvdx", "memobj"):
+        check("on Direct3D 11 the composite copies unless a route is named",
+              all(r == "copy" for r in routes) and bool(said) and "names a route" in said[0],
+              "report routes %s; %s" % (sorted(set(routes)), said[:1] or "no route line"))
     else:
         check("the composite takes the direct-sharing route",
               all(r == "shared" for r in routes),

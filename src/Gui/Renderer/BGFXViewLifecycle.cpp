@@ -2802,11 +2802,14 @@ void closeDescriptor(uint64_t fd)
 
 /// FC_BGFX_READBACK_SHARE: 0 keeps the copy even where direct sharing
 /// would work -- the A/B against it, and the way out if a driver
-/// misbehaves. Unset or 1: share wherever it can. On Direct3D 11 a
-/// route can be named, to prove each one (section 17): "nvdx" for
-/// WGL_NV_DX_interop2 only, "memobj" for GL_EXT_memory_object_win32
-/// only; where the named one cannot share, the composite copies. On
-/// Vulkan "memobj" is its one route and "nvdx" is none.
+/// misbehaves. Unset or 1: share wherever it can -- on Vulkan. On
+/// Direct3D 11 sharing is opt-in (section 17: NVIDIA's GL keeps every
+/// import's GPU memory after it is released, so a view opened, closed
+/// or resized leaks its ring): it shares only where a route is named,
+/// "nvdx" for WGL_NV_DX_interop2 or "memobj" for
+/// GL_EXT_memory_object_win32, and where the named one cannot share the
+/// composite copies. On Vulkan "memobj" is its one route and "nvdx" is
+/// none.
 enum class ShareMode { Any, Copy, NvDx, MemObj };
 
 ShareMode readbackShareMode()
@@ -2858,6 +2861,10 @@ const char *shareRefusal(QOpenGLContext *ctx)
             return "no GL context";
         const InteropGL &gl = loadInteropGL(ctx);
         const ShareMode mode = readbackShareMode();
+        if (mode == ShareMode::Any)
+            return "Direct3D 11 shares only where FC_BGFX_READBACK_SHARE names a"
+                   " route: NVIDIA's GL keeps each import's GPU memory after it is"
+                   " released (docs/DeviceAdoption.md sec 17)";
         if (mode == ShareMode::NvDx && !gl.okNvDx)
             return "FC_BGFX_READBACK_SHARE=nvdx, and WGL has no WGL_NV_DX_interop2";
         if (mode == ShareMode::MemObj && !gl.okWin32)

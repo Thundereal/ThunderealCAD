@@ -139,6 +139,14 @@ def backend_of(v):
         return skip("no render backend on this view (%s)" % e)
     backend, device = meta.get("backend", ""), meta.get("device", "")
     note("INFO backend %r, device %r" % (backend, device))
+    share = os.environ.get("FC_BGFX_READBACK_SHARE", "")
+    if share in ("nvdx", "memobj"):
+        # Direct3D 11 sharing is opt-in for this very reason: NVIDIA's GL
+        # keeps every import's GPU memory after it is released, so each
+        # open adds a ring (docs/DeviceAdoption.md sec 17). A FAIL here is
+        # that known red, not a new one.
+        note("INFO the composite shares frames here (FC_BGFX_READBACK_SHARE=%s):"
+             " a FAIL below is the known import leak of sec 17 (706)" % share)
     FreeCAD.closeDocument(S["probe"])
     if "Direct3D11" not in backend:
         return skip("the backend is %r, not D3D11: the retention is a D3D11 driver's" % backend)

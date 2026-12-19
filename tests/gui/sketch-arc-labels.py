@@ -20,11 +20,15 @@ Scored against the tree before the fix: see the commit message.
 """
 import math
 import os
+import sys
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from navi_cube_box import frame_clear  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -176,6 +180,32 @@ def measure():
         cam = view.getCameraNode()
         cam.position.setValue(50.0, 5.0, cam.position.getValue()[2])
         cam.height.setValue(140.0)
+        settle(1.0)
+        # The camera's height frames the height only: a narrower view (a
+        # wider task panel, register 691) cut the angle's end line off at
+        # the right. Zoom out until every point the checks press on or look
+        # at, label_near()'s square round it included, is inside the view
+        # and clear of the navigation cube.
+        V = FreeCAD.Vector
+        bstart = (B[0] + 40.0 * math.cos(math.radians(30)),
+                  B[1] + 40.0 * math.sin(math.radians(30)))
+        spots = [V(x, y, 0) for x, y in (
+            # the drags' presses, middles and releases
+            (A[0], 10.0), (A[0], 27.5), (A[0], 45.0), (A[0], 12.5), (A[0], -20.0),
+            (B[0], 20.0), (B[0], 35.0), (B[0], 50.0), (B[0], 5.0), (B[0], -40.0),
+            # where the drawing is looked for
+            (A[0] + R * math.cos(math.radians(30)), A[1] + R * math.sin(math.radians(30)) + 7.5),
+            bstart,
+            (B[0] - 40.0 * math.cos(math.radians(60)), B[1] - 40.0 * math.sin(math.radians(60))),
+            (B[0] - 10.0 * math.cos(math.radians(30)), B[1] - 10.0 * math.sin(math.radians(30))),
+            # both arcs' ends and the angle label's arc at 2 x 25 = 50
+            (A[0] - R * math.cos(math.radians(30)), A[1] + R * math.sin(math.radians(30))),
+            (B[0] + R * math.cos(math.radians(30)), B[1] + R * math.sin(math.radians(30))),
+            (B[0] + 50.0 * math.cos(math.radians(30)), B[1] + 50.0 * math.sin(math.radians(30))))]
+        square = [(dx, dy) for dx in (-3, 3) for dy in (-3, 3)]
+        framed, why = frame_clear(view, spots, [(0, 0)] + square)
+        check("every point pressed on or looked at is inside the view, clear of the cube",
+              framed, why)
         settle(1.0)
 
         labels = datum_labels()

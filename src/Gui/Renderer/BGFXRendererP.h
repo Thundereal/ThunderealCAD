@@ -2316,6 +2316,28 @@ public:
             // than let bgfx report a headless-mode error that has nothing
             // to do with the real cause.
             const bool headless = currentType != RendererType::OpenGL;
+            // FC_BGFX_ADAPTER=0xVVVV[:0xDDDD]: the adapter a headless
+            // backend creates its own device on, by PCI vendor id and
+            // optionally device id. A test switch, not a preference: it
+            // puts Direct3D 11 on another GPU than the widget's GL on a
+            // hybrid laptop, which is how the readback composite's
+            // fall-back from direct sharing to the copy is proved
+            // (docs/DeviceAdoption.md sec 17). GL's device is the
+            // widget's, so the GL path ignores it.
+            if (headless) {
+                if (const char *v = getenv("FC_BGFX_ADAPTER"); v && *v) {
+                    char *end = nullptr;
+                    const unsigned long vendor = std::strtoul(v, &end, 0);
+                    unsigned long device = 0;
+                    if (end && *end == ':')
+                        device = std::strtoul(end + 1, &end, 0);
+                    init.vendorId = uint16_t(vendor);
+                    init.deviceId = uint16_t(device);
+                    FC_RENDER_MSG("render backend: FC_BGFX_ADAPTER asks for"
+                                  " vendor 0x%04x device 0x%04x\n",
+                                  unsigned(init.vendorId), unsigned(init.deviceId));
+                }
+            }
             if (!headless && !init.platformData.context) {
                 currentType = RendererType::Noop;
                 RENDER_ERR("no native GL context handle; bgfx would fall back to headless");
@@ -6929,6 +6951,15 @@ public:
         /// GL shows it, or showed it last: bgfx may not write it again
         /// until GL has said it is done (interopRelease).
         bool held = false;
+        /// Direct3D 11 (docs/DeviceAdoption.md sec 17). The slot's
+        /// WGL_NV_DX_interop2 registration, on the route that locks the
+        /// texture instead of waiting on a semaphore; and, on the
+        /// GL_EXT_memory_object_win32 route, whose semaphores are fences
+        /// that count, the blits queued into the slot (the value `ready`
+        /// reaches with the last of them) and GL's releases of it.
+        void *nvdxObject = nullptr;
+        uint64_t writes = 0;
+        uint64_t releases = 0;
     };
     /// A RING, not a single buffer, and that is the difference between
     /// a composite that shows every frame and one that shows every
@@ -6959,6 +6990,14 @@ public:
     bool readbackRingShared = false;
     /// The slot GL shows under direct sharing, -1 none yet.
     int readbackShown = -1;
+    /// The direct-sharing route the ring's imports took (ShareRoute in
+    /// BGFXViewLifecycle.cpp): the first import decides, and every slot
+    /// after takes the same one. 0 before the first.
+    int readbackShareRoute = 0;
+    /// WGL_NV_DX_interop2's handle on bgfx's Direct3D 11 device, opened
+    /// by the first import on that route and closed with the ring's GL
+    /// objects (freeReadbackTargets).
+    void *nvdxDevice = nullptr;
     /// This frame's copy was not queued: the ring is at another size
     /// (or format) than the view, and a copy of the old one is still in
     /// flight, so the ring could not be rebuilt (ensureReadbackTarget).
@@ -7114,6 +7153,13 @@ public:
     /// Open a landed slot in GL (first time only). False: it cannot be,
     /// and the caller falls back to the copy for good.
     bool interopImport(ReadbackSlot &slot);
+    /// The Direct3D 11 half of interopImport (docs/DeviceAdoption.md
+    /// sec 17): WGL_NV_DX_interop2 first, GL_EXT_memory_object_win32
+    /// second. Consumes \a ext's handles either way.
+    bool interopImportD3D11(ReadbackSlot &slot, const bgfx::ExternalTexture &ext);
+    /// GL may read a slot that has landed: on the GPU, wait for the
+    /// write bgfx signalled (or lock it, on WGL_NV_DX_interop2).
+    void interopWait(ReadbackSlot &slot);
     /// GL is done with the slot: signal its semaphore and tell bgfx.
     void interopRelease(ReadbackSlot &slot);
     /// Hand the slot's GL objects to the deferred free.

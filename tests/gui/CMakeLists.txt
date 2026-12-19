@@ -6265,3 +6265,8 @@ fc_add_gui_test(GuiTdHatchErrorLastRegion_tests_run td-hatch-error-last-region.p
 # a whole tenth of a millimetre (register 701)
 fc_add_gui_test(GuiTdExactLineWidths_tests_run td-exact-line-widths.py
                 --timeout 150)
+# register 672: a plain object bound to a particle effect (rendereffects.activate) is drawn
+# once and emits once -- its emitter seed sat ahead of the display-mode switch, so the
+# target's hidden root occurrence emitted beside the binding's instance -- and a link to
+# it emits at the link's own placement
+fc_add_gui_test(GuiShaderBindingEmitsOnce_tests_run shader-binding-emits-once.py --timeout 150)

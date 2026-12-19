@@ -26,6 +26,12 @@
 #if defined(__unix__) || defined(__APPLE__)
 #include <unistd.h>  // close(), for descriptors the direct sharing does not import
 #endif
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>  // CloseHandle, wglGetCurrentDC: Direct3D 11's direct sharing
+#endif
 
 #include "BGFXRendererP.h"
 
@@ -2310,6 +2316,8 @@ void BGFXView::queueReadbackComposite()
         // the GPU. noteReadbackFrame stamps that frame as the ready one;
         // until then any non-zero value says "in flight".
         slot.readyFrame = 1;
+        // What `ready` reaches on Direct3D 11's fence route (interopWait).
+        ++slot.writes;
     }
     else {
         slot.readyFrame = bgfx::readTexture(slot.tex, slot.pixels.data());
@@ -2464,6 +2472,15 @@ uint32_t BGFXView::drainReadback(uint32_t frameNum, bool report,
     return frameNum;
 }
 
+#ifdef _WIN32
+namespace
+{
+/// WGL_NV_DX_interop2's wglDXCloseDeviceNV (defined with the direct
+/// sharing below).
+void nvdxCloseDevice(void *device);
+}  // namespace
+#endif
+
 void BGFXView::freeReadbackTargets()
 {
     // ! A slot bgfx still owes a write to is NOT safe to drop here, and
@@ -2480,6 +2497,19 @@ void BGFXView::freeReadbackTargets()
     readbackSlots.clear();
     readbackShown = -1;
     readbackRingShared = false;
+#ifdef _WIN32
+    // Every registration is gone with the slots above.
+    if (nvdxDevice) {
+        const bool none = !QOpenGLContext::currentContext();
+        if (none)
+            _BGFXLib.makeCurrent();
+        nvdxCloseDevice(nvdxDevice);
+        if (none)
+            _BGFXLib.doneCurrent();
+        nvdxDevice = nullptr;
+    }
+#endif
+    readbackShareRoute = 0;
     readbackFormat = bgfx::TextureFormat::Count;
     readbackW = readbackH = 0;
     readbackNextSlot = 0;
@@ -2592,6 +2622,36 @@ namespace
 #ifndef GL_RGBA16F
 #define GL_RGBA16F 0x881A
 #endif
+// Direct3D 11 (GL_EXT_memory_object_win32, GL_EXT_semaphore_win32,
+// WGL_NV_DX_interop2).
+#ifndef GL_HANDLE_TYPE_D3D11_IMAGE_KMT_EXT
+#define GL_HANDLE_TYPE_D3D11_IMAGE_KMT_EXT 0x958C
+#endif
+#ifndef GL_HANDLE_TYPE_D3D12_FENCE_EXT
+#define GL_HANDLE_TYPE_D3D12_FENCE_EXT 0x9594
+#endif
+#ifndef GL_D3D12_FENCE_VALUE_EXT
+#define GL_D3D12_FENCE_VALUE_EXT 0x9595
+#endif
+#ifndef GL_DEVICE_LUID_EXT
+#define GL_DEVICE_LUID_EXT 0x9599
+#endif
+#ifndef WGL_ACCESS_READ_ONLY_NV
+#define WGL_ACCESS_READ_ONLY_NV 0x0000
+#endif
+
+/// The direct-sharing routes, BGFXView::readbackShareRoute.
+enum ShareRoute {
+    ShareNone = 0,
+    /// Vulkan -> GL_EXT_memory_object_fd (section 16).
+    ShareFd,
+    /// Direct3D 11 -> WGL_NV_DX_interop2: GL opens bgfx's texture by
+    /// pointer, and locking it is the hand-over (section 17).
+    ShareNvDx,
+    /// Direct3D 11 -> GL_EXT_memory_object_win32: the texture's KMT
+    /// handle, and two shared fences as the semaphores (section 17).
+    ShareMemObj,
+};
 
 /// The GL_EXT_memory_object(_fd) and GL_EXT_semaphore(_fd) entry points,
 /// looked up once from the first context that has the extensions. They
@@ -2613,6 +2673,24 @@ struct InteropGL {
     void (QOPENGLF_APIENTRYP GetUnsignedBytei_vEXT)(GLenum, GLuint, GLubyte *) = nullptr;
     bool loaded = false;
     bool ok = false;
+#ifdef _WIN32
+    // Direct3D 11 (section 17). The memory-object route shares the
+    // EXT_memory_object / EXT_semaphore entry points above.
+    void (QOPENGLF_APIENTRYP ImportMemoryWin32HandleEXT)(GLuint, uint64_t, GLenum, void *) = nullptr;
+    void (QOPENGLF_APIENTRYP ImportSemaphoreWin32HandleEXT)(GLuint, GLenum, void *) = nullptr;
+    void (QOPENGLF_APIENTRYP SemaphoreParameterui64vEXT)(GLuint, GLenum, const uint64_t *) = nullptr;
+    void (QOPENGLF_APIENTRYP GetUnsignedBytevEXT)(GLenum, GLubyte *) = nullptr;
+    /// GL_EXT_memory_object_win32 + GL_EXT_semaphore_win32, all present.
+    bool okWin32 = false;
+    void *(WINAPI *DXOpenDeviceNV)(void *) = nullptr;
+    BOOL (WINAPI *DXCloseDeviceNV)(void *) = nullptr;
+    void *(WINAPI *DXRegisterObjectNV)(void *, void *, GLuint, GLenum, GLenum) = nullptr;
+    BOOL (WINAPI *DXUnregisterObjectNV)(void *, void *) = nullptr;
+    BOOL (WINAPI *DXLockObjectsNV)(void *, GLint, void **) = nullptr;
+    BOOL (WINAPI *DXUnlockObjectsNV)(void *, GLint, void **) = nullptr;
+    /// WGL_NV_DX_interop2 listed by WGL, and its entry points present.
+    bool okNvDx = false;
+#endif
 };
 
 InteropGL &interopGL()
@@ -2642,6 +2720,39 @@ const InteropGL &loadInteropGL(QOpenGLContext *ctx)
         && get(gl.WaitSemaphoreEXT, "glWaitSemaphoreEXT")
         && get(gl.SignalSemaphoreEXT, "glSignalSemaphoreEXT")
         && get(gl.GetUnsignedBytei_vEXT, "glGetUnsignedBytei_vEXT");
+#ifdef _WIN32
+    // Each entry point on its own: the set above stops at the first
+    // missing one, and on Windows that is glImportMemoryFdEXT.
+    const bool memory = get(gl.CreateMemoryObjectsEXT, "glCreateMemoryObjectsEXT")
+        & get(gl.DeleteMemoryObjectsEXT, "glDeleteMemoryObjectsEXT")
+        & get(gl.MemoryObjectParameterivEXT, "glMemoryObjectParameterivEXT")
+        & get(gl.TexStorageMem2DEXT, "glTexStorageMem2DEXT")
+        & get(gl.GenSemaphoresEXT, "glGenSemaphoresEXT")
+        & get(gl.DeleteSemaphoresEXT, "glDeleteSemaphoresEXT")
+        & get(gl.WaitSemaphoreEXT, "glWaitSemaphoreEXT")
+        & get(gl.SignalSemaphoreEXT, "glSignalSemaphoreEXT")
+        & get(gl.ImportMemoryWin32HandleEXT, "glImportMemoryWin32HandleEXT")
+        & get(gl.ImportSemaphoreWin32HandleEXT, "glImportSemaphoreWin32HandleEXT")
+        & get(gl.SemaphoreParameterui64vEXT, "glSemaphoreParameterui64vEXT")
+        & get(gl.GetUnsignedBytevEXT, "glGetUnsignedBytevEXT");
+    gl.okWin32 = memory && ctx->hasExtension("GL_EXT_memory_object_win32")
+        && ctx->hasExtension("GL_EXT_semaphore_win32");
+    // WGL's own extensions are not GL's: wglGetExtensionsStringARB lists
+    // them, for the device context the current GL context draws on.
+    const char *(WINAPI *wglExtensions)(HDC) = nullptr;
+    bool listed = false;
+    if (get(wglExtensions, "wglGetExtensionsStringARB")) {
+        const char *list = wglExtensions(wglGetCurrentDC());
+        listed = list && std::strstr(list, "WGL_NV_DX_interop2");
+    }
+    gl.okNvDx = listed
+        && get(gl.DXOpenDeviceNV, "wglDXOpenDeviceNV")
+        && get(gl.DXCloseDeviceNV, "wglDXCloseDeviceNV")
+        && get(gl.DXRegisterObjectNV, "wglDXRegisterObjectNV")
+        && get(gl.DXUnregisterObjectNV, "wglDXUnregisterObjectNV")
+        && get(gl.DXLockObjectsNV, "wglDXLockObjectsNV")
+        && get(gl.DXUnlockObjectsNV, "wglDXUnlockObjectsNV");
+#endif
     return gl;
 }
 
@@ -2650,6 +2761,14 @@ void freeGLMemoryObject(QOpenGLFunctions *, GLuint id)
     if (interopGL().DeleteMemoryObjectsEXT)
         interopGL().DeleteMemoryObjectsEXT(1, &id);
 }
+
+#ifdef _WIN32
+void nvdxCloseDevice(void *device)
+{
+    if (interopGL().DXCloseDeviceNV)
+        interopGL().DXCloseDeviceNV(device);
+}
+#endif
 
 void freeGLSemaphore(QOpenGLFunctions *, GLuint id)
 {
@@ -2670,14 +2789,33 @@ void closeDescriptor(uint64_t fd)
 
 /// FC_BGFX_READBACK_SHARE: 0 keeps the copy even where direct sharing
 /// would work -- the A/B against it, and the way out if a driver
-/// misbehaves. Unset or 1: share wherever it can.
+/// misbehaves. Unset or 1: share wherever it can. On Direct3D 11 a
+/// route can be named, to prove each one (section 17): "nvdx" for
+/// WGL_NV_DX_interop2 only, "memobj" for GL_EXT_memory_object_win32
+/// only; where the named one cannot share, the composite copies. On
+/// Vulkan "memobj" is its one route and "nvdx" is none.
+enum class ShareMode { Any, Copy, NvDx, MemObj };
+
+ShareMode readbackShareMode()
+{
+    static const ShareMode mode = [] {
+        const char *v = getenv("FC_BGFX_READBACK_SHARE");
+        if (!v || !*v)
+            return ShareMode::Any;
+        if (*v == '0')
+            return ShareMode::Copy;
+        if (std::strcmp(v, "nvdx") == 0)
+            return ShareMode::NvDx;
+        if (std::strcmp(v, "memobj") == 0)
+            return ShareMode::MemObj;
+        return ShareMode::Any;
+    }();
+    return mode;
+}
+
 bool readbackShareAllowed()
 {
-    static const bool allowed = [] {
-        const char *v = getenv("FC_BGFX_READBACK_SHARE");
-        return !(v && *v == '0');
-    }();
-    return allowed;
+    return readbackShareMode() != ShareMode::Copy;
 }
 
 /// Says once per process which route the composite took and why.
@@ -2699,6 +2837,27 @@ const char *shareRefusal(QOpenGLContext *ctx)
         return "FC_BGFX_READBACK_SHARE=0";
     if (!(bgfx::getCaps()->supported & BGFX_CAPS_TEXTURE_EXTERNAL_SHARED))
         return "this backend cannot export a texture";
+#ifdef _WIN32
+    if (bgfx::getRendererType() == bgfx::RendererType::Direct3D11) {
+        // Either route will do unless one is named; which one is taken
+        // is the first import's to find out (interopImportD3D11).
+        if (!ctx)
+            return "no GL context";
+        const InteropGL &gl = loadInteropGL(ctx);
+        const ShareMode mode = readbackShareMode();
+        if (mode == ShareMode::NvDx && !gl.okNvDx)
+            return "FC_BGFX_READBACK_SHARE=nvdx, and WGL has no WGL_NV_DX_interop2";
+        if (mode == ShareMode::MemObj && !gl.okWin32)
+            return "FC_BGFX_READBACK_SHARE=memobj, and GL has no"
+                   " GL_EXT_memory_object_win32 / GL_EXT_semaphore_win32";
+        if (!gl.okNvDx && !gl.okWin32)
+            return "GL has neither WGL_NV_DX_interop2 nor"
+                   " GL_EXT_memory_object_win32 / GL_EXT_semaphore_win32";
+        return nullptr;
+    }
+#endif
+    if (readbackShareMode() == ShareMode::NvDx)
+        return "FC_BGFX_READBACK_SHARE=nvdx, a Direct3D 11 route";
     if (!ctx || !ctx->hasExtension("GL_EXT_memory_object_fd")
             || !ctx->hasExtension("GL_EXT_semaphore_fd"))
         return "GL has no GL_EXT_memory_object_fd / GL_EXT_semaphore_fd";
@@ -2736,7 +2895,9 @@ bool BGFXView::readbackShareUsable()
         noteReadbackRoute((std::string("the copy (") + no + ")").c_str());
         return false;
     }
-    noteReadbackRoute("direct sharing (GL_EXT_memory_object_fd), no copy");
+    // Direct3D 11 says its route at the first import, which decides it.
+    if (bgfx::getRendererType() != bgfx::RendererType::Direct3D11)
+        noteReadbackRoute("direct sharing (GL_EXT_memory_object_fd), no copy");
     return true;
 }
 
@@ -2839,6 +3000,10 @@ bool BGFXView::interopImport(ReadbackSlot &slot)
                     " the composite copies instead");
         return false;
     }
+#ifdef _WIN32
+    if (ext.type == bgfx::ExternalTexture::Handle::D3D11Kmt)
+        return interopImportD3D11(slot, ext);
+#endif
     const auto closeAll = [&] {
         closeDescriptor(ext.memory);
         closeDescriptor(ext.ready);
@@ -2911,7 +3076,178 @@ bool BGFXView::interopImport(ReadbackSlot &slot)
                     " instead");
         return false;
     }
+    readbackShareRoute = ShareFd;
     return true;
+}
+
+bool BGFXView::interopImportD3D11(ReadbackSlot &slot, const bgfx::ExternalTexture &ext)
+{
+#ifdef _WIN32
+    // Direct3D 11 (section 17). The KMT handle is the resource's own
+    // and never closed; the fences' NT handles are ours, and GL does not
+    // take a Win32 handle over when it imports one (EXT_external_objects_win32),
+    // so they are closed here whatever happens.
+    struct Fences {
+        const bgfx::ExternalTexture &ext;
+        ~Fences()
+        {
+            if (ext.ready)
+                CloseHandle(HANDLE(uintptr_t(ext.ready)));
+            if (ext.released)
+                CloseHandle(HANDLE(uintptr_t(ext.released)));
+        }
+    } fences{ext};
+    const InteropGL &gl = interopGL();
+    const ShareMode mode = readbackShareMode();
+    const auto copyInstead = [](const std::string &why) {
+        RENDER_WARN("direct sharing: " << why.c_str() << "; the composite copies instead");
+        return false;
+    };
+
+    // The same GPU, or the import means nothing. GL says which adapter it
+    // drives where it has GL_EXT_memory_object_win32; without it, opening
+    // the device below is the test (WGL_NV_DX_interop2 refuses another
+    // adapter's).
+    if (gl.okWin32) {
+        while (glGetError() != GL_NO_ERROR) { }
+        GLubyte luid[8] = {};
+        gl.GetUnsignedBytevEXT(GL_DEVICE_LUID_EXT, luid);
+        if (glGetError() == GL_NO_ERROR
+                && std::memcmp(luid, ext.deviceLuid, sizeof(luid)) != 0)
+            return copyInstead("GL runs on another GPU than Direct3D 11"
+                               " (their adapter LUIDs differ)");
+    }
+
+    // Every slot takes the route the first import took.
+    std::string whyNot;
+    const int route = readbackShareRoute;
+    const GLenum format =
+        readbackFormat == bgfx::TextureFormat::RGBA16F ? GL_RGBA16F : GL_RGBA8;
+    const auto nearest = [] {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    };
+
+    // ---- WGL_NV_DX_interop2: GL opens bgfx's texture by pointer ----
+    if ((route == ShareNone || route == ShareNvDx) && mode != ShareMode::MemObj
+            && gl.okNvDx && ext.native) {
+        if (!nvdxDevice) {
+            nvdxDevice = gl.DXOpenDeviceNV(bgfx::getInternalData()->context);
+            if (!nvdxDevice)
+                whyNot = "WGL_NV_DX_interop2 could not open Direct3D 11's"
+                         " device (error " + std::to_string(GetLastError()) + ")";
+        }
+        if (nvdxDevice) {
+            glGenTextures(1, &slot.glTex);
+            slot.nvdxObject = gl.DXRegisterObjectNV(
+                    nvdxDevice, reinterpret_cast<void *>(uintptr_t(ext.native)),
+                    slot.glTex, GL_TEXTURE_2D, WGL_ACCESS_READ_ONLY_NV);
+            if (slot.nvdxObject && gl.DXLockObjectsNV(nvdxDevice, 1, &slot.nvdxObject)) {
+                glBindTexture(GL_TEXTURE_2D, slot.glTex);
+                nearest();
+                glBindTexture(GL_TEXTURE_2D, 0);
+                gl.DXUnlockObjectsNV(nvdxDevice, 1, &slot.nvdxObject);
+                readbackShareRoute = ShareNvDx;
+                noteReadbackRoute("direct sharing (WGL_NV_DX_interop2), no copy");
+                return true;
+            }
+            whyNot = "WGL_NV_DX_interop2 could not register the texture"
+                     " (error " + std::to_string(GetLastError()) + ")";
+            interopDropGL(slot);
+        }
+        if (route == ShareNvDx || mode == ShareMode::NvDx)
+            return copyInstead(whyNot);
+    }
+    else if (mode == ShareMode::NvDx) {
+        return copyInstead("FC_BGFX_READBACK_SHARE=nvdx, and WGL has no WGL_NV_DX_interop2");
+    }
+
+    // ---- GL_EXT_memory_object_win32: the KMT handle, fences as semaphores ----
+    if (!gl.okWin32)
+        return copyInstead(whyNot.empty() ? std::string("GL has no GL_EXT_memory_object_win32")
+                                          : whyNot);
+    if (!ext.ready || !ext.released)
+        return copyInstead((whyNot.empty() ? std::string() : whyNot + "; ")
+                           + "Direct3D 11 has no shared fences (11.4) to order"
+                             " GL_EXT_memory_object_win32");
+    while (glGetError() != GL_NO_ERROR) { }
+    gl.CreateMemoryObjectsEXT(1, &slot.glMemory);
+    const GLint yes = GL_TRUE;
+    gl.MemoryObjectParameterivEXT(slot.glMemory, GL_DEDICATED_MEMORY_OBJECT_EXT, &yes);
+    // ext.size is 0 on Direct3D 11, which cannot say how big its padded
+    // allocation is: GL then takes the image's own size. Width x height x
+    // texel is too small for the texture over it (GL_INVALID_VALUE, measured
+    // 400x300 RGBA8 on NVIDIA 596.71, which took 0 or >= 589824 bytes).
+    gl.ImportMemoryWin32HandleEXT(slot.glMemory, ext.size, GL_HANDLE_TYPE_D3D11_IMAGE_KMT_EXT,
+                                  reinterpret_cast<void *>(uintptr_t(ext.memory)));
+    // Each step says its own error: which one refused is the diagnosis.
+    const char *step = "the memory";
+    GLenum err = glGetError();
+    if (err == GL_NO_ERROR) {
+        step = "the texture over it";
+        glGenTextures(1, &slot.glTex);
+        glBindTexture(GL_TEXTURE_2D, slot.glTex);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_TILING_EXT, GL_OPTIMAL_TILING_EXT);
+        gl.TexStorageMem2DEXT(GL_TEXTURE_2D, 1, format, readbackW, readbackH,
+                              slot.glMemory, 0);
+        nearest();
+        glBindTexture(GL_TEXTURE_2D, 0);
+        err = glGetError();
+    }
+    if (err == GL_NO_ERROR) {
+        step = "the fences";
+        gl.GenSemaphoresEXT(1, &slot.glReady);
+        gl.ImportSemaphoreWin32HandleEXT(slot.glReady, GL_HANDLE_TYPE_D3D12_FENCE_EXT,
+                                         reinterpret_cast<void *>(uintptr_t(ext.ready)));
+        gl.GenSemaphoresEXT(1, &slot.glReleased);
+        gl.ImportSemaphoreWin32HandleEXT(slot.glReleased, GL_HANDLE_TYPE_D3D12_FENCE_EXT,
+                                         reinterpret_cast<void *>(uintptr_t(ext.released)));
+        err = glGetError();
+    }
+    if (err != GL_NO_ERROR) {
+        interopDropGL(slot);
+        return copyInstead((whyNot.empty() ? std::string() : whyNot + "; ")
+                           + "GL could not open the shared texture"
+                             " (GL_EXT_memory_object_win32, " + step + ": "
+                           + Render::glErrorName(err) + ")");
+    }
+    readbackShareRoute = ShareMemObj;
+    noteReadbackRoute(whyNot.empty()
+            ? "direct sharing (GL_EXT_memory_object_win32), no copy"
+            : ("direct sharing (GL_EXT_memory_object_win32; " + whyNot + "), no copy").c_str());
+    return true;
+#else
+    (void)slot;
+    (void)ext;
+    return false;
+#endif
+}
+
+void BGFXView::interopWait(ReadbackSlot &slot)
+{
+    const InteropGL &gl = interopGL();
+#ifdef _WIN32
+    if (readbackShareRoute == ShareNvDx) {
+        // The lock is the hand-over: the driver orders it after
+        // Direct3D's write, and Direct3D may not touch the texture again
+        // until it is unlocked (interopRelease).
+        gl.DXLockObjectsNV(nvdxDevice, 1, &slot.nvdxObject);
+        return;
+    }
+    if (readbackShareRoute == ShareMemObj) {
+        // A fence counts: `ready` reaches the slot's write count with the
+        // submission that made the last write. No layouts: a Direct3D
+        // image has none for GL to transition.
+        const uint64_t value = slot.writes;
+        gl.SemaphoreParameterui64vEXT(slot.glReady, GL_D3D12_FENCE_VALUE_EXT, &value);
+        gl.WaitSemaphoreEXT(slot.glReady, 0, nullptr, 0, nullptr, nullptr);
+        return;
+    }
+#endif
+    const GLenum layout = GL_LAYOUT_GENERAL_EXT;
+    gl.WaitSemaphoreEXT(slot.glReady, 0, nullptr, 1, &slot.glTex, &layout);
 }
 
 void BGFXView::interopRelease(ReadbackSlot &slot)
@@ -2919,6 +3255,24 @@ void BGFXView::interopRelease(ReadbackSlot &slot)
     if (!slot.held)
         return;
     slot.held = false;
+#ifdef _WIN32
+    if (readbackShareRoute == ShareNvDx) {
+        // bgfx's fences are not used on this route, so bgfx is not told.
+        interopGL().DXUnlockObjectsNV(nvdxDevice, 1, &slot.nvdxObject);
+        return;
+    }
+    if (readbackShareRoute == ShareMemObj) {
+        // The Mth release signals M, which bgfx's next write of the
+        // texture waits for (releaseExternalTexture counts them).
+        const uint64_t value = ++slot.releases;
+        interopGL().SemaphoreParameterui64vEXT(slot.glReleased, GL_D3D12_FENCE_VALUE_EXT,
+                                               &value);
+        interopGL().SignalSemaphoreEXT(slot.glReleased, 0, nullptr, 0, nullptr, nullptr);
+        glFlush();
+        bgfx::releaseExternalTexture(slot.tex);
+        return;
+    }
+#endif
     const GLenum layout = GL_LAYOUT_GENERAL_EXT;
     interopGL().SignalSemaphoreEXT(slot.glReleased, 0, nullptr, 1, &slot.glTex, &layout);
     // Submitted now: Vulkan may not wait on a binary semaphore whose
@@ -2930,6 +3284,22 @@ void BGFXView::interopRelease(ReadbackSlot &slot)
 
 void BGFXView::interopDropGL(ReadbackSlot &slot)
 {
+#ifdef _WIN32
+    if (slot.nvdxObject) {
+        // Unregistered now, before the texture's deferred delete, and with
+        // a GL context current as WGL asks.
+        const bool none = !QOpenGLContext::currentContext();
+        if (none)
+            _BGFXLib.makeCurrent();
+        if (slot.held)
+            interopGL().DXUnlockObjectsNV(nvdxDevice, 1, &slot.nvdxObject);
+        interopGL().DXUnregisterObjectNV(nvdxDevice, slot.nvdxObject);
+        if (none)
+            _BGFXLib.doneCurrent();
+        slot.nvdxObject = nullptr;
+    }
+    slot.writes = slot.releases = 0;
+#endif
     if (slot.glTex)
         _BGFXLib.freeTexture(slot.glTex);
     if (slot.glMemory)
@@ -2944,7 +3314,9 @@ void BGFXView::interopDropGL(ReadbackSlot &slot)
 
 GLuint BGFXView::interopLand(uint32_t frameNum)
 {
-    ++readbackStats.shared;
+    // Counted as shared only where it was: a frame whose import fails
+    // shows nothing shared, and the report would say "mixed" for a view
+    // that never shared a frame.
     // Same choice as the copy: the newest that has landed is shown, and
     // every other landed one goes straight back. Landed here means the
     // frame that wrote it has been submitted -- the frame just returned
@@ -2958,10 +3330,10 @@ GLuint BGFXView::interopLand(uint32_t frameNum)
             fresh = i;
     }
     if (fresh < 0) {
+        ++readbackStats.shared;
         ++readbackStats.stale;
         return readbackShown >= 0 ? readbackSlots[size_t(readbackShown)].glTex : 0;
     }
-    const InteropGL &gl = interopGL();
     for (int i = 0; i < int(readbackSlots.size()); ++i) {
         ReadbackSlot &slot = readbackSlots[size_t(i)];
         if (!slot.readyFrame || frameNum < slot.readyFrame)
@@ -2981,8 +3353,7 @@ GLuint BGFXView::interopLand(uint32_t frameNum)
         // Every write bgfx signalled is waited for exactly once, the
         // skipped ones too: a binary semaphore left signalled could not
         // be signalled again.
-        const GLenum layout = GL_LAYOUT_GENERAL_EXT;
-        gl.WaitSemaphoreEXT(slot.glReady, 0, nullptr, 1, &slot.glTex, &layout);
+        interopWait(slot);
         if (i == fresh) {
             ++readbackStats.landed;
             if (slot.queuedFrame)
@@ -2997,6 +3368,7 @@ GLuint BGFXView::interopLand(uint32_t frameNum)
     if (readbackShown >= 0 && readbackShown != fresh)
         interopRelease(readbackSlots[size_t(readbackShown)]);
     readbackShown = fresh;
+    ++readbackStats.shared;
     return readbackSlots[size_t(fresh)].glTex;
 }
 

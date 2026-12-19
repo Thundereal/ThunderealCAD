@@ -12,6 +12,11 @@ Claims, for a driving distance (Esc, right, middle), a reference distance
 and a radius (Esc, right), a constraint icon (Esc), and the driving
 distance again with undo off (Esc):
   - (control) the label is found: hovering it preselects that constraint;
+  - (control) each gesture's press and path are inside the view and clear
+    of the navigation cube, which takes a press on its square
+    (navi_cube_box.py, register 689); when the labels found leave too
+    little room, the view is zoomed out about its middle and they are
+    found again;
   - after the abort, and more moves and the release: every label as at
     the press, every geometry point as at the press, no undo step, no
     open step, no recompute mark, the sketch drawn as before the press,
@@ -41,6 +46,7 @@ except ImportError:
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from window_picture import widget_image  # noqa: E402
+from navi_cube_box import frame_clear, path_clear  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -251,8 +257,24 @@ def gesture(start, how, mid=None):
     return pops.seen
 
 
+# The pointer's offsets from the label pressed, all gesture() takes it through
+GESTURE = ([(10, 10), (4, 4), (0, 0)] + [(6 * i, 4 * i) for i in range(1, 7)]
+           + [(36 + 8 * i, 24 + 5 * i) for i in range(1, 4)]
+           + [(36 - 6 * i, 24 + 6 * i) for i in range(1, 4)])
+
+
+def clear_to_press(what, place):
+    """(control) the gesture from place is inside the view and clear of the
+    navigation cube"""
+    ok, why = path_clear(view3d(), [V(*place)], GESTURE)
+    return check("%s: (control) pressed and dragged inside the view, clear of the "
+                 "navigation cube" % what, ok, why)
+
+
 def aborts(doc, sk, what, name, place, how):
     """One abort, checked"""
+    if not clear_to_press("%s, %s" % (what, how), place):
+        return
     p = at(place)
     away()
     before = screen()
@@ -292,6 +314,8 @@ def aborts(doc, sk, what, name, place, how):
 
 def commits(doc, sk, what, name, place):
     """A normal drag after the aborts: one step, which an undo takes back"""
+    if not clear_to_press(what + ", a normal drag", place):
+        return
     idx = int(name[10:]) - 1
     lab0 = labels(sk)[idx]
     undo0 = doc.UndoCount
@@ -342,14 +366,27 @@ def run():
         doc.recompute()
         settle(0.5)
 
-        where = {
-            "Constraint1": find("Constraint1",
-                                [(10, y, 0) for y in (10, -10, 8, -8, 12, -12)]
-                                + grid(2, 18, -16, 16, 1.5)),
-            "Constraint2": find("Constraint2", grid(-2, 22, 18, 52, 1.5)),
-            "Constraint3": find("Constraint3", grid(33, 60, 3, 27, 1.5)),
-            "Constraint4": find("Constraint4", grid(0, 22, -8, 8, 1.0)),
-        }
+        def find_all():
+            return {
+                "Constraint1": find("Constraint1",
+                                    [(10, y, 0) for y in (10, -10, 8, -8, 12, -12)]
+                                    + grid(2, 18, -16, 16, 1.5)),
+                "Constraint2": find("Constraint2", grid(-2, 22, 18, 52, 1.5)),
+                "Constraint3": find("Constraint3", grid(33, 60, 3, 27, 1.5)),
+                "Constraint4": find("Constraint4", grid(0, 22, -8, 8, 1.0)),
+            }
+
+        where = find_all()
+        # every gesture's press and path clear of the navigation cube and the
+        # view's edges: if not, zoomed out and the labels found again (a label
+        # keeps its offset in pixels, not its place in the model)
+        found = [V(*w) for w in where.values() if w is not None]
+        clear, why = path_clear(view3d(), found, GESTURE)
+        if not clear:
+            framed, why = frame_clear(view3d(), found, GESTURE)
+            note("INFO zoomed out to clear the labels' gestures: %s, %s" % (framed, why))
+            settle(1.0)
+            where = find_all()
         for name, w in where.items():
             check("(the %s label is found: hovering it preselects it)" % name,
                   w is not None, w)

@@ -1117,3 +1117,16 @@ What the default costs elsewhere: the TechDraw page's vg composite needs the
 device to be the Qt GL one (`RendererFactory::deviceSharesQtGL()`), so on a
 Vulkan session a page takes the readback path that Windows' Direct3D 11
 sessions already take.
+
+And in GPU memory (RTX 3060, driver 595.99.02, 2026-12-20; the process's own
+figure from `nvidia-smi -q -d PIDS`): a Vulkan session holds about 220 MiB
+more than an OpenGL one with the same single view (404 against 184 MiB).
+That is a fixed cost: the Vulkan device next to Qt's GL context, plus bgfx's
+Vulkan cache of freed allocations, kept for reuse up to 128 MiB
+(`BGFX_CONFIG_CACHED_DEVICE_MEMORY_ALLOCATIONS_SIZE`). Each further view
+costs about the same on both (5 panes added: +25 MiB Vulkan, +24 MiB OpenGL;
+about 17 frame buffers and 34 textures a view either way), and opening and
+closing a view 40 times leaves both flat, sharing or copying alike. A probe
+of this kind must close what it opens: `Std_ViewCreate` adds a pane to the
+view area, and only `Std_ViewSplitClose` (or closing the whole window) takes
+it away again -- views left open read as a leak of about 15 MiB a view.

@@ -40,10 +40,11 @@ rounds to):
   - a face with nothing nearer: the face;
   - a label over a vertex, the setting off: the label, as before; switched
     on with the page open: the vertex;
-  - DimL's label pressed where it lies over the top edge: the edge is
-    selected, and the label does not move; pressed on its body beside the
-    edge, off the edge's ink though within its pick band, and dragged: the
-    label moves -- a label over an edge is grabbed beside it, not on it;
+  - DimL's label pressed where it lies over the top edge: the label is
+    selected (694: the edge is had anywhere along it, the label only in its
+    box), and a press does not move it; the same edge pressed clear of the
+    label: the edge; pressed on its body beside the edge, off the edge's ink
+    though within its pick band, and dragged: the label moves;
   - DimL's label dragged by the pointer across a vertex: it keeps moving
     with the pointer to the end;
   - every item of the page takes the hover and the buttons it took at the
@@ -414,18 +415,26 @@ def leg(tag, doc, page, front, top, dims):
     row("switched on with the page open: the vertex under the label", corner,
         ("Front", "Vertex"))
 
-    # DimL's label lies across the top edge: pressed on the overlap, the edge
+    # DimL's label lies across the top edge: pressed on the overlap, the
+    # label (694)
     lab = nearest(T_LABEL, at(front, -20, 10))
     was = (dims["DimL"].X, dims["DimL"].Y)
     on_edge = QtCore.QPointF(lab[1].x(), at(front, -20, 10).y())
     FreeCADGui.Selection.clearSelection()
     press_release(on_edge)
     sel = selected()
-    check("%s: a label pressed where it lies over an edge: the edge is selected" % tag,
-          ("Front", ("Edge%d" % edges["top"],)) in sel
-          and (dims["DimL"].X, dims["DimL"].Y) == was,
+    check("%s: a label pressed where it lies over an edge: the label is selected (694)" % tag,
+          sel == [("DimL", ())] and (dims["DimL"].X, dims["DimL"].Y) == was,
           "selected %s, under %s, label at %s" % (sel, under(on_edge),
                                                   (dims["DimL"].X, dims["DimL"].Y)))
+    # the same edge pressed clear of the label: the edge (control)
+    clear = at(front, 0, 10)
+    FreeCADGui.Selection.clearSelection()
+    press_release(clear)
+    sel = selected()
+    check("%s: the same edge pressed clear of the label: the edge is selected" % tag,
+          not lab[2].contains(clear) and ("Front", ("Edge%d" % edges["top"],)) in sel,
+          "selected %s, under %s, the label %s" % (sel, under(clear), lab[2]))
     # pressed beside the edge, where nothing before a label lies under the
     # pointer, and dragged: the label moves
     beside = free_spot(lab[2], "DimL", at(front, -20, 10).y())

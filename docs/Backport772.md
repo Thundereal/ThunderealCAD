@@ -42,7 +42,10 @@ the candidate list here (with the reason) instead of porting it.
 
 ### Candidates (none accepted)
 
-- (empty)
+- **702, TKHLR `TableauRejection` reads one int past a full row** --
+  fixed on `LinkVibe-801` as `f07cb22cf9`. 7.7.2 has the same two
+  loops (`src/HLRBRep/HLRBRep_Data.cxx`). Not ported: user
+  2026-12-19, 8.0.1 only.
 
 ## State of the 7.7.2 build stacks, frozen by this policy
 

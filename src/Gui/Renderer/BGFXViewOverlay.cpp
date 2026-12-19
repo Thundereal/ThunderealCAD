@@ -1054,8 +1054,14 @@ uint32_t BGFXView::readbackCapture(void *color, void *depth)
     // at, and they are asked in the same frame, so the later of the two
     // is when BOTH are filled. Taking the first would hand the caller a
     // half-written depth buffer.
-    const uint32_t c = bgfx::readTexture(captureColorRead, color);
-    const uint32_t d = bgfx::readTexture(captureDepthRead, depth);
+    //
+    // The waiting form (bgfx::readTextureWait): a capture is a picture
+    // someone is waiting for, and the GPU is waited for at the boundary
+    // that executes the copy -- a frame sooner than the deferred form,
+    // which the screen's composite uses so that a run of frames
+    // overlaps the GPU (docs/DeviceAdoption.md section 15).
+    const uint32_t c = bgfx::readTextureWait(captureColorRead, color);
+    const uint32_t d = bgfx::readTextureWait(captureDepthRead, depth);
     return std::max(c, d);
 }
 

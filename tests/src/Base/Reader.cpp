@@ -7,12 +7,15 @@
 #endif
 
 #include "Base/Exception.h"
+#include "Base/FileInfo.h"
+#include "Base/Persistence.h"
 #include "Base/Reader.h"
 #include <src/TempDirectory.h>
 #include <array>
 #include <boost/filesystem.hpp>
 #include <fmt/format.h>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <memory>
 #include <string>
@@ -421,4 +424,152 @@ TEST_F(ZipFileReaderTest, aStreamOutlivesItsReader)
 
     ASSERT_TRUE(stream);
     EXPECT_EQ(rest(*stream), content(9));
+}
+
+// A document's entries are served to their owners while the top reader
+// walks its list of registered files, and an owner can add to that list as
+// it reads: GuiDocument.xml's view providers register their colour files,
+// through the nested reader they are restored from. The list reallocates;
+// the name the transaction log's entry sink is handed must still be the
+// entry's (register 692: a crash opening a file, the sink's copy of the
+// name read from the list's old storage).
+namespace
+{
+class ServedEntry: public Base::Persistence
+{
+public:
+    explicit ServedEntry(std::function<void(Base::Reader&)> restore = {})
+        : _restore(std::move(restore))
+    {}
+    unsigned int getMemSize() const override
+    {
+        return 0;
+    }
+    void Save(Base::Writer& /*writer*/) const override
+    {}
+    void Restore(Base::XMLReader& /*reader*/) override
+    {}
+    void RestoreDocFile(Base::Reader& reader) override
+    {
+        if (_restore) {
+            _restore(reader);
+        }
+        else {
+            read = {std::istreambuf_iterator<char>(reader), std::istreambuf_iterator<char>()};
+        }
+    }
+    std::string read;
+
+private:
+    std::function<void(Base::Reader&)> _restore;
+};
+}  // namespace
+
+/// The entries a document is read with, in the order they are written.
+class XMLReaderEntrySink: public ::testing::Test
+{
+protected:
+    void SetUp() override
+    {
+        XERCES_CPP_NAMESPACE_QUALIFIER XMLPlatformUtils::Initialize();
+    }
+
+    // longer than a string keeps in itself: the names are on the heap
+    const std::vector<std::string> names {"first-entry-served-from-the-archive.brp",
+                                          "second-entry-a-nested-document.xml",
+                                          "third-entry-served-from-the-archive.brp"};
+
+    static std::string head()
+    {
+        return R"(<?xml version="1.0" encoding="UTF-8"?>)";
+    }
+
+    /// Document.xml, then the three entries
+    std::vector<std::pair<std::string, std::string>> entries() const
+    {
+        return {{"Document.xml", head() + "<Document><Objects/></Document>"},
+                {names[0], "the first entry's data"},
+                {names[1], head() + "<Nested><Files/></Nested>"},
+                {names[2], "the third entry's data"}};
+    }
+
+    /** The three registered with `xml`, read with the sink set. The second
+     * is restored as a document of its own, whose files go to the top
+     * reader's list -- until that list has moved.
+     */
+    void readWithSink(Base::XMLReader& xml)
+    {
+        xml.readElement("Document");
+        ServedEntry first;
+        ServedEntry third;
+        ServedEntry later;
+        ServedEntry nested([&](Base::Reader& reader) {
+            Base::XMLReader inner(reader);
+            inner.readElement("Nested");
+            const auto& list = xml.getFileList();
+            const auto capacity = list.capacity();
+            while (list.capacity() == capacity) {
+                inner.addFile(fmt::format("registered-while-served-{}.txt", registered++),
+                              &later);
+            }
+        });
+        xml.addFile(names[0], &first);
+        xml.addFile(names[1], &nested);
+        xml.addFile(names[2], &third);
+        xml.setEntrySink([this](const std::string& name, std::string /*bytes*/) {
+            served.push_back(name);
+        });
+        xml.readFiles();
+        firstRead = first.read;
+        thirdRead = third.read;
+    }
+
+    void expectEveryNameServedAsItIs(const Base::XMLReader& xml) const
+    {
+        EXPECT_GT(registered, 0);
+        EXPECT_EQ(xml.getFileList().size(), names.size() + registered);
+        EXPECT_EQ(served, names);
+        EXPECT_EQ(firstRead, "the first entry's data");
+        EXPECT_EQ(thirdRead, "the third entry's data");
+    }
+
+    tests::TempDirectory dir {"unit_test_EntrySink"};
+    int registered {0};
+    std::vector<std::string> served;
+    std::string firstRead;
+    std::string thirdRead;
+};
+
+TEST_F(XMLReaderEntrySink, servedNameIsTheEntrysWhenItsOwnerRegistersMore)
+{
+    const std::string archive = (fs::path(dir.string()) / "document.zip").string();
+    {
+        zipios::ZipOutputStream zip(archive);
+        for (const auto& [name, data] : entries()) {
+            zip.putNextEntry(name);
+            zip.write(data.data(), static_cast<std::streamsize>(data.size()));
+        }
+        zip.close();
+    }
+    zipios::ZipInputStream zipstream(archive);
+    Base::ZipReader top(zipstream, archive);
+    Base::XMLReader xml(top);
+    readWithSink(xml);
+    expectEveryNameServedAsItIs(xml);
+}
+
+// The same, for a document saved as a folder: its files beside Document.xml
+TEST_F(XMLReaderEntrySink, servedNameIsTheEntrysWhenItsOwnerRegistersMoreInAFolder)
+{
+    const fs::path folder = fs::path(dir.string()) / "document";
+    fs::create_directories(folder);
+    for (const auto& [name, data] : entries()) {
+        std::ofstream file((folder / name).string(), std::ios::binary);
+        file.write(data.data(), static_cast<std::streamsize>(data.size()));
+    }
+    Base::FileInfo fi((folder / "Document.xml").string());
+    Base::FileReader top(fi, "document/Document.xml");
+    Base::XMLReader xml(top);
+    readWithSink(xml);
+    expectEveryNameServedAsItIs(xml);
 }

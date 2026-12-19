@@ -244,30 +244,30 @@ struct EdgeStroke
 // units: that width, fractions and all, and a line asked for at no width
 // as a hairline (\a hairline is what that is fed as).
 //
-// Not what the Qt page draws. An edge, a centre mark and whatever else is
-// a QGIPrimPath hands its width to QPen::setWidth(int)
-// (QGIPrimPath::setTools): there it is cut to a whole number of scene
-// units, a tenth of a millimetre each, so a line asked for at 0.35 mm is
-// 0.3 mm wide, and one under a unit is Qt's cosmetic pen. For a while the
-// page was fed that width too (docs/HandsOnQueue.md entry 61); the word
-// since is "change techdraw bgfx rendering to support fractional line
+// The Qt page draws the same width now. Until register 701 it did not:
+// an edge, a centre mark and whatever else is a QGIPrimPath handed its
+// width to QPen::setWidth(int) (QGIPrimPath::setTools), which cut it to a
+// whole number of scene units, a tenth of a millimetre each, so a line
+// asked for at 0.35 mm was 0.3 mm wide on screen and in print, and one
+// under a unit was Qt's cosmetic pen. setTools passes the width whole
+// since ("Restore exact widths", the user, 2026-12-19). For a while this
+// page was fed the cut width too (docs/HandsOnQueue.md entry 61); the word
+// then was "change techdraw bgfx rendering to support fractional line
 // width, but make sure the highlight shows the same width". The second
-// half is the reason entry 61 came up at all: what is laid over an edge
-// that is preselected or selected is captured off the Qt item
-// (feedViewState), and with the item's pen for its width the highlight is
-// the thinner of the two. A captured QGIPrimPath is therefore given the
-// width it was ASKED for, as here (capturePrimPath).
+// half is why a captured item is still given the width it was ASKED for
+// (capturePrimPath) rather than its pen's: what is laid over an edge that
+// is preselected or selected is captured off the Qt item (feedViewState),
+// and the one function here says the width for the edge and for its
+// highlight, so the two cannot differ.
 //
 // The dashes go with the width (dashUnit): a pattern is so many line
 // widths long, and the line's width is the one asked for.
 //
-// And Qt's cut can be had back: the setting PageRendererVgRoundLineWidth
-// ("Add a techdraw setting for backend rendering line width rounding")
-// rounds a width down to whole scene units here as QPen::setWidth(int)
-// does there, one under a unit a hairline, the dashes counted in what is
-// left. Off, which is the default, a line is as wide as was asked. The
-// one function says it for an edge, for a captured item and for the
-// dashes of both, so that a line and its highlight cannot differ.
+// The setting PageRendererVgRoundLineWidth ("Add a techdraw setting for
+// backend rendering line width rounding") rounds a width down to whole
+// scene units here, one under a unit a hairline, the dashes counted in
+// what is left: the cut the Qt items made before 701. Off, which is the
+// default, a line is as wide as was asked, as the Qt items draw it now.
 double drawnWidth(double asked)
 {
     if (!(asked > 0.0))
@@ -290,11 +290,11 @@ float primPathWidth(double asked, float hairline)
 // is so many line widths long. A line of no width is a hairline, whose
 // pattern is counted in device pixels (0), as Qt counts a cosmetic pen's.
 //
-// Not Qt's count either: its pen is the width cut to a whole number of
-// scene units, so its 0.35 mm hidden line counts its dashes in 0.3 mm and
-// has seven where this has six. For a while the dashes were left Qt's
-// while the widths were not (wholeUnits, 2649caa38f); the reporter, asked:
-// "Do the new dash".
+// Qt counts the same since 701. Before it, its pen was the width cut to a
+// whole number of scene units, so its 0.35 mm hidden line counted its
+// dashes in 0.3 mm and had seven where this had six. For a while the
+// dashes here were left Qt's while the widths were not (wholeUnits,
+// 2649caa38f); the reporter, asked: "Do the new dash".
 float dashUnit(double asked)
 {
     return (float)drawnWidth(asked);

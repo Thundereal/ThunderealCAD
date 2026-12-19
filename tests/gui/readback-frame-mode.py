@@ -37,7 +37,10 @@ of the test's own, a second after the event.
 The waiting is read from the renderer's own report (Render/DebugTiming,
 "render readback composite"), which only a read-back backend prints; on
 OpenGL the frame is blitted, those claims are noted as not applicable
-and the rest hold whatever the mode.
+and the rest hold whatever the mode. Where the report says "route shared"
+(direct sharing, docs/DeviceAdoption.md section 16: Vulkan with a GL that
+imports its textures) every copy lands in the frame that made it, so no
+mode waits: the spins claim that, and the modes are not compared.
 
 Scored against the tree before the change: see the commit message.
 """
@@ -211,6 +214,19 @@ def report():
     for m in REPORT.finditer(text):
         out.append((float(m.group(1)), int(m.group(2))))
     return out
+
+
+def shared_route():
+    """Does the composite share its frames with GL rather than copy them?
+    Every report line says "route shared" then (docs/DeviceAdoption.md
+    section 16)."""
+    log = os.path.join(OUT, "run.log")
+    if not os.path.exists(log):
+        return False
+    flush_stdio()
+    with open(log, errors="replace") as f:
+        routes = re.findall(r"render readback composite \(ms/frame\):.*\| route (\w+)", f.read())
+    return bool(routes) and all(r == "shared" for r in routes)
 
 
 def hover(view, tag):
@@ -471,7 +487,13 @@ def spin(view, tag, readback, waits):
     note("NOTE %s: the spin's frames per report line %s" % (tag, [l[1] for l in body]))
     if busy:
         SPIN_WAIT[tag] = sum(l[0] * l[1] for l in busy) / sum(l[1] for l in busy)
-    if waits:
+    if waits and shared_route():
+        # Shared, the copy is in GL's hands the moment its frame is
+        # submitted and GL waits for it on the GPU: a frame that waits has
+        # nothing left to wait for.
+        check(tag + ": with direct sharing no frame of a spin waits, even here",
+              bool(busy) and all(l[0] == 0.0 for l in busy), text)
+    elif waits:
         check(tag + ": the frames of a spin wait for their copy",
               bool(busy) and all(l[0] > 0.0 for l in busy), text)
     else:
@@ -534,7 +556,10 @@ def run():
                   not any(steady.values()), steady)
         # Between the modes, whatever a frame's copy costs on this GPU: a
         # spin in 'Wait' waits more per frame than one in either pipelined mode
-        if len(SPIN_WAIT) == 3:
+        if len(SPIN_WAIT) == 3 and shared_route():
+            note("NOTE direct sharing: no mode waits (%s), so the modes are not compared"
+                 % ", ".join("%s %.3f ms" % (k, v) for k, v in sorted(SPIN_WAIT.items())))
+        elif len(SPIN_WAIT) == 3:
             check("a spin waits more per frame in 'Wait' than in either pipelined mode",
                   SPIN_WAIT["mode0"] > max(SPIN_WAIT["mode1"], SPIN_WAIT["mode2"]),
                   ", ".join("%s %.3f ms" % (k, v) for k, v in sorted(SPIN_WAIT.items())))

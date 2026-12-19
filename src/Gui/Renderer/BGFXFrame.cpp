@@ -7546,14 +7546,19 @@ bool BGFXRenderer::Private::render(const QColor &col,
                     "render readback composite (ms/frame): queue %.2f | "
                     "wait %.2f | convert %.2f | upload %.2f | quad %.2f | "
                     "total %.2f -- %u frames, %u landed, %u stale, "
-                    "mean latency %.1f frames\n",
+                    "mean latency %.1f frames | route %s\n",
                     rb.queueMs / f, rb.waitMs / f, rb.convertMs / f,
                     rb.uploadMs / f, rb.drawMs / f,
                     (rb.queueMs + rb.waitMs + rb.convertMs + rb.uploadMs
                      + rb.drawMs) / f,
                     rb.frames, rb.landed, rb.stale,
                     rb.landed ? double(rb.latencySum) / double(rb.landed)
-                              : 0.0);
+                              : 0.0,
+                    // Direct sharing (docs/DeviceAdoption.md sec 16) or
+                    // the copy; a window can hold both when an import
+                    // failed and the route fell back part way.
+                    rb.shared == 0 ? "copy"
+                        : (rb.shared == rb.frames ? "shared" : "mixed"));
             // The verify states a VERDICT rather than leaving four
             // percentages for a reader to combine, because the failure
             // this instrument exists to catch is precisely the one that

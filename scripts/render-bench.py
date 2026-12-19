@@ -284,7 +284,10 @@ COMP_RE = re.compile(
     r"upload (?P<upload>-?[\d.]+) \| quad (?P<quad>-?[\d.]+) \| "
     r"total (?P<total>-?[\d.]+) -- (?P<frames>\d+) frames, "
     r"(?P<landed>\d+) landed, (?P<stale>\d+) stale, "
-    r"mean latency (?P<latency>-?[\d.]+) frames")
+    r"mean latency (?P<latency>-?[\d.]+) frames"
+    # copy, shared (direct sharing, docs/DeviceAdoption.md sec 16) or
+    # mixed; absent from builds that predate it.
+    r"(?: \| route (?P<route>\w+))?")
 
 
 class Report(object):
@@ -321,6 +324,7 @@ class Report(object):
         self.compframes = 0
         self.complanded = 0
         self.compstale = 0
+        self.comproutes = set()
 
     def __call__(self, notifier, message, level):
         if not self.on:
@@ -394,6 +398,8 @@ class Report(object):
             return
         self.compframes += n
         self.complanded += int(m.group("landed"))
+        if m.group("route"):
+            self.comproutes.add(m.group("route"))
         self.compstale += int(m.group("stale"))
         for k in ("queue", "wait", "convert", "upload", "quad", "total"):
             self.comp[k] += float(m.group(k)) * n
@@ -730,10 +736,11 @@ def bench():
     # submitted" and "the frame reached the screen".
     if rep.compframes:
         say("  screen  queue %s | upload %s | quad %s | convert %s"
-            " | total %s"
+            " | total %s | route %s"
             % (fmt(rep.compmean("queue")), fmt(rep.compmean("upload")),
                fmt(rep.compmean("quad")), fmt(rep.compmean("convert")),
-               fmt(rep.compmean("total"))))
+               fmt(rep.compmean("total")),
+               "/".join(sorted(rep.comproutes)) or "?"))
         say("  lag     %d landed, %d stale (%.1f%%), mean latency %s frames"
             % (rep.complanded, rep.compstale,
                100.0 * rep.compstale / rep.compframes,

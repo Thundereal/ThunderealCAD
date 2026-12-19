@@ -895,3 +895,93 @@ re-measured afterwards, and it moved nothing: `pre` came back identical to a
 hundredth of a millisecond on two backends. So these are absolute frame times
 as well as deltas. `docs/RenderEngine.md` 7.10 carries the numbers and
 withdraws the earlier guess that asserts were inflating them.
+
+## 15. Deferred readback: the GPU is no longer waited for every frame (698, 2026-12-19)
+
+**What was wrong.** `bgfx::readTexture()` has always promised its data
+two frames out -- it returns the frame number the data lands by -- and the
+composite (section 10) reads a copy only once that frame has come. But every
+bgfx backend waited for the GPU inside `readTexture()` anyway:
+
+| Backend | where it waits (our fork, before 698) |
+| --- | --- |
+| Vulkan | `kick(true)`: `vkWaitForFences` on the submission holding the copy |
+| Direct3D 11 | `Map(D3D11_MAP_READ)` on the staging texture right after the copy |
+| Direct3D 12 | `finish()`: the queue drained |
+| Metal | `kick(false, true)`: `waitUntilCompleted` |
+| WebGPU | `kick()` then `wait()` |
+
+The composite reads back every frame, so every frame waited for the GPU to
+finish the frame it had just been handed, and no frame overlapped the next.
+Section 14's "unaccounted" milliseconds inside `bgfx::frame` were this. It
+costs little where the GPU finishes well inside the CPU's frame (+2.2 ms on
+D3D11 there) and everything where it does not: on dell (RTX 3060) the
+17800-object MiSTer spends 60 ms of GPU a frame, and `bgfx::frame` took
+91-96 ms against 26 ms of submit. The earlier "Vulkan GPU +60%" reading
+(memory and notes of 2026-12-19) was this wait seen through a frame timer
+that the readback's submit splits; per pass the GPU cost is the same as GL.
+
+**The design, one for every backend** (bgfx fork, branch
+`fc-deferred-readback`):
+
+- `RendererContextI::readTexture()` may only record and submit the copy and
+  leave `_data` unwritten. `RendererContextI::finishReadbacks(bool land)`
+  writes every pending read (waiting for the GPU where it must) or, with
+  `land` false, drops them. Its default does nothing, so a backend that still
+  writes the data inside `readTexture()` is correct unchanged.
+- The common layer (`Context::renderFrame`) calls `finishReadbacks(true)`
+  right after the NEXT frame's `submit()`. The data is therefore in place
+  before `bgfx::frame()` returns the number `readTexture()` gave -- the
+  contract is unchanged, so no caller changes. By then the GPU has had a
+  whole frame of the application's CPU work to finish the copy, so the wait
+  is normally none.
+- `bgfx::readTextureWait()` is the blocking form for a caller that wants the
+  pixels at the very next frame: the common layer calls `finishReadbacks(true)`
+  right after executing it, and it returns one frame sooner than
+  `readTexture()`. Picture captures use it (`BGFXView::readbackCapture`);
+  the composite uses `readTexture()`.
+- `FC_BGFX_READBACK_WAIT=1` makes every read wait, as before 698 -- the
+  A/B switch for measuring.
+
+**Porting a backend** is filling in those two functions: in `readTexture()`,
+record the copy into a staging resource the backend owns, submit it without
+waiting, and queue (staging, destination pointer, mip, completion token);
+in `finishReadbacks()`, wait on each token, copy into the destination, free
+the staging. Vulkan's token is the submission's fence (a reused fence stands
+for a later submission on the same queue, so waiting on it is still enough).
+The natural tokens elsewhere: a D3D11 event query issued after the copy and
+`Map` only once it signals, or simply `Map` in `finishReadbacks()` with a
+staging texture per pending read; a D3D12 fence value; Metal's command
+buffer `waitUntilCompleted` moved into `finishReadbacks()` (or its completed
+handler); WebGPU's `mapAsync`. Shutdown drops what is still pending: the
+buffers may be gone.
+
+**Measured** (dell, RTX 3060, 1920x1080, `render-bench.py` under
+`gui-test.sh --vdesk`, `FC_BGFX_READBACK_SYNC=0` so every frame is
+pipelined the way an animation's are; old = `FC_BGFX_READBACK_WAIT=1` in
+the same binary, legs in mirrored order):
+
+| ms per frame | old | new | GL (no readback) |
+| --- | --- | --- | --- |
+| MiSTer, 45945 draws: frame | 229-244 | 140-163 | 156-209 (noisy box) |
+| MiSTer: bgfx::frame / its submit | 91-96 / 26-27 | 26-32 / 26-27 | 49-53 / 49 |
+| 200 boxes, 415 draws: frame | 6.4-6.6 | 4.8-5.1 | 1.9 |
+
+A frame that waits for its own copy (a still frame, the frame that settles a
+run) still waits -- correctly; it gains a little (MiSTer 225 -> 191-205 ms)
+because the wait now falls in the spin frame. On the small model GL stays
+ahead: what is left there is the composite's fixed cost, mostly uploading a
+1080p image every frame, which only zero-copy interop removes (section 12).
+
+**Latency and correctness.** The composite still shows a copy only from the
+frame bgfx promised it by, so what is on screen is unchanged by
+construction: mean latency 2.0 frames and 0 stale frames, old and new, on
+both models. A render dump taken through the deferred path is byte-identical
+to the blocking one. After a pipelined camera run stops, the screen (read
+through the shell's screenshot on `--vdesk`) matches a dump of the FINAL
+camera, not the one before: mean channel difference 0.004 against 4.44
+(ReadbackFrameMode 2) and 0.21 against 4.29 (mode 1), old and new alike.
+
+Vulkan is ported. Direct3D 11 (the Windows default) and Metal (the macOS
+default) composite through this readback always and are next, on their own
+boxes; then Direct3D 12 and WebGPU.

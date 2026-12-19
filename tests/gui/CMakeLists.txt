@@ -5023,6 +5023,13 @@ fc_add_gui_test(GuiTdSnapSections_tests_run td-snap-sections.py --timeout 300)
 # right press put it back at the press (540)
 fc_add_gui_test(GuiTdSnapDims_tests_run td-snap-dims.py --timeout 300)
 
+# A projection group dragged by its front view follows the pointer at each
+# move and lands at the drop with Snap View Alignment on: it does not snap
+# to its own views, which move with it; it still snaps onto another view's
+# line (703)
+fc_add_gui_test(GuiTdProjGroupDragNoSelfSnap_tests_run td-projgroup-drag-no-self-snap.py
+                --timeout 300)
+
 # Esc, or another mouse button, aborts a drag of a TechDraw view -- a part
 # view, a selection, a projection group's view, a leader: X/Y, the drawn
 # place, the undo list as at the press (docs/DragAbort.md rows 1-3,

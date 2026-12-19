@@ -1653,7 +1653,13 @@ private:
                 after.moveLeft(area.left());
             }
         }
-        label->setGeometry(after);
+        // Placed as placeTip() places it: move() puts the window's frame at
+        // the point, setGeometry() its client area. Where a tip has a frame
+        // (the Windows offscreen platform gives every top-level window 2 px)
+        // the two differ by it, and setGeometry() put the wrapped tip 2 px
+        // off where Qt had placed it; where it has none they are the same.
+        label->resize(after.size());
+        label->move(after.topLeft());
     }
 
     bool busy = false;

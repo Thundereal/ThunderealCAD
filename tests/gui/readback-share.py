@@ -8,11 +8,9 @@ GL_EXT_semaphore_fd -- the texture the quad samples is the one bgfx
 blitted into, and nothing is read back or uploaded (section 16).
 
 On Windows the backend is Direct3D 11 and the routes are two (section 17):
-WGL_NV_DX_interop2 and GL_EXT_memory_object_win32 with shared fences.
-Sharing there is opt-in (NVIDIA's GL keeps each import's GPU memory), so
-the row with no route named claims the copy and the line that says why;
-FC_BGFX_READBACK_SHARE=nvdx or =memobj names one, and that row claims the
-shared route and that the route line names the one taken.
+WGL_NV_DX_interop2, then GL_EXT_memory_object_win32 with shared fences.
+FC_BGFX_READBACK_SHARE=nvdx or =memobj names one, and the row that names
+it also claims the route line says that one was taken.
 
 GT_SHARE_EXPECT=copy is the row for the fall-back: FC_BGFX_ADAPTER puts
 Direct3D 11 on another GPU than the widget's GL (a hybrid laptop) with a
@@ -242,10 +240,6 @@ def run():
               all(r == "copy" for r in routes) and len(fell) == 1
               and "another GPU" in fell[0],
               "report routes %s; fall-back lines %s" % (sorted(set(routes)), fell))
-    elif sys.platform == "win32" and NAMED not in ("nvdx", "memobj"):
-        check("on Direct3D 11 the composite copies unless a route is named",
-              all(r == "copy" for r in routes) and bool(said) and "names a route" in said[0],
-              "report routes %s; %s" % (sorted(set(routes)), said[:1] or "no route line"))
     else:
         check("the composite takes the direct-sharing route",
               all(r == "shared" for r in routes),

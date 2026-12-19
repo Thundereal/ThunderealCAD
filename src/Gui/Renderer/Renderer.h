@@ -2100,6 +2100,16 @@ public:
     static void setMaxViewIds(int count);
     static int maxViewIds();
 
+    /// The backend type the host chose FOR the user -- what the Type
+    /// setting's "Default" resolved to -- or empty when the user named
+    /// one outright. A backend may trade a type chosen this way for
+    /// another that runs better on this machine (bgfx on Linux: a
+    /// Vulkan that cannot share its frame with the view's GL becomes
+    /// OpenGL); a type the user named is what they get. Seeded by the
+    /// host, like setMaxViewIds: the library cannot read a preference.
+    static void setDefaultChoice(const std::string &type);
+    static const std::string &defaultChoice();
+
     /// The RendererLib device-context hooks, resolved over the
     /// registered backends (the process has at most one device; the
     /// first lib that answers wins). See RendererLib::deviceSharesQtGL.

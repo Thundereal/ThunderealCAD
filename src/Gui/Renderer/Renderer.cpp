@@ -404,3 +404,15 @@ int RendererFactory::maxViewIds()
 {
     return _MaxViewIds;
 }
+
+static std::string _DefaultChoice;
+
+void RendererFactory::setDefaultChoice(const std::string &type)
+{
+    _DefaultChoice = type;
+}
+
+const std::string &RendererFactory::defaultChoice()
+{
+    return _DefaultChoice;
+}

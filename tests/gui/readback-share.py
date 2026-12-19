@@ -189,11 +189,10 @@ def run():
     text = log_text()
     lines = re.findall(r"render readback composite \(ms/frame\):.*", text)
     if not lines:
-        # The Vulkan backend is offered only with FC_BGFX_VULKAN set (the
-        # row sets it); without it the view runs GL and blits, and there
-        # is nothing to share.
+        # Vulkan named and running on GL: it did not come up here (the
+        # console says so) and the view blits, with nothing to share.
         note("SKIP the view does not run on a read-back backend (no readback"
-             " report; is FC_BGFX_VULKAN set?)")
+             " report; did Vulkan come up? FC_BGFX_VULKAN=0 unregisters it)")
         return
     routes = [m.group(1) if m else "none"
               for m in (re.search(r"\| route (\w+)", ln) for ln in lines)]

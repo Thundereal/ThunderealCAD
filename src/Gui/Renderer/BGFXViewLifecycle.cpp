@@ -2690,37 +2690,143 @@ void noteReadbackRoute(const char *why)
     FC_RENDER_MSG("render readback composite: %s\n", why);
 }
 
+/// Why the running device and \a ctx cannot share a texture, or null
+/// when they can as far as their capabilities say. The knob first: it
+/// is a refusal too.
+const char *shareRefusal(QOpenGLContext *ctx)
+{
+    if (!readbackShareAllowed())
+        return "FC_BGFX_READBACK_SHARE=0";
+    if (!(bgfx::getCaps()->supported & BGFX_CAPS_TEXTURE_EXTERNAL_SHARED))
+        return "this backend cannot export a texture";
+    if (!ctx || !ctx->hasExtension("GL_EXT_memory_object_fd")
+            || !ctx->hasExtension("GL_EXT_semaphore_fd"))
+        return "GL has no GL_EXT_memory_object_fd / GL_EXT_semaphore_fd";
+    if (!loadInteropGL(ctx).ok)
+        return "GL lists the interop extensions but not their functions";
+    return nullptr;
+}
+
+/// Whether GL, current, drives the GPU whose UUID bgfx reported.
+bool glDrivesDevice(const uint8_t (&deviceUuid)[16], GLint &devices)
+{
+    devices = 0;
+    glGetIntegerv(GL_NUM_DEVICE_UUIDS_EXT, &devices);
+    for (GLint i = 0; i < devices; ++i) {
+        GLubyte uuid[16] = {};
+        interopGL().GetUnsignedBytei_vEXT(GL_DEVICE_UUID_EXT, GLuint(i), uuid);
+        if (std::memcmp(uuid, deviceUuid, sizeof(uuid)) == 0)
+            return true;
+    }
+    return false;
+}
+
 }  // namespace
 
 bool BGFXView::readbackShareUsable()
 {
-    if (!readbackShareAllowed()) {
-        noteReadbackRoute("the copy (FC_BGFX_READBACK_SHARE=0)");
-        return false;
-    }
     // The instruments live on the copy: the verify uploads a pattern in
     // place of the frame, and the delay holds the upload back.
-    if (readbackVerifyPeriod() > 0 || readbackDelayFrames() > 0) {
+    if (readbackShareAllowed()
+            && (readbackVerifyPeriod() > 0 || readbackDelayFrames() > 0)) {
         noteReadbackRoute("the copy (FC_BGFX_READBACK_VERIFY/_DELAY need it)");
         return false;
     }
-    if (!(bgfx::getCaps()->supported & BGFX_CAPS_TEXTURE_EXTERNAL_SHARED)) {
-        noteReadbackRoute("the copy (this backend cannot export a texture)");
-        return false;
-    }
-    QOpenGLContext *ctx = QOpenGLContext::currentContext();
-    if (!ctx || !ctx->hasExtension("GL_EXT_memory_object_fd")
-            || !ctx->hasExtension("GL_EXT_semaphore_fd")) {
-        noteReadbackRoute("the copy (GL has no GL_EXT_memory_object_fd"
-                          " / GL_EXT_semaphore_fd)");
-        return false;
-    }
-    if (!loadInteropGL(ctx).ok) {
-        noteReadbackRoute("the copy (GL lists the interop extensions but"
-                          " not their functions)");
+    if (const char *no = shareRefusal(QOpenGLContext::currentContext())) {
+        noteReadbackRoute((std::string("the copy (") + no + ")").c_str());
         return false;
     }
     noteReadbackRoute("direct sharing (GL_EXT_memory_object_fd), no copy");
+    return true;
+}
+
+bool BGFXRendererLibP::probeReadbackShare(std::string &why)
+{
+    // This library's context, which shares with every widget's and so
+    // is on their GPU; whatever was current is current again after.
+    struct Restore {
+        QOpenGLContext *ctx = QOpenGLContext::currentContext();
+        QSurface *surface = ctx ? ctx->surface() : nullptr;
+        ~Restore()
+        {
+            if (ctx && surface)
+                ctx->makeCurrent(surface);
+            else if (auto *cur = QOpenGLContext::currentContext())
+                cur->doneCurrent();
+        }
+    } restore;
+    makeCurrent();
+    const auto refuse = [&why](const std::string &reason) {
+        why = "cannot share its frame with the view's GL (" + reason + ")";
+        return false;
+    };
+    if (const char *no = shareRefusal(context.get()))
+        return refuse(no);
+
+    // The ring's own flags, so the export is the one a view would get.
+    bgfx::TextureHandle tex = bgfx::createTexture2D(
+            4, 4, false, 1, bgfx::TextureFormat::RGBA8,
+            BGFX_TEXTURE_BLIT_DST | BGFX_TEXTURE_EXTERNAL_SHARED);
+    // Single-threaded bgfx creates the texture at the frame.
+    bgfx::frame();
+    bgfx::ExternalTexture ext;
+    const bool exported = bgfx::isValid(tex) && bgfx::getExternalTexture(tex, ext);
+    // Exporting does not hand the image over, so there is nothing to
+    // take back: the texture goes with the next frame.
+    if (bgfx::isValid(tex))
+        bgfx::destroy(tex);
+    if (!exported)
+        return refuse("bgfx did not export a shared texture");
+    std::vector<uint64_t> open = {ext.memory, ext.ready, ext.released};
+    const auto closeOpen = [&open] {
+        for (uint64_t fd : open)
+            closeDescriptor(fd);
+        open.clear();
+    };
+    if (ext.type != bgfx::ExternalTexture::Handle::OpaqueFd) {
+        closeOpen();
+        return refuse("the export is not a descriptor GL can import");
+    }
+    GLint devices = 0;
+    if (!glDrivesDevice(ext.deviceUuid, devices)) {
+        closeOpen();
+        return refuse("GL runs on another GPU, " + std::to_string(devices)
+                      + " GL device(s) and none is Vulkan's");
+    }
+
+    // The import a view makes, then everything given back: GL owns each
+    // descriptor it imported, and the rest are closed here.
+    const InteropGL &gl = interopGL();
+    while (glGetError() != GL_NO_ERROR) { }
+    GLuint memory = 0, texture = 0, sems[2] = {0, 0};
+    gl.CreateMemoryObjectsEXT(1, &memory);
+    const GLint yes = GL_TRUE;
+    if (ext.dedicated)
+        gl.MemoryObjectParameterivEXT(memory, GL_DEDICATED_MEMORY_OBJECT_EXT, &yes);
+    gl.ImportMemoryFdEXT(memory, ext.size, GL_HANDLE_TYPE_OPAQUE_FD_EXT, GLint(ext.memory));
+    GLenum err = glGetError();
+    if (err == GL_NO_ERROR) {
+        open.erase(open.begin());
+        glGenTextures(1, &texture);
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_TILING_EXT, GL_OPTIMAL_TILING_EXT);
+        gl.TexStorageMem2DEXT(GL_TEXTURE_2D, 1, GL_RGBA8, 4, 4, memory, 0);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        gl.GenSemaphoresEXT(2, sems);
+        gl.ImportSemaphoreFdEXT(sems[0], GL_HANDLE_TYPE_OPAQUE_FD_EXT, GLint(ext.ready));
+        gl.ImportSemaphoreFdEXT(sems[1], GL_HANDLE_TYPE_OPAQUE_FD_EXT, GLint(ext.released));
+        err = glGetError();
+        open.clear();
+    }
+    if (texture)
+        glDeleteTextures(1, &texture);
+    if (sems[0])
+        gl.DeleteSemaphoresEXT(2, sems);
+    gl.DeleteMemoryObjectsEXT(1, &memory);
+    closeOpen();
+    if (err != GL_NO_ERROR)
+        return refuse(std::string("GL could not import the texture: ")
+                      + Render::glErrorName(err));
     return true;
 }
 

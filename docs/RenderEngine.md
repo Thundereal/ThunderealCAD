@@ -3362,6 +3362,9 @@ rather than in the code. Two changes, both small:
   Metal then OpenGL, since nothing else runs there; everywhere else
   OpenGL still leads, because Vulkan there is unverified and an
   unverified default is worse than an opt-in.
+  (Since 2026-12-19 Linux leads with Vulkan, wherever it can share its
+  frame with the view's GL: `docs/DeviceAdoption.md` section 16, "The
+  Linux default".)
 
 **What a Windows session pays for it.** The readback composite, on every
 frame, where the GL path composites through a shared GL framebuffer

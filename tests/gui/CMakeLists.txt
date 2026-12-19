@@ -2128,6 +2128,13 @@ fc_add_gui_test(GuiSketchEscDragRedraws_tests_run
                 sketch-esc-drag-redraws.py
                 --timeout 240)
 
+# Under the navigation cube, the highlight agrees with the click: on a face
+# or button nothing in the scene is preselected, since a press there goes to
+# the cube (register 693).
+fc_add_gui_test(GuiNaviCubePreselectAgrees_tests_run
+                navicube-preselect-agrees.py
+                --timeout 240)
+
 # After a drag aborted in the 3D view (a sketch constraint label's), every
 # navigation style works as before: its next pan, rotate, selection and menu
 # are as from a clean state (docs/DragAbort.md sec 3,

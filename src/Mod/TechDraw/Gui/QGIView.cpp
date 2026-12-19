@@ -304,8 +304,9 @@ void QGIView::dragFinished()
 //! view's. With several views in reach the nearest wins, a tie going to the
 //! name first in order -- upstream takes the first in the scene's order,
 //! which is the order the views happened to enter the page, so which one
-//! won changed from run to run. newPosition is in this item's parent's
-//! coordinates: the scene's, or a projection group's.
+//! won changed from run to run. A projection group's own views, and a
+//! view's own group, are never candidates (703). newPosition is in this
+//! item's parent's coordinates: the scene's, or a projection group's.
 void QGIView::snapPosition(QPointF& newPosition)
 {
     if (!TechDraw::TechDrawParams::getSnapViews()) {
@@ -342,7 +343,9 @@ void QGIView::snapPosition(QPointF& newPosition)
     std::string bestName;
     QPointF best;
     for (QGIView* view : scenePage->getViews()) {
-        if (view == this) {
+        // nor a view of its own group, or its group (703): they move with
+        // it, so the drag would snap to where it already is
+        if (view == this || isAncestorOf(view) || view->isAncestorOf(this)) {
             continue;
         }
         QPointF viewScenePos = view->scenePos();

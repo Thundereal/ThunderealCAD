@@ -2,11 +2,12 @@
 page's at any zoom, counted in the line's own width.
 
 In the line's own width: the backend draws a line as wide as it is asked to
-be and Qt's page cuts the pen to whole tenths of a millimetre, so a 0.35 mm
-hidden line's pattern is counted in 0.35 here and in 0.3 there -- the same
-pattern, a sixth longer ("change techdraw bgfx rendering to support
-fractional line width", and of the dashes then left Qt's: "Do the new
-dash"). A line whose width is whole tenths has Qt's dashes exactly.
+be ("change techdraw bgfx rendering to support fractional line width", and
+of the dashes then left Qt's: "Do the new dash"), and since register 701
+("Restore exact widths") so does Qt's page, so a 0.35 mm hidden line's
+pattern is counted in 0.35 in both. Before 701 Qt's page cut the pen to
+whole tenths of a millimetre and counted that line's pattern in 0.3: the
+backend's was a sixth longer.
 
 docs/HandsOnQueue.md entry 36: "most dashed line rendering does not behave
 the same as Qt, namely view frame, section line, hidden line, and so on",
@@ -16,8 +17,8 @@ both at 2, 5 and 12 pixels to the millimetre:
     with gaps of one pixel, to the eye a continuous line -- where Qt counts
     the pattern of a pen thinner than a pixel in pixels and keeps the gaps;
   - zoomed in, a hidden line had six dashes for Qt's seven: Qt's caps
-    lengthen each dash by a pen width, and its pen is 0.3 mm wide (the Qt
-    page sets a pen's width in whole scene units);
+    lengthen each dash by a pen width, and its pen was 0.3 mm wide (the Qt
+    page set a pen's width in whole scene units until 701);
   - a view's frame, a cosmetic pen, had dashes that grew with the zoom,
     where Qt's are the same few pixels at any.
 The page layer now works the dashes out for the zoom it draws at
@@ -32,12 +33,14 @@ side of the view's frame:
     line have as many dashes as Qt's, give or take one: both count in
     pixels there, the layer in the zoom band's, up to sqrt(2) off the
     screen's;
-  - where it is not, their pattern is as much longer than Qt's as the width
-    asked for is wider than Qt's pen (0.35 to 0.3: a sixth), and they have
-    that many fewer dashes, give or take one;
+  - where it is not, their pattern is Qt's, both counted in the width asked
+    for (701), and they have as many dashes, give or take one;
   - their gaps can be seen: two pixels or more wherever Qt's are;
-  - with the setting PageRendererVgRoundLineWidth on, the widths are Qt's
-    whole tenths and so are the dashes: as many, at the same pitch;
+  - with the setting PageRendererVgRoundLineWidth on, the widths are whole
+    tenths, as the pages drew lines before 701, and the dashes are counted
+    in them: a pattern shorter than Qt's by as much as the whole tenths are
+    narrower than the width asked for (0.3 to 0.35), and that many more
+    dashes, give or take one;
   - the frame's dashes are a few pixels long at every zoom, as Qt's are,
     and do not grow with it.
 """
@@ -305,18 +308,23 @@ def to_rounded():
 
 
 def compare_rounded():
-    """With the widths rounded as Qt rounds them, the dashes are Qt's"""
+    """With the widths rounded down to whole tenths, as the pages drew lines
+    before 701, the dashes are counted in the whole tenths; Qt's in the
+    width asked for"""
     zoom = ZOOMS[-1]
     qt, vg = SEEN.get(("qt", zoom)), SEEN.get(("rounded", zoom))
     if not check("%g px/mm: the picture with the widths rounded was taken" % zoom, qt and vg):
         return
     qn, qlen, qgap, qpitch = qt["hidden line"]
     vn, vlen, vgap, vpitch = vg["hidden line"]
-    check("%g px/mm, rounded: the hidden line has as many dashes as Qt's" % zoom,
-          vn == qn, "Qt %d, the backend %d" % (qn, vn))
-    check("%g px/mm, rounded: and the same pattern" % zoom,
-          qpitch > 0.0 and abs(vpitch / qpitch - 1.0) <= 0.03,
-          "a pitch of %.1f px, Qt's %.1f" % (vpitch, qpitch))
+    asked = SEEN["asked"]
+    whole = math.floor(asked * 10.0 + 1e-6) / 10.0
+    check("%g px/mm, rounded: the hidden line's pattern is counted in whole tenths" % zoom,
+          qpitch > 0.0 and abs(vpitch / qpitch - whole / asked) <= 0.03,
+          "a pitch of %.1f px, Qt's %.1f: %.3f times, %.3f wanted (%.1f mm to %.2f)" % (
+              vpitch, qpitch, vpitch / qpitch if qpitch else 0.0, whole / asked, whole, asked))
+    check("%g px/mm, rounded: and it has that many more dashes, give or take one" % zoom,
+          abs(vn - qn * asked / whole) <= 1.0, "Qt %d, the backend %d" % (qn, vn))
 
 
 def compare():
@@ -335,9 +343,10 @@ def compare():
             if not check("%g px/mm: the %s is dashed in both" % (zoom, line),
                          qn >= 2 and vn >= 2, (qt[line], vg[line])):
                 continue
-            # the width asked for, and what Qt's pen makes of it: whole tenths
+            # the width asked for, and Qt's pen: the same since 701 (it was
+            # whole tenths before)
             asked = SEEN["asked"]
-            whole = math.floor(asked * 10.0 + 1e-6) / 10.0
+            whole = asked
             if zoom * asked < 1.0:
                 # a pen thinner than a pixel: Qt counts in the screen's
                 # pixels, the layer in its zoom band's
@@ -363,9 +372,9 @@ def compare():
                 if got is not None:
                     check("%g px/mm: the %s's pattern is counted in the width asked for" % (
                         zoom, line), abs(got - ratio) <= 0.1,
-                        "asked %.2f mm, Qt's pen %.1f: a pattern %.3f times Qt's wanted, %.3f "
+                        "asked %.2f mm, Qt's pen %.2f: a pattern %.3f times Qt's wanted, %.3f "
                         "measured (%s)" % (asked, whole, ratio, got, how))
-                check("%g px/mm: the %s has that many fewer dashes, give or take one" % (
+                check("%g px/mm: the %s has as many dashes as its pattern makes, give or take one" % (
                     zoom, line), abs(vn - qn / ratio) <= 1.0,
                     "Qt %d, the backend %d" % (qn, vn))
             check("%g px/mm: the %s's gaps can be seen" % (zoom, line),

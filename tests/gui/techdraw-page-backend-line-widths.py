@@ -4,9 +4,10 @@ fractions included, and a highlight is as wide as the line under it.
 "change techdraw bgfx rendering to support fractional line width, but make
 sure the highlight shows the same width" (2026-10-09).
 
-The Qt page sets the pen of an edge as a whole number of scene units, a
+The Qt page set the pen of an edge as a whole number of scene units, a
 tenth of a millimetre each (QGIPrimPath::setTools, QPen::setWidth(int)): a
-line asked for at 0.35 mm is drawn 0.3 mm wide. The backend draws the 0.35.
+line asked for at 0.35 mm was drawn 0.3 mm wide, while the backend drew the
+0.35. Since register 701 ("Restore exact widths") Qt draws the 0.35 too.
 What it lays over a line that is preselected or selected is captured off the
 Qt item; with the item's pen for its width that was the thinner of the two,
 the line showing either side of its highlight (docs/HandsOnQueue.md entry
@@ -20,8 +21,8 @@ four lines is added up, fractions of a pixel included:
   - a visible edge (0.7 mm asked for), a hidden line (0.35), a dashed
     cosmetic line (0.35), a section line (0.35): each in the backend's
     picture as wide as was asked, within half a pixel, the hidden line
-    within a quarter -- and Qt's noted beside it, which is the whole tenths
-    below. The hidden line is one stroke: where two hidden edges lie on top
+    within a quarter -- and in Qt's picture as wide as in the backend's,
+    within half a pixel (701; before it Qt's was the whole tenths below). The hidden line is one stroke: where two hidden edges lie on top
     of each other (a pocket's top and bottom outlines, seen from above),
     each is drawn as wide as was asked, but their soft edges add up -- a
     pixel half covered by each reads three quarters dark -- and a 0.35 mm
@@ -32,8 +33,9 @@ four lines is added up, fractions of a pixel included:
     is up ("Add a techdraw setting for backend rendering line width
     rounding") -- by its check box on TechDraw's Advanced preference page
     and OK ("expose to techdraw preference page") -- it is stored, each
-    line is as wide as Qt's, whole tenths, at once; and a selected line is
-    still as wide as its highlight, nothing beside it;
+    line is whole tenths wide at once, the way TechDraw's pages drew lines
+    before 701 (no longer Qt's width); and a selected line is still as wide
+    as its highlight, nothing beside it;
   - with the cosmetic line selected, and then the hidden line: the line is
     the highlight's colour, as in Qt's picture; the line under the highlight
     does not show beside it (the ink that is neither the paper's colour nor
@@ -380,7 +382,8 @@ def rounded_is_stored():
 
 
 def compare_rounded():
-    """With the setting on, the backend's widths are Qt's: whole tenths"""
+    """With the setting on, the backend's widths are whole tenths, as the
+    pages drew lines before 701 (Qt's own are the widths asked for now)"""
     qt, vg = SEEN.get("qt"), SEEN.get("rounded")
     if not check("the picture with the widths rounded was taken", qt and vg):
         return
@@ -388,8 +391,8 @@ def compare_rounded():
         q, v = qt[name][0], vg[name][0]
         asked = ASKED[name]
         whole = math.floor(asked * 10.0 + 1e-6) / 10.0
-        check("rounded, the %s is as wide as Qt's" % name,
-              abs(v - whole * ZOOM) <= 0.5 and abs(v - q) <= 0.5,
+        check("rounded, the %s is whole tenths wide" % name,
+              abs(v - whole * ZOOM) <= 0.5,
               "asked %.3f mm, whole tenths %.1f (%.2f px); the backend %.2f px, Qt %.2f px" % (
                   asked, whole, whole * ZOOM, v, q))
     for name in SELECTED:
@@ -416,10 +419,12 @@ def compare():
         bound = WIDTH_BOUND.get(name, 0.5)
         check("the %s is as wide as was asked for, within %.2f px" % (name, bound),
               abs(v - asked * ZOOM) <= bound,
-              "asked %.3f mm (%.2f px), the backend %.3f mm (%.2f px); Qt %.3f mm, "
-              "which sets whole tenths, %.1f" % (
-                  asked, asked * ZOOM, v / ZOOM, v, q / ZOOM,
-                  math.floor(asked * 10.0 + 1e-6) / 10.0))
+              "asked %.3f mm (%.2f px), the backend %.3f mm (%.2f px); Qt %.3f mm" % (
+                  asked, asked * ZOOM, v / ZOOM, v, q / ZOOM))
+        check("the %s is as wide in Qt's picture as in the backend's (701)" % name,
+              abs(q - v) <= 0.5,
+              "Qt %.2f px, the backend %.2f px; whole tenths would be %.1f mm" % (
+                  q, v, math.floor(asked * 10.0 + 1e-6) / 10.0))
     for name in SELECTED:
         qs, vs = SEEN.get(("qt", name)), SEEN.get(("backend", name))
         if not check("both pictures of the selected %s were taken" % name, qs and vs):

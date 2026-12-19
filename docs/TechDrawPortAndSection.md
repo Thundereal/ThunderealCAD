@@ -2737,11 +2737,13 @@ section 36 has it.
   the band the page is drawn at now (`Page2D::dashedPolyline`, by Qt's
   rules: `Page2D::dashRuns`).
 - A line is as wide as it is ASKED to be, fractions of a scene unit and
-  all, where the Qt page's is a whole number of them
-  (`QGIPrimPath::setTools` gives `QPen::setWidth` an int), so that its
-  0.35 mm line is 0.3 mm wide. Different on purpose: "change techdraw bgfx
-  rendering to support fractional line width, but make sure the highlight
-  shows the same width" (2026-10-09). The second half is what went wrong
+  all, as the Qt page's is since register 701 ("Restore exact widths",
+  2026-12-19). Before it the Qt page's was a whole number of them
+  (`QGIPrimPath::setTools` gave `QPen::setWidth` an int), so that its
+  0.35 mm line was 0.3 mm wide, and the backend was different on purpose:
+  "change techdraw bgfx rendering to support fractional line width, but
+  make sure the highlight shows the same width" (2026-10-09). The second
+  half is what went wrong
   the first time the feed drew the width asked for (docs/HandsOnQueue.md
   entry 61): what is laid over a preselected or selected edge is captured
   off the Qt item, and with the item's PEN for its width the highlight was
@@ -2760,19 +2762,21 @@ section 36 has it.
   line asked for at no width is a hairline, as Qt's cosmetic pen. The
   DASHES go with the width (`dashUnit` in `PageFeed.cpp`): a pattern is so
   many line widths long, and it is counted in the width asked for, an
-  edge's and a captured item's alike. So a 0.35 mm hidden line has its
-  pattern a sixth longer than on the Qt page, which counts in its pen's
-  0.3 -- six dashes where Qt has seven; a line of whole tenths has Qt's
-  dashes exactly. ("Do the new dash", 2026-10-10; for some hours before
+  edge's and a captured item's alike, as Qt counts them since 701. Before
+  it a 0.35 mm hidden line had its pattern a sixth longer than on the Qt
+  page, which counted in its pen's 0.3 -- six dashes where Qt had seven.
+  ("Do the new dash", 2026-10-10; for some hours before
   it the dashes had been left Qt's while the widths were not, and for a
   day before that, entry 61, the feed drew Qt's cut widths.) How the
   dashes take a ZOOM is as Qt's, as above.
-  Qt's cut can be had back: the setting
+  The old cut can be had back: the setting
   `Mod/TechDraw/General/PageRendererVgRoundLineWidth` (off by default; the
   check box "Round Line Widths (Backend Renderer)" on TechDraw's Advanced
   preference page, and in the omni search) rounds a width down to
-  whole scene units as `QPen::setWidth(int)` does, and the dashes are
-  then Qt's too, being counted in the width drawn. One function says what
+  whole scene units, the way TechDraw's pages drew lines before exact
+  widths, the dashes counted in the width drawn; it is for matching
+  drawings made that way, and the user asked for it, so it stays, as it
+  was (2026-12-19). One function says what
   a line is drawn at (`drawnWidth` in `PageFeed.cpp`) for an edge, a
   captured item and the dashes of both, so a line and its highlight agree
   either way. A change reaches an open page at once: `QGVPage` feeds every

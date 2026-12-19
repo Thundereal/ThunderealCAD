@@ -1181,10 +1181,11 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PageRendererVgRoundLineWidth", "PageRendererVgRoundLineWidth", App::ParamInfo::Bool, false)
         .setTitle("Page Renderer Vg Round Line Width")
         .setDoc("With the backend page renderer, round a line's width down to a\n"
-"whole tenth of a millimetre, as the Qt scene items draw it: 0.35\n"
-"mm as 0.3. Off, a line is as wide as it is asked to be. Its\n"
-"dashes are counted in the width it is drawn at. Applies at once\n"
-"to open pages."),
+"whole tenth of a millimetre (0.35 mm as 0.3), the way TechDraw's\n"
+"pages drew lines before exact widths. Turn it on only to match\n"
+"drawings made that way. Off, a line is as wide as it is asked to\n"
+"be. Its dashes are counted in the width it is drawn at. Applies\n"
+"at once to open pages."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "ProjectionAngle", "ProjectionAngle", App::ParamInfo::Int, 0)
         .setTitle("Projection Angle")
         .setDoc("Projection convention of new pages and projection groups: 0 first\n"
@@ -2313,10 +2314,11 @@ void TechDrawParams::removePageRendererVgVerify() {
 const char *TechDrawParams::docPageRendererVgRoundLineWidth() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
 "With the backend page renderer, round a line's width down to a\n"
-"whole tenth of a millimetre, as the Qt scene items draw it: 0.35\n"
-"mm as 0.3. Off, a line is as wide as it is asked to be. Its\n"
-"dashes are counted in the width it is drawn at. Applies at once\n"
-"to open pages.");
+"whole tenth of a millimetre (0.35 mm as 0.3), the way TechDraw's\n"
+"pages drew lines before exact widths. Turn it on only to match\n"
+"drawings made that way. Off, a line is as wide as it is asked to\n"
+"be. Its dashes are counted in the width it is drawn at. Applies\n"
+"at once to open pages.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

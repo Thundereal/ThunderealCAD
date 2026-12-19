@@ -3621,14 +3621,16 @@ fc_add_gui_test(GuiViewSplitNewViewFromItsCorner_tests_run
                 --timeout 240)
 
 # A TechDraw page drawn by the backend has the Qt page's dashes at any zoom:
-# zoomed out they closed up, a cosmetic frame's grew with the zoom.
+# zoomed out they closed up, a cosmetic frame's grew with the zoom. Both count
+# a pattern in the width asked for since 701; rounded, in whole tenths.
 fc_add_gui_test(GuiTechDrawPageBackendDashes_tests_run
                 techdraw-page-backend-dashes.py
                 --timeout 180)
 
-# A TechDraw page drawn by the backend has the Qt page's line widths: Qt
-# cuts an edge's pen to whole scene units (0.35 mm is drawn 0.3), and the
+# A TechDraw page drawn by the backend has its lines at the widths asked for,
+# as the Qt page has them since 701 (before it Qt cut 0.35 mm to 0.3); the
 # highlight laid over a line, read off the Qt item, was thinner than it.
+# Rounded, the widths are whole tenths.
 fc_add_gui_test(GuiTechDrawPageBackendLineWidths_tests_run
                 techdraw-page-backend-line-widths.py
                 --timeout 180)

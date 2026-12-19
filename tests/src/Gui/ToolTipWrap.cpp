@@ -32,6 +32,8 @@ namespace
 {
 
 QApplication* app = nullptr;
+// The family of the font every row measures with (SetUpTestSuite)
+QString testFont;
 
 // Some 200 characters, wider than the offscreen screen: Qt wraps it itself
 const QString longText =
@@ -71,21 +73,31 @@ protected:
         static char name[] = "ToolTipWrap_tests_run";
         static char* qargv[] = {name, nullptr};
         app = new QApplication(qargc, qargv);
-        // The offscreen platform may find no font (no fontconfig): text
-        // would measure 0 wide
-        if (QFontDatabase::families().isEmpty()) {
-            int id = QFontDatabase::addApplicationFont(QStringLiteral(FC_TEST_FONT));
-            auto families = QFontDatabase::applicationFontFamilies(id);
-            if (!families.isEmpty()) {
-                QApplication::setFont(QFont(families.front()));
-                QToolTip::setFont(QFont(families.front()));
-            }
+        // One font, at one pixel size, wherever this runs: the rows measure
+        // the texts below against the 800 wide offscreen screen, and what the
+        // platform offers differs. The test font used to stand in only where
+        // the platform found none -- on Windows it finds none -- and at its
+        // default 12 pt (16 px) it measured midText 738 wide there, past
+        // the 700 midTextIsOneLineForQt() allows. Wider than the room right
+        // of the cursor, Qt put the tip left of it, against the screen's
+        // edge, and the rows that read where Qt put a tip failed with it.
+        // At 12 px midText measures 577 against a line limit of 420 (Windows,
+        // offscreen): wider than the limit, and it fits right of the cursor.
+        const int id = QFontDatabase::addApplicationFont(QStringLiteral(FC_TEST_FONT));
+        const QStringList families = QFontDatabase::applicationFontFamilies(id);
+        if (!families.isEmpty()) {
+            QFont font(families.front());
+            font.setPixelSize(12);
+            QApplication::setFont(font);
+            QToolTip::setFont(font);
+            testFont = font.family();
         }
         Gui::installToolTipWrapping();
     }
 
     void SetUp() override
     {
+        ASSERT_FALSE(testFont.isEmpty()) << "the test font did not load: " << FC_TEST_FONT;
         ASSERT_GT(lineLimit(), 0) << "no font to measure with";
         host = std::make_unique<QWidget>();
         host->setGeometry(100, 100, 400, 300);

@@ -1024,8 +1024,21 @@ void BGFXView::init(bool keepShared)
         static bool warned = false;
         if (!warned) {
             warned = true;
-            FC_RENDER_WARN("bgfx: out of render target handles -- this view "
-                           "falls back to Coin rendering\n");
+            // The limits are compiled into bgfx (BGFX_CONFIG_MAX_*, set
+            // in src/3rdParty/CMakeLists.txt) and a release bgfx says
+            // nothing when a pool runs dry, so this line is the only
+            // place a session with many 3D views learns which pool it
+            // was and how big it is (register 709).
+            const bgfx::Caps *caps = bgfx::getCaps();
+            FC_RENDER_WARN("bgfx: out of render target handles (colour %s, depth %s, "
+                           "framebuffer %s; the limits are %u framebuffers and %u "
+                           "textures) -- this view falls back to Coin rendering. "
+                           "Closing other 3D views frees them.\n",
+                           bgfx::isValid(bgfxColor) ? "made" : "REFUSED",
+                           bgfx::isValid(bgfxDepth) ? "made" : "REFUSED",
+                           bgfx::isValid(bgfxFbo) ? "made" : "REFUSED",
+                           unsigned(caps->limits.maxFrameBuffers),
+                           unsigned(caps->limits.maxTextures));
         }
     }
 

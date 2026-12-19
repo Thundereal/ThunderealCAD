@@ -2474,9 +2474,13 @@ seed-quad geometry generated per target (`buildEmitterSeedNodes`, the
 §5.8 seed layout), fit to the target's bounding box scaled/offset by
 `EmitterSpread`/`EmitterOffset` (in bbox-size units — spray sits on
 the pool's top face, embers over the flame body). On an Object-scope
-binding the seeds attach with the program in an own separator at the
-target's view-provider root (so every instance of the target carries
-them); on an Instance-scope binding they are generated per matched
+binding the seeds attach with the program in an own separator in each
+of the target's display modes, the children of its display-mode switch
+(so every instance of the target carries them, and an occurrence that
+draws nothing of the target, such as a plain target the binding itself
+claims, emits nothing: one bound box, one emitter, register 672), fit to
+the target's own bounds below its placement, so an emitter turns with a
+rotated target and a link instance emits at its own placement; on an Instance-scope binding they are generated per matched
 occurrence — bounds from the occurrence chain's accumulated transform
 — and attach at the occurrence's top-level scene instance, so only
 the bound occurrence(s) emit. Element-scope bindings carry no

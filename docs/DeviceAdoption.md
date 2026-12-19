@@ -982,6 +982,11 @@ through the shell's screenshot on `--vdesk`) matches a dump of the FINAL
 camera, not the one before: mean channel difference 0.004 against 4.44
 (ReadbackFrameMode 2) and 0.21 against 4.29 (mode 1), old and new alike.
 
-Vulkan is ported. Direct3D 11 (the Windows default) and Metal (the macOS
-default) composite through this readback always and are next, on their own
-boxes; then Direct3D 12 and WebGPU.
+Vulkan is ported. Direct3D 11 (the Windows default) is ported too: the
+subresource is copied into a staging texture of the read's own and mapped in
+`finishReadbacks()` (four kept for reuse; a 3D texture keeps the blocking
+form); on the Windows box dumps are byte-identical old and new, a camera run
+shows 102 frames, 0 stale, mean latency 2.0, and the view after a camera stop
+holds the final camera's picture (698). Metal (the macOS default) composites
+through this readback always and is next, on its own box; then Direct3D 12
+and WebGPU.

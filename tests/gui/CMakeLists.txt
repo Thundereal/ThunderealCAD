@@ -6284,3 +6284,9 @@ fc_add_gui_test(GuiTdExactLineWidths_tests_run td-exact-line-widths.py
 # target's hidden root occurrence emitted beside the binding's instance -- and a link to
 # it emits at the link's own placement
 fc_add_gui_test(GuiShaderBindingEmitsOnce_tests_run shader-binding-emits-once.py --timeout 150)
+
+# Align Vertices/Edge turns a view the least way, whatever the pick order:
+# two vertices and an edge, level and upright, from turns of +-20 and +-70
+# deg (register 699)
+fc_add_gui_test(GuiTdAlignTurnsLeast_tests_run td-align-turns-least.py
+                --timeout 300)

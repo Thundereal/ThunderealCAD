@@ -4714,8 +4714,12 @@ fc_add_gui_test(GuiWaylandAskedES_tests_run wayland-desktop-gl.py --timeout 180)
 set_property(TEST GuiWaylandAskedES_tests_run APPEND PROPERTY ENVIRONMENT "QT_OPENGL=es2")
 # On a Wayland session with an X server beside it (`# gui-test: wayland-session`,
 # Xvfb standing in for Xwayland) the program takes xcb by itself; an explicit
-# QT_QPA_PLATFORM=wayland keeps it native.
+# QT_QPA_PLATFORM=wayland keeps it native. Each row sets the platform it is
+# about itself: the first clears what the caller exported (a whole ctest run
+# under QT_QPA_PLATFORM=offscreen failed it), the second sets wayland.
 fc_add_gui_test(GuiWaylandSessionTakesXcb_tests_run wayland-session-takes-xcb.py --timeout 180)
+set_property(TEST GuiWaylandSessionTakesXcb_tests_run APPEND PROPERTY ENVIRONMENT_MODIFICATION
+             "QT_QPA_PLATFORM=unset:")
 fc_add_gui_test(GuiWaylandSessionAskedWayland_tests_run wayland-session-takes-xcb.py
                 --timeout 180)
 set_property(TEST GuiWaylandSessionAskedWayland_tests_run APPEND PROPERTY ENVIRONMENT

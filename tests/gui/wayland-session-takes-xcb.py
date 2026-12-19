@@ -17,7 +17,9 @@ XDG_SESSION_TYPE=wayland, QT_QPA_PLATFORM the caller's.
     wayland -- an explicit choice is the way back to native Wayland.
 
 Before the change the first leg runs on wayland. Off Linux the launcher says
-SKIP; a run without both displays says SKIP here.
+SKIP; a run without both displays says SKIP here, and so does one handed
+another platform by its caller (QT_QPA_PLATFORM=offscreen exported to a
+direct gui-test.sh run: the ctest rows clear or set it themselves).
 """
 import ctypes
 import os
@@ -57,6 +59,14 @@ def run():
              % (os.environ.get("WAYLAND_DISPLAY"), os.environ.get("DISPLAY")))
         return
     platform = QtGui.QGuiApplication.platformName()
+    asked = os.environ.get("QT_QPA_PLATFORM")
+    if asked not in (None, "xcb", "wayland"):
+        # the caller chose another platform -- a direct gui-test.sh run with
+        # one exported; the ctest rows set theirs, so this is not the choice
+        # the test is about
+        note("SKIP the caller set QT_QPA_PLATFORM=%r (platform %r); this test"
+             " needs it unset, or wayland" % (asked, platform))
+        return
     # An explicit QT_QPA_PLATFORM is left as it is; without one, the program
     # writes xcb there itself -- so "wayland" here can only be the caller's.
     if os.environ.get("QT_QPA_PLATFORM") == "wayland":

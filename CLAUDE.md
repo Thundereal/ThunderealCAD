@@ -23,7 +23,7 @@ Underlying tech: **OpenCASCADE (OCCT)** geometry kernel, **Coin3D** (Open Invent
 
 This project is developed together with local forks kept as sibling directories; the dev build links against their **local installed builds**:
 - `~/works/sw/coin` — forked Coin3D (`realthunder/coin`, tracks `coin3d/coin`).
-- `~/works/sw/occt` -- forked OCCT (`realthunder/OCCT`, tracks upstream). Improving this kernel is an explicit project focus. **Branch `LinkVibe-801` (OCCT 8.0.1) is the only development target**; `LinkVibe` is the same fork on 7.7.2 (what the released packages still link), FROZEN as of 2026-08-13 -- nothing is ported there without a compelling reason, and `docs/Backport772.md` is the policy and the ledger.
+- `~/works/sw/occt` -- forked OCCT (`realthunder/OCCT`, tracks upstream). Improving this kernel is an explicit project focus. **Branch `LinkVibe-801` (OCCT 8.0.1) is the only development target**; `LinkVibe` is the same fork on 7.7.2 (what the previous release linked; the coming release builds on 8.0.1), FROZEN as of 2026-08-13 -- nothing is ported there without a compelling reason, and `docs/Backport772.md` is the policy and the ledger.
   **Upstream OCCT (the user, 2026-11-27): the fork is kept ABI compatible with upstream, and that is all** -- a binary built against the fork must load on upstream's libraries (fork-only functions through `src/Mod/Part/App/OCCTFork.h`'s run-time lookup, never by C++ name); equal results, a green suite or fallbacks on upstream are not goals. The rules: `docs/DevEnvironment.md`, "The OCCT fork and upstream OCCT".
 - `~/works/sw/{coin3d-feedstock, freecad-rt-feedstock, pivy-feedstock}` — conda-forge recipes used for distribution image releases.
 

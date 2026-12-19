@@ -155,12 +155,30 @@ TEST_F(ToolTipWrap, aTipWiderThanTheScreenIsWrappedAtTheLimitToo)
 
 TEST_F(ToolTipWrap, aLongPlainTipIsWrappedWithinTheWidth)
 {
+    // Where Qt puts a tip at this cursor, read off a short one that nothing
+    // wraps: QTipLabel::placeTip() moves its frame to cursor + 2. The
+    // wrapped tip is to stay there. The offscreen platforms give a tip a
+    // 2 px frame, and the Windows one makes it known only after the tip is
+    // shown: there a wrapped tip whose geometry was set at show time landed
+    // 2 px up and left of where Qt put it, on Linux it did not.
+    const QPoint cursor = host->mapToGlobal(QPoint(50, 50));
+    showAt(QPoint(50, 50), QStringLiteral("Short"));
+    QLabel* plain = shownTip();
+    ASSERT_NE(plain, nullptr);
+    const QPoint qtPlaced = plain->pos();
+    QToolTip::hideText();
+    ASSERT_TRUE(QTest::qWaitFor(
+        [] {
+            return !shownTip();
+        },
+        3000));
+
     showAt(QPoint(50, 50), midText);
     QLabel* tip = shownTip();
     ASSERT_NE(tip, nullptr);
     // Where Qt put it: right of the cursor and below it
-    const QPoint cursor = host->mapToGlobal(QPoint(50, 50));
-    EXPECT_EQ(tip->x(), cursor.x() + 2);
+    EXPECT_EQ(tip->pos(), qtPlaced);
+    EXPECT_GE(tip->x(), cursor.x());
     EXPECT_GT(tip->y(), cursor.y());
     EXPECT_TRUE(tip->wordWrap());
     EXPECT_LE(tip->width(), lineLimit() + 40);

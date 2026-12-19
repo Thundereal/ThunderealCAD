@@ -303,7 +303,7 @@ public:
     //@{
     /// Accessor for parameter PageRendererVg
     ///
-    /// Draws drawing pages through the 3D view's renderer instead of Qt's scene items: lines come out exactly as wide as asked, and a big page with many views moves and zooms faster. Turn it on for large drawings, or to see line widths as they print. Applies at once to open pages.
+    /// Draws drawing pages through the 3D view's renderer instead of Qt's scene items. Where the 3D view draws with OpenGL, a big page with many views moves and zooms several times faster. With Vulkan, Metal or Direct3D the page is read back from the graphics card on every frame, and a big page can move slower than with this off. Turn it on for large drawings when the 3D view uses OpenGL. Applies at once to open pages.
     static bool getPageRendererVg();
     static const bool & defaultPageRendererVg();
     static void removePageRendererVg();
@@ -316,8 +316,9 @@ public:
     /// Accessor for parameter PageRendererVgComposite
     ///
     /// With the backend page renderer, compose its picture on the
-    /// graphics card instead of reading it back as an image. Applies at
-    /// once.
+    /// graphics card instead of reading it back as an image. This works
+    /// only where the 3D view draws with OpenGL; with Vulkan, Metal or
+    /// Direct3D the picture is always read back. Applies at once.
     static bool getPageRendererVgComposite();
     static const bool & defaultPageRendererVgComposite();
     static void removePageRendererVgComposite();

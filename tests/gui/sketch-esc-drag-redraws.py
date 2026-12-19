@@ -8,6 +8,11 @@ vertex drawn where the drag had left it, so the point under the pointer
 was not there to preselect, a press on it only selected it, and no point
 or curve could be dragged from where it really is until something redrew
 the sketch. Claims, for a point and for a curve:
+  - (control) where it is pressed and the drag's path are inside the view
+    and clear of the navigation cube, which takes a press on its square
+    (navi_cube_box.py; register 689: a wider task panel once put the point
+    under the cube). The view is zoomed out about its middle as far as that
+    takes;
   - (control) the same drag without Escape moves it, in one undo step;
   - Escape while the button is down: it stays, and no undo step;
   - (control) the view shows the drag: a grab before Escape differs from
@@ -38,6 +43,7 @@ except ImportError:
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from window_picture import widget_image  # noqa: E402
+from navi_cube_box import frame_clear, path_clear  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -137,6 +143,11 @@ def drag(world, with_escape, mid=None):
     settle(0.6)
 
 
+# The pointer's offsets from the point pressed: hover()'s approach and drag()'s
+# path
+PATH = [(k, k) for k in (12, 8, 4, 0)] + [(5 * i, 3 * i) for i in range(1, 8)]
+
+
 def away():
     """The pointer off the sketch, the preselection gone"""
     corner = gl().mapToGlobal(QtCore.QPoint(40, gl().height() - 40))
@@ -176,6 +187,10 @@ def case(doc, sk, what, grab, read, home, sub):
     def moved():
         return (read() - home).Length > 0.3
 
+    ok, why = path_clear(view3d(), [grab], PATH)
+    if not check("%s: (control) pressed and dragged inside the view, clear of the "
+                 "navigation cube" % what, ok, why):
+        return
     doc.clearUndos()
     drag(grab, with_escape=False)
     check("%s: (control) a drag without Escape moves it" % what, moved(), read())
@@ -232,6 +247,10 @@ def run():
         settle(1.0)
         gl().setFocus()
         settle(0.3)
+        # both places pressed clear of the navigation cube and the view's edges
+        framed, why = frame_clear(view3d(), [V(10, 5, 0), V(3.3, -6, 0)], PATH)
+        note("INFO framed: %s, %s" % (framed, why))
+        settle(0.5)
 
         case(doc, sk, "a point", V(10, 5, 0), lambda: sk.getPoint(0, 2), V(10, 5, 0),
              "vertex2")

@@ -2115,6 +2115,69 @@ layout and colour scheme through `gsettings`, so a test that turns
 `CustomTitleBar` on depends on the box unless
 `CUSTOMTITLEBARKIT_LINUX_DESKTOP` is set.
 
+#### Testing on the GPU with no monitor (`--vdesk`)
+
+`scripts/gui-test.sh <test.py> <outdir> --vdesk` runs a test on the real
+GPU with the monitor off, or with none plugged in, and without the desktop
+session. It is opt-in, Linux only and off by default; no ctest entry uses
+it. Xvfb is llvmpipe, and `--window` on a desktop whose monitor is off
+paints no frames at all, so a frame time or a picture that needs the GPU
+had no rig until this one (2026-12-19, register 666).
+
+What it starts: `scripts/gui-test-wayland.sh --vdesk`, a private headless
+GNOME Shell (`gnome-shell --headless --virtual-monitor 1920x1080`) with its
+Xwayland kept. It has its own session bus (`dbus-run-session`), HOME,
+XDG_CONFIG/DATA/CACHE/STATE_HOME and XDG_RUNTIME_DIR under the run's
+temporary folder. The test is an X client of that Xwayland (`DISPLAY`,
+`XAUTHORITY`, `QT_QPA_PLATFORM=xcb`), and its session bus is the private one.
+The shell composites on the GPU's render node, and its Xwayland gives X
+clients the GPU's GL: the test should read `GL_RENDERER` back and say it.
+The shell, its Xwayland and every service its bus started end with the run,
+however the run ends. Nothing reaches the desktop session, its bus or its
+settings. `GT_VDESK_SIZE` sets the monitor's size. With no gnome-shell, or
+one that does not come up, the run is a SKIP with the reason. It is refused
+with `--window`, and for a `# gui-test: wayland` test, which has its own
+shell. The test gets `GT_VDESK=1`, `GT_VDESK_BUS` and `GT_PRIVATE_DISPLAY=1`.
+
+**Pictures go through the shell, never an X read.** The Xwayland is
+rootless, so `QScreen::grabWindow()` of the screen comes back all black, for
+a raster window and a GL one alike, as on a GNOME Wayland desktop's own `:0`.
+`tests/gui/vdesk_screen.py` asks the shell instead:
+`widget_image(widget)` or `area_image(x, y, w, h)` call
+`org.gnome.Shell.Screenshot` on the private bus and give a QImage, or None
+with the reason in `WHY`. The shell answers only callers that own a name on
+its allowlist (`js/ui/screenshot.js`), so the helper's connection owns
+`org.gnome.SettingsDaemon.MediaKeys`. That is safe because the bus is the
+run's own: no settings daemon runs on it, and nothing is displaced.
+
+Traps met on the way:
+
+- **The shell starts in the Overview, which scales every window down.** A
+  picture is then not pixel-true, and no window has the focus. The launcher
+  closes the Overview on the private bus (`OverviewActive`), as it does for
+  the Wayland tests, and says so in the run's log.
+- **The shell must not inherit the conda environment.** Started from inside
+  `.conda/run.sh`, it found conda's `dbus-run-session` and `dbus-daemon`
+  first on PATH, and conda's `GSETTINGS_SCHEMA_DIR`. Its services then timed
+  out one by one, the Overview stayed open, and the test's FreeCAD waited on
+  the X server until the deadline, writing nothing. With `--vdesk` the
+  shell starts from an empty environment (`env -i`, the system's PATH), and
+  GT_OUT is kept so the launcher's sweep still finds what is left. The
+  `# gui-test: wayland` path still hands the shell the caller's environment.
+  It has passed that way, and it was not changed here.
+- **A killed Xwayland leaves `/tmp/.X<n>-lock` and its socket behind.** The
+  launcher removes the two displays it noted, the public one and the one for
+  managed services, but only when the lock names the shell's own process and
+  that process is gone.
+- **The 24 GB address-space cap of `limited.sh` is not a problem.** The
+  shell sits at about 6 GB of virtual memory with the NVIDIA driver.
+- **Timing:** time a paint inside the paint event, with the GL finished.
+  Under this rig that measures the GPU, which VirtualGL cannot: its
+  `glFinish` is where it reads the frame back. On an RTX 3060 the
+  666 gate probe measured a page paint at 3.6-4.4 ms on the zero-copy route
+  against 5.5-6.0 ms on the copy route. Its pictures through the shell
+  matched the earlier comparison to within 0.04%.
+
 #### TechDraw's tests: the App list in the console, the Gui list in the GUI
 
 The two module lists run in two places, and neither runs in the other's.

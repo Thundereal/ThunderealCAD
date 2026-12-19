@@ -2110,6 +2110,13 @@ fc_add_gui_test(GuiNaviCubePreselectAgrees_tests_run
                 navicube-preselect-agrees.py
                 --timeout 240)
 
+# A drag that began in the scene keeps its release over the navigation cube:
+# a box selection or an orbit let go on a face does not turn the view
+# (register 693).
+fc_add_gui_test(GuiNaviCubeReleaseFromScene_tests_run
+                navicube-release-from-scene.py
+                --timeout 240)
+
 # After a drag aborted in the 3D view (a sketch constraint label's), every
 # navigation style works as before: its next pan, rotate, selection and menu
 # are as from a clean state (docs/DragAbort.md sec 3,

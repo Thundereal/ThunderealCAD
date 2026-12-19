@@ -5388,3 +5388,9 @@ fc_add_gui_test(GuiTdStackOrderDrawn_tests_run td-stack-order-drawn.py
 # tips (register 610)
 fc_add_gui_test(GuiTdStackGroupMenuTexts_tests_run td-stack-group-menu-texts.py
                 --timeout 120)
+
+# Align Vertices/Edge turns a view the least way, whatever the pick order:
+# two vertices and an edge, level and upright, from turns of +-20 and +-70
+# deg (register 699)
+fc_add_gui_test(GuiTdAlignTurnsLeast_tests_run td-align-turns-least.py
+                --timeout 300)

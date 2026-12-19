@@ -16,7 +16,8 @@ the candidate list here (with the reason) instead of porting it.
 ## What the 7.7.2 branch still is
 
 - occt branch `LinkVibe` (7.7.2), sibling repo `~/works/sw/occt`.
-  The released realthunder packages link it; the fcad build that
+  The previous realthunder release links it; the coming release
+  builds on 8.0.1 (`LinkVibe-801`). The fcad build that
   compile-checks the version-guarded fallback paths is the
   `conda-debug` tree against `occt/install/conda-debug`.
 - The fcad sources keep `OCC_VERSION_HEX` guards for 7.7.2. Those

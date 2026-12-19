@@ -1779,20 +1779,28 @@ class BGFXRendererLibP {
 public:
     BGFXRendererLibP() {
 #ifndef FC_RENDERER_STANDALONE
-        // Vulkan, opt-in for the same reason Metal is below.
+        // Vulkan. On Linux it is registered always and is the DEFAULT
+        // (RenderParams::preferredType() says so) since 2026-12-19: its
+        // frame reaches the widget by direct sharing, no copy and no
+        // wait, and measured level with OpenGL on a heavy model and
+        // about 10% ahead on a mid-size one (docs/DeviceAdoption.md
+        // section 16). Where the sharing does not work a Vulkan chosen
+        // by default becomes OpenGL at startup (prepare()), and a
+        // Vulkan that will not come up becomes OpenGL whoever chose it.
+        // FC_BGFX_VULKAN=0 does not register it at all.
         //
-        // ! The reason has CHANGED and the gate has not. It used to be
-        // that a non-GL backend could not reach the screen at all:
-        // BGFXView::blit composites by wrapping bgfx's attachments in a
-        // GL framebuffer, which stands aside on anything but GL, so a
-        // Vulkan session looked like a renderer that draws nothing.
-        // BGFXView::blitReadback is now that missing composite
-        // (docs/DeviceAdoption.md section 2) and a Vulkan session does
-        // reach the screen. What has not happened is anyone verifying
-        // it on a Vulkan device, so the gate stays until someone has --
-        // an unverified default is a worse answer than an opt-in.
-        if (getenv("FC_BGFX_VULKAN") || getenv("FC_RENDER_RHI"))
-            typeMap["bgfx - Vulkan"] = RendererType::Vulkan;
+        // Elsewhere still opt-in (FC_BGFX_VULKAN set): Windows has
+        // Direct3D 11, and the sharing exists only for Linux descriptors.
+        {
+            const char *vk = getenv("FC_BGFX_VULKAN");
+#ifdef FC_OS_LINUX
+            const bool want = !vk || *vk != '0';
+#else
+            const bool want = (vk && *vk != '0') || getenv("FC_RENDER_RHI");
+#endif
+            if (want)
+                typeMap["bgfx - Vulkan"] = RendererType::Vulkan;
+        }
 #endif
 #if defined(FC_OS_WIN32) && !defined(FC_RENDERER_STANDALONE)
         // Direct3D 11 is the DEFAULT backend on Windows, and
@@ -1963,6 +1971,32 @@ public:
     }
     RendererType::Enum typeLockWarned = RendererType::Count;
 
+    /// Set when the session went to OpenGL where Vulkan was asked for
+    /// (prepare()). vulkanUnavailable: it did not come up, so every
+    /// request for Vulkan means OpenGL for the rest of the process.
+    /// vulkanNotShared: it was the DEFAULT and could not share its frame
+    /// with the view's GL, so the default means OpenGL from then on --
+    /// and a Vulkan the user names later is still theirs. Either way a
+    /// later view neither tears the device down to be refused again
+    /// (BGFXRendererLib::create) nor warns that the type is locked.
+    bool vulkanUnavailable = false;
+    bool vulkanNotShared = false;
+    RendererType::Enum effectiveType(RendererType::Enum want) const
+    {
+        if (want != RendererType::Vulkan)
+            return want;
+        if (vulkanUnavailable
+                || (vulkanNotShared
+                    && RendererFactory::defaultChoice() == "bgfx - Vulkan"))
+            return RendererType::OpenGL;
+        return want;
+    }
+    /// prepare()'s way off Vulkan: say why, once, take the device down
+    /// if it came up, and bring OpenGL up in its place. \a unavailable:
+    /// Vulkan did not come up, rather than could not share.
+    bool declineVulkan(QOpenGLWidget *widget, const std::string &why,
+                       bool unavailable = false);
+
 #ifdef FC_RENDERER_STANDALONE
     /// Standalone (no Qt): bgfx owns the native window/canvas handed in
     /// through setWindowHandle() — under Emscripten the "#canvas" CSS
@@ -2094,6 +2128,7 @@ public:
         // A device this build's shaders cannot run on, already reported.
         if (glUnsupported)
             return false;
+        type = effectiveType(type);
         warnTypeLocked(type);
         QElapsedTimer _warmClock;
         _warmClock.start();
@@ -2135,6 +2170,33 @@ public:
 
         msContext = _warmClock.nsecsElapsed() / 1.0e6;
         _warmClock.restart();
+
+        // A Vulkan the user did not name is worth having only if the
+        // view's GL can import its frames: where GL plainly cannot, say
+        // so before paying for a device that would be taken down again.
+        // prepare() gets the rest of the answer after the device is up.
+        if (currentType == RendererType::Noop && type == RendererType::Vulkan
+                && RendererFactory::defaultChoice() == "bgfx - Vulkan") {
+            const char *share = getenv("FC_BGFX_READBACK_SHARE");
+            if (share && *share == '0')
+                return declineVulkan(widget, "cannot share its frame with the"
+                                     " view's GL (FC_BGFX_READBACK_SHARE=0)");
+            // Extensions are read with the context current; the caller's
+            // is current again after, as the device path leaves it.
+            QOpenGLContext *was = QOpenGLContext::currentContext();
+            QSurface *wasSurface = was ? was->surface() : nullptr;
+            makeCurrent();
+            const bool canImport = context->hasExtension("GL_EXT_memory_object_fd")
+                && context->hasExtension("GL_EXT_semaphore_fd");
+            if (was && wasSurface)
+                was->makeCurrent(wasSurface);
+            else
+                doneCurrent();
+            if (!canImport)
+                return declineVulkan(widget, "cannot share its frame with the"
+                                     " view's GL (GL has no GL_EXT_memory_object_fd"
+                                     " / GL_EXT_semaphore_fd)");
+        }
 
         if (currentType == RendererType::Noop) {
             currentType = type;
@@ -2212,6 +2274,13 @@ public:
                     context->nativeHandle()).context();
 #endif
             }
+            // Vulkan does not hand over either: bgfx's fallback would
+            // retry with this headless Init on the next backend, which
+            // here is a GL with no context. A Vulkan that is refused
+            // becomes OpenGL below, through this prepare() and the GL
+            // path above.
+            if (currentType == RendererType::Vulkan)
+                init.fallback = false;
             // Every other backend runs HEADLESS: all-null PlatformData and
             // a 0x0 backbuffer, so bgfx builds no swapchain and presents
             // nowhere. Nothing here needs one. The frame reaches the widget
@@ -2254,6 +2323,10 @@ public:
             init.limits.maxViews = uint32_t(
                     std::max(0, RendererFactory::maxViewIds()));
             if (!bgfx::init(init)) {
+                if (currentType == RendererType::Vulkan) {
+                    currentType = RendererType::Noop;
+                    return declineVulkan(widget, "did not come up", true);
+                }
                 widget->makeCurrent();
                 RENDER_ERR("init failed");
                 return false;
@@ -2261,10 +2334,25 @@ public:
             adoptActualRenderer();
             resolveDeviceName();
             noBackbuffer = headless;
+            // A Vulkan the user did not name has to share its frame with
+            // the view's GL to be worth having; try it end to end now,
+            // while nothing has been built on the device.
+            if (currentType == RendererType::Vulkan
+                    && RendererFactory::defaultChoice() == "bgfx - Vulkan") {
+                std::string why;
+                if (!probeReadbackShare(why))
+                    return declineVulkan(widget, why);
+            }
             msDevice = _warmClock.nsecsElapsed() / 1.0e6;
         }
         return true;
     }
+
+    /// Whether the readback composite could take the direct sharing
+    /// route on the device just brought up, tried end to end on a tiny
+    /// texture in this library's own context (which shares with every
+    /// widget's). False with the reason in \a why. BGFXViewLifecycle.cpp.
+    bool probeReadbackShare(std::string &why);
 
     void makeCurrent()
     {

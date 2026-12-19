@@ -7274,12 +7274,21 @@ std::string RenderParams::engineType()
         return std::string();
     if (!type.empty() && type != "Default") {
         for (const auto &t : Render::RendererFactory::types()) {
-            if (t == type)
+            if (t == type) {
+                Render::RendererFactory::setDefaultChoice(std::string());
                 return type;
+            }
         }
     }
     const std::string preferred = preferredType();
-    return preferred == "Default" ? std::string() : preferred;
+    if (preferred == "Default") {
+        Render::RendererFactory::setDefaultChoice(std::string());
+        return std::string();
+    }
+    // Said to the backend, which may trade a backend chosen this way for
+    // one that runs better here (RendererFactory::setDefaultChoice).
+    Render::RendererFactory::setDefaultChoice(preferred);
+    return preferred;
 }
 
 int RenderParams::renderCache()
@@ -7328,9 +7337,16 @@ std::string RenderParams::preferredType()
     //
     // macOS leads with Metal because nothing else can run this renderer
     // there at all (Apple caps the compatibility profile Coin needs at
-    // GL 2.1). Everywhere else OpenGL still leads: Vulkan is registered
-    // only when asked for, because no one has yet looked at a session on
-    // it, and an unverified default is a worse answer than an opt-in.
+    // GL 2.1).
+    //
+    // Linux leads with Vulkan since 2026-12-19, on measurement: with its
+    // frame shared with the view's GL rather than copied
+    // (docs/DeviceAdoption.md section 16) it matches OpenGL on a heavy
+    // model and beats it by about 10% on a mid-size one, waiting for
+    // nothing. Without the sharing it does not -- the copy costs a frame
+    // wait or two frames of latency -- so a Vulkan chosen HERE, rather
+    // than by name, is traded for OpenGL at startup wherever the sharing
+    // does not work (BGFXRendererLibP::prepare). Elsewhere OpenGL leads.
     // See BGFXRendererLibP's constructor, which is where each backend's
     // availability is decided.
     //
@@ -7345,6 +7361,9 @@ std::string RenderParams::preferredType()
         "bgfx - OpenGL",
 #elif defined(FC_OS_MACOSX)
         "bgfx - Metal",
+        "bgfx - OpenGL",
+#elif defined(FC_OS_LINUX)
+        "bgfx - Vulkan",
         "bgfx - OpenGL",
 #else
         "bgfx - OpenGL",

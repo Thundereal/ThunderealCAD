@@ -1810,7 +1810,10 @@ std::unique_ptr<Renderer> BGFXRendererLib::create(
         renderer->pimpl->type = it->second;
         return res;
     }
-    if (_BGFXLib.currentType != it->second) {
+    // The type the device would run, not the one named: a Vulkan the
+    // session already traded for OpenGL must not tear the device down
+    // to be refused again.
+    if (_BGFXLib.currentType != _BGFXLib.effectiveType(it->second)) {
         for (auto renderer : _BGFXLib.renderers) {
             // A publish-only renderer owns no device state, so the
             // backend switch has nothing of its to tear down -- and
@@ -1818,7 +1821,8 @@ std::unique_ptr<Renderer> BGFXRendererLib::create(
             // publishing into a dead renderer with no diagnostic.
             if (renderer->publishOnly)
                 continue;
-            if (renderer->type != it->second)
+            if (_BGFXLib.effectiveType(renderer->type)
+                    != _BGFXLib.effectiveType(it->second))
                 renderer->deinit();
         }
         _BGFXLib.shutdown();
@@ -2026,6 +2030,22 @@ void BGFXRendererLibP::trimDriverMemorySoon()
 void BGFXRendererLibP::trimDriverMemory(bool) {}
 void BGFXRendererLibP::trimDriverMemorySoon() {}
 #endif // !FC_RENDERER_STANDALONE
+
+#ifndef FC_RENDERER_STANDALONE
+bool BGFXRendererLibP::declineVulkan(QOpenGLWidget *widget, const std::string &why,
+                                     bool unavailable)
+{
+    // A console message, not a warning: on a machine without the
+    // sharing this is the expected way to start, and OpenGL is the
+    // renderer every release before this one ran.
+    FC_RENDER_MSG("render backend: Vulkan %s; drawing with OpenGL\n", why.c_str());
+    (unavailable ? vulkanUnavailable : vulkanNotShared) = true;
+    // Only the first prepare() gets here, so nothing is built on the
+    // device yet; a no-op when it never came up.
+    shutdown();
+    return prepare(widget, RendererType::OpenGL);
+}
+#endif
 
 BGFXView *BGFXRendererLibP::getView(QOpenGLWidget *widget, RendererType::Enum type)
 {

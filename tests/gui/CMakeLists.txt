@@ -3346,8 +3346,9 @@ fc_add_gui_test(GuiTitleBarSwitchMaximized_tests_run
 # A view on a read-back backend shows the frame that was drawn
 # (Render/ReadbackFrameMode): a highlight, a wheel zoom and a new size
 # came with the next redraw. The waiting itself is only claimed where the
-# backend reads its frame back, which the default one here (OpenGL) does
-# not; the pictures are claimed everywhere.
+# backend reads its frame back, which OpenGL -- the default here wherever
+# Vulkan cannot share its frame, xvfb among them -- does not; the pictures
+# are claimed everywhere.
 fc_add_gui_test(GuiReadbackFrameMode_tests_run
                 readback-frame-mode.py
                 --timeout 300)
@@ -3356,7 +3357,27 @@ fc_add_gui_test(GuiReadbackFrameMode_tests_run
 # still view, a new size and a stopped spin each hold the backend's picture.
 # SKIP where the widget's GL lacks GL_EXT_memory_object_fd/_semaphore_fd.
 fc_add_gui_test(GuiReadbackShare_tests_run readback-share.py --timeout 300)
-set_property(TEST GuiReadbackShare_tests_run APPEND PROPERTY ENVIRONMENT "FC_BGFX_VULKAN=1")
+# Vulkan is the Linux default and steps down to OpenGL where it cannot
+# share its frame or does not come up; a backend named in the
+# preferences is obeyed. One row per case (the script's docstring).
+foreach(_vkcase default novulkan named named-gl)
+    string(REPLACE "-" "" _vkname "${_vkcase}")
+    fc_add_gui_test(GuiVulkanDefault_${_vkname}_tests_run vulkan-default.py --timeout 300)
+    set_property(TEST GuiVulkanDefault_${_vkname}_tests_run APPEND PROPERTY
+                 ENVIRONMENT "GT_VK_CASE=${_vkcase}")
+endforeach()
+# The named cases start from a profile that names the backend, as a user's
+# saved choice reaches the start (GT_SEED_CFG).
+set_property(TEST GuiVulkanDefault_named_tests_run APPEND PROPERTY ENVIRONMENT
+             "FC_BGFX_READBACK_SHARE=0"
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/vulkan-default-named-vulkan.user.cfg")
+set_property(TEST GuiVulkanDefault_namedgl_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/vulkan-default-named-gl.user.cfg")
+# No Vulkan driver: the loader is pointed at a manifest that does not
+# exist (VK_DRIVER_FILES, and VK_ICD_FILENAMES for older loaders).
+set_property(TEST GuiVulkanDefault_novulkan_tests_run APPEND PROPERTY ENVIRONMENT
+             "VK_DRIVER_FILES=/nonexistent/no-vulkan-driver.json"
+             "VK_ICD_FILENAMES=/nonexistent/no-vulkan-driver.json")
 
 # What a theme leaves dark on dark: the custom title bar's buttons, a check
 # box's edge, the navigation icon, a spreadsheet's text, the report view's

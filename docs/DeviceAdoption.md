@@ -1075,3 +1075,45 @@ made only on the copy.
 Not exercised: the half-float ring. A colour-managed frame is encoded to
 RGBA8 by the present pass before the copy, so the ring is RGBA16F only when
 that target failed to allocate; the import then asks GL for `GL_RGBA16F`.
+
+### The Linux default
+
+With the sharing in, Vulkan is the default backend on Linux:
+`RenderParams::preferredType()` lists it before OpenGL there, and
+`BGFXRendererLibP`'s constructor registers it without `FC_BGFX_VULKAN`
+(`FC_BGFX_VULKAN=0` unregisters it). It is the default only where the
+sharing works, because the measurement above says Vulkan pays for itself
+only then: on the copy route it waits a frame or shows two frames late.
+So a Vulkan chosen by default -- `Render/Type` unset or "Default", which
+`RenderParams::engineType()` tells the library through
+`RendererFactory::setDefaultChoice()` -- steps down to OpenGL at startup
+(`BGFXRendererLibP::prepare`, `declineVulkan`):
+
+- before Vulkan comes up, when the library's GL context (which shares with
+  every widget's, so it is on their GPU) lacks `GL_EXT_memory_object_fd` or
+  `GL_EXT_semaphore_fd`, or `FC_BGFX_READBACK_SHARE=0` -- xvfb's llvmpipe
+  is the first case;
+- after it comes up, when `probeReadbackShare()` fails. That is the view's
+  import done end to end on a 4x4 texture with the ring's flags: bgfx
+  exports it, GL must drive the GPU whose UUID bgfx reports, and must
+  import its memory and both semaphores without an error. A hybrid laptop
+  whose GL is on the integrated GPU and whose Vulkan picked the discrete one
+  stops here.
+- And whoever chose it, when Vulkan does not come up at all: bgfx's own
+  fallback is off for Vulkan, since it would retry the headless Init on a GL
+  with no context.
+
+Each step down is one console line, "render backend: Vulkan <why>; drawing
+with OpenGL", and no dialog. From then on the default means OpenGL for the
+process, and so does every request for Vulkan if it did not come up
+(`effectiveType`), so a later view neither tears the device down to be
+refused again nor warns that the type is locked. A Vulkan the user named in
+the preferences is obeyed, at startup or chosen later in the session:
+where it cannot share it runs on the copy route, as before. `GuiVulkanDefault_{default,novulkan,named,namedgl}`
+claim the four cases; `novulkan` points the Vulkan loader at a driver
+manifest that does not exist.
+
+What the default costs elsewhere: the TechDraw page's vg composite needs the
+device to be the Qt GL one (`RendererFactory::deviceSharesQtGL()`), so on a
+Vulkan session a page takes the readback path that Windows' Direct3D 11
+sessions already take.

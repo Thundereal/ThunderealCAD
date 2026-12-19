@@ -158,6 +158,13 @@ def own_edges(view_item):
             if not any(d.isAncestorOf(e) for d in decos)]
 
 
+def line_edges(line):
+    """a section line's own edges: not its arrows' stems, edges of their
+    own since 658 -- a stem is its arrow's, which a double-click flips (row
+    08), and an arrow's parts say so"""
+    return [e for e in under(line, EDGE) if "flip" not in e.toolTip()]
+
+
 def owns(it, top):
     return top is not None and (top is it or it.isAncestorOf(top))
 
@@ -556,7 +563,7 @@ def hover_names(name, pt, want):
 
 def row07():
     line = by_feature_line("Section")
-    edges = under(line, EDGE) if line else []
+    edges = line_edges(line) if line else []
     pt = first_point("07 the section line", edges)
     if pt is None:
         return
@@ -636,8 +643,9 @@ def row10():
         sizes = [(round(e.sceneBoundingRect().width()), round(e.sceneBoundingRect().height()))
                  for e in under(line, EDGE)]
         note("INFO the complex section line's edges: %s" % sizes)
-        marks = [e for e in under(line, EDGE)
+        marks = [e for e in line_edges(line)
                  if e.sceneBoundingRect().width() < 150 and e.sceneBoundingRect().height() < 150]
+        note("INFO change marks: %d of them" % len(marks))
     pt = first_point("10 a change mark of the complex section line", marks)
     if pt is None:
         return

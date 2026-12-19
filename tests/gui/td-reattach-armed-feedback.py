@@ -284,26 +284,46 @@ def renderer(on):
 
 def press_point(gv, item):
     """a point where a press goes to the item, as the page's own hit test
-    finds the topmost selectable item there: on its frame's line first"""
+    finds the topmost selectable item there: on its frame's line.
+
+    Sampled on the item's own shape, the frame's band, not on whole_rect():
+    the vertex pick bands among its children are a fixed number of PIXELS,
+    so in a narrow page view (zoomed out to 0.17, a wide task panel) they
+    reach some 20 scene units past the frame and a ring 4 units inside
+    whole_rect() lay wholly on them, never on the frame (Linux, 2026-12-19:
+    92 spots, none the view's, while 437 pixels of the frame line were).
+    The pixels of the shape's box are scanned when the ring finds none."""
     import shiboken6
     want = shiboken6.getCppPointer(item)[0]
-    r = whole_rect(item)
-    n = 24
-    cands = []
-    for i in range(1, n):
-        x = r.left() + r.width() * i / n
-        y = r.top() + r.height() * i / n
-        cands += [QtCore.QPointF(x, r.top() + 4.0), QtCore.QPointF(x, r.bottom() - 4.0),
-                  QtCore.QPointF(r.left() + 4.0, y), QtCore.QPointF(r.right() - 4.0, y)]
-    for p in cands:
-        for it in gv.items(gv.mapFromScene(p)):
+
+    def reaches(q):
+        for it in gv.items(q):
             try:
                 if it.flags() & QtWidgets.QGraphicsItem.ItemIsSelectable:
-                    if shiboken6.getCppPointer(it)[0] == want:
-                        return p
-                    break
+                    return shiboken6.getCppPointer(it)[0] == want
             except RuntimeError:
                 continue
+        return False
+
+    vr = gv.viewport().rect()
+    shape = item.mapToScene(item.shape())
+    r = shape.boundingRect()
+    n = 24
+    for d in (10.0, 5.0, 2.0):
+        for i in range(1, n):
+            x = r.left() + r.width() * i / n
+            y = r.top() + r.height() * i / n
+            for p in (QtCore.QPointF(x, r.top() + d), QtCore.QPointF(x, r.bottom() - d),
+                      QtCore.QPointF(r.left() + d, y), QtCore.QPointF(r.right() - d, y)):
+                q = gv.mapFromScene(p)
+                if shape.contains(p) and vr.contains(q) and reaches(q):
+                    return p
+    box = gv.mapFromScene(r).boundingRect() & vr
+    for y in range(box.top(), box.bottom() + 1):
+        for x in range(box.left(), box.right() + 1):
+            q = QtCore.QPoint(x, y)
+            if reaches(q):
+                return gv.mapToScene(q)
     return None
 
 
@@ -661,11 +681,21 @@ def esc_rows(doc, pages, views, two):
     button.click()
     settle(0.5)
     x_before = views[1].X.Value
-    if check("a view to drag found", item is not None):
-        sp = press_point(other, item)
-        vp = other.viewport()
-        q = other.mapFromScene(sp) if sp is not None else QtCore.QPoint(0, 0)
-        note("INFO the drag pressed at %s" % sp)
+    sp = press_point(other, item) if item is not None else None
+    vp = other.viewport()
+    q = other.mapFromScene(sp) if sp is not None else None
+    # Where the drag presses and goes (10 steps of (6, -4) and a release at
+    # (70, -50)) inside the page's view: a press that missed the view once
+    # landed at (0, 0) on the empty page, which ends Reattach, and the claim
+    # below failed for the test's miss rather than for Esc.
+    ok = q is not None and all(
+        4 <= x < vp.width() - 4 and 4 <= y < vp.height() - 4
+        for x, y in ((q.x(), q.y()), (q.x() + 70, q.y() - 50)))
+    if check("a view to drag found, a press on its frame reaches it,"
+             " the drag inside the page's view",
+             item is not None and ok,
+             "pressed at %s in the %dx%d view" % (None if q is None else (q.x(), q.y()),
+                                                  vp.width(), vp.height())):
 
         def mouse(kind, pos, b, bs):
             QtWidgets.QApplication.sendEvent(

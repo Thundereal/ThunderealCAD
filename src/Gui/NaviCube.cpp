@@ -437,6 +437,9 @@ public:
 	bool m_MouseDown = false;
 	bool m_Dragging = false;
 	bool m_MightDrag = false;
+	// the left button went down on a face or a button: the moves until the
+	// release are the cube's, not a drag in the scene passing over it
+	bool m_PressOnCube = false;
     bool m_Hit = false;
 
 	int &m_CubeWidgetSize = NaviCubeShared::m_CubeWidgetSize;
@@ -2226,6 +2229,7 @@ bool NaviCubeImplementation::mousePressed(short x, short y) {
 	m_MightDrag = inDragZone(x, y);
 	int pick = pickFace(x, y);
 	setHilite(pick);
+	m_PressOnCube = pick != 0;
 	return pick != 0;
 }
 
@@ -2276,6 +2280,7 @@ void NaviCubeImplementation::rotateView(const SbRotation& rot) {
 bool NaviCubeImplementation::mouseReleased(short x, short y) {
 	setHilite(0);
 	m_MouseDown = false;
+	m_PressOnCube = false;
 	if (m_Dragging) {
 		// Back from the dropped centre to the fraction of the room it
 		// sits at (the inverse of handleResize), and through the viewer,
@@ -2698,6 +2703,14 @@ bool NaviCubeImplementation::mouseMoved(short x, short y) {
         if (!redraw)
             autoHideTimer.start(NaviCubeShared::m_AutoHideTimeout);
     }
+
+    // Over a face or a button the pointer is the cube's (register 693): a
+    // press there goes to the cube, so the move is not passed on, and the
+    // scene does not preselect what lies under it (the viewer drops a
+    // preselection the cube takes the pointer from). A drag that began in
+    // the scene keeps its moves wherever they go.
+    if (m_HiliteId && (!m_MouseDown || m_PressOnCube))
+        res = true;
 
     if (redraw)
         this->m_View3DInventorViewer->getSoRenderManager()->scheduleRedraw();

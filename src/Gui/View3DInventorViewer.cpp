@@ -8274,6 +8274,12 @@ bool View3DInventorViewer::processSoEvent(const SoEvent* ev)
     }
 
     if (naviCubeEnabled && naviCube->processSoEvent(ev)) {
+        // the pointer is on the cube's face or button: what lies under it
+        // is not what a click there does, so it is not preselected
+        // (register 693)
+        if (ev->isOfType(SoLocation2Event::getClassTypeId())
+                && Selection().hasPreselection())
+            Selection().rmvPreselect();
         return true;
     }
     if (isRedirectedToSceneGraph()) {

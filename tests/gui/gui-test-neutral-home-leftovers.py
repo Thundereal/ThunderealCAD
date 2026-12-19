@@ -29,6 +29,22 @@ import subprocess
 import sys
 
 
+def _hidden_run():
+    """freecad.hiddenprocess's run(): the launcher started with no console
+    window of its own (TestHiddenProcess's rule for tests/gui). This runs
+    under the plain Python, where the freecad package may not import, so the
+    module is loaded from the source tree beside this file -- it needs
+    nothing but subprocess."""
+    import importlib.util
+
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir,
+                        "src", "Ext", "freecad", "hiddenprocess.py")
+    spec = importlib.util.spec_from_file_location("hiddenprocess", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.run
+
+
 def main():
     launcher, script, out = sys.argv[1:4]
     env = dict(os.environ, GT_NEUTRAL_HOME="1", GT_KIND="leftovers")
@@ -38,8 +54,8 @@ def main():
         cmd = ["cmd", "/c", launcher, script, out, "120"]
     else:
         cmd = [launcher, script, out, "--timeout", "120"]
-    done = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                          text=True, errors="replace")
+    done = _hidden_run()(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         text=True, errors="replace")
     said = done.stdout
     print(said)
     if done.returncode == 77:

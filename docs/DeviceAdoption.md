@@ -1138,3 +1138,115 @@ closing a view 40 times leaves both flat, sharing or copying alike. A probe
 of this kind must close what it opens: `Std_ViewCreate` adds a pane to the
 view area, and only `Std_ViewSplitClose` (or closing the whole window) takes
 it away again -- views left open read as a leak of about 15 MiB a view.
+
+## 17. Direct sharing on Direct3D 11, opt-in (2026-12-20)
+
+Section 16's sharing, ported to the Windows default backend: bgfx fork
+`fc-vk-gl-interop-d3d11` (the Direct3D 11 deferred readback of section 15
+under it, so the copy it falls back to is the deferred one), FreeCAD's
+import next to `interopImport` (`interopImportD3D11`). The ring, the quad,
+the fall-back and the report line are section 16's.
+
+**Opt-in, and why (706).** On NVIDIA's GL (596.71, RTX 2000 Ada laptop)
+every GL import of a Direct3D 11 texture keeps its GPU memory after
+everything is released: bgfx destroys the texture with no reference but its
+own, WGL unregisters it and closes the device, GL deletes its objects, and
+`IDXGIDevice3::Trim()` runs -- and the process's dedicated memory still
+grows by the texture. The ring is rebuilt for every view and every size, so
+`GuiD3D11TrimAfterViewRelease` failed with sharing on: +4.8 to +7.0 MiB an
+open on WGL_NV_DX_interop2 (about one 860x594 ring), +13.8 MiB on
+GL_EXT_memory_object_win32, against +0.08 copied. Taken apart with that row:
+deleting the GL objects at once with a glFinish, importing in the library's
+context instead of the widget's, no fences, no `D3D11_RESOURCE_MISC_SHARED`,
+or both -- the same growth; the shared ring blitted every frame and never
+imported -- none. So on Direct3D 11 the composite copies unless
+`FC_BGFX_READBACK_SHARE` names a route, and says so in its route line.
+
+**Not the driver's doing, as far as a release order goes.**
+`scripts/d3d11-gl-interop-leak.cpp` does the ring's life outside FreeCAD, one
+texture a round, and measures the process's own use of the adapter
+(`IDXGIAdapter3::QueryVideoMemoryInfo`) after a flush, a glFinish and a
+Trim. On the same box and driver every variant gives back what it takes,
++0.00 MiB a round over 20 rounds, twice: both routes; unregister before or
+after the Direct3D release; the GL texture deleted before the unregister;
+`wglDXOpenDeviceNV`/`wglDXCloseDeviceNV` once or every round; a
+`D3D11_RESOURCE_MISC_SHARED` texture or a plain one; KMT or NT handles; the
+import in a new GL context sharing with a long-lived one, that context
+deleted before or after the releases, the releases in either; a new
+Direct3D 11 device a round; and 40 frames a round of blit, flush, lock,
+sample, unlock. One variant keeps memory, +6.38 MiB a round: unregistering
+and closing the device with NO GL context current. FreeCAD's teardown asked
+Qt, which said a context was current; whether WGL agreed is the open lead.
+So the leak is in how FreeCAD drives the import, not a limit of the driver,
+and the opt-in stands until it is found.
+
+**The routes,** in the order the first import tries them when both are
+allowed:
+
+- `FC_BGFX_READBACK_SHARE=nvdx` -- WGL_NV_DX_interop2 (NVIDIA, AMD and
+  Intel all offer it). GL opens bgfx's texture by pointer on bgfx's device
+  (`wglDXOpenDeviceNV`, `wglDXRegisterObjectNV`); locking a landed slot is
+  the wait, unlocking the shown one when a newer one is shown is the
+  release. bgfx's fences are not used and bgfx is not told.
+- `FC_BGFX_READBACK_SHARE=memobj` -- GL_EXT_memory_object_win32: the
+  texture's KMT handle imported as a D3D11 image (`glTexStorageMem2DEXT`
+  over it), and two shared `ID3D11Fence`s imported as
+  `GL_HANDLE_TYPE_D3D12_FENCE_EXT` semaphores. They count: GL waits for
+  `ready` to reach the slot's write count, and its Mth release signals M,
+  which bgfx's next blit into the texture waits for
+  (`ID3D11DeviceContext4::Wait`).
+- anything that does not work -- GL on another adapter (GL's
+  `GL_DEVICE_LUID_EXT` against the one bgfx exports, or the device
+  refusing to open), an extension or entry point missing, an import
+  refused -- is the copy for good, with one line saying why.
+
+Fences, not a keyed mutex: a keyed mutex needs the texture created with
+`D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX`, which every Direct3D use of it
+must then acquire, WGL_NV_DX_interop2's included -- the two routes could no
+longer share one texture. The fences wait on the GPU, like section 16's
+semaphores, and need no creation flag; they need Direct3D 11.4
+(`ID3D11Device5`), and without it the memory-object route is refused.
+
+Size 0: a Direct3D 11 image's allocation is padded, and Direct3D 11 does
+not say by how much. `glImportMemoryWin32HandleEXT` with width x height x
+texel took the memory, and the texture over it was refused
+(`GL_INVALID_VALUE`, 400x300 RGBA8: 480000 bytes refused, 589824 taken, as
+was 0). bgfx exports `size` 0 for Direct3D 11, which GL takes as the
+image's own.
+
+**The bgfx side** (fork commit c4bded049): `ExternalTexture::Handle::D3D11Kmt`,
+and two new fields, `native` (the `ID3D11Texture2D*`) and `deviceLuid`. A
+2D `BGFX_TEXTURE_EXTERNAL_SHARED` texture gets its two fences at creation;
+a blit into it waits for `released`, and the submission that wrote it
+signals `ready` and flushes. `BGFX_CAPS_TEXTURE_EXTERNAL_SHARED` is set.
+
+**`FC_BGFX_ADAPTER=0xVVVV[:0xDDDD]`,** a test switch and not a preference:
+the adapter a headless backend creates its device on (bgfx::Init's
+`vendorId`/`deviceId`), logged when used. It puts Direct3D 11 on the
+integrated GPU of a hybrid laptop to prove the fall-back.
+
+**Measured** (dwin, RTX 2000 Ada laptop, 596.71, hidden desktop, legs in
+mirrored order; a route named in the shared legs):
+
+| | copy | nvdx | memobj |
+| --- | --- | --- | --- |
+| route line | the copy | direct sharing (WGL_NV_DX_interop2) | direct sharing (GL_EXT_memory_object_win32) |
+| composite, ms a frame (~100 pipelined frames) | 0.31-0.44 | 0.04 | 0.04 |
+| latency, frames / stale | 2.0 / 0 | 0.0 / 0 | 0.0 / 0 |
+| render dumps | | byte-identical to the copy's | byte-identical to the copy's |
+| camera stop (held vs final / vs before) | 0.0000 / 6.78 | 0.0000 / 6.78 | 0.0000 / 6.78 |
+| trim row, MiB an open | +0.08 (SKIP) | +4.8 to +7.0 (FAIL, 706) | +13.8 (FAIL, 706) |
+
+On the Intel (`FC_BGFX_ADAPTER=0x8086`, nvdx named): the copy, one line
+("GL runs on another GPU than Direct3D 11 (their adapter LUIDs differ)"),
+and the view holds the backend's picture (0.000). Its dumps are not
+byte-comparable with NVIDIA's: another GPU, and the fall-back's warning
+opens the Report view, which takes 24 px from the 3D view.
+
+**Correctness.** `GuiReadbackShare` on Windows: with no route named the
+composite copies and says why; `_nvdx` and `_memobj` claim the shared route
+and the route line naming it, and both hold the backend's own picture still,
+after three new sizes and after a stopped spin (0.000); `_otheradapter`
+claims the copy with one line and the same pictures (SKIP where both land
+on one adapter, or the copy is named). `GuiD3D11TrimAfterViewRelease` says,
+in a leg with a route named, that a FAIL is this known leak.

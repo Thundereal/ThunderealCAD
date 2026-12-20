@@ -16,6 +16,9 @@ A default page (A4_LandscapeTD). Claims:
   - zoomed to a view scale of 100 on the title block, no "render glyph failed";
   - a click on the "Sheet" editable field opens its dialog, at fit and at a deep zoom;
   - the page's PDF writes the property notice (2.5 mm) at its size, within 5%.
+The page is drawn by Qt (PageRendererVg off, restored after) as its siblings pin it: the
+measure is a grab of the view's viewport, which does not hold the renderer's page layer
+(register 730: with the renderer on, 4 of 5 runs read 0 px against 122).
 """
 import os
 import re
@@ -31,6 +34,8 @@ OUT = os.path.realpath(os.environ["GT_OUT"])
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 # the "Sheet" field's baseline: template (248.32477, 191.45177) mm on an A4 landscape sheet
 SHEET = QtCore.QPointF(248.32477 * 10, 191.45177 * 10 - 2100)
+GEN = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
+HAD = GEN.GetBool("PageRendererVg", False)
 counts = {"pass": 0, "fail": 0}
 glyphs = {"failed": 0}
 
@@ -153,6 +158,8 @@ def run():
     previous = QtCore.qInstallMessageHandler(on_message)
     try:
         import TechDrawGui
+        # before the page is made: its view is drawn by Qt then
+        GEN.SetBool("PageRendererVg", False)
         FreeCADGui.activateWorkbench("TechDrawWorkbench")
         doc = FreeCAD.newDocument("TemplateText")
         FreeCADGui.runCommand("TechDraw_PageDefault")
@@ -210,6 +217,7 @@ def run():
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:
         QtCore.qInstallMessageHandler(previous)
+        GEN.SetBool("PageRendererVg", HAD)
     for n in list(FreeCAD.listDocuments().keys()):
         FreeCAD.closeDocument(n)
     note("DONE")

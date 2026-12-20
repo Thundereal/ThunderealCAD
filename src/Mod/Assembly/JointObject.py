@@ -499,7 +499,10 @@ class Joint:
                 "Joint Connector 2",
                 QT_TRANSLATE_NOOP(
                     "App::Property",
-                    "This is the attachment offset of the second connector of the joint",
+                    "Shifts the second connector of the joint: along the joint's axis, the "
+                    "panel's Offset, and about it, its Rotation. The connector moves within "
+                    "the second part, so the part moves the other way; which way depends on "
+                    "which part was picked second.",
                 ),
                 locked=True,
             )
@@ -791,7 +794,10 @@ class Joint:
                 "Joint Connector 2",
                 QT_TRANSLATE_NOOP(
                     "App::Property",
-                    "This is the attachment offset of the second connector of the joint",
+                    "Shifts the second connector of the joint: along the joint's axis, the "
+                    "panel's Offset, and about it, its Rotation. The connector moves within "
+                    "the second part, so the part moves the other way; which way depends on "
+                    "which part was picked second.",
                 ),
                 locked=True,
             )

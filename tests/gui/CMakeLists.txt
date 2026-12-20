@@ -543,6 +543,18 @@ fc_add_gui_test(GuiCloseViewWithReadbackInFlight_tests_run
 set_property(TEST GuiCloseViewWithReadbackInFlight_tests_run APPEND PROPERTY
              ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
 
+# 718, found 2026-12-20: a view closed with a cull-audit readback in flight
+# (Render/DebugCullAudit) crashed the next view's frame, which landed the
+# audit's image in the closed renderer's freed buffer. Hidden wherever a
+# frame lands it first -- the copy route's ring, the Direct3D 11 trim -- so
+# the row runs with no composite and no trim, the shared route's case on
+# any box (the script's docstring).
+fc_add_gui_test(GuiCloseViewWithCullAuditInFlight_tests_run
+                close-view-with-cull-audit-in-flight.py
+                --timeout 300)
+set_property(TEST GuiCloseViewWithCullAuditInFlight_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK=0;FC_BGFX_D3D11_TRIM=0")
+
 # The user, 2026-12-03: "Yes datum point through solid". A datum point of
 # PartDesign inside its body's solid is seen through it and picked through
 # its face, hidden or in a hidden body it is neither; a datum line, plane or

@@ -27,8 +27,12 @@ window comes forward for a click in its tree. Pages of one plate:
     kept, and B's own tool takes B's circle; Esc ends it, nothing open.
   - A split view (C) of a page and a 3D view: the tool on the page with a
     pick; its own cell made active again, the keyboard into it, the tree
-    clicked: the tool still on. A click in the 3D cell, another view: the
-    tool ended, nothing open.
+    clicked: the tool still on. The keyboard put into the 3D cell the way Qt
+    puts it back when a window becomes the active one
+    (Qt.ActiveWindowFocusReason -- the main window's last focus, restored as
+    it comes forward, register 722): the tool still on; that is no move of the
+    user's. A click in the 3D cell, another view: the tool ended, nothing
+    open.
 """
 import os
 import traceback
@@ -675,20 +679,55 @@ def judge_c_own_cell():
     check("C's cell again, the tree: C still the active window", active_page() == "PageC",
           (active_page(), STATE.pop("clicked")))
     preview("C's cell again, the tree: its tool still on", DOC_C, "ViewPageC")
-    # the user goes into the 3D cell beside it: a click in it
+    # the keyboard put into the 3D cell beside it as Qt puts it back when a
+    # window becomes the active one: the main window's last focus, restored
+    # with ActiveWindowFocusReason (722) -- the system's move, not the user's
+    target = cell_3d_target()
+    STATE["focus_3d"] = (False, None)
+    if target is not None:
+        target.setFocus(QtCore.Qt.ActiveWindowFocusReason)
+        now = QtWidgets.QApplication.focusWidget()
+        cell = cell_3d()
+        STATE["focus_3d"] = (now is not None and cell is not None
+                             and (now is cell or cell.isAncestorOf(now)),
+                             now.metaObject().className() if now is not None else None)
+
+
+def cell_3d():
+    """C's 3D cell: the document's 3D view beside the page in the split view"""
     area = area_of("PageC")
     v3d = [w for w in area.findChildren(QtWidgets.QWidget)
            if w.metaObject().className() == "Gui::View3DInventor" and w.isVisible()]
-    STATE["v3d"] = bool(v3d)
-    if v3d:
-        target = v3d[0]
+    return v3d[0] if v3d else None
+
+
+def cell_3d_target():
+    """the widget at the centre of C's 3D cell, the one a click lands on"""
+    target = cell_3d()
+    if target is None:
+        return None
+    p = target.rect().center()
+    while True:
+        child = target.childAt(p)
+        if child is None:
+            break
+        p = child.mapFrom(target, p)
+        target = child
+    return target
+
+
+@step(1500)
+def judge_c_activation_focus():
+    inside, holder = STATE.pop("focus_3d")
+    if check("the keyboard put into C's 3D cell as a window's activation puts it",
+             inside, holder):
+        preview("the keyboard into the 3D cell by a window's activation: C's tool still on",
+                DOC_C, "ViewPageC")
+    # the user goes into the 3D cell beside it: a click in it
+    target = cell_3d_target()
+    STATE["v3d"] = target is not None
+    if target is not None:
         p = target.rect().center()
-        while True:
-            child = target.childAt(p)
-            if child is None:
-                break
-            p = child.mapFrom(target, p)
-            target = child
         for kind, bs in ((QtCore.QEvent.MouseButtonPress, L),
                          (QtCore.QEvent.MouseButtonRelease, QtCore.Qt.NoButton)):
             QtWidgets.QApplication.sendEvent(target, QtGui.QMouseEvent(

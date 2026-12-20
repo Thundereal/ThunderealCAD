@@ -6432,3 +6432,9 @@ fc_add_gui_test(GuiFemResultHidesMesh_tests_run fem-result-hides-mesh.py
 # closes (register 768)
 fc_add_gui_test(GuiColorBarClearOfOverlays_tests_run colorbar-clear-of-overlays.py
                 --timeout 240)
+
+# The Selection preferences page opens with no layout warning, the tool tip's
+# X and Y offsets side by side on a row of their own: the generated page added
+# that row's layout once for each setting in it (register 758)
+fc_add_gui_test(GuiPrefsSelectionPageRows_tests_run prefs-selection-page-rows.py
+                --timeout 180)

@@ -667,7 +667,9 @@ ElementBinding::ElementBinding()
             "A direct child of the container and the subname to one of its\n"
             "elements, or the container's own Elements group and an element");
     ADD_PROPERTY_TYPE(Offset, (Base::Placement()), "Element", App::Prop_None,
-            "A placement of the frame relative to the element's, for this use only");
+            "Moves this use's frame from the element's own. In an assembly joint it is the "
+            "joint panel's Offset and Rotation for that side: it shifts the connector "
+            "within its part, so the part moves the other way.");
     ADD_PROPERTY_TYPE(_Resolved, (nullptr), "Element",
             (App::PropertyType)(App::Prop_Hidden|App::Prop_Output),
             "What Element resolves to, the dependency on the geometry itself");

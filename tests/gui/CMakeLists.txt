@@ -4596,6 +4596,11 @@ fc_add_gui_test(GuiOverlayPassThroughCursor_tests_run overlay-pass-through-curso
                 --timeout 240)
 fc_add_gui_test(GuiOverlayScrollBarsHover_tests_run overlay-scroll-bars-hover.py
                 --timeout 180)
+# register 712: an overlaid area's scroll bar keeps its edge while its own
+# panel slides in -- the panel the area sits in is no cover of it
+fc_add_gui_test(GuiOverlayBarNotCoveredByOwnPanel_tests_run
+                overlay-bar-not-covered-by-own-panel.py
+                --timeout 180)
 
 # The close icon of an overlaid panel is a cross in a square frame.
 fc_add_gui_test(GuiOverlayCloseIconFrame_tests_run

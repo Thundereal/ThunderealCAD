@@ -6290,3 +6290,10 @@ fc_add_gui_test(GuiTdHatchErrorLastRegion_tests_run td-hatch-error-last-region.p
 # a whole tenth of a millimetre (register 701)
 fc_add_gui_test(GuiTdExactLineWidths_tests_run td-exact-line-widths.py
                 --timeout 150)
+
+# A FEM warp filter moves the model by its factor times the displacement,
+# whichever solver made the result: the CalculiX solver's pipeline is in mm,
+# a result object's was written in metres, and the filter assumed metres
+# (register 764)
+fc_add_gui_test(GuiFemWarpTrueScale_tests_run fem-warp-true-scale.py
+                --timeout 300)

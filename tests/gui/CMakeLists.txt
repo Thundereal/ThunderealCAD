@@ -6290,3 +6290,9 @@ fc_add_gui_test(GuiTdHatchErrorLastRegion_tests_run td-hatch-error-last-region.p
 # a whole tenth of a millimetre (register 701)
 fc_add_gui_test(GuiTdExactLineWidths_tests_run td-exact-line-widths.py
                 --timeout 150)
+
+# FEM's material panels open, and a material picked in one is the one made:
+# the Python wrapper of the material list kept the widget's address where a
+# Base::BaseClass one is read, and the panels crashed (register 763)
+fc_add_gui_test(GuiFemMaterialPanelsOpen_tests_run fem-material-panels-open.py
+                --timeout 240)

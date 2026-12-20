@@ -335,6 +335,9 @@ public:
     /// is pickable again, and it is built from the new shape. False while
     /// the mesh is still being made.
     bool landRebuildPending();
+    /// Is the pending rebuild's mesh still being made (register 740: a
+    /// picture's wait for the landing counts that as progress)?
+    bool isRebuildInFlight() const;
     /// The materials a wash takes: faces, lines, points.
     enum WashWhich { WashFaces = 1, WashLines = 2, WashPoints = 4, WashAll = 7 };
     /// Draw the pending cue -- the old picture faded toward grey and

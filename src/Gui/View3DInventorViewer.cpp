@@ -122,6 +122,7 @@
 
 #include <QOpenGLWidget>
 #include <QGesture>
+#include <QThread>
 
 #include <boost/algorithm/string/predicate.hpp>
 #include <sstream>
@@ -4160,6 +4161,15 @@ void View3DInventorViewer::setSceneGraph(SoNode* root)
 void View3DInventorViewer::savePicture(int width, int height, int sample, const QColor& bg, QImage& img,
                                        bool waitComplete) const
 {
+    // A picture waits for the rebuilds that keep an old picture to land:
+    // a frame of the old picture is complete, and went into the file
+    // (register 740; 727, an export's frames of the step before). A wait
+    // that runs out leaves the old picture, and the file-draw hooks below
+    // still take its cue off. waitComplete false takes the view as it
+    // stands.
+    if (waitComplete)
+        const_cast<View3DInventorViewer*>(this)->settlePendingVisuals();  // NOLINT
+
     // What is drawn for the moment only -- the cue on a pending rebuild
     // (register 298 step 2) -- is not drawn into the file, as with a
     // document's thumbnail; a rebuild that lands meanwhile is pictured new
@@ -4987,6 +4997,38 @@ bool View3DInventorViewer::waitFrameComplete(int timeoutMs)
         if (auto rm = getSoRenderManager())
             rm->scheduleRedraw();
         QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+    }
+}
+
+bool View3DInventorViewer::settlePendingVisuals(int timeoutMs)
+{
+    ViewProvider::PendingVisuals state = ViewProvider::pendingVisuals();
+    if (state.count == 0)
+        return true;
+    // A landing is a turn of the event loop (the pending rebuild's tick),
+    // so the loop runs; a mesh still being made is progress however long
+    // it takes, a landing is progress, wall clock with neither is not.
+    int lastCount = state.count;
+    QElapsedTimer quiet;
+    quiet.start();
+    QElapsedTimer total;
+    total.start();
+    for (;;) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+        state = ViewProvider::pendingVisuals();
+        if (state.count == 0)
+            return true;
+        if (state.inFlight || state.count != lastCount) {
+            lastCount = state.count;
+            quiet.restart();
+        }
+        if (quiet.elapsed() >= 5000 || total.elapsed() >= timeoutMs) {
+            Base::Console().Warning("A picture is taken with %d view(s) still showing the "
+                                    "old shape: the new mesh did not arrive in time\n",
+                                    state.count);
+            return false;
+        }
+        QThread::msleep(2);
     }
 }
 

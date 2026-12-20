@@ -1322,3 +1322,92 @@ shared route and the route line naming it; all three hold the backend's
 own picture still, after three new sizes and after a stopped spin (0.000);
 `_otheradapter` claims the copy with one line and the same pictures (SKIP
 where both land on one adapter, or the copy is named).
+
+## 18. Direct sharing on Metal (2026-12-20)
+
+Section 16's sharing, on the macOS default backend: bgfx fork
+`fc-vk-gl-interop-metal` (Metal's deferred readback of section 15 under it,
+so the copy it falls back to is the deferred one), FreeCAD's import next to
+`interopImport` (`interopImportMetal`). The ring, the quad's place, the
+fall-back and the report line are section 16's.
+
+**The route.** Metal exports no memory handle GL can import, and macOS GL
+has neither `GL_EXT_memory_object` nor `GL_EXT_semaphore`. What the two
+APIs do share is an IOSurface:
+
+- bgfx makes a `BGFX_TEXTURE_EXTERNAL_SHARED` 2D texture in a new IOSurface
+  (`MTLDevice newTextureWithDescriptor:iosurface:plane:`, shared storage
+  where memory is unified, managed otherwise), with two `MTLSharedEvent`s.
+  `getExternalTexture()` hands over new references to all three
+  (`ExternalTexture::Handle::IOSurface`: `memory` the `IOSurfaceRef`,
+  `ready` and `released` the events, `deviceLuid` the device's
+  `registryID`); the caller `CFRelease`s them.
+- The widget's GL opens the IOSurface as a rectangle texture
+  (`CGLTexImageIOSurface2D` on `GL_TEXTURE_RECTANGLE_ARB`), so the quad
+  samples it in texels.
+- The events count, as Direct3D 11's fences do (section 17). The frame's
+  command buffer signals `ready` with N after the Nth write. GL cannot wait
+  on a Metal event, so the CPU does: `interopWait` reads `signaledValue`
+  until it reaches the slot's write count. That is the frame just
+  submitted, so the latency is still 0 frames.
+- Releasing a slot: the quad that drew it set a GL fence (`GL_APPLE_fence`),
+  and the release waits for that fence (a frame later it has long passed),
+  sets `released` to M with the Mth release, then calls
+  `bgfx::releaseExternalTexture()`. bgfx's next blit into the texture waits
+  for M on the GPU (`encodeWaitForEvent`). The value is set before bgfx
+  counts the release, so that wait never waits on the CPU.
+
+**8-bit frames come in as BGRA.** `CGLTexImageIOSurface2D` refuses an
+8-bit IOSurface as `GL_RGBA` / `GL_UNSIGNED_BYTE` (`kCGLBadValue`), and takes
+it only as `GL_BGRA` / `GL_UNSIGNED_INT_8_8_8_8_REV`. The bytes are bgfx's
+RGBA, so red and blue arrive swapped. The fixes that come to mind do not
+exist here:
+- The legacy profile Coin needs has no texture swizzle
+  (`GL_ARB_texture_swizzle` is not listed, and the parameter is
+  `GL_INVALID_ENUM`).
+- A Metal blit cannot copy between RGBA8 and BGRA8.
+
+So the quad samples an 8-bit slot through a fragment-only GLSL 1.20 program
+that reads `.bgra` (`readbackBgraProg`); the vertex stage stays
+fixed-function like the rest of the quad. The half-float ring (an HDR scene
+with no output transform, e.g. under a debug view mode) is taken as
+`GL_RGBA16F_ARB` / `GL_RGBA` / `GL_HALF_FLOAT_ARB` and needs nothing.
+
+**Only on the pair it was proved on**, Apple's GL on Apple silicon (an M2,
+macOS 13.4): GL_VENDOR "Apple" and a GL_RENDERER starting "Apple M". The
+714 lesson holds: a driver nobody has proved is not asked. Anywhere else (an
+Intel or AMD Mac) the composite copies, and its one line names the pair. On
+the pair, GL and Metal must also report the same GPU. The GL side is the
+current renderer's `kCGLRPRegistryIDLow`/`High` (`CGLDescribeRenderer`),
+which has to equal `MTLDevice.registryID`. A failed import falls back to the
+copy for good, as everywhere.
+
+`scripts/metal-gl-iosurface-probe.mm` asks all of this outside FreeCAD,
+with no window. Metal blits a new picture into the IOSurface each round,
+and GL draws it into an FBO and reads that back. On the M2 the RGBA8 route
+(sampled `.bgra`) and the RGBA16F route were byte-exact over 48 rounds; the
+CPU wait for `ready` was about 0.3 ms a round, GL's fence 0.2 ms.
+
+**Measured** (the mini, Apple M2, macOS 13.4, Qt 6.11.1):
+
+| | copy | shared |
+| --- | --- | --- |
+| route line | the copy | direct sharing (IOSurface), no copy |
+| composite, ms a frame | 0.29-2.44 | 0.04-0.22 |
+| latency, frames / stale | 2.0 / 1-2 a run | 0.0 / 0 |
+| `GuiReadbackShare` pictures | | PNGs byte-identical to the copy's, RGBA8 and RGBA16F |
+| camera stop (held vs final / vs before) | 0.000 / 14.705 | 0.000 / 14.705 |
+| p14 page renderer, big drawing, pan median | 7.2-7.4 ms | 7.3-7.6 ms |
+
+The page renderer's numbers do not move. Its frame cost lies elsewhere,
+and the composite was never most of it.
+
+**Correctness.** `GuiReadbackShare` on macOS claims the shared route and
+the IOSurface route line, and holds the backend's own picture (0.000) still,
+after three new sizes, and after a stopped spin. Off the proven pair it
+claims the copy with one line. Before the port the route claims fail ("the
+copy (this backend cannot export a texture)") and the pictures hold. Under
+guard malloc (`libgmalloc`, `MallocScribble=1`) the row passes, and so does
+715's close-while-spinning probe on the shared ring (20 of 20 closes, the
+process living). `GuiCloseViewWithReadbackInFlight`, `GuiReadbackFrameMode`
+and `GuiTwelveViewsDraw` pass with sharing on.

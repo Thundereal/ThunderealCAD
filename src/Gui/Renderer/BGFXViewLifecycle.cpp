@@ -32,6 +32,17 @@
 #endif
 #include <windows.h>  // CloseHandle, wglGetCurrentDC: Direct3D 11's direct sharing
 #endif
+#ifdef __APPLE__
+// Metal's direct sharing (docs/DeviceAdoption.md sec 18): the ring's
+// IOSurfaces opened as GL textures, and bgfx's shared events read and
+// set through the Objective-C runtime.
+#include <CoreFoundation/CoreFoundation.h>
+#include <OpenGL/CGLIOSurface.h>
+#include <OpenGL/OpenGL.h>
+#include <objc/message.h>
+#include <objc/runtime.h>
+#include <thread>
+#endif
 
 #include "BGFXRendererP.h"
 
@@ -2543,6 +2554,14 @@ void BGFXView::freeReadbackTargets()
         nvdxDevice = nullptr;
     }
 #endif
+#ifdef __APPLE__
+    if (readbackBgraProg) {
+        _BGFXLib.freeResource(readbackBgraProg, [](QOpenGLFunctions *f, GLuint id) {
+            f->glDeleteProgram(id);
+        });
+        readbackBgraProg = 0;
+    }
+#endif
     readbackShareRoute = 0;
     readbackFormat = bgfx::TextureFormat::Count;
     readbackW = readbackH = 0;
@@ -2673,6 +2692,25 @@ namespace
 #ifndef WGL_ACCESS_READ_ONLY_NV
 #define WGL_ACCESS_READ_ONLY_NV 0x0000
 #endif
+// Metal's route (CGLTexImageIOSurface2D), for headers without them.
+#ifndef GL_TEXTURE_RECTANGLE_ARB
+#define GL_TEXTURE_RECTANGLE_ARB 0x84F5
+#endif
+#ifndef GL_BGRA
+#define GL_BGRA 0x80E1
+#endif
+#ifndef GL_UNSIGNED_INT_8_8_8_8_REV
+#define GL_UNSIGNED_INT_8_8_8_8_REV 0x8367
+#endif
+#ifndef GL_RGBA16F_ARB
+#define GL_RGBA16F_ARB 0x881A
+#endif
+#ifndef GL_HALF_FLOAT_ARB
+#define GL_HALF_FLOAT_ARB 0x140B
+#endif
+#ifndef GL_CURRENT_PROGRAM
+#define GL_CURRENT_PROGRAM 0x8B8D
+#endif
 
 /// The direct-sharing routes, BGFXView::readbackShareRoute.
 enum ShareRoute {
@@ -2685,6 +2723,10 @@ enum ShareRoute {
     /// Direct3D 11 -> GL_EXT_memory_object_win32: the texture's KMT
     /// handle, and two shared fences as the semaphores (section 17).
     ShareMemObj,
+    /// Metal -> CGLTexImageIOSurface2D: the texture's IOSurface as a
+    /// rectangle texture, two shared events waited for and set on the
+    /// CPU, and GL's reads fenced (section 18).
+    ShareIOSurface,
 };
 
 /// The GL_EXT_memory_object(_fd) and GL_EXT_semaphore(_fd) entry points,
@@ -2724,6 +2766,16 @@ struct InteropGL {
     BOOL (WINAPI *DXUnlockObjectsNV)(void *, GLint, void **) = nullptr;
     /// WGL_NV_DX_interop2 listed by WGL, and its entry points present.
     bool okNvDx = false;
+#endif
+#ifdef __APPLE__
+    // Metal (section 18): GL's reads of a slot are fenced before Metal
+    // may write it again.
+    void (QOPENGLF_APIENTRYP GenFencesAPPLE)(GLsizei, GLuint *) = nullptr;
+    void (QOPENGLF_APIENTRYP DeleteFencesAPPLE)(GLsizei, const GLuint *) = nullptr;
+    void (QOPENGLF_APIENTRYP SetFenceAPPLE)(GLuint) = nullptr;
+    void (QOPENGLF_APIENTRYP FinishFenceAPPLE)(GLuint) = nullptr;
+    /// GL_ARB_texture_rectangle and GL_APPLE_fence, its entry points present.
+    bool okApple = false;
 #endif
 };
 
@@ -2787,6 +2839,15 @@ const InteropGL &loadInteropGL(QOpenGLContext *ctx)
         && get(gl.DXLockObjectsNV, "wglDXLockObjectsNV")
         && get(gl.DXUnlockObjectsNV, "wglDXUnlockObjectsNV");
 #endif
+#ifdef __APPLE__
+    gl.okApple = (ctx->hasExtension("GL_ARB_texture_rectangle")
+                  || ctx->hasExtension("GL_EXT_texture_rectangle"))
+        && ctx->hasExtension("GL_APPLE_fence")
+        && get(gl.GenFencesAPPLE, "glGenFencesAPPLE")
+        && get(gl.DeleteFencesAPPLE, "glDeleteFencesAPPLE")
+        && get(gl.SetFenceAPPLE, "glSetFenceAPPLE")
+        && get(gl.FinishFenceAPPLE, "glFinishFenceAPPLE");
+#endif
     return gl;
 }
 
@@ -2809,6 +2870,84 @@ void freeGLSemaphore(QOpenGLFunctions *, GLuint id)
     if (interopGL().DeleteSemaphoresEXT)
         interopGL().DeleteSemaphoresEXT(1, &id);
 }
+
+#ifdef __APPLE__
+void freeAppleFence(QOpenGLFunctions *, GLuint id)
+{
+    if (interopGL().DeleteFencesAPPLE)
+        interopGL().DeleteFencesAPPLE(1, &id);
+}
+
+/// A reference bgfx handed over with a Metal export (an IOSurfaceRef, an
+/// id<MTLSharedEvent>): CFRelease takes either.
+void cfRelease(void *ref)
+{
+    if (ref)
+        CFRelease(ref);
+}
+
+/// An id<MTLSharedEvent>'s signaledValue, and setting it: GL cannot wait
+/// on or signal a Metal event, so the CPU does both (section 18).
+uint64_t mtlEventValue(void *event)
+{
+    return reinterpret_cast<uint64_t (*)(void *, SEL)>(objc_msgSend)(
+        event, sel_registerName("signaledValue"));
+}
+
+void mtlEventSet(void *event, uint64_t value)
+{
+    reinterpret_cast<void (*)(void *, SEL, uint64_t)>(objc_msgSend)(
+        event, sel_registerName("setSignaledValue:"), value);
+}
+
+/// The registry id of the GPU the current CGL context's renderer drives,
+/// against which Metal's MTLDevice.registryID is compared; 0 when CGL
+/// cannot say.
+uint64_t glRegistryId()
+{
+    CGLContextObj ctx = CGLGetCurrentContext();
+    GLint current = 0;
+    if (!ctx || CGLGetParameter(ctx, kCGLCPCurrentRendererID, &current) != kCGLNoError)
+        return 0;
+    CGLRendererInfoObj info = nullptr;
+    GLint n = 0;
+    if (CGLQueryRendererInfo(0xffffffff, &info, &n) != kCGLNoError)
+        return 0;
+    uint64_t id = 0;
+    for (GLint i = 0; i < n; ++i) {
+        GLint renderer = 0, lo = 0, hi = 0;
+        CGLDescribeRenderer(info, i, kCGLRPRendererID, &renderer);
+        if ((renderer & kCGLRendererIDMatchingMask) != (current & kCGLRendererIDMatchingMask))
+            continue;
+        if (CGLDescribeRenderer(info, i, kCGLRPRegistryIDLow, &lo) == kCGLNoError
+                && CGLDescribeRenderer(info, i, kCGLRPRegistryIDHigh, &hi) == kCGLNoError) {
+            id = (uint64_t(uint32_t(hi)) << 32) | uint32_t(lo);
+            break;
+        }
+    }
+    CGLDestroyRendererInfo(info);
+    return id;
+}
+
+/// Why this GL and Metal are not the pair direct sharing on Metal was
+/// proved on, or null. Apple's GL on Apple silicon only (an M2,
+/// 2026-12-20): the 714 lesson, that a driver nobody has proved is not
+/// asked, holds here too -- an Intel or AMD Mac takes the copy.
+const char *metalPairRefusal(QOpenGLContext *ctx)
+{
+    const auto *vendor = reinterpret_cast<const char *>(
+        ctx->functions()->glGetString(GL_VENDOR));
+    const auto *renderer = reinterpret_cast<const char *>(
+        ctx->functions()->glGetString(GL_RENDERER));
+    if (vendor && std::strcmp(vendor, "Apple") == 0 && renderer
+            && std::strncmp(renderer, "Apple M", 7) == 0)
+        return nullptr;
+    static std::string why;
+    why = std::string("GL '") + (vendor ? vendor : "?") + "' / '" + (renderer ? renderer : "?")
+        + "' is not the pair direct sharing on Metal was proved on (Apple's GL on Apple silicon)";
+    return why.c_str();
+}
+#endif
 
 /// Descriptors bgfx exported and GL did not take: they are ours to close.
 void closeDescriptor(uint64_t fd)
@@ -2897,6 +3036,19 @@ const char *shareRefusal(QOpenGLContext *ctx)
         return nullptr;
     }
 #endif
+#ifdef __APPLE__
+    if (bgfx::getRendererType() == bgfx::RendererType::Metal) {
+        if (!ctx)
+            return "no GL context";
+        if (readbackShareMode() == ShareMode::NvDx || readbackShareMode() == ShareMode::MemObj)
+            return "FC_BGFX_READBACK_SHARE names a route Metal does not have";
+        if (const char *no = metalPairRefusal(ctx))
+            return no;
+        if (!loadInteropGL(ctx).okApple)
+            return "GL has no GL_ARB_texture_rectangle / GL_APPLE_fence";
+        return nullptr;
+    }
+#endif
     if (readbackShareMode() == ShareMode::NvDx)
         return "FC_BGFX_READBACK_SHARE=nvdx, a Direct3D 11 route";
     if (!ctx || !ctx->hasExtension("GL_EXT_memory_object_fd")
@@ -2937,7 +3089,9 @@ bool BGFXView::readbackShareUsable()
         return false;
     }
     // Direct3D 11 says its route at the first import, which decides it.
-    if (bgfx::getRendererType() != bgfx::RendererType::Direct3D11)
+    if (bgfx::getRendererType() == bgfx::RendererType::Metal)
+        noteReadbackRoute("direct sharing (IOSurface), no copy");
+    else if (bgfx::getRendererType() != bgfx::RendererType::Direct3D11)
         noteReadbackRoute("direct sharing (GL_EXT_memory_object_fd), no copy");
     return true;
 }
@@ -2979,6 +3133,37 @@ bool BGFXRendererLibP::probeReadbackShare(std::string &why)
         bgfx::destroy(tex);
     if (!exported)
         return refuse("bgfx did not export a shared texture");
+#ifdef __APPLE__
+    if (ext.type == bgfx::ExternalTexture::Handle::IOSurface) {
+        // The import a view makes (interopImportMetal), on a 4x4.
+        uint64_t metalId = 0;
+        std::memcpy(&metalId, ext.deviceLuid, sizeof(metalId));
+        const uint64_t glId = glRegistryId();
+        std::string no;
+        if (glId == 0 || glId != metalId) {
+            no = "GL runs on another GPU than Metal (their registry ids differ)";
+        }
+        else {
+            GLuint texture = 0;
+            glGenTextures(1, &texture);
+            glBindTexture(GL_TEXTURE_RECTANGLE_ARB, texture);
+            const CGLError err = CGLTexImageIOSurface2D(
+                CGLGetCurrentContext(), GL_TEXTURE_RECTANGLE_ARB, GL_RGBA, 4, 4, GL_BGRA,
+                GL_UNSIGNED_INT_8_8_8_8_REV,
+                static_cast<IOSurfaceRef>(reinterpret_cast<void *>(uintptr_t(ext.memory))), 0);
+            glBindTexture(GL_TEXTURE_RECTANGLE_ARB, 0);
+            glDeleteTextures(1, &texture);
+            if (err != kCGLNoError)
+                no = std::string("GL could not open the IOSurface: ") + CGLErrorString(err);
+        }
+        cfRelease(reinterpret_cast<void *>(uintptr_t(ext.memory)));
+        cfRelease(reinterpret_cast<void *>(uintptr_t(ext.ready)));
+        cfRelease(reinterpret_cast<void *>(uintptr_t(ext.released)));
+        if (!no.empty())
+            return refuse(no);
+        return true;
+    }
+#endif
     std::vector<uint64_t> open = {ext.memory, ext.ready, ext.released};
     const auto closeOpen = [&open] {
         for (uint64_t fd : open)
@@ -3044,6 +3229,10 @@ bool BGFXView::interopImport(ReadbackSlot &slot)
 #ifdef _WIN32
     if (ext.type == bgfx::ExternalTexture::Handle::D3D11Kmt)
         return interopImportD3D11(slot, ext);
+#endif
+#ifdef __APPLE__
+    if (ext.type == bgfx::ExternalTexture::Handle::IOSurface)
+        return interopImportMetal(slot, ext);
 #endif
     const auto closeAll = [&] {
         closeDescriptor(ext.memory);
@@ -3287,9 +3476,138 @@ bool BGFXView::interopImportD3D11(ReadbackSlot &slot, const bgfx::ExternalTextur
 #endif
 }
 
+bool BGFXView::interopImportMetal(ReadbackSlot &slot, const bgfx::ExternalTexture &ext)
+{
+#ifdef __APPLE__
+    // Metal (section 18). The IOSurface and the two events are new
+    // references, ours: kept in the slot on success, released here
+    // otherwise.
+    void *surface = reinterpret_cast<void *>(uintptr_t(ext.memory));
+    void *ready = reinterpret_cast<void *>(uintptr_t(ext.ready));
+    void *released = reinterpret_cast<void *>(uintptr_t(ext.released));
+    const auto releaseAll = [&] {
+        cfRelease(surface);
+        cfRelease(ready);
+        cfRelease(released);
+    };
+    if (!ready || !released) {
+        releaseAll();
+        RENDER_WARN("direct sharing: Metal exported the texture without its events;"
+                    " the composite copies instead");
+        return false;
+    }
+    // The same GPU, or the IOSurface is a copy away: CGL names the GPU
+    // its renderer drives by the registry id Metal reports.
+    uint64_t metalId = 0;
+    std::memcpy(&metalId, ext.deviceLuid, sizeof(metalId));
+    const uint64_t glId = glRegistryId();
+    if (glId == 0 || glId != metalId) {
+        releaseAll();
+        char ids[64];
+        std::snprintf(ids, sizeof(ids), "0x%llx against 0x%llx", (unsigned long long)glId,
+                      (unsigned long long)metalId);
+        RENDER_WARN("direct sharing: GL runs on another GPU than Metal (registry id "
+                    << ids << "); the composite copies instead");
+        return false;
+    }
+
+    // GL takes an 8-bit IOSurface only as BGRA (RGBA / UNSIGNED_BYTE is
+    // kCGLBadValue), and the bytes are bgfx's RGBA: red and blue arrive
+    // swapped, and the quad swaps them back (readbackBgraProg). The
+    // half-float one is taken as it is.
+    const bool half = readbackFormat == bgfx::TextureFormat::RGBA16F;
+    while (glGetError() != GL_NO_ERROR) { }
+    glGenTextures(1, &slot.glTex);
+    glBindTexture(GL_TEXTURE_RECTANGLE_ARB, slot.glTex);
+    const CGLError err = CGLTexImageIOSurface2D(
+        CGLGetCurrentContext(), GL_TEXTURE_RECTANGLE_ARB, half ? GL_RGBA16F_ARB : GL_RGBA,
+        readbackW, readbackH, half ? GL_RGBA : GL_BGRA,
+        half ? GL_HALF_FLOAT_ARB : GL_UNSIGNED_INT_8_8_8_8_REV, static_cast<IOSurfaceRef>(surface),
+        0);
+    glTexParameteri(GL_TEXTURE_RECTANGLE_ARB, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_RECTANGLE_ARB, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_RECTANGLE_ARB, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_RECTANGLE_ARB, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_RECTANGLE_ARB, 0);
+    if (err != kCGLNoError) {
+        interopDropGL(slot);
+        releaseAll();
+        RENDER_WARN("direct sharing: GL could not open the IOSurface ("
+                    << CGLErrorString(err) << "); the composite copies instead");
+        return false;
+    }
+
+    // The legacy profile has no texture swizzle (GL_ARB_texture_swizzle
+    // is not listed, and the parameter is GL_INVALID_ENUM): a
+    // fragment-only GLSL 1.20 program samples .bgra, the vertex stage
+    // staying fixed-function like the rest of the quad.
+    if (!half && !readbackBgraProg) {
+        QOpenGLFunctions *f = QOpenGLContext::currentContext()->functions();
+        static const char *src = "#version 120\n"
+                                 "#extension GL_ARB_texture_rectangle : enable\n"
+                                 "uniform sampler2DRect frame;\n"
+                                 "void main()\n"
+                                 "{\n"
+                                 "    gl_FragColor = texture2DRect(frame, gl_TexCoord[0].st).bgra;\n"
+                                 "}\n";
+        const GLuint shader = f->glCreateShader(GL_FRAGMENT_SHADER);
+        f->glShaderSource(shader, 1, &src, nullptr);
+        f->glCompileShader(shader);
+        GLint compiled = 0, linked = 0;
+        f->glGetShaderiv(shader, GL_COMPILE_STATUS, &compiled);
+        const GLuint prog = f->glCreateProgram();
+        f->glAttachShader(prog, shader);
+        f->glLinkProgram(prog);
+        f->glGetProgramiv(prog, GL_LINK_STATUS, &linked);
+        f->glDeleteShader(shader);
+        if (!compiled || !linked) {
+            f->glDeleteProgram(prog);
+            interopDropGL(slot);
+            releaseAll();
+            RENDER_WARN("direct sharing: GL did not build the program that reads an 8-bit"
+                        " IOSurface; the composite copies instead");
+            return false;
+        }
+        readbackBgraProg = prog;
+    }
+
+    slot.mtlSurface = surface;
+    slot.mtlReady = ready;
+    slot.mtlReleased = released;
+    interopGL().GenFencesAPPLE(1, &slot.glFence);
+    readbackShareRoute = ShareIOSurface;
+    return true;
+#else
+    (void)slot;
+    (void)ext;
+    return false;
+#endif
+}
+
 void BGFXView::interopWait(ReadbackSlot &slot)
 {
     const InteropGL &gl = interopGL();
+#ifdef __APPLE__
+    if (readbackShareRoute == ShareIOSurface) {
+        // GL cannot wait on a Metal event, so the CPU does: `ready`
+        // reaches the slot's write count when the GPU has run the frame
+        // that wrote it -- the frame just submitted, for the newest.
+        const uint64_t want = slot.writes;
+        if (mtlEventValue(slot.mtlReady) >= want)
+            return;
+        const int64_t freq = bx::getHPFrequency();
+        const int64_t t0 = bx::getHPCounter();
+        while (mtlEventValue(slot.mtlReady) < want) {
+            if (bx::getHPCounter() - t0 > 2 * freq) {
+                RENDER_WARN("direct sharing: Metal had not finished a write after 2 s;"
+                            " the frame shows what the slot holds");
+                break;
+            }
+            std::this_thread::yield();
+        }
+        return;
+    }
+#endif
 #ifdef _WIN32
     if (readbackShareRoute == ShareNvDx) {
         // The lock is the hand-over: the driver orders it after
@@ -3317,6 +3635,23 @@ void BGFXView::interopRelease(ReadbackSlot &slot)
     if (!slot.held)
         return;
     slot.held = false;
+#ifdef __APPLE__
+    if (readbackShareRoute == ShareIOSurface) {
+        // GL's reads of the slot first: the fence set after the quad that
+        // last drew it, which a frame later has long passed. Then the Mth
+        // release sets M, which bgfx's next write of the texture waits
+        // for on the GPU (releaseExternalTexture counts them) -- set
+        // before bgfx counts it, so that wait never outlasts this call.
+        if (slot.fenced) {
+            interopGL().FinishFenceAPPLE(slot.glFence);
+            slot.fenced = false;
+        }
+        const uint64_t value = ++slot.releases;
+        mtlEventSet(slot.mtlReleased, value);
+        bgfx::releaseExternalTexture(slot.tex);
+        return;
+    }
+#endif
 #ifdef _WIN32
     if (readbackShareRoute == ShareNvDx) {
         // bgfx's fences are not used on this route, so bgfx is not told.
@@ -3360,6 +3695,17 @@ void BGFXView::interopDropGL(ReadbackSlot &slot)
             _BGFXLib.doneCurrent();
         slot.nvdxObject = nullptr;
     }
+    slot.writes = slot.releases = 0;
+#endif
+#ifdef __APPLE__
+    if (slot.glFence)
+        _BGFXLib.freeResource(slot.glFence, freeAppleFence);
+    cfRelease(slot.mtlSurface);
+    cfRelease(slot.mtlReady);
+    cfRelease(slot.mtlReleased);
+    slot.mtlSurface = slot.mtlReady = slot.mtlReleased = nullptr;
+    slot.glFence = 0;
+    slot.fenced = false;
     slot.writes = slot.releases = 0;
 #endif
     if (slot.glTex)
@@ -3692,8 +4038,21 @@ void BGFXView::blitReadback(uint32_t frameNum, int dstX, int dstY,
     glClear(GL_DEPTH_BUFFER_BIT);
     glDepthMask(GL_FALSE);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-    glEnable(GL_TEXTURE_2D);
-    glBindTexture(GL_TEXTURE_2D, drawTex);
+    // Metal's shared ring is IOSurfaces, which GL opens as rectangle
+    // textures: sampled in texels, and an 8-bit one through the program
+    // that swaps red and blue back (section 18).
+    const bool rect = readbackRingShared && readbackShareRoute == ShareIOSurface;
+    const GLenum target = rect ? GLenum(GL_TEXTURE_RECTANGLE_ARB) : GLenum(GL_TEXTURE_2D);
+    const float su = rect ? float(readbackGLW) : 1.0f;
+    const float sv = rect ? float(readbackGLH) : 1.0f;
+    const bool bgra = rect && readbackFormat != bgfx::TextureFormat::RGBA16F && readbackBgraProg;
+    GLint prevProg = 0;
+    if (bgra) {
+        glGetIntegerv(GL_CURRENT_PROGRAM, &prevProg);
+        QOpenGLContext::currentContext()->functions()->glUseProgram(readbackBgraProg);
+    }
+    glEnable(target);
+    glBindTexture(target, drawTex);
     // REPLACE, not the default MODULATE: whatever colour the previous
     // traversal left current would otherwise tint the frame.
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
@@ -3719,13 +4078,26 @@ void BGFXView::blitReadback(uint32_t frameNum, int dstX, int dstY,
     }
 
     glBegin(GL_TRIANGLE_STRIP);
-    glTexCoord2f(0.0f, v0); glVertex2f(-1.0f, -1.0f);
-    glTexCoord2f(1.0f, v0); glVertex2f( 1.0f, -1.0f);
-    glTexCoord2f(0.0f, v1); glVertex2f(-1.0f,  1.0f);
-    glTexCoord2f(1.0f, v1); glVertex2f( 1.0f,  1.0f);
+    glTexCoord2f(0.0f, v0 * sv); glVertex2f(-1.0f, -1.0f);
+    glTexCoord2f(su,   v0 * sv); glVertex2f( 1.0f, -1.0f);
+    glTexCoord2f(0.0f, v1 * sv); glVertex2f(-1.0f,  1.0f);
+    glTexCoord2f(su,   v1 * sv); glVertex2f( 1.0f,  1.0f);
     glEnd();
 
-    glBindTexture(GL_TEXTURE_2D, 0);
+    glBindTexture(target, 0);
+    if (bgra)
+        QOpenGLContext::currentContext()->functions()->glUseProgram(GLuint(prevProg));
+#ifdef __APPLE__
+    // GL's read of the shown slot ends at this fence; Metal may not write
+    // the slot again until it has passed (interopRelease).
+    if (rect && readbackShown >= 0) {
+        ReadbackSlot &shown = readbackSlots[size_t(readbackShown)];
+        if (shown.glFence) {
+            interopGL().SetFenceAPPLE(shown.glFence);
+            shown.fenced = true;
+        }
+    }
+#endif
 
     // Did those pixels actually land? Read the destination back and
     // compare it with what was uploaded. Nothing outside the process

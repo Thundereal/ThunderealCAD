@@ -6980,6 +6980,16 @@ public:
         void *nvdxObject = nullptr;
         uint64_t writes = 0;
         uint64_t releases = 0;
+        /// Metal (docs/DeviceAdoption.md sec 18): the slot's IOSurface
+        /// and its two shared events (`id<MTLSharedEvent>`), our
+        /// references; the events count, as Direct3D 11's fences do. GL
+        /// reads of the slot are fenced (GL_APPLE_fence) after the quad
+        /// that drew it, and waited for before `released` is set.
+        void *mtlSurface = nullptr;
+        void *mtlReady = nullptr;
+        void *mtlReleased = nullptr;
+        GLuint glFence = 0;
+        bool fenced = false;
     };
     /// A RING, not a single buffer, and that is the difference between
     /// a composite that shows every frame and one that shows every
@@ -7018,6 +7028,11 @@ public:
     /// by the first import on that route and closed with the ring's GL
     /// objects (freeReadbackTargets).
     void *nvdxDevice = nullptr;
+    /// Metal (sec 18): GL opens an 8-bit IOSurface only as BGRA, so the
+    /// quad samples it through a program that swaps red and blue back
+    /// (the legacy profile has no texture swizzle). Made with the first
+    /// RGBA8 import, freed with the ring's GL objects.
+    GLuint readbackBgraProg = 0;
     /// This frame's copy was not queued: the ring is at another size
     /// (or format) than the view, and a copy of the old one is still in
     /// flight, so the ring could not be rebuilt (ensureReadbackTarget).
@@ -7177,6 +7192,10 @@ public:
     /// sec 17): WGL_NV_DX_interop2 first, GL_EXT_memory_object_win32
     /// second. Consumes \a ext's handles either way.
     bool interopImportD3D11(ReadbackSlot &slot, const bgfx::ExternalTexture &ext);
+    /// The Metal half (docs/DeviceAdoption.md sec 18): the slot's
+    /// IOSurface as a rectangle texture (CGLTexImageIOSurface2D).
+    /// Consumes \a ext's references either way.
+    bool interopImportMetal(ReadbackSlot &slot, const bgfx::ExternalTexture &ext);
     /// GL may read a slot that has landed: on the GPU, wait for the
     /// write bgfx signalled (or lock it, on WGL_NV_DX_interop2).
     void interopWait(ReadbackSlot &slot);

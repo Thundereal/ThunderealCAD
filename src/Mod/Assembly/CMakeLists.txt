@@ -103,6 +103,7 @@ SET(AssemblyTests_SRCS
     AssemblyTests/TestMigrateTwins.py
     AssemblyTests/TestExplodedView.py
     AssemblyTests/TestAssemblyGroups.py
+    AssemblyTests/TestViolatedLimits.py
     AssemblyTests/TestImportAsm3.py
     AssemblyTests/TestMultiplyJoint.py
     AssemblyTests/TestFreeze.py

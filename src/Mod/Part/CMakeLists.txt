@@ -84,6 +84,7 @@ set(Part_tests
     parttests/CurveOnSurfaceTest.py
     parttests/GeometrySaveTest.py
     parttests/ShapeContentsSaveTest.py
+    parttests/MeshFaceNormalsSaveTest.py
     parttests/MigrationVersionTest.py
     parttests/DeferredShapeUndoTest.py
     parttests/UndoOutOfErrorTest.py

@@ -535,19 +535,22 @@ def widgets_init(param_set):
     layoutHoriz{name}->addStretch();"""
         )
 
+        # A row is one setting, or a list of them that share it side by side
+        # (DlgSettingsSelection.py puts the tool tip's X and Y offsets on one
+        # row): its layout is added to the group once, whatever it holds. Added
+        # once for each setting in it, the second time warned "QLayout::
+        # addChildLayout: layout QHBoxLayout already has a parent" (register 758)
         for row, param in enumerate(params):
             param = iter(param)
             cog.out(f"""
 
     {trace_comment()}
-    layoutRow = new QHBoxLayout();""")
-
-            for p in param:
-                cog.out(f"""
+    layoutRow = new QHBoxLayout();
 
     {trace_comment()}
-    layout{name}->addLayout(layoutRow);"""
-            )
+    layout{name}->addLayout(layoutRow);""")
+
+            for p in param:
                 p.init_widget(row, name)
 
     cog.out(

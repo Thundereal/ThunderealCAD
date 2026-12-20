@@ -1612,12 +1612,6 @@ class ViewProviderJoint:
             if part is not None and assembly is not None and not assembly.isPartConnected(part):
                 overlays[Gui.IconPosition.BottomLeft] = "Part_Detached"
 
-        # The last solve left the joint outside one of its limits (register
-        # 750): a solve does not hold limits, it says so and moves nothing
-        if assembly is not None and hasattr(assembly, "getViolatedLimits"):
-            if any(v["Joint"] == self.app_obj for v in assembly.getViolatedLimits()):
-                overlays[Gui.IconPosition.TopRight] = "Warning"
-
         return overlays
 
     def dumps(self):

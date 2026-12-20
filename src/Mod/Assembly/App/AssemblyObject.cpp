@@ -25,6 +25,7 @@
 #include <boost/core/ignore_unused.hpp>
 #include <algorithm>
 #include <cmath>
+#include <sstream>
 #include <functional>
 #include <cstring>
 #include <numbers>
@@ -748,6 +749,7 @@ int AssemblyObject::solve(bool enableRedo)
     }
     // updateSolveStatus() solves on demand; suppress that while a solve is running.
     Base::StateLocker lock(solveInProgress);
+    lastViolatedLimits.clear();
 
     ensureIdentityPlacements();
 
@@ -876,9 +878,122 @@ int AssemblyObject::solve(bool enableRedo)
 
     redrawJointPlacements(joints);
 
+    reportViolatedLimits(joints);
+
     updateSolveStatus();
 
     return 0;
+}
+
+void AssemblyObject::reportViolatedLimits(const std::vector<App::DocumentObject*>& joints)
+{
+    lastViolatedLimits.clear();
+    if (!solverModel || !session || solverModel->limits.empty()) {
+        return;
+    }
+    const Solver::Model& model = *solverModel;
+    // Each body where the solve left it
+    std::vector<Base::Placement> at;
+    at.reserve(model.bodies.size());
+    for (const auto& body : model.bodies) {
+        at.push_back(body.placement);
+    }
+    for (const auto& pose : session->poses()) {
+        if (pose.body < at.size()) {
+            at[pose.body] = pose.placement;
+        }
+    }
+    auto placementOf = [&](Solver::Id id) {
+        const Solver::Frame& frame = model.frames[id];
+        if (frame.body == Solver::NoId || frame.body >= at.size()) {
+            return frame.local;
+        }
+        return at[frame.body] * frame.local;
+    };
+    // A joint's limits are two records (min, max) on one pair of frames: one
+    // entry each joint and kind, as the solver measures them -- J's origin
+    // along I's z, or J's turn about I's z
+    for (const auto& limit : model.limits) {
+        if (limit.frameI >= model.frames.size() || limit.frameJ >= model.frames.size()) {
+            continue;
+        }
+        const std::string& source = model.sourceName(limit.source);
+        const bool angle = limit.kind == Solver::LimitKind::RotationZ;
+        auto found = std::find_if(lastViolatedLimits.begin(),
+                                  lastViolatedLimits.end(),
+                                  [&](const ViolatedLimit& v) {
+                                      return v.joint == source && v.angle == angle;
+                                  });
+        ViolatedLimit entry;
+        ViolatedLimit& record = found != lastViolatedLimits.end() ? *found : entry;
+        if (found == lastViolatedLimits.end()) {
+            const Base::Placement rel =
+                placementOf(limit.frameI).inverse() * placementOf(limit.frameJ);
+            record.joint = source;
+            record.angle = angle;
+            if (angle) {
+                const Base::Vector3d x = rel.getRotation().multVec(Base::Vector3d(1, 0, 0));
+                record.value = Base::toDegrees(std::atan2(x.y, x.x));
+            }
+            else {
+                record.value = rel.getPosition().z;
+            }
+        }
+        if (limit.min) {
+            record.min = angle ? Base::toDegrees(*limit.min) : *limit.min;
+        }
+        if (limit.max) {
+            record.max = angle ? Base::toDegrees(*limit.max) : *limit.max;
+        }
+        if (found == lastViolatedLimits.end()) {
+            lastViolatedLimits.push_back(record);
+        }
+    }
+    // Kept are those outside their range, beyond rounding
+    const double slack = 1e-6;
+    lastViolatedLimits.erase(std::remove_if(lastViolatedLimits.begin(),
+                                            lastViolatedLimits.end(),
+                                            [&](const ViolatedLimit& v) {
+                                                return !(v.min && v.value < *v.min - slack)
+                                                    && !(v.max && v.value > *v.max + slack);
+                                            }),
+                             lastViolatedLimits.end());
+    for (auto& v : lastViolatedLimits) {
+        App::DocumentObject* joint = nullptr;
+        for (auto* j : joints) {
+            if (j && j->getFullName() == v.joint) {
+                joint = j;
+                break;
+            }
+        }
+        if (joint) {
+            v.joint = joint->getNameInDocument();
+            v.label = joint->Label.getStrValue();
+        }
+        else {
+            v.label = v.joint;
+        }
+        const char* unit = v.angle ? " deg" : " mm";
+        std::ostringstream range;
+        range.precision(6);
+        if (v.min && v.max) {
+            range << *v.min << ".." << *v.max << unit;
+        }
+        else if (v.min) {
+            range << "at least " << *v.min << unit;
+        }
+        else {
+            range << "at most " << *v.max << unit;
+        }
+        std::ostringstream message;
+        message.precision(6);
+        message << "the joint " << v.label << " is outside its " << (v.angle ? "angle" : "length")
+                << " limit: " << v.value << unit << " against " << range.str()
+                << ". A solve does not hold limits (a drag and a simulation stop at them), so "
+                   "nothing was moved for it";
+        v.message = message.str();
+        FC_WARN(getFullName() << ": " << v.message);
+    }
 }
 
 void AssemblyObject::updateSolveStatus()

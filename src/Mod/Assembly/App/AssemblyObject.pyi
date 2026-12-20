@@ -373,6 +373,21 @@ class AssemblyObject(Part):
         ...
 
     @constmethod
+    def getViolatedLimits(self) -> list:
+        """
+        The joints the last solve() left outside their limits (register 750).
+
+        A plain solve does not hold a joint's limits -- a drag and a
+        simulation stop at them -- so an edit can leave a joint out of its
+        range; the solve warns and moves nothing for it.
+
+        Returns: a list of dicts, one a joint and kind: Joint (the joint),
+        Kind ("Length" in mm or "Angle" in degrees), Value, Min and Max (None
+        where that side has no limit) and Message (the solve's warning).
+        """
+        ...
+
+    @constmethod
     def getMassProperties(self) -> dict:
         """
         The mass properties of the components (docs/AssemblyDynamics.md sec

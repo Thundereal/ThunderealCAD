@@ -1141,6 +1141,14 @@ private:
     /// alone: removeViewProvider() for one going away, toggleViewProvider()
     /// for one a parent claims (register 573)
     void takeOutOfScene(ViewProvider*);
+    /** Slide what the view providers put in the foreground -- their colour
+     * bars -- clear of what is laid over the view (OverlayManager::
+     * coverRects): left past a panel at the right, right past one at the
+     * left, as the navigation cube moves (docs/HandsOnQueue.md entry 76).
+     * Worked out again when the view's size, its foreground or what covers
+     * it changes; with nowhere to go, the bars stay where they are put.
+     */
+    void placeForegroundClear();
     /// Push one Light_* property into the Coin light or environment node
     /// it stands for.
     void applyLightProperty(const App::Property &prop);
@@ -1173,6 +1181,11 @@ private:
     SoSwitch               *pcBackGroundSwitch;
     SoSeparator * backgroundroot;
     SoSeparator * foregroundroot;
+    // Ahead of the view providers' front roots in foregroundroot: the slide
+    // placeForegroundClear() works out (register 768)
+    SoTranslation * foregroundShift {nullptr};
+    // what that slide was last worked out for
+    std::size_t foregroundShiftKey {0};
     SoDirectionalLight* backlight;
     SoDirectionalLight* fillLight;
     SoEnvironment* environment;

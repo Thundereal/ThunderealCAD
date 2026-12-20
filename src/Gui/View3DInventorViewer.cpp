@@ -107,6 +107,7 @@
 
 #include <cstring>
 #include <algorithm>
+#include <cmath>
 #include <array>
 #include <deque>
 #include <Inventor/SbImage.h>
@@ -1752,6 +1753,10 @@ View3DInventorViewer* View3DInventorViewer::fromEventCallback(const SoEventCallb
     return dynamic_cast<View3DInventorViewer*>(ViewerContext::fromEventCallback(node));
 }
 
+/// foregroundroot's own children -- its camera, light model, colour and the
+/// slide of placeForegroundClear() -- before the view providers' front roots
+static constexpr int ForegroundOwnChildren = 4;
+
 void View3DInventorViewer::init()
 {
     _pimpl.reset(new Private(this));
@@ -1895,6 +1900,10 @@ void View3DInventorViewer::init()
     this->foregroundroot->addChild(cam);
     this->foregroundroot->addChild(lm);
     this->foregroundroot->addChild(bc);
+    // The view providers' front roots come after it: their colour bars slid
+    // clear of a panel laid over the view (placeForegroundClear)
+    foregroundShift = new SoTranslation;
+    this->foregroundroot->addChild(foregroundShift);
 
     // NOTE: For every mouse click event the SoFCUnifiedSelection searches for the picked
     // point which causes a certain slow-down because for all objects the primitives
@@ -2040,6 +2049,19 @@ void View3DInventorViewer::init()
 
     naviCube = new NaviCube(this);
     naviCubeEnabled = true;
+
+    // The foreground's colour bars get out of the way of what is laid over
+    // the view, as the cube does: drawn again when that moves, shows or
+    // hides (placeForegroundClear). A served view has none.
+    if (getMainWindow()) {
+        QObject::connect(OverlayManager::instance(), &OverlayManager::coverChanged, this,
+                         [this]() {
+                             if (foregroundroot
+                                 && foregroundroot->getNumChildren() > ForegroundOwnChildren) {
+                                 redraw();
+                             }
+                         });
+    }
 
     updateHatchTexture();
 
@@ -4287,6 +4309,27 @@ void View3DInventorViewer::savePicture(int width, int height, int sample, const 
     root->addChild(inventorSelection->getGroupOnTopSwitch());
 
     root->addChild(foregroundroot);
+
+    // A picture has nothing laid over it: its colour bars where they are put,
+    // not slid clear of a panel over the view (placeForegroundClear)
+    struct ShiftOff {
+        SoTranslation* shift;
+        SbVec3f was;
+        explicit ShiftOff(SoTranslation* node)
+            : shift(node)
+            , was(node ? node->translation.getValue() : SbVec3f(0, 0, 0))
+        {
+            if (shift && was != SbVec3f(0, 0, 0)) {
+                shift->translation = SbVec3f(0, 0, 0);
+            }
+        }
+        ~ShiftOff()
+        {
+            if (shift && shift->translation.getValue() != was) {
+                shift->translation = was;
+            }
+        }
+    } shiftOff(foregroundShift);
 
     try {
         // render the scene
@@ -7807,6 +7850,109 @@ void View3DInventorViewer::fitClippingPlanes(const SbViewportRegion &vp)
     _pimpl->clipFitValid = true;
 }
 
+void View3DInventorViewer::placeForegroundClear()
+{
+    if (!foregroundShift || !foregroundroot) {
+        return;
+    }
+    const SbVec2s size = getSoRenderManager()->getViewportRegion().getViewportSizePixels();
+    const int width = size[0];
+    const int height = size[1];
+    QWidget* widget = getGLWidget();
+    QVector<QRect> covers;
+    const int count = foregroundroot->getNumChildren();
+    // Only for the view on screen: a render at another size -- a picture --
+    // has nothing laid over it.
+    if (count > ForegroundOwnChildren && widget && widget->width() > 0 && getMainWindow()
+        && width == int(std::lround(widget->width() * widget->devicePixelRatioF()))) {
+        covers = OverlayManager::instance()->coverRects(widget);
+    }
+
+    // What the slide is worked out from: the view's size, the front roots
+    // (a node's id changes with anything under it) and what covers it
+    std::size_t key = std::size_t(width) * 65537u + std::size_t(height);
+    for (int i = ForegroundOwnChildren; i < count; ++i) {
+        key = key * 131u + foregroundroot->getChild(i)->getNodeId();
+    }
+    for (const QRect& r : covers) {
+        key = key * 131u + std::size_t(r.x()) * 7919u + std::size_t(r.y()) * 104729u
+            + std::size_t(r.width()) * 1299709u + std::size_t(r.height());
+    }
+    if (key == foregroundShiftKey) {
+        return;
+    }
+    foregroundShiftKey = key;
+
+    const float current = foregroundShift->translation.getValue()[0];
+    float slide = 0.0F;
+    if (!covers.isEmpty() && width > 0 && height > 0) {
+        // Where the bars are drawn unslid, in the foreground camera's units:
+        // an orthographic camera of height 10 at the middle of the view, the
+        // shorter side of the view spanning the 10.
+        SoGetBoundingBoxAction bbox{SbViewportRegion(size)};
+        bbox.apply(foregroundroot);
+        const SbBox3f box = bbox.getBoundingBox();
+        if (!box.isEmpty()) {
+            const double perUnit = std::min(width, height) / 10.0;
+            const auto px = [&](float x) {
+                return int(std::lround(width / 2.0 + (x - current) * perUnit));
+            };
+            const auto py = [&](float y) {
+                return int(std::lround(height / 2.0 - y * perUnit));
+            };
+            const QRect home(QPoint(px(box.getMin()[0]), py(box.getMax()[1])),
+                             QPoint(px(box.getMax()[0]), py(box.getMin()[1])));
+            // as far from what covers them as they are from the view's edge
+            const int margin = std::clamp(width - 1 - home.right(), 4, 40);
+            // The panels at the sides, in the device's pixels (the covers are
+            // in the widget's). A slide sideways cannot get out from under
+            // one laid along the top or the bottom, the whole width of the
+            // view -- the bars stay as they are put for those.
+            const double scale = double(width) / widget->width();
+            QVector<QRect> sides;
+            for (const QRect& r : covers) {
+                const QRect scaled(int(std::floor(r.left() * scale)),
+                                   int(std::floor(r.top() * scale)),
+                                   int(std::ceil(r.width() * scale)),
+                                   int(std::ceil(r.height() * scale)));
+                if (scaled.width() * 2 < width) {
+                    sides.push_back(scaled);
+                }
+            }
+            QRect bars = home;
+            for (int turn = 0; turn < 4; ++turn) {
+                QRect hit;
+                for (const QRect& r : sides) {
+                    if (r.intersects(bars)) {
+                        hit = r;
+                        break;
+                    }
+                }
+                if (hit.isNull()) {
+                    break;
+                }
+                if (hit.center().x() >= bars.center().x()) {
+                    bars.moveRight(hit.left() - margin);
+                }
+                else {
+                    bars.moveLeft(hit.right() + 1 + margin);
+                }
+            }
+            // nowhere to go, or still under something: where they are put
+            bool clear = bars.left() >= 0 && bars.right() < width;
+            for (const QRect& r : sides) {
+                clear = clear && !r.intersects(bars);
+            }
+            if (clear) {
+                slide = float((bars.left() - home.left()) / perUnit);
+            }
+        }
+    }
+    if (slide != current) {
+        foregroundShift->translation = SbVec3f(slide, 0.0F, 0.0F);
+    }
+}
+
 void View3DInventorViewer::renderScene()
 {
     // The frame line splits the frame's CPU into ours, bgfx's and
@@ -7819,6 +7965,9 @@ void View3DInventorViewer::renderScene()
     // the eye: the handle is turned after the camera.
     if (_pimpl->lightManip)
         _pimpl->syncLightDragger();
+
+    // the colour bars in the foreground clear of a panel laid over the view
+    placeForegroundClear();
 
     // Must set up the OpenGL viewport manually, as upon resize
     // operations, Coin won't set it up until the SoGLRenderAction is

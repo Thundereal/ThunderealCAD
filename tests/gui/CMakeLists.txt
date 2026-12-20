@@ -6290,3 +6290,9 @@ fc_add_gui_test(GuiTdHatchErrorLastRegion_tests_run td-hatch-error-last-region.p
 # a whole tenth of a millimetre (register 701)
 fc_add_gui_test(GuiTdExactLineWidths_tests_run td-exact-line-widths.py
                 --timeout 150)
+
+# The Selection preferences page opens with no layout warning, the tool tip's
+# X and Y offsets side by side on a row of their own: the generated page added
+# that row's layout once for each setting in it (register 758)
+fc_add_gui_test(GuiPrefsSelectionPageRows_tests_run prefs-selection-page-rows.py
+                --timeout 180)

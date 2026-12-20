@@ -817,6 +817,21 @@ public:
                               const BRepFillingParams &params,
                               const char *op=nullptr);
 
+    /** Raise the tolerance of each edge of `shape` whose pcurve on one of its
+     * faces strays as far as the edge's tolerance, measured as Part's BOP
+     * check measures it (BRepLib_CheckCurveOnSurface, in both orientations),
+     * to that distance with a margin a BRep text round trip cannot eat, and
+     * its vertices with it (register 744). OCCT's filling and sewing set such
+     * tolerances from a coarser sampling, which can fall short. An edge
+     * comfortably within its tolerance is left alone, so a shape that was
+     * right stays as it was. An edge or vertex that is also in one of `keep`
+     * -- a result's own inputs -- is never touched.
+     *
+     * @return whether anything was raised
+     */
+    static bool fitPCurveTolerances(const TopoDS_Shape &shape,
+                                    const std::vector<TopoDS_Shape> &keep = {});
+
     /** Make a solid using shells or CompSolid 
      *
      * @param shapes: input shapes of either shells or CompSolid.

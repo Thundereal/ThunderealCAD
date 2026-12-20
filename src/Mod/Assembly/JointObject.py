@@ -1075,10 +1075,13 @@ class Joint:
             return False
         # A side whose element or vertex is missing is the joint's error,
         # named as the C++ joint names it -- once what the naming history
-        # traces to exactly one element is followed
+        # traces to exactly one element is followed. A side with no element
+        # picked yet is not a broken one: skipped quietly, as before
         for side, name in ((1, "first"), (2, "second")):
             ref = getattr(joint, "Reference%d" % side, None)
-            if ref is None or len(ref) != 2 or UtilsAssembly.isJointRefValid(ref, 0):
+            if ref is None or len(ref) != 2 or not ref[1]:
+                continue
+            if UtilsAssembly.isJointRefValid(ref, 0):
                 continue
             ref = followByHistory(joint, "Reference%d" % side)
             if UtilsAssembly.isJointRefValid(ref, 0):

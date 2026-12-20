@@ -76,10 +76,12 @@ void pumpEvents()
 }
 
 /// Whether the status bar still shows one of the bar's own messages: one of
-/// \p texts, or a message beginning with it (the remaining time, the poll's
-/// count of other sequences). A message shown after it -- a command saying
-/// what it has just done, right after the recompute it ran -- is not the
-/// bar's to take away (register 747).
+/// \p texts as the bar shows it -- alone, with the remaining time after it
+/// (" [Remaining: ...]", showRemainingTime) or with the count of other
+/// sequences (" (+N more)", the poll). A message shown after it -- a command
+/// saying what it has just done, right after the recompute it ran -- is not
+/// the bar's to take away, even one that begins with the bar's text
+/// (register 747).
 bool showsOwnMessage(Gui::MainWindow* mw, std::initializer_list<QString> texts)
 {
     const QString shown = mw->shownMessage();
@@ -88,7 +90,11 @@ bool showsOwnMessage(Gui::MainWindow* mw, std::initializer_list<QString> texts)
     }
     for (const QString& text : texts) {
         const QString own = text.simplified();
-        if (!own.isEmpty() && shown.startsWith(own)) {
+        if (own.isEmpty()) {
+            continue;
+        }
+        if (shown == own || shown.startsWith(own + QStringLiteral(" ["))
+            || shown.startsWith(own + QStringLiteral(" (+"))) {
             return true;
         }
     }

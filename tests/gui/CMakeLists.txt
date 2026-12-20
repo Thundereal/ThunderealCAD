@@ -6375,3 +6375,9 @@ fc_add_gui_test(GuiTdAlignTurnsLeast_tests_run td-align-turns-least.py
 # had no stencil buffer). Only a Linux GL session takes the zero-copy route.
 fc_add_gui_test(GuiTdPageConcaveFillPastGlLimit_tests_run
                 td-page-concave-fill-past-gl-limit.py --timeout 150)
+
+# FEM's material panels open, and a material picked in one is the one made:
+# the Python wrapper of the material list kept the widget's address where a
+# Base::BaseClass one is read, and the panels crashed (register 763)
+fc_add_gui_test(GuiFemMaterialPanelsOpen_tests_run fem-material-panels-open.py
+                --timeout 240)

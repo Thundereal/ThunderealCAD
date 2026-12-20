@@ -5864,6 +5864,13 @@ fc_add_gui_test(GuiTdAlignCentreMarks_tests_run
 fc_add_gui_test(GuiTdPageRendererPref_tests_run
                 td-page-renderer-pref.py
                 --timeout 300)
+# The page renderer draws only what a zoomed-in frame shows: an item whose
+# box misses the frame is neither recorded nor submitted, the picture the
+# same pixel for pixel as with everything submitted -- at fit, zoomed into
+# a corner, across the middle and on the title block (register 761 (c))
+fc_add_gui_test(GuiTdPageVgCullsToViewport_tests_run
+                td-page-vg-culls-to-viewport.py
+                --timeout 400)
 # A spreadsheet view is drawn by its own QGIViewSpreadsheet, not by the
 # symbol item its base class's branch gave it first (register 611)
 fc_add_gui_test(GuiTdSpreadsheetViewItem_tests_run

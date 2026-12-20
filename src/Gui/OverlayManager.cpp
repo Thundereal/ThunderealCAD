@@ -3296,6 +3296,11 @@ static QVector<QRect> dockRects(const QWidget *widget, bool taskContent)
     return rects;
 }
 
+bool OverlayManager::holdsDock(const QDockWidget *dock) const
+{
+    return d->_overlayMap.count(const_cast<QDockWidget*>(dock)) > 0;
+}
+
 bool OverlayManager::isUnderOverlay() const
 {
     return OverlayParams::getDockOverlayAutoMouseThrough()

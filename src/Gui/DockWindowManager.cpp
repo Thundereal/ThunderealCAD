@@ -595,7 +595,13 @@ void DockWindowManager::saveState()
         QDockWidget* dw = findDockWidget(d->_dockedWindows, it->name);
         if (dw) {
             QByteArray dockName = dw->toggleViewAction()->data().toByteArray();
-            d->_hPref->SetBool(dockName.constData(), dw->isVisible());
+            // The state says whether the user has the panel, whatever holds it:
+            // a dock in an overlay is not visible while its overlay is not (no
+            // document open, for one), and saving that as closed hid every
+            // panel at the next preference pack applied (register 733)
+            bool shown = dw->isVisible()
+                || (d->overlayManager && d->overlayManager->holdsDock(dw));
+            d->_hPref->SetBool(dockName.constData(), shown);
         }
     }
 }

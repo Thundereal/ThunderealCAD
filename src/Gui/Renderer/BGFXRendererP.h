@@ -9710,9 +9710,12 @@ static void driveOcclusionCull(
 /// like the far-field readouts, and for the same reason: what it gates
 /// is a full-resolution transfer off the GPU, which must not be paid on
 /// the frames that print nothing.
-static bool cullAuditDue()
+///
+/// The cadence is the renderer's own (\p lastReport is its member): one
+/// kept for the whole process let the view that took the turn starve
+/// every other view of its report (register 728).
+static bool cullAuditDue(int64_t& lastReport)
 {
-    static int64_t lastReport = 0;
     const int64_t now = bx::getHPCounter();
     const int64_t freq = bx::getHPFrequency();
     if (lastReport && now - lastReport < freq)
@@ -10969,6 +10972,8 @@ public:
     uint16_t idPixW = 0;
     uint16_t idPixH = 0;
     bool idAuditWarned = false;
+    /// When this renderer last took the cull audit's turn (cullAuditDue)
+    int64_t cullAuditLast = 0;
     /// In-flight portable frame capture (BGFXView::readbackCapture).
     ///
     /// The colour arrives in the scene target's own format, which is

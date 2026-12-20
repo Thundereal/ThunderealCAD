@@ -3270,7 +3270,7 @@ bool BGFXRenderer::Private::render(const QColor &col,
                            "captured off the screen.");
             }
         }
-        else if (view->ensureIdReadback() && cullAuditDue())
+        else if (view->ensureIdReadback() && cullAuditDue(cullAuditLast))
             idReadbackWanted = true;
     }
 

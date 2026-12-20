@@ -5707,6 +5707,13 @@ fc_add_gui_test(GuiTaskBoxFollowsTheme_tests_run
 fc_add_gui_test(GuiDockStateKeepsOverlaidDocks_tests_run
                 dock-state-keeps-overlaid-docks.py
                 --timeout 180)
+# A theme applied keeps the document's view the active one: an overlay
+# reloaded with the focus in one of its panels gave the focus to the next
+# widget in the window's chain, the Start page, which the MDI area made the
+# active view, and over it the overlays hid themselves (register 754).
+fc_add_gui_test(GuiOverlayThemeKeepsActiveView_tests_run
+                overlay-theme-keeps-active-view.py
+                --timeout 240)
 
 # 430: two quick clicks of one command are two undo steps -- TechDraw's
 # cosmetic commands, Lock/Unlock, Align, Extend/Shorten; Spreadsheet's styles,

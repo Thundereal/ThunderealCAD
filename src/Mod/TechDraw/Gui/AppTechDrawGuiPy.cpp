@@ -79,8 +79,10 @@ public:
             "given (a name ending in .pdf prints with Qt's own PDF writer instead)."
         );
         add_varargs_method("renderPageVg", &Module::renderPageVg,
-            "renderPageVg(DrawPageObject, FilePath, [width, height]) -- render the page "
-            "through the vg 2D engine into an image file; returns a dict of feed counters."
+            "renderPageVg(DrawPageObject, FilePath, [width, height, zoom, centreX, centreY]) "
+            "-- render the page through the vg 2D engine into an image file; returns a dict "
+            "of feed counters. zoom multiplies the fit; centreX, centreY are the sheet point "
+            "put in the middle, as fractions from the left and the top."
         );
         add_varargs_method("servePage", &Module::servePage,
             "servePage(DrawPageObject, port=0) -- serve the page over the scene stream "
@@ -306,9 +308,18 @@ private:
         char* name;
         int width = 1024;
         int height = 768;
-        if (!PyArg_ParseTuple(args.ptr(), "Oet|ii", &pageObj, "utf-8", &name,
-                              &width, &height)) {
-            throw Py::TypeError("expected (Page, path, [width, height])");
+        // a zoom over the fit, with the sheet point (fractions from the
+        // left and the top) to centre (register 761 (c), for tests)
+        double zoomOverFit = 1.0;
+        double centreX = -1.0;
+        double centreY = -1.0;
+        if (!PyArg_ParseTuple(args.ptr(), "Oet|iiddd", &pageObj, "utf-8", &name,
+                              &width, &height, &zoomOverFit, &centreX, &centreY)) {
+            throw Py::TypeError(
+                "expected (Page, path, [width, height, zoom, centreX, centreY])");
+        }
+        if (!(zoomOverFit > 0.0)) {
+            throw Py::ValueError("zoom must be positive");
         }
         std::string filePath(name);
         PyMem_Free(name);
@@ -373,6 +384,15 @@ private:
         if (sheetW > 0.0 && sheetH > 0.0)
             view.zoom = (float)std::min(width / sheetW, height / sheetH);
         view.panY = (float)(view.zoom * sheetH);
+        if (zoomOverFit != 1.0 || centreX >= 0.0 || centreY >= 0.0) {
+            // the sheet point to centre, in scene units (x right, y in
+            // [-height, 0] from the top)
+            const double fx = centreX >= 0.0 ? centreX : 0.5;
+            const double fy = centreY >= 0.0 ? centreY : 0.5;
+            view.zoom = (float)(view.zoom * zoomOverFit);
+            view.panX = (float)(width / 2.0 - view.zoom * fx * sheetW);
+            view.panY = (float)(height / 2.0 - view.zoom * (fy - 1.0) * sheetH);
+        }
 
         Render::Page2D page2d;
         PageFeed::feedPage(page, page2d, PageFeed::Style(), view.zoom);

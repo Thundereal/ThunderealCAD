@@ -129,6 +129,13 @@ public:
     /// Check if the cursor is within an overlay docked widget
     bool isUnderOverlay() const;
 
+    /** Whether \a dock is held in an overlay panel: put there and not closed
+     * since (a panel closed in an overlay leaves it). Held, it is a panel the
+     * user has, whether its overlay shows at the moment or not -- with no
+     * document open, or folded (register 733).
+     */
+    bool holdsDock(const QDockWidget *dock) const;
+
     /** The parts of \a widget that overlaid docks stand over, in its own
      * coordinates.
      *

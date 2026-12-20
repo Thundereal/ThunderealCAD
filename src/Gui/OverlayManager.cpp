@@ -3204,7 +3204,9 @@ QVector<QRect> OverlayManager::coverRects(const QWidget *widget, bool taskConten
     if (!widget || OverlayTabWidget::tearingDown())
         return rects;
     for (QWidget *cover : d->covers) {
-        if (!cover->isVisible() || cover->window() != widget->window())
+        // nor what the widget itself sits in, as with the docks (dockRects())
+        if (!cover->isVisible() || cover->window() != widget->window()
+                || cover == widget || cover->isAncestorOf(widget))
             continue;
         const QRect local = QRect(widget->mapFromGlobal(cover->mapToGlobal(QPoint(0, 0))),
                                   cover->size()).intersected(widget->rect());
@@ -3275,6 +3277,13 @@ static QVector<QRect> dockRects(const QWidget *widget, bool taskContent)
         // under it at every hover (docs/HandsOnQueue.md entry 68).
         if (!tabWidget || !tabWidget->count() || !tabWidget->isVisible()
                 || tabWidget->getState() > OverlayTabWidget::State::Normal)
+            continue;
+        // An area is never covered by its own panel (register 712). At rest
+        // the panel spans the area from side to side and asked nothing of it;
+        // while it slides in, the area is shifted inside it and the panel
+        // covered only part of it -- a dock at one side, to the area's
+        // scroll bars, which went to its middle and stayed there.
+        if (tabWidget->isAncestorOf(widget))
             continue;
         QVector<QRect> content;
         if (taskContent && ::taskContent(tabWidget, content)) {

@@ -18,6 +18,7 @@ set(Surface_TestScripts
     SurfaceTests/TestCurves.py
     SurfaceTests/TestEdgeConditions.py
     SurfaceTests/TestExtend.py
+    SurfaceTests/TestFillingTolerance.py
     SurfaceTests/TestNetwork.py
     SurfaceTests/TestPipeShell.py
     SurfaceTests/TestSectionsGuides.py

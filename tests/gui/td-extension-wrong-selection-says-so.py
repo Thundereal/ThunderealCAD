@@ -16,8 +16,14 @@ Claims, a part's view of a box on a default page, a cosmetic line in it:
 Each refusal runs twice: by the command's own name, and as its toolbar group
 runs it (the group with the entry's index). A group runs its entries' code as
 itself; the box names the entry all the same (td-extension-group-entries).
+
+On macOS a message box has no title: Qt drops it there (windowTitle() is ''
+whatever the product passes, register 721). The title claim is then that the
+box shows no title -- so no other one can reach the user either; every other
+claim is the same on every platform.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -28,6 +34,8 @@ from PySide import QtCore, QtWidgets
 OUT = os.path.realpath(os.environ["GT_OUT"])
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 BOXES = []
+# macOS: a QMessageBox has no window title (721); the box must then show none
+TITLE = "" if sys.platform == "darwin" else "Incorrect Selection"
 
 
 def note(msg):
@@ -124,6 +132,8 @@ def run():
         geoms = len(view.getVisibleEdges())
         cosmetic = "Edge%d" % (geoms - 1)
         note("INFO %d visible edges; the cosmetic line is %s" % (geoms, cosmetic))
+        if not TITLE:
+            note("INFO macOS: a message box has no title here, so each box must show none")
 
         for cmd, subs, what, group, index in RUNS:
             name = menu_text(cmd)
@@ -133,8 +143,8 @@ def run():
             check("%s with %s: one box" % (label, what), len(boxes) == 1, boxes)
             if boxes:
                 title, text = boxes[0]
-                check("%s: titled Incorrect Selection" % label, title == "Incorrect Selection",
-                      title)
+                check("%s: titled %s" % (label, TITLE or "with no title (macOS)"),
+                      title == TITLE, title)
                 check("%s: its line says the command and what to select" % label,
                       text.startswith(name + ": select ") and "\n" not in text, text)
             added = doc.UndoNames[:len(doc.UndoNames) - undo0]

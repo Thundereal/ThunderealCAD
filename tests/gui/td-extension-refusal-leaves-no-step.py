@@ -27,8 +27,14 @@ names the entry all the same (td-extension-group-entries).
 And the group still does its entries' work: with a dimension selected, Insert
 Prefix's group at 0 and 1 puts the diameter sign, then the square, in front of
 its format spec -- the characters the entries put there, byte for byte.
+
+On macOS a message box has no title: Qt drops it there (windowTitle() is ''
+whatever the product passes, register 721). The title claim is then that the
+box shows no title -- so no other one, such as an internal name, can reach the
+user either; every other claim is the same on every platform.
 """
 import os
+import sys
 import traceback
 
 import FreeCAD
@@ -39,6 +45,8 @@ from PySide import QtCore, QtWidgets
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "ExtensionRefusal"
+# macOS: a QMessageBox has no window title (721); the box must then show none
+TITLE = "" if sys.platform == "darwin" else "Incorrect Selection"
 # command, what it is given (view element names, found by kind), the toolbar
 # group that holds it and its index there
 POS = "TechDraw_ExtensionPosChainDimensionGroup"
@@ -123,6 +131,8 @@ def prefixes(d, page, v):
 def run():
     try:
         import TechDrawGui  # noqa: F401
+        if not TITLE:
+            note("INFO macOS: a message box has no title here, so each box must show none")
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt(
             "TransactionLogCoalesceSeconds", 0)
         d = FreeCAD.newDocument(DOC)
@@ -160,9 +170,9 @@ def run():
                 FreeCADGui.runCommand(group, index)
             settle(0.8)
             boxes = STATE["boxes"]
-            check("%s%s refused: its box titled Incorrect Selection, its line naming it"
-                  % (name, how),
-                  len(boxes) == 1 and boxes[0][0] == "Incorrect Selection"
+            check("%s%s refused: its box titled %s, its line naming it"
+                  % (name, how, TITLE or "with no title (macOS)"),
+                  len(boxes) == 1 and boxes[0][0] == TITLE
                   and boxes[0][1].startswith(name + ":"), boxes)
             check("%s%s refused: no step left open" % (name, how),
                   not d.HasPendingTransaction and FreeCAD.getActiveTransaction() is None,

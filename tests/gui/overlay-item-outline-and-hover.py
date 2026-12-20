@@ -26,7 +26,9 @@ outline with it.
 Runs only with QT_QPA_PLATFORM=offscreen: it moves the pointer.
 
 Claims, under Dark and under Light, all docks overlaid, their transparent
-mode on (with it off a panel is solid while the pointer is in it):
+mode on (with it off a panel is solid while the pointer is in it), the
+pictures taken once the tree's panel holds still (it slides in after the
+pointer leaves the top bar; 712):
   - an item's background is on the screen what the tree paints: the first
     colour of the 3D view's background at View/DockOverlayAlpha;
   - left of it and right of it, on the row's middle line, nothing is painted;
@@ -56,6 +58,9 @@ TREE = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/TreeView")
 DOC = "ItemLook"
 ALPHA = 180
 NEAR = 4
+# an overlaid scroll bar is hidden this long after the pointer leaves it at
+# the latest: StayMs 1200 + the 300 ms fade (OverlayScrollBars), and a margin
+BAR_GONE_MS = 2000
 STEPS = []
 
 
@@ -200,6 +205,35 @@ def pointer_away():
     settle(900)
 
 
+def wait_for(cond, ceiling_ms, step_ms=50):
+    """Until cond() holds, looked at every step_ms, for no more than
+    ceiling_ms; whether it held, and after how long"""
+    waited = 0
+    while not cond():
+        if waited >= ceiling_ms:
+            return False, waited
+        settle(step_ms)
+        waited += step_ms
+    return True, waited
+
+
+def held_still(sample, still_ms=300, ceiling_ms=5000, step_ms=50):
+    """Until sample() has not changed for still_ms; whether it came to rest
+    within ceiling_ms, and after how long"""
+    last = sample()
+    since = 0
+    waited = 0
+    while since < still_ms:
+        if waited >= ceiling_ms:
+            return False, waited
+        settle(step_ms)
+        waited += step_ms
+        now = sample()
+        since = since + step_ms if now == last else 0
+        last = now
+    return True, waited
+
+
 def one_theme(theme):
     if not FreeCADGui.applyTheme(theme):
         check("%s: the theme is applied" % theme, False)
@@ -226,6 +260,16 @@ def one_theme(theme):
     check("%s: the overlay's transparent mode is on" % theme, eye is not None and eye.isChecked())
     FreeCADGui.Selection.clearSelection()
     pointer_away()
+    # The pointer leaving where the profile parked it lays the overlays out
+    # again, and the tree's panel slides in: on a busy machine that ran past
+    # the settle, and the picture without the pointer caught the rows mid-way
+    # (712). The picture waits for the panel and the tree in it to hold still.
+    still, waited = held_still(lambda: (
+        tree.viewport().mapTo(tab, QtCore.QPoint(0, 0)).toTuple(),
+        tab.geometry().getRect(), tab.property("animation")))
+    check("%s: the panel and the tree in it hold still before the pictures" % theme, still,
+          "after %d ms, the viewport at %s in the panel"
+          % (waited, tree.viewport().mapTo(tab, QtCore.QPoint(0, 0)).toTuple()))
     area_right = tree.viewport().mapTo(tab, QtCore.QPoint(tree.viewport().width(), 0)).x()
     base = shot("%s-1-no-pointer" % theme, tab)
     asked = view_colour() + (ALPHA,)
@@ -303,8 +347,12 @@ def one_theme(theme):
         check("%s: the tree's own scroll bar is off, the overlaid one in its place" % theme,
               not tree.verticalScrollBar().isVisible()
               and tree.verticalScrollBarPolicy() == QtCore.Qt.ScrollBarAlwaysOff)
-        check("%s: the pointer away, the overlaid one is hidden" % theme,
-              not laid[0].isVisible())
+        # A bar shown stays StayMs (1200) and fades out over 300 ms
+        # (OverlayScrollBars): hidden within that and a margin of the
+        # pointer leaving, which pointer_away() settled 900 ms of
+        ok, waited = wait_for(lambda: not laid[0].isVisible(), BAR_GONE_MS - 900)
+        check("%s: the pointer away, the overlaid one is hidden" % theme, ok,
+              "%d ms after the settle" % waited)
         return
     bar_widget = tree.verticalScrollBar()
     if check("%s: the tree has a scroll bar to look at" % theme,

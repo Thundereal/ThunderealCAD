@@ -30,6 +30,7 @@
 #include "Check.h"
 #include "Datum.h"
 #include "GeometricTolerance.h"
+#include "ExactValue.h"
 #include "TolerancedFeature.h"
 
 using namespace PMI;
@@ -85,6 +86,13 @@ GeometricTolerance::GeometricTolerance()
                       "The unit's length, side or diameter (0.01/25)");
     ADD_PROPERTY_TYPE(UnitSize2, (0.0), "PMI", App::Prop_None,
                       "A rectangular unit's second side (0.01/25X30)");
+    // shown as the drawing gives them (register 724)
+    PMI::showExact(Value);
+    PMI::showExact(ProjectedLength);
+    PMI::showExact(UnequalValue);
+    PMI::showExact(MaxValue);
+    PMI::showExact(UnitSize);
+    PMI::showExact(UnitSize2);
     ADD_PROPERTY_TYPE(DatumSystem, (nullptr), "PMI", App::Prop_None,
                       "The datum reference frame; none for a form tolerance");
     ADD_PROPERTY_TYPE(Composite, (nullptr), "PMI", App::Prop_None,

@@ -56,6 +56,7 @@
 #include "AnnotationSet.h"
 #include "Check.h"
 #include "Datum.h"
+#include "ExactValue.h"
 #include "TolerancedFeature.h"
 #include "View.h"
 
@@ -476,6 +477,9 @@ DatumTarget::DatumTarget()
     ADD_PROPERTY_TYPE(Length, (0.0), "PMI", App::Prop_None,
                       "A line's length, a rectangle's length, a circle's diameter");
     ADD_PROPERTY_TYPE(Width, (0.0), "PMI", App::Prop_None, "A rectangle's width");
+    // shown as the drawing gives them (register 724)
+    PMI::showExact(Length);
+    PMI::showExact(Width);
     ADD_PROPERTY_TYPE(Movable, (false), "PMI", App::Prop_None,
                       "A movable target: its simulator moves with the feature (ASME)");
     ADD_PROPERTY_TYPE(Feature, (nullptr), "PMI", App::Prop_None,

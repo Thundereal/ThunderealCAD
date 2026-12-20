@@ -38,6 +38,7 @@ set(PMI_SRCS
   AnnotationSet.h
   Callout.cpp
   Callout.h
+  ExactValue.h
   Check.cpp
   Check.h
   Datum.cpp

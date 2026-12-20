@@ -46,6 +46,7 @@
 #include <Mod/PMI/App/GeometricTolerance.h>
 #include <Mod/PMI/App/TolerancedFeature.h>
 
+#include "PropertyExactUnitItem.h"
 #include "TaskGeometricTolerance.h"
 
 using namespace PMIGui;
@@ -123,10 +124,10 @@ TaskGeometricTolerance::TaskGeometricTolerance(GT* gt, QWidget* parent)
     _zone->setObjectName(QStringLiteral("zone"));
     form->addRow(tr("Zone"), _zone);
 
-    _value = new QDoubleSpinBox(this);
+    // A file's value whole (0.0002 in is 0.00508), read as the drawing gives
+    // it: "0.254 mm", not "0.254000 mm" (register 724)
+    _value = new ExactSpinBox(this);
     _value->setObjectName(QStringLiteral("value"));
-    // A file's value whole: 0.0002 in is 0.00508
-    _value->setDecimals(6);
     _value->setRange(0.0, 1.0e6);
     _value->setSingleStep(0.01);
     _value->setSuffix(QStringLiteral(" mm"));
@@ -146,7 +147,9 @@ TaskGeometricTolerance::TaskGeometricTolerance(GT* gt, QWidget* parent)
     _statistical = new QCheckBox(tr("Statistical (ST)"), this);
     _projected = new QCheckBox(tr("Projected (P)"), this);
     _projected->setObjectName(QStringLiteral("projected"));
-    _projectedLength = new QDoubleSpinBox(this);
+    // The same: at the spin box's own 2 decimals a file's 0.254 was set back
+    // as 0.25 when the panel was accepted (register 724)
+    _projectedLength = new ExactSpinBox(this);
     _projectedLength->setObjectName(QStringLiteral("projectedLength"));
     _projectedLength->setRange(0.0, 10000.0);
     _projectedLength->setSuffix(QStringLiteral(" mm"));

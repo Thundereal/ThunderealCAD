@@ -28,6 +28,8 @@ set(PMIGui_SRCS
     DlgSettingsPMI.h
     PreCompiled.cpp
     PreCompiled.h
+    PropertyExactUnitItem.cpp
+    PropertyExactUnitItem.h
     TaskGeometricTolerance.cpp
     TaskGeometricTolerance.h
     TaskQuery.cpp

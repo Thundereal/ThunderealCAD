@@ -25,6 +25,7 @@
 #include "PreCompiled.h"
 
 #include "Hole.h"
+#include "ExactValue.h"
 
 using namespace PMI;
 
@@ -49,6 +50,13 @@ Hole::Hole()
                       "Whether its depth has a tolerance");
     ADD_PROPERTY_TYPE(DepthLower, (0.0), "Hole", App::Prop_None, "Its depth's lower deviation");
     ADD_PROPERTY_TYPE(DepthUpper, (0.0), "Hole", App::Prop_None, "Its depth's upper deviation");
+    // shown as the drawing gives them (register 724)
+    PMI::showExact(Diameter);
+    PMI::showExact(DiameterLower);
+    PMI::showExact(DiameterUpper);
+    PMI::showExact(Depth);
+    PMI::showExact(DepthLower);
+    PMI::showExact(DepthUpper);
     ADD_PROPERTY_TYPE(Through, (false), "Hole", App::Prop_None, "Whether it goes through");
     ADD_PROPERTY_TYPE(Axes, (Base::Placement()), "Hole", App::Prop_None,
                       "Its definition's axes, in its own coordinates");

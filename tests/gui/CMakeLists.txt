@@ -3157,6 +3157,13 @@ fc_add_gui_test(GuiEditRebuildPending_tests_run edit-rebuild-pending.py
 fc_add_gui_test(GuiCaptureWaitsForPendingRebuild_tests_run
                 capture-waits-for-pending-rebuild.py
                 --timeout 400)
+# A pending rebuild's landing builds its new picture on the pooled fill, the
+# view pending until it applies: the landing's turn and the GUI thread's
+# build under 60 ms on a 2306-face plate; a document closed mid-fill leaves
+# nothing pending (register 740 (a))
+fc_add_gui_test(GuiPendingLandingFillsOnPool_tests_run
+                pending-landing-fills-on-pool.py
+                --timeout 500)
 # Std_Quit with an instanced compound's leaves claimed (register 298 step 3)
 fc_add_gui_test(GuiDrainClaimQuitStdQuitNested_tests_run drain-claim-quit.py --timeout 300)
 set_property(TEST GuiDrainClaimQuitStdQuitNested_tests_run APPEND PROPERTY ENVIRONMENT

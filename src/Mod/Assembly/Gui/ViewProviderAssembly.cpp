@@ -2657,10 +2657,37 @@ inline QString objListHelper(const AssemblyObject* assembly, const std::vector<s
     return results;
 }
 
+void ViewProviderAssembly::refreshViolatedLimitIcons()
+{
+    auto* assembly = getObject<AssemblyObject>();
+    std::set<std::string> now;
+    for (const auto& v : assembly->getLastViolatedLimits()) {
+        now.insert(v.joint);
+    }
+    if (now == violatedLimitJoints) {
+        return;
+    }
+    std::set<std::string> changed;
+    std::set_symmetric_difference(now.begin(),
+                                  now.end(),
+                                  violatedLimitJoints.begin(),
+                                  violatedLimitJoints.end(),
+                                  std::inserter(changed, changed.end()));
+    violatedLimitJoints = std::move(now);
+    for (const auto& name : changed) {
+        if (auto* joint = assembly->getDocument()->getObject(name.c_str())) {
+            if (auto* vp = Gui::Application::Instance->getViewProvider(joint)) {
+                vp->signalChangeIcon();
+            }
+        }
+    }
+}
+
 void ViewProviderAssembly::UpdateSolverInformation()
 {
     // Updates Solver Information with the Last solver execution at AssemblyObject level
     auto* assembly = getObject<AssemblyObject>();
+    refreshViolatedLimitIcons();
 
     int dofs = assembly->getLastDoF();
     bool hasConflicts = assembly->getLastHasConflicts();

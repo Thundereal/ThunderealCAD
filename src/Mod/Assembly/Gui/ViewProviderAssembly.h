@@ -229,6 +229,9 @@ public:
     static Base::Vector3d getCenterOfBoundingBox(const std::vector<MovingObject>& movingObjs);
 
     void UpdateSolverInformation();
+    // The joints whose tree icon marks a limit the last solve left them
+    // outside (register 750), refreshed where that changed
+    void refreshViolatedLimitIcons();
 
     void isolateComponents(std::set<App::DocumentObject*>& parts, IsolateMode mode);
     void isolateJointReferences(App::DocumentObject* joint, IsolateMode mode = IsolateMode::Transparent);
@@ -359,6 +362,7 @@ private:
     QMetaObject::Connection workbenchConnection;
     fastsignals::connection connectActivatedVP;
     fastsignals::connection connectSolverUpdate;
+    std::set<std::string> violatedLimitJoints;
     fastsignals::scoped_connection m_preTransactionConn;
     fastsignals::scoped_connection m_startSaveConn;
     fastsignals::scoped_connection m_deletedObjectConn;

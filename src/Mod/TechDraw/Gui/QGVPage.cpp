@@ -688,10 +688,20 @@ void QGVPage::drawItems(QPainter* painter, int numItems, QGraphicsItem* items[],
     // layer laid over it: what is under the template (the sheet, the
     // backdrop) stays under it, and every view the layer draws is over
     // it, as in Qt's own stacking (sec 39).
+    //
+    // The template is told by its item, the scene's one QGITemplate, a
+    // top-level item: a pointer compared, not a dynamic_cast of every item's
+    // top-level item -- at a page's fit that was about a quarter of a frame
+    // (two casts an item, tens of thousands of items). Each item's top-level
+    // item is found once, here, for every pass below: finding it climbs the
+    // item's parents.
+    const QGraphicsItem* const templateItem = m_scene ? m_scene->getTemplate() : nullptr;
+    std::vector<const QGraphicsItem*> tops((size_t)numItems);
     std::vector<QGraphicsItem*> templ;
     std::vector<QStyleOptionGraphicsItem> templOptions;
     for (int i = 0; i < numItems; ++i) {
-        if (dynamic_cast<const QGITemplate*>(items[i]->topLevelItem())) {
+        tops[i] = items[i]->topLevelItem();
+        if (templateItem && tops[i] == templateItem) {
             templ.push_back(items[i]);
             templOptions.push_back(options[i]);
         }
@@ -710,7 +720,7 @@ void QGVPage::drawItems(QPainter* painter, int numItems, QGraphicsItem* items[],
         std::vector<QGraphicsItem*> rest;
         std::vector<QStyleOptionGraphicsItem> restOptions;
         for (int i = 0; i < numItems; ++i) {
-            if (!dynamic_cast<const QGITemplate*>(items[i]->topLevelItem())) {
+            if (!templateItem || tops[i] != templateItem) {
                 rest.push_back(items[i]);
                 restOptions.push_back(options[i]);
             }
@@ -752,8 +762,8 @@ void QGVPage::drawItems(QPainter* painter, int numItems, QGraphicsItem* items[],
 
     for (int i = 0; i < numItems; ++i) {
         QGraphicsItem* item = items[i];
-        const QGraphicsItem* top = item->topLevelItem();
-        if (dynamic_cast<const QGITemplate*>(top))
+        const QGraphicsItem* top = tops[i];
+        if (templateItem && top == templateItem)
             continue;  // painted above, under the layer
         auto memo = mixedTop.find(top);
         if (memo == mixedTop.end()) {

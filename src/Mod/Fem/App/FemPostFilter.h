@@ -386,6 +386,10 @@ protected:
 
 private:
     vtkSmartPointer<vtkWarpVector> m_warp;
+    // millimetres per unit of the input's displacement (FemVTKTools::
+    // displacementToMillimetres), so that Factor is how many times the
+    // displacement the model is moved by
+    double m_toMillimetres = 1000.0;
     App::Enumeration m_vectorFields;
 };
 

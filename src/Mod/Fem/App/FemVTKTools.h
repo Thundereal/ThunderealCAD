@@ -64,6 +64,15 @@ public:
     // data (needed by writeResult)
     static void exportFreeCADResult(const App::DocumentObject* result, vtkSmartPointer<vtkDataSet> grid);
 
+    /// Say in \a data's field data which unit its displacement is in: "mm"
+    /// from a CalculiX result file, "m" from a result object
+    static void setDisplacementUnit(vtkDataSet* data, const char* unit);
+    /// Millimetres per unit of the displacement in \a data, which the model
+    /// is in: 1 for "mm"; 1000 for "m" and for data that does not say, which
+    /// is what the result-object writer always wrote and what files saved
+    /// before the data said hold
+    static double displacementToMillimetres(vtkDataSet* data);
+
     // FemMesh read from vtkUnstructuredGrid data file
     static FemMesh* readVTKMesh(const char* filename, FemMesh* mesh, const char* group_array = nullptr);
 

@@ -28,6 +28,7 @@ from SurfaceTests.TestContinuity import TestContinuity
 from SurfaceTests.TestCurves import TestCurves
 from SurfaceTests.TestEdgeConditions import TestEdgeConditions
 from SurfaceTests.TestExtend import TestExtend
+from SurfaceTests.TestFillingTolerance import TestFillingTolerance
 from SurfaceTests.TestNetwork import TestNetwork, TestNetworkConditions
 from SurfaceTests.TestPipeShell import TestPipeShell
 from SurfaceTests.TestSectionsGuides import TestSectionsGuides

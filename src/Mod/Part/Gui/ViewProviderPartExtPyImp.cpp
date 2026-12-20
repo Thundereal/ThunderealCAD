@@ -80,6 +80,21 @@ PyObject *ViewProviderPartExtPy::getDrawnColors(PyObject *args) const {
     return Py::new_reference_to(dict);
 }
 
+PyObject *ViewProviderPartExtPy::getVisualState(PyObject *args) const {
+    if(!PyArg_ParseTuple(args, ""))
+        return 0;
+    bool touched = false, deferred = false;
+    std::uintptr_t madeOf = 0, objectShape = 0;
+    getViewProviderPartExtPtr()->visualState(touched, deferred, madeOf, objectShape);
+    Py::Dict dict;
+    dict.setItem("VisualTouched", Py::Boolean(touched));
+    dict.setItem("VisualDeferred", Py::Boolean(deferred));
+    dict.setItem("MadeOf", Py::Long(static_cast<unsigned long long>(madeOf)));
+    dict.setItem("ObjectShape", Py::Long(static_cast<unsigned long long>(objectShape)));
+    dict.setItem("Current", Py::Boolean(madeOf != 0 && madeOf == objectShape));
+    return Py::new_reference_to(dict);
+}
+
 PyObject *ViewProviderPartExtPy::enableFullSelectionHighlight(PyObject *args) {
     PyObject *face = Py_True;
     PyObject *line = Py_True;

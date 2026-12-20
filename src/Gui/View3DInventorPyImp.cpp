@@ -1114,6 +1114,22 @@ PyObject* View3DInventorPy::isFrameComplete(PyObject *args)
     } PY_CATCH
 }
 
+PyObject* View3DInventorPy::getFrameCounts(PyObject *args)
+{
+    if (!PyArg_ParseTuple(args, ""))
+        return nullptr;
+    try {
+        View3DInventorViewer *viewer = getView3DInventorPtr()->getViewer();
+        Render::Renderer *renderer = viewer->getExternalRenderer();
+        Py::Tuple counts(2);
+        counts.setItem(0, Py::Long(static_cast<unsigned long long>(
+                              renderer ? renderer->renderedFrames() : 0)));
+        counts.setItem(1, Py::Long(static_cast<unsigned long long>(
+                              renderer ? renderer->completeFrames() : 0)));
+        return Py::new_reference_to(counts);
+    } PY_CATCH
+}
+
 PyObject* View3DInventorPy::saveRenderDump(PyObject *args, PyObject *kwds)
 {
     char *cPath;

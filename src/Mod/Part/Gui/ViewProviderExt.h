@@ -24,6 +24,7 @@
 #define PARTGUI_VIEWPROVIDERPARTEXT_H
 
 #include <array>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <set>
@@ -443,6 +444,12 @@ public:
     void touchVisual() { VisualTouched = true; }
     /// The visual made now if it was left touched
     void ensureVisual() { if (VisualTouched) updateVisual(); }
+    /// Read only, for a probe (register 727): whether the visual is left to
+    /// be made when asked (\a touched) or parked in the load's queue
+    /// (\a deferred), and the TShape of the shape it was last made of
+    /// against the object's own now (0 for none)
+    void visualState(bool &touched, bool &deferred, std::uintptr_t &madeOf,
+                     std::uintptr_t &objectShape) const;
     /// Draw the shape as its 12-triangle bounding box: the stand-in of
     /// an oversized part during a progressive import (the coarse mesh
     /// follows from the refine pool), or -- \a underPressure -- the

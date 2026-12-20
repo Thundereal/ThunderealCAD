@@ -43,6 +43,19 @@ colour properties say: a sketch under AutoColor is drawn in the theme's.
             </UserDocu>
         </Documentation>
     </Methode>
+    <Methode Name="getVisualState" Const="true">
+        <Documentation>
+            <UserDocu>
+getVisualState() -> dict
+
+Read only, for a probe of what the view shows (register 727): VisualTouched
+(the visual is made when next asked for), VisualDeferred (parked in the
+load's queue), MadeOf and ObjectShape (the TShape of the shape the visual
+was last made of, and of the object's shape now, as integers; 0 for none)
+and Current (the two are one TShape).
+            </UserDocu>
+        </Documentation>
+    </Methode>
     <Attribute Name="ShapePropertyName">
         <Documentation>
             <UserDocu>Set/get shape property name</UserDocu>

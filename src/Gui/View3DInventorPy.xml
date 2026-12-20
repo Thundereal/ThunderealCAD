@@ -288,6 +288,16 @@ Whether the last frame the external render backend rendered was
 complete (see waitFrameComplete). True without a backend.</UserDocu>
       </Documentation>
     </Methode>
+    <Methode Name="getFrameCounts">
+      <Documentation>
+        <UserDocu>getFrameCounts() -> (rendered, complete)
+
+Read only, for a probe (register 727): how many frames the external render
+backend has rendered, and how many of them were complete (see
+waitFrameComplete), since it came up. Asks for no frame. (0, 0) without a
+backend.</UserDocu>
+      </Documentation>
+    </Methode>
     <Methode Name="saveRenderDump" Keyword="true">
       <Documentation>
         <UserDocu>saveRenderDump(path, source='renderer', mode=None, metadata=True, wait=True)

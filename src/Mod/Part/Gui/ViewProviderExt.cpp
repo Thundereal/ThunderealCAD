@@ -6663,6 +6663,17 @@ bool ViewProviderPartExt::shapeMayStillArrive() const
         || doc->hasDeferredFiles();
 }
 
+void ViewProviderPartExt::visualState(bool &touched, bool &deferred, std::uintptr_t &madeOf,
+                                      std::uintptr_t &objectShape) const
+{
+    touched = VisualTouched;
+    deferred = VisualDeferred;
+    const TopoDS_Shape &made = cachedShape.getShape();
+    madeOf = made.IsNull() ? 0 : reinterpret_cast<std::uintptr_t>(made.TShape().get());
+    const TopoDS_Shape now = getShape().getShape();
+    objectShape = now.IsNull() ? 0 : reinterpret_cast<std::uintptr_t>(now.TShape().get());
+}
+
 void ViewProviderPartExt::scheduleDeferredVisualSlice(int delayMs)
 {
     auto &visuals = deferredVisuals();

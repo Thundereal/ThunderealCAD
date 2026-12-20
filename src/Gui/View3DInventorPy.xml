@@ -266,7 +266,7 @@ got there: sessions (started, each a device set-up) and updates
     </Methode>
     <Methode Name="waitFrameComplete" Keyword="true">
       <Documentation>
-        <UserDocu>waitFrameComplete(timeout=120000) -> bool
+        <UserDocu>waitFrameComplete(timeout=120000, settle=False) -> bool
 
 Run frames until the external render backend has rendered a COMPLETE
 one since the call (docs/RenderDebug.md section 4.2): every user
@@ -277,7 +277,13 @@ The built-in signal a test settles on before it captures or measures;
 saveRenderDump and cyclesRender wait for the same thing themselves.
 The quiet timeout (5 s) restarts on every frame rendered and every
 pending compile; timeout (ms) bounds the whole wait. Without a
-backend one frame is rendered. False on timeout.</UserDocu>
+backend one frame is rendered. False on timeout.
+
+settle=True first waits for every view that keeps its old picture
+while an edit's rebuild waits for its mesh to show the new one, and
+then for a complete frame drawn after that: the wait to use before
+taking a picture (saveImage, saveRenderDump and cyclesRender settle
+themselves when they wait).</UserDocu>
       </Documentation>
     </Methode>
     <Methode Name="isFrameComplete">

@@ -329,6 +329,21 @@ public:
      * timeout, or if the renderer was replaced while pumping.
      */
     bool waitFrameComplete(int timeoutMs = 120000);
+    /**
+     * Run the event loop until no view keeps an old picture while its
+     * rebuild waits for its mesh (register 298 step 2): a picture taken
+     * before that is of the old shape, and a frame of it is complete
+     * (register 740; 727, an export's frames of the step before). Called
+     * where a picture is taken -- savePicture, saveRenderDump and
+     * cyclesRender when they wait -- not by every frame wait. The quiet
+     * timeout (5 s) restarts while a mesh is still being made and when a
+     * rebuild lands, under \a timeoutMs in all; on a timeout it warns
+     * once and returns false, and the caller takes the picture as it
+     * stands. A capture asked for after it is of a frame drawn after the
+     * landing: the backend holds a dump while the scene it was fed is
+     * older than the scene graph.
+     */
+    bool settlePendingVisuals(int timeoutMs = 120000);
     /// Capture the frame through the render backend's own one-shot dump
     /// rather than an offscreen Coin render, which cannot see what the
     /// backend drew. False when there is no backend or it has no capture

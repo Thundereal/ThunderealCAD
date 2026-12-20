@@ -991,6 +991,9 @@ PyObject* View3DInventorPy::cyclesRender(PyObject *args, PyObject *kwds)
     // like saveRenderDump's pump (the event loop may run script
     // timers). A timeout is reported and the render goes ahead -- a
     // slow machine gets a picture, not a refusal.
+    // A rebuild keeping an old picture lands first (register 740).
+    if (PyObject_IsTrue(waitObj) > 0)
+        viewer->settlePendingVisuals();
     if (PyObject_IsTrue(waitObj) > 0 && !viewer->waitFrameComplete())
         Base::Console().Warning("cyclesRender: the scene did not reach a "
                                 "complete frame in time; tracing it as it "
@@ -1093,11 +1096,16 @@ PyObject* View3DInventorPy::cyclesViewportStatus(PyObject *args)
 PyObject* View3DInventorPy::waitFrameComplete(PyObject *args, PyObject *kwds)
 {
     int timeout = 120000;
-    static char *kwlist[] = {"timeout", nullptr};
-    if (!PyArg_ParseTupleAndKeywords(args, kwds, "|i", kwlist, &timeout))
+    PyObject *settleObj = Py_False;
+    static char *kwlist[] = {"timeout", "settle", nullptr};
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "|iO", kwlist, &timeout, &settleObj))
         return nullptr;
     try {
         View3DInventorViewer *viewer = getView3DInventorPtr()->getViewer();
+        // settle: the rebuilds that keep an old picture land first, and the
+        // complete frame waited for is one drawn after them (register 740)
+        if (PyObject_IsTrue(settleObj) > 0 && !viewer->settlePendingVisuals(timeout))
+            return Py::new_reference_to(Py::Boolean(false));
         return Py::new_reference_to(Py::Boolean(viewer->waitFrameComplete(timeout)));
     } PY_CATCH
 }
@@ -1146,6 +1154,13 @@ PyObject* View3DInventorPy::saveRenderDump(PyObject *args, PyObject *kwds)
 
         View3DInventor *view = getView3DInventorPtr();
         View3DInventorViewer *viewer = view->getViewer();
+
+        // A dump that waits waits for the rebuilds that keep an old picture
+        // to land too: a frame of the old picture is complete (register
+        // 740). The viewers' dump is of what they were sent, which a
+        // landing sends.
+        if (wait)
+            viewer->settlePendingVisuals();
 
         if (source == "renderer") {
             Render::Renderer *renderer = viewer->getExternalRenderer();

@@ -475,10 +475,7 @@ public:
     //@{
     /// Accessor for parameter VisualFillOnPool
     ///
-    /// Fill the display arrays of a large object on a worker thread instead
-    /// of the GUI thread, after a mesh level change. Keeps the window
-    /// responsive while big objects change level. Applies to objects with at
-    /// least VisualFillMinFaces faces.
+    /// Build the picture of a large object on a worker thread instead of the main thread, both when its mesh changes level and when the new mesh of an edit's slow rebuild arrives. The object keeps showing its old picture until the new one is ready, so the window stays responsive meanwhile. Applies to objects with at least as many faces as 'Minimum faces for a pooled fill'. Turn it off only to compare with the old behaviour, which built the new picture at once and held the window while it did.
     static bool getVisualFillOnPool();
     static const bool & defaultVisualFillOnPool();
     static void removeVisualFillOnPool();

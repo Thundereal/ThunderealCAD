@@ -33,6 +33,7 @@
 
 #include <App/Document.h>
 #include <App/DocumentObserver.h>
+#include <Base/Tools.h>
 #include <Gui/Action.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
@@ -2101,18 +2102,6 @@ void setupFilter(Gui::Command* cmd, std::string Name)
         ct.green(),
         ct.blue()
     );
-    // TODO: FIX
-    /*
-    auto selObjectView = static_cast<FemGui::ViewProviderFemPostObject*>(
-        Gui::Application::Instance->getViewProvider(selObject));
-    cmd->doCommand(Gui::Command::Doc,
-                   "App.activeDocument().ActiveObject.ViewObject.Field = \"%s\"",
-                   selObjectView->Field.getValueAsString());
-    cmd->doCommand(Gui::Command::Doc,
-                   "App.activeDocument().ActiveObject.ViewObject.VectorMode = \"%s\"",
-                   selObjectView->VectorMode.getValueAsString());
-    */
-
     // hide selected filter
     if (!femFilter->isDerivedFrom<Fem::FemPostDataAlongLineFilter>()
         && !femFilter->isDerivedFrom<Fem::FemPostDataAtPointFilter>()) {
@@ -2127,6 +2116,39 @@ void setupFilter(Gui::Command* cmd, std::string Name)
     cmd->doCommand(Gui::Command::Doc, "App.activeDocument().ActiveObject.ViewObject.Visibility = True");
 
     cmd->updateActive();
+
+    // The new filter shows the field its input shows, and its component
+    // (register 766): with "None" it came up grey while the colour bar the
+    // view shares stayed up with a range belonging to nothing on screen.
+    // Only after the recompute: before it the filter's field list holds
+    // "None" alone, which is why the copy sat commented out here ("TODO:
+    // FIX", with VectorMode for Component). A field the filter does not
+    // pass on leaves it at "None".
+    if (selObjectView->Field.getValue() > 0) {
+        const std::string field = Base::Tools::escapeEncodeString(
+            std::string(selObjectView->Field.getValueAsString())
+        );
+        const std::string component = selObjectView->Component.getValue() >= 0
+            ? Base::Tools::escapeEncodeString(
+                  std::string(selObjectView->Component.getValueAsString())
+              )
+            : std::string();
+        cmd->doCommand(
+            Gui::Command::Doc,
+            "_vo = App.activeDocument().%s.ViewObject\n"
+            "if \"%s\" in _vo.getEnumerationsOfProperty(\"Field\"):\n"
+            "    _vo.Field = \"%s\"\n"
+            "    if \"%s\" in _vo.getEnumerationsOfProperty(\"Component\"):\n"
+            "        _vo.Component = \"%s\"\n"
+            "del _vo",
+            FeatName.c_str(),
+            field.c_str(),
+            field.c_str(),
+            component.c_str(),
+            component.c_str()
+        );
+    }
+
     // open the dialog to edit the filter
     cmd->doCommand(Gui::Command::Gui, "Gui.activeDocument().setEdit('%s')", FeatName.c_str());
 }

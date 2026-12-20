@@ -105,6 +105,7 @@ SET(AssemblyTests_SRCS
     AssemblyTests/TestExplodedView.py
     AssemblyTests/TestAssemblyGroups.py
     AssemblyTests/TestBomComponents.py
+    AssemblyTests/TestViolatedLimits.py
     AssemblyTests/TestImportAsm3.py
     AssemblyTests/TestMultiplyJoint.py
     AssemblyTests/TestFreeze.py

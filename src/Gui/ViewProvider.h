@@ -163,6 +163,18 @@ public:
     /// view draws for the moment only -- the faded old picture of a shape
     /// waiting for its mesh (register 298 step 2) -- is taken off for it
     static std::vector<std::function<void(bool)>>& fileDrawHooks();
+    /// Views that keep an old picture while their rebuild waits for its
+    /// mesh (register 298 step 2), as their kind's hook counts them, and
+    /// whether any of those meshes is still being made (register 740)
+    struct PendingVisuals
+    {
+        int count = 0;
+        bool inFlight = false;
+    };
+    /// Each hook answers for the views of its kind; Gui knows no kind
+    static std::vector<std::function<PendingVisuals()>>& pendingVisualHooks();
+    /// The sum of what pendingVisualHooks() answer
+    static PendingVisuals pendingVisuals();
     /// Of VisualBuildTime, the share spent re-applying the per-element
     /// colors after the fill (the setHighlighted* epilogue): array
     /// writes proportional to the element count, and the trigger for

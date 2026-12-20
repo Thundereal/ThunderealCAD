@@ -6107,6 +6107,16 @@ void registerPendingFileDrawHook()
         return;
     }
     done = true;
+    // a picture waits for these to land (register 740): how many, and
+    // whether a mesh one waits for is still being made
+    Gui::ViewProvider::pendingVisualHooks().emplace_back([]() {
+        Gui::ViewProvider::PendingVisuals state;
+        for (const auto& entry : pendingRebuilds()) {
+            ++state.count;
+            state.inFlight = state.inFlight || entry.vp->isRebuildInFlight();
+        }
+        return state;
+    });
     Gui::ViewProvider::fileDrawHooks().emplace_back([](bool drawing) {
         // registered by the first pending rebuild, which may come inside
         // a picture's wait: its end is then seen without its start
@@ -6126,6 +6136,13 @@ bool ViewProviderPartExt::isRebuildPending() const
     return testStatus(Gui::RebuildPending);
 }
 
+bool ViewProviderPartExt::isRebuildInFlight() const
+{
+    // landRebuildPending's own test: what it waits for before it lands
+    return isRebuildPending() && preMeshEnabled() && !cachedShape.getShape().IsNull()
+        && preMeshInFlight(cachedShape.getShape());
+}
+
 bool ViewProviderPartExt::rebuildMayClaim() const
 {
     // the load's own builds are the drain's; a view drawn inside another
@@ -6133,6 +6150,13 @@ bool ViewProviderPartExt::rebuildMayClaim() const
     // rebuild meshes whatever is resident, so no claim would answer it
     if (s_drainVisualBuild || !preMeshEnabled() || testStatus(Gui::SecondaryView)
         || !Gui::RenderParams::getMeshSkipRedundant() || !Gui::Application::Instance) {
+        return false;
+    }
+    // Nor where the frames shown are kept or recorded (an export holds
+    // exact detail): the old picture kept is a stand-in like the coarse
+    // box buildCoarseStandIn refuses there, and a frame of it went into
+    // the file (register 740; 727)
+    if (Render::ExactDetail::held()) {
         return false;
     }
     auto obj = getObject();

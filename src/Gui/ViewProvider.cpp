@@ -88,6 +88,23 @@ std::vector<std::function<void(bool)>>& ViewProvider::fileDrawHooks()
     static std::vector<std::function<void(bool)>> hooks;
     return hooks;
 }
+
+std::vector<std::function<ViewProvider::PendingVisuals()>>& ViewProvider::pendingVisualHooks()
+{
+    static std::vector<std::function<PendingVisuals()>> hooks;
+    return hooks;
+}
+
+ViewProvider::PendingVisuals ViewProvider::pendingVisuals()
+{
+    PendingVisuals all;
+    for (auto& hook : pendingVisualHooks()) {
+        const PendingVisuals some = hook();
+        all.count += some.count;
+        all.inFlight = all.inFlight || some.inFlight;
+    }
+    return all;
+}
 std::chrono::duration<double> ViewProvider::VisualHighlightTime {0};
 std::size_t ViewProvider::VisualBuildCount = 0;
 

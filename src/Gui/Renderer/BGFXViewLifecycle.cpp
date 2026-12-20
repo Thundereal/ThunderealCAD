@@ -2496,12 +2496,45 @@ void nvdxCloseDevice(void *device);
 
 void BGFXView::freeReadbackTargets()
 {
-    // ! A slot bgfx still owes a write to is NOT safe to drop here, and
-    // there is nothing this can do about it: the buffer is a member and
-    // it dies with the view. It is the same exposure the portable
-    // capture and the cull audit already carry, and the same mitigation
-    // -- teardown happens on the main thread with the frame loop
-    // stopped, so there is no frame in flight to land.
+    // A copy bgfx still owes a slot is written into the slot's buffer
+    // from inside a later bgfx::frame(), and frames go on after this view
+    // dies: the Direct3D 11 trim's own, right after a view is released
+    // (BGFXRendererLibP::trimDriverMemory), and every other view's. A
+    // view closed while it spun -- pipelined frames, whose copies nobody
+    // waits for -- had its last copies land in its freed buffers, and
+    // every such close on the copy route crashed (715). So they land
+    // first: the frames that land them run here, as syncReadback runs
+    // them for a frame that waits. Copies that still have not landed
+    // after its ceiling (a fault elsewhere) keep their buffers, handed to
+    // the library until bgfx is shut down. A shared ring has no buffer:
+    // its readyFrame only marks the slot busy.
+    uint32_t want = 0;
+    if (!readbackRingShared)
+        for (const auto &slot : readbackSlots)
+            want = std::max(want, slot.readyFrame);
+    if (want && _BGFXLib.currentType != bgfx::RendererType::Noop) {
+        // A GL backend frames in the library's context; whatever is
+        // current here (often nothing: a view dies from a deferred delete)
+        // is put back after.
+        QOpenGLContext *was = QOpenGLContext::currentContext();
+        QSurface *wasSurface = was ? was->surface() : nullptr;
+        _BGFXLib.makeCurrent();
+        uint32_t frameNum = 0;
+        for (int i = 0; i < kReadbackSyncMaxFrames && frameNum < want; ++i)
+            frameNum = bgfx::frame();
+        if (frameNum < want) {
+            RENDER_WARN("readback composite: a closed view's copy had not landed after "
+                        << kReadbackSyncMaxFrames << " frames; its buffer is kept until"
+                        " the backend shuts down");
+            for (auto &slot : readbackSlots)
+                if (slot.readyFrame > frameNum)
+                    _BGFXLib.strandedReadbacks.push_back(std::move(slot.pixels));
+        }
+        if (was)
+            was->makeCurrent(wasSurface);
+        else
+            _BGFXLib.doneCurrent();
+    }
     for (auto &slot : readbackSlots) {
         interopDropGL(slot);
         if (bgfx::isValid(slot.tex))

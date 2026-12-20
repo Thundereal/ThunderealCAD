@@ -3016,6 +3016,8 @@ void BGFXRendererLibP::shutdown()
     Vg2D::instance().shutdown();
     bgfx::shutdown();
 #ifndef FC_RENDERER_STANDALONE
+    // bgfx is gone, and what it still owed these with it.
+    strandedReadbacks.clear();
     context.reset();
     offscreen.reset();
 #endif

@@ -994,6 +994,23 @@ buffer -- normally done by then -- and reads the bytes the frame after.
 Shared storage (iOS, visionOS) is read live and still waits at once, as does
 anything not managed. Direct3D 12 and WebGPU are next.
 
+**A closed view lands its copies first (715, 2026-12-20).** The read is
+written into the ring slot's buffer -- FreeCAD's memory, a member of the
+view -- from inside a later `bgfx::frame()`. A frame that waits leaves
+nothing pending, but a pipelined one (a spin, a camera animation) leaves
+its last two copies in flight, and frames go on after the view dies: the
+Direct3D 11 trim's own, right after a release (section 17), and every
+other view's. A view closed while it spun therefore had its copies land in
+freed memory, and on the copy route every such close crashed (Intel UHD
+770, 32.0.101.7079; `GuiCloseViewWithReadbackInFlight`). `freeReadbackTargets()`
+now runs the frames that land them before the buffers go, as a frame that
+waits does (`syncReadback`'s loop and ceiling); a copy still pending past
+the ceiling keeps its buffer, handed to the library until bgfx shuts down.
+Landing was chosen over keeping every buffer alive because it needs no
+bookkeeping of which frame frees what, and the trim runs a frame at that
+moment anyway. The last view's close is not exposed either way: it shuts
+bgfx down, which drops what is pending.
+
 ## 16. Direct sharing: the Vulkan frame is not copied at all (2026-12-19)
 
 Section 15 took the GPU wait out of a pipelined frame, but two costs were

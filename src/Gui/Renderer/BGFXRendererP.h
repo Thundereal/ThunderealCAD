@@ -2776,6 +2776,10 @@ public:
     { return captureHeight ? int(captureHeight) : framebufferHeight(widget); }
     typedef void (*FreeResourceFunc)(QOpenGLFunctions *functions, GLuint id);
     std::vector<std::pair<GLuint, FreeResourceFunc>> pendingRemoves;
+    /// A closed view's readback buffers that bgfx still owed a copy to
+    /// when its frames ran out (BGFXView::freeReadbackTargets): kept until
+    /// bgfx is shut down, which drops whatever is still pending.
+    std::vector<std::vector<unsigned char>> strandedReadbacks;
     std::unique_ptr<QOpenGLContext> context;
     std::unique_ptr<QOffscreenSurface> offscreen;
 #endif

@@ -12,6 +12,13 @@ WGL_NV_DX_interop2, then GL_EXT_memory_object_win32 with shared fences.
 FC_BGFX_READBACK_SHARE=nvdx or =memobj names one, and the row that names
 it also claims the route line says that one was taken.
 
+WGL_NV_DX_interop2 is taken only where it was proved, GL and Direct3D 11
+both on NVIDIA (714: Intel's GL faulted in wglDXOpenDeviceNV on its own
+Direct3D 11 device). Off that pair -- GL_VENDOR in the log, the adapter's
+vendor in a render dump's sidecar -- the default row and the nvdx row
+claim the copy instead, with one line naming the rule; the pictures below
+are claimed all the same.
+
 GT_SHARE_EXPECT=copy is the row for the fall-back: FC_BGFX_ADAPTER puts
 Direct3D 11 on another GPU than the widget's GL (a hybrid laptop) with a
 route named, and the claims become: the composite copies, the log says why
@@ -40,6 +47,7 @@ that is missing, flipped or a camera behind.
 Scored against the tree before the change: see the commit message.
 """
 import ctypes
+import json
 import os
 import re
 import sys
@@ -156,6 +164,20 @@ def diff(a, b):
     return tot / float(n)
 
 
+def d3d_vendor_of(view):
+    """The PCI vendor of the backend's adapter, from a render dump's sidecar
+    ("Direct3D 11 / vendor 0x8086 device 0x4680"), or None."""
+    path = os.path.join(OUT, "vendor-dump.png")
+    try:
+        view.saveRenderDump(path)
+        with open(path + ".json", encoding="utf-8") as f:
+            device = json.load(f).get("device", "")
+    except Exception:
+        return None
+    m = re.search(r"vendor 0x([0-9a-fA-F]+)", device)
+    return int(m.group(1), 16) if m else None
+
+
 def flush_stdio():
     try:
         ctypes.CDLL(None).fflush(None)
@@ -228,13 +250,34 @@ def run():
     if sys.platform == "win32" and any("GL has neither" in w for w in said):
         note("SKIP the widget's GL has no route to share Direct3D 11's frame: %s" % said[0])
         return
-    if EXPECT == "copy":
+    # WGL_NV_DX_interop2 is taken only on the pair it was proved on, GL and
+    # Direct3D 11 both NVIDIA (714): off it, the default and the row that
+    # names nvdx copy, and say why in one line.
+    unproven = None
+    if sys.platform == "win32" and EXPECT != "copy" and NAMED != "memobj":
+        gl_vendor = re.search(r"OpenGL vendor is: (.*)", text)
+        gl_vendor = gl_vendor.group(1).strip() if gl_vendor else ""
+        d3d_vendor = d3d_vendor_of(view)
+        if "NVIDIA" not in gl_vendor or d3d_vendor != 0x10DE:
+            unproven = "GL %r, Direct3D 11 vendor %s" % (
+                gl_vendor, "0x%04x" % d3d_vendor if d3d_vendor is not None else "unknown")
+    if unproven:
+        check("off the proven pair (GL and Direct3D 11 both NVIDIA) the composite copies,"
+              " and says why in one line",
+              all(r == "copy" for r in routes) and len(fell) == 1
+              and "both on NVIDIA" in fell[0],
+              "%s; report routes %s; fall-back lines %s" % (unproven, sorted(set(routes)), fell))
+    elif EXPECT == "copy":
         if NAMED == "0":
             note("SKIP the copy is named (FC_BGFX_READBACK_SHARE=0): nothing falls back")
             return
         if all(r == "shared" for r in routes):
             note("SKIP Direct3D 11 and the widget's GL are on one adapter here"
                  " (FC_BGFX_ADAPTER=%s): %s" % (os.environ.get("FC_BGFX_ADAPTER"), said[:1]))
+            return
+        if len(fell) == 1 and "both on NVIDIA" in fell[0]:
+            note("SKIP the adapters' check is not reached here: the pair is not the proven"
+                 " one (714), so the route is not tried: %s" % fell[0])
             return
         check("on another adapter the composite copies, and says why in one line",
               all(r == "copy" for r in routes) and len(fell) == 1
@@ -245,7 +288,7 @@ def run():
               all(r == "shared" for r in routes),
               "report routes %s; %s; %s" % (sorted(set(routes)), said[:1] or "no route line",
                                             fell[:1]))
-    if NAMED in ("nvdx", "memobj") and EXPECT != "copy":
+    if NAMED in ("nvdx", "memobj") and EXPECT != "copy" and not unproven:
         want = {"nvdx": "WGL_NV_DX_interop2", "memobj": "GL_EXT_memory_object_win32"}[NAMED]
         check("FC_BGFX_READBACK_SHARE=%s takes that route" % NAMED,
               bool(said) and said[0].startswith("direct sharing (" + want),

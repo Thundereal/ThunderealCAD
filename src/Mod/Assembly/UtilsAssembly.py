@@ -1406,6 +1406,10 @@ def isRefValid(ref, number_sub):
         return False
     if len(ref[1]) < number_sub:
         return False
+    # None asked for and none there: nothing is missing (register 454 asks
+    # with 0, a side not picked yet has no element to read)
+    if not ref[1]:
+        return True
     if ref[1][0].find("?") != -1:
         return False
 

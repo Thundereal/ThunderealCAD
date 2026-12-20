@@ -1473,6 +1473,16 @@ per-directory cache, for a measurement of a cold start. Nothing a test
 checks depends on it: what llvmpipe compiles depends on the driver and the
 shader, not on the test.
 
+The NVIDIA driver's own disk cache (`__GL_SHADER_DISK_CACHE_PATH`) is kept
+the same way, in `nvidia/` under that folder, and `GT_MESA_CACHE=` turns it
+off with Mesa's. A run's isolated home started it empty, so every GPU run
+(`--vdesk`, `--window`) compiled each Vulkan pipeline from nothing: the
+first see-through draw of a session held one frame 0.43-0.47 s on dell's
+RTX in every run, and 0.11 s with the cache kept (register 740). A user's
+own session keeps that cache in their home and pays it once per driver or
+shader change. On Windows nothing is needed: `gui-test.cmd` does not move
+`%LOCALAPPDATA%`, where the drivers keep theirs.
+
 | Test | What | Cost |
 |---|---|---|
 | `GuiLiveImportNestedLoop_tests_run` | the live-import nested-loop crash (`docs/DocumentLoad.md` sec 15.2): a command pumps a nested event loop while the chess set is still importing, so the tree populates inside the user-edit guard | 25 s |

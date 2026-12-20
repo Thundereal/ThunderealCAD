@@ -6290,3 +6290,8 @@ fc_add_gui_test(GuiTdHatchErrorLastRegion_tests_run td-hatch-error-last-region.p
 # a whole tenth of a millimetre (register 701)
 fc_add_gui_test(GuiTdExactLineWidths_tests_run td-exact-line-widths.py
                 --timeout 150)
+
+# A CalculiX result shown after Run solver is not drawn under the FEM mesh:
+# the analysis's meshes are hidden as the result comes in (register 765)
+fc_add_gui_test(GuiFemResultHidesMesh_tests_run fem-result-hides-mesh.py
+                --timeout 300)

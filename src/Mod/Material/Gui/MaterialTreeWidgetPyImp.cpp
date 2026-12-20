@@ -46,6 +46,13 @@ PyObject* MaterialTreeWidgetPy::PyMake(struct _typeobject*, PyObject*, PyObject*
 }
 
 // constructor method
+//
+// The twin is stored as the Base::BaseClass the generated getTwinPointer()
+// reads it as (and casts down from), as the generated constructor does:
+// MaterialTreeWidget is a QWidget first and a BaseClass second, so the
+// widget's own address stored there was read a QWidget's size before the
+// widget -- the FEM material panels crashed at their first use of the list
+// (register 763).
 int MaterialTreeWidgetPy::PyInit(PyObject* args, PyObject* /*kwd*/)
 {
     PyObject* obj {};
@@ -56,7 +63,7 @@ int MaterialTreeWidgetPy::PyInit(PyObject* args, PyObject* /*kwd*/)
     PyErr_Clear();
     if (PyArg_ParseTuple(args, "O!", &(MatGui::MaterialTreeWidgetPy::Type), &obj)) {
         auto widget = static_cast<MatGui::MaterialTreeWidgetPy*>(obj)->getMaterialTreeWidgetPtr();
-        _pcTwinPointer = widget;
+        setTwinPointer(static_cast<Base::BaseClass*>(widget));
         return 0;
     }
 
@@ -74,8 +81,13 @@ int MaterialTreeWidgetPy::PyInit(PyObject* args, PyObject* /*kwd*/)
             Gui::PythonWrapper wrap;
             wrap.loadWidgetsModule();
             auto qObject = wrap.toQObject(Py::Object(obj));
-            auto widget = static_cast<MatGui::MaterialTreeWidget*>(qObject);
-            _pcTwinPointer = widget;
+            auto widget = qobject_cast<MatGui::MaterialTreeWidget*>(qObject);
+            if (!widget) {
+                PyErr_Format(PyExc_TypeError, "a MaterialTreeWidget expected, not a '%s'",
+                             qObject ? qObject->metaObject()->className() : "null");
+                return -1;
+            }
+            setTwinPointer(static_cast<Base::BaseClass*>(widget));
             return 0;
         }
         else {

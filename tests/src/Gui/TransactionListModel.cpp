@@ -51,8 +51,12 @@ private:
     std::string path;
     std::unique_ptr<App::TransactionStore> store;
 
-    int64_t row(int64_t parent, int64_t branch, const std::string& kind, const std::string& name,
-                const std::string& script, bool withOp)
+    int64_t row(int64_t parent,
+                int64_t branch,
+                const std::string& kind,
+                const std::string& name,
+                const std::string& script,
+                bool withOp)
     {
         App::LogTransaction t;
         t.parent = parent;
@@ -80,8 +84,11 @@ private:
         for (int i = 0; i < n; ++i) {
             const bool record = i % 5 == 4;
             const bool login = i % 7 == 6;
-            parent = row(parent, 1, login ? "login" : (record ? "recompute" : "user"),
-                         "Step " + std::to_string(i), "App.a = " + std::to_string(i),
+            parent = row(parent,
+                         1,
+                         login ? "login" : (record ? "recompute" : "user"),
+                         "Step " + std::to_string(i),
+                         "App.a = " + std::to_string(i),
                          !record && !login);
         }
         return parent;
@@ -144,7 +151,7 @@ private Q_SLOTS:
         fill(70);
         Model m;
         m.setStore(store.get());
-        m.reload();   // default: logins hidden, records shown
+        m.reload();  // default: logins hidden, records shown
         int logins = 0, records = 0;
         for (const auto& h : m.rowHeads()) {
             logins += h.login ? 1 : 0;
@@ -154,8 +161,9 @@ private Q_SLOTS:
         QCOMPARE(m.rowCount(), 70 - logins);
         m.setFilters({QString(), true, true, false});
         int both = 0;
-        for (const auto& h : m.rowHeads())
+        for (const auto& h : m.rowHeads()) {
             both += (h.login || h.record) ? 1 : 0;
+        }
         QCOMPARE(m.rowCount(), 70 - both);
         m.setFilters({QString(), true, false, true});
         QCOMPARE(m.rowCount(), 70);
@@ -174,7 +182,9 @@ private Q_SLOTS:
         const int64_t m1 = row(a2, 1, "user", "on main", "", true);
         int64_t head = m1;
         Model m;
-        m.setStore(store.get(), [&head] { return head; });
+        m.setStore(store.get(), [&head] {
+            return head;
+        });
         m.setFilters({QString(), false, false, true});
         m.reload();
         std::set<int64_t> shown(m.visibleSeqs().begin(), m.visibleSeqs().end());
@@ -196,20 +206,25 @@ private Q_SLOTS:
         m.reload();
         QSignalSpy done(&m, &Model::scanFinished);
         // a text in a script only, in a name only, in a kind
-        for (const QString& text : {QStringLiteral("a = 2999"), QStringLiteral("Step 12"),
-                                    QStringLiteral("RECOMPUTE")}) {
+        for (const QString& text :
+             {QStringLiteral("a = 2999"), QStringLiteral("Step 12"), QStringLiteral("RECOMPUTE")}) {
             m.setFilters({text, true, false, true});
             QVERIFY(m.scanning());
             const int before = done.count();
-            QVERIFY(QTest::qWaitFor([&] { return done.count() > before; }, 20000));
+            QVERIFY(QTest::qWaitFor(
+                [&] {
+                    return done.count() > before;
+                },
+                20000));
             // the reference: every row whose column texts or script hold it
             std::set<int64_t> expect;
             for (const auto& t : store->transactions()) {
-                const QString all = QString::fromStdString(t.kind + "|" + t.origin + "|"
-                                                           + t.name + "|" + t.script)
+                const QString all =
+                    QString::fromStdString(t.kind + "|" + t.origin + "|" + t.name + "|" + t.script)
                     + QStringLiteral("|%1|%2").arg(t.seq).arg(t.parent);
-                if (all.contains(text, Qt::CaseInsensitive))
+                if (all.contains(text, Qt::CaseInsensitive)) {
                     expect.insert(t.seq);
+                }
             }
             std::set<int64_t> shown(m.visibleSeqs().begin(), m.visibleSeqs().end());
             QCOMPARE(shown, expect);
@@ -218,12 +233,18 @@ private Q_SLOTS:
         m.setFilters({QStringLiteral("Step 1"), true, false, true});
         m.setFilters({QStringLiteral("Step 29"), true, false, true});
         const int before = done.count();
-        QVERIFY(QTest::qWaitFor([&] { return done.count() > before; }, 20000));
+        QVERIFY(QTest::qWaitFor(
+            [&] {
+                return done.count() > before;
+            },
+            20000));
         QTest::qWait(50);
         QCOMPARE(done.count(), before + 1);
-        for (int64_t seq : m.visibleSeqs())
-            QVERIFY(m.data(m.index(m.rowOf(seq), Model::ColName)).toString().contains(
-                QStringLiteral("Step 29")));
+        for (int64_t seq : m.visibleSeqs()) {
+            QVERIFY(m.data(m.index(m.rowOf(seq), Model::ColName))
+                        .toString()
+                        .contains(QStringLiteral("Step 29")));
+        }
     }
 
     void textsAreReadForTheRowsAskedForOnly()
@@ -241,13 +262,14 @@ private Q_SLOTS:
         // a text: the block holding the row -- the newest, the last block,
         // part of one where the rows do not fill it
         QVERIFY(!text(m, 0, Model::ColName).isEmpty());
-        const qint64 lastBlock = 5000 % Model::BlockRows ? 5000 % Model::BlockRows
-                                                         : Model::BlockRows;
+        const qint64 lastBlock =
+            5000 % Model::BlockRows ? 5000 % Model::BlockRows : Model::BlockRows;
         QCOMPARE(m.rowsRead(), lastBlock);
-        for (int r = 1; r < lastBlock; ++r)
+        for (int r = 1; r < lastBlock; ++r) {
             text(m, r, Model::ColName);
+        }
         QCOMPARE(m.rowsRead(), lastBlock);
-        text(m, static_cast<int>(lastBlock), Model::ColName);   // the next block
+        text(m, static_cast<int>(lastBlock), Model::ColName);  // the next block
         QCOMPARE(m.rowsRead(), lastBlock + Model::BlockRows);
         // all of it, a row at a time: never more blocks held than the bound
         for (int r = 0; r < m.rowCount(); r += 97) {
@@ -275,7 +297,7 @@ private Q_SLOTS:
         QCOMPARE(m.seqAt(0), last);
         QCOMPARE(m.rowOf(top), 1);
         QCOMPARE(text(m, 0, Model::ColName), QStringLiteral("new"));
-        m.append();   // nothing new: nothing
+        m.append();  // nothing new: nothing
         QCOMPARE(inserted.count(), 1);
         QCOMPARE(reset.count(), 0);
     }
@@ -286,13 +308,16 @@ private Q_SLOTS:
     {
 #if defined(_WIN32)
         PROCESS_MEMORY_COUNTERS_EX pmc {};
-        GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&pmc),
+        GetProcessMemoryInfo(GetCurrentProcess(),
+                             reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&pmc),
                              sizeof(pmc));
         return static_cast<double>(pmc.PrivateUsage);
 #elif defined(__APPLE__)
         mach_task_basic_info info {};
         mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
-        task_info(mach_task_self(), MACH_TASK_BASIC_INFO, reinterpret_cast<task_info_t>(&info),
+        task_info(mach_task_self(),
+                  MACH_TASK_BASIC_INFO,
+                  reinterpret_cast<task_info_t>(&info),
                   &count);
         return static_cast<double>(info.resident_size);
 #else
@@ -330,10 +355,12 @@ private Q_SLOTS:
             QVERIFY2(before > 0, "the process's memory is read");
             QCOMPARE(m->rowCount(), rows);
             QCOMPARE(m->rowsRead(), qint64(0));
-            qInfo("343 ceiling: %d rows, the model adds %.1f MB (%.0f bytes a row)", rows,
-                  added / 1048576.0, added / rows);
-            QVERIFY2(added / rows <= 200.0, qPrintable(QStringLiteral("%1 bytes a row")
-                                                           .arg(added / rows)));
+            qInfo("343 ceiling: %d rows, the model adds %.1f MB (%.0f bytes a row)",
+                  rows,
+                  added / 1048576.0,
+                  added / rows);
+            QVERIFY2(added / rows <= 200.0,
+                     qPrintable(QStringLiteral("%1 bytes a row").arg(added / rows)));
         }
     }
 
@@ -353,7 +380,9 @@ private Q_SLOTS:
         const int64_t m1 = row(a2, 1, "user", "on main", "", true);
         int64_t head = m1;
         Model m;
-        m.setStore(store.get(), [&head] { return head; });
+        m.setStore(store.get(), [&head] {
+            return head;
+        });
         m.setFilters({QString(), false, false, true});
         m.reload();
         QCOMPARE(m.rowOf(s1), -1);

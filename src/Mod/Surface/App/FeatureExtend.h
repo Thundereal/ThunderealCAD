@@ -29,6 +29,8 @@
 #include <Mod/Part/App/FeaturePartSpline.h>
 #include <Mod/Surface/SurfaceGlobal.h>
 
+class TopoDS_Edge;
+class TopoDS_Face;
 
 namespace Surface
 {
@@ -68,6 +70,15 @@ public:
     {
         return "SurfaceGui::ViewProviderExtend";
     }
+
+    /** Whether Edges mode can carry `face` on across `edge` (docs/Surface.md
+     * sec 5.2): the edge lies on one of the four boundaries of the face's
+     * whole surface. An edge of a trimmed face that runs inside its surface
+     * -- a Filling's, whose surface is larger than the face -- does not, nor
+     * does any edge where the surface cannot be had as a B-spline. The test
+     * the feature itself makes, for a command to make before it.
+     */
+    static bool acrossBoundary(const TopoDS_Face& face, const TopoDS_Edge& edge);
 
 protected:
     void onChanged(const App::Property* prop) override;

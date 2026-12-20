@@ -385,8 +385,9 @@ void OverlayScrollBars::place()
     // (C) What still stands over a bar reaches no side of the area: round
     // it, as the view cell's menu button and handles go round what covers
     // them (ViewAreaCell::placeChrome, entry 83). An area in an overlaid
-    // panel has the panel itself over the whole of it: nowhere to go, and
-    // its bars stay at its edges.
+    // panel is not covered by that panel (coverRects() leaves it out, 712):
+    // its bars keep its edges, also while the panel slides in; other
+    // panels over it move them as over any area.
     if (!covers.isEmpty()) {
         QVector<QRect> local;
         for (const QRect& r : covers) {

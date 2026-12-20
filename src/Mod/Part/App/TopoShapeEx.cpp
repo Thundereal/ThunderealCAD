@@ -5640,11 +5640,14 @@ bool TopoShape::fitPCurveTolerances(const TopoDS_Shape &shape,
             const TopoDS_Edge &edge = TopoDS::Edge(e.Current());
             if (kept.Contains(edge))
                 continue;
-            // On a seam one call measures one pcurve only: the second run
-            // overwrites the first. Both orientations give both.
+            // One call measures the edge's pcurve on the face. A seam has two,
+            // and one call measures one only -- the second run overwrites the
+            // first -- so on a seam the other orientation is measured too; on
+            // any other edge both orientations measure the one pcurve
             double worst = -1.0;
-            for (const auto &oriented : {edge, TopoDS::Edge(edge.Reversed())}) {
-                BRepLib_CheckCurveOnSurface check(oriented, face);
+            const bool seam = BRep_Tool::IsClosed(edge, face);
+            for (int k = 0; k < (seam ? 2 : 1); ++k) {
+                BRepLib_CheckCurveOnSurface check(k ? TopoDS::Edge(edge.Reversed()) : edge, face);
                 check.Perform();
                 if (check.IsDone())
                     worst = std::max(worst, check.MaxDistance());

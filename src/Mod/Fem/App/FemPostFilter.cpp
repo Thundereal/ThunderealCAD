@@ -32,6 +32,7 @@
 #include <Base/Console.h>
 
 #include "FemPostFilter.h"
+#include "FemVTKTools.h"
 #include "FemPostFilterPy.h"
 
 #include "FemPostPipeline.h"
@@ -1374,6 +1375,14 @@ DocumentObjectExecReturn* FemPostWarpVectorFilter::execute()
         Vector.setValue(val.c_str());
     }
 
+    // The displacement's unit, as the data says: a CalculiX result file's
+    // is in mm, a result object's was written in metres (register 764)
+    const double toMillimetres = FemVTKTools::displacementToMillimetres(getInputData());
+    if (toMillimetres != m_toMillimetres) {
+        m_toMillimetres = toMillimetres;
+        m_warp->SetScaleFactor(m_toMillimetres * Factor.getValue());
+    }
+
     // recalculate the filter
     return Fem::FemPostFilter::execute();
 }
@@ -1381,8 +1390,8 @@ DocumentObjectExecReturn* FemPostWarpVectorFilter::execute()
 void FemPostWarpVectorFilter::onChanged(const Property* prop)
 {
     if (prop == &Factor) {
-        // since our mesh is in mm, we must scale the factor
-        m_warp->SetScaleFactor(1000 * Factor.getValue());
+        // the model is in mm, the displacement in the unit its data says
+        m_warp->SetScaleFactor(m_toMillimetres * Factor.getValue());
     }
     else if (prop == &Vector && Vector.isValid()) {
         m_warp->SetInputArrayToProcess(

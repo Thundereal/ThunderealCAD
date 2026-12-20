@@ -1202,9 +1202,34 @@ void FemVTKTools::importFreeCADResult(vtkSmartPointer<vtkDataSet> dataset, App::
 }
 
 
+void FemVTKTools::setDisplacementUnit(vtkDataSet* data, const char* unit)
+{
+    if (!data) {
+        return;
+    }
+    auto array = vtkSmartPointer<vtkStringArray>::New();
+    array->SetName("DisplacementUnit");
+    array->InsertNextValue(unit);
+    data->GetFieldData()->AddArray(array);
+}
+
+double FemVTKTools::displacementToMillimetres(vtkDataSet* data)
+{
+    if (data) {
+        auto unit = vtkStringArray::SafeDownCast(
+            data->GetFieldData()->GetAbstractArray("DisplacementUnit"));
+        if (unit && unit->GetNumberOfValues() > 0 && unit->GetValue(0) == "mm") {
+            return 1.0;
+        }
+    }
+    return 1000.0;
+}
+
 void FemVTKTools::exportFreeCADResult(const App::DocumentObject* result, vtkSmartPointer<vtkDataSet> grid)
 {
     Base::Console().log("Start: Create VTK result data from FreeCAD result data.\n");
+    // the displacement is written in metres below (DisplacementVectors)
+    setDisplacementUnit(grid, "m");
 
     std::map<std::string, std::string> vectors = _getFreeCADMechResultVectorProperties();
     std::map<std::string, std::string> scalars = _getFreeCADMechResultScalarProperties();
@@ -2088,6 +2113,8 @@ vtkSmartPointer<vtkMultiBlockDataSet> readFRD(std::ifstream& ifstr)
 
                 grid->GetFieldData()->AddArray(stepValue);
                 grid->GetFieldData()->AddArray(timeInfo);
+                // CalculiX works in the model's unit: the displacement is in mm
+                FemVTKTools::setDisplacementUnit(grid, "mm");
 
                 grids[info] = grid;
                 unsigned int nb = block->GetNumberOfBlocks();
@@ -2117,6 +2144,7 @@ vtkSmartPointer<vtkMultiBlockDataSet> readFRD(std::ifstream& ifstr)
         auto stepValue = createTimeValue(0);
         grid->GetFieldData()->AddArray(stepValue);
         grid->GetFieldData()->AddArray(timeInfo);
+        FemVTKTools::setDisplacementUnit(grid, "mm");
 
         block->SetBlock(0, grid);
         block->GetFieldData()->AddArray(timeInfo);

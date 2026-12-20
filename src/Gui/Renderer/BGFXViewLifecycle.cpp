@@ -3171,6 +3171,27 @@ bool BGFXView::interopImportD3D11(ReadbackSlot &slot, const bgfx::ExternalTextur
                                " (their adapter LUIDs differ)");
     }
 
+    // WGL_NV_DX_interop2 only where it has been proved (714): GL and
+    // Direct3D 11 both on NVIDIA. Intel's GL (UHD 770, both APIs on that
+    // one adapter) did not refuse Direct3D 11's device as the extension
+    // says a driver does: wglDXOpenDeviceNV faulted inside the driver at
+    // the first import, every time. So no driver that has not been proved
+    // is asked, and anything else copies -- unless the memory-object route
+    // is named, which says so itself where it cannot share.
+    if (mode != ShareMode::MemObj) {
+        const char *glVendor = reinterpret_cast<const char *>(glGetString(GL_VENDOR));
+        const uint16_t d3dVendor = bgfx::getCaps()->vendorId;
+        if (!glVendor || !std::strstr(glVendor, "NVIDIA") || d3dVendor != BGFX_PCI_ID_NVIDIA) {
+            char why[256];
+            std::snprintf(why, sizeof(why),
+                          "WGL_NV_DX_interop2 is taken only with GL and Direct3D 11 both"
+                          " on NVIDIA, and here GL is \"%s\" and Direct3D 11's adapter"
+                          " vendor 0x%04x",
+                          glVendor ? glVendor : "unknown", unsigned(d3dVendor));
+            return copyInstead(why);
+        }
+    }
+
     // Every slot takes the route the first import took.
     std::string whyNot;
     const int route = readbackShareRoute;

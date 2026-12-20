@@ -1184,6 +1184,20 @@ allowed:
   refusing to open), an extension or entry point missing, an import
   refused -- is the copy for good, with one line saying why.
 
+**WGL_NV_DX_interop2 only on the pair it was proved on (714, 2026-12-20).**
+GL_VENDOR containing NVIDIA and the Direct3D 11 adapter's vendor 0x10DE
+(`bgfx::getCaps()->vendorId`); anything else -- the default included --
+is the copy, with the one line naming both vendors, and the memory-object
+route is not tried either. On Intel's GL (UHD 770, 32.0.101.7079, GL and
+Direct3D 11 both on that adapter) `wglDXOpenDeviceNV` did not refuse the
+device as the extension says a driver does: it faulted inside the driver
+(`igxelpicd64.dll`, reading 0) at the first import, every time. So no
+driver that has not been proved is asked. A route named with
+`FC_BGFX_READBACK_SHARE=memobj` is unchanged: where GL cannot import, it
+says so and copies (Intel: `GL_INVALID_ENUM` on the memory). The check
+sits after the adapters' (`GL_DEVICE_LUID_EXT`), so a GL on another GPU
+than Direct3D 11 still says that first.
+
 Fences, not a keyed mutex: a keyed mutex needs the texture created with
 `D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX`, which every Direct3D use of it
 must then acquire, WGL_NV_DX_interop2's included -- the two routes could no

@@ -6388,3 +6388,10 @@ fc_add_gui_test(GuiTdPageConcaveFillPastGlLimit_tests_run
 # Base::BaseClass one is read, and the panels crashed (register 763)
 fc_add_gui_test(GuiFemMaterialPanelsOpen_tests_run fem-material-panels-open.py
                 --timeout 240)
+
+# A FEM warp filter moves the model by its factor times the displacement,
+# whichever solver made the result: the CalculiX solver's pipeline is in mm,
+# a result object's was written in metres, and the filter assumed metres
+# (register 764)
+fc_add_gui_test(GuiFemWarpTrueScale_tests_run fem-warp-true-scale.py
+                --timeout 300)

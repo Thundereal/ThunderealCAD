@@ -23,6 +23,7 @@
 
 #include "PreCompiled.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <numbers>
@@ -43,7 +44,9 @@
 #include <Base/Parameter.h>
 #include <Gui/SoAxisCrossKit.h>
 #include <Gui/SoFCSelection.h>
+#include <Gui/BitmapFactory.h>
 #include <Mod/Assembly/App/Joint.h>
+#include <Mod/Assembly/App/AssemblyObject.h>
 #include <Mod/Part/App/FeatureElement.h>
 
 #include "ViewProviderJoint.h"
@@ -301,6 +304,25 @@ std::vector<App::DocumentObject*> ViewProviderJoint::claimChildren() const
     const auto& instances = joint->_Instances.getValues();
     children.insert(children.end(), instances.begin(), instances.end());
     return children;
+}
+
+QIcon ViewProviderJoint::mergeOverlayIcons(const QIcon& orig) const
+{
+    QIcon icon = Gui::ViewProviderDocumentObject::mergeOverlayIcons(orig);
+    auto* joint = freecad_cast<Assembly::Joint*>(getObject());
+    auto* assembly = joint ? joint->getAssembly() : nullptr;
+    if (!assembly || !joint->isAttachedToDocument()) {
+        return icon;
+    }
+    const std::string name = joint->getNameInDocument();
+    const auto& violated = assembly->getLastViolatedLimits();
+    if (std::none_of(violated.begin(), violated.end(), [&](const auto& v) {
+            return v.joint == name;
+        })) {
+        return icon;
+    }
+    static QPixmap px(Gui::BitmapFactory().pixmapFromSvg("Warning", QSize(16, 16)));
+    return Gui::BitmapFactoryInst::mergePixmap(icon, px, Gui::BitmapFactoryInst::TopRight);
 }
 
 namespace Gui

@@ -477,11 +477,21 @@ fi
 # directory and 5.1-5.3 s in a used one (2026-10-25). Mesa keeps the
 # cache safe for processes sharing it. GT_MESA_CACHE points elsewhere;
 # an empty value keeps the per-directory cache.
+#
+# The NVIDIA driver's disk cache is shared the same way, in a folder of its
+# own beside Mesa's: a run's isolated home starts it empty, so every run
+# compiled each Vulkan pipeline from nothing -- the first see-through draw
+# of a session (the transparent pass's pipeline) held one frame 0.43-0.47 s
+# on dell's RTX in every run, and 0.11 s with the cache kept (register 740).
+# A user's own session keeps that cache in their home and pays it once.
 MESA_CACHE=${GT_MESA_CACHE-"${XDG_CACHE_HOME:-$HOME/.cache}/thundereal-gui-test"}
 MESA_ENV=()
 if [ -n "$MESA_CACHE" ]; then
-    mkdir -p "$MESA_CACHE"
-    MESA_ENV=(MESA_SHADER_CACHE_DIR="$MESA_CACHE")
+    mkdir -p "$MESA_CACHE" "$MESA_CACHE/nvidia"
+    MESA_ENV=(MESA_SHADER_CACHE_DIR="$MESA_CACHE"
+              __GL_SHADER_DISK_CACHE=1
+              __GL_SHADER_DISK_CACHE_PATH="$MESA_CACHE/nvidia"
+              __GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1)
 fi
 RESULT="$OUT/result.txt"
 : > "$RESULT"

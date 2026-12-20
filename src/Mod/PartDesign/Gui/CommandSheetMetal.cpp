@@ -1469,6 +1469,8 @@ CmdPartDesignSheetMetalFlatten::CmdPartDesignSheetMetalFlatten()
     sWhatsThis = "PartDesign_SheetMetalFlatten";
     sStatusTip = sToolTipText;
     sPixmap = "PartDesign_SheetMetalFlatten";
+    // Only visibility changes, which is no undo step (activated())
+    eType = eType | NoTransaction;
 }
 
 void CmdPartDesignSheetMetalFlatten::activated(int iMsg)

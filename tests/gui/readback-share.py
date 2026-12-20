@@ -1,4 +1,4 @@
-"""A Vulkan or Direct3D 11 view shares its frame with the Qt widget's GL instead of copying it.
+"""A Vulkan, Direct3D 11 or Metal view shares its frame with the Qt widget's GL instead of copying it.
 
 On a backend whose frame is not a GL texture the frame reaches the widget
 through the readback composite (docs/DeviceAdoption.md section 2). Where
@@ -21,6 +21,14 @@ are claimed all the same. The memobj row says SKIP only where GL is not
 NVIDIA's and the log carries GL's refusal of the import (GL_INVALID_ENUM);
 on NVIDIA's GL it claims the shared route as before.
 
+On macOS the backend is Metal and the route is one (section 18): bgfx makes
+the ring's textures in IOSurfaces, GL opens each as a rectangle texture
+(CGLTexImageIOSurface2D), and two shared events order the two, waited for
+and set on the CPU. It is taken only on the pair it was proved on, Apple's
+GL on Apple silicon (an M2); off it the default row claims the copy, with
+one line naming the rule, and the pictures below all the same. The route
+line says "direct sharing (IOSurface)".
+
 GT_SHARE_EXPECT=copy is the row for the fall-back: FC_BGFX_ADAPTER puts
 Direct3D 11 on another GPU than the widget's GL (a hybrid laptop) with a
 route named, and the claims become: the composite copies, the log says why
@@ -28,7 +36,8 @@ in one line, and the pictures below still hold. Where both land on one
 adapter anyway, or the copy itself is named, that row says SKIP.
 
 Claims, on the Vulkan backend wherever the widget's GL has both
-extensions, and on Direct3D 11 (anywhere else the test says SKIP and why):
+extensions, on Direct3D 11, and on Metal (anywhere else the test says SKIP
+and why):
 
   - the composite takes the direct-sharing route: its report says
     "route shared";
@@ -65,7 +74,8 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 RENDER = "User parameter:BaseApp/Preferences/View/Render"
 VIEW = "User parameter:BaseApp/Preferences/View"
-BACKEND = "bgfx - Direct3D11" if sys.platform == "win32" else "bgfx - Vulkan"
+BACKEND = {"win32": "bgfx - Direct3D11", "darwin": "bgfx - Metal"}.get(sys.platform,
+                                                                    "bgfx - Vulkan")
 # "shared", or "copy" for the fall-back row (the docstring).
 EXPECT = os.environ.get("GT_SHARE_EXPECT", "shared")
 NAMED = os.environ.get("FC_BGFX_READBACK_SHARE", "")
@@ -110,7 +120,12 @@ def gl_widget():
 def held(tag):
     """What the view's GL widget holds for the screen, as it stands."""
     w = gl_widget()
-    gl = ctypes.windll.opengl32 if os.name == "nt" else ctypes.CDLL("libGL.so.1")
+    if os.name == "nt":
+        gl = ctypes.windll.opengl32
+    elif sys.platform == "darwin":
+        gl = ctypes.CDLL("/System/Library/Frameworks/OpenGL.framework/OpenGL")
+    else:
+        gl = ctypes.CDLL("libGL.so.1")
     w.makeCurrent()
     resolved = None
     try:
@@ -202,9 +217,24 @@ def log_text():
     return text
 
 
+def gl_strings(w):
+    """GL_VENDOR and GL_RENDERER of the widget's context, "" where unread"""
+    try:
+        w.makeCurrent()
+        f = w.context().functions()
+        vendor, renderer = f.glGetString(0x1F00), f.glGetString(0x1F01)
+        w.doneCurrent()
+        decode = lambda v: v.decode() if isinstance(v, bytes) else str(v or "")
+        return decode(vendor).strip(), decode(renderer).strip()
+    except Exception as e:
+        note("INFO GL strings unread: %s" % e)
+        return "", ""
+
+
 def run():
-    if sys.platform not in ("linux", "win32"):
-        note("SKIP direct sharing is Vulkan's on Linux and Direct3D 11's on Windows")
+    if sys.platform not in ("linux", "win32", "darwin"):
+        note("SKIP direct sharing is Vulkan's on Linux, Direct3D 11's on Windows and Metal's"
+             " on macOS")
         return
     if sys.platform != "win32" and (NAMED in ("nvdx", "memobj") or EXPECT == "copy"):
         note("SKIP a Direct3D 11 row (FC_BGFX_READBACK_SHARE=%s, GT_SHARE_EXPECT=%s)"
@@ -276,7 +306,29 @@ def run():
             note("SKIP GL is %r, not NVIDIA's, and it refused the import of Direct3D 11's"
                  " texture: %s" % (gl_vendor, refused[0].strip()))
             return
-    if unproven:
+    # Metal's route is taken only on the pair it was proved on, Apple's GL on
+    # Apple silicon: off it the composite copies and says why in one line.
+    if sys.platform == "darwin" and EXPECT != "copy":
+        # Asked of the widget's own context: a Mac run's log has no
+        # "OpenGL vendor is" line.
+        gl_vendor, gl_renderer = gl_strings(w)
+        if gl_vendor != "Apple" or not gl_renderer.startswith("Apple M"):
+            check("off the proven pair (Apple's GL on Apple silicon) the composite copies,"
+                  " and says why in one line",
+                  all(r == "copy" for r in routes) and len(said) >= 1
+                  and "Apple silicon" in said[0],
+                  "GL %r / %r; report routes %s; route lines %s"
+                  % (gl_vendor, gl_renderer, sorted(set(routes)), said[:1]))
+            unproven = "GL %r / %r" % (gl_vendor, gl_renderer)
+        else:
+            check("the composite takes the direct-sharing route",
+                  all(r == "shared" for r in routes),
+                  "report routes %s; %s; %s" % (sorted(set(routes)),
+                                                said[:1] or "no route line", fell[:1]))
+            check("the route line says direct sharing (IOSurface)",
+                  bool(said) and said[0].startswith("direct sharing (IOSurface)"),
+                  said[:1] or "no route line")
+    elif unproven:
         check("off the proven pair (GL and Direct3D 11 both NVIDIA) the composite copies,"
               " and says why in one line",
               all(r == "copy" for r in routes) and len(fell) == 1

@@ -75,6 +75,9 @@ public:
     std::vector<App::DocumentObject*> claimChildren() const override;
 
     void attach(App::DocumentObject* obj) override;
+    // The joint's icon, marked where the last solve left it outside one of
+    // its limits (register 750), a C++ joint's and a Python one's alike
+    QIcon mergeOverlayIcons(const QIcon& orig) const override;
     void updateData(const App::Property* prop) override;
     std::vector<std::string> getDisplayModes() const override;
     const char* getDefaultDisplayMode() const override;

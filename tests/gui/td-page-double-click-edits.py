@@ -53,6 +53,12 @@ EDGE, FACE, ARROW, TEXT, LABEL = UT + 103, UT + 104, UT + 109, UT + 130, UT + 13
 SECTION_LINE, HIGHLIGHT, BALLOON, DIMLINES = UT + 172, UT + 176, UT + 140, UT + 175
 LEADER, TILE, FIELD = UT + 232, UT + 325, UT + 160
 COLORS = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Colors")
+# The page drawn by Qt for the run (restored after), as the rows that read it by a widget
+# grab pin it: lit() and lit_near() read the viewport, which with PageRendererVg on and its
+# composite on a GL viewport holds no page layer (register 731: rows 09 and 12 found no
+# magenta in 3 of 4 runs with the renderer on)
+GEN = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
+HAD = GEN.GetBool("PageRendererVg", False)
 PRE = (255, 0, 255)
 STATE = {"modal": []}
 
@@ -339,6 +345,8 @@ def make():
     import TechDrawGui  # noqa: F401
     # magenta, opaque (the low byte is the alpha): what lighting is told by
     COLORS.SetUnsigned("PreSelectColor", 0xFF00FFFF)
+    # before the page is made: its view is drawn by Qt then
+    GEN.SetBool("PageRendererVg", False)
     FreeCADGui.activateWorkbench("TechDrawWorkbench")
     doc = FreeCAD.newDocument("D")
     STATE["doc"] = doc
@@ -785,6 +793,7 @@ def run():
         except Exception:
             pass
         COLORS.RemUnsigned("PreSelectColor")
+        GEN.SetBool("PageRendererVg", HAD)
         for dd in list(FreeCAD.listDocuments()):
             try:
                 FreeCAD.closeDocument(dd)

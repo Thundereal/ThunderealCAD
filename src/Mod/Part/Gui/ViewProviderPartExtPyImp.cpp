@@ -88,6 +88,15 @@ PyObject* ViewProviderPartExtPy::isRebuildPending(PyObject* args) const
     return Py::new_reference_to(Py::Boolean(getViewProviderPartExtPtr()->isRebuildPending()));
 }
 
+PyObject* ViewProviderPartExtPy::getRebuildPendingStage(PyObject* args) const
+{
+    if (!PyArg_ParseTuple(args, "")) {
+        return nullptr;
+    }
+    return Py::new_reference_to(
+        Py::String(getViewProviderPartExtPtr()->rebuildPendingStage()));
+}
+
 PyObject* ViewProviderPartExtPy::leafClaimOrder(PyObject* args)
 {
     if (!PyArg_ParseTuple(args, "")) {

@@ -139,6 +139,16 @@ PyObject* sVisualBuildStats(PyObject * /*self*/, PyObject *args)
         "seconds", ViewProvider::VisualBuildTime.count());
 }
 
+// FreeCADGui.pendingVisuals(): ViewProvider::pendingVisuals() (register 740).
+PyObject* sPendingVisuals(PyObject * /*self*/, PyObject *args)
+{
+    if (!PyArg_ParseTuple(args, ""))
+        return nullptr;
+    const ViewProvider::PendingVisuals state = ViewProvider::pendingVisuals();
+    return Py_BuildValue("{s:i,s:O}", "count", state.count, "inFlight",
+                         state.inFlight ? Py_True : Py_False);
+}
+
 // FreeCADGui.thumbnailRenders(): Thumbnail::renderCount().
 PyObject* sThumbnailRenders(PyObject * /*self*/, PyObject *args)
 {
@@ -391,6 +401,11 @@ PyMethodDef Application::Methods[] = {
    "saved as a document's thumbnail since the program started -- a plain\n"
    "counter, at no cost to drawing. A save that updates the thumbnail\n"
    "draws one."},
+  {"pendingVisuals",          (PyCFunction) sPendingVisuals, METH_VARARGS,
+   "pendingVisuals() -> dict\n"
+   "For testing: count -- the views keeping an old picture while their\n"
+   "rebuild is pending; inFlight -- whether a mesh or a fill one of them\n"
+   "waits for is still being made (register 740)."},
   {"visualBuildStats", (PyCFunction) sVisualBuildStats, METH_VARARGS,
    "visualBuildStats() -> dict\n"
    "\n"

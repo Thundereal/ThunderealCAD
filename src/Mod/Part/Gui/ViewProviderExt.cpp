@@ -6018,7 +6018,21 @@ struct PendingRebuild
     std::chrono::steady_clock::time_point since;
     bool washed = false;
     MaterialSnap shape, line, point;
+    /// The landing's build was handed to the pooled fill (register 740):
+    /// the view stays pending until that fill applies -- the old picture,
+    /// unpickable, a picture's wait settling on it. fillSeq and fillTShape
+    /// say which fill: a newer rebuild (a second edit, an undo) moves the
+    /// sequence, and the fill no longer lands.
+    bool fillQueued = false;
+    unsigned fillSeq = 0;
+    const void* fillTShape = nullptr;
 };
+
+/// Set while landRebuildPending builds: updateVisual hands a big rebuild
+/// of this view to the pooled fill as the landing pump's do, and says so
+/// in s_landingFillQueued (register 740)
+const PartGui::ViewProviderPartExt* s_landingFillFor = nullptr;
+bool s_landingFillQueued = false;
 
 std::vector<PendingRebuild>& pendingRebuilds()
 {
@@ -6138,9 +6152,27 @@ bool ViewProviderPartExt::isRebuildPending() const
 
 bool ViewProviderPartExt::isRebuildInFlight() const
 {
-    // landRebuildPending's own test: what it waits for before it lands
-    return isRebuildPending() && preMeshEnabled() && !cachedShape.getShape().IsNull()
+    // landRebuildPending's own test: what it waits for before it lands --
+    // the mesh, or the pooled fill its landing was handed to
+    if (!isRebuildPending()) {
+        return false;
+    }
+    if (auto entry = pendingEntry(this); entry && entry->fillQueued) {
+        return true;
+    }
+    return preMeshEnabled() && !cachedShape.getShape().IsNull()
         && preMeshInFlight(cachedShape.getShape());
+}
+
+std::string ViewProviderPartExt::rebuildPendingStage() const
+{
+    if (!isRebuildPending()) {
+        return {};
+    }
+    if (auto entry = pendingEntry(this); entry && entry->fillQueued) {
+        return "fill";
+    }
+    return "mesh";
 }
 
 bool ViewProviderPartExt::rebuildMayClaim() const
@@ -6291,10 +6323,60 @@ bool ViewProviderPartExt::landRebuildPending()
         forgetPendingRebuild(this);
         return true;
     }
+    // The landing's build on the pooled fill: pending until it applies
+    // (finishPendingLanding, from the fill's apply). A newer rebuild moved
+    // the sequence or the shape, and that fill will not land: the landing
+    // goes on as if it had not been handed over.
+    if (auto entry = pendingEntry(this); entry && entry->fillQueued) {
+        const TopoDS_Shape live = cachedShape.getShape();
+        if (meshLadder.visualFillSeq == entry->fillSeq && !live.IsNull()
+            && live.TShape().get() == entry->fillTShape) {
+            return false;
+        }
+        entry->fillQueued = false;
+    }
     if (preMeshEnabled() && !cachedShape.getShape().IsNull()
         && preMeshInFlight(cachedShape.getShape())) {
         return false;
     }
+    // one build, from the new shape, the mesh on it now -- unless a build
+    // has come meanwhile: an undo of the edit gave back the old shape,
+    // whose mesh is resident, and it was built at once. A big one goes to
+    // the pooled fill, as a landing pump's rebuild does, so the GUI thread
+    // keeps only the capture: the fill and the vertex-cache emit were
+    // three quarters of a landing's 0.12-0.15 s on a 2306-face plate
+    // (register 740 (a))
+    if (VisualTouched) {
+        const auto* prevFor = s_landingFillFor;
+        const bool prevQueued = s_landingFillQueued;
+        s_landingFillFor = this;
+        s_landingFillQueued = false;
+        try {
+            updateVisual();
+        }
+        catch (...) {
+            s_landingFillFor = prevFor;
+            s_landingFillQueued = prevQueued;
+            throw;
+        }
+        const bool queued = s_landingFillQueued;
+        s_landingFillFor = prevFor;
+        s_landingFillQueued = prevQueued;
+        if (queued) {
+            if (auto entry = pendingEntry(this)) {
+                entry->fillQueued = true;
+                entry->fillSeq = meshLadder.visualFillSeq;
+                entry->fillTShape = cachedShape.getShape().TShape().get();
+                return false;
+            }
+        }
+    }
+    finishPendingLanding();
+    return true;
+}
+
+void ViewProviderPartExt::finishPendingLanding()
+{
     auto entry = pendingEntry(this);
     const bool washed = entry && entry->washed;
     // unwashed while the entry, which holds the materials as they were,
@@ -6306,12 +6388,6 @@ bool ViewProviderPartExt::landRebuildPending()
     setStatus(Gui::RebuildPending, false);
     if (auto root = dynamic_cast<Gui::SoFCSelectionRoot*>(getRoot())) {
         root->forceUnpickable = FALSE;
-    }
-    // one build, from the new shape, the mesh on it now -- unless a build
-    // has come meanwhile: an undo of the edit gave back the old shape,
-    // whose mesh is resident, and it was built at once
-    if (VisualTouched) {
-        updateVisual();
     }
     // the new shape's colours, which the edit left to the landing
     if (colorsAtLanding && !isRebuildPending()) {
@@ -6340,7 +6416,6 @@ bool ViewProviderPartExt::landRebuildPending()
         }
     }
     FC_LOG(getFullName() << " rebuild landed");
-    return true;
 }
 
 void ViewProviderPartExt::applyInstancedFaceColors(const std::vector<App::Color> &colors)
@@ -8916,8 +8991,12 @@ void ViewProviderPartExt::updateVisual()
         // stand-ins).
         const long fillMinFaces =
             std::max(1L, Gui::RenderParams::getVisualFillMinFaces());
+        // A pending rebuild's landing takes it too (landRebuildPending,
+        // register 740 (a)): its view keeps the old picture until the
+        // fill applies, as a pump item's does.
+        const bool landingFill = s_landingFillFor == this;
         if (Gui::RenderParams::getVisualFillOnPool()
-            && inLandingPump() && !s_drainVisualBuild
+            && (inLandingPump() || landingFill) && !s_drainVisualBuild
             && int(cachedShape.countSubShapes(TopAbs_FACE)) >= fillMinFaces
             && queueVisualFillOnPool(cShape, deflection, AngDeflectionRads,
                                      residentLanded, builtError, shapeDiag)) {
@@ -8925,6 +9004,9 @@ void ViewProviderPartExt::updateVisual()
             // epilogue (arm, decimation post-step, highlight) lands
             // with them.
             VisualTouched = false;
+            if (landingFill) {
+                s_landingFillQueued = true;
+            }
             return;
         }
 
@@ -10256,10 +10338,23 @@ bool ViewProviderPartExt::queueVisualFillOnPool(const TopoDS_Shape &cShape,
                     || meshLadder.anchor != tsh
                     || meshLadder.visualFillSeq != seq)
                     return;
+                // A pending rebuild's landing handed to this fill
+                // (register 740): it lands with it
+                auto landing = pendingEntry(this);
+                const bool finishLanding = landing && landing->fillQueued
+                    && landing->fillSeq == seq && landing->fillTShape == tsh;
                 if (data->failed) {
                     // Keep the arrays on display; arming keeps the
                     // object reachable so the plan can order again.
                     armMeshLevelSource();
+                    if (finishLanding) {
+                        // the landing builds in place, as before the
+                        // hand-over, and lands
+                        landing->fillQueued = false;
+                        VisualTouched = true;
+                        updateVisual();
+                        finishPendingLanding();
+                    }
                     return;
                 }
                 const auto apply0 = std::chrono::steady_clock::now();
@@ -10333,6 +10428,9 @@ bool ViewProviderPartExt::queueVisualFillOnPool(const TopoDS_Shape &cShape,
                     pendingVCache->point = std::move(data->vcPoint);
                 }
                 registerPendingVisualVertexCache();
+                if (finishLanding) {
+                    finishPendingLanding();
+                }
                 if (levelDebugOn()
                     && Gui::RenderParams::getLevelSlowBuildMS() > 0) {
                     const double applySec = std::chrono::duration<double>(

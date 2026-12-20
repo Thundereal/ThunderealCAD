@@ -68,6 +68,17 @@ picked meanwhile; the tree still selects the object.
             </UserDocu>
         </Documentation>
     </Methode>
+    <Methode Name="getRebuildPendingStage" Const="true">
+        <Documentation>
+            <UserDocu>
+getRebuildPendingStage() -> str
+
+For testing: what a pending rebuild waits for -- "mesh" while the mesh
+workers make the new shape's mesh, "fill" while the new picture is built
+from it off the GUI thread; "" when no rebuild is pending.
+            </UserDocu>
+        </Documentation>
+    </Methode>
     <Attribute Name="ShapePropertyName">
         <Documentation>
             <UserDocu>Set/get shape property name</UserDocu>

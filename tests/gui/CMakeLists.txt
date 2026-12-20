@@ -3150,6 +3150,13 @@ set_property(TEST GuiDrainClaimQuitStdQuit_tests_run APPEND PROPERTY ENVIRONMENT
 # pending (register 298 step 2)
 fc_add_gui_test(GuiEditRebuildPending_tests_run edit-rebuild-pending.py
                 --timeout 600)
+# A picture taken while an edit's rebuild is pending -- saveImage, a render
+# dump, waitFrameComplete(settle=True) -- waits for it to land and shows the
+# new shape; with exact detail held (an export) nothing goes pending
+# (register 740; 727 was an export's frames of the step before)
+fc_add_gui_test(GuiCaptureWaitsForPendingRebuild_tests_run
+                capture-waits-for-pending-rebuild.py
+                --timeout 400)
 # Std_Quit with an instanced compound's leaves claimed (register 298 step 3)
 fc_add_gui_test(GuiDrainClaimQuitStdQuitNested_tests_run drain-claim-quit.py --timeout 300)
 set_property(TEST GuiDrainClaimQuitStdQuitNested_tests_run APPEND PROPERTY ENVIRONMENT

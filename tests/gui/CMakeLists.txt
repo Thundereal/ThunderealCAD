@@ -5101,6 +5101,11 @@ fc_add_gui_test(GuiEscapeEndsEditCheckbox_tests_run
 # under an unregistered type and crashed it); the helper's markers and
 # triangle drawn; Add triangle in one step; Esc and Finish in none.
 fc_add_gui_test(GuiMeshAddFacet_tests_run mesh-add-facet.py --timeout 300)
+# Mesh > Export writes the format the typed name names: "a.obj" with the
+# default Binary STL type is an OBJ; a name the chosen type covers, or an
+# unknown extension, keeps the type's format (register 773)
+fc_add_gui_test(GuiMeshExportTypedExtension_tests_run mesh-export-typed-extension.py
+                --timeout 300)
 
 # A C++ exception from a PyCXX method that catches nothing (Fem's
 # setMaxArea, SMESH's SALOME_Exception) inside a Qt slot ends as a Python

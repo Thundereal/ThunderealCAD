@@ -195,15 +195,23 @@ def run():
                 dock.activateWindow()
                 rows.setFocus()
             else:
+                # a small window of its own takes the activation from the dock's: on the
+                # Mac the main window activated did not, the dock floating (register 732)
                 rows.setFocus()
-                mw().activateWindow()
+                other = QtWidgets.QWidget(None, QtCore.Qt.Window)
+                other.setWindowTitle("txn-log-graph-row-whole: elsewhere")
+                other.resize(240, 80)
+                other.show()
+                other.raise_()
+                other.activateWindow()
+                state["other"] = other
             pump(0.5)
             note("INFO %s: the list's window active %s, the list has the focus %s"
                  % (leg, rows.isActiveWindow(), rows.hasFocus()))
-            if not check("%s: the list's window is %s" % (leg, leg),
-                         rows.isActiveWindow() == (leg == "active")):
-                continue
-            selected_row(leg, splitter, graph, rows, model, it12)
+            if check("%s: the list's window is %s" % (leg, leg),
+                     rows.isActiveWindow() == (leg == "active")):
+                selected_row(leg, splitter, graph, rows, model, it12)
+            close_other()
 
         # the pointer over a row of the graph pane
         rows.clearSelection()
@@ -223,10 +231,19 @@ def run():
         finish()
 
 
+def close_other():
+    other = state.pop("other", None)
+    if other is not None:
+        other.close()
+        other.deleteLater()
+        pump(0.3)
+
+
 def finish():
     if state["done"]:
         return
     state["done"] = True
+    close_other()
     for name in list(FreeCAD.listDocuments().keys()):
         FreeCAD.closeDocument(name)
     note("DONE")

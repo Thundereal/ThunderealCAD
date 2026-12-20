@@ -46,7 +46,12 @@ button** aborts it:
   the page or its document closes (register 577): a tool left running on a
   page out of sight took the next page's picks out of the selection. The
   main window brought forward over a page in a window of its own, for a
-  click in the tree, does not end it.
+  click in the tree, does not end it -- nor does the keyboard Qt puts back
+  in that window as it becomes the active one (`Qt::ActiveWindowFocusReason`),
+  though it lands in the main window's 3D view when that had it last: that
+  move is the system's, not the user's (722). The keyboard is judged by the
+  `FocusIn` event, which carries its reason, in the page's application-wide
+  event filter, not by `QApplication::focusChanged`, which carries none.
   `GuiTdSmartDimension`, `GuiTdDimensionToolPageSwitch`.
 - **Qt-native drags** (`QDrag`, drag and drop between widgets, a dock or a
   splitter dragged) stay Qt's: Qt already cancels them on Esc.

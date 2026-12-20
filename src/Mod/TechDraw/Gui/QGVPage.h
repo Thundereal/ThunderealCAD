@@ -245,7 +245,9 @@ protected:
     void mouseReleaseEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
     bool event(QEvent* event) override;
-    //! a press into another view, while a tool runs, ends it (register 577)
+    //! a press or the keyboard into another view, while a tool runs, ends it
+    //! (register 577) -- not the keyboard Qt puts back as a window becomes the
+    //! active one (722)
     bool eventFilter(QObject* watched, QEvent* event) override;
     void focusOutEvent(QFocusEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
@@ -324,8 +326,6 @@ private:
     QPoint m_toolGesturePress;
     bool m_toolGestureNavigates = false;
     std::unique_ptr<QMouseEvent> m_toolDeferredPress;
-    //! the keyboard gone into another view ends the page's tool (register 577)
-    QMetaObject::Connection m_connFocus;
 
     // The page drawn by the backend (docs/TechDrawPortAndSection.md
     // sec 16 and 37): parameter-gated. The layer is the page's picture;

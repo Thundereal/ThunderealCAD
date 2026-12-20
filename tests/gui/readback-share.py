@@ -17,7 +17,9 @@ both on NVIDIA (714: Intel's GL faulted in wglDXOpenDeviceNV on its own
 Direct3D 11 device). Off that pair -- GL_VENDOR in the log, the adapter's
 vendor in a render dump's sidecar -- the default row and the nvdx row
 claim the copy instead, with one line naming the rule; the pictures below
-are claimed all the same.
+are claimed all the same. The memobj row says SKIP only where GL is not
+NVIDIA's and the log carries GL's refusal of the import (GL_INVALID_ENUM);
+on NVIDIA's GL it claims the shared route as before.
 
 GT_SHARE_EXPECT=copy is the row for the fall-back: FC_BGFX_ADAPTER puts
 Direct3D 11 on another GPU than the widget's GL (a hybrid laptop) with a
@@ -261,6 +263,19 @@ def run():
         if "NVIDIA" not in gl_vendor or d3d_vendor != 0x10DE:
             unproven = "GL %r, Direct3D 11 vendor %s" % (
                 gl_vendor, "0x%04x" % d3d_vendor if d3d_vendor is not None else "unknown")
+    # The memory-object route named on a GL that is not NVIDIA's and refused
+    # the import (Intel: GL_INVALID_ENUM on the memory): the route falls back
+    # as it should, and there is no shared route to claim. Narrowly: on
+    # NVIDIA's GL the row still claims the shared route.
+    if sys.platform == "win32" and NAMED == "memobj" and EXPECT != "copy":
+        gl_vendor = re.search(r"OpenGL vendor is: (.*)", text)
+        gl_vendor = gl_vendor.group(1).strip() if gl_vendor else ""
+        refused = [f for f in fell if "could not open the shared texture" in f
+                   and "GL_INVALID_ENUM" in f]
+        if "NVIDIA" not in gl_vendor and refused:
+            note("SKIP GL is %r, not NVIDIA's, and it refused the import of Direct3D 11's"
+                 " texture: %s" % (gl_vendor, refused[0].strip()))
+            return
     if unproven:
         check("off the proven pair (GL and Direct3D 11 both NVIDIA) the composite copies,"
               " and says why in one line",

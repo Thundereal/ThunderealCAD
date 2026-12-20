@@ -1131,6 +1131,13 @@ fc_add_gui_test(GuiTdSectionLineAfterPutIn_tests_run
                 td-section-line-after-put-in.py
                 --timeout 300)
 
+# A message shown right after a recompute stays on the status bar: the
+# progress bar's teardown, a grace period after the sequence, takes away only
+# its own message (register 747).
+fc_add_gui_test(GuiProgressBarKeepsOthersMessage_tests_run
+                progress-bar-keeps-others-message.py
+                --timeout 120)
+
 # A drawing made inline on the GUI thread lets its progress bar pump paints
 # and timers; what they read is the GUI thread's, not the making's worker
 # scope (ParameterWorkerScope::Paused, docs/WorkerProcess.md sec 102): no paint is

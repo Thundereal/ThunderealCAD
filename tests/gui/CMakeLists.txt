@@ -554,6 +554,14 @@ fc_add_gui_test(GuiCloseViewWithCullAuditInFlight_tests_run
                 --timeout 300)
 set_property(TEST GuiCloseViewWithCullAuditInFlight_tests_run APPEND PROPERTY
              ENVIRONMENT "FC_BGFX_READBACK=0;FC_BGFX_D3D11_TRIM=0")
+# Two views drawn at each tick with the cull audit on each report it once a
+# second: one cadence for the process let the first starve the second
+# (register 728). No composite, whose trailing frames hide it.
+fc_add_gui_test(GuiCullAuditReportsEveryView_tests_run
+                cull-audit-reports-every-view.py
+                --timeout 180)
+set_property(TEST GuiCullAuditReportsEveryView_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK=0")
 
 # The user, 2026-12-03: "Yes datum point through solid". A datum point of
 # PartDesign inside its body's solid is seen through it and picked through

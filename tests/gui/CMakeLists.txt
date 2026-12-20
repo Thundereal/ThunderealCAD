@@ -530,6 +530,16 @@ fc_add_gui_test(GuiD3D11TrimAfterViewRelease_tests_run
 set_property(TEST GuiD3D11TrimAfterViewRelease_tests_run APPEND PROPERTY
              ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
 
+# 715, found 2026-12-20: on the Direct3D 11 copy route, a view closed while
+# it spun crashed the next frame -- the trim's, or another view's -- which
+# landed the spin's last copy in the closed view's freed buffer. The copy,
+# always: the shared route has no CPU buffer to land in.
+fc_add_gui_test(GuiCloseViewWithReadbackInFlight_tests_run
+                close-view-with-readback-in-flight.py
+                --timeout 300)
+set_property(TEST GuiCloseViewWithReadbackInFlight_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
+
 # The user, 2026-12-03: "Yes datum point through solid". A datum point of
 # PartDesign inside its body's solid is seen through it and picked through
 # its face, hidden or in a hidden body it is neither; a datum line, plane or

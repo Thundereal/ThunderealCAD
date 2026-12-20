@@ -139,6 +139,8 @@ private:
     Gui::EditSteps* m_steps = nullptr;
 
     QTimer m_timer;
+    /// OK or Cancel has run: nothing more is applied (register 726)
+    bool m_done = false;
     ParameterGrp::handle m_param;
 
     bool m_scaleEdited;

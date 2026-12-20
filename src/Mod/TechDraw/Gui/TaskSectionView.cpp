@@ -24,6 +24,7 @@
 
 #include <Mod/TechDraw/App/TechDrawParams.h>
 #ifndef _PreComp_
+#include <QApplication>
 #include <QMessageBox>
 #include <cmath>
 #endif// #ifndef _PreComp_
@@ -440,6 +441,14 @@ void TaskSectionView::updateNowClicked() { apply(true); }
 //******************************************************************************
 bool TaskSectionView::apply(bool forceUpdate)
 {
+    // OK or Cancel has run: what comes after -- the Identifier's focus-out
+    // editingFinished as the panel closes, the live update's timer -- is not
+    // the panel's to apply. It opened a second "Create Section View" step
+    // after accept() had closed the panel's (register 726)
+    if (m_done) {
+        m_timer.stop();
+        return false;
+    }
     //    Base::Console().Message("TSV::apply() - liveUpdate: %d force: %d deferred: %d\n",
     //                            ui->cbLiveUpdate->isChecked(), forceUpdate, m_applyDeferred);
     if (!forceUpdate) {
@@ -751,11 +760,21 @@ void TaskSectionView::setupTransaction() {
 bool TaskSectionView::accept()
 {
     //    Base::Console().Message("TSV::accept()\n");
+    // A field of the panel still holding the keyboard -- an identifier typed
+    // and OK pressed with no Tab -- gives up what was typed now, its
+    // focus-out applying it in the panel's step: once the panel is done, a
+    // focus-out as it closes is not applied (register 726)
+    QWidget* focused = QApplication::focusWidget();
+    if (focused && isAncestorOf(focused)) {
+        focused->clearFocus();
+    }
     // Only what is still to be applied: everything again, unchanged, was an
     // undo step of an OK that changed nothing (register 515)
     if (m_timer.isActive() || m_applyDeferred > 0 || !m_section) {
         apply(true);
     }
+    m_done = true;
+    m_timer.stop();
     if (m_steps && m_steps->isOn()) {
         // This edit, of the several there may be
         m_steps->close();
@@ -783,6 +802,7 @@ bool TaskSectionView::holdsTransaction() const
 
 bool TaskSectionView::reject()
 {
+    m_done = true;
     m_timer.stop();
     // Its own steps taken back, and no other view's
     if (m_steps && m_steps->reject()) {

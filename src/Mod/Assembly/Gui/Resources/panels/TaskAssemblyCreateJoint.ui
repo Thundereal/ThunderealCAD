@@ -123,6 +123,9 @@
     <layout class="QHBoxLayout" name="hLayout">
      <item>
       <widget class="QLabel" name="offsetLabel">
+       <property name="toolTip">
+        <string>Moves the second picked part along the joint&apos;s axis by this distance, measured from that part&apos;s own connector. The connector moves into the part, so the part moves the other way: which way a positive value goes depends on which part was picked second. If the parts overlap, enter the opposite sign.</string>
+       </property>
        <property name="text">
         <string>Offset</string>
        </property>
@@ -130,6 +133,9 @@
      </item>
      <item>
       <widget class="Gui::QuantitySpinBox" name="offsetSpinbox">
+       <property name="toolTip">
+        <string>Moves the second picked part along the joint&apos;s axis by this distance, measured from that part&apos;s own connector. The connector moves into the part, so the part moves the other way: which way a positive value goes depends on which part was picked second. If the parts overlap, enter the opposite sign.</string>
+       </property>
        <property name="sizePolicy">
         <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
          <horstretch>0</horstretch>

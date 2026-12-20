@@ -1,5 +1,5 @@
 """A task panel is as wide as its content needs, docked or overlaid, for as
-long as it needs it (registers 480, 501).
+long as it needs it (registers 480, 501, 713).
 
 The task view's least width was its scroll area's fixed 200, whatever the
 panel in it held, and the Combo View's a fixed 150: a dimension's task panel
@@ -41,6 +41,15 @@ tab):
   - the Pad's edit ended by its Cancel button, then by its OK button: the
     width the panel had before the edit, each time (dwin's stage-18 run kept
     the TechDraw page 30 px narrower after Cancel and OK).
+docked, then: the dock made wider as a dialog's page shows, by no drag of its
+edge -- what the main window's layout does when the page needs more for a
+moment than it settles to, which under load stayed (register 713: the Pad's
+panel at 339 px, then 256, and the dock left at 339 after the edit, its width
+taken for the user's). Here the main window widens it, at once, 400 px past
+the user's width, to a panel needing about 380:
+  - during the edit the dock comes back to what the panel needs;
+  - after the edit it is the user's width: a width the dock reaches without
+    a drag never becomes the user's.
 docked, then: the dock's edge dragged during an edit (the sketch's, which
 widens the panel), as the user drags it, 100 px wider:
   - the drag widens the dock;
@@ -290,6 +299,52 @@ def ended_by_a_button(gdoc, pad, user):
               abs(now - user) <= 4, (user, during, now))
 
 
+class PanelDialog:
+    """A Python dialog whose panel needs about 380 px across: a 300 px button
+    and the panel's frames"""
+    def __init__(self):
+        self.form = QtWidgets.QWidget()
+        self.form.setWindowTitle("A 300 px panel")
+        lay = QtWidgets.QVBoxLayout(self.form)
+        b = QtWidgets.QPushButton("A 300 px button")
+        b.setMinimumWidth(300)
+        lay.addWidget(b)
+
+    def getStandardButtons(self):
+        return QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
+
+    def accept(self):
+        return True
+
+    def reject(self):
+        return True
+
+
+def widened_without_a_drag():
+    user = holder().width()
+    FreeCADGui.Control.showDialog(PanelDialog())
+    # At once, before the task view fits its dock (100 ms after the page
+    # shows): the dock made wider by no drag, and kept so -- under load the
+    # main window's layout did it, for a least width the page had a moment
+    mw().resizeDocks([holder()], [user + 400], QtCore.Qt.Horizontal)
+    QtWidgets.QApplication.processEvents()
+    widened = holder().width()
+    settle(2000)
+    during = holder().width()
+    FreeCADGui.Control.closeDialog()
+    settle(2000)
+    now = holder().width()
+    note("INFO the dock widened by no drag as the page showed: %d user, %d widened, %d during, "
+         "%d after" % (user, widened, during, now))
+    if not check("the dock widened by no drag as the page showed: widened", widened >= user + 300,
+                 (user, widened)):
+        return
+    check("the dock widened by no drag as the page showed: during the edit, as wide as the panel "
+          "needs", during <= widened - 100, (user, widened, during))
+    check("the dock widened by no drag as the page showed: after the edit, the user's width",
+          abs(now - user) <= 4, (user, widened, during, now))
+
+
 def drag_during_an_edit(gdoc, sk):
     gdoc.setEdit(sk, 0)
     settle(2000)
@@ -449,6 +504,7 @@ def run():
             model_tab_during_an_edit(gdoc, sk, before)
         ended_by_a_button(gdoc, pad, before)
         if KIND in ("docked", "combo"):
+            widened_without_a_drag()
             drag_during_an_edit(gdoc, sk)
         overlaid_all_idle()
     except Exception:

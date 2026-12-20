@@ -18,7 +18,9 @@ at once, in the same turn as the edit:
   - View.saveRenderDump(source='renderer', wait=True);
   - View.waitFrameComplete(settle=True), and then nothing is pending;
   - with exact detail held (an export holds it), the edit does not go
-    pending at all.
+    pending at all;
+  - a document save: it does NOT wait -- its thumbnail is a preview of the
+    view as it stands, and a save never waits for meshing.
 
 What is asserted, per capture: the picture has the plate at the place it was
 moved to and none at the place it left. A row whose edit did not go pending
@@ -33,6 +35,7 @@ import math
 import os
 import time
 import traceback
+import zipfile
 
 import FreeCAD
 import FreeCADGui
@@ -273,6 +276,35 @@ def run():
               "left %s, right %s" % (left, right))
     finally:
         FreeCADGui.setExactDetail(held)
+
+    # a document save while a rebuild is pending does not wait for the
+    # mesh: its thumbnail is a preview, drawn as the view stands
+    FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetBool(
+        "SaveThumbnail", True)
+    shape = SHAPES.pop(0)
+    obj.Shape = shape
+    if pending(obj.ViewObject):
+        path = os.path.join(OUT, "saved-while-pending.FCStd")
+        t0 = time.monotonic()
+        doc.saveAs(path)
+        took = time.monotonic() - t0
+        still = pending(obj.ViewObject)
+        t1 = time.monotonic()
+        landed = land(obj)
+        rest = time.monotonic() - t1
+        thumb = False
+        with zipfile.ZipFile(path) as z:
+            thumb = any(n.lower().startswith("thumbnails/") for n in z.namelist())
+        note("INFO the save while pending took %.3f s; still pending after it %s; the mesh"
+             " landed %.3f s later" % (took, still, rest))
+        check("a document save while a rebuild is pending returns without waiting for the"
+              " mesh (still pending after it, the mesh landing later)",
+              still and landed and rest > took, "save %.3f s, landing %.3f s after it"
+              % (took, rest))
+        check("and writes its thumbnail", thumb)
+    else:
+        note("FAIL setup: a document save while pending -- the plate was not pending")
+        land(obj)
     note("INFO the pending rebuild's settings: claim %d ms"
          % FreeCAD.ParamGet(RENDER).GetInt("PendingRebuildClaimMs"))
 

@@ -135,10 +135,33 @@ def report_view():
     return found[0] if found else None
 
 
+def activate(tag):
+    """The main window made the active one, as a user's click makes it: a
+    panel takes the focus only in an active window, and the grounds read
+    are an active panel's. A theme applied can leave the window inactive
+    (on a hidden desktop nothing wins the activation back by itself: register
+    759), and the views read then are an inactive window's"""
+    window = mw()
+    for _ in range(3):
+        window.raise_()
+        window.activateWindow()
+        for _ in range(10):
+            settle(100)
+            if QtWidgets.QApplication.activeWindow() is window:
+                break
+        if QtWidgets.QApplication.activeWindow() is window:
+            break
+    active = QtWidgets.QApplication.activeWindow()
+    return check("%s: the main window is the active one" % tag, active is window,
+                 "the active window %s" % (active.metaObject().className() if active else None))
+
+
 def measure(theme):
     check("the %s theme applies" % theme, FreeCADGui.applyTheme(theme))
     dock_all()
     settle(2500)
+    if not activate("%s, the theme applied" % theme):
+        return
     if FreeCADGui.getMainWindow().findChild(QtWidgets.QWidget, "OverlayLeft") is None:
         pass
     sel, report = selection_list(), report_view()
@@ -149,6 +172,10 @@ def measure(theme):
     note("INFO %s docked: the selection list %s, the report view %s" % (theme, docked, ground(report)))
     FreeCADGui.runCommand("Std_DockOverlayAll")
     settle(2500)
+    if not activate("%s, every panel overlaid" % theme):
+        FreeCADGui.runCommand("Std_DockOverlayAll")
+        settle(2500)
+        return
     sel, report = selection_list(), report_view()
     got = {}
     for name, w in (("selection list", sel), ("report view", report)):
@@ -158,6 +185,7 @@ def measure(theme):
             eye(tab, False)
         w.setFocus()
         settle(1200)
+        check("%s: the %s has the focus, its panel the active one" % (theme, name), w.hasFocus())
         got[name] = ground(w)
     note("INFO %s overlaid, eye off: %s" % (theme, got))
     check("%s: overlaid, eye off, the selection list's ground is the report view's" % theme,

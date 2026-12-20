@@ -11,6 +11,10 @@ the hole to |A|B. Seen from the top, what is checked:
     it lights nothing; a face preselected lights as a pick does;
   - the query panel lists what applies to the face picked, keeps the list
     when a callout in it is clicked, and the click selects that callout;
+  - each entry shows whole -- the position named at length, as a user may
+    name it -- with no scroll bar across: the list wraps its lines as the
+    panel's labels do (register 725: STC-09's "Dimension013 diam 8.001
+    +-0.2032 (on it" lost its end behind a scroll bar);
   - it gives the part's coverage (4 faces toleranced, 3 by nothing), and its
     button selects those 3 faces -- the list staying -- which show selected
     on the feature that draws the solid.
@@ -196,7 +200,8 @@ def run():
         Gui.Selection.clearSelection()
         pump(10)
 
-        # The query panel
+        # The query panel; the position named at length
+        pos.Label = "Position of the through hole to the datums A and B"
         Gui.runCommand("PMI_Query")
         pump(20)
         panel = [w for w in Gui.getMainWindow().findChildren(QtWidgets.QWidget, "PMITaskQuery")
@@ -209,6 +214,24 @@ def run():
         check("the bottom face: datum A on it, the position citing it",
               len(items) == 2 and items[0].startswith("DatumA")
               and items[1].startswith("Position") and "datum A" in items[1], items)
+        pump(20)
+        fm = listing.fontMetrics()
+        cut = []
+        for i in range(listing.count()):
+            item = listing.item(i)
+            rect = listing.visualItemRect(item)
+            # what the text takes at the width the item has, wrapped at its
+            # spaces as a label wraps: within the item, and the item within
+            # the list's viewport
+            need = fm.boundingRect(QtCore.QRect(0, 0, max(rect.width() - 4, 1), 100000),
+                                   QtCore.Qt.TextWordWrap, item.text())
+            if (need.height() > rect.height() + 1 or need.width() > rect.width()
+                    or rect.right() > listing.viewport().width()):
+                cut.append((item.text(), rect.width(), rect.height(), need.width(),
+                            need.height(), listing.viewport().width()))
+        check("each entry shows whole, with no scroll bar across",
+              not cut and not listing.horizontalScrollBar().isVisible(),
+              (cut, listing.horizontalScrollBar().isVisible()))
         listing.itemClicked.emit(listing.item(1))
         pump(20)
         sel = Gui.Selection.getSelection()

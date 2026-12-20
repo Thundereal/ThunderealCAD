@@ -1134,15 +1134,50 @@ void OverlayTabWidget::restore(ParameterGrp::handle handle)
     const bool first = !_restored;
     _restored = true;
     _pendingDocks.clear();
+    // A reload -- a theme's overlay layout or the Overlay preset written here
+    // -- says where a panel goes, never that it opens (register 755): a dock
+    // the user has closed, hidden and in no overlay, is only registered here,
+    // so that opening it puts it in this panel (OverlayManager's reopen), and
+    // is taken out of the panel's members, so that it stays closed at the
+    // next start too. The first restore, at the start, takes every dock
+    // named: a profile saved before 733 has the docks then in an overlay
+    // saved closed.
+    QStringList skipped;
     for(auto &name : QString::fromUtf8(widgets.c_str()).split(QLatin1Char(','))) {
         if(name.isEmpty())
             continue;
         OverlayManager::instance()->registerDockWidget(name, this);
         auto dock = getMainWindow()->findChild<QDockWidget*>(name);
+        if (dock && !first && dock->isHidden()
+                && !OverlayManager::instance()->holdsDock(dock)) {
+            skipped.append(name);
+            continue;
+        }
         if(dock)
             addWidget(dock, dock->windowTitle());
         else if (first)
             _pendingDocks.insert(name);
+    }
+    if (!skipped.isEmpty()) {
+        // the members without the closed ones, each keeping its stored size
+        const QStringList names = QString::fromUtf8(widgets.c_str()).split(QLatin1Char(','));
+        const QStringList sizeList =
+            QString::fromUtf8(handle->GetASCII("Sizes", "").c_str()).split(QLatin1Char(','));
+        QStringList keptNames, keptSizes;
+        for (int i = 0, n = 0; i < names.size(); ++i) {
+            if (names[i].isEmpty())
+                continue;
+            const QString size = n < sizeList.size() ? sizeList[n] : QStringLiteral("0");
+            ++n;
+            if (skipped.contains(names[i]))
+                continue;
+            keptNames.append(names[i] + QLatin1Char(','));
+            keptSizes.append(size);
+        }
+        widgets = keptNames.join(QString()).toUtf8().constData();
+        Base::StateLocker lock(_saving);
+        handle->SetASCII("Widgets", widgets.c_str());
+        handle->SetASCII("Sizes", keptSizes.join(QLatin1Char(',')).toUtf8().constData());
     }
     int width = handle->GetInt("Width", 0);
     int height = handle->GetInt("Height", 0);

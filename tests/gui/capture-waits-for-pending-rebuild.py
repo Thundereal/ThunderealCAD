@@ -1,0 +1,296 @@
+"""A picture taken while an edit's rebuild is pending shows the new shape (register 740).
+
+An edit's slow rebuild keeps the old picture until the mesh helpers deliver
+the new shape's mesh (register 298 step 2). A picture taken meanwhile -- Save
+Picture, View.saveImage(), each frame of a video export, a render dump --
+waited for a COMPLETE frame, and a frame of the old picture is complete: the
+file got the old shape (register 727: an animation's export wrote frames 0
+and 1 with the pose of the step before, under load). A capture now waits
+for every pending rebuild to land, the window responsive meanwhile, and then
+for a frame drawn after the landing.
+
+What is done: a plate of holes (red) at the left, with a thin bar under the
+two places so the view is fitted to both; Render/PendingRebuildClaimMs is 0,
+so every edit's rebuild claims its mesh and goes pending. Each row gives the
+plate a new shape, moved between the left and the right place, and captures
+at once, in the same turn as the edit:
+  - View.saveImage();
+  - View.saveRenderDump(source='renderer', wait=True);
+  - View.waitFrameComplete(settle=True), and then nothing is pending;
+  - with exact detail held (an export holds it), the edit does not go
+    pending at all.
+
+What is asserted, per capture: the picture has the plate at the place it was
+moved to and none at the place it left. A row whose edit did not go pending
+is a FAIL of the setup ("FAIL setup: ..."), not a claim about a capture.
+And: the window stays responsive while a capture waits (a 50 ms timer's
+longest gap under 0.5 s), and nothing is left pending after a capture.
+
+Run through scripts/gui-test.sh (xvfb, isolated configuration, external
+timeout). Before the change: the three capture rows read the old place.
+"""
+import math
+import os
+import time
+import traceback
+
+import FreeCAD
+import FreeCADGui
+import Part
+from PySide import QtCore, QtGui, QtWidgets
+
+OUT = os.environ["GT_OUT"]
+RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
+HOLES = int(os.environ.get("GT_HOLES", "1500"))
+PITCH = 10.0
+RENDER = "User parameter:BaseApp/Preferences/View/Render"
+
+
+def note(msg):
+    with open(RESULT, "a") as f:
+        f.write(str(msg) + "\n")
+        f.flush()
+
+
+def check(name, cond, detail=""):
+    note(("PASS " if cond else "FAIL ") + name + (" | " + str(detail) if detail else ""))
+    return cond
+
+
+def pump(seconds):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        QtWidgets.QApplication.processEvents()
+        time.sleep(0.005)
+
+
+def side():
+    return int(math.ceil(math.sqrt(HOLES)))
+
+
+def size():
+    return PITCH * (side() + 1)
+
+
+def plate(pitch, x):
+    """A plate of round holes, its lower left corner at (x, 0)."""
+    n = side()
+    s = pitch * (n + 1)
+    V = FreeCAD.Vector
+    wires = [Part.makePolygon([V(x, 0, 0), V(x + s, 0, 0), V(x + s, s, 0), V(x, s, 0),
+                               V(x, 0, 0)])]
+    for k in range(HOLES):
+        circle = Part.Circle(V(x + pitch * (k % n + 1), pitch * (k // n + 1), 0),
+                             V(0, 0, 1), pitch * 0.3)
+        hole = Part.Wire([circle.toShape()])
+        hole.reverse()
+        wires.append(hole)
+    return Part.Face(wires).extrude(V(0, 0, 2))
+
+
+def pending(vp):
+    try:
+        return bool(vp.isRebuildPending())
+    except AttributeError:
+        return False
+
+
+def land(obj, limit=60.0):
+    end = time.monotonic() + limit
+    while pending(obj.ViewObject) and time.monotonic() < end:
+        QtWidgets.QApplication.processEvents()
+        time.sleep(0.005)
+    pump(0.3)
+    return not pending(obj.ViewObject)
+
+
+def at(view, point):
+    x, y = view.getPointOnViewport(point)
+    return int(x), int(y)
+
+
+def colour(img, xy, r=6):
+    """The mean colour of a (2r+1)-pixel square about xy, rows counted from
+    the bottom as getPointOnViewport counts them."""
+    x, y = xy
+    y = img.height() - 1 - y
+    if x - r < 0 or y - r < 0 or x + r >= img.width() or y + r >= img.height():
+        return None
+    total = [0, 0, 0]
+    for j in range(y - r, y + r + 1):
+        for i in range(x - r, x + r + 1):
+            c = QtGui.QColor(img.pixel(i, j))
+            total[0] += c.red()
+            total[1] += c.green()
+            total[2] += c.blue()
+    n = (2 * r + 1) ** 2
+    return tuple(int(round(t / n)) for t in total)
+
+
+def red(c):
+    """The plate: red, its holes showing the white ground through about a
+    quarter of the square -- (131, 84, 85) measured -- against the ground's
+    (255, 255, 255)."""
+    return bool(c) and c[0] > c[1] + 25 and c[0] > c[2] + 25
+
+
+class Beat:
+    """The longest gap between the ticks of a 50 ms timer over a call: how
+    long the window could not answer."""
+
+    def __init__(self):
+        self.ticks = []
+        self.timer = QtCore.QTimer()
+        self.timer.timeout.connect(lambda: self.ticks.append(time.monotonic()))
+
+    def run(self, fn):
+        self.ticks = []
+        self.timer.start(50)
+        t0 = time.monotonic()
+        try:
+            result = fn()
+        finally:
+            t1 = time.monotonic()
+            self.timer.stop()
+        stamps = [t0] + self.ticks + [t1]
+        return result, t1 - t0, max(b - a for a, b in zip(stamps, stamps[1:]))
+
+
+def picture_row(name, obj, view, places, moved_to, capture):
+    """Give the plate its next shape and capture at once. places: the
+    pixel positions of the left and the right place's centres."""
+    shape = SHAPES.pop(0)
+    obj.Shape = shape
+    went = pending(obj.ViewObject)
+    if not went:
+        note("FAIL setup: %s -- the plate was not pending right after its edit" % name)
+        land(obj)
+        return
+    img, took, gap = BEAT.run(capture)
+    left, right = colour(img, places[0]), colour(img, places[1])
+    new, old = (right, left) if moved_to == 1 else (left, right)
+    note("INFO %s: took %.3f s, longest gap %.3f s; left %s, right %s, pending after %s"
+         % (name, took, gap, left, right, pending(obj.ViewObject)))
+    check("%s: the picture has the plate where it was moved to, none where it was" % name,
+          red(new) and old is not None and not red(old), "new place %s, old place %s"
+          % (new, old))
+    check("%s: nothing is left pending after it" % name, not pending(obj.ViewObject))
+    check("%s: the window stays responsive while it waits" % name, gap < 0.5,
+          "longest gap %.3f s over %.3f s" % (gap, took))
+    land(obj)
+
+
+SHAPES = []
+BEAT = None
+
+
+def run():
+    global BEAT
+    FreeCAD.ParamGet(RENDER).SetInt("PendingRebuildClaimMs", 0)
+    BEAT = Beat()
+    s = size()
+    gap = s * 0.5
+    right_x = s + gap
+    # the shapes the edits give, made before anything is captured; each a
+    # new TShape, so no mesh of it is resident
+    for k, x in enumerate((right_x, 0.0, right_x, 0.0, right_x)):
+        SHAPES.append(plate(PITCH + 0.01 * (k + 1), x))
+
+    doc = FreeCAD.newDocument("Capture")
+    obj = doc.addObject("Part::Feature", "Plate")
+    obj.Shape = plate(PITCH, 0.0)
+    bar = doc.addObject("Part::Feature", "Bar")
+    bar.Shape = Part.makeBox(right_x + s, 2.0, 0.5, FreeCAD.Vector(0, -12.0, 0))
+    doc.recompute()
+    obj.ViewObject.ShapeAppearance = FreeCAD.Material(DiffuseColor=(0.8, 0.1, 0.1))
+    view = FreeCADGui.getDocument(doc.Name).activeView()
+    view.setAnimationEnabled(False)
+    view.viewTop()
+    view.fitAll()
+    land(obj)
+    pump(1.0)
+    places = (at(view, FreeCAD.Vector(s * 0.5 + 5, s * 0.5 + 5, 2)),
+              at(view, FreeCAD.Vector(right_x + s * 0.5 + 5, s * 0.5 + 5, 2)))
+    path0 = os.path.join(OUT, "start.png")
+    view.saveImage(path0, 0, 0, "#ffffff")
+    img0 = QtGui.QImage(path0)
+    c0 = (colour(img0, places[0]), colour(img0, places[1]))
+    note("INFO the start: left %s, right %s, places %s" % (c0[0], c0[1], places))
+    if not check("the plate is drawn red at the left place, none at the right, at the start",
+                 red(c0[0]) and c0[1] is not None and not red(c0[1]), c0):
+        return
+
+    def save_image(name):
+        def capture():
+            path = os.path.join(OUT, name)
+            view.saveImage(path, 0, 0, "#ffffff")
+            return QtGui.QImage(path)
+        return capture
+
+    def render_dump(name):
+        def capture():
+            path = os.path.join(OUT, name)
+            view.saveRenderDump(path, source="renderer", wait=True)
+            return QtGui.QImage(path)
+        return capture
+
+    picture_row("saveImage at once", obj, view, places, 1, save_image("save-image.png"))
+    picture_row("saveRenderDump(wait=True) at once", obj, view, places, 0,
+                render_dump("render-dump.png"))
+
+    # waitFrameComplete(settle=True): returns with nothing pending
+    shape = SHAPES.pop(0)
+    obj.Shape = shape
+    if pending(obj.ViewObject):
+        try:
+            done, took, gap = BEAT.run(lambda: view.waitFrameComplete(settle=True))
+            check("waitFrameComplete(settle=True) returns True with nothing pending",
+                  done is True and not pending(obj.ViewObject),
+                  "returned %s after %.3f s, pending %s" % (done, took,
+                                                            pending(obj.ViewObject)))
+            check("the window stays responsive while waitFrameComplete settles", gap < 0.5,
+                  "longest gap %.3f s" % gap)
+        except TypeError as e:
+            check("waitFrameComplete(settle=True) returns True with nothing pending", False,
+                  "TypeError: %s" % e)
+    else:
+        note("FAIL setup: waitFrameComplete(settle=True) -- the plate was not pending")
+    land(obj)
+
+    # exact detail held: an edit rebuilds in place, nothing goes pending
+    held = FreeCADGui.setExactDetail(True)
+    try:
+        shape = SHAPES.pop(0)
+        obj.Shape = shape
+        went = pending(obj.ViewObject)
+        check("with exact detail held (as an export holds it), an edit does not go pending",
+              not went, "pending %s" % went)
+        land(obj)
+        img = save_image("exact.png")()
+        left, right = colour(img, places[0]), colour(img, places[1])
+        check("with exact detail held, a picture after the edit has the plate at the left"
+              " place only", red(left) and right is not None and not red(right),
+              "left %s, right %s" % (left, right))
+    finally:
+        FreeCADGui.setExactDetail(held)
+    note("INFO the pending rebuild's settings: claim %d ms"
+         % FreeCAD.ParamGet(RENDER).GetInt("PendingRebuildClaimMs"))
+
+
+def main():
+    try:
+        FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt(
+            "AutoSaveTimeout", 0)
+        FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View").SetBool(
+            "ShowNaviCube", False)
+        run()
+    except Exception:
+        note("ABORT " + traceback.format_exc().replace("\n", " | "))
+    finally:
+        for name in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(name)
+        note("DONE")
+        QtCore.QTimer.singleShot(300, lambda: QtCore.QCoreApplication.exit(0))
+
+
+QtCore.QTimer.singleShot(1500, main)

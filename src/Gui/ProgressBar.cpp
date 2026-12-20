@@ -75,6 +75,26 @@ void pumpEvents()
     ++stats.pumps;
 }
 
+/// Whether the status bar still shows one of the bar's own messages: one of
+/// \p texts, or a message beginning with it (the remaining time, the poll's
+/// count of other sequences). A message shown after it -- a command saying
+/// what it has just done, right after the recompute it ran -- is not the
+/// bar's to take away (register 747).
+bool showsOwnMessage(Gui::MainWindow* mw, std::initializer_list<QString> texts)
+{
+    const QString shown = mw->shownMessage();
+    if (shown.isEmpty()) {
+        return false;
+    }
+    for (const QString& text : texts) {
+        const QString own = text.simplified();
+        if (!own.isEmpty() && shown.startsWith(own)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 }  // namespace
 
 
@@ -617,9 +637,14 @@ void SequencerBar::finishAggregate(bool force)
     d->waitCursor = nullptr;
     if (d->filterHeld.exchange(false, std::memory_order_relaxed))
         d->bar->leaveControlEvents(true);
-    if (getMainWindow()) {
-        getMainWindow()->setPaneText(1, QString());
-        getMainWindow()->showMessage(QString());
+    // Only the bar's own message is taken away (showsOwnMessage). Pane 1 is
+    // not cleared: the bar never sets it, and clearing it emptied the status
+    // bar's own message -- a command's, the console's, a pane's info
+    // (register 747).
+    if (auto mw = getMainWindow()) {
+        if (showsOwnMessage(mw, {d->text, d->bar->d->statusText})) {
+            mw->showMessage(QString());
+        }
     }
 }
 
@@ -836,7 +861,9 @@ void ProgressBar::aggregatePoll()
             }
             d->delayShowTimer->stop();
             if (!d->statusText.isEmpty()) {
-                if (auto mw = getMainWindow()) {
+                // only while the status bar still shows it (register 747)
+                auto mw = getMainWindow();
+                if (mw && showsOwnMessage(mw, {d->statusText})) {
                     mw->showMessage(QString());
                 }
             }

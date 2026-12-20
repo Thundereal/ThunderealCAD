@@ -532,8 +532,11 @@ set_property(TEST GuiD3D11TrimAfterViewRelease_tests_run APPEND PROPERTY
 
 # 715, found 2026-12-20: on the Direct3D 11 copy route, a view closed while
 # it spun crashed the next frame -- the trim's, or another view's -- which
-# landed the spin's last copy in the closed view's freed buffer. The copy,
-# always: the shared route has no CPU buffer to land in.
+# landed the spin's last copy in the closed view's freed buffer. Runs on
+# every backend that composites through the readback copy (Direct3D 11,
+# Metal, Vulkan named; SKIP on plain GL); on macOS only guard malloc proves
+# it (the script's docstring). The copy, always: the shared route has no
+# CPU buffer to land in.
 fc_add_gui_test(GuiCloseViewWithReadbackInFlight_tests_run
                 close-view-with-readback-in-flight.py
                 --timeout 300)

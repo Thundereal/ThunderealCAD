@@ -18,12 +18,29 @@ main loop right after one of the spin's frames, while a copy is in
 flight; the kept view then draws a few frames. Claims: every round spun
 SPIN_FRAMES frames before its close, the kept view drew after it, and the
 process lives through all of them. Before the fix the first round's close
-crashes the process (no PASS line). SKIP: not
-Windows, an offscreen platform, a backend that does not reach the screen
-by readback (OpenGL).
+crashes the process (no PASS line) on Windows.
+
+Every backend whose frame reaches the widget through the readback copy has
+the exposure -- freeReadbackTargets() is backend-neutral -- so the row runs
+wherever the view composites through the copy: Direct3D 11 on Windows,
+Metal on macOS, Vulkan on Linux, each named (a Vulkan nobody named that
+cannot share its frame steps down to OpenGL, and with the copy named it
+never can). The route is the composite's report line (Render/DebugTiming),
+as readback-share.py reads it. SKIP: an offscreen platform, a backend that
+draws into the widget (OpenGL), or a composite that shares the frame
+instead of copying it (no buffer to land in) -- each with the route named.
+
+On macOS a plain run can pass with the bug present: the write into the
+freed buffer does not crash there on its own. Guard malloc proves it --
+run with DYLD_INSERT_LIBRARIES=/usr/lib/libgmalloc.dylib (or
+MallocGuardEdges=1 / MallocScribble=1): before the fix it faults in
+finishReadbacks, getBytes into the closed view's buffer; after it, 20 of
+20.
 """
+import ctypes
 import json
 import os
+import re
 import sys
 import traceback
 
@@ -35,6 +52,16 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 ROUNDS = 20
 SPIN_FRAMES = 12  # frames of the spin before the close
+RENDER = "User parameter:BaseApp/Preferences/View/Render"
+VIEWP = "User parameter:BaseApp/Preferences/View"
+# The platform's readback backend, named: see the docstring
+BACKEND = {"win32": "bgfx - Direct3D11", "darwin": "bgfx - Metal",
+           "linux": "bgfx - Vulkan"}.get(sys.platform)
+if BACKEND:
+    FreeCAD.ParamGet(RENDER).SetString("Type", BACKEND)
+FreeCAD.ParamGet(VIEWP).SetInt("RenderCache", 3)
+# the composite's report lines, which name its route
+FreeCAD.ParamGet(RENDER).SetBool("DebugTiming", True)
 S = {"round": 0, "frames": 0, "closed": 0, "kept_frames": 0, "spun": 0, "kept_drew": 0}
 
 
@@ -96,9 +123,34 @@ def new_box_doc(name):
     return d.Name, v
 
 
+def flush_stdio():
+    try:
+        ctypes.CDLL(None).fflush(None)
+    except Exception:
+        pass
+
+
+def log_text():
+    """The console as the run wrote it: FreeCAD.log (the --log-file) on
+    Windows, whose GUI build has no stdout; run.log elsewhere"""
+    flush_stdio()
+    name = "FreeCAD.log" if sys.platform == "win32" else "run.log"
+    try:
+        with open(os.path.join(OUT, name), errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def composite_routes():
+    """The routes the readback composite's report lines name ("copy",
+    "shared"; "none" for a line that names none), one a line"""
+    lines = re.findall(r"render readback composite \(ms/frame\):.*", log_text())
+    return [m.group(1) if m else "none"
+            for m in (re.search(r"\| route (\w+)", ln) for ln in lines)]
+
+
 def start():
-    if sys.platform != "win32":
-        return skip("the Direct3D 11 copy route is Windows only")
     if QtWidgets.QApplication.platformName() == "offscreen":
         return skip("no screen (offscreen platform): the renderer does not run")
     name, v = new_box_doc("Kept")
@@ -120,8 +172,10 @@ def backend_of(v):
     backend, device = meta.get("backend", ""), meta.get("device", "")
     note("INFO backend %r, device %r, FC_BGFX_READBACK_SHARE=%r"
          % (backend, device, os.environ.get("FC_BGFX_READBACK_SHARE")))
+    S["backend"] = backend
     if "OpenGL" in backend:
-        return skip("the backend is %r: it draws into the widget, no readback" % backend)
+        return skip("the backend is %r (asked %r): it draws into the widget, no readback"
+                    " composite" % (backend, BACKEND))
     later(500, open_round)
 
 
@@ -189,6 +243,14 @@ def next_round():
 
 
 def judge():
+    routes = composite_routes()
+    if not routes:
+        return skip("no readback composite in use (backend %r): the view draws into the"
+                    " widget, nothing is read back" % S.get("backend"))
+    if any(r == "shared" for r in routes):
+        return skip("the composite shares the frame (route shared; FC_BGFX_READBACK_SHARE=%r):"
+                    " no buffer to land in" % os.environ.get("FC_BGFX_READBACK_SHARE"))
+    note("INFO the composite's route: %s" % ", ".join(sorted(set(routes))))
     ok = S["spun"] == ROUNDS and S["kept_drew"] == ROUNDS
     note(("PASS " if ok else "FAIL ")
          + "%d views closed while they spun, with a copy in flight, and the process lives | "

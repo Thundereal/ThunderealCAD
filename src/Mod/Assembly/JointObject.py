@@ -368,8 +368,14 @@ def getContext(obj):
     """Fetch the context of an object."""
     context = []
     current = obj
+    # The first parent is not always a container: a joint whose reference
+    # names its own assembly (upstream's selection root) is in the
+    # assembly's InList, and the walk went joint, joint group, assembly,
+    # joint ... for ever (register 757)
+    seen = set()
 
-    while current:
+    while current and id(current) not in seen:
+        seen.add(id(current))
         # Add the object's Label at the beginning or the Name if label is empty
         context.insert(0, current.Label if current.Label else current.Name)
         # Get the immediate parent object
@@ -803,6 +809,10 @@ class Joint:
             try:
                 if hasattr(joint, reference_attr):
                     ref = getattr(joint, reference_attr)
+                    # A side with nothing picked yet is not broken (register
+                    # 719's ruling): unset, it reads None
+                    if ref is None:
+                        return
 
                     refObj = ref[0]
                     if refObj is None:
@@ -811,11 +821,15 @@ class Joint:
                     refObj = refObj.getLinkedObject(False)
 
                     doc_name = refObj.Document.Name
-                    sub1 = UtilsAssembly.fixBodyExtraFeatureInSub(doc_name, ref[1][0])
-                    sub2 = UtilsAssembly.fixBodyExtraFeatureInSub(doc_name, ref[1][1])
+                    # Each name the side has: an element and a vertex, an
+                    # element alone, or none yet -- all written by this fork.
+                    # Reading two of them warned for the others (register 746);
+                    # names that are not a list of names still raise below.
+                    subs = list(ref[1])
+                    fixed = [UtilsAssembly.fixBodyExtraFeatureInSub(doc_name, s) for s in subs]
 
-                    if sub1 != ref[1][0] or sub2 != ref[1][1]:
-                        setattr(joint, reference_attr, (ref[0], [sub1, sub2]))
+                    if fixed != subs:
+                        setattr(joint, reference_attr, (ref[0], fixed))
 
             except (AttributeError, IndexError, TypeError) as e:
                 App.Console.PrintWarning(

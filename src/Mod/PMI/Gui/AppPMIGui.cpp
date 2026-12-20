@@ -34,6 +34,7 @@
 #include <Gui/WidgetFactory.h>
 
 #include "DlgSettingsPMI.h"
+#include "PropertyExactUnitItem.h"
 #include "ViewProviderCallout.h"
 #include "ViewProviderView.h"
 #include "Workbench.h"
@@ -89,6 +90,9 @@ PyMOD_INIT_FUNC(PMIGui)
     PMIGui::ViewProviderFeature       ::init();
     PMIGui::ViewProviderAnnotationSet ::init();
     PMIGui::ViewProviderView          ::init();
+    // the Property View's items of PMI's drawing values (register 724)
+    PMIGui::PropertyExactUnitItem          ::init();
+    PMIGui::PropertyExactUnitConstraintItem::init();
     // clang-format on
 
     // The PMI tool bar in PartDesign, offered while a Body's annotation set

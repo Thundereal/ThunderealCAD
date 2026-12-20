@@ -44,6 +44,7 @@
 #include <Mod/Part/App/PartFeature.h>
 
 #include "Dimension.h"
+#include "ExactValue.h"
 #include "TolerancedFeature.h"
 #include "View.h"
 
@@ -76,6 +77,10 @@ Dimension::Dimension()
                       "file) where the model cannot be measured");
     ADD_PROPERTY_TYPE(Upper, (0.0), "PMI", App::Prop_None, "The upper deviation");
     ADD_PROPERTY_TYPE(Lower, (0.0), "PMI", App::Prop_None, "The lower deviation");
+    // shown as the drawing gives them (register 724)
+    PMI::showExact(Nominal);
+    PMI::showExact(Upper);
+    PMI::showExact(Lower);
     ADD_PROPERTY_TYPE(Fit, (""), "PMI", App::Prop_None,
                       "An ISO 286 fit instead of the deviations, e.g. H7");
     ADD_PROPERTY_TYPE(Basic, (false), "PMI", App::Prop_None,

@@ -50,6 +50,13 @@ public:
     Base::Quantity getQuantityValue() const;
 
     const char* getEditorName() const override;
+    /** Another Property View item for this one property, a module's own, as
+     * PropertyEnumeration::setEditorName gives one (register 724: PMI shows
+     * a drawing value with the decimals it has). Never saved: it is set where
+     * the property is made, so a restored property has it as well. Null or
+     * empty, the class's own item.
+     */
+    void setEditorName(const char* name) { _editorName = name ? name : ""; }
 
     PyObject *getPyObject() override;
     void setPyObject(PyObject *) override;
@@ -71,6 +78,8 @@ public:
 protected:
     Base::Quantity createQuantityFromPy(PyObject *value);
     Base::Unit _Unit;
+    /// setEditorName(); empty for the class's own item
+    std::string _editorName;
 };
 
 /** Float with Unit property

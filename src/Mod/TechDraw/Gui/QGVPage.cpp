@@ -1383,13 +1383,12 @@ void QGVPage::activateHandler(TechDrawHandler* handler)
     // observer took the other page's picks out of the selection. Not the
     // active window's change: a page in a window of its own is no longer
     // the active one when the main window comes forward for a click in its
-    // tree, which is still work on the page.
-    m_connFocus = connect(qApp, &QApplication::focusChanged, this,
-                          [this](QWidget*, QWidget* now) {
-                              if (m_toolHandler && inOtherView(now)) {
-                                  deactivateHandler();
-                              }
-                          });
+    // tree, which is still work on the page. Nor the keyboard Qt puts back
+    // as a window becomes the active one: that window's last focus,
+    // restored with Qt::ActiveWindowFocusReason, may be another view's --
+    // the main window's 3D view, when a click in the tree brings it forward
+    // (722). So the focus is judged by the FocusIn event, which says why it
+    // came (eventFilter), not by focusChanged, which does not.
     qApp->installEventFilter(this);
 }
 
@@ -1411,9 +1410,14 @@ bool QGVPage::inOtherView(QWidget* widget) const
 
 bool QGVPage::eventFilter(QObject* watched, QEvent* event)
 {
-    if (event->type() == QEvent::MouseButtonPress && m_toolHandler && watched->isWidgetType()
-        && inOtherView(static_cast<QWidget*>(watched))) {
-        deactivateHandler();
+    if (m_toolHandler && watched->isWidgetType()) {
+        const QEvent::Type type = event->type();
+        const bool pressed = type == QEvent::MouseButtonPress;
+        const bool focused = type == QEvent::FocusIn
+            && static_cast<QFocusEvent*>(event)->reason() != Qt::ActiveWindowFocusReason;
+        if ((pressed || focused) && inOtherView(static_cast<QWidget*>(watched))) {
+            deactivateHandler();
+        }
     }
     return QGraphicsView::eventFilter(watched, event);
 }
@@ -1427,7 +1431,6 @@ void QGVPage::deactivateHandler()
     // whether a tool is active. Deleted later: this is often the tool's own
     // quit(), called from its own event handler.
     std::unique_ptr<TechDrawHandler> ended = std::move(m_toolHandler);
-    disconnect(m_connFocus);
     qApp->removeEventFilter(this);
     ended->deactivate();
     m_retiredHandler = std::move(ended);

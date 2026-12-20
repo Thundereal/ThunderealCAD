@@ -41,6 +41,10 @@ Claims:
   - Classic after that: the overlay's sheet is the dark one, and the panels are
     docked (register 477: the light and dark themes come with the overlay on,
     Classic with it off);
+  - a theme decides where a panel goes, not whether it is open (register 755):
+    the report view, the console and the selection view are opened by the user
+    before the preset lays them out; the selection view closed by hand under
+    Classic stays closed, in no overlay, when Dark is applied;
   - with the old preset's console background and a foreign tree backing in
     place, each theme puts its own there, and the console's is the page the
     theme's sheet draws an editor on.
@@ -303,6 +307,15 @@ def run():
               in_overlay("Tree view"))
         dark, light = listed("Dark"), listed("Light")
 
+        # The panels the preset lays out at the bottom, opened by the user
+        # first: a theme or the preset decides where a panel goes, never that
+        # it opens (register 755), and in a fresh profile the report view and
+        # the selection view start closed.
+        for name in ("Report view", "Python console", "Selection view"):
+            for d in FreeCADGui.getMainWindow().findChildren(QtWidgets.QDockWidget, name):
+                if not d.isVisible():
+                    d.toggleViewAction().trigger()
+        settle(1.0)
         # The preset, under Dark, as its menu applies it.
         own[PRESET].trigger()
         settle(4.0)
@@ -344,6 +357,18 @@ def run():
                   main.GetString("OverlayActiveStyleSheet", ""))
             check("and the panels are docked: Classic comes with the overlay off (register 477)",
                   in_overlay("Tree view") is False, in_overlay("Tree view"))
+            # closed by hand, it stays closed through a theme that names it
+            sel = FreeCADGui.getMainWindow().findChildren(QtWidgets.QDockWidget, "Selection view")
+            sel = sel[0] if sel else None
+            if sel is not None and sel.isVisible():
+                sel.toggleViewAction().trigger()
+                settle(1.0)
+            if check("Dark applies with the selection view closed by hand", apply("Dark")):
+                check("the selection view closed by hand stays closed, in no overlay "
+                      "(register 755)",
+                      sel is not None and not sel.isVisible()
+                      and in_overlay("Selection view") is False,
+                      (sel.isVisible() if sel else None, in_overlay("Selection view")))
 
         py = console()
         if not check("the Python console is there", py is not None):

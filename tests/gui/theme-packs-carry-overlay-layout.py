@@ -19,7 +19,10 @@ Claims, from a fresh profile (no GT_MODE):
   - a pack saved with "Main window layout" ticked carries the four overlay panels,
     one saved without it carries none;
   - under Classic, the first applied puts the panels in overlays, the second leaves
-    them docked.
+    them docked;
+  - a theme decides where a panel goes, not whether it is open (register 755): the
+    report view, closed in a fresh profile, is opened by the user before Light, and the
+    selection view, left closed, stays closed and in no overlay through Light.
 GT_MODE=auto starts from tests/gui/theme-packs-carry-overlay-layout-auto.user.cfg: the Auto
 theme last resolved to neither scheme, and a layout of the user's own (the property view
 in the left panel, the tree docked). The start re-applies the theme the desktop asks for:
@@ -215,11 +218,25 @@ def fresh():
               named_layout(pack))
     check("Classic names no overlay", named_layout("Classic") == "", named_layout("Classic"))
     check("the tree starts docked", in_overlay("Tree view") is False, where())
+    # opened by the user first: a theme decides where a panel goes, never that it
+    # opens (register 755), and a fresh profile starts with the report view closed
+    for d in FreeCADGui.getMainWindow().findChildren(QtWidgets.QDockWidget, "Report view"):
+        if not d.isVisible():
+            d.toggleViewAction().trigger()
+    settle(1.0)
+    closed = FreeCADGui.getMainWindow().findChildren(QtWidgets.QDockWidget, "Selection view")
+    closed = closed[0] if closed else None
+    if closed is not None and closed.isVisible():
+        closed.toggleViewAction().trigger()
+        settle(1.0)
 
     check("Light applies", apply("Light"))
     w = where()
     check("Light: tree, combo view and report view in overlays at once",
           all(v is True for v in w.values()), w)
+    check("Light: the selection view, closed, stays closed and in no overlay (register 755)",
+          closed is not None and not closed.isVisible() and in_overlay("Selection view") is False,
+          (closed.isVisible() if closed else None, in_overlay("Selection view")))
     right_width("Light")
     check("Classic applies", apply("Classic"))
     w = where()

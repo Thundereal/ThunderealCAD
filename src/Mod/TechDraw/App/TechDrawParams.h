@@ -324,10 +324,7 @@ public:
     //@{
     /// Accessor for parameter PageRendererVgComposite
     ///
-    /// With the backend page renderer, compose its picture on the
-    /// graphics card instead of reading it back as an image. This works
-    /// only where the 3D view draws with OpenGL; with Vulkan, Metal or
-    /// Direct3D the picture is always read back. Applies at once.
+    /// With the backend page renderer, compose its picture on the graphics card instead of reading it back as an image. This works only where the 3D view draws with OpenGL; with Vulkan, Metal or Direct3D the picture is always read back. Applies at once.
     static bool getPageRendererVgComposite();
     static const bool & defaultPageRendererVgComposite();
     static void removePageRendererVgComposite();
@@ -351,12 +348,7 @@ public:
     //@{
     /// Accessor for parameter PageRendererVgRoundLineWidth
     ///
-    /// With the backend page renderer, round a line's width down to a
-    /// whole tenth of a millimetre (0.35 mm as 0.3), the way TechDraw's
-    /// pages drew lines before exact widths. Turn it on only to match
-    /// drawings made that way. Off, a line is as wide as it is asked to
-    /// be. Its dashes are counted in the width it is drawn at. Applies
-    /// at once to open pages.
+    /// With the backend page renderer, round a line's width down to a whole tenth of a millimetre (0.35 mm as 0.3), the way TechDraw's pages drew lines before exact widths. Turn it on only to match drawings made that way. Off, a line is as wide as it is asked to be. Its dashes are counted in the width it is drawn at. Applies at once to open pages.
     static bool getPageRendererVgRoundLineWidth();
     static const bool & defaultPageRendererVgRoundLineWidth();
     static void removePageRendererVgRoundLineWidth();

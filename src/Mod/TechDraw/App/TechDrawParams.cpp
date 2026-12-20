@@ -1251,21 +1251,13 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
         .setDoc("Draws drawing pages through the 3D view's renderer instead of Qt's scene items. Where the 3D view draws with OpenGL, a big page with many views moves and zooms several times faster. With Vulkan, Metal or Direct3D the page is read back from the graphics card on every frame, and a big page can move slower than with this off. Turn it on for large drawings when the 3D view uses OpenGL. Applies at once to open pages."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PageRendererVgComposite", "PageRendererVgComposite", App::ParamInfo::Bool, true)
         .setTitle("Page Renderer Vg Composite")
-        .setDoc("With the backend page renderer, compose its picture on the\n"
-"graphics card instead of reading it back as an image. This works\n"
-"only where the 3D view draws with OpenGL; with Vulkan, Metal or\n"
-"Direct3D the picture is always read back. Applies at once."),
+        .setDoc("With the backend page renderer, compose its picture on the graphics card instead of reading it back as an image. This works only where the 3D view draws with OpenGL; with Vulkan, Metal or Direct3D the picture is always read back. Applies at once."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PageRendererVgVerify", "PageRendererVgVerify", App::ParamInfo::Bool, false)
         .setTitle("Testing: page renderer drawn under the usual one")
         .setDoc("For testing the page renderer: also draws TechDraw pages the usual way, on top of it. Leave it off. On, while the 'Draw Pages with the 3D Renderer' setting is on, any difference between the two drawings shows on the page. Applies at once."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "PageRendererVgRoundLineWidth", "PageRendererVgRoundLineWidth", App::ParamInfo::Bool, false)
         .setTitle("Page Renderer Vg Round Line Width")
-        .setDoc("With the backend page renderer, round a line's width down to a\n"
-"whole tenth of a millimetre (0.35 mm as 0.3), the way TechDraw's\n"
-"pages drew lines before exact widths. Turn it on only to match\n"
-"drawings made that way. Off, a line is as wide as it is asked to\n"
-"be. Its dashes are counted in the width it is drawn at. Applies\n"
-"at once to open pages."),
+        .setDoc("With the backend page renderer, round a line's width down to a whole tenth of a millimetre (0.35 mm as 0.3), the way TechDraw's pages drew lines before exact widths. Turn it on only to match drawings made that way. Off, a line is as wide as it is asked to be. Its dashes are counted in the width it is drawn at. Applies at once to open pages."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/General", "ProjectionAngle", "ProjectionAngle", App::ParamInfo::Int, 0)
         .setTitle("Projection Angle")
         .setDoc("Projection convention of new pages and projection groups: 0 first\n"
@@ -2390,10 +2382,7 @@ void TechDrawParams::removePageRendererVg() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docPageRendererVgComposite() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"With the backend page renderer, compose its picture on the\n"
-"graphics card instead of reading it back as an image. This works\n"
-"only where the 3D view draws with OpenGL; with Vulkan, Metal or\n"
-"Direct3D the picture is always read back. Applies at once.");
+"With the backend page renderer, compose its picture on the graphics card instead of reading it back as an image. This works only where the 3D view draws with OpenGL; with Vulkan, Metal or Direct3D the picture is always read back. Applies at once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2449,12 +2438,7 @@ void TechDrawParams::removePageRendererVgVerify() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docPageRendererVgRoundLineWidth() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"With the backend page renderer, round a line's width down to a\n"
-"whole tenth of a millimetre (0.35 mm as 0.3), the way TechDraw's\n"
-"pages drew lines before exact widths. Turn it on only to match\n"
-"drawings made that way. Off, a line is as wide as it is asked to\n"
-"be. Its dashes are counted in the width it is drawn at. Applies\n"
-"at once to open pages.");
+"With the backend page renderer, round a line's width down to a whole tenth of a millimetre (0.35 mm as 0.3), the way TechDraw's pages drew lines before exact widths. Turn it on only to match drawings made that way. Off, a line is as wide as it is asked to be. Its dashes are counted in the width it is drawn at. Applies at once to open pages.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

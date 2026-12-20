@@ -5747,6 +5747,13 @@ fc_add_gui_test(GuiTaskBoxFollowsTheme_tests_run
                 task-box-follows-theme.py
                 --timeout 240)
 
+# A panel held in an overlay is saved shown: a save with no document open, the
+# overlays hidden, wrote every panel closed, and the next preference pack hid
+# them all (register 733). A panel closed by hand in an overlay stays closed.
+fc_add_gui_test(GuiDockStateKeepsOverlaidDocks_tests_run
+                dock-state-keeps-overlaid-docks.py
+                --timeout 180)
+
 # 430: two quick clicks of one command are two undo steps -- TechDraw's
 # cosmetic commands, Lock/Unlock, Align, Extend/Shorten; Spreadsheet's styles,
 # alignments, merge and split; Sketcher's Extend -- and one property typed twice

@@ -581,6 +581,27 @@ public:
     {
         return lastMalformedJoints;
     }
+
+    /// A joint the last solve left outside one of its limits (register 750)
+    struct ViolatedLimit
+    {
+        std::string joint;  // the joint's name in the document
+        std::string label;  // and its label
+        bool angle = false;  // a turn about the joint's axis (deg), else a length (mm)
+        double value = 0.0;
+        std::optional<double> min;
+        std::optional<double> max;
+        std::string message;  // what the solve's warning said
+    };
+    /** The joints the last solve left outside their limits. A plain solve
+     * does not hold limits -- only a drag and a simulation stop at them --
+     * so an edit can leave a joint out of its range: the solve says so, and
+     * moves nothing for it.
+     */
+    inline const std::vector<ViolatedLimit>& getLastViolatedLimits() const
+    {
+        return lastViolatedLimits;
+    }
     // The error of every document joint at the poses the solver holds now, by
     // the neutral checker (Solver::Reference::jointResiduals; mm, rad): the
     // largest over the model joints a document joint became. Empty when
@@ -762,6 +783,10 @@ private:
     std::vector<std::string> lastConflictingJoints;
     std::vector<std::string> lastPartialRedundantJoints;
     std::vector<std::string> lastMalformedJoints;
+    std::vector<ViolatedLimit> lastViolatedLimits;
+    // Measures every limit of the model at the poses the solver holds now,
+    // and reports and keeps the joints outside theirs (lastViolatedLimits)
+    void reportViolatedLimits(const std::vector<App::DocumentObject*>& joints);
     // Joints solve() leaves out of the model: set only for the second pass
     // of a solve whose conflict took in a malformed joint (register 436)
     std::vector<std::string> solveLeavingOut;

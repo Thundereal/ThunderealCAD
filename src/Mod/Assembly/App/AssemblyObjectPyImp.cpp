@@ -596,6 +596,27 @@ PyObject* AssemblyObjectPy::getDragStatus(PyObject* args) const
     return Py::new_reference_to(ret);
 }
 
+PyObject* AssemblyObjectPy::getViolatedLimits(PyObject* args) const
+{
+    if (!PyArg_ParseTuple(args, "")) {
+        return nullptr;
+    }
+    auto* assembly = getAssemblyObjectPtr();
+    Py::List ret;
+    for (const auto& v : assembly->getLastViolatedLimits()) {
+        Py::Dict item;
+        auto* joint = assembly->getDocument()->getObject(v.joint.c_str());
+        item.setItem("Joint", joint ? Py::asObject(joint->getPyObject()) : Py::None());
+        item.setItem("Kind", Py::String(v.angle ? "Angle" : "Length"));
+        item.setItem("Value", Py::Float(v.value));
+        item.setItem("Min", v.min ? Py::Object(Py::Float(*v.min)) : Py::None());
+        item.setItem("Max", v.max ? Py::Object(Py::Float(*v.max)) : Py::None());
+        item.setItem("Message", Py::String(v.message));
+        ret.append(item);
+    }
+    return Py::new_reference_to(ret);
+}
+
 PyObject* AssemblyObjectPy::getDragCollisions(PyObject* args) const
 {
     if (!PyArg_ParseTuple(args, "")) {

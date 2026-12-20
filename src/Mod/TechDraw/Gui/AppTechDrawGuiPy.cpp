@@ -413,6 +413,7 @@ private:
         result.setItem("itemRecords", Py::Long((long)counters.itemRecords));
         result.setItem("listSubmits", Py::Long((long)counters.listSubmits));
         result.setItem("droppedItems", Py::Long((long)counters.droppedItems));
+        result.setItem("culledItems", Py::Long((long)counters.culledItems));
         result.setItem("imageUploads", Py::Long((long)counters.imageUploads));
         result.setItem("pendingViews", Py::Long(pendingViews));
         return result;

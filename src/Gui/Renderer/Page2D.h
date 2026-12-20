@@ -237,6 +237,11 @@ public:
     /// anchor by an estimated pad) -- what an entry's bbox on the wire
     /// carries. False when the buffer holds no geometry.
     static bool opsBounds(const std::vector<uint8_t>& ops, float box[4]);
+    /// The same hull made safe to cull by (register 761 (c)): every pixel
+    /// the buffer can draw is inside it -- strokes by half their width
+    /// under their transform, text by its widest glyph run either side
+    /// of its anchor. False when the buffer holds no geometry.
+    static bool cullBounds(const std::vector<uint8_t>& ops, float box[4]);
 
     /// Register or replace (= damage) the pixels image ops refer to:
     /// tightly packed straight-alpha RGBA8, row 0 on top, copied and
@@ -277,6 +282,7 @@ public:
         uint32_t bandCrossings = 0;// renders whose band differs from the last
         uint32_t droppedItems = 0; // no command list slot left (uint16 space)
         uint32_t imageUploads = 0; // image textures created or updated
+        uint32_t culledItems = 0;  // left out: their box misses the frame
     };
     const Counters& counters() const { return stats; }
 

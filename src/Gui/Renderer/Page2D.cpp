@@ -98,6 +98,12 @@ struct Page2D::Private
         bool thinStrokes = false;
         float thinnestStroke = 0.0f; // page units; FLT_MAX with no stroke
         float recordedBand = 0.0f;
+        // Where the item can draw on the page (cullBounds), worked out
+        // once per content: a render leaves out an item whose box misses
+        // the frame (register 761 (c))
+        bool boundsKnown = false;
+        bool boundsAny = false;
+        float bounds[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     };
 
     std::map<ImageId, PageImage> images;
@@ -1126,6 +1132,7 @@ void Page2D::setItem(ItemId id, Kind kind, uint32_t layer,
     // Damage: keep the command list, re-record it from the new ops at
     // the next render.
     item.recorded = false;
+    item.boundsKnown = false;
     // what was hidden was the content this replaces
     item.hidden = false;
     if (d->drawOrder.empty() || d->items.size() != d->drawOrder.size())
@@ -1298,7 +1305,24 @@ void Page2D::forEachImage(const std::function<void(ImageId, uint16_t, uint16_t,
            v.second.pixels);
 }
 
+namespace
+{
+bool opsBoundsImpl(const std::vector<uint8_t>& ops, float box[4], bool forCull);
+}
+
 bool Page2D::opsBounds(const std::vector<uint8_t>& ops, float box[4])
+{
+    return opsBoundsImpl(ops, box, false);
+}
+
+bool Page2D::cullBounds(const std::vector<uint8_t>& ops, float box[4])
+{
+    return opsBoundsImpl(ops, box, true);
+}
+
+namespace
+{
+bool opsBoundsImpl(const std::vector<uint8_t>& ops, float box[4], bool forCull)
 {
     // A transform stack of 2x3 affines (column-vector convention, like
     // the PushTransform op): points map through the composed top.
@@ -1309,6 +1333,11 @@ bool Page2D::opsBounds(const std::vector<uint8_t>& ops, float box[4])
     std::vector<Mtx> stack(1);
     bool any = false;
     float minX = 0, minY = 0, maxX = 0, maxY = 0;
+    // For culling (register 761 (c)): how far a stroke reaches past its
+    // path -- half its width under the transform it is drawn with; round
+    // joins and butt or round caps never reach further (replayOps strokes
+    // with ButtRoundAA)
+    float strokePad = 0.0f;
     auto point = [&](float x, float y) {
         const Mtx& m = stack.back();
         const float tx = m.m11 * x + m.m21 * y + m.dx;
@@ -1417,10 +1446,17 @@ bool Page2D::opsBounds(const std::vector<uint8_t>& ops, float box[4])
             r.u32();
             r.u32();
             break;
-        case Op::Stroke:
+        case Op::Stroke: {
             r.u32();
-            r.f();
+            const float w = r.f();
+            if (forCull && w > 0.0f) {
+                const Mtx& m = stack.back();
+                const float sx = std::sqrt(m.m11 * m.m11 + m.m12 * m.m12);
+                const float sy = std::sqrt(m.m21 * m.m21 + m.m22 * m.m22);
+                strokePad = std::max(strokePad, 0.5f * w * std::max(sx, sy));
+            }
             break;
+        }
         case Op::Text: {
             uint8_t nameLen = r.u8();
             if (!r.fits((size_t)nameLen + 20))
@@ -1434,10 +1470,21 @@ bool Page2D::opsBounds(const std::vector<uint8_t>& ops, float box[4])
             if (!r.fits(textLen))
                 return any;
             r.p += textLen;
-            // The anchor plus an estimated extent: enough for
-            // prioritization, not for exact culling.
-            rectBox(x, y - size, x + 0.7f * size * (float)textLen,
-                    y + 0.4f * size);
+            if (forCull) {
+                // Drawn left- and baseline-aligned from the anchor (the
+                // replay's TextAlign): no glyph of any font reaches an em
+                // past its advance, nor a third of one left of the anchor
+                // or under the descender, nor more than 1.3 em above the
+                // baseline. A UTF-8 byte count is never fewer glyphs.
+                rectBox(x - 0.35f * size, y - 1.3f * size,
+                        x + size * ((float)textLen + 0.35f), y + 0.6f * size);
+            }
+            else {
+                // The anchor plus an estimated extent: enough for
+                // prioritization, not for exact culling.
+                rectBox(x, y - size, x + 0.7f * size * (float)textLen,
+                        y + 0.4f * size);
+            }
             break;
         }
         case Op::Triangles: {
@@ -1507,13 +1554,14 @@ bool Page2D::opsBounds(const std::vector<uint8_t>& ops, float box[4])
         }
     }
     if (any) {
-        box[0] = minX;
-        box[1] = minY;
-        box[2] = maxX;
-        box[3] = maxY;
+        box[0] = minX - strokePad;
+        box[1] = minY - strokePad;
+        box[2] = maxX + strokePad;
+        box[3] = maxY + strokePad;
     }
     return any;
 }
+}  // namespace
 
 float Page2D::bandScale(float zoom)
 {
@@ -1663,11 +1711,44 @@ bool Page2D::render(uint16_t viewId, uint16_t width, uint16_t height)
     // once the state scale is applied (its fringe width)
     const float pixel = 1.0f
         / (pageView.devicePixelRatio > 0.0f ? pageView.devicePixelRatio : 1.0f);
+    // An item whose box misses the frame is left out -- neither recorded
+    // nor submitted -- so a zoomed-in frame costs what it shows, not the
+    // whole page (register 761 (c)). The box goes through the same band
+    // scale and view matrix the frame draws with; two device pixels of
+    // margin take the anti-aliased fringe and a hairline's pixel.
+    // FC_PAGE2D_NO_CULL draws everything, to compare pictures.
+    const bool cull = !getenv("FC_PAGE2D_NO_CULL");
+    const float margin = 2.0f;
+    auto outside = [&](const float b[4]) {
+        float lo[2] = {FLT_MAX, FLT_MAX}, hi[2] = {-FLT_MAX, -FLT_MAX};
+        const float xs[2] = {b[0], b[2]}, ys[2] = {b[1], b[3]};
+        for (float x : xs) {
+            for (float y : ys) {
+                const bx::Vec3 p = bx::mul(bx::Vec3 {x * band, y * band, 0.0f}, viewMtx);
+                lo[0] = std::min(lo[0], p.x);
+                lo[1] = std::min(lo[1], p.y);
+                hi[0] = std::max(hi[0], p.x);
+                hi[1] = std::max(hi[1], p.y);
+            }
+        }
+        return hi[0] < -margin || hi[1] < -margin || lo[0] > float(width) + margin
+            || lo[1] > float(height) + margin;
+    };
     for (Private::Item* item : d->drawOrder) {
         // Placeholder items (a feed keeps ids contiguous by storing
         // empty content for skipped geometry) cost nothing here.
         if (item->ops.empty() || item->hidden)
             continue;
+        if (cull) {
+            if (!item->boundsKnown) {
+                item->boundsAny = cullBounds(item->ops, item->bounds);
+                item->boundsKnown = true;
+            }
+            if (item->boundsAny && outside(item->bounds)) {
+                ++stats.culledItems;
+                continue;
+            }
+        }
         if (item->recorded && item->usesImages
             && item->imageEpoch != d->imageEpoch)
             item->recorded = false;

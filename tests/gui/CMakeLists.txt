@@ -4356,6 +4356,13 @@ fc_add_gui_test(GuiFemWorkbench_tests_run
                 fem-workbench-suite.py
                 --timeout 600)
 
+# A post-processing object's empty data saves with no error (register 767:
+# std::cerr, a red line in the report view on every edit's undo step), and a
+# new Warp filter shows the field its input shows (register 766).
+fc_add_gui_test(GuiFemPostQuietAndWarpField_tests_run
+                fem-post-quiet-and-warp-field.py
+                --timeout 180)
+
 # The GUI-only unit test modules (FreeCAD.__unit_test__ in a GUI start; the
 # console run, FreeCADCmd -t, never sees them), one test per module through
 # unit-module-suite.py: GT_UT_WB the workbench it activates (empty: none),

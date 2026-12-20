@@ -113,8 +113,11 @@ class Dxgi:
             vcall(a1, 0, HR, ctypes.POINTER(GUID), ctypes.POINTER(ctypes.c_void_p))(
                 a1, ctypes.byref(IID_ADAPTER3), ctypes.byref(a3))
             if a3 and not (desc.Flags & 2):  # not the software adapter
-                name = "%s(0x%04x)" % (desc.Description.split("(")[0].strip()[:24],
-                                       desc.VendorId)
+                # keyed by LUID too: one GPU can be listed twice under one name
+                # (a virtual display driver's view of it), and two adapters of
+                # one name would otherwise read as one
+                name = "%s(0x%04x)luid%x" % (desc.Description.split("(")[0].strip()[:24],
+                                             desc.VendorId, desc.AdapterLuid.low)
                 self.adapters.append((name, a3, (desc.AdapterLuid.high, desc.AdapterLuid.low)))
             i += 1
 
@@ -195,7 +198,8 @@ for name, args in (("glGenTextures", (ctypes.c_int, ctypes.POINTER(ctypes.c_uint
                                         ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p)),
                    ("glClearColor", (ctypes.c_float,) * 4),
                    ("glClear", (ctypes.c_uint,)),
-                   ("glFinish", ())):
+                   ("glFinish", ()),
+                   ("glGetIntegerv", (ctypes.c_uint, ctypes.POINTER(ctypes.c_int)))):
     getattr(GL, name).argtypes = args
 
 
@@ -211,7 +215,14 @@ class GLView(QtOpenGLWidgets.QOpenGLWidget):
         if not getattr(self, "said", False):
             self.said = True
             f = self.context().functions()
-            self.renderer = "%s / %s" % (f.glGetString(0x1F00), f.glGetString(0x1F01))
+            # GL_SAMPLES of the frame buffer bound here, the widget's own: its
+            # format() says the context's surface (0) even when the widget's
+            # frame buffer is multisampled
+            samples = ctypes.c_int(-1)
+            GL.glGetIntegerv(0x80A9, ctypes.byref(samples))
+            self.renderer = "%s / %s; samples %d (bound frame buffer), %d (format)" % (
+                f.glGetString(0x1F00), f.glGetString(0x1F01), samples.value,
+                self.format().samples())
         GL.glClearColor(0.2, 0.3, 0.4, 1.0)
         GL.glClear(GL_COLOR_BUFFER_BIT)
         if not self.upload:

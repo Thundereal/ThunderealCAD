@@ -394,6 +394,10 @@ public Q_SLOTS:
 
     void showMessage (const QString & message, int timeout = 0);
 
+public:
+    /// The message the status bar shows now (showMessage), simplified as shown
+    QString shownMessage() const;
+
 protected:
     /**
      * This method checks if the main window can be closed by checking all open documents and views.

@@ -3840,6 +3840,11 @@ void MainWindow::showMessage(const QString& message, int timeout) {
         d->actionTimer->stop();
 }
 
+QString MainWindow::shownMessage() const
+{
+    return d->actionLabel->text();
+}
+
 void MainWindow::showHints(const std::list<InputHint>& hints)
 {
     d->hintLabel->showHints(hints);

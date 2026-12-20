@@ -544,9 +544,19 @@ struct OverlayInfo {
         if(!tabWidget->count())
             return;
 
-        tabWidget->hide();
-
+        // The focus as it is, before the panel is hidden: hidden with the focus
+        // in it, Qt hands the focus to the next widget in the window's chain --
+        // the Start page, after a status bar toggled with no document open --
+        // and the MDI area makes that view the active one, over which the
+        // overlays then hide themselves (register 754). It goes to the active
+        // view instead, and comes back to where it was below.
         QPointer<QWidget> focus = qApp->focusWidget();
+        if (focus && tabWidget->isAncestorOf(focus)) {
+            if (auto view = getMainWindow()->activeWindow())
+                view->setFocus();
+        }
+
+        tabWidget->hide();
 
         QDockWidget *lastDock = tabWidget->currentDockWidget();
         if(lastDock)

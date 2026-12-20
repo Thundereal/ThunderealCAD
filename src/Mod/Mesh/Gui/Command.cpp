@@ -428,10 +428,39 @@ void CmdMeshExport::activated(int)
     if (!fn.isEmpty()) {
         QFileInfo fi(fn);
         QByteArray extension = fi.suffix().toUtf8();
+        // The patterns of a filter: "Binary STL (*.stl)" -> {"*.stl"}
+        auto patterns = [](const QString& filterText) {
+            const auto open = filterText.lastIndexOf(QLatin1Char('('));
+            const auto close = filterText.lastIndexOf(QLatin1Char(')'));
+            if (open < 0 || close <= open) {
+                return QStringList();
+            }
+            return filterText.mid(open + 1, close - open - 1)
+                .split(QLatin1Char(' '), Qt::SkipEmptyParts);
+        };
+        const QString typed = QStringLiteral("*.") + fi.suffix().toLower();
+        // The selected type's format -- unless the typed name ends in
+        // another known mesh format's extension, which the type does not
+        // cover: what the user typed wins ("bracket.obj" with Binary STL
+        // selected is an OBJ, not binary STL named .obj; register 773). A
+        // name the type covers keeps the type's format ("x.stl" with ASCII
+        // STL stays ASCII), and so does an extension no type knows.
+        bool covered = true;
         for (const auto& it : ext) {
             if (it.first == format) {
                 extension = it.second;
+                covered = fi.suffix().isEmpty() || it.second.isEmpty()
+                    || patterns(it.first).contains(typed, Qt::CaseInsensitive);
                 break;
+            }
+        }
+        if (!covered) {
+            for (const auto& it : ext) {
+                if (!it.second.isEmpty()
+                    && patterns(it.first).contains(typed, Qt::CaseInsensitive)) {
+                    extension = it.second;
+                    break;
+                }
             }
         }
 

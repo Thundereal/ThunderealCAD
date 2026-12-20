@@ -52,6 +52,8 @@ Base::Quantity PropertyQuantity::getQuantityValue() const
 
 const char* PropertyQuantity::getEditorName() const
 {
+    if (!_editorName.empty())
+        return _editorName.c_str();
     return "Gui::PropertyEditor::PropertyUnitItem";
 }
 
@@ -204,6 +206,8 @@ void PropertyQuantityConstraint::setConstraints(const Constraints* sConstrain)
 
 const char* PropertyQuantityConstraint::getEditorName() const
 {
+    if (!_editorName.empty())
+        return _editorName.c_str();
     return "Gui::PropertyEditor::PropertyUnitConstraintItem";
 }
 

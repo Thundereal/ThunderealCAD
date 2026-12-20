@@ -6290,3 +6290,9 @@ fc_add_gui_test(GuiTdHatchErrorLastRegion_tests_run td-hatch-error-last-region.p
 # a whole tenth of a millimetre (register 701)
 fc_add_gui_test(GuiTdExactLineWidths_tests_run td-exact-line-widths.py
                 --timeout 150)
+
+# A colour bar stays in sight beside a panel laid over its view: slid left of
+# the FEM result's panel in the overlay on the right, back at the edge when it
+# closes (register 768)
+fc_add_gui_test(GuiColorBarClearOfOverlays_tests_run colorbar-clear-of-overlays.py
+                --timeout 240)

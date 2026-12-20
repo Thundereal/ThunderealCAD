@@ -338,6 +338,13 @@ public:
     /// Is the pending rebuild's mesh still being made (register 740: a
     /// picture's wait for the landing counts that as progress)?
     bool isRebuildInFlight() const;
+    /// For testing: "" when no rebuild is pending, "mesh" while its mesh
+    /// is made, "fill" while the landing's build is on the pooled fill
+    /// (register 740)
+    std::string rebuildPendingStage() const;
+    /// The rest of a landing once the new picture is built: the cue off,
+    /// pickable again, the new shape's colours, the selection shown
+    void finishPendingLanding();
     /// The materials a wash takes: faces, lines, points.
     enum WashWhich { WashFaces = 1, WashLines = 2, WashPoints = 4, WashAll = 7 };
     /// Draw the pending cue -- the old picture faded toward grey and

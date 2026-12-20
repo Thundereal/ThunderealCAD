@@ -509,8 +509,7 @@ protected:
             const auto& list = xml.getFileList();
             const auto capacity = list.capacity();
             while (list.capacity() == capacity) {
-                inner.addFile(fmt::format("registered-while-served-{}.txt", registered++),
-                              &later);
+                inner.addFile(fmt::format("registered-while-served-{}.txt", registered++), &later);
             }
         });
         xml.addFile(names[0], &first);

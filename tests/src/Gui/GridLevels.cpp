@@ -65,8 +65,7 @@ double sketcherStep(double gridSize,
     int numberOfLines = static_cast<int>(std::max(pixelWidth, pixelHeight)) / pixelThreshold;
     auto safe = subdivisions <= 1 ? 10 : subdivisions;
     computed = gridSize
-        * pow(safe,
-              1 + floor(log(camMaxDimension / numberOfLines / gridSize) / log(safe)));
+        * pow(safe, 1 + floor(log(camMaxDimension / numberOfLines / gridSize) / log(safe)));
     cap(computed);
     return computed;
 }
@@ -107,9 +106,9 @@ TEST(GridLevels, wholeLevelIsTheSketchersStep)
                                                           dim,
                                                           std::max(vp[0], vp[1]));
                             ASSERT_NEAR(got, want, 1e-9 * want)
-                                << "size " << size << " sub " << sub << " threshold "
-                                << threshold << " viewport " << vp[0] << "x" << vp[1]
-                                << " view " << dim << " auto " << autoLevels;
+                                << "size " << size << " sub " << sub << " threshold " << threshold
+                                << " viewport " << vp[0] << "x" << vp[1] << " view " << dim
+                                << " auto " << autoLevels;
                             ++compared;
                         }
                     }

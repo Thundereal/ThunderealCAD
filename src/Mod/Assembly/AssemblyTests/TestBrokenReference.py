@@ -312,6 +312,23 @@ class TestBrokenReference(unittest.TestCase):
             endsWith("second", "%s and %s" % (self.top, self.corner), "Body"),
         )
 
+    def test_a_side_with_no_elements_is_skipped_quietly(self):
+        # A side holding its part but no element yet is no broken one: the
+        # joint is recomputed without an error, as before register 454
+        self.joint.Reference1 = (self.base, [])
+        self.joint.touch()
+        self.doc.recompute()
+        self.assertNotIn("Invalid", self.joint.State)
+        self.assertEqual(self.joint.getStatusString(), "Valid")
+
+    def test_isRefValid_takes_an_empty_element_list(self):
+        # None asked for and none marked missing: valid; one asked for: not
+        body = self.body
+        self.assertTrue(UtilsAssembly.isRefValid([body, []], 0))
+        self.assertFalse(UtilsAssembly.isRefValid([body, []], 1))
+        self.assertTrue(UtilsAssembly.isJointRefValid([body, []], 0))
+        self.assertFalse(UtilsAssembly.isJointRefValid([body, []], 2))
+
     def test_isJointRefValid_checks_every_element(self):
         body, top, corner = self.body, self.top, self.corner
         self.assertTrue(UtilsAssembly.isJointRefValid([body, [top, corner]], 2))

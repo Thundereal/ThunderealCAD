@@ -81,6 +81,12 @@ TaskQuery::TaskQuery(QWidget* parent)
     layout->addWidget(_what);
     _list = new QListWidget(this);
     _list->setObjectName(QStringLiteral("applies"));
+    // Each entry whole, wrapped at its spaces as the labels above and below
+    // wrap: a callout named at length, or a long equivalent text, was cut
+    // behind a scroll bar across (register 725)
+    _list->setWordWrap(true);
+    _list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    _list->setResizeMode(QListView::Adjust);
     layout->addWidget(_list);
     connect(_list, &QListWidget::itemClicked, this, &TaskQuery::clicked);
     _coverage = new QLabel(this);

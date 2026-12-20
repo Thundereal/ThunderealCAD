@@ -733,6 +733,11 @@ public:
                 o->tabWidget->restore(nullptr); // prevent saving setting first
                 o->removeWidget();
             }
+            // Each panel registers again every dock its members name, the
+            // closed ones it leaves out included (register 755): one named
+            // by a layout before and by none now is no panel's any more, and
+            // opening it docks it.
+            _dockWidgetNameMap.clear();
             for (auto &o : _overlayInfos)
                 o->restore();
             refresh();
@@ -1408,6 +1413,49 @@ public:
         refresh();
         return true;
     }
+
+    /// A panel the user had closed when a theme's overlay layout or the
+    /// Overlay preset named it (register 755): the reload left it closed and
+    /// only registered it with its panel (OverlayTabWidget::restore()), so
+    /// shown again -- View > Panels, or code that shows it, the report view
+    /// on an error -- it goes there, as a panel made after the restore is put
+    /// (initDockWidget()). Asked when the dock turns visible, a turn later.
+    /// Overlays off since (Classic): it stays docked, as any does.
+    void routeRegistered(QDockWidget *dock)
+    {
+        if (_routing || !dock || _overlayMap.count(dock))
+            return;
+        if (_dockWidgetNameMap.find(dock->objectName()) == _dockWidgetNameMap.end())
+            return;
+        QPointer<QDockWidget> guard(dock);
+        QTimer::singleShot(0, getMainWindow(), [this, guard]() {
+            QDockWidget *dock = guard.data();
+            if (_routing || !dock || !dock->isVisible() || _overlayMap.count(dock))
+                return;
+            auto named = _dockWidgetNameMap.find(dock->objectName());
+            if (named == _dockWidgetNameMap.end())
+                return;
+            bool overlaid = false;
+            for (auto o : _overlayInfos)
+                overlaid = overlaid || o->tabWidget->count() > 0;
+            if (!overlaid)
+                return;
+            for (auto o : _overlayInfos) {
+                if (o->tabWidget != named->second)
+                    continue;
+                // the add shows and moves the dock: its own visibility
+                // changes are not routed again
+                Base::StateLocker lock(_routing);
+                o->addWidget(dock, false);
+                onToggleDockWidget(dock, 3);   // shown in full
+                dock->show();
+                o->tabWidget->saveTabs();
+                refresh();
+                return;
+            }
+        });
+    }
+    bool _routing = false;
 
     void onFocusChanged(QWidget *, QWidget *) {
         refresh();
@@ -2104,6 +2152,10 @@ void OverlayManager::onDockVisibleChange(bool visible)
         return;
     FC_TRACE("dock " << dock->objectName().toUtf8().constData()
             << " visible change " << visible << ", " << dock->isVisible());
+    // a closed panel a theme's overlay layout named, opened: to its overlay
+    // (register 755)
+    if (visible)
+        d->routeRegistered(dock);
 }
 
 void OverlayManager::onTaskViewUpdate()

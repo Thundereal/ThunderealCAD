@@ -213,6 +213,15 @@ class CalculiXTools(ObjectTools):
             if default_field in enum_field:
                 view_obj.Field = default_field
 
+        if FreeCAD.GuiUp and pipeline.ViewObject.Visibility:
+            # The result shown is drawn where the analysis's mesh is: hide the
+            # meshes, as a FEM panel opened on any object does
+            # (view_base_femobject.py), or the two fight over every face
+            # (register 765). Each time a result comes in, as it is shown.
+            for member in self.analysis.Group:
+                if member.isDerivedFrom("Fem::FemMeshObject"):
+                    member.ViewObject.hide()
+
     def frd_var_conversion(self, analysis_type):
         common = {
             "CONTACT": "Contact Displacement",

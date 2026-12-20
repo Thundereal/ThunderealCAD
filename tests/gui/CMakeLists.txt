@@ -5715,6 +5715,14 @@ fc_add_gui_test(GuiOverlayThemeKeepsActiveView_tests_run
                 overlay-theme-keeps-active-view.py
                 --timeout 240)
 
+# A theme never opens a panel the user closed: its overlay layout says where a
+# panel goes, not that it opens. Closed by hand in Classic, the Report view and
+# the Selection view stay closed and saved closed through Dark and Classic;
+# opened after Dark, the Report view goes to its overlay (register 755).
+fc_add_gui_test(GuiClosedPanelsStayClosed_tests_run
+                closed-panels-stay-closed.py
+                --timeout 180)
+
 # 430: two quick clicks of one command are two undo steps -- TechDraw's
 # cosmetic commands, Lock/Unlock, Align, Extend/Shorten; Spreadsheet's styles,
 # alignments, merge and split; Sketcher's Extend -- and one property typed twice

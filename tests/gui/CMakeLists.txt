@@ -244,6 +244,10 @@ fc_add_gui_test(GuiSheetMetalTree_tests_run sheet-metal-tree.py
 # (docs/SheetMetal.md sec 8.1).
 fc_add_gui_test(GuiSheetMetalCommands_tests_run sheet-metal-commands.py
                 --timeout 120)
+# Flatten only toggles visibility: no undo step, and Undo after it undoes the
+# last real step (docs/SheetMetal.md sec 12; register 738).
+fc_add_gui_test(GuiSheetMetalFlattenUndo_tests_run sheet-metal-flatten-undo.py
+                --timeout 120)
 # Sheet metal's commands from a browser's connection: on the allowlist, and
 # no dialog for what they cannot use (docs/SheetMetal.md sec 8.2).
 fc_add_gui_test(GuiServeSheetMetal_tests_run serve-sheet-metal.py

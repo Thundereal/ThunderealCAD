@@ -34,6 +34,7 @@
 
 class QAbstractButton;
 class QBoxLayout;
+class QDockWidget;
 class QStackedWidget;
 class QTimer;
 
@@ -325,6 +326,12 @@ private:
     /// to the user's width after (register 501); \a before is the dock's
     /// width before the task view's least width changed
     void fitDock(int before);
+    /// The dock fitDock() fits: docked left or right in the main window, not
+    /// floating, shown; null otherwise
+    QDockWidget *dockToFit() const;
+    /// showDialog(): the dock's width as a dialog's page is added, before the
+    /// main window's layout can widen it -- the user's (register 713)
+    void takeUserWidth();
     TaskInfo *infoOf(const TaskDialog *dlg);
     TaskInfo *currentTaskInfo();
     /// The dialog an argument-less entry point acts on
@@ -420,7 +427,8 @@ protected:
     int dockUserWidth = 0;
     int dockWidenedTo = 0;
     /// fitDock(): the dock's width when last seen with nothing widened and
-    /// room to spare -- the user's width
+    /// room to spare, or as a dialog's page was added (takeUserWidth()), or
+    /// dragged to -- the user's width
     int dockSeenWidth = 0;
     /// eventFilter(): the dock's width at a press on the main window, -1
     /// with none; a drag of the dock's edge changes it by the release

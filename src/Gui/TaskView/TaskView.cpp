@@ -756,7 +756,7 @@ int TaskView::contentWidth() const
     return need;
 }
 
-void TaskView::fitDock(int before)
+QDockWidget *TaskView::dockToFit() const
 {
     QDockWidget *dock = nullptr;
     for (QWidget *w = parentWidget(); w && !dock; w = w->parentWidget())
@@ -764,13 +764,36 @@ void TaskView::fitDock(int before)
     auto mw = getMainWindow();
     // docked only: an overlay fits its own across (OverlayTabWidget), and a
     // floating dock is the user's window
-    if (!dock || !mw || dock->isFloating() || dock->parentWidget() != mw
-            || mw->dockWidgetArea(dock) == Qt::NoDockWidgetArea || !dock->isVisible())
-        return;
+    if (!dock || !mw || dock->isFloating() || dock->parentWidget() != mw || !dock->isVisible())
+        return nullptr;
     const Qt::DockWidgetArea area = mw->dockWidgetArea(dock);
     if (area != Qt::LeftDockWidgetArea && area != Qt::RightDockWidgetArea)
+        return nullptr;
+    return dock;
+}
+
+void TaskView::takeUserWidth()
+{
+    // Before the page is in: once it is, the main window's layout may widen
+    // the dock to a least width the page has for a moment as it shows, before
+    // fitDock() runs, and a width read then is not the user's (register 713:
+    // the Pad's panel at 339 px, then 256, and the dock kept at 339 after
+    // the edit). Not while the dock is widened already: dockUserWidth holds
+    // the user's width then.
+    if (dockUserWidth)
         return;
-    const int need = contentWidth() + (dock->width() - width());
+    if (QDockWidget *dock = dockToFit())
+        dockSeenWidth = dock->width();
+}
+
+void TaskView::fitDock(int before)
+{
+    QDockWidget *dock = dockToFit();
+    auto mw = getMainWindow();
+    if (!dock)
+        return;
+    const int content = contentWidth();
+    const int need = content + (dock->width() - width());
     const int now = dock->width();
     // The dock lands near the width asked of resizeDocks(), not on it (the
     // main window's layout rounds and shares): a few pixels off is still the
@@ -790,8 +813,13 @@ void TaskView::fitDock(int before)
            << " seen " << dockSeenWidth);
     // Widened already by the layout, or to be: the user's width is the one
     // the dock had before the need grew -- the width it had when last seen
-    // with nothing widened, or, failing that, its width before this change
-    if (!dockUserWidth && need >= now - slack) {
+    // with nothing widened, or, failing that, its width before this change.
+    // With a dialog's page shown, a dock wider than the user's width is a
+    // widened one whatever the page needs now: no drag made it (that makes
+    // the width the user's, eventFilter()), the main window's layout did, for
+    // a least width the page had for a moment (register 713)
+    const bool widenedSince = content > 0 && dockSeenWidth > 0 && now > dockSeenWidth + slack;
+    if (!dockUserWidth && (need >= now - slack || widenedSince)) {
         const int user = dockSeenWidth > 0 ? dockSeenWidth : before;
         if (user > 0 && user < std::max(need, now) - slack) {
             dockUserWidth = user;
@@ -1436,6 +1464,7 @@ void TaskView::showDialog(TaskDialog *dlg)
             Q_EMIT dialogShown();
         return;
     }
+    takeUserWidth();
 
     // Every dialog has a page of its own. That only one may be open is
     // not decided here: ControlSingleton::exclusive().

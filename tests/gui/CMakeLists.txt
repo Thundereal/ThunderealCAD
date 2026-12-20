@@ -6402,3 +6402,8 @@ fc_add_gui_test(GuiFemMaterialPanelsOpen_tests_run fem-material-panels-open.py
 # (register 764)
 fc_add_gui_test(GuiFemWarpTrueScale_tests_run fem-warp-true-scale.py
                 --timeout 300)
+
+# A CalculiX result shown after Run solver is not drawn under the FEM mesh:
+# the analysis's meshes are hidden as the result comes in (register 765)
+fc_add_gui_test(GuiFemResultHidesMesh_tests_run fem-result-hides-mesh.py
+                --timeout 300)

@@ -14,6 +14,8 @@ own timer plays no part), and in a second round as a Python command shows one on
 QStatusBar itself (statusBar().showMessage). Claims:
   - the message is still on the status bar 1 s later;
   - the QStatusBar's message is still there 1 s later;
+  - a message that only begins with the bar's own text ("Recompute... done ...") is
+    still there 1 s later: the bar takes away its own message, not a look-alike;
   - control: a recompute with nothing shown after it leaves no "Recompute..." there;
   - control: the same message shown with no recompute before it is there 1 s later;
   - control: so is the QStatusBar's, with no recompute before it.
@@ -30,6 +32,7 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 MESSAGE = "Made 20 boxes taller (747)"
 BAR_MESSAGE = "Twenty boxes checked (747)"
+LOOKALIKE = "Recompute... done, 20 boxes (747)"
 STATE = {"done": False}
 
 
@@ -110,6 +113,17 @@ def run():
         check("a message shown right after a recompute is there 1 s later",
               label_text() == MESSAGE, "right after %r, 1 s later %r" % (right_after,
                                                                         label_text()))
+        show("")
+        settle(0.5)
+
+        # a message beginning with the bar's own text is still not the bar's
+        recompute(doc, boxes, 15)
+        show(LOOKALIKE)
+        right_after = label_text()
+        settle(1.0)
+        check("a message beginning with the bar's text, shown right after a recompute,"
+              " is there 1 s later", label_text() == LOOKALIKE,
+              "right after %r, 1 s later %r" % (right_after, label_text()))
         show("")
         settle(0.5)
 

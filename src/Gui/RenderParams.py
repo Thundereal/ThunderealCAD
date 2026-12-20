@@ -658,14 +658,19 @@ Params = [
     # the landing pump as plain array writes. The landing is
     # guarded by the shape identity and a per-object generation
     # count, so a rebuild that ran for any other reason in between
-    # simply wins. Only rebuilds inside the landing pump with at
-    # least 'Minimum faces for a pooled fill' faces take this path;
-    # everything else fills inline exactly as before.
+    # simply wins. Only rebuilds inside the landing pump, and the
+    # landing of an edit's pending rebuild (register 740 (a): the view
+    # stays pending until the fill applies), with at least 'Minimum
+    # faces for a pooled fill' faces take this path; everything else
+    # fills inline exactly as before.
     ParamBool('VisualFillOnPool',  True, title='Fill landing rebuilds on the refine pool',
-        doc="Fill the display arrays of a large object on a worker thread instead\n"
-            "of the GUI thread, after a mesh level change. Keeps the window\n"
-            "responsive while big objects change level. Applies to objects with at\n"
-            "least VisualFillMinFaces faces."),
+        doc="Build the picture of a large object on a worker thread instead of the "
+            "main thread, both when its mesh changes level and when the new mesh of "
+            "an edit's slow rebuild arrives. The object keeps showing its old picture "
+            "until the new one is ready, so the window stays responsive meanwhile. "
+            "Applies to objects with at least as many faces as 'Minimum faces for a "
+            "pooled fill'. Turn it off only to compare with the old behaviour, which "
+            "built the new picture at once and held the window while it did."),
     ParamInt('VisualFillMinFaces',  2000, title='Minimum faces for a pooled fill',
         doc="How many faces a landing rebuild must have before its\n"
         "array fill goes to the refine pool (Fill landing rebuilds on\n"

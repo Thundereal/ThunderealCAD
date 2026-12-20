@@ -59,6 +59,7 @@ from AssemblyTests.TestAsm3Bundle import TestAsm3Bundle
 from AssemblyTests.TestElementJoint import TestElementJoint
 from AssemblyTests.TestMigrateJoints import TestMigrateJoints
 from AssemblyTests.TestMigrateTwins import TestMigrateTwins
+from AssemblyTests.TestLegacyReferenceQuiet import TestLegacyReferenceQuiet
 from AssemblyTests.TestExplodedView import (
     TestExplodedView,
     TestExplodedViewShown,
@@ -140,6 +141,7 @@ True if TestAsm3Bundle else False
 True if TestElementJoint else False
 True if TestMigrateJoints else False
 True if TestMigrateTwins else False
+True if TestLegacyReferenceQuiet else False
 True if TestExplodedView else False
 True if TestExplodedViewShown else False
 True if TestExplodedViewInTree else False

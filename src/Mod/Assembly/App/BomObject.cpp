@@ -41,6 +41,7 @@
 #include <QObject>
 
 #include <Mod/Part/App/PartFeature.h>
+#include <Mod/Part/App/FeatureElement.h>
 #include <Mod/PartDesign/App/Body.h>
 #include <Mod/Spreadsheet/App/Cell.h>
 
@@ -218,6 +219,14 @@ void BomObject::addObjectChildrenToBom(
         }
         // Not upstream: a simulation's trace is no part
         if (isStudyChild(child)) {
+            continue;
+        }
+        // Not upstream: nor a joint's element binding or element -- the
+        // assembly's children, and shapes, but no components: the assembly
+        // does not count them as parts either (collectComponentsRecursively;
+        // register 749)
+        if (held->isDerivedFrom<Part::ElementBinding>() || held->isDerivedFrom<Part::Element>()
+            || child->isDerivedFrom<Part::ElementBinding>() || child->isDerivedFrom<Part::Element>()) {
             continue;
         }
 

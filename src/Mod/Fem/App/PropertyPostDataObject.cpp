@@ -424,7 +424,14 @@ void PropertyPostDataObject::save(std::ostream& s, Base::Writer& writer) const
         // Looks like an invalid data object that causes a crash with vtk9
         vtkUnstructuredGrid* dataGrid = vtkUnstructuredGrid::SafeDownCast(m_dataObject);
         if (dataGrid && (dataGrid->GetPiece() < 0 || dataGrid->GetNumberOfPoints() <= 0)) {
-            std::cerr << "PropertyPostDataObject::SaveDocFile: ignore empty vtkUnstructuredGrid\n";
+            // Nothing is wrong: an empty result (a filter before its first
+            // recompute, a re-solve under way) is written as none. std::cerr
+            // is a red error in the GUI's report view, and an edit's undo
+            // step writes this property too (register 767); a log line, as
+            // FemPostPipeline says of an empty result mesh.
+            Base::Console().log(
+                "PropertyPostDataObject::SaveDocFile: ignore empty vtkUnstructuredGrid\n"
+            );
             return;
         }
     }

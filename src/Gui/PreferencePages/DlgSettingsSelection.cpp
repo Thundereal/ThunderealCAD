@@ -295,9 +295,6 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     PreselectionToolTipOffsetX->setMaximum(4000);
     PreselectionToolTipOffsetX->setSingleStep(1);
     PreselectionToolTipOffsetX->setValue(Gui::ViewParams::defaultPreselectionToolTipOffsetX());
-
-    // Auto generated code (Tools/params_utils.py:widgets_init)
-    layoutPreselectionToolTip->addLayout(layoutRow);
     labelPreselectionToolTipOffsetY = new QLabel(this);
     layoutRow->addWidget(labelPreselectionToolTipOffsetY);
     PreselectionToolTipOffsetY = new Gui::PrefSpinBox(this);

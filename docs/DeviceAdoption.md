@@ -1011,6 +1011,25 @@ bookkeeping of which frame frees what, and the trim runs a frame at that
 moment anyway. The last view's close is not exposed either way: it shuts
 bgfx down, which drops what is pending.
 
+**The other readers (718, 2026-12-20).** Every other deferred read checked
+the same way. The cull audit (Render/DebugCullAudit) reads its id image into
+`idPixels`, a member of the renderer, two frames after the frame that asks;
+a renderer closed in between had it land in freed memory on the next view's
+frame. It was hidden wherever a frame lands it first -- the copy route's
+ring (a waiting frame spins until its own copy lands; since 715 a closed
+view lands its ring) and the Direct3D 11 trim inside the teardown -- and
+exposed on the shared route and with no composite, with no trim
+(`GuiCloseViewWithCullAuditInFlight` runs with `FC_BGFX_READBACK=0` and
+`FC_BGFX_D3D11_TRIM=0`: the first close crashed, memCopy in
+`finishReadbacks`). The renderer's `deinit()` now lands it before the view
+goes, through the frame loop the ring uses
+(`BGFXRendererLibP::landReads`), and parks the buffer past the ceiling
+(`strandReadback`). Not exposed: the portable capture, whose read waits
+(`readTextureWait`) and is written by the frame `render()` runs right after
+asking, before it returns; Page2D's `renderToImage`, which runs frames
+until its read's frame before returning; and bgfx's OpenGL backend, whose
+reads are written at the frame that executes them.
+
 ## 16. Direct sharing: the Vulkan frame is not copied at all (2026-12-19)
 
 Section 15 took the GPU wait out of a pipelined frame, but two costs were

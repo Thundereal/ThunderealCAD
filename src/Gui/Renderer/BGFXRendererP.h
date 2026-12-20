@@ -2776,13 +2776,29 @@ public:
     { return captureHeight ? int(captureHeight) : framebufferHeight(widget); }
     typedef void (*FreeResourceFunc)(QOpenGLFunctions *functions, GLuint id);
     std::vector<std::pair<GLuint, FreeResourceFunc>> pendingRemoves;
-    /// A closed view's readback buffers that bgfx still owed a copy to
-    /// when its frames ran out (BGFXView::freeReadbackTargets): kept until
-    /// bgfx is shut down, which drops whatever is still pending.
-    std::vector<std::vector<unsigned char>> strandedReadbacks;
     std::unique_ptr<QOpenGLContext> context;
     std::unique_ptr<QOffscreenSurface> offscreen;
 #endif
+    /// Buffers a deferred bgfx::readTexture() was still to write into when
+    /// their owner went, and the frames that would land it ran out
+    /// (landReads): kept until bgfx is shut down, which drops whatever is
+    /// still pending. A closed view's ring slots (715), a closed renderer's
+    /// cull-audit image (718).
+    std::vector<std::shared_ptr<void>> strandedReadbacks;
+    template<class T>
+    void strandReadback(std::vector<T> &&buffer)
+    {
+        strandedReadbacks.push_back(std::make_shared<std::vector<T>>(std::move(buffer)));
+    }
+    /// Runs bgfx frames until the frame number reaches \a want, at most
+    /// \a ceiling of them, and returns the last frame's number (0 when
+    /// none ran). What an owner about to free a buffer a deferred
+    /// readTexture() writes into calls first: bgfx writes it from inside
+    /// a later frame, and frames go on after the owner is gone (the
+    /// Direct3D 11 trim's, any other view's). With the library's GL
+    /// context current, as a GL backend's frame needs; whatever was
+    /// current is put back after. BGFXRenderer.cpp.
+    uint32_t landReads(uint32_t want, int ceiling);
     // Resolution scale of the expensive screen-space effect passes
     // (Render_EffectResolution; BGFXRenderer::setEffectResolution). A change
     // re-creates the view's scaled targets at the top of the next render().
@@ -10353,6 +10369,22 @@ public:
         occlusionProbe.handles.clear();
         occlusionProbe.pending.clear();
         cullQueries.releaseAll();
+        // The cull audit's id image is read back with the deferred form
+        // into idPixels, a member: bgfx writes it two frames after the
+        // frame that asked, from inside bgfx::frame(), and frames go on
+        // after this renderer -- every other view's, and on Direct3D 11
+        // the trim's, which happens to run inside removeView() below while
+        // idPixels still stands. A renderer closed with an audit in flight
+        // had it land in freed memory on the next view's frame (718). It
+        // lands first, as a closed view's ring copies do (715); one that
+        // has not after the ceiling keeps its buffer until bgfx shuts
+        // down. The portable capture needs none of this: its read waits,
+        // and render() runs the frame that writes it before returning.
+        if (idReadyFrame && !publishOnly) {
+            if (_BGFXLib.landReads(idReadyFrame, 8) < idReadyFrame)
+                _BGFXLib.strandReadback(std::move(idPixels));
+            idReadyFrame = 0;
+        }
         // A publish-only renderer never asked for a view, so there is
         // none to remove -- and asking would be the one call that
         // brings the graphics device into a process that has none.

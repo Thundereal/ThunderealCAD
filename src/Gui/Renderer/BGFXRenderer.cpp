@@ -3015,9 +3015,9 @@ void BGFXRendererLibP::shutdown()
     // pages forget their now-dead command list handles.
     Vg2D::instance().shutdown();
     bgfx::shutdown();
-#ifndef FC_RENDERER_STANDALONE
     // bgfx is gone, and what it still owed these with it.
     strandedReadbacks.clear();
+#ifndef FC_RENDERER_STANDALONE
     context.reset();
     offscreen.reset();
 #endif
@@ -3030,4 +3030,26 @@ void BGFXRendererLibP::shutdown()
     // which is exactly the confusion that field exists to prevent.
     deviceName.clear();
     typeLockWarned = RendererType::Count;
+}
+
+uint32_t BGFXRendererLibP::landReads(uint32_t want, int ceiling)
+{
+    if (!want || currentType == RendererType::Noop)
+        return 0;
+#ifndef FC_RENDERER_STANDALONE
+    // Often nothing is current: an owner dies from a deferred delete.
+    QOpenGLContext *was = QOpenGLContext::currentContext();
+    QSurface *wasSurface = was ? was->surface() : nullptr;
+#endif
+    makeCurrent();
+    uint32_t frameNum = 0;
+    for (int i = 0; i < ceiling && frameNum < want; ++i)
+        frameNum = bgfx::frame();
+#ifndef FC_RENDERER_STANDALONE
+    if (was)
+        was->makeCurrent(wasSurface);
+    else
+        doneCurrent();
+#endif
+    return frameNum;
 }

@@ -2513,27 +2513,15 @@ void BGFXView::freeReadbackTargets()
         for (const auto &slot : readbackSlots)
             want = std::max(want, slot.readyFrame);
     if (want && _BGFXLib.currentType != bgfx::RendererType::Noop) {
-        // A GL backend frames in the library's context; whatever is
-        // current here (often nothing: a view dies from a deferred delete)
-        // is put back after.
-        QOpenGLContext *was = QOpenGLContext::currentContext();
-        QSurface *wasSurface = was ? was->surface() : nullptr;
-        _BGFXLib.makeCurrent();
-        uint32_t frameNum = 0;
-        for (int i = 0; i < kReadbackSyncMaxFrames && frameNum < want; ++i)
-            frameNum = bgfx::frame();
+        const uint32_t frameNum = _BGFXLib.landReads(want, kReadbackSyncMaxFrames);
         if (frameNum < want) {
             RENDER_WARN("readback composite: a closed view's copy had not landed after "
                         << kReadbackSyncMaxFrames << " frames; its buffer is kept until"
                         " the backend shuts down");
             for (auto &slot : readbackSlots)
                 if (slot.readyFrame > frameNum)
-                    _BGFXLib.strandedReadbacks.push_back(std::move(slot.pixels));
+                    _BGFXLib.strandReadback(std::move(slot.pixels));
         }
-        if (was)
-            was->makeCurrent(wasSurface);
-        else
-            _BGFXLib.doneCurrent();
     }
     for (auto &slot : readbackSlots) {
         interopDropGL(slot);

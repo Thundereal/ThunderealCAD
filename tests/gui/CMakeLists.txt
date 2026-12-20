@@ -191,6 +191,11 @@ fc_add_gui_test(GuiServeSurfaceNetwork_tests_run serve-surface-network.py
 # OK and Cancel; a selection they cannot use said without a dialog.
 fc_add_gui_test(GuiSurfaceTrim_tests_run surface-trim.py
                 --timeout 180)
+# Extend edges on an edge inside its face's surface (a Filling's): refused
+# before anything is made, the reason on the status bar and in the report
+# view; a surface's own boundary still extended (register 743).
+fc_add_gui_test(GuiSurfaceExtendEdgesTrimmed_tests_run surface-extend-edges-trimmed.py
+                --timeout 120)
 # And from a browser's connection: the four on the allowlist, the three
 # without a panel saying an unusable selection without a dialog, Trim's
 # panel mirrored and cancelled.

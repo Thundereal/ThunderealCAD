@@ -693,12 +693,19 @@ public:
      * Drawn as the whole item, with nothing in it: the windows11 style fills
      * a selected item in CE_ItemViewItem, PE_PanelItemViewItem only its
      * background brush, and the seam stayed the window's colour.
+     * Its selection decorated across the whole rect, as QTreeView::drawRow has
+     * its own row's: the windowsvista style (Windows 10) draws its theme's
+     * selection in PE_PanelItemViewItem only for an item that shows the
+     * selection decorated or has text or an icon, and this one has neither, so
+     * it fell back to CE_ItemViewItem's highlight, base().darker(108), #ececec
+     * beside the list's grey or blue (register 732).
      */
     void drawBand(QPainter* painter, QStyleOptionViewItem& opt) const
     {
         style()->drawPrimitive(QStyle::PE_PanelItemViewRow, &opt, painter, this);
         if (opt.state & QStyle::State_Selected) {
             QStyleOptionViewItem item(opt);
+            item.showDecorationSelected = true;
             item.viewItemPosition = QStyleOptionViewItem::Middle;
             item.features &= ~(QStyleOptionViewItem::HasDisplay
                                | QStyleOptionViewItem::HasDecoration

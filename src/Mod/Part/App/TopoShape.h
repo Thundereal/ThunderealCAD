@@ -306,6 +306,10 @@ public:
     /// writes by default. See the .cpp for what \a forStorage buys.
     static void applyStorageOptions(BRepTools_ShapeSet& set, bool forStorage);
     static void applyStorageOptions(BinTools_ShapeSet& set, bool forStorage);
+    /// Whether \a shape has a face that is only a mesh -- no surface -- whose
+    /// triangulation carries normals: written as BRep, such a shape takes
+    /// format 3, the first that keeps them (register 723)
+    static bool hasMeshFaceNormals(const TopoDS_Shape& shape);
     void exportStl (const char *FileName, double deflection) const;
     void exportFaceSet(double, double, const std::vector<Base::Color>&, std::ostream&) const;
     void exportLineSet(std::ostream&) const;

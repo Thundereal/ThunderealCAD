@@ -56,6 +56,7 @@
 
 #include "ShapeRefSet.h"
 #include "PartPyCXX.h"
+#include "TopoShape.h"
 
 FC_LOG_LEVEL_INIT("ShapeRefSet", true, true);
 
@@ -577,6 +578,13 @@ const ShapeRef* ShapeRefSet::borrowed(const TopoDS_Shape& shape) const
 
 void ShapeRefSet::build(const TopoDS_Shape& root)
 {
+    // Format 1, as exportBrep() writes, unless the shape has a face that is
+    // only a mesh with normals: format 3 keeps those, as exportBrep() then
+    // writes it too (register 723). The version is the file's banner and the
+    // reader takes it from there; the geometry and its records are OCCT's own
+    // for every version.
+    SetFormatNb(TopoShape::hasMeshFaceNormals(root) ? TopTools_FormatVersion_VERSION_3
+                                                    : TopTools_FormatVersion_VERSION_1);
     // The walk below calls AddGeometry itself, so the surfaces a stable
     // write keeps representations on are named here, and again after Clear().
     addOCCTOwnSurfaces(*this, root);

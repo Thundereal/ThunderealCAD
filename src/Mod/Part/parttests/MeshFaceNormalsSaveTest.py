@@ -125,6 +125,25 @@ class MeshFaceNormalsSaveTest(unittest.TestCase):
         self.assertEqual(len(back.Faces), 1)
         self.assertNormals(triangulation_normals(back.exportBrepToString()), "reopened")
 
+    def test_mixed_compound_through_the_document(self):
+        """A box beside the face, in one shape: format 3 is written for both,
+        and the box comes back whole beside the face with its normals"""
+        doc = App.newDocument("MeshFaceNormalsMixed")
+        box = Part.makeBox(1, 2, 3)
+        feat = doc.addObject("Part::Feature", "Mixed")
+        feat.Shape = Part.makeCompound([box, self.face()])
+        doc.recompute()
+        path = os.path.join(self.dir, "meshnormals-mixed.FCStd")
+        doc.saveAs(path)
+        App.closeDocument(doc.Name)
+        doc = App.openDocument(path)
+        back = doc.getObject("Mixed").Shape
+        self.assertEqual(len(back.Solids), 1)
+        self.assertEqual(len(back.Faces), 7)
+        self.assertTrue(back.Solids[0].isValid())
+        self.assertAlmostEqual(back.Solids[0].Volume, 6.0, places=9)
+        self.assertNormals(triangulation_normals(back.exportBrepToString()), "mixed, reopened")
+
     def test_other_shapes_unchanged(self):
         """A shape with no such face is written as before: format 1"""
         text = Part.makeBox(1, 2, 3).exportBrepToString()

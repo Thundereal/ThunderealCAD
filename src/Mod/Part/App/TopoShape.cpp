@@ -123,6 +123,7 @@
 # include <Law_BSpline.hxx>
 # include <Law_BSpFunc.hxx>
 # include <Law_Constant.hxx>
+# include <Poly_Triangulation.hxx>
 # include <ShapeAnalysis_FreeBoundsProperties.hxx>
 # include <ShapeExtend_Explorer.hxx>
 # include <ShapeFix_Shape.hxx>
@@ -953,6 +954,25 @@ void TopoShape::applyStorageOptions(BinTools_ShapeSet& set, bool forStorage)
     setOCCTStableBytes(set, forStorage && App::DocumentParams::getStableShapeBytes());
 }
 
+// A face with no surface whose triangulation carries normals: a STEP file's
+// tessellated geometry, where the mesh is all the face is and its normals are
+// the file's own
+bool TopoShape::hasMeshFaceNormals(const TopoDS_Shape& shape)
+{
+    for (TopExp_Explorer xp(shape, TopAbs_FACE); xp.More(); xp.Next()) {
+        const TopoDS_Face& face = TopoDS::Face(xp.Current());
+        TopLoc_Location loc;
+        if (!BRep_Tool::Surface(face, loc).IsNull()) {
+            continue;
+        }
+        const Handle(Poly_Triangulation)& mesh = BRep_Tool::Triangulation(face, loc);
+        if (!mesh.IsNull() && mesh->HasNormals()) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void TopoShape::exportBrep(std::ostream& out, bool forStorage) const
 {
     // See TopTools_FormatVersion of OCCT 7.6
@@ -962,7 +982,15 @@ void TopoShape::exportBrep(std::ostream& out, bool forStorage) const
         VERSION_3 = 3
     };
     BRepTools_ShapeSet SS(Standard_False);
-    SS.SetFormatNb(VERSION_1);
+    // Format 1 has no place for normals. A face that is only a mesh keeps its
+    // triangles in any format, but its normals only from format 3 on -- the
+    // kernel writes them for every such face there -- and without them the view
+    // builds new ones from the triangles' winding, which a STEP file need not
+    // keep the way its normals point: NIST's FTC-08 (-e4-tg) drew black after
+    // a save (register 723). Format 3 only for a shape that has such a face:
+    // every other shape is written as before, byte for byte. OCCT reads
+    // format 3 from 7.6 on; reading takes the version from the text.
+    SS.SetFormatNb(hasMeshFaceNormals(this->_Shape) ? VERSION_3 : VERSION_1);
     applyStorageOptions(SS, forStorage);
     SS.Add(this->_Shape);
     SS.Write(out);

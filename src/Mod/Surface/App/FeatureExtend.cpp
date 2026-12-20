@@ -42,6 +42,7 @@
 #include <Standard_Version.hxx>
 #include <TColgp_Array2OfPnt.hxx>
 #include <TopoDS.hxx>
+#include <TopoDS_Edge.hxx>
 #include <TopoDS_Face.hxx>
 #include <gp_Pnt.hxx>
 #endif
@@ -220,27 +221,72 @@ App::DocumentObjectExecReturn* Extend::execute()
     return StdReturn;
 }
 
-App::DocumentObjectExecReturn* Extend::extendEdges(const Part::TopoShape& input)
+namespace
 {
-    const TopoDS_Face& face = TopoDS::Face(input.getShape());
-    // the face's surface over its parameter box, as a B-spline where it is
-    // placed; its boundary is what can be extended
+
+/// The face's surface over its parameter box, as a B-spline where it is
+/// placed, a copy: its boundary is what can be extended. Throws
+/// Standard_Failure where it cannot be had so.
+Handle(Geom_BSplineSurface) wholeSurface(const TopoDS_Face& face)
+{
     double u1, u2, v1, v2;
     BRepTools::UVBounds(face, u1, u2, v1, v2);
     TopLoc_Location loc;
     Handle(Geom_Surface) base = BRep_Tool::Surface(face, loc);
     Handle(Geom_BSplineSurface) surface = Handle(Geom_BSplineSurface)::DownCast(base);
+    if (surface.IsNull()) {
+        surface = GeomConvert::SurfaceToBSplineSurface(
+            new Geom_RectangularTrimmedSurface(base, u1, u2, v1, v2));
+    }
+    else {
+        surface = Handle(Geom_BSplineSurface)::DownCast(surface->Copy());
+    }
+    if (!loc.IsIdentity()) {
+        surface->Transform(loc.Transformation());
+    }
+    return surface;
+}
+
+/// The edge's curve over its range, where it is placed
+Handle(Geom_Curve) curveOf(const TopoDS_Edge& edge)
+{
+    BRepAdaptor_Curve adapt(edge);
+    Handle(Geom_Curve) curve = new Geom_TrimmedCurve(adapt.Curve().Curve(),
+                                                     adapt.FirstParameter(),
+                                                     adapt.LastParameter());
+    if (!edge.Location().IsIdentity()) {
+        curve->Transform(edge.Location().Transformation());
+    }
+    return curve;
+}
+
+/// How far off a boundary an edge on it may be
+double boundaryTolerance(const TopoDS_Face& face)
+{
+    return 1e-6 + BRep_Tool::Tolerance(face);
+}
+
+}  // namespace
+
+bool Extend::acrossBoundary(const TopoDS_Face& face, const TopoDS_Edge& edge)
+{
+    if (face.IsNull() || edge.IsNull()) {
+        return false;
+    }
     try {
-        if (surface.IsNull()) {
-            surface = GeomConvert::SurfaceToBSplineSurface(
-                new Geom_RectangularTrimmedSurface(base, u1, u2, v1, v2));
-        }
-        else {
-            surface = Handle(Geom_BSplineSurface)::DownCast(surface->Copy());
-        }
-        if (!loc.IsIdentity()) {
-            surface->Transform(loc.Transformation());
-        }
+        return Geom::boundaryOf(wholeSurface(face), curveOf(edge), boundaryTolerance(face)) >= 0;
+    }
+    catch (Standard_Failure&) {
+        return false;
+    }
+}
+
+App::DocumentObjectExecReturn* Extend::extendEdges(const Part::TopoShape& input)
+{
+    const TopoDS_Face& face = TopoDS::Face(input.getShape());
+    Handle(Geom_BSplineSurface) surface;
+    try {
+        surface = wholeSurface(face);
     }
     catch (Standard_Failure& e) {
         return new App::DocumentObjectExecReturn(
@@ -291,18 +337,14 @@ App::DocumentObjectExecReturn* Extend::extendEdges(const Part::TopoShape& input)
             if (edge.isNull() || edge.getShape().ShapeType() != TopAbs_EDGE) {
                 return new App::DocumentObjectExecReturn(name + " is not an edge");
             }
-            BRepAdaptor_Curve adapt(TopoDS::Edge(edge.getShape()));
-            Handle(Geom_Curve) curve = new Geom_TrimmedCurve(adapt.Curve().Curve(),
-                                                             adapt.FirstParameter(),
-                                                             adapt.LastParameter());
-            if (!edge.getShape().Location().IsIdentity()) {
-                curve->Transform(edge.getShape().Location().Transformation());
-            }
-            int b = Geom::boundaryOf(surface, curve, 1e-6 + BRep_Tool::Tolerance(face));
+            const Handle(Geom_Curve) curve = curveOf(TopoDS::Edge(edge.getShape()));
+            int b = Geom::boundaryOf(surface, curve, boundaryTolerance(face));
             if (b < 0) {
                 return new App::DocumentObjectExecReturn(
-                    name + " is not on the boundary of the face's surface; untrim the face "
-                           "to extend across it");
+                    name + " runs inside the face's surface: the face is a trimmed piece of "
+                           "it (a Filling's is), and Extend edges carries on only a surface's "
+                           "own boundary; untrim the face for the whole surface, larger than "
+                           "the face");
             }
             auto error = Geom::extendBoundary(surface, Geom::Boundary(b), lengths[attempt], mode);
             if (!error.empty()) {

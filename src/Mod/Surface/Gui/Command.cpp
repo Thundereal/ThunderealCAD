@@ -51,6 +51,7 @@
 #include <Gui/MainWindow.h>
 #include <Gui/SelectionFilter.h>
 #include <Gui/SelectionObject.h>
+#include <Mod/Surface/App/FeatureExtend.h>
 #include <Mod/Surface/App/Geom/Continuity.h>
 
 
@@ -768,6 +769,22 @@ void CmdSurfaceExtendEdges::activated(int)
             return;
         }
         face = faces.front();
+        // Extend edges carries on only a surface's own boundary: an edge of
+        // a trimmed face that runs inside its surface, as a Filling's do, is
+        // refused here and nothing made, rather than an invalid feature left
+        // behind (register 743)
+        if (!Surface::Extend::acrossBoundary(
+                TopoDS::Face(shape.getSubShape(TopAbs_FACE, face)),
+                TopoDS::Edge(shape.getSubShape(sub.c_str())))) {
+            const char* why = QT_TRANSLATE_NOOP(
+                "Surface",
+                "An edge picked runs inside its face's surface: the face is a trimmed piece of "
+                "it (a Filling's is), and Extend edges carries on only a surface's own "
+                "boundary. Untrim gives the whole surface, larger than this face.");
+            tell(why);
+            Gui::getMainWindow()->showMessage(qApp->translate("Surface", why), 10000);
+            return;
+        }
         edges << linkOf(pick) << ", ";
     }
     if (!face) {

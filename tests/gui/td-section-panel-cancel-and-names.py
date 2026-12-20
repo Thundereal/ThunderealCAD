@@ -17,6 +17,16 @@ Claims:
   - with no identifier it is labelled "Section";
   - a re-edit's OK with nothing changed: no undo step; one giving it an identifier, one;
   - a second section's Cancel: it is gone, and the undo list is as before it.
+
+Register 726: OK pressed with the keyboard still in the Identifier field. The
+field's focus-out at the panel's close sent editingFinished, the live update's
+timer applied it, and the apply opened a second "Create Section View" step
+after OK had closed the panel's (668).
+  C. a section made (Down), an identifier typed, OK with the field still focused.
+Claims:
+  - the field holds the keyboard as OK is pressed (else the row proves nothing);
+  - one undo step, "Create Section View", the section given the typed identifier;
+  - no step is left open after OK.
 """
 import os
 import time
@@ -25,6 +35,11 @@ import traceback
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtWidgets
+
+try:
+    from PySide6 import QtTest
+except ImportError:
+    from PySide2 import QtTest
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -152,10 +167,39 @@ def run():
                   sections(doc) == [sec.Name] and list(doc.UndoNames) == first
                   and not list(doc.RedoNames),
                   (sections(doc), list(doc.UndoNames), list(doc.RedoNames)))
+        focused_ok()
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:
         finish()
+
+
+def focused_ok():
+    """C: OK with the keyboard still in the Identifier field (register 726)."""
+    doc, view = setup("SecC")
+    new_section(doc, view, "pbDown")
+    mw().activateWindow()
+    settle(0.5)
+    ident = panel().findChild(QtWidgets.QLineEdit, "leSymbol")
+    ident.setFocus(QtCore.Qt.OtherFocusReason)
+    settle(0.5)
+    ident.selectAll()
+    QtTest.QTest.keyClicks(ident, "K")
+    settle(0.5)
+    if not check("C: the Identifier field holds the keyboard as OK is pressed",
+                 ident.hasFocus(), (ident.hasFocus(), repr(ident.text()))):
+        return
+    button(QtWidgets.QDialogButtonBox.Ok)
+    # the live update's delay is 300 ms by default: a step it opened is there now
+    settle(1.5)
+    steps = list(doc.UndoNames)
+    names = sections(doc)
+    sec = doc.getObject(names[0]) if names else None
+    check("C: OK with the field focused: one undo step, Create Section View, the identifier K",
+          steps == ["Create Section View"] and sec is not None and sec.SectionSymbol == "K",
+          (steps, names, sec.SectionSymbol if sec else None))
+    tid = FreeCAD.getActiveTransaction()
+    check("C: no step is left open after OK", not tid, tid)
 
 
 def finish():

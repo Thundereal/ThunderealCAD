@@ -2554,9 +2554,41 @@ So with the layer on, the big page is 6-8x faster than off on OpenGL
 and about 2x SLOWER than off on Vulkan: the read-back of a full viewport
 costs more than Qt drawing the page. The small page still gains on Vulkan,
 but stays about 6x slower than on OpenGL. A Mac mini M2 on Metal shows the same
-shape (the big page 7.5 ms on against 5.8 off). The preference's text says
+shape (the big page 7.5 ms on against 5.8 off). The preference's text said
 so: on for large drawings where the 3D view uses OpenGL. With the layer off,
 the default, every device draws the page the same way.
+
+**Measured again, every device (2026-12-21, register 762): faster on all of
+them.** The OpenGL column above is not a frame: a grab of a `QOpenGLWidget`
+hands back its last framebuffer without drawing the page again (0.5-0.9 ms
+whatever the page). And two changes since cut the cost of a frame: the
+renderer leaves out the items a frame does not show (761 (c),
+`Page2D::cullBounds`) and the page tells its template by its item instead
+of a cast of every item (761 (a)). The same 24-view page (8796 edges),
+median ms, off -> on:
+
+| device, box, method | pan, zoom 2.0 | zoom, zoom 2.0 | pan, fit | zoom, fit |
+|---|---|---|---|---|
+| OpenGL, Linux RTX 3060, paint | 13.1 -> 9.3 | 12.3 -> 9.7 | 47.5 -> 22.3 | 56.0 -> 20.9 |
+| Vulkan, Linux RTX 3060, paint | 13.3 -> 8.3 | 12.8 -> 8.2 | 47.9 -> 30.0 | 56.9 -> 27.8 |
+| Metal, Mac mini M2, grab | 6.1 -> 2.6 | 3.9 -> 2.5 | 24.4 -> 12.9 | 30.4 -> 11.4 |
+| Direct3D 11, Windows RTX 5060, grab | 7.0 -> 4.1 | 5.8 -> 3.9 | 41.0 -> 26.6 | 43.4 -> 24.2 |
+
+The methods. "paint": the viewport updated, the event loop run until its
+paint event has been delivered, then `glFinish` on an OpenGL viewport --
+a frame as the window gets it; on the Vulkan raster viewport it agrees
+with a grab to about 10% (8.3 against 7.7 ms). "grab": a synchronous grab
+of the page view, valid where the viewport is the raster `QWidget` (Metal,
+Direct3D, Vulkan), which draws for it; on those two boxes a delivered paint
+is paced (the Mac's display at 75 Hz, a floor of 13.3 ms; the Windows
+hidden desktop at about 250 ms), so it cannot be timed there. Before 761
+(a) and (c) the Vulkan, Metal and Direct3D rows were slower on than off
+zoomed in (Vulkan 19.8 against 11.3 ms, Direct3D 15.2 against 7.0).
+
+So the layer is now faster with every device: about half the time with
+the whole page in view, about two thirds zoomed in. OpenGL leads at fit
+(the composite, no copy); the read-back devices are about level with it
+zoomed in. The preference's text says so (register 762).
 
 Owner and lifetime. The target is the page's (`Page2D::Private`, `rb*`, the
 same as the compositor's `rt*`): colour BGRA8, depth D24S8, a frame buffer

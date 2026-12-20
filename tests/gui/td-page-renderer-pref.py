@@ -104,8 +104,8 @@ def in_dialog(dialog):
     check("... named for what it does", box.text().replace("&", "")
           == "Draw Pages with the 3D Renderer", box.text())
     note("INFO tooltip: %s" % box.toolTip())
-    check("... its tooltip says what it does and when to turn it on",
-          "3D view's renderer" in box.toolTip() and "Turn it on" in box.toolTip(),
+    check("... its tooltip says what it does and when to turn it off",
+          "3D view's renderer" in box.toolTip() and "Turn it off" in box.toolTip(),
           box.toolTip()[:80])
     check("... next to Round Line Widths, in the same column",
           round_box is not None and abs(box.x() - round_box.x()) < 2

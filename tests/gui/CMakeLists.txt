@@ -6415,3 +6415,9 @@ fc_add_gui_test(GuiFemWarpTrueScale_tests_run fem-warp-true-scale.py
 # the analysis's meshes are hidden as the result comes in (register 765)
 fc_add_gui_test(GuiFemResultHidesMesh_tests_run fem-result-hides-mesh.py
                 --timeout 300)
+
+# A colour bar stays in sight beside a panel laid over its view: slid left of
+# the FEM result's panel in the overlay on the right, back at the edge when it
+# closes (register 768)
+fc_add_gui_test(GuiColorBarClearOfOverlays_tests_run colorbar-clear-of-overlays.py
+                --timeout 240)

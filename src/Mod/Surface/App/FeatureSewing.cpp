@@ -120,6 +120,15 @@ App::DocumentObjectExecReturn* Sewing::execute()
         if (builder.SewedShape().IsNull()) {
             return new App::DocumentObjectExecReturn("Resulting shape is null");
         }
+        // Sewing sets a merged edge's tolerance from a coarse sampling of its
+        // pcurves, which can fall short of how far they stray, and Part's BOP
+        // check then fails the shell (register 744): the result's own edges
+        // raised to it, the inputs' left as they are
+        std::vector<TopoDS_Shape> inputs;
+        for (const auto& source : sources) {
+            inputs.push_back(source.getShape());
+        }
+        Part::TopoShape::fitPCurveTolerances(builder.SewedShape(), inputs);
         Part::TopoShape result(0, getDocument()->getStringHasher());
         this->Shape.setValue(result.makEShape(builder, sources));
 

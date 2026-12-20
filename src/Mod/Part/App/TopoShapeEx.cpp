@@ -29,6 +29,7 @@
 # include <QString>
 # include <TColgp_Array1OfPnt2d.hxx>
 # include <BRepLib.hxx>
+# include <BRepLib_CheckCurveOnSurface.hxx>
 # include <BSplCLib.hxx>
 # include <Bnd_Box.hxx>
 # include <BRep_Builder.hxx>
@@ -5619,6 +5620,67 @@ const TopoShape &shape,
     return makECompound(wires,op,false);
 }
 
+bool TopoShape::fitPCurveTolerances(const TopoDS_Shape &shape,
+                                    const std::vector<TopoDS_Shape> &keep)
+{
+    if (shape.IsNull())
+        return false;
+    TopTools_IndexedMapOfShape kept;
+    for (const auto &s : keep) {
+        if (!s.IsNull()) {
+            TopExp::MapShapes(s, TopAbs_EDGE, kept);
+            TopExp::MapShapes(s, TopAbs_VERTEX, kept);
+        }
+    }
+    BRep_Builder builder;
+    bool raised = false;
+    for (TopExp_Explorer f(shape, TopAbs_FACE); f.More(); f.Next()) {
+        const TopoDS_Face &face = TopoDS::Face(f.Current());
+        for (TopExp_Explorer e(face, TopAbs_EDGE); e.More(); e.Next()) {
+            const TopoDS_Edge &edge = TopoDS::Edge(e.Current());
+            if (kept.Contains(edge))
+                continue;
+            // On a seam one call measures one pcurve only: the second run
+            // overwrites the first. Both orientations give both.
+            double worst = -1.0;
+            for (const auto &oriented : {edge, TopoDS::Edge(edge.Reversed())}) {
+                BRepLib_CheckCurveOnSurface check(oriented, face);
+                check.Perform();
+                if (check.IsDone())
+                    worst = std::max(worst, check.MaxDistance());
+            }
+            if (worst < 0.0 || worst < BRep_Tool::Tolerance(edge) * (1.0 - 1e-6))
+                continue;
+            const double tolerance = worst * 1.05 + 1e-9;
+            try {
+                builder.UpdateEdge(edge, tolerance);
+            }
+            catch (Standard_Failure &) {
+                continue; // a frozen edge is not ours to change
+            }
+            raised = true;
+            if (keep.empty())
+                continue;
+            // the vertices that are the result's own follow; an input's is left
+            for (TopExp_Explorer v(edge, TopAbs_VERTEX); v.More(); v.Next()) {
+                const TopoDS_Vertex &vertex = TopoDS::Vertex(v.Current());
+                if (!kept.Contains(vertex) && BRep_Tool::Tolerance(vertex) < tolerance) {
+                    try {
+                        builder.UpdateVertex(vertex, tolerance);
+                    }
+                    catch (Standard_Failure &) {
+                    }
+                }
+            }
+        }
+    }
+    // nothing shared with an input: the vertices follow as OCCT has them,
+    // raising only
+    if (raised && keep.empty())
+        BRepLib::UpdateTolerances(shape, Standard_False);
+    return raised;
+}
+
 TopoShape &TopoShape::makEFilledFace(const std::vector<TopoShape> &_shapes,
                                      const BRepFillingParams &params,
                                      const char *op)
@@ -5777,6 +5839,8 @@ TopoShape &TopoShape::makEFilledFace(const std::vector<TopoShape> &_shapes,
     maker.Build();
     if (!maker.IsDone())
         FC_THROWM(Base::CADKernelError,"Failed to created face by filling edges");
+    // every edge and vertex of the filling's face is new (register 744)
+    fitPCurveTolerances(maker.Shape());
     return makEShape(maker,_shapes,op);
 }
 

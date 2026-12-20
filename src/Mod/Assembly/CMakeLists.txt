@@ -104,6 +104,7 @@ SET(AssemblyTests_SRCS
     AssemblyTests/TestLegacyReferenceQuiet.py
     AssemblyTests/TestExplodedView.py
     AssemblyTests/TestAssemblyGroups.py
+    AssemblyTests/TestBomComponents.py
     AssemblyTests/TestImportAsm3.py
     AssemblyTests/TestMultiplyJoint.py
     AssemblyTests/TestFreeze.py

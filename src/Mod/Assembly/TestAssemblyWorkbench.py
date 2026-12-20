@@ -74,6 +74,7 @@ from AssemblyTests.TestExplodedView import (
     TestAutoExplode,
 )
 from AssemblyTests.TestAssemblyGroups import TestAssemblyGroups
+from AssemblyTests.TestBomComponents import TestBomComponents
 from AssemblyTests.TestInterference import (
     TestDragCollision,
     TestInterference,
@@ -154,6 +155,7 @@ True if TestExplodedViewRedrawn else False
 True if TestExplodedViewBalloons else False
 True if TestAutoExplode else False
 True if TestAssemblyGroups else False
+True if TestBomComponents else False
 True if TestInterference else False
 True if TestInterferenceOverFrames else False
 True if TestDragCollision else False

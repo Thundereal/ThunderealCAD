@@ -459,6 +459,12 @@ PyObject* QuantityPy::number_remainder_handler(PyObject* self, PyObject* other)
 
     if (PyObject_TypeCheck(other, &(QuantityPy::Type))) {
         Base::Quantity* b = static_cast<QuantityPy*>(other)->getQuantityPtr();
+        // the remainder has the dividend's unit: a divider of another unit
+        // (not a plain number) has no meaning here (register 822)
+        if (!b->getUnit().isEmpty() && b->getUnit() != a->getUnit()) {
+            PyErr_SetString(PyExc_ValueError, "Units must be equal, or the divider unitless.");
+            return nullptr;
+        }
         d2 = b->getValue();
     }
     else if (PyFloat_Check(other)) {

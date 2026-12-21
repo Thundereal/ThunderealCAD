@@ -179,8 +179,11 @@ def run():
         note("SKIP the composite does not copy the frame here (routes %s): nothing to wait"
              " for" % sorted(set(routes)))
         return
-    # quiet, so the report window that the wait opens holds the wait's frames
+    # quiet, then one frame: it prints the report line that holds the
+    # probe's frames above, so the next one opens with the wait
     pump(1.5)
+    view.redraw()
+    pump(0.2)
 
     before = len(log_text())
     obj.Shape = new_shape

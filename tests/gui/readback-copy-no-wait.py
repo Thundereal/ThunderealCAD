@@ -24,7 +24,8 @@ change sets off outside any paint -- a selection's property view and tree,
 zero-delay timer late now and then (dell, Vulkan: a 607 ms "paint" in a window
 whose longest gap was 5 ms), which is in the paint only. Claims, for each:
   - the shorter of the two is less than GAP_SHARE of a copy's latency;
-  - but for the camera's turns: what the view holds by itself at the end --
+  - but for the camera's turns: what the view holds by itself once quiet -- no
+    paint for longer than a copy takes, after READ_S --
     read out of its GL widget, no paint of the test's own -- is what it holds
     after four redraws: the copy that landed was presented, and it was this
     change's, not an older one. After a camera's turn the view is not claimed,
@@ -71,6 +72,10 @@ EXPECT_WAIT = os.environ.get("GT_EXPECT_WAIT") == "1"
 # how long each change is watched; where every paint waits for its copy, long
 # enough for the paints a change sets off one after another (an edit's refines)
 READ_S = 1.5 + (3.0 * LATENCY / 1000.0 if EXPECT_WAIT else 0.0)
+# ... and then, before the view is read, no paint for this long (ms): longer
+# than a copy takes; given up after QUIET_MAX_S
+QUIET_MS = LATENCY + 300
+QUIET_MAX_S = 6.0
 # no gap this long a share of a copy's latency: a paint that waits for its
 # copy stops the loop for all of it, and more
 GAP_SHARE = 0.75
@@ -342,6 +347,20 @@ def run():
             gaps.start()
             settle(READ_S)
             gap = gaps.stop()
+            # then quiet: no paint for longer than a copy takes, so that the
+            # catch-up of the change's last frame has come if it was to come.
+            # A change sets off frames for a second and more -- an edit's
+            # refine is asked for 300 ms after the camera rests -- and on a
+            # slower GPU the last one's copy landed after the view was read
+            # (opwin's Intel: the edit's view 1-22% off, read at 1.5 s)
+            t0 = time.monotonic()
+            last, seen = t0, paints.count
+            while time.monotonic() - last < QUIET_MS / 1000.0 \
+                    and time.monotonic() - t0 < QUIET_MAX_S:
+                settle(0.05)
+                if paints.count != seen:
+                    last, seen = time.monotonic(), paints.count
+            quiet_s = time.monotonic() - t0
             paint = 1000.0 * paints.longest
             longest.append(paint)
             by_itself = held("change%d-held" % i)
@@ -350,8 +369,8 @@ def run():
                 settle(0.25)
             after = held("change%d-redrawn" % i)
             share = differing(by_itself, after)
-            note("INFO %s: the event loop's longest gap %.0f ms, %d paints"
-                 % (what, gap, paints.count - before))
+            note("INFO %s: the event loop's longest gap %.0f ms, %d paints; quiet after "
+                 "%.1f s more" % (what, gap, paints.count - before, quiet_s))
             if not EXPECT_WAIT and not LATENCY and change is edit:
                 note("INFO %s: its first paint builds the meshes, %.0f ms: not claimed "
                      "with no latency to tell it from" % (what, paint))

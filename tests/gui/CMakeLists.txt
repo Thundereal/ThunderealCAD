@@ -4412,6 +4412,11 @@ fc_add_gui_test(GuiTaskPanelWidthCombo_tests_run task-panel-content-width.py --t
 set_property(TEST GuiTaskPanelWidthCombo_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_KIND=combo"
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/task-panel-width-combo.user.cfg")
+# The idle task panel fits the Combo View at its fresh width (register 771):
+# no horizontal scroll bar, a title narrower than its text elided, the Combo
+# View's least width what the idle command boxes need (a quarter of the
+# window at most), 501's widen and restore unchanged.
+fc_add_gui_test(GuiTaskBoxFitsFreshWidth_tests_run task-box-fits-fresh-width.py --timeout 180)
 # The Light and Dark packs switch the window to the custom title bar, and this
 # test runs through that switch: it is what guards the window being Qt's
 # active window again after it. On X11 it was not -- no overlaid panel had the

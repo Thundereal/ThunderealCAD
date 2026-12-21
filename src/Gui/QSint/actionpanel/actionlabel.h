@@ -82,10 +82,21 @@ public:
     ~ActionLabel() override = default;
 
     QSize sizeHint() const override;
+    /** As little as the icon, the margins and the text's first letter with
+      an ellipsis: narrower than its text the label elides it (register 771)
+      */
     QSize minimumSizeHint() const override;
 
 protected:
     void init();
+    void paintEvent(QPaintEvent *event) override;
+    bool event(QEvent *event) override;
+
+private:
+    /// The size the label asks for showing \a s whole
+    QSize hintFor(const QString &s) const;
+    /// The text as drawn at the label's width: elided when it does not fit
+    QString shownText() const;
 };
 
 

@@ -227,6 +227,15 @@ public:
     void restoreActionStyle();
 
     QSize minimumSizeHint() const override;
+    /** What the watchers' command boxes need across to show their titles
+     * and entries whole -- every watcher of the workbench, shown or not, so
+     * that a selection never moves it -- with the panel's margins, the scroll
+     * area's frame and vertical bar and the task view's margins; 0 for none.
+     * A box holding other widgets does not count: the idle page asks for no
+     * room for those (register 501). The width a docked task view the user
+     * never dragged follows with no dialog shown (fitDock(), register 771).
+     */
+    int idleCommandWidth() const;
 
     /// The dialog whose page is shown, or null while the watchers are
     const TaskInfo *currentTaskInfo() const;
@@ -434,6 +443,18 @@ protected:
     /// with none; a drag of the dock's edge changes it by the release
     int dockPressWidth = -1;
     bool watchedMainWindow = false;
+    /// fitDock(): the widest the watchers' command boxes have needed this
+    /// session (idleCommandWidth()), which a dock the user never dragged
+    /// follows with no dialog shown -- never narrowing it again on a
+    /// workbench switch -- and whether the user has dragged it: then their
+    /// width wins, and below the need the titles elide (register 771)
+    int dockIdleNeed = 0;
+    bool dockDragged = false;
+    /// fitDock(): the width last asked of the main window's resizeDocks(),
+    /// 0 once the dock lands near it. It lands at the next layout pass, and a
+    /// fitDock() before that took the old width for the user's (771: 431
+    /// seen after going back to 270, and the Pad's OK stayed at 431)
+    int dockAskedWidth = 0;
 
     /// The open dialogs. One at most while ControlSingleton::exclusive().
     std::vector<TaskInfo> taskInfos;

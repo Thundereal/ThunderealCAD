@@ -68,10 +68,38 @@ public:
         _timer.setInterval(50);
         QObject::connect(&_timer, &QTimer::timeout, &_timer,
                          [this, redraw = std::move(redraw)]() {
+                             // owed still while a picture waits: it
+                             // comes once the wait is over
+                             if (pictureWaiting() > 0) {
+                                 _timer.start();
+                                 return;
+                             }
                              _settle = true;
                              redraw();
                          });
     }
+
+    /// Above zero while a picture waits for pending rebuilds to land
+    /// (View3DInventorViewer::settlePendingVisuals, register 740 (b)). The
+    /// paints of that wait are one run, as an animation's are: the
+    /// picture is the frame that has to be complete, and it is drawn
+    /// apart, so a paint meanwhile does not wait for its copy -- about
+    /// 0.5 s a paint on an integrated GPU -- and the frame that waits is
+    /// owed until the wait is over.
+    static int &pictureWaiting()
+    {
+        static int depth = 0;
+        return depth;
+    }
+
+    /// Holds pictureWaiting() above zero for its scope.
+    struct PictureWait
+    {
+        PictureWait() { ++pictureWaiting(); }
+        ~PictureWait() { --pictureWaiting(); }
+        PictureWait(const PictureWait &) = delete;
+        PictureWait &operator=(const PictureWait &) = delete;
+    };
 
     /// Before the backend's frame. \a animating: the view is redrawing
     /// by itself -- a camera animation, a spin, animated content.
@@ -81,7 +109,8 @@ public:
         const long mode = RenderParams::getReadbackFrameMode();
         const bool pipelined = !_settle
             && (mode >= Pipelined
-                || (mode == PipelinedAnimation && animating));
+                || (mode == PipelinedAnimation
+                    && (animating || pictureWaiting() > 0)));
         _settle = false;
         renderer->setFramePipelined(pipelined);
     }

@@ -3541,6 +3541,11 @@ fc_add_gui_test(GuiTitleBarSwitchMaximized_tests_run
 # camera it turned to, not the one before: the picture it is left with is the
 # same view redrawn (register 845)
 fc_add_gui_test(GuiInstantTurnLight_tests_run instant-turn-light.py --timeout 240)
+# A second start does not compile the shaders the first one did: the render
+# engine's shader cache carries them over, the drivers' own caches off; the
+# first selection's paint 0.4-0.6 s cold on an RTX 3060 (register 847). On a
+# renderer that compiles fast there is nothing to carry: SKIP
+fc_add_gui_test(GuiShaderCacheWarmStart_tests_run shader-cache-warm-start.py --timeout 600)
 fc_add_gui_test(GuiReadbackFrameMode_tests_run
                 readback-frame-mode.py
                 --timeout 300)

@@ -33,6 +33,7 @@
 #include <Gui/PrefWidgets.h>
 #include <Mod/Spreadsheet/App/SheetParams.h>
 
+#include "DlgBindSheet.h"
 #include "DlgSheetConf.h"
 #include "ui_DlgSheetConf.h"
 
@@ -410,6 +411,17 @@ void DlgSheetConf::onDiscard()
 
         Range range(from, to);
 
+        // Unsetup keeps what the bound row shows, the chosen name in its
+        // first cell too: each cell is set to its current value in this same
+        // command (register 812 -- the Bind dialog's Unbind does the same).
+        std::vector<std::pair<std::string, std::string>> values;
+        {
+            Range cells(range);
+            do {
+                values.emplace_back(cells.address(), cellValueAsContent(sheet, *cells));
+            } while (cells.next());
+        }
+
         AutoTransaction guard("Unsetup conf table");
         commandActive = true;
 
@@ -429,9 +441,6 @@ void DlgSheetConf::onDiscard()
                                   r.to().toString());
         }
 
-        Gui::cmdAppObjectArgs(sheet,
-                              "clear('%s')",
-                              from.toString(CellAddress::Cell::ShowRowColumn));
 
         if (prop && prop->hasName()) {
             auto obj = path.getDocumentObject();
@@ -443,6 +452,8 @@ void DlgSheetConf::onDiscard()
                 Gui::cmdAppObjectArgs(obj, "removeProperty('%s')", prop->getName());
             }
         }
+
+        keepCellValues(sheet, values);
 
         Gui::Command::doCommand(Gui::Command::Doc, "App.ActiveDocument.recompute()");
         Gui::Command::commitCommand();

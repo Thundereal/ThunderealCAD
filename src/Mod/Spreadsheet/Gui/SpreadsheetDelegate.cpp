@@ -31,6 +31,7 @@
 # include <QPainter>
 # include <QCheckBox>
 # include <QHBoxLayout>
+# include <QToolTip>
 #endif
 
 #include <Base/Tools.h>
@@ -42,6 +43,7 @@
 #include <App/ExpressionParser.h>
 #include <Mod/Spreadsheet/App/Sheet.h>
 #include <Gui/ExpressionCompleter.h>
+#include <Gui/MainWindow.h>
 #include <Gui/MetaTypes.h>
 #include <Gui/QuantitySpinBox.h>
 #include <Gui/Widgets.h>
@@ -63,13 +65,19 @@ void SpreadsheetDelegate::setEditTrigger(QAbstractItemView::EditTrigger trigger)
 }
 
 QWidget* SpreadsheetDelegate::createEditor(QWidget* parent,
-                                           const QStyleOptionViewItem&,
+                                           const QStyleOptionViewItem& option,
                                            const QModelIndex& index) const
 {
     App::CellAddress addr(index.row(), index.column());
     App::Range range(addr, addr);
     if (sheet && sheet->getCellBinding(range)) {
-        FC_ERR("Bound cell " << addr.toString() << " cannot be edited");
+        // said where the user looks -- at the cell, and in the status bar --
+        // not only in the report view (register 811)
+        const QString msg =
+            tr("%1 is bound to other cells: unbind it (right-click, Bind...) to type into it")
+                .arg(QString::fromStdString(addr.toString()));
+        QToolTip::showText(parent->mapToGlobal(option.rect.bottomLeft()), msg, parent, option.rect);
+        Gui::getMainWindow()->showMessage(msg, 5000);
         return nullptr;
     }
     auto cell = sheet->getCell(App::CellAddress(index.row(),index.column()));

@@ -37,8 +37,19 @@ What is asserted:
      visuals (a landing or two get in before the load has parked its
      first visual; counted from New's first, as a file read that takes
      long lets more in before it);
-  3. while Small was filling in, New built few visuals (a quarter of
-     Small's 20 at most), and Small was through first;
+  3. Small was through first, and no later than in case 4 -- where it
+     fills in behind New -- with a margin of a quarter or 0.3 s, whichever
+     is more. Until register 840 this said that New built few visuals
+     while Small filled in (a quarter of Small's 20 at most). That held
+     because New could not build: every climb of a 992-face prism, whose
+     coarse mesh is its exact mesh (planar faces, straight edges), went to
+     a worker to be meshed again, and those re-meshes stood on the same
+     pool as New's pre-mesh. With the climb taking the resident mesh, New
+     is through at 2.1 to 2.2 s where it took 6.4, and builds in the slices
+     Small cannot use -- its visuals waiting for their pre-mesh -- which is
+     the drain's rule (sec 18.16); Small is through at 1.6 s where it took
+     2.2 to 2.3. What the ruling asks is that the document being filled in
+     comes first, and that is what is asserted now;
   4. with New's view active, New was through first, and Small was not
      yet built when it was. Small does build while New fills in: what the
      document in front cannot use of a slice -- its visuals all waiting
@@ -284,9 +295,16 @@ def verdict():
         check("3 the case arose: Small's view is the active one, and all of Small was built",
               not r["new_is_active"] and r["small_built"] == FILES["Small"][1], r["small_built"])
         check("3 the later opened document is filled in first",
-              r["t_small"] < r["t_new"] and r["new_while_small"] <= FILES["Small"][1] // 4,
-              "New built %d visuals while Small built its %d"
-              % (r["new_while_small"], r["small_built"]))
+              r["t_small"] < r["t_new"],
+              "Small filled in by %.2f s, New by %.2f s; New built %d visuals while Small "
+              "built its %d" % (r["t_small"], r["t_new"], r["new_while_small"],
+                                r["small_built"]))
+        alone = res["4"]["t_small"]
+        margin = max(0.25 * alone, 0.3)
+        check("3 the document filled in first is no later for the other one's builds",
+              r["t_small"] <= alone + margin,
+              "Small filled in by %.2f s, by %.2f s behind New in case 4; bound %.2f s"
+              % (r["t_small"], alone, alone + margin))
         r = res["4"]
         check("4 the case arose: New's view is the active one, and it built visuals as such",
               r["new_is_active"] and r["new_while_new"] >= 30, r["new_while_new"])

@@ -44,9 +44,12 @@ __all__ = [
 
 VIDEO = (".mp4", ".avi", ".webm")
 
-# The codecs of each container, the first one the encoder has
+# The codecs of each container, the first one the encoder has. An .mp4 is
+# H.264, which every web browser plays: openh264 (BSD) in the LGPL ffmpeg
+# the package ships, x264 in a GPL one a user may bring. MPEG-4 Part 2 is
+# the last resort, and browsers do not play it, so encode() warns (794).
 CODECS = {
-    ".mp4": ("libx264", "mpeg4"),
+    ".mp4": ("libopenh264", "libx264", "mpeg4"),
     ".avi": ("mpeg4",),
     ".webm": ("libvpx-vp9",),
 }
@@ -144,6 +147,36 @@ def frameName(path, index):
     return "%s_%05d%s" % (stem, index, ext)
 
 
+# openh264's bit rate per pixel of a frame, per frame. Left alone it takes
+# about 2 Mbit/s at 1280x720 and 30 fps, whatever the picture: 2.8 times
+# x264's file (CRF 23) at 1.5 dB more. Measured on 90 frames of a turning
+# CAD view, 2026-12-21 (794): x264 698 kbit/s at 41.1 dB PSNR, openh264 at
+# 1000 kbit/s 40.9 dB, at 300 kbit/s 35.1 dB. So 1 Mbit/s at 720p30 --
+# about 1.1 bit a second per pixel of the frame -- scaled with the frame's
+# size and rate, and no less than FLOOR for a small one.
+OPENH264_BITS = 1.0e6 / (1280 * 720 * 30)
+OPENH264_FLOOR = 100000
+
+
+def _bitRate(codec, size, fps):
+    """The bit rate to ask the codec for, None for its own"""
+    if codec != "libopenh264" or not size:
+        return None
+    return max(OPENH264_FLOOR, int(round(OPENH264_BITS * size[0] * size[1] * fps)))
+
+
+def _pngSize(path):
+    """(width, height) from a PNG's header, None if it is not one"""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(24)
+    except OSError:
+        return None
+    if head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+        return None
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+
+
 def _encodeAv(path, files, fps, size, codec):
     av = _av()
     from PIL import Image
@@ -157,6 +190,9 @@ def _encodeAv(path, files, fps, size, codec):
         stream = output.add_stream(codec, rate)
         stream.width, stream.height = size
         stream.pix_fmt = "yuv420p"
+        bits = _bitRate(codec, size, fps)
+        if bits:
+            stream.bit_rate = bits
         for name in files:
             img = Image.open(name).convert("RGB")
             frame = av.VideoFrame.from_ndarray(np.array(img), format="rgb24")
@@ -164,7 +200,7 @@ def _encodeAv(path, files, fps, size, codec):
         output.mux(stream.encode(None))
 
 
-def _encodeFfmpeg(path, pattern, fps, codec, gif=False):
+def _encodeFfmpeg(path, pattern, fps, codec, gif=False, bitRate=None):
     cmd = [_ffmpeg(), "-y", "-loglevel", "error", "-framerate", str(fps), "-i", pattern]
     if gif:
         cmd += ["-loop", "0"]
@@ -172,6 +208,8 @@ def _encodeFfmpeg(path, pattern, fps, codec, gif=False):
         cmd += ["-c:v", codec, "-pix_fmt", "yuv420p"]
         if codec == "libvpx-vp9":
             cmd += ["-b:v", "0", "-crf", "32"]
+        elif bitRate:
+            cmd += ["-b:v", str(bitRate)]
     cmd.append(path)
     done = hiddenprocess.run(cmd, capture_output=True, text=True, check=False)
     if done.returncode != 0:
@@ -190,6 +228,15 @@ def _encodeGif(path, files, _pattern, fps):
         duration=int(round(1000.0 / fps)),
         loop=0,  # for ever
     )
+
+
+def _warnOld(path, codec):
+    """An .mp4 in MPEG-4 Part 2, for want of H.264, said in the Report view"""
+    if codec == "mpeg4" and path.lower().endswith(".mp4"):
+        App.Console.PrintWarning(
+            "%s was written in an older video format (MPEG-4 Part 2) that web "
+            "browsers may not play: no H.264 encoder was found.\n" % path
+        )
 
 
 def encode(path, files, fps, size=None):
@@ -222,6 +269,7 @@ def encode(path, files, fps, size=None):
 
             size = Image.open(files[0]).size
         _encodeAv(path, files, fps, size, codec)
+        _warnOld(path, codec)
         return encoder
     # ffmpeg reads a numbered sequence: the files as they are when they are
     # one, else links to them (copies where links are not to be had)
@@ -236,10 +284,18 @@ def encode(path, files, fps, size=None):
             except OSError:
                 shutil.copyfile(f, name)
     try:
-        _encodeFfmpeg(path, os.path.join(folder, "frame_%05d.png"), fps, codec, gif=ext == ".gif")
+        _encodeFfmpeg(
+            path,
+            os.path.join(folder, "frame_%05d.png"),
+            fps,
+            codec,
+            gif=ext == ".gif",
+            bitRate=_bitRate(codec, size or _pngSize(files[0]), fps),
+        )
     finally:
         if temp:
             shutil.rmtree(temp, ignore_errors=True)
+    _warnOld(path, codec)
     return encoder
 
 

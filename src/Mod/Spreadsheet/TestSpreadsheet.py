@@ -1680,3 +1680,165 @@ class TestSpreadsheetLoneQuote(unittest.TestCase):
         self.assertEqual(sheet.get("A1"), "12")
         self.assertEqual(sheet.get("A2"), "=1+1")
         self.assertEqual(sheet.getContents("A1"), "'12")
+
+
+class TestSpreadsheetRemoveRangeStart(unittest.TestCase):
+    """Register 779: removing rows or columns must keep the ranges formulas
+    use in step with the cells. Removing a range's first row moved its start
+    one row too far (A1:A3 became A0:A2), the remove threw half-way, left the
+    sheet half-changed, and every later insert or remove failed. A range is
+    shrunk the way removing its last row already did, a remove that would
+    take a whole range or the alias a range starts or ends at is refused
+    before anything changes, and a remove that fails half-way puts the sheet
+    back as it was."""
+
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("TestSpreadsheetRemoveRangeStart")
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def makeSheet(self, cells):
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+        for address, content in cells.items():
+            sheet.set(address, content)
+        self.doc.recompute()
+        return sheet
+
+    @staticmethod
+    def contents(sheet):
+        return {a: sheet.getContents(a) for a in sheet.getNonEmptyCells()}
+
+    def assertStillEditable(self, sheet):
+        """The sheet takes an insert and a remove after the operation."""
+        sheet.insertRows("20", 1)
+        sheet.removeRows("20", 1)
+        sheet.insertColumns("Z", 1)
+        sheet.removeColumns("Z", 1)
+
+    def testRemovingARangesFirstRowShrinksIt(self):
+        sheet = self.makeSheet({"A1": "1", "A2": "2", "A3": "3", "C5": "=sum(A1:A3)"})
+        sheet.removeRows("1", 1)
+        self.doc.recompute()
+        self.assertEqual(sheet.getContents("C4"), "=sum(A1:A2)")
+        self.assertEqual(sheet.get("C4"), 5)
+        self.assertEqual(sheet.get("A1"), 2)
+        self.assertEqual(sheet.get("A2"), 3)
+        self.assertEqual(sheet.getContents("A3"), "")
+        self.assertStillEditable(sheet)
+
+    def testRemovingTheRowOfTheFormulaAndTheRangesStart(self):
+        """The hands-on case: the formula sits in the row removed."""
+        sheet = self.makeSheet({"A1": "1", "A2": "2", "A3": "3", "C1": "=sum(A1:A3)"})
+        sheet.removeRows("1", 1)
+        self.doc.recompute()
+        self.assertEqual(self.contents(sheet), {"A1": "2", "A2": "3"})
+        self.assertStillEditable(sheet)
+
+    def testRemovingRowsAcrossARangesStart(self):
+        sheet = self.makeSheet({"A1": "100", "A2": "2", "A3": "3", "A4": "4", "A5": "5",
+                                "C9": "=sum(A3:A5)"})
+        sheet.removeRows("2", 2)
+        self.doc.recompute()
+        self.assertEqual(sheet.getContents("C7"), "=sum(A2:A3)")
+        self.assertEqual(sheet.get("C7"), 9)
+
+    def testRemovingRowsAcrossARangesEnd(self):
+        sheet = self.makeSheet({"A1": "1", "A2": "2", "A3": "3", "A4": "4", "A5": "5",
+                                "A6": "100", "C9": "=sum(A1:A3)"})
+        sheet.removeRows("3", 3)
+        self.doc.recompute()
+        self.assertEqual(sheet.getContents("C6"), "=sum(A1:A2)")
+        self.assertEqual(sheet.get("C6"), 3)
+
+    def testRemovingARangesLastRowStillShrinksIt(self):
+        sheet = self.makeSheet({"A1": "1", "A2": "2", "A3": "3", "C5": "=sum(A1:A3)"})
+        sheet.removeRows("3", 1)
+        self.doc.recompute()
+        self.assertEqual(sheet.getContents("C4"), "=sum(A1:A2)")
+        self.assertEqual(sheet.get("C4"), 3)
+
+    def testRemovingRowsInsideARangeShrinksIt(self):
+        sheet = self.makeSheet({"A1": "1", "A2": "2", "A3": "3", "A4": "4", "C9": "=sum(A1:A4)"})
+        sheet.removeRows("2", 2)
+        self.doc.recompute()
+        self.assertEqual(sheet.getContents("C7"), "=sum(A1:A2)")
+        self.assertEqual(sheet.get("C7"), 5)
+
+    def testRemovingAWholeRangeIsRefused(self):
+        sheet = self.makeSheet({"A3": "3", "A4": "4", "A5": "5", "C9": "=sum(A3:A5)"})
+        before = self.contents(sheet)
+        with self.assertRaises(ValueError) as caught:
+            sheet.removeRows("3", 3)
+        self.assertIn("C9", str(caught.exception))
+        self.assertIn("A3:A5", str(caught.exception))
+        self.assertEqual(self.contents(sheet), before)
+        self.doc.recompute()
+        self.assertEqual(sheet.get("C9"), 12)
+        self.assertStillEditable(sheet)
+
+    def testRemovingARangesAliasEndIsRefused(self):
+        sheet = self.makeSheet({"A1": "1", "A2": "2", "A3": "3", "C9": "=sum(first:A3)"})
+        sheet.setAlias("A1", "first")
+        sheet.set("C9", "=sum(first:A3)")
+        self.doc.recompute()
+        before = self.contents(sheet)
+        with self.assertRaises(ValueError) as caught:
+            sheet.removeRows("1", 1)
+        self.assertIn("first", str(caught.exception))
+        self.assertEqual(self.contents(sheet), before)
+        self.assertEqual(sheet.getAlias("A1"), "first")
+        self.doc.recompute()
+        self.assertEqual(sheet.get("C9"), 6)
+        self.assertEqual(sheet.first, 1)
+        self.assertStillEditable(sheet)
+
+    def testRemovingARangesFirstColumnShrinksIt(self):
+        sheet = self.makeSheet({"A1": "1", "B1": "2", "C1": "3", "E5": "=sum(A1:C1)"})
+        sheet.removeColumns("A", 1)
+        self.doc.recompute()
+        self.assertEqual(sheet.getContents("D5"), "=sum(A1:B1)")
+        self.assertEqual(sheet.get("D5"), 5)
+        self.assertStillEditable(sheet)
+
+    def testRemovingTheColumnOfTheFormulaAndTheRangesStart(self):
+        sheet = self.makeSheet({"A1": "1", "B1": "2", "C1": "3", "A3": "=sum(A1:C1)"})
+        sheet.removeColumns("A", 1)
+        self.doc.recompute()
+        self.assertEqual(self.contents(sheet), {"A1": "2", "B1": "3"})
+        self.assertStillEditable(sheet)
+
+    def testRemovingColumnsAcrossARangesStart(self):
+        sheet = self.makeSheet({"A1": "100", "B1": "2", "C1": "3", "D1": "4", "E1": "5",
+                                "A9": "=sum(C1:E1)"})
+        sheet.removeColumns("B", 2)
+        self.doc.recompute()
+        self.assertEqual(sheet.getContents("A9"), "=sum(B1:C1)")
+        self.assertEqual(sheet.get("A9"), 9)
+
+    def testRemovingAWholeColumnRangeIsRefused(self):
+        sheet = self.makeSheet({"C1": "3", "D1": "4", "A9": "=sum(C1:D1)"})
+        before = self.contents(sheet)
+        with self.assertRaises(ValueError) as caught:
+            sheet.removeColumns("C", 2)
+        self.assertIn("A9", str(caught.exception))
+        self.assertIn("C1:D1", str(caught.exception))
+        self.assertEqual(self.contents(sheet), before)
+        self.assertStillEditable(sheet)
+
+    def testARangeBrokenBeforeDoesNotStopARemove(self):
+        """A range whose alias was cleared earlier no longer resolves; a remove
+        that moves its other end used to throw half way and leave the sheet
+        half changed. The remove goes through and the formula keeps its error."""
+        sheet = self.makeSheet({"A1": "1", "A2": "2", "A3": "3", "A5": "5"})
+        sheet.setAlias("A1", "first")
+        sheet.set("C9", "=sum(first:A3)")
+        self.doc.recompute()
+        sheet.setAlias("A1", "")
+        self.doc.recompute()
+        sheet.removeRows("2", 1)
+        self.assertEqual(self.contents(sheet),
+                         {"A1": "1", "A2": "3", "A4": "5", "C8": "=sum(first:A2)"})
+        self.doc.recompute()
+        self.assertIn("first", str(sheet.get("C8")))
+        self.assertStillEditable(sheet)

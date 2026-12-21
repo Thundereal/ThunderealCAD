@@ -52,6 +52,9 @@ known issues:
 """
 
 
+import os
+import posixpath
+import re
 import zipfile
 import xml.dom.minidom
 import FreeCAD as App
@@ -316,133 +319,248 @@ def getText(nodelist):
         return "".join(rc)
 
 
-def handleWorkSheet(theDom, actSheet, strList):
+def _allText(element):
+    """the text of every <t> under element, but not phonetic runs (<rPh>)"""
+    parts = []
+    for t in element.getElementsByTagName("t"):
+        parent = t.parentNode
+        if parent is not None and parent.nodeName == "rPh":
+            continue
+        parts.append("".join(n.data for n in t.childNodes if n.nodeType == n.TEXT_NODE))
+    return "".join(parts)
+
+
+def _warn(text):
+    App.Console.PrintWarning("XLSX import: " + text + "\n")
+
+
+# 'Sheet name'!  or  Sheet1!  in a formula (register 816)
+_quotedSheet = re.compile(r"'((?:[^']|'')+)'!")
+_plainSheet = re.compile(r"(?<![\w.'])([A-Za-z_][\w.]*)!")
+_stringLiteral = re.compile(r'"((?:[^"]|"")*)"')
+_identifier = re.compile(r"(?<![\w.<>!$])([A-Za-z_][\w.]*)(?![\w(!])")
+
+
+class _Book(object):
+    """What the importer knows of the workbook while translating its formulas."""
+
+    def __init__(self):
+        self.sheets = []  # (name, sheet object, worksheet path in the zip)
+        self.labels = {}  # Excel sheet name -> FreeCAD label
+        self.names = {}  # defined name (lower case) -> (Excel sheet name, alias)
+        self.strings = []
+        self.formulas = []  # (sheet, ref, formula, cached value, cell type)
+
+    def translate(self, formula, sheetName):
+        """Excel formula -> FreeCAD expression text (starting with '=')"""
+        held = []
+
+        def hold(text):
+            held.append(text)
+            return "\x01%d\x01" % (len(held) - 1)
+
+        def literal(m):
+            return hold("<<" + m.group(1).replace('""', '"') + ">>")
+
+        def quoted(m):
+            name = m.group(1).replace("''", "'")
+            return hold("<<" + self.labels.get(name, name) + ">>") + "!"
+
+        def plain(m):
+            name = m.group(1)
+            if name not in self.labels:
+                return m.group(0)
+            return hold("<<" + self.labels[name] + ">>") + "!"
+
+        def name(m):
+            found = self.names.get(m.group(1).lower())
+            if not found or found[0] == sheetName:
+                return m.group(0)
+            return hold("<<" + self.labels.get(found[0], found[0]) + ">>." + found[1])
+
+        text = _stringLiteral.sub(literal, formula)
+        text = _quotedSheet.sub(quoted, text)
+        text = _plainSheet.sub(plain, text)
+        text = _identifier.sub(name, text)
+        result = FormulaTranslator().translateForm(text)
+        for i, piece in enumerate(held):
+            result = result.replace("\x01%d\x01" % i, piece)
+        return result
+
+
+def _cachedContent(value, cellType):
+    """Excel's value of a cell as sheet content"""
+    if cellType == "b":
+        return "=True" if value.strip() in ("1", "true", "TRUE") else "=False"
+    if cellType in ("n", ""):
+        return value
+    return "'" + value  # text: str, s, e (an error), d (an ISO date), inlineStr
+
+
+def handleWorkSheet(theDom, actSheet, strList, book=None, sheetName=None):
     rows = theDom.getElementsByTagName("row")
     for row in rows:
-        handleCells(row.getElementsByTagName("c"), actSheet, strList)
+        handleCells(row.getElementsByTagName("c"), actSheet, strList, book, sheetName)
+    # merged ranges (register 819)
+    for merge in theDom.getElementsByTagName("mergeCell"):
+        ref = merge.getAttribute("ref")
+        try:
+            actSheet.mergeCells(ref)
+        except Exception as e:
+            _warn("%s: the merged range %s is not merged: %s" % (actSheet.Label, ref, e))
 
 
-def handleCells(cellList, actCellSheet, sList):
+def handleCells(cellList, actCellSheet, sList, book=None, sheetName=None):
+    book = book or _Book()
     for cell in cellList:
-        cellAtts = cell.attributes
-        refRef = cellAtts.getNamedItem("r")
-        ref = getText(refRef.childNodes)
+        ref = cell.getAttribute("r")
+        cellType = cell.getAttribute("t") or "n"
+        values = cell.getElementsByTagName("v")
+        value = getText(values[0].childNodes) if values and values[0].childNodes else None
+        formulas = cell.getElementsByTagName("f")
+        formula = getText(formulas[0].childNodes) if formulas and formulas[0].childNodes else None
 
-        refType = cellAtts.getNamedItem("t")
-        if refType:
-            cellType = getText(refType.childNodes)
+        if formula:
+            text = book.translate(formula, sheetName)
+            actCellSheet.set(ref, text)
+            book.formulas.append((actCellSheet, ref, formula, value, cellType))
+        elif cellType == "inlineStr":
+            inline = cell.getElementsByTagName("is")
+            if inline:
+                actCellSheet.set(ref, "'" + _allText(inline[0]))
+        elif value is None:
+            continue
+        elif cellType == "s":
+            actCellSheet.set(ref, "'" + sList[int(value)])
         else:
-            cellType = "n"  # FIXME: some cells don't have t and s attributes
-
-        # print("reference: ", ref, ' Cell type: ', cellType)
-
-        if cellType == "inlineStr":
-            iStringList = cell.getElementsByTagName("is")
-            # print('iString: ', iStringList)
-            for stringEle in iStringList:
-                tElement = stringEle.getElementsByTagName("t")[0]
-                theString = getText(tElement.childNodes)
-
-                # print('theString: ', theString)
-                actCellSheet.set(ref, theString)
-
-        formulaRef = cell.getElementsByTagName("f")
-        if len(formulaRef) == 1:
-            theFormula = getText(formulaRef[0].childNodes)
-            # print("theFormula: ", theFormula)
-            fTrans = FormulaTranslator()
-            actCellSheet.set(ref, fTrans.translateForm(theFormula))
-
-        else:
-            valueRef = cell.getElementsByTagName("v")
-            # print('valueRef: ', valueRef)
-            if len(valueRef) == 1:
-                valueRef = cell.getElementsByTagName("v")[0]
-                if valueRef:
-                    theValue = getText(valueRef.childNodes)
-                    # print("theValue: ", theValue)
-                    if cellType == "n":
-                        actCellSheet.set(ref, theValue)
-                    if cellType == "s":
-                        actCellSheet.set(ref, (sList[int(theValue)]))
+            actCellSheet.set(ref, _cachedContent(value, cellType))
 
 
-def handleWorkBook(theBook, sheetDict, Doc):
-    theSheets = theBook.getElementsByTagName("sheet")
-    # print("theSheets: ", theSheets)
-    for sheet in theSheets:
-        sheetAtts = sheet.attributes
-        nameRef = sheetAtts.getNamedItem("name")
-        sheetName = getText(nameRef.childNodes)
-        # print("table name: ", sheetName)
-        idRef = sheetAtts.getNamedItem("sheetId")
-        sheetFile = "sheet" + getText(idRef.childNodes) + ".xml"
-        # print("sheetFile: ", sheetFile)
-        # add FreeCAD-spreadsheet
-        sheetDict[sheetName] = (Doc.addObject("Spreadsheet::Sheet", sheetName), sheetFile)
+def _keepExcelsValues(book):
+    """A formula that did not translate -- kept as text, or failing where Excel
+    had a value -- takes Excel's value, and the user is told (register 817)."""
+    for sheet, ref, formula, value, cellType in book.formulas:
+        content = sheet.getContents(ref)
+        computed = getattr(sheet, ref, None)
+        failed = content.startswith("'") or (
+            isinstance(computed, str) and computed.startswith("ERR:") and cellType != "e"
+        )
+        if not failed:
+            continue
+        if value is None:
+            _warn(
+                "%s.%s: the formula =%s has no FreeCAD form and no value saved; "
+                "it is kept as text" % (sheet.Label, ref, formula)
+            )
+            continue
+        sheet.set(ref, _cachedContent(value, cellType))
+        _warn(
+            "%s.%s: the formula =%s has no FreeCAD form; Excel's value %s is kept"
+            % (sheet.Label, ref, formula, value)
+        )
 
-    theAliases = theBook.getElementsByTagName("definedName")
-    for theAlias in theAliases:
-        aliAtts = theAlias.attributes
-        nameRef = aliAtts.getNamedItem("name")
-        aliasName = getText(nameRef.childNodes)
-        # print("aliasName: ", aliasName)
 
-        aliasRef = getText(theAlias.childNodes)  # aliasRef can be None
-        if aliasRef and "$" in aliasRef:
-            refList = aliasRef.split("!$")
-            adressList = refList[1].split("$")
-            # print("aliasRef: ", aliasRef)
-            # print('Sheet Name: ', refList[0])
-            # print('Adress: ', adressList[0] + adressList[1])
-            actSheet, sheetFile = sheetDict[refList[0]]
-            actSheet.setAlias(adressList[0] + adressList[1], aliasName)
+def handleWorkBook(theBook, sheetDict, Doc, rels=None, book=None):
+    """Adds a sheet per Excel sheet, labelled with its name (register 816),
+    found through its r:id (register 814); then the defined names that name
+    one cell become aliases (register 815)."""
+    book = book or _Book()
+    rns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    for sheet in theBook.getElementsByTagName("sheet"):
+        sheetName = sheet.getAttribute("name")
+        rid = sheet.getAttributeNS(rns, "id") or sheet.getAttribute("r:id")
+        path = (rels or {}).get(rid)
+        if not path:
+            path = "xl/worksheets/sheet" + sheet.getAttribute("sheetId") + ".xml"
+        obj = Doc.addObject("Spreadsheet::Sheet", sheetName)
+        obj.Label = sheetName
+        book.labels[sheetName] = obj.Label
+        book.sheets.append((sheetName, obj, path))
+        sheetDict[sheetName] = (obj, path)
+
+    single = re.compile(r"^(?:'((?:[^']|'')+)'|([^'!]+))!\$?([A-Za-z]+)\$?([0-9]+)$")
+    for theAlias in theBook.getElementsByTagName("definedName"):
+        aliasName = theAlias.getAttribute("name")
+        aliasRef = (getText(theAlias.childNodes) or "").strip().lstrip("=")
+        if aliasName.startswith("_xlnm."):
+            continue  # Excel's own: print area, filter range
+        m = single.match(aliasRef)
+        if not m:
+            _warn("the name '%s' (%s) is not one cell; it is not imported" % (aliasName, aliasRef))
+            continue
+        sheetName = m.group(1).replace("''", "'") if m.group(1) else m.group(2)
+        if sheetName not in sheetDict:
+            _warn("the name '%s' (%s) names no sheet of the book" % (aliasName, aliasRef))
+            continue
+        try:
+            sheetDict[sheetName][0].setAlias((m.group(3) + m.group(4)).upper(), aliasName)
+        except Exception as e:
+            _warn("the name '%s' (%s) is not imported: %s" % (aliasName, aliasRef, e))
+            continue
+        book.names[aliasName.lower()] = (sheetName, aliasName)
+    return book
 
 
 def handleStrings(theStr, sList):
-    print("process Strings: ")
-    stringElements = theStr.getElementsByTagName("t")
-    for sElem in stringElements:
-        print("string: ", getText(sElem.childNodes))
-        sList.append(getText(sElem.childNodes))
+    # one string per <si>, every run of it (rich text) joined
+    for si in theStr.getElementsByTagName("si"):
+        sList.append(_allText(si))
 
 
-def open(nameXLSX):
+def _relationships(z):
+    """r:id -> path in the zip, from xl/_rels/workbook.xml.rels (register 814)"""
+    rels = {}
+    if "xl/_rels/workbook.xml.rels" not in z.namelist():
+        return rels
+    dom = xml.dom.minidom.parse(z.open("xl/_rels/workbook.xml.rels"))
+    for rel in dom.getElementsByTagName("Relationship"):
+        target = rel.getAttribute("Target")
+        if target.startswith("/"):
+            path = target[1:]
+        else:
+            path = posixpath.normpath(posixpath.join("xl", target))
+        rels[rel.getAttribute("Id")] = path
+    dom.unlink()
+    return rels
 
-    if len(nameXLSX) > 0:
-        z = zipfile.ZipFile(nameXLSX)
 
-        theDoc = App.newDocument()
-
-        sheetDict = dict()
-        stringList = []
-
-        theBookFile = z.open("xl/workbook.xml")
-        theBook = xml.dom.minidom.parse(theBookFile)
-        handleWorkBook(theBook, sheetDict, theDoc)
+def _importBook(nameXLSX, theDoc):
+    sheetDict = dict()
+    stringList = []
+    with zipfile.ZipFile(nameXLSX) as z:
+        theBook = xml.dom.minidom.parse(z.open("xl/workbook.xml"))
+        book = handleWorkBook(theBook, sheetDict, theDoc, _relationships(z))
         theBook.unlink()
 
         if "xl/sharedStrings.xml" in z.namelist():
-            theStringFile = z.open("xl/sharedStrings.xml")
-            theStrings = xml.dom.minidom.parse(theStringFile)
+            theStrings = xml.dom.minidom.parse(z.open("xl/sharedStrings.xml"))
             handleStrings(theStrings, stringList)
             theStrings.unlink()
+        book.strings = stringList
 
-        for sheetSpec in sheetDict:
-            # print("sheetSpec: ", sheetSpec)
-            theSheet, sheetFile = sheetDict[sheetSpec]
-            f = z.open("xl/worksheets/" + sheetFile)
-            myDom = xml.dom.minidom.parse(f)
-
-            handleWorkSheet(myDom, theSheet, stringList)
+        for sheetName, theSheet, path in book.sheets:
+            if path not in z.namelist():
+                _warn("the sheet '%s' (%s) is not in the file" % (sheetName, path))
+                continue
+            myDom = xml.dom.minidom.parse(z.open(path))
+            handleWorkSheet(myDom, theSheet, stringList, book, sheetName)
             myDom.unlink()
 
-        z.close()
-        # This is needed more than once, otherwise some references are not calculated!
-        theDoc.recompute()
-        theDoc.recompute()
-        theDoc.recompute()
-        return theDoc
+    # This is needed more than once, otherwise some references are not calculated!
+    theDoc.recompute()
+    theDoc.recompute()
+    theDoc.recompute()
+    _keepExcelsValues(book)
+    theDoc.recompute()
+    return theDoc
+
+
+def open(nameXLSX):
+    if len(nameXLSX) > 0:
+        # named after the file (register 820)
+        stem = os.path.splitext(os.path.basename(nameXLSX))[0]
+        theDoc = App.newDocument(stem, stem)
+        return _importBook(nameXLSX, theDoc)
 
 
 def insert(nameXLSX, docname):
@@ -451,33 +569,4 @@ def insert(nameXLSX, docname):
     except NameError:
         theDoc = App.newDocument(docname)
     App.ActiveDocument = theDoc
-
-    sheetDict = dict()
-    stringList = []
-
-    z = zipfile.ZipFile(nameXLSX)
-    theBookFile = z.open("xl/workbook.xml")
-    theBook = xml.dom.minidom.parse(theBookFile)
-    handleWorkBook(theBook, sheetDict, theDoc)
-    theBook.unlink()
-
-    if "xl/sharedStrings.xml" in z.namelist():
-        theStringFile = z.open("xl/sharedStrings.xml")
-        theStrings = xml.dom.minidom.parse(theStringFile)
-        handleStrings(theStrings, stringList)
-        theStrings.unlink()
-
-    for sheetSpec in sheetDict:
-        # print("sheetSpec: ", sheetSpec)
-        theSheet, sheetFile = sheetDict[sheetSpec]
-        f = z.open("xl/worksheets/" + sheetFile)
-        myDom = xml.dom.minidom.parse(f)
-
-        handleWorkSheet(myDom, theSheet, stringList)
-        myDom.unlink()
-
-    z.close()
-    # This is needed more than once, otherwise some references are not calculated!
-    theDoc.recompute()
-    theDoc.recompute()
-    theDoc.recompute()
+    _importBook(nameXLSX, theDoc)

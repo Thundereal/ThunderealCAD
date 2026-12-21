@@ -12,9 +12,16 @@ Checks:
   - a plain 7 with display unit cm shows 7, not converted, no unit;
   - 2 kg with display unit cm shows 2 kg in its own unit, not #ERR;
   - the Properties dialog refuses kg for 25 mm -- OK disabled, the field
-    red, the tooltip saying why -- and takes g for 2 kg and cm for 25 mm.
+    red, the tooltip saying why -- and takes g for 2 kg and cm for 25 mm;
+  - 2 kg in cm is drawn in the normal colour, not red, and its tooltip says
+    the display unit is not applied and what the cell holds;
+  - in the Quantity edit mode, a plain 7 with display unit cm shows 7, its
+    editor shows 7 (not 0.7 cm), and editing it writes back 7; 25 mm there
+    still edits in cm.
 
-Scored against main 9c0f9a8732: 0.70 cm, #ERR, and kg taken.
+Scored against main 9c0f9a8732: 0.70 cm, #ERR, and kg taken. The colour,
+tooltip and Quantity edit mode claims were added after the first fix
+(notes' rulings) and scored against it.
 """
 
 import os
@@ -58,8 +65,12 @@ def run():
         sheet.set("A1", "25 mm")
         sheet.set("A2", "7")
         sheet.set("A3", "2 kg")
-        for cell in ("A1", "A2", "A3"):
+        sheet.set("A4", "7")
+        sheet.set("A5", "25 mm")
+        for cell in ("A1", "A2", "A3", "A4", "A5"):
             sheet.setDisplayUnit(cell, "cm")
+        sheet.setEditMode("A4", "Quantity")
+        sheet.setEditMode("A5", "Quantity")
         doc.recompute()
         sheet.ViewObject.doubleClicked()
         settle(20)
@@ -115,6 +126,67 @@ def run():
             QtCore.QMetaObject.invokeMethod(table, "cellProperties")
             settle(10)
             return seen
+
+        fg = model.data(model.index(2, 0), QtCore.Qt.ForegroundRole)
+        red = fg is not None and QtGui.QColor(fg) == QtGui.QColor(255, 0, 0)
+        check("2 kg in cm is drawn in the normal colour, not red", not red, fg)
+        tip = model.data(model.index(2, 0), QtCore.Qt.ToolTipRole) or ""
+        check(
+            "2 kg in cm: the tooltip says cm is not applied to a mass",
+            "cm" in tip and "not applied" in tip and "mass" in tip,
+            tip,
+        )
+
+        check(
+            "Quantity mode: a plain 7 in cm shows 7",
+            shown(3).replace(",", ".") in ("7", "7.00"),
+            shown(3),
+        )
+
+        def editor_text(row, commit=False):
+            index = model.index(row, 0)
+            table.setCurrentIndex(index)
+            table.edit(index)
+            settle(10)
+            boxes = [w for w in table.findChildren(QtWidgets.QAbstractSpinBox) if w.isVisible()]
+            if not boxes:
+                return None
+            text = boxes[0].text()
+            if commit:
+                boxes[0].editingFinished.emit()
+            else:
+                table.closePersistentEditor(index)
+                QtWidgets.QApplication.sendEvent(
+                    boxes[0],
+                    QtGui.QKeyEvent(
+                        QtCore.QEvent.KeyPress, QtCore.Qt.Key_Escape, QtCore.Qt.NoModifier
+                    ),
+                )
+            settle(10)
+            return text
+
+        text = editor_text(3, commit=True)
+        doc.recompute()
+        settle()
+        check(
+            "Quantity mode: the editor on a plain 7 in cm shows 7, not 0.7 cm",
+            text is not None and "cm" not in text and text.replace(",", ".").startswith("7"),
+            text,
+        )
+        value = sheet.get("A4")
+        number = getattr(value, "Value", value)
+        unitless = getattr(value, "Unit", FreeCAD.Units.Unit()) == FreeCAD.Units.Unit()
+        check(
+            "Quantity mode: editing a plain 7 in cm writes back 7",
+            abs(float(number) - 7.0) < 1e-9 and unitless,
+            "%r %r" % (value, sheet.getContents("A4")),
+        )
+        text = editor_text(4)
+        check(
+            "Quantity mode: 25 mm in cm still edits in cm",
+            text is not None and "cm" in text and text.replace(",", ".").startswith("2.5"),
+            text,
+        )
 
         got = dialog_takes(0, "kg")
         check(

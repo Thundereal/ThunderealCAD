@@ -2799,6 +2799,22 @@ public:
     /// context current, as a GL backend's frame needs; whatever was
     /// current is put back after. BGFXRenderer.cpp.
     uint32_t landReads(uint32_t want, int ceiling);
+    /// Waits for every read whose copy a frame boundary has executed to
+    /// land, by polling for them (bgfx::pollReadbacks) with the
+    /// application's events running between polls, user input held back
+    /// until after: a frame that has to wait for a read -- a picture, a
+    /// frame nothing follows -- otherwise waits inside the boundary with
+    /// nothing running, which is a whole GPU frame on a slow GPU (0.4 to
+    /// 0.55 s on an Intel iGPU, register 800). While it waits no frame
+    /// may start (Renderer::frameBusy). True when they have all landed;
+    /// false past kAwaitReadsCeilingMs, or where polling is off
+    /// (readsPolled), and the caller then waits in the boundary as
+    /// before. BGFXRenderer.cpp.
+    bool awaitReads();
+    /// Whether a frame that waits for a read polls for it (awaitReads):
+    /// on, unless FC_BGFX_READBACK_POLL=0 holds the boundary's wait for
+    /// a measurement.
+    static bool readsPolled();
     // Resolution scale of the expensive screen-space effect passes
     // (Render_EffectResolution; BGFXRenderer::setEffectResolution). A change
     // re-creates the view's scaled targets at the top of the next render().
@@ -7161,6 +7177,14 @@ public:
     /// \a report: print what it cost (Render/DebugTiming).
     uint32_t drainReadback(uint32_t frameNum, bool report,
                            const std::function<void()> &spun = {});
+    /// Polls instead of spinning (register 800): when the copy of each
+    /// slot whose read has executed by \a frameNum has landed
+    /// (BGFXRendererLibP::awaitReads), those slots are ready at
+    /// \a frameNum, and true is returned. A slot queued after the last
+    /// boundary has not been copied yet and is left as it is. A shared
+    /// ring has no reads of its own: the others pending land, and false
+    /// is returned, its frames still to run.
+    bool landPolled(uint32_t frameNum);
     /// Upload whatever has landed and draw it into the caller's bound
     /// framebuffer. Same destination rect convention as blit().
     void blitReadback(uint32_t frameNum, int dstX, int dstY, int dstH);

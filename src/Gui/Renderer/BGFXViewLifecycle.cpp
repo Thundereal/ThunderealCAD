@@ -2404,6 +2404,11 @@ uint32_t BGFXView::syncReadback(uint32_t frameNum, bool wait,
         return frameNum;
     const int64_t t0 = bx::getHPCounter();
     for (int i = 0; i < kReadbackSyncMaxFrames && frameNum < want; ++i) {
+        // Polled for, with the application's events running, rather
+        // than waited for in the next boundary with nothing running
+        // (register 800); that boundary is the fallback.
+        if (landPolled(frameNum))
+            break;
         frameNum = bgfx::frame();
         if (spun)
             spun();
@@ -2411,6 +2416,37 @@ uint32_t BGFXView::syncReadback(uint32_t frameNum, bool wait,
     readbackStats.waitMs += 1000.0 * double(bx::getHPCounter() - t0)
         / double(bx::getHPFrequency());
     return frameNum;
+}
+
+bool BGFXView::landPolled(uint32_t frameNum)
+{
+    // A shared ring's readyFrame only marks a slot busy, and the frames
+    // that free it still run; but other reads pending -- a capture's --
+    // land first, polled for, or the next boundary waits for them with
+    // nothing running.
+    if (readbackRingShared) {
+        _BGFXLib.awaitReads();
+        return false;
+    }
+    // A deferred read is ready two frames after the one that asked
+    // (Context::readTexture), and the boundary that returns the frame that
+    // asked is the one that executed its copy.
+    bool executed = false;
+    for (const auto &slot : readbackSlots)
+        if (slot.readyFrame > frameNum && slot.readyFrame <= frameNum + 2)
+            executed = true;
+    if (!executed || !_BGFXLib.awaitReads())
+        return false;
+    bool all = true;
+    for (auto &slot : readbackSlots) {
+        if (slot.readyFrame > frameNum) {
+            if (slot.readyFrame <= frameNum + 2)
+                slot.readyFrame = frameNum;
+            else
+                all = false;
+        }
+    }
+    return all;
 }
 
 uint32_t BGFXView::drainReadback(uint32_t frameNum, bool report,
@@ -2441,6 +2477,9 @@ uint32_t BGFXView::drainReadback(uint32_t frameNum, bool report,
     const uint32_t start = frameNum;
     const int64_t t0 = bx::getHPCounter();
     for (int i = 0; i < kReadbackSyncMaxFrames && frameNum < want; ++i) {
+        // polled for first, as in syncReadback (register 800)
+        if (landPolled(frameNum))
+            break;
         frameNum = bgfx::frame();
         if (spun)
             spun();

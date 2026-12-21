@@ -32,7 +32,11 @@
 #ifdef FC_RENDERER_STANDALONE
 #include "StandalonePlatform.h"
 #else
+#include <QCoreApplication>
 #include <QDebug>
+#include <QEvent>
+#include <QObject>
+#include <QPointer>
 #endif
 
 #include <unordered_map>
@@ -377,6 +381,72 @@ void Renderer::setInstancingHint(bool supported)
 bool Renderer::instancingHint()
 {
     return _InstancingHint;
+}
+
+static bool _FrameBusy = false;
+static std::vector<std::function<void()>> _WhenFrameFree;
+
+bool Renderer::frameBusy()
+{
+    return _FrameBusy;
+}
+
+void Renderer::setFrameBusy(bool busy)
+{
+    _FrameBusy = busy;
+    if (busy)
+        return;
+    std::vector<std::function<void()>> done;
+    done.swap(_WhenFrameFree);
+    for (auto &fn : done)
+        fn();
+}
+
+#ifndef FC_RENDERER_STANDALONE
+namespace
+{
+class DeferredDeleteHold : public QObject
+{
+public:
+    DeferredDeleteHold()
+    {
+        QCoreApplication::instance()->installEventFilter(this);
+    }
+    ~DeferredDeleteHold() override
+    {
+        QCoreApplication::instance()->removeEventFilter(this);
+        for (auto &held : this->held)
+            if (held)
+                held->deleteLater();
+    }
+    bool eventFilter(QObject *obj, QEvent *event) override
+    {
+        if (event->type() != QEvent::DeferredDelete || obj == this)
+            return false;
+        held.emplace_back(obj);
+        return true;
+    }
+
+private:
+    std::vector<QPointer<QObject>> held;
+};
+}  // namespace
+
+std::unique_ptr<QObject> Renderer::holdDeferredDeletes()
+{
+    if (!QCoreApplication::instance())
+        return {};
+    return std::make_unique<DeferredDeleteHold>();
+}
+#endif
+
+void Renderer::whenFrameFree(std::function<void()> done)
+{
+    if (!_FrameBusy) {
+        done();
+        return;
+    }
+    _WhenFrameFree.push_back(std::move(done));
 }
 
 static std::string _ResourcePath;

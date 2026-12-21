@@ -50,6 +50,7 @@
 
 class QOpenGLWidget;
 class QColor;
+class QObject;
 
 namespace Render {
 
@@ -1393,6 +1394,30 @@ public:
     /// only from static-lifetime contexts. Fires on the thread doing the
     /// change (backend create/destroy happens on the GUI thread).
     static void addActivityObserver(std::function<void()> observer);
+
+    /// A backend is inside a frame, waiting for the GPU to hand back a
+    /// read with the application's events running meanwhile (register
+    /// 800). No other frame may start then -- the backend's device is
+    /// one, and the frame waiting is half done -- so whatever would draw
+    /// through a backend now draws when the wait is over instead: a view
+    /// asks whenFrameFree() for that.
+    static bool frameBusy();
+    static void setFrameBusy(bool busy);
+    /// Calls \a done once no frame is busy: at once when none is, else as
+    /// the wait ends (still inside that frame: \a done must only schedule
+    /// work, a redraw say, never draw).
+    static void whenFrameFree(std::function<void()> done);
+    /// Holds back every deferred delete (QObject::deleteLater) while the
+    /// returned object lives, and asks for each again when it goes. For
+    /// a loop that runs the application's events in the middle of work
+    /// on an object a timer's slot could close: a deleteLater() made in
+    /// such a slot is due in that very loop -- it was posted deeper than
+    /// the loop -- and deleted the object under the work (register 800).
+    /// Asked again from where the loop was, they run once control is
+    /// back in the loop outside.
+#ifndef FC_RENDERER_STANDALONE
+    static std::unique_ptr<QObject> holdDeferredDeletes();
+#endif
 
     /// \name Scene API
     /// Mirrors SoFCRenderer's feed. Backends that don't consume scene data

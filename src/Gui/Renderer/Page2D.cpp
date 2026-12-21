@@ -1806,7 +1806,8 @@ static bool _offscreenDeviceUp = false;
 bool Page2D::renderOffscreen(uint16_t width, uint16_t height,
                              std::vector<uint8_t>& rgba, bool transparent)
 {
-    if (!width || !height)
+    // Not inside a 3D frame's wait for its reads (register 800)
+    if (!width || !height || Renderer::frameBusy())
         return false;
     if (!_offscreenDeviceUp && !Vg2D::instance().initialized()) {
         // Bring up a headless device: all-null platform data with the
@@ -1949,7 +1950,8 @@ bool Page2D::renderOffscreen(uint16_t width, uint16_t height,
 
 uintptr_t Page2D::renderToTexture(uint16_t width, uint16_t height)
 {
-    if (!width || !height)
+    // Not inside a 3D frame's wait for its reads (register 800)
+    if (!width || !height || Renderer::frameBusy())
         return 0;
     // GL device in Qt's share group or nothing: Vulkan (or a headless
     // device renderOffscreen brought up) cannot hand a texture to a Qt

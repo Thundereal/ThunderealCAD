@@ -666,6 +666,11 @@ PyObject* View3DInventorPy::saveImage(PyObject *args, PyObject *kwds)
 
         SoFCOffscreenRenderer& renderer = SoFCOffscreenRenderer::instance();
         SoCamera* cam = getView3DInventorPtr()->getViewer()->getSoRenderManager()->getCamera();
+        // A view closed while its picture was taken -- by a script, by a
+        // timer the picture's wait ran (register 800) -- has left its
+        // scene, camera and all
+        if (!cam)
+            throw Py::RuntimeError("The view was closed while its picture was taken");
         renderer.writeToImageFile(encodedName.c_str(), cComment, cam->getViewVolume().getMatrix(), img);
     } PY_CATCH
 

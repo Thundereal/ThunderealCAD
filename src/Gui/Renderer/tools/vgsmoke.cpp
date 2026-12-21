@@ -75,6 +75,11 @@ bool RendererFactory::deviceMakeCurrent()
 }
 void RendererFactory::deviceDoneCurrent()
 {}
+// No backend frame here to be waiting for its reads (register 800)
+bool Renderer::frameBusy()
+{
+    return false;
+}
 }  // namespace Render
 
 static std::vector<uint8_t> readFile(const char* path)

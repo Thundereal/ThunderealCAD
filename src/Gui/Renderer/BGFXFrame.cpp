@@ -7200,6 +7200,19 @@ bool BGFXRenderer::Private::render(const QColor &col,
     cpuMark(CpuCtxDone);
     _BGFXLib.makeCurrent();
     cpuMark(CpuCtxOut);
+    // A frame that is going to wait for its reads -- a capture, a dump,
+    // a frame nothing follows -- first lands the ones still pending from
+    // the frames before it, polled for with the application's events
+    // running (BGFXRendererLibP::awaitReads). Left pending, the boundary
+    // below would wait for them with nothing running: a whole GPU frame
+    // on a slow GPU (register 800).
+    {
+        const int forced = BGFXView::readbackSyncForced();
+        const bool waits = _BGFXLib.captureWidth != 0 || captureReadyFrame != 0
+            || (readbackComposite && (forced < 0 ? !framePipelined : forced > 0));
+        if (waits)
+            _BGFXLib.awaitReads();
+    }
     frameNum = timedBgfxFrame();
     _BGFXLib.sweepUserCaches();
     if (readbackComposite) {
@@ -7254,9 +7267,19 @@ bool BGFXRenderer::Private::render(const QColor &col,
     // caller is pumping for (pumpFrameDump) spins until the readback is
     // here, whatever the route. Only such a frame: an interactive one
     // queues no dump and spins nothing. Bounded as syncReadback is.
+    // Polled for first, with the application's events running, rather
+    // than waited for in the next boundary with nothing running
+    // (register 800): a deferred read is ready two frames after the one
+    // that asked, and the boundary that returned that one executed the
+    // copy.
     if (captureIsDump && captureReadyFrame && frameNum < captureReadyFrame) {
-        for (int i = 0; i < 8 && frameNum < captureReadyFrame; ++i)
+        for (int i = 0; i < 8 && frameNum < captureReadyFrame; ++i) {
+            if (captureReadyFrame <= frameNum + 2 && _BGFXLib.awaitReads()) {
+                captureReadyFrame = frameNum;
+                break;
+            }
             frameNum = bgfx::frame();
+        }
     }
     // bgfx::frame() has its own timer; restart the chain past it so
     // it is not counted twice.

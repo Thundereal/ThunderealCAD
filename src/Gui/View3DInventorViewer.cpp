@@ -672,6 +672,9 @@ struct View3DInventorViewer::Private
     // canvas. Carries whether that backend pass succeeded.
     bool canvasResidue = false;
     bool canvasBackendDrawn = false;
+    // Asked to draw while a backend frame waited for its reads (register
+    // 800), and drawing once it is over
+    bool redrawWhenFree = false;
     // Whether `renderer` is the canvas's instance rather than this
     // viewer's own, and whether this viewer is the cell that states the
     // scene to it (exactly one cell of a canvas may).
@@ -4957,6 +4960,11 @@ bool View3DInventorViewer::pumpFrameDump(Render::Renderer *renderer)
     quiet.start();
     QElapsedTimer total;
     total.start();
+    // This view is in the middle of a picture, and the caller goes on with
+    // it after this returns: a view closed by something the events below
+    // run -- a timer's slot -- is deleted once that is over, not under it
+    // (register 800).
+    auto holdDeletes = Render::Renderer::holdDeferredDeletes();
     for (;;) {
         // Processing events can run scene/view scripts that destroy and
         // recreate the external renderer (e.g. a renderer-type or MSAA
@@ -5366,6 +5374,24 @@ void View3DInventorViewer::renderDelayedAnnotations(SoGLRenderAction* glra)
 
 void View3DInventorViewer::actualRedraw()
 {
+    // A backend frame -- this view's or another's -- is waiting for the
+    // GPU to hand back a read, with the application's events running
+    // meanwhile (register 800). No frame may start inside it: this view
+    // keeps what it shows and draws once the wait is over.
+    if (_pimpl->renderer && Render::Renderer::frameBusy()) {
+        if (!_pimpl->redrawWhenFree) {
+            _pimpl->redrawWhenFree = true;
+            QPointer<View3DInventorViewer> self(this);
+            Render::Renderer::whenFrameFree([self]() {
+                if (!self)
+                    return;
+                self->_pimpl->redrawWhenFree = false;
+                if (auto rm = self->getSoRenderManager())
+                    rm->scheduleRedraw();
+            });
+        }
+        return;
+    }
     QElapsedTimer frameTimer;
     frameTimer.start();
 

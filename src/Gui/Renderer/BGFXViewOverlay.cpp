@@ -1059,9 +1059,16 @@ uint32_t BGFXView::readbackCapture(void *color, void *depth)
     // someone is waiting for, and the GPU is waited for at the boundary
     // that executes the copy -- a frame sooner than the deferred form,
     // which the screen's composite uses so that a run of frames
-    // overlaps the GPU (docs/DeviceAdoption.md section 15).
-    const uint32_t c = bgfx::readTextureWait(captureColorRead, color);
-    const uint32_t d = bgfx::readTextureWait(captureDepthRead, depth);
+    // overlaps the GPU (docs/DeviceAdoption.md section 15). Polled for
+    // instead (BGFXRendererLibP::awaitReads), the deferred form: the
+    // frame polls for it right after that boundary, with the
+    // application's events running, rather than have the boundary wait
+    // with nothing running (register 800).
+    const bool polled = BGFXRendererLibP::readsPolled();
+    const uint32_t c = polled ? bgfx::readTexture(captureColorRead, color)
+                              : bgfx::readTextureWait(captureColorRead, color);
+    const uint32_t d = polled ? bgfx::readTexture(captureDepthRead, depth)
+                              : bgfx::readTextureWait(captureDepthRead, depth);
     return std::max(c, d);
 }
 

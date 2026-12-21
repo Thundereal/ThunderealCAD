@@ -25,6 +25,7 @@
 #include <boost/algorithm/string/replace.hpp>
 
 #include <App/ExpressionParser.h>
+#include <App/PropertyUnits.h>
 #include <App/Range.h>
 #include <Base/Tools.h>
 #include <Gui/CommandT.h>
@@ -231,13 +232,43 @@ void PropertiesDialog::displayUnitChanged(const QString& text)
         auto expr = App::Expression::parseUnit(sheet, text.toUtf8().constData());
         auto e = static_cast<UnitExpression*>(expr.get());
 
+        // A display unit of another kind than a cell's value would never
+        // apply to it: refused, saying why (register 809, round 1's F7).
+        QString mismatch;
+        for (auto range : ranges) {
+            do {
+                auto prop = Base::freecad_dynamic_cast<App::PropertyQuantity>(
+                    sheet->getPropertyByName(range.address().c_str()));
+                if (prop && !prop->getUnit().isEmpty() && prop->getUnit() != e->getUnit()) {
+                    mismatch = tr("%1 is not a unit of %2, which holds a %3")
+                                   .arg(text,
+                                        QString::fromStdString(range.address()),
+                                        QString::fromStdString(prop->getUnit().getTypeString()));
+                }
+            } while (mismatch.isEmpty() && range.next());
+            if (!mismatch.isEmpty()) {
+                break;
+            }
+        }
+        if (!mismatch.isEmpty()) {
+            THROWM(Base::ValueError, mismatch.toStdString())
+        }
+
         displayUnit = DisplayUnit(text.toUtf8().constData(), e->getUnit(), e->getScaler());
         palette.setColor(QPalette::Text, Qt::black);
+        ui->displayUnit->setToolTip(QString());
         displayUnitOk = true;
+    }
+    catch (Base::Exception& e) {
+        displayUnit = DisplayUnit();
+        palette.setColor(QPalette::Text, Qt::red);
+        ui->displayUnit->setToolTip(QString::fromUtf8(e.what()));
+        displayUnitOk = false;
     }
     catch (...) {
         displayUnit = DisplayUnit();
         palette.setColor(QPalette::Text, text.size() == 0 ? Qt::black : Qt::red);
+        ui->displayUnit->setToolTip(QString());
         displayUnitOk = false;
     }
     ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled(displayUnitOk && aliasOk);

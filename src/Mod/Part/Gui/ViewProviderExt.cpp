@@ -6026,6 +6026,13 @@ struct PendingRebuild
     bool fillQueued = false;
     unsigned fillSeq = 0;
     const void* fillTShape = nullptr;
+    /// The faces and edges of partsShape (PartGui::preMeshParts), taken
+    /// once for every poll that asks whether its mesh is still being made
+    /// -- the tick, a picture's wait (register 740 (c)). partsShape pins
+    /// the TShape they were taken from, so a later shape at the same
+    /// address cannot answer with them.
+    TopoDS_Shape partsShape;
+    std::vector<const void*> parts;
 };
 
 /// Set while landRebuildPending builds: updateVisual hands a big rebuild
@@ -6048,6 +6055,21 @@ PendingRebuild* pendingEntry(const PartGui::ViewProviderPartExt* vp)
         }
     }
     return nullptr;
+}
+
+/// Whether \a shape, the pending view's new one, still has a mesh to come:
+/// preMeshInFlight with the parts \a entry keeps, taken again only when
+/// the shape changes (a second edit while pending)
+bool pendingMeshInFlight(PendingRebuild* entry, const TopoDS_Shape& shape)
+{
+    if (!entry) {
+        return PartGui::preMeshInFlight(shape);
+    }
+    if (entry->partsShape.IsNull() || entry->partsShape.TShape() != shape.TShape()) {
+        entry->parts = PartGui::preMeshParts(shape);
+        entry->partsShape = shape;
+    }
+    return PartGui::preMeshInFlight(shape, entry->parts);
 }
 
 void forgetPendingRebuild(const PartGui::ViewProviderPartExt* vp)
@@ -6157,11 +6179,12 @@ bool ViewProviderPartExt::isRebuildInFlight() const
     if (!isRebuildPending()) {
         return false;
     }
-    if (auto entry = pendingEntry(this); entry && entry->fillQueued) {
+    auto entry = pendingEntry(this);
+    if (entry && entry->fillQueued) {
         return true;
     }
     return preMeshEnabled() && !cachedShape.getShape().IsNull()
-        && preMeshInFlight(cachedShape.getShape());
+        && pendingMeshInFlight(entry, cachedShape.getShape());
 }
 
 std::string ViewProviderPartExt::rebuildPendingStage() const
@@ -6336,7 +6359,7 @@ bool ViewProviderPartExt::landRebuildPending()
         entry->fillQueued = false;
     }
     if (preMeshEnabled() && !cachedShape.getShape().IsNull()
-        && preMeshInFlight(cachedShape.getShape())) {
+        && pendingMeshInFlight(pendingEntry(this), cachedShape.getShape())) {
         return false;
     }
     // one build, from the new shape, the mesh on it now -- unless a build

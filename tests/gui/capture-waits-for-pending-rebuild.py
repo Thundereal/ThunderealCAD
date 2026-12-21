@@ -20,7 +20,11 @@ at once, in the same turn as the edit:
   - with exact detail held (an export holds it), the edit does not go
     pending at all;
   - a document save: it does NOT wait -- its thumbnail is a preview of the
-    view as it stands, and a save never waits for meshing.
+    view as it stands, and a save never waits for meshing;
+  - a mid-sized object -- the plate, 1506 faces -- builds its new picture
+    on the pool when its rebuild lands (the view seen waiting for its fill),
+    and the build done in the turn it lands in is under 60 ms (register
+    800 (A)).
 
 What is asserted, per capture: the picture has the plate at the place it was
 moved to and none at the place it left. A row whose edit did not go pending
@@ -30,6 +34,9 @@ longest gap under 0.5 s), and nothing is left pending after a capture.
 
 Run through scripts/gui-test.sh (xvfb, isolated configuration, external
 timeout). Before the change: the three capture rows read the old place.
+Before register 800 (A), with 'Minimum faces for a pooled fill' at 2000:
+the plate landed inline, no "fill" stage, its build in the landing turn
+0.07 s on dell (Linux, xvfb), several times that on a laptop.
 """
 import math
 import os
@@ -46,6 +53,9 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 HOLES = int(os.environ.get("GT_HOLES", "1500"))
 PITCH = 10.0
+# the build done in the turn a pooled landing lands in, as the pooled
+# landing row (GuiPendingLandingFillsOnPool) bounds it
+POOL_BOUND = 0.060
 RENDER = "User parameter:BaseApp/Preferences/View/Render"
 
 
@@ -196,7 +206,7 @@ def run():
     right_x = s + gap
     # the shapes the edits give, made before anything is captured; each a
     # new TShape, so no mesh of it is resident
-    for k, x in enumerate((right_x, 0.0, right_x, 0.0, right_x)):
+    for k, x in enumerate((right_x, 0.0, right_x, 0.0, right_x, 0.0)):
         SHAPES.append(plate(PITCH + 0.01 * (k + 1), x))
 
     doc = FreeCAD.newDocument("Capture")
@@ -307,6 +317,65 @@ def run():
         land(obj)
     note("INFO the pending rebuild's settings: claim %d ms"
          % FreeCAD.ParamGet(RENDER).GetInt("PendingRebuildClaimMs"))
+
+    # a mid-sized object's landing builds its new picture on the pool
+    pooled_landing_row(obj)
+
+
+def stage(vp):
+    try:
+        return vp.getRebuildPendingStage()
+    except AttributeError:
+        return "?"
+
+
+def build_seconds():
+    try:
+        return FreeCADGui.visualBuildStats()["seconds"]
+    except AttributeError:
+        return 0.0
+
+
+def pooled_landing_row(obj):
+    """Every turn of the event loop (a 2 ms timer) records the view's
+    pending state and stage and the GUI thread's visual build time; the
+    turn the view stops being pending in is the landing's."""
+    vp = obj.ViewObject
+    faces = len(obj.Shape.Faces)
+    note("INFO the pooled landing row: %d faces, 'Minimum faces for a pooled fill' %s"
+         % (faces, FreeCAD.ParamGet(RENDER).GetInt("VisualFillMinFaces", -1)))
+    ticks = []
+
+    def beat():
+        ticks.append((time.monotonic(), pending(vp), stage(vp), build_seconds()))
+
+    timer = QtCore.QTimer()
+    timer.setTimerType(QtCore.Qt.PreciseTimer)
+    timer.timeout.connect(beat)
+    pump(1.0)
+    beat()
+    timer.start(2)
+    obj.Shape = SHAPES.pop(0)
+    went = pending(vp)
+    landed = land(obj)
+    timer.stop()
+    beat()
+    if not went:
+        note("FAIL setup: the pooled landing row -- the plate was not pending")
+        return
+    fill_seen = any(t[2] == "fill" for t in ticks)
+    landing = None
+    for (ta, pa, sa, ba), (tb, pb, sb, bb) in zip(ticks, ticks[1:]):
+        if pa and not pb:
+            landing = (tb - ta, bb - ba)
+    note("INFO the pooled landing row: landed %s, fill stage seen %s, landing turn %s"
+         % (landed, fill_seen,
+            ("%.3f s, of it build %.3f s" % landing) if landing else None))
+    check("a mid-sized object (the plate, %d faces): its landing builds the new picture on"
+          " the pool (seen waiting for the fill)" % faces, fill_seen and landed)
+    check("and the build done in the turn it lands in is under %d ms" % (POOL_BOUND * 1e3),
+          landing is not None and landing[1] < POOL_BOUND,
+          ("%.3f s" % landing[1]) if landing else "no landing seen")
 
 
 def main():

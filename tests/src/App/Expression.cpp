@@ -162,4 +162,50 @@ TEST_F(ExpressionReplaceObject, renamedPropertyKeepsTheLabel)
     doc->renameObjectIdentifiers(paths);
     EXPECT_EQ(bound(), "<<Alpha>>.Other * 2");
 }
+
+// Register 804: 'in' is the membership operator, so "1 in" never meant an
+// inch -- it was a syntax error, "2 in + 1 mm" parsed as a membership test,
+// and a sheet turned "=1 in" into text, none of them saying why. After a
+// number, 'in' is refused with a message that names 'inch'.
+namespace
+{
+std::string parseError(const char* text)
+{
+    try {
+        App::Expression::parse(nullptr, text);
+    }
+    catch (Base::Exception& e) {
+        return e.what();
+    }
+    return "(parsed)";
+}
+}  // namespace
+
+TEST(ExpressionInch, inAfterANumberNamesInch)
+{
+    for (const char* text : {"1 in", "1in", "2 in + 1 mm", "25.4 mm + 1 in", "(1 in)", "3 in * 2"}) {
+        const std::string message = parseError(text);
+        EXPECT_NE(message.find("inch"), std::string::npos) << text << ": " << message;
+    }
+}
+
+TEST(ExpressionInch, aNumberInAListIsRefusedToo)
+{
+    // ruled: after a number, 'in' is always the inch mistake
+    EXPECT_NE(parseError("2 in [1, 2]").find("inch"), std::string::npos);
+}
+
+TEST(ExpressionInch, inchAndQuoteStillWork)
+{
+    for (const char* text : {"1 inch", "1 \"", "1 inch + 1 mm"}) {
+        EXPECT_EQ(parseError(text), "(parsed)") << text;
+    }
+}
+
+TEST(ExpressionInch, membershipStillWorks)
+{
+    for (const char* text : {"<<a>> in <<abc>>", "[1, 2] in [[1, 2]]", "x in [1, 2]", "2 mm not in [1]"}) {
+        EXPECT_EQ(parseError(text), "(parsed)") << text;
+    }
+}
 // clang-format on

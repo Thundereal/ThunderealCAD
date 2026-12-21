@@ -487,13 +487,7 @@ public:
     //@{
     /// Accessor for parameter VisualFillMinFaces
     ///
-    /// How many faces a landing rebuild must have before its
-    /// array fill goes to the refine pool (Fill landing rebuilds on
-    /// the refine pool). The fill measures ~30us per face on the
-    /// reference model, so the default parks roughly the >60ms
-    /// items; the thousands of small landings in a budget drop stay
-    /// on the cheap inline path rather than paying a snapshot, a
-    /// queue hop and a second landing each.
+    /// How many faces an object needs before its new picture is built in the background after an edit or a detail change. The old picture stays until the new one is ready, so the window keeps responding. Lower it if editing mid-sized objects makes the window stutter.
     static long getVisualFillMinFaces();
     static const long & defaultVisualFillMinFaces();
     static void removeVisualFillMinFaces();

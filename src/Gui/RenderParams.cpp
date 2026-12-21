@@ -289,7 +289,7 @@ public:
         funcs["MeshSkipLanded"] = &RenderParamsP::updateMeshSkipLanded;
         VisualFillOnPool = this->handle->GetBool("VisualFillOnPool", true);
         funcs["VisualFillOnPool"] = &RenderParamsP::updateVisualFillOnPool;
-        VisualFillMinFaces = this->handle->GetInt("VisualFillMinFaces", 2000);
+        VisualFillMinFaces = this->handle->GetInt("VisualFillMinFaces", 500);
         funcs["VisualFillMinFaces"] = &RenderParamsP::updateVisualFillMinFaces;
         WorkerVertexCache = this->handle->GetInt("WorkerVertexCache", 1);
         funcs["WorkerVertexCache"] = &RenderParamsP::updateWorkerVertexCache;
@@ -704,7 +704,7 @@ public:
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateVisualFillMinFaces(RenderParamsP *self) {
-        self->VisualFillMinFaces = self->handle->GetInt("VisualFillMinFaces", 2000);
+        self->VisualFillMinFaces = self->handle->GetInt("VisualFillMinFaces", 500);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateWorkerVertexCache(RenderParamsP *self) {
@@ -1434,15 +1434,9 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "VisualFillOnPool", "VisualFillOnPool", App::ParamInfo::Bool, true)
         .setTitle("Fill landing rebuilds on the refine pool")
         .setDoc("Build the picture of a large object on a worker thread, when its mesh changes level and when an edit's slow rebuild arrives. The old picture stays until the new one is ready, so the window stays responsive. Applies to objects with at least 'Minimum faces for a pooled fill' faces. Turn it off only to compare with the old way, which held the window meanwhile."),
-    App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "VisualFillMinFaces", "VisualFillMinFaces", App::ParamInfo::Int, 2000)
+    App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "VisualFillMinFaces", "VisualFillMinFaces", App::ParamInfo::Int, 500)
         .setTitle("Minimum faces for a pooled fill")
-        .setDoc("How many faces a landing rebuild must have before its\n"
-"array fill goes to the refine pool (Fill landing rebuilds on\n"
-"the refine pool). The fill measures ~30us per face on the\n"
-"reference model, so the default parks roughly the >60ms\n"
-"items; the thousands of small landings in a budget drop stay\n"
-"on the cheap inline path rather than paying a snapshot, a\n"
-"queue hop and a second landing each."),
+        .setDoc("How many faces an object needs before its new picture is built in the background after an edit or a detail change. The old picture stays until the new one is ready, so the window keeps responding. Lower it if editing mid-sized objects makes the window stutter."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "WorkerVertexCache", "WorkerVertexCache", App::ParamInfo::Int, 1)
         .setTitle("Adopt worker-emitted vertex caches")
         .setDoc("Use the vertex arrays a worker thread already computed for a rebuilt\n"
@@ -3067,13 +3061,7 @@ void RenderParams::removeVisualFillOnPool() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docVisualFillMinFaces() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"How many faces a landing rebuild must have before its\n"
-"array fill goes to the refine pool (Fill landing rebuilds on\n"
-"the refine pool). The fill measures ~30us per face on the\n"
-"reference model, so the default parks roughly the >60ms\n"
-"items; the thousands of small landings in a budget drop stay\n"
-"on the cheap inline path rather than paying a snapshot, a\n"
-"queue hop and a second landing each.");
+"How many faces an object needs before its new picture is built in the background after an edit or a detail change. The old picture stays until the new one is ready, so the window keeps responding. Lower it if editing mid-sized objects makes the window stutter.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3083,7 +3071,7 @@ long RenderParams::getVisualFillMinFaces() {
 
 // Auto generated code (Tools/params_utils.py:define)
 const long & RenderParams::defaultVisualFillMinFaces() {
-    const static long def = 2000;
+    const static long def = 500;
     return def;
 }
 

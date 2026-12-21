@@ -1704,8 +1704,25 @@ bool BGFXRenderer::Private::render(const QColor &col,
                 const int slots = l.spot ? 2 : 1;
                 if (n + slots > BGFXView::kViewLights)
                     break;
-                toView(l.positional ? l.position : l.direction,
-                       l.positional, view->viewLightView[n]);
+                // A camera-attached light (the headlight, the backlight)
+                // is fixed in EYE space, and its view-space values are
+                // those, for whatever camera this frame draws. Its world
+                // direction is only what the eye one was under the camera
+                // of the traversal that fed it -- and the feed arrives
+                // after this frame has drawn (pushExternalConfigs), so it
+                // is the camera BEFORE: a turn in one step drew its frame
+                // lit from the old camera, and with nothing owed after it
+                // the picture stayed so (register 845).
+                const auto viewOf = [&](bool point, float *out) {
+                    if (l.eyeSpace) {
+                        const float *eye = point ? l.eyePosition : l.eyeDirection;
+                        std::copy(eye, eye + 3, out);
+                    }
+                    else {
+                        toView(point ? l.position : l.direction, point, out);
+                    }
+                };
+                viewOf(l.positional, view->viewLightView[n]);
                 if (!l.positional)
                     unit(view->viewLightView[n]);
                 view->viewLightView[n][3] =
@@ -1728,7 +1745,7 @@ bool BGFXRenderer::Private::render(const QColor &col,
                     // The continuation slot: axis in xyz, kind 4, which
                     // the shader shades as a light of zero colour so the
                     // loop walks past it without a second exit test.
-                    toView(l.direction, false, view->viewLightView[n + 1]);
+                    viewOf(false, view->viewLightView[n + 1]);
                     unit(view->viewLightView[n + 1]);
                     view->viewLightView[n + 1][3] = 4.0f;
                     for (int j = 0; j < 4; ++j) {

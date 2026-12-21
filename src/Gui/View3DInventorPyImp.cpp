@@ -1095,6 +1095,13 @@ PyObject* View3DInventorPy::cyclesViewportStatus(PyObject *args)
     return Py::new_reference_to(dict);
 }
 
+PyObject* View3DInventorPy::getPaintWaitMs(PyObject *args)
+{
+    if (!PyArg_ParseTuple(args, ""))
+        return nullptr;
+    return Py::new_reference_to(Py::Float(Render::FrameOutside::paintWaitMs()));
+}
+
 PyObject* View3DInventorPy::waitFrameComplete(PyObject *args, PyObject *kwds)
 {
     int timeout = 120000;

@@ -220,6 +220,18 @@ void FrameOutside::add(Phase p, double ms)
         phaseMs[p] += ms;
 }
 
+double FrameOutside::paintWaitTotalMs = 0.0;
+
+double FrameOutside::paintWaitMs()
+{
+    return paintWaitTotalMs;
+}
+
+void FrameOutside::addPaintWait(double ms)
+{
+    paintWaitTotalMs += ms;
+}
+
 void FrameOutside::drain(double *out)
 {
     for (int i = 0; i < PhaseCount; ++i) {
@@ -229,7 +241,10 @@ void FrameOutside::drain(double *out)
 }
 
 FrameOutsideScope::FrameOutsideScope(FrameOutside::Phase p)
-    : phase(p), on(FrameOutside::enabled()), t0(on ? nowNs() : 0)
+    : phase(p)
+    , on(FrameOutside::enabled())
+    , paintWait(p == FrameOutside::PaintPre)
+    , t0(on || paintWait ? nowNs() : 0)
 {}
 
 FrameOutsideScope::~FrameOutsideScope()
@@ -239,10 +254,17 @@ FrameOutsideScope::~FrameOutsideScope()
 
 void FrameOutsideScope::stop()
 {
+    if (!on && !paintWait)
+        return;
+    const double ms = double(nowNs() - t0) / 1.0e6;
+    if (paintWait) {
+        paintWait = false;
+        FrameOutside::addPaintWait(ms);
+    }
     if (!on)
         return;
     on = false;
-    FrameOutside::add(phase, double(nowNs() - t0) / 1.0e6);
+    FrameOutside::add(phase, ms);
 }
 
 void RendererFactory::registerLib(RendererLib *lib)

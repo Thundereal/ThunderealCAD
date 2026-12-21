@@ -2088,10 +2088,20 @@ public:
     /// Move the accumulated per-phase milliseconds out, zeroing them.
     /// \a out is indexed by Phase and always fully written.
     static void drain(double *out);
+    /// The milliseconds every paint has spent in PaintPre, in all, since
+    /// the start -- counted whether the switch is on or not, and never
+    /// drained. Before a paint draws it makes the GL context current, which
+    /// waits for the window system's pacing of the swap: on a hidden desktop
+    /// with the monitor asleep, 100 to 250 ms a paint. A test that times the
+    /// event loop takes this out, so that it passes or fails by the code and
+    /// not by whether the monitor sleeps (register 800).
+    static double paintWaitMs();
+    static void addPaintWait(double ms);
 
 private:
     static std::atomic<bool> active;
     static double phaseMs[PhaseCount];
+    static double paintWaitTotalMs;
 };
 
 /// Times a scope into a FrameOutside phase. Reads the switch once, on
@@ -2113,6 +2123,8 @@ public:
 private:
     FrameOutside::Phase phase;
     bool on;
+    /// A PaintPre scope, timed for paintWaitMs() whatever the switch says
+    bool paintWait;
     int64_t t0;
 };
 

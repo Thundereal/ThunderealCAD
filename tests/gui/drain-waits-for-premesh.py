@@ -230,6 +230,10 @@ def build():
         render = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/Render")
         render.SetBool("ProgressiveLoad", True)
         render.SetBool("PreMeshOnLoad", True)
+        # The plates are slow to mesh only the usual way: fast meshing of
+        # flat faces (register 798) meshes them before a wait could show
+        FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Part").SetBool(
+            "FastFlatFaceMeshing", False)
         # The lines read are log lines of the Part module
         FreeCAD.setLogLevel("Part", "Log")
         FreeCAD.Console.AttachObserver(observe)

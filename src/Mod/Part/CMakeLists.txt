@@ -78,6 +78,7 @@ set(Part_tests
     parttests/part_test_objects.py
     parttests/regression_tests.py
     parttests/MeshServiceTest.py
+    parttests/FlatFaceMeshingTest.py
     parttests/TestFaceMakerUnifiedPlanar.py
     parttests/TestFaceMakerUnifiedNonPlanar.py
     parttests/ShapeListTest.py

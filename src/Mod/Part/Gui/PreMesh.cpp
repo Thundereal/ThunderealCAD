@@ -60,9 +60,13 @@ namespace PartGui
 namespace
 {
 
+/// How many times a shape was walked for its parts (preMeshPartsWalks)
+std::atomic<unsigned long> s_partsWalks {0};
+
 /// The faces and edges of \a shape, by TShape.
 void partsOf(const TopoDS_Shape &shape, std::vector<const void *> &parts)
 {
+    s_partsWalks.fetch_add(1, std::memory_order_relaxed);
     for (TopExp_Explorer xp(shape, TopAbs_FACE); xp.More(); xp.Next())
         parts.push_back(xp.Current().TShape().get());
     for (TopExp_Explorer xp(shape, TopAbs_EDGE); xp.More(); xp.Next())
@@ -686,6 +690,11 @@ bool preMeshInFlight(const TopoDS_Shape &shape)
             return true;
     }
     return false;
+}
+
+unsigned long preMeshPartsWalks()
+{
+    return s_partsWalks.load(std::memory_order_relaxed);
 }
 
 bool waitPreMesh(const TopoDS_Shape &shape, double seconds)

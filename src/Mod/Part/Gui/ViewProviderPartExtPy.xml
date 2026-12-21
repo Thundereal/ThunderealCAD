@@ -79,6 +79,17 @@ from it off the GUI thread; "" when no rebuild is pending.
             </UserDocu>
         </Documentation>
     </Methode>
+    <Methode Name="getPreMeshPartsWalks" Const="true">
+        <Documentation>
+            <UserDocu>
+getPreMeshPartsWalks() -> int
+
+For testing: how many times, in this session, a shape was walked for the
+faces and edges it is made of, to ask whether the mesh workers still make
+any of them (any view, not this one only).
+            </UserDocu>
+        </Documentation>
+    </Methode>
     <Attribute Name="ShapePropertyName">
         <Documentation>
             <UserDocu>Set/get shape property name</UserDocu>

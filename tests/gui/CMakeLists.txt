@@ -3164,6 +3164,9 @@ fc_add_gui_test(GuiCaptureWaitsForPendingRebuild_tests_run
 fc_add_gui_test(GuiPendingLandingFillsOnPool_tests_run
                 pending-landing-fills-on-pool.py
                 --timeout 500)
+# a pending rebuild's polls -- its tick, a picture's wait -- take its shape's
+# faces and edges once, not once a poll (register 740 (c))
+fc_add_gui_test(GuiPendingPollsWalkOnce_tests_run pending-polls-walk-once.py --timeout 300)
 # Std_Quit with an instanced compound's leaves claimed (register 298 step 3)
 fc_add_gui_test(GuiDrainClaimQuitStdQuitNested_tests_run drain-claim-quit.py --timeout 300)
 set_property(TEST GuiDrainClaimQuitStdQuitNested_tests_run APPEND PROPERTY ENVIRONMENT

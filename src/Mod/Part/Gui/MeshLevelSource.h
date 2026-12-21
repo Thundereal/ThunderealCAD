@@ -327,6 +327,25 @@ int meshLevelNodeCount(const TopoDS_Shape &shape);
 /// worker, and a hidden rung a CPU-memory ceiling could drop.
 bool meshLevelFinerResident(const TopoDS_Shape &shape);
 
+/// Whether a climb of \a shape to an exact ask of \a deflection needs no
+/// mesher: every face holds a resident triangulation no coarser than the
+/// ask -- the one a climb activates, the one with the most nodes -- and
+/// every free edge a polygon no coarser either (register 840).
+///
+/// What meshLevelFinerResident cannot say: a face holding ONE triangulation
+/// that already answers the ask (a pre-meshed box: planar faces and straight
+/// edges mesh the same at every deflection) needs no worker. Nor does a count
+/// of two say that the finer one answers.
+///
+/// The rule is the display build's own: a face's deflection is the ask it
+/// was meshed at where the triangulation records one, its measured one
+/// otherwise -- the two are not the same number: a sphere meshed at 0.0088
+/// measures 0.0178 -- and it answers when BRepMesh_Deflection::IsConsistent says so
+/// with no quality decrease allowed, against max(ask, twice the face's
+/// largest tolerance). A shape of planar faces and straight edges answers
+/// at any deflection once every face holds a triangulation.
+bool meshLevelExactResident(const TopoDS_Shape &shape, double deflection);
+
 /// The linear / angular deflection of ladder level \a level for a
 /// shape of the given bbox diagonal — the generator's own grid
 /// (error 1/(8<<level) of the diagonal), exposed so a coarse-first

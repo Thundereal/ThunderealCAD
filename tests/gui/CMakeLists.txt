@@ -6469,3 +6469,10 @@ fc_add_gui_test(GuiColorBarClearOfOverlays_tests_run colorbar-clear-of-overlays.
 # that row's layout once for each setting in it (register 758)
 fc_add_gui_test(GuiPrefsSelectionPageRows_tests_run prefs-selection-page-rows.py
                 --timeout 180)
+
+# A climb takes the resident mesh exactly when that mesh answers its exact
+# ask (register 840). meshLevelFinerResident -- two or more triangulations
+# on a face -- sent a pre-meshed box, whose one mesh already is its exact
+# mesh, to a worker: some 4200 of one document's 18000 objects.
+fc_add_gui_test(GuiClimbReusesResidentMesh_tests_run climb-reuses-resident-mesh.py
+                --timeout 300)

@@ -57,6 +57,7 @@
 #include <App/PropertyStandard.h>
 #include <App/ServiceWorkers.h>
 #include <Base/Console.h>
+#include <TopExp_Explorer.hxx>
 #include <Base/Interpreter.h>
 #include <Base/ThreadPool.h>
 #include <Base/Tools.h>
@@ -1402,7 +1403,23 @@ void PartGui::registerMeshLevelSource(const TopoDS_Shape &shape,
                     reorderLevelJob(primary);
                 return;
             }
-            if (meshLevelFinerResident(st->shape)) {
+            // Which way a climb goes, and whether what is resident already
+            // answers its exact ask (register 840): the narration
+            // tests/gui/climb-reuses-resident-mesh.py reads.
+            const bool fromResident = meshLevelFinerResident(st->shape);
+            if (pumpDebugOn()) {
+                int faces = 0;
+                for (TopExp_Explorer fx(st->shape, TopAbs_FACE); fx.More(); fx.Next())
+                    ++faces;
+                Base::Console().Message(
+                    "level climb (%s, %d faces): %s; the resident mesh answers the exact "
+                    "ask: %s\n",
+                    st->doc.c_str(), faces,
+                    fromResident ? "from the resident mesh" : "by the worker",
+                    meshLevelExactResident(st->shape, st->params.exactDeflection) ? "yes"
+                                                                                  : "no");
+            }
+            if (fromResident) {
                 queueLevelGuiWork(
                     primary,
                     [fired, st, apply]() {

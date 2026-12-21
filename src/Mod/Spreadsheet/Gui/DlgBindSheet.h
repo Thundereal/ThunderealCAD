@@ -39,6 +39,17 @@ class PrefWidgetStates;
 namespace SpreadsheetGui
 {
 
+/// The cell's current value as content that sets it to that value: a
+/// quantity with its unit in the fewest digits that read back exactly, a
+/// number, a boolean, text; empty for no value (registers 812, 811).
+std::string cellValueAsContent(Spreadsheet::Sheet* sheet, App::CellAddress address);
+
+/// Sets each (address, content) of \a values with one command line per cell
+/// in the open command, so an unbind keeps what the cells showed.
+void keepCellValues(Spreadsheet::Sheet* sheet,
+                    const std::vector<std::pair<std::string, std::string>>& values);
+
+
 class DlgBindSheet: public QDialog
 {
     Q_OBJECT

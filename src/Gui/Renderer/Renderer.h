@@ -59,6 +59,13 @@ class DrawSurface;
 /// A graphics device the renderer did not create (DeviceAdopt.h).
 struct AdoptedDevice;
 
+/// Bumped whenever a mesh's levelError is changed in place -- a streamed
+/// viewer stamping the error of the rung it swapped in -- rather than with
+/// a new draw list: what is worked out once per draw list from the meshes'
+/// errors (the element-dependency gate's facts, register 851) is worked
+/// out again on the next frame. One counter for the whole render library.
+inline std::atomic<uint64_t> meshLevelStampEpoch {0};
+
 /// CPU-side snapshot of one geometry cache (SoFCVertexCache on the Gui side).
 /// All array pointers stay valid for as long as `owner` is held. Backends key
 /// GPU uploads on `cacheId`: the same id always refers to identical content.

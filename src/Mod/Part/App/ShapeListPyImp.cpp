@@ -204,6 +204,15 @@ Py::Object ShapeListPy::getShape() const
     return shape2pyshape(list().getParent());
 }
 
+// isinstance(x, list) falls back to x.__class__ when type(x) is not list
+// (769): Draft, BIM and add-ons tell a list of shapes from a shape that
+// way, and a ShapeList is the list they were handed before. It costs a
+// reference, not a single element.
+Py::Object ShapeListPy::get__class__() const
+{
+    return Py::Object(reinterpret_cast<PyObject *>(&PyList_Type));
+}
+
 PyObject *ShapeListPy::getCustomAttributes(const char * /*attr*/) const
 {
     return nullptr;

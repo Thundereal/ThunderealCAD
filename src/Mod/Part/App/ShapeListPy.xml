@@ -130,6 +130,18 @@ its own.</UserDocu>
             </Documentation>
             <Parameter Name="Shape" Type="Object"/>
         </Attribute>
+        <Attribute Name="__class__" ReadOnly="true">
+            <Documentation>
+                <UserDocu>list, so that isinstance(shape.Faces, list) is True.
+
+Python code tells a list of shapes from a single shape with
+isinstance(x, list), and isinstance asks an object's __class__ when its
+type is not the one asked about. The list stays a view: nothing is built
+to answer. type(x) still answers Part.ShapeList, so type(x) is list stays
+False, and issubclass(Part.ShapeList, list) stays False.</UserDocu>
+            </Documentation>
+            <Parameter Name="__class__" Type="Object"/>
+        </Attribute>
         <Sequence
             sq_length="true"
             sq_concat="true"

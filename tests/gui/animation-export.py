@@ -61,10 +61,8 @@ def videoCodec(videoexport, path):
             return f.streams.video[0].codec_context.codec.canonical_name
     import re
 
-    from freecad import hiddenprocess
-
-    out = hiddenprocess.run([videoexport._ffmpeg(), "-hide_banner", "-i", path],
-                            capture_output=True, text=True, check=False).stderr
+    out = videoexport._runFfmpeg(["-hide_banner", "-i", path],
+                                 capture_output=True, text=True, check=False).stderr
     found = re.findall(r"Video: (\w+)", out)
     return found[0] if found else out[-300:]
 

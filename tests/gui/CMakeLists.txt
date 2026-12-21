@@ -6671,3 +6671,10 @@ fc_add_gui_test(GuiGraphvizFoundWithTheSettingUnset_tests_run
 # that takes neither hover nor a button (register 837)
 fc_add_gui_test(GuiTdPickSkipsSwitchedOffLabel_tests_run td-pick-skips-switched-off-label.py
                 --timeout 180)
+
+# A climb takes the resident mesh exactly when that mesh answers its exact
+# ask (register 840). meshLevelFinerResident -- two or more triangulations
+# on a face -- sent a pre-meshed box, whose one mesh already is its exact
+# mesh, to a worker: some 4200 of one document's 18000 objects.
+fc_add_gui_test(GuiClimbReusesResidentMesh_tests_run climb-reuses-resident-mesh.py
+                --timeout 300)

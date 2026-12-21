@@ -831,6 +831,15 @@ void BGFXRenderer::setFrameCatchUp(bool on)
 
 bool BGFXRenderer::compositeInFlight() const
 {
+    // Not while a picture waits (saveImage, an export's frames): its frame is
+    // a capture's, and a catch-up paint then is always a whole frame (a
+    // picture waiting is a doubt, BGFXRenderer::Private::presentLanded),
+    // whose copy asked for the next -- a run of whole frames for as long as
+    // the picture waited. On a Mac's copy route a picture took 3 or 4 paints
+    // and an export's frame 2.3 times as long (mini). The redraw that follows
+    // the picture catches the screen up.
+    if (pimpl->dumpPending)
+        return false;
     auto it = _BGFXLib.views.find(pimpl->widget);
     return it != _BGFXLib.views.end() && it->second
         && it->second->readbackPolledInFlight();
@@ -839,6 +848,8 @@ bool BGFXRenderer::compositeInFlight() const
 bool BGFXRenderer::landComposite()
 {
     _BGFXLib.pruneRetiredReads();
+    if (pimpl->dumpPending)
+        return false;
     auto it = _BGFXLib.views.find(pimpl->widget);
     return it != _BGFXLib.views.end() && it->second
         && it->second->readbackPolledLanded();

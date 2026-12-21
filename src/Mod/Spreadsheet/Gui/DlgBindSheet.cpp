@@ -23,11 +23,19 @@
 #include "PreCompiled.h"
 
 #include <QMessageBox>
+#include <algorithm>
+#include <cctype>
+#include <iomanip>
+#include <locale>
+#include <sstream>
 #include <boost/algorithm/string.hpp>
 
 #include <App/Application.h>
 #include <App/Document.h>
 #include <App/ExpressionParser.h>
+#include <App/PropertyStandard.h>
+#include <App/PropertyUnits.h>
+#include <Base/Tools.h>
 #include <App/Range.h>
 #include <Gui/CommandT.h>
 #include <Gui/PrefWidgets.h>
@@ -281,11 +289,81 @@ void DlgBindSheet::accept()
     }
 }
 
+namespace SpreadsheetGui
+{
+// The shortest text of \a value that reads back as exactly \a value, as
+// Sheet's CSV export writes numbers (register 782).
+static std::string exactNumber(double value)
+{
+    std::ostringstream text;
+    text.imbue(std::locale::classic());
+    for (int digits = 1; digits <= 17; ++digits) {
+        text.str(std::string());
+        text << std::setprecision(digits) << value;
+        std::istringstream in(text.str());
+        in.imbue(std::locale::classic());
+        double back = 0;
+        if ((in >> back) && back == value) {
+            break;
+        }
+    }
+    return text.str();
+}
+
+std::string cellValueAsContent(Sheet* sheet, CellAddress address)
+{
+    auto prop = sheet->getPropertyByName(address.toString().c_str());
+    if (!prop) {
+        return {};
+    }
+    if (auto q = Base::freecad_dynamic_cast<App::PropertyQuantity>(prop)) {
+        const Base::Quantity value = q->getQuantityValue();
+        std::string content = "=" + exactNumber(value.getValue());
+        const std::string unit = value.getUnit().getString();
+        if (!unit.empty()) {
+            const bool word = std::all_of(unit.begin(), unit.end(), [](char c) {
+                return std::isalpha(static_cast<unsigned char>(c));
+            });
+            content += word ? " " + unit : " * (" + unit + ")";
+        }
+        return content;
+    }
+    if (auto b = Base::freecad_dynamic_cast<App::PropertyBool>(prop)) {
+        return b->getValue() ? "=True" : "=False";
+    }
+    if (auto i = Base::freecad_dynamic_cast<App::PropertyInteger>(prop)) {
+        return std::to_string(i->getValue());
+    }
+    if (auto f = Base::freecad_dynamic_cast<App::PropertyFloat>(prop)) {
+        return exactNumber(f->getValue());
+    }
+    if (auto t = Base::freecad_dynamic_cast<App::PropertyString>(prop)) {
+        return std::string("'") + t->getValue();
+    }
+    return {};
+}
+
+void keepCellValues(Sheet* sheet, const std::vector<std::pair<std::string, std::string>>& values)
+{
+    for (const auto& [address, content] : values) {
+        Gui::cmdAppObjectArgs(sheet, "set('%s', %s)", address, Base::Tools::pythonLiteral(content));
+    }
+}
+}  // namespace SpreadsheetGui
+
 void DlgBindSheet::onDiscard()
 {
     try {
         std::string fromStart(ui->lineEditFromStart->text().trimmed().toUtf8().constData());
         std::string fromEnd(ui->lineEditFromEnd->text().trimmed().toUtf8().constData());
+        // Unbind keeps what the cells show: each bound cell is set to its
+        // current value, a plain value with its unit, in the same command,
+        // so one Undo brings the binding back (register 812, user's ruling).
+        std::vector<std::pair<std::string, std::string>> values;
+        Range bound((fromStart + ":" + fromEnd).c_str());
+        do {
+            values.emplace_back(bound.address(), cellValueAsContent(sheet, *bound));
+        } while (bound.next());
         Gui::Command::openCommand("Unbind cells");
         Gui::cmdAppObjectArgs(sheet,
                               "setExpression('.cells.Bind.%s.%s', None)",
@@ -295,6 +373,7 @@ void DlgBindSheet::onDiscard()
                               "setExpression('.cells.BindHiddenRef.%s.%s', None)",
                               fromStart,
                               fromEnd);
+        keepCellValues(sheet, values);
         Gui::Command::doCommand(Gui::Command::Doc, "App.ActiveDocument.recompute()");
         Gui::Command::commitCommand();
         reject();

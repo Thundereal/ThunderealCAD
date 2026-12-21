@@ -491,6 +491,14 @@ void Sheet::setCell(CellAddress address, const char* value)
 {
     assert(value);
 
+    // A bound cell takes its value from the cells it is bound to: what is set
+    // here would be silently replaced, so it is refused (register 811).
+    Range bound(address, address);
+    if (getCellBinding(bound) != PropertySheet::BindingNone) {
+        FC_THROWM(Base::ValueError,
+                  "Cell " << address.toString()
+                           << " is bound to other cells (Bind...): unbind it to set it");
+    }
 
     if (*value == '\0') {
         clear(address, false);

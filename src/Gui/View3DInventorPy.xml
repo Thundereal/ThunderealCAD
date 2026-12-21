@@ -324,9 +324,10 @@ metadata: write a '&lt;path&gt;.json' sidecar (camera, viewport, backend,
 
 The milliseconds the 3D views' paints have spent, in all since the start,
 before drawing: making the GL context current, which waits for the window
-system's pacing of the swap. A test that times the event loop subtracts
-what accrued over its window, so that a monitor asleep -- whose hidden
-desktop paces a paint 100 to 250 ms -- does not decide it.</UserDocu>
+system's pacing of the swap. A diagnostic, for tests and profiling: a
+test that times the event loop subtracts what accrued over its window, so
+that a monitor asleep -- whose hidden desktop paces a paint 100 to 250 ms --
+does not decide it. It counts all 3D views together.</UserDocu>
       </Documentation>
     </Methode>
     <Methode Name="getRenderStats" Keyword="true">

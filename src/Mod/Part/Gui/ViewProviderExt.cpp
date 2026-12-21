@@ -8543,13 +8543,7 @@ void ViewProviderPartExt::updateVisual()
         prologue();
 
     auto clearInstanced = [this]() {
-        if (pFaceInstRoot)
-            pFaceInstRoot->removeAllChildren();
-        if (pEdgeInstRoot)
-            pEdgeInstRoot->removeAllChildren();
-        if (pVertexInstRoot)
-            pVertexInstRoot->removeAllChildren();
-        instanced.reset();
+        clearInstancedVisual();
     };
 
     Part::TopoShape toposhape = getShape();
@@ -8974,36 +8968,6 @@ void ViewProviderPartExt::updateVisual()
             }
         }
 
-        // Past the claims: the flat build builds -- the prologue, the old
-        // picture's instances go, and the shape info is the new shape's
-        prologue();
-        clearInstanced();
-        faceset->shapeInfo.enableNotify(FALSE);
-        faceset->shapeInfo.setNum(cachedShape.countSubShapes(TopAbs_SOLID));
-        int i = -1;
-        for (auto &s : cachedShape.getSubTopoShapes(TopAbs_SOLID)) {
-            int count = s.countSubShapes(TopAbs_FACE);
-            if (!count)
-                continue;
-            ++i;
-            auto node = faceset->shapeInfo.getNode(i);
-            SoFCShapeInstance *instance = nullptr;
-            if (node && node->isOfType(SoFCShapeInstance::getClassTypeId()))
-                instance = static_cast<SoFCShapeInstance*>(node);
-            else
-                instance = new SoFCShapeInstance;
-            int idx = cachedShape.findShape(s.getSubShape(TopAbs_FACE, 1));
-            assert(idx > 0);
-            instance->partIndex = idx;
-            instance->transform = convert(s.getTransform());
-            auto &info = _ShapeTable[s.getShape().TShape().get()];
-            assert(info.node);
-            instance->shapeInfo = info.node;
-            if (instance != node)
-                faceset->shapeInfo.replaceNode(i, instance);
-        }
-        faceset->shapeInfo.enableNotify(TRUE);
-
         // The pooled fill (Render_VisualFillOnPool): a big landing
         // rebuild captures here and fills on the refine pool -- the
         // traversal fill was the landing pump's per-item floor
@@ -9025,13 +8989,27 @@ void ViewProviderPartExt::updateVisual()
                                      residentLanded, builtError, shapeDiag)) {
             // The old arrays stay on display until the landing; the
             // epilogue (arm, decimation post-step, highlight) lands
-            // with them.
+            // with them. So does the flat build's preparation below --
+            // the prologue, the old picture's instances, the shape info:
+            // run here, its writes touched the old picture's nodes, and
+            // the next frame captured that picture again by traversal,
+            // with nothing to adopt, only for the fill to replace it
+            // (86-131 ms a landing, register 740 (a)). A capture that
+            // refuses touches no node, so the inline build below runs
+            // as it always did.
             VisualTouched = false;
             if (landingFill) {
                 s_landingFillQueued = true;
             }
             return;
         }
+
+        // Past the claims and the pool: the flat build builds here -- the
+        // prologue, the old picture's instances go, and the shape info is
+        // the new shape's
+        prologue();
+        clearInstanced();
+        setFlatShapeInfo();
 
         buildVisualNodes(cShape, deflection, AngDeflectionRads, NormalsFromUV,
                          coords, pcoords, norm, texcoords,
@@ -10293,6 +10271,46 @@ void ViewProviderPartExt::buildVisualNodes(const TopoDS_Shape &cShape,
                     numFaces, numEdges, numLines, rendermat);
 }
 
+void ViewProviderPartExt::clearInstancedVisual()
+{
+    if (pFaceInstRoot)
+        pFaceInstRoot->removeAllChildren();
+    if (pEdgeInstRoot)
+        pEdgeInstRoot->removeAllChildren();
+    if (pVertexInstRoot)
+        pVertexInstRoot->removeAllChildren();
+    instanced.reset();
+}
+
+void ViewProviderPartExt::setFlatShapeInfo()
+{
+    faceset->shapeInfo.enableNotify(FALSE);
+    faceset->shapeInfo.setNum(cachedShape.countSubShapes(TopAbs_SOLID));
+    int i = -1;
+    for (auto &s : cachedShape.getSubTopoShapes(TopAbs_SOLID)) {
+        int count = s.countSubShapes(TopAbs_FACE);
+        if (!count)
+            continue;
+        ++i;
+        auto node = faceset->shapeInfo.getNode(i);
+        SoFCShapeInstance *instance = nullptr;
+        if (node && node->isOfType(SoFCShapeInstance::getClassTypeId()))
+            instance = static_cast<SoFCShapeInstance*>(node);
+        else
+            instance = new SoFCShapeInstance;
+        int idx = cachedShape.findShape(s.getSubShape(TopAbs_FACE, 1));
+        assert(idx > 0);
+        instance->partIndex = idx;
+        instance->transform = convert(s.getTransform());
+        auto &info = _ShapeTable[s.getShape().TShape().get()];
+        assert(info.node);
+        instance->shapeInfo = info.node;
+        if (instance != node)
+            faceset->shapeInfo.replaceNode(i, instance);
+    }
+    faceset->shapeInfo.enableNotify(TRUE);
+}
+
 bool ViewProviderPartExt::queueVisualFillOnPool(const TopoDS_Shape &cShape,
         double deflection, double angDeflectionRads, bool residentLanded,
         float builtError, double shapeDiag)
@@ -10383,10 +10401,13 @@ bool ViewProviderPartExt::queueVisualFillOnPool(const TopoDS_Shape &cShape,
                 const auto apply0 = std::chrono::steady_clock::now();
                 Gui::ViewProvider::VisualBuildTimer buildTimer;
                 {
-                    // Prologue parity: updateVisual ran its own at
-                    // queue time, but the per-element selection and
-                    // highlight indices refer to the arrays being
-                    // replaced NOW.
+                    // The flat build's preparation, as updateVisual runs
+                    // it inline -- left to here so the old picture was
+                    // not touched while the fill was out (register 740
+                    // (a)). The prologue runs up front over an instanced
+                    // picture (updateVisual), and again here: the
+                    // per-element selection and highlight indices refer
+                    // to the arrays being replaced NOW.
                     Gui::ViewProvider::VisualBuildTimer prologueTimer(
                             Gui::ViewProvider::VisualPrologueTime, nullptr);
                     Gui::SoUpdateVBOAction action;
@@ -10400,6 +10421,9 @@ bool ViewProviderPartExt::queueVisualFillOnPool(const TopoDS_Shape &cShape,
                     haction.apply(this->faceset);
                     haction.apply(this->lineset);
                     haction.apply(this->nodeset);
+                    lineset->seamIndices.setNum(0);
+                    clearInstancedVisual();
+                    setFlatShapeInfo();
                 }
                 int nt = 0, nn = 0, np = 0, nno = 0;
                 int nf = 0, ne = 0, nl = 0;

@@ -409,20 +409,15 @@ QVariant SheetModel::data(const QModelIndex& index, int role) const
                 DisplayUnit displayUnit;
 
                 // Display locale specific decimal separator (#0003875,#0003876)
-                if (cell->getDisplayUnit(displayUnit)) {
-                    if (computedUnit.isEmpty() || computedUnit == displayUnit.unit) {
-                        QString number =
-                            QLocale().toString(floatProp->getValue() / displayUnit.scaler,
-                                               'f',
-                                               Base::UnitsApi::getDecimals());
-                        // QString number = QString::number(floatProp->getValue() /
-                        // displayUnit.scaler);
-                        v = number + Base::Tools::fromStdString(" " + displayUnit.stringRep);
-                    }
-                    else {
-                        v = QString::fromUtf8("#ERR: display unit mismatch");
-                        return QVariant(v);
-                    }
+                // A display unit applies only to a value of that unit: a plain
+                // number is not taken as millimetres, and a value of another
+                // unit shows in its own (register 809).
+                if (cell->getDisplayUnit(displayUnit) && !computedUnit.isEmpty()
+                    && computedUnit == displayUnit.unit) {
+                    QString number = QLocale().toString(floatProp->getValue() / displayUnit.scaler,
+                                                        'f',
+                                                        Base::UnitsApi::getDecimals());
+                    v = number + Base::Tools::fromStdString(" " + displayUnit.stringRep);
                 }
                 else {
 
@@ -468,17 +463,11 @@ QVariant SheetModel::data(const QModelIndex& index, int role) const
             }
             case Qt::DisplayRole: {
                 QString v;
-                DisplayUnit displayUnit;
 
                 // Display locale specific decimal separator (#0003875,#0003876)
-                if (cell->getDisplayUnit(displayUnit)) {
-                    QString number = QLocale().toString(d / displayUnit.scaler,
-                                                        'f',
-                                                        Base::UnitsApi::getDecimals());
-                    // QString number = QString::number(d / displayUnit.scaler);
-                    v = number + Base::Tools::fromStdString(" " + displayUnit.stringRep);
-                }
-                else if (!isInteger) {
+                // A plain number has no unit to convert: a display unit does
+                // not apply to it (register 809).
+                if (!isInteger) {
                     v = QLocale::system().toString(d, 'f', Base::UnitsApi::getDecimals());
                     // v = QString::number(d);
                 }

@@ -16,6 +16,7 @@
 import math
 import os
 import shutil
+import sys
 import tempfile
 import unittest
 
@@ -1890,6 +1891,72 @@ class TestAnimation(unittest.TestCase):
             videoexport.encode("/tmp/out.xyz", ["a.png"], 10)
         with self.assertRaises(ValueError):
             videoexport.encode("/tmp/out.gif", [], 10)
+
+    def testMp4IsH264(self):
+        """An .mp4 is H.264, which every web browser plays, whenever an H.264
+        encoder is to be had -- openh264, in the LGPL ffmpeg we ship, or
+        x264 in a GPL one; and when it falls back to MPEG-4 Part 2, which
+        browsers do not play, the Report view says so (794)."""
+        import re
+        from unittest import mock
+
+        from freecad import hiddenprocess, videoexport
+        from PIL import Image
+
+        encoder = videoexport.videoEncoder()
+        self.assertIsNotNone(
+            encoder,
+            "no video encoder: no PyAV, and no ffmpeg at %s or on the PATH"
+            % os.path.join(os.path.dirname(sys.executable), "ffmpeg"),
+        )
+        av = videoexport._av()
+        h264 = ("libopenh264", "libx264")
+        if av is not None:
+            have = [c for c in h264 if c in av.codecs_available]
+            others = sorted(c for c in av.codecs_available if "264" in c or c == "mpeg4")
+        else:
+            have = [c for c in h264 if videoexport._ffmpegHas(c)]
+            others = [c for c in ("h264_mf", "h264_nvenc", "mpeg4") if videoexport._ffmpegHas(c)]
+        self.assertTrue(
+            have, "no H.264 encoder by %s; it has %s" % (encoder, others)
+        )
+
+        folder = _temp.mkdtemp(prefix="Mp4")
+        files = []
+        for i in range(12):
+            files.append(os.path.join(folder, "f%02d.png" % i))
+            Image.new("RGB", (64, 48), (20 * i, 100, 255 - 20 * i)).save(files[-1])
+
+        def stream(path):
+            """-> (codec name, frames) of the file's video"""
+            if av is not None:
+                with av.open(path) as f:
+                    s = f.streams.video[0]
+                    return s.codec_context.name, sum(1 for _ in f.decode(s))
+            out = hiddenprocess.run(
+                [videoexport._ffmpeg(), "-hide_banner", "-i", path, "-f", "null", "-"],
+                capture_output=True,
+                text=True,
+                check=False,
+            ).stderr
+            name = re.findall(r"Video: (\w+)", out)
+            frames = re.findall(r"frame=\s*(\d+)", out)
+            return (name[0] if name else None), (int(frames[-1]) if frames else 0)
+
+        mp4 = os.path.join(folder, "out.mp4")
+        with mock.patch.object(videoexport.App.Console, "PrintWarning") as warned:
+            self.assertEqual(videoexport.encode(mp4, files, 10), encoder)
+        self.assertEqual(stream(mp4), ("h264", 12))
+        warned.assert_not_called()
+
+        # No H.264 to be had: MPEG-4 Part 2, and the Report view says so
+        old = os.path.join(folder, "old.mp4")
+        with mock.patch.dict(videoexport.CODECS, {".mp4": ("mpeg4",)}):
+            with mock.patch.object(videoexport.App.Console, "PrintWarning") as warned:
+                videoexport.encode(old, files, 10)
+        self.assertEqual(stream(old), ("mpeg4", 12))
+        self.assertEqual(warned.call_count, 1)
+        self.assertIn("web browsers may not play", warned.call_args[0][0])
 
     def testErrors(self):
         with self.assertRaises(Exception):

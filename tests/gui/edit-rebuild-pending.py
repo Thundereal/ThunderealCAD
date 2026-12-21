@@ -1171,6 +1171,10 @@ def main():
             "AutoSaveTimeout", 0)
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View").SetBool(
             "ShowNaviCube", False)
+        # The plates are slow to mesh only the usual way: fast meshing of
+        # flat faces (register 798) meshes them before anything here pends
+        FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Part").SetBool(
+            "FastFlatFaceMeshing", False)
         run()
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

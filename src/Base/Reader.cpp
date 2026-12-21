@@ -33,6 +33,10 @@
 #endif
 
 #include <atomic>
+#include <algorithm>
+#include <vector>
+#include <stdexcept>
+#include <cstdint>
 #include <locale>
 #include <mutex>
 
@@ -53,7 +57,6 @@
 #ifdef _MSC_VER
 #include <zipios++/zipios-config.h>
 #endif
-#include <zipios++/zipfile.h>
 #include <zipios++/ziphead.h>
 #include <zipios++/zipinputstream.h>
 #include <boost/iostreams/filtering_stream.hpp>
@@ -1355,6 +1358,162 @@ struct Base::ZipFileReader::HandlePool
 
 namespace {
 std::atomic<std::size_t> zipDirectoryReads {0};
+
+std::uint16_t zipLe16(const unsigned char *p)
+{
+    return std::uint16_t(p[0] | (p[1] << 8));
+}
+
+std::uint32_t zipLe32(const unsigned char *p)
+{
+    return std::uint32_t(zipLe16(p)) | (std::uint32_t(zipLe16(p + 2)) << 16);
+}
+
+std::uint64_t zipLe64(const unsigned char *p)
+{
+    return std::uint64_t(zipLe32(p)) | (std::uint64_t(zipLe32(p + 4)) << 32);
+}
+
+/** The central directory of the zip archive at \a fileName: every entry's
+ * name and local header offset, in archive order.
+ *
+ * Read with one read of the archive's tail and one of the directory, and
+ * parsed from memory. zipios read it a field at a time through the stream,
+ * asking it for its position for every field -- a buffer sync and a seek each
+ * -- and then sought to every entry's local header to compare it with the
+ * directory's: 0.6 s for the 18009 entries of one document (register 840).
+ * The local headers are read when their entries are, which is where a
+ * damaged one shows; here an offset only has to lie inside the archive and
+ * before the directory.
+ *
+ * Zip64 too, which zipios never read: a directory past what the classic end
+ * record can say -- more than 65535 entries, or past 4 GiB -- is found
+ * through the zip64 end record its locator points at, and an entry's offset,
+ * where its directory record says 0xFFFFFFFF, in its zip64 extra field.
+ *
+ * Throws std::runtime_error for anything that is not such an archive.
+ */
+std::vector<std::pair<std::string, std::streamoff>> readZipDirectory(const std::string &fileName)
+{
+    constexpr std::uint32_t endSig = 0x06054b50;
+    constexpr std::uint32_t end64Sig = 0x06064b50;
+    constexpr std::uint32_t locatorSig = 0x07064b50;
+    constexpr std::uint32_t entrySig = 0x02014b50;
+    constexpr std::size_t endSize = 22;
+    constexpr std::size_t locatorSize = 20;
+    constexpr std::size_t end64Size = 56;
+    constexpr std::size_t entrySize = 46;
+
+    Base::ifstream in(Base::FileInfo(fileName), std::ios::in | std::ios::binary);
+    if (!in)
+        throw std::runtime_error("cannot open the archive");
+    in.seekg(0, std::ios::end);
+    const std::uint64_t size = std::uint64_t(std::streamoff(in.tellg()));
+    if (size < endSize)
+        throw std::runtime_error("not a zip archive: too short");
+
+    // The end record is the archive's last 22 bytes and its comment, which
+    // is at most 65535 bytes; the zip64 locator sits right before it.
+    const std::uint64_t tailSize = std::min<std::uint64_t>(size, endSize + 0xFFFF + locatorSize);
+    std::vector<unsigned char> tail(tailSize);
+    in.seekg(std::streamoff(size - tailSize));
+    if (!in.read(reinterpret_cast<char*>(tail.data()), std::streamsize(tailSize)))
+        throw std::runtime_error("cannot read the end of the archive");
+    std::int64_t end = -1;
+    for (std::int64_t i = std::int64_t(tailSize - endSize); i >= 0; --i) {
+        if (zipLe32(&tail[i]) == endSig
+                && std::uint64_t(i) + endSize + zipLe16(&tail[i + 20]) == tailSize) {
+            end = i;
+            break;
+        }
+    }
+    if (end < 0)
+        throw std::runtime_error("not a zip archive: no end-of-central-directory record");
+    const unsigned char *rec = &tail[end];
+    std::uint64_t count = zipLe16(rec + 10);
+    std::uint64_t dirSize = zipLe32(rec + 12);
+    std::uint64_t dirOffset = zipLe32(rec + 16);
+    // Where the directory must end: at the end record, or at the zip64 one.
+    std::uint64_t dirEnd = size - tailSize + std::uint64_t(end);
+    if (end >= std::int64_t(locatorSize)
+            && zipLe32(&tail[end - locatorSize]) == locatorSig) {
+        const std::uint64_t at = zipLe64(&tail[end - locatorSize + 8]);
+        unsigned char rec64[end64Size];
+        if (at + end64Size > size)
+            throw std::runtime_error("zip64 end record past the end of the archive");
+        in.seekg(std::streamoff(at));
+        if (!in.read(reinterpret_cast<char*>(rec64), std::streamsize(end64Size))
+                || zipLe32(rec64) != end64Sig)
+            throw std::runtime_error("bad zip64 end-of-central-directory record");
+        count = zipLe64(rec64 + 32);
+        dirSize = zipLe64(rec64 + 40);
+        dirOffset = zipLe64(rec64 + 48);
+        dirEnd = at;
+    }
+    // Subtracted, not added: zip64 values are 64 bits, and a sum can wrap
+    // round to look right with a directory of any size behind it.
+    if (dirOffset > dirEnd || dirEnd - dirOffset != dirSize)
+        throw std::runtime_error("the central directory does not end where the end record begins");
+    // A directory record is 46 bytes at least: a count it cannot hold is a
+    // damaged end record, and not a reason to reserve that much.
+    if (count > dirSize / entrySize)
+        throw std::runtime_error("more entries than the central directory can hold");
+
+    std::vector<unsigned char> dir(dirSize);
+    in.seekg(std::streamoff(dirOffset));
+    if (dirSize && !in.read(reinterpret_cast<char*>(dir.data()), std::streamsize(dirSize)))
+        throw std::runtime_error("cannot read the central directory");
+
+    std::vector<std::pair<std::string, std::streamoff>> entries;
+    entries.reserve(count);
+    std::size_t pos = 0;
+    for (std::uint64_t n = 0; n < count; ++n) {
+        if (pos + entrySize > dir.size() || zipLe32(&dir[pos]) != entrySig)
+            throw std::runtime_error("bad central directory record");
+        const unsigned char *e = &dir[pos];
+        const std::size_t nameLen = zipLe16(e + 28);
+        const std::size_t extraLen = zipLe16(e + 30);
+        const std::size_t commentLen = zipLe16(e + 32);
+        if (pos + entrySize + nameLen + extraLen + commentLen > dir.size())
+            throw std::runtime_error("central directory record past the directory");
+        std::uint64_t offset = zipLe32(e + 42);
+        if (offset == 0xFFFFFFFFU) {
+            // The zip64 extra field holds, in this order, those of the
+            // uncompressed size, the compressed size and the offset that
+            // the record gives as all ones.
+            const unsigned char *x = e + entrySize + nameLen;
+            const unsigned char *xEnd = x + extraLen;
+            bool found = false;
+            while (x + 4 <= xEnd) {
+                const std::uint16_t id = zipLe16(x);
+                const std::size_t len = zipLe16(x + 2);
+                if (x + 4 + len > xEnd)
+                    break;
+                if (id == 0x0001) {
+                    std::size_t at = 4;
+                    if (zipLe32(e + 24) == 0xFFFFFFFFU)
+                        at += 8;
+                    if (zipLe32(e + 20) == 0xFFFFFFFFU)
+                        at += 8;
+                    if (at + 8 <= 4 + len) {
+                        offset = zipLe64(x + at);
+                        found = true;
+                    }
+                    break;
+                }
+                x += 4 + len;
+            }
+            if (!found)
+                throw std::runtime_error("zip64 offset missing from its extra field");
+        }
+        if (offset > dirOffset || dirOffset - offset < 30 + nameLen)
+            throw std::runtime_error("an entry's local header lies past the central directory");
+        entries.emplace_back(std::string(reinterpret_cast<const char*>(e + entrySize), nameLen),
+                             std::streamoff(offset));
+        pos += entrySize + nameLen + extraLen + commentLen;
+    }
+    return entries;
+}
 }
 
 std::size_t Base::ZipFileReader::directoryReads()
@@ -1369,17 +1528,11 @@ Base::ZipFileReader::ZipFileReader(const std::string &fileName, Base::XMLReader 
 {
     ++zipDirectoryReads;
     try {
-        // The ZipFile object only serves to parse the central directory:
-        // entries are opened by local-header offset afterwards, on a
-        // handle of the pool's, so nothing of it needs to stay around.
-        zipios::ZipFile zip(fileName);
-        for (const auto &entry : zip.entries()) {
-            auto cdir = dynamic_cast<const zipios::ZipCDirEntry*>(entry.get());
-            if (!cdir || !entry->isValid())
-                continue;
-            if (_offsets.emplace(entry->getName(),
-                        std::streamoff(cdir->getLocalHeaderOffset())).second)
-                _entryOrder.push_back(entry->getName());
+        // Entries are opened by local-header offset afterwards, on a
+        // handle of the pool's: the directory is all that is kept.
+        for (auto &entry : readZipDirectory(fileName)) {
+            if (_offsets.emplace(entry.first, entry.second).second)
+                _entryOrder.push_back(std::move(entry.first));
         }
     } catch (const std::exception &e) {
         THROWM(Base::FileException, e.what(), fileName.c_str());

@@ -7231,6 +7231,8 @@ bool BGFXRenderer::Private::render(const QColor &col,
         // still at a size the view just left, with a copy of it in
         // flight -- drains that copy and queues its own; a pipelined one
         // leaves it to the frames after (BGFXView::drainReadback).
+        if (wait && !capture)
+            ++view->readbackStats.waited;
         if (wait)
             frameNum = view->drainReadback(frameNum, debugconf.frameTiming, spun);
         frameNum = view->syncReadback(frameNum, wait, spun);
@@ -7572,13 +7574,13 @@ bool BGFXRenderer::Private::render(const QColor &col,
             FC_RENDER_MSG(
                     "render readback composite (ms/frame): queue %.2f | "
                     "wait %.2f | convert %.2f | upload %.2f | quad %.2f | "
-                    "total %.2f -- %u frames, %u landed, %u stale, "
+                    "total %.2f -- %u frames, %u landed, %u stale, %u waited, "
                     "mean latency %.1f frames | route %s\n",
                     rb.queueMs / f, rb.waitMs / f, rb.convertMs / f,
                     rb.uploadMs / f, rb.drawMs / f,
                     (rb.queueMs + rb.waitMs + rb.convertMs + rb.uploadMs
                      + rb.drawMs) / f,
-                    rb.frames, rb.landed, rb.stale,
+                    rb.frames, rb.landed, rb.stale, rb.waited,
                     rb.landed ? double(rb.latencySum) / double(rb.landed)
                               : 0.0,
                     // Direct sharing (docs/DeviceAdoption.md sec 16) or

@@ -3217,6 +3217,13 @@ fc_add_gui_test(GuiPendingLandingFillsOnPool_tests_run
 # a pending rebuild's polls -- its tick, a picture's wait -- take its shape's
 # faces and edges once, not once a poll (register 740 (c))
 fc_add_gui_test(GuiPendingPollsWalkOnce_tests_run pending-polls-walk-once.py --timeout 300)
+# the frames drawn while a picture waits for a pending rebuild are pipelined,
+# not each waiting for its readback copy (register 740 (b)); the copy named,
+# as the other readback rows have it; SKIP on plain GL
+fc_add_gui_test(GuiPictureWaitFramesPipelined_tests_run picture-wait-frames-pipelined.py
+                --timeout 300)
+set_property(TEST GuiPictureWaitFramesPipelined_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
 # Std_Quit with an instanced compound's leaves claimed (register 298 step 3)
 fc_add_gui_test(GuiDrainClaimQuitStdQuitNested_tests_run drain-claim-quit.py --timeout 300)
 set_property(TEST GuiDrainClaimQuitStdQuitNested_tests_run APPEND PROPERTY ENVIRONMENT

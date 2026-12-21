@@ -3435,6 +3435,10 @@ fc_add_gui_test(GuiTitleBarSwitchMaximized_tests_run
 # backend reads its frame back, which OpenGL -- the default here wherever
 # Vulkan cannot share its frame, xvfb among them -- does not; the pictures
 # are claimed everywhere.
+# The frame an instant turn (navigation animation off) draws is lit for the
+# camera it turned to, not the one before: the picture it is left with is the
+# same view redrawn (register 845)
+fc_add_gui_test(GuiInstantTurnLight_tests_run instant-turn-light.py --timeout 240)
 fc_add_gui_test(GuiReadbackFrameMode_tests_run
                 readback-frame-mode.py
                 --timeout 300)

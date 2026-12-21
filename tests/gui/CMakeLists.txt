@@ -3435,6 +3435,11 @@ fc_add_gui_test(GuiTitleBarSwitchMaximized_tests_run
 # backend reads its frame back, which OpenGL -- the default here wherever
 # Vulkan cannot share its frame, xvfb among them -- does not; the pictures
 # are claimed everywhere.
+# A frame of a big scene does not pay for the element-dependency gate's sets
+# when nothing changed: during an orbit of 6000 Part features the gate's walk
+# costs under 0.5 ms a frame (5.9 ms before), and a fresh publish draws the
+# same picture (register 851)
+fc_add_gui_test(GuiElementGateFrameCost_tests_run element-gate-frame-cost.py --timeout 900)
 fc_add_gui_test(GuiReadbackFrameMode_tests_run
                 readback-frame-mode.py
                 --timeout 300)

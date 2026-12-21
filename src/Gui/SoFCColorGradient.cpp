@@ -97,6 +97,8 @@ const char* SoFCColorGradient::getColorBarName() const
 void SoFCColorGradient::setMarkerLabel(const SoMFString& label)
 {
     coinRemoveAllChildren(labels);
+    // what the labels' measured width depends on (setModified)
+    std::string measured;
 
     int num = label.getNum();
     if (num > 1) {
@@ -113,6 +115,7 @@ void SoFCColorGradient::setMarkerLabel(const SoMFString& label)
         auto color = new SoBaseColor;
         textFont->name.setValue("Helvetica,Arial,Times New Roman");
         textFont->size.setValue(LabelTextSize);
+        measured = std::to_string(LabelTextSize) + " " + textFont->name.getValue().getString();
         trans->translation.setValue(maxPt[0] + 0.1f, maxPt[1] - 0.05f + fStep, 0.0f);
         color->rgb.setValue(LabelTextColor.r,LabelTextColor.g,LabelTextColor.b);
         labels->addChild(trans);
@@ -124,6 +127,8 @@ void SoFCColorGradient::setMarkerLabel(const SoMFString& label)
             auto text2 = new SoColorBarLabel;
             trans->translation.setValue(0, -fStep, 0);
             text2->string.setValue(label[i]);
+            measured += "\n";
+            measured += label[i].getString();
             labels->addChild(trans);
             labels->addChild(text2);
             // Companion glyph quad so the legend labels reach the render-cache
@@ -133,7 +138,7 @@ void SoFCColorGradient::setMarkerLabel(const SoMFString& label)
         }
     }
 
-    setModified();
+    setModified(measured);
 }
 
 void SoFCColorGradient::setViewportSize(const SbVec2s& size)

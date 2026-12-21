@@ -3478,6 +3478,24 @@ fc_add_gui_test(GuiReadbackShareCapturePaints_memobj_tests_run
                 readback-share-capture-paints.py --timeout 180)
 set_property(TEST GuiReadbackShareCapturePaints_memobj_tests_run APPEND PROPERTY
              ENVIRONMENT "FC_BGFX_READBACK_SHARE=memobj")
+# A picture's wait for the graphics card keeps the application running: the
+# frame polls for its read with the events running between polls, instead
+# of waiting in bgfx's frame boundary with nothing running -- a whole GPU
+# frame on a slow GPU (register 800). The GPU is made that slow here
+# (FC_BGFX_READBACK_LATENCY_MS); on the route the platform picks and on the
+# copy, and a read slower than the 2 s the wait polls for.
+fc_add_gui_test(GuiReadbackWaitKeepsGuiRunning_tests_run
+                readback-wait-keeps-gui-running.py --timeout 240)
+set_property(TEST GuiReadbackWaitKeepsGuiRunning_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_LATENCY_MS=400")
+fc_add_gui_test(GuiReadbackWaitKeepsGuiRunning_copy_tests_run
+                readback-wait-keeps-gui-running.py --timeout 240)
+set_property(TEST GuiReadbackWaitKeepsGuiRunning_copy_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_LATENCY_MS=400;FC_BGFX_READBACK_SHARE=0")
+fc_add_gui_test(GuiReadbackWaitCeiling_tests_run
+                readback-wait-keeps-gui-running.py --timeout 240)
+set_property(TEST GuiReadbackWaitCeiling_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_LATENCY_MS=2600;GT_READBACK_CEILING=1")
 # Vulkan is the Linux default and steps down to OpenGL where it cannot
 # share its frame or does not come up; a backend named in the
 # preferences is obeyed. One row per case (the script's docstring).

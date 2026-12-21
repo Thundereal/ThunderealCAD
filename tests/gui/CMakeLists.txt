@@ -1667,6 +1667,12 @@ fc_add_gui_test(GuiSpreadsheetLoneQuote_tests_run
                 spreadsheet-lone-quote.py
                 --timeout 180)
 
+# A cell's number keeps every digit through editing and copy/paste
+# (register 824).
+fc_add_gui_test(GuiSpreadsheetNumbersExact_tests_run
+                spreadsheet-numbers-exact.py
+                --timeout 180)
+
 # An element row's single icon is a button: it drops down the element's
 # parts and picks one; the icon follows the part selected last. Replaces the
 # retired Type combo.

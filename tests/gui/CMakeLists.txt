@@ -6469,3 +6469,9 @@ fc_add_gui_test(GuiColorBarClearOfOverlays_tests_run colorbar-clear-of-overlays.
 # that row's layout once for each setting in it (register 758)
 fc_add_gui_test(GuiPrefsSelectionPageRows_tests_run prefs-selection-page-rows.py
                 --timeout 180)
+
+# The Dimension tool's preview label, switched off for the pointer, over an
+# edge: the edge is preselected, not the view -- the order passes over an item
+# that takes neither hover nor a button (register 837)
+fc_add_gui_test(GuiTdPickSkipsSwitchedOffLabel_tests_run td-pick-skips-switched-off-label.py
+                --timeout 180)

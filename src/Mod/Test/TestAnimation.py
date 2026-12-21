@@ -1929,16 +1929,14 @@ class TestAnimation(unittest.TestCase):
         """-> (codec, frames decoded) of the file's video"""
         import re
 
-        from freecad import hiddenprocess
-
         av = videoexport._av()
         if av is not None:
             with av.open(path) as f:
                 s = f.streams.video[0]
                 # the codec's own name, not its decoder's (libdav1d for av1)
                 return s.codec_context.codec.canonical_name, sum(1 for _ in f.decode(s))
-        out = hiddenprocess.run(
-            [videoexport._ffmpeg(), "-hide_banner", "-i", path, "-f", "null", "-"],
+        out = videoexport._runFfmpeg(
+            ["-hide_banner", "-i", path, "-f", "null", "-"],
             capture_output=True,
             text=True,
             check=False,

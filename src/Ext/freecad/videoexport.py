@@ -84,6 +84,19 @@ def _ffmpeg():
     return None
 
 
+def _runFfmpeg(args, exe=None, **kwargs):
+    """hiddenprocess.run() of ffmpeg with `args`, never reading its input.
+
+    Unless told -nostdin, ffmpeg takes the terminal on its input for its q/?
+    keys. Started from a background job of that terminal -- a test under
+    timeout in a pty, FreeCAD started with & -- job control stops it, and
+    this process waits for it for ever (843). So -nostdin, and its input is
+    /dev/null besides. -> subprocess.CompletedProcess"""
+    cmd = [exe or _ffmpeg(), "-nostdin"] + list(args)
+    kwargs["stdin"] = subprocess.DEVNULL
+    return hiddenprocess.run(cmd, **kwargs)
+
+
 _ffmpegEncoders = None
 
 
@@ -94,8 +107,9 @@ def _ffmpegHas(codec):
         exe = _ffmpeg()
         if exe:
             try:
-                _ffmpegEncoders = hiddenprocess.run(
-                    [exe, "-hide_banner", "-encoders"],
+                _ffmpegEncoders = _runFfmpeg(
+                    ["-hide_banner", "-encoders"],
+                    exe,
                     capture_output=True,
                     text=True,
                     timeout=30,
@@ -219,7 +233,7 @@ def _encodeAv(path, files, fps, size, codec):
 
 
 def _encodeFfmpeg(path, pattern, fps, codec, gif=False, bitRate=None):
-    cmd = [_ffmpeg(), "-y", "-loglevel", "error", "-framerate", str(fps), "-i", pattern]
+    cmd = ["-y", "-loglevel", "error", "-framerate", str(fps), "-i", pattern]
     if gif:
         cmd += ["-loop", "0"]
     else:
@@ -233,7 +247,7 @@ def _encodeFfmpeg(path, pattern, fps, codec, gif=False, bitRate=None):
         elif bitRate:
             cmd += ["-b:v", str(bitRate)]
     cmd.append(path)
-    done = hiddenprocess.run(cmd, capture_output=True, text=True, check=False)
+    done = _runFfmpeg(cmd, capture_output=True, text=True, check=False)
     if done.returncode != 0:
         raise RuntimeError("ffmpeg failed: " + (done.stderr.strip() or str(done.returncode)))
 

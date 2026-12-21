@@ -167,6 +167,48 @@ class TheSites(unittest.TestCase):
         finally:
             videoexport._ffmpeg, videoexport._ffmpegEncoders = saved
 
+    def testVideoExportNeverReadsInput(self):
+        """Every ffmpeg the video export starts is told -nostdin and given
+        no input, on Windows as elsewhere: one that takes the terminal stops
+        when FreeCAD is a background job of it, and FreeCAD waits for ever
+        (843)."""
+        from freecad import videoexport
+
+        saved = videoexport._ffmpeg, videoexport._ffmpegEncoders
+        videoexport._ffmpeg = lambda: "ffmpeg"
+        try:
+
+            def probe():
+                videoexport._ffmpegEncoders = None
+                videoexport._ffmpegHas("libx264")
+
+            starts = [
+                ("the encoder probe", probe),
+                (
+                    "an mp4",
+                    lambda: videoexport._encodeFfmpeg("o.mp4", "f_%05d.png", 10, "libopenh264"),
+                ),
+                (
+                    "a webm",
+                    lambda: videoexport._encodeFfmpeg("o.webm", "f_%05d.png", 10, "libsvtav1"),
+                ),
+                (
+                    "a gif",
+                    lambda: videoexport._encodeFfmpeg("o.gif", "f_%05d.png", 10, None, gif=True),
+                ),
+            ]
+            for label, start in starts:
+                for windows in (True, False):
+                    with _System(windows=windows) as calls:
+                        start()
+                    self.assertEqual(len(calls), 1, label)
+                    args, kwargs = calls[0]
+                    what = "%s, windows=%s: %s" % (label, windows, args)
+                    self.assertEqual(args[:2], ["ffmpeg", "-nostdin"], what)
+                    self.assertIs(kwargs.get("stdin"), subprocess.DEVNULL, what)
+        finally:
+            videoexport._ffmpeg, videoexport._ffmpegEncoders = saved
+
     def testMystran(self):
         try:
             from femsolver.mystran import tasks

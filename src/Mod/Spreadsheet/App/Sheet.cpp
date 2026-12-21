@@ -27,7 +27,9 @@
 #ifndef _PreComp_
 #include <boost/tokenizer.hpp>
 #include <deque>
+#include <algorithm>
 #include <memory>
+#include <set>
 #include <sstream>
 #endif
 
@@ -1537,6 +1539,33 @@ void Sheet::removeColumns(int col, int count)
 
     cells.removeColumns(col, count);
     updateColumnsOrRows(true, col, -count);
+}
+
+void Sheet::moveCells(const std::vector<App::Range>& ranges, App::CellAddress to)
+{
+    if (ranges.empty()) {
+        return;
+    }
+    // The aliases of the cells the move overwrites go, as a remove's do.
+    int minRow = CellAddress::MAX_ROWS;
+    int minCol = CellAddress::MAX_COLUMNS;
+    std::set<CellAddress> block;
+    for (auto range : ranges) {
+        minRow = std::min(minRow, range.from().row());
+        minCol = std::min(minCol, range.from().col());
+        do {
+            block.insert(*range);
+        } while (range.next());
+    }
+    for (const auto& address : block) {
+        CellAddress target(address.row() + to.row() - minRow, address.col() + to.col() - minCol);
+        std::string alias;
+        auto cell = target.isValid() && !block.count(target) ? getCell(target) : nullptr;
+        if (cell && cell->getAlias(alias)) {
+            removeDynamicProperty(alias.c_str());
+        }
+    }
+    cells.moveCells(ranges, to);
 }
 
 /**

@@ -104,6 +104,15 @@ public:
 
     void pasteCells(Base::XMLReader &reader, App::Range dstRange, int type);
 
+    /** Move the cells of \a ranges so that the top-left of their bounding box
+     * lands on \a to: a paste after a cut (register 780). Each cell keeps its
+     * content, formula as written, alias and merge; every reference to a
+     * moved cell -- in this sheet, in a moved cell, in any other object --
+     * follows it. Cells already at the destination are overwritten; a
+     * reference to one of those keeps its address, as after a paste.
+     */
+    void moveCells(const std::vector<App::Range>& ranges, App::CellAddress to);
+
     Cell* createCell(App::CellAddress address);
 
     void setValue()

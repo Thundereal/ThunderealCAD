@@ -1057,6 +1057,80 @@ void PropertySheet::moveCell(CellAddress currPos,
     signaller.tryInvoke();
 }
 
+void PropertySheet::moveCells(const std::vector<App::Range>& ranges, CellAddress to)
+{
+    if (ranges.empty()) {
+        return;
+    }
+    int minRow = CellAddress::MAX_ROWS;
+    int minCol = CellAddress::MAX_COLUMNS;
+    std::set<CellAddress> block;
+    for (auto range : ranges) {
+        minRow = std::min(minRow, range.from().row());
+        minCol = std::min(minCol, range.from().col());
+        do {
+            block.insert(*range);
+        } while (range.next());
+    }
+    const int dRow = to.row() - minRow;
+    const int dCol = to.col() - minCol;
+    if (dRow == 0 && dCol == 0) {
+        return;
+    }
+    auto moved = [&](const CellAddress& from) {
+        return CellAddress(from.row() + dRow, from.col() + dCol);
+    };
+    for (const auto& address : block) {
+        if (!moved(address).isValid()) {
+            FC_THROWM(Base::ValueError,
+                      "Cannot move the cells: " << address.toString()
+                                                << " would land outside the sheet");
+        }
+    }
+
+    // The cells that move, in an order where none lands on a cell that has
+    // not moved yet: from the far end of the move first.
+    std::vector<CellAddress> sources;
+    for (const auto& address : block) {
+        if (data.count(address)) {
+            sources.push_back(address);
+        }
+    }
+    std::sort(sources.begin(), sources.end(), [&](const CellAddress& a, const CellAddress& b) {
+        if (a.row() != b.row()) {
+            return dRow > 0 ? a.row() > b.row() : a.row() < b.row();
+        }
+        return dCol > 0 ? a.col() > b.col() : a.col() < b.col();
+    });
+
+    AtomicPropertyChange signaller(*this);
+
+    // The destination is overwritten as a whole, empty source cells too,
+    // except where a cell of the block itself still has to move away.
+    for (const auto& address : block) {
+        const CellAddress target = moved(address);
+        if (!block.count(target)) {
+            clear(target);
+        }
+    }
+
+    // aliases first, so dependencies are calculated against the new places
+    for (const auto& address : sources) {
+        moveAlias(address, moved(address));
+    }
+
+    std::map<App::ObjectIdentifier, App::ObjectIdentifier> renames;
+    for (const auto& address : sources) {
+        moveCell(address, moved(address), renames);
+    }
+
+    // Every reference to a moved cell follows it, this sheet's own included:
+    // a moved formula keeps its references, and one between two moved cells
+    // follows the move.
+    owner->getDocument()->renameObjectIdentifiers(renames);
+    signaller.tryInvoke();
+}
+
 void PropertySheet::insertRows(int row, int count)
 {
     std::vector<CellAddress> keys;

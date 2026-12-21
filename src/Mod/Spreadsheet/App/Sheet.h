@@ -105,6 +105,9 @@ public:
                       char quoteChar = '\0',
                       char escapeChar = '\\') const;
 
+    /// Move cells, a paste after a cut: see PropertySheet::moveCells (register 780).
+    void moveCells(const std::vector<App::Range>& ranges, App::CellAddress to);
+
     bool mergeCells(const App::Range& range);
 
     void splitCell(App::CellAddress address);

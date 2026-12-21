@@ -47,6 +47,14 @@ namespace Gui
 /// frame it owes the backend one frame that waits (end): asked for by a
 /// timer that every further frame puts off, so it comes once, when the
 /// run has stopped.
+///
+/// On the copy route a frame may instead leave its copy to land outside
+/// the paint (Renderer::setFrameCatchUp, register 800): the paint shows the
+/// newest copy that is back and does not wait for its own, which inside the
+/// paint cost a whole GPU frame with nothing else running. Then the host
+/// polls for that copy between paints, the application's events running,
+/// and when it is here asks for a paint that only presents it
+/// (Renderer::setPresentOnly). 'Wait' mode keeps every frame waiting.
 class ReadbackFramePacer
 {
 public:
@@ -58,9 +66,26 @@ public:
         Pipelined = 2,
     };
 
-    /// \a redraw asks the host for a frame.
-    explicit ReadbackFramePacer(std::function<void()> redraw)
+    /// \a redraw asks the host for a frame; \a renderer gives the host's
+    /// backend as it is now (it may have been made again since a frame).
+    ReadbackFramePacer(std::function<void()> redraw,
+                       std::function<Render::Renderer*()> renderer)
     {
+        // Polled for every 2 ms while a copy is on its way, between paints
+        _poll.setSingleShot(true);
+        _poll.setInterval(2);
+        QObject::connect(&_poll, &QTimer::timeout, &_poll,
+                         [this, redraw, renderer = std::move(renderer)]() {
+                             Render::Renderer *r = renderer();
+                             if (!r)
+                                 return;
+                             if (r->landComposite()) {
+                                 _present = true;
+                                 redraw();
+                             }
+                             else if (r->compositeInFlight())
+                                 _poll.start();
+                         });
         _timer.setSingleShot(true);
         // Long enough that a run of frames never meets it, since each
         // frame restarts it at its end; short enough that the frame it
@@ -78,12 +103,16 @@ public:
     void begin(Render::Renderer *renderer, bool animating)
     {
         _timer.stop();
+        _poll.stop();
         const long mode = RenderParams::getReadbackFrameMode();
         const bool pipelined = !_settle
             && (mode >= Pipelined
                 || (mode == PipelinedAnimation && animating));
         _settle = false;
         renderer->setFramePipelined(pipelined);
+        renderer->setFrameCatchUp(mode != Wait);
+        renderer->setPresentOnly(_present);
+        _present = false;
     }
 
     /// After it. \a drawn: the backend drew the frame. One it did not
@@ -93,10 +122,16 @@ public:
     {
         if (drawn && renderer->frameTrails())
             _timer.start();
+        if (drawn && renderer->compositeInFlight())
+            _poll.start();
     }
 
 private:
     QTimer _timer;
+    /// Polls for a copy left to land outside the paint.
+    QTimer _poll;
+    /// The next frame is the catch-up paint the poll asked for.
+    bool _present = false;
     /// The next frame is the one the timer asked for: it waits whatever
     /// the mode says.
     bool _settle = false;

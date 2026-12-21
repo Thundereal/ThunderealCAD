@@ -818,6 +818,54 @@ bool BGFXRenderer::frameTrails() const
     return pimpl->frameTrailing;
 }
 
+void BGFXRenderer::setFrameCatchUp(bool on)
+{
+    pimpl->frameCatchUp = on;
+}
+
+bool BGFXRenderer::compositeInFlight() const
+{
+    auto it = _BGFXLib.views.find(pimpl->widget);
+    return it != _BGFXLib.views.end() && it->second
+        && it->second->readbackPolledInFlight();
+}
+
+bool BGFXRenderer::landComposite()
+{
+    _BGFXLib.pruneRetiredReads();
+    auto it = _BGFXLib.views.find(pimpl->widget);
+    return it != _BGFXLib.views.end() && it->second
+        && it->second->readbackPolledLanded();
+}
+
+void BGFXRenderer::setPresentOnly(bool on)
+{
+    pimpl->presentOnlyAsked = on;
+}
+
+void BGFXRendererLibP::pruneRetiredReads()
+{
+    for (size_t i = 0; i < retiredReads.size();) {
+        if (bgfx::readbackLanded(retiredReads[i].first)) {
+            retiredReads.erase(retiredReads.begin() + long(i));
+            continue;
+        }
+        ++i;
+    }
+}
+
+bool BGFXRendererLibP::backendPollsReads()
+{
+    switch (bgfx::getRendererType()) {
+        case bgfx::RendererType::Direct3D11:
+        case bgfx::RendererType::Vulkan:
+        case bgfx::RendererType::Metal:
+            return true;
+        default:
+            return false;
+    }
+}
+
 bool BGFXRenderer::boundBox(float &xmin, float &ymin, float &zmin,
                             float &xmax, float &ymax, float &zmax)
 {
@@ -3037,6 +3085,7 @@ void BGFXRendererLibP::shutdown()
     bgfx::shutdown();
     // bgfx is gone, and what it still owed these with it.
     strandedReadbacks.clear();
+    retiredReads.clear();
 #ifndef FC_RENDERER_STANDALONE
     context.reset();
     offscreen.reset();

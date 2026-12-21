@@ -466,6 +466,44 @@ on any backend.
   whichever form is used: waiting adds two nearly empty boundaries and no
   GPU synchronisation that was not already paid. Not measured on the other
   read-back backends.
+- **On the copy route a still frame no longer waits in its paint** (register
+  800, 2026-12-22). Flat on a discrete GPU, the wait is not flat on an Intel
+  iGPU, and the copy is Intel's DEFAULT route there: its GL refuses
+  `WGL_NV_DX_interop2`, so nothing is shared (section 17). There the blocking
+  map inside the boundary was a whole GPU frame, 0.3 to 0.55 s, with nothing
+  else running -- a per-face colour write took 0.55 s to come back, 31 of 43
+  samples in `finishReadbacks < bgfx::frame < syncReadback < paintEvent`.
+  Now, on the copy route, a frame that is neither a capture nor in `Wait`
+  mode queues its copy as a polled read (`bgfx::readTexturePolled`, known by
+  its own ticket: `bgfx::readbackLanded`) and does not wait for it: the paint
+  shows the newest copy that is back. The host polls for the copy between
+  paints, the application's events running (`ReadbackFramePacer`, a 2 ms
+  timer while `Renderer::compositeInFlight`), and when it lands asks for a
+  catch-up paint (`Renderer::landComposite`, `setPresentOnly`). That paint
+  only presents the copy -- uploads and draws it, nothing of bgfx's runs --
+  where nothing has changed since the frame it is a copy of: the scene and
+  the selection (`sceneDirty`), the settings (`feedDirty`), a shader
+  compiled since, a picture waiting, animated content, a sub-view frame, the
+  camera's matrices, the background, the widget's size. On any of those it
+  is a whole frame instead, counted as declined. A pipelined frame owes no
+  frame that waits any more (`frameTrails` is false for it): the catch-up
+  is the poll's. A ring rebuilt at a new size, or a view closed, with such a
+  copy in flight retires its buffer to the library until the read lands
+  (`BGFXRendererLibP::retireRead`) instead of waiting for it; a copy still
+  on its way after 2 s says so once. The Direct3D 11, Vulkan and Metal
+  backends poll; any other, a shared ring, a capture, `Wait` mode and
+  `FC_BGFX_READBACK_POLL=0` (or `_SYNC`) wait as before.
+  **The trade-off:** on the copy route the screen shows the frame before
+  until the copy lands -- up to one copy's latency behind, plus one paint,
+  and during an orbit a frame or two behind, as a pipelined run always was.
+  What it buys is that no paint stops the application for the GPU's copy.
+  The report line (`Render/DebugTiming`) counts the catch-up paints:
+  `present-only N taken, M declined`. Rows: `GuiReadbackCopyNoWait` (each
+  copy made to take 500 ms: no paint lasts 375 ms, the view holds what four
+  redraws give it after an edit, a colour write, a selection, the axis
+  cross and a picture), `_noknob` (no paint lasts 150 ms), `_poll0` (the
+  paint waits, as before); `GuiReadbackWaitCeiling_copy`,
+  `GuiCloseViewWithReadbackInFlight_slow`.
 - **A copy at a size the view has left is drained, not shown** (2026-12-02).
   The ring cannot be rebuilt while a copy is in flight (bgfx still owes that
   buffer a write), so a frame at a new size with an old copy in flight queues

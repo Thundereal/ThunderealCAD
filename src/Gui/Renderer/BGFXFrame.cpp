@@ -52,6 +52,25 @@ bool BGFXRenderer::Private::render(const QColor &col,
     if (publishOnly)
         return false;
 
+#ifndef FC_RENDERER_STANDALONE
+    // The host's catch-up paint (Renderer::setPresentOnly, register 800):
+    // the copy of the last frame drawn has landed, and where nothing has
+    // changed since, presenting it is the whole of this frame.
+    if (presentOnlyAsked) {
+        presentOnlyAsked = false;
+        if (presentLanded(col, viewMatrix, projMatrix))
+            return true;
+    }
+    lastMatsValid = viewMatrix && projMatrix;
+    if (lastMatsValid) {
+        std::memcpy(lastViewMat, viewMatrix, sizeof(lastViewMat));
+        std::memcpy(lastProjMat, projMatrix, sizeof(lastProjMat));
+    }
+    lastClearColor = col.rgba();
+    lastWidgetW = widget->width();
+    lastWidgetH = widget->height();
+#endif
+
     // Checkpoint for the pre-submit half of the frame's CPU. Taken
     // after the publish-only bail so it only ever covers a frame
     // that really renders.
@@ -7188,8 +7207,28 @@ bool BGFXRenderer::Private::render(const QColor &col,
     // whose frame is not a GL texture -- and, at FC_BGFX_READBACK=2, the
     // measured alternative to the GL blit on a backend that has one.
     const bool readbackComposite = view->readbackCompositeActive();
+    // On the copy route a frame the host does not need to wait leaves its
+    // copy to land outside the paint (register 800): it shows the newest
+    // copy that is back, and the host catches the screen up when its own
+    // lands, with a paint that only presents it (presentLanded). Inside the
+    // paint the copy cost a whole GPU frame with nothing else running -- the
+    // default route on an Intel GPU, whose GL shares nothing with Direct3D.
+    // A capture, a host in 'Wait' mode (frameCatchUp off), the first frame
+    // before the route is decided, a shared ring, a backend that cannot poll
+    // or FC_BGFX_READBACK_POLL=0 / _SYNC: as before.
+    const bool readbackCapturing = _BGFXLib.captureWidth != 0;
+    const int readbackForced = BGFXView::readbackSyncForced();
+    // The route is decided by the first composite's ring
+    // (ensureReadbackTarget); decided here instead when it has not been yet,
+    // with the widget's context current as there, so the first frame is not
+    // taken for one on another route
+    if (readbackComposite && view->readbackShare < 0)
+        view->readbackShare = view->readbackShareUsable() ? 1 : 0;
+    const bool polledComposite = readbackComposite && frameCatchUp
+        && !readbackCapturing && readbackForced < 0 && view->readbackShare == 0
+        && BGFXRendererLibP::readsPolled() && BGFXRendererLibP::backendPollsReads();
     if (readbackComposite)
-        view->queueReadbackComposite();
+        view->queueReadbackComposite(polledComposite);
     // The finished frame belongs in whatever framebuffer the caller had
     // bound when it asked for it: the widget's own for an on-screen
     // frame, a capture target for a screenshot (renderOffscreen).
@@ -7221,10 +7260,10 @@ bool BGFXRenderer::Private::render(const QColor &col,
         // bgfx's, not the context hand-off's, and charging them to
         // CpuCtxIn would put the wait's cost inside a number that is
         // supposed to be flat.
-        const bool capture = _BGFXLib.captureWidth != 0;
-        const int forced = BGFXView::readbackSyncForced();
+        const bool capture = readbackCapturing;
+        const int forced = readbackForced;
         const bool wait = capture
-            || (forced < 0 ? !framePipelined : forced > 0);
+            || (forced < 0 ? (!framePipelined && !polledComposite) : forced > 0);
         const std::function<void()> spun = debugconf.frameTiming
             ? std::function<void()>([&] { frameStatsOf(false); })
             : std::function<void()>();
@@ -7238,8 +7277,10 @@ bool BGFXRenderer::Private::render(const QColor &col,
         // Forced pipelined is a measurement of that form alone: it
         // reports nothing to settle, or the host's settling frame would
         // be pipelined too and ask for the next one without end.
+        // A copy left to land outside the paint is the host's to catch up
+        // (Renderer::compositeInFlight), not a frame that waits to owe.
         if (!capture)
-            frameTrailing = !wait && forced < 0;
+            frameTrailing = !wait && forced < 0 && !polledComposite;
     }
     else if (_BGFXLib.captureWidth == 0) {
         frameTrailing = false;
@@ -7319,8 +7360,11 @@ bool BGFXRenderer::Private::render(const QColor &col,
         // One composite or the other, never both: at
         // FC_BGFX_READBACK=2 the GL blit is still available and would
         // overwrite the very thing being measured.
-        if (readbackComposite)
+        if (readbackComposite) {
             view->blitReadback(frameNum, subX, subY, subH);
+            view->lastFrameNum = frameNum;
+            _BGFXLib.pruneRetiredReads();
+        }
         else
             view->blit(&lastStats, subX, subY, subH);
     }
@@ -7459,7 +7503,8 @@ bool BGFXRenderer::Private::render(const QColor &col,
                     "render readback composite (ms/frame): queue %.2f | "
                     "wait %.2f | convert %.2f | upload %.2f | quad %.2f | "
                     "total %.2f -- %u frames, %u landed, %u stale, "
-                    "mean latency %.1f frames | route %s\n",
+                    "mean latency %.1f frames | route %s | present-only %u taken, "
+                    "%u declined\n",
                     rb.queueMs / f, rb.waitMs / f, rb.convertMs / f,
                     rb.uploadMs / f, rb.drawMs / f,
                     (rb.queueMs + rb.waitMs + rb.convertMs + rb.uploadMs
@@ -7471,7 +7516,8 @@ bool BGFXRenderer::Private::render(const QColor &col,
                     // the copy; a window can hold both when an import
                     // failed and the route fell back part way.
                     rb.shared == 0 ? "copy"
-                        : (rb.shared == rb.frames ? "shared" : "mixed"));
+                        : (rb.shared == rb.frames ? "shared" : "mixed"),
+                    rb.presentTaken, rb.presentDeclined);
             // The verify states a VERDICT rather than leaving four
             // percentages for a reader to combine, because the failure
             // this instrument exists to catch is precisely the one that
@@ -8024,6 +8070,47 @@ void BGFXRenderer::Private::submitSectionCaps(BGFXView *view, const float *projM
             head = tail;
         }
     }
+}
+
+bool BGFXRenderer::Private::presentLanded(const QColor &col, const void *viewMatrix,
+                                          const void *projMatrix)
+{
+#ifndef FC_RENDERER_STANDALONE
+    auto it = _BGFXLib.views.find(widget);
+    if (it == _BGFXLib.views.end() || !it->second)
+        return false;
+    BGFXView *view = it->second.get();
+    // Anything that would make the next frame differ from the last one drawn
+    // makes this a whole frame: the scene and the selection, the settings
+    // (sceneDirty, feedDirty), a shader compiled since, a picture waiting,
+    // animated content, a sub-view frame, the camera, the background, the
+    // size. What is left is the same frame, whose copy has landed.
+    const bool same = !sceneDirty && !feedDirty
+        && userShaderGen == _BGFXLib.userCompileGeneration
+        && !dumpPending && !animatedFrame && !subCtx.active
+        && _BGFXLib.captureWidth == 0
+        && lastMatsValid && viewMatrix && projMatrix
+        && std::memcmp(lastViewMat, viewMatrix, sizeof(lastViewMat)) == 0
+        && std::memcmp(lastProjMat, projMatrix, sizeof(lastProjMat)) == 0
+        && col.rgba() == lastClearColor
+        && widget->width() == lastWidgetW && widget->height() == lastWidgetH
+        && view->readbackCompositeActive() && !view->readbackRingShared
+        && view->lastCopyQueued && view->readbackPolledLanded();
+    if (!same) {
+        ++view->readbackStats.presentDeclined;
+        return false;
+    }
+    // The caller's framebuffer is bound and the widget's context current,
+    // as for any paint; nothing of bgfx's runs.
+    view->blitReadback(view->lastFrameNum, 0, 0, 0);
+    ++view->readbackStats.presentTaken;
+    return true;
+#else
+    (void)col;
+    (void)viewMatrix;
+    (void)projMatrix;
+    return false;
+#endif
 }
 
 bool BGFXRenderer::Private::captureLanded(uint32_t frameNum) const

@@ -5433,14 +5433,32 @@ void RangeExpression::_getIdentifiers(std::map<App::ObjectIdentifier,bool> &deps
 
     assert(owner);
 
-    Range i(getRange());
-
-    do {
-        ObjectIdentifier var(owner,i.address());
+    auto add = [&](const std::string &name) {
+        ObjectIdentifier var(owner,name);
         auto res = deps.insert(std::make_pair(var,hidden));
         if(!hidden || res.second)
             res.first->second = hidden;
-    } while (i.next());
+    };
+
+    std::unique_ptr<Range> range;
+    try {
+        range = std::make_unique<Range>(getRange());
+    }
+    catch (Base::Exception &) {
+        // A range that does not resolve -- an end names an alias that is
+        // gone -- depends on its two ends as written, as a single cell
+        // reference to that alias does: the formula is kept and shows the
+        // error when evaluated, and comes back when the alias does. Throwing
+        // here stopped every walk of the sheet's dependencies: its undo, its
+        // recompute, and each edit of another cell. Register 788.
+        add(begin);
+        add(end);
+        return;
+    }
+
+    do {
+        add(range->address());
+    } while (range->next());
 }
 
 Py::Object RangeExpression::_getPyValue(int *) const {

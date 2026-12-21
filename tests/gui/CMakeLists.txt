@@ -6447,6 +6447,18 @@ fc_add_gui_test(GuiTdWeldSymbolAtLeaderRenderer_tests_run
                 --timeout 240)
 set_property(TEST GuiTdWeldSymbolAtLeaderRenderer_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_PAGE_RENDERER=1")
+# The Welding Symbol panel reads in every look: its buttons show their whole
+# text, and the weld symbols are drawn in the widget's text colour -- black
+# lines on the dark look's dark grey before (registers 848, 849)
+fc_add_gui_test(GuiTdWeldPanelLookClassic_tests_run td-weld-panel-look.py --timeout 240)
+set_property(TEST GuiTdWeldPanelLookClassic_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_THEME=Classic")
+fc_add_gui_test(GuiTdWeldPanelLookLight_tests_run td-weld-panel-look.py --timeout 240)
+set_property(TEST GuiTdWeldPanelLookLight_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_THEME=Light")
+fc_add_gui_test(GuiTdWeldPanelLookDark_tests_run td-weld-panel-look.py --timeout 240)
+set_property(TEST GuiTdWeldPanelLookDark_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_THEME=Dark")
 
 # An area dimension's leader, with no point chosen, ends a little inside the
 # face on the label's side: round a hole at the face's middle it no longer

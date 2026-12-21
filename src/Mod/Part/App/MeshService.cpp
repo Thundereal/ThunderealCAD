@@ -629,7 +629,13 @@ bool readShape(In& in, TopoDS_Shape& shape, std::string& error)
 /// and sent to a helper as it stands.
 bool flatFaceMeshingFast(const IMeshTools_Parameters& params)
 {
-    return PartParams::getFastFlatFaceMeshing()
+    // The setting lives in the application's preferences; a caller with no
+    // application (the pre-mesh's own C++ tests, which make none) gets its
+    // default -- asking the preferences there reads a null application.
+    const bool setting = App::Application::GetARGC() == 0
+        ? PartParams::defaultFastFlatFaceMeshing()
+        : PartParams::getFastFlatFaceMeshing();
+    return setting
         && params.MeshAlgo == IMeshTools_MeshAlgoType_DEFAULT
         && OSD_Environment("CSF_MeshAlgo").Value().IsEmpty();
 }

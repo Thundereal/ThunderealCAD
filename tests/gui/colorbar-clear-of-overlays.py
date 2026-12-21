@@ -161,10 +161,18 @@ def saturated(c):
     return max(c) - min(c) > 150
 
 
+# The most a colour may change from one row to the next and still be the
+# bar's gradient: its steepest step is about 25 a channel. Something
+# saturated drawn right against the bar -- a result's red fill reaching
+# just below it -- is a jump of 200 or more, and ends the bar's run there
+STEP = 80
+
+
 def bar_box(view, img=None):
     """The colour bar drawn in the view, in the main window: the columns
     with a tall run of saturated colour, red near its top and blue near its
-    bottom, and that run's rows. (left, right, top, bottom), or None"""
+    bottom, and that run's rows. (left, right, top, bottom), or None. A run
+    is smooth: a jump of more than STEP from the row above starts another"""
     img = img or mw().grab().toImage()
     cols, tops, bottoms = [], [], []
     top, bottom = view.top() + 10, view.bottom() - 10
@@ -174,6 +182,8 @@ def bar_box(view, img=None):
             p = QtGui.QColor(img.pixel(x, y))
             c = (p.red(), p.green(), p.blue())
             if saturated(c):
+                if run and max(abs(a - b) for a, b in zip(c, last)) > STEP:
+                    run = 0
                 if run == 0:
                     first, start = c, y
                 run += 1

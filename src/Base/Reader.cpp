@@ -32,6 +32,7 @@
 #include <xercesc/sax2/XMLReaderFactory.hpp>
 #endif
 
+#include <atomic>
 #include <locale>
 #include <mutex>
 
@@ -1352,11 +1353,21 @@ struct Base::ZipFileReader::HandlePool
     std::vector<std::unique_ptr<std::ifstream>> idle;
 };
 
+namespace {
+std::atomic<std::size_t> zipDirectoryReads {0};
+}
+
+std::size_t Base::ZipFileReader::directoryReads()
+{
+    return zipDirectoryReads.load();
+}
+
 Base::ZipFileReader::ZipFileReader(const std::string &fileName, Base::XMLReader *parent)
     :Base::Reader(fileName, parent)
     ,_fileName(fileName)
     ,_handles(std::make_shared<HandlePool>(fileName))
 {
+    ++zipDirectoryReads;
     try {
         // The ZipFile object only serves to parse the central directory:
         // entries are opened by local-header offset afterwards, on a

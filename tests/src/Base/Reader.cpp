@@ -12,6 +12,7 @@
 #include "Base/Reader.h"
 #include <src/TempDirectory.h>
 #include <array>
+#include <cstdint>
 #include <boost/filesystem.hpp>
 #include <fmt/format.h>
 #include <fstream>
@@ -19,6 +20,7 @@
 #include <iterator>
 #include <memory>
 #include <string>
+#include <vector>
 #include <zipios++/zipinputstream.h>
 #include <zipios++/zipoutputstream.h>
 
@@ -424,6 +426,203 @@ TEST_F(ZipFileReaderTest, aStreamOutlivesItsReader)
 
     ASSERT_TRUE(stream);
     EXPECT_EQ(rest(*stream), content(9));
+}
+
+TEST_F(ZipFileReaderTest, entryNamesComeInArchiveOrder)
+{
+    Base::ZipFileReader reader(_archive);
+
+    std::vector<std::string> expected;
+    for (int i = 0; i < count; ++i) {
+        expected.push_back(name(i));
+    }
+    EXPECT_EQ(reader.entryNames(), expected);
+}
+
+TEST_F(ZipFileReaderTest, eachReaderReadsTheDirectoryOnce)
+{
+    const std::size_t before = Base::ZipFileReader::directoryReads();
+    {
+        Base::ZipFileReader reader(_archive);
+        auto stream = reader.openEntry(name(2));
+        ASSERT_TRUE(stream);
+        EXPECT_EQ(rest(*stream), content(2));
+    }
+    EXPECT_EQ(Base::ZipFileReader::directoryReads() - before, 1U);
+}
+
+// A name is the bytes the archive holds: UTF-8 here, as FreeCAD writes it
+// (zipios sets no flag for it, and nothing is decoded on the way in).
+TEST_F(ZipFileReaderTest, aNameOutsideAsciiIsFoundByItsBytes)
+{
+    const std::string utf8Name = "d\xC3\xA9tail-\xE6\x96\x87\xE4\xBB\xB6.brp";
+    const std::string archive = (fs::path(_tempDir.string()) / "names.zip").string();
+    {
+        zipios::ZipOutputStream zip(archive);
+        zip.putNextEntry("Document.xml");
+        zip << "<Document/>";
+        zip.putNextEntry(utf8Name);
+        zip << content(4);
+        zip.close();
+    }
+    Base::ZipFileReader reader(archive);
+
+    EXPECT_TRUE(reader.hasEntry(utf8Name));
+    auto stream = reader.openEntry(utf8Name);
+    ASSERT_TRUE(stream);
+    EXPECT_EQ(rest(*stream), content(4));
+    EXPECT_EQ(reader.entryNames(), (std::vector<std::string> {"Document.xml", utf8Name}));
+}
+
+// Zip64: a directory past what the classic end record can say -- more than
+// 65535 entries, or offsets past 4 GiB -- is found through the zip64 end
+// record, and an offset through the entry's zip64 extra field. zipios writes
+// neither, so the archives are made here by hand: stored entries, written the
+// way Python's zipfile and 7-Zip write them.
+namespace
+{
+std::uint32_t crc32Of(const std::string& data)
+{
+    std::uint32_t crc = 0xFFFFFFFFU;
+    for (unsigned char c : data) {
+        crc ^= c;
+        for (int k = 0; k < 8; ++k) {
+            crc = (crc >> 1) ^ (0xEDB88320U & (0U - (crc & 1U)));
+        }
+    }
+    return ~crc;
+}
+
+void put16(std::string& out, std::uint64_t v)
+{
+    out += char(v & 0xFF);
+    out += char((v >> 8) & 0xFF);
+}
+
+void put32(std::string& out, std::uint64_t v)
+{
+    put16(out, v & 0xFFFF);
+    put16(out, (v >> 16) & 0xFFFF);
+}
+
+void put64(std::string& out, std::uint64_t v)
+{
+    put32(out, v & 0xFFFFFFFFU);
+    put32(out, v >> 32);
+}
+
+/// A zip64 archive of stored entries. \a offsetsInExtra: every directory
+/// entry gives its local header offset as 0xFFFFFFFF and the real one in a
+/// zip64 extra field. The end record always defers to the zip64 one.
+void writeZip64(const std::string& path,
+                const std::vector<std::pair<std::string, std::string>>& entries,
+                bool offsetsInExtra)
+{
+    std::string body;
+    std::string cdir;
+    for (const auto& [name, data] : entries) {
+        const std::uint64_t offset = body.size();
+        const std::uint32_t crc = crc32Of(data);
+        put32(body, 0x04034b50);
+        put16(body, 45);
+        put16(body, 0);
+        put16(body, 0);
+        put32(body, 0);
+        put32(body, crc);
+        put32(body, data.size());
+        put32(body, data.size());
+        put16(body, name.size());
+        put16(body, 0);
+        body += name;
+        body += data;
+
+        put32(cdir, 0x02014b50);
+        put16(cdir, 45);
+        put16(cdir, 45);
+        put16(cdir, 0);
+        put16(cdir, 0);
+        put32(cdir, 0);
+        put32(cdir, crc);
+        put32(cdir, data.size());
+        put32(cdir, data.size());
+        put16(cdir, name.size());
+        put16(cdir, offsetsInExtra ? 12 : 0);
+        put16(cdir, 0);
+        put16(cdir, 0);
+        put16(cdir, 0);
+        put32(cdir, 0);
+        put32(cdir, offsetsInExtra ? 0xFFFFFFFFU : offset);
+        cdir += name;
+        if (offsetsInExtra) {
+            put16(cdir, 0x0001);
+            put16(cdir, 8);
+            put64(cdir, offset);
+        }
+    }
+    const std::uint64_t cdirOffset = body.size();
+    const std::uint64_t z64Offset = cdirOffset + cdir.size();
+    std::string tail;
+    put32(tail, 0x06064b50);
+    put64(tail, 44);
+    put16(tail, 45);
+    put16(tail, 45);
+    put32(tail, 0);
+    put32(tail, 0);
+    put64(tail, entries.size());
+    put64(tail, entries.size());
+    put64(tail, cdir.size());
+    put64(tail, cdirOffset);
+    put32(tail, 0x07064b50);
+    put32(tail, 0);
+    put64(tail, z64Offset);
+    put32(tail, 1);
+    put32(tail, 0x06054b50);
+    put16(tail, 0);
+    put16(tail, 0);
+    put16(tail, 0xFFFF);
+    put16(tail, 0xFFFF);
+    put32(tail, 0xFFFFFFFFU);
+    put32(tail, 0xFFFFFFFFU);
+    put16(tail, 0);
+    std::ofstream out(path, std::ios::binary);
+    out << body << cdir << tail;
+}
+}  // namespace
+
+TEST_F(ZipFileReaderTest, aZip64DirectoryIsRead)
+{
+    const std::string archive = (fs::path(_tempDir.string()) / "zip64.zip").string();
+    writeZip64(archive, {{"Document.xml", "<Document/>"}, {"a.brp", content(1)}, {"b.brp", content(2)}},
+               true);
+
+    Base::ZipFileReader reader(archive);
+
+    EXPECT_EQ(reader.entryNames(), (std::vector<std::string> {"Document.xml", "a.brp", "b.brp"}));
+    for (int i : {2, 1}) {
+        auto stream = reader.openEntry(i == 1 ? "a.brp" : "b.brp");
+        ASSERT_TRUE(stream);
+        EXPECT_EQ(rest(*stream), content(i));
+    }
+}
+
+TEST_F(ZipFileReaderTest, moreEntriesThanTheClassicRecordCountsAreRead)
+{
+    const std::string archive = (fs::path(_tempDir.string()) / "many.zip").string();
+    std::vector<std::pair<std::string, std::string>> entries;
+    constexpr int many = 70000;
+    entries.reserve(many);
+    for (int i = 0; i < many; ++i) {
+        entries.emplace_back(fmt::format("e{}", i), fmt::format("data {}", i));
+    }
+    writeZip64(archive, entries, false);
+
+    Base::ZipFileReader reader(archive);
+
+    ASSERT_EQ(reader.entryNames().size(), std::size_t(many));
+    EXPECT_EQ(reader.entryNames().back(), "e69999");
+    auto stream = reader.openEntry("e66000");
+    ASSERT_TRUE(stream);
+    EXPECT_EQ(rest(*stream), "data 66000");
 }
 
 // A document's entries are served to their owners while the top reader

@@ -700,4 +700,28 @@ TEST_F(DeferredLoadTest, DeferOffServesEagerly)
     }
 }
 
+// An open reads its archive's central directory once (register 840). The
+// transaction log's version 1 wants the members no reader tapped, and it
+// used to make a second reader for them -- a second read of the directory,
+// 0.6 s on a document of 18000 entries, in the stretch of the open that
+// lets no event through. Counted, not timed: a parse is a parse on any box.
+TEST_F(DeferredLoadTest, AnOpenReadsItsArchiveDirectoryOnce)
+{
+    const long logMode = App::DocumentParams::getTransactionLog();
+    App::DocumentParams::setTransactionLog(2);
+    writeArchive(400);
+
+    const std::size_t before = Base::ZipFileReader::directoryReads();
+    auto doc = openArchive();
+    const std::size_t reads = Base::ZipFileReader::directoryReads() - before;
+    App::DocumentParams::setTransactionLog(logMode);
+
+    ASSERT_NE(doc, nullptr);
+    ASSERT_NE(doc->getTransactionLog(), nullptr) << "the case needs the log's version 1";
+    EXPECT_EQ(reads, 1U);
+    // A parked entry is served from the same index afterwards.
+    EXPECT_EQ(feature(399)->Payload.text(), payloadFor(399));
+    EXPECT_EQ(Base::ZipFileReader::directoryReads() - before, 1U);
+}
+
 }  // namespace

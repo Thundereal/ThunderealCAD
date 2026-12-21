@@ -701,6 +701,12 @@ public:
     /// Open an archive entry as an independent stream; null when absent.
     std::unique_ptr<zipios::ZipInputStream> openEntry(const std::string &name) const;
 
+    /// How many times a central directory has been read, by any reader, since
+    /// the process started: one per reader made. An open that reads its
+    /// archive's directory twice pays for it twice, and on a document of
+    /// 18000 entries that was 0.6 s each time (register 840).
+    static std::size_t directoryReads();
+
 protected:
     void readFiles(XMLReader &reader) override;
 

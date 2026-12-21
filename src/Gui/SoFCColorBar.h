@@ -24,6 +24,8 @@
 #define GUI_SOFCCOLORBAR_H
 
 #include <QElapsedTimer>
+#include <string>
+#include <utility>
 #include <vector>
 #include <Inventor/SbVec2s.h>
 #include <Inventor/nodes/SoSeparator.h>
@@ -137,18 +139,25 @@ protected:
    */
   virtual void setViewportSize( const SbVec2s& size ) = 0;
   /**
-   * Mark the object as modified.
+   * Mark the object as modified: laid out again at the next frame. \a labels
+   * names what the labels' measured width depends on -- their texts and
+   * count, the label font's name and size: when it is what the width was
+   * last measured for, that width is kept (register 836). Empty, the width
+   * is measured again.
    */
-  void setModified();
+  void setModified(const std::string& labels = std::string());
 
   SoFCColorBarBase ();
   ~SoFCColorBarBase () override;
 
 private:
-  float _boxWidth{-1.0F};
-  // the view size _boxWidth was measured for: the labels' width in the
-  // camera's units changes with it
-  SbVec2s _boxWidthSize{0, 0};
+  // The labels' measured width for each view size it was measured at, the
+  // last few: in the camera's units it changes with the size, and measured
+  // again for a size it had, from where the bar stands then, it can come out
+  // a pixel off (register 836)
+  std::vector<std::pair<SbVec2s, float>> _boxWidths;
+  // the labels _boxWidths were measured for (setModified)
+  std::string _labelsMeasured;
   SbVec2s _windowSize;
 };
 

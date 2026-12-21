@@ -83,10 +83,18 @@ void SoFCColorBarBase::fitToView(const SbVec2s& size)
     }
 }
 
-void SoFCColorBarBase::setModified()
+void SoFCColorBarBase::setModified(const std::string& labels)
 {
-    _boxWidth = -1.0f;
-    // new labels, of another width: laid out again at the next frame
+    // The same labels keep the width measured for them. Measured again where
+    // the bar stands now -- a result's panel sets its bar's range again each
+    // time it opens and closes -- a label's box snaps to other pixels than
+    // where it was measured first, and the bar moved by a pixel or two
+    // (register 836).
+    if (labels.empty() || labels != _labelsMeasured) {
+        _boxWidths.clear();
+        _labelsMeasured = labels;
+    }
+    // laid out again at the next frame
     _windowSize = SbVec2s(0, 0);
 }
 
@@ -94,8 +102,10 @@ float SoFCColorBarBase::getBoundingWidth(const SbVec2s& size)
 {
     // The labels are as wide in pixels at any size, so in the camera's units
     // their width changes with the view's: measured again for another size
-    if (_boxWidth >= 0.0f && _boxWidthSize == size) {
-        return _boxWidth;
+    for (const auto& known : _boxWidths) {
+        if (known.first == size) {
+            return known.second;
+        }
     }
 
     // These are the same camera settings for front nodes as defined in the 3d view
@@ -116,10 +126,14 @@ float SoFCColorBarBase::getBoundingWidth(const SbVec2s& size)
     SbBox3f box = bbact.getBoundingBox();
     // A label has a box only in the camera's view, and laid out for another
     // size the labels can lie beyond it -- a view made taller after shorter:
-    // measured again with the camera over where the bar is (register 827)
+    // measured again with the camera over where the bar is (register 827).
+    // Over its left edge: a label's box is snapped to whole pixels from where
+    // it lies on the screen, and with the camera on the bar's own edge the
+    // labels lie at the same place on the screen wherever the bar stands, so
+    // the width does not change with where the bar was laid out (register 836)
     if (!box.isEmpty()) {
         const SbVec3f center = box.getCenter();
-        cam->position = SbVec3f(center[0], center[1], 5);
+        cam->position = SbVec3f(box.getMin()[0], center[1], 5);
         bbact.apply(group);
         box = bbact.getBoundingBox();
     }
@@ -128,8 +142,10 @@ float SoFCColorBarBase::getBoundingWidth(const SbVec2s& size)
     group->unref();
 
     float boxWidth = maxPt[0] - minPt[0];
-    _boxWidth = boxWidth;
-    _boxWidthSize = size;
+    if (_boxWidths.size() >= 8) {
+        _boxWidths.erase(_boxWidths.begin());
+    }
+    _boxWidths.emplace_back(size, boxWidth);
     return boxWidth;
 }
 

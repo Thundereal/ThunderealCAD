@@ -48,6 +48,11 @@ from femtools.checksanalysis import check_member_for_solver_calculix
 from femtools.objecttools import ObjectTools
 
 
+# The most characters CalculiX takes for the name of its input deck, ".inp" not
+# counted: past them ccx stops at once with exit 201
+DECK_NAME_LIMIT = 127
+
+
 class CalculiXTools(ObjectTools):
 
     name = "CalculiX"
@@ -101,6 +106,16 @@ class CalculiXTools(ObjectTools):
         self.model_file = w.write_solver_input()
         # report to user if task succeeded
         self.input_deck = os.path.splitext(os.path.basename(self.model_file))[0]
+        # ccx is given the deck by its name alone (compute), and the name is
+        # the mesh object's: past CalculiX's limit no folder makes it fit
+        if len(self.input_deck) > DECK_NAME_LIMIT:
+            raise RuntimeError(
+                'The CalculiX input file name is too long: it is named after the mesh object "{}", '
+                "{} characters, and CalculiX accepts at most {}. Create the mesh again so that "
+                "it gets a shorter name.".format(
+                    self.input_deck, len(self.input_deck), DECK_NAME_LIMIT
+                )
+            )
 
     def compute(self):
         self._clear_results()
@@ -115,7 +130,13 @@ class CalculiXTools(ObjectTools):
         self.process.setProcessEnvironment(env)
         self.process.setWorkingDirectory(self.obj.WorkingDirectory)
 
-        command_list = ["-i", os.path.join(self.obj.WorkingDirectory, self.input_deck)]
+        # The deck by its name, from the working directory ccx runs in, where
+        # it writes its results too: CalculiX takes at most DECK_NAME_LIMIT
+        # characters for the name it is given, path included, and given the
+        # whole path, a working directory deep enough -- a temporary folder,
+        # one beside a document in a deep folder -- stopped ccx at once with
+        # exit 201 and "Solver finished with errors" (register 829)
+        command_list = ["-i", self.input_deck]
         self.process.start(ccx_bin, command_list)
 
         return self.process

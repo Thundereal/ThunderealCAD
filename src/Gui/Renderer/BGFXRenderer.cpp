@@ -642,6 +642,7 @@ bool BGFXRenderer::requestFrameDump(const FrameDumpRequest &req)
     pimpl->dumpPending = true;
     pimpl->dumpHeld = false;
     pimpl->dumpRequestTicks = bx::getHPCounter();
+    pimpl->captureCoarseOwners = 0;
     // The capture needs a real frame, and needsRedraw() below reports
     // the pending dump for exactly that reason.
     //

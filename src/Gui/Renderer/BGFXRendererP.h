@@ -11110,6 +11110,10 @@ public:
     int64_t dumpRequestTicks = 0;
     float lastRefineTolerance = -1.0f;
     static constexpr double captureRefineWaitMs = 10000.0;
+    /// How many things the waiting capture's scene still shows coarser
+    /// than its exact rung, as the last frame counted them (register
+    /// 798): a picture taken with any says so once in the Report view.
+    int captureCoarseOwners = 0;
     /// The last frame's verdict and the counters behind
     /// Renderer::frameComplete / renderedFrames / completeFrames.
     bool lastFrameComplete = false;

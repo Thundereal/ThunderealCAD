@@ -62,7 +62,19 @@ DlgSheetConf::DlgSheetConf(Sheet* sheet, Range range, QWidget* parent)
         ui->checkBoxDoubleBind->setChecked(SheetParams::getDoubleBindConfTable());
     }
     else if (range.from().row() != range.to().row()) {
-        ui->checkBoxVertical->setChecked(true);
+        // The whole table selected: its names say which way it runs. Names
+        // under the top-left cell are one configuration per row; names to
+        // its right, one per column (register 813).
+        auto isText = [sheet](CellAddress address) {
+            auto cell = sheet->getCell(address);
+            return cell && cell->getExpression()
+                && cell->getExpression()->isDerivedFrom(StringExpression::getClassTypeId());
+        };
+        const CellAddress below(range.from().row() + 1, range.from().col());
+        const CellAddress right(range.from().row(), range.from().col() + 1);
+        if (!isText(below) && isText(right)) {
+            ui->checkBoxVertical->setChecked(true);
+        }
     }
 
     ui->lineEditStart->setText(QString::fromUtf8(range.from().toString().c_str()));
@@ -249,10 +261,17 @@ void DlgSheetConf::accept()
                     continue;
                 }
             }
+            // said plainly, without the internal range notation (register 813)
             FC_THROWM(Base::RuntimeError,
-                      "Expects cell " << r.address() << " evaluates to string.\n"
-                                      << rangeConf
-                                      << " is supposed to contain a list of configuration names");
+                      "Cell " << r.address() << " should hold the name of a configuration (text). "
+                              << (vertical ? "With Vertical ticked, the names are read along row "
+                                             + std::to_string(from.row() + 1) + ", right of "
+                                             + from.toString()
+                                             + "; untick Vertical to read them down the column."
+                                           : "The names are read down column "
+                                             + from.toString(CellAddress::Cell::ShowColumn)
+                                             + ", under " + from.toString()
+                                             + "; tick Vertical to read them along the row."));
         } while (r.next());
 
         std::string exprTxt(ui->lineEditProp->text().trimmed().toUtf8().constData());

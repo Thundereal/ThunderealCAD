@@ -204,6 +204,25 @@
           </property>
          </widget>
         </item>
+        <item row="5" column="0" colspan="2">
+         <widget class="Gui::PrefCheckBox" name="checkBoxFastFlatFaces">
+          <property name="toolTip">
+           <string>Meshes flat faces with a faster method, so flat faces with many holes appear and update much sooner. Turn it off if a flat face looks wrong. Applies to shapes meshed after the change.</string>
+          </property>
+          <property name="text">
+           <string>Fast meshing of flat faces</string>
+          </property>
+          <property name="checked">
+           <bool>true</bool>
+          </property>
+          <property name="prefEntry" stdset="0">
+           <cstring>FastFlatFaceMeshing</cstring>
+          </property>
+          <property name="prefPath" stdset="0">
+           <cstring>Mod/Part</cstring>
+          </property>
+         </widget>
+        </item>
         <item row="3" column="0">
          <widget class="QLabel" name="label_3">
           <property name="toolTip">

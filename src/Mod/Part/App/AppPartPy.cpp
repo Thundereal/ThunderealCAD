@@ -440,11 +440,13 @@ public:
             "getFacets(shape): simplified mesh generation"
         );
         add_varargs_method("meshShape",&Module::meshShape,
-            "meshShape(shape, deflection, angle, where='setting', crash=False) -> bool\n"
+            "meshShape(shape, deflection, angle, where='setting', crash=False,\n"
+            "          flatFails=False) -> bool\n"
             "The shape meshed as a view meshes it, here or in a helper process\n"
             "(where 'here', 'worker', or 'setting': Workers/MeshInWorker);\n"
             "False where it is not meshed: its helper died over it, or one did\n"
-            "before. crash makes the helper die of a fault making it (a test's)."
+            "before. crash makes the helper die of a fault making it, flatFails\n"
+            "the fast way of meshing flat faces fail each one (a test's)."
         );
         add_varargs_method("meshDigest",&Module::meshDigest,
             "meshDigest(shape) -> str: every triangulation and edge polygon the\n"
@@ -1131,8 +1133,9 @@ private:
         double deflection, angle;
         const char *where = "setting";
         PyObject *crash = Py_False;
-        if (!PyArg_ParseTuple(args.ptr(), "O!dd|sO!", &(TopoShapePy::Type), &shape, &deflection,
-                              &angle, &where, &PyBool_Type, &crash))
+        PyObject *flatFails = Py_False;
+        if (!PyArg_ParseTuple(args.ptr(), "O!dd|sO!O!", &(TopoShapePy::Type), &shape, &deflection,
+                              &angle, &where, &PyBool_Type, &crash, &PyBool_Type, &flatFails))
             throw Py::Exception();
         IMeshTools_Parameters params;
         params.Deflection = deflection;
@@ -1145,13 +1148,15 @@ private:
             : w == "worker" ? MeshWhere::Worker : MeshWhere::Setting;
         auto theShape = static_cast<Part::TopoShapePy*>(shape)->getTopoShapePtr()->getShape();
         const bool crashes = PyObject_IsTrue(crash) != 0;
+        const bool fails = PyObject_IsTrue(flatFails) != 0;
         bool meshed = false;
         {
             // Not Python's while it meshes, or waits for a helper: calls from
             // threads of their own run side by side, as a load's do
             // (docs/WorkerProcess.md sec 100)
             Base::PyGILStateRelease release;
-            meshed = Part::meshShape(theShape, params, "a shape from Python", nullptr, at, crashes);
+            meshed = Part::meshShape(theShape, params, "a shape from Python", nullptr, at, crashes,
+                                     fails);
         }
         return Py::Boolean(meshed);
     }
@@ -1211,6 +1216,7 @@ private:
         d.setItem("Refused", Py::Long(i.refused));
         d.setItem("FellBack", Py::Long(i.fellBack));
         d.setItem("Faces", Py::Long(i.faces));
+        d.setItem("FlatRetried", Py::Long(i.flatRetried));
         d.setItem("Seconds", Py::Float(i.seconds));
         d.setItem("Write", Py::Float(i.write));
         d.setItem("Apply", Py::Float(i.apply));

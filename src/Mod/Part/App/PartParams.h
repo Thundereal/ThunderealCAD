@@ -554,6 +554,18 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
+    /// Accessor for parameter FastFlatFaceMeshing
+    ///
+    /// Meshes flat faces with a faster method, so flat faces with many holes appear and update much sooner. Turn it off if a flat face looks wrong. Applies to shapes meshed after the change.
+    static bool getFastFlatFaceMeshing();
+    static const bool & defaultFastFlatFaceMeshing();
+    static void removeFastFlatFaceMeshing();
+    static void setFastFlatFaceMeshing(const bool &v);
+    static const char *docFastFlatFaceMeshing();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
     /// Accessor for parameter BooleanRefineModel
     ///
     /// New Part Boolean features get Refine switched on: faces that lie

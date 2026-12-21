@@ -95,6 +95,7 @@ void DlgSettings3DViewPart::saveSettings()
     ui->deviationLowerBound->onSave();
     ui->angularDeflectionLowerBound->onSave();
     ui->checkBoxOverride->onSave();
+    ui->checkBoxFastFlatFaces->onSave();
     ui->checkBoxMapFaceColor->onSave();
     ui->checkBoxMapLineColor->onSave();
     ui->checkBoxMapPointColor->onSave();
@@ -109,6 +110,7 @@ void DlgSettings3DViewPart::loadSettings()
     ui->deviationLowerBound->onRestore();
     ui->angularDeflectionLowerBound->onRestore();
     ui->checkBoxOverride->onRestore();
+    ui->checkBoxFastFlatFaces->onRestore();
     ui->checkBoxMapFaceColor->onRestore();
     ui->checkBoxMapLineColor->onRestore();
     ui->checkBoxMapPointColor->onRestore();

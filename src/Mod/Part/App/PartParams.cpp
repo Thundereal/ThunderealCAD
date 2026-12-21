@@ -84,6 +84,7 @@ public:
     std::atomic<double> MeshDeviation;
     std::atomic<double> MeshAngularDeflection;
     std::atomic<double> MinimumAngularDeflection;
+    std::atomic<bool> FastFlatFaceMeshing;
     std::atomic<bool> BooleanRefineModel;
     std::atomic<bool> BooleanCheckModel;
     std::atomic<double> BooleanFuzzy;
@@ -211,6 +212,8 @@ public:
         funcs["MeshAngularDeflection"] = &PartParamsP::updateMeshAngularDeflection;
         MinimumAngularDeflection = this->handle->GetFloat("MinimumAngularDeflection", 5.0);
         funcs["MinimumAngularDeflection"] = &PartParamsP::updateMinimumAngularDeflection;
+        FastFlatFaceMeshing = this->handle->GetBool("FastFlatFaceMeshing", true);
+        funcs["FastFlatFaceMeshing"] = &PartParamsP::updateFastFlatFaceMeshing;
         BooleanRefineModel = this->subHandles[0]->GetBool("RefineModel", false);
         funcs["RefineModel"] = &PartParamsP::updateBooleanRefineModel;
         BooleanCheckModel = this->subHandles[0]->GetBool("CheckModel", false);
@@ -442,6 +445,10 @@ public:
     // Auto generated code (Tools/params_utils.py:define)
     static void updateMinimumAngularDeflection(PartParamsP *self) {
         self->MinimumAngularDeflection = self->handle->GetFloat("MinimumAngularDeflection", 5.0);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateFastFlatFaceMeshing(PartParamsP *self) {
+        self->FastFlatFaceMeshing = self->handle->GetBool("FastFlatFaceMeshing", true);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateBooleanRefineModel(PartParamsP *self) {
@@ -778,6 +785,9 @@ static const App::ParamRegistry::Registrar _PartParamsRegistrar({
         .setDoc("Lower limit of the angular deflection used to mesh shapes, in\n"
 "degrees. Objects asking for a smaller angle are drawn with this\n"
 "value instead."),
+    App::ParamInfo("Part", "PartParams", "User parameter:BaseApp/Preferences/Mod/Part", "FastFlatFaceMeshing", "FastFlatFaceMeshing", App::ParamInfo::Bool, true)
+        .setTitle("Fast meshing of flat faces")
+        .setDoc("Meshes flat faces with a faster method, so flat faces with many holes appear and update much sooner. Turn it off if a flat face looks wrong. Applies to shapes meshed after the change."),
     App::ParamInfo("Part", "PartParams", "User parameter:BaseApp/Preferences/Mod/Part/Boolean", "BooleanRefineModel", "RefineModel", App::ParamInfo::Bool, false)
         .setTitle("Refine model after Boolean operation")
         .setDoc("New Part Boolean features get Refine switched on: faces that lie\n"
@@ -1967,6 +1977,34 @@ void PartParams::setMinimumAngularDeflection(const double &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeMinimumAngularDeflection() {
     instance()->handle->RemoveFloat("MinimumAngularDeflection");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *PartParams::docFastFlatFaceMeshing() {
+    return QT_TRANSLATE_NOOP("PartParams",
+"Meshes flat faces with a faster method, so flat faces with many holes appear and update much sooner. Turn it off if a flat face looks wrong. Applies to shapes meshed after the change.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+bool PartParams::getFastFlatFaceMeshing() {
+    return instance()->FastFlatFaceMeshing.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & PartParams::defaultFastFlatFaceMeshing() {
+    const static bool def = true;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void PartParams::setFastFlatFaceMeshing(const bool &v) {
+    instance()->handle->SetBool("FastFlatFaceMeshing",v);
+    instance()->FastFlatFaceMeshing = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void PartParams::removeFastFlatFaceMeshing() {
+    instance()->handle->RemoveBool("FastFlatFaceMeshing");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

@@ -29,7 +29,9 @@ it. Claims:
     the copy route's time is across rows, not within one.
 
 Needs the bgfx backend; a row whose route this box cannot take says SKIP
-with the console's reason.
+with the console's reason -- its route line, or the line a route that
+fell back at its import writes instead ("direct sharing: ...; the
+composite copies instead").
 """
 
 import collections
@@ -158,8 +160,14 @@ def run():
         counted.saveImage(still, 640, 480, "Current")
     stills = list(counted.paints)
 
-    said = re.findall(r"render readback composite: (.*)", log_text())
+    text = log_text()
+    said = re.findall(r"render readback composite: (.*)", text)
     route = said[0].strip() if said else ""
+    # A route that cannot share here falls back at its import and says so
+    # in a line of its own, with no route line (an Intel GL refusing the
+    # memory object, a pair 714 keeps to the copy): that route is not
+    # this box's to test (GuiReadbackShare reads the same lines).
+    fell = re.findall(r"direct sharing: (.*); the composite copies instead", text)
     note("INFO route: %s" % (route or "(no route line)"))
     if NAMED == "0":
         if not check("the composite copies, as asked", "the copy" in route, route):
@@ -167,6 +175,9 @@ def run():
     else:
         if route and "direct sharing" not in route:
             note("SKIP this box does not share the frame: %s" % route)
+            return
+        if fell and "direct sharing" not in route:
+            note("SKIP the route asked for is not available here: %s" % fell[0].strip())
             return
         want = {"nvdx": "WGL_NV_DX_interop2", "memobj": "GL_EXT_memory_object_win32"}.get(NAMED)
         if not check("the composite shares the frame%s" % (" by " + want if want else ""),

@@ -23,6 +23,7 @@
 #include "PreCompiled.h"
 
 #include <App/DocumentPy.h>
+#include "PreMesh.h"
 #include "ViewProviderExt.h"
 
 // inclusion of the generated files (generated out of ViewProviderPartExtPy.xml)
@@ -95,6 +96,14 @@ PyObject* ViewProviderPartExtPy::getRebuildPendingStage(PyObject* args) const
     }
     return Py::new_reference_to(
         Py::String(getViewProviderPartExtPtr()->rebuildPendingStage()));
+}
+
+PyObject* ViewProviderPartExtPy::getPreMeshPartsWalks(PyObject* args) const
+{
+    if (!PyArg_ParseTuple(args, "")) {
+        return nullptr;
+    }
+    return Py::new_reference_to(Py::Long(static_cast<long>(PartGui::preMeshPartsWalks())));
 }
 
 PyObject* ViewProviderPartExtPy::leafClaimOrder(PyObject* args)

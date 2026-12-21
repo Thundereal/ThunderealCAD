@@ -34,7 +34,11 @@ With GT_NEST=nested (its own row) Nest is [[A, B], [A moved]], which the
 instanced build takes: the claims are its distinct leaves' (register 298
 step 3), and killed names the leaf A.
 And for all of them: a claim was out when the case acted (else the case did
-not arise). After the cases a file of the same kind is opened and left
+not arise). The killed case does not act -- the helper's death is its event,
+and a helper told to die at once can die, and the drain end, before any
+moment the row could pick: on a Mac it did, inside the 50 ms the other
+cases wait (register 844). Its claim is that the mesh service took the
+claim, counted when the case has settled. After the cases a file of the same kind is opened and left
 alone: its drain ends, every claim made is meshed and none failed -- so no
 claim of the cases before was left over to take its place.
 
@@ -169,7 +173,7 @@ def next_case():
             os.environ[CRASH] = str(FACES)
         doc = FreeCAD.openDocument(PATH % state["case"])
         cur["name"] = doc.Name
-        if kind != "control":
+        if kind not in ("control", "killed"):
             watch(state["case"], time.monotonic())
         case = state["case"]
         QtCore.QTimer.singleShot(60000, lambda: unfinished(case))
@@ -244,6 +248,8 @@ def settled():
     try:
         i0, i1 = cur["info0"], info()
         cur["died"] = i1["Died"] - i0["Died"]
+        cur["calls"] = (i1.get("Calls", {}).get(PREMESH, 0)
+                        - i0.get("Calls", {}).get(PREMESH, 0))
         kind = cur["kind"]
         doc = FreeCAD.listDocuments().get(cur["name"]) if kind != "close" else None
         nest = doc.getObject("Nest") if doc else None
@@ -255,9 +261,10 @@ def settled():
             cur["shapeBox"] = nest.Shape.BoundBox
         cur["nest"] = nest is not None
         state["results"][kind] = cur
-        note("INFO case %s: out when acted %s, drained %s, pre-mesh %s, died %d"
+        note("INFO case %s: out when acted %s, drained %s, pre-mesh %s, died %d, claims"
+             " taken by the mesh service %d"
              % (kind, cur.get("outWhenActed"), cur.get("drained"), cur.get("meshed"),
-                cur["died"]))
+                cur["died"], cur["calls"]))
     except Exception:
         note("ABORT after case %s:\n%s" % (cur["kind"], traceback.format_exc()))
         finish()
@@ -276,8 +283,12 @@ def verdict():
         res = state["results"]
         for kind in CASES[:-1]:
             r = res.get(kind)
-            if not check("%s: a claim was out when the case acted" % kind,
-                         bool(r and r.get("outWhenActed")), r and r.get("outWhenActed")):
+            if kind == "killed":
+                if not check("killed: the claim went to the helper (the mesh service took it)",
+                             bool(r and r.get("calls", 0) >= 1), r and r.get("calls")):
+                    continue
+            elif not check("%s: a claim was out when the case acted" % kind,
+                           bool(r and r.get("outWhenActed")), r and r.get("outWhenActed")):
                 continue
             if kind == "close":
                 check("close: no document is left", not r["left"])

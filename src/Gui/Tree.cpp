@@ -4958,6 +4958,18 @@ void TreeWidget::onUpdateStatus()
     // a draining document owns goes back, to be made when its drain ends.
     auto pendingNew = std::move(NewObjects);
     NewObjects.clear();
+    // Made in slices of a turn each (register 840): after a progressive load
+    // the tree had every object of the document to make at once -- 0.46 s in
+    // one turn for 18,000 objects on dell, 0.6-0.77 s on a Mac. A pass the
+    // timer runs makes items for about this long and puts the rest back, in
+    // their order, ahead of anything announced meanwhile; the timer brings
+    // it back at once. A flush asked for synchronously (_updateStatus(false),
+    // deferItemStatus: getSelection() and the like need the structure
+    // current) makes them all, as before.
+    constexpr double sliceSeconds = 0.030;
+    const bool sliced = !deferItemStatus;
+    const auto sliceStart = std::chrono::steady_clock::now();
+    bool leftOver = false;
     for(auto &v : pendingNew) {
         auto doc = App::GetApplication().getDocument(v.first.c_str());
         // A draining document's new objects keep their place in the queue:
@@ -4972,7 +4984,17 @@ void TreeWidget::onUpdateStatus()
         auto docItem = gdoc ? getDocumentItem(gdoc) : nullptr;
         if(!docItem)
             continue;
-        for(auto id : v.second) {
+        for(std::size_t k = 0; k < v.second.size(); ++k) {
+            if (leftOver || (sliced && k % 32 == 0
+                    && std::chrono::duration<double>(
+                           std::chrono::steady_clock::now() - sliceStart).count()
+                        >= sliceSeconds)) {
+                leftOver = true;
+                auto &slot = NewObjects[v.first];
+                slot.insert(slot.begin(), v.second.begin() + k, v.second.end());
+                break;
+            }
+            auto id = v.second[k];
             auto obj = doc->getObjectByID(id);
             if(!obj)
                 continue;
@@ -5045,13 +5067,17 @@ void TreeWidget::onUpdateStatus()
         // The on-top bookkeeping runs either way -- it drives what the 3D view
         // draws on top, so it must not lag. Only the per-item status pass is
         // deferred.
-        pos->second->testItemStatus(!deferItemStatus);
+        // ...and while a slice left items for the next turn: one walk at the
+        // end instead of one a slice
+        pos->second->testItemStatus(!deferItemStatus && !leftOver);
     }
-    itemStatusPending = deferItemStatus;
+    itemStatusPending = deferItemStatus || leftOver;
     TimingPrint();
 
-    // Checking for just restored documents
+    // Checking for just restored documents -- once their items are all made
     for(auto &v : DocumentMap) {
+        if (leftOver)
+            break;
         auto docItem = v.second;
         // Still draining: not just restored, and its pending population is
         // exactly the work the drain is holding back. The connect below
@@ -5186,6 +5212,11 @@ void TreeWidget::onUpdateStatus()
         if (statusTimer->property("restartAsked").toBool()) {
             _updateStatus();
         }
+    }
+    // The items this pass's slice left: the next turn makes the next slice
+    if (leftOver) {
+        statusTimer->setProperty("restartAsked", false);
+        statusTimer->start(0);
     }
 
     FC_LOG("done update status");

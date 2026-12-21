@@ -902,13 +902,13 @@ void TaskView::fitDock(int before)
             return;
         }
     }
-    // Widened by the main window's layout alone, to a least width the panel
-    // drops again before this runs: not a drag, which eventFilter() records
-    // at the release, so the width last seen is still the user's and the
-    // dock goes back to it, as far as the need lets it (logged: the Pad's
-    // dialog shown at 299, need 221 by then; 299 was kept as seen and stayed
-    // after the edit)
-    if (!dockUserWidth && !dockAskedWidth && dockSeenWidth > 0
+    // No dialog's page shown -- idle, or its Tasks tab behind the Model tab --
+    // and the dock widened by the main window's layout alone: not a drag,
+    // which eventFilter() records at the release, so the width last seen is
+    // still the user's and the dock goes back to it, as far as the need lets
+    // it (771: the Model tab shown during the Pad's edit kept 299). With a
+    // page shown, widenedSince below is the same rule (register 713)
+    if (pageNeed == 0 && !dockUserWidth && !dockAskedWidth && dockSeenWidth > 0
             && now > dockSeenWidth + slack && need < now - slack) {
         dockUserWidth = dockSeenWidth;
         dockWidenedTo = now;

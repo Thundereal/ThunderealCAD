@@ -188,6 +188,13 @@ public:
 
     void removeRows(int row, int count);
 
+    /** Throws Base::ValueError, before anything changes, when removing \a count
+     * rows (\a rows true) or columns at \a index would leave a formula outside
+     * them with a range that has no cells left, or without the alias a range
+     * starts or ends at. removeRows() and removeColumns() call it. Register 779.
+     */
+    void checkRemove(int index, int count, bool rows) const;
+
     void insertColumns(int col, int count);
 
     std::vector<App::CellAddress> getColumns(int column, int count) const;
@@ -281,6 +288,19 @@ private:
     friend class Sheet;
 
     Cell* cellAt(App::CellAddress address);
+
+    // The removes themselves; removeRows() and removeColumns() wrap them in a
+    // check and a rollback.
+    void doRemoveRows(int row, int count);
+    void doRemoveColumns(int col, int count);
+
+    // recomputeDependencies() for a cell whose expression the sheet itself
+    // rewrote or restored (an insert, a remove, a paste of the whole sheet
+    // for undo): a range that no longer resolves -- its alias gone -- leaves
+    // the cell with the error, shown at the next recompute, instead of
+    // stopping the change half way. Typing such a formula still fails, in
+    // Cell::setContent(). Register 779.
+    void recomputeDependenciesKeepGoing(App::CellAddress key);
 
     Cell* nonNullCellAt(App::CellAddress address);
 

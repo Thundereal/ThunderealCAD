@@ -6541,6 +6541,16 @@ fc_add_gui_test(GuiColorBarClearOfOverlaysLegacy_tests_run colorbar-clear-of-ove
 # APPEND: fc_add_gui_test's FC_BUILD, GT_LOCK_WAIT and GT_HELD_EXIT stay
 set_property(TEST GuiColorBarClearOfOverlaysLegacy_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_RENDER_TYPE=Legacy")
+# A colour bar is drawn in front of the model it lies over, a FEM result zoomed
+# in to fill the view: with Coin alone the foreground was tested against the
+# scene's depth, and the result covered the bar (register 768). Under the
+# platform's renderer, and with Coin alone.
+fc_add_gui_test(GuiColorBarInFrontOfModel_tests_run colorbar-in-front-of-model.py
+                --timeout 240)
+fc_add_gui_test(GuiColorBarInFrontOfModelLegacy_tests_run colorbar-in-front-of-model.py
+                --timeout 240)
+set_property(TEST GuiColorBarInFrontOfModelLegacy_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_RENDER_TYPE=Legacy")
 
 # The Selection preferences page opens with no layout warning, the tool tip's
 # X and Y offsets side by side on a row of their own: the generated page added

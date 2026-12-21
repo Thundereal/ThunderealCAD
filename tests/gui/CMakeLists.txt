@@ -3224,6 +3224,10 @@ fc_add_gui_test(GuiPictureWaitFramesPipelined_tests_run picture-wait-frames-pipe
                 --timeout 300)
 set_property(TEST GuiPictureWaitFramesPipelined_tests_run APPEND PROPERTY
              ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
+# a pending rebuild's landing does not capture the old picture again before
+# its pooled fill applies; a face selected meanwhile is kept (register 740 (a))
+fc_add_gui_test(GuiPendingLandingAdoptsFill_tests_run pending-landing-adopts-fill.py
+                --timeout 300)
 # Std_Quit with an instanced compound's leaves claimed (register 298 step 3)
 fc_add_gui_test(GuiDrainClaimQuitStdQuitNested_tests_run drain-claim-quit.py --timeout 300)
 set_property(TEST GuiDrainClaimQuitStdQuitNested_tests_run APPEND PROPERTY ENVIRONMENT

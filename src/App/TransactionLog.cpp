@@ -1017,12 +1017,20 @@ void TransactionLogCore::stopWorker()
     catch (...) {
     }
     {
-        std::lock_guard<std::mutex> lock(_mutex);
-        _stop = true;
+        // The worker still runs what was queued after flush() took the GIL
+        // back, and a value's Save may take it (flush's own comment): the
+        // join lets it go (register 839). Around the mutex, not inside it.
+        std::unique_ptr<Base::PyGILStateRelease> unlocked;
+        if (Py_IsInitialized() && PyGILState_Check())
+            unlocked = std::make_unique<Base::PyGILStateRelease>();
+        {
+            std::lock_guard<std::mutex> lock(_mutex);
+            _stop = true;
+        }
+        _wake.notify_all();
+        if (_worker.joinable())
+            _worker.join();
     }
-    _wake.notify_all();
-    if (_worker.joinable())
-        _worker.join();
 }
 
 namespace {

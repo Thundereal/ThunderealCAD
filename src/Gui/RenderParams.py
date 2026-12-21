@@ -669,14 +669,18 @@ Params = [
             "stays until the new one is ready, so the window stays responsive. Applies "
             "to objects with at least 'Minimum faces for a pooled fill' faces. Turn it "
             "off only to compare with the old way, which held the window meanwhile."),
-    ParamInt('VisualFillMinFaces',  2000, title='Minimum faces for a pooled fill',
-        doc="How many faces a landing rebuild must have before its\n"
-        "array fill goes to the refine pool (Fill landing rebuilds on\n"
-        "the refine pool). The fill measures ~30us per face on the\n"
-        "reference model, so the default parks roughly the >60ms\n"
-        "items; the thousands of small landings in a budget drop stay\n"
-        "on the cheap inline path rather than paying a snapshot, a\n"
-        "queue hop and a second landing each."),
+    # The default, measured (register 800 (A), dell, Linux xvfb): a fill on
+    # the GUI thread costs about 46-48 us per face (a 1506-face plate 0.07 s;
+    # an Intel laptop about 300 us per face, 0.4-0.6 s), and next to nothing
+    # per triangle. Pooled, an edit's 200/500/1000-face plate shows its new
+    # picture as soon as inline (0.13/0.26/0.48 s, the meshing) while the GUI
+    # thread's build drops from 26/30/56 ms to 6/9/18 ms. 2000 had kept such
+    # objects inline; 500 parks what costs a laptop more than a frame or two.
+    ParamInt('VisualFillMinFaces',  500, title='Minimum faces for a pooled fill',
+        doc="How many faces an object needs before its new picture is built in the "
+            "background after an edit or a detail change. The old picture stays until "
+            "the new one is ready, so the window keeps responding. Lower it if editing "
+            "mid-sized objects makes the window stutter."),
     # The long form, kept here; the documentation shown is the short one below.
     # Whether a scene publish adopts the vertex-cache content the
     # fill worker emitted at landing instead of re-capturing the

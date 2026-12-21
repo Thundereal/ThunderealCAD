@@ -173,7 +173,7 @@ def run():
             FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/Render")
             .GetBool("VisualFillOnPool", True),
             FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/Render")
-            .GetInt("VisualFillMinFaces", 2000)))
+            .GetInt("VisualFillMinFaces", 500)))
     heart = Heart(vp)
     for k in range(EDITS):
         pump(1.0)

@@ -8479,7 +8479,7 @@ bool Document::serveDeferredFiles(double budgetSeconds)
 }
 
 namespace {
-void addUntappedMembers(const std::string& path,
+void addUntappedMembers(Base::Reader* source, const std::string& path,
                         std::vector<std::pair<std::string, std::string>>& entries);
 }
 
@@ -8665,7 +8665,7 @@ void Document::restore(Base::XMLReader &reader,
             // next save gives them (sec 23.16).
             TransactionLog::Blobs blobs =
                 TransactionLog::versionBlobs(entries, getFileBlobManager().restoredEntries());
-            addUntappedMembers(FileName.getValue(), entries);
+            addUntappedMembers(reader.getReader(), FileName.getValue(), entries);
             const int64_t version =
                 log->onRestore(FileName.getValue(), entries, blobs, reader.DocumentSchema);
             if (version) {
@@ -18776,16 +18776,27 @@ namespace {
  * Document.xml names files it does not carry. Everything but the entries
  * already in `entries`, the blob store's members -- the version holds
  * those as blobs -- and the thumbnails.
+ *
+ * Read through \a source, the restore's own reader, when it indexes the
+ * archive: a reader of its own read the archive's central directory a second
+ * time, 0.6 s of an 18000-object document's open with no event let through
+ * (register 840). Its own only when the restore walked the archive forward.
  */
-void addUntappedMembers(const std::string& path,
+void addUntappedMembers(Base::Reader* source, const std::string& path,
                         std::vector<std::pair<std::string, std::string>>& entries)
 {
-    std::unique_ptr<Base::ZipFileReader> zip;
-    try {
-        zip = std::make_unique<Base::ZipFileReader>(path);
-    }
-    catch (...) {
-        return;   // not an archive: a directory restore, which taps its files
+    std::unique_ptr<Base::ZipFileReader> own;
+    const Base::ZipFileReader* zip = dynamic_cast<const Base::ZipFileReader*>(source);
+    if (zip && zip->getFileName() != path)
+        zip = nullptr;
+    if (!zip) {
+        try {
+            own = std::make_unique<Base::ZipFileReader>(path);
+        }
+        catch (...) {
+            return;   // not an archive: a directory restore, which taps its files
+        }
+        zip = own.get();
     }
     const auto start = std::chrono::steady_clock::now();
     std::size_t count = 0, size = 0;

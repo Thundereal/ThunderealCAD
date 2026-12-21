@@ -46,6 +46,25 @@ It shares this list's storage until one of them is written to, so it costs
 a pointer however long the list is.</UserDocu>
             </Documentation>
         </Methode>
+        <Methode Name="__copy__" Const="true">
+            <Documentation>
+                <UserDocu>__copy__() -> list: what copy.copy() gives, a plain list of the shapes.
+
+As copy.copy() of the list Shape.Faces answered with before it was a
+ShapeList.</UserDocu>
+            </Documentation>
+        </Methode>
+        <Methode Name="__deepcopy__" Const="true">
+            <Documentation>
+                <UserDocu>__deepcopy__(memo) -> list: what copy.deepcopy() gives, copy.deepcopy()
+of a plain list of the shapes.</UserDocu>
+            </Documentation>
+        </Methode>
+        <Methode Name="__reduce__" Const="true">
+            <Documentation>
+                <UserDocu>__reduce__() -> (list, (elements,)): pickled as a plain list of the shapes.</UserDocu>
+            </Documentation>
+        </Methode>
         <Methode Name="index">
             <Documentation>
                 <UserDocu>index(Shape) -> int: the position of a shape in this list.

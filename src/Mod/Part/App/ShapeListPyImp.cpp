@@ -238,6 +238,63 @@ PyObject *ShapeListPy::copy(PyObject *args)
     PY_CATCH
 }
 
+// copy, deepcopy and pickle (789): a ShapeList is not a list to Python's
+// own machinery, which found nothing to copy it by and raised "cannot
+// pickle 'Part.ShapeList' object". Each answers as the plain list of the
+// same shapes did before the ShapeList, which is what Shape.Faces was.
+PyObject *ShapeListPy::__copy__(PyObject *args) const
+{
+    if (!PyArg_ParseTuple(args, "")) {
+        return nullptr;
+    }
+    return PySequence_List(const_cast<ShapeListPy *>(this));
+}
+
+PyObject *ShapeListPy::__deepcopy__(PyObject *args) const
+{
+    PyObject *memo = nullptr;
+    if (!PyArg_ParseTuple(args, "O", &memo)) {
+        return nullptr;
+    }
+    PY_TRY
+    {
+        PyObject *plain = PySequence_List(const_cast<ShapeListPy *>(this));
+        if (!plain) {
+            return nullptr;
+        }
+        Py::List elements(plain, true);
+        Py::Module copy(PyImport_ImportModule("copy"), true);
+        Py::Callable deepcopy(copy.getAttr("deepcopy"));
+        Py::Tuple callArgs(2);
+        callArgs.setItem(0, elements);
+        callArgs.setItem(1, Py::Object(memo));
+        return Py::new_reference_to(deepcopy.apply(callArgs));
+    }
+    PY_CATCH
+}
+
+PyObject *ShapeListPy::__reduce__(PyObject *args) const
+{
+    if (!PyArg_ParseTuple(args, "")) {
+        return nullptr;
+    }
+    PY_TRY
+    {
+        PyObject *plain = PySequence_List(const_cast<ShapeListPy *>(this));
+        if (!plain) {
+            return nullptr;
+        }
+        Py::List elements(plain, true);
+        Py::Tuple data(1);
+        data.setItem(0, elements);
+        Py::Tuple result(2);
+        result.setItem(0, Py::Object(reinterpret_cast<PyObject *>(&PyList_Type)));
+        result.setItem(1, data);
+        return Py::new_reference_to(result);
+    }
+    PY_CATCH
+}
+
 PyObject *ShapeListPy::index(PyObject *args)
 {
     PyObject *obj = nullptr;

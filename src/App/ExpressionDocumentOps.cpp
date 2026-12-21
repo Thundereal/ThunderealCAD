@@ -454,31 +454,48 @@ bool RangeExpression::_renameObjectIdentifier(
     return touched;
 }
 
+// Where one end of a range lands along one axis when cells move along it.
+// count > 0 inserts count rows (or columns) at 'at'. count < 0 removes the
+// -count rows ending at 'at', the way PropertySheet::removeRows() calls it.
+// A start inside the removed block goes to the block's first row, which now
+// holds the first row after it; an end goes to the row before the block.
+// Shifting both ends by count, as this used to, moved a start in the block
+// one row too far (A1:A3 less row 1 became A0:A2, which threw half way
+// through the remove) and left an end in the block, but not on its last
+// row, where it was. Register 779. A range wholly inside the block has no
+// cells left; the sheet refuses that remove before calling this.
+static int movedRangeIndex(int index, int at, int count, bool isEnd)
+{
+    if (count > 0)
+        return index >= at ? index + count : index;
+    if (count < 0) {
+        const int first = at + count + 1;
+        if (index > at)
+            return index + count;
+        if (index >= first)
+            return isEnd ? first - 1 : first;
+    }
+    return index;
+}
+
 void RangeExpression::_moveCells(const CellAddress &address,
         int rowCount, int colCount, ExpressionVisitor &v) 
 {
-    CellAddress addr = stringToAddress(begin.c_str(),true);
-    if(addr.isValid()) {
-        int thisRow = addr.row();
-        int thisCol = addr.col();
-        if (thisRow >= address.row() || thisCol >= address.col()) {
-            v.aboutToChange();
-            addr.setRow(thisRow+rowCount);
-            addr.setCol(thisCol+colCount);
-            begin = addr.toString();
-        }
-    }
-    addr = stringToAddress(end.c_str(),true);
-    if(addr.isValid()) {
-        int thisRow = addr.row();
-        int thisCol = addr.col();
-        if (thisRow >= address.row() || thisCol >= address.col()) {
-            v.aboutToChange();
-            addr.setRow(thisRow + rowCount);
-            addr.setCol(thisCol + colCount);
-            end = addr.toString();
-        }
-    }
+    auto move = [&](std::string &text, bool isEnd) {
+        CellAddress addr = stringToAddress(text.c_str(),true);
+        if(!addr.isValid())
+            return;
+        const int row = movedRangeIndex(addr.row(), address.row(), rowCount, isEnd);
+        const int col = movedRangeIndex(addr.col(), address.col(), colCount, isEnd);
+        if (row == addr.row() && col == addr.col())
+            return;
+        v.aboutToChange();
+        addr.setRow(row);
+        addr.setCol(col);
+        text = addr.toString();
+    };
+    move(begin, false);
+    move(end, true);
 }
 
 void RangeExpression::_offsetCells(int rowOffset, int colOffset, ExpressionVisitor &v) 

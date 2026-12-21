@@ -804,6 +804,10 @@ public:
 
     Range getRange() const;
 
+    /// The range's ends as written: a cell address or an alias.
+    const std::string &getBegin() const { return begin; }
+    const std::string &getEnd() const { return end; }
+
 protected:
     explicit RangeExpression(const App::DocumentObject *_owner):Expression(_owner){}
 

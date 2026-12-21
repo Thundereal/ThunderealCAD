@@ -1526,6 +1526,9 @@ void Sheet::insertColumns(int col, int count)
 
 void Sheet::removeColumns(int col, int count)
 {
+    // Refuse before the aliases go (register 779).
+    cells.checkRemove(col, count, false);
+
     // Remove aliases, if defined
     for (const auto& address : cells.getColumns(col, count)) {
         auto cell = getCell(address);
@@ -1563,6 +1566,9 @@ void Sheet::insertRows(int row, int count)
 
 void Sheet::removeRows(int row, int count)
 {
+    // Refuse before the aliases go (register 779).
+    cells.checkRemove(row, count, true);
+
     // Remove aliases, if defined
     for (const auto& address : cells.getRows(row, count)) {
         auto cell = getCell(address);

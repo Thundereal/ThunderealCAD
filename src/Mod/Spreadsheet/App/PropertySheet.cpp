@@ -23,6 +23,7 @@
 #include "PreCompiled.h"
 #ifndef _PreComp_
 #include <algorithm>
+#include <memory>
 #include <set>
 #include <sstream>
 
@@ -377,7 +378,7 @@ void PropertySheet::Paste(const Property& from)
                 spanChanges.push_back(ifrom->first);
             }
         }
-        recomputeDependencies(ifrom->first);
+        recomputeDependenciesKeepGoing(ifrom->first);
 
         /* Set dirty */
         setDirty(ifrom->first);
@@ -1047,7 +1048,12 @@ void PropertySheet::moveCell(CellAddress currPos,
             mergeCells(newPos, toPos);
         }
 
-        addDependencies(newPos);
+        try {
+            addDependencies(newPos);
+        }
+        catch (Base::Exception& e) {
+            cell->setResolveException(e.what());  // see recomputeDependenciesKeepGoing()
+        }
 
         setDirty(newPos);
 
@@ -1098,7 +1104,7 @@ void PropertySheet::insertRows(int row, int count)
         cell->visit(visitor);
         if (visitor.changed()) {
             setDirty(*i);
-            recomputeDependencies(*i);
+            recomputeDependenciesKeepGoing(*i);
         }
 
         if (i->row() >= row) {
@@ -1142,7 +1148,98 @@ std::vector<CellAddress> PropertySheet::getRows(int row, int count) const
     return keys;
 }
 
+void PropertySheet::checkRemove(int index, int count, bool rows) const
+{
+    if (count <= 0) {
+        return;
+    }
+    const int last = index + count - 1;
+    auto inBlock = [&](const CellAddress& address) {
+        const int i = rows ? address.row() : address.col();
+        return i >= index && i <= last;
+    };
+    auto what = [&]() {
+        auto name = [&](int i) {
+            return rows ? std::to_string(i + 1)
+                        : CellAddress(0, i).toString(CellAddress::Cell::ShowColumn);
+        };
+        std::string text = rows ? "row" : "column";
+        if (count == 1) {
+            return text + " " + name(index);
+        }
+        return text + "s " + name(index) + " to " + name(last);
+    };
+
+    for (const auto& [key, cell] : data) {
+        if (inBlock(key)) {
+            continue;  // the formula goes with them
+        }
+        const Expression* expression = cell->getExpression();
+        if (!expression) {
+            continue;
+        }
+        std::string problem;
+        ExpressionPtr copy = expression->copy();  // visit() is not const
+        GenericExpressionVisitor visitor([&](ExpressionVisitor*, Expression& e) {
+            auto range = Base::freecad_dynamic_cast<RangeExpression>(&e);
+            if (!range || !problem.empty()) {
+                return;
+            }
+            CellAddress from;
+            CellAddress to;
+            try {
+                const Range cells = range->getRange();
+                from = cells.from();
+                to = cells.to();
+            }
+            catch (Base::Exception&) {
+                return;  // broken already; not this remove's doing
+            }
+            std::ostringstream ss;
+            if (inBlock(from) && inBlock(to)) {
+                ss << "Cannot remove " << what() << ": cell " << key.toString()
+                   << " uses the range " << range->getBegin() << ':' << range->getEnd()
+                   << ", which has no cell outside the " << (rows ? "rows" : "columns")
+                   << " removed. Change " << key.toString() << " first.";
+                problem = ss.str();
+                return;
+            }
+            for (const auto& [text, address] :
+                 {std::make_pair(range->getBegin(), from), std::make_pair(range->getEnd(), to)}) {
+                if (!stringToAddress(text.c_str(), true).isValid() && inBlock(address)) {
+                    ss << "Cannot remove " << what() << ": cell " << key.toString()
+                       << " uses the range " << range->getBegin() << ':' << range->getEnd()
+                       << ", and the alias '" << text << "' on " << address.toString()
+                       << " would be removed. Change " << key.toString() << " first.";
+                    problem = ss.str();
+                    return;
+                }
+            }
+        });
+        copy->visit(visitor);
+        if (!problem.empty()) {
+            THROWM(Base::ValueError, problem)
+        }
+    }
+}
+
 void PropertySheet::removeRows(int row, int count)
+{
+    checkRemove(row, count, true);
+    // A remove that throws half way must not leave the sheet half changed
+    // (register 779: cells cleared, the rest not moved, and every later
+    // insert or remove failing). Put the cells back as they were.
+    std::unique_ptr<App::Property> before(Copy());
+    try {
+        doRemoveRows(row, count);
+    }
+    catch (...) {
+        Paste(*before);
+        throw;
+    }
+}
+
+void PropertySheet::doRemoveRows(int row, int count)
 {
     std::vector<CellAddress> keys;
     std::map<App::ObjectIdentifier, App::ObjectIdentifier> renames;
@@ -1186,7 +1283,7 @@ void PropertySheet::removeRows(int row, int count)
         cell->visit(visitor);
         if (visitor.changed()) {
             setDirty(key);
-            recomputeDependencies(key);
+            recomputeDependenciesKeepGoing(key);
         }
 
         if (key.row() >= row && key.row() < row + count) {
@@ -1254,7 +1351,7 @@ void PropertySheet::insertColumns(int col, int count)
         cell->visit(visitor);
         if (visitor.changed()) {
             setDirty(*i);
-            recomputeDependencies(*i);
+            recomputeDependenciesKeepGoing(*i);
         }
 
         if (i->col() >= col) {
@@ -1300,6 +1397,22 @@ std::vector<CellAddress> PropertySheet::getColumns(int column, int count) const
 
 void PropertySheet::removeColumns(int col, int count)
 {
+    checkRemove(col, count, false);
+    // A remove that throws half way must not leave the sheet half changed
+    // (register 779: cells cleared, the rest not moved, and every later
+    // insert or remove failing). Put the cells back as they were.
+    std::unique_ptr<App::Property> before(Copy());
+    try {
+        doRemoveColumns(col, count);
+    }
+    catch (...) {
+        Paste(*before);
+        throw;
+    }
+}
+
+void PropertySheet::doRemoveColumns(int col, int count)
+{
     std::vector<CellAddress> keys;
     std::map<App::ObjectIdentifier, App::ObjectIdentifier> renames;
 
@@ -1342,7 +1455,7 @@ void PropertySheet::removeColumns(int col, int count)
         cell->visit(visitor);
         if (visitor.changed()) {
             setDirty(key);
-            recomputeDependencies(key);
+            recomputeDependenciesKeepGoing(key);
         }
 
         if (key.col() >= col && key.col() < col + count) {
@@ -1825,6 +1938,18 @@ void PropertySheet::recomputeDependencies(CellAddress key)
     removeDependencies(key);
     addDependencies(key);
     signaller.tryInvoke();
+}
+
+void PropertySheet::recomputeDependenciesKeepGoing(CellAddress key)
+{
+    try {
+        recomputeDependencies(key);
+    }
+    catch (Base::Exception& e) {
+        if (Cell* cell = getValue(key)) {
+            cell->setResolveException(e.what());
+        }
+    }
 }
 
 void PropertySheet::hasSetValue()

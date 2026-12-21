@@ -3556,6 +3556,11 @@ fc_add_gui_test(GuiLinkCommandsNoTreeFlush_tests_run link-commands-no-tree-flush
 # costs under 0.5 ms a frame (5.9 ms before), and a fresh publish draws the
 # same picture (register 851)
 fc_add_gui_test(GuiElementGateFrameCost_tests_run element-gate-frame-cost.py --timeout 900)
+# The tree makes the items of many new objects in slices: 8000 objects made
+# at once and no tree update pass of 100 ms or more (0.2 s in one pass before),
+# children made before their group still under it, and a synchronous flush
+# (getSelection) still complete (register 840)
+fc_add_gui_test(GuiTreeItemsInSlices_tests_run tree-items-in-slices.py --timeout 600)
 fc_add_gui_test(GuiReadbackFrameMode_tests_run
                 readback-frame-mode.py
                 --timeout 300)

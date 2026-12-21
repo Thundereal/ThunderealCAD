@@ -60,12 +60,13 @@ def findPerpendicular(point, edgeslist, force=None):
     None
         If no perpendicular vector could be found.
     """
-    if not isinstance(edgeslist, list):
-        try:
-            edgeslist = edgeslist.Edges
-        except AttributeError:
-            print("Doesn't have 'Edges'")
-            return None
+    # a shape's own Edges is a Part.ShapeList and a caller's may be a
+    # tuple: anything with Edges is a shape, any sequence is the edges (769)
+    if hasattr(edgeslist, "Edges"):
+        edgeslist = edgeslist.Edges
+    elif not hasattr(edgeslist, "index"):
+        print("Doesn't have 'Edges'")
+        return None
 
     if force is None:
         valid = None

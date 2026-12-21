@@ -3184,6 +3184,14 @@ fc_add_gui_test(GuiDrainClaimsInstancedLeaves_tests_run drain-claims-instanced-l
 # cap) -> 0.65 s; 3 of 4 -> 4 of 4.
 fc_add_gui_test(GuiPreMeshWaitReleasesGil_tests_run premesh-wait-releases-gil.py
                 --timeout 300)
+# A helper's owner thread that warns while a recompute held by the GIL
+# waits on it, a Python console observer attached: the observer took the
+# GIL on the owner thread and the application hung (register 839). The
+# hook has the owner warn through the console and through Qt.
+fc_add_gui_test(GuiServiceOwnerWarningNoHang_tests_run service-owner-warning-no-hang.py
+                --timeout 120)
+set_property(TEST GuiServiceOwnerWarningNoHang_tests_run APPEND PROPERTY ENVIRONMENT
+             "FC_SERVICE_TEST_OWNER_WARNING=1")
 # Leaving with a claim out (drain-claim-quit.py, one way per test): the
 # script's exit hung, the GUI thread and a worker each waiting for the
 # other -> 5.14 s, no helper left.

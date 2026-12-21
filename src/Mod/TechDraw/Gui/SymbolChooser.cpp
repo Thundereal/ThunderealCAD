@@ -27,6 +27,8 @@
 
 #include <App/Application.h>
 
+#include <Gui/BitmapFactory.h>
+
 #include "SymbolChooser.h"
 #include "ui_SymbolChooser.h"
 
@@ -122,6 +124,23 @@ void SymbolChooser::onDirectoryChanged(const QString& newDir)
     loadSymbolNames(m_symbolDir);
 }
 
+QIcon TechDrawGui::weldSymbolIcon(const QString& path, const QColor& ink, int size)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return QIcon(path);
+    }
+    const std::map<unsigned long, unsigned long> mapping {
+        {0x000000UL, static_cast<unsigned long>(ink.rgb() & 0xFFFFFFU)}};
+    // drawn at twice the size it is shown at, for a screen of more pixels a point
+    QPixmap pixmap = Gui::BitmapFactory().pixmapFromSvg(
+        file.readAll(), QSizeF(2 * size, 2 * size), mapping);
+    if (pixmap.isNull()) {
+        return QIcon(path);
+    }
+    return QIcon(pixmap);
+}
+
 void SymbolChooser::loadSymbolNames(QString pathToSymbols)
 {
     // Fill selection list with names and icons
@@ -129,9 +148,15 @@ void SymbolChooser::loadSymbolNames(QString pathToSymbols)
     symbolDir.setFilter(QDir::Files);
     QStringList fileNames = symbolDir.entryList();
 
+    // the list's text colour as its look has it: a style sheet's is set when
+    // the widget is polished
+    ui->lwSymbols->ensurePolished();
+    const QColor ink = ui->lwSymbols->palette().color(QPalette::Text);
+    const int size = ui->lwSymbols->iconSize().width() > 0 ? ui->lwSymbols->iconSize().width()
+                                                           : 45;
     for (auto& fn: fileNames) {
         QString text = (new QFileInfo(fn))->baseName();
-        QIcon icon(pathToSymbols + fn);
+        QIcon icon = weldSymbolIcon(pathToSymbols + fn, ink, size);
 
         // Create a symbol in the QListWidget lwSymbols
         new QListWidgetItem(icon, text, ui->lwSymbols);

@@ -31,6 +31,14 @@ class QListWidgetItem;
 namespace TechDrawGui {
 
 class Ui_SymbolChooser;
+
+/// A weld symbol's icon: the symbol file drawn with its black (#000000) in
+/// \a ink, the colour of the text of the widget it is shown in, \a size px
+/// square. The symbols are drawn in black for the page; on a dark look's
+/// ground their icons were black lines on dark grey (register 848). Only
+/// black is mapped: a symbol file's other colours are kept. The file itself,
+/// and the symbol on the page, are untouched.
+TechDrawGuiExport QIcon weldSymbolIcon(const QString& path, const QColor& ink, int size);
 class TechDrawGuiExport SymbolChooser : public QDialog
 {
     Q_OBJECT

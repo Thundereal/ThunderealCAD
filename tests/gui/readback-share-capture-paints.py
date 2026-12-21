@@ -22,9 +22,10 @@ it. Claims:
     which is what each takes on the copy route (20 of 20, measured):
     the frame it is taken from, and the one that puts back the chrome
     the picture leaves out;
-  - a 20-frame PNG export, the camera turning: no more than 2 paints a
-    frame on average (the copy route: 1.55; sharing before the fix:
-    2.4-2.55). Its time a frame is noted (INFO) for the rows to be read
+  - a 20-frame PNG export, the camera turning: no more than 2.3 paints a
+    frame on average (the copy route: 1.55 on NVIDIA, 1.00 and 1.95 on
+    Intel; sharing before the fix: 2.55-2.70). Its time a frame is noted
+    (INFO) for the rows to be read
     side by side: the route is fixed per process, so the comparison with
     the copy route's time is across rows, not within one.
 
@@ -55,6 +56,8 @@ BACKEND = {"win32": "bgfx - Direct3D11", "darwin": "bgfx - Metal"}.get(sys.platf
 NAMED = os.environ.get("FC_BGFX_READBACK_SHARE", "")
 CAPTURES = 20
 FRAMES = 20
+# Paints an exported frame may take on average (the claim's comment)
+EXPORT_BOUND = 2.3
 
 FreeCAD.ParamGet(RENDER).SetString("Type", BACKEND)
 FreeCAD.ParamGet(VIEW).SetInt("RenderCache", 3)
@@ -145,6 +148,42 @@ def run():
     view.fitAll()
     settle(2.0)
 
+    # The route first, before any PASS line: a route this box cannot take
+    # is a SKIP and nothing else, which the runner counts as skipped (exit
+    # 77) -- a PASS ahead of it made the row a pass. The view's first
+    # composite has run by now and said which route it took; waited for,
+    # a little, all the same.
+    route, fell = "", []
+    end = time.monotonic() + 10.0
+    while True:
+        text = log_text()
+        said = re.findall(r"render readback composite: (.*)", text)
+        route = said[0].strip() if said else ""
+        # A route that cannot share here falls back at its import and says
+        # so in a line of its own, with no route line (an Intel GL refusing
+        # the memory object, a pair 714 keeps to the copy): that route is
+        # not this box's to test (GuiReadbackShare reads the same lines).
+        fell = re.findall(r"direct sharing: (.*); the composite copies instead", text)
+        if route or fell or time.monotonic() > end:
+            break
+        settle(0.2)
+    note("INFO route: %s" % (route or "(no route line)"))
+    if NAMED != "0":
+        if route and "direct sharing" not in route:
+            note("SKIP this box does not share the frame: %s" % route)
+            return
+        if fell and "direct sharing" not in route:
+            note("SKIP the route asked for is not available here: %s" % fell[0].strip())
+            return
+    if NAMED == "0":
+        if not check("the composite copies, as asked", "the copy" in route, route):
+            return
+    else:
+        want = {"nvdx": "WGL_NV_DX_interop2", "memobj": "GL_EXT_memory_object_win32"}.get(NAMED)
+        if not check("the composite shares the frame%s" % (" by " + want if want else ""),
+                     "direct sharing" in route and (not want or want in route), route):
+            return
+
     counter = PaintCount()
     widgets = [w for w in FreeCADGui.getMainWindow().findChildren(QtOpenGLWidgets.QOpenGLWidget)
                if w.isVisible()]
@@ -159,30 +198,6 @@ def run():
         settle(0.6)
         counted.saveImage(still, 640, 480, "Current")
     stills = list(counted.paints)
-
-    text = log_text()
-    said = re.findall(r"render readback composite: (.*)", text)
-    route = said[0].strip() if said else ""
-    # A route that cannot share here falls back at its import and says so
-    # in a line of its own, with no route line (an Intel GL refusing the
-    # memory object, a pair 714 keeps to the copy): that route is not
-    # this box's to test (GuiReadbackShare reads the same lines).
-    fell = re.findall(r"direct sharing: (.*); the composite copies instead", text)
-    note("INFO route: %s" % (route or "(no route line)"))
-    if NAMED == "0":
-        if not check("the composite copies, as asked", "the copy" in route, route):
-            return
-    else:
-        if route and "direct sharing" not in route:
-            note("SKIP this box does not share the frame: %s" % route)
-            return
-        if fell and "direct sharing" not in route:
-            note("SKIP the route asked for is not available here: %s" % fell[0].strip())
-            return
-        want = {"nvdx": "WGL_NV_DX_interop2", "memobj": "GL_EXT_memory_object_win32"}.get(NAMED)
-        if not check("the composite shares the frame%s" % (" by " + want if want else ""),
-                     "direct sharing" in route and (not want or want in route), route):
-            return
 
     check("no still picture takes more paints than on the copy route (2)",
           max(stills) <= 2,
@@ -205,8 +220,11 @@ def run():
     frames = list(counted.paints)
     mean = sum(frames) / float(len(frames)) if frames else 0.0
     note("INFO export: %.1f ms a frame (route %s)" % (perFrame, NAMED or "default"))
-    check("an export's frames take no more than 2 paints each on average",
-          len(frames) == FRAMES and mean <= 2.0,
+    # 2.3: the copy route measured 1.55 here (NVIDIA, 2026-12-21) and
+    # 1.00 and 1.95 on Intel's box (opwin, batch-p), so 2 would flake;
+    # the bug read 2.55-2.70 a frame on all three sharing routes.
+    check("an export's frames take no more than 2.3 paints each on average",
+          len(frames) == FRAMES and mean <= EXPORT_BOUND,
           "mean %.2f, paints %s" % (mean, sorted(collections.Counter(frames).items())))
 
 

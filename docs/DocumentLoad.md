@@ -3745,6 +3745,24 @@ Two things this changed that the tests had leaned on:
   6.42-6.61, Small at 1.55-1.64 where it took 2.16-2.32; the claim is now the
   ruling's own -- Small first, and no later than in case 4, behind New.
 
+Measured on that document, three opens on each tree (the mini, Metal, the
+level narration on). The time is from the open to the last build or landing
+plus the 8 s of quiet the probe waits for, the same in both; "gaps" is the sum
+of the event loop's gaps over 40 ms:
+
+| tree | way the load went | settled | gaps | landings |
+|---|---|---|---|---|
+| before | every climb by a worker | 62.0 s | 52.1 s | 12696 in 12.8 s |
+| before | every climb by a worker | 59.9 s | 50.9 s | 12776 in 12.7 s |
+| before | mostly hook bodies (9763 of 12897) | 32.5 s | 23.6 s | 3134 in 1.1 s |
+| after | curved shapes by a worker, boxes resident | 36.5 s | 27.3 s | 12557 in 4.0 s |
+| after | curved shapes by a worker, boxes resident | 36.2 s | 26.9 s | 12313 in 3.9 s |
+| after | nearly all resident (12865 of 12897) | 26.0 s | 16.9 s | 4322 in 0.3 s |
+
+The view's triangles are the same number in all six, 12559854. The opens are
+too few to say what the change does to the faster way: earlier opens of the
+tree before took it in 23.7 to 26.2 s.
+
 Tests: GuiClimbReusesResidentMesh (`tests/gui/climb-reuses-resident-mesh.py`):
 150 each of boxes, cylinders and spheres, every source climbing; no climb to
 the worker while the resident mesh answered, none from it while it did not,

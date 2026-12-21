@@ -7076,6 +7076,10 @@ public:
         uint32_t frames = 0;   ///< frames the composite ran at all
         uint32_t landed = 0;   ///< frames a new image arrived in
         uint32_t stale = 0;    ///< frames that redrew the previous one
+        /// on-screen frames that waited for their own copy (a capture's
+        /// always does, and is not counted): what the host's pacing
+        /// (Renderer::setFramePipelined) decides, frame by frame
+        uint32_t waited = 0;
         uint32_t latencySum = 0; ///< sum of (ready - queued), in frames
         uint32_t shared = 0;   ///< frames composited by direct sharing
         /// FC_BGFX_READBACK_VERIFY, the synthetic-pattern probe. This

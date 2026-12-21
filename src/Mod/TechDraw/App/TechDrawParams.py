@@ -145,27 +145,21 @@ Params = [
               "faster with this on. Turn it off if a page looks wrong with it on. Applies at "
               "once to open pages."),
     ParamBool('PageRendererVgComposite', True, subpath='General',
-        title = "Page Renderer Vg Composite",
-        doc = "With the backend page renderer, show its picture of the page straight "
-              "from the graphics card instead of copying it back to be shown like the "
-              "rest of the window, which saves that copy at each redraw. This works "
-              "only where the 3D view draws with OpenGL; with Vulkan, Metal or "
-              "Direct3D the picture is always copied back. Turn it off if a page "
-              "drawn this way looks different from the same page with the setting "
-              "off. Applies at once."),
+        title = "Page Renderer: Show Directly",
+        doc = "Shows pages drawn with 'Draw Pages with the 3D Renderer' straight in the page "
+              "window. Off, each picture is copied into the window first, which is slower and looks "
+              "the same. Turn it off only if such a page shows blank or garbled. Applies at once."),
     ParamBool('PageRendererVgVerify', False, subpath='General',
         title = "Testing: page renderer drawn under the usual one",
         doc = "For testing the page renderer: also draws TechDraw pages the usual way, on top of "
               "it. Leave it off. On, while the 'Draw Pages with the 3D Renderer' setting is "
               "on, any difference between the two drawings shows on the page. Applies at once."),
     ParamBool('PageRendererVgRoundLineWidth', False, subpath='General',
-        title = "Page Renderer Vg Round Line Width",
-        doc = "With the backend page renderer, round a line's width down to a "
-              "whole tenth of a millimetre (0.35 mm as 0.3), the way TechDraw's "
-              "pages drew lines before exact widths. Turn it on only to match "
-              "drawings made that way. Off, a line is as wide as it is asked to "
-              "be. Its dashes are counted in the width it is drawn at. Applies "
-              "at once to open pages."),
+        title = "Page Renderer: Round Line Widths",
+        doc = "On pages drawn with 'Draw Pages with the 3D Renderer', rounds each line's width down "
+              "to a whole tenth of a millimetre (0.35 mm is drawn 0.3 mm), the way older TechDraw "
+              "versions drew lines. Turn it on only to match drawings made that way. Off, each line "
+              "is drawn at its set width. Applies at once to open pages."),
     ParamInt('ProjectionAngle', 0, subpath='General',
         title = "Projection Angle",
         doc = "Projection convention of new pages and projection groups: 0 first\n"

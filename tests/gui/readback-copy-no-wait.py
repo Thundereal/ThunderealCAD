@@ -12,10 +12,14 @@ up, the application's events running in between.
 The copy route is forced (FC_BGFX_READBACK_SHARE=0), and the GPU made as slow
 as asked (FC_BGFX_READBACK_LATENCY_MS, LATENCY below). On a still, settled view,
 one change at a time: the camera turned to three standard views, an edit of the
-part, a selection and its clearing (the highlight), and the axis cross shown
-and hidden (an overlay). For each, the event loop is watched for READ_S with a
-5 ms timer. Claims, for each:
-  - no gap in the event loop as long as GAP_SHARE of a copy's latency;
+part, a colour for each of its faces (on Intel a 0.55 s stop, sampled in its
+paint's wait for the copy), a selection and its clearing (the highlight), the
+axis cross shown and hidden (an overlay), and a picture of the view taken
+(saveImage). For each, the view's paints are timed for READ_S: from
+the paint event to a zero-delay timer it posts, which runs once the paint is over.
+The event loop's longest gap is noted (INFO): what else the change sets off -- the
+property view, the tree -- is in it too. Claims, for each:
+  - no paint as long as GAP_SHARE of a copy's latency;
   - but for the camera's turns: what the view holds by itself at the end --
     read out of its GL widget, no paint of the test's own -- is what it holds
     after four redraws: the copy that landed was presented, and it was this
@@ -24,12 +28,19 @@ and hidden (an overlay). For each, the event loop is watched for READ_S with a
     it, on every route, the shared one too, and frames drawn after it shade it
     right -- a defect of its own, not this route's.
 Once, from the renderer's report (Render/DebugTiming): the route is the copy,
-and paints were taken present-only.
+paints were taken present-only, and no frame spun waiting for its copy (the
+report's wait, ms a frame).
+
+With no latency asked for (the row GuiReadbackCopyNoWait_noknob), the GPU is
+as fast as it is: no paint lasts NOKNOB_PAINT_MS -- the edit's first paint,
+which builds the part's meshes, noted only, and the picture's, which writes it
+out, NOKNOB_PICTURE_MS. On an Intel UHD 770 a
+picture's paint waited about 0.3 s for its copy.
 
 GT_EXPECT_WAIT=1 (the row with FC_BGFX_READBACK_POLL=0, which keeps the frame
-waiting for its copy as before): the gap claim is turned round -- some change
-has the event loop stopped for at least WAIT_SHARE of a copy's latency -- and
-no paint is taken present-only. The view's picture is claimed the same.
+waiting for its copy as before): the paint claim is turned round -- some change
+has a paint as long as WAIT_SHARE of a copy's latency -- frames spin waiting,
+and no paint is taken present-only. The view's picture is claimed the same.
 """
 import ctypes
 import os
@@ -51,15 +62,27 @@ BACKEND = {"win32": "bgfx - Direct3D11", "darwin": "bgfx - Metal"}.get(sys.platf
                                                                     "bgfx - Vulkan")
 LATENCY = int(os.environ.get("FC_BGFX_READBACK_LATENCY_MS", "0") or 0)
 EXPECT_WAIT = os.environ.get("GT_EXPECT_WAIT") == "1"
-READ_S = 1.5
+# how long each change is watched; where every paint waits for its copy, long
+# enough for the paints a change sets off one after another (an edit's refines)
+READ_S = 1.5 + (3.0 * LATENCY / 1000.0 if EXPECT_WAIT else 0.0)
 # no gap this long a share of a copy's latency: a paint that waits for its
 # copy stops the loop for all of it, and more
 GAP_SHARE = 0.75
+# with no latency asked for, the longest paint allowed (ms): a paint's own
+# work is under 20 ms on this box, against Intel's 0.3 s wait for a picture's
+# copy. The first paint after an edit builds the part's new meshes, up to
+# 270 ms here: with no latency to tell it from, that one is noted, not claimed
+NOKNOB_PAINT_MS = 150
+# ... and a picture's: the paint that draws it lands it when its copy is back
+# already and writes the picture out (799), up to 220 ms here; Intel's wait for
+# the copy came on top of that, 0.3 s
+NOKNOB_PICTURE_MS = 300
 WAIT_SHARE = 0.9
 # pixels (of every other row and column) told apart, of the whole view
 SAME_SHARE = 0.002
 ROUTE = re.compile(r"render readback composite: (.*)")
-REPORT = re.compile(r"render readback composite \(ms/frame\):.*\| route (\w+)"
+REPORT = re.compile(r"render readback composite \(ms/frame\):.*?wait ([0-9.]+) .*?"
+                    r"-- (\d+) frames.*\| route (\w+)"
                     r"(?: \| present-only (\d+) taken, (\d+) declined)?")
 
 FreeCAD.ParamGet(RENDER).SetString("Type", BACKEND)
@@ -166,13 +189,13 @@ def log_text():
 
 def reports():
     """the timing report's read-back lines: (route, present-only taken,
-    declined) each. One is printed by a frame at least a second after the
+    declined, wait ms a frame, frames) each. One is printed by a frame at least a second after the
     last, so a frame is drawn after a second's wait first"""
     settle(1.2)
     gl_widget().update()
     settle(0.5)
-    return [(m.group(1), int(m.group(2) or 0), int(m.group(3) or 0))
-            for m in REPORT.finditer(log_text())]
+    return [(m.group(3), int(m.group(4) or 0), int(m.group(5) or 0), float(m.group(1)),
+             int(m.group(2))) for m in REPORT.finditer(log_text())]
 
 
 class Gaps(QtCore.QObject):
@@ -213,21 +236,33 @@ def quiet(view, paints, seconds=1.5, most=15.0):
 
 
 class Paints(QtCore.QObject):
+    """the view's paints, counted, and the longest timed: from the paint event
+    to a zero-delay timer posted with it, which runs once the paint is over"""
+
     def __init__(self):
         super().__init__()
         self.count = 0
+        self.longest = 0.0
 
     def eventFilter(self, obj, event):
         if event.type() == QtCore.QEvent.Paint:
             self.count += 1
+            t0 = time.monotonic()
+            QtCore.QTimer.singleShot(0, lambda: self.done(t0))
         return False
+
+    def done(self, t0):
+        self.longest = max(self.longest, time.monotonic() - t0)
 
 
 def run():
     try:
-        if not check("a copy's latency is set for the row (FC_BGFX_READBACK_LATENCY_MS)",
-                     LATENCY > 0, LATENCY):
+        if EXPECT_WAIT and not check("a copy's latency is set for the row "
+                                     "(FC_BGFX_READBACK_LATENCY_MS)", LATENCY > 0, LATENCY):
             return
+        bound_all = GAP_SHARE * LATENCY if LATENCY else NOKNOB_PAINT_MS
+        bound = bound_all
+        note("INFO a copy's latency %d ms; the longest paint allowed %.0f ms" % (LATENCY, bound))
         FreeCAD.ParamGet(VIEW).SetBool("ShowNaviCube", False)
         FreeCAD.ParamGet(VIEW).SetBool("UseNavigationAnimations", False)
         FreeCAD.ParamGet(RENDER).SetBool("DebugTiming", True)
@@ -255,6 +290,9 @@ def run():
                      route or "(no route line)"):
             return
         gaps = Gaps()
+        # the report's lines from here on: the frames before the view settled
+        # are not the changes'
+        settled_lines = len(reports())
 
         def turn(name):
             return lambda: getattr(view, name)()
@@ -263,39 +301,56 @@ def run():
             box.Length = box.Length.Value + 5
             doc.recompute()
 
+        def colours():
+            box.ViewObject.DiffuseColor = [(1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0),
+                                           (1.0, 1.0, 0.0), (0.0, 1.0, 1.0), (1.0, 0.0, 1.0)]
+
+        def picture():
+            view.saveImage(os.path.join(OUT, "picture.png"), 640, 480, "Current")
+
         def select():
             FreeCADGui.Selection.addSelection(doc.Name, box.Name)
 
         def unselect():
             FreeCADGui.Selection.clearSelection()
 
+        # the camera's turns: their pictures are noted (the docstring)
         changes = (("the camera to the front", turn("viewFront"), True),
                    ("the camera to the top", turn("viewTop"), True),
                    ("the camera back to isometric", turn("viewIsometric"), True),
                    ("an edit of the box", edit, False),
+                   ("a colour for each of the box's faces", colours, False),
                    ("the box selected", select, False),
                    ("the selection cleared", unselect, False),
                    ("the axis cross shown", lambda: view.setAxisCross(True), False),
-                   ("the axis cross hidden", lambda: view.setAxisCross(False), False))
+                   ("the axis cross hidden", lambda: view.setAxisCross(False), False),
+                   ("a picture of the view taken", picture, False))
         longest = []
         for i, (what, change, camera) in enumerate(changes):
             gaps.start()
             before = paints.count
+            paints.longest = 0.0
             change()
             settle(READ_S)
             gap = gaps.stop()
-            longest.append(gap)
+            paint = 1000.0 * paints.longest
+            longest.append(paint)
             by_itself = held("change%d-held" % i)
             for _ in range(4):
                 view.redraw()
                 settle(0.25)
             after = held("change%d-redrawn" % i)
             share = differing(by_itself, after)
-            note("INFO %s: longest gap %.0f ms, %d paints" % (what, gap, paints.count - before))
-            if not EXPECT_WAIT:
-                check("%s: the event loop never stops for %.0f%% of a copy (%d ms)"
-                      % (what, 100 * GAP_SHARE, LATENCY), gap < GAP_SHARE * LATENCY,
-                      "longest gap %.0f ms" % gap)
+            note("INFO %s: the event loop's longest gap %.0f ms, %d paints"
+                 % (what, gap, paints.count - before))
+            if not EXPECT_WAIT and not LATENCY and change is edit:
+                note("INFO %s: its first paint builds the meshes, %.0f ms: not claimed "
+                     "with no latency to tell it from" % (what, paint))
+            elif not EXPECT_WAIT:
+                bound = NOKNOB_PICTURE_MS if not LATENCY and change is picture else bound_all
+                check("%s: no paint lasts %.0f ms%s"
+                      % (what, bound, " (%.0f%% of a copy)" % (100 * GAP_SHARE) if LATENCY
+                         else ""), paint < bound, "longest paint %.0f ms" % paint)
             if camera:
                 note("INFO %s: %.2f%% of the view differs from four redraws later (not "
                      "claimed: the docstring)" % (what, 100 * share))
@@ -303,21 +358,25 @@ def run():
                 check("%s: the view holds by itself what four redraws give it" % what,
                       share <= SAME_SHARE, "%.2f%% of the view differs" % (100 * share))
         if EXPECT_WAIT:
-            check("with the polled reads off, a paint waits for its copy: the loop stops "
-                  "for %.0f%% of a copy (%d ms) at least once" % (100 * WAIT_SHARE, LATENCY),
+            check("with the polled reads off, a paint waits for its copy: one lasts "
+                  "%.0f%% of a copy (%d ms) at least" % (100 * WAIT_SHARE, LATENCY),
                   max(longest) >= WAIT_SHARE * LATENCY,
-                  "longest gaps %s ms" % [int(g) for g in longest])
+                  "longest paints %s ms" % [int(g) for g in longest])
         # the report of the frames above
-        said = reports()
+        said = reports()[settled_lines:]
         taken = sum(r[1] for r in said)
         declined = sum(r[2] for r in said)
-        note("INFO present-only paints: %d taken, %d declined" % (taken, declined))
+        spun = sum(r[3] * r[4] for r in said)
+        note("INFO present-only paints: %d taken, %d declined; frames spun waiting: %.0f ms "
+             "over %d frames" % (taken, declined, spun, sum(r[4] for r in said)))
         if EXPECT_WAIT:
             check("with the polled reads off, no paint is present-only", taken == 0,
                   "%d taken" % taken)
+            check("... and frames spin waiting for their copies", spun > 0, "%.0f ms" % spun)
         else:
             check("paints were taken present-only, catching the view up", taken > 0,
                   "%d taken, %d declined" % (taken, declined))
+            check("... and no frame spun waiting for its copy", spun == 0, "%.1f ms" % spun)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

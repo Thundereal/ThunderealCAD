@@ -28,8 +28,16 @@ Claims:
 GT_READBACK_CEILING=1 (the row's environment with a 2600 ms latency): a
 read slower than the 2 s the wait polls for is waited for as before, the
 picture is still the view's, and the Report view says so once.
+
+The claims are the same on every route. The route is the one the renderer
+reports (its first composite's line, as readback-share.py reads it), noted:
+on the copy route -- the default on an Intel GPU, whose GL shares nothing
+with Direct3D 11 -- the picture's frame used to wait in the paint for its
+own copy to the screen, and these rows allowed it one read's latency more;
+that copy now lands outside the paint too (register 800).
 """
 import os
+import re
 import sys
 import time
 import traceback
@@ -52,14 +60,8 @@ CEILING = os.environ.get("GT_READBACK_CEILING") == "1"
 # the view's size -- measured 20 to 45 ms here. Blocked, the gap is the
 # read's whole latency.
 GAP_BOUND_MS = 100
-# On the copy route (FC_BGFX_READBACK_SHARE=0) a frame nothing follows still
-# waits for its own copy to the screen in its frame, the picture's frame among
-# them: one read, not the picture's own. Until that wait is made in the event
-# loop too (register 800's follow-up), the bound there is one read's latency
-# more. Before 800 three reads were waited for in turn: 1236 to 1243 ms.
-COPY = os.environ.get("FC_BGFX_READBACK_SHARE") == "0"
-if COPY:
-    GAP_BOUND_MS += LATENCY
+# Before 800, on the copy route, three reads were waited for in turn: 1236
+# to 1243 ms
 WARNING = "took more than 2 seconds to finish a picture of the 3D view"
 
 
@@ -75,15 +77,8 @@ def check(name, cond, detail=""):
 
 
 def in_wait(name, cond, detail=""):
-    """A claim about what runs while the picture's own pixels are on their way.
-    On the copy route the picture's frame waits for its copy to the screen with
-    nothing running, and its pixels are there when that is over: there is no
-    such wait to claim about yet (register 800's follow-up), and what was seen
-    is told"""
-    if COPY:
-        note("INFO the copy route, its frame's wait still in the frame: " + name
-             + (" | " + str(detail) if detail else ""))
-        return cond
+    """A claim about what runs while the picture's own pixels are on their way,
+    on every route"""
     return check(name, cond, detail)
 
 
@@ -210,6 +205,9 @@ def run():
     ticks = Ticks()
     doc, view = a_box("WaitA")
     settle(1500)
+    said = re.findall(r"render readback composite: (.*)", log_text())
+    note("INFO the route, as the renderer reports it: %s"
+         % (said[0].strip() if said else "(no route line: the frame is not read back)"))
     first = os.path.join(OUT, "first.png")
 
     if CEILING:

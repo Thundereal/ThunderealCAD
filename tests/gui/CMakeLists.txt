@@ -551,6 +551,14 @@ fc_add_gui_test(GuiCloseViewWithReadbackInFlight_tests_run
                 --timeout 300)
 set_property(TEST GuiCloseViewWithReadbackInFlight_tests_run APPEND PROPERTY
              ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
+# And with every copy still on its way when the view closes, each made to take
+# 300 ms: a copy left to land outside the paint has its buffer kept until it
+# lands, not freed under it, and nothing waits for it (register 800).
+fc_add_gui_test(GuiCloseViewWithReadbackInFlight_slow_tests_run
+                close-view-with-readback-in-flight.py
+                --timeout 400)
+set_property(TEST GuiCloseViewWithReadbackInFlight_slow_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_LATENCY_MS=300")
 
 # 718, found 2026-12-20: a view closed with a cull-audit readback in flight
 # (Render/DebugCullAudit) crashed the next view's frame, which landed the
@@ -3505,18 +3513,27 @@ fc_add_gui_test(GuiReadbackWaitCeiling_tests_run
                 readback-wait-keeps-gui-running.py --timeout 240)
 set_property(TEST GuiReadbackWaitCeiling_tests_run APPEND PROPERTY
              ENVIRONMENT "FC_BGFX_READBACK_LATENCY_MS=2600;GT_READBACK_CEILING=1")
+fc_add_gui_test(GuiReadbackWaitCeiling_copy_tests_run
+                readback-wait-keeps-gui-running.py --timeout 240)
+set_property(TEST GuiReadbackWaitCeiling_copy_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_LATENCY_MS=2600;GT_READBACK_CEILING=1;FC_BGFX_READBACK_SHARE=0")
 # On the copy route a paint does not wait for its frame's copy: the view shows
 # the newest copy that is back and catches up by itself, a present-only paint
 # presenting the copy when it lands (register 800). With each copy made to
-# take 200 ms; and with the polled reads off, where the paint still waits.
+# take 500 ms, well over what a paint of an edit costs by itself (up to 270 ms
+# here); and with the polled reads off, where the paint still waits.
 fc_add_gui_test(GuiReadbackCopyNoWait_tests_run
                 readback-copy-no-wait.py --timeout 240)
 set_property(TEST GuiReadbackCopyNoWait_tests_run APPEND PROPERTY
-             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_LATENCY_MS=200")
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_LATENCY_MS=500")
+fc_add_gui_test(GuiReadbackCopyNoWait_noknob_tests_run
+                readback-copy-no-wait.py --timeout 240)
+set_property(TEST GuiReadbackCopyNoWait_noknob_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
 fc_add_gui_test(GuiReadbackCopyNoWait_poll0_tests_run
                 readback-copy-no-wait.py --timeout 240)
 set_property(TEST GuiReadbackCopyNoWait_poll0_tests_run APPEND PROPERTY
-             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_LATENCY_MS=200;FC_BGFX_READBACK_POLL=0;GT_EXPECT_WAIT=1")
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_LATENCY_MS=500;FC_BGFX_READBACK_POLL=0;GT_EXPECT_WAIT=1")
 # Vulkan is the Linux default and steps down to OpenGL where it cannot
 # share its frame or does not come up; a backend named in the
 # preferences is obeyed. One row per case (the script's docstring).

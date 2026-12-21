@@ -675,12 +675,24 @@ void SheetTableView::removeRows()
 
     App::AutoTransaction committer(QT_TRANSLATE_NOOP("Command", "Remove rows"));
     try {
-        /* Remove rows */
-        for (std::vector<int>::const_iterator it = sortedRows.begin(); it != sortedRows.end(); ++it) {
-            Gui::cmdAppObjectArgs(sheet, "removeRows('%s', %d)", rowName(*it).c_str(), 1);
+        /* The whole selection is checked first, as one removed set: a
+         * reference from one removed row into another goes with them and
+         * does not refuse the command (register 787). Then each run of
+         * neighbouring rows goes in one call. */
+        PropertySheet::RemoveChecked checked(*sheet->getCells(), sortedRows, true);
+        for (auto it = sortedRows.begin(); it != sortedRows.end();) {
+            int first = *it;
+            int count = 1;
+            for (++it; it != sortedRows.end() && *it == first - 1; ++it) {
+                first = *it;
+                ++count;
+            }
+            Gui::cmdAppObjectArgs(sheet, "removeRows('%s', %d)", rowName(first).c_str(), count);
         }
         Gui::Command::updateActive();
     } catch (Base::Exception &e) {
+        // a refused run leaves none of the command behind (register 787)
+        App::GetApplication().closeActiveTransaction(true);
         e.ReportException();
         QMessageBox::critical(Gui::getMainWindow(), QObject::tr("Failed to remove rows"),
                 QString::fromUtf8(e.what()));
@@ -784,12 +796,23 @@ void SheetTableView::removeColumns()
 
     App::AutoTransaction committer(QT_TRANSLATE_NOOP("Command", "Remove columns"));
     try {
-        /* Remove columns */
-        for (std::vector<int>::const_iterator it = sortedColumns.begin(); it != sortedColumns.end(); ++it)
+        /* The whole selection checked first, then each run of neighbouring
+         * columns in one call (see removeRows(), register 787) */
+        PropertySheet::RemoveChecked checked(*sheet->getCells(), sortedColumns, false);
+        for (auto it = sortedColumns.begin(); it != sortedColumns.end();) {
+            int first = *it;
+            int count = 1;
+            for (++it; it != sortedColumns.end() && *it == first - 1; ++it) {
+                first = *it;
+                ++count;
+            }
             Gui::cmdAppObjectArgs(sheet, "removeColumns('%s', %d)",
-                                        columnName(*it).c_str(), 1);
+                                        columnName(first).c_str(), count);
+        }
         Gui::Command::updateActive();
     } catch (Base::Exception &e) {
+        // a refused run leaves none of the command behind (register 787)
+        App::GetApplication().closeActiveTransaction(true);
         e.ReportException();
         QMessageBox::critical(Gui::getMainWindow(), QObject::tr("Failed to remove columns"),
                 QString::fromUtf8(e.what()));

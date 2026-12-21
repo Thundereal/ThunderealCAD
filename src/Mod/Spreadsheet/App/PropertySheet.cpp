@@ -42,6 +42,7 @@
 #include <App/ExpressionVisitors.h>
 #include <App/FeaturePythonHook.h>
 #include <App/Property.h>
+#include <App/PropertyExpressionEngine.h>
 #include <Base/Console.h>
 #include <Base/Interpreter.h>
 #include <Base/Reader.h>
@@ -1222,79 +1223,200 @@ std::vector<CellAddress> PropertySheet::getRows(int row, int count) const
     return keys;
 }
 
-void PropertySheet::checkRemove(int index, int count, bool rows) const
+std::vector<std::string> PropertySheet::removeBlockers(const std::vector<int>& indices,
+                                                       bool rows) const
 {
-    if (count <= 0) {
-        return;
+    std::vector<std::string> blockers;
+    if (indices.empty() || !owner) {
+        return blockers;
     }
-    const int last = index + count - 1;
     auto inBlock = [&](const CellAddress& address) {
-        const int i = rows ? address.row() : address.col();
-        return i >= index && i <= last;
+        return std::binary_search(indices.begin(), indices.end(),
+                                  rows ? address.row() : address.col());
     };
-    auto what = [&]() {
-        auto name = [&](int i) {
-            return rows ? std::to_string(i + 1)
-                        : CellAddress(0, i).toString(CellAddress::Cell::ShowColumn);
-        };
-        std::string text = rows ? "row" : "column";
-        if (count == 1) {
-            return text + " " + name(index);
+    std::set<std::string> seen;
+
+    // \a expression, of \a who: each reference it makes to a
+    // removed cell of this sheet, by address or by the alias of a removed cell
+    // a range of this sheet's own cells: all of it removed, or its alias end
+    // on a removed cell (register 779)
+    auto rangeBlocks = [&](const std::string& who, RangeExpression& range) {
+        CellAddress from;
+        CellAddress to;
+        try {
+            const Range cells = range.getRange();
+            from = cells.from();
+            to = cells.to();
         }
-        return text + "s " + name(index) + " to " + name(last);
+        catch (Base::Exception&) {
+            return;  // broken already; not this remove's doing
+        }
+        const std::string text = range.getBegin() + ":" + range.getEnd();
+        bool whole = true;
+        for (int i = rows ? from.row() : from.col(); i <= (rows ? to.row() : to.col()); ++i) {
+            whole = whole && std::binary_search(indices.begin(), indices.end(), i);
+        }
+        std::string line;
+        if (whole) {
+            line = who + " uses the range " + text + ", which has no cell left";
+        }
+        else {
+            for (const auto& [end, address] :
+                 {std::make_pair(range.getBegin(), from), std::make_pair(range.getEnd(), to)}) {
+                if (!stringToAddress(end.c_str(), true).isValid() && inBlock(address)) {
+                    line = who + " uses the range " + text + ", whose alias '" + end + "' is on "
+                        + address.toString();
+                    break;
+                }
+            }
+        }
+        if (!line.empty() && seen.insert(line).second) {
+            blockers.push_back(line);
+        }
     };
 
-    for (const auto& [key, cell] : data) {
-        if (inBlock(key)) {
-            continue;  // the formula goes with them
-        }
-        const Expression* expression = cell->getExpression();
+    auto scan = [&](const std::string& who, const Expression* expression, bool own) {
         if (!expression) {
-            continue;
+            return;
         }
-        std::string problem;
         ExpressionPtr copy = expression->copy();  // visit() is not const
         GenericExpressionVisitor visitor([&](ExpressionVisitor*, Expression& e) {
-            auto range = Base::freecad_dynamic_cast<RangeExpression>(&e);
-            if (!range || !problem.empty()) {
+            if (auto range = Base::freecad_dynamic_cast<RangeExpression>(&e)) {
+                if (own) {
+                    rangeBlocks(who, *range);
+                }
                 return;
             }
-            CellAddress from;
-            CellAddress to;
+            auto var = Base::freecad_dynamic_cast<VariableExpression>(&e);
+            if (!var) {
+                return;
+            }
+            std::string name;
             try {
-                const Range cells = range->getRange();
-                from = cells.from();
-                to = cells.to();
-            }
-            catch (Base::Exception&) {
-                return;  // broken already; not this remove's doing
-            }
-            std::ostringstream ss;
-            if (inBlock(from) && inBlock(to)) {
-                ss << "Cannot remove " << what() << ": cell " << key.toString()
-                   << " uses the range " << range->getBegin() << ':' << range->getEnd()
-                   << ", which has no cell outside the " << (rows ? "rows" : "columns")
-                   << " removed. Change " << key.toString() << " first.";
-                problem = ss.str();
-                return;
-            }
-            for (const auto& [text, address] :
-                 {std::make_pair(range->getBegin(), from), std::make_pair(range->getEnd(), to)}) {
-                if (!stringToAddress(text.c_str(), true).isValid() && inBlock(address)) {
-                    ss << "Cannot remove " << what() << ": cell " << key.toString()
-                       << " uses the range " << range->getBegin() << ':' << range->getEnd()
-                       << ", and the alias '" << text << "' on " << address.toString()
-                       << " would be removed. Change " << key.toString() << " first.";
-                    problem = ss.str();
+                const ObjectIdentifier& id = var->getPath();
+                if (id.getDocumentObject() != owner) {
                     return;
                 }
+                name = id.getPropertyComponent(0).getName();
+            }
+            catch (Base::Exception&) {
+                return;  // does not resolve; not this remove's doing
+            }
+            CellAddress target = stringToAddress(name.c_str(), true);
+            std::string alias;
+            if (!target.isValid()) {
+                auto it = revAliasProp.find(name);
+                if (it == revAliasProp.end()) {
+                    return;
+                }
+                target = it->second;
+                alias = " (the alias on " + target.toString() + ")";
+            }
+            if (!inBlock(target)) {
+                return;
+            }
+            const std::string line = who + " uses " + e.toString() + alias;
+            if (seen.insert(line).second) {
+                blockers.push_back(line);
             }
         });
         copy->visit(visitor);
-        if (!problem.empty()) {
-            THROWM(Base::ValueError, problem)
+    };
+
+    // this sheet's own cells first, in cell order; one inside the cells
+    // removed goes with them
+    for (const auto& [address, cell] : data) {
+        if (!inBlock(address)) {
+            scan("cell " + address.toString(), cell->getExpression(), true);
         }
     }
+    // then every expression of every object of every document
+    for (const App::Document* doc : App::GetApplication().getDocuments()) {
+        for (const App::DocumentObject* obj : doc->getObjects()) {
+            std::vector<App::Property*> props;
+            obj->getPropertyList(props);
+            for (const App::Property* prop : props) {
+                auto container = dynamic_cast<const App::PropertyExpressionContainer*>(prop);
+                if (!container || container == this) {
+                    continue;
+                }
+                for (const auto& [path, expression] : container->getExpressions()) {
+                    std::string where = path.toString();
+                    if (!where.empty() && where[0] == '.') {
+                        where.erase(0, 1);  // ".Placement.Base.x"
+                    }
+                    scan(std::string(obj->Label.getValue()) + "'s " + where, expression, false);
+                }
+            }
+        }
+    }
+    return blockers;
+}
+
+void PropertySheet::checkRemove(int index, int count, bool rows) const
+{
+    if (removeChecked > 0 || count <= 0) {
+        return;  // checked already, with the rest of what is removed
+    }
+    std::vector<int> indices(count);
+    for (int i = 0; i < count; ++i) {
+        indices[i] = index + i;
+    }
+    checkRemove(indices, rows);
+}
+
+void PropertySheet::checkRemove(std::vector<int> indices, bool rows) const
+{
+    std::sort(indices.begin(), indices.end());
+    indices.erase(std::unique(indices.begin(), indices.end()), indices.end());
+    const std::vector<std::string> blockers = removeBlockers(indices, rows);
+    if (blockers.empty()) {
+        return;
+    }
+    auto name = [&](int i) {
+        return rows ? std::to_string(i + 1)
+                    : CellAddress(0, i).toString(CellAddress::Cell::ShowColumn);
+    };
+    // "row 2", "rows 2 to 4", "rows 2, 5 and 7 to 9"
+    std::vector<std::string> runs;
+    for (std::size_t i = 0; i < indices.size();) {
+        std::size_t j = i;
+        while (j + 1 < indices.size() && indices[j + 1] == indices[j] + 1) {
+            ++j;
+        }
+        runs.push_back(j == i ? name(indices[i])
+                              : name(indices[i]) + " to " + name(indices[j]));
+        i = j + 1;
+    }
+    std::ostringstream ss;
+    ss << "Cannot remove " << (rows ? "row" : "column") << (indices.size() > 1 ? "s " : " ");
+    for (std::size_t i = 0; i < runs.size(); ++i) {
+        ss << (i == 0 ? "" : i + 1 == runs.size() ? " and " : ", ") << runs[i];
+    }
+    ss << ": ";
+    const std::size_t shown = std::min<std::size_t>(blockers.size(), 5);
+    for (std::size_t i = 0; i < shown; ++i) {
+        ss << (i ? "; " : "") << blockers[i];
+    }
+    if (blockers.size() > shown) {
+        ss << "; and " << blockers.size() - shown << " more";
+    }
+    ss << ". Change " << (blockers.size() == 1 ? "it" : "them") << " first.";
+    THROWM(Base::ValueError, ss.str())
+}
+
+PropertySheet::RemoveChecked::RemoveChecked(PropertySheet& sheet,
+                                            const std::vector<int>& indices,
+                                            bool rows)
+    : sheet(sheet)
+{
+    sheet.checkRemove(indices, rows);
+    ++sheet.removeChecked;
+}
+
+PropertySheet::RemoveChecked::~RemoveChecked()
+{
+    --sheet.removeChecked;
 }
 
 void PropertySheet::removeRows(int row, int count)

@@ -123,6 +123,79 @@ class TestCcxTools(unittest.TestCase):
         )
 
     # ********************************************************************************************
+    def _calculix_solver_on_box(self):
+        """The box static analysis with the CalculiX solver (femsolver), not
+        the ccxtools one, and its mesh object"""
+        import ObjectsFem
+        from femexamples.boxanalysis_static import setup
+
+        setup(self.document, "ccxtools", test_mode=True)
+        self.document.removeObject("CalculiXCcxTools")
+        solver = ObjectsFem.makeSolverCalculiX(self.document, "CalculiX")
+        self.document.Analysis.addObject(solver)
+        self.document.recompute()
+        mesh = [o for o in self.document.Analysis.Group if o.isDerivedFrom("Fem::FemMeshObject")]
+        return solver, mesh[0]
+
+    def test_solver_deck_path_past_127_characters(self):
+        """The CalculiX solver runs in a working folder deep enough that its
+        input deck's path is past the 127 characters CalculiX takes for the
+        deck's name, and its result is loaded from that folder (register 829).
+        The deck went to ccx with its whole path, and ccx stopped at once:
+        exit 201, "the number of characters in the name of the input deck
+        (without .inp) exceeds 127 characters"."""
+        import os
+        from femsolver.calculix.calculixtools import CalculiXTools
+
+        solver, mesh = self._calculix_solver_on_box()
+        # the deck is named after the mesh object
+        deck = mesh.Name
+        base = testtools.get_fem_test_tmp_dir_for(self, self.pre_dir_name + "deck_past_127")
+        work = join(base, "deep_" + "d" * max(1, 140 - len(join(base, "deep_", deck))))
+        os.makedirs(work)
+        self.assertGreater(len(join(work, deck)), 127)
+        solver.WorkingDirectory = work
+
+        tool = CalculiXTools(solver)
+        tool.run(blocking=True)
+        out = tool.process.readAllStandardOutput().data().decode(errors="replace")
+        self.assertEqual(
+            (tool.process.exitStatus(), tool.process.exitCode()),
+            (tool.process.ExitStatus.NormalExit, 0),
+            "ccx: " + out.strip()[-400:],
+        )
+        # its results are written beside the deck, and read from there
+        for ext in (".frd", ".dat", ".sta"):
+            self.assertTrue(os.path.isfile(join(work, deck + ext)), deck + ext)
+        pipelines = [r for r in solver.Results if r.isDerivedFrom("Fem::FemPostPipeline")]
+        self.assertEqual(len(pipelines), 1)
+        self.assertGreater(pipelines[0].Data.GetNumberOfPoints(), 0)
+
+    def test_solver_deck_name_past_127_characters(self):
+        """A mesh whose name alone is past the 127 characters CalculiX takes
+        for the input deck's name: the solver says so, in words, and does not
+        start ccx (register 829)"""
+        import os
+        import ObjectsFem
+        from femsolver.calculix.calculixtools import CalculiXTools
+
+        solver, mesh = self._calculix_solver_on_box()
+        long_mesh = ObjectsFem.makeMeshGmsh(self.document, "M" * 130)
+        long_mesh.Shape = mesh.Shape
+        long_mesh.FemMesh = mesh.FemMesh
+        self.document.Analysis.addObject(long_mesh)
+        self.document.removeObject(mesh.Name)
+        self.document.recompute()
+        work = testtools.get_fem_test_tmp_dir_for(self, self.pre_dir_name + "deck_name_long")
+        os.makedirs(work, exist_ok=True)
+        solver.WorkingDirectory = work
+
+        tool = CalculiXTools(solver)
+        with self.assertRaisesRegex(RuntimeError, "too long"):
+            tool.run(blocking=True)
+        self.assertEqual(tool.process.state(), tool.process.ProcessState.NotRunning)
+
+    # ********************************************************************************************
     def test_ccx_buckling_flexuralbuckling(self):
         from femexamples.ccx_buckling_flexuralbuckling import setup
 

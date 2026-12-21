@@ -5009,6 +5009,9 @@ bool View3DInventorViewer::settlePendingVisuals(int timeoutMs)
     // so the loop runs; a mesh still being made is progress however long
     // it takes, a landing is progress, wall clock with neither is not.
     int lastCount = state.count;
+    // the paints of the wait do not wait for their readback copy; the
+    // picture is drawn apart (ReadbackFramePacer::pictureWaiting)
+    ReadbackFramePacer::PictureWait pictureWait;
     QElapsedTimer quiet;
     quiet.start();
     QElapsedTimer total;

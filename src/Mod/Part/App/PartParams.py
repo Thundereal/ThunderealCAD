@@ -232,6 +232,11 @@ Params = [
     _MeshDeviation,
     _MeshAngularDeflection,
     _MinimumAngularDeflection,
+    ParamBool("FastFlatFaceMeshing", True,
+        title = "Fast meshing of flat faces",
+        doc = "Meshes flat faces with a faster method, so flat faces with many holes "
+              "appear and update much sooner. Turn it off if a flat face looks wrong. "
+              "Applies to shapes meshed after the change."),
     # --- the sub-group Boolean
     ParamBool("BooleanRefineModel", False, subpath='Boolean', param_name='RefineModel',
         title = "Refine model after Boolean operation",

@@ -68,11 +68,16 @@ PartExport bool meshInWorker();
  * shape a twin or a copy is meshed for, which a death is put down to so
  * the next twin of it is not sent again. A helper that cannot be had at
  * all -- no program, no start -- meshes it here, said once.
- * `crashForTest` makes the helper die of a segmentation fault making it.
+ * Flat faces are meshed the fast way while FastFlatFaceMeshing of
+ * Preferences/Mod/Part is on (the default; register 798), read at the call:
+ * a flat face that way leaves without a mesh is meshed the usual way after.
+ * `crashForTest` makes the helper die of a segmentation fault making it;
+ * `flatFailsForTest` has the fast way fail every flat face.
  */
 PartExport bool meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& params,
                           const char* what = nullptr, const TopoDS_Shape* standsFor = nullptr,
-                          MeshWhere where = MeshWhere::Setting, bool crashForTest = false);
+                          MeshWhere where = MeshWhere::Setting, bool crashForTest = false,
+                          bool flatFailsForTest = false);
 
 /// Every triangulation and edge polygon the shape holds, as a digest: the
 /// same for two shapes the same mesh was put on, bit for bit
@@ -86,6 +91,9 @@ struct MeshServiceInfo
     long refused = 0;    ///< not tried: killed a helper before
     long fellBack = 0;   ///< meshed here, a helper not to be had
     long faces = 0;      ///< faces a helper gave a new mesh
+    /// flat faces the fast way left without a mesh, meshed the usual way
+    /// after (here: a helper's are its own)
+    long flatRetried = 0;
     double seconds = 0;  ///< meshShape() by a helper, end to end
     double write = 0;    ///< of it, the shape written for the helper
     double apply = 0;    ///< of it, what came back written onto the shape

@@ -149,6 +149,10 @@ PartGuiExport bool preMeshInFlight(const void *tshape);
 /// nothing is in flight.
 PartGuiExport bool preMeshInFlight(const TopoDS_Shape &shape);
 
+/// For testing: how many times a shape was walked for the faces and edges
+/// it is made of -- by a claim, a wait, an ask of preMeshInFlight
+PartGuiExport unsigned long preMeshPartsWalks();
+
 /// Take the meshes as they come back until nothing \a shape is made of
 /// is in flight, at most \a seconds; false on the timeout.
 PartGuiExport bool waitPreMesh(const TopoDS_Shape &shape, double seconds);

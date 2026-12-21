@@ -36,6 +36,11 @@ The default docked layout, a fresh profile, Draft, a new document. Claims:
     translated label): the Combo View is no wider than that quarter, the
     idle page has no horizontal scroll bar, and the title ends in an
     ellipsis (notes' cap, 2026-12-21);
+  - the Pad's dialog asks for its least width, no more (notes, 2026-12-21:
+    the preferred width stretched every field, 431 px): its panel has no
+    horizontal scroll bar, and its profile row's caption button and clear
+    button are whole -- the row's reference table alone gives way (the
+    clear button was a 2 px sliver below the table's preferred width);
   - PartDesign, a box's vertex selected (Vertex tools, its "Create a local
     coordinate system"), the dock dragged to 180 by the user, Draft and back:
     the dock is still 180, there is no horizontal scroll bar, and an entry
@@ -283,6 +288,50 @@ def partdesign(draft_idle):
           abs(after - idle) <= 4, (idle, after))
 
 
+def pad_row():
+    sk = sketch()
+    FreeCADGui.Selection.clearSelection()
+    FreeCADGui.Selection.addSelection(sk)
+    settle(1)
+    FreeCADGui.runCommand("PartDesign_Pad")
+    settle(3)
+    d = combo_dock()
+    try:
+        if not check("the Pad's dialog is shown", FreeCADGui.Control.activeDialog()):
+            return
+        areas = [a for a in d.findChildren(QtWidgets.QScrollArea)
+                 if a.isVisible() and a.widget() is not None
+                 and cls(a.widget()) == "Gui::TaskView::TaskPanel"]
+        panel = areas[0].widget() if areas else None
+        note("INFO the Pad's dialog: dock %d, panel %s, least %s, preferred %s" % (
+            d.width(), panel.width() if panel else None,
+            panel.minimumSizeHint().width() if panel else None,
+            panel.sizeHint().width() if panel else None))
+        check("the Pad: no horizontal scroll bar",
+              areas and not areas[0].horizontalScrollBar().isVisible(), len(areas))
+        check("the Pad: the dock is narrower than the panel's preferred width",
+              panel is not None and panel.width() < panel.sizeHint().width() - 8,
+              (panel.width(), panel.sizeHint().width()) if panel else None)
+        rows = [w for w in d.findChildren(QtWidgets.QWidget)
+                if cls(w) == "PartDesignGui::LinkSubWidget" and w.isVisible()]
+        if not check("the Pad: its profile row is shown", rows, len(rows)):
+            return
+        for row in rows:
+            buttons = [b for b in row.findChildren(QtWidgets.QPushButton)
+                       if b.isVisible() and b.parentWidget() is row]
+            caption = ([b.text() for b in buttons if b.text()] or ["?"])[0]
+            check("the Pad, the %s row: a caption and a clear button" % caption,
+                  len(buttons) == 2, [b.text() for b in buttons])
+            for b in buttons:
+                what = "%r button" % b.text() if b.text() else "the clear button"
+                check("the Pad, the %s row: %s is whole" % (caption, what),
+                      b.width() >= b.sizeHint().width() - 1, (b.width(), b.sizeHint().width()))
+    finally:
+        if FreeCADGui.Control.activeDialog():
+            FreeCADGui.Control.closeDialog()
+        settle(1.5)
+
+
 def sketch():
     import Part
     doc = FreeCAD.ActiveDocument
@@ -388,6 +437,7 @@ def run():
         FreeCADGui.Selection.clearSelection()
         settle(1)
         partdesign(idle)
+        pad_row()
         capped()
         dragged()
     except Exception:

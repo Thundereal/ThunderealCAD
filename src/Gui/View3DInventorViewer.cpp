@@ -40,6 +40,7 @@
 # include <Inventor/SoEventManager.h>
 # include <Inventor/SoPickedPoint.h>
 # include <Inventor/actions/SoGetBoundingBoxAction.h>
+# include <Inventor/actions/SoSearchAction.h>
 # include <Inventor/actions/SoGetMatrixAction.h>
 # include <Inventor/actions/SoGetPrimitiveCountAction.h>
 # include <Inventor/actions/SoHandleEventAction.h>
@@ -161,6 +162,7 @@
 #include "SoTextImage.h"
 #include "SoFCBackgroundGradient.h"
 #include "SoFCBoundingBox.h"
+#include "SoFCColorBar.h"
 #include "SoFCDB.h"
 #include "SoFCDirectionalLight.h"
 #include "SoFCInteractiveElement.h"
@@ -1903,7 +1905,7 @@ void View3DInventorViewer::init()
     this->foregroundroot->addChild(bc);
     // The view providers' front roots come after it: their colour bars slid
     // clear of a panel laid over the view (placeForegroundClear)
-    foregroundShift = new SoTranslation;
+    foregroundShift = new SoTransform;
     this->foregroundroot->addChild(foregroundShift);
 
     // NOTE: For every mouse click event the SoFCUnifiedSelection searches for the picked
@@ -4333,20 +4335,28 @@ void View3DInventorViewer::savePicture(int width, int height, int sample, const 
     // A picture has nothing laid over it: its colour bars where they are put,
     // not slid clear of a panel over the view (placeForegroundClear)
     struct ShiftOff {
-        SoTranslation* shift;
+        SoTransform* shift;
         SbVec3f was;
-        explicit ShiftOff(SoTranslation* node)
+        SbVec3f wasScale;
+        explicit ShiftOff(SoTransform* node)
             : shift(node)
             , was(node ? node->translation.getValue() : SbVec3f(0, 0, 0))
+            , wasScale(node ? node->scaleFactor.getValue() : SbVec3f(1, 1, 1))
         {
             if (shift && was != SbVec3f(0, 0, 0)) {
                 shift->translation = SbVec3f(0, 0, 0);
+            }
+            if (shift && wasScale != SbVec3f(1, 1, 1)) {
+                shift->scaleFactor = SbVec3f(1, 1, 1);
             }
         }
         ~ShiftOff()
         {
             if (shift && shift->translation.getValue() != was) {
                 shift->translation = was;
+            }
+            if (shift && shift->scaleFactor.getValue() != wasScale) {
+                shift->scaleFactor = wasScale;
             }
         }
     } shiftOff(foregroundShift);
@@ -7923,32 +7933,55 @@ void View3DInventorViewer::placeForegroundClear()
         covers = OverlayManager::instance()->coverRects(widget);
     }
 
-    // What the slide is worked out from: the view's size, the front roots
+    // What the placing is worked out from: the view's size, the front roots
     // (a node's id changes with anything under it) and what covers it
-    std::size_t key = std::size_t(width) * 65537u + std::size_t(height);
-    for (int i = ForegroundOwnChildren; i < count; ++i) {
-        key = key * 131u + foregroundroot->getChild(i)->getNodeId();
-    }
-    for (const QRect& r : covers) {
-        key = key * 131u + std::size_t(r.x()) * 7919u + std::size_t(r.y()) * 104729u
-            + std::size_t(r.width()) * 1299709u + std::size_t(r.height());
-    }
+    const auto keyOf = [&]() {
+        std::size_t key = std::size_t(width) * 65537u + std::size_t(height);
+        for (int i = ForegroundOwnChildren; i < count; ++i) {
+            key = key * 131u + foregroundroot->getChild(i)->getNodeId();
+        }
+        for (const QRect& r : covers) {
+            key = key * 131u + std::size_t(r.x()) * 7919u + std::size_t(r.y()) * 104729u
+                + std::size_t(r.width()) * 1299709u + std::size_t(r.height());
+        }
+        return key;
+    };
+    std::size_t key = keyOf();
     if (key == foregroundShiftKey) {
         return;
     }
+
+    // The colour bars laid out for the view's size first. Coin's drawing
+    // does that as it draws them (SoFCColorBarBase::GLRenderBelowPath), but
+    // the renderer's capture of the foreground never runs it, and captures
+    // again only when something under the foreground changes, which a resize
+    // alone does not: under the renderer a bar stayed where it was made, and
+    // that is the middle of a wide view (register 827).
+    if (count > ForegroundOwnChildren) {
+        const SbVec2s windowSize = getSoRenderManager()->getViewportRegion().getWindowSize();
+        SoSearchAction search;
+        search.setType(SoFCColorBarBase::getClassTypeId());
+        search.setInterest(SoSearchAction::ALL);
+        search.setSearchingAll(TRUE);
+        search.apply(foregroundroot);
+        const SoPathList& paths = search.getPaths();
+        for (int i = 0; i < paths.getLength(); ++i) {
+            static_cast<SoFCColorBarBase*>(paths[i]->getTail())->fitToView(windowSize);
+        }
+        // laid out again, the front roots have new ids
+        key = keyOf();
+    }
     foregroundShiftKey = key;
 
-    const float current = foregroundShift->translation.getValue()[0];
-    float slide = 0.0F;
+    float slideX = 0.0F;
+    float slideY = 0.0F;
+    float scaleY = 1.0F;
     if (!covers.isEmpty() && width > 0 && height > 0) {
-        // Where the bars are drawn unslid, in the foreground camera's units:
-        // an orthographic camera of height 10 at the middle of the view, the
-        // shorter side of the view spanning the 10. Measured without the
-        // slide, under the foreground's own camera, light and colour: a label's
-        // box is snapped to whole pixels from where it lies on the screen, so
-        // the box measured slid and moved back by the slide was not the unslid
-        // one -- measured while slid for a panel, it put the bars back a
-        // column off when the panel went (register 836).
+        // Where the bars are drawn as they are put, in the foreground
+        // camera's units: an orthographic camera of height 10 at the middle
+        // of the view, the shorter side of the view spanning the 10. Measured
+        // under the foreground's own camera, light and colour, without the
+        // place worked out before.
         auto group = new SoGroup;
         group->ref();
         for (int i = 0; i < count; ++i) {
@@ -7972,22 +8005,51 @@ void View3DInventorViewer::placeForegroundClear()
                              QPoint(px(box.getMax()[0]), py(box.getMin()[1])));
             // as far from what covers them as they are from the view's edge
             const int margin = std::clamp(width - 1 - home.right(), 4, 40);
-            // The panels at the sides, in the device's pixels (the covers are
-            // in the widget's). A slide sideways cannot get out from under
-            // one laid along the top or the bottom, the whole width of the
-            // view -- the bars stay as they are put for those.
+            const int marginY = std::clamp(std::min(home.top(), height - 1 - home.bottom()), 4, 40);
+            // The covers in the device's pixels (they are in the widget's):
+            // the panels at the sides, and those laid along the top or the
+            // bottom, the whole width of the view, which a slide sideways
+            // cannot get out from under.
             const double scale = double(width) / widget->width();
             QVector<QRect> sides;
+            QVector<QRect> spans;
             for (const QRect& r : covers) {
                 const QRect scaled(int(std::floor(r.left() * scale)),
                                    int(std::floor(r.top() * scale)),
                                    int(std::ceil(r.width() * scale)),
                                    int(std::ceil(r.height() * scale)));
-                if (scaled.width() * 2 < width) {
-                    sides.push_back(scaled);
-                }
+                (scaled.width() * 2 < width ? sides : spans).push_back(scaled);
             }
             QRect bars = home;
+            // Shorter, ending above a panel along the bottom or starting below
+            // one along the top -- the report view or the history bar
+            // overlaid -- and not moved: up or down they run into the
+            // navigation cube or the axis cross. Not below a third of their
+            // height: the labels would run into one another.
+            int top = 0;
+            int bottom = height - 1;
+            for (const QRect& r : spans) {
+                if (r.left() > bars.right() || r.right() < bars.left()) {
+                    continue;
+                }
+                if (r.center().y() >= height / 2) {
+                    bottom = std::min(bottom, r.top() - marginY);
+                }
+                else {
+                    top = std::max(top, r.bottom() + 1 + marginY);
+                }
+            }
+            const int fitTop = std::max(home.top(), top);
+            const int fitBottom = std::min(home.bottom(), bottom);
+            if ((fitTop != home.top() || fitBottom != home.bottom())
+                && (fitBottom - fitTop + 1) * 3 >= home.height()) {
+                bars.setTop(fitTop);
+                bars.setBottom(fitBottom);
+                // y' = scaleY * y + slideY, in the camera's units
+                scaleY = float(double(bars.height()) / home.height());
+                slideY = float((height / 2.0 - bars.top()) / perUnit) - scaleY * box.getMax()[1];
+            }
+            const QRect fitted = bars;
             for (int turn = 0; turn < 4; ++turn) {
                 QRect hit;
                 for (const QRect& r : sides) {
@@ -7999,7 +8061,9 @@ void View3DInventorViewer::placeForegroundClear()
                 if (hit.isNull()) {
                     break;
                 }
-                if (hit.center().x() >= bars.center().x()) {
+                // a panel in the view's right half is one at the right: the
+                // bars, against the right edge, can reach past its middle
+                if (hit.center().x() >= width / 2) {
                     bars.moveRight(hit.left() - margin);
                 }
                 else {
@@ -8012,12 +8076,17 @@ void View3DInventorViewer::placeForegroundClear()
                 clear = clear && !r.intersects(bars);
             }
             if (clear) {
-                slide = float((bars.left() - home.left()) / perUnit);
+                slideX = float((bars.left() - fitted.left()) / perUnit);
             }
         }
     }
-    if (slide != current) {
-        foregroundShift->translation = SbVec3f(slide, 0.0F, 0.0F);
+    const SbVec3f slide(slideX, slideY, 0.0F);
+    const SbVec3f stretch(1.0F, scaleY, 1.0F);
+    if (foregroundShift->translation.getValue() != slide) {
+        foregroundShift->translation = slide;
+    }
+    if (foregroundShift->scaleFactor.getValue() != stretch) {
+        foregroundShift->scaleFactor = stretch;
     }
 }
 

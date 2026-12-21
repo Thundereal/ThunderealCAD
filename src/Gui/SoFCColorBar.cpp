@@ -71,23 +71,30 @@ void SoFCColorBarBase::finish()
 void SoFCColorBarBase::GLRenderBelowPath(SoGLRenderAction *  action)
 {
     const SbViewportRegion& vp = action->getViewportRegion();
-    const SbVec2s&  size = vp.getWindowSize();
+    fitToView(vp.getWindowSize());
+    SoSeparator::GLRenderBelowPath(action);
+}
+
+void SoFCColorBarBase::fitToView(const SbVec2s& size)
+{
     if (_windowSize != size) {
         _windowSize = size;
         setViewportSize(size);
     }
-    SoSeparator::GLRenderBelowPath(action);
 }
 
 void SoFCColorBarBase::setModified()
 {
     _boxWidth = -1.0f;
+    // new labels, of another width: laid out again at the next frame
+    _windowSize = SbVec2s(0, 0);
 }
 
 float SoFCColorBarBase::getBoundingWidth(const SbVec2s& size)
 {
-    float fRatio = static_cast<float>(size[0]) / static_cast<float>(size[1]);
-    if (fRatio >= 1.0f && _boxWidth >= 0.0f) {
+    // The labels are as wide in pixels at any size, so in the camera's units
+    // their width changes with the view's: measured again for another size
+    if (_boxWidth >= 0.0f && _boxWidthSize == size) {
         return _boxWidth;
     }
 
@@ -107,12 +114,22 @@ float SoFCColorBarBase::getBoundingWidth(const SbVec2s& size)
     SoGetBoundingBoxAction bbact(vpr);
     bbact.apply(group);
     SbBox3f box = bbact.getBoundingBox();
+    // A label has a box only in the camera's view, and laid out for another
+    // size the labels can lie beyond it -- a view made taller after shorter:
+    // measured again with the camera over where the bar is (register 827)
+    if (!box.isEmpty()) {
+        const SbVec3f center = box.getCenter();
+        cam->position = SbVec3f(center[0], center[1], 5);
+        bbact.apply(group);
+        box = bbact.getBoundingBox();
+    }
     SbVec3f minPt, maxPt;
     box.getBounds(minPt, maxPt);
     group->unref();
 
     float boxWidth = maxPt[0] - minPt[0];
     _boxWidth = boxWidth;
+    _boxWidthSize = size;
     return boxWidth;
 }
 

@@ -153,6 +153,8 @@ protected:
     {
         std::error_code ec;
         fs::remove_all(reach(root()), ec);
+        // nothing of the run is left in the temp folder (register 803)
+        EXPECT_FALSE(fs::exists(reach(root()))) << root() << " is left behind: " << ec.message();
     }
 
     void SetUp() override
@@ -223,7 +225,10 @@ TEST_F(NoLongPaths, aSaveWhoseHistoryCannotBeWrittenSaysSo)
 #ifndef _WIN32
     chmod(history.c_str(), 0755);
 #endif
+    // Closed, the document's folder goes, its history with it (register 803)
+    const std::string transient = doc->TransientDir.getStrValue();
     App::GetApplication().closeDocument(doc->getName());
+    EXPECT_FALSE(fs::exists(transient)) << transient << " is left behind";
     // The file and the backup its second save made
     std::error_code ec;
     const std::string stem = fs::path(root()).filename().string() + "-save";

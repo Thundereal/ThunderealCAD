@@ -1680,3 +1680,45 @@ class TestSpreadsheetLoneQuote(unittest.TestCase):
         self.assertEqual(sheet.get("A1"), "12")
         self.assertEqual(sheet.get("A2"), "=1+1")
         self.assertEqual(sheet.getContents("A1"), "'12")
+
+
+class TestSpreadsheetBoundCellRefusesSet(unittest.TestCase):
+    """Register 811: set() on a bound cell was silently dropped -- the binding
+    kept its value and nothing said why. It raises, naming the cell."""
+
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("BoundCellSet")
+        self.src = self.doc.addObject("Spreadsheet::Sheet", "Src")
+        for i, v in enumerate(("10 mm", "20 mm", "30 mm"), 1):
+            self.src.set("A%d" % i, v)
+        self.dst = self.doc.addObject("Spreadsheet::Sheet", "Dst")
+        self.dst.setExpression(".cells.Bind.B1.B3", "tuple(Src.cells, <<A1>>, <<A3>>)")
+        self.doc.recompute()
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def testSetOnABoundCellRaises(self):
+        with self.assertRaises(ValueError) as caught:
+            self.dst.set("B2", "99")
+        self.assertIn("B2", str(caught.exception))
+        self.assertIn("bound", str(caught.exception))
+        self.doc.recompute()
+        self.assertEqual(str(self.dst.B2), "20.0 mm")
+
+    def testTheBindingStillFollows(self):
+        self.src.set("A2", "25 mm")
+        self.doc.recompute()
+        self.assertEqual(str(self.dst.B2), "25.0 mm")
+
+    def testAnUnboundCellNextToItIsSet(self):
+        self.dst.set("C2", "99")
+        self.doc.recompute()
+        self.assertEqual(self.dst.C2, 99)
+
+    def testUnboundItIsSetAgain(self):
+        self.dst.setExpression(".cells.Bind.B1.B3", None)
+        self.doc.recompute()
+        self.dst.set("B2", "99")
+        self.doc.recompute()
+        self.assertEqual(self.dst.B2, 99)

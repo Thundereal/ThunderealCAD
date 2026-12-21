@@ -1667,6 +1667,24 @@ fc_add_gui_test(GuiSpreadsheetLoneQuote_tests_run
                 spreadsheet-lone-quote.py
                 --timeout 180)
 
+# Typing into a bound cell says why it is not taken, at the cell and in the
+# status bar, without a dialog (register 811).
+fc_add_gui_test(GuiSpreadsheetBoundCellSays_tests_run
+                spreadsheet-bound-cell-says.py
+                --timeout 180)
+
+# Unbind replaces the bound cells with their current values, in one undo
+# step (register 812, the user's ruling).
+fc_add_gui_test(GuiSpreadsheetUnbindKeepsValues_tests_run
+                spreadsheet-unbind-keeps-values.py
+                --timeout 180)
+
+# A configuration table's Unsetup keeps the bound row's values, in one undo
+# step (register 812).
+fc_add_gui_test(GuiSpreadsheetConfUnsetupKeepsValues_tests_run
+                spreadsheet-conf-unsetup-keeps-values.py
+                --timeout 180)
+
 # An element row's single icon is a button: it drops down the element's
 # parts and picks one; the icon follows the part selected last. Replaces the
 # retired Type combo.

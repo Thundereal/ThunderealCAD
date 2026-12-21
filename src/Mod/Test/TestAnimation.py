@@ -1892,15 +1892,10 @@ class TestAnimation(unittest.TestCase):
         with self.assertRaises(ValueError):
             videoexport.encode("/tmp/out.gif", [], 10)
 
-    def testMp4IsH264(self):
-        """An .mp4 is H.264, which every web browser plays, whenever an H.264
-        encoder is to be had -- openh264, in the LGPL ffmpeg we ship, or
-        x264 in a GPL one; and when it falls back to MPEG-4 Part 2, which
-        browsers do not play, the Report view says so (794)."""
-        import re
-        from unittest import mock
-
-        from freecad import hiddenprocess, videoexport
+    def _videoSetup(self, codecs, kind):
+        """-> (videoexport, encoder, PNG frames) for a video test, failing
+        with what there is when no encoder of `codecs` is to be had"""
+        from freecad import videoexport
         from PIL import Image
 
         encoder = videoexport.videoEncoder()
@@ -1910,43 +1905,62 @@ class TestAnimation(unittest.TestCase):
             % os.path.join(os.path.dirname(sys.executable), "ffmpeg"),
         )
         av = videoexport._av()
-        h264 = ("libopenh264", "libx264")
         if av is not None:
-            have = [c for c in h264 if c in av.codecs_available]
-            others = sorted(c for c in av.codecs_available if "264" in c or c == "mpeg4")
+            have = [c for c in codecs if c in av.codecs_available]
+            there = sorted(
+                c
+                for c in av.codecs_available
+                if any(k in c for k in ("264", "mpeg4", "vpx", "vp9", "av1"))
+            )
         else:
-            have = [c for c in h264 if videoexport._ffmpegHas(c)]
-            others = [c for c in ("h264_mf", "h264_nvenc", "mpeg4") if videoexport._ffmpegHas(c)]
-        self.assertTrue(
-            have, "no H.264 encoder by %s; it has %s" % (encoder, others)
-        )
+            have = [c for c in codecs if videoexport._ffmpegHas(c)]
+            there = "ffmpeg -encoders"
+        self.assertTrue(have, "no %s encoder by %s; there are %s" % (kind, encoder, there))
 
-        folder = _temp.mkdtemp(prefix="Mp4")
+        folder = _temp.mkdtemp(prefix="Video")
         files = []
         for i in range(12):
             files.append(os.path.join(folder, "f%02d.png" % i))
             Image.new("RGB", (64, 48), (20 * i, 100, 255 - 20 * i)).save(files[-1])
+        return videoexport, encoder, files
 
-        def stream(path):
-            """-> (codec name, frames) of the file's video"""
-            if av is not None:
-                with av.open(path) as f:
-                    s = f.streams.video[0]
-                    return s.codec_context.name, sum(1 for _ in f.decode(s))
-            out = hiddenprocess.run(
-                [videoexport._ffmpeg(), "-hide_banner", "-i", path, "-f", "null", "-"],
-                capture_output=True,
-                text=True,
-                check=False,
-            ).stderr
-            name = re.findall(r"Video: (\w+)", out)
-            frames = re.findall(r"frame=\s*(\d+)", out)
-            return (name[0] if name else None), (int(frames[-1]) if frames else 0)
+    @staticmethod
+    def _videoOf(videoexport, path):
+        """-> (codec, frames decoded) of the file's video"""
+        import re
+
+        from freecad import hiddenprocess
+
+        av = videoexport._av()
+        if av is not None:
+            with av.open(path) as f:
+                s = f.streams.video[0]
+                # the codec's own name, not its decoder's (libdav1d for av1)
+                return s.codec_context.codec.canonical_name, sum(1 for _ in f.decode(s))
+        out = hiddenprocess.run(
+            [videoexport._ffmpeg(), "-hide_banner", "-i", path, "-f", "null", "-"],
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stderr
+        name = re.findall(r"Video: (\w+)", out)
+        frames = re.findall(r"frame=\s*(\d+)", out)
+        return (name[0] if name else None), (int(frames[-1]) if frames else 0)
+
+    def testMp4IsH264(self):
+        """An .mp4 is H.264, which every web browser plays, whenever an H.264
+        encoder is to be had -- openh264, in the LGPL ffmpeg we ship, or
+        x264 in a GPL one; and when it falls back to MPEG-4 Part 2, which
+        browsers do not play, the Report view says so (794)."""
+        from unittest import mock
+
+        videoexport, encoder, files = self._videoSetup(("libopenh264", "libx264"), "H.264")
+        folder = os.path.dirname(files[0])
 
         mp4 = os.path.join(folder, "out.mp4")
         with mock.patch.object(videoexport.App.Console, "PrintWarning") as warned:
             self.assertEqual(videoexport.encode(mp4, files, 10), encoder)
-        self.assertEqual(stream(mp4), ("h264", 12))
+        self.assertEqual(self._videoOf(videoexport, mp4), ("h264", 12))
         warned.assert_not_called()
 
         # No H.264 to be had: MPEG-4 Part 2, and the Report view says so
@@ -1954,9 +1968,37 @@ class TestAnimation(unittest.TestCase):
         with mock.patch.dict(videoexport.CODECS, {".mp4": ("mpeg4",)}):
             with mock.patch.object(videoexport.App.Console, "PrintWarning") as warned:
                 videoexport.encode(old, files, 10)
-        self.assertEqual(stream(old), ("mpeg4", 12))
+        self.assertEqual(self._videoOf(videoexport, old), ("mpeg4", 12))
         self.assertEqual(warned.call_count, 1)
         self.assertIn("web browsers may not play", warned.call_args[0][0])
+
+    def testWebmIsWritten(self):
+        """A .webm is written in our build too: VP9 where libvpx is, else
+        AV1 by SVT-AV1 or libaom, which the LGPL ffmpeg has (794)."""
+        from unittest import mock
+
+        codecs = ("libvpx-vp9", "libsvtav1", "libaom-av1")
+        videoexport, encoder, files = self._videoSetup(codecs, "WebM (VP9 or AV1)")
+        self.assertIn(".webm", [ext for _label, ext in videoexport.formats()])
+        av = videoexport._av()
+        vp9 = (av is not None and "libvpx-vp9" in av.codecs_available) or (
+            av is None and videoexport._ffmpegHas("libvpx-vp9")
+        )
+
+        webm = os.path.join(os.path.dirname(files[0]), "out.webm")
+        self.assertEqual(videoexport.encode(webm, files, 10), encoder)
+        self.assertEqual(self._videoOf(videoexport, webm), ("vp9" if vp9 else "av1", 12))
+
+        # each AV1 encoder there is, on its own
+        for codec in codecs[1:]:
+            if av is not None and codec not in av.codecs_available:
+                continue
+            if av is None and not videoexport._ffmpegHas(codec):
+                continue
+            path = os.path.join(os.path.dirname(files[0]), codec + ".webm")
+            with mock.patch.dict(videoexport.CODECS, {".webm": (codec,)}):
+                videoexport.encode(path, files, 10)
+            self.assertEqual(self._videoOf(videoexport, path), ("av1", 12), codec)
 
     def testErrors(self):
         with self.assertRaises(Exception):

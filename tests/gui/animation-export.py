@@ -7,7 +7,7 @@ a second, which keeps it in the view. Claims:
     size asked for, the first, the middle and the last three pictures;
   - a GIF of 11 frames (when there is an encoder for one);
   - a video of the size asked for (when there is an encoder for one);
-    an MP4 is H.264, which web browsers play;
+    an MP4 is H.264, which web browsers play; a WebM is VP9 or AV1;
   - a progress callback saying no stops the export, and leaves no file;
   - after each, the animation is not active and the box is where the
     design has it; exported while active at 0.5 s, it is back at 0.5 s;
@@ -57,7 +57,8 @@ def videoCodec(videoexport, path):
     av = videoexport._av()
     if av is not None:
         with av.open(path) as f:
-            return f.streams.video[0].codec_context.name
+            # the codec's own name, not its decoder's (libdav1d for av1)
+            return f.streams.video[0].codec_context.codec.canonical_name
     import re
 
     from freecad import hiddenprocess
@@ -136,6 +137,15 @@ def run():
                 check("the MP4 is H.264, which web browsers play (794)", codec == "h264", codec)
         else:
             note("SKIP no video encoder here")
+        # A WebM: VP9 where libvpx is, else AV1, which every ffmpeg we build
+        # with has -- so not offering one is a failure, not a skip (794)
+        if check("a WebM is offered", ".webm" in known, sorted(known)):
+            path = os.path.join(OUT, "anim.webm")
+            done = videoexport.exportAnimation(anim, path, size=(320, 240))
+            codec = videoCodec(videoexport, path)
+            check("a WebM is written, VP9 or AV1 (794)",
+                  os.path.isfile(path) and codec in ("vp9", "av1"),
+                  (codec, done["Encoder"], os.path.getsize(path) if os.path.isfile(path) else 0))
 
         stopped = os.path.join(OUT, "stopped.gif" if ".gif" in known else "stopped.png")
         asked = []

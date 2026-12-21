@@ -157,7 +157,7 @@ Number of welds × length, (gap)</string>
            </property>
            <property name="maximumSize">
             <size>
-             <width>60</width>
+             <width>16777215</width>
              <height>30</height>
             </size>
            </property>
@@ -199,7 +199,7 @@ Angle, surface finish, root</string>
            </property>
            <property name="maximumSize">
             <size>
-             <width>60</width>
+             <width>16777215</width>
              <height>30</height>
             </size>
            </property>

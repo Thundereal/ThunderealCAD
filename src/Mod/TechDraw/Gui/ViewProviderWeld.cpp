@@ -40,6 +40,8 @@
 #include "TaskWeldingSymbol.h"
 #include "ViewProviderWeld.h"
 #include "QGIView.h"
+#include "QGSPage.h"
+#include "ViewProviderPage.h"
 
 using namespace TechDrawGui;
 using namespace TechDraw;
@@ -73,6 +75,24 @@ void ViewProviderWeld::onChanged(const App::Property* p)
     }
 
     ViewProviderDrawingView::onChanged(p);
+}
+
+void ViewProviderWeld::updateData(const App::Property* prop)
+{
+    // Every point of a welding symbol is measured from its leader, and its item is
+    // drawn inside the leader's. A symbol put on the page before its Leader is set --
+    // Add Welding Information to Leaderline does that, as FreeCAD's scripting example
+    // does -- had its item made with no leader to be drawn in, and was drawn at the
+    // page's origin: it is moved into its leader's item when the Leader is set, and
+    // into the new one's when it changes (register 841)
+    auto weld = getViewObject();
+    if (weld && prop == &weld->Leader) {
+        ViewProviderPage* vpp = getViewProviderPage();
+        if (vpp && vpp->getQGSPage()) {
+            vpp->getQGSPage()->settleParent(getQView());
+        }
+    }
+    ViewProviderDrawingView::updateData(prop);
 }
 
 std::vector<App::DocumentObject*> ViewProviderWeld::claimChildren() const

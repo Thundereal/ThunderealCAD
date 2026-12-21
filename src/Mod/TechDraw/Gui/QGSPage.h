@@ -114,6 +114,10 @@ public:
     QGIView* findQViewForDocObj(const App::DocumentObject* obj) const;
     QGIView* getQGIVByName(std::string name);
     QGIView* findParent(QGIView*) const;
+    /// Puts \a item inside the view the document now says it belongs to, out of the
+    /// one it was in: a welding symbol whose Leader is set, or changed, after its item
+    /// was made (register 841). An item already where it belongs is left alone.
+    void settleParent(QGIView* item);
     void findMissingViews(const std::vector<App::DocumentObject*>& list,
                           std::vector<App::DocumentObject*>& missing);
     bool hasQView(App::DocumentObject* obj);

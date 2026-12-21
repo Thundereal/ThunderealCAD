@@ -381,6 +381,24 @@ void QGSPage::attachToParent(QGIView* item)
     }
 }
 
+void QGSPage::settleParent(QGIView* item)
+{
+    if (!item) {
+        return;
+    }
+    QGIView* parent = findParent(item);
+    QGIView* current = dynamic_cast<QGIView*>(item->parentItem());
+    if (parent == current) {
+        return;
+    }
+    if (current) {
+        current->removeFromGroup(item);
+    }
+    if (parent) {
+        addItemToParent(item, parent);
+    }
+}
+
 //! draw an item inside its parent, at the position its X/Y names in the parent's frame.
 void QGSPage::addItemToParent(QGIView* item, QGIView* parent)
 {

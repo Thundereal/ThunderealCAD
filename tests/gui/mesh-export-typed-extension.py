@@ -132,7 +132,7 @@ def kind(path):
 
 def run():
     FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Dialog").SetBool(
-        "DontUseNativeFileDialog", True)
+        "DontUseNativeDialog", True)
     doc = FreeCAD.newDocument("Export")
     obj = doc.addObject("Mesh::Feature", "Cube")
     obj.Mesh = Mesh.createBox(10, 10, 10)

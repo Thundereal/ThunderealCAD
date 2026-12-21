@@ -713,7 +713,6 @@ Preferences/Mod/TechDraw/General/KbScroll 1005dffffc
 Preferences/Mod/TechDraw/General/KeepPagesUpToDate 0b18f32a67
 Preferences/Mod/TechDraw/General/MarkFuzz b7bc190ebe
 Preferences/Mod/TechDraw/General/NewFaceFinder 5ba1f614ca
-Preferences/Mod/TechDraw/General/PageRendererVg 15e9d170bc
 Preferences/Mod/TechDraw/General/PageRendererVgVerify 704a579200
 Preferences/Mod/TechDraw/General/ProjectionAngle 1e7f681856
 Preferences/Mod/TechDraw/General/ScrubCount b8ea1b09a2

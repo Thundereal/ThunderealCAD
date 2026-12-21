@@ -32,7 +32,9 @@ from PySide import QtCore, QtGui, QtWidgets
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 PATHS = "User parameter:BaseApp/Preferences/Paths"
-NOT_FOUND = "Graphviz not found"
+# the box's text: its title is not shown on macOS, where QMessageBox gives
+# windowTitle() as '' (mini's run: the box came up, its title empty)
+NOT_FOUND = "Graphviz couldn't be found"
 counts = {"pass": 0, "fail": 0}
 seen = []
 
@@ -62,10 +64,10 @@ def mw():
 
 
 def sweep():
-    """Answers No to every message box, noting its title"""
+    """Answers No to every message box, noting its text"""
     for w in QtWidgets.QApplication.topLevelWidgets():
         if isinstance(w, QtWidgets.QMessageBox) and w.isVisible():
-            seen.append(w.windowTitle())
+            seen.append(w.text())
             no = w.button(QtWidgets.QMessageBox.No)
             if no is not None:
                 no.click()
@@ -125,7 +127,7 @@ def run():
         sweeper.start()
 
         views = dependency_graph()
-        check("unset: no %r box" % NOT_FOUND, NOT_FOUND not in seen, seen)
+        check("unset: no %r box" % NOT_FOUND, not any(NOT_FOUND in t for t in seen), seen)
         if check("unset: the dependency graph is open", len(views) == 1, len(views)):
             n = drawn(views[0])
             check("unset: the graph is drawn", n > 50, n)
@@ -135,7 +137,7 @@ def run():
         grp.SetString("Graphviz", empty)
         dependency_graph()
         check("set to a folder with no Graphviz: the %r box comes up" % NOT_FOUND,
-              NOT_FOUND in seen, seen)
+              any(NOT_FOUND in t for t in seen), seen)
         close_graph_views()
         grp.RemString("Graphviz")
     except Exception:

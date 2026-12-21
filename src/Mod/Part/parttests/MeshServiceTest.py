@@ -236,12 +236,14 @@ class MeshServiceTest(unittest.TestCase):
         info = Part.meshServiceInfo()
         self.assertGreater(info["Spawned"], before["Spawned"], (before, info))
 
-    def consoleRun(self, body):
+    def consoleRun(self, body, env=None, timeout=300):
         """`body` run by a console process of its own, after a prelude that
         defines state() -- where the Qt application is -- and info() -- the
         mesh service's counts; returns what it printed as RESULT, and all it
         printed. Its own process: one this suite already holds an
-        application in answers nothing about a first call."""
+        application in answers nothing about a first call. `env`: variables
+        added to its environment; past `timeout` seconds it is ended and the
+        test fails saying so."""
         import json
         import os
         import subprocess
@@ -282,9 +284,21 @@ class MeshServiceTest(unittest.TestCase):
             path = os.path.join(tmp, "console_run.py")
             with open(path, "w", encoding="utf-8") as f:
                 f.write(prelude + body)
-            run = subprocess.run(
-                [exe, path], capture_output=True, text=True, errors="replace", timeout=300
-            )
+            try:
+                run = subprocess.run(
+                    [exe, path],
+                    capture_output=True,
+                    text=True,
+                    errors="replace",
+                    timeout=timeout,
+                    env=dict(os.environ, **(env or {})),
+                )
+            except subprocess.TimeoutExpired as e:
+                def text(b):
+                    return b.decode(errors="replace") if isinstance(b, bytes) else (b or "")
+
+                self.fail("the console process hung: no end within %d s; it printed: %s"
+                          % (timeout, (text(e.stdout) + text(e.stderr))[-2000:]))
         out = run.stdout + run.stderr
         line = next((l for l in out.splitlines() if l.startswith("RESULT ")), None)
         self.assertIsNotNone(line, out[-2000:])
@@ -331,6 +345,43 @@ class MeshServiceTest(unittest.TestCase):
         self.assertEqual(res["state"], {"app": True, "main": True, "alive": True}, res)
         self.assertEqual(res["worker"], 1, res)
         self.assertNotIn("event dispatcher has already been destroyed", out)
+
+    def testAnOwnersLinesAreHeardOnTheMainThreadInOrder(self):
+        """What a helper's owner thread says while the call that started it
+        waits reaches a Python console observer on the main thread, each line
+        once, the owner's in the order said and before the caller's said
+        after them. The observer was called on the owner thread, taking the
+        GIL there; where the waiting call held the GIL -- a recompute meshing
+        its views -- the two waited for each other for good (register 839;
+        on Linux an XDG_RUNTIME_DIR Qt cannot make was enough to have the
+        owner warn; the hang itself is GuiServiceOwnerWarningNoHang's: this
+        call, Part.meshShape, lets the GIL go while it waits).
+        FC_SERVICE_TEST_OWNER_WARNING has the owner warn, and the caller once
+        its call is met."""
+        res, out = self.consoleRun(
+            "App.ensureCoreApplication()\n"
+            "main = threading.get_ident()\n"
+            "heard = []\n"
+            "def observer(notifier, msg, level):\n"
+            "    if 'ServiceWorkers test hook' in msg:\n"
+            "        heard.append([msg.strip(), level, threading.get_ident() == main])\n"
+            "App.Console.AttachObserver(observer)\n"
+            "met = mesh()\n"
+            "App.Console.DetachObserver(observer)\n"
+            "print('RESULT ' + json.dumps({'met': met, 'heard': heard}), flush=True)\n",
+            env={"FC_SERVICE_TEST_OWNER_WARNING": "1"},
+            timeout=60,
+        )
+        self.assertTrue(res["met"], res)
+        self.assertEqual(
+            res["heard"],
+            [
+                ["ServiceWorkers test hook: the owner's warning 1 of 2", "Warning", True],
+                ["ServiceWorkers test hook: the owner's warning 2 of 2", "Warning", True],
+                ["ServiceWorkers test hook: the caller's warning, its call met", "Warning", True],
+            ],
+            out[-2000:],
+        )
 
     def testASuiteRunsWithTheApplicationOnTheMainThread(self):
         """A test run (-t) has the Qt application from the start, the main

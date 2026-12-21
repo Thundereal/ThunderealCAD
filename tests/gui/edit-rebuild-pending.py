@@ -670,6 +670,30 @@ def run():
     # and its prologue touched the old picture's nodes, a redraw loop
     # a settle first: the wash's own frame and the pictures' are not idle
     pump(0.3)
+
+    # The rows below need the plate still pending, and how long it stays so
+    # is the machine's: where the GUI thread is not held its pooled fill
+    # lands sooner (4.6-5.0 s on an Intel laptop with nothing blocking it,
+    # against the 5-6.5 s the rows were written on), and the probes came
+    # after the landing ("FAIL setup: ... was not pending 4.6 s after its
+    # edit"). A plate found landed is given a fresh copy of its shape -- a
+    # new TShape, no mesh -- and is pending again, past its wash delay,
+    # before the row runs. Twice at most: a plate that lands every time is a
+    # setup to report, not to chase.
+    rearmed = []
+
+    def armed(row):
+        nonlocal t_edit
+        if pending(plate.ViewObject) or len(rearmed) >= 2:
+            return
+        rearmed.append(row)
+        t_edit = time.monotonic()
+        edit(plate, shapes[0].copy(), watch=0.05)
+        pump(0.6)
+        note("INFO %s: the plate had landed; given a fresh copy of its shape, pending %s"
+             % (row, pending(plate.ViewObject)))
+
+    armed("idle while pending")
     if need(plate, "idle while pending", t_edit):
         painted = PaintCount()
         widgets = [x for x in (gl_widget(v) for v in views) if x is not None]
@@ -703,9 +727,18 @@ def run():
     # unpickable while pending: each row is asserted only with the plate
     # pending at its probe and still pending after it
     def probe(row, act, cond, detail):
+        armed(row)
         if not need(plate, row, t_edit):
             return
         got = act()
+        if not pending(plate.ViewObject) and len(rearmed) < 2:
+            # landed during the probe: what it saw may be the landed
+            # picture's, so it is run again on a plate pending throughout
+            note("INFO %s: the plate landed during the probe; run again" % row)
+            armed(row + " (again)")
+            if not need(plate, row, t_edit):
+                return
+            got = act()
         if need(plate, row + " (after the probe)", t_edit):
             check(row, cond(got), detail(got))
 
@@ -768,7 +801,7 @@ def run():
 
     tree = {}
     probe("the tree selects Plate while pending, and no selection colour is drawn on it",
-          lambda: tree.setdefault("got", from_tree()),
+          lambda: tree.update(got=from_tree()) or tree["got"],
           lambda got: "Plate" in got[0] and got[1] is not None
           and spread(got[1]) < 0.5 * spread(c0),
           lambda got: "%s, pixel %s" % got)

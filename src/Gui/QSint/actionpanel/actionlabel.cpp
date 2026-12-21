@@ -8,7 +8,10 @@
 #include "actionlabel.h"
 
 #include <QApplication>
+#include <QHelpEvent>
 #include <QStyleOptionToolButton>
+#include <QStylePainter>
+#include <QToolTip>
 
 
 namespace QSint
@@ -75,6 +78,14 @@ void ActionLabel::init()
 
 QSize ActionLabel::sizeHint() const
 {
+    QString s(text());
+    if (s.isEmpty())
+        s = QStringLiteral("XXXX");
+    return hintFor(s);
+}
+
+QSize ActionLabel::hintFor(const QString &s) const
+{
     ensurePolished();
 
     int w = 0, h = 0;
@@ -82,10 +93,6 @@ QSize ActionLabel::sizeHint() const
     QStyleOptionToolButton opt;
     initStyleOption(&opt);
 
-    QString s(text());
-    bool empty = s.isEmpty();
-    if (empty)
-        s = QStringLiteral("XXXX");
     QFontMetrics fm = fontMetrics();
     QSize sz = fm.size(Qt::TextShowMnemonic, s);
     w += sz.width();
@@ -112,7 +119,54 @@ QSize ActionLabel::sizeHint() const
 
 QSize ActionLabel::minimumSizeHint() const
 {
-    return sizeHint();
+    // The text's first letter and an ellipsis: a task box asks only for what
+    // its layout needs, and narrower than its text a title or an entry
+    // elides it (shownText()) rather than being cut, or the panel scrolled
+    // across (register 771: Draft's "Modify Objects" in a 150 px Combo View)
+    QString s(text());
+    s.remove(QLatin1Char('&'));
+    if (s.isEmpty())
+        return sizeHint();
+    return hintFor(s.left(1) + QChar(0x2026));
+}
+
+QString ActionLabel::shownText() const
+{
+    const QString s(text());
+    if (s.isEmpty())
+        return s;
+    QFontMetrics fm = fontMetrics();
+    const int full = fm.size(Qt::TextShowMnemonic, s).width();
+    // what the label adds around its text, as sizeHint() adds it
+    const int room = width() - (hintFor(s).width() - full);
+    if (room >= full)
+        return s;
+    return fm.elidedText(s, Qt::ElideRight, qMax(room, 0), Qt::TextShowMnemonic);
+}
+
+void ActionLabel::paintEvent(QPaintEvent *)
+{
+    // QToolButton::paintEvent(), the text elided to the width
+    QStylePainter p(this);
+    QStyleOptionToolButton opt;
+    initStyleOption(&opt);
+    opt.text = shownText();
+    p.drawComplexControl(QStyle::CC_ToolButton, opt);
+}
+
+bool ActionLabel::event(QEvent *e)
+{
+    // An elided title with no tool tip of its own shows its whole text
+    if (e->type() == QEvent::ToolTip && toolTip().isEmpty()) {
+        const QString s = shownText();
+        if (s != text()) {
+            QString whole(text());
+            whole.remove(QLatin1Char('&'));
+            QToolTip::showText(static_cast<QHelpEvent*>(e)->globalPos(), whole, this);
+            return true;
+        }
+    }
+    return QToolButton::event(e);
 }
 
 

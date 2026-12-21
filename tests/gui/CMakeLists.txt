@@ -1386,6 +1386,11 @@ fc_add_gui_test(GuiTdVgSelectionRefeedsDocksAndBottomOverlay_tests_run
 set_property(TEST GuiTdVgSelectionRefeedsDocksAndBottomOverlay_tests_run APPEND PROPERTY
              ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/techdraw-page-docks-and-bottom-overlay.user.cfg")
+# register 761 (b): with the page renderer on, Qt does not go through the
+# items of the views the renderer draws (the page's vgItemsListed), at fit,
+# after a pan and a zoom; with PageRendererVgVerify it goes through them all.
+fc_add_gui_test(GuiTdVgQtSkipsCovered_tests_run td-vg-qt-skips-covered.py
+                --timeout 300)
 
 # A click on a TechDraw section line is not a move, and a move is by what
 # the line moved: every release recomputed the section, and at any scale

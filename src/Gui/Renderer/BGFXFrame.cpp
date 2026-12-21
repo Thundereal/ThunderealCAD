@@ -8095,7 +8095,8 @@ bool BGFXRenderer::Private::presentLanded(const QColor &col, const void *viewMat
         && col.rgba() == lastClearColor
         && widget->width() == lastWidgetW && widget->height() == lastWidgetH
         && view->readbackCompositeActive() && !view->readbackRingShared
-        && view->lastCopyQueued && view->readbackPolledLanded();
+        && view->lastCopyQueued && view->readbackPolledLanded()
+        && !view->readbackPolledFailed();
     if (!same) {
         ++view->readbackStats.presentDeclined;
         return false;
@@ -8113,18 +8114,45 @@ bool BGFXRenderer::Private::presentLanded(const QColor &col, const void *viewMat
 #endif
 }
 
-bool BGFXRenderer::Private::captureLanded(uint32_t frameNum) const
+bool BGFXRenderer::Private::captureLanded(uint32_t frameNum)
 {
     if (!captureReadyFrame)
         return false;
-    if (captureTickets[0] || captureTickets[1])
-        return bgfx::readbackLanded(captureTickets[0])
-            && bgfx::readbackLanded(captureTickets[1]);
+    if (captureTickets[0] || captureTickets[1]) {
+        bool color = true;
+        bool depth = true;
+        if (!bgfx::readbackLanded(captureTickets[0], &color)
+                || !bgfx::readbackLanded(captureTickets[1], &depth))
+            return false;
+        // Landed with a copy failed -- the device lost: its buffer holds
+        // nothing of this frame, and is not taken for the picture
+        captureReadFailed = !color || !depth;
+        return true;
+    }
     return frameNum >= captureReadyFrame;
 }
 
 void BGFXRenderer::Private::landCapture(BGFXView *view)
 {
+    if (captureReadFailed) {
+        // The graphics card's copy failed: the request ends with no picture,
+        // which the caller reports (frameDumpFailed), and nothing is decoded
+        // or written from buffers that hold nothing of this frame.
+        FC_RENDER_WARN("bgfx: the frame's picture could not be read back from the graphics"
+                       " card\n");
+        captureReadFailed = false;
+        captureReadyFrame = 0;
+        captureTickets[0] = captureTickets[1] = 0;
+        dumpHeld = false;
+        if (captureIsDump) {
+            dumpPending = false;
+            dumpFailed = true;
+            if (!captureRequest.overlays)
+                sceneDirty = true;
+        }
+        captureIsDump = false;
+        return;
+    }
     const size_t n = size_t(capturePixW) * capturePixH;
     // Decode to the tight RGBA8, top-down image writeDumpImage and
     // the stats both want. Two things vary by backend and this is

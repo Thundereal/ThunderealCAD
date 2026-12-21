@@ -1797,6 +1797,10 @@ public:
     /// dozen programs on a software driver takes longer than any quiet
     /// timeout should.
     virtual bool frameDumpHeld() const { return false; }
+    /// Whether the last frame dump ended without its picture: the graphics
+    /// card's copy of it failed (the device lost), so nothing was written --
+    /// rather than the buffer's old contents taken for it.
+    virtual bool frameDumpFailed() const { return false; }
     /// Whether the last rendered frame was COMPLETE -- the picture as
     /// authored: every user-shader program compiled, every shape the
     /// publish deferred arrived, a frozen frame's particle warm-up

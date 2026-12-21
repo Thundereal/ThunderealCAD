@@ -2249,9 +2249,27 @@ bool BGFXView::readbackPolledInFlight() const
 
 bool BGFXView::slotLanded(const ReadbackSlot &slot, uint32_t frameNum)
 {
-    if (slot.ticket)
-        return bgfx::readbackLanded(slot.ticket);
-    return slot.readyFrame && frameNum >= slot.readyFrame;
+    return slotState(slot, frameNum) != 0;
+}
+
+int BGFXView::slotState(const ReadbackSlot &slot, uint32_t frameNum)
+{
+    if (slot.ticket) {
+        bool written = true;
+        if (!bgfx::readbackLanded(slot.ticket, &written))
+            return 0;
+        return written ? 1 : 2;
+    }
+    return slot.readyFrame && frameNum >= slot.readyFrame ? 1 : 0;
+}
+
+bool BGFXView::readbackPolledFailed() const
+{
+    const ReadbackSlot *newest = nullptr;
+    for (const auto &slot : readbackSlots)
+        if (slot.ticket && (!newest || slot.queuedFrame > newest->queuedFrame))
+            newest = &slot;
+    return newest && slotState(*newest, 0) == 2;
 }
 
 bool BGFXView::readbackPolledLanded()
@@ -3918,13 +3936,15 @@ void BGFXView::blitReadback(uint32_t frameNum, int dstX, int dstY,
         // (syncReadback) finds its own copy here and trails nothing.
         // Landed once, here, for the whole frame: a polled copy landing
         // between two looks would be handed back to the ring unshown.
+        // A copy that landed failed (the device lost) holds nothing of its
+        // frame: it goes back to the ring unshown, as a landed one does.
         std::vector<char> landed(readbackSlots.size(), 0);
         for (size_t i = 0; i < readbackSlots.size(); ++i)
-            landed[i] = slotLanded(readbackSlots[i], frameNum) ? 1 : 0;
+            landed[i] = char(slotState(readbackSlots[i], frameNum));
         int fresh = -1;
         for (int i = 0; i < int(readbackSlots.size()); ++i) {
             ReadbackSlot &slot = readbackSlots[size_t(i)];
-            if (!landed[size_t(i)])
+            if (landed[size_t(i)] != 1)
                 continue;
             if (fresh < 0
                     || slot.queuedFrame > readbackSlots[size_t(fresh)].queuedFrame)

@@ -5182,6 +5182,10 @@ bool View3DInventorViewer::imageFromRenderer(int width, int height,
         req.overlays = false;
         req.waitComplete = waitComplete;
         bool ok = renderer->requestFrameDump(req) && pumpFrameDump(renderer);
+        // The graphics card's copy of the picture failed (the device lost):
+        // an error, rather than the plain GL capture below, which under the
+        // backend has no model in it
+        const bool failed = ok && renderer->frameDumpFailed();
 
         if (colour.isValid()) {
             setBackgroundColor(col);
@@ -5192,6 +5196,9 @@ bool View3DInventorViewer::imageFromRenderer(int width, int height,
         // back.
         if (auto rm = getSoRenderManager())
             rm->scheduleRedraw();
+        if (failed)
+            THROWM(Base::RuntimeError,
+                   "The picture could not be read back from the graphics card.");
         if (!ok)
             return false;
         captured = QImage(path);

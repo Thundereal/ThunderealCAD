@@ -7195,6 +7195,13 @@ public:
     /// Whether this slot's copy has landed: its ticket's read is here, or
     /// the frame boundary that lands it has been reached.
     static bool slotLanded(const ReadbackSlot &slot, uint32_t frameNum);
+    /// The same, telling a copy that landed with its pixels (1) from one
+    /// that landed failed, its pixels never written (2: the device lost),
+    /// and one still on its way (0). A failed copy is freed unshown.
+    static int slotState(const ReadbackSlot &slot, uint32_t frameNum);
+    /// Whether the newest copy left to land outside the paint has landed
+    /// failed: a catch-up paint draws a whole frame instead of presenting it.
+    bool readbackPolledFailed() const;
     /// FC_BGFX_READBACK_SYNC, for a benchmark leg that has to hold one
     /// form whatever the session's setting is: 1 every on-screen frame
     /// waits for its copy, 0 none does, -1 (unset) the host decides
@@ -11073,7 +11080,8 @@ public:
     /// landed when polled for -- not every read bgfx has pending, which the
     /// screen's own copies, queued by every frame drawn meanwhile, kept
     /// from ever reaching none (register 800) -- else its frame reached.
-    bool captureLanded(uint32_t frameNum) const;
+    /// A read that landed with its copy failed sets captureReadFailed.
+    bool captureLanded(uint32_t frameNum);
     /// The capture whose pixels have arrived served: decoded, its statistics
     /// taken, the dump written and its request ended. From the frame that
     /// finds them there, or from between frames (BGFXRenderer::landFrameDump).
@@ -11172,6 +11180,10 @@ public:
     bool hostHold = false;
     /// Whether the last frame held the pending dump (frameDumpHeld).
     bool dumpHeld = false;
+    /// The last dump ended without its picture, its reads' copies failed
+    /// (frameDumpFailed); and the capture in flight landed so.
+    bool dumpFailed = false;
+    bool captureReadFailed = false;
     /// This frame still owes something the picture depends on: a
     /// frozen frame's particle warm-up not yet reached, a mesh refine
     /// the level plan just asked for. Per frame, like the lib's

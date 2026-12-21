@@ -642,6 +642,7 @@ bool BGFXRenderer::requestFrameDump(const FrameDumpRequest &req)
     pimpl->pendingDump = req;
     pimpl->dumpPending = true;
     pimpl->dumpHeld = false;
+    pimpl->dumpFailed = false;
     pimpl->dumpRequestTicks = bx::getHPCounter();
     // The capture needs a real frame, and needsRedraw() below reports
     // the pending dump for exactly that reason.
@@ -669,6 +670,11 @@ void BGFXRenderer::holdFrameDump()
 bool BGFXRenderer::frameDumpHeld() const
 {
     return pimpl->dumpHeld;
+}
+
+bool BGFXRenderer::frameDumpFailed() const
+{
+    return pimpl->dumpFailed;
 }
 
 bool BGFXRenderer::frameDumpInFlight() const

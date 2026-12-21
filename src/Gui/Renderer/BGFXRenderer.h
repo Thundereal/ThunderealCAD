@@ -190,6 +190,7 @@ public:
     virtual bool landFrameDump() override;
     virtual void holdFrameDump() override;
     virtual bool frameDumpHeld() const override;
+    virtual bool frameDumpFailed() const override;
     virtual bool frameComplete() const override;
     virtual bool unavailable() const override;
     virtual uint64_t renderedFrames() const override;

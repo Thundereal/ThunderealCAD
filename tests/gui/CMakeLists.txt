@@ -6390,6 +6390,19 @@ fc_add_gui_test(GuiTdAreaTextOffItsLeader_tests_run
                 td-area-text-off-its-leader.py
                 --timeout 300)
 
+# A welding symbol is drawn at the end of its leader, made by Add Welding Information
+# or by a script that sets its Leader after adding it to the page; and the Symbol
+# Chooser lists each symbol once (registers 841, 842). Drawn by Qt, and with the 3D
+# renderer.
+fc_add_gui_test(GuiTdWeldSymbolAtLeader_tests_run
+                td-weld-symbol-at-leader.py
+                --timeout 240)
+fc_add_gui_test(GuiTdWeldSymbolAtLeaderRenderer_tests_run
+                td-weld-symbol-at-leader.py
+                --timeout 240)
+set_property(TEST GuiTdWeldSymbolAtLeaderRenderer_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_PAGE_RENDERER=1")
+
 # An area dimension's leader, with no point chosen, ends a little inside the
 # face on the label's side: round a hole at the face's middle it no longer
 # runs across the hole (register 591)

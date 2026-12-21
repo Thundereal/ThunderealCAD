@@ -82,6 +82,9 @@ public:
 
     void setDisplayUnit(const std::string& unit);
     bool getDisplayUnit(DisplayUnit& unit) const;
+    /// whether the display unit converts a value of \a unit: only a value
+    /// of the display unit's own unit, never a plain number (register 809)
+    bool displayUnitApplies(const Base::Unit& unit) const;
 
     void setAlias(const std::string & n, bool silent = false);
     bool getAlias(std::string & n ) const;

@@ -46,6 +46,40 @@ using namespace Spreadsheet;
 using namespace App;
 namespace sp = std::placeholders;
 
+namespace
+{
+// What a cell's tooltip says when its display unit is of another kind than
+// its value, which then shows in its own unit (register 809); empty when the
+// display unit applies or there is none.
+QString displayUnitNotApplied(const Cell* cell, const App::Property* prop)
+{
+    auto quantity = dynamic_cast<const App::PropertyQuantity*>(prop);
+    DisplayUnit displayUnit;
+    if (!quantity || !cell->getDisplayUnit(displayUnit)) {
+        return {};
+    }
+    const Base::Unit& unit = quantity->getUnit();
+    if (unit.isEmpty() || unit == displayUnit.unit) {
+        return {};
+    }
+    // "ElectricPotential" -> "electric potential"
+    QString kind;
+    for (QChar c : QString::fromStdString(unit.getTypeString())) {
+        if (c.isUpper() && !kind.isEmpty()) {
+            kind += QLatin1Char(' ');
+        }
+        kind += c.toLower();
+    }
+    if (kind.isEmpty()) {
+        kind = SheetModel::tr("value");
+    }
+    return SheetModel::tr("Display unit %1 is not applied to this cell's %2 (%3).")
+        .arg(QString::fromStdString(displayUnit.stringRep),
+             kind,
+             QString::fromStdString(quantity->getQuantityValue().getUserString()));
+}
+}  // namespace
+
 SheetModel::SheetModel(Sheet* _sheet, QObject* parent)
     : QAbstractTableModel(parent)
     , sheet(_sheet)
@@ -205,8 +239,18 @@ QVariant SheetModel::data(const QModelIndex& index, int role) const
 #else
     if (!cell->hasException() && role == Qt::ToolTipRole) {
         std::string alias;
+        QString tip;
         if (cell->getAlias(alias)) {
-            return QVariant(Base::Tools::fromStdString(alias));
+            tip = Base::Tools::fromStdString(alias);
+        }
+        QString note = displayUnitNotApplied(
+            cell,
+            sheet->getPropertyByName(CellAddress(row, col).toString().c_str()));
+        if (!note.isEmpty()) {
+            tip = tip.isEmpty() ? note : tip + QLatin1Char('\n') + note;
+        }
+        if (!tip.isEmpty()) {
+            return QVariant(tip);
         }
     }
 #endif
@@ -383,15 +427,11 @@ QVariant SheetModel::data(const QModelIndex& index, int role) const
         const App::PropertyQuantity* floatProp = static_cast<const App::PropertyQuantity*>(prop);
 
         switch (role) {
-            case  Qt::ForegroundRole: {
-                const Base::Unit & computedUnit = floatProp->getUnit();
-                DisplayUnit displayUnit;
-                if (cell->getDisplayUnit(displayUnit) &&
-                        !computedUnit.isEmpty() && computedUnit != displayUnit.unit) {
-                    return QVariant::fromValue(QColor(255.0, 0, 0));
-                }
+            case  Qt::ForegroundRole:
+                // a display unit that does not apply is not an error: the
+                // value shows in its own unit, and the tooltip says why
+                // (register 809)
                 return getForeground(cell, floatProp->getValue() < 0 ? -1 : 1);
-            }
             case Qt::TextAlignmentRole: {
                 if (alignment & Cell::ALIGNMENT_HIMPLIED) {
                     qtAlignment &= ~(Qt::AlignLeft | Qt::AlignHCenter | Qt::AlignRight);

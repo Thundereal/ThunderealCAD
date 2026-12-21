@@ -237,7 +237,8 @@ class CQ(object):
         Used in rare cases when you need to combine the results of several CQ results
         into a single CQ object. Shelling is one common example
         """
-        if type(obj) == list:
+        # isinstance, not type(): a shape's Faces is a Part.ShapeList (769)
+        if isinstance(obj, list):
             self.objects.extend(obj)
         elif isinstance(obj, CQ):
             self.objects.extend(obj.objects)

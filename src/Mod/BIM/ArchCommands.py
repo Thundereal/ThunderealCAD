@@ -421,7 +421,9 @@ def makeFace(wires, method=2, cleanup=False):
     import Part
     import DraftGeomUtils
 
-    if not isinstance(wires, list):
+    # a shape is one wire; anything else is a sequence of them -- a list, a
+    # tuple, or a shape's own Wires, which is a Part.ShapeList (769)
+    if isinstance(wires, Part.Shape):
         if len(wires.Vertexes) < 3:
             raise
         return Part.Face(wires)
@@ -431,7 +433,7 @@ def makeFace(wires, method=2, cleanup=False):
             raise
         return Part.Face(wires[0])
 
-    wires = wires[:]
+    wires = list(wires)
 
     # print("makeFace: inner wires found")
     ext = None

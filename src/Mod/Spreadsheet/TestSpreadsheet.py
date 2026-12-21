@@ -1842,3 +1842,133 @@ class TestSpreadsheetRemoveRangeStart(unittest.TestCase):
         self.doc.recompute()
         self.assertIn("first", str(sheet.get("C8")))
         self.assertStillEditable(sheet)
+
+
+class TestSpreadsheetCsvFiles(unittest.TestCase):
+    """Register 782: a sheet written to or read from a .csv file is CSV. Before,
+    every file used the import/export preferences (tab, '"', backslash
+    escape), so a .csv export was tab separated and a comma file imported as
+    one cell per line. Now a .csv file is comma separated (semicolon when the
+    preference says so, as European Excel writes), quoted the RFC 4180 way
+    (a field holding a delimiter, a quote or a line break is quoted, quotes
+    are doubled), and an import finds the delimiter from the first record.
+    A .tsv file is the same with tabs. Every other file keeps the preference
+    characters. Export also keeps each column in its column and writes each
+    number in the shortest form that reads back exactly."""
+
+    PARAMS = "User parameter:BaseApp/Preferences/Mod/Spreadsheet"
+
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("TestSpreadsheetCsvFiles")
+        self.folder = _temp.folder()
+        self.params = FreeCAD.ParamGet(self.PARAMS)
+        self.delimiter = self.params.GetString("ImportExportDelimiter", "")
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+        if self.delimiter:
+            self.params.SetString("ImportExportDelimiter", self.delimiter)
+        else:
+            self.params.RemString("ImportExportDelimiter")
+
+    def makeSheet(self, cells, name="Sheet"):
+        sheet = self.doc.addObject("Spreadsheet::Sheet", name)
+        for address, content in cells.items():
+            sheet.set(address, content)
+        self.doc.recompute()
+        return sheet
+
+    @staticmethod
+    def contents(sheet):
+        return {a: sheet.getContents(a) for a in sheet.getNonEmptyCells()}
+
+    def path(self, name):
+        return os.path.join(self.folder, name)
+
+    @staticmethod
+    def read(path):
+        with open(path, newline="") as f:
+            return f.read()
+
+    @staticmethod
+    def write(path, text):
+        with open(path, "w", newline="", encoding="utf-8") as f:
+            f.write(text)
+
+    def roundTrip(self, cells, name):
+        sheet = self.makeSheet(cells)
+        path = self.path(name)
+        self.assertTrue(sheet.exportFile(path))
+        back = self.doc.addObject("Spreadsheet::Sheet", "Back")
+        self.assertTrue(back.importFile(path))
+        self.doc.recompute()
+        self.assertEqual(self.contents(back), self.contents(sheet))
+        return self.read(path)
+
+    def testCommaRoundTrip(self):
+        text = self.roundTrip({"A1": "a,b", "B1": 'say "hi"', "C1": "two\nlines",
+                               "A2": "1.5", "B2": "plain"}, "comma.csv")
+        self.assertEqual(text, '"a,b","say ""hi""","two\nlines"\n1.5,plain\n')
+
+    def testSemicolonPreferenceRoundTrip(self):
+        self.params.SetString("ImportExportDelimiter", ";")
+        text = self.roundTrip({"A1": "a;b", "B1": "c,d", "C1": 'q"x', "A2": "2.5"},
+                              "semicolon.csv")
+        self.assertEqual(text, '"a;b";"c,d";"q""x"\n2.5\n')
+
+    def testAnExcelSemicolonFileImports(self):
+        path = self.path("excel.csv")
+        self.write(path, '\ufeffName;Value\r\nBolt;"1,5"\r\n"Nut ""M6""";3\r\n'
+                         '"two\r\nlines";\r\n')
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+        self.assertTrue(sheet.importFile(path))
+        self.doc.recompute()
+        # "1,5" is a decimal comma, read as a typed 1,5 is: 1.5
+        self.assertEqual(self.contents(sheet),
+                         {"A1": "Name", "B1": "Value", "A2": "Bolt", "B2": "1.5",
+                          "A3": 'Nut "M6"', "B3": "3", "A4": "two\r\nlines"})
+        self.assertEqual(sheet.get("B2"), 1.5)
+        self.assertEqual(sheet.get("B3"), 3)
+
+    def testACsvImportFindsTabs(self):
+        path = self.path("tabs.csv")
+        self.write(path, "a\tb\tc\n1\t2\t3\n")
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+        self.assertTrue(sheet.importFile(path))
+        self.doc.recompute()
+        self.assertEqual(sheet.getContents("C1"), "c")
+        self.assertEqual(sheet.get("B2"), 2)
+
+    def testExportKeepsEachColumnInItsColumn(self):
+        sheet = self.makeSheet({"B1": "x", "C1": "y", "A2": "left", "B3": "z", "B5": "w"})
+        path = self.path("columns.csv")
+        self.assertTrue(sheet.exportFile(path))
+        self.assertEqual(self.read(path), ",x,y\nleft\n,z\n\n,w\n")
+        other = self.makeSheet({"B1": "x", "C2": "y"}, "Other")
+        self.assertTrue(other.exportFile(path))
+        self.assertEqual(self.read(path), "x\n,y\n")
+
+    def testExportWritesNumbersExactly(self):
+        sheet = self.makeSheet({"A1": "0.1", "A2": "1234567.89", "A3": "1e-7",
+                                "A4": "123456789012.5", "A5": "42", "A6": "-2.5",
+                                "A7": "25 mm", "A8": "=1/3"})
+        path = self.path("numbers.csv")
+        self.assertTrue(sheet.exportFile(path))
+        self.assertEqual(self.read(path).split("\n"),
+                         ["0.1", "1234567.89", "1e-07", "123456789012.5", "42", "-2.5",
+                          "25", "0.3333333333333333", ""])
+
+    def testTsvRoundTrip(self):
+        text = self.roundTrip({"A1": "a\tb", "B1": 'q"x', "C1": "c,d", "A2": "3"},
+                              "table.tsv")
+        self.assertEqual(text, '"a\tb"\t"q""x"\tc,d\n3\n')
+
+    def testOtherFilesAndExplicitCharactersAreAsBefore(self):
+        sheet = self.makeSheet({"A1": "a", "B1": "b", "A2": "1", "B2": 'say "hi"'})
+        before = 'a\tb\n1\t"say \\"hi\\""\n'
+        path = self.path("sheet.txt")
+        self.assertTrue(sheet.exportFile(path))
+        self.assertEqual(self.read(path), before)
+        path = self.path("explicit.csv")
+        self.assertTrue(sheet.exportFile(path, "\t", '"', "\\"))
+        self.assertEqual(self.read(path), before)

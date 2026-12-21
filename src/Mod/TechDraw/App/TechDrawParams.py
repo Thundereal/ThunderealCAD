@@ -141,14 +141,9 @@ Params = [
               "when a view is recomputed."),
     ParamBool('PageRendererVg', False, subpath='General',
         title = "Draw Pages with the 3D Renderer",
-        doc = "Draws drawing pages through the 3D view's renderer instead of "
-              "Qt's scene items. A big page with many views moves and zooms faster "
-              "with this on: on a page of 24 views a frame took about half the time "
-              "with the whole page in view, and about two thirds of it zoomed in. "
-              "Where the 3D view draws with Vulkan, Metal or Direct3D, each frame of "
-              "the page is copied back from the graphics card, which costs a little "
-              "more than the direct path OpenGL takes. Turn it off if a page looks "
-              "different from the same page with it off. Applies at once to open pages."),
+        doc = "Draws drawing pages with the 3D view's renderer. Pages with many views pan and zoom "
+              "faster with this on. Turn it off if a page looks wrong with it on. Applies at "
+              "once to open pages."),
     ParamBool('PageRendererVgComposite', True, subpath='General',
         title = "Page Renderer Vg Composite",
         doc = "With the backend page renderer, compose its picture on the "

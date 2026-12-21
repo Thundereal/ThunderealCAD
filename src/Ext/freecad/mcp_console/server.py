@@ -834,8 +834,9 @@ def _attach_log_observer(path: Optional[str]) -> Optional[str]:
     """Capture every Base::Console message for the life of the server.
 
     Returns the log path, or None if the running binary has no AttachObserver.
-    The observer fires on whichever thread emitted the message (OCCT worker
-    threads included), hence the lock.
+    The observer is called on the main thread, lines sent on other threads
+    (OCCT workers included) a moment after they were sent; the lock stays for
+    the server's own readers of the ring.
     """
     global _log_observer, _log_fh, _log_path, _log_unflushed
 

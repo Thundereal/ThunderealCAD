@@ -1680,3 +1680,158 @@ class TestSpreadsheetLoneQuote(unittest.TestCase):
         self.assertEqual(sheet.get("A1"), "12")
         self.assertEqual(sheet.get("A2"), "=1+1")
         self.assertEqual(sheet.getContents("A1"), "'12")
+
+
+class TestSpreadsheetUndoUnresolvedRange(unittest.TestCase):
+    """Register 788: a sheet holding a formula whose range no longer resolves --
+    the alias it starts at cleared -- could not undo or redo ANY edit. Undo
+    restores the sheet by copying each cell back, and the copy of the broken
+    cell threw ("Invalid cell address 'first'") and stopped the restore, so the
+    edit stayed. Undo and redo restore every cell, and the broken one keeps its
+    formula and shows its error."""
+
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("UndoUnresolvedRange")
+        self.doc.UndoMode = 1
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+        for cell, value in (("A1", "1"), ("A2", "2"), ("A3", "3")):
+            sheet.set(cell, value)
+        sheet.setAlias("A1", "first")
+        sheet.set("C9", "=sum(first:A3)")
+        self.doc.recompute()
+        self.assertEqual(sheet.C9, 6)
+        sheet.setAlias("A1", "")
+        self.doc.recompute()
+        self.doc.clearUndos()
+        self.sheet = sheet
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def edit(self, name, change):
+        self.doc.openTransaction(name)
+        change()
+        self.doc.commitTransaction()
+        self.doc.recompute()
+
+    def assertBroken(self):
+        """C9 keeps its formula as written and shows the error"""
+        self.assertEqual(self.sheet.getContents("C9"), "=sum(first:A3)")
+        self.doc.recompute()
+        self.assertTrue(str(self.sheet.C9).startswith("ERR:"), self.sheet.C9)
+        self.assertIn("first", str(self.sheet.C9))
+
+    def testTheBrokenCellShowsItsError(self):
+        self.assertBroken()
+
+    def testTheOtherCellsStillCompute(self):
+        """the broken cell does not stop the sheet's recompute"""
+        self.doc.recompute()
+        self.sheet.set("B1", "7")
+        self.sheet.set("B2", "=B1*2")
+        self.doc.recompute()
+        self.assertEqual((self.sheet.B1, self.sheet.B2), (7, 14))
+        self.assertBroken()
+
+    def testRecomputesKeepTheFormula(self):
+        """the formula is not turned into text by the recomputes after its error"""
+        for _ in range(3):
+            self.doc.recompute()
+        self.assertBroken()
+
+    def testATypedRangeWithAMissingAliasIsAFormula(self):
+        """as a single cell reference to a missing alias is: kept, with its
+        error, and mended by the alias -- it was turned into text for good"""
+        self.sheet.set("D1", "=sum(nosuch:A3)")
+        self.sheet.set("D2", "=nosuch")
+        self.doc.recompute()
+        self.assertEqual(self.sheet.getContents("D1"), "=sum(nosuch:A3)")
+        self.assertTrue(str(self.sheet.D1).startswith("ERR:"), self.sheet.D1)
+        self.assertTrue(str(self.sheet.D2).startswith("ERR:"), self.sheet.D2)
+        self.sheet.setAlias("A2", "nosuch")
+        self.doc.recompute()
+        self.assertEqual((self.sheet.D1, self.sheet.D2), (5, 2))
+
+    def testTheAliasBackMendsIt(self):
+        self.doc.recompute()
+        self.doc.recompute()
+        self.sheet.setAlias("A1", "first")
+        self.doc.recompute()
+        self.assertEqual(self.sheet.getContents("C9"), "=sum(first:A3)")
+        self.assertEqual(self.sheet.C9, 6)
+
+    def testUndoAnEditElsewhere(self):
+        self.edit("edit", lambda: self.sheet.set("B1", "7"))
+        self.assertEqual(self.sheet.getContents("B1"), "7")
+        self.doc.undo()
+        self.assertEqual(self.sheet.getContents("B1"), "")
+        self.assertBroken()
+
+    def testRedoTheEditElsewhere(self):
+        self.edit("edit", lambda: self.sheet.set("B1", "7"))
+        self.doc.undo()
+        self.doc.redo()
+        self.assertEqual(self.sheet.getContents("B1"), "7")
+        self.doc.recompute()
+        self.assertEqual(self.sheet.B1, 7)
+        self.assertBroken()
+
+    def testUndoAFixOfTheBrokenCell(self):
+        self.edit("fix", lambda: self.sheet.set("C9", "=sum(A1:A3)"))
+        self.assertEqual(self.sheet.C9, 6)
+        self.doc.undo()
+        self.assertBroken()
+
+    def testUndoRestoresTheBrokenCellsLook(self):
+        """the rest of the cell -- style, alignment, colour -- comes back too"""
+        self.sheet.setStyle("C9", "bold")
+        self.sheet.setAlignment("C9", "right")
+        self.sheet.setBackground("C9", (1.0, 0.0, 0.0))
+        self.doc.recompute()
+        self.doc.clearUndos()
+        look = (
+            self.sheet.getStyle("C9"),
+            self.sheet.getAlignment("C9"),
+            self.sheet.getBackground("C9"),
+        )
+
+        def restyle():
+            self.sheet.setStyle("C9", "italic")
+            self.sheet.setAlignment("C9", "left")
+            self.sheet.setBackground("C9", (0.0, 0.0, 1.0))
+
+        self.edit("look", restyle)
+        self.doc.undo()
+        self.assertEqual(
+            (
+                self.sheet.getStyle("C9"),
+                self.sheet.getAlignment("C9"),
+                self.sheet.getBackground("C9"),
+            ),
+            look,
+        )
+        self.assertBroken()
+
+    def testUndoTheAliasClearMendsTheRange(self):
+        sheet = self.sheet
+        sheet.setAlias("A1", "first")
+        self.doc.recompute()
+        self.assertEqual(sheet.C9, 6)
+        self.doc.clearUndos()
+        self.edit("unalias", lambda: sheet.setAlias("A1", ""))
+        self.doc.undo()
+        self.assertEqual(sheet.getAlias("A1"), "first")
+        self.doc.recompute()
+        self.assertEqual(sheet.C9, 6)
+        self.doc.redo()
+        self.assertIsNone(sheet.getAlias("A1"))
+        self.assertBroken()
+
+    def testTheSheetStaysEditableAfterTheUndo(self):
+        self.edit("edit", lambda: self.sheet.set("B1", "7"))
+        self.doc.undo()
+        self.edit("again", lambda: self.sheet.set("B2", "=A2*10"))
+        self.assertEqual(self.sheet.B2, 20)
+        self.doc.undo()
+        self.assertEqual(self.sheet.getContents("B2"), "")
+        self.assertEqual(self.sheet.getContents("B1"), "")

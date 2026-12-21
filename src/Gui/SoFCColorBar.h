@@ -55,6 +55,13 @@ public:
   static void finish();
 
   void GLRenderBelowPath ( SoGLRenderAction *action ) override;
+  /** Lays the bar and its labels out for a view of \a size pixels, its
+   * window size, when they were laid out for another size or have changed
+   * since. Coin's own drawing does it as it draws (GLRenderBelowPath); the
+   * viewer calls it ahead of a frame for the renderer, whose capture of the
+   * foreground never runs that (register 827).
+   */
+  void fitToView(const SbVec2s& size);
 
   /**
    * Sets the range of the colorbar from the maximum \a fMax to the minimum \a fMin.
@@ -139,6 +146,9 @@ protected:
 
 private:
   float _boxWidth{-1.0F};
+  // the view size _boxWidth was measured for: the labels' width in the
+  // camera's units changes with it
+  SbVec2s _boxWidthSize{0, 0};
   SbVec2s _windowSize;
 };
 

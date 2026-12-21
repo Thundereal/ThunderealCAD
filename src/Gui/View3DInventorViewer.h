@@ -1141,10 +1141,13 @@ private:
     /// alone: removeViewProvider() for one going away, toggleViewProvider()
     /// for one a parent claims (register 573)
     void takeOutOfScene(ViewProvider*);
-    /** Slide what the view providers put in the foreground -- their colour
-     * bars -- clear of what is laid over the view (OverlayManager::
-     * coverRects): left past a panel at the right, right past one at the
-     * left, as the navigation cube moves (docs/HandsOnQueue.md entry 76).
+    /** Lay out what the view providers put in the foreground -- their
+     * colour bars -- for the view's size (register 827), then place it
+     * clear of what is laid over the view (OverlayManager::coverRects):
+     * slid left past a panel at the right, right past one at the left, as
+     * the navigation cube moves (docs/HandsOnQueue.md entry 76), and made
+     * shorter to end above a panel along the bottom or start below one
+     * along the top.
      * Worked out again when the view's size, its foreground or what covers
      * it changes; with nowhere to go, the bars stay where they are put.
      */
@@ -1181,10 +1184,10 @@ private:
     SoSwitch               *pcBackGroundSwitch;
     SoSeparator * backgroundroot;
     SoSeparator * foregroundroot;
-    // Ahead of the view providers' front roots in foregroundroot: the slide
-    // placeForegroundClear() works out (register 768)
-    SoTranslation * foregroundShift {nullptr};
-    // what that slide was last worked out for
+    // Ahead of the view providers' front roots in foregroundroot: the place
+    // placeForegroundClear() works out (registers 768, 827)
+    SoTransform * foregroundShift {nullptr};
+    // what that place was last worked out for
     std::size_t foregroundShiftKey {0};
     SoDirectionalLight* backlight;
     SoDirectionalLight* fillLight;

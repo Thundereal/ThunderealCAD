@@ -21,13 +21,24 @@ it. Claims:
   - 20 pictures of a still, settled view: none takes more than 2 paints,
     which is what each takes on the copy route (20 of 20, measured):
     the frame it is taken from, and the one that puts back the chrome
-    the picture leaves out;
+    the picture leaves out. The first one counts too, and it is the one
+    that makes the capture's targets at 640x480;
   - a 20-frame PNG export, the camera turning: no more than 2.3 paints a
     frame on average (the copy route: 1.55 on NVIDIA, 1.00 and 1.95 on
     Intel; sharing before the fix: 2.55-2.70). Its time a frame is noted
     (INFO) for the rows to be read
     side by side: the route is fixed per process, so the comparison with
     the copy route's time is across rows, not within one.
+
+Settled means settled before the first picture, explicitly: a complete
+frame (waitFrameComplete), then the view not painting for QUIET_S. A
+picture waits for the scene's mesh refines to land, which the level plan
+asks for a while after the camera stops, and every frame drawn while it
+waits is a paint. On an Intel UHD 770 that took 0.8-2.4 s after the
+scene appeared, the first picture taking 12-37 paints after a fixed 0.6 s
+settle -- the same with the polled reads off (FC_BGFX_READBACK_POLL=0),
+and 1 paint after 3 s (register 800). The claim is about the route, not
+about the scene's arrival.
 
 Needs the bgfx backend; a row whose route this box cannot take says SKIP
 with the console's reason -- its route line, or the line a route that
@@ -58,6 +69,10 @@ CAPTURES = 20
 FRAMES = 20
 # Paints an exported frame may take on average (the claim's comment)
 EXPORT_BOUND = 2.3
+# The view is settled once it has not painted for this long (the
+# docstring), and given up on, the run going on, after SETTLE_MAX_S
+QUIET_S = 1.5
+SETTLE_MAX_S = 15.0
 
 FreeCAD.ParamGet(RENDER).SetString("Type", BACKEND)
 FreeCAD.ParamGet(VIEW).SetInt("RenderCache", 3)
@@ -192,10 +207,24 @@ def run():
     for w in widgets:
         w.installEventFilter(counter)
 
+    # Settled before the first picture (the docstring): a complete frame,
+    # then no paint for QUIET_S
+    start = time.monotonic()
+    complete = view.waitFrameComplete(20000)
+    last, seen = time.monotonic(), PaintCount.count
+    while time.monotonic() - last < QUIET_S and time.monotonic() - start < SETTLE_MAX_S:
+        settle(0.1)
+        if PaintCount.count != seen:
+            last, seen = time.monotonic(), PaintCount.count
+    note("INFO settled in %.1f s (a complete frame: %s; quiet for %.1f s: %s)"
+         % (time.monotonic() - start, complete, QUIET_S,
+            time.monotonic() - last >= QUIET_S))
+
     counted = CountedView(view)
     still = os.path.join(OUT, "still.png")
-    for _ in range(CAPTURES):
-        settle(0.6)
+    for i in range(CAPTURES):
+        if i:
+            settle(0.6)
         counted.saveImage(still, 640, 480, "Current")
     stills = list(counted.paints)
 

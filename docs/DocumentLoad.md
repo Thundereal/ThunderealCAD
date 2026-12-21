@@ -3681,6 +3681,77 @@ after the claim's call went out, and a control load): no claim is ever out
 before, 3 of 8 -> 14 of 14. The helper's death is counted once, the drain
 still ends with the visual built, and a later load meshes every claim.
 
+### 18.22 A climb takes the resident mesh when it answers its ask (2026-12-22)
+
+Register 840. A progressive load builds every shape at a coarse rung first and
+climbs it to its exact mesh when the camera asks (sec 18.11). The climb goes
+one of two ways: a paced hook body that activates what is already on the
+shape, or a worker that meshes a copy at the exact ask and a landing that
+transfers it. The way was chosen by `meshLevelFinerResident` -- does a face hold
+two triangulations or more -- and one triangulation that already answers the
+exact ask therefore went to a worker. The pre-mesh meshes the coarse rung (it
+meshes what the drain's first build asks, sec 18.1), and for a box -- planar
+faces, straight edges -- that IS the exact mesh. On an 18000-object document
+(thirds of boxes, cylinders and spheres) some 4200 of about 12900 climbs
+meshed a box again for nothing.
+
+The document loads one of two ways, and nothing a user or a test sets chooses
+which: in some opens most shapes hold their exact mesh as a second
+triangulation by the time they climb, and the climbs are hook bodies; in the
+others none does, and every climb went to a worker. Where the second
+triangulation comes from in the first is not found yet.
+
+A count of two does not say either that the finer one answers the ask, and the
+hook asks that now as well; no climb that failed it was found. (A first trace
+said so of a third of them. It compared `Poly_Triangulation::Deflection()`
+with the ask, and that is a measured value: a sphere a worker had just meshed
+at 0.0088 reports 0.0178. The ask is in the triangulation's `Parameters()`.)
+
+Now (`MeshLevelSource.cpp`, the refine hook):
+
+- `PartGui::meshLevelExactResident(shape, deflection)` says whether every face
+  holds a resident triangulation no coarser than the ask -- the one a climb
+  activates, the one with the most nodes -- by the display build's own rule:
+  `BRepMesh_Deflection::IsConsistent` with no quality decrease allowed,
+  against max(ask, twice the face's largest tolerance), the recorded ask where
+  the triangulation has one; a shape of planar faces and straight edges
+  answers at any deflection; every free edge's polygon is checked too.
+- A finer rung that answers (a downgraded source): the paced hook body, as
+  before.
+- ONE triangulation that answers: the landing a worker's mesh would have made,
+  without the worker -- with the worker landing's own flags (a refinement
+  waits while a load builds visuals; an at-leisure one stands behind what the
+  view asked for) and the job's cancel token (a source that goes away before
+  the pump comes to it is not touched; without the token the first version
+  crashed in `pumpLandings` in GuiHoldPerDocument).
+- A stand-in's "climb" is its first picture: asked for the view with a
+  resident mesh that answers, a hook body at once, as a finer rung always
+  was; asked at leisure, the worker, whose queue orders first pictures
+  (sec 18.13). A direct landing there lost the turn order of
+  GuiBoxesOutOfViewTurn.
+- Otherwise the worker, as before.
+
+Two things this changed that the tests had leaned on:
+
+- The re-open of a document whose boxed shapes the first open had refined:
+  their second, identical-geometry triangulation came from that needless
+  re-mesh, and it was what gave the re-open's first pictures their fast path.
+  Without it they went to the worker, 0.7 s later
+  (GuiFirstPictureFirst, load 1: 1.57-1.61 s against 0.81-0.89 s). The
+  view-asked stand-in rule above is what brings them back: 0.99-1.03 s.
+- GuiHoldPerDocument case 3 claimed that New built few visuals while Small
+  filled in. New could not: the climbs of its 992-face prisms stood on the
+  pool its pre-mesh needed. New is through at 2.11-2.16 s where it took
+  6.42-6.61, Small at 1.55-1.64 where it took 2.16-2.32; the claim is now the
+  ruling's own -- Small first, and no later than in case 4, behind New.
+
+Tests: GuiClimbReusesResidentMesh (`tests/gui/climb-reuses-resident-mesh.py`):
+150 each of boxes, cylinders and spheres, every source climbing; no climb to
+the worker while the resident mesh answered, none from it while it did not,
+and the settled view is an exact build's (a coarse-only second load differs
+by 8.5 % of its pixels against the 0.05 % bound). Fails on the tree before:
+the 150 boxes.
+
 ## 19. Progressive load against eager (2026-09-29)
 
 ProgressiveLoad (sec 13, default on since `d53ba63848`) builds a restored

@@ -43,6 +43,18 @@ target_include_directories(GridLevels_tests_run PRIVATE
 target_link_libraries(GridLevels_tests_run gtest_main)
 add_test(NAME GridLevels_tests_run COMMAND GridLevels_tests_run)
 
+# Which Graphviz program the dependency graph runs (register 795): a folder
+# set wins; unset, the application's own folder, then the PATH. Header only
+# over QtCore: links neither Gui nor App, needs no display.
+add_executable(GraphvizProgram_tests_run
+               ${CMAKE_CURRENT_SOURCE_DIR}/GraphvizProgram.cpp)
+target_include_directories(GraphvizProgram_tests_run PRIVATE
+    ${CMAKE_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_BINARY_DIR}/src)
+target_link_libraries(GraphvizProgram_tests_run gtest_main ${QtCore_LIBRARIES})
+add_test(NAME GraphvizProgram_tests_run COMMAND GraphvizProgram_tests_run)
+
 # The one rule a dragger rounds its travel to its increment by (header only)
 add_executable(DragIncrement_tests_run
                ${CMAKE_CURRENT_SOURCE_DIR}/DragIncrement.cpp)

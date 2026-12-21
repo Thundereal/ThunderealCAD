@@ -1217,9 +1217,10 @@ static const App::ParamRegistry::Registrar _MiscParamsRegistrar({
 "so the key is there after its first use."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/Paths", "Graphviz", "Graphviz", App::ParamInfo::String, "")
         .setTitle("Graphviz folder")
-        .setDoc("Folder of the Graphviz programs the dependency graph is drawn\n"
-"with. Not set, /usr/bin is tried on Linux and the search path\n"
-"elsewhere; when that fails the program asks for the folder and\n"
+        .setDoc("Folder of the Graphviz programs (dot, unflatten) the dependency\n"
+"graph is drawn with. Leave it empty to use the ones installed with\n"
+"the program, or else those on the search path (and /usr/bin on\n"
+"Linux). When none is found the program asks for the folder and\n"
 "stores the answer here."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/Bitmaps/Theme", "IconThemeName", "Name", App::ParamInfo::String, "")
         .setTitle("Icon theme")

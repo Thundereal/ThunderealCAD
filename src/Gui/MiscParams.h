@@ -642,10 +642,7 @@ public:
     //@{
     /// Accessor for parameter Graphviz
     ///
-    /// Folder of the Graphviz programs the dependency graph is drawn
-    /// with. Not set, /usr/bin is tried on Linux and the search path
-    /// elsewhere; when that fails the program asks for the folder and
-    /// stores the answer here.
+    /// Folder of the Graphviz programs (dot, unflatten) the dependency graph is drawn with. Leave it empty to use the ones installed with the program, or else those on the search path (and /usr/bin on Linux). When none is found the program asks for the folder and stores the answer here.
     static std::string getGraphviz();
     static const std::string & defaultGraphviz();
     static void removeGraphviz();

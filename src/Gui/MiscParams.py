@@ -273,10 +273,10 @@ Params = [
     # --- Preferences/Paths
     ParamString('Graphviz', '', subpath='Paths',
         title = 'Graphviz folder',
-        doc = "Folder of the Graphviz programs (dot, unflatten) the dependency\n"
-              "graph is drawn with. Leave it empty to use the ones installed with\n"
-              "the program, or else those on the search path (and /usr/bin on\n"
-              "Linux). When none is found the program asks for the folder and\n"
+        doc = "Folder of the Graphviz programs (dot, unflatten) the dependency "
+              "graph is drawn with. Leave it empty to use the ones installed with "
+              "the program, or else those on the search path (and /usr/bin on "
+              "Linux). When none is found the program asks for the folder and "
               "stores the answer here."),
     # --- Preferences/Bitmaps/Theme: the icon theme, read at start
     ParamString('IconThemeName', '', subpath='Bitmaps/Theme', param_name='Name',

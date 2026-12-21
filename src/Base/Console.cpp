@@ -29,9 +29,12 @@
 #elif defined(FC_OS_LINUX) || defined(FC_OS_MACOSX)
 #include <unistd.h>
 #endif
+#include <atomic>
 #include <cstring>
+#include <deque>
 #include <functional>
 #include <list>
+#include <thread>
 #endif
 
 #include "Interpreter.h"
@@ -53,6 +56,9 @@ namespace
 thread_local std::string consoleContext;
 /// Inside the replay of a queued message: it was named where it was sent
 thread_local bool replayingQueued = false;
+/// The thread the console was made on, at start-up: the main thread, the
+/// only one the Python observers are called on (register 839)
+std::thread::id consoleMainThread;
 
 /// \a msg naming the context, if a warning or an error that does not yet
 std::string inContext(bool warnOrError, const std::string& msg)
@@ -202,7 +208,9 @@ ConsoleSingleton::ConsoleSingleton()
 #else
     : _defaultLogLevel(FC_LOGLEVEL_MSG)
 #endif
-{}
+{
+    consoleMainThread = std::this_thread::get_id();
+}
 
 ConsoleSingleton::~ConsoleSingleton()
 {
@@ -648,14 +656,19 @@ PyMethodDef ConsoleSingleton::Methods[] = {
      "Attach a Python observer to the console. The callable is invoked as\n"
      "callable(notifier, message, level) for every console message, where level\n"
      "is one of 'Log', 'Message', 'Warning', 'Error', 'Critical', 'Notification'.\n"
-     "It may be called from any thread (with the GIL held) and must not touch\n"
-     "the GUI; console output from within the callable is not re-delivered.\n\n"
+     "It is called on the main thread only, with the GIL held. A message sent\n"
+     "on another thread is queued and handed over on the main thread a moment\n"
+     "later, never by taking the GIL on that thread: the main thread may be\n"
+     "waiting for it. Lines keep their order: each thread's own, and none of\n"
+     "the main thread's ahead of one queued before it. Console output from\n"
+     "within the callable is not re-delivered.\n\n"
      "callable : a callable taking (str, str, str)."},
     {"DetachObserver",
      ConsoleSingleton::sPyDetachObserver,
      METH_VARARGS,
      "DetachObserver(callable) -> None\n\n"
-     "Detach a Python observer previously attached with AttachObserver().\n\n"
+     "Detach a Python observer previously attached with AttachObserver().\n"
+     "On the main thread, what is queued for it is handed over first.\n\n"
      "callable : the same callable (or one comparing equal to it)."},
     {nullptr, nullptr, 0, nullptr} /* Sentinel */
 };
@@ -990,9 +1003,24 @@ PyObject* ConsoleSingleton::sPyGetObservers(PyObject* /*self*/, PyObject* args)
 namespace
 {
 /** Forwards console messages to a Python callable.
- *  SendLog may fire on any thread, so the callable is invoked under the GIL
- *  only and must not touch the GUI. A per-thread guard drops messages emitted
- *  from inside the callable itself, so an observer that prints cannot recurse.
+ *
+ *  The callable is called on the main thread only, under the GIL. A message
+ *  sent there is handed over at once; one sent on any other thread is queued
+ *  and handed over on the main thread a moment later -- never by taking the
+ *  GIL on the sending thread, even where nothing seems to wait: the main
+ *  thread may be waiting for that very thread with the GIL held (a helper's
+ *  owner thread that warns while the call that started it waits, register
+ *  839), and the two would wait for each other for good.
+ *
+ *  The queue is drained by a Python pending call (Py_AddPendingCall: the
+ *  main thread's next Python bytecode, a script with no event loop
+ *  included) and by a queued call on the Qt application (a GUI idle in its
+ *  event loop, running no Python), whichever comes first; and before every
+ *  message handed over at once, so the lines one observer hears keep the
+ *  order they were sent in: each thread's own in order, and no line of the
+ *  main thread's ahead of one queued before it. A per-thread guard drops
+ *  messages emitted from inside the callable itself, so an observer that
+ *  prints cannot recurse.
  */
 class PyConsoleObserver: public ILogger
 {
@@ -1027,7 +1055,6 @@ public:
                  IntendedRecipient /*recipient*/,
                  ContentType /*content*/) override
     {
-        static thread_local bool reentrant = false;
         if (reentrant) {
             return;
         }
@@ -1038,8 +1065,93 @@ public:
         if (!Py_IsInitialized()) {
             return;
         }
-        reentrant = true;
+        if (std::this_thread::get_id() != consoleMainThread) {
+            {
+                std::lock_guard<std::mutex> guard(queueMutex);
+                if (queue.size() < maxQueued) {
+                    queue.push_back(Line {notifiername, msg, level});
+                }
+                else {
+                    ++dropped;
+                }
+            }
+            scheduleDrain();
+            return;
+        }
         PyGILStateLocker lock;
+        // what other threads sent before this goes first
+        drain();
+        deliver(notifiername, msg, level);
+    }
+
+    /// Hands the queued lines to the callable; the main thread, the GIL held
+    void drain()
+    {
+        if (retired) {
+            return;
+        }
+        if (reentrant) {
+            // a pending call met inside the callable: the lines stay queued,
+            // drained again once the callable is done
+            drainAgain = true;
+            return;
+        }
+        for (;;) {
+            Line line;
+            std::size_t lost = 0;
+            {
+                std::lock_guard<std::mutex> guard(queueMutex);
+                if (queue.empty()) {
+                    lost = dropped;
+                    dropped = 0;
+                    if (!lost) {
+                        return;
+                    }
+                }
+                else {
+                    line = std::move(queue.front());
+                    queue.pop_front();
+                }
+            }
+            if (lost) {
+                deliver(std::string(),
+                        std::to_string(lost)
+                            + " console lines sent on other threads were not handed to this "
+                              "observer: too many waited for the main thread\n",
+                        LogStyle::Warning);
+                return;
+            }
+            deliver(line.notifier, line.msg, line.level);
+        }
+    }
+
+    /// Detached: what is queued is handed over, on the main thread, and
+    /// nothing after. Detached from another Python thread, what is queued
+    /// is dropped: it is never handed over there.
+    void retire()
+    {
+        if (std::this_thread::get_id() == consoleMainThread) {
+            drain();
+        }
+        retired = true;
+    }
+
+    PyObject* callback;
+
+private:
+    struct Line
+    {
+        std::string notifier;
+        std::string msg;
+        LogStyle level = LogStyle::Log;
+    };
+
+    void deliver(const std::string& notifiername, const std::string& msg, LogStyle level)
+    {
+        if (reentrant) {
+            return;
+        }
+        reentrant = true;
         const char* levelname = nullptr;
         switch (level) {
             case LogStyle::Log:
@@ -1069,13 +1181,77 @@ public:
         }
         Py_XDECREF(res);
         reentrant = false;
+        if (drainAgain.exchange(false)) {
+            scheduleDrain();
+        }
     }
 
-    PyObject* callback;
+    static void scheduleDrain();
+
+    /// lines past this many waiting are counted, not kept
+    static constexpr std::size_t maxQueued = 100000;
+    static thread_local bool reentrant;
+    /// a drain met the callable running and left the lines queued
+    static std::atomic<bool> drainAgain;
+
+    std::mutex queueMutex;
+    std::deque<Line> queue;
+    std::size_t dropped = 0;
+    std::atomic<bool> retired {false};
 };
+
+thread_local bool PyConsoleObserver::reentrant = false;
+std::atomic<bool> PyConsoleObserver::drainAgain {false};
 
 // live Python observers; only mutated from Python calls, i.e. under the GIL
 std::list<PyConsoleObserver*> _pyObservers;
+
+/// set while a pending call, and while a queued call on the Qt application,
+/// is on its way: one of each at most
+std::atomic<bool> pendingCallOnItsWay {false};
+std::atomic<bool> queuedCallOnItsWay {false};
+
+/// Every attached observer's queue, on the main thread, the GIL held
+void drainPyObservers()
+{
+    // copied: a callable may attach or detach an observer
+    const std::list<PyConsoleObserver*> observers = _pyObservers;
+    for (PyConsoleObserver* observer : observers) {
+        observer->drain();
+    }
+}
+
+int drainPending(void* /*unused*/)
+{
+    pendingCallOnItsWay = false;
+    drainPyObservers();
+    return 0;
+}
+
+void PyConsoleObserver::scheduleDrain()
+{
+    if (!pendingCallOnItsWay.exchange(true)) {
+        // thread-safe with no GIL; full (-1): the queued call or the next
+        // message on the main thread drains it
+        if (Py_AddPendingCall(drainPending, nullptr) != 0) {
+            pendingCallOnItsWay = false;
+        }
+    }
+    QCoreApplication* app = QCoreApplication::instance();
+    if (app && !queuedCallOnItsWay.exchange(true)) {
+        QMetaObject::invokeMethod(
+            app,
+            [] {
+                queuedCallOnItsWay = false;
+                if (!Py_IsInitialized()) {
+                    return;
+                }
+                PyGILStateLocker lock;
+                drainPyObservers();
+            },
+            Qt::QueuedConnection);
+    }
+}
 }  // namespace
 
 PyObject* ConsoleSingleton::sPyAttachObserver(PyObject* /*self*/, PyObject* args)
@@ -1112,6 +1288,7 @@ PyObject* ConsoleSingleton::sPyDetachObserver(PyObject* /*self*/, PyObject* args
             // failures from QtConcurrent threads), and freeing it under them
             // calls the Python callback through a dangling pointer.
             Instance().RetireObserver(*it);
+            (*it)->retire();
             _pyObservers.erase(it);
             Py_Return;
         }

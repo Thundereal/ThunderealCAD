@@ -4418,6 +4418,11 @@ set_property(TEST GuiTaskPanelWidthCombo_tests_run APPEND PROPERTY ENVIRONMENT
 # dragged narrower, the user's width kept and the titles elided with "...";
 # 501's widen and restore unchanged.
 fc_add_gui_test(GuiTaskBoxFitsFreshWidth_tests_run task-box-fits-fresh-width.py --timeout 180)
+# A dialog's form is never squeezed below what its layout needs, whatever
+# minimum width its .ui gives it: the Welding Symbol form in the Classic look,
+# docked, docked wider by a drag, and in an overlay (register 854)
+fc_add_gui_test(GuiTaskFormLeastWidth_tests_run task-form-least-width-honoured.py
+                --timeout 240)
 # The Light and Dark packs switch the window to the custom title bar, and this
 # test runs through that switch: it is what guards the window being Qt's
 # active window again after it. On X11 it was not -- no overlaid panel had the

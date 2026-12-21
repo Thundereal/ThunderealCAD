@@ -124,7 +124,10 @@ void SymbolChooser::onDirectoryChanged(const QString& newDir)
 
 void SymbolChooser::loadSymbolNames(QString pathToSymbols)
 {
-    // Fill selection list with names and icons
+    // Fill selection list with names and icons. Emptied first: setting the folder in
+    // setUiPrimary() reads it (onDirectoryChanged), and setUiPrimary() read it again --
+    // every symbol was listed twice (register 842)
+    ui->lwSymbols->clear();
     QDir symbolDir(pathToSymbols);
     symbolDir.setFilter(QDir::Files);
     QStringList fileNames = symbolDir.entryList();

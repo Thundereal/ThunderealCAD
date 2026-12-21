@@ -13,6 +13,7 @@
 #include <QGraphicsScene>
 #include <QGraphicsView>
 #include <QLineF>
+#include <QVariant>
 
 #include <Mod/TechDraw/App/TechDrawParams.h>
 
@@ -56,6 +57,9 @@ enum : int
 };
 
 using PagePick::Kind;
+
+// the item data that holds PagePick::setPickable()'s switch
+constexpr int OutOfOrderKey = 0x837;
 
 // the kind an item has of itself; None for a part (text, a plain path) or
 // something outside the order
@@ -107,6 +111,25 @@ bool ofDimensionLabel(const QGraphicsItem* item)
 {
     for (const QGraphicsItem* it = item; it && !isView(it->type()); it = it->parentItem()) {
         if (it->type() == tDatumLabel) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Out of the order (register 837): the item, or what it is part of up to its
+// view, switched off by PagePick::setPickable() -- a dimension the Dimension
+// tool keeps out of its way while it runs, the preview whose label follows
+// the pointer among them. Picked, the hover went up to the first item that
+// takes it, the view, and was turned off on all above that, the edge under
+// the label too: on a view's outline, where the view is under the pointer,
+// rule 694 gave the preview's label over an edge, and its lines -- which run
+// through the label and so through the pointer -- beat a near miss. The whole
+// dimension, its label, text, lines and arrows.
+bool switchedOff(const QGraphicsItem* item)
+{
+    for (const QGraphicsItem* it = item; it && !isView(it->type()); it = it->parentItem()) {
+        if (it->data(OutOfOrderKey).toBool()) {
             return true;
         }
     }
@@ -243,6 +266,13 @@ Kind PagePick::kindOf(const QGraphicsItem* item)
     return Kind::None;
 }
 
+void PagePick::setPickable(QGraphicsItem* item, bool pickable)
+{
+    if (item) {
+        item->setData(OutOfOrderKey, pickable ? QVariant() : QVariant(true));
+    }
+}
+
 QGraphicsItem* PagePick::pick(const QList<QGraphicsItem*>& under, const QPointF& scenePos)
 {
     if (!enabled()) {
@@ -263,7 +293,7 @@ QGraphicsItem* PagePick::pick(const QList<QGraphicsItem*>& under, const QPointF&
     // whether it is directly on a dimension's text or label (694)
     bool directDimensionLabel = false;
     for (QGraphicsItem* item : under) {
-        const Kind kind = item->isVisible() ? kindOf(item) : Kind::None;
+        const Kind kind = item->isVisible() && !switchedOff(item) ? kindOf(item) : Kind::None;
         const bool on = kind != Kind::None && kind != Kind::Face
             && onItself(item, under, scenePos);
         direct.push_back(on);
@@ -309,7 +339,7 @@ QGraphicsItem* PagePick::pick(const QList<QGraphicsItem*>& under, const QPointF&
     double bestDistance = 0.0;
     for (int i = 0; i < under.size(); ++i) {
         QGraphicsItem* item = under[i];
-        if (!item->isVisible()) {
+        if (!item->isVisible() || switchedOff(item)) {
             continue;
         }
         const Kind kind = kindOf(item);

@@ -77,7 +77,7 @@ public:
         QObject::connect(&_poll, &QTimer::timeout, &_poll,
                          [this, redraw, renderer = std::move(renderer)]() {
                              Render::Renderer *r = renderer();
-                             if (!r)
+                             if (!r || _quiet)
                                  return;
                              if (r->landComposite()) {
                                  _present = true;
@@ -122,7 +122,23 @@ public:
     {
         if (drawn && renderer->frameTrails())
             _timer.start();
-        if (drawn && renderer->compositeInFlight())
+        if (drawn && !_quiet && renderer->compositeInFlight())
+            _poll.start();
+    }
+
+    /// No catch-up while a picture waits for its pixels
+    /// (View3DInventorViewer::pumpFrameDump): its event loop ran the 2 ms poll
+    /// over and over, and the paints it asked for -- whole frames, the scene
+    /// dirtied by the picture's landing -- were each one more paint for every
+    /// picture taken (register 800: a Mac's export frame 4.7 paints, 63 ms,
+    /// against 2.00 and 27). Off again, a copy still on its way is polled for,
+    /// so the screen catches up even with nothing drawn after.
+    void setQuiet(Render::Renderer *renderer, bool quiet)
+    {
+        _quiet = quiet;
+        if (quiet)
+            _poll.stop();
+        else if (renderer && renderer->compositeInFlight())
             _poll.start();
     }
 
@@ -132,6 +148,8 @@ private:
     QTimer _poll;
     /// The next frame is the catch-up paint the poll asked for.
     bool _present = false;
+    /// A picture waits: no catch-up (setQuiet).
+    bool _quiet = false;
     /// The next frame is the one the timer asked for: it waits whatever
     /// the mode says.
     bool _settle = false;

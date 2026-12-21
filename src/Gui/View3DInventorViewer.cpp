@@ -4965,6 +4965,19 @@ bool View3DInventorViewer::pumpFrameDump(Render::Renderer *renderer)
     // run -- a timer's slot -- is deleted once that is over, not under it
     // (register 800).
     auto holdDeletes = Render::Renderer::holdDeferredDeletes();
+    // No catch-up paints while the picture waits (ReadbackFramePacer::setQuiet,
+    // register 800); the poll resumes when it is done, for the screen
+    struct PacerQuiet {
+        View3DInventorViewer *viewer;
+        explicit PacerQuiet(View3DInventorViewer *v) : viewer(v)
+        {
+            viewer->_pimpl->framePacer.setQuiet(nullptr, true);
+        }
+        ~PacerQuiet()
+        {
+            viewer->_pimpl->framePacer.setQuiet(viewer->getExternalRenderer(), false);
+        }
+    } pacerQuiet(this);
     // A dump whose frame is drawn and whose pixels are on their way is polled
     // for here, between frames, the application's events running; nothing
     // is drawn for it meanwhile (register 800). Past this long it is left to
@@ -5012,7 +5025,19 @@ bool View3DInventorViewer::pumpFrameDump(Render::Renderer *renderer)
             return false;
         if (auto rm = getSoRenderManager())
             rm->scheduleRedraw();
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+        // The frame asked for, in slices: back as soon as the picture is here
+        // or on its way. One 50 ms slice ran on to its end whenever a timer
+        // kept the queue from emptying, the paints in it each one more for the
+        // picture (register 800).
+        QElapsedTimer slice;
+        slice.start();
+        while (slice.elapsed() < 50) {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+            if (getExternalRenderer() != renderer || !renderer->frameDumpPending()
+                    || renderer->frameDumpInFlight())
+                break;
+            QThread::msleep(1);
+        }
     }
 }
 

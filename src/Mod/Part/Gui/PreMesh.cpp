@@ -692,6 +692,35 @@ bool preMeshInFlight(const TopoDS_Shape &shape)
     return false;
 }
 
+std::vector<const void *> preMeshParts(const TopoDS_Shape &shape)
+{
+    std::vector<const void *> parts;
+    if (shape.IsNull())
+        return parts;
+    partsOf(shape, parts);
+    // an edge is met once for every face it bounds
+    std::sort(parts.begin(), parts.end());
+    parts.erase(std::unique(parts.begin(), parts.end()), parts.end());
+    return parts;
+}
+
+bool preMeshInFlight(const TopoDS_Shape &shape, const std::vector<const void *> &parts)
+{
+    if (shape.IsNull() || s_flying.load(std::memory_order_acquire) == 0)
+        return false;
+    service();
+    if (s_flying.load(std::memory_order_acquire) == 0)
+        return false;
+    std::lock_guard<std::mutex> guard(s_mutex);
+    if (flyingLocked(shape.TShape().get()))
+        return true;
+    for (const void *part : parts) {
+        if (s_parts.count(part))
+            return true;
+    }
+    return false;
+}
+
 unsigned long preMeshPartsWalks()
 {
     return s_partsWalks.load(std::memory_order_relaxed);

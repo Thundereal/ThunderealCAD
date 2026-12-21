@@ -149,6 +149,16 @@ PartGuiExport bool preMeshInFlight(const void *tshape);
 /// nothing is in flight.
 PartGuiExport bool preMeshInFlight(const TopoDS_Shape &shape);
 
+/// The faces and edges \a shape is made of, by TShape, each once: what
+/// preMeshInFlight(shape) looks for. For a caller that asks about the same
+/// shape again and again -- a pending rebuild's tick, a picture's wait --
+/// so the shape is walked once, not at every ask.
+PartGuiExport std::vector<const void *> preMeshParts(const TopoDS_Shape &shape);
+
+/// preMeshInFlight(shape), with the \a parts preMeshParts(shape) took
+PartGuiExport bool preMeshInFlight(const TopoDS_Shape &shape,
+                                   const std::vector<const void *> &parts);
+
 /// For testing: how many times a shape was walked for the faces and edges
 /// it is made of -- by a claim, a wait, an ask of preMeshInFlight
 PartGuiExport unsigned long preMeshPartsWalks();

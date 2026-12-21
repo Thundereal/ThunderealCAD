@@ -6605,3 +6605,8 @@ fc_add_gui_test(GuiSavePictureExactMesh_tests_run save-picture-exact-mesh.py --t
 fc_add_gui_test(GuiGraphvizFoundWithTheSettingUnset_tests_run
                 graphviz-found-with-the-setting-unset.py
                 --timeout 150)
+# The Dimension tool's preview label, switched off for the pointer, over an
+# edge: the edge is preselected, not the view -- the order passes over an item
+# that takes neither hover nor a button (register 837)
+fc_add_gui_test(GuiTdPickSkipsSwitchedOffLabel_tests_run td-pick-skips-switched-off-label.py
+                --timeout 180)

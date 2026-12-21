@@ -96,7 +96,8 @@ void showTaskDialog(Gui::TaskView::TaskDialog *dlg);
  * widest value (144 px a quantity spin box), so that a task panel narrows
  * with its dock. A wider one never; a label's own minimum stays (one set to
  * line up a column of them). A container whose policy keeps it at its
- * preferred width or more is made able to shrink.
+ * preferred width or more is made able to shrink. A widget with the property
+ * "keepOwnWidth" set keeps its width (a reference row's buttons).
  */
 void fitTaskWidgets(QWidget *root);
 

@@ -6555,3 +6555,10 @@ fc_add_gui_test(GuiClearCacheKeepsCrashed_tests_run
 # 798: a saved picture waits only for the exact mesh that can come and says
 # when it could not; a new shape's exact rung is built once
 fc_add_gui_test(GuiSavePictureExactMesh_tests_run save-picture-exact-mesh.py --timeout 400)
+
+# The dependency graph finds Graphviz with its setting unset (register 795):
+# unset was "/dot" on Windows and macOS, found nowhere. Now the application's
+# own folder, then the PATH; a folder set is still the one used.
+fc_add_gui_test(GuiGraphvizFoundWithTheSettingUnset_tests_run
+                graphviz-found-with-the-setting-unset.py
+                --timeout 150)

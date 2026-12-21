@@ -141,6 +141,23 @@ const char *Render::internedModeName(uint16_t id)
     return _modeNames[id - 1].c_str();
 }
 
+namespace {
+std::mutex _shaderCacheMutex;
+std::string _shaderCacheDirectory;
+}  // namespace
+
+void Render::setShaderCacheDirectory(const std::string &dir)
+{
+    std::lock_guard<std::mutex> guard(_shaderCacheMutex);
+    _shaderCacheDirectory = dir;
+}
+
+std::string Render::shaderCacheDirectory()
+{
+    std::lock_guard<std::mutex> guard(_shaderCacheMutex);
+    return _shaderCacheDirectory;
+}
+
 std::atomic<bool> AnimationClock::isPinned{false};
 std::atomic<double> AnimationClock::pinnedSeconds{0.0};
 

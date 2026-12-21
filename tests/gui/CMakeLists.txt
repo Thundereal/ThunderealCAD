@@ -1697,6 +1697,12 @@ fc_add_gui_test(GuiSpreadsheetMergeWarns_tests_run
                 spreadsheet-merge-warns.py
                 --timeout 180)
 
+# Cut and Paste in a sheet moves the cells: references to them follow, a
+# stale cut pastes as a copy and clears nothing (register 780).
+fc_add_gui_test(GuiSpreadsheetCutPasteMoves_tests_run
+                spreadsheet-cut-paste-moves.py
+                --timeout 180)
+
 # An element row's single icon is a button: it drops down the element's
 # parts and picks one; the icon follows the part selected last. Replaces the
 # retired Type combo.

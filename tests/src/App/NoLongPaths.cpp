@@ -152,6 +152,18 @@ protected:
     static void TearDownTestSuite()
     {
         std::error_code ec;
+#ifndef _WIN32
+        // a folder a test made read-only and could not give back stops the
+        // remove: make every folder of the run writable first
+        for (auto it = fs::recursive_directory_iterator(root(), ec);
+             !ec && it != fs::recursive_directory_iterator();
+             it.increment(ec)) {
+            if (it->is_directory(ec)) {
+                chmod(it->path().c_str(), 0755);
+            }
+        }
+        ec.clear();
+#endif
         fs::remove_all(reach(root()), ec);
         // nothing of the run is left in the temp folder (register 803)
         EXPECT_FALSE(fs::exists(reach(root()))) << root() << " is left behind: " << ec.message();
@@ -222,11 +234,14 @@ TEST_F(NoLongPaths, aSaveWhoseHistoryCannotBeWrittenSaysSo)
     EXPECT_TRUE(doc->save());
     EXPECT_EQ(told.about("could not be written into the file"), 1u);
 
+    // Closed, the document's folder goes, its history with it (register 803).
+    // The save moved that folder -- its name is made from the file's -- so
+    // the history to make writable again is where it is now.
+    const std::string transient = doc->TransientDir.getStrValue();
 #ifndef _WIN32
     chmod(history.c_str(), 0755);
+    chmod((transient + "/history").c_str(), 0755);
 #endif
-    // Closed, the document's folder goes, its history with it (register 803)
-    const std::string transient = doc->TransientDir.getStrValue();
     App::GetApplication().closeDocument(doc->getName());
     EXPECT_FALSE(fs::exists(transient)) << transient << " is left behind";
     // The file and the backup its second save made

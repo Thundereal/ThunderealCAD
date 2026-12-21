@@ -232,7 +232,13 @@ PyObject* SheetPy::importFile(PyObject* args)
         return nullptr;
     }
 
-    if (getSheetPtr()->importFromFile(filename, delimiter[0], quoteChar[0], escapeChar[0])) {
+    // A file name alone reads a .csv or .tsv file as one (register 782);
+    // characters given, or any other file, as before.
+    auto format = Spreadsheet::Sheet::tableFormat(filename);
+    bool done = PyTuple_Size(args) == 1 && format != Spreadsheet::Sheet::TableFormat::Preferences
+        ? getSheetPtr()->importTable(filename, format)
+        : getSheetPtr()->importFromFile(filename, delimiter[0], quoteChar[0], escapeChar[0]);
+    if (done) {
         return Py::new_reference_to(Py::Boolean(true));
     }
     else {
@@ -257,7 +263,13 @@ PyObject* SheetPy::exportFile(PyObject* args)
         return nullptr;
     }
 
-    if (getSheetPtr()->exportToFile(filename, delimiter[0], quoteChar[0], escapeChar[0])) {
+    // A file name alone writes a .csv or .tsv file as one (register 782);
+    // characters given, or any other file, as before.
+    auto format = Spreadsheet::Sheet::tableFormat(filename);
+    bool done = PyTuple_Size(args) == 1 && format != Spreadsheet::Sheet::TableFormat::Preferences
+        ? getSheetPtr()->exportTable(filename, format)
+        : getSheetPtr()->exportToFile(filename, delimiter[0], quoteChar[0], escapeChar[0]);
+    if (done) {
         return Py::new_reference_to(Py::Boolean(true));
     }
     else {

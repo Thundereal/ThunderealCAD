@@ -108,6 +108,10 @@ class TechDrawGuiExport QGVPage: public QGraphicsView
     /// Both 0 while Qt draws the page. For tests and for diagnosis.
     Q_PROPERTY(int vgItemsCovered READ vgItemsCovered)
     Q_PROPERTY(int vgItemsPainted READ vgItemsPainted)
+    /// how many of the page's items Qt went through for the last paint,
+    /// covered or not: what a page drawn by the backend still costs per
+    /// frame in Qt's own walk over the scene. For tests and for diagnosis.
+    Q_PROPERTY(int vgItemsListed READ vgItemsListed)
     /// how many views the layer was fed again, in full or their state
     /// only, since the page view was made
     Q_PROPERTY(int vgViewFeeds READ vgViewFeeds)
@@ -137,6 +141,7 @@ public:
     void invalidateVgPage() { m_vgPageStructure = 0; }
     int vgItemsCovered() const { return m_vgItemsCovered; }
     int vgItemsPainted() const { return m_vgItemsPainted; }
+    int vgItemsListed() const { return m_vgItemsListed; }
     int vgViewFeeds() const { return m_vgViewFeeds; }
     int vgGeometryFeeds() const { return m_vgGeometryFeeds; }
     int vgSelectionMarks() const { return m_vgSelectionMarks; }
@@ -422,6 +427,7 @@ private:
     std::map<std::string, std::set<const QGraphicsItem*>> m_vgSelected;
     int m_vgItemsCovered = 0;
     int m_vgItemsPainted = 0;
+    int m_vgItemsListed = 0;
     int m_vgViewFeeds = 0;
     int m_vgGeometryFeeds = 0;
     int m_vgSelectionMarks = 0;

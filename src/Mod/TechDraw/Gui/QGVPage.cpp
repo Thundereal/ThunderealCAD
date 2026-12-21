@@ -487,6 +487,7 @@ void QGVPage::drawBackground(QPainter* painter, const QRectF&)
     m_vgPending = VgPending::None;
     m_vgItemsCovered = 0;
     m_vgItemsPainted = 0;
+    m_vgItemsListed = 0;
 
     //Note: Background is not part of scene()
     if (!drawBkg)
@@ -670,6 +671,9 @@ void QGVPage::vgSelectionChanged()
 void QGVPage::drawItems(QPainter* painter, int numItems, QGraphicsItem* items[],
                         const QStyleOptionGraphicsItem options[])
 {
+    // Qt listed every one of these for this paint, whatever is done
+    // with them below.
+    m_vgItemsListed = numItems;
     // The layer did not reach the page this time (no device, a frame
     // that failed, the first paint after the switch): the Qt items are
     // the page then, all of them.

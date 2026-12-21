@@ -7243,6 +7243,21 @@ bool BGFXRenderer::Private::render(const QColor &col,
     else if (_BGFXLib.captureWidth == 0) {
         frameTrailing = false;
     }
+    // A frame dump lands in the paint that draws it (799). On the copy
+    // route the spin above waits for the composite's copy, and the dump's
+    // readback, queued in the same frame, lands with it. On a direct-
+    // sharing route -- Direct3D 11, Vulkan, Metal -- the copy is GL's the
+    // moment the frame is submitted, nothing above spins, and the dump
+    // landed a paint later: one more paint for every picture taken, which
+    // doubled an export's time where paints are paced (35 s for 90 frames
+    // at 720p, against 18 s copied). So a frame that holds a dump its
+    // caller is pumping for (pumpFrameDump) spins until the readback is
+    // here, whatever the route. Only such a frame: an interactive one
+    // queues no dump and spins nothing. Bounded as syncReadback is.
+    if (captureIsDump && captureReadyFrame && frameNum < captureReadyFrame) {
+        for (int i = 0; i < 8 && frameNum < captureReadyFrame; ++i)
+            frameNum = bgfx::frame();
+    }
     // bgfx::frame() has its own timer; restart the chain past it so
     // it is not counted twice.
     if (debugconf.frameTiming)

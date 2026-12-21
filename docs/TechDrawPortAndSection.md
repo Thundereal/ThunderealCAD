@@ -2963,3 +2963,90 @@ Cost, on the most text-heavy template shipped
 That is 1.5-2 ms a paint, the same template draw that Qt alone pays. No
 zoom step re-rasterizes a band (33 -> 18 ms where one did). No cache of
 our own: the template item draws through Qt's.
+
+## 40. Qt's own walk over a page the layer draws (2026-12-21)
+
+With the layer on, a page at fit still cost Qt a pass over every item it
+holds, though none of the views' items is painted by Qt: a big page's fit
+is tens of thousands of items. Two parts of that pass were ours to cut.
+
+**(a) The template told by its item.** `drawItems` went over every item of
+the exposed region to find the template's (sec 39): a `dynamic_cast` of
+each item's top-level item, twice an item, each finding of it climbing the
+item's parents -- about a quarter of a frame on the Mac (24% of the main
+thread, profiled) and 9% plus 6.8% for the climbs on Direct3D 11. The
+template is the scene's one `QGITemplate`, a top-level item: its pointer
+is compared now, and each item's top-level item is found once a paint.
+
+**(b) Qt no longer lists the covered views.** With `IndirectPainting`
+(sec 37) Qt lists every item of the exposed region for each paint, works
+out a style option and a view rectangle for each, and hands them all to
+`drawItems`, which then skips the ones the layer holds. Without it, Qt
+walks down from the top-level items, and an item with a `QGraphicsEffect`
+hands its whole subtree to the effect's `draw()`. So, while the layer is
+the page's picture:
+
+1. Each view the layer holds carries a `VgCoverEffect`. Its `draw()` paints
+   nothing of the view: Qt's walk stops there. What is under it and not
+   the layer's -- a view not fed yet, whose nearest view above is fed --
+   is painted by the effect, as `drawItems` painted it: by itself, in its
+   place, its children in Qt's order (`vgPaintSubtree`).
+2. The template carries one too: it draws the template through Qt
+   (`drawSource`), then lays the layer over it (`compositeVg`), the order
+   of sec 39. With no template in this paint (none, hidden, out of the
+   exposed region) the layer goes down in `drawBackground`, under every
+   item.
+3. Items Qt skips record no painted area of their own, so the view
+   repaints the whole viewport each time (`FullViewportUpdate`), never
+   just what Qt last saw of an item.
+4. An effect acts only in its page's own paint (`s_vgPainting`, the
+   painter `drawBackground` was given) and only while the layer was drawn;
+   anywhere else -- printing, export, a render to an image, the layer off
+   or failing -- it draws its source, and the items are Qt's as before.
+   Leaving the page renderer takes the effects off the items
+   (`leaveVgPreview`).
+
+Qt allows one effect an item. An item that already has another effect
+takes the page back to `IndirectPainting`, as does `PageRendererVgVerify`,
+which paints every item over the layer to compare the two.
+
+**The count.** `QGVPage::vgItemsListed` is the number of the page's items
+Qt went through for the last paint: with `IndirectPainting`, every item
+it handed to `drawItems`; painted directly, every item of the scene but
+the ones the cover effects held back. The row is
+`tests/gui/td-vg-qt-skips-covered.py` (`GuiTdVgQtSkipsCovered`): four
+views of a plate with 400 holes on an A3 sheet, the layer read back into
+a raster viewport. On the Mac:
+
+| | (a) alone | (a) + (b) |
+|---|---|---|
+| at fit: listed / covered | 5304 / 5272 | 36 / 5272 |
+| panned and zoomed: listed / covered | 2437 / 2435 | 36 / 5272 |
+| `PageRendererVgVerify`: listed / painted | 5304 / 5304 | 5304 / 5304 |
+
+(Covered counts what the layer held for the paint: with `IndirectPainting`
+the items of the exposed region, painted directly each covered view's
+whole subtree.) The row fails on (a) alone at fit and panned, and passes
+with (b).
+
+**The picture.** The 24-view page, read back, grabbed at fit, panned to
+two places at 2.0, zoomed 1.3 and 1.82, with an edge selected, cleared,
+after a view moved and after a dimension was added: the nine grabs are
+byte-identical with and without (b), twice each. Of the 85 GUI rows that
+touch the page renderer 83 pass; `GuiTdPageCompositeOffRedraws` skips on
+the Mac, as without (b); `GuiTdDimensionToolPageSwitch` fails 4 of its
+claims, as it did before its fix (722), which this tree predates.
+
+**Cost**, the 24-view page of 8796 edges, 751 x 526, Metal, read back,
+medians of three runs each, (a) + (b) over two builds (`pgfit_time.py`):
+
+| | layer off | (a) alone | (a) + (b) |
+|---|---|---|---|
+| pan at fit | 24.1-24.4 ms | 13.7-14.2 ms | 5.2-5.3 ms |
+| zoom at fit | 30.4-30.6 ms | 11.4 ms | 5.4-5.5 ms |
+| pan at 2.0 | 5.8-6.1 ms | 7.2 ms | 6.0-6.3 ms |
+| zoom at 2.0 | 3.5-3.8 ms | 7.5-7.6 ms | 6.5-6.7 ms |
+
+At fit a pan is 2.6 times as fast as with (a) alone and a zoom twice, about
+a fifth of the frame with the layer off. Zoomed in to 2.0 (b) takes a
+millisecond off; there the layer on is still slower than off, as it was.

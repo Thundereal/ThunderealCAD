@@ -73,6 +73,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include <QGraphicsEffect>
 #include <QGraphicsSceneHoverEvent>
 #include <QGraphicsSvgItem>
 #include <QImage>
@@ -82,6 +83,7 @@
 #include <QOpenGLWidget>
 #include <QSurfaceFormat>
 #include <QPaintEngine>
+#include <QStyle>
 #include <QStyleOptionGraphicsItem>
 
 #include <Gui/Renderer/Page2D.h>
@@ -479,7 +481,7 @@ QBrush pageViewGround(const QRect& area, const QBrush& own)
 
 }  // namespace
 
-void QGVPage::drawBackground(QPainter* painter, const QRectF&)
+void QGVPage::drawBackground(QPainter* painter, const QRectF& exposed)
 {
     // Settled anew by every paint: whether the backend's layer is the
     // page's picture this time (drawItems asks).
@@ -488,6 +490,11 @@ void QGVPage::drawBackground(QPainter* painter, const QRectF&)
     m_vgItemsCovered = 0;
     m_vgItemsPainted = 0;
     m_vgItemsListed = 0;
+    m_vgItemsHeldBack = 0;
+    m_vgListedByWalk = false;
+    // the cover effects draw as the layer wants only in this paint
+    m_vgPainter = s_vgPainting == this ? painter : nullptr;
+    m_vgViewTransform = painter->worldTransform();
 
     //Note: Background is not part of scene()
     if (!drawBkg)
@@ -544,10 +551,12 @@ void QGVPage::drawBackground(QPainter* painter, const QRectF&)
     if (TechDraw::Preferences::getPreferenceGroup("General")
             ->GetBool("PageRendererVg", TechDraw::TechDrawParams::defaultPageRendererVg())) {
         drawVgPreview(painter);
-        // Items are painted by Qt itself, not by drawItems, until the
-        // view takes their painting over (IndirectPainting, set queued
-        // by drawVgPreview): the layer goes under them here, as before.
-        if (!(optimizationFlags() & QGraphicsView::IndirectPainting))
+        // With no IndirectPainting the template's cover effect lays the
+        // layer over the template (sec 40). With no template for it to go
+        // over this time -- none, hidden, out of this paint -- it goes
+        // under every item, here. With IndirectPainting drawItems lays it.
+        if (!(optimizationFlags() & QGraphicsView::IndirectPainting)
+            && !vgTemplateTakesLayer(exposed))
             compositeVg(painter);
     }
     else if (m_vgPage) {
@@ -585,11 +594,16 @@ void QGVPage::setVgViewport(bool gl)
 
 void QGVPage::leaveVgPreview()
 {
+    vgRemoveCoverEffects();
     setVgViewport(false);
     m_vgViews.clear();
     m_vgDirty.clear();
     m_vgState.clear();
     m_vgCovered.clear();
+    m_vgInside.clear();
+    m_vgSubtreeSizes.clear();
+    m_vgSubtreeSizesAt = -1;
+    m_vgForeignEffect = false;
     m_vgPending = VgPending::None;
     m_vgDrawn = false;
     QObject::disconnect(m_vgSceneConnection);
@@ -850,6 +864,176 @@ void QGVPage::compositeVg(QPainter* painter)
     painter->endNativePainting();
 }
 
+QGVPage* QGVPage::s_vgPainting = nullptr;
+
+int QGVPage::vgItemsListed() const
+{
+    if (!m_vgListedByWalk || !m_scene)
+        return m_vgItemsListed;
+    // Qt's walk reached every item but the ones the cover effects held
+    // back. Counted when asked, not in each paint: the scene lists its
+    // items sorted.
+    return int(m_scene->items().size()) - m_vgItemsHeldBack;
+}
+
+// What a view the layer holds, and the template, draw in the page's own
+// paint with no IndirectPainting (sec 40): Qt hands an item that has a
+// graphics effect, and everything under it, to the effect.
+class QGVPage::VgCoverEffect: public QGraphicsEffect
+{
+public:
+    VgCoverEffect(QGraphicsItem* item, bool isTemplate)
+        : m_item(item)
+        , m_template(isTemplate)
+    {}
+
+protected:
+    void draw(QPainter* painter) override
+    {
+        QGVPage* page = QGVPage::s_vgPainting;
+        if (!page || painter != page->m_vgPainter || !page->m_vgDrawn
+            || (page->optimizationFlags() & QGraphicsView::IndirectPainting)
+            || page->scene() != m_item->scene()) {
+            drawSource(painter);
+            return;
+        }
+        if (m_template) {
+            // the template, by Qt, and the layer over it (sec 39)
+            drawSource(painter);
+            page->compositeVg(painter);
+            return;
+        }
+        if (!page->m_vgCovered.count(m_item)) {
+            drawSource(painter);
+            return;
+        }
+        const int size = page->vgSubtreeSize(m_item);
+        page->m_vgItemsCovered += size;
+        page->m_vgItemsHeldBack += size - 1;
+        auto inside = page->m_vgInside.find(m_item);
+        if (inside != page->m_vgInside.end()) {
+            for (QGraphicsItem* item : inside->second)
+                page->vgPaintSubtree(item, painter);
+        }
+    }
+
+private:
+    QGraphicsItem* m_item;
+    bool m_template;
+};
+
+bool QGVPage::vgPaintsIndirect() const
+{
+    return m_vgForeignEffect
+        || TechDraw::Preferences::getPreferenceGroup("General")
+               ->GetBool("PageRendererVgVerify", TechDraw::TechDrawParams::defaultPageRendererVgVerify());
+}
+
+bool QGVPage::vgEnsureCoverEffect(QGraphicsItem* item, bool isTemplate)
+{
+    QGraphicsEffect* effect = item->graphicsEffect();
+    if (!effect) {
+        // Set inside the paint: the item is marked for one more, which
+        // draws what this one does.
+        item->setGraphicsEffect(new VgCoverEffect(item, isTemplate));
+        return true;
+    }
+    if (dynamic_cast<VgCoverEffect*>(effect))
+        return true;
+    // Qt allows one effect an item: the page goes back to IndirectPainting
+    // (drawVgPreview switches it, queued).
+    if (!m_vgForeignEffect) {
+        m_vgForeignEffect = true;
+        viewport()->update();
+    }
+    return false;
+}
+
+void QGVPage::vgRemoveCoverEffects()
+{
+    auto remove = [](QGraphicsItem* item) {
+        if (item && dynamic_cast<VgCoverEffect*>(item->graphicsEffect()))
+            item->setGraphicsEffect(nullptr);
+    };
+    for (auto& v : m_vgViews)
+        remove(v.second.qgiv.data());
+    if (m_scene)
+        remove(m_scene->getTemplate());
+}
+
+bool QGVPage::vgTemplateTakesLayer(const QRectF& exposed)
+{
+    if (!m_vgDrawn || !m_scene)
+        return false;
+    QGraphicsItem* templ = m_scene->getTemplate();
+    if (!templ || !templ->isVisible() || templ->effectiveOpacity() <= 0.0)
+        return false;
+    if (!vgEnsureCoverEffect(templ, true))
+        return false;
+    // Qt asks the effect of an item that has children, or that is in the
+    // paint; one with neither is passed over.
+    return !templ->childItems().isEmpty() || templ->sceneBoundingRect().intersects(exposed);
+}
+
+int QGVPage::vgSubtreeSize(const QGraphicsItem* item)
+{
+    const int feeds = m_vgViewFeeds + m_vgGeometryFeeds;
+    if (m_vgSubtreeSizesAt != feeds) {
+        m_vgSubtreeSizes.clear();
+        m_vgSubtreeSizesAt = feeds;
+    }
+    auto known = m_vgSubtreeSizes.find(item);
+    if (known != m_vgSubtreeSizes.end())
+        return known->second;
+    int n = 1;
+    std::vector<const QGraphicsItem*> open {item};
+    while (!open.empty()) {
+        const QGraphicsItem* at = open.back();
+        open.pop_back();
+        for (const QGraphicsItem* child : at->childItems()) {
+            ++n;
+            open.push_back(child);
+        }
+    }
+    m_vgSubtreeSizes.emplace(item, n);
+    return n;
+}
+
+void QGVPage::vgPaintSubtree(QGraphicsItem* item, QPainter* painter)
+{
+    // As drawItems painted an item under a covered view that is not the
+    // layer's: by itself, in its place, with no clipping of its parent's.
+    // Its children in Qt's order -- the ones that stack behind it first.
+    if (!item->isVisible() || m_vgCovered.count(item))
+        return;
+    const QList<QGraphicsItem*> children = item->childItems();
+    qsizetype i = 0;
+    for (; i < children.size() && (children[i]->flags() & QGraphicsItem::ItemStacksBehindParent); ++i)
+        vgPaintSubtree(children[i], painter);
+    if (!(item->flags() & QGraphicsItem::ItemHasNoContents)) {
+        QStyleOptionGraphicsItem option;
+        option.state = QStyle::State_None;
+        option.exposedRect = item->boundingRect();
+        option.rect = option.exposedRect.toAlignedRect();
+        if (item->isEnabled())
+            option.state |= QStyle::State_Enabled;
+        if (item->isSelected())
+            option.state |= QStyle::State_Selected;
+        if (item->hasFocus())
+            option.state |= QStyle::State_HasFocus;
+        if (item->isUnderMouse())
+            option.state |= QStyle::State_MouseOver;
+        painter->save();
+        painter->setWorldTransform(item->deviceTransform(m_vgViewTransform));
+        painter->setOpacity(item->effectiveOpacity());
+        item->paint(painter, &option, viewport());
+        painter->restore();
+        ++m_vgItemsPainted;
+    }
+    for (; i < children.size(); ++i)
+        vgPaintSubtree(children[i], painter);
+}
+
 void QGVPage::drawVgPreview(QPainter* painter)
 {
     TechDraw::DrawPage* page = getDrawPage();
@@ -862,8 +1046,10 @@ void QGVPage::drawVgPreview(QPainter* painter)
     // view takes the painting of the items into its own hands
     // (drawItems is only asked with IndirectPainting), and listens to
     // the scene for what changes in it.
+    const bool indirect = vgPaintsIndirect();
     if (cacheMode() != QGraphicsView::CacheNone
-        || !(optimizationFlags() & QGraphicsView::IndirectPainting)
+        || bool(optimizationFlags() & QGraphicsView::IndirectPainting) != indirect
+        || (!indirect && viewportUpdateMode() != QGraphicsView::FullViewportUpdate)
         || !m_vgSceneConnection) {
         // the scene is the page's view provider's, deleted with it (493):
         // held for the next turn by a guarded pointer
@@ -875,7 +1061,13 @@ void QGVPage::drawVgPreview(QPainter* painter)
                     return;
                 setCacheMode(QGraphicsView::CacheNone);
                 resetCachedContent();
-                setOptimizationFlag(QGraphicsView::IndirectPainting, true);
+                // Without IndirectPainting the items Qt skips record no
+                // painted area of their own: a whole viewport is repainted
+                // each time, never just what Qt last saw of an item.
+                const bool indirect = vgPaintsIndirect();
+                setOptimizationFlag(QGraphicsView::IndirectPainting, indirect);
+                if (!indirect)
+                    setViewportUpdateMode(QGraphicsView::FullViewportUpdate);
                 if (!m_vgSceneConnection && scene)
                     m_vgSceneConnection =
                         connect(scene, &QGraphicsScene::changed, this,
@@ -1125,9 +1317,31 @@ void QGVPage::drawVgPreview(QPainter* painter)
     // What drawItems leaves unpainted: the Qt items of the views the
     // layer holds now.
     m_vgCovered.clear();
+    m_vgInside.clear();
     for (auto& v : m_vgViews) {
-        if (v.second.fedVisible >= 0 && v.second.qgiv)
+        if (v.second.fedVisible >= 0 && v.second.qgiv) {
             m_vgCovered.insert(v.second.qgiv.data());
+            vgEnsureCoverEffect(v.second.qgiv.data(), false);
+        }
+    }
+    // A view not fed, whose nearest view above is: drawItems painted it,
+    // and so do the cover effects -- the one of the outermost covered view
+    // above it, which is where Qt stops.
+    for (auto& v : m_vgViews) {
+        QGIView* qv = v.second.qgiv.data();
+        if (!qv || m_vgCovered.count(qv))
+            continue;
+        QGraphicsItem* nearest = qv->parentItem();
+        while (nearest && !dynamic_cast<QGIView*>(nearest))
+            nearest = nearest->parentItem();
+        if (!nearest || !m_vgCovered.count(nearest))
+            continue;
+        const QGraphicsItem* outermost = nearest;
+        for (QGraphicsItem* p = nearest->parentItem(); p; p = p->parentItem()) {
+            if (m_vgCovered.count(p))
+                outermost = p;
+        }
+        m_vgInside[outermost].push_back(qv);
     }
 
     // The template is not the layer's: Qt paints it, first, in
@@ -1358,6 +1572,10 @@ void QGVPage::paintEvent(QPaintEvent* event)
     if (m_scene && pixels > 0.0 && 1.0 / pixels != m_scene->pickScale()) {
         m_pickTimer->start();
     }
+    // the cover effects act in this page's paint only (sec 40)
+    QGVPage* const outer = s_vgPainting;
+    s_vgPainting = this;
+    m_vgPainter = nullptr;
     if (m_renderer == Image) {
         if (m_image.size() != viewport()->size()) {
             m_image = QImage(viewport()->size(), QImage::Format_ARGB32_Premultiplied);
@@ -1373,6 +1591,10 @@ void QGVPage::paintEvent(QPaintEvent* event)
     else {
         QGraphicsView::paintEvent(event);
     }
+    m_vgListedByWalk = m_vgDrawn && m_scene
+        && !(optimizationFlags() & QGraphicsView::IndirectPainting);
+    m_vgPainter = nullptr;
+    s_vgPainting = outer;
 }
 
 void QGVPage::activateHandler(TechDrawHandler* handler)

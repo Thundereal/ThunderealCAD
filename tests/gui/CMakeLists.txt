@@ -1720,6 +1720,12 @@ fc_add_gui_test(GuiSpreadsheetNumbersExact_tests_run
                 spreadsheet-numbers-exact.py
                 --timeout 180)
 
+# A cell's display unit applies only to a value of that unit, and the
+# Properties dialog refuses one of another kind (register 809).
+fc_add_gui_test(GuiSpreadsheetDisplayUnitMatches_tests_run
+                spreadsheet-display-unit-matches.py
+                --timeout 180)
+
 # An element row's single icon is a button: it drops down the element's
 # parts and picks one; the icon follows the part selected last. Replaces the
 # retired Type combo.

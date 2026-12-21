@@ -6939,7 +6939,12 @@ public:
     /// Must be called with every pass of the frame already submitted
     /// and before the frame boundary: the blit rides on ViewCapture,
     /// the last view id, so it copies the finished image.
-    uint32_t readbackCapture(void *color, void *depth);
+    ///
+    /// Polled for (BGFXRendererLibP::readsPolled), the reads are known by
+    /// their own tickets, written to \a tickets (colour, depth), and the
+    /// return is 1 for "in flight": bgfx::readbackLanded() says when each
+    /// has its data, whatever else is being read meanwhile.
+    uint32_t readbackCapture(void *color, void *depth, uint32_t tickets[2]);
 
 #ifndef FC_RENDERER_STANDALONE
     /// ---- The readback composite (docs/DeviceAdoption.md section 2) ----
@@ -11007,8 +11012,17 @@ public:
     /// while captureReadyFrame is non-zero.
     std::vector<uint8_t> captureColor;
     std::vector<uint8_t> captureDepth;  ///< R32F, one float per pixel
-    /// Frame at which both are filled; 0 = no capture in flight.
+    /// Frame at which both are filled; 0 = no capture in flight. Polled
+    /// for, 1 while in flight, and the reads' own tickets say when they
+    /// are filled (captureLanded).
     uint32_t captureReadyFrame = 0;
+    /// The polled capture's reads (colour, depth); 0 when not polled.
+    uint32_t captureTickets[2] = {0, 0};
+    /// Whether the in-flight capture's pixels are here: both its own reads
+    /// landed when polled for -- not every read bgfx has pending, which the
+    /// screen's own copies, queued by every frame drawn meanwhile, kept
+    /// from ever reaching none (register 800) -- else its frame reached.
+    bool captureLanded(uint32_t frameNum) const;
     /// The capture whose pixels have arrived served: decoded, its statistics
     /// taken, the dump written and its request ended. From the frame that
     /// finds them there, or from between frames (BGFXRenderer::landFrameDump).

@@ -1035,8 +1035,9 @@ bool BGFXView::ensureCaptureTargets()
         && bgfx::isValid(captureDepthRead);
 }
 
-uint32_t BGFXView::readbackCapture(void *color, void *depth)
+uint32_t BGFXView::readbackCapture(void *color, void *depth, uint32_t tickets[2])
 {
+    tickets[0] = tickets[1] = 0;
     if (!bgfx::isValid(captureColorRead) || !bgfx::isValid(captureDepthRead))
         return 0;
     // The image the frame actually finished with: the encoded present
@@ -1067,12 +1068,15 @@ uint32_t BGFXView::readbackCapture(void *color, void *depth)
     const bool polled = BGFXRendererLibP::readsPolled();
     // The polled kind (bgfx::readTexturePolled): no frame boundary waits for
     // it -- an on-screen frame drawn while the picture waits, the user's own,
-    // would otherwise wait for it with nothing running -- and the frame it
-    // returns is the one whose boundary runs the copy.
-    const uint32_t c = polled ? bgfx::readTexturePolled(captureColorRead, color)
-                              : bgfx::readTextureWait(captureColorRead, color);
-    const uint32_t d = polled ? bgfx::readTexturePolled(captureDepthRead, depth)
-                              : bgfx::readTextureWait(captureDepthRead, depth);
+    // would otherwise wait for it with nothing running -- and each read is
+    // known by its own ticket.
+    if (polled) {
+        tickets[0] = bgfx::readTexturePolled(captureColorRead, color);
+        tickets[1] = bgfx::readTexturePolled(captureDepthRead, depth);
+        return 1;
+    }
+    const uint32_t c = bgfx::readTextureWait(captureColorRead, color);
+    const uint32_t d = bgfx::readTextureWait(captureDepthRead, depth);
     return std::max(c, d);
 }
 

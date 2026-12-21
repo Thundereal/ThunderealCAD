@@ -678,7 +678,7 @@ bool BGFXRenderer::frameDumpInFlight() const
 
 bool BGFXRenderer::landFrameDump()
 {
-    if (!frameDumpInFlight() || bgfx::pollReadbacks() != 0)
+    if (!frameDumpInFlight() || !pimpl->captureLanded(0))
         return false;
     auto it = _BGFXLib.views.find(pimpl->widget);
     if (it == _BGFXLib.views.end() || !it->second)

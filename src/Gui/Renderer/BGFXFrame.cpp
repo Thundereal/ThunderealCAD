@@ -7164,7 +7164,8 @@ bool BGFXRenderer::Private::render(const QColor &col,
         captureIsDump = dumpPending;
         captureRequest = pendingDump;
         captureReadyFrame = view->readbackCapture(captureColor.data(),
-                                                  captureDepth.data());
+                                                  captureDepth.data(),
+                                                  captureTickets);
         if (!captureReadyFrame) {
             captureColor.clear();
             captureDepth.clear();
@@ -7341,8 +7342,7 @@ bool BGFXRenderer::Private::render(const QColor &col,
     // finds every read in place -- the one that drew it, when the GPU is
     // quick -- or else between frames, as soon as it is here
     // (landFrameDump).
-    if (captureReadyFrame && frameNum >= captureReadyFrame
-            && (!BGFXRendererLibP::readsPolled() || bgfx::pollReadbacks() == 0))
+    if (captureLanded(frameNum))
         landCapture(view);
 
     // The cull audit's id image lands a frame or two after the copy
@@ -8026,6 +8026,16 @@ void BGFXRenderer::Private::submitSectionCaps(BGFXView *view, const float *projM
     }
 }
 
+bool BGFXRenderer::Private::captureLanded(uint32_t frameNum) const
+{
+    if (!captureReadyFrame)
+        return false;
+    if (captureTickets[0] || captureTickets[1])
+        return bgfx::readbackLanded(captureTickets[0])
+            && bgfx::readbackLanded(captureTickets[1]);
+    return frameNum >= captureReadyFrame;
+}
+
 void BGFXRenderer::Private::landCapture(BGFXView *view)
 {
     const size_t n = size_t(capturePixW) * capturePixH;
@@ -8137,6 +8147,7 @@ void BGFXRenderer::Private::landCapture(BGFXView *view)
                 captureRequest.path.c_str());
 #endif
     captureReadyFrame = 0;
+    captureTickets[0] = captureTickets[1] = 0;
     dumpHeld = false;
     if (captureIsDump) {
         // Served: the pixels are here and lastStats describes them,

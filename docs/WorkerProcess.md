@@ -7734,3 +7734,101 @@ worker rows (a joint's Reference2), `TestWorkerRecompute.
 testALinkPutInByARecomputeThatThrewIsUpdatedByOneObjectsRecompute` (the
 put-in thrown out of, then one object's recompute). In process:
 `PartDesignTests.TestReferenceGuard` unchanged.
+
+## 117. A Python console observer is called on the main thread only (register 839, 2026-12-21)
+
+A recompute meshes its views through a helper (sec 65): the GUI thread
+waits in `Service::call` for the helper's owner thread, holding the GIL
+when the recompute came from Python. With a Python console observer
+attached (`FreeCAD.Console.AttachObserver`), whatever the owner said while
+starting its helper was handed to the observer on the owner thread, which
+took the GIL to do it. The owner waited for the GUI thread and the GUI
+thread for the owner, for good. On Linux an `XDG_RUNTIME_DIR` Qt cannot
+make was enough: Qt warns when the owner names its socket
+(`LocalSockets::directory`, sec 89), and the GUI's message handler hands
+Qt's warnings to the console. 26 GUI rows hung so on a box whose runtime
+folder was gone (oplab); with a private one all 26 passed.
+
+Who is exposed: the GUI's own console observers never wait for the main
+thread (the Report view and the status bar post an event, the notification
+area queues a call, the log file and std observers take a mutex), and the
+message handler only forwards to the console. Only a Python observer took
+the GIL. The application attaches one only with the MCP server running
+(`freecad.mcp_console`, Tools -> MCP Server or `MCPServerAutoStart`, off by
+default); an addon or a macro can attach one, and 40 GUI test scripts do.
+Register 298 met the same class once already (the pre-mesh waits, which
+now let the GIL go); this closes it where it starts.
+
+**(b) The observer.** `PyConsoleObserver` (Base/Console.cpp) calls its
+callable on the main thread only -- the thread the console was made on --
+under the GIL. A line sent there is handed over at once. A line sent on
+any other thread is queued and handed over on the main thread a moment
+later; the sending thread never takes the GIL, even where nothing seems to
+wait, since the main thread may be waiting for it. The queue is drained:
+
+1. by a Python pending call (`Py_AddPendingCall`, no GIL needed to add
+   one): the main thread's next bytecode -- right after the C++ call that
+   waited returns, and in a console process, which runs no event loop;
+2. by a queued call on the Qt application: a GUI idle in its event loop,
+   running no Python;
+3. before every line handed over at once, so one observer hears lines in
+   the order they were sent: each thread's own in order, and no line of the
+   main thread's ahead of one queued before it.
+
+One pending call and one queued call are on their way at most. A pending
+call met while the callable itself runs leaves the lines queued and drains
+again when it returns (the callable's own output is dropped, as before).
+Past 100000 waiting lines an observer is told how many it missed.
+`DetachObserver` on the main thread hands over what is queued first; from
+another Python thread it drops it. `AttachObserver`'s doc says all this.
+
+**(a) The waits.** `ServiceWorkers::call` lets the GIL go around the whole
+call when the caller holds it, and the transaction log's `stopWorker` lets
+it go around the stop and the join. Both release outside their mutex:
+taken back inside, the GIL would come back with the mutex held, which a GIL
+holder entering the same function waits for. Every blocking wait in App,
+Part/App and Base was read for one reached with the GIL held that waits on
+a thread able to take it for anything but the console:
+
+| wait | verdict | why |
+|---|---|---|
+| ServiceWorkers `Service::call`, `done.wait` | changed | the owner runs no Python today; released anyway, around the call (outside the mutex) |
+| TransactionLog `stopWorker`, `_worker.join` | changed | the worker runs what was queued after `flush()` took the GIL back, and a value's Save may take it |
+| ServiceWorkers `Service::stop`, owner `wait()` | left | the owners run no Python; the PartGui callers already release |
+| ServiceWorkers `start`, `howEnded`, `end`, `run` | left | on the owner thread, which never holds the GIL; or a child process; or a 0 ms poll |
+| WorkerCrash `runTool` | left | a child process (atos, addr2line), 20 s cap |
+| FileBlobManager `workerLoop`, `stopWorker` | left | the maintenance thread's own wait; `maintain()` runs no Python |
+| TransactionLog `run` | left | the log worker's own idle wait |
+| TransactionLog `flush`, `flushUntil` | left | already release, before their mutex |
+| WorkerPool copy thread `run` / `stop` | left | its own wait; `stop` already releases |
+| WorkerPool `retire`, `attach`, `kill`, `finished`, `~WorkerPool`, job wait, `stop`, `poll`, `wait` | left | child processes, each with its own interpreter; replies read on the waiting thread |
+| WorkerPool `Boot` joins, `lockedFreeOfGil` | left | already release |
+
+About 55 more matches of the search are not waits (`unique_ptr::get`,
+OCCT handles, `COWValue::get`, `istream::get`). The Gui's waits were not
+read one by one: with (b) a console line no longer takes the GIL, which was
+every deadlock of this class met so far.
+
+The tests (fail-first, 06fcdd3e94; (b) 90ca7fdfdb):
+
+- `GuiServiceOwnerWarningNoHang` (`service-owner-warning-no-hang.py`):
+  `FC_SERVICE_TEST_OWNER_WARNING=1` (read once, test only) has the first
+  owner say two console warnings and one Qt warning before it names its
+  socket, and the first call's caller one once its call is met. A Box is
+  recomputed with an observer attached. Before: no DONE within 120 s.
+  After: 6/6, the recompute in 0.73 s.
+- `MeshServiceTest.testAnOwnersLinesAreHeardOnTheMainThreadInOrder`: the
+  same in a console process (`Part.meshShape`, which lets the GIL go while
+  it waits, so it never hung): the observer hears each line once, on the
+  main thread, in order. Before: the owner's on the owner thread. After:
+  passes.
+- Linux only, by hand: `XDG_RUNTIME_DIR=/nonexistent/run`, the real
+  trigger (oplab).
+
+With (a) and (b), on the Mac: TestPartApp 490, BaseTests 63, FileBlobs 97,
+ProxyKeptAsRead 5, TestWorkerPool 182 and the six Assembly modules that
+attach observers pass; of the 46 GUI rows whose scripts attach one, plus
+GuiSaveTrigger, all pass but `GuiDrainClockStep` (not run: it needs a
+preloaded shim) and `GuiDrainClaimStaleness`, whose "killed" case races
+a helper told to die at once: it failed 4 of 6 runs on the tests alone,
+2 of 9 with (b), 4 of 10 with (a) and (b) -- the test's, not this.

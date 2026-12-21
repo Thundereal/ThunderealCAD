@@ -888,6 +888,16 @@ void TaskView::fitDock(int before)
     FC_LOG("fitDock need " << need << " now " << now << " before " << before
            << " user " << dockUserWidth << " widened to " << dockWidenedTo
            << " seen " << dockSeenWidth << " asked " << dockAskedWidth);
+    // A width asked that the layout did not give -- a least width the page had
+    // for a moment held the dock wider -- is asked again once the need allows
+    // it. Left pending, it stopped every rule below, and the next dialog took
+    // the width the dock was held at for the user's (771b: the Pad's 299 kept
+    // after the edits, logged "need 270 now 299 asked 270"). A drag drops it
+    // (eventFilter())
+    if (dockAskedWidth && now > dockAskedWidth + slack && need <= dockAskedWidth) {
+        ask(dockAskedWidth);
+        return;
+    }
     // The idle need is the dock's own width, not a widening to go back from
     // (771): kept on a switch to the Model tab, and the width a dialog's
     // widening goes back to. Taken as the user's width, it was undone on the

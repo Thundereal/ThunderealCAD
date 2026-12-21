@@ -25,6 +25,66 @@ class ShapeListTest(unittest.TestCase):
         self.assertEqual(len(faces), 6)
         self.assertTrue(faces.Shape.isSame(self.box))
 
+    def testIsinstanceList(self):
+        # Python code tells a list of shapes from a single shape with
+        # isinstance(x, list) -- Draft's findPerpendicular, BIM's makeFace
+        # (769). A ShapeList answers yes, and stays a view while it does.
+        faces = self.box.Faces
+        self.assertIsInstance(faces, list)
+        self.assertIsInstance(faces, (list, tuple))
+        self.assertIs(faces.__class__, list)
+        # it is still what it is: its type, and list's own C-level check
+        # (which reads a list's storage directly), say ShapeList
+        self.assertIs(type(faces), Part.ShapeList)
+        self.assertIsInstance(faces, Part.ShapeList)
+        self.assertFalse(issubclass(Part.ShapeList, list))
+        self.assertTrue(faces.IsView)
+        self.assertEqual(len(faces), 6)
+        self.assertTrue(faces[0].isSame(self.box.Face1))
+        self.assertTrue(faces.IsView)
+        # a single shape is not a list
+        self.assertNotIsInstance(self.box, list)
+        self.assertNotIsInstance(self.box.Face1, list)
+        # a detached list still answers list
+        faces.append(self.cyl.Face1)
+        self.assertFalse(faces.IsView)
+        self.assertIsInstance(faces, list)
+
+    def testIsinstanceStaysLazy(self):
+        # isinstance, len() and one element must not build the whole list:
+        # on 6000 faces they cost microseconds, list() costs milliseconds
+        import time
+
+        shape = Part.makeCompound([Part.makeBox(1, 1, 1, App.Vector(2 * i, 0, 0)) for i in range(1000)])
+
+        def best(fn, n=5):
+            t = []
+            for _ in range(n):
+                t0 = time.perf_counter()
+                fn()
+                t.append(time.perf_counter() - t0)
+            return min(t)
+
+        def lazy():
+            faces = shape.Faces
+            assert isinstance(faces, list)
+            assert len(faces) == 6000
+            assert faces[0] is not None
+
+        whole = best(lambda: list(shape.Faces))
+        part = best(lazy)
+        self.assertLess(part * 20, whole, "lazy %.1f us, whole %.1f us" % (part * 1e6, whole * 1e6))
+
+    def testCadQueryAddTakesAShapesFaces(self):
+        # fc_cadquery's CQ.add told a list of primitives from one primitive
+        # with type(obj) == list, which a ShapeList is not (769): it added
+        # the whole list as one object
+        from freecad.fc_cadquery import cq
+
+        added = cq.CQ(self.box).add(self.box.Faces)
+        self.assertEqual(len(added.objects), 7)
+        self.assertNotIn("ShapeList", [type(o).__name__ for o in added.objects])
+
     def testCounts(self):
         self.assertEqual(len(self.box.Faces), 6)
         self.assertEqual(len(self.box.Edges), 12)

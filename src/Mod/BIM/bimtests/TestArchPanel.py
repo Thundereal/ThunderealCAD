@@ -22,7 +22,10 @@
 # *                                                                         *
 # ***************************************************************************
 
+import FreeCAD
+import Part
 import Arch
+import ArchCommands
 from bimtests import TestArchBase
 
 
@@ -36,6 +39,41 @@ class TestArchPanel(TestArchBase.TestArchBase):
         panel = Arch.makePanel(name="TestPanel")
         self.assertIsNotNone(panel, "makePanel failed to create a panel object.")
         self.assertEqual(panel.Label, "TestPanel", "Panel label is incorrect.")
+
+    def _outline_with_hole(self):
+        """A 100 x 60 closed outline with a 30 x 20 hole, as wires with no face."""
+        V = FreeCAD.Vector
+        outer = Part.makePolygon([V(0, 0, 0), V(100, 0, 0), V(100, 60, 0), V(0, 60, 0), V(0, 0, 0)])
+        hole = Part.makePolygon([V(30, 20, 0), V(60, 20, 0), V(60, 40, 0), V(30, 40, 0), V(30, 20, 0)])
+        outline = self.document.addObject("Part::Feature", "Outline")
+        outline.Shape = Part.Compound([outer, hole])
+        self.document.recompute()
+        return outline
+
+    def test_makePanelOnWireOutline(self):
+        """A panel on closed wires with no face is the outline less its hole (769)."""
+        operation = "Testing a panel on a wire outline with a hole"
+        self.printTestMessage(operation)
+
+        outline = self._outline_with_hole()
+        panel = Arch.makePanel(outline, thickness=10)
+        panel.FaceMaker = "None"
+        self.document.recompute()
+        self.assertNotIn("Invalid", panel.State, "The panel failed to recompute.")
+        self.assertFalse(panel.Shape.isNull(), "The panel has no shape.")
+        self.assertAlmostEqual(panel.Shape.Volume, (6000 - 600) * 10, places=3)
+
+    def test_makeFaceTakesAnyListOfWires(self):
+        """ArchCommands.makeFace takes a shape's Wires, a list or a tuple of wires (769)."""
+        operation = "Testing ArchCommands.makeFace on sequences of wires"
+        self.printTestMessage(operation)
+
+        wires = self._outline_with_hole().Shape.Wires
+        for label, arg in (("Shape.Wires", wires), ("list", list(wires)), ("tuple", tuple(wires))):
+            face = ArchCommands.makeFace(arg)
+            self.assertAlmostEqual(face.Area, 5400, places=3, msg="Wrong face from " + label)
+        face = ArchCommands.makeFace(wires[0])
+        self.assertAlmostEqual(face.Area, 6000, places=3, msg="Wrong face from a single wire")
 
     # TODO: remove NOT_ prefix once it is understood why Arch.makePanelCut fails
     def NOT_test_makePanelCut(self):

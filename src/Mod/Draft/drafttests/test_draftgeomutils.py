@@ -297,6 +297,28 @@ class TestDraftGeomUtils(test_base.DraftTestCaseNoDoc):
             "A point off the mirror line should be reflected across it.",
         )
 
+    def test_find_perpendicular_takes_any_list_of_edges(self):
+        """findPerpendicular takes a shape's Edges, a list or a tuple of edges, or the shape."""
+        operation = "draftgeoutils.geometry.findPerpendicular"
+        _msg("  Test '{}'".format(operation))
+
+        # Draft_Offset passes the wire's Shape.Edges, a Part.ShapeList (769)
+        wire = Part.makePolygon([Vector(0, 10, 0), Vector(30, 10, 0), Vector(30, 30, 0)])
+        point = Vector(15, 5, 0)
+        for label, edges in (
+            ("Shape.Edges", wire.Edges),
+            ("list", list(wire.Edges)),
+            ("tuple", tuple(wire.Edges)),
+            ("the wire", wire),
+        ):
+            result = geometry.findPerpendicular(point, edges)
+            self.assertIsNotNone(result, "No perpendicular found from {}.".format(label))
+            self.assertTrue(
+                result[0].isEqual(Vector(0, 5, 0), 1e-7),
+                "Wrong perpendicular from {}: {}".format(label, result[0]),
+            )
+            self.assertEqual(result[1], 0, "Wrong edge index from {}.".format(label))
+
     def test_circle_from_1_line_2_points(self):
         """Both circles touch the line and pass through both points."""
         operation = "draftgeoutils.circles.circlefrom1Line2Points"

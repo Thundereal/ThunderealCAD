@@ -3264,6 +3264,12 @@ fc_add_gui_test(GuiBuiltinsByWorker_tests_run builtins-by-worker.py
 fc_add_gui_test(GuiDraftBSplineReopen_tests_run draft-bspline-reopen.py
                 --timeout 300)
 
+# Draft_Offset follows the pointer (769): Shape.Edges is a Part.ShapeList,
+# and findPerpendicular told a list of edges from a shape with
+# isinstance(edges, list), so the command never had a direction.
+fc_add_gui_test(GuiDraftOffsetPointer_tests_run draft-offset-pointer.py
+                --timeout 180)
+
 # What built-in code does to views in its execute() is the same made by a
 # worker as made here (docs/WorkerProcess.md sec 73): Mod/Test/
 # WorkerViewProbe.py shows and hides a base, takes its size from a view

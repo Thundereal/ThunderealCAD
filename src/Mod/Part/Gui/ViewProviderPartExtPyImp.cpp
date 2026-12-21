@@ -24,6 +24,7 @@
 
 #include <App/DocumentPy.h>
 #include "PreMesh.h"
+#include "MeshLevelSource.h"
 #include "ViewProviderExt.h"
 
 // inclusion of the generated files (generated out of ViewProviderPartExtPy.xml)
@@ -58,6 +59,21 @@ PyObject *ViewProviderPartExtPy::mapShapeColors(PyObject *args) {
         doc = static_cast<App::DocumentPy*>(pyDoc)->getDocumentPtr();
     vp->updateColors(doc,true);
     Py_Return;
+}
+
+PyObject *ViewProviderPartExtPy::getLevelJobStats(PyObject *args) const
+{
+    if (!PyArg_ParseTuple(args, "")) {
+        return nullptr;
+    }
+    const PartGui::LevelJobStats stats = PartGui::levelJobStats();
+    Py::Dict dict;
+    dict.setItem("started", Py::Long(static_cast<long>(stats.started)));
+    dict.setItem("dropped", Py::Long(static_cast<long>(stats.dropped)));
+    dict.setItem("refused", Py::Long(static_cast<long>(stats.refused)));
+    dict.setItem("adopted", Py::Long(static_cast<long>(stats.adopted)));
+    dict.setItem("landed", Py::Long(static_cast<long>(stats.landed)));
+    return Py::new_reference_to(dict);
 }
 
 PyObject *ViewProviderPartExtPy::getDrawnColors(PyObject *args) const {

@@ -6533,3 +6533,7 @@ fc_add_gui_test(GuiColorBarClearOfOverlays_tests_run colorbar-clear-of-overlays.
 # that row's layout once for each setting in it (register 758)
 fc_add_gui_test(GuiPrefsSelectionPageRows_tests_run prefs-selection-page-rows.py
                 --timeout 180)
+
+# 798: a saved picture waits only for the exact mesh that can come and says
+# when it could not; a new shape's exact rung is built once
+fc_add_gui_test(GuiSavePictureExactMesh_tests_run save-picture-exact-mesh.py --timeout 400)

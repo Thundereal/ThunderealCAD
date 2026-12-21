@@ -84,7 +84,13 @@ private:
             Spreadsheet::Sheet* pcSheet = static_cast<Spreadsheet::Sheet*>(
                 pcDoc->addObject("Spreadsheet::Sheet", file.fileNamePure().c_str()));
 
-            pcSheet->importFromFile(EncodedName, '\t', '"', '\\');
+            auto format = Spreadsheet::Sheet::tableFormat(EncodedName);
+            if (format != Spreadsheet::Sheet::TableFormat::Preferences) {
+                pcSheet->importTable(EncodedName, format);  // register 782
+            }
+            else {
+                pcSheet->importFromFile(EncodedName, '\t', '"', '\\');
+            }
             pcSheet->execute();
         }
         catch (const Base::Exception& e) {

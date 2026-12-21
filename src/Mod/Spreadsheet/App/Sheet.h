@@ -29,6 +29,7 @@
 #endif
 
 #include <QVariant>
+#include <functional>
 #include <map>
 
 #include <App/DocumentObject.h>
@@ -104,6 +105,28 @@ public:
                       char delimiter = '\t',
                       char quoteChar = '\0',
                       char escapeChar = '\\') const;
+
+    /// How a file is read or written, by its extension (register 782).
+    enum class TableFormat
+    {
+        Preferences,  ///< any other file: the import/export preferences
+        Csv,          ///< .csv: RFC 4180, comma (semicolon by preference)
+        Tsv,          ///< .tsv: RFC 4180 quoting, tab
+    };
+    static TableFormat tableFormat(const std::string& filename);
+
+    /** Read a .csv or .tsv file the RFC 4180 way: a quoted field may hold the
+     * delimiter, line breaks and doubled quotes. A .csv file's delimiter is
+     * the most frequent of comma, semicolon and tab outside quotes in its
+     * first record, comma on a tie; a byte order mark is skipped.
+     */
+    bool importTable(const std::string& filename, TableFormat format);
+
+    /** Write a .csv file (comma, or semicolon when that is the delimiter
+     * preference) or a .tsv file (tab), quoting a field that holds a
+     * delimiter, a quote or a line break, quotes doubled.
+     */
+    bool exportTable(const std::string& filename, TableFormat format) const;
 
     bool mergeCells(const App::Range& range);
 
@@ -267,6 +290,12 @@ public:
     unsigned getCopyOrCutBorder(App::CellAddress address, bool copy = true) const;
 
 protected:
+    /// Write the used cells, each in its column, \a writeField quoting a field.
+    bool writeTable(const std::string& filename,
+                    char delimiter,
+                    const std::function<void(const std::string&, std::ostream&)>& writeField)
+        const;
+
     void onChanged(const App::Property* prop) override;
 
     void updateColumnsOrRows(bool horizontal, int section, int count);

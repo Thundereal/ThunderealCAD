@@ -25,7 +25,12 @@
 #include "SheetParams.h"
 
 #ifndef _PreComp_
+#include <boost/algorithm/string/predicate.hpp>
 #include <boost/tokenizer.hpp>
+#include <functional>
+#include <iomanip>
+#include <iterator>
+#include <locale>
 #include <deque>
 #include <memory>
 #include <sstream>
@@ -329,73 +334,266 @@ bool Sheet::exportToFile(const std::string& filename,
                          char quoteChar,
                          char escapeChar) const
 {
-    Base::ofstream file;
-    int prevRow = -1, prevCol = -1;
+    return writeTable(filename, delimiter, [&](const std::string& str, std::ostream& out) {
+        // A field holding the delimiter or a line break is quoted too, or it
+        // reads back as more than one cell (register 782).
+        if (quoteChar
+            && str.find_first_of(std::string {quoteChar, delimiter, '\n', '\r'})
+                != std::string::npos) {
+            writeEscaped(str, quoteChar, escapeChar, out);
+        }
+        else {
+            out << str;
+        }
+    });
+}
 
+/**
+ * The shortest text of \a value that reads back as exactly \a value: 0.1
+ * stays "0.1" and 1234567.89 "1234567.89", where the stream's default six
+ * digits wrote 1.23457e+06 (register 782).
+ */
+static std::string exactNumber(double value)
+{
+    std::ostringstream text;
+    text.imbue(std::locale::classic());
+    for (int digits = 1; digits <= 17; ++digits) {
+        text.str(std::string());
+        text << std::setprecision(digits) << value;
+        std::istringstream in(text.str());
+        in.imbue(std::locale::classic());
+        double back = 0;
+        if ((in >> back) && back == value) {
+            break;
+        }
+    }
+    return text.str();
+}
+
+bool Sheet::writeTable(const std::string& filename,
+                       char delimiter,
+                       const std::function<void(const std::string&, std::ostream&)>& writeField) const
+{
+    Base::ofstream file;
     Base::FileInfo fi(filename);
-    file.open(fi, std::ios::out | std::ios::ate | std::ios::binary);
+    file.open(fi, std::ios::out | std::ios::trunc | std::ios::binary);
 
     if (!file.is_open()) {
         return false;
     }
 
     auto usedCells = cells.getNonEmptyCells();
-    auto i = usedCells.begin();
 
-    while (i != usedCells.end()) {
-        Property * prop = getProperty(*i);
+    // Every row starts at the leftmost column used in any row, so a cell
+    // stays in its column; each row used to start at its own first cell
+    // (register 782).
+    int firstCol = -1;
+    for (const auto& address : usedCells) {
+        if (firstCol < 0 || address.col() < firstCol) {
+            firstCol = address.col();
+        }
+    }
+
+    int prevRow = -1;
+    int col = firstCol;
+    for (const auto& address : usedCells) {
+        Property* prop = getProperty(address);
         if (!prop) {
-            ++i;
             continue;
         }
 
-        if (prevRow != -1 && prevRow != i->row()) {
-            for (int j = prevRow; j < i->row(); ++j) {
-                file << std::endl;
+        if (prevRow != -1 && prevRow != address.row()) {
+            for (int j = prevRow; j < address.row(); ++j) {
+                file << '\n';
             }
-            prevCol = usedCells.begin()->col();
+            col = firstCol;
         }
-        if (prevCol != -1 && i->col() != prevCol) {
-            for (int j = prevCol; j < i->col(); ++j) {
-                file << delimiter;
-            }
+        for (; col < address.col(); ++col) {
+            file << delimiter;
         }
 
-        std::stringstream field;
-
+        std::string str;
         if (prop->isDerivedFrom((PropertyQuantity::getClassTypeId()))) {
-            field << static_cast<PropertyQuantity*>(prop)->getValue();
+            str = exactNumber(static_cast<PropertyQuantity*>(prop)->getValue());
         }
         else if (prop->isDerivedFrom((PropertyFloat::getClassTypeId()))) {
-            field << static_cast<PropertyFloat*>(prop)->getValue();
+            str = exactNumber(static_cast<PropertyFloat*>(prop)->getValue());
         }
         else if (prop->isDerivedFrom((PropertyInteger::getClassTypeId()))) {
-            field << static_cast<PropertyInteger*>(prop)->getValue();
+            str = std::to_string(static_cast<PropertyInteger*>(prop)->getValue());
         }
         else if (prop->isDerivedFrom((PropertyString::getClassTypeId()))) {
-            field << static_cast<PropertyString*>(prop)->getValue();
+            str = static_cast<PropertyString*>(prop)->getValue();
         }
         else {
             assert(0);
         }
+        writeField(str, file);
 
-        std::string str = field.str();
-
-        if (quoteChar && str.find(quoteChar) != std::string::npos) {
-            writeEscaped(str, quoteChar, escapeChar, file);
-        }
-        else {
-            file << str;
-        }
-
-        prevRow = i->row();
-        prevCol = i->col();
-        ++i;
+        prevRow = address.row();
     }
-    file << std::endl;
+    file << '\n';
     file.close();
 
     return true;
+}
+
+Sheet::TableFormat Sheet::tableFormat(const std::string& filename)
+{
+    Base::FileInfo fi(filename);
+    if (fi.hasExtension("csv")) {
+        return TableFormat::Csv;
+    }
+    if (fi.hasExtension("tsv")) {
+        return TableFormat::Tsv;
+    }
+    return TableFormat::Preferences;
+}
+
+/**
+ * The delimiter of a CSV text: the most frequent of comma, semicolon and tab
+ * outside quotes in its first record, comma on a tie or when there is none
+ * (register 782).
+ */
+static char csvDelimiter(const std::string& text)
+{
+    int comma = 0;
+    int semicolon = 0;
+    int tab = 0;
+    bool quoted = false;
+    for (char c : text) {
+        if (c == '"') {
+            quoted = !quoted;
+        }
+        else if (quoted) {
+            continue;
+        }
+        else if (c == '\n' || c == '\r') {
+            break;
+        }
+        else if (c == ',') {
+            ++comma;
+        }
+        else if (c == ';') {
+            ++semicolon;
+        }
+        else if (c == '\t') {
+            ++tab;
+        }
+    }
+    if (semicolon > comma && semicolon > tab) {
+        return ';';
+    }
+    if (tab > comma && tab > semicolon) {
+        return '\t';
+    }
+    return ',';
+}
+
+bool Sheet::importTable(const std::string& filename, TableFormat format)
+{
+    Base::FileInfo fi(filename);
+    Base::ifstream file(fi, std::ios::in | std::ios::binary);
+    if (!file.is_open()) {
+        return false;
+    }
+    std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    file.close();
+    if (text.compare(0, 3, "\xEF\xBB\xBF") == 0) {
+        text.erase(0, 3);  // the byte order mark Excel writes
+    }
+    const char delimiter = format == TableFormat::Tsv ? '\t' : csvDelimiter(text);
+
+    PropertySheet::AtomicPropertyChange signaller(cells);
+
+    clearAll();
+
+    // RFC 4180: a quoted field may hold the delimiter, line breaks and
+    // doubled quotes.
+    int row = 0;
+    int col = 0;
+    std::string field;
+    bool quoted = false;
+    auto endField = [&]() {
+        if (!field.empty()) {
+            setCell(CellAddress(row, col), field.c_str());
+            field.clear();
+        }
+        ++col;
+    };
+    try {
+        for (std::size_t i = 0; i < text.size(); ++i) {
+            const char c = text[i];
+            if (quoted) {
+                if (c != '"') {
+                    field += c;
+                }
+                else if (i + 1 < text.size() && text[i + 1] == '"') {
+                    field += '"';
+                    ++i;
+                }
+                else {
+                    quoted = false;
+                }
+            }
+            else if (c == '"') {
+                quoted = true;
+            }
+            else if (c == delimiter) {
+                endField();
+            }
+            else if (c == '\n' || c == '\r') {
+                endField();
+                ++row;
+                col = 0;
+                if (c == '\r' && i + 1 < text.size() && text[i + 1] == '\n') {
+                    ++i;
+                }
+            }
+            else {
+                field += c;
+            }
+        }
+        if (!field.empty() || col > 0) {
+            endField();
+        }
+    }
+    catch (Base::Exception&) {
+        signaller.tryInvoke();
+        return false;
+    }
+    signaller.tryInvoke();
+    return true;
+}
+
+bool Sheet::exportTable(const std::string& filename, TableFormat format) const
+{
+    char delimiter = '\t';
+    if (format == TableFormat::Csv) {
+        // Comma, unless the preference is a semicolon: what Excel writes and
+        // reads where the comma is the decimal separator.
+        const std::string pref = SheetParams::getImportExportDelimiter();
+        delimiter = pref == ";" || boost::iequals(pref, "semicolon") ? ';' : ',';
+    }
+    // A field holding a delimiter CSV readers guess from (comma, semicolon,
+    // tab), a quote or a line break is quoted, so the file reads back the
+    // same here and in a spreadsheet program; quotes are doubled.
+    const std::string special = format == TableFormat::Csv ? std::string(",;\t\"\r\n")
+                                                           : std::string("\t\"\r\n");
+    return writeTable(filename, delimiter, [&](const std::string& str, std::ostream& out) {
+        if (str.find_first_of(special) == std::string::npos) {
+            out << str;
+            return;
+        }
+        out << '"';
+        for (char c : str) {
+            if (c == '"') {
+                out << '"';
+            }
+            out << c;
+        }
+        out << '"';
+    });
 }
 
 /**

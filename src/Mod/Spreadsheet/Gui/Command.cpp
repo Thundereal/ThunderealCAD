@@ -196,7 +196,7 @@ void CmdSpreadsheetImport::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
     QString selectedFilter;
-    QString formatList = QObject::tr("CSV (*.csv *.CSV);;All (*)");
+    QString formatList = QObject::tr("CSV (*.csv *.CSV);;TSV (*.tsv *.TSV);;All (*)");
     QString fileName = Gui::FileDialog::getOpenFileName(Gui::getMainWindow(),
                                                         QObject::tr("Import file"),
                                                         QString(),
@@ -207,7 +207,13 @@ void CmdSpreadsheetImport::activated(int iMsg)
         Sheet* sheet = freecad_dynamic_cast<Sheet>(
             App::GetApplication().getActiveDocument()->addObject("Spreadsheet::Sheet",
                                                                  FeatName.c_str()));
-        if (sheet) {
+        auto format = Sheet::tableFormat(fileName.toStdString());
+        if (sheet && format != Sheet::TableFormat::Preferences) {
+            // a .csv or .tsv file is read as one (register 782)
+            sheet->importTable(fileName.toStdString(), format);
+            sheet->execute();
+        }
+        else if (sheet) {
             char delim, quote, escape;
             std::string errMsg = "Import";
             bool isValid = sheet->getCharsFromPrefs(delim, quote, escape, errMsg);
@@ -256,14 +262,19 @@ void CmdSpreadsheetExport::activated(int iMsg)
         if (sheetView) {
             Sheet* sheet = sheetView->getSheet();
             QString selectedFilter;
-            QString formatList = QObject::tr("CSV (*.csv *.CSV);;All (*)");
+            QString formatList = QObject::tr("CSV (*.csv *.CSV);;TSV (*.tsv *.TSV);;All (*)");
             QString fileName = Gui::FileDialog::getSaveFileName(Gui::getMainWindow(),
                                                                 QObject::tr("Export file"),
                                                                 QString(),
                                                                 formatList,
                                                                 &selectedFilter);
             if (!fileName.isEmpty()) {
-                if (sheet) {
+                auto format = Sheet::tableFormat(fileName.toStdString());
+                if (sheet && format != Sheet::TableFormat::Preferences) {
+                    // a .csv or .tsv file is written as one (register 782)
+                    sheet->exportTable(fileName.toStdString(), format);
+                }
+                else if (sheet) {
                     char delim, quote, escape;
                     std::string errMsg = "Export";
                     bool isValid = sheet->getCharsFromPrefs(delim, quote, escape, errMsg);

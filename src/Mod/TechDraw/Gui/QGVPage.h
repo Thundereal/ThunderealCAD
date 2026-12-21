@@ -29,6 +29,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -108,9 +109,11 @@ class TechDrawGuiExport QGVPage: public QGraphicsView
     /// Both 0 while Qt draws the page. For tests and for diagnosis.
     Q_PROPERTY(int vgItemsCovered READ vgItemsCovered)
     Q_PROPERTY(int vgItemsPainted READ vgItemsPainted)
-    /// how many of the page's items Qt went through for the last paint,
-    /// covered or not: what a page drawn by the backend still costs per
-    /// frame in Qt's own walk over the scene. For tests and for diagnosis.
+    /// how many of the page's items Qt went through for the last paint:
+    /// with IndirectPainting every one it handed to drawItems, covered or
+    /// not; painted directly, every one its walk down from the top-level
+    /// items reached, which stops at a view the layer holds (sec 40).
+    /// For tests and for diagnosis.
     Q_PROPERTY(int vgItemsListed READ vgItemsListed)
     /// how many views the layer was fed again, in full or their state
     /// only, since the page view was made
@@ -141,7 +144,7 @@ public:
     void invalidateVgPage() { m_vgPageStructure = 0; }
     int vgItemsCovered() const { return m_vgItemsCovered; }
     int vgItemsPainted() const { return m_vgItemsPainted; }
-    int vgItemsListed() const { return m_vgItemsListed; }
+    int vgItemsListed() const;
     int vgViewFeeds() const { return m_vgViewFeeds; }
     int vgGeometryFeeds() const { return m_vgGeometryFeeds; }
     int vgSelectionMarks() const { return m_vgSelectionMarks; }
@@ -399,6 +402,43 @@ private:
     // what drawItems leaves unpainted, with everything under them.
     // Compared, never dereferenced.
     std::unordered_set<const QGraphicsItem*> m_vgCovered;
+
+    // The page painted with no IndirectPainting (register 761 b,
+    // docs/TechDrawPortAndSection.md sec 40). With it, Qt listed every
+    // item of the page, worked out a style option and a view rectangle
+    // for each and handed them all to drawItems, which then skipped the
+    // ones the layer holds: tens of thousands at a page's fit, a third of
+    // the frame. Without it, Qt walks the scene from its top-level items
+    // and asks an item's graphics effect to draw the item and everything
+    // under it: a VgCoverEffect on each view the layer holds draws
+    // nothing there, so Qt never visits what is under it, and one on the
+    // template draws the template and lays the layer over it.
+    // PageRendererVgVerify, and a covered view that has an effect of its
+    // own already, keep IndirectPainting and drawItems.
+    class VgCoverEffect;
+    // The page whose viewport is being painted now, and that paint's
+    // painter (drawBackground): an effect draws as the layer wants only
+    // there -- a print, an export or another view of the scene paints the
+    // items as they are. Compared, never dereferenced.
+    static QGVPage* s_vgPainting;
+    QPainter* m_vgPainter = nullptr;
+    QTransform m_vgViewTransform;
+    // A view the layer has not been fed (none yet, or a dimension added
+    // since), under one it has: Qt does not reach it, the effect of the
+    // outermost covered view above it paints it, by hand.
+    std::unordered_map<const QGraphicsItem*, std::vector<QGraphicsItem*>> m_vgInside;
+    // How many Qt items a covered view has, itself included, for
+    // m_vgItemsCovered; counted once per feed of the page.
+    std::unordered_map<const QGraphicsItem*, int> m_vgSubtreeSizes;
+    int m_vgSubtreeSizesAt = -1;
+    // a covered view or the template carries an effect not ours
+    bool m_vgForeignEffect = false;
+    bool vgPaintsIndirect() const;
+    bool vgEnsureCoverEffect(QGraphicsItem* item, bool isTemplate);
+    void vgRemoveCoverEffects();
+    bool vgTemplateTakesLayer(const QRectF& exposed);
+    int vgSubtreeSize(const QGraphicsItem* item);
+    void vgPaintSubtree(QGraphicsItem* item, QPainter* painter);
     // The layer's picture of this paint: made in drawBackground, laid
     // over the template in drawItems -- the template is Qt's, painted
     // first there -- or in drawForeground when there was no item to
@@ -425,9 +465,20 @@ private:
     // Each view's selected Qt items as of the last change of selection,
     // by the view's name. Compared, never dereferenced.
     std::map<std::string, std::set<const QGraphicsItem*>> m_vgSelected;
+    // Counted afresh by every paint. Covered: the Qt items the layer
+    // holds that were not painted -- with the cover effects (below), every
+    // item under a view whose painting was skipped. Painted: the Qt items
+    // the page painted itself -- with IndirectPainting, every one it handed
+    // to Qt or painted by hand in drawItems; with the cover effects, only
+    // what it painted by hand under a covered view (Qt's own painting of
+    // the rest is not seen).
     int m_vgItemsCovered = 0;
     int m_vgItemsPainted = 0;
     int m_vgItemsListed = 0;
+    // painted directly: the items under the views the cover effects
+    // held back from Qt's walk, the views themselves not counted
+    int m_vgItemsHeldBack = 0;
+    bool m_vgListedByWalk = false;
     int m_vgViewFeeds = 0;
     int m_vgGeometryFeeds = 0;
     int m_vgSelectionMarks = 0;

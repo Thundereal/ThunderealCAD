@@ -1726,6 +1726,12 @@ fc_add_gui_test(GuiSpreadsheetDisplayUnitMatches_tests_run
                 spreadsheet-display-unit-matches.py
                 --timeout 180)
 
+# A configuration table set up from the whole table reads its orientation
+# from the names, and a refusal says plainly why (register 813).
+fc_add_gui_test(GuiSpreadsheetConfWholeTable_tests_run
+                spreadsheet-conf-whole-table.py
+                --timeout 180)
+
 # An element row's single icon is a button: it drops down the element's
 # parts and picks one; the icon follows the part selected last. Replaces the
 # retired Type combo.

@@ -6530,9 +6530,17 @@ fc_add_gui_test(GuiFemResultHidesMesh_tests_run fem-result-hides-mesh.py
 
 # A colour bar stays in sight beside a panel laid over its view: slid left of
 # the FEM result's panel in the overlay on the right, back at the edge when it
-# closes (register 768)
+# closes (register 768). It is laid out at the view's right edge under the
+# renderer too, follows a resize, and ends above a panel along the view's
+# bottom (register 827): once under the platform's renderer, once with Coin
+# alone, which lays it out as it draws.
 fc_add_gui_test(GuiColorBarClearOfOverlays_tests_run colorbar-clear-of-overlays.py
                 --timeout 240)
+fc_add_gui_test(GuiColorBarClearOfOverlaysLegacy_tests_run colorbar-clear-of-overlays.py
+                --timeout 240)
+# APPEND: fc_add_gui_test's FC_BUILD, GT_LOCK_WAIT and GT_HELD_EXIT stay
+set_property(TEST GuiColorBarClearOfOverlaysLegacy_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_RENDER_TYPE=Legacy")
 
 # The Selection preferences page opens with no layout warning, the tool tip's
 # X and Y offsets side by side on a row of their own: the generated page added

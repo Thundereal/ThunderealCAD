@@ -753,10 +753,10 @@ int TaskView::contentWidth() const
     const QWidget *panel = info->page->panel;
     if (!area || !panel)
         return 0;
-    // What the panel would be to show its titles and entries whole: its
-    // least width is less since a box asks only for its layout and a title
-    // elides (register 771), and a dialog's titles are not to be elided
-    int need = std::max(panel->minimumSizeHint().width(), panel->sizeHint().width())
+    // The panel's least width: a box asks only for its layout now, no 200 px
+    // floor (register 771), so this is the width at which nothing is cut --
+    // not the preferred width, which stretches every field (the Pad 431 px)
+    int need = panel->minimumSizeHint().width()
         + 2 * area->frameWidth()
         + area->verticalScrollBar()->sizeHint().width();
     const QMargins m = layout->contentsMargins();
@@ -901,6 +901,17 @@ void TaskView::fitDock(int before)
             dockSeenWidth = need;
             return;
         }
+    }
+    // Widened by the main window's layout alone, to a least width the panel
+    // drops again before this runs: not a drag, which eventFilter() records
+    // at the release, so the width last seen is still the user's and the
+    // dock goes back to it, as far as the need lets it (logged: the Pad's
+    // dialog shown at 299, need 221 by then; 299 was kept as seen and stayed
+    // after the edit)
+    if (!dockUserWidth && !dockAskedWidth && dockSeenWidth > 0
+            && now > dockSeenWidth + slack && need < now - slack) {
+        dockUserWidth = dockSeenWidth;
+        dockWidenedTo = now;
     }
     // Widened already by the layout, or to be: the user's width is the one
     // the dock had before the need grew -- the width it had when last seen

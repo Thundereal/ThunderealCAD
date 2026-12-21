@@ -1,12 +1,14 @@
 """A picture's wait for the graphics card keeps the application running.
 
-Register 800. A frame that has to wait for a read -- a picture taken with
-saveImage, a frame nothing follows -- waited for it inside bgfx's frame
-boundary, a blocking map of the copy with nothing else running: a whole GPU
-frame, 0.4 to 0.55 s on an Intel iGPU, for every picture. It now polls for
-the read (bgfx::pollReadbacks) with the application's events running
-between polls, user input held back until after, and no other frame may
-start meanwhile (Render::Renderer::frameBusy).
+Register 800. A picture taken with saveImage waited for its pixels inside
+bgfx's frame boundary, a blocking map of the copy with nothing else running:
+a whole GPU frame, 0.4 to 0.55 s on an Intel iGPU, for every picture. Its
+frame now only asks for them, and the picture's own event loop
+(View3DInventorViewer::pumpFrameDump), outside any paint, polls for them
+(bgfx::pollReadbacks) with the application's events running between polls.
+No event runs inside a frame: run there, a resize or a repaint lost the
+frame's picture, and on a Mac a loop's quit was lost and the application
+hung.
 
 The GPU is made that slow on any machine: FC_BGFX_READBACK_LATENCY_MS holds
 every read that long after its copy (the row's environment, 400 ms).
@@ -17,10 +19,11 @@ Claims:
     picture runs before the read's 400 ms are over;
   - the pictures are the view's: the box's colour in them, and each the
     same as the first;
-  - in the middle of a picture's wait, a timer that redraws another 3D
-    view, redraws the view being pictured, closes that view, or closes its
-    document leaves the application running, and the other view draws
-    once the wait is over.
+  - in the middle of a picture's wait, a timer that redraws another 3D view
+    has it paint while the picture waits; one that makes the view pictured
+    narrower has it paint at its new size while the picture waits, and the
+    picture is the frame captured, as before the resize; one that closes
+    the view pictured, or its document, leaves the application running.
 
 GT_READBACK_CEILING=1 (the row's environment with a 2600 ms latency): a
 read slower than the 2 s the wait polls for is waited for as before, the
@@ -160,9 +163,10 @@ def picture(view, path, ticks):
     return ok, 1000 * (t1 - t0), 1000 * ticks.longest_gap(t0, t1)
 
 
-def during(view, path, ticks, action, at_ms=100):
+def during(view, path, ticks, action, at_ms=100, after=None):
     """A picture with \\a action run by a timer \\a at_ms into it; returns
-    (picture's result, when the action ran in ms from the start, or None)"""
+    (picture's result, when the action ran in ms from the start, or None, and
+    what \\a after() says the moment the picture is back, if given)"""
     ran = []
     t0 = time.perf_counter()
 
@@ -172,8 +176,9 @@ def during(view, path, ticks, action, at_ms=100):
 
     QtCore.QTimer.singleShot(at_ms, fire)
     result = picture(view, path, ticks)
+    said = after() if after else None
     settle(300)
-    return result, (ran[0] if ran else None)
+    return result, (ran[0] if ran else None), said
 
 
 def run():
@@ -233,9 +238,19 @@ def run():
         return
     counter = PaintCount()
     gl_b.installEventFilter(counter)
-    (ok, ms, gap), at = during(view, os.path.join(OUT, "other.png"), ticks, gl_b.update)
+    marks = {}
+
+    def redraw_other():
+        marks["at"] = counter.count
+        gl_b.update()
+
+    (ok, ms, gap), at, painted = during(view, os.path.join(OUT, "other.png"), ticks,
+                                        redraw_other, after=lambda: counter.count)
     check("another view redrawn in the middle of the wait: the timer ran inside it",
           at is not None and at < LATENCY, "at %s ms of a %d ms read" % (at, LATENCY))
+    check("... and the other view painted while the picture waited",
+          "at" in marks and painted is not None and painted > marks["at"],
+          "%s paints" % (None if "at" not in marks else painted - marks["at"]))
     check("the picture is still the view's",
           ok and red_share(os.path.join(OUT, "other.png")) > 0.02)
     before = counter.count
@@ -244,14 +259,37 @@ def run():
     check("the other view draws once the wait is over", counter.count > before,
           "%d paints" % (counter.count - before))
 
-    # the view being pictured, redrawn
+    # the view being pictured, made narrower in the middle of the wait: it paints at
+    # its new size, and the picture is the frame that was captured, at the old size
     gl_a = gl_widget([w for w in FreeCADGui.getMainWindow().findChildren(QtWidgets.QMdiSubWindow)
                       if doc.Name in w.windowTitle()][0])
-    (ok, ms, gap), at = during(view, os.path.join(OUT, "self.png"), ticks,
-                               lambda: (gl_a.update(), view.redraw()))
-    check("the pictured view redrawn in the middle of the wait: the timer ran inside it",
+    sub_a = [w for w in area.subWindowList() if w.isAncestorOf(gl_a)][0]
+    ref = os.path.join(OUT, "tiled.png")
+    picture(view, ref, ticks)
+    settle(300)
+    was = sub_a.size()
+    own = PaintCount()
+    gl_a.installEventFilter(own)
+    marks = {}
+
+    def narrower():
+        marks["at"] = own.count
+        sub_a.resize(was.width() - 80, was.height())
+
+    (ok, ms, gap), at, painted = during(view, os.path.join(OUT, "self.png"), ticks, narrower,
+                                        after=lambda: (own.count, gl_a.width()))
+    check("the pictured view made narrower in the middle of the wait: the timer ran inside it",
           at is not None and at < LATENCY, "at %s ms" % at)
-    check("the picture is still the view's", ok and red_share(os.path.join(OUT, "self.png")) > 0.02)
+    check("... it painted at its new size while the picture waited",
+          "at" in marks and painted is not None and painted[0] > marks["at"]
+          and painted[1] < was.width() - 40,
+          "%s paints, %s wide" % (None if "at" not in marks else painted[0] - marks["at"],
+                                  painted and painted[1]))
+    check("... and the picture is the frame captured, as it was before the resize",
+          ok and same_picture(ref, os.path.join(OUT, "self.png")))
+    gl_a.removeEventFilter(own)
+    sub_a.resize(was)
+    settle(500)
 
     # the view being pictured, closed -- its document keeps a second view,
     # so closing this one asks nothing
@@ -270,7 +308,7 @@ def run():
     view = FreeCADGui.getDocument(doc.Name).ActiveView
     mdi_a = [w for w in FreeCADGui.getMainWindow().findChildren(QtWidgets.QWidget)
              if w.metaObject().className() == "Gui::View3DInventor" and w.isAncestorOf(gl_a)][0]
-    (ok, ms, gap), at = during(view, os.path.join(OUT, "closed.png"), ticks, mdi_a.close)
+    (ok, ms, gap), at, _ = during(view, os.path.join(OUT, "closed.png"), ticks, mdi_a.close)
     settle(500)
     check("the pictured view closed in the middle of the wait: the timer ran inside it",
           at is not None and at < LATENCY, "at %s ms" % at)
@@ -284,7 +322,7 @@ def run():
     doc, view = a_box("WaitC")
     settle(1500)
     name = doc.Name
-    (ok, ms, gap), at = during(view, os.path.join(OUT, "doc.png"), ticks,
+    (ok, ms, gap), at, _ = during(view, os.path.join(OUT, "doc.png"), ticks,
                                lambda: FreeCAD.closeDocument(name))
     settle(500)
     check("the pictured view's document closed in the middle of the wait: the timer ran inside it",

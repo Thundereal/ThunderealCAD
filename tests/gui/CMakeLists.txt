@@ -3438,6 +3438,15 @@ fc_add_gui_test(GuiTitleBarSwitchMaximized_tests_run
 fc_add_gui_test(GuiReadbackFrameMode_tests_run
                 readback-frame-mode.py
                 --timeout 300)
+# And on the copy route with a GPU as slow as an Intel iGPU's
+# (FC_BGFX_READBACK_LATENCY_MS): the frame that settles after an animation or
+# a resize lands its picture (register 800: a picture's wait that ran the
+# events inside the frame lost it)
+fc_add_gui_test(GuiReadbackFrameMode_copyslow_tests_run
+                readback-frame-mode.py
+                --timeout 400)
+set_property(TEST GuiReadbackFrameMode_copyslow_tests_run APPEND PROPERTY ENVIRONMENT
+             "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_LATENCY_MS=200")
 # A Vulkan view whose widget GL can import its textures shares them instead
 # of copying (docs/DeviceAdoption.md section 16): the report says so, and a
 # still view, a new size and a stopped spin each hold the backend's picture.

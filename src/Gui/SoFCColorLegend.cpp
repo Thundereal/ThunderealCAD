@@ -252,7 +252,19 @@ void SoFCColorLegend::setLegendLabels(const App::ColorLegend& legend, int prec)
     setMarkerLabel(labels);
     setMarkerValue(values);
 
-    setModified();
+    // what the labels' measured width depends on (setModified): their texts,
+    // in Coin's default font
+    std::string measured = "legend";
+    for (int i = 0; i < labels.getNum(); i++) {
+        measured += "\n";
+        measured += labels[i].getString();
+    }
+    measured += "\n|";
+    for (int i = 0; i < values.getNum(); i++) {
+        measured += "\n";
+        measured += values[i].getString();
+    }
+    setModified(measured);
 }
 
 void SoFCColorLegend::modifyPoints(const SbBox2f& box)

@@ -126,6 +126,14 @@ struct InViewFirst {
     InViewFirst &operator=(const InViewFirst &) = delete;
 };
 
+/// levelJobStats(): climbs only (not a descent's re-tessellation, not a
+/// decimation), counted from any thread
+std::atomic<unsigned long> s_climbsStarted {0};
+std::atomic<unsigned long> s_climbsDropped {0};
+std::atomic<unsigned long> s_climbsRefused {0};
+std::atomic<unsigned long> s_climbsAdopted {0};
+std::atomic<unsigned long> s_climbsLanded {0};
+
 struct RefineJob {
     uint64_t token = 0;
     const void *tag = nullptr;
@@ -710,6 +718,9 @@ void runLevelJob(RefineJob job, const std::shared_ptr<Part::MeshTwin> &twin)
     // premise of the whole coarse-first design is a model that does
     // not fit. Read per job, not once, so it can be turned on
     // against a running viewer.
+    const bool climb = !job.descent;
+    if (climb)
+        s_climbsStarted.fetch_add(1, std::memory_order_relaxed);
     size_t floor = s_memFloorBytes;
     if (const long simMB = Gui::RenderParams::getLevelCeilingSimulateMB())
         floor = std::max(floor, size_t(simMB) << 20);
@@ -721,6 +732,8 @@ void runLevelJob(RefineJob job, const std::shared_ptr<Part::MeshTwin> &twin)
         // exactly as much as the floor is missing and no more.
         Render::MeshSourceRegistry::instance().observeMemoryCeiling(
             floor - avail);
+        if (climb)
+            s_climbsRefused.fetch_add(1, std::memory_order_relaxed);
         settleDescent(job);
         return;
     }
@@ -749,10 +762,14 @@ void runLevelJob(RefineJob job, const std::shared_ptr<Part::MeshTwin> &twin)
         const size_t now = Render::MemoryBudget::availableMemory();
         Render::MeshSourceRegistry::instance().observeMemoryCeiling(
             now && now < floor ? floor - now : 0);
+        if (climb)
+            s_climbsRefused.fetch_add(1, std::memory_order_relaxed);
         settleDescent(job);
         return;
     }
     if (meshed.IsNull()) {
+        if (climb)
+            s_climbsRefused.fetch_add(1, std::memory_order_relaxed);
         settleDescent(job);
         return;
     }
@@ -775,13 +792,18 @@ void runLevelJob(RefineJob job, const std::shared_ptr<Part::MeshTwin> &twin)
             std::lock_guard<std::mutex> lock(s_refineMutex);
             auto it = s_refineTokens.find(payload->first.tag);
             if (it == s_refineTokens.end()
-                || it->second != payload->first.token)
+                || it->second != payload->first.token) {
+                if (!payload->first.descent)
+                    s_climbsDropped.fetch_add(1, std::memory_order_relaxed);
                 return;
+            }
             // Consumed: the callback re-registers (at error 0),
             // but should that not happen, a second fire is not
             // an option either.
             s_refineTokens.erase(it);
         }
+        if (!payload->first.descent)
+            s_climbsLanded.fetch_add(1, std::memory_order_relaxed);
         payload->first.apply(payload->second);
     }, gen, waits, std::move(idle), std::move(doc));
 }
@@ -1297,6 +1319,17 @@ void PartGui::queueLevelGuiWork(const void *tag, std::function<void()> body,
 bool PartGui::inLandingPump()
 {
     return s_inLandingPump;
+}
+
+PartGui::LevelJobStats PartGui::levelJobStats()
+{
+    LevelJobStats stats;
+    stats.started = s_climbsStarted.load(std::memory_order_relaxed);
+    stats.dropped = s_climbsDropped.load(std::memory_order_relaxed);
+    stats.refused = s_climbsRefused.load(std::memory_order_relaxed);
+    stats.adopted = s_climbsAdopted.load(std::memory_order_relaxed);
+    stats.landed = s_climbsLanded.load(std::memory_order_relaxed);
+    return stats;
 }
 
 void PartGui::registerMeshLevelSource(const TopoDS_Shape &shape,

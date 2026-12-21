@@ -244,6 +244,22 @@ bool deferredVisualsPending(const std::string &doc);
 /// rebuild ran under is what the instruments could not do).
 bool inLandingPump();
 
+/// For testing: what the exact-rung climbs did in this session (register
+/// 798). started: builds a worker began; dropped: builds that finished
+/// for nothing -- their landing found the job cancelled or replaced;
+/// refused: builds turned down before or while they ran (the memory
+/// floor, a failed mesh); adopted: asks that took over a build already
+/// running for the same shape instead of starting another; landed: builds
+/// whose mesh reached its view.
+struct LevelJobStats {
+    unsigned long started = 0;
+    unsigned long dropped = 0;
+    unsigned long refused = 0;
+    unsigned long adopted = 0;
+    unsigned long landed = 0;
+};
+PartGuiExport LevelJobStats levelJobStats();
+
 /// Stop the level work and wait for what is on the compute pool's
 /// threads -- the jobs handed out and the closures being destroyed
 /// there. Hooked to the application's aboutToQuit and its post routines

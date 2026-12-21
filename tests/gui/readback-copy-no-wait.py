@@ -1,0 +1,331 @@
+"""On the copy route, a paint does not wait for the GPU's copy of its frame, and
+the view catches up by itself (register 800).
+
+A Direct3D 11 frame reaches the Qt view by being copied back to the CPU when
+the view's GL cannot share it -- an Intel GL refuses WGL_NV_DX_interop2, so on
+Intel this is the default route. A still frame used to wait inside the paint
+until its copy was back: a whole GPU frame on a slow iGPU, with nothing else
+running. Now the paint shows the newest copy that is back, and when the frame's
+own copy lands, a paint that only presents it (present-only) catches the view
+up, the application's events running in between.
+
+The copy route is forced (FC_BGFX_READBACK_SHARE=0), and the GPU made as slow
+as asked (FC_BGFX_READBACK_LATENCY_MS, LATENCY below). On a still, settled view,
+one change at a time: the camera turned to three standard views, an edit of the
+part, a selection and its clearing (the highlight), and the axis cross shown
+and hidden (an overlay). For each, the event loop is watched for READ_S with a
+5 ms timer. Claims, for each:
+  - no gap in the event loop as long as GAP_SHARE of a copy's latency;
+  - but for the camera's turns: what the view holds by itself at the end --
+    read out of its GL widget, no paint of the test's own -- is what it holds
+    after four redraws: the copy that landed was presented, and it was this
+    change's, not an older one. After a camera's turn the view is not claimed,
+    only noted: the frame drawn for a turn is shaded as from the camera before
+    it, on every route, the shared one too, and frames drawn after it shade it
+    right -- a defect of its own, not this route's.
+Once, from the renderer's report (Render/DebugTiming): the route is the copy,
+and paints were taken present-only.
+
+GT_EXPECT_WAIT=1 (the row with FC_BGFX_READBACK_POLL=0, which keeps the frame
+waiting for its copy as before): the gap claim is turned round -- some change
+has the event loop stopped for at least WAIT_SHARE of a copy's latency -- and
+no paint is taken present-only. The view's picture is claimed the same.
+"""
+import ctypes
+import os
+import re
+import sys
+import time
+import traceback
+
+import FreeCAD
+import FreeCADGui
+from PySide import QtCore, QtGui, QtWidgets
+from PySide6 import QtOpenGL, QtOpenGLWidgets
+
+OUT = os.environ["GT_OUT"]
+RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
+RENDER = "User parameter:BaseApp/Preferences/View/Render"
+VIEW = "User parameter:BaseApp/Preferences/View"
+BACKEND = {"win32": "bgfx - Direct3D11", "darwin": "bgfx - Metal"}.get(sys.platform,
+                                                                    "bgfx - Vulkan")
+LATENCY = int(os.environ.get("FC_BGFX_READBACK_LATENCY_MS", "0") or 0)
+EXPECT_WAIT = os.environ.get("GT_EXPECT_WAIT") == "1"
+READ_S = 1.5
+# no gap this long a share of a copy's latency: a paint that waits for its
+# copy stops the loop for all of it, and more
+GAP_SHARE = 0.75
+WAIT_SHARE = 0.9
+# pixels (of every other row and column) told apart, of the whole view
+SAME_SHARE = 0.002
+ROUTE = re.compile(r"render readback composite: (.*)")
+REPORT = re.compile(r"render readback composite \(ms/frame\):.*\| route (\w+)"
+                    r"(?: \| present-only (\d+) taken, (\d+) declined)?")
+
+FreeCAD.ParamGet(RENDER).SetString("Type", BACKEND)
+FreeCAD.ParamGet(VIEW).SetInt("RenderCache", 3)
+
+
+def note(msg):
+    with open(RESULT, "a", encoding="utf-8") as f:
+        f.write(str(msg) + "\n")
+        f.flush()
+
+
+def check(name, cond, detail=""):
+    note(("PASS " if cond else "FAIL ") + name + (" | " + str(detail) if detail else ""))
+    return cond
+
+
+def settle(seconds):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        QtWidgets.QApplication.processEvents(QtCore.QEventLoop.AllEvents, 5)
+
+
+def gl_widget():
+    best = None
+    for w in FreeCADGui.getMainWindow().findChildren(QtOpenGLWidgets.QOpenGLWidget):
+        if w.isVisible() and (best is None
+                              or w.width() * w.height() > best.width() * best.height()):
+            best = w
+    return best
+
+
+def held(tag):
+    """What the view's GL widget holds for the screen, as it stands: read out of
+    its framebuffer, no paint asked for (as readback-frame-mode.py)"""
+    w = gl_widget()
+    if os.name == "nt":
+        gl = ctypes.windll.opengl32
+    elif sys.platform == "darwin":
+        gl = ctypes.CDLL("/System/Library/Frameworks/OpenGL.framework/OpenGL")
+    else:
+        gl = ctypes.CDLL("libGL.so.1")
+    w.makeCurrent()
+    resolved = None
+    try:
+        ctx = QtGui.QOpenGLContext.currentContext()
+        dpr = w.devicePixelRatioF()
+        pw, ph = int(w.width() * dpr), int(w.height() * dpr)
+        buf = (ctypes.c_ubyte * (pw * ph * 4))()
+        while gl.glGetError():
+            pass
+        resolved = QtOpenGL.QOpenGLFramebufferObject(pw, ph)
+        extra = ctx.extraFunctions()
+        extra.glBindFramebuffer(0x8CA8, w.defaultFramebufferObject())  # READ
+        extra.glBindFramebuffer(0x8CA9, resolved.handle())  # DRAW
+        extra.glBlitFramebuffer(0, 0, pw, ph, 0, 0, pw, ph, 0x4000, 0x2600)
+        extra.glBindFramebuffer(0x8D40, resolved.handle())
+        gl.glPixelStorei(0x0D05, 1)
+        gl.glReadPixels(0, 0, pw, ph, 0x1908, 0x1401, buf)
+        error = gl.glGetError()
+        if error:
+            note("NOTE reading the view: GL error 0x%x" % error)
+        extra.glBindFramebuffer(0x8D40, w.defaultFramebufferObject())
+    finally:
+        resolved = None
+        w.doneCurrent()
+    img = QtGui.QImage(bytes(buf), pw, ph, pw * 4, QtGui.QImage.Format_RGBA8888)
+    img = img.flipped(QtCore.Qt.Vertical) if hasattr(img, "flipped") else img.mirrored(False, True)
+    img = img.convertToFormat(QtGui.QImage.Format_RGB32)
+    img.save(os.path.join(OUT, tag + ".png"))
+    return img
+
+
+def differing(a, b):
+    """pixels told apart, of every other row and column, as a share"""
+    if a.size() != b.size():
+        return 1.0
+    n = total = 0
+    for y in range(0, a.height(), 2):
+        for x in range(0, a.width(), 2):
+            total += 1
+            pa, pb = a.pixel(x, y), b.pixel(x, y)
+            if max(abs(((pa >> s) & 255) - ((pb >> s) & 255)) for s in (16, 8, 0)) > 12:
+                n += 1
+    return n / float(max(1, total))
+
+
+def flush_stdio():
+    try:
+        libc = ctypes.CDLL("ucrtbase") if os.name == "nt" else ctypes.CDLL(None)
+        libc.fflush(None)
+    except Exception:
+        pass
+
+
+def log_text():
+    log = os.path.join(OUT, "run.log")
+    if not os.path.exists(log):
+        return ""
+    flush_stdio()
+    with open(log, errors="replace", encoding="utf-8") as f:
+        return f.read()
+
+
+def reports():
+    """the timing report's read-back lines: (route, present-only taken,
+    declined) each. One is printed by a frame at least a second after the
+    last, so a frame is drawn after a second's wait first"""
+    settle(1.2)
+    gl_widget().update()
+    settle(0.5)
+    return [(m.group(1), int(m.group(2) or 0), int(m.group(3) or 0))
+            for m in REPORT.finditer(log_text())]
+
+
+class Gaps(QtCore.QObject):
+    """The longest stretch the event loop went without running a 5 ms timer"""
+
+    def __init__(self):
+        super().__init__()
+        self.timer = QtCore.QTimer()
+        self.timer.setInterval(5)
+        self.timer.timeout.connect(self.tick)
+        self.last = None
+        self.longest = 0.0
+
+    def tick(self):
+        now = time.monotonic()
+        if self.last is not None:
+            self.longest = max(self.longest, now - self.last)
+        self.last = now
+
+    def start(self):
+        self.last, self.longest = None, 0.0
+        self.timer.start()
+
+    def stop(self):
+        self.timer.stop()
+        return 1000.0 * self.longest
+
+
+def quiet(view, paints, seconds=1.5, most=15.0):
+    """settled: a complete frame, then no paint for a while"""
+    start = time.monotonic()
+    view.waitFrameComplete(20000)
+    last, seen = time.monotonic(), paints.count
+    while time.monotonic() - last < seconds and time.monotonic() - start < most:
+        settle(0.1)
+        if paints.count != seen:
+            last, seen = time.monotonic(), paints.count
+
+
+class Paints(QtCore.QObject):
+    def __init__(self):
+        super().__init__()
+        self.count = 0
+
+    def eventFilter(self, obj, event):
+        if event.type() == QtCore.QEvent.Paint:
+            self.count += 1
+        return False
+
+
+def run():
+    try:
+        if not check("a copy's latency is set for the row (FC_BGFX_READBACK_LATENCY_MS)",
+                     LATENCY > 0, LATENCY):
+            return
+        FreeCAD.ParamGet(VIEW).SetBool("ShowNaviCube", False)
+        FreeCAD.ParamGet(VIEW).SetBool("UseNavigationAnimations", False)
+        FreeCAD.ParamGet(RENDER).SetBool("DebugTiming", True)
+        doc = FreeCAD.newDocument("CopyNoWait")
+        box = doc.addObject("Part::Box", "Box")
+        cyl = doc.addObject("Part::Cylinder", "Cylinder")
+        cyl.Radius, cyl.Height = 4, 18
+        cyl.Placement.Base = FreeCAD.Vector(15, 5, 0)
+        doc.recompute()
+        mw = FreeCADGui.getMainWindow()
+        mw.showNormal()
+        mw.resize(1000, 800)
+        view = FreeCADGui.getDocument(doc.Name).activeView()
+        view.viewIsometric()
+        view.fitAll()
+        paints = Paints()
+        gl_widget().installEventFilter(paints)
+        quiet(view, paints)
+
+        # the route as the renderer reports it, the line its first composite
+        # writes (as readback-share.py reads it)
+        said = ROUTE.findall(log_text())
+        route = said[0].strip() if said else ""
+        if not check("the renderer reports the copy route", "the copy" in route,
+                     route or "(no route line)"):
+            return
+        gaps = Gaps()
+
+        def turn(name):
+            return lambda: getattr(view, name)()
+
+        def edit():
+            box.Length = box.Length.Value + 5
+            doc.recompute()
+
+        def select():
+            FreeCADGui.Selection.addSelection(doc.Name, box.Name)
+
+        def unselect():
+            FreeCADGui.Selection.clearSelection()
+
+        changes = (("the camera to the front", turn("viewFront"), True),
+                   ("the camera to the top", turn("viewTop"), True),
+                   ("the camera back to isometric", turn("viewIsometric"), True),
+                   ("an edit of the box", edit, False),
+                   ("the box selected", select, False),
+                   ("the selection cleared", unselect, False),
+                   ("the axis cross shown", lambda: view.setAxisCross(True), False),
+                   ("the axis cross hidden", lambda: view.setAxisCross(False), False))
+        longest = []
+        for i, (what, change, camera) in enumerate(changes):
+            gaps.start()
+            before = paints.count
+            change()
+            settle(READ_S)
+            gap = gaps.stop()
+            longest.append(gap)
+            by_itself = held("change%d-held" % i)
+            for _ in range(4):
+                view.redraw()
+                settle(0.25)
+            after = held("change%d-redrawn" % i)
+            share = differing(by_itself, after)
+            note("INFO %s: longest gap %.0f ms, %d paints" % (what, gap, paints.count - before))
+            if not EXPECT_WAIT:
+                check("%s: the event loop never stops for %.0f%% of a copy (%d ms)"
+                      % (what, 100 * GAP_SHARE, LATENCY), gap < GAP_SHARE * LATENCY,
+                      "longest gap %.0f ms" % gap)
+            if camera:
+                note("INFO %s: %.2f%% of the view differs from four redraws later (not "
+                     "claimed: the docstring)" % (what, 100 * share))
+            else:
+                check("%s: the view holds by itself what four redraws give it" % what,
+                      share <= SAME_SHARE, "%.2f%% of the view differs" % (100 * share))
+        if EXPECT_WAIT:
+            check("with the polled reads off, a paint waits for its copy: the loop stops "
+                  "for %.0f%% of a copy (%d ms) at least once" % (100 * WAIT_SHARE, LATENCY),
+                  max(longest) >= WAIT_SHARE * LATENCY,
+                  "longest gaps %s ms" % [int(g) for g in longest])
+        # the report of the frames above
+        said = reports()
+        taken = sum(r[1] for r in said)
+        declined = sum(r[2] for r in said)
+        note("INFO present-only paints: %d taken, %d declined" % (taken, declined))
+        if EXPECT_WAIT:
+            check("with the polled reads off, no paint is present-only", taken == 0,
+                  "%d taken" % taken)
+        else:
+            check("paints were taken present-only, catching the view up", taken > 0,
+                  "%d taken, %d declined" % (taken, declined))
+    except Exception:
+        note("ABORT " + traceback.format_exc().replace("\n", " | "))
+    finally:
+        # closed unsaved, or the window's close asks to save it and waits
+        for name in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(name)
+        note("DONE")
+        QtCore.QTimer.singleShot(300, FreeCADGui.getMainWindow().close)
+
+
+QtCore.QTimer.singleShot(2000, run)

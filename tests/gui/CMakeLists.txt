@@ -3505,6 +3505,18 @@ fc_add_gui_test(GuiReadbackWaitCeiling_tests_run
                 readback-wait-keeps-gui-running.py --timeout 240)
 set_property(TEST GuiReadbackWaitCeiling_tests_run APPEND PROPERTY
              ENVIRONMENT "FC_BGFX_READBACK_LATENCY_MS=2600;GT_READBACK_CEILING=1")
+# On the copy route a paint does not wait for its frame's copy: the view shows
+# the newest copy that is back and catches up by itself, a present-only paint
+# presenting the copy when it lands (register 800). With each copy made to
+# take 200 ms; and with the polled reads off, where the paint still waits.
+fc_add_gui_test(GuiReadbackCopyNoWait_tests_run
+                readback-copy-no-wait.py --timeout 240)
+set_property(TEST GuiReadbackCopyNoWait_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_LATENCY_MS=200")
+fc_add_gui_test(GuiReadbackCopyNoWait_poll0_tests_run
+                readback-copy-no-wait.py --timeout 240)
+set_property(TEST GuiReadbackCopyNoWait_poll0_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_LATENCY_MS=200;FC_BGFX_READBACK_POLL=0;GT_EXPECT_WAIT=1")
 # Vulkan is the Linux default and steps down to OpenGL where it cannot
 # share its frame or does not come up; a backend named in the
 # preferences is obeyed. One row per case (the script's docstring).

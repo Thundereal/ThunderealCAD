@@ -93,9 +93,21 @@ def step(delay_ms):
     return deco
 
 
+def widgets():
+    """The main window's widgets still alive: one the walk meets may be gone by
+    the time it is asked anything (a closing panel's, deleted under the walk),
+    and asking it raised"""
+    for w in mw().findChildren(QtWidgets.QWidget):
+        try:
+            w.isVisible()
+        except RuntimeError:
+            continue
+        yield w
+
+
 def view_rect():
     """The 3D view's rectangle in the main window"""
-    for w in mw().findChildren(QtWidgets.QWidget):
+    for w in widgets():
         if w.metaObject().className() == "Gui::View3DInventor" and w.isVisible():
             return QtCore.QRect(w.mapTo(mw(), QtCore.QPoint(0, 0)), w.size())
     return None
@@ -106,7 +118,7 @@ def right_panel_left(view):
     main window: its boxes and its buttons, which is what covers the view --
     an overlaid dock is see-through around them. None with nothing there"""
     best = None
-    for w in mw().findChildren(QtWidgets.QWidget):
+    for w in widgets():
         if not w.isVisible() or not (w.metaObject().className() == "Gui::TaskView::TaskBox"
                                      or isinstance(w, QtWidgets.QDialogButtonBox)):
             continue
@@ -121,7 +133,7 @@ def right_panel_edge(view):
     the main window -- the task view's, empty or not: the bars keep clear of
     it (768). None with none there"""
     best = None
-    for w in mw().findChildren(QtWidgets.QWidget):
+    for w in widgets():
         if not w.isVisible() or w.metaObject().className() != "Gui::OverlayTabWidget":
             continue
         r = QtCore.QRect(w.mapTo(mw(), QtCore.QPoint(0, 0)), w.size()).intersected(view)
@@ -136,7 +148,7 @@ def bottom_panel_top(view):
     an overlaid dock's tab widget across most of the view's width, its top
     in the view's lower half. None with nothing there"""
     best = None
-    for w in mw().findChildren(QtWidgets.QWidget):
+    for w in widgets():
         if not w.isVisible() or w.metaObject().className() != "Gui::OverlayTabWidget":
             continue
         r = QtCore.QRect(w.mapTo(mw(), QtCore.QPoint(0, 0)), w.size()).intersected(view)

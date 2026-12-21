@@ -6290,3 +6290,10 @@ fc_add_gui_test(GuiTdHatchErrorLastRegion_tests_run td-hatch-error-last-region.p
 # a whole tenth of a millimetre (register 701)
 fc_add_gui_test(GuiTdExactLineWidths_tests_run td-exact-line-widths.py
                 --timeout 150)
+
+# The dependency graph finds Graphviz with its setting unset (register 795):
+# unset was "/dot" on Windows and macOS, found nowhere. Now the application's
+# own folder, then the PATH; a folder set is still the one used.
+fc_add_gui_test(GuiGraphvizFoundWithTheSettingUnset_tests_run
+                graphviz-found-with-the-setting-unset.py
+                --timeout 150)

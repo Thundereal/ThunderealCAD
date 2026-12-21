@@ -205,7 +205,7 @@ void TaskWeldingSymbol::setUiEdit()
         auto fi = Base::FileInfo(inFile);
         if (fi.isReadable()) {
             qTemp = QString::fromUtf8(m_arrowFeat->SymbolFile.getValue());
-            QIcon targetIcon(qTemp);
+            QIcon targetIcon = symbolIcon(ui->pbArrowSymbol, qTemp);
             QSize iconSize(32, 32);
             ui->pbArrowSymbol->setIcon(targetIcon);
             ui->pbArrowSymbol->setIconSize(iconSize);
@@ -227,7 +227,7 @@ void TaskWeldingSymbol::setUiEdit()
         auto fi = Base::FileInfo(inFile);
         if (fi.isReadable()) {
             qTemp = QString::fromUtf8(m_otherFeat->SymbolFile.getValue());
-            QIcon targetIcon(qTemp);
+            QIcon targetIcon = symbolIcon(ui->pbOtherSymbol, qTemp);
             QSize iconSize(32, 32);
             ui->pbOtherSymbol->setIcon(targetIcon);
             ui->pbOtherSymbol->setIconSize(iconSize);
@@ -368,6 +368,13 @@ void TaskWeldingSymbol::onWeldingChanged()
     m_weldFeat->requestPaint();
 }
 
+QIcon TaskWeldingSymbol::symbolIcon(QPushButton* button, const QString& path)
+{
+    // the button's text colour as its look has it (register 848)
+    button->ensurePolished();
+    return weldSymbolIcon(path, button->palette().color(QPalette::ButtonText), 32);
+}
+
 void TaskWeldingSymbol::onDirectorySelected(const QString& newDir)
 {
 //    Base::Console().Message("TWS::onDirectorySelected(%s)\n", qPrintable(newDir));
@@ -379,17 +386,18 @@ void TaskWeldingSymbol::onSymbolSelected(QString symbolPath,
 {
 //    Base::Console().Message("TWS::onSymbolSelected(%s) - source: %s\n",
 //                            qPrintable(symbolPath), qPrintable(source));
-    QIcon targetIcon(symbolPath);
     QSize iconSize(32, 32);
     QString arrow = tr("arrow");
     QString other = tr("other");
     if (source == arrow) {
+        QIcon targetIcon = symbolIcon(ui->pbArrowSymbol, symbolPath);
         ui->pbArrowSymbol->setIcon(targetIcon);
         ui->pbArrowSymbol->setIconSize(iconSize);
         ui->pbArrowSymbol->setText(QString());
         m_arrowPath = symbolPath;
     } else if (source == other) {
         m_otherDirty = true;
+        QIcon targetIcon = symbolIcon(ui->pbOtherSymbol, symbolPath);
         ui->pbOtherSymbol->setIcon(targetIcon);
         ui->pbOtherSymbol->setIconSize(iconSize);
         ui->pbOtherSymbol->setText(QString());

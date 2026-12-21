@@ -7200,19 +7200,6 @@ bool BGFXRenderer::Private::render(const QColor &col,
     cpuMark(CpuCtxDone);
     _BGFXLib.makeCurrent();
     cpuMark(CpuCtxOut);
-    // A frame that is going to wait for its reads -- a capture, a dump,
-    // a frame nothing follows -- first lands the ones still pending from
-    // the frames before it, polled for with the application's events
-    // running (BGFXRendererLibP::awaitReads). Left pending, the boundary
-    // below would wait for them with nothing running: a whole GPU frame
-    // on a slow GPU (register 800).
-    {
-        const int forced = BGFXView::readbackSyncForced();
-        const bool waits = _BGFXLib.captureWidth != 0 || captureReadyFrame != 0
-            || (readbackComposite && (forced < 0 ? !framePipelined : forced > 0));
-        if (waits)
-            _BGFXLib.awaitReads();
-    }
     frameNum = timedBgfxFrame();
     _BGFXLib.sweepUserCaches();
     if (readbackComposite) {
@@ -7267,19 +7254,17 @@ bool BGFXRenderer::Private::render(const QColor &col,
     // caller is pumping for (pumpFrameDump) spins until the readback is
     // here, whatever the route. Only such a frame: an interactive one
     // queues no dump and spins nothing. Bounded as syncReadback is.
-    // Polled for first, with the application's events running, rather
-    // than waited for in the next boundary with nothing running
-    // (register 800): a deferred read is ready two frames after the one
-    // that asked, and the boundary that returned that one executed the
-    // copy.
-    if (captureIsDump && captureReadyFrame && frameNum < captureReadyFrame) {
-        for (int i = 0; i < 8 && frameNum < captureReadyFrame; ++i) {
-            if (captureReadyFrame <= frameNum + 2 && _BGFXLib.awaitReads()) {
-                captureReadyFrame = frameNum;
-                break;
-            }
+    // Polled for (BGFXRendererLibP::readsPolled), the dump's own reads are
+    // not waited for here at all: its frame is drawn, and the picture's event
+    // loop, outside any paint, lands them (BGFXRenderer::landFrameDump from
+    // View3DInventorViewer::pumpFrameDump) with the application's events
+    // running. Events run inside a frame lost its picture -- a resize there
+    // made the widget's framebuffers again under it, and a repaint was
+    // refused -- and on a Mac a loop's quit was lost (register 800).
+    if (captureIsDump && captureReadyFrame && frameNum < captureReadyFrame
+            && !BGFXRendererLibP::readsPolled()) {
+        for (int i = 0; i < 8 && frameNum < captureReadyFrame; ++i)
             frameNum = bgfx::frame();
-        }
     }
     // bgfx::frame() has its own timer; restart the chain past it so
     // it is not counted twice.
@@ -7351,136 +7336,14 @@ bool BGFXRenderer::Private::render(const QColor &col,
     // The capture lands a frame or two after the copy was queued, the
     // same arrangement and for the same reason as the cull audit
     // below: bgfx says which frame will have filled the buffers, and
-    // they must not be touched before it. pumpFrameDump is a loop over
-    // frames, so the wait costs the caller nothing but the frames it
-    // was already driving.
-    if (captureReadyFrame && frameNum >= captureReadyFrame) {
-        const size_t n = size_t(capturePixW) * capturePixH;
-        // Decode to the tight RGBA8, top-down image writeDumpImage and
-        // the stats both want. Two things vary by backend and this is
-        // where both are answered: the colour may be RGBA16F (linear
-        // light, while colour managed) and the origin may be bottom
-        // left. The old path hard-coded "glReadPixels rows are
-        // bottom-up", which is true of GL and of nothing else.
-        const bool flip = bgfx::getCaps()->originBottomLeft;
-        std::vector<unsigned char> rgba(n * 4);
-        long long nonFinite = 0;
-        for (uint16_t y = 0; y < capturePixH; ++y) {
-            const size_t sy = flip ? size_t(capturePixH - 1 - y) : y;
-            unsigned char *dst = &rgba[size_t(y) * capturePixW * 4];
-            if (captureHdr) {
-                const uint16_t *src = reinterpret_cast<const uint16_t *>(
-                        captureColor.data()) + sy * capturePixW * 4;
-                for (uint16_t x = 0; x < capturePixW; ++x)
-                    for (int c = 0; c < 4; ++c) {
-                        const float v = bx::halfToFloat(src[x * 4 + c]);
-                        // NaN walks straight through min/max -- every
-                        // comparison against it is false, so both return
-                        // it -- and std::lround(NaN) is undefined, which
-                        // turned a NaN channel into an arbitrary byte.
-                        // Measured: a shader NaN reached a golden as a
-                        // saturated primary and read as a shading
-                        // difference rather than as the NaN it was. Zero
-                        // is what the clamp was already asking for.
-                        float f;
-                        if (v == v && v - v == 0.0f) {
-                            f = std::min(std::max(v, 0.0f), 1.0f);
-                        }
-                        else {
-                            f = 0.0f;
-                            ++nonFinite;
-                        }
-                        dst[x * 4 + c] = (unsigned char)
-                            std::lround(f * 255.0f);
-                    }
-            }
-            else {
-                std::memcpy(dst,
-                            captureColor.data() + sy * capturePixW * 4,
-                            size_t(capturePixW) * 4);
-            }
-        }
-        // geometryPixels against the same 0.999 threshold the GL
-        // readback used, so the number means what it always meant --
-        // and now means it on every backend, which is the point of
-        // encoding depth into a colour target at all.
-        const float *depth = reinterpret_cast<const float *>(
-                captureDepth.data());
-        long ng = 0, r = 0, g = 0, b = 0;
-        for (uint16_t y = 0; y < capturePixH; ++y) {
-            const size_t sy = flip ? size_t(capturePixH - 1 - y) : y;
-            const float *drow = depth + sy * capturePixW;
-            const unsigned char *crow = &rgba[size_t(y) * capturePixW * 4];
-            for (uint16_t x = 0; captureHasDepth && x < capturePixW; ++x) {
-                if (drow[x] < 0.999f) {
-                    ++ng;
-                    r += crow[x * 4];
-                    g += crow[x * 4 + 1];
-                    b += crow[x * 4 + 2];
-                }
-            }
-        }
-        lastStats.width = capturePixW;
-        lastStats.height = capturePixH;
-        lastStats.temporalSamples = view->accumFrames;
-        lastStats.geometryPixels = captureHasDepth ? ng : -1;
-        lastStats.msaaSamples = view->msaaSamples;
-        lastStats.nonFiniteChannels = captureHdr ? nonFinite : -1;
-        // Said out loud as well as recorded: this is a broken frame,
-        // and the capture that carries it should not become a golden.
-        if (nonFinite)
-            RENDER_ERR("capture read back " << nonFinite
-                       << " non-finite channels (forced to 0) -- the"
-                          " shading produced NaN or infinity, so this"
-                          " frame is not fit to bless");
-        lastStats.avgColor[0] = ng ? float(r) / float(ng) : -1.0f;
-        lastStats.avgColor[1] = ng ? float(g) / float(ng) : -1.0f;
-        lastStats.avgColor[2] = ng ? float(b) / float(ng) : -1.0f;
-        lastStats.valid = true;
-        if (getenv("FC_BGFX_DEBUG_READBACK"))
-            fprintf(stderr,
-                    "bgfx capture %dx%d: %ld geometry pixels,"
-                    " avg color %ld,%ld,%ld\n",
-                    int(capturePixW), int(capturePixH), ng,
-                    ng ? r/ng : -1, ng ? g/ng : -1, ng ? b/ng : -1);
-#ifndef FC_RENDERER_STANDALONE
-        // Writing the pixels to a FILE is the desktop's dump path:
-        // writeDumpImage() is Qt's image writers, and the standalone
-        // tier has neither those nor a filesystem worth writing to. A
-        // browser viewer answers a dumpFrame by reading its own canvas
-        // back in-page instead (docs/RenderDebug.md sec 4.4), so the
-        // request below still completes there; only the file does not
-        // appear.
-        static const char *const envDump =
-            getenv("FC_BGFX_DEBUG_DUMP_FRAME");
-        if (envDump && *envDump && getenv("FC_BGFX_DEBUG_READBACK"))
-            BGFXView::writeDumpImage(envDump, rgba.data(),
-                                     capturePixW, capturePixH);
-        if (captureIsDump && !captureRequest.path.empty()
-                && !BGFXView::writeDumpImage(captureRequest.path,
-                                             rgba.data(),
-                                             capturePixW, capturePixH))
-            FC_RENDER_WARN("bgfx: frame dump write failed: %s\n",
-                    captureRequest.path.c_str());
-#endif
-        captureReadyFrame = 0;
-        dumpHeld = false;
-        if (captureIsDump) {
-            // Served: the pixels are here and lastStats describes them,
-            // so this is where the request the caller is pumping on
-            // ends.
-            dumpPending = false;
-            if (!captureRequest.overlays) {
-                // That frame went to the screen as well as to the
-                // capture, and it is missing the chrome the capture
-                // asked to leave out. It would stay on screen until
-                // something else happened to dirty the scene, so
-                // redraw it whole.
-                sceneDirty = true;
-            }
-        }
-        captureIsDump = false;
-    }
+    // they must not be touched before it. Polled for (the polled kind,
+    // which no boundary waits for), it is served by the first frame that
+    // finds every read in place -- the one that drew it, when the GPU is
+    // quick -- or else between frames, as soon as it is here
+    // (landFrameDump).
+    if (captureReadyFrame && frameNum >= captureReadyFrame
+            && (!BGFXRendererLibP::readsPolled() || bgfx::pollReadbacks() == 0))
+        landCapture(view);
 
     // The cull audit's id image lands a frame or two after the copy
     // was queued — bgfx says which frame, and the buffer must not be
@@ -8161,4 +8024,133 @@ void BGFXRenderer::Private::submitSectionCaps(BGFXView *view, const float *projM
             head = tail;
         }
     }
+}
+
+void BGFXRenderer::Private::landCapture(BGFXView *view)
+{
+    const size_t n = size_t(capturePixW) * capturePixH;
+    // Decode to the tight RGBA8, top-down image writeDumpImage and
+    // the stats both want. Two things vary by backend and this is
+    // where both are answered: the colour may be RGBA16F (linear
+    // light, while colour managed) and the origin may be bottom
+    // left. The old path hard-coded "glReadPixels rows are
+    // bottom-up", which is true of GL and of nothing else.
+    const bool flip = bgfx::getCaps()->originBottomLeft;
+    std::vector<unsigned char> rgba(n * 4);
+    long long nonFinite = 0;
+    for (uint16_t y = 0; y < capturePixH; ++y) {
+        const size_t sy = flip ? size_t(capturePixH - 1 - y) : y;
+        unsigned char *dst = &rgba[size_t(y) * capturePixW * 4];
+        if (captureHdr) {
+            const uint16_t *src = reinterpret_cast<const uint16_t *>(
+                    captureColor.data()) + sy * capturePixW * 4;
+            for (uint16_t x = 0; x < capturePixW; ++x)
+                for (int c = 0; c < 4; ++c) {
+                    const float v = bx::halfToFloat(src[x * 4 + c]);
+                    // NaN walks straight through min/max -- every
+                    // comparison against it is false, so both return
+                    // it -- and std::lround(NaN) is undefined, which
+                    // turned a NaN channel into an arbitrary byte.
+                    // Measured: a shader NaN reached a golden as a
+                    // saturated primary and read as a shading
+                    // difference rather than as the NaN it was. Zero
+                    // is what the clamp was already asking for.
+                    float f;
+                    if (v == v && v - v == 0.0f) {
+                        f = std::min(std::max(v, 0.0f), 1.0f);
+                    }
+                    else {
+                        f = 0.0f;
+                        ++nonFinite;
+                    }
+                    dst[x * 4 + c] = (unsigned char)
+                        std::lround(f * 255.0f);
+                }
+        }
+        else {
+            std::memcpy(dst,
+                        captureColor.data() + sy * capturePixW * 4,
+                        size_t(capturePixW) * 4);
+        }
+    }
+    // geometryPixels against the same 0.999 threshold the GL
+    // readback used, so the number means what it always meant --
+    // and now means it on every backend, which is the point of
+    // encoding depth into a colour target at all.
+    const float *depth = reinterpret_cast<const float *>(
+            captureDepth.data());
+    long ng = 0, r = 0, g = 0, b = 0;
+    for (uint16_t y = 0; y < capturePixH; ++y) {
+        const size_t sy = flip ? size_t(capturePixH - 1 - y) : y;
+        const float *drow = depth + sy * capturePixW;
+        const unsigned char *crow = &rgba[size_t(y) * capturePixW * 4];
+        for (uint16_t x = 0; captureHasDepth && x < capturePixW; ++x) {
+            if (drow[x] < 0.999f) {
+                ++ng;
+                r += crow[x * 4];
+                g += crow[x * 4 + 1];
+                b += crow[x * 4 + 2];
+            }
+        }
+    }
+    lastStats.width = capturePixW;
+    lastStats.height = capturePixH;
+    lastStats.temporalSamples = view->accumFrames;
+    lastStats.geometryPixels = captureHasDepth ? ng : -1;
+    lastStats.msaaSamples = view->msaaSamples;
+    lastStats.nonFiniteChannels = captureHdr ? nonFinite : -1;
+    // Said out loud as well as recorded: this is a broken frame,
+    // and the capture that carries it should not become a golden.
+    if (nonFinite)
+        RENDER_ERR("capture read back " << nonFinite
+                   << " non-finite channels (forced to 0) -- the"
+                      " shading produced NaN or infinity, so this"
+                      " frame is not fit to bless");
+    lastStats.avgColor[0] = ng ? float(r) / float(ng) : -1.0f;
+    lastStats.avgColor[1] = ng ? float(g) / float(ng) : -1.0f;
+    lastStats.avgColor[2] = ng ? float(b) / float(ng) : -1.0f;
+    lastStats.valid = true;
+    if (getenv("FC_BGFX_DEBUG_READBACK"))
+        fprintf(stderr,
+                "bgfx capture %dx%d: %ld geometry pixels,"
+                " avg color %ld,%ld,%ld\n",
+                int(capturePixW), int(capturePixH), ng,
+                ng ? r/ng : -1, ng ? g/ng : -1, ng ? b/ng : -1);
+#ifndef FC_RENDERER_STANDALONE
+    // Writing the pixels to a FILE is the desktop's dump path:
+    // writeDumpImage() is Qt's image writers, and the standalone
+    // tier has neither those nor a filesystem worth writing to. A
+    // browser viewer answers a dumpFrame by reading its own canvas
+    // back in-page instead (docs/RenderDebug.md sec 4.4), so the
+    // request below still completes there; only the file does not
+    // appear.
+    static const char *const envDump =
+        getenv("FC_BGFX_DEBUG_DUMP_FRAME");
+    if (envDump && *envDump && getenv("FC_BGFX_DEBUG_READBACK"))
+        BGFXView::writeDumpImage(envDump, rgba.data(),
+                                 capturePixW, capturePixH);
+    if (captureIsDump && !captureRequest.path.empty()
+            && !BGFXView::writeDumpImage(captureRequest.path,
+                                         rgba.data(),
+                                         capturePixW, capturePixH))
+        FC_RENDER_WARN("bgfx: frame dump write failed: %s\n",
+                captureRequest.path.c_str());
+#endif
+    captureReadyFrame = 0;
+    dumpHeld = false;
+    if (captureIsDump) {
+        // Served: the pixels are here and lastStats describes them,
+        // so this is where the request the caller is pumping on
+        // ends.
+        dumpPending = false;
+        if (!captureRequest.overlays) {
+            // That frame went to the screen as well as to the
+            // capture, and it is missing the chrome the capture
+            // asked to leave out. It would stay on screen until
+            // something else happened to dirty the scene, so
+            // redraw it whole.
+            sceneDirty = true;
+        }
+    }
+    captureIsDump = false;
 }

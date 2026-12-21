@@ -79,10 +79,6 @@ bool BGFXRenderer::render(const QColor &col,
                           const void * viewMatrix,
                           const void * projMatrix)
 {
-    // Not inside another frame's wait for its reads (awaitReads): the
-    // viewer draws once it is over (Renderer::whenFrameFree).
-    if (Renderer::frameBusy())
-        return false;
     // A pending frame dump may override the RenderDebug view mode for
     // just the captured frame (docs/RenderDebug.md §4.2) — swap it in
     // around the render so every consumer (the debug pass, the forced
@@ -142,8 +138,6 @@ static void releaseBankZero(BGFXView *view,
 bool BGFXRenderer::renderSubViews(const QColor &col,
                                   const SubViewFrame *subs, int count)
 {
-    if (Renderer::frameBusy())
-        return false;
 #ifndef FC_RENDERER_STANDALONE
     // Desktop (docs/SplitViews.md sec 13): the host is ONE canvas
     // widget, and each sub-view submit is an ordinary desktop frame --
@@ -321,8 +315,6 @@ void BGFXRenderer::setCaptureInterest(const CaptureInterestTable *table)
 void BGFXRenderer::prepareSubViews(const QColor &col,
                                    const SubViewFrame *subs, int count)
 {
-    if (Renderer::frameBusy())
-        return;
 #ifndef FC_RENDERER_STANDALONE
     // Desktop submits each cross their own frame boundary, so fresh
     // banks already allocate against a reclaimed pool -- no warm-up
@@ -398,7 +390,7 @@ bool BGFXRenderer::renderOffscreen(const QColor &col,
     (void)width; (void)height;
     return false;
 #else
-    if (width <= 0 || height <= 0 || Renderer::frameBusy())
+    if (width <= 0 || height <= 0)
         return false;
     // The view is sized from the widget every frame; while these are
     // set it is sized from them instead, so the capture renders at its
@@ -677,6 +669,22 @@ void BGFXRenderer::holdFrameDump()
 bool BGFXRenderer::frameDumpHeld() const
 {
     return pimpl->dumpHeld;
+}
+
+bool BGFXRenderer::frameDumpInFlight() const
+{
+    return pimpl->dumpPending && pimpl->captureIsDump && pimpl->captureReadyFrame != 0;
+}
+
+bool BGFXRenderer::landFrameDump()
+{
+    if (!frameDumpInFlight() || bgfx::pollReadbacks() != 0)
+        return false;
+    auto it = _BGFXLib.views.find(pimpl->widget);
+    if (it == _BGFXLib.views.end() || !it->second)
+        return false;
+    pimpl->landCapture(it->second.get());
+    return true;
 }
 
 bool BGFXRenderer::frameComplete() const
@@ -1406,8 +1414,11 @@ bool BGFXRenderer::needsRedraw() const
     // A pending capture needs a frame as much as a changed scene does,
     // and says so in its own right rather than by pretending the scene
     // moved. Self-clearing: the flag is dropped once the frame that
-    // served it has been read back.
-    return pimpl->sceneDirty || pimpl->dumpPending;
+    // served it has been read back. A capture whose frame is drawn and whose
+    // pixels are on their way needs no more frames: it is landed between
+    // them (landFrameDump), and every frame asked for meanwhile kept the
+    // event loop the picture waits in from running (register 800).
+    return pimpl->sceneDirty || (pimpl->dumpPending && !frameDumpInFlight());
 }
 
 bool BGFXRenderer::canSkipInternal() const
@@ -1997,10 +2008,6 @@ void BGFXRendererLibP::trimDriverMemory(bool frameRun)
 {
     if (currentType == RendererType::Noop
             || bgfx::getRendererType() != RendererType::Direct3D11)
-        return;
-    // Not inside a frame that waits for its reads: the next release
-    // trims instead.
-    if (Renderer::frameBusy())
         return;
     const char *env = getenv("FC_BGFX_D3D11_TRIM");
     if (env && env[0] == '0')
@@ -3049,11 +3056,6 @@ uint32_t BGFXRendererLibP::landReads(uint32_t want, int ceiling)
 {
     if (!want || currentType == RendererType::Noop)
         return 0;
-    // Inside a frame that waits for its reads (awaitReads) no frame may
-    // run: the caller keeps the buffers instead, as for reads that never
-    // land.
-    if (Renderer::frameBusy())
-        return 0;
 #ifndef FC_RENDERER_STANDALONE
     // Often nothing is current: an owner dies from a deferred delete.
     QOpenGLContext *was = QOpenGLContext::currentContext();
@@ -3072,16 +3074,6 @@ uint32_t BGFXRendererLibP::landReads(uint32_t want, int ceiling)
     return frameNum;
 }
 
-namespace
-{
-/// How long a frame polls for its reads (awaitReads) before it waits in
-/// the frame boundary instead. A GPU frame on the slowest GPU measured
-/// is 0.55 s; a read that has not landed in four of those is a fault, and
-/// waiting with nothing running at least ends.
-constexpr int kAwaitReadsCeilingMs = 2000;
-
-}  // namespace
-
 bool BGFXRendererLibP::readsPolled()
 {
     static const bool polled = [] {
@@ -3091,68 +3083,3 @@ bool BGFXRendererLibP::readsPolled()
     return polled;
 }
 
-bool BGFXRendererLibP::awaitReads()
-{
-    if (currentType == RendererType::Noop || !readsPolled())
-        return false;
-    if (bgfx::pollReadbacks() == 0)
-        return true;
-    // One wait at a time: a frame cannot start inside one (frameBusy),
-    // so this is a fault rather than a case to serve.
-    if (Renderer::frameBusy())
-        return false;
-#ifndef FC_RENDERER_STANDALONE
-    if (!QCoreApplication::instance())
-        return false;
-    QOpenGLContext *was = QOpenGLContext::currentContext();
-    QSurface *wasSurface = was ? was->surface() : nullptr;
-    Renderer::setFrameBusy(true);
-    // A deleteLater() a timer's slot makes inside the wait is due in the
-    // very processEvents() below -- it was posted deeper than that loop --
-    // and a view closed by one was deleted, its renderer with it, under
-    // this frame, which went on in freed memory: held until the wait is
-    // over, they run once control is back outside the frame.
-    auto holdDeletes = Renderer::holdDeferredDeletes();
-    QElapsedTimer clock;
-    clock.start();
-    bool landed = false;
-    for (;;) {
-        // Paints, timers, the window system's own traffic; a click or a
-        // key waits until the picture is taken. What a timer does
-        // that would draw through the backend is held off (frameBusy),
-        // and a deferred delete until control is back outside this frame
-        // (holdDeletes).
-        QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 4);
-        // Another view's paint makes its own context current.
-        QOpenGLContext *now = QOpenGLContext::currentContext();
-        if (now != was || (was && was->surface() != wasSurface)) {
-            if (was)
-                was->makeCurrent(wasSurface);
-            else if (now)
-                now->doneCurrent();
-        }
-        if (bgfx::pollReadbacks() == 0) {
-            landed = true;
-            break;
-        }
-        if (clock.elapsed() >= kAwaitReadsCeilingMs)
-            break;
-        QThread::msleep(1);
-    }
-    holdDeletes.reset();
-    Renderer::setFrameBusy(false);
-    if (!landed) {
-        static bool warned = false;
-        if (!warned) {
-            warned = true;
-            Base::Console().Warning(
-                "The graphics card took more than %d seconds to finish a picture of the 3D "
-                "view. FreeCAD waits for it without responding until it is done.\n",
-                kAwaitReadsCeilingMs / 1000);
-        }
-    }
-    return landed;
-#else
-    return false;
-#endif
-}

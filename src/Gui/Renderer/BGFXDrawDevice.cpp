@@ -793,10 +793,6 @@ public:
 
     bool beginFrame(int w, int h) override
     {
-        // Not inside a 3D frame's wait for its reads (register 800): its
-        // endFrame would run a frame in the middle of that one.
-        if (Render::Renderer::frameBusy())
-            return false;
         // Attached: the host began the frame and owns its boundary.
         // Answering with whether it is bound lets a consumer's draw
         // code keep the begin/draw/end shape it has standalone.

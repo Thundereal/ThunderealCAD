@@ -383,24 +383,6 @@ bool Renderer::instancingHint()
     return _InstancingHint;
 }
 
-static bool _FrameBusy = false;
-static std::vector<std::function<void()>> _WhenFrameFree;
-
-bool Renderer::frameBusy()
-{
-    return _FrameBusy;
-}
-
-void Renderer::setFrameBusy(bool busy)
-{
-    _FrameBusy = busy;
-    if (busy)
-        return;
-    std::vector<std::function<void()>> done;
-    done.swap(_WhenFrameFree);
-    for (auto &fn : done)
-        fn();
-}
 
 #ifndef FC_RENDERER_STANDALONE
 namespace
@@ -440,14 +422,6 @@ std::unique_ptr<QObject> Renderer::holdDeferredDeletes()
 }
 #endif
 
-void Renderer::whenFrameFree(std::function<void()> done)
-{
-    if (!_FrameBusy) {
-        done();
-        return;
-    }
-    _WhenFrameFree.push_back(std::move(done));
-}
 
 static std::string _ResourcePath;
 

@@ -182,6 +182,8 @@ public:
     /// its own backbuffer (wasm dumpFrame protocol).
     virtual bool requestFrameDump(const FrameDumpRequest &req) override;
     virtual bool frameDumpPending() const override;
+    virtual bool frameDumpInFlight() const override;
+    virtual bool landFrameDump() override;
     virtual void holdFrameDump() override;
     virtual bool frameDumpHeld() const override;
     virtual bool frameComplete() const override;

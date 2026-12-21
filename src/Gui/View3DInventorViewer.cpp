@@ -89,6 +89,7 @@
 # include <QCoreApplication>
 # include <QDir>
 # include <QElapsedTimer>
+# include <QThread>
 # include <QPointer>
 # include <QScreen>
 # include <QEventLoop>
@@ -672,9 +673,6 @@ struct View3DInventorViewer::Private
     // canvas. Carries whether that backend pass succeeded.
     bool canvasResidue = false;
     bool canvasBackendDrawn = false;
-    // Asked to draw while a backend frame waited for its reads (register
-    // 800), and drawing once it is over
-    bool redrawWhenFree = false;
     // Whether `renderer` is the canvas's instance rather than this
     // viewer's own, and whether this viewer is the cell that states the
     // scene to it (exactly one cell of a canvas may).
@@ -4965,6 +4963,12 @@ bool View3DInventorViewer::pumpFrameDump(Render::Renderer *renderer)
     // run -- a timer's slot -- is deleted once that is over, not under it
     // (register 800).
     auto holdDeletes = Render::Renderer::holdDeferredDeletes();
+    // A dump whose frame is drawn and whose pixels are on their way is polled
+    // for here, between frames, the application's events running; nothing
+    // is drawn for it meanwhile (register 800). Past this long it is left to
+    // a frame to land, which waits for the GPU with nothing running.
+    constexpr int inFlightCeilingMs = 2000;
+    QElapsedTimer inFlight;
     for (;;) {
         // Processing events can run scene/view scripts that destroy and
         // recreate the external renderer (e.g. a renderer-type or MSAA
@@ -4975,6 +4979,26 @@ bool View3DInventorViewer::pumpFrameDump(Render::Renderer *renderer)
             return false;
         if (!renderer->frameDumpPending())
             return true;
+        if (renderer->frameDumpInFlight()) {
+            if (renderer->landFrameDump())
+                continue;
+            if (!inFlight.isValid())
+                inFlight.start();
+            if (inFlight.elapsed() < inFlightCeilingMs) {
+                quiet.restart();
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+                QThread::msleep(1);
+                continue;
+            }
+            static bool warned = false;
+            if (!warned) {
+                warned = true;
+                Base::Console().Warning(
+                    "The graphics card took more than %d seconds to finish a picture of the "
+                    "3D view. FreeCAD waits for it without responding until it is done.\n",
+                    inFlightCeilingMs / 1000);
+            }
+        }
         // A held frame is a frame: the backend drew, and declined to
         // consume the dump because the picture was not complete yet.
         // Building the programs a finished compile unlocks is itself
@@ -5374,24 +5398,6 @@ void View3DInventorViewer::renderDelayedAnnotations(SoGLRenderAction* glra)
 
 void View3DInventorViewer::actualRedraw()
 {
-    // A backend frame -- this view's or another's -- is waiting for the
-    // GPU to hand back a read, with the application's events running
-    // meanwhile (register 800). No frame may start inside it: this view
-    // keeps what it shows and draws once the wait is over.
-    if (_pimpl->renderer && Render::Renderer::frameBusy()) {
-        if (!_pimpl->redrawWhenFree) {
-            _pimpl->redrawWhenFree = true;
-            QPointer<View3DInventorViewer> self(this);
-            Render::Renderer::whenFrameFree([self]() {
-                if (!self)
-                    return;
-                self->_pimpl->redrawWhenFree = false;
-                if (auto rm = self->getSoRenderManager())
-                    rm->scheduleRedraw();
-            });
-        }
-        return;
-    }
     QElapsedTimer frameTimer;
     frameTimer.start();
 

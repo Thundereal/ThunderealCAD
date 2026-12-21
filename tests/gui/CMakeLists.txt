@@ -1667,6 +1667,12 @@ fc_add_gui_test(GuiSpreadsheetLoneQuote_tests_run
                 spreadsheet-lone-quote.py
                 --timeout 180)
 
+# Merging cells asks first when covered cells hold content (register 781):
+# Cancel keeps them, Merge clears them, one Undo brings them back.
+fc_add_gui_test(GuiSpreadsheetMergeWarns_tests_run
+                spreadsheet-merge-warns.py
+                --timeout 180)
+
 # An element row's single icon is a button: it drops down the element's
 # parts and picks one; the icon follows the part selected last. Replaces the
 # retired Type combo.

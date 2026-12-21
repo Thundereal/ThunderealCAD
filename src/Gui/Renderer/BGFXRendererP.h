@@ -10865,6 +10865,9 @@ public:
     enum CpuPhase { CpuCull, CpuSubmitLoop, CpuPreSubmit,
                     CpuPostCaps, CpuPostEffects, CpuPostSel, CpuPostTail,
                     CpuCtxOut, CpuCtxIn, CpuBlit, CpuCtxDone,
+                    // the element-dependency gate's per-object facts
+                    // (register 851), inside pre like the cull
+                    CpuGate,
                     CpuPhaseCount };
     int64_t renderInnerT0 = 0;
     /// Running checkpoint for the Post* phases: each mark closes the

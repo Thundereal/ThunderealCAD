@@ -4999,6 +4999,10 @@ bool BGFXRenderer::Private::render(const QColor &col,
     gatedTinyPrims = 0;
     auditDrawn = auditNoFaces = auditCoarse = 0;
     auditFloating = auditFloatingNoFaces = auditFloatingDrawn = 0;
+    // Timed as its own phase (register 851): the walk is over the whole
+    // draw list, every frame, whatever changed
+    {
+    CpuScope gateTiming(this, CpuGate);
     for (const auto &d : scene) {
         if (d.mesh && d.mesh->attachedOnly)
             ++gateEligible;
@@ -5021,6 +5025,7 @@ bool BGFXRenderer::Private::render(const QColor &col,
             (d.mesh && d.mesh->attachedOnly ? objectsWithAttLines
                                             : objectsWithFloatLines)
                 .insert(d.objectKey);
+    }
     }
     // The staged pressure latch. gpuOverBudget ARMS a stage;
     // pressureStanding HOLDS every armed stage: the collector
@@ -7530,7 +7535,8 @@ bool BGFXRenderer::Private::render(const QColor &col,
             const double f = double(viewFrames);
             // pre excludes the cull, which it contains; post is what
             // is left over once every measured region is removed.
-            const double pre = phaseMs[CpuPreSubmit] - phaseMs[CpuCull];
+            const double pre = phaseMs[CpuPreSubmit] - phaseMs[CpuCull]
+                - phaseMs[CpuGate];
             const double post = ourMs - bgfxMs
                 - phaseMs[CpuPreSubmit] - phaseMs[CpuSubmitLoop];
             // `unattr` is post minus the four measured sub-spans: if
@@ -7542,11 +7548,11 @@ bool BGFXRenderer::Private::render(const QColor &col,
                 - phaseMs[CpuCtxIn] - phaseMs[CpuBlit]
                 - phaseMs[CpuCtxDone];
             FC_RENDER_MSG(
-                    "render cpu phases (ms/frame): pre %.2f | cull %.2f | "
+                    "render cpu phases (ms/frame): pre %.2f | cull %.2f | gate %.2f | "
                     "submitloop %.2f | post %.2f [caps %.2f effects %.2f "
                     "sel %.2f tail %.2f done %.2f ctxout %.2f ctxin %.2f blit %.2f "
                     "unattr %.2f] | bgfx::frame %.2f | ours %.2f\n",
-                    pre / f, phaseMs[CpuCull] / f,
+                    pre / f, phaseMs[CpuCull] / f, phaseMs[CpuGate] / f,
                     phaseMs[CpuSubmitLoop] / f, post / f,
                     phaseMs[CpuPostCaps] / f, phaseMs[CpuPostEffects] / f,
                     phaseMs[CpuPostSel] / f, phaseMs[CpuPostTail] / f,

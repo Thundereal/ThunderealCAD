@@ -359,6 +359,55 @@ void LinkSubWidgetDelegate::setModelData(QWidget *editor, QAbstractItemModel *mo
 
 namespace {
 
+/** A button of a reference row, which keeps its own width (register 771).
+ *
+ * The row [caption | table | clear] shrank its two buttons along with the
+ * table at any width short of the table's preferred one: the caption to the
+ * few letters fitTaskWidgets() leaves a dialog's buttons ('Profile' at 50 of
+ * 75 px), and the clear button to 2 px, its own sheet's min-width -- a sheet's
+ * min-width becomes the widget's explicit least width, which a layout takes
+ * over any hint. The least width is the size hint now, the sheet's own if
+ * that is more, and only the table gives way.
+ *
+ * A hint, not a fixed least width: the caption button is polished before
+ * its caption is set (the clear button asks for its height), and a hint
+ * follows the caption, the glyph and the font as they change.
+ */
+class RowButton : public QPushButton
+{
+public:
+    explicit RowButton(QWidget *parent = nullptr)
+        : QPushButton(parent)
+    {
+        // fitTaskWidgets() leaves it its width
+        setProperty("keepOwnWidth", true);
+    }
+
+    QSize minimumSizeHint() const override
+    {
+        QSize size = QPushButton::minimumSizeHint();
+        size.setWidth(std::max(sheetWidth, sizeHint().width()));
+        return size;
+    }
+
+protected:
+    bool event(QEvent *ev) override
+    {
+        const bool done = QPushButton::event(ev);
+        if (ev->type() == QEvent::Polish || ev->type() == QEvent::StyleChange) {
+            // the style has just set the sheet's least width as the button's
+            // own, which a layout takes over any hint: keep it as a hint
+            sheetWidth = minimumWidth();
+            if (sheetWidth > 0)
+                setMinimumWidth(0);
+        }
+        return done;
+    }
+
+private:
+    int sheetWidth = 0;
+};
+
 /** The button at the end of a reference row: an icon and no caption.
  *
  * As high as the row, which is the height of the row's caption button; its
@@ -368,11 +417,11 @@ namespace {
  * at the end of every reference row; told only not to, it came out smaller
  * than its row (docs/HandsOnQueue.md entry 91).
  */
-class RowIconButton : public QPushButton
+class RowIconButton : public RowButton
 {
 public:
     RowIconButton(QPushButton *rowButton, QWidget *parent)
-        : QPushButton(parent), rowButton(rowButton)
+        : RowButton(parent), rowButton(rowButton)
     {
         setStyleSheet(QStringLiteral(
             "QPushButton { min-width: 0px; min-height: 0px; padding: 0px; }"));
@@ -411,7 +460,7 @@ public:
 protected:
     void resizeEvent(QResizeEvent *ev) override
     {
-        QPushButton::resizeEvent(ev);
+        RowButton::resizeEvent(ev);
         const QSize size = glyphSize(height());
         if (iconSize() != size)
             setIconSize(size);
@@ -483,7 +532,7 @@ void LinkSubWidget::init(const QString &title)
     refoundLabel->setWordWrap(true);
     refoundLabel->hide();
     vlayout->addWidget(refoundLabel);
-    button = new QPushButton(this);
+    button = new RowButton(this);
     hlayout->addWidget(button, 0, Qt::AlignTop);
 
     table = new LinkSubTable(this);

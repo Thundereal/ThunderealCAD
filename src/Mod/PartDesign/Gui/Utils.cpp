@@ -1798,6 +1798,10 @@ void fitTaskWidgets(QWidget *root)
         }
         if (inside)
             continue;
+        // a widget that keeps its own width: a reference row's buttons, the
+        // row's table alone giving way (register 771)
+        if (w->property("keepOwnWidth").toBool())
+            continue;
 
         // A container that will not go below its preferred width holds the
         // whole panel however narrow its widgets can go: its policy made

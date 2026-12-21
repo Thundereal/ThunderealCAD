@@ -1485,6 +1485,7 @@ SET(View_HPP_SRCS
     MDIViewWithCamera.h
     MDIViewPyWrap.h
     GraphvizView.h
+    GraphvizProgram.h
     ImageView.h
     ActiveObjectList.h
 )

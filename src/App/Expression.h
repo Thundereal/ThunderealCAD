@@ -124,13 +124,12 @@ _ExpressionAllocDefine(_ExpressionAllocator,boost::pool_allocator);
   *
   */
 
-/** Significant digits NumberExpression::toString prints (per thread).
- * Default digits10 (15), the long-standing display and persistence form.
- * The sandbox router raises it to max_digits10 (17) around the
- * serialization it SHIPS to the guest, so an in-memory literal reaches
- * the sandbox with every bit the native evaluator sees -- at 15 digits
- * `1.000000000000001` arrives as `1`, and `1 >= 1.000000000000001 ? 0 : 1`
- * flips.  Persistence is untouched: saved documents keep 15.
+/**
+ * Kept for code built against it; no longer read. NumberExpression prints a
+ * number in 15 significant digits, or 16 or 17 when 15 do not read back as
+ * the same double, for display, persistence and the sandbox's serialization
+ * alike, so nothing needs to raise a precision around a toString()
+ * (register 824).
  */
 AppExport int& expressionNumberPrecision();
 

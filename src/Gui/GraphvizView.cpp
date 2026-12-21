@@ -50,6 +50,8 @@
 #include "GraphicsViewZoom.h"
 #include "FileDialog.h"
 #include "MainWindow.h"
+#include "GraphvizProgram.h"
+#include <QCoreApplication>
 #include <Base/ChildProcess.h>
 
 
@@ -220,6 +222,14 @@ void GraphvizGraphicsView::mouseReleaseEvent(QMouseEvent* e)
 
 }
 
+// The Graphviz program \a name to run: in the folder the Graphviz setting
+// names, else beside the application, else on the PATH (register 795)
+static QString graphvizTool(const char* name, const QString& folder)
+{
+    return graphvizProgram(QString::fromLatin1(name), folder,
+                           QCoreApplication::applicationDirPath());
+}
+
 /* TRANSLATOR Gui::GraphvizView */
 
 GraphvizView::GraphvizView(App::Document & _doc, QWidget* parent)
@@ -281,26 +291,19 @@ void GraphvizView::updateSvgItem(const App::Document &doc)
     if (nPending > 1)
         return;
 
-    ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Paths");
     QProcess * dotProc = thread->dotProcess();
     QProcess * flatProc = thread->unflattenProcess();
     QStringList args, flatArgs;
     args << QStringLiteral("-Tsvg");
     flatArgs << QStringLiteral("-c2 -l2");
 
-#ifdef FC_OS_LINUX
-    QString path = QString::fromUtf8(hGrp->GetASCII("Graphviz", "/usr/bin").c_str());
-#else
-    QString path = QString::fromUtf8(hGrp->GetASCII("Graphviz").c_str());
-#endif
+    // The setting unset was "/dot" on Windows and macOS, found nowhere
+    // (register 795): graphvizProgram() looks beside the application and
+    // on the PATH; a folder set is the one used
+    QString path = QString::fromUtf8(MiscParams::getGraphviz().c_str());
     bool pathChanged = false;
-#ifdef FC_OS_WIN32
-    QString dot = QStringLiteral("\"%1/dot\"").arg(path);
-    QString unflatten = QStringLiteral("\"%1/unflatten\"").arg(path);
-#else
-    QString dot = QStringLiteral("%1/dot").arg(path);
-    QString unflatten = QStringLiteral("%1/unflatten").arg(path);
-#endif
+    QString dot = graphvizTool("dot", path);
+    QString unflatten = graphvizTool("unflatten", path);
     dotProc->setEnvironment(QProcess::systemEnvironment());
     flatProc->setEnvironment(QProcess::systemEnvironment());
     do {
@@ -331,17 +334,12 @@ void GraphvizView::updateSvgItem(const App::Document &doc)
                 return;
             }
             pathChanged = true;
-#ifdef FC_OS_WIN32
-            dot = QStringLiteral("\"%1/dot\"").arg(path);
-            unflatten = QStringLiteral("\"%1/unflatten\"").arg(path);
-#else
-            dot = QStringLiteral("%1/dot").arg(path);
-            unflatten = QStringLiteral("%1/unflatten").arg(path);
-#endif
+            dot = graphvizTool("dot", path);
+            unflatten = graphvizTool("unflatten", path);
         }
         else {
             if (pathChanged)
-                hGrp->SetASCII("Graphviz", (const char*)path.toUtf8());
+                MiscParams::setGraphviz(path.toUtf8().constData());
             break;
         }
     }
@@ -398,25 +396,15 @@ void GraphvizView::disconnectSignals()
 
 QByteArray GraphvizView::exportGraph(const QString& format)
 {
-    ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Paths");
     QProcess dotProc, flatProc;
     QStringList args, flatArgs;
     args << QStringLiteral("-T%1").arg(format);
     flatArgs << QStringLiteral("-c2 -l2");
 
-#ifdef FC_OS_LINUX
-    QString path = QString::fromUtf8(hGrp->GetASCII("Graphviz", "/usr/bin").c_str());
-#else
-    QString path = QString::fromUtf8(hGrp->GetASCII("Graphviz").c_str());
-#endif
-
-#ifdef FC_OS_WIN32
-    QString exe = QStringLiteral("\"%1/dot\"").arg(path);
-    QString unflatten = QStringLiteral("\"%1/unflatten\"").arg(path);
-#else
-    QString exe = QStringLiteral("%1/dot").arg(path);
-    QString unflatten = QStringLiteral("%1/unflatten").arg(path);
-#endif
+    // as updateSvgItem() (register 795)
+    QString path = QString::fromUtf8(MiscParams::getGraphviz().c_str());
+    QString exe = graphvizTool("dot", path);
+    QString unflatten = graphvizTool("unflatten", path);
 
     dotProc.setEnvironment(QProcess::systemEnvironment());
     Base::inheritOnlyOwnHandles(dotProc);

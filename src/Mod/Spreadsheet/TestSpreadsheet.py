@@ -1680,3 +1680,203 @@ class TestSpreadsheetLoneQuote(unittest.TestCase):
         self.assertEqual(sheet.get("A1"), "12")
         self.assertEqual(sheet.get("A2"), "=1+1")
         self.assertEqual(sheet.getContents("A1"), "'12")
+
+
+def _write_xlsx(path, sheets, defined_names=(), strings=()):
+    """Writes an Excel-layout workbook (registers 814-820). sheets: (name, sheetId,
+    file name, cells xml, merges); the r:ids go in reverse order of the files, so
+    a reader must follow them. strings: each a list of runs (rich text if more
+    than one)."""
+    import zipfile
+
+    ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    rns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    pns = "http://schemas.openxmlformats.org/package/2006/relationships"
+    head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+    book_sheets = "".join(
+        '<sheet name="%s" sheetId="%d" r:id="rId%d"/>' % (name, sid, 10 + len(sheets) - i)
+        for i, (name, sid, _, _, _) in enumerate(sheets)
+    )
+    names = "".join('<definedName name="%s">%s</definedName>' % n for n in defined_names)
+    rels = "".join(
+        '<Relationship Id="rId%d" Type="%s/worksheet" Target="worksheets/%s"/>'
+        % (10 + len(sheets) - i, rns, f)
+        for i, (_, _, f, _, _) in enumerate(sheets)
+    )
+    rels += '<Relationship Id="rId1" Type="%s/sharedStrings" Target="sharedStrings.xml"/>' % rns
+
+    def si(runs):
+        if len(runs) == 1:
+            return "<si><t>%s</t></si>" % runs[0]
+        return "<si>%s</si>" % "".join(
+            '<r><rPr><b/></rPr><t xml:space="preserve">%s</t></r>' % r for r in runs
+        )
+
+    parts = {
+        "[Content_Types].xml": head
+        + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/></Types>',
+        "_rels/.rels": head
+        + '<Relationships xmlns="%s"><Relationship Id="rId1" Type="%s/officeDocument" '
+        'Target="xl/workbook.xml"/></Relationships>' % (pns, rns),
+        "xl/workbook.xml": head
+        + '<workbook xmlns="%s" xmlns:r="%s"><sheets>%s</sheets><definedNames>%s</definedNames>'
+        "</workbook>" % (ns, rns, book_sheets, names),
+        "xl/_rels/workbook.xml.rels": head
+        + '<Relationships xmlns="%s">%s</Relationships>' % (pns, rels),
+        "xl/sharedStrings.xml": head
+        + '<sst xmlns="%s">%s</sst>' % (ns, "".join(si(s) for s in strings)),
+    }
+    for _, _, f, cells, merges in sheets:
+        m = ""
+        if merges:
+            m = "<mergeCells>%s</mergeCells>" % "".join('<mergeCell ref="%s"/>' % x for x in merges)
+        parts["xl/worksheets/" + f] = (
+            head
+            + '<worksheet xmlns="%s"><sheetData>%s</sheetData>%s</worksheet>'
+            % (
+                ns,
+                cells,
+                m,
+            )
+        )
+    with zipfile.ZipFile(path, "w") as z:
+        for name, text in parts.items():
+            z.writestr(name, text)
+
+
+class TestSpreadsheetXlsxImport(unittest.TestCase):
+    """Registers 814-820: importing an Excel workbook (importXLSX)."""
+
+    STRINGS = [["Length"], ["Bold ", "and plain"], ["after the rich one"], ["big"]]
+    MAIN = (
+        '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1"><v>25</v></c>'
+        '<c r="C1" t="s"><v>3</v></c></row>'
+        '<row r="2"><c r="A2" t="s"><v>1</v></c><c r="B2"><v>12.5</v></c>'
+        '<c r="C2" t="s"><v>2</v></c></row>'
+        '<row r="3"><c r="B3"><f>B1*B2</f><v>312.5</v></c>'
+        '<c r="C3" t="str"><f>IF(B1&gt;20,"big","small")</f><v>big</v></c></row>'
+        '<row r="4"><c r="B4"><f>ROUND(B2,0)</f><v>13</v></c>'
+        "<c r=\"C4\"><f>'Data Sheet'!A1*2</f><v>14</v></c></row>"
+        '<row r="5"><c r="B5" t="b"><v>1</v></c><c r="C5" t="b"><v>0</v></c></row>'
+        '<row r="6"><c r="B6" t="str"><v>plain text</v></c><c r="C6" t="e"><v>#N/A</v></c></row>'
+        '<row r="7"><c r="B7"><f>len*2</f><v>50</v></c><c r="C7"><f>dat+1</f><v>8</v></c></row>'
+        '<row r="8"><c r="B8"><f>Other!A1+1</f><v>4</v></c></row>'
+    )
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="fc_xlsx_")
+        self.path = os.path.join(self.dir, "Plant parts.xlsx")
+        _write_xlsx(
+            self.path,
+            [
+                ("Main", 3, "sheetB.xml", self.MAIN, ["D1:E2"]),
+                ("Data Sheet", 7, "sheetA.xml", '<row r="1"><c r="A1"><v>7</v></c></row>', []),
+                ("Other", 9, "sheet1.xml", '<row r="1"><c r="A1"><v>3</v></c></row>', []),
+            ],
+            defined_names=[
+                ("len", "Main!$B$1"),
+                ("dat", "'Data Sheet'!$A$1"),
+                ("_xlnm.Print_Area", "Main!$A$1:$C$8"),
+                ("span", "Main!$B$1:$B$2"),
+            ],
+            strings=self.STRINGS,
+        )
+        self.heard = []
+        self.doc = None
+        FreeCAD.Console.AttachObserver(self.observer)
+        try:
+            import importXLSX
+
+            self.doc = importXLSX.open(self.path)
+        finally:
+            FreeCAD.Console.DetachObserver(self.observer)
+        self.doc.recompute()
+
+    def observer(self, notifier, message, level):
+        self.heard.append(message)
+
+    def tearDown(self):
+        if getattr(self, "doc", None):
+            FreeCAD.closeDocument(self.doc.Name)
+        import shutil
+
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def sheet(self, label):
+        found = self.doc.getObjectsByLabel(label)
+        self.assertEqual(len(found), 1, [o.Label for o in self.doc.Objects])
+        return found[0]
+
+    def testSheetsFollowTheirRelationships(self):
+        """814: a sheet's file is found through its r:id, not its sheetId"""
+        self.assertEqual(self.sheet("Main").getContents("B1"), "25")
+        self.assertEqual(self.sheet("Data Sheet").A1, 7)
+        self.assertEqual(self.sheet("Other").A1, 3)
+
+    def testAQuotedSheetInADefinedName(self):
+        """815: 'Data Sheet'!$A$1 names a cell of Data Sheet"""
+        self.assertEqual(self.sheet("Data Sheet").getAlias("A1"), "dat")
+        self.assertEqual(self.sheet("Main").C7, 8)
+
+    def testOtherDefinedNamesAreSkippedAndSaid(self):
+        """815: a print area or a range name is not a cell alias -- skipped, said"""
+        main = self.sheet("Main")
+        self.assertEqual(main.getAlias("B1"), "len")
+        self.assertEqual(main.B7, 50)
+        self.assertTrue(any("span" in m for m in self.heard), self.heard)
+
+    def testASpacedSheetKeepsItsNameAndIsReferenced(self):
+        """816: the Label keeps the space, and 'Data Sheet'!A1 is translated"""
+        main = self.sheet("Main")
+        self.assertFalse(main.getContents("C4").startswith("'"), main.getContents("C4"))
+        self.assertEqual(main.C4, 14)
+        self.assertEqual(main.B8, 4)
+
+    def testStringLiteralsAreTranslated(self):
+        """817: IF(B1>20,"big","small") computes "big" """
+        main = self.sheet("Main")
+        self.assertFalse(main.getContents("C3").startswith("'"), main.getContents("C3"))
+        self.assertEqual(main.C3, "big")
+
+    def testAnUntranslatedFormulaKeepsExcelsValueAndSaysSo(self):
+        """817: ROUND(B2,0) has no translation: Excel's value, and a warning naming the cell"""
+        main = self.sheet("Main")
+        self.assertEqual(main.B4, 13)
+        self.assertTrue(any("B4" in m and "ROUND" in m for m in self.heard), self.heard)
+
+    def testBooleanTextAndErrorCells(self):
+        """818: t="b", t="str" and t="e" cells are imported"""
+        main = self.sheet("Main")
+        self.assertEqual((main.B5, main.C5), (True, False))
+        self.assertEqual(main.B6, "plain text")
+        self.assertEqual(main.getContents("C6"), "#N/A")
+
+    def testMergedRanges(self):
+        """819: merged ranges come in merged"""
+        import re
+
+        saved = bytes(self.sheet("Main").dumpPropertyContent("cells", Compression=0)).decode(
+            "latin-1"
+        )
+        cell = re.search(r'<Cell [^>]*address="D1"[^>]*>', saved)
+        self.assertTrue(cell, saved[:400])
+        self.assertIn('rowSpan="2"', cell.group(0))
+        self.assertIn('colSpan="2"', cell.group(0))
+
+    def testTheDocumentIsNamedAfterTheFile(self):
+        """820"""
+        self.assertEqual(self.doc.Label, "Plant parts")
+
+    def testRichTextStringsKeepEveryLaterString(self):
+        """a shared string of several runs is one string; the ones after it keep their index"""
+        main = self.sheet("Main")
+        self.assertEqual(main.A2, "Bold and plain")
+        self.assertEqual(main.C2, "after the rich one")
+        self.assertEqual(main.C1, "big")
+
+    def testNumbersTextAndFormulasStillImport(self):
+        main = self.sheet("Main")
+        self.assertEqual((main.A1, main.B1, main.B2, main.B3), ("Length", 25, 12.5, 312.5))
+        self.assertEqual(main.getContents("B3"), "=B1 * B2")

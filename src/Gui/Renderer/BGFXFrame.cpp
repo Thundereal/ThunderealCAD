@@ -5008,42 +5008,55 @@ bool BGFXRenderer::Private::render(const QColor &col,
     // That split is what stops an adopted point or line cache from
     // drawing frames ahead of the face set the publish budget held
     // back -- the dots-first load storm.
-    std::set<uint64_t> objectsWithTriangles, objectsWithAttLines,
-        objectsWithFloatLines, incompleteObjects, objectsCoarseFaces;
     gatedPoints = gatedLines = gateEligible = gatedByDependency = 0;
     gatedByCoarse = 0;
     gatedTiny = 0;
     gatedTinyPrims = 0;
     auditDrawn = auditNoFaces = auditCoarse = 0;
     auditFloating = auditFloatingNoFaces = auditFloatingDrawn = 0;
-    // Timed as its own phase (register 851): the walk is over the whole
-    // draw list, every frame, whatever changed
+    // The facts per object follow from the draw list alone: worked out
+    // when it changes, not every frame (register 851; timed as a phase of
+    // its own either way)
     {
     CpuScope gateTiming(this, CpuGate);
-    for (const auto &d : scene) {
-        if (d.mesh && d.mesh->attachedOnly)
-            ++gateEligible;
-        if (!d.objectKey)
-            continue;
-        if (d.objectIncomplete)
-            incompleteObjects.insert(d.objectKey);
-        if (d.material.ontop)
-            continue;
-        if (isTriangle(d)) {
-            objectsWithTriangles.insert(d.objectKey);
-            // An object is coarse if ANY of its face meshes is: the
-            // decoration describes the whole object, and half of it
-            // being a rough rung is enough to make the description
-            // wrong. levelError is 0 only on the exact tessellation.
-            if (d.mesh && d.mesh->levelError > 0.0f)
-                objectsCoarseFaces.insert(d.objectKey);
+    const uint64_t stampEpoch = meshLevelStampEpoch.load(std::memory_order_relaxed);
+    if (gateFactsVersion != cullSceneVersion || gateFactsEpoch != stampEpoch) {
+        gateFacts.clear();
+        gateFacts.reserve(scene.size());
+        gateFactsEligible = 0;
+        for (const auto &d : scene) {
+            if (d.mesh && d.mesh->attachedOnly)
+                ++gateFactsEligible;
+            if (!d.objectKey)
+                continue;
+            uint8_t &facts = gateFacts[d.objectKey];
+            if (d.objectIncomplete)
+                facts |= GateIncomplete;
+            if (d.material.ontop)
+                continue;
+            if (isTriangle(d)) {
+                facts |= GateTriangles;
+                // An object is coarse if ANY of its face meshes is: the
+                // decoration describes the whole object, and half of it
+                // being a rough rung is enough to make the description
+                // wrong. levelError is 0 only on the exact tessellation.
+                if (d.mesh && d.mesh->levelError > 0.0f)
+                    facts |= GateCoarseFaces;
+            }
+            else if (d.material.type == Render::Material::Line)
+                facts |= (d.mesh && d.mesh->attachedOnly) ? GateAttLines
+                                                          : GateFloatLines;
         }
-        else if (d.material.type == Render::Material::Line)
-            (d.mesh && d.mesh->attachedOnly ? objectsWithAttLines
-                                            : objectsWithFloatLines)
-                .insert(d.objectKey);
+        gateFactsVersion = cullSceneVersion;
+        gateFactsEpoch = stampEpoch;
     }
+    gateEligible = gateFactsEligible;
     }
+    // An object's facts; 0 for an object the draw list does not have
+    auto factsOf = [this](uint64_t obj) -> uint8_t {
+        const auto it = gateFacts.find(obj);
+        return it == gateFacts.end() ? uint8_t(0) : it->second;
+    };
     // The staged pressure latch. gpuOverBudget ARMS a stage;
     // pressureStanding HOLDS every armed stage: the collector
     // retires what a stage suppresses, so the moment it fires the
@@ -5163,13 +5176,14 @@ bool BGFXRenderer::Private::render(const QColor &col,
     // The line-set verdict per object, which the point rule chains
     // on: a gated line set gates the points that lean on it.
     auto lineSetShown = [&](uint64_t obj) {
-        if (objectsWithFloatLines.count(obj))
+        const uint8_t facts = factsOf(obj);
+        if (facts & GateFloatLines)
             return true;
-        if (!objectsWithAttLines.count(obj))
+        if (!(facts & GateAttLines))
             return false;
-        if (!objectsWithTriangles.count(obj))
-            return incompleteObjects.count(obj) == 0;
-        return !dropLines && !objectsCoarseFaces.count(obj);
+        if (!(facts & GateTriangles))
+            return !(facts & GateIncomplete);
+        return !dropLines && !(facts & GateCoarseFaces);
     };
     // `dependency`, when passed, comes back true if the DEPENDENCY
     // rule alone held this draw back -- its companion class is absent
@@ -5204,11 +5218,11 @@ bool BGFXRenderer::Private::render(const QColor &col,
                 || d.material.ontop || d.material.highlightline)
             return false;
         if (d.material.type == Render::Material::Point) {
-            if (!objectsWithAttLines.count(d.objectKey)
-                    && !objectsWithFloatLines.count(d.objectKey)) {
+            const uint8_t facts = factsOf(d.objectKey);
+            if (!(facts & (GateAttLines | GateFloatLines))) {
                 // No line set in the scene at all: a late companion
                 // is waited for, Points mode draws its subject.
-                const bool late = incompleteObjects.count(d.objectKey) != 0;
+                const bool late = (facts & GateIncomplete) != 0;
                 if (dependency)
                     *dependency = late;
                 return late;
@@ -5218,9 +5232,10 @@ bool BGFXRenderer::Private::render(const QColor &col,
             return dropPoints || !lineSetShown(d.objectKey);
         }
         if (d.material.type == Render::Material::Line) {
-            if (!objectsWithTriangles.count(d.objectKey)) {
+            const uint8_t facts = factsOf(d.objectKey);
+            if (!(facts & GateTriangles)) {
                 // The same split: late face set vs Wireframe.
-                const bool late = incompleteObjects.count(d.objectKey) != 0;
+                const bool late = (facts & GateIncomplete) != 0;
                 if (dependency)
                     *dependency = late;
                 return late;
@@ -5232,7 +5247,7 @@ bool BGFXRenderer::Private::render(const QColor &col,
             // on screen the moment a load finished, with 61% of the
             // model still coarse. Memory has nothing to do with it,
             // which is why no pressure stage could express it.
-            const bool coarse = objectsCoarseFaces.count(d.objectKey) != 0;
+            const bool coarse = (facts & GateCoarseFaces) != 0;
             if (dependency)
                 *dependency = coarse && !dropLines;
             return dropLines || coarse;
@@ -5370,7 +5385,7 @@ bool BGFXRenderer::Private::render(const QColor &col,
                 // The coarseness half on its own, because it is the
                 // one a user reads off the screen: these are sets held
                 // back by unfinished geometry, not by memory.
-                if (d.objectKey && objectsCoarseFaces.count(d.objectKey))
+                if (d.objectKey && (factsOf(d.objectKey) & GateCoarseFaces))
                     ++gatedByCoarse;
                 gatedOnlyMeshes.insert(d.mesh->cacheId);
             }
@@ -5414,19 +5429,20 @@ bool BGFXRenderer::Private::render(const QColor &col,
                             : d.mesh->numLineIndices > 0;
                     if (hasGeom)
                         ++auditFloatingDrawn;
-                    if (!objectsWithTriangles.count(d.objectKey))
+                    if (!(factsOf(d.objectKey) & GateTriangles))
                         ++auditFloatingNoFaces;
                     submittable.insert(d.mesh->cacheId);
                     continue;
                 }
-                if (!objectsWithTriangles.count(d.objectKey))
+                const uint8_t auditFacts = factsOf(d.objectKey);
+                if (!(auditFacts & GateTriangles))
                     // Drawn with NO face set in the scene at all: this
                     // is the display-mode exemption firing. Legitimate
                     // for a real Wireframe/Points object, and a
                     // contract violation for an ordinary solid whose
                     // faces merely have not arrived in this frame.
                     ++auditNoFaces;
-                else if (objectsCoarseFaces.count(d.objectKey))
+                else if (auditFacts & GateCoarseFaces)
                     ++auditCoarse;
                 submittable.insert(d.mesh->cacheId);
             }

@@ -11058,6 +11058,21 @@ public:
     /// never per frame.
     uint64_t cullSceneVersion = 0;
     uint64_t cullBuiltVersion = 0;
+    /// The element-dependency gate's facts per object (register 851):
+    /// which classes of draw it has in the scene and whether its faces
+    /// are coarse or a companion is late. They follow from the draw list
+    /// alone, so they are worked out when it changes (cullSceneVersion,
+    /// or a mesh's error stamped in place, meshLevelStampEpoch) and not
+    /// every frame: the walk filled five sorted sets over every draw,
+    /// 5.9 ms a frame for 6000 objects.
+    enum GateFact : uint8_t {
+        GateTriangles = 1, GateAttLines = 2, GateFloatLines = 4,
+        GateIncomplete = 8, GateCoarseFaces = 16
+    };
+    std::unordered_map<uint64_t, uint8_t> gateFacts;
+    int gateFactsEligible = 0;
+    uint64_t gateFactsVersion = ~uint64_t(0);
+    uint64_t gateFactsEpoch = ~uint64_t(0);
     double cullBuildMs = 0.0;
     bool cullUnsupported = false;
     /// Draws the index deliberately does not contain, and how many of

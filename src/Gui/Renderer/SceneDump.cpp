@@ -1171,8 +1171,10 @@ public:
     void stampError(const std::string &key, float error) override
     {
         auto it = m_rungs.find(key);
-        if (it != m_rungs.end() && it->second)
+        if (it != m_rungs.end() && it->second) {
             it->second->levelError = error;
+            ++meshLevelStampEpoch;
+        }
     }
     void release(const std::string &key) override
     {

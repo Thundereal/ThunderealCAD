@@ -1680,3 +1680,42 @@ class TestSpreadsheetLoneQuote(unittest.TestCase):
         self.assertEqual(sheet.get("A1"), "12")
         self.assertEqual(sheet.get("A2"), "=1+1")
         self.assertEqual(sheet.getContents("A1"), "'12")
+
+
+class TestSpreadsheetInchIn(unittest.TestCase):
+    """Register 804: "=1 in" in a cell became text without a word ('in' is the
+    membership operator). The cell now says to write 'inch'."""
+
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("InchIn")
+        self.sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def testACellWithInSaysInch(self):
+        """the reason is reported where a formula that does not parse is"""
+        heard = []
+
+        def observer(notifier, message, level):
+            heard.append(message)
+
+        FreeCAD.Console.AttachObserver(observer)
+        try:
+            self.sheet.set("A1", "=1 in + 1 mm")
+            self.doc.recompute()
+        finally:
+            FreeCAD.Console.DetachObserver(observer)
+        self.assertTrue(any("inch" in m and "A1" in m for m in heard), heard)
+
+    def testInchWorks(self):
+        self.sheet.set("A1", "=1 inch + 1 mm")
+        self.doc.recompute()
+        self.assertAlmostEqual(self.sheet.A1.Value, 26.4)
+
+    def testAnExpressionWithInSaysInch(self):
+        box = self.doc.addObject("Part::Box", "Box")
+        with self.assertRaises(Exception) as caught:
+            box.setExpression("Width", "2 in + 1 mm")
+        self.assertIn("inch", str(caught.exception))
+        self.assertNotIn("Width", dict(box.ExpressionEngine))

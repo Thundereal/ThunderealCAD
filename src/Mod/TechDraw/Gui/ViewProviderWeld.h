@@ -50,6 +50,7 @@ public:
 
     bool useNewSelectionModel() const override {return false;}
     void onChanged(const App::Property* p) override;
+    void updateData(const App::Property* prop) override;
     std::vector<App::DocumentObject*> claimChildren() const override;
     bool setEdit(int ModNum) override;
     bool doubleClicked() override;

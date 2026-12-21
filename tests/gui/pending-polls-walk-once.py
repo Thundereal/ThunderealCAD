@@ -19,9 +19,10 @@ loop turning between polls, and the shape walks are counted
 What is asserted:
   - the rebuild went pending, and the polls were made while it waited for
     its mesh;
-  - the second half of the polls walked the shape not once, and all of
-    them at most WALKS times (the entry's first ask, the new shape's claim):
-    the walks do not grow with the polls;
+  - the second half of the polls walked the shape at most once (the new
+    shape's claim, which a tick submits, may fall there), and all of them
+    at most WALKS times (the entry's first ask, the claim): the walks do
+    not grow with the polls;
   - the same for a second edit while pending, whose new shape is walked
     again; the view lands the second shape, nothing pending after it.
 
@@ -158,9 +159,9 @@ def run():
         note("FAIL setup: the first edit's rebuild did not wait long enough for its mesh"
              " (pending %s, %d polls)" % (went, made))
     else:
-        check("the polls of a pending rebuild do not walk its shape once a poll: none in"
-              " their second half, at most %d in all" % WALKS,
-              late == 0 and walked is not None and walked <= WALKS,
+        check("the polls of a pending rebuild do not walk its shape once a poll: at most"
+              " one in their second half, at most %d in all" % WALKS,
+              late is not None and late <= 1 and walked is not None and walked <= WALKS,
               "%s walks over %d polls, %s in the second half" % (walked, made, late))
     wait_landed(vp)
     pump(1.0)
@@ -180,8 +181,8 @@ def run():
              " (pending %s/%s, %d polls)" % (first, went, made))
     else:
         check("a second edit while pending: its polls do not walk the new shape once a poll:"
-              " none in their second half, at most %d in all" % WALKS,
-              late == 0 and walked is not None and walked <= WALKS,
+              " at most one in their second half, at most %d in all" % WALKS,
+              late is not None and late <= 1 and walked is not None and walked <= WALKS,
               "%s walks over %d polls, %s in the second half" % (walked, made, late))
     landed = wait_landed(vp)
     pump(1.0)

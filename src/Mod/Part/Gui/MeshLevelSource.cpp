@@ -1418,10 +1418,11 @@ void PartGui::registerMeshLevelSource(const TopoDS_Shape &shape,
             && Gui::RenderParams::getCoarseDeferAtLeisure();
         // the face and line sources are one shape's
         hooks.owner = primary;
-        // The climb goes through the worker — unless a finer rung is
-        // still resident (a downgraded source): then the apply needs
-        // no tessellation at all -- transferMeshLevels reads same-shape
-        // as "activate the finest resident rung". It is still a full
+        // The climb goes through the worker -- unless what is resident
+        // already answers the exact ask (a downgraded source's finer
+        // rung, a pre-meshed shape whose one mesh is exact): then the
+        // apply needs no tessellation at all -- transferMeshLevels reads
+        // same-shape as "activate the finest resident rung". It is still a full
         // GUI rebuild, and a plan admits up to a whole climb batch in
         // one callback, so the body is paced through the landing pump
         // rather than run in place (a batch of these was the one
@@ -1438,10 +1439,29 @@ void PartGui::registerMeshLevelSource(const TopoDS_Shape &shape,
                     reorderLevelJob(primary);
                 return;
             }
-            // Which way a climb goes, and whether what is resident already
-            // answers its exact ask (register 840): the narration
-            // tests/gui/climb-reuses-resident-mesh.py reads.
-            const bool fromResident = meshLevelFinerResident(st->shape);
+            // The resident mesh when, and only when, it answers the exact
+            // ask (register 840). Two or more triangulations on a face --
+            // the question this used to ask -- is not that one: a
+            // pre-meshed box holds one, which already is its exact mesh,
+            // and went to a worker. Nor does two say that the finer one
+            // answers, and the rebuild of a landing would not mesh what is
+            // missing (Render_MeshSkipLanded).
+            const bool answers = meshLevelExactResident(st->shape, st->params.exactDeflection);
+            // A finer rung beside the displayed one: a downgraded source,
+            // whose way back up has always been a paced hook body.
+            const bool finerRung = answers && meshLevelFinerResident(st->shape);
+            // A stand-in's "climb" is its first picture. Asked for the
+            // view, a resident mesh that answers is shown at once, in a
+            // hook body as a finer rung always was: a re-opened shape whose
+            // one mesh is already right (register 840: the boxed prisms of
+            // tests/gui/first-picture-first.py, 0.4 s against 1.1 s by the
+            // worker). Asked at leisure it keeps the worker, whose queue is
+            // what orders first pictures: behind what the view asked for,
+            // ahead of it once the camera turns (docs/DocumentLoad.md sec
+            // 18.13, inViewFirstsOutstanding counts the jobs there).
+            const bool standInNow = st->standIn && answers && !idle;
+            const bool fromResident = st->standIn ? (finerRung || standInNow) : answers;
+            // Which way it went, for tests/gui/climb-reuses-resident-mesh.py
             if (pumpDebugOn()) {
                 int faces = 0;
                 for (TopExp_Explorer fx(st->shape, TopAbs_FACE); fx.More(); fx.Next())
@@ -1451,10 +1471,9 @@ void PartGui::registerMeshLevelSource(const TopoDS_Shape &shape,
                     "ask: %s\n",
                     st->doc.c_str(), faces,
                     fromResident ? "from the resident mesh" : "by the worker",
-                    meshLevelExactResident(st->shape, st->params.exactDeflection) ? "yes"
-                                                                                  : "no");
+                    answers ? "yes" : "no");
             }
-            if (fromResident) {
+            if (finerRung || standInNow) {
                 queueLevelGuiWork(
                     primary,
                     [fired, st, apply]() {
@@ -1463,6 +1482,42 @@ void PartGui::registerMeshLevelSource(const TopoDS_Shape &shape,
                         apply(st->shape);
                     },
                     /*descent*/ false, st->doc, /*first*/ st->standIn);
+                return;
+            }
+            if (fromResident) {
+                // ONE triangulation, and it already answers the exact ask
+                // (a pre-meshed shape of planar faces and straight edges,
+                // whose coarse rung is its exact mesh): the landing a
+                // worker's mesh would have made, without the worker. The
+                // same flags the worker's landing carries
+                // (runLevelJob): a refinement waits while a load builds
+                // visuals, an at-leisure one stands behind what the view
+                // asked for and moves when the camera turns to it
+                // (docs/DocumentLoad.md sec 18.11, 18.13). As a hook body
+                // it would have run among the load's own builds, and the
+                // shapes a load leaves out of view would not have waited.
+                // And the worker job's token: what a registration, an
+                // unregistration or a de-want cancels -- the source may be
+                // gone by the time the pump comes to this, its view
+                // provider with it.
+                uint64_t token = 0;
+                {
+                    std::lock_guard<std::mutex> lock(s_refineMutex);
+                    token = ++s_refineCounter;
+                    s_refineTokens[primary] = token;
+                }
+                queueLandingFromWorker(
+                    [primary, token, st, apply]() {
+                        {
+                            std::lock_guard<std::mutex> lock(s_refineMutex);
+                            auto it = s_refineTokens.find(primary);
+                            if (it == s_refineTokens.end() || it->second != token)
+                                return;
+                            s_refineTokens.erase(it);
+                        }
+                        apply(st->shape);
+                    },
+                    /*gen*/ 0, /*waits*/ true, atLeisure, st->doc);
                 return;
             }
             queueExactRefine(primary, st, apply, /*descent*/ false,

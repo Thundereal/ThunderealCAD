@@ -3551,6 +3551,11 @@ fc_add_gui_test(GuiShaderCacheWarmStart_tests_run shader-cache-warm-start.py --t
 # under 20 ms, and the commands still apply to a selection in a group
 # (register 840; 0.46 s for 18,000 objects after a load before)
 fc_add_gui_test(GuiLinkCommandsNoTreeFlush_tests_run link-commands-no-tree-flush.py --timeout 300)
+# A frame of a big scene does not pay for the element-dependency gate's sets
+# when nothing changed: during an orbit of 6000 Part features the gate's walk
+# costs under 0.5 ms a frame (5.9 ms before), and a fresh publish draws the
+# same picture (register 851)
+fc_add_gui_test(GuiElementGateFrameCost_tests_run element-gate-frame-cost.py --timeout 900)
 fc_add_gui_test(GuiReadbackFrameMode_tests_run
                 readback-frame-mode.py
                 --timeout 300)

@@ -1703,6 +1703,12 @@ fc_add_gui_test(GuiSpreadsheetCutPasteMoves_tests_run
                 spreadsheet-cut-paste-moves.py
                 --timeout 180)
 
+# Removing rows or columns a reference points into is refused, and the box
+# names what blocks it; neighbouring rows go in one call (register 787).
+fc_add_gui_test(GuiSpreadsheetRemoveReferenced_tests_run
+                spreadsheet-remove-referenced.py
+                --timeout 180)
+
 # An element row's single icon is a button: it drops down the element's
 # parts and picks one; the icon follows the part selected last. Replaces the
 # retired Type combo.

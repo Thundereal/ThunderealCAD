@@ -1972,3 +1972,141 @@ class TestSpreadsheetCsvFiles(unittest.TestCase):
         path = self.path("explicit.csv")
         self.assertTrue(sheet.exportFile(path, "\t", '"', "\\"))
         self.assertEqual(self.read(path), before)
+
+
+class TestSpreadsheetRemoveReferencedCells(unittest.TestCase):
+    """Register 787: removing a row or column that a single cell reference
+    points into re-aimed the reference without a word -- "=A2" with row 2
+    removed became "=A1", and another object's Sheet.A2 kept its address and
+    read the cell that moved up into it. Such a remove is refused before
+    anything changes, and the message names what blocks it. A reference from
+    inside the removed rows goes with them and does not block."""
+
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("RemoveReferencedCells")
+        self.doc.UndoMode = 1
+        self.sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+        for cell, value in (("A1", "10"), ("A2", "20"), ("A3", "30"), ("B1", "1"), ("B2", "2")):
+            self.sheet.set(cell, value)
+        self.doc.recompute()
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def contents(self):
+        return {c: self.sheet.getContents(c) for c in self.sheet.getNonEmptyCells()}
+
+    def assertRefused(self, remove, *names):
+        """remove() is refused, names each of names, and changes nothing"""
+        before = self.contents()
+        with self.assertRaises(ValueError) as caught:
+            remove()
+        message = str(caught.exception)
+        for name in names:
+            self.assertIn(name, message)
+        self.assertTrue(message.endswith("first."), message)
+        self.assertEqual(self.contents(), before)
+        return message
+
+    def testASingleReferenceBlocks(self):
+        self.sheet.set("C1", "=A2")
+        self.doc.recompute()
+        message = self.assertRefused(lambda: self.sheet.removeRows("2", 1), "cell C1 uses A2")
+        self.assertTrue(message.startswith("Cannot remove row 2:"), message)
+        self.doc.recompute()
+        self.assertEqual(self.sheet.C1, 20)
+
+    def testAPartOfAFormulaBlocks(self):
+        self.sheet.set("C5", "=A1 + A2 * 2")
+        self.doc.recompute()
+        self.assertRefused(lambda: self.sheet.removeRows("2", 1), "cell C5 uses A2")
+
+    def testAReferenceToAnEmptyCellBlocks(self):
+        self.sheet.set("C5", "=D2")
+        self.assertRefused(lambda: self.sheet.removeRows("2", 1), "cell C5 uses D2")
+
+    def testAnotherObjectBlocks(self):
+        box = self.doc.addObject("Part::Box", "Box")
+        box.setExpression("Length", "Sheet.A2")
+        self.doc.recompute()
+        self.assertRefused(lambda: self.sheet.removeRows("2", 1), "Box", "Length", "Sheet.A2")
+        self.assertEqual(dict(box.ExpressionEngine)["Length"], "Sheet.A2")
+        self.doc.recompute()
+        self.assertAlmostEqual(box.Length.Value, 20)
+
+    def testAnotherSheetBlocks(self):
+        other = self.doc.addObject("Spreadsheet::Sheet", "Other")
+        other.set("A1", "=Sheet.A2")
+        self.doc.recompute()
+        self.assertRefused(lambda: self.sheet.removeRows("2", 1), "Other", "Sheet.A2")
+
+    def testAnAliasOnARemovedCellBlocks(self):
+        self.sheet.setAlias("A3", "third")
+        self.sheet.set("C1", "=third")
+        box = self.doc.addObject("Part::Box", "Box")
+        box.setExpression("Width", "Sheet.third")
+        self.doc.recompute()
+        self.assertRefused(
+            lambda: self.sheet.removeRows("3", 1), "cell C1 uses third", "Box", "Sheet.third"
+        )
+        self.assertEqual(self.sheet.getAlias("A3"), "third")
+
+    def testAnUnusedAliasDoesNotBlock(self):
+        self.sheet.setAlias("A3", "third")
+        self.sheet.removeRows("3", 1)
+        self.assertEqual(self.sheet.getContents("A3"), "")
+
+    def testAColumnRemoveBlocks(self):
+        self.sheet.set("E1", "=B2 * 3")
+        box = self.doc.addObject("Part::Box", "Box")
+        box.setExpression("Height", "Sheet.B1")
+        self.doc.recompute()
+        message = self.assertRefused(
+            lambda: self.sheet.removeColumns("B", 1), "cell E1 uses B2", "Box", "Sheet.B1"
+        )
+        self.assertTrue(message.startswith("Cannot remove column B:"), message)
+
+    def testAReferenceFromInsideTheRemovedRowsDoesNotBlock(self):
+        self.sheet.set("C2", "=A2 + A3")
+        self.sheet.set("C3", "=A2")
+        self.sheet.set("C5", "=A4")
+        self.doc.recompute()
+        self.sheet.removeRows("2", 2)
+        self.doc.recompute()
+        self.assertEqual(self.sheet.getContents("A2"), "")
+        self.assertEqual(self.sheet.getContents("C3"), "=A2")
+
+    def testARemoveWithNoReferencesIntoItWorks(self):
+        self.sheet.set("C1", "=A1")
+        self.sheet.set("C5", "=A3 + B1")
+        self.doc.recompute()
+        self.sheet.removeRows("2", 1)
+        self.doc.recompute()
+        self.assertEqual(self.sheet.getContents("C1"), "=A1")
+        self.assertEqual(self.sheet.getContents("C4"), "=A2 + B1")
+        self.assertEqual(self.sheet.C4, 31)
+
+    def testEveryBlockerIsNamedUpToFive(self):
+        for row in range(1, 8):
+            self.sheet.set("D%d" % (row + 4), "=A2 + %d" % row)
+        self.doc.recompute()
+        message = self.assertRefused(lambda: self.sheet.removeRows("2", 1), "and 2 more")
+        named = [
+            c for c in ("D5", "D6", "D7", "D8", "D9", "D10", "D11") if "cell %s " % c in message
+        ]
+        self.assertEqual(len(named), 5, message)
+        self.assertTrue(message.endswith("Change them first."), message)
+
+    def testUndoAfterARefusedRemoveChangesNothing(self):
+        self.sheet.set("C1", "=A2")
+        self.doc.recompute()
+        self.doc.clearUndos()
+        before = self.contents()
+        self.doc.openTransaction("remove")
+        with self.assertRaises(ValueError):
+            self.sheet.removeRows("2", 1)
+        self.doc.commitTransaction()
+        self.doc.undo()
+        self.doc.recompute()
+        self.assertEqual(self.contents(), before)
+        self.assertEqual(self.sheet.C1, 20)

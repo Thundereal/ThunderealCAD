@@ -244,9 +244,13 @@ QSize TaskBox::minimumSizeHint() const
     // often can't be used any more.
     // To fix this problem minimumSizeHint() is implemented to again
     // respect the layout's minimum size.
+    // Across, the layout's alone: ActionGroup's fixed 200 made every box,
+    // an idle watcher's of a few short entries too, 200 px wide at least,
+    // cut and scrolled in a Combo View narrower than that; a title and an
+    // entry elide their text instead (register 771)
     QSize s1 = QSint::ActionGroup::minimumSizeHint();
     QSize s2 = QWidget::minimumSizeHint();
-    return {qMax(s1.width(), s2.width()), qMax(s1.height(), s2.height())};
+    return {s2.width(), qMax(s1.height(), s2.height())};
 }
 
 TaskBox::~TaskBox() = default;
@@ -356,9 +360,11 @@ QSize TaskPanel::minimumSizeHint() const
     // often can't be used any more.
     // To fix this problem minimumSizeHint() is implemented to again
     // respect the layout's minimum size.
+    // Across, the layout's alone, as TaskBox::minimumSizeHint() (register
+    // 771): an empty idle page asked for ActionPanel's fixed 200 and scrolled
     QSize s1 = QSint::ActionPanel::minimumSizeHint();
     QSize s2 = QWidget::minimumSizeHint();
-    return {qMax(s1.width(), s2.width()), qMax(s1.height(), s2.height())};
+    return {s2.width(), qMax(s1.height(), s2.height())};
 }
 
 //**************************************************************************
@@ -747,13 +753,58 @@ int TaskView::contentWidth() const
     const QWidget *panel = info->page->panel;
     if (!area || !panel)
         return 0;
-    int need = panel->minimumSizeHint().width() + 2 * area->frameWidth()
+    // What the panel would be to show its titles and entries whole: its
+    // least width is less since a box asks only for its layout and a title
+    // elides (register 771), and a dialog's titles are not to be elided
+    int need = std::max(panel->minimumSizeHint().width(), panel->sizeHint().width())
+        + 2 * area->frameWidth()
         + area->verticalScrollBar()->sizeHint().width();
     const QMargins m = layout->contentsMargins();
     need += m.left() + m.right();
     if (auto mw = getMainWindow())
         need = std::min(need, mw->width() / 2);
     return need;
+}
+
+// A box of nothing but titles and command entries: a watcher's commands
+static bool onlyActionLabels(QLayout *layout)
+{
+    if (!layout)
+        return false;
+    for (int i = 0; i < layout->count(); ++i) {
+        QLayoutItem *item = layout->itemAt(i);
+        if (QWidget *w = item->widget()) {
+            if (!qobject_cast<QSint::ActionLabel*>(w))
+                return false;
+        }
+        else if (QLayout *sub = item->layout()) {
+            if (!onlyActionLabels(sub))
+                return false;
+        }
+    }
+    return true;
+}
+
+int TaskView::idleCommandWidth() const
+{
+    int box = 0;
+    for (TaskWatcher *watcher : ActiveWatcher) {
+        for (QWidget *w : watcher->getWatcherContent()) {
+            auto tb = qobject_cast<TaskBox*>(w);
+            if (tb && onlyActionLabels(tb->groupLayout()))
+                box = std::max(box, tb->sizeHint().width());
+        }
+    }
+    if (!box)
+        return 0;
+    int need = box + 2 * scrollarea->frameWidth()
+        + scrollarea->verticalScrollBar()->sizeHint().width();
+    if (QLayout *l = taskPanel->layout()) {
+        const QMargins m = l->contentsMargins();
+        need += m.left() + m.right();
+    }
+    const QMargins m = layout->contentsMargins();
+    return need + m.left() + m.right();
 }
 
 void TaskView::fitDock(int before)
@@ -770,12 +821,35 @@ void TaskView::fitDock(int before)
     const Qt::DockWidgetArea area = mw->dockWidgetArea(dock);
     if (area != Qt::LeftDockWidgetArea && area != Qt::RightDockWidgetArea)
         return;
-    const int need = contentWidth() + (dock->width() - width());
+    int content = contentWidth();
+    bool idle = false;
+    // No dialog shown, a dock the user never dragged: as wide as the
+    // watchers' command boxes need to show their titles and entries whole,
+    // the widest this session, no more than a quarter of the window. Dragged,
+    // the user's width wins and below it the titles elide (register 771:
+    // Draft's idle "Modify Objects" cut and scrolled in a fresh profile's
+    // 150 px Combo View). Shown only: a Tasks tab behind the Model tab asks
+    // for nothing (501)
+    if (!content && !dockDragged && isVisible()) {
+        dockIdleNeed = std::max(dockIdleNeed, idleCommandWidth());
+        content = dockIdleNeed;
+        idle = content > 0;
+    }
+    int need = content + (dock->width() - width());
+    if (idle)
+        need = std::min(need, mw->width() / 4);
     const int now = dock->width();
     // The dock lands near the width asked of resizeDocks(), not on it (the
     // main window's layout rounds and shares): a few pixels off is still the
     // width it was widened to, not one the user dragged it to
     constexpr int slack = 8;
+    // a width asked of resizeDocks() lands at the next layout pass
+    if (dockAskedWidth && now - dockAskedWidth <= slack && dockAskedWidth - now <= slack)
+        dockAskedWidth = 0;
+    auto ask = [&](int width) {
+        mw->resizeDocks({dock}, {width}, Qt::Horizontal);
+        dockAskedWidth = width;
+    };
     // A width is the user's when the user drags the dock's edge, and only
     // then (eventFilter()): judged by the width alone, the main window's own
     // widening to a new least width -- done before this runs -- passed for a
@@ -787,7 +861,21 @@ void TaskView::fitDock(int before)
     }
     FC_LOG("fitDock need " << need << " now " << now << " before " << before
            << " user " << dockUserWidth << " widened to " << dockWidenedTo
-           << " seen " << dockSeenWidth);
+           << " seen " << dockSeenWidth << " asked " << dockAskedWidth);
+    // The idle need is the dock's own width, not a widening to go back from
+    // (771): kept on a switch to the Model tab, and the width a dialog's
+    // widening goes back to. Taken as the user's width, it was undone on the
+    // next switch, and the dock then knew no width to return to after the
+    // edits (Combo View: 270 -> 396 kept)
+    if (idle) {
+        if (dockUserWidth && dockUserWidth < need)
+            dockUserWidth = need;
+        else if (!dockUserWidth && need > now) {
+            ask(need);
+            dockSeenWidth = need;
+            return;
+        }
+    }
     // Widened already by the layout, or to be: the user's width is the one
     // the dock had before the need grew -- the width it had when last seen
     // with nothing widened, or, failing that, its width before this change
@@ -798,21 +886,23 @@ void TaskView::fitDock(int before)
             dockWidenedTo = std::max(need, now);
         }
     }
-    // nothing widened and room to spare: the width is the user's
-    if (!dockUserWidth && need < now - slack)
+    // nothing widened, none asked and room to spare: the width is the user's
+    if (!dockUserWidth && !dockAskedWidth && need < now - slack)
         dockSeenWidth = now;
     if (need > now) {
         if (!dockUserWidth)
             dockUserWidth = now;
         dockWidenedTo = need;
-        mw->resizeDocks({dock}, {need}, Qt::Horizontal);
+        ask(need);
     }
     else if (dockUserWidth) {
         // back toward the user's width, as far as the need lets it
         const int back = std::max(dockUserWidth, need);
         if (back < now)
-            mw->resizeDocks({dock}, {back}, Qt::Horizontal);
+            ask(back);
         if (back <= dockUserWidth) {
+            // back at the user's width: the width the next widening returns to
+            dockSeenWidth = dockUserWidth;
             dockUserWidth = 0;
             dockWidenedTo = 0;
         }
@@ -1567,6 +1657,8 @@ bool TaskView::eventFilter(QObject *o, QEvent *ev)
                     if (!watched || watched->width() == pressed)
                         return;
                     FC_LOG("dock dragged " << pressed << " -> " << watched->width());
+                    dockDragged = true;
+                    dockAskedWidth = 0;
                     dockUserWidth = 0;
                     dockWidenedTo = 0;
                     dockSeenWidth = watched->width();

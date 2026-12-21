@@ -1016,7 +1016,19 @@ void ServiceWorkers::registerKind(const std::string& kind, Handler handler)
 ServiceWorkers::Reply ServiceWorkers::call(const std::string& kind, const std::string& module,
                                            const std::string& request, double timeoutSeconds)
 {
-    auto reply = Service::instance().call(kind, module, request, timeoutSeconds);
+    ServiceWorkers::Reply reply;
+    {
+        // Not Python's while the call is made and waited for (register 839):
+        // the owner thread that meets it, or anything it waits on, never has
+        // to wait for this thread's GIL. Let go out here, around the whole
+        // call: taken back inside it, the GIL would come back with the
+        // service's mutex held, which a GIL holder entering call() waits for.
+        std::unique_ptr<Base::PyGILStateRelease> unlocked;
+        if (Py_IsInitialized() && PyGILState_Check()) {
+            unlocked = std::make_unique<Base::PyGILStateRelease>();
+        }
+        reply = Service::instance().call(kind, module, request, timeoutSeconds);
+    }
     if (testOwnerWarning()) {
         static std::atomic<bool> said {false};
         if (!said.exchange(true)) {

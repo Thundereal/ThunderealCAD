@@ -625,6 +625,156 @@ TEST_F(ZipFileReaderTest, moreEntriesThanTheClassicRecordCountsAreRead)
     EXPECT_EQ(rest(*stream), "data 66000");
 }
 
+// The directory of a file the user opens is parsed here, from bytes nobody
+// vouched for: a damaged one is an error and nothing else -- no crash, no
+// hang, no reservation sized by a count the file made up. Each case is a
+// good archive with one thing broken, by hand.
+TEST_F(ZipFileReaderTest, aDamagedArchiveFailsWithAnError)
+{
+    auto bytesOf = [](const std::string& path) {
+        std::ifstream in(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    };
+    auto le16At = [](std::string& b, std::size_t at, std::uint64_t v) {
+        b[at] = char(v & 0xFF);
+        b[at + 1] = char((v >> 8) & 0xFF);
+    };
+    auto le32At = [&](std::string& b, std::size_t at, std::uint64_t v) {
+        le16At(b, at, v & 0xFFFF);
+        le16At(b, at + 2, (v >> 16) & 0xFFFF);
+    };
+    auto le64At = [&](std::string& b, std::size_t at, std::uint64_t v) {
+        le32At(b, at, v & 0xFFFFFFFFU);
+        le32At(b, at + 4, v >> 32);
+    };
+    auto read32 = [](const std::string& b, std::size_t at) {
+        std::uint32_t v = 0;
+        for (int k = 3; k >= 0; --k) {
+            v = (v << 8) | static_cast<unsigned char>(b[at + k]);
+        }
+        return v;
+    };
+    auto lastSig = [&](const std::string& b, std::uint32_t sig) {
+        for (std::size_t i = b.size() - 4;; --i) {
+            if (read32(b, i) == sig) {
+                return i;
+            }
+            if (i == 0) {
+                break;
+            }
+        }
+        ADD_FAILURE() << "no signature " << sig;
+        return std::size_t(0);
+    };
+
+    // A classic archive (zipios) and a zip64 one (by hand), both good.
+    const std::string good = bytesOf(_archive);
+    const std::string z64Path = (fs::path(_tempDir.string()) / "good64.zip").string();
+    writeZip64(z64Path, {{"Document.xml", "<Document/>"}, {"a.brp", content(1)}}, true);
+    const std::string good64 = bytesOf(z64Path);
+    const std::size_t end = lastSig(good, 0x06054b50);
+    const std::size_t dir = read32(good, end + 16);
+    const std::size_t end64 = lastSig(good64, 0x06054b50);
+    const std::size_t locator = end64 - 20;
+
+    std::vector<std::pair<std::string, std::string>> cases;
+    cases.emplace_back("empty", "");
+    cases.emplace_back("not a zip", std::string(300, 'x'));
+    cases.emplace_back("the tail cut off", good.substr(0, good.size() - 10));
+    cases.emplace_back("the directory cut off", good.substr(0, dir + 20) + good.substr(end));
+    {
+        std::string b = good;
+        le16At(b, end + 8, 0xFFFF);
+        le16At(b, end + 10, 0xFFFF);
+        cases.emplace_back("a count the directory cannot hold", b);
+    }
+    {
+        std::string b = good;
+        le32At(b, end + 16, 0x7FFFFFF0U);
+        cases.emplace_back("the directory's offset past the file", b);
+    }
+    {
+        std::string b = good;
+        le32At(b, end + 12, 0x7FFFFFF0U);
+        cases.emplace_back("the directory's size past the file", b);
+    }
+    {
+        std::string b = good;
+        le16At(b, dir + 28, 0xFFFF);
+        cases.emplace_back("a name length past the directory", b);
+    }
+    {
+        std::string b = good;
+        le16At(b, dir + 30, 0xFFFF);
+        cases.emplace_back("an extra field length past the directory", b);
+    }
+    {
+        std::string b = good;
+        le32At(b, dir + 42, dir);
+        cases.emplace_back("a local header at the directory", b);
+    }
+    {
+        std::string b = good;
+        // The directory said to start at the first local header and to run
+        // up to the end record: it overlaps every entry.
+        le32At(b, end + 16, 0);
+        le32At(b, end + 12, end);
+        cases.emplace_back("a directory over the local headers", b);
+    }
+    {
+        std::string b = good64;
+        le64At(b, locator + 8, b.size() + 1000);
+        cases.emplace_back("a zip64 locator pointing past the file", b);
+    }
+    {
+        std::string b = good64;
+        le64At(b, locator + 8, 0);
+        cases.emplace_back("a zip64 locator pointing at a local header", b);
+    }
+    {
+        std::string b = good64;
+        const std::size_t z64 = read32(b, locator + 8);
+        le64At(b, z64 + 32, 0xFFFFFFFFFFFFULL);
+        cases.emplace_back("a zip64 count past everything", b);
+    }
+    {
+        std::string b = good64;
+        // The extra field's id no longer zip64's: the offset is all ones
+        // with nothing to say what it is.
+        const std::size_t firstDir = read32(b, read32(b, locator + 8) + 48);
+        const std::size_t nameLen = static_cast<unsigned char>(b[firstDir + 28]);
+        le16At(b, firstDir + 46 + nameLen, 0x9999);
+        cases.emplace_back("a zip64 offset with no zip64 extra field", b);
+    }
+
+    {
+        std::string b = good64;
+        // A directory of 2^63 bytes whose offset wraps round to end where it
+        // should: added, the two say the directory is in its place.
+        const std::size_t z64 = read32(b, locator + 8);
+        const std::uint64_t huge = 0x8000000000000000ULL;
+        le64At(b, z64 + 40, huge);
+        le64At(b, z64 + 48, std::uint64_t(z64) - huge);
+        cases.emplace_back("a zip64 directory whose offset and size wrap round", b);
+    }
+    {
+        std::string b = good64;
+        const std::size_t firstDir = read32(b, read32(b, locator + 8) + 48);
+        const std::size_t nameLen = static_cast<unsigned char>(b[firstDir + 28]);
+        le64At(b, firstDir + 46 + nameLen + 4, 0xFFFFFFFFFFFFFFF0ULL);
+        cases.emplace_back("a zip64 local header offset that wraps round", b);
+    }
+
+    for (const auto& [what, bytes] : cases) {
+        const std::string path = (fs::path(_tempDir.string()) / "damaged.zip").string();
+        {
+            std::ofstream out(path, std::ios::binary | std::ios::trunc);
+            out << bytes;
+        }
+        EXPECT_THROW(Base::ZipFileReader reader(path), Base::FileException) << what;
+    }
+}
+
 // A document's entries are served to their owners while the top reader
 // walks its list of registered files, and an owner can add to that list as
 // it reads: GuiDocument.xml's view providers register their colour files,

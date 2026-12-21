@@ -7,6 +7,7 @@ a second, which keeps it in the view. Claims:
     size asked for, the first, the middle and the last three pictures;
   - a GIF of 11 frames (when there is an encoder for one);
   - a video of the size asked for (when there is an encoder for one);
+    an MP4 is H.264, which web browsers play;
   - a progress callback saying no stops the export, and leaves no file;
   - after each, the animation is not active and the box is where the
     design has it; exported while active at 0.5 s, it is back at 0.5 s;
@@ -49,6 +50,22 @@ def pump(seconds=0.2):
     while time.monotonic() < end:
         QtWidgets.QApplication.processEvents()
         time.sleep(0.01)
+
+
+def videoCodec(videoexport, path):
+    """The codec of the file's video stream, by PyAV or by ffmpeg"""
+    av = videoexport._av()
+    if av is not None:
+        with av.open(path) as f:
+            return f.streams.video[0].codec_context.name
+    import re
+
+    from freecad import hiddenprocess
+
+    out = hiddenprocess.run([videoexport._ffmpeg(), "-hide_banner", "-i", path],
+                            capture_output=True, text=True, check=False).stderr
+    found = re.findall(r"Video: (\w+)", out)
+    return found[0] if found else out[-300:]
 
 
 def run():
@@ -114,6 +131,9 @@ def run():
                   os.path.isfile(path) and os.path.getsize(path) > 500
                   and done["Encoder"] in ("av", "ffmpeg"),
                   (video, done["Encoder"], os.path.getsize(path) if os.path.isfile(path) else 0))
+            if video == ".mp4":
+                codec = videoCodec(videoexport, path)
+                check("the MP4 is H.264, which web browsers play (794)", codec == "h264", codec)
         else:
             note("SKIP no video encoder here")
 

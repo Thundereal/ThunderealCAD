@@ -14,6 +14,7 @@ Claims, on a meshed steel bar in an analysis, its mesh shown:
     shown and the mesh hidden again.
 """
 import os
+import shutil
 import time
 import traceback
 
@@ -26,6 +27,17 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "FemResultHidesMesh"
 STEPS = []
 STATE = {}
+
+
+def ccx_binary():
+    """The CalculiX binary the solver would run: the Ccx preferences' one, or ccx on
+    PATH (as femtest's test_motionloads finds it). None if there is none."""
+    binary = (
+        FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Fem/Ccx")
+        .GetString("ccxBinaryPath", "")
+        .strip()
+    )
+    return shutil.which(binary) if binary else shutil.which("ccx")
 
 
 def note(msg):
@@ -166,4 +178,9 @@ def advance():
     QtCore.QTimer.singleShot(delay, run)
 
 
-advance()
+# Every claim needs a solve: without ccx, say so up front instead of failing.
+if ccx_binary():
+    advance()
+else:
+    note("SKIP CalculiX (ccx) not found: set it in the FEM preferences or put ccx on PATH")
+    finish()

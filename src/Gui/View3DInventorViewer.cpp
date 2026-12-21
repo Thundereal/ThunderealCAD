@@ -7888,14 +7888,27 @@ void View3DInventorViewer::placeForegroundClear()
     if (!covers.isEmpty() && width > 0 && height > 0) {
         // Where the bars are drawn unslid, in the foreground camera's units:
         // an orthographic camera of height 10 at the middle of the view, the
-        // shorter side of the view spanning the 10.
+        // shorter side of the view spanning the 10. Measured without the
+        // slide, under the foreground's own camera, light and colour: a label's
+        // box is snapped to whole pixels from where it lies on the screen, so
+        // the box measured slid and moved back by the slide was not the unslid
+        // one -- measured while slid for a panel, it put the bars back a
+        // column off when the panel went (register 836).
+        auto group = new SoGroup;
+        group->ref();
+        for (int i = 0; i < count; ++i) {
+            if (i != ForegroundOwnChildren - 1) {
+                group->addChild(foregroundroot->getChild(i));
+            }
+        }
         SoGetBoundingBoxAction bbox{SbViewportRegion(size)};
-        bbox.apply(foregroundroot);
+        bbox.apply(group);
+        group->unref();
         const SbBox3f box = bbox.getBoundingBox();
         if (!box.isEmpty()) {
             const double perUnit = std::min(width, height) / 10.0;
             const auto px = [&](float x) {
-                return int(std::lround(width / 2.0 + (x - current) * perUnit));
+                return int(std::lround(width / 2.0 + x * perUnit));
             };
             const auto py = [&](float y) {
                 return int(std::lround(height / 2.0 - y * perUnit));

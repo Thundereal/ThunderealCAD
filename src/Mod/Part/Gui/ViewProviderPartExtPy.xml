@@ -90,6 +90,20 @@ any of them (any view, not this one only).
             </UserDocu>
         </Documentation>
     </Methode>
+    <Methode Name="getLevelJobStats" Const="true">
+        <Documentation>
+            <UserDocu>
+getLevelJobStats() -> dict
+
+For testing: what the builds of the exact mesh did in this session, for
+every view (not this one only): 'started', 'dropped' (finished for
+nothing: cancelled or replaced while they ran), 'refused' (turned down,
+the memory floor or a failed mesh), 'adopted' (asks that took over a
+build already running for the same shape) and 'landed' (builds whose
+mesh reached its view).
+            </UserDocu>
+        </Documentation>
+    </Methode>
     <Attribute Name="ShapePropertyName">
         <Documentation>
             <UserDocu>Set/get shape property name</UserDocu>

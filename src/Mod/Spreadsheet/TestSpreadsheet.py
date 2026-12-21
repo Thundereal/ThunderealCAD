@@ -2110,3 +2110,100 @@ class TestSpreadsheetRemoveReferencedCells(unittest.TestCase):
         self.doc.recompute()
         self.assertEqual(self.contents(), before)
         self.assertEqual(self.sheet.C1, 20)
+
+
+class TestSpreadsheetNumbersSaveExact(unittest.TestCase):
+    """Register 824: an expression's number was printed at 15 digits for its
+    content line and for saving, so 0.1 + 0.2 (0.30000000000000004) came back
+    from a save as 0.3 -- in a cell, and in an object's expression once it
+    recomputed. Numbers print in the shortest text that reads back exactly."""
+
+    X = 0.1 + 0.2
+
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("NumbersExact")
+        self.sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+        self.dir = tempfile.mkdtemp(prefix="fc_exact_")
+
+    def tearDown(self):
+        for name in list(FreeCAD.listDocuments()):
+            if name.startswith("NumbersExact") or name == "exact":
+                FreeCAD.closeDocument(name)
+        import shutil
+
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def reopened(self):
+        path = os.path.join(self.dir, "exact.FCStd")
+        self.doc.saveAs(path)
+        FreeCAD.closeDocument(self.doc.Name)
+        self.doc = FreeCAD.openDocument(path)
+        for obj in self.doc.Objects:
+            obj.touch()
+        self.doc.recompute()
+        return self.doc
+
+    @staticmethod
+    def number(value):
+        return value.Value if hasattr(value, "Value") else value
+
+    def testTheContentLineKeepsEveryDigit(self):
+        for formula, content in (
+            ("=0.30000000000000004", "0.30000000000000004"),
+            ("0.30000000000000004", "0.30000000000000004"),
+            ("=0.30000000000000004 mm", "=0.30000000000000004 mm"),
+        ):
+            self.sheet.set("A1", formula)
+            self.assertEqual(self.sheet.getContents("A1"), content, formula)
+
+    def testShortNumbersStayShort(self):
+        for formula, content in (
+            ("=0.1", "0.1"),
+            ("25", "25"),
+            ("=2.5 mm", "=2.5 mm"),
+            # round numbers are not written with an exponent
+            ("20", "20"),
+            ("=60", "60"),
+            ("1500", "1500"),
+            ("=100 mm", "=100 mm"),
+        ):
+            self.sheet.set("A1", formula)
+            self.assertEqual(self.sheet.getContents("A1"), content, formula)
+
+    def testSettingTheContentLineAgainKeepsTheValue(self):
+        """what edit-and-Enter does: the content text set back"""
+        self.sheet.set("A1", "=0.30000000000000004 mm")
+        self.sheet.set("A1", self.sheet.getContents("A1"))
+        self.doc.recompute()
+        self.assertEqual(self.sheet.A1.Value, self.X)
+
+    def testCellsSurviveASave(self):
+        for cell, formula in (
+            ("A1", "=0.30000000000000004"),
+            ("A2", "0.30000000000000004"),
+            ("A3", "=0.30000000000000004 mm"),
+        ):
+            self.sheet.set(cell, formula)
+        self.doc.recompute()
+        sheet = self.reopened().getObject("Sheet")
+        for cell in ("A1", "A2", "A3"):
+            self.assertEqual(self.number(getattr(sheet, cell)), self.X, cell)
+
+    def testAnObjectsExpressionSurvivesASave(self):
+        box = self.doc.addObject("Part::Box", "Box")
+        box.setExpression("Length", "0.30000000000000004 mm")
+        self.doc.recompute()
+        self.assertEqual(box.Length.Value, self.X)
+        box = self.reopened().getObject("Box")
+        self.assertEqual(box.Length.Value, self.X)
+
+    def testTheForumCases(self):
+        """forum t=44057: 0.1 prints 0.1, and 1.000000000000001 survives a save"""
+        self.sheet.set("A1", "=0.1")
+        self.sheet.set("A2", "=1.000000000000001")
+        self.doc.recompute()
+        self.assertEqual(self.sheet.getContents("A1"), "0.1")
+        self.assertEqual(self.sheet.getContents("A2"), "1.000000000000001")
+        sheet = self.reopened().getObject("Sheet")
+        self.assertEqual(sheet.A1, 0.1)
+        self.assertEqual(sheet.A2, 1.000000000000001)

@@ -49,7 +49,9 @@ count of calls by what was meshed and the drain's own lines:
   - the GUI thread was not held: a 5 ms timer, from openDocument's return
     to the drain's end, saw no gap longer than GAP_RATIO times the same
     load's open (the open is the GUI thread's own work, and says how loaded
-    the box is). Measured: the longest gap is 1.1 to 1.6 times the open
+    the box is), or GAP_FLOOR, whichever is longer: the GUI thread's own
+    gaps do not shrink with a fast open (batch-p: 0.238 s after a 0.094 s
+    open). Measured: the longest gap is 1.1 to 1.6 times the open
     when the drain meshes nothing, a load whose open was slow included
     (0.331 / 0.261 s), and 4.0 to 7.6 times when the drain meshes on the GUI
     thread (the nested Nest on register 300's build: 1.15-1.19 s against
@@ -90,8 +92,10 @@ LOADS = 4
 COUNT = PLATES + 2 + SPHERES
 # What the pre-mesh has to mesh: each plate, Pair, Nest, each sphere
 DISTINCT = PLATES + 2 + SPHERES
-# the longest gap allowed, in the same load's opens (see the docstring)
+# the longest gap allowed, in the same load's opens, and never below the
+# floor (see the docstring)
 GAP_RATIO = 2.5
+GAP_FLOOR = 0.3
 VIEW = "a shape a view shows"
 PREMESH = "a shape pre-meshed at an open"
 
@@ -288,7 +292,7 @@ def loaded():
 
 def gap_bound(open_s):
     """the longest GUI-thread gap allowed after an open of open_s seconds"""
-    return GAP_RATIO * open_s
+    return max(GAP_FLOOR, GAP_RATIO * open_s)
 
 
 # Measured loads the bound has to judge right (register 835): a clean load

@@ -198,11 +198,34 @@ public:
     void removeRows(int row, int count);
 
     /** Throws Base::ValueError, before anything changes, when removing \a count
-     * rows (\a rows true) or columns at \a index would leave a formula outside
-     * them with a range that has no cells left, or without the alias a range
-     * starts or ends at. removeRows() and removeColumns() call it. Register 779.
+     * rows (\a rows true) or columns at \a index would break what refers into
+     * them: a range left with no cells, or without the alias it starts or ends
+     * at (register 779); a cell reference, or the alias of a removed cell, from
+     * a cell outside them or from any other object (register 787). The message
+     * names up to five. removeRows() and removeColumns() call it.
      */
     void checkRemove(int index, int count, bool rows) const;
+
+    /// checkRemove() for the rows (\a rows true) or columns \a indices, removed
+    /// together in one command: a reference between them does not refuse it.
+    void checkRemove(std::vector<int> indices, bool rows) const;
+
+    /** Checks \a indices as one removed set, then lets the removes of its runs
+     * through without checking each on its own -- a reference from one run
+     * into another goes with them -- for as long as it lives. The table's
+     * Remove rows and Remove columns commands hold one. Register 787.
+     */
+    class SpreadsheetExport RemoveChecked
+    {
+    public:
+        RemoveChecked(PropertySheet& sheet, const std::vector<int>& indices, bool rows);
+        ~RemoveChecked();
+        RemoveChecked(const RemoveChecked&) = delete;
+        RemoveChecked& operator=(const RemoveChecked&) = delete;
+
+    private:
+        PropertySheet& sheet;
+    };
 
     void insertColumns(int col, int count);
 
@@ -297,6 +320,16 @@ private:
     friend class Sheet;
 
     Cell* cellAt(App::CellAddress address);
+
+    // What checkRemove() refuses for: one line per range or reference into
+    // the rows or columns \a indices (sorted) -- "cell C9 uses the range
+    // A3:A5, which has no cell left", "cell C1 uses A2", "Box's Length uses
+    // Sheet.A2" -- this sheet's own cells first. Registers 779, 787.
+    std::vector<std::string> removeBlockers(const std::vector<int>& indices, bool rows) const;
+
+    // RemoveChecked's count: while above 0, checkRemove(index, count, rows)
+    // lets a remove through.
+    int removeChecked = 0;
 
     // The removes themselves; removeRows() and removeColumns() wrap them in a
     // check and a rollback.

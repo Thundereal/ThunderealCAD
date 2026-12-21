@@ -645,6 +645,11 @@ bool Cell::getDisplayUnit(DisplayUnit& unit) const
     return isUsed(DISPLAY_UNIT_SET);
 }
 
+bool Cell::displayUnitApplies(const Base::Unit& unit) const
+{
+    return isUsed(DISPLAY_UNIT_SET) && !unit.isEmpty() && unit == displayUnit.unit;
+}
+
 void Cell::checkAutoAlias()
 {
     if (address.row() > 0) {
@@ -1927,7 +1932,9 @@ QVariant Cell::getEditData(bool silent) const {
             auto expr = evalWhole(expression.get());
             if(expr->isDerivedFrom(NumberExpression::getClassTypeId())) {
                 auto q = static_cast<NumberExpression*>(expr.get())->getQuantity();
-                if(!isUsed(DISPLAY_UNIT_SET))
+                // the editor takes the display unit, and its scale, only for
+                // a value of that unit: a plain 7 is not 0.7 cm (register 809)
+                if(!displayUnitApplies(q.getUnit()))
                     return QVariant::fromValue(q);
                 QHash<QString, QVariant> map;
                 map[QStringLiteral("value")] = QVariant::fromValue(q);
@@ -1940,7 +1947,7 @@ QVariant Cell::getEditData(bool silent) const {
             Base::Quantity q;
             App::pyToQuantity(q, listExpr->getItems()[0]->getPyValue());
             map[QStringLiteral("value")] = QVariant::fromValue(q);
-            if(isUsed(DISPLAY_UNIT_SET)) {
+            if(displayUnitApplies(q.getUnit())) {
                 map[QStringLiteral("unit")] = QString::fromUtf8(displayUnit.stringRep.c_str());
                 map[QStringLiteral("scale")] = displayUnit.scaler;
             }
@@ -2078,12 +2085,10 @@ QVariant Cell::getDisplayData(bool silent) const {
         else
             q = qvariant_cast<Base::Quantity>(iter.value());
 
-        if(isUsed(DISPLAY_UNIT_SET)) {
-            if (q.getUnit().isEmpty() || q.getUnit() == displayUnit.unit) {
-                QString number = QLocale::system().toString(
-                        q.getValue() / displayUnit.scaler,'f',Base::UnitsApi::getDecimals());
-                return number + Base::Tools::fromStdString(" " + displayUnit.stringRep);
-            }
+        if(displayUnitApplies(q.getUnit())) {
+            QString number = QLocale::system().toString(
+                    q.getValue() / displayUnit.scaler,'f',Base::UnitsApi::getDecimals());
+            return number + Base::Tools::fromStdString(" " + displayUnit.stringRep);
         }
         QString str = QString::fromStdString(q.getUserString());
         if (qAbs(q.getValue()) >= 1000.0)
@@ -2301,38 +2306,23 @@ std::string Cell::getFormattedQuantity()
         double duScale = du.scaler;
         const Base::Unit& computedUnit = floatProp->getUnit();
         qFormatted = QLocale().toString(rawVal, 'f', Base::UnitsApi::getDecimals());
-        if (hasDisplayUnit) {
-            if (computedUnit.isEmpty() || computedUnit == du.unit) {
-                QString number =
-                    QLocale().toString(rawVal / duScale, 'f', Base::UnitsApi::getDecimals());
-                qFormatted = number + Base::Tools::fromStdString(" " + displayUnit.stringRep);
-            }
+        // the grid's rule (register 809): a display unit applies only to a
+        // value of that unit
+        if (hasDisplayUnit && displayUnitApplies(computedUnit)) {
+            QString number =
+                QLocale().toString(rawVal / duScale, 'f', Base::UnitsApi::getDecimals());
+            qFormatted = number + Base::Tools::fromStdString(" " + du.stringRep);
         }
     }
     else if (prop->isDerivedFrom(App::PropertyFloat::getClassTypeId())) {
+        // a plain number: a display unit does not apply (register 809)
         double rawVal = static_cast<const App::PropertyFloat*>(prop)->getValue();
-        DisplayUnit du;
-        bool hasDisplayUnit = getDisplayUnit(du);
-        double duScale = du.scaler;
         qFormatted = QLocale().toString(rawVal, 'f', Base::UnitsApi::getDecimals());
-        if (hasDisplayUnit) {
-            QString number =
-                QLocale().toString(rawVal / duScale, 'f', Base::UnitsApi::getDecimals());
-            qFormatted = number + Base::Tools::fromStdString(" " + displayUnit.stringRep);
-        }
     }
     else if (prop->isDerivedFrom(App::PropertyInteger::getClassTypeId())) {
         double rawVal = static_cast<const App::PropertyInteger*>(prop)->getValue();
-        DisplayUnit du;
-        bool hasDisplayUnit = getDisplayUnit(du);
-        double duScale = du.scaler;
         int iRawVal = std::round(rawVal);
         qFormatted = QLocale().toString(iRawVal);
-        if (hasDisplayUnit) {
-            QString number =
-                QLocale().toString(rawVal / duScale, 'f', Base::UnitsApi::getDecimals());
-            qFormatted = number + Base::Tools::fromStdString(" " + displayUnit.stringRep);
-        }
     }
     result = Base::Tools::toStdString(qFormatted);
     return result;

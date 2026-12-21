@@ -48,10 +48,26 @@ VIDEO = (".mp4", ".avi", ".webm")
 # H.264, which every web browser plays: openh264 (BSD) in the LGPL ffmpeg
 # the package ships, x264 in a GPL one a user may bring. MPEG-4 Part 2 is
 # the last resort, and browsers do not play it, so encode() warns (794).
+# A .webm is VP9 where libvpx is, else AV1, which the LGPL ffmpeg has.
 CODECS = {
     ".mp4": ("libopenh264", "libx264", "mpeg4"),
     ".avi": ("mpeg4",),
-    ".webm": ("libvpx-vp9",),
+    ".webm": ("libvpx-vp9", "libsvtav1", "libaom-av1"),
+}
+
+# The AV1 encoders' options: a constant quality, not a bit rate. Measured
+# on 90 frames of a turning CAD view, 1280x720 at 30 fps, 2026-12-21 (794),
+# beside the H.264 MP4 (openh264 at 1 Mbit/s: 991 kbit/s, 40.9 dB PSNR):
+#   SVT-AV1, preset 6, CRF 35: 406 kbit/s, 41.3 dB, 0.9 s to encode;
+#   libaom, cpu-used 6, CRF 35: 276 kbit/s, 41.4 dB, 6.2 s (118 s at its
+#   own default speed, cpu-used 1).
+# Both are smaller than the MP4 at its quality or better. SVT-AV1 comes
+# first: at preset 4 it is as small as libaom (253 kbit/s, 41.3 dB) in a
+# quarter of the time, and preset 6 takes half that again. libaom's tiles
+# would make it faster but refuse a small frame (64x48), so it has none.
+AV1_OPTIONS = {
+    "libsvtav1": {"preset": "6", "crf": "35"},
+    "libaom-av1": {"cpu-used": "6", "row-mt": "1", "crf": "35"},
 }
 
 
@@ -187,9 +203,11 @@ def _encodeAv(path, files, fps, size, codec):
     # PyAV takes the rate as a rational; a FrameRate is a float
     rate = Fraction(fps).limit_denominator(1001)
     with av.open(path, "w") as output:
-        stream = output.add_stream(codec, rate)
+        stream = output.add_stream(codec, rate, options=dict(AV1_OPTIONS.get(codec, {})))
         stream.width, stream.height = size
         stream.pix_fmt = "yuv420p"
+        if codec in AV1_OPTIONS:
+            stream.bit_rate = 0  # the CRF's quality, with no rate to keep to
         bits = _bitRate(codec, size, fps)
         if bits:
             stream.bit_rate = bits
@@ -208,6 +226,10 @@ def _encodeFfmpeg(path, pattern, fps, codec, gif=False, bitRate=None):
         cmd += ["-c:v", codec, "-pix_fmt", "yuv420p"]
         if codec == "libvpx-vp9":
             cmd += ["-b:v", "0", "-crf", "32"]
+        elif codec in AV1_OPTIONS:
+            for key, value in AV1_OPTIONS[codec].items():
+                cmd += ["-" + key, value]
+            cmd += ["-b:v", "0"]
         elif bitRate:
             cmd += ["-b:v", str(bitRate)]
     cmd.append(path)

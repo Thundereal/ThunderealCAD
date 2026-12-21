@@ -1677,7 +1677,11 @@ Phase 5, built so far (2026-11-12):
   at each as a PNG (`compose` may paint over it), and encodes them: a
   video (.mp4, .webm, .avi) by PyAV when it is installed and by an ffmpeg
   executable otherwise, a GIF by Pillow or ffmpeg, and a path ending in
-  .png keeps the numbered frames. `exportAnimation(anim, path)` is the
+  .png keeps the numbered frames. An .mp4 is H.264 -- openh264 in the
+  LGPL ffmpeg the package ships, x264 in a GPL one -- and MPEG-4 Part 2
+  only when neither is there, with a warning that browsers may not play
+  it; a .webm is VP9 where libvpx is, else AV1, by SVT-AV1 or libaom
+  (794). `exportAnimation(anim, path)` is the
   Animation's: every frame of its range at its `FrameRate`, the animation
   left as it was (stopped, or at the time it showed). The Assembly
   simulation's Save Animation is now a caller: its own frame loop and

@@ -286,8 +286,30 @@ def loaded():
     QtCore.QTimer.singleShot(700, next_load)
 
 
+def gap_bound(open_s):
+    """the longest GUI-thread gap allowed after an open of open_s seconds"""
+    return GAP_RATIO * open_s
+
+
+# Measured loads the bound has to judge right (register 835): a clean load
+# whose open was fast (batch-p: gap 0.238 s after a 0.094 s open, failed
+# at 2.5 x the open alone), and the drain meshing on the GUI thread
+# (register 300's build: gaps 1.152-1.193 s after opens of 0.15-0.30 s;
+# the shortest gap with the slowest open, the hardest pair to catch).
+REPLAY_CLEAN = (0.238, 0.094)
+REPLAY_MESHING = (1.152, 0.300)
+
+
 def verdict():
     try:
+        gap, open_s = REPLAY_CLEAN
+        check("replay: a clean load after a fast open is within the bound",
+              gap <= gap_bound(open_s),
+              "gap %.3f s, bound %.3f s (the open %.3f s)" % (gap, gap_bound(open_s), open_s))
+        gap, open_s = REPLAY_MESHING
+        check("replay: the drain meshing on the GUI thread is over the bound",
+              gap > gap_bound(open_s),
+              "gap %.3f s, bound %.3f s (the open %.3f s)" % (gap, gap_bound(open_s), open_s))
         for index, run in enumerate(state["runs"]):
             if index == 0:
                 continue
@@ -298,7 +320,7 @@ def verdict():
                   run["calls"].get(PREMESH, 0) >= DISTINCT,
                   "%d calls '%s' for %d shapes" % (run["calls"].get(PREMESH, 0), PREMESH,
                                                    DISTINCT))
-            bound = GAP_RATIO * run["open"]
+            bound = gap_bound(run["open"])
             check(tag + "the GUI thread was not held", run["gap"] <= bound,
                   "longest gap %.3f s, bound %.3f s (the open %.3f s)"
                   % (run["gap"], bound, run["open"]))

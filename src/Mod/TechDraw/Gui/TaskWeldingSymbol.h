@@ -141,6 +141,8 @@ protected:
     QString m_currDir;
 
 private:
+    /// A weld symbol's icon in \a button's text colour (weldSymbolIcon, register 848)
+    QIcon symbolIcon(QPushButton* button, const QString& path);
     std::unique_ptr<Ui_TaskWeldingSymbol> ui;
 
     TechDraw::DrawLeaderLine* m_leadFeat;

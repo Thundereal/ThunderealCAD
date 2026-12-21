@@ -15,11 +15,15 @@ one change at a time: the camera turned to three standard views, an edit of the
 part, a colour for each of its faces (on Intel a 0.55 s stop, sampled in its
 paint's wait for the copy), a selection and its clearing (the highlight), the
 axis cross shown and hidden (an overlay), and a picture of the view taken
-(saveImage). For each, the view's paints are timed for READ_S: from
-the paint event to a zero-delay timer it posts, which runs once the paint is over.
-The event loop's longest gap is noted (INFO): what else the change sets off -- the
-property view, the tree -- is in it too. Claims, for each:
-  - no paint as long as GAP_SHARE of a copy's latency;
+(saveImage). For each, READ_S long, the view's paints are timed -- from the
+paint event to a zero-delay timer it posts, which runs once the paint is over --
+and so is the event loop, by its longest gap between the ticks of a 5 ms timer.
+A paint that waits for its copy is in both. Neither alone will do: what else a
+change sets off outside any paint -- a selection's property view and tree,
+150-250 ms on Windows -- is in the gap only, and Linux's event loop runs the
+zero-delay timer late now and then (dell, Vulkan: a 607 ms "paint" in a window
+whose longest gap was 5 ms), which is in the paint only. Claims, for each:
+  - the shorter of the two is less than GAP_SHARE of a copy's latency;
   - but for the camera's turns: what the view holds by itself at the end --
     read out of its GL widget, no paint of the test's own -- is what it holds
     after four redraws: the copy that landed was presented, and it was this
@@ -32,10 +36,12 @@ paints were taken present-only, and no frame spun waiting for its copy (the
 report's wait, ms a frame).
 
 With no latency asked for (the row GuiReadbackCopyNoWait_noknob), the GPU is
-as fast as it is: no paint lasts NOKNOB_PAINT_MS -- the edit's first paint,
-which builds the part's meshes, noted only, and the picture's, which writes it
-out, NOKNOB_PICTURE_MS. On an Intel UHD 770 a
-picture's paint waited about 0.3 s for its copy.
+as fast as it is: the shorter of the two is under NOKNOB_PAINT_MS -- the
+edit's first paint, which builds the part's meshes, noted only, and the
+picture's, which writes it out, NOKNOB_PICTURE_MS. A selection's 150-250 ms of
+work outside any paint does not trip it: its paints are short, and the shorter
+is claimed. On an Intel UHD 770 a picture's paint waited about 0.3 s for its
+copy, and the loop with it.
 
 GT_EXPECT_WAIT=1 (the row with FC_BGFX_READBACK_POLL=0, which keeps the frame
 waiting for its copy as before): the paint claim is turned round -- some change
@@ -216,7 +222,8 @@ class Gaps(QtCore.QObject):
         self.last = now
 
     def start(self):
-        self.last, self.longest = None, 0.0
+        """from now: a paint that stops the loop before the first tick counts"""
+        self.last, self.longest = time.monotonic(), 0.0
         self.timer.start()
 
     def stop(self):
@@ -327,10 +334,12 @@ def run():
                    ("a picture of the view taken", picture, False))
         longest = []
         for i, (what, change, camera) in enumerate(changes):
-            gaps.start()
             before = paints.count
             paints.longest = 0.0
             change()
+            # timed from when the change has returned: its own work, done
+            # before any paint, is not a paint's
+            gaps.start()
             settle(READ_S)
             gap = gaps.stop()
             paint = 1000.0 * paints.longest
@@ -348,9 +357,10 @@ def run():
                      "with no latency to tell it from" % (what, paint))
             elif not EXPECT_WAIT:
                 bound = NOKNOB_PICTURE_MS if not LATENCY and change is picture else bound_all
-                check("%s: no paint lasts %.0f ms%s"
+                check("%s: no paint stops the event loop for %.0f ms%s"
                       % (what, bound, " (%.0f%% of a copy)" % (100 * GAP_SHARE) if LATENCY
-                         else ""), paint < bound, "longest paint %.0f ms" % paint)
+                         else ""), min(paint, gap) < bound,
+                      "longest paint %.0f ms, the loop's longest gap %.0f ms" % (paint, gap))
             if camera:
                 note("INFO %s: %.2f%% of the view differs from four redraws later (not "
                      "claimed: the docstring)" % (what, 100 * share))

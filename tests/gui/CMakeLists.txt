@@ -3526,6 +3526,13 @@ fc_add_gui_test(GuiReadbackCopyNoWait_tests_run
                 readback-copy-no-wait.py --timeout 240)
 set_property(TEST GuiReadbackCopyNoWait_tests_run APPEND PROPERTY
              ENVIRONMENT "FC_BGFX_READBACK_SHARE=0;FC_BGFX_READBACK_LATENCY_MS=500")
+# A picture whose read-back failed (the device lost) is an error and no file,
+# not the buffer's old contents saved as the picture (register 800): every
+# polled read made to fail.
+fc_add_gui_test(GuiReadbackFailedRead_tests_run
+                readback-failed-read.py --timeout 240)
+set_property(TEST GuiReadbackFailedRead_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_FAIL_EVERY=1")
 fc_add_gui_test(GuiReadbackCopyNoWait_noknob_tests_run
                 readback-copy-no-wait.py --timeout 240)
 set_property(TEST GuiReadbackCopyNoWait_noknob_tests_run APPEND PROPERTY

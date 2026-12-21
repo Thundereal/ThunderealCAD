@@ -24,7 +24,11 @@ a short view it stands over the bar's top, which is how the bar is found.
 Claims, on a FEM result pipeline coloured by a field:
   - the bar's labels end at the view's right edge, whole (827);
   - so after the view is made shorter, and taller again, with nothing else
-    changed (827);
+    changed (827); and back within a pixel of where it was first (836);
+  - the pipeline's panel opened and closed, with no panel over the view: the
+    bar in the very same columns each time (836: the panel sets the bar's
+    range again, the same labels, and the bar was measured again where it was
+    laid out, its labels' box snapped to other pixels there);
   - with every panel overlaid (View > Overlay), the same, and the bar ends
     above a panel laid along the view's bottom (827);
   - with the pipeline's panel open in the overlay on the right, the bar is
@@ -271,7 +275,7 @@ def a_coloured_result():
     if not check("a result coloured by a field, in a 3D view", view is not None):
         return
     STATE["view"] = view
-    at_edge("with no panel over the view", view)
+    STATE["first"] = at_edge("with no panel over the view", view)
 
 
 @step(500)
@@ -302,7 +306,36 @@ def resized():
     if check("the view is made taller again", view is not None
              and view.height() >= STATE["view"].height() - 2,
              "%s -> %s" % (STATE["view"], view)):
-        at_edge("the view made taller again (%dx%d)" % (view.width(), view.height()), view)
+        box = at_edge("the view made taller again (%dx%d)" % (view.width(), view.height()), view)
+        first = STATE.get("first")
+        if box and first:
+            check("... the bar within a pixel of where it was first",
+                  abs(box[0] - first[0]) <= 1 and abs(box[1] - first[1]) <= 1,
+                  "bar %s, first %s" % (box, first))
+
+
+@step(500)
+def relabelled():
+    """The pipeline's panel opened and closed three times, the panels docked:
+    each sets the bar's range again, with the same labels"""
+    if "view" not in STATE:
+        return
+    view = view_rect()
+    home = bar_box(view)
+    if not check("before the panel, a colour bar is drawn", home is not None):
+        return
+    for turn in range(1, 4):
+        FreeCADGui.activeDocument().setEdit(STATE["pipeline"].Name)
+        settle(1500)
+        FreeCADGui.Control.closeDialog()
+        settle(1500)
+        now = view_rect()
+        if now != view:
+            note("INFO the view changed with the panel: %s -> %s" % (view, now))
+        box = bar_box(now)
+        check("the panel opened and closed (%d), the same labels: the colour bar in the very "
+              "same columns" % turn, box is not None and box[:2] == home[:2],
+              "bar %s, before %s" % (box, home))
 
 
 @step(500)

@@ -65,6 +65,7 @@
 #include "QGIArrow.h"
 #include "QGIDimLines.h"
 #include "QGIVertex.h"
+#include "PagePick.h"
 #include "Rez.h"
 #include "TaskSelectLineAttributes.h"
 #include "QGCustomSvg.h"
@@ -3326,6 +3327,10 @@ void QGIViewDimension::setPickable(bool pickable)
         item->setAcceptHoverEvents(pickable);
     }
     datumLabel->setFlag(QGraphicsItem::ItemIsSelectable, pickable);
+    // out of the page's order too, the whole dimension: its lines take the
+    // buttons Qt gives every item, and ran through the preview's label, so
+    // through the pointer (register 837)
+    PagePick::setPickable(this, pickable);
 }
 
 //! an area dimension's leader end, to drag, while the dimension or its label

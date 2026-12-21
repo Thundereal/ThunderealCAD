@@ -49,6 +49,14 @@ bool enabled();
 /// text of a dimension's label) the kind of the nearest ranked ancestor.
 Kind kindOf(const QGraphicsItem* item);
 
+/// Takes \a item, and every part of it, out of the order while \a pickable
+/// is false, and back in (register 837): a dimension the Dimension tool keeps
+/// out of its way while it runs (QGIViewDimension::setPickable()). The
+/// tool's own switch, kept on the item -- never read from the hover or the
+/// buttons an item takes, which Steer turns off for one dispatch on what lies
+/// above its target.
+void setPickable(QGraphicsItem* item, bool pickable);
+
 /// The item of \a under (topmost first, as QGraphicsView::items() of the
 /// pointer gives them) the order picks for a pointer at \a scenePos: the
 /// best kind, the nearest of a kind, the topmost of equals. Null when

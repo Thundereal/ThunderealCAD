@@ -5,6 +5,8 @@
 # asked for, so most of what is checked here is that it still behaves like
 # the list it replaced.
 
+import copy
+import pickle
 import unittest
 
 import FreeCAD as App
@@ -245,6 +247,53 @@ class ShapeListTest(unittest.TestCase):
         other.append(self.cyl.Faces[0])
         self.assertEqual(len(other), 7)
         self.assertEqual(len(faces), 6)
+
+    def testCopyModule(self):
+        # copy.copy() gives what it gave when Shape.Faces was a plain list: a
+        # list of the same shapes (789)
+        faces = self.box.Faces
+        copied = copy.copy(faces)
+        self.assertIs(type(copied), list)
+        self.assertEqual(len(copied), 6)
+        for a, b in zip(copied, faces):
+            self.assertTrue(a.isSame(b))
+        self.assertTrue(faces.IsView)
+
+    @staticmethod
+    def _answer(fn, arg):
+        # what a call answers with, or the error it raises, in a form the
+        # answers for two arguments can be compared by
+        try:
+            got = fn(arg)
+        except Exception as e:
+            return ("raised", type(e).__name__, str(e))
+        return ("gave", type(got).__name__, len(got))
+
+    def testDeepcopyAndPickleAnswerAsAList(self):
+        # deepcopy and a pickle round trip of Shape.Faces do what they do to
+        # the plain list it used to be -- today that is the error a single
+        # Part.Face raises, not one about Part.ShapeList (789)
+        takes = (
+            ("deepcopy", copy.deepcopy),
+            ("pickle", lambda x: pickle.loads(pickle.dumps(x))),
+            ("pickle 0", lambda x: pickle.loads(pickle.dumps(x, 0))),
+        )
+        for label, fn in takes:
+            for name, shape in (("box", self.box), ("null", Part.Shape())):
+                with self.subTest(take=label, shape=name):
+                    want = self._answer(fn, list(shape.Faces))
+                    self.assertEqual(self._answer(fn, shape.Faces), want)
+
+    def testEmptyRoundTrips(self):
+        # an empty one comes back as a plain empty list, and deepcopy keeps
+        # one list met twice as one list
+        empty = Part.Shape().Faces
+        back = pickle.loads(pickle.dumps(empty))
+        self.assertIs(type(back), list)
+        self.assertEqual(back, [])
+        twice = copy.deepcopy([empty, empty])
+        self.assertEqual(twice, [[], []])
+        self.assertIs(twice[0], twice[1])
 
     def testConstruction(self):
         self.assertEqual(len(Part.ShapeList()), 0)

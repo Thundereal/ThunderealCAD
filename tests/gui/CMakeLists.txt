@@ -3435,6 +3435,11 @@ fc_add_gui_test(GuiTitleBarSwitchMaximized_tests_run
 # backend reads its frame back, which OpenGL -- the default here wherever
 # Vulkan cannot share its frame, xvfb among them -- does not; the pictures
 # are claimed everywhere.
+# The link commands' test does not make the tree catch up when nothing is
+# selected: with 3000 objects pending the ask runs no tree update and takes
+# under 20 ms, and the commands still apply to a selection in a group
+# (register 840; 0.46 s for 18,000 objects after a load before)
+fc_add_gui_test(GuiLinkCommandsNoTreeFlush_tests_run link-commands-no-tree-flush.py --timeout 300)
 fc_add_gui_test(GuiReadbackFrameMode_tests_run
                 readback-frame-mode.py
                 --timeout 300)

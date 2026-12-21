@@ -1680,3 +1680,36 @@ class TestSpreadsheetLoneQuote(unittest.TestCase):
         self.assertEqual(sheet.get("A1"), "12")
         self.assertEqual(sheet.get("A2"), "=1+1")
         self.assertEqual(sheet.getContents("A1"), "'12")
+
+
+class TestSpreadsheetPercentUnits(unittest.TestCase):
+    """Register 822: % took the dividend's unit whatever the divider's was, so
+    7 mm % 2 kg was a silent 1 mm. A divider of another unit is an error; the
+    same unit or a plain number works as before (the divider's sign, unlike
+    mod(), which upstream keeps as #3128 ruled)."""
+
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("PercentUnits")
+        self.sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def value(self, formula):
+        self.sheet.set("A1", formula)
+        self.doc.recompute()
+        return self.sheet.A1
+
+    def testADividerOfAnotherUnitIsAnError(self):
+        for formula in ("=7 mm % 2 kg", "=7 mm % 2 s"):
+            self.assertTrue(str(self.value(formula)).startswith("ERR:"), formula)
+
+    def testTheSameUnitOrAPlainNumberAsBefore(self):
+        for formula, want in (
+            ("=7 mm % 2 mm", "1.0 mm"),
+            ("=1 m % 30 cm", "100.0 mm"),
+            ("=7 mm % 2", "1.0 mm"),
+            ("=-7 mm % 2 mm", "1.0 mm"),
+        ):
+            self.assertEqual(str(self.value(formula)), want, formula)
+        self.assertEqual(self.value("=-7 % 2"), 1)

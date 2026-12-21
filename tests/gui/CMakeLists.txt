@@ -6354,3 +6354,7 @@ fc_add_gui_test(GuiTdHatchErrorLastRegion_tests_run td-hatch-error-last-region.p
 # a whole tenth of a millimetre (register 701)
 fc_add_gui_test(GuiTdExactLineWidths_tests_run td-exact-line-widths.py
                 --timeout 150)
+
+# 798: a saved picture waits only for the exact mesh that can come and says
+# when it could not; a new shape's exact rung is built once
+fc_add_gui_test(GuiSavePictureExactMesh_tests_run save-picture-exact-mesh.py --timeout 400)

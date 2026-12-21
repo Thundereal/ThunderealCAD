@@ -1822,6 +1822,47 @@ enum Operator {
 
 namespace App {
 
+// A plain name that is a unit: after a top-level '/' or '*' the parser
+// reads a unit as a name ("1 m/s" is 1 m divided by the name s), and
+// evaluation takes the unit only when the name resolves to nothing else --
+// an alias or property of that name is itself (register 806).
+static bool isUnitName(const Expression *e)
+{
+    auto v = Base::freecad_dynamic_cast<const VariableExpression>(e);
+    if (!v || v->hasComponent())
+        return false;
+    const ObjectIdentifier &path = v->getPath();
+    if (path.numComponents() != 1 || path.hasDocumentObjectName(true))
+        return false;
+    Base::Quantity q;
+    if (!Base::Quantity::fromUnitString(q, path.getComponents()[0].getName().c_str()))
+        return false;
+    Base::PyGILStateLocker lock;
+    try {
+        path.getPyValue(true);
+        return false;
+    }
+    catch (Base::Exception &) {
+        return true;
+    }
+    catch (Py::Exception &) {
+        PyErr_Clear();
+        return false;
+    }
+    catch (...) {
+        return false;
+    }
+}
+
+static bool isPlainNumber(const Expression *e)
+{
+    if (e && e->isDerivedFrom(NumberExpression::getClassTypeId()))
+        return true;
+    auto op = Base::freecad_dynamic_cast<const OperatorExpression>(e);
+    return op && op->getOperator() == OP_NEG
+        && op->getLeft()->isDerivedFrom(NumberExpression::getClassTypeId());
+}
+
 // A unit written of several: m^2, kg/m^3, N*m -- units raised to a plain
 // number, multiplied or divided (register 806).
 static bool isUnitTerm(const Expression *e)
@@ -1832,16 +1873,67 @@ static bool isUnitTerm(const Expression *e)
         return false;
     if (e->isDerivedFrom(UnitExpression::getClassTypeId()))
         return true;
+    if (isUnitName(e))
+        return true;
     auto op = Base::freecad_dynamic_cast<const OperatorExpression>(e);
     if (!op)
         return false;
     switch (op->getOperator()) {
     case OP_POW:
-        return isUnitTerm(op->getLeft())
-            && op->getRight()->isDerivedFrom(NumberExpression::getClassTypeId());
+        return isUnitTerm(op->getLeft()) && isPlainNumber(op->getRight());
     case OP_MUL:
     case OP_DIV:
         return isUnitTerm(op->getLeft()) && isUnitTerm(op->getRight());
+    default:
+        return false;
+    }
+}
+
+// A number with a unit, multiplied or divided by more units: "5 N*m" is
+// read as (5 N) * m, "1 kg/m^3" as (1 kg) / m^3.
+static bool isQuantityTerm(const Expression *e)
+{
+    auto op = Base::freecad_dynamic_cast<const OperatorExpression>(e);
+    if (!op)
+        return false;
+    switch (op->getOperator()) {
+    case OP_UNIT:
+        return true;
+    case OP_MUL:
+    case OP_DIV:
+        return isQuantityTerm(op->getLeft()) && isUnitTerm(op->getRight());
+    default:
+        return false;
+    }
+}
+
+// A value typed without '=' that is a number or quantity, not arithmetic:
+// 25mm, 1/2, 4mm/2, 6mm/3s, 1 ft 2 in, and compound units (register 806).
+// A unit is taken only where it follows a number: "2/mm" divides by the
+// name mm and stays text, as the parser intends.
+static bool isTypedQuantity(const Expression *e)
+{
+    if (!e || e->hasComponent())
+        return false;
+    if (e->isDerivedFrom(UnitExpression::getClassTypeId()))
+        return true;
+    auto op = Base::freecad_dynamic_cast<const OperatorExpression>(e);
+    if (!op)
+        return false;
+    auto both = [op]() {
+        return isTypedQuantity(op->getLeft())
+            && (!op->getRight() || isTypedQuantity(op->getRight()));
+    };
+    switch (op->getOperator()) {
+    case OP_UNIT:
+    case OP_UNIT_ADD:
+    case OP_NEG:
+        return both();
+    case OP_DIV:
+        return isQuantityTerm(op) || both();
+    case OP_POW:
+    case OP_MUL:
+        return isUnitTerm(op) || isQuantityTerm(op);
     default:
         return false;
     }
@@ -1852,29 +1944,12 @@ bool isSimpleExpression(const Expression *expr, bool no_arithmetics)
     if (!expr)
         return false;
 
+    if (no_arithmetics)
+        return isTypedQuantity(expr);
+
     GenericExpressionVisitor visitor(
-        [no_arithmetics](ExpressionVisitor *, Expression &e) {
-            if (no_arithmetics) {
-                if (auto expr = Base::freecad_dynamic_cast<OperatorExpression>(&e)) {
-                    switch(expr->getOperator()) {
-                    case OP_UNIT:
-                    case OP_UNIT_ADD:
-                    case OP_DIV:
-                    case OP_NEG:
-                        return;
-                    case OP_POW:
-                    case OP_MUL:
-                        if (isUnitTerm(expr))
-                            return;
-                        THROW(Base::RuntimeError);
-                    default:
-                        THROW(Base::RuntimeError);
-                    }
-                }
-                else if (!e.isDerivedFrom(UnitExpression::getClassTypeId()))
-                    THROW(Base::RuntimeError);
-            }
-            else if (!e.isDerivedFrom(UnitExpression::getClassTypeId())
+        [](ExpressionVisitor *, Expression &e) {
+            if (!e.isDerivedFrom(UnitExpression::getClassTypeId())
                         && !e.isDerivedFrom(OperatorExpression::getClassTypeId())
                         && !e.isDerivedFrom(ConditionalExpression::getClassTypeId())
                         && !e.isDerivedFrom(SimpleStatement::getClassTypeId()))

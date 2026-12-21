@@ -3459,6 +3459,25 @@ set_property(TEST GuiReadbackShare_memobj_tests_run APPEND PROPERTY
 fc_add_gui_test(GuiReadbackShare_otheradapter_tests_run readback-share.py --timeout 300)
 set_property(TEST GuiReadbackShare_otheradapter_tests_run APPEND PROPERTY
              ENVIRONMENT "FC_BGFX_ADAPTER=0x8086;GT_SHARE_EXPECT=copy;FC_BGFX_READBACK_SHARE=nvdx")
+# A picture taken on a direct-sharing route lands in the paint that draws
+# it, as on the copy: no more paints a still picture or an exported frame
+# than the copy takes (799). A row per route, the copy's included; the
+# default row is Vulkan's on Linux and Metal's on macOS. Spelled out for
+# the Windows suite, as above.
+fc_add_gui_test(GuiReadbackShareCapturePaints_copy_tests_run
+                readback-share-capture-paints.py --timeout 180)
+set_property(TEST GuiReadbackShareCapturePaints_copy_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=0")
+fc_add_gui_test(GuiReadbackShareCapturePaints_default_tests_run
+                readback-share-capture-paints.py --timeout 180)
+fc_add_gui_test(GuiReadbackShareCapturePaints_nvdx_tests_run
+                readback-share-capture-paints.py --timeout 180)
+set_property(TEST GuiReadbackShareCapturePaints_nvdx_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=nvdx")
+fc_add_gui_test(GuiReadbackShareCapturePaints_memobj_tests_run
+                readback-share-capture-paints.py --timeout 180)
+set_property(TEST GuiReadbackShareCapturePaints_memobj_tests_run APPEND PROPERTY
+             ENVIRONMENT "FC_BGFX_READBACK_SHARE=memobj")
 # Vulkan is the Linux default and steps down to OpenGL where it cannot
 # share its frame or does not come up; a backend named in the
 # preferences is obeyed. One row per case (the script's docstring).

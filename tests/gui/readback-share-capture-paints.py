@@ -1,0 +1,214 @@
+"""A capture on the direct-sharing route lands in the paint that draws it,
+as on the copy (799).
+
+saveImage on the bgfx backend asks the backend for a frame dump and pumps
+paints until the dump's readback has landed (pumpFrameDump). On the copy
+route the paint that draws the frame also spins bgfx until the
+composite's copy is back, and that spin lands the dump's readback with
+it. On a direct-sharing route there is no copy to wait for, so the dump
+landed a paint later: one more paint for every picture taken. On the
+hidden desktop, where a paint is paced at 100-250 ms, that doubled the
+time of a PNG export (18 s -> 35 s for 90 frames at 720p, bisected to
+04a0c0147f, which made sharing the Direct3D 11 default again).
+
+One script, a row per route (FC_BGFX_READBACK_SHARE): 0 (the copy), unset
+(the platform's default: Direct3D 11's sharing on Windows, Vulkan's on
+Linux, Metal's on macOS), nvdx and memobj (Direct3D 11's two, Windows
+only). Paints are counted on the 3D view's GL widget with an event
+filter: a count, not a time, so the hidden desktop's pacing does not move
+it. Claims:
+  - the console names the route the row asked for;
+  - 20 pictures of a still, settled view: none takes more than 2 paints,
+    which is what each takes on the copy route (20 of 20, measured):
+    the frame it is taken from, and the one that puts back the chrome
+    the picture leaves out;
+  - a 20-frame PNG export, the camera turning: no more than 2 paints a
+    frame on average (the copy route: 1.55; sharing before the fix:
+    2.4-2.55). Its time a frame is noted (INFO) for the rows to be read
+    side by side: the route is fixed per process, so the comparison with
+    the copy route's time is across rows, not within one.
+
+Needs the bgfx backend; a row whose route this box cannot take says SKIP
+with the console's reason.
+"""
+
+import collections
+import os
+import re
+import sys
+import time
+import traceback
+
+import FreeCAD
+import FreeCADGui
+from PySide import QtCore, QtWidgets
+from PySide6 import QtOpenGLWidgets
+
+OUT = os.environ["GT_OUT"]
+RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
+RENDER = "User parameter:BaseApp/Preferences/View/Render"
+VIEW = "User parameter:BaseApp/Preferences/View"
+BACKEND = {"win32": "bgfx - Direct3D11", "darwin": "bgfx - Metal"}.get(sys.platform,
+                                                                    "bgfx - Vulkan")
+NAMED = os.environ.get("FC_BGFX_READBACK_SHARE", "")
+CAPTURES = 20
+FRAMES = 20
+
+FreeCAD.ParamGet(RENDER).SetString("Type", BACKEND)
+FreeCAD.ParamGet(VIEW).SetInt("RenderCache", 3)
+
+
+def note(msg):
+    with open(RESULT, "a") as f:
+        f.write(str(msg) + "\n")
+        f.flush()
+
+
+def check(name, cond, detail=""):
+    note(("PASS " if cond else "FAIL ") + name + (" | " + str(detail) if detail else ""))
+    return cond
+
+
+def settle(seconds):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        QtCore.QCoreApplication.processEvents()
+        time.sleep(0.005)
+
+
+def log_text():
+    """The console as the run wrote it: FreeCAD.log on Windows, whose GUI
+    build has no stdout; run.log elsewhere."""
+    try:
+        import ctypes
+
+        ctypes.CDLL(None).fflush(None)
+    except Exception:
+        pass
+    name = "FreeCAD.log" if sys.platform == "win32" else "run.log"
+    try:
+        with open(os.path.join(OUT, name), errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+class PaintCount(QtCore.QObject):
+    """Paint events reaching the widgets it filters"""
+
+    count = 0
+
+    def eventFilter(self, obj, event):
+        if event.type() == QtCore.QEvent.Paint:
+            PaintCount.count += 1
+        return False
+
+
+class CountedView:
+    """The view, the paints during each saveImage counted"""
+
+    def __init__(self, view):
+        self.__dict__["_view"] = view
+        self.__dict__["paints"] = []
+
+    def __getattr__(self, name):
+        return getattr(self._view, name)
+
+    def saveImage(self, *args, **kwargs):
+        before = PaintCount.count
+        done = self._view.saveImage(*args, **kwargs)
+        self.paints.append(PaintCount.count - before)
+        return done
+
+
+def run():
+    if NAMED in ("nvdx", "memobj") and sys.platform != "win32":
+        note("SKIP a Direct3D 11 route (FC_BGFX_READBACK_SHARE=%s)" % NAMED)
+        return
+    if FreeCAD.ParamGet(RENDER).GetString("Type") != BACKEND:
+        note("SKIP the %s backend is not available here" % BACKEND)
+        return
+    from freecad import videoexport
+
+    doc = FreeCAD.newDocument("CapturePaints")
+    box = doc.addObject("Part::Box", "Box")
+    box.Length = box.Width = box.Height = 10
+    cyl = doc.addObject("Part::Cylinder", "Cylinder")
+    cyl.Radius = 4
+    cyl.Height = 18
+    cyl.Placement.Base = FreeCAD.Vector(15, 5, 0)
+    doc.recompute()
+    view = FreeCADGui.ActiveDocument.ActiveView
+    view.viewIsometric()
+    view.fitAll()
+    settle(2.0)
+
+    counter = PaintCount()
+    widgets = [w for w in FreeCADGui.getMainWindow().findChildren(QtOpenGLWidgets.QOpenGLWidget)
+               if w.isVisible()]
+    if not check("the 3D view's GL widget is found", bool(widgets)):
+        return
+    for w in widgets:
+        w.installEventFilter(counter)
+
+    counted = CountedView(view)
+    still = os.path.join(OUT, "still.png")
+    for _ in range(CAPTURES):
+        settle(0.6)
+        counted.saveImage(still, 640, 480, "Current")
+    stills = list(counted.paints)
+
+    said = re.findall(r"render readback composite: (.*)", log_text())
+    route = said[0].strip() if said else ""
+    note("INFO route: %s" % (route or "(no route line)"))
+    if NAMED == "0":
+        if not check("the composite copies, as asked", "the copy" in route, route):
+            return
+    else:
+        if route and "direct sharing" not in route:
+            note("SKIP this box does not share the frame: %s" % route)
+            return
+        want = {"nvdx": "WGL_NV_DX_interop2", "memobj": "GL_EXT_memory_object_win32"}.get(NAMED)
+        if not check("the composite shares the frame%s" % (" by " + want if want else ""),
+                     "direct sharing" in route and (not want or want in route), route):
+            return
+
+    check("no still picture takes more paints than on the copy route (2)",
+          max(stills) <= 2,
+          "paints %s" % sorted(collections.Counter(stills).items()))
+
+    counted.paints.clear()
+    turn = view.getCameraOrientation()
+
+    def show(index, _time):
+        view.setCameraOrientation(
+            FreeCAD.Rotation(FreeCAD.Vector(0, 0, 1), 360.0 * index / FRAMES).multiply(turn))
+        view.fitAll()
+
+    seq = os.path.join(OUT, "seq", "f.png")
+    os.makedirs(os.path.dirname(seq), exist_ok=True)
+    start = time.perf_counter()
+    videoexport.export(seq, [i / 30.0 for i in range(FRAMES)], show, view=counted,
+                       size=(640, 480), fps=30)
+    perFrame = 1000.0 * (time.perf_counter() - start) / FRAMES
+    frames = list(counted.paints)
+    mean = sum(frames) / float(len(frames)) if frames else 0.0
+    note("INFO export: %.1f ms a frame (route %s)" % (perFrame, NAMED or "default"))
+    check("an export's frames take no more than 2 paints each on average",
+          len(frames) == FRAMES and mean <= 2.0,
+          "mean %.2f, paints %s" % (mean, sorted(collections.Counter(frames).items())))
+
+
+def main():
+    try:
+        run()
+    except Exception:
+        note("ABORT:\n" + traceback.format_exc())
+    finally:
+        note("DONE")
+        for name in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(name)
+        QtCore.QTimer.singleShot(300, FreeCADGui.getMainWindow().close)
+
+
+QtCore.QTimer.singleShot(1500, main)

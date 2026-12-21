@@ -1838,6 +1838,31 @@ enum Operator {
 
 namespace App {
 
+// A unit written of several: m^2, kg/m^3, N*m -- units raised to a plain
+// number, multiplied or divided (register 806).
+static bool isUnitTerm(const Expression *e)
+{
+    if (!e)
+        return false;
+    if (e->isDerivedFrom(NumberExpression::getClassTypeId()))
+        return false;
+    if (e->isDerivedFrom(UnitExpression::getClassTypeId()))
+        return true;
+    auto op = Base::freecad_dynamic_cast<const OperatorExpression>(e);
+    if (!op)
+        return false;
+    switch (op->getOperator()) {
+    case OP_POW:
+        return isUnitTerm(op->getLeft())
+            && op->getRight()->isDerivedFrom(NumberExpression::getClassTypeId());
+    case OP_MUL:
+    case OP_DIV:
+        return isUnitTerm(op->getLeft()) && isUnitTerm(op->getRight());
+    default:
+        return false;
+    }
+}
+
 bool isSimpleExpression(const Expression *expr, bool no_arithmetics)
 {
     if (!expr)
@@ -1853,6 +1878,11 @@ bool isSimpleExpression(const Expression *expr, bool no_arithmetics)
                     case OP_DIV:
                     case OP_NEG:
                         return;
+                    case OP_POW:
+                    case OP_MUL:
+                        if (isUnitTerm(expr))
+                            return;
+                        THROW(Base::RuntimeError);
                     default:
                         THROW(Base::RuntimeError);
                     }

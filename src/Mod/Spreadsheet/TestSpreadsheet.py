@@ -2207,3 +2207,51 @@ class TestSpreadsheetNumbersSaveExact(unittest.TestCase):
         sheet = self.reopened().getObject("Sheet")
         self.assertEqual(sheet.A1, 0.1)
         self.assertEqual(sheet.A2, 1.000000000000001)
+
+
+class TestSpreadsheetTypedCompoundUnits(unittest.TestCase):
+    """Register 806: a typed value with a compound unit ("2 m^2", "1 kg/m^3")
+    became text, while "5 N" or "25mm" became a quantity."""
+
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("TypedUnits")
+        self.sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def typed(self, text):
+        self.sheet.set("A1", text)
+        self.doc.recompute()
+        return self.sheet.getContents("A1"), self.sheet.A1
+
+    def testCompoundUnitsAreQuantities(self):
+        for text, mm in (
+            ("2 m^2", 2e6),
+            ("3 mm^2", 3.0),
+            ("1 kg/m^3", 1e-9),
+            ("5 N*m", 5e6),
+            ("2 m^2/s", 2e6),
+            ("1 m/s", 1e3),
+            ("1 kg*m^-3", 1e-9),
+        ):
+            contents, value = self.typed(text)
+            self.assertTrue(contents.startswith("="), (text, contents))
+            self.assertAlmostEqual(value.Value, mm, msg=text, delta=abs(mm) * 1e-9)
+
+    def testArithmeticTypedWithoutEqualsStaysText(self):
+        for text in ("2 * 3 mm", "2 m^2 + 1", "m^2"):
+            contents, value = self.typed(text)
+            self.assertEqual(value, text, text)
+
+    def testAnAliasNamedLikeAUnitIsTheAlias(self):
+        """a name the sheet resolves (an alias) is not taken as the unit"""
+        self.sheet.set("B1", "2")
+        self.sheet.setAlias("B1", "s")
+        self.doc.recompute()
+        contents, value = self.typed("1 m/s")
+        self.assertEqual(value, "1 m/s")
+
+    def testSimpleOnesAsBefore(self):
+        self.assertEqual(str(self.typed("25mm")[1]), "25.0 mm")
+        self.assertEqual(str(self.typed("5 N")[1]), "5000.0 mm*kg/s^2")

@@ -711,8 +711,16 @@ static void linkConvert(bool unlink) {
 }
 
 static bool linkConvertible(bool unlink) {
+    // Nothing selected, nothing to convert -- and answered before the tree is
+    // asked: its getSelection() makes it catch up first, every item for every
+    // object made since it last did, and the main window asks this about four
+    // times a second. After a progressive load the first ask built the whole
+    // tree in that turn: 0.46 s for 18,000 objects (register 840).
+    const auto selected = Selection().size();
+    if (selected == 0)
+        return false;
     // Don't waste too much time of large amount of selections
-    if (Selection().size() > 50)
+    if (selected > 50)
         return true;
 
     int count = 0;

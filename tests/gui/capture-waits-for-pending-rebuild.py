@@ -336,6 +336,17 @@ def build_seconds():
         return 0.0
 
 
+def min_faces():
+    """'Minimum faces for a pooled fill' as it applies: the value set, or
+    the setting's default where none is (an isolated home sets none)."""
+    params = FreeCAD.ParamGet(RENDER)
+    if "VisualFillMinFaces" in params.GetInts():
+        return "%d" % params.GetInt("VisualFillMinFaces")
+    rows = [r for r in FreeCAD.listParams("VisualFillMinFaces")
+            if r.get("entry") == "VisualFillMinFaces"]
+    return "%s (the default)" % (rows[0].get("default") if rows else "?")
+
+
 def pooled_landing_row(obj):
     """Every turn of the event loop (a 2 ms timer) records the view's
     pending state and stage and the GUI thread's visual build time; the
@@ -343,7 +354,7 @@ def pooled_landing_row(obj):
     vp = obj.ViewObject
     faces = len(obj.Shape.Faces)
     note("INFO the pooled landing row: %d faces, 'Minimum faces for a pooled fill' %s"
-         % (faces, FreeCAD.ParamGet(RENDER).GetInt("VisualFillMinFaces", -1)))
+         % (faces, min_faces()))
     ticks = []
 
     def beat():

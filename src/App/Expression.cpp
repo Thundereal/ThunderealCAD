@@ -7544,7 +7544,71 @@ std::vector<std::tuple<int, int, std::string> > tokenize(const char *str)
   *
   */
 
-ExpressionPtr parse(const App::DocumentObject *owner, 
+namespace {
+
+// 'in' right after a number: "1 in" written for an inch. 'in' is the
+// membership operator, so that was a bare syntax error, and "2 in + 1 mm"
+// parsed as a membership test. Register 804.
+bool numberBeforeIn(const char *buffer, std::size_t len)
+{
+    const std::string text = len ? std::string(buffer, len) : std::string(buffer);
+    // cheap first: a digit, spaces, then the word "in"
+    bool candidate = false;
+    for (std::size_t i = 0; !candidate && i < text.size(); ++i) {
+        if (!std::isdigit(static_cast<unsigned char>(text[i])))
+            continue;
+        std::size_t j = i + 1;
+        while (j < text.size() && (text[j] == ' ' || text[j] == '\t'))
+            ++j;
+        candidate = text.compare(j, 2, "in") == 0
+            && (j + 2 == text.size()
+                || !(std::isalnum(static_cast<unsigned char>(text[j + 2])) || text[j + 2] == '_'));
+    }
+    if (!candidate)
+        return false;
+    int previous = 0;
+    for (const auto &token : tokenize(text.c_str())) {
+        const int kind = std::get<0>(token);
+        if (kind == parser::token::TOK_IN
+                && (previous == parser::token::TOK_NUM
+                    || previous == parser::token::TOK_INTEGER
+                    || previous == parser::token::TOK_ONE))
+            return true;
+        previous = kind;
+    }
+    return false;
+}
+
+const char *inchMessage()
+{
+    return "Write 'inch' (or \") for inches, e.g. 1 inch -- 'in' is not a unit in formulas.";
+}
+
+ExpressionPtr parseOnce(const App::DocumentObject *owner,
+        const char* buffer, std::size_t len, bool verbose, bool pythonMode);
+
+} // namespace
+
+ExpressionPtr parse(const App::DocumentObject *owner,
+        const char* buffer, std::size_t len, bool verbose, bool pythonMode)
+{
+    ExpressionPtr result;
+    try {
+        result = parseOnce(owner, buffer, len, verbose, pythonMode);
+    }
+    catch (ParserError &) {
+        if (!pythonMode && numberBeforeIn(buffer, len))
+            THROWM(ParserError, inchMessage());
+        throw;
+    }
+    if (!pythonMode && numberBeforeIn(buffer, len))
+        THROWM(ParserError, inchMessage());
+    return result;
+}
+
+namespace {
+
+ExpressionPtr parseOnce(const App::DocumentObject *owner,
         const char* buffer, std::size_t len, bool verbose, bool pythonMode)
 {
     Context ctx(buffer,len, owner, pythonMode);
@@ -7576,6 +7640,8 @@ ExpressionPtr parse(const App::DocumentObject *owner,
         THROWM(Expression::Exception, "Expression can not evaluate to a value.");
     }
 }
+
+} // namespace
 
 ExpressionPtr parseUnit(const App::DocumentObject *owner, const char* buffer)
 {

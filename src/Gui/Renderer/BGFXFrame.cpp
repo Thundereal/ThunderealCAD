@@ -8114,15 +8114,15 @@ bool BGFXRenderer::Private::presentLanded(const QColor &col, const void *viewMat
 #endif
 }
 
-bool BGFXRenderer::Private::captureLanded(uint32_t frameNum)
+bool BGFXRenderer::Private::captureLanded(uint32_t frameNum, bool poll)
 {
     if (!captureReadyFrame)
         return false;
     if (captureTickets[0] || captureTickets[1]) {
         bool color = true;
         bool depth = true;
-        if (!bgfx::readbackLanded(captureTickets[0], &color)
-                || !bgfx::readbackLanded(captureTickets[1], &depth))
+        if (!bgfx::readbackLanded(captureTickets[0], &color, poll)
+                || !bgfx::readbackLanded(captureTickets[1], &depth, poll))
             return false;
         // Landed with a copy failed -- the device lost: its buffer holds
         // nothing of this frame, and is not taken for the picture

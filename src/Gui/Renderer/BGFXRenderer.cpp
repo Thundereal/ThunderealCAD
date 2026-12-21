@@ -684,7 +684,7 @@ bool BGFXRenderer::frameDumpInFlight() const
 
 bool BGFXRenderer::landFrameDump()
 {
-    if (!frameDumpInFlight() || !pimpl->captureLanded(0))
+    if (!frameDumpInFlight() || !pimpl->captureLanded(0, true))
         return false;
     auto it = _BGFXLib.views.find(pimpl->widget);
     if (it == _BGFXLib.views.end() || !it->second)
@@ -847,12 +847,12 @@ bool BGFXRenderer::compositeInFlight() const
 
 bool BGFXRenderer::landComposite()
 {
-    _BGFXLib.pruneRetiredReads();
+    _BGFXLib.pruneRetiredReads(true);
     if (pimpl->dumpPending)
         return false;
     auto it = _BGFXLib.views.find(pimpl->widget);
     return it != _BGFXLib.views.end() && it->second
-        && it->second->readbackPolledLanded();
+        && it->second->readbackPolledLanded(true);
 }
 
 void BGFXRenderer::setPresentOnly(bool on)
@@ -860,10 +860,10 @@ void BGFXRenderer::setPresentOnly(bool on)
     pimpl->presentOnlyAsked = on;
 }
 
-void BGFXRendererLibP::pruneRetiredReads()
+void BGFXRendererLibP::pruneRetiredReads(bool poll)
 {
     for (size_t i = 0; i < retiredReads.size();) {
-        if (bgfx::readbackLanded(retiredReads[i].first)) {
+        if (bgfx::readbackLanded(retiredReads[i].first, nullptr, poll)) {
             retiredReads.erase(retiredReads.begin() + long(i));
             continue;
         }

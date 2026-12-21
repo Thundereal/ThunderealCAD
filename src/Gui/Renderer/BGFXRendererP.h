@@ -2800,7 +2800,7 @@ public:
         retiredReads.emplace_back(ticket, std::move(buffer));
     }
     /// Frees the retired buffers whose reads have landed.
-    void pruneRetiredReads();
+    void pruneRetiredReads(bool poll = false);
     /// Whether the backend lands reads when polled (bgfx::pollReadbacks):
     /// Direct3D 11, Vulkan and Metal. Any other lands a polled read only at a
     /// frame boundary, so nothing between frames would ever see it land.
@@ -7082,6 +7082,13 @@ public:
     /// Has the texture ever been filled? Until it has there is nothing
     /// to draw and the quad is skipped rather than showing garbage.
     bool readbackGLFilled = false;
+    /// The frame whose copy the screen shows (its queuedFrame); 0 with none.
+    /// A copy that lands after a newer one was shown is older than the
+    /// screen and is freed unshown: polled copies land one by one, not in
+    /// the order they were queued, and a catch-up paint showed an older
+    /// copy over a newer one -- the screen a frame behind for good
+    /// (register 800).
+    uint32_t readbackShownQueued = 0;
     /// FC_BGFX_READBACK_VERIFY: the nonce of the pattern uploaded THIS
     /// frame, or 0 when this is not a probe frame. The verify derives
     /// its expected texels from this number rather than from the buffer
@@ -7180,7 +7187,7 @@ public:
     /// Has the newest copy left to land outside the paint landed, so that
     /// presenting it catches the screen up? Polls, never waits. Says once,
     /// past a 2 s ceiling, that the GPU is that slow.
-    bool readbackPolledLanded();
+    bool readbackPolledLanded(bool poll = false);
     /// When the oldest copy still on its way outside the paint was queued
     /// (bx::getHPCounter), for that ceiling; 0 with none.
     int64_t readbackPolledSince = 0;
@@ -7194,11 +7201,14 @@ public:
     bool lastCopyQueued = false;
     /// Whether this slot's copy has landed: its ticket's read is here, or
     /// the frame boundary that lands it has been reached.
-    static bool slotLanded(const ReadbackSlot &slot, uint32_t frameNum);
+    /// \a poll: ask the device too (bgfx::readbackLanded's _poll) -- only
+    /// from between frames, the catch-up poll's timer or a picture's pump:
+    /// inside a paint a poll's flush waited for a GPU that was behind (Intel).
+    static bool slotLanded(const ReadbackSlot &slot, uint32_t frameNum, bool poll = false);
     /// The same, telling a copy that landed with its pixels (1) from one
     /// that landed failed, its pixels never written (2: the device lost),
     /// and one still on its way (0). A failed copy is freed unshown.
-    static int slotState(const ReadbackSlot &slot, uint32_t frameNum);
+    static int slotState(const ReadbackSlot &slot, uint32_t frameNum, bool poll = false);
     /// Whether the newest copy left to land outside the paint has landed
     /// failed: a catch-up paint draws a whole frame instead of presenting it.
     bool readbackPolledFailed() const;
@@ -11081,7 +11091,7 @@ public:
     /// screen's own copies, queued by every frame drawn meanwhile, kept
     /// from ever reaching none (register 800) -- else its frame reached.
     /// A read that landed with its copy failed sets captureReadFailed.
-    bool captureLanded(uint32_t frameNum);
+    bool captureLanded(uint32_t frameNum, bool poll = false);
     /// The capture whose pixels have arrived served: decoded, its statistics
     /// taken, the dump written and its request ended. From the frame that
     /// finds them there, or from between frames (BGFXRenderer::landFrameDump).

@@ -2247,16 +2247,16 @@ bool BGFXView::readbackPolledInFlight() const
     return false;
 }
 
-bool BGFXView::slotLanded(const ReadbackSlot &slot, uint32_t frameNum)
+bool BGFXView::slotLanded(const ReadbackSlot &slot, uint32_t frameNum, bool poll)
 {
-    return slotState(slot, frameNum) != 0;
+    return slotState(slot, frameNum, poll) != 0;
 }
 
-int BGFXView::slotState(const ReadbackSlot &slot, uint32_t frameNum)
+int BGFXView::slotState(const ReadbackSlot &slot, uint32_t frameNum, bool poll)
 {
     if (slot.ticket) {
         bool written = true;
-        if (!bgfx::readbackLanded(slot.ticket, &written))
+        if (!bgfx::readbackLanded(slot.ticket, &written, poll))
             return 0;
         return written ? 1 : 2;
     }
@@ -2272,7 +2272,7 @@ bool BGFXView::readbackPolledFailed() const
     return newest && slotState(*newest, 0) == 2;
 }
 
-bool BGFXView::readbackPolledLanded()
+bool BGFXView::readbackPolledLanded(bool poll)
 {
     // The newest copy on its way: an older one landing first shows the
     // screen nothing new to catch up to, and the newest is what a present
@@ -2283,7 +2283,7 @@ bool BGFXView::readbackPolledLanded()
             newest = &slot;
     if (!newest)
         return false;
-    if (slotLanded(*newest, 0))
+    if (slotLanded(*newest, 0, poll))
         return true;
     if (readbackPolledSince) {
         const double ms = 1000.0 * double(bx::getHPCounter() - readbackPolledSince)
@@ -2365,6 +2365,7 @@ bool BGFXView::ensureReadbackTarget()
             slot.pixels.assign(size_t(width) * height * texel, 0);
     }
     readbackNextSlot = 0;
+    readbackShownQueued = 0;
     readbackW = width;
     readbackH = height;
     readbackFormat = want;
@@ -3955,7 +3956,15 @@ void BGFXView::blitReadback(uint32_t frameNum, int dstX, int dstY,
         if (fresh >= 0 && readbackDelayFrames() > 0
                 && int(readbackStats.frames) <= readbackDelayFrames())
             fresh = -1;
+        // Older than what the screen shows already: not shown (it is freed
+        // with the other landed ones below)
+        if (fresh >= 0 && readbackShownQueued
+                && readbackSlots[size_t(fresh)].queuedFrame
+                && readbackSlots[size_t(fresh)].queuedFrame <= readbackShownQueued)
+            fresh = -1;
         if (fresh >= 0) {
+            if (readbackSlots[size_t(fresh)].queuedFrame)
+                readbackShownQueued = readbackSlots[size_t(fresh)].queuedFrame;
             ++readbackStats.landed;
             ReadbackSlot &slot = readbackSlots[size_t(fresh)];
             if (slot.queuedFrame)

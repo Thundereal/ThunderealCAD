@@ -3440,6 +3440,11 @@ fc_add_gui_test(GuiTitleBarSwitchMaximized_tests_run
 # under 20 ms, and the commands still apply to a selection in a group
 # (register 840; 0.46 s for 18,000 objects after a load before)
 fc_add_gui_test(GuiLinkCommandsNoTreeFlush_tests_run link-commands-no-tree-flush.py --timeout 300)
+# The tree makes the items of many new objects in slices: 8000 objects made
+# at once and no tree update pass of 100 ms or more (0.2 s in one pass before),
+# children made before their group still under it, and a synchronous flush
+# (getSelection) still complete (register 840)
+fc_add_gui_test(GuiTreeItemsInSlices_tests_run tree-items-in-slices.py --timeout 600)
 fc_add_gui_test(GuiReadbackFrameMode_tests_run
                 readback-frame-mode.py
                 --timeout 300)

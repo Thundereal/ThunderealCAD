@@ -72,6 +72,15 @@
 # endif
 #endif
 
+#include <BRepMesh_Deflection.hxx>
+#include <BRepMesh_ShapeTool.hxx>
+#include <Geom_Line.hxx>
+#include <Geom_Plane.hxx>
+#include <Geom_Surface.hxx>
+#include <Geom_TrimmedCurve.hxx>
+#include <Poly_TriangulationParameters.hxx>
+#include <TopTools_MapOfShape.hxx>
+
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -934,6 +943,83 @@ int PartGui::meshLevelNodeCount(const TopoDS_Shape &shape)
             nodes += tria->NbNodes();
     }
     return nodes;
+}
+
+bool PartGui::meshLevelExactResident(const TopoDS_Shape &shape, double deflection)
+{
+    if (shape.IsNull())
+        return false;
+    TopTools_IndexedMapOfShape faceMap;
+    TopExp::MapShapes(shape, TopAbs_FACE, faceMap);
+    if (faceMap.IsEmpty())
+        return false;
+    // Planar faces and straight edges: the same mesh at every deflection
+    // (the build's Render_MeshSkipInvariant rule, from the geometry types).
+    bool invariant = true;
+    for (int i = 1; i <= faceMap.Extent() && invariant; ++i) {
+        TopLoc_Location loc;
+        Handle(Geom_Surface) surf = BRep_Tool::Surface(TopoDS::Face(faceMap(i)), loc);
+        invariant = !surf.IsNull() && surf->IsKind(STANDARD_TYPE(Geom_Plane));
+    }
+    for (TopExp_Explorer ex(shape, TopAbs_EDGE); ex.More() && invariant; ex.Next()) {
+        const TopoDS_Edge &edge = TopoDS::Edge(ex.Current());
+        if (BRep_Tool::Degenerated(edge)) {
+            invariant = false;
+            break;
+        }
+        Standard_Real f = 0, l = 0;
+        Handle(Geom_Curve) curve = BRep_Tool::Curve(edge, f, l);
+        if (Handle(Geom_TrimmedCurve) trimmed = Handle(Geom_TrimmedCurve)::DownCast(curve))
+            curve = trimmed->BasisCurve();
+        invariant = !curve.IsNull() && curve->IsKind(STANDARD_TYPE(Geom_Line));
+    }
+
+    TopTools_MapOfShape facedEdges;
+    for (int i = 1; i <= faceMap.Extent(); ++i) {
+        const TopoDS_Face &face = TopoDS::Face(faceMap(i));
+        Handle(BRep_TFace) tface = Handle(BRep_TFace)::DownCast(face.TShape());
+        if (tface.IsNull())
+            return false;
+        // The triangulation a climb activates (activateResident): the one
+        // with the most nodes, or the only one.
+        Handle(Poly_Triangulation) pick;
+        for (Poly_ListOfTriangulation::Iterator it(tface->Triangulations()); it.More();
+             it.Next()) {
+            if (!it.Value().IsNull()
+                && (pick.IsNull() || it.Value()->NbNodes() > pick->NbNodes()))
+                pick = it.Value();
+        }
+        if (pick.IsNull())
+            pick = tface->ActiveTriangulation();
+        if (pick.IsNull())
+            return false;
+        if (!invariant) {
+#if OCC_VERSION_HEX >= 0x070600
+            const Handle(Poly_TriangulationParameters) &built = pick->Parameters();
+            const double current = (!built.IsNull() && built->HasDeflection())
+                ? built->Deflection() : pick->Deflection();
+#else
+            const double current = pick->Deflection();
+#endif
+            const double required =
+                std::max(deflection, 2.0 * BRepMesh_ShapeTool::MaxFaceTolerance(face));
+            if (!BRepMesh_Deflection::IsConsistent(current, required, Standard_False))
+                return false;
+        }
+        for (TopExp_Explorer ex(face, TopAbs_EDGE); ex.More(); ex.Next())
+            facedEdges.Add(ex.Current());
+    }
+    for (TopExp_Explorer ex(shape, TopAbs_EDGE); ex.More(); ex.Next()) {
+        if (facedEdges.Contains(ex.Current()))
+            continue;
+        TopLoc_Location loc;
+        Handle(Poly_Polygon3D) poly = BRep_Tool::Polygon3D(TopoDS::Edge(ex.Current()), loc);
+        if (poly.IsNull()
+            || !BRepMesh_Deflection::IsConsistent(poly->Deflection(), deflection,
+                                                  Standard_False))
+            return false;
+    }
+    return true;
 }
 
 bool PartGui::meshLevelFinerResident(const TopoDS_Shape &shape)

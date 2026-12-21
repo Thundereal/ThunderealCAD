@@ -3153,7 +3153,8 @@ fc_add_gui_test(GuiEditRebuildPending_tests_run edit-rebuild-pending.py
 # A picture taken while an edit's rebuild is pending -- saveImage, a render
 # dump, waitFrameComplete(settle=True) -- waits for it to land and shows the
 # new shape; with exact detail held (an export) nothing goes pending
-# (register 740; 727 was an export's frames of the step before)
+# (register 740; 727 was an export's frames of the step before). A
+# mid-sized object (1506 faces) lands on the pool too (800 (A))
 fc_add_gui_test(GuiCaptureWaitsForPendingRebuild_tests_run
                 capture-waits-for-pending-rebuild.py
                 --timeout 400)

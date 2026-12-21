@@ -36,7 +36,10 @@
 #include <Gui/Document.h>
 #include <Gui/FileDialog.h>
 #include <Gui/MainWindow.h>
+#include <Mod/Spreadsheet/App/Cell.h>
 #include <Mod/Spreadsheet/App/Sheet.h>
+#include <QMessageBox>
+#include <QPushButton>
 
 #include "PropertiesDialog.h"
 #include "SpreadsheetView.h"
@@ -76,6 +79,55 @@ void CmdSpreadsheetMergeCells::activated(int iMsg)
         if (sheetView) {
             Sheet* sheet = sheetView->getSheet();
             std::vector<Range> ranges = sheetView->selectedRanges();
+
+            // A merge keeps only the top-left cell's content and clears the
+            // rest. Ask first when any of those holds content, which the
+            // merge used to remove without a word (register 781).
+            int lost = 0;
+            std::string topLeft;
+            for (const auto& range : ranges) {
+                if (range.size() <= 1) {
+                    continue;
+                }
+                int lostHere = 0;
+                Range cell = range;
+                do {
+                    std::string content;
+                    auto c = sheet->getCell(*cell);
+                    if (*cell != range.from() && c && c->getStringContent(content)
+                        && !content.empty()) {
+                        ++lostHere;
+                    }
+                } while (cell.next());
+                if (lostHere && topLeft.empty()) {
+                    topLeft = range.from().toString();
+                }
+                lost += lostHere;
+            }
+            if (lost > 0) {
+                QString text = lost == 1
+                    ? QObject::tr("Merging keeps only the content of the top-left cell (%1). "
+                                  "1 other cell holds content that will be removed. "
+                                  "Merge anyway?")
+                          .arg(QString::fromStdString(topLeft))
+                    : QObject::tr("Merging keeps only the content of the top-left cell (%1). "
+                                  "%2 other cells hold content that will be removed. "
+                                  "Merge anyway?")
+                          .arg(QString::fromStdString(topLeft))
+                          .arg(lost);
+                QMessageBox box(QMessageBox::Question,
+                                QObject::tr("Merge cells"),
+                                text,
+                                QMessageBox::NoButton,
+                                Gui::getMainWindow());
+                QPushButton* merge = box.addButton(QObject::tr("Merge"), QMessageBox::AcceptRole);
+                box.addButton(QMessageBox::Cancel);
+                box.setDefaultButton(QMessageBox::Cancel);
+                box.exec();
+                if (box.clickedButton() != merge) {
+                    return;
+                }
+            }
 
             // Execute mergeCells commands
             if (!ranges.empty()) {

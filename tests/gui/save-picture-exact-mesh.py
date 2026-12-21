@@ -1,4 +1,4 @@
-"""A saved picture waits only for the exact mesh that can come, and says when it could not (register 798, B and C).
+"""A saved picture waits only for the exact mesh that can come, and says when it could not (register 798, A, B and C).
 
 A picture saved with the 3D view's renderer (Save Picture's call) is of
 the exact mesh: while an object shows a coarser rung of its level ladder,
@@ -15,12 +15,17 @@ ViewProviderPartExt.getLevelJobStats() (started, dropped, refused,
 adopted, landed), and the Report view is read from the run's log.
 
 What is asserted:
+  A - with fast meshing of flat faces on (Preferences/Mod/Part,
+      FastFlatFaceMeshing, the default), a picture saved as a new plate's
+      exact build starts gets the exact mesh well inside the wait (under
+      A_BOUND s), and nothing is said;
   B - a new plate's exact rung is built once: from the plate's creation
       to its exact rung landing, one build started and none was dropped.
       (A guard: the second build first seen was for a shape an edit had
       replaced, dropped rightly; a new plate builds once already.)
-  C - a picture saved while the exact build runs longer than the wait
-      (the plate's takes about 11 s) says once in the Report view that it
+  C - with fast meshing of flat faces off, a picture saved while the
+      exact build runs longer than the wait (the plate's takes about
+      11 s) says once in the Report view that it
       used a coarser mesh;
     - with the exact builds refused (Render/LevelCeilingSimulateMB above
       what the machine has free), a picture saved returns well inside
@@ -29,6 +34,8 @@ What is asserted:
 
 Run through scripts/gui-test.sh (xvfb, isolated configuration, external
 timeout). Before the change: nothing was said either way (C); B held.
+Before fast meshing of flat faces: A's picture waited its 10 s and was
+coarse.
 """
 import ctypes
 import math
@@ -46,6 +53,9 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 HOLES = int(os.environ.get("GT_HOLES", "2300"))
 RENDER = "User parameter:BaseApp/Preferences/View/Render"
+PART = "User parameter:BaseApp/Preferences/Mod/Part"
+FLAT = "FastFlatFaceMeshing"
+A_BOUND = 6.0
 LINE = "A picture was saved with a coarser mesh"
 FAST = 4.0
 
@@ -162,7 +172,33 @@ def run():
     FreeCAD.closeDocument(doc.Name)
     pump(1.0)
 
-    # C, too slow: the exact build runs longer than the picture waits
+    # A: with fast meshing of flat faces (the default) the exact rung comes in time
+    FreeCAD.ParamGet(PART).RemBool(FLAT)
+    doc, obj, view = new_plate("FastA", 10.03)
+    vp = obj.ViewObject
+    s0 = stats(vp)
+    started = wait_for(lambda: stats(vp)["started"] > s0["started"], 60.0)
+    before = len(log_text())
+    t0 = time.monotonic()
+    view.saveImage(os.path.join(OUT, "fast.png"), 0, 0, "#ffffff")
+    took = time.monotonic() - t0
+    said = log_text()[before:].count(LINE)
+    d = delta(s0, stats(vp))
+    note("INFO A fast: the picture took %.3f s, builds %s, the Report view said it %d time(s)"
+         % (took, d, said))
+    if not started:
+        note("FAIL setup: A's exact build never started")
+    else:
+        check("A: with fast meshing of flat faces the exact rung lands for the picture"
+              " (under %.0f s)" % A_BOUND, took < A_BOUND and d["landed"] >= 1,
+              "%.3f s, %s" % (took, d))
+        check("A: and nothing is said of a coarser mesh", said == 0, "%d time(s)" % said)
+    FreeCAD.closeDocument(doc.Name)
+    pump(1.0)
+
+    # C, too slow: the exact build runs longer than the picture waits --
+    # with fast meshing of flat faces off, as every plate's was before it
+    FreeCAD.ParamGet(PART).SetBool(FLAT, False)
     doc, obj, view = new_plate("SlowC", 10.02)
     vp = obj.ViewObject
     s0 = stats(vp)
@@ -186,6 +222,7 @@ def run():
     pump(1.0)
 
     # C, refused: the exact builds turned down under a simulated memory floor
+    FreeCAD.ParamGet(PART).RemBool(FLAT)
     FreeCAD.ParamGet(RENDER).SetInt("LevelCeilingSimulateMB", 1 << 22)
     try:
         doc, obj, view = new_plate("RefusedC", 10.01)

@@ -2789,7 +2789,8 @@ const std::vector<FunctionExpression::FunctionInfo> &FunctionExpression::getFunc
         {COS, "cos", "Cosine of a value"},
         {COSH, "cosh", "Hybolic cosine of a value"},
         {ATAN2, "atan2", "Arctangent of a value"},
-        {FMOD, "mod", "mod(dividend, divider), modulo (remainder) operator"},
+        {FMOD, "mod", "mod(a; b): the remainder of a/b, with the unit of a/b; the sign follows a "
+                      "(a % b takes the sign of b)"},
         {FPOW, "pow", "power(base, exponent), return a number raised to a power"},
         {ROUND, "round", "Rounds a number to the nearest integer"},
         {TRUNC, "trunc", "Truncate a number to an integer"},

@@ -1433,7 +1433,7 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
 "call could only confirm it."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "VisualFillOnPool", "VisualFillOnPool", App::ParamInfo::Bool, true)
         .setTitle("Fill landing rebuilds on the refine pool")
-        .setDoc("Build the picture of a large object on a worker thread instead of the main thread, both when its mesh changes level and when the new mesh of an edit's slow rebuild arrives. The object keeps showing its old picture until the new one is ready, so the window stays responsive meanwhile. Applies to objects with at least as many faces as 'Minimum faces for a pooled fill'. Turn it off only to compare with the old behaviour, which built the new picture at once and held the window while it did."),
+        .setDoc("Build the picture of a large object on a worker thread, when its mesh changes level and when an edit's slow rebuild arrives. The old picture stays until the new one is ready, so the window stays responsive. Applies to objects with at least 'Minimum faces for a pooled fill' faces. Turn it off only to compare with the old way, which held the window meanwhile."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "VisualFillMinFaces", "VisualFillMinFaces", App::ParamInfo::Int, 2000)
         .setTitle("Minimum faces for a pooled fill")
         .setDoc("How many faces a landing rebuild must have before its\n"
@@ -3039,7 +3039,7 @@ void RenderParams::removeMeshSkipLanded() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docVisualFillOnPool() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"Build the picture of a large object on a worker thread instead of the main thread, both when its mesh changes level and when the new mesh of an edit's slow rebuild arrives. The object keeps showing its old picture until the new one is ready, so the window stays responsive meanwhile. Applies to objects with at least as many faces as 'Minimum faces for a pooled fill'. Turn it off only to compare with the old behaviour, which built the new picture at once and held the window while it did.");
+"Build the picture of a large object on a worker thread, when its mesh changes level and when an edit's slow rebuild arrives. The old picture stays until the new one is ready, so the window stays responsive. Applies to objects with at least 'Minimum faces for a pooled fill' faces. Turn it off only to compare with the old way, which held the window meanwhile.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

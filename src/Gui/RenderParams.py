@@ -664,13 +664,11 @@ Params = [
     # faces for a pooled fill' faces take this path; everything else
     # fills inline exactly as before.
     ParamBool('VisualFillOnPool',  True, title='Fill landing rebuilds on the refine pool',
-        doc="Build the picture of a large object on a worker thread instead of the "
-            "main thread, both when its mesh changes level and when the new mesh of "
-            "an edit's slow rebuild arrives. The object keeps showing its old picture "
-            "until the new one is ready, so the window stays responsive meanwhile. "
-            "Applies to objects with at least as many faces as 'Minimum faces for a "
-            "pooled fill'. Turn it off only to compare with the old behaviour, which "
-            "built the new picture at once and held the window while it did."),
+        doc="Build the picture of a large object on a worker thread, when its mesh "
+            "changes level and when an edit's slow rebuild arrives. The old picture "
+            "stays until the new one is ready, so the window stays responsive. Applies "
+            "to objects with at least 'Minimum faces for a pooled fill' faces. Turn it "
+            "off only to compare with the old way, which held the window meanwhile."),
     ParamInt('VisualFillMinFaces',  2000, title='Minimum faces for a pooled fill',
         doc="How many faces a landing rebuild must have before its\n"
         "array fill goes to the refine pool (Fill landing rebuilds on\n"

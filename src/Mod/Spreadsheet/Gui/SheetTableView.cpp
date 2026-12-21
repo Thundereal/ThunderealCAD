@@ -1149,6 +1149,38 @@ void SheetTableView::_pasteClipboard(const char *name, int type)
             ranges = sheet->getCopyOrCutRange(copy);
         }
 
+        if (!copy && !ranges.empty()) {
+            // A paste after a cut moves the cells (register 780) -- but only
+            // if they are still what was cut and the clipboard still holds
+            // them. If either changed since the cut (an edit, an undo, a
+            // recompute that rewrote them, another copy), the paste is a
+            // plain paste of the clipboard and clears nothing, so nothing
+            // typed after the cut is lost.
+            const QMimeData* cut = QApplication::clipboard()->mimeData();
+            Base::StringWriter now;
+            sheet->getCells()->copyCells(now, ranges);
+            const bool fresh = cut && cut->hasFormat(_SheetMime)
+                && cut->data(_SheetMime) == QByteArray(now.getString().c_str());
+            if (!fresh) {
+                sheet->setCopyOrCutRanges({});
+                ranges.clear();
+                copy = true;
+            }
+            else if (type == Cell::PasteAll) {
+                auto dst = selectedRanges();
+                if (dst.empty()) {
+                    return;
+                }
+                sheet->moveCells(ranges, dst.back().from());
+                // the cut is used up: a second paste has nothing to paste
+                sheet->setCopyOrCutRanges({});
+                QApplication::clipboard()->clear();
+                GetApplication().getActiveDocument()->recompute();
+                clearSelection();
+                return;
+            }
+        }
+
         if (!ranges.empty()) {
             _copySelection(ranges, copy);
         }

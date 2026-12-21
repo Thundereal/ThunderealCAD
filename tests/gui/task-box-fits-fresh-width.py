@@ -9,24 +9,37 @@ asks the dock for no room (501's ruling), and its titles and entries,
 QToolButtons, neither wrap nor elide: the panel was scrolled and cut.
 
 As ruled (notes, 2026-12-21): a box asks only for what its layout needs; a
-title or an entry narrower than its text elides it with "..."; the Combo
-View's least width is what the idle page's command boxes need, measured,
-not a fixed 150. The jump while a dialog is shown stays (501).
+title or an entry narrower than its text elides it with "..."; a docked Combo
+View the user never dragged is, with no dialog shown, as wide as the
+watchers' command boxes need -- every watcher of the workbench counts, the
+widest this session, no more than a quarter of the window -- and once the
+user drags it their width wins, down to its least width of 150, the titles
+eliding below the need. The jump while a dialog is shown stays (501).
 
 The default docked layout, a fresh profile, Draft, a new document. Claims:
   - idle, nothing selected (Create Objects): the idle page has no horizontal
     scroll bar, and every title and entry in it shows its text whole;
   - a Line typed (two points), the line selected (Modify Objects): the same;
   - a title made narrower than its text ends in an ellipsis, not in a cut
-    letter: the last ellipsis-wide stretch of its ink is no taller than half
-    the font's x-height (the three dots), where a cut letter is as tall as
-    the x-height or more;
-  - unchanged from 501: the Line's panel widens the dock while it is shown,
-    and the dock is back at its idle width after;
+    letter: the last stretch of its ink as wide as the ellipsis's own is no
+    taller than half the font's x-height (the three dots), where a cut letter
+    is as tall as the x-height or more;
+  - the Line's panel shows with no horizontal scroll bar, and after it the
+    dock is back at its idle width (501);
+  - PartDesign entered: the dock is no narrower than before (the widest need
+    this session counts: the profile may have started in PartDesign, whose
+    datum boxes hold "Create a local coordinate system"), and the idle page
+    fits;
+  - unchanged from 501: a sketch's edit, whose panel needs more, widens the
+    dock while it is shown, and the dock is back at its idle width after;
   - a command box whose title is wider than a quarter of the window (a long
     translated label): the Combo View is no wider than that quarter, the
     idle page has no horizontal scroll bar, and the title ends in an
-    ellipsis (notes' cap, 2026-12-21).
+    ellipsis (notes' cap, 2026-12-21);
+  - PartDesign, a box's vertex selected (Vertex tools, its "Create a local
+    coordinate system"), the dock dragged to 180 by the user, Draft and back:
+    the dock is still 180, there is no horizontal scroll bar, and an entry
+    narrower than its text ends in an ellipsis.
 Only command boxes count -- titles and command entries, the text a box
 elides; a watcher holding other widgets keeps the user's width as 501 ruled
 (GuiTaskPanelWidth*'s 560 px watcher).
@@ -153,9 +166,11 @@ def ends_in_ellipsis(tag, lab, text):
     if not check("%s: the two pictures match in size" % tag, shot.size() == bg.size(),
                  (shot.size(), bg.size())):
         return
+    shot.save(os.path.join(OUT, "title-%d.png" % len(os.listdir(OUT))))
     cols = ink(shot, bg)
     fm = QtGui.QFontMetrics(lab.font())
-    dots = fm.horizontalAdvance(chr(0x2026))
+    # the dots' own ink, not their advance: that reaches back into the letter
+    dots = fm.tightBoundingRect(chr(0x2026)).width()
     if not check("%s: the title draws text" % tag, bool(cols), width):
         return
     last = max(cols)
@@ -215,10 +230,127 @@ def capped():
     settle(1)
 
 
+def drag_edge(dock, dx):
+    """The dock's edge toward the 3D view dragged by dx away from the dock (less
+    than 0: toward it), as the mouse does it: a press on the main window's
+    separator beside the dock, moves, a release (task-panel-content-width.py)"""
+    w = mw()
+    ext = w.style().pixelMetric(QtWidgets.QStyle.PM_DockWidgetSeparatorExtent, None, w)
+    g = dock.geometry()
+    if w.dockWidgetArea(dock) == QtCore.Qt.LeftDockWidgetArea:
+        start = QtCore.QPoint(g.right() + max(ext, 2) // 2 + 1, g.center().y())
+        dx = -dx
+    else:
+        start = QtCore.QPoint(g.left() - max(ext, 2) // 2 - 1, g.center().y())
+
+    def send(kind, pos, buttons):
+        ev = QtGui.QMouseEvent(kind, QtCore.QPointF(pos), QtCore.QPointF(w.mapToGlobal(pos)),
+                               QtCore.Qt.LeftButton, buttons, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(w, ev)
+
+    send(QtCore.QEvent.MouseMove, start, QtCore.Qt.NoButton)
+    settle(0.1)
+    send(QtCore.QEvent.MouseButtonPress, start, QtCore.Qt.LeftButton)
+    steps = 10
+    for i in range(1, steps + 1):
+        send(QtCore.QEvent.MouseMove, start + QtCore.QPoint(-dx * i // steps, 0),
+             QtCore.Qt.LeftButton)
+        settle(0.03)
+    send(QtCore.QEvent.MouseButtonRelease, start + QtCore.QPoint(-dx, 0), QtCore.Qt.NoButton)
+    settle(0.8)
+
+
+def partdesign(draft_idle):
+    FreeCADGui.Selection.clearSelection()
+    FreeCADGui.activateWorkbench("PartDesignWorkbench")
+    settle(2.5)
+    d = combo_dock()
+    note("INFO PartDesign entered: dock %d (Draft idle %d)" % (d.width(), draft_idle))
+    check("PartDesign entered: the dock is no narrower than before",
+          d.width() >= draft_idle - 4, (draft_idle, d.width()))
+    fits("PartDesign entered")
+    idle = d.width()
+    sk = sketch()
+    FreeCADGui.ActiveDocument.setEdit(sk.Name)
+    settle(2.5)
+    wide = combo_dock().width()
+    FreeCADGui.ActiveDocument.resetEdit()
+    settle(2.5)
+    after = combo_dock().width()
+    note("INFO the sketch's edit: dock idle %d, during %d, after %d" % (idle, wide, after))
+    check("501: the sketch's edit widens the dock while shown", wide > idle + 8, (idle, wide))
+    check("501: after the sketch's edit the dock is back at its idle width",
+          abs(after - idle) <= 4, (idle, after))
+
+
+def sketch():
+    import Part
+    doc = FreeCAD.ActiveDocument
+    body = doc.getObject("Body") or doc.addObject("PartDesign::Body", "Body")
+    sk = doc.getObject("Sketch")
+    if sk is None:
+        sk = body.newObject("Sketcher::SketchObject", "Sketch")
+        sk.addGeometry(Part.Circle(FreeCAD.Vector(), FreeCAD.Vector(0, 0, 1), 5))
+        doc.recompute()
+        settle(1)
+    return sk
+
+
+def vertex_selected():
+    """A Part box's vertex: PartDesign's Vertex tools, its datum entries"""
+    doc = FreeCAD.ActiveDocument
+    box = doc.getObject("Box")
+    if box is None:
+        box = doc.addObject("Part::Box", "Box")
+        doc.recompute()
+        settle(1)
+    FreeCADGui.Selection.clearSelection()
+    FreeCADGui.Selection.addSelection(doc.Name, box.Name, "Vertex1")
+    settle(1.5)
+
+
+def dragged():
+    # PartDesign's own watchers back: capped() cleared the long title's
+    FreeCADGui.activateWorkbench("DraftWorkbench")
+    settle(1.5)
+    FreeCADGui.activateWorkbench("PartDesignWorkbench")
+    settle(2)
+    vertex_selected()
+    d = combo_dock()
+    drag_edge(d, 180 - d.width())
+    settle(1)
+    after_drag = d.width()
+    note("INFO the dock dragged to 180: %d" % after_drag)
+    check("the dock is dragged to 180", abs(after_drag - 180) <= 4, after_drag)
+    FreeCADGui.activateWorkbench("DraftWorkbench")
+    settle(2)
+    FreeCADGui.activateWorkbench("PartDesignWorkbench")
+    settle(2)
+    vertex_selected()
+    now = combo_dock().width()
+    check("dragged, Draft and back: the dock keeps the user's width",
+          abs(now - after_drag) <= 4, (after_drag, now))
+    a = idle_area(combo_dock())
+    if not check("dragged: the idle page is shown", a is not None):
+        return
+    check("dragged: no horizontal scroll bar", not a.horizontalScrollBar().isVisible(),
+          "range 0..%d" % a.horizontalScrollBar().maximum())
+    short = [lab for lab in labels(a) if lab.width() < lab.sizeHint().width()]
+    note("INFO dragged: elided %r" % [lab.text() for lab in short])
+    if check("dragged: an entry or a title is narrower than its text", short):
+        lab = max(short, key=lambda l: l.sizeHint().width() - l.width())
+        ends_in_ellipsis("dragged, %r" % lab.text(), lab, lab.text())
+
+
+lineBar = [False]
+
+
 def typed_line():
     FreeCADGui.runCommand("Draft_Line")
     settle(2)
     wide = combo_dock().width()
+    a = idle_area(combo_dock())
+    lineBar[0] = a is None or a.horizontalScrollBar().isVisible()
     tb = FreeCADGui.draftToolBar
     tb.x, tb.y, tb.z = 0.0, 0.0, 0.0
     tb.validatePoint()
@@ -246,15 +378,18 @@ def run():
         wide = typed_line()
         after = combo_dock().width()
         note("INFO dock idle %d, the Line's panel %d, after %d" % (idle, wide, after))
-        check("501: the Line's panel widens the dock while shown", wide > idle + 8,
-              (idle, wide))
+        check("the Line's panel: no horizontal scroll bar", not lineBar[0], lineBar[0])
         check("501: after the Line the dock is back at its idle width",
               abs(after - idle) <= 4, (idle, after))
         check("a Line typed: the line is selected",
               len(FreeCADGui.Selection.getSelection()) == 1)
         fits("the line selected (Modify Objects)")
         elided_title("Modify Objects")
+        FreeCADGui.Selection.clearSelection()
+        settle(1)
+        partdesign(idle)
         capped()
+        dragged()
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

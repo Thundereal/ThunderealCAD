@@ -36,7 +36,8 @@ so a big rebuild does not stall the GUI. `queueVisualFillOnPool`,
 `ViewProviderExt.cpp:5984`. GATED: it takes only landing-pump items
 (`inLandingPump()`), never the load-time drain (`!s_drainVisualBuild`),
 and only shapes at or above `Render_VisualFillMinFaces` (default
-**2000**). That gate is why emission was dead until the inline path
+**500**; 2000 until register 800 (A) measured what pooling costs a small
+object). That gate is why emission was dead until the inline path
 learned to emit too -- it governs where the FILL runs, and emission
 used to be wired inside the gated branch rather than alongside the
 fill it mirrors.

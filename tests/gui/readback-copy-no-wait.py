@@ -22,7 +22,10 @@ A paint that waits for its copy is in both. Neither alone will do: what else a
 change sets off outside any paint -- a selection's property view and tree,
 150-250 ms on Windows -- is in the gap only, and Linux's event loop runs the
 zero-delay timer late now and then (dell, Vulkan: a 607 ms "paint" in a window
-whose longest gap was 5 ms), which is in the paint only. Claims, for each:
+whose longest gap was 5 ms), which is in the paint only. Both are taken less
+the paints' wait for the swap before they draw (getPaintWaitMs): a monitor
+asleep paces it 100-250 ms on the hidden desktop, which is not the code's.
+Claims, for each:
   - the shorter of the two is less than GAP_SHARE of a copy's latency;
   - but for the camera's turns: what the view holds by itself once quiet -- no
     paint for longer than a copy takes, after READ_S --
@@ -209,8 +212,19 @@ def reports():
              int(m.group(2))) for m in REPORT.finditer(log_text())]
 
 
+def paint_wait_ms():
+    """the 3D views' paints' time before drawing, in all (getPaintWaitMs): the
+    window system's pacing of the swap, which a monitor asleep stretches to
+    100-250 ms a paint on the hidden desktop -- taken out of what is claimed"""
+    try:
+        return FreeCADGui.ActiveDocument.ActiveView.getPaintWaitMs()
+    except Exception:
+        return 0.0
+
+
 class Gaps(QtCore.QObject):
-    """The longest stretch the event loop went without running a 5 ms timer"""
+    """The longest stretch the event loop went without running a 5 ms timer,
+    less the paints' wait for the swap within it"""
 
     def __init__(self):
         super().__init__()
@@ -221,14 +235,14 @@ class Gaps(QtCore.QObject):
         self.longest = 0.0
 
     def tick(self):
-        now = time.monotonic()
+        now, wait = time.monotonic(), paint_wait_ms()
         if self.last is not None:
-            self.longest = max(self.longest, now - self.last)
-        self.last = now
+            self.longest = max(self.longest, now - self.last - (wait - self.wait) / 1000.0)
+        self.last, self.wait = now, wait
 
     def start(self):
         """from now: a paint that stops the loop before the first tick counts"""
-        self.last, self.longest = time.monotonic(), 0.0
+        self.last, self.longest, self.wait = time.monotonic(), 0.0, paint_wait_ms()
         self.timer.start()
 
     def stop(self):
@@ -259,12 +273,14 @@ class Paints(QtCore.QObject):
     def eventFilter(self, obj, event):
         if event.type() == QtCore.QEvent.Paint:
             self.count += 1
-            t0 = time.monotonic()
-            QtCore.QTimer.singleShot(0, lambda: self.done(t0))
+            t0, w0 = time.monotonic(), paint_wait_ms()
+            QtCore.QTimer.singleShot(0, lambda: self.done(t0, w0))
         return False
 
-    def done(self, t0):
-        self.longest = max(self.longest, time.monotonic() - t0)
+    def done(self, t0, w0):
+        """less the paint's wait for the swap"""
+        self.longest = max(self.longest,
+                           time.monotonic() - t0 - (paint_wait_ms() - w0) / 1000.0)
 
 
 def run():
@@ -292,6 +308,16 @@ def run():
         view.fitAll()
         paints = Paints()
         gl_widget().installEventFilter(paints)
+        quiet(view, paints)
+        # the highlight's pipelines built before anything is timed: a first
+        # selection built them, 0.4-0.6 s on Vulkan with a cold driver cache,
+        # every run being a fresh home (dell, register 847)
+        FreeCADGui.Selection.addSelection(doc.Name, box.Name)
+        settle(0.5)
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.setPreselection(box, "Face1")
+        settle(0.5)
+        FreeCADGui.Selection.clearPreselection()
         quiet(view, paints)
 
         # the route as the renderer reports it, the line its first composite

@@ -14,6 +14,8 @@ The GPU is made that slow on any machine: FC_BGFX_READBACK_LATENCY_MS holds
 every read that long after its copy (the row's environment, 400 ms).
 
 Claims:
+  - each picture is done within its read's latency and PICTURE_SLACK_MS, with
+    nothing else drawing to push its reads to the GPU;
   - while saveImage waits for its pixels, a 10 ms timer keeps firing: no
     gap between its ticks reaches 100 ms, and a timer due 100 ms into the
     picture runs before the read's 400 ms are over;
@@ -60,6 +62,9 @@ CEILING = os.environ.get("GT_READBACK_CEILING") == "1"
 # the view's size -- measured 20 to 45 ms here. Blocked, the gap is the
 # read's whole latency.
 GAP_BOUND_MS = 100
+# A picture is done within its read's latency and this: the frame drawn, the
+# picture written and read back (20 to 45 ms here), an iGPU's frame work
+PICTURE_SLACK_MS = 300
 # Before 800, on the copy route, three reads were waited for in turn: 1236
 # to 1243 ms
 WARNING = "took more than 2 seconds to finish a picture of the 3D view"
@@ -99,19 +104,47 @@ def log_text():
         return ""
 
 
+def paint_wait_ms():
+    """the 3D views' paints' time before drawing, in all (getPaintWaitMs): the
+    window system's pacing of the swap, which a monitor asleep stretches"""
+    try:
+        return FreeCADGui.ActiveDocument.ActiveView.getPaintWaitMs()
+    except Exception:
+        return None
+
+
 class Ticks:
-    """A 10 ms timer's ticks"""
+    """A 10 ms timer's ticks, each with the paints' wait before drawing so far.
+    A gap is claimed less that wait: with the monitor asleep the hidden
+    desktop paces a paint's swap 100 to 250 ms before it draws anything, and
+    a claim passed or failed by whether the monitor slept (register 800). The
+    wait taken out is noted (INFO) beside the claims."""
 
     def __init__(self):
         self.times = []
         self.timer = QtCore.QTimer()
         self.timer.setInterval(10)
-        self.timer.timeout.connect(lambda: self.times.append(time.perf_counter()))
+        self.timer.timeout.connect(self.tick)
         self.timer.start()
+        self.paced = 0.0
+
+    def tick(self):
+        self.times.append((time.perf_counter(), paint_wait_ms()))
 
     def longest_gap(self, t0, t1):
-        ts = [t0] + [t for t in self.times if t0 <= t <= t1] + [t1]
-        return max(b - a for a, b in zip(ts, ts[1:]))
+        """the longest gap from t0 to t1 between ticks, less the paints' wait
+        within it (s); the wait taken out of the longest raw gap is kept"""
+        ts = [(t0, None)] + [x for x in self.times if t0 <= x[0] <= t1] + [(t1, None)]
+        best, raw_best, paced = 0.0, 0.0, 0.0
+        for (a, wa), (b, wb) in zip(ts, ts[1:]):
+            wait = (wb - wa) / 1000.0 if wa is not None and wb is not None else 0.0
+            gap = (b - a) - max(0.0, wait)
+            if gap > best:
+                best = gap
+            if b - a > raw_best:
+                raw_best, paced = b - a, max(0.0, wait)
+        self.paced = paced
+        return best
 
 
 class PaintCount(QtCore.QObject):
@@ -176,7 +209,11 @@ def picture(view, path, ticks):
         ok = False
         note("INFO saveImage raised: %s" % e)
     t1 = time.perf_counter()
-    return ok, 1000 * (t1 - t0), 1000 * ticks.longest_gap(t0, t1)
+    gap = 1000 * ticks.longest_gap(t0, t1)
+    if ticks.paced > 0.02:
+        note("INFO %.0f ms of a gap was paints waiting for the swap, taken out"
+             % (1000 * ticks.paced))
+    return ok, 1000 * (t1 - t0), gap
 
 
 def during(view, path, ticks, action, at_ms=100, after=None):
@@ -234,6 +271,12 @@ def run():
         check("picture %d: the timer kept firing while it waited for its pixels" % k,
               ok and gap < GAP_BOUND_MS,
               "longest gap %.0f ms (bound %d), the picture %.0f ms" % (gap, GAP_BOUND_MS, ms))
+        # nothing else draws meanwhile: the picture's own reads are flushed to
+        # the GPU by its own polls, and land (register 800: a poll flushes once
+        # for the reads queued since, not on every poll)
+        check("picture %d: done within the read's latency and %d ms, nothing else drawing"
+              % (k, PICTURE_SLACK_MS), ok and ms < LATENCY + PICTURE_SLACK_MS,
+              "%.0f ms for a %d ms read" % (ms, LATENCY))
         share = red_share(path)
         check("picture %d is the view's: the box is in it" % k, share > 0.02,
               "%.1f%% of it the box's red" % (100 * share))

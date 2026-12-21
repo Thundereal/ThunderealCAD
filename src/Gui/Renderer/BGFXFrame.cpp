@@ -7115,25 +7115,46 @@ bool BGFXRenderer::Private::render(const QColor &col,
             && !getenv("FC_BGFX_SERVE_SCENE")) {
         const double waitedMs = double(bx::getHPCounter() - dumpRequestTicks)
             * 1000.0 / double(bx::getHPFrequency());
-        if (waitedMs < captureRefineWaitMs) {
-            const float tol = lastRefineTolerance >= 0.0f
-                ? lastRefineTolerance : levelPlanner.tolerance();
-            const float h = float(widget->height()
-                                  * widget->devicePixelRatioF());
-            if (!Render::planMeshRefines(
-                     scene, reinterpret_cast<const float *>(viewMatrix),
-                     reinterpret_cast<const float *>(projMatrix), h, tol)
-                     .empty()) {
-                frameOwes = true;
-                levelPlanner.hurry();
-            }
+        const float tol = lastRefineTolerance >= 0.0f
+            ? lastRefineTolerance : levelPlanner.tolerance();
+        const float h = float(widget->height()
+                              * widget->devicePixelRatioF());
+        const auto *view4 = reinterpret_cast<const float *>(viewMatrix);
+        const auto *proj4 = reinterpret_cast<const float *>(projMatrix);
+        const auto owed = Render::planMeshRefines(scene, view4, proj4, h, tol);
+        if (waitedMs < captureRefineWaitMs && !owed.empty()) {
+            frameOwes = true;
+            levelPlanner.hurry();
         }
+        // What the picture lacks against its exact rung, counted by the
+        // thing drawn (a shape's face and line sources are one): at the
+        // plan's own tolerance, not the one memory pressure raised --
+        // a coarse rung kept for want of memory is still not the exact
+        // picture (register 798)
+        const auto lacking = levelPlanner.tolerance() < tol
+            ? Render::planMeshRefines(scene, view4, proj4, h,
+                                      levelPlanner.tolerance())
+            : owed;
+        std::set<const void *> owners;
+        auto &registry = Render::MeshSourceRegistry::instance();
+        for (const void *tag : lacking)
+            owners.insert(registry.ownerOf(tag));
+        captureCoarseOwners = int(owners.size());
     }
     const bool frameWasComplete = !_BGFXLib.userProgramStoodIn
         && !hostHold && !frameOwes;
     const bool holdDump = dumpPending && !frameWasComplete
         && pendingDump.waitComplete;
     if (captureWanted && !holdDump) {
+        // A picture that waited for the exact rung and is taken without
+        // some of it -- the wait ran out, or the rung cannot come (a
+        // build refused under the memory floor) -- says so once
+        // (register 798).
+        if (dumpPending && pendingDump.waitComplete && captureCoarseOwners > 0)
+            FC_RENDER_WARN("A picture was saved with a coarser mesh: the exact mesh "
+                           "of %d object(s) did not arrive in time.\n",
+                           captureCoarseOwners);
+        captureCoarseOwners = 0;
         // Encode the scene depth into a colour target this pass owns,
         // then ask for both it and the finished colour back. Depth is
         // what no backend blits, and geometryPixels is measured from

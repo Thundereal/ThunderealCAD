@@ -1415,6 +1415,8 @@ void PartGui::registerMeshLevelSource(const TopoDS_Shape &shape,
         auto atLeisure = std::make_shared<std::atomic<bool>>(false);
         hooks.firstPictureOwed = standIn && owedAtLeisure
             && Gui::RenderParams::getCoarseDeferAtLeisure();
+        // the face and line sources are one shape's
+        hooks.owner = primary;
         // The climb goes through the worker — unless a finer rung is
         // still resident (a downgraded source): then the apply needs
         // no tessellation at all -- transferMeshLevels reads same-shape

@@ -114,6 +114,11 @@ struct LevelHooks {
     /// for a box a descent made: that one is memory given back, and
     /// asking for it would take it again.
     bool firstPictureOwed = false;
+    /// What the source is part of, when several sources draw one thing --
+    /// the face and the line sets of one shape share it. A saved picture
+    /// that went without the exact rung counts what it lacked by this
+    /// (register 798); null counts the source as a thing of its own.
+    const void *owner = nullptr;
 };
 
 /// What demoteError/downgradeError answer for a tag the registry has
@@ -200,6 +205,10 @@ public:
 
     /// The registered publishedError of the source behind \a tag, or 0.
     float publishedError(const void *tag);
+
+    /// What \a tag's source is part of (LevelHooks::owner), or \a tag
+    /// itself when it names none or is not registered.
+    const void *ownerOf(const void *tag) const;
 
     /// Restate what the DISPLAY tessellation of \a tag now is, without
     /// touching its generator or hooks. False when nothing is

@@ -208,4 +208,19 @@ TEST(ExpressionInch, membershipStillWorks)
         EXPECT_EQ(parseError(text), "(parsed)") << text;
     }
 }
+
+// Register 805 closed as designed: mod() keeps the unit and sign upstream
+// ruled in #3128; its description says so where the completer shows it.
+TEST(ExpressionModDoc, modSaysItsUnitAndSign)
+{
+    for (const auto& info : App::FunctionExpression::getFunctions()) {
+        if (std::string(info.name) == "mod") {
+            EXPECT_STREQ(info.description,
+                         "mod(a; b): the remainder of a/b, with the unit of a/b; the sign follows a "
+                         "(a % b takes the sign of b)");
+            return;
+        }
+    }
+    ADD_FAILURE() << "no mod() in the function list";
+}
 // clang-format on

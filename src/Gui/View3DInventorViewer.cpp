@@ -60,6 +60,7 @@
 # include <Inventor/nodes/SoCallback.h>
 # include <Inventor/nodes/SoCoordinate3.h>
 # include <Inventor/nodes/SoCube.h>
+# include <Inventor/nodes/SoDepthBuffer.h>
 # include <Inventor/nodes/SoDirectionalLight.h>
 # include <Inventor/nodes/SoDrawStyle.h>
 # include <Inventor/nodes/SoEnvironment.h>
@@ -1753,9 +1754,10 @@ View3DInventorViewer* View3DInventorViewer::fromEventCallback(const SoEventCallb
     return dynamic_cast<View3DInventorViewer*>(ViewerContext::fromEventCallback(node));
 }
 
-/// foregroundroot's own children -- its camera, light model, colour and the
-/// slide of placeForegroundClear() -- before the view providers' front roots
-static constexpr int ForegroundOwnChildren = 4;
+/// foregroundroot's own children -- its camera, light model, colour, depth
+/// and the slide of placeForegroundClear(), which is the last of them --
+/// before the view providers' front roots
+static constexpr int ForegroundOwnChildren = 5;
 
 void View3DInventorViewer::init()
 {
@@ -1900,6 +1902,19 @@ void View3DInventorViewer::init()
     this->foregroundroot->addChild(cam);
     this->foregroundroot->addChild(lm);
     this->foregroundroot->addChild(bc);
+    // Drawn in front of the scene, not tested against its depth. Coin draws
+    // the foreground after the scene with the scene's depth still there, and
+    // the colour bars -- all the foreground holds: the view providers' front
+    // roots are FEM results', inspections' and mesh curvatures' colour bars --
+    // sit half-way into its camera's depth: any part of a model nearer than
+    // that covered them. At the view's right edge a bar seldom lay over a
+    // model; slid clear of a panel laid over the view (768), it lay over the
+    // result it scales, hidden but for what rose above it (register 768). Its
+    // parts do not overlap, so their order is enough.
+    auto depth = new SoDepthBuffer;
+    depth->test = false;
+    depth->write = false;
+    this->foregroundroot->addChild(depth);
     // The view providers' front roots come after it: their colour bars slid
     // clear of a panel laid over the view (placeForegroundClear)
     foregroundShift = new SoTranslation;

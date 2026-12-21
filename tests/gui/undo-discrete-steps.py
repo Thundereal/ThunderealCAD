@@ -76,11 +76,22 @@ paused = {"dismiss": False}
 
 
 def dismiss():
-    """A message box a refused command opens is noted and closed."""
+    """A message box a refused command opens is noted and closed. The one
+    box answered otherwise is Merge cells' question before it removes the
+    content of the cells it covers: it is pressed Merge, so the row counts
+    the steps of a confirmed merge (register 831)."""
     w = QtWidgets.QApplication.activeModalWidget()
     if w is not None and not paused["dismiss"]:
         note("INFO a box: %r %r" % (w.windowTitle(), getattr(w, "text", lambda: "")()))
-        w.close()
+        merge = None
+        if w.windowTitle() == "Merge cells" and isinstance(w, QtWidgets.QMessageBox):
+            merge = next((b for b in w.buttons() if b.text().replace("&", "") == "Merge"),
+                         None)
+        if merge is not None:
+            note("INFO ... pressed Merge")
+            merge.click()
+        else:
+            w.close()
     QtCore.QTimer.singleShot(200, dismiss)
 
 

@@ -4169,3 +4169,63 @@ False"; nothing is offered for the two re-entry cases, which last only as
 long as a pump inside a snapshot or a drain slice.
 
 Tests: GuiRestoreRefusedMidRead (`tests/gui/restore-refused-mid-read.py`).
+
+## 21. The open reads its archive's directory once, in one read (2026-12-22)
+
+Register 840 traced the synchronous open of an 18000-object document
+(thirds of boxes, cylinders and spheres, 18009 archive entries, 20 MB) on
+the Mac mini: `openDocument` took 4.96-5.10 s, and the event loop saw
+nothing for 1.1 s at its start and 2.46-2.58 s at its end. 1.24 s of it was
+the archive's central directory, read twice:
+
+- once by the open's own `Base::ZipFileReader`, and once more by a second
+  reader that `addUntappedMembers` made for the transaction log's version 1
+  (the members no reader tapped);
+- each read was zipios' `ZipFile`: a field at a time through the stream,
+  with `tellg()` -- a buffer sync and a seek -- for every field, then a seek
+  to every entry's local header to compare it with the directory's. 0.6 s a
+  read at 18009 entries.
+
+What changed:
+
+- `addUntappedMembers` reads through the restore's own reader when it
+  indexes the same archive, and makes its own only when the restore walked
+  the archive forward (the random-access reader turned off, or an archive it
+  could not index).
+- `ZipFileReader` reads the directory itself (`readZipDirectory` in
+  `src/Base/Reader.cpp`): one read of the archive's tail for the end record,
+  one of the directory, parsed from memory. The checks kept: the directory
+  ends where the end record (or the zip64 one) begins, its entry count fits
+  it, every record has its signature and lies inside it, and every entry's
+  local header lies before the directory. The local headers themselves are
+  read when their entries are, which is where a damaged one now shows.
+- Zip64, which zipios never read: the zip64 end record through its locator
+  (more than 65535 entries, or a directory past 4 GiB), and an entry's
+  offset from its zip64 extra field. Such an archive used to fail the index
+  and open through the forward-only reader; it opens with random access now.
+  zipios still writes no zip64, so FreeCAD's own files are unchanged.
+- `ZipFileReader::directoryReads()` counts the reads, one per reader made.
+
+Result, the same document on the same box (`sample` at 1 ms on the main
+thread; the stage lines of `App`/`Base` at Log):
+
+| | before | after |
+|---|---|---|
+| directory reads per open | 2 | 1 |
+| time in `ZipFileReader::ZipFileReader` | 1238 ms | 3 ms |
+| `openDocument` total | 4.96-5.10 s | 3.62-3.87 s |
+| restore stage | 4.32 s | 2.97-3.18 s |
+| gap at the open's start | 1.1 s | gone (0.31 s) |
+| gap at the open's end | 2.46-2.58 s | 1.89-2.06 s |
+
+What is left of the end gap is the history's adoption
+(`adoptEmbeddedHistory`, 0.51-0.68 s) and the transaction log view's
+column fit (`fitTreeColumns`, about 0.3 s), register 840 item 2.
+
+Tests: `DeferredLoadTest.AnOpenReadsItsArchiveDirectoryOnce` (one read per
+open, none for a parked entry served afterwards), and in `Tests_run`
+`ZipFileReaderTest.aZip64DirectoryIsRead`,
+`moreEntriesThanTheClassicRecordCountsAreRead` (70000 entries),
+`entryNamesComeInArchiveOrder`, `aNameOutsideAsciiIsFoundByItsBytes` and
+`eachReaderReadsTheDirectoryOnce`. The zip64 archives are written by hand in
+the test, as Python's zipfile and 7-Zip write them.

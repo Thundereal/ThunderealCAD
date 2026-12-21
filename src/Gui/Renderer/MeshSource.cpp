@@ -151,6 +151,13 @@ float MeshSourceRegistry::publishedError(const void *tag)
     return it == sources.end() ? 0.0f : it->second.publishedError;
 }
 
+const void *MeshSourceRegistry::ownerOf(const void *tag) const
+{
+    std::lock_guard<std::mutex> guard(mutex);
+    auto it = sources.find(tag);
+    return it != sources.end() && it->second.hooks.owner ? it->second.hooks.owner : tag;
+}
+
 bool MeshSourceRegistry::setPublishedError(const void *tag,
                                            float publishedError)
 {

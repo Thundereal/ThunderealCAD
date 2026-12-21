@@ -24,6 +24,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdlib>
 #include <condition_variable>
 #include <deque>
 #include <filesystem>
@@ -377,6 +378,23 @@ std::map<std::string, ServiceWorkers::Handler>& handlers()
     return h;
 }
 
+// --- a test's hook (register 839)
+
+/// FC_SERVICE_TEST_OWNER_WARNING set (and not "0"): the first helper an
+/// owner thread starts has the owner say two warnings through the console
+/// and one through Qt first, and the first call met has its caller say one
+/// once the call is over. What a test of the Python console observers needs:
+/// lines from an owner thread while a caller holding the GIL waits on it,
+/// and one from the caller after them. Read once; nothing when unset.
+bool testOwnerWarning()
+{
+    static const bool on = [] {
+        const char* v = std::getenv("FC_SERVICE_TEST_OWNER_WARNING");
+        return v && *v && std::string(v) != "0";
+    }();
+    return on;
+}
+
 // --- the client's side
 
 struct Call
@@ -636,6 +654,14 @@ private:
         if (root.empty()) {
             why = "no directory could be made for the helpers in " + Application::getTempPath();
             return false;
+        }
+        if (testOwnerWarning()) {
+            static std::atomic<bool> said {false};
+            if (!said.exchange(true)) {
+                Base::Console().Warning("ServiceWorkers test hook: the owner's warning 1 of 2\n");
+                Base::Console().Warning("ServiceWorkers test hook: the owner's warning 2 of 2\n");
+                qWarning("ServiceWorkers test hook: the owner's Qt warning");
+            }
         }
         std::string token = randomToken();
         int number = 0;
@@ -990,7 +1016,14 @@ void ServiceWorkers::registerKind(const std::string& kind, Handler handler)
 ServiceWorkers::Reply ServiceWorkers::call(const std::string& kind, const std::string& module,
                                            const std::string& request, double timeoutSeconds)
 {
-    return Service::instance().call(kind, module, request, timeoutSeconds);
+    auto reply = Service::instance().call(kind, module, request, timeoutSeconds);
+    if (testOwnerWarning()) {
+        static std::atomic<bool> said {false};
+        if (!said.exchange(true)) {
+            Base::Console().Warning("ServiceWorkers test hook: the caller's warning, its call met\n");
+        }
+    }
+    return reply;
 }
 
 ServiceWorkers::Info ServiceWorkers::info()

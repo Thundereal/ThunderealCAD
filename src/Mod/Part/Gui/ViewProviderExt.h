@@ -690,6 +690,13 @@ protected:
                                double deflection, double angDeflectionRads,
                                bool residentLanded,
                                float builtError, double shapeDiag);
+    /// The flat build's own preparation of the nodes it fills: the
+    /// TShape-instanced representation dropped, and the face set's shape
+    /// info made the current shape's. Run where the build fills -- inline,
+    /// or at a pooled fill's apply, so the old picture is not touched
+    /// while the fill is out (register 740 (a)).
+    void clearInstancedVisual();
+    void setFlatShapeInfo();
     static void buildVisualNodes(const TopoDS_Shape &cShape,
                           double deflection, double angDeflectionRads,
                           bool normalsFromUV,

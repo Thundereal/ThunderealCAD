@@ -708,6 +708,10 @@ Application::Application(bool GUIenabled)
     if (GUIenabled) {
         App::ParamRegistry::openSide(true);
     }
+    // The render engine keeps the shaders and pipelines the graphics driver
+    // compiled in the user's cache folder, so they are not compiled again
+    // next start (register 847), before the first view makes a renderer
+    Render::setShaderCacheDirectory(App::Application::getUserCachePath() + "shader-cache");
     //App::GetApplication().Attach(this);
     // What each object's recompute takes, from the start: an edit's
     // recompute expected to be long goes to a worker (docs/WorkerProcess.md

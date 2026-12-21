@@ -980,6 +980,15 @@ RendererExport uint16_t internModeName(const char *name);
 /// pointer lives as long as the process.
 RendererExport const char *internedModeName(uint16_t id);
 
+/// The folder a render backend keeps its compiled shaders and pipelines in
+/// between sessions (bgfx's cache callback), so a shader the graphics
+/// driver compiled once is not compiled again on the next start (register
+/// 847: the first selection's highlight cost 0.4-0.6 s a start, cold).
+/// Set by the application before its first renderer; empty, the default,
+/// keeps nothing -- the browser viewer and the tools.
+RendererExport void setShaderCacheDirectory(const std::string &dir);
+RendererExport std::string shaderCacheDirectory();
+
 /// The capture's additive-mode interest list (docs/CoinRetirement.md
 /// 5.9 "Non-standard modes"): the interned ids of every non-standard
 /// mode any override of any view sharing the capture wants, in a fixed

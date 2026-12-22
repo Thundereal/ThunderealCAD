@@ -435,6 +435,11 @@ if(TARGET FreeCADRenderer)
     target_link_libraries(SceneDump_tests_run gtest_main FreeCADRenderer)
     add_test(NAME SceneDump_tests_run COMMAND SceneDump_tests_run)
 
+    # The graphics adapter's name out of OpenGL's renderer string.
+    add_executable(AdapterName_tests_run ${CMAKE_CURRENT_SOURCE_DIR}/AdapterName.cpp)
+    target_link_libraries(AdapterName_tests_run gtest_main FreeCADRenderer)
+    add_test(NAME AdapterName_tests_run COMMAND AdapterName_tests_run)
+
     # The dashes of a 2D page: worked out for the zoom drawn at, by Qt's rules.
     add_executable(Page2DDash_tests_run ${CMAKE_CURRENT_SOURCE_DIR}/Page2DDash.cpp)
     target_link_libraries(Page2DDash_tests_run gtest_main FreeCADRenderer)

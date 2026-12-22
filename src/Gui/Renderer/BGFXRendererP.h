@@ -137,6 +137,7 @@
 #endif
 // and the ones that are diagnostics, by severity
 #include "RenderLog.h"
+#include "AdapterName.h"
 
 
 #include <bgfx/bgfx.h>
@@ -2875,6 +2876,11 @@ public:
     /// bgfx::init and handed to a capture's sidecar. Process-wide,
     /// because the device is: bgfx::init happens once.
     std::string deviceName;
+    /// Its adapter's own name, on GL out of the strings read there; on the
+    /// others asked for once, when somebody wants it (adapterName()).
+    std::string adapter;
+    bool adapterAsked = false;
+    const std::string &adapterName();
 
     /// Resolve deviceName. The bgfx renderer name says which BACKEND
     /// runs, which is not which DEVICE runs it -- llvmpipe and a real
@@ -2908,6 +2914,8 @@ public:
                     if (str)
                         s += " / " + std::string(
                                 reinterpret_cast<const char *>(str));
+                    if (str && e == GL_RENDERER)
+                        adapter = adapterNameFromGL(reinterpret_cast<const char *>(str));
                 }
             }
         }

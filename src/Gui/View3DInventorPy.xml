@@ -332,9 +332,11 @@ backend:  the name of the backend that draws the view, by the names the
           computer. None if the render engine does not draw the view, or has
           not started yet: ask again after the first frame
           (waitFrameComplete()).
-device:   the graphics card and driver the backend runs on, as one line of
-          text to show or to log; its form differs between backends. Empty
-          with no backend.
+adapter:  the graphics card the backend runs on, by its name, to show to a
+          user. Empty with no backend, or where the name is not known.
+device:   the same card with its numbers and driver, as one line of text to
+          log or to put in a report; its form differs between backends.
+          Empty with no backend.
 fellBack: False if the view is drawn by what the setting asks for. Otherwise
           the reason, as a text, why another backend, or none, is used.
 

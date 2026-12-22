@@ -69,36 +69,54 @@ bool replaceFile(const Base::FileInfo& file, const Base::FileInfo& written)
 #endif
 }
 
-/// What \a written holds into \a file; false if that cannot be opened, which
-/// leaves it as it was
-bool writeOver(const Base::FileInfo& file, const Base::FileInfo& written)
+enum class Put
+{
+    Done,
+    /// Not touched: it is as it was
+    Refused,
+    /// Begun and not finished: what it was is gone
+    Broken,
+};
+
+/// What \a written holds into \a file
+Put writeOver(const Base::FileInfo& file, const Base::FileInfo& written)
 {
     Base::ifstream in(written, std::ios::in | std::ios::binary);
     if (!in) {
-        return false;
+        return Put::Refused;
+    }
+    // Opened to write without emptying it first: a file that cannot be is left
+    // as it was
+    if (!Base::ofstream(file, std::ios::in | std::ios::out | std::ios::binary)) {
+        return Put::Refused;
     }
     Base::ofstream out(file, std::ios::out | std::ios::binary | std::ios::trunc);
-    if (!out) {
-        return false;
+    if (written.size() > 0) {
+        // of nothing it fails, though nothing is to be done
+        out << in.rdbuf();
     }
-    out << in.rdbuf();
     out.close();
-    return static_cast<bool>(out);
+    if (!out) {
+        return Put::Broken;
+    }
+    return Put::Done;
 }
+
 /// \a written put where \a target is or is to be; it is gone from where it was
-bool put(const Base::FileInfo& target, Base::FileInfo written)
+/// if that is done
+Put put(const Base::FileInfo& target, Base::FileInfo written)
 {
     if (!target.exists()) {
-        return written.renameFile(target.filePath().c_str());
+        return written.renameFile(target.filePath().c_str()) ? Put::Done : Put::Refused;
     }
     if (replaceFile(target, written)) {
-        return true;
+        return Put::Done;
     }
-    if (!writeOver(target, written)) {
-        return false;
+    const Put how = writeOver(target, written);
+    if (how == Put::Done) {
+        written.deleteFile();
     }
-    written.deleteFile();
-    return true;
+    return how;
 }
 
 /// \a file, or what it leads to if it is a link; refused if it cannot be written
@@ -135,15 +153,38 @@ std::string beside(const Base::FileInfo& target, const Base::FileInfo& file)
     }
 }
 
-/// What was written and not put in place, removed however it ends
+/// What was written and not put in place, removed however it ends, unless it is
+/// all there is
 struct Remove
 {
     Base::FileInfo left;
+    bool keep = false;
     explicit Remove(const std::string& name)
         : left(name)
     {}
+    /// \a written put where \a target is, or an exception that says how it is;
+    /// \a file is what was asked for
+    void put(const Base::FileInfo& target,
+             const Base::FileInfo& written,
+             const Base::FileInfo& file)
+    {
+        switch (::put(target, written)) {
+            case Put::Done:
+                return;
+            case Put::Refused:
+                THROWM(Base::FileException, "Cannot replace file: ", file);
+            case Put::Broken:
+                keep = true;
+                const std::string why = "Writing over the file failed half way. The export is in "
+                    + written.filePath() + ", not in: ";
+                THROWM(Base::FileException, why.c_str(), file);
+        }
+    }
     ~Remove()
     {
+        if (keep) {
+            return;
+        }
         if (left.isDir()) {
             left.deleteDirectoryRecursive();
         }
@@ -171,9 +212,7 @@ void Base::writeWhole(const FileInfo& file,
     if (!written.exists()) {
         THROWM(FileException, "Nothing was written: ", file);
     }
-    if (!put(target, written)) {
-        THROWM(FileException, "Cannot replace file: ", file);
-    }
+    remove.put(target, written, file);
 }
 
 void Base::writeWholeWithOthers(const FileInfo& file,
@@ -210,11 +249,7 @@ void Base::writeWholeWithOthers(const FileInfo& file,
     }
     for (const fs::path& other : others) {
         const FileInfo place(FileInfo::pathToString(to / fs::relative(other, from)));
-        if (!put(targetOf(place), FileInfo(FileInfo::pathToString(other)))) {
-            THROWM(FileException, "Cannot replace file: ", place);
-        }
+        remove.put(targetOf(place), FileInfo(FileInfo::pathToString(other)), place);
     }
-    if (!put(target, written)) {
-        THROWM(FileException, "Cannot replace file: ", file);
-    }
+    remove.put(target, written, file);
 }

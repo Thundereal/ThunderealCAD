@@ -111,10 +111,12 @@ def canvas_cell(view, tag):
     viewers = [w for w in mw.findChildren(QtWidgets.QWidget)
                if w.metaObject().className() == "Gui::View3DInventorViewer"
                and (w.width(), w.height()) == size]
-    if len(viewers) != 1:
-        note("%s: %d viewers of size %s" % (tag, len(viewers), size))
+    if not viewers:
+        note("%s: no viewer of size %s" % (tag, size))
         return None
-    cell = viewers[0]
+    # Two cells may be equally wide: the one measured is the split's new one,
+    # on the right
+    cell = max(viewers, key=lambda w: w.mapToGlobal(QtCore.QPoint(0, 0)).x())
     while cell and cell.metaObject().className() != "Gui::View3DInventor":
         cell = cell.parentWidget()
     # The canvas is a sibling under the ViewArea, not an ancestor.

@@ -19,10 +19,19 @@ offered it at every start like one nobody had looked at. Now it is marked.
 A third folder is what a recovery leaves whose process ended while it was
 taking the old folder away: the log renamed, some of the files still there.
 
+Three more that need a word: one recovered whole whose folder another program
+kept from being removed, one saved after its last change by somebody else, and
+one whose log is damaged. That last was not listed at all, and the one before
+it not marked: reading a session's name rewrote its log, so its time was now.
+
 Claims:
   - that third folder is not offered, and is cleaned away;
   - the dialog comes up with the session, ticked, and with the one recovered
     in part, not ticked, which says so, and when, and which file was missing;
+  - the one recovered whole says so, the older one that it is, the one that
+    cannot be read why; none of them ticked;
+  - each has the time of its last change, and reading them changed no log;
+  - the message has no empty bands above and below it;
   - "Start Recovery" brings a box that says nothing was lost and names the
     folder;
   - the row says "Failed to recover", its tool tip the same;
@@ -74,7 +83,14 @@ def content(i):
     return random.Random(i).randbytes(1200000)
 
 
-def crashed(label, count):
+def stamp(home):
+    """The session's log as it lies on the disk: sizes and times"""
+    folder = os.path.join(home, "history")
+    return {n: (os.path.getsize(os.path.join(folder, n)), int(os.path.getmtime(os.path.join(folder, n))))
+            for n in sorted(os.listdir(folder)) if not n.endswith("-shm")}
+
+
+def crashed(label, count, saved=None):
     """The folder a session of `label` with `count` attached files left"""
     cache = FreeCAD.getUserCachePath()
     exe = FreeCAD.ConfigGet("ExeName") or "FreeCAD"
@@ -92,6 +108,9 @@ def crashed(label, count):
         obj.File = attached
         doc.commitTransaction()
         time.sleep(1.5)   # the log's worker writes what was committed, a segment each
+    if saved:
+        doc.saveAs(saved)
+        time.sleep(1.5)
     home = os.path.join(cache, "%s_Doc_crashed%s_abcdef_%d" % (exe, label.lower(), DEAD))
     os.makedirs(home)
     for sub in ("history", "blobs"):
@@ -123,6 +142,20 @@ def leave_behind():
         with open(os.path.join(half, name), "wb") as f:
             f.write(b"left")
     STATE["half"] = half
+    whole = crashed("Lever", 1)
+    with open(os.path.join(whole, "recovered.txt"), "w", encoding="utf-8") as f:
+        f.write("2026-12-22T09:00:00Z\n")
+    older = crashed("Older", 1, os.path.join(OUT, "Older.FCStd"))
+    hour = time.time() - 3600
+    for name in os.listdir(os.path.join(older, "history")):
+        os.utime(os.path.join(older, "history", name), (hour, hour))
+    bad = crashed("Spoilt", 1)
+    for name in os.listdir(os.path.join(bad, "history")):
+        os.remove(os.path.join(bad, "history", name))
+    with open(os.path.join(bad, "history", "log.db"), "wb") as f:
+        f.write(b"no database at all " * 100)
+    STATE["hour"] = hour
+    STATE["logs"] = {p: stamp(p) for p in (older, whole)}
     home = crashed("Bracket", 1)
     STATE["home"] = home
     STATE["had"] = files(home)
@@ -156,8 +189,37 @@ def run(dlg):
     rows.sort(key=lambda r: r.text(0))
     names = [r.text(0) for r in rows]
     if not check("the dialog lists the session, and the one recovered in part",
-                 names == ["Bracket", "Housing"], names):
+                 "Bracket" in names and "Housing" in names, names):
         return
+    row = dict(zip(names, rows))
+    off = QtCore.Qt.Unchecked
+    lever = row.get("Lever")
+    check("one recovered whole says so, and that its folder could not be removed",
+          lever is not None and lever.checkState(0) == off
+          and lever.text(1).startswith("Recovered already") and "part" not in lever.text(1)
+          and "could not be removed" in lever.toolTip(1), lever and (lever.text(1), lever.toolTip(1)))
+    old = row.get("Older")
+    check("one older than its saved file is marked as that",
+          old is not None and old.checkState(0) == off and "Older than" in old.text(1),
+          old and old.text(1))
+    when = QtCore.QDateTime.fromSecsSinceEpoch(int(STATE["hour"]))
+    check("and has the time of its last change",
+          old is not None and old.text(2) == QtCore.QLocale().toString(
+              when, QtCore.QLocale.ShortFormat), old and old.text(2))
+    spoilt = [r for n, r in row.items() if n not in ("Bracket", "Housing", "Lever", "Older")]
+    check("one that cannot be read is listed, not ticked, and says why",
+          len(spoilt) == 1 and spoilt[0].checkState(0) == off
+          and "damaged" in spoilt[0].toolTip(1), [(r.text(0), r.text(1), r.toolTip(1)) for r in spoilt])
+    text = dlg.findChild(QtWidgets.QLabel, "label").geometry()
+    title = dlg.findChild(QtWidgets.QLabel, "label_2").geometry()
+    check("no room is left above the message or below it",
+          text.top() < 40 and title.top() - text.bottom() < 40
+          and text.height() < dlg.findChild(QtWidgets.QLabel, "label").heightForWidth(text.width()) + 20,
+          (text.top(), text.height(), title.top() - text.bottom()))
+    check("every row has a time", all(r.text(2) for r in rows), [r.text(2) for r in rows])
+    now = {p: stamp(p) for p in STATE["logs"]}
+    check("listing them changed no log", now == STATE["logs"], (now, STATE["logs"]))
+    rows = [row["Bracket"], row["Housing"]]
     for _ in range(50):
         if not os.path.exists(STATE["half"]):
             break

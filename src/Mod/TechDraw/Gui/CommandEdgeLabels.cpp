@@ -462,8 +462,11 @@ int importEdgeLabels(DrawViewPart* dvp)
         else {
             label = static_cast<DrawEdgeLabel*>(
                 doc->addObject("TechDraw::DrawEdgeLabel", "EdgeLabel"));
-            page->addView(label);
+            // its view first: the page hangs what it draws of a label on it as
+            // the label is added, and the last one of an import had none to
+            // hang on, and was drawn off the sheet
             label->SourceView.setValue(dvp);
+            page->addView(label);
             label->SourceEdge.setValue(name);
             label->BubbleShape.setValue(f.bubble.empty() ? "None" : f.bubble.c_str());
             if (f.once) {

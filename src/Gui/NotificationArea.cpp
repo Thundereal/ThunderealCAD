@@ -531,7 +531,18 @@ public:
         return notifierName;
     }
 
+    /// this message's own number, never given to another: what outlives the
+    /// message by any chance keeps this, not a pointer (register 907)
+    unsigned getNumber() const {
+        return number;
+    }
+
 private:
+    static unsigned nextNumber() {
+        static unsigned last = 0;
+        return ++last;
+    }
+
     Base::LogStyle notificationType;
     QString notifierName;
     QString msg;
@@ -540,6 +551,7 @@ private:
     bool unread = true;   // item is unread in the Notification Area Widget
     bool notifying = true;// item is to be notified or being notified as non-intrusive message
     bool shown = false;   // item is already being notified (it is onScreen)
+    unsigned number = nextNumber();
 };
 
 /** Drop menu Action containing the notifications widget.
@@ -698,6 +710,19 @@ public:
         }
     }
 
+    /// the notification of this number, null when it is deleted
+    NotificationItem* findNumber(unsigned number) const
+    {
+        for (int i = 0; i < count(); i++) {
+            //NOLINTNEXTLINE
+            auto* item = static_cast<NotificationItem*>(getItem(i));
+            if (item->getNumber() == number) {
+                return item;
+            }
+        }
+        return nullptr;
+    }
+
     /// deletes a given notification, errors or warnings by index
     void deleteItem(int index)
     {
@@ -841,17 +866,18 @@ protected:
         // context menu on any item (row) of the widget
         QObject::connect(
             tableWidget, &QTreeWidget::customContextMenuRequested, [&](const QPoint& pos) {
-                auto selectedItems = tableWidget->selectedItems();
-
                 QMenu menu;
 
                 QAction* del = menu.addAction(tr("Delete"), this, [&]() {
-                    for (auto it : qAsConst(selectedItems)) {
+                    // selected now: messages arriving while the menu is open push
+                    // the oldest out, selected or not (register 907)
+                    const auto selectedItems = tableWidget->selectedItems();
+                    for (auto it : selectedItems) {
                         delete it;
                     }
                 });
 
-                del->setEnabled(!selectedItems.isEmpty());
+                del->setEnabled(!tableWidget->selectedItems().isEmpty());
 
                 menu.addSeparator();
 
@@ -1028,13 +1054,13 @@ NotificationArea::NotificationArea(QWidget* parent)
 
     //NOLINTBEGIN
     // Signals for synchronisation of storage before showing/hiding the widget
-    QObject::connect(pImp->menu, &QMenu::aboutToHide, [&]() {
+    QObject::connect(pImp->menu, &QMenu::aboutToHide, this, [this]() {
         lock_guard<std::mutex> g(pImp->mutexNotification);
         static_cast<NotificationsAction*>(pImp->notificationaction)->clearUnreadFlag();
         static_cast<NotificationsAction*>(pImp->notificationaction)->shiftToCache();
     });
 
-    QObject::connect(pImp->menu, &QMenu::aboutToShow, [this]() {
+    QObject::connect(pImp->menu, &QMenu::aboutToShow, this, [this]() {
         // guard to avoid modifying the notification list and indices while creating the tooltip
         lock_guard<std::mutex> g(pImp->mutexNotification);
         setText(QString::number(0)); // no unread notifications
@@ -1370,10 +1396,17 @@ void NotificationArea::showInNotificationArea()
 
             // start a timer for each of these notifications that was not previously shown
             if (!item->isShown()) {
-                QTimer::singleShot(pImp->notificationExpirationTime, this, [this, item, repetitions = item->getRepetitions()]() {
+                // By its number, not a pointer: the message may be deleted before the time
+                // is over, by the user or by newer ones, and a pointer wrote into memory
+                // that was someone else's by then (register 907)
+                QTimer::singleShot(pImp->notificationExpirationTime, this, [this, number = item->getNumber(), repetitions = item->getRepetitions()]() {
                     // guard to avoid modifying the notification
                     // start index while creating the tooltip
                     lock_guard<std::mutex> g(pImp->mutexNotification);
+
+                    //NOLINTNEXTLINE
+                    NotificationItem* item = static_cast<NotificationsAction*>(pImp->notificationaction)
+                        ->findNumber(number);
 
                     // if the item exists and the number of repetitions has not changed in the
                     // meantime

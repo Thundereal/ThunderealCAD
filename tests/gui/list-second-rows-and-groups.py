@@ -12,6 +12,9 @@ sheet: it would be read for the text. Claims, a row's ground being the colour mo
   - Dark, docked and over its own background: a second row is 1.3 to 1 or more
     against a first, and lighter;
   - every look: a second row is not the colour of a first one;
+  - Classic, over its own blue and over black: a second row is 1.3 to 1 or
+    more against a group's, which the Dark theme's grey is not;
+  - docked: every group's name is 4.3 to 1 or more against its ground;
   - overlaid: every group's name is 4.3 to 1 or more against its ground, and
     the groups have one ground, to a shade, and one colour;
   - Dark: the names of the properties are 4.3 to 1 or more on both rows; over
@@ -193,15 +196,22 @@ def look(name, theme, over, own, reads=READS):
     if theme == "Dark" and own:
         check("%s: the second rows stand out" % name, apart >= APART,
               "%.2f to 1, %s" % (apart, [six(c) for c in two]))
+    if theme == "Classic" and over and (own or reads == READS and name.endswith("000000")):
+        # the group's ground is a grey, a second row's too, a first one's not
+        second = min(two, key=lambda c: max(c >> 16, c >> 8 & 255, c & 255)
+                     - min(c >> 16, c >> 8 & 255, c & 255)) if own else max(two)
+        told = min(contrast(second, f[2]) for f in groups)
+        check("%s: a second row is told from a group's" % name, told >= APART,
+              "%.2f to 1, %s on %s" % (told, six(second), six(groups[0][2])))
     if theme == "Dark":
         worst = min(plain, key=lambda f: contrast(f[2], f[3]))
         told = "%s, %.2f to 1" % (worst[0], contrast(*worst[2:]))
         check("%s: the names of the properties read" % name, contrast(*worst[2:]) >= reads, told)
+    worst = min(groups, key=lambda f: contrast(f[2], f[3]))
+    check("%s: the names of the groups read" % name, contrast(*worst[2:]) >= READS,
+          "%s, %.2f to 1, %s on %s" % (worst[0], contrast(*worst[2:]), six(worst[3]),
+                                       six(worst[2])))
     if over:
-        worst = min(groups, key=lambda f: contrast(f[2], f[3]))
-        check("%s: the names of the groups read" % name, contrast(*worst[2:]) >= READS,
-              "%s, %.2f to 1, %s on %s" % (worst[0], contrast(*worst[2:]), six(worst[3]),
-                                           six(worst[2])))
         spread = max(max((f[2] >> s) & 255 for f in groups)
                      - min((f[2] >> s) & 255 for f in groups) for s in (16, 8, 0))
         check("%s: the groups are alike" % name, spread <= SHADE,

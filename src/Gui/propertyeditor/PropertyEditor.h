@@ -105,6 +105,12 @@ public:
     void setOverlayLook(bool on);
     /// Whether the row of \a index is a group's name, not a property
     bool isGroupRow(const QModelIndex& index) const;
+    /** The colour of a group's name in a docked view: \a sheet, the style
+     * sheet's or the style's, or the rows' text colour where that one is lost
+     * on the group's ground and this one is not. Classic's, blue on a middle
+     * grey, was 1.3 to 1 (register 918).
+     */
+    QColor groupText(const QColor& sheet) const;
     /** The colour of a group's name while the view is overlaid. The style
      * sheet's where it reads on what is behind it, groupBackground over the
      * overlay's rows over the 3D view; the other rows' text where that one

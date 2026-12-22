@@ -666,6 +666,21 @@ static QColor laidOver(const QBrush& top, const QColor& below)
                             float(colour.blueF() * a + below.blueF() * (1 - a)));
 }
 
+QColor PropertyEditor::groupText(const QColor& sheet) const
+{
+    // As a coloured row of the tree (register 904): not Readable, a look is
+    // not turned over for a little
+    constexpr double Lost = 3.0;
+    const QColor ground = background.color();
+    const QColor rows = palette().color(QPalette::Text);
+    if (background.style() == Qt::SolidPattern && ground.alpha() > 127
+        && OverlayManager::contrast(sheet, ground) < Lost
+        && OverlayManager::contrast(rows, ground) >= Lost) {
+        return rows;
+    }
+    return sheet;
+}
+
 QColor PropertyEditor::overlayGroupText() const
 {
     const QBrush rows =

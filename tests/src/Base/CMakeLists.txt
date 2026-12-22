@@ -34,6 +34,7 @@ target_sources(
             ${CMAKE_CURRENT_SOURCE_DIR}/Unit.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/Vector3D.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/ViewProj.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/WriteWhole.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/Writer.cpp
 )
 

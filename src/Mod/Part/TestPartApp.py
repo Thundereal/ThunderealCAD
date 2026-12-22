@@ -60,6 +60,7 @@ from parttests.OffsetFixLevelTest import OffsetFixLevelTest
 from parttests.FilletFixLevelTest import FilletFixLevelTest
 from parttests.ShapeCacheUnlistedTest import ShapeCacheUnlistedTest
 from parttests.MeshServiceTest import MeshServiceTest
+from parttests.ExportKeepsFileTest import ExportKeepsFileTest
 
 #---------------------------------------------------------------------------
 # define the test cases to test the FreeCAD Part module

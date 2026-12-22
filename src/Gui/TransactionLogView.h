@@ -242,6 +242,14 @@ private:
     void attach(App::Document* doc);
     void detach();
     void reload();
+    /** reload(), for a panel that is shown. A hidden one lets go of the rows
+     * and of the store they are read from, which the document may be about to
+     * replace, and reads as it is shown (register 840): nothing of a history
+     * is read for an open document whose panel nobody looks at.
+     */
+    void reloadWhenShown();
+    /// The rows, the versions and what the panes say of them, emptied
+    void clearRows();
     void appendTransactions(int64_t fromSeq);
     /// The row's summary in words, the Name's tooltip (register 649 item 8)
     QString rowSummary(int64_t seq);

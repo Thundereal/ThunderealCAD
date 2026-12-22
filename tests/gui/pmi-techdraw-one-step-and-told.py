@@ -3,7 +3,7 @@
 (register 873).
 
 A plate with annotations facing up, one on its front, one on its bottom, and
-a distance to its hole, which the import does not know. The views are projected on threads in the GUI, so the
+an angle to its hole, which the import does not know. The views are projected on threads in the GUI, so the
 commands bring the annotations over a moment after they return.
 
 Claims:
@@ -131,7 +131,7 @@ def make():
     on("Datum", "DatumT", V(5, 5, 10), up, Letter="T")
     on("Datum", "DatumC", V(30, 0, 5), V(0, -1, 0), Letter="C")
     on("Datum", "DatumA", V(5, 5, 0), up, Letter="A")
-    add("Dimension", "ToHole", Type="Distance", Plane=FreeCAD.Placement(V(5, 5, 10),
+    add("Dimension", "ToHole", Type="Angle", Plane=FreeCAD.Placement(V(5, 5, 10),
                                                                     FreeCAD.Rotation()),
         Features=[add("TolerancedFeature", "Feature",
                       References=[(solid, [face_at(solid.Shape, at)])])
@@ -249,7 +249,7 @@ def what_is_left_out():
 
 @step(500)
 def nothing_at_all():
-    # The four marks face another way; the distance to a hole comes to no view
+    # The four marks face another way; the angle to a hole comes to no view
     view = view_from("Aslant", V(1, 1, 1), V(-1, 1, 0))
     run("TechDraw_ImportModelAnnotations", view)
     text = "\n".join(told())

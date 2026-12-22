@@ -1125,7 +1125,7 @@ class TestMarksOnTheirOwnFace(unittest.TestCase):
             if isinstance(f.Surface, Part.Cone):
                 cone_name = "Face%d" % (i + 1)
         side, hole = V(0, 20, 5), V(20, 20, 3)
-        for name, points in (("Distance", (side, hole)), ("Angle", (side, hole)),
+        for name, points in (("Angle", (side, hole)),
                              ("AngularSize", (None,)), ("SphericalDiameter", (side,)),
                              ("SphericalRadius", (side,)), ("Depth", (side,)),
                              ("CurveLength", (side,))):
@@ -1138,7 +1138,7 @@ class TestMarksOnTheirOwnFace(unittest.TestCase):
         for view in (self.look(), self.look(V(0, -1, 0), at=(140, 40))):
             result = TechDrawPMI.importAnnotations(view)
             self.assertEqual({d.Name: why for d, why in result.left},
-                             {"Distance": TechDrawPMI.AXIS, "Angle": TechDrawPMI.AXIS,
+                             {"Angle": TechDrawPMI.AXIS,
                               "AngularSize": TechDrawPMI.ANGLE,
                               "SphericalDiameter": TechDrawPMI.KIND,
                               "SphericalRadius": TechDrawPMI.KIND, "Depth": TechDrawPMI.KIND,
@@ -1366,6 +1366,193 @@ class TestAngles(TestMarksOnTheirOwnFace):
                         self.assertGreater(frame.distToShape(arc)[0], 4.0 - 1e-2, name)
 
 
-# Its tests run once, not again in the class made from it
+class TestHoleDistances(TestMarksOnTheirOwnFace):
+    """Register 891: a distance to a hole or a pin comes to the view along its axis
+    as TechDraw's own distance dimension, holding on to the view's point at its
+    centre; nothing is added to the view for it"""
+
+    # The holes' and the pin's centres on the plate's top, 100 x 60
+    HOLES = {"low": (20, 15), "level": (70, 15), "above": (20, 45), "askew": (60, 45)}
+    PIN = (85, 40)
+
+    def drilled(self, sink=False):
+        plate = Part.makeBox(100, 60, 10)
+        for x, y in self.HOLES.values():
+            plate = plate.cut(Part.makeCylinder(4, 10, V(x, y, 0)))
+            if sink:
+                plate = plate.cut(Part.makeCylinder(7, 4, V(x, y, 6)))
+        self.part(plate.fuse(Part.makeCylinder(5, 20, V(*self.PIN, 0))).removeSplitter())
+
+    def feature(self, what):
+        """A hole or the pin by its name, or the face at a place"""
+        if isinstance(what, App.Vector):
+            point = what
+        elif what == "pin":
+            point = V(self.PIN[0] + 5, self.PIN[1], 15)
+        else:
+            x, y = self.HOLES[what]
+            point = V(x + 4, y, 2)
+        return self.add("TolerancedFeature", "Feature",
+                        References=[(self.solid, [face_at(self.solid.Shape, point)])])
+
+    def distance(self, a, b, name="Dist", **props):
+        dim = self.add("Dimension", name, Type="Distance",
+                       Features=[self.feature(a), self.feature(b)], **props)
+        self.doc.recompute()
+        self.assertEqual(dim.Condition, "Ok", dim.ConditionMessage)
+        return dim
+
+    def drawn(self, view, dim):
+        self.doc.recompute()
+        self.assertTrue(wait_for(view))
+        self.doc.recompute()
+        got = [d for d in self.doc.Objects if d.isDerivedFrom("TechDraw::DrawViewDimension")
+               and d.Source == dim and d.References2D[0][0] == view]
+        self.assertEqual(len(got), 1)
+        self.assertTrue(got[0].isValid(), got[0].getStatusString())
+        return got[0]
+
+    def test_to_the_centres(self):
+        """Hole to edge, pin to face, hole to hole and hole to pin: level, upright and
+        askew, each its 3D number between the centres; the view has no more lines
+        nor points than before"""
+        left, low = V(0, 30, 5), V(50, 0, 5)
+        for a, b, kind, value in (
+                ("low", left, "DistanceX", 20), (low, "low", "DistanceY", 15),
+                ("pin", left, "DistanceX", 85), ("low", "level", "DistanceX", 50),
+                ("low", "above", "DistanceY", 30), ("above", "low", "DistanceY", 30),
+                ("low", "askew", "Distance", 50), ("level", "pin", "Distance",
+                                                    math.hypot(15, 25))):
+            for scale in (0.75, 1.0):
+                with self.subTest((str(a), str(b), scale)):
+                    self.drilled()
+                    dim = self.distance(a, b)
+                    self.assertAlmostEqual(dim.Nominal.Value, value, places=6)
+                    view = self.look(scale=scale)
+                    had = len(view.getEdgeNames()), len(view.getVertexNames())
+                    result = TechDrawPMI.importAnnotations(view)
+                    self.assertEqual(result.left, [])
+                    d = self.drawn(view, dim)
+                    self.assertEqual(d.Type, kind)
+                    self.assertAlmostEqual(d.getRawValue(), value, places=5)
+                    self.assertEqual((len(view.getEdgeNames()), len(view.getVertexNames())), had)
+                    # It ends at the centres
+                    ends = d.getLinearPoints()
+                    for what, end in zip((a, b), (ends[0], ends[1])):
+                        if isinstance(what, str):
+                            x, y = self.PIN if what == "pin" else self.HOLES[what]
+                            near = min(math.hypot(p.x / scale - (x - 50),
+                                                  -p.y / scale - (y - 30)) for p in ends)
+                            self.assertLess(near, 1e-4, what)
+
+    def test_a_counterbored_hole(self):
+        """Its bore and its hole have one centre"""
+        self.drilled(sink=True)
+        dim = self.distance("low", "level")
+        view = self.look()
+        self.assertEqual(TechDrawPMI.importAnnotations(view).left, [])
+        self.assertAlmostEqual(self.drawn(view, dim).getRawValue(), 50, places=5)
+
+    def test_from_the_side_it_is_told(self):
+        """Seen from the side a hole has no centre: left out, as not shown true"""
+        self.drilled()
+        dim = self.distance("low", V(0, 30, 5))
+        view = self.look(V(0, -1, 0))
+        result = TechDrawPMI.importAnnotations(view, every=True)
+        self.assertEqual((result[0], result.left), ([], [(dim, TechDrawPMI.NOT_TRUE)]))
+
+    def test_it_follows_the_hole(self):
+        """The hole moved in the model, the drawing follows; its tolerance either way;
+        imported again nothing moves"""
+        self.drilled()
+        dim = self.distance("low", V(0, 30, 5), Upper=0.2, Lower=-0.1)
+        view = self.look()
+        TechDrawPMI.importAnnotations(view)
+        d = self.drawn(view, dim)
+        self.assertAlmostEqual(d.OverTolerance.Value, 0.2)
+        d.UnderTolerance = -0.3
+        self.assertAlmostEqual(dim.Lower.Value, -0.3)
+        at = (d.X.Value, d.Y.Value)
+        TechDrawPMI.importAnnotations(view)
+        self.assertEqual((d.X.Value, d.Y.Value), at)
+        self.HOLES = dict(self.HOLES, low=(26, 15))
+        plate = Part.makeBox(100, 60, 10)
+        for x, y in self.HOLES.values():
+            plate = plate.cut(Part.makeCylinder(4, 10, V(x, y, 0)))
+        self.solid.Shape = plate.fuse(Part.makeCylinder(5, 20, V(*self.PIN, 0))).removeSplitter()
+        self.assertAlmostEqual(self.drawn(view, dim).getRawValue(), 26, places=5)
+        self.assertAlmostEqual(dim.Nominal.Value, 26, places=5)
+
+    def test_placed_by_itself_it_comes(self):
+        """Placed by itself in 3D it faces the view along the holes, and comes to
+        stand as it does there"""
+        self.drilled()
+        dims = [self.distance("low", "level", "Level"), self.distance("low", "askew", "Askew"),
+                self.distance("low", V(0, 30, 5), "Edge")]
+        view = self.look()
+        self.assertEqual(TechDrawPMI.importAnnotations(view).left, [])
+        for dim in dims:
+            d = self.drawn(view, dim)
+            self.assertAlmostEqual(d.getRawValue(), dim.Nominal.Value, places=5)
+            # and stands outside the part, as there; the slanted one where the
+            # sheet has room for its lines
+            if d.Type != "Distance":
+                self.assertFalse(abs(d.X.Value) < 50 and abs(d.Y.Value) < 30,
+                                 (dim.Label, d.X.Value, d.Y.Value))
+
+    def test_its_lines_stay_on_the_sheet(self):
+        """The part high on the sheet: a slanted distance on the side of it where its
+        arrows are inside the border too, not its text alone"""
+        self.drilled()
+        dim = self.distance("low", "askew")
+        for y in (110, 150, 130, 100):
+            with self.subTest(y):
+                view = self.look(at=(140, y))
+                TechDrawPMI.importAnnotations(view)
+                d = self.drawn(view, dim)
+                bounds, _boxes = TechDrawPMI._sheet(view)
+                for line in TechDrawPMI._dimension_lines(
+                        view, TechDrawPMI._subs(d), d.Type, (d.X.Value, d.Y.Value),
+                        TechDrawPMI._text_size(dim, d.Type), 1.0):
+                    for p in line:
+                        self.assertTrue(TechDrawPMI._within(bounds, p), (p, bounds))
+                # its place is the next one's
+                self.doc.removeObject(d.Name)
+                self.doc.removeObject(view.Name)
+
+    def test_the_frames_keep_off_it(self):
+        """No frame within 4 mm of its line, on its text, nor a leader across it; the
+        slanted one's too"""
+        self.drilled()
+        dims = [self.distance("low", "askew", "Askew"), self.distance("low", "level", "Level")]
+        for name, value in (("Flat", 0.05), ("Flat2", 0.1), ("Flat3", 0.2)):
+            self.on("GeometricTolerance", name, V(40, 30, 10), Characteristic="Flatness",
+                    Value=value)
+        self.doc.recompute()
+        view = self.look()
+        TechDrawPMI.importAnnotations(view)
+        got = self.got(view)
+        self.assertEqual(len(got), 3)
+        for dim in dims:
+            d = self.drawn(view, dim)
+            lines = TechDrawPMI._dimension_lines(view, TechDrawPMI._subs(d), d.Type,
+                                                 (d.X.Value, d.Y.Value),
+                                                 TechDrawPMI._text_size(dim, d.Type), 1.0)
+            self.assertEqual(len(lines), 3)
+            line = Part.makeLine(V(*lines[-1][0], 0), V(*lines[-1][1], 0))
+            self.assertAlmostEqual(line.Length, dim.Nominal.Value, places=5)
+            for name, c in got.items():
+                b = TechDrawPMI._box(c, 1.0)
+                frame = Part.makePlane(b[2] - b[0], b[3] - b[1], V(b[0], b[1], 0))
+                self.assertGreater(frame.distToShape(line)[0], 4.0 - 1e-2, (name, dim.Label))
+                seg = TechDrawPMI._leader(((b[0] + b[2]) / 2, (b[1] + b[3]) / 2),
+                                          (b[2] - b[0], b[3] - b[1]),
+                                          (c.OriginX.Value, c.OriginY.Value))
+                self.assertFalse(TechDrawPMI._crosses(*seg, *lines[-1]), (name, dim.Label))
+
+
+# Their tests run once, not again in the classes made from it
 for _name in [n for n in dir(TestMarksOnTheirOwnFace) if n.startswith("test_")]:
-    setattr(TestAngles, _name, None)
+    for _class in (TestAngles, TestHoleDistances):
+        if _name not in vars(_class):
+            setattr(_class, _name, None)

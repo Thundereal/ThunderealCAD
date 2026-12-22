@@ -26,6 +26,7 @@ at that step, kill:<step> ends the process there. Claims:
     the whole session back by itself, and the old directory is gone;
   - an attached file that cannot be read stops nothing: the rest is recovered, the file is
     named, and the old directory is kept;
+  - so is one that only an undo would bring back;
   - on a volume that fills up, whatever the recovery says, no attached file is lost: this
     one needs a small volume of its own, FC_TEST_SMALL_VOLUME=<an empty folder on a volume
     of at most 200 MB>, which it fills; without it, skipped.
@@ -72,13 +73,27 @@ def attach(i):
     doc.commitTransaction()
     os.remove(path)
     made[obj.Name] = [hashlib.sha1(data).hexdigest(), obj.Note]
+def obj_name(i):
+    return "Holder%d" % i
 for i in range(count // 2):
     attach(i)
 doc.saveAs(os.path.join(where, "Session.FCStd"))
 for i in range(count // 2, count):
     attach(i)
+replaced = None
+if os.environ.get("CR_REPLACE"):
+    # the last one's file replaced: what it was, only an undo needs
+    replaced = made[obj_name(count - 1)][0]
+    path = os.path.join(where, "replaced.bin")
+    data = rand.randbytes(size)
+    with open(path, "wb") as f:
+        f.write(data)
+    doc.openTransaction("replace")
+    doc.getObject(obj_name(count - 1)).File = path
+    doc.commitTransaction()
+    made[obj_name(count - 1)][0] = hashlib.sha1(data).hexdigest()
 with open(os.path.join(where, "made.json"), "w") as f:
-    json.dump({"made": made, "dir": doc.TransientDir}, f)
+    json.dump({"made": made, "dir": doc.TransientDir, "replaced": replaced}, f)
 # what is committed on its way to the disk, and no more: a crash
 import time
 time.sleep(2)
@@ -168,15 +183,16 @@ class CrashRecovery(unittest.TestCase):
         self.said = (done.stdout + done.stderr).decode("utf-8", "replace")
         return done.returncode
 
-    def session(self, count=None, size=None):
+    def session(self, count=None, size=None, **env):
         """A session that crashed: its transient directory and what it had"""
         where = os.path.join(self.dir, "work")
         os.makedirs(where, exist_ok=True)
         self.child(MAKE, os.path.join(self.dir, "crashtemp"), CR_WHERE=where,
-                   CR_COUNT=str(count or self.COUNT), CR_SIZE=str(size or self.SIZE))
+                   CR_COUNT=str(count or self.COUNT), CR_SIZE=str(size or self.SIZE), **env)
         with open(os.path.join(where, "made.json")) as f:
             made = json.load(f)
         self.assertTrue(os.path.exists(os.path.join(made["dir"], "history", "log.db")), self.said)
+        self.replaced = made["replaced"]
         return made["dir"], made["made"]
 
     def copyOf(self, crashed, temp):
@@ -278,6 +294,31 @@ class CrashRecovery(unittest.TestCase):
                 os.chmod(file, 0o600)
                 again = self.recover(old, temp)
                 self.assertEqual(again.get("found"), made, again.get("error"))
+
+    def testAnAttachedFileOnlyAnUndoNeedsIsSaidMissing(self):
+        # 1.2 MB each: a segment of the blob store takes one of them
+        crashed, made = self.session(4, 1200000, CR_REPLACE="1")
+        temp = os.path.join(self.dir, "undo")
+        old = self.copyOf(crashed, temp)
+        blobs = os.path.join(old, "blobs")
+        cut = []
+        for name in os.listdir(blobs):
+            path = os.path.join(blobs, name)
+            with open(path, "rb") as f:
+                data = f.read()
+            # in a segment under its hash, or a file of its own
+            if self.replaced.encode() in data or hashlib.sha1(data).hexdigest() == self.replaced:
+                os.chmod(path, 0o600)
+                os.truncate(path, 1000)
+                cut.append(name)
+        self.assertTrue(cut, "the case did not arise")
+        got = self.recover(old, temp)
+        # the document is whole; its history is not
+        self.assertEqual(got.get("found"), made, got.get("error"))
+        told = [t for t in got["told"] if "was recovered, but not all of it" in t]
+        self.assertEqual(len(told), 1, got["told"])
+        self.assertIn("kept for undo", told[0])
+        self.assertTrue(os.path.exists(os.path.join(old, "history", "log.db")))
 
     def testAFullDiskLosesNothing(self):
         volume = os.environ.get("FC_TEST_SMALL_VOLUME")

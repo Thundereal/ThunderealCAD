@@ -12,15 +12,26 @@ here, its transient folder copied as a dead process's, with that process's
 lock file. FC_RECOVERY_TEST makes the recovery fail once the document is
 rebuilt.
 
+A second session is left with one of its two attached files damaged, and was
+recovered already, as far as it goes: its folder is kept, and the dialog
+offered it at every start like one nobody had looked at. Now it is marked.
+
+A third folder is what a recovery leaves whose process ended while it was
+taking the old folder away: the log renamed, some of the files still there.
+
 Claims:
-  - the dialog comes up with the session, ticked;
+  - that third folder is not offered, and is cleaned away;
+  - the dialog comes up with the session, ticked, and with the one recovered
+    in part, not ticked, which says so, and when, and which file was missing;
   - "Start Recovery" brings a box that says nothing was lost and names the
     folder;
   - the row says "Failed to recover", its tool tip the same;
   - the folder has every file it had, and no document is left open;
   - with nothing in the way, that folder gives the document back.
 """
+import hashlib
 import os
+import random
 import shutil
 import time
 import traceback
@@ -32,6 +43,7 @@ from PySide import QtCore, QtWidgets
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 STATE = {"tries": 0, "box": None}
+DEAD = 99999001
 
 
 def note(msg):
@@ -57,31 +69,61 @@ def files(path):
                   if not n.startswith("log.db-"))   # SQLite's own, folded in when looked at
 
 
-def leave_behind():
+def content(i):
+    """1.2 MB that do not compress: a segment of the blob store for each"""
+    return random.Random(i).randbytes(1200000)
+
+
+def crashed(label, count):
+    """The folder a session of `label` with `count` attached files left"""
     cache = FreeCAD.getUserCachePath()
     exe = FreeCAD.ConfigGet("ExeName") or "FreeCAD"
-    attached = os.path.join(OUT, "attached.bin")
-    with open(attached, "wb") as f:
-        f.write(bytes(range(256)) * 1200)
-    doc = FreeCAD.newDocument("Bracket")
+    doc = FreeCAD.newDocument(label)
     doc.UndoMode = 1
-    doc.openTransaction("make")
-    obj = doc.addObject("App::FeaturePython", "Holder")
-    obj.addProperty("App::PropertyString", "Note")
-    obj.addProperty("App::PropertyFileIncluded", "File")
-    obj.Note = "unsaved"
-    obj.File = attached
-    doc.commitTransaction()
-    time.sleep(1.5)   # the log's worker writes what was committed
-    dead = 99999001
-    home = os.path.join(cache, "%s_Doc_crashedbracket_abcdef_%d" % (exe, dead))
+    for i in range(count):
+        attached = os.path.join(OUT, "attached%d.bin" % i)
+        with open(attached, "wb") as f:
+            f.write(content(i))
+        doc.openTransaction("make %d" % i)
+        obj = doc.addObject("App::FeaturePython", "Holder%d" % i)
+        obj.addProperty("App::PropertyString", "Note")
+        obj.addProperty("App::PropertyFileIncluded", "File")
+        obj.Note = "unsaved"
+        obj.File = attached
+        doc.commitTransaction()
+        time.sleep(1.5)   # the log's worker writes what was committed, a segment each
+    home = os.path.join(cache, "%s_Doc_crashed%s_abcdef_%d" % (exe, label.lower(), DEAD))
     os.makedirs(home)
     for sub in ("history", "blobs"):
         if os.path.isdir(os.path.join(doc.TransientDir, sub)):
             shutil.copytree(os.path.join(doc.TransientDir, sub), os.path.join(home, sub))
     FreeCAD.closeDocument(doc.Name)
-    with open(os.path.join(cache, "%s_%d.lock" % (exe, dead)), "w", encoding="utf-8"):
+    with open(os.path.join(cache, "%s_%d.lock" % (exe, DEAD)), "w", encoding="utf-8"):
         pass
+    return home
+
+
+def leave_behind():
+    part = crashed("Housing", 2)
+    blobs = os.path.join(part, "blobs")
+    want = hashlib.sha1(content(1)).hexdigest().encode()
+    for name in os.listdir(blobs):
+        with open(os.path.join(blobs, name), "r+b") as f:
+            if want in f.read():
+                f.truncate(1000)
+    doc = FreeCAD.recoverDocument(part)
+    STATE["lost"] = [o.Name for o in doc.Objects if not (o.File and os.path.exists(o.File))]
+    FreeCAD.closeDocument(doc.Name)
+    STATE["part"] = part
+    half = os.path.join(FreeCAD.getUserCachePath(), "%s_Doc_retired_abcdef_%d"
+                        % (FreeCAD.ConfigGet("ExeName") or "FreeCAD", DEAD))
+    os.makedirs(os.path.join(half, "history"))
+    os.makedirs(os.path.join(half, "blobs"))
+    for name in ("history/log.db.recovered", "history/log.db-wal", "blobs/seg-3.1"):
+        with open(os.path.join(half, name), "wb") as f:
+            f.write(b"left")
+    STATE["half"] = half
+    home = crashed("Bracket", 1)
     STATE["home"] = home
     STATE["had"] = files(home)
     os.environ["FC_RECOVERY_TEST"] = "fail:rebuilt"
@@ -99,6 +141,7 @@ def answer_box():
     for w in QtWidgets.QApplication.topLevelWidgets():
         if isinstance(w, QtWidgets.QMessageBox) and w.isVisible():
             STATE["box"] = w.text()
+            STATE["plain"] = w.textFormat() == QtCore.Qt.PlainText
             w.grab().save(os.path.join(OUT, "box.png"))
             w.accept()
             return
@@ -110,9 +153,26 @@ def answer_box():
 def run(dlg):
     tree = dlg.findChild(QtWidgets.QTreeWidget)
     rows = [tree.topLevelItem(i) for i in range(tree.topLevelItemCount())]
-    check("the dialog lists the session, ticked",
-          len(rows) == 1 and rows[0].text(0) == "Bracket"
-          and rows[0].checkState(0) == QtCore.Qt.Checked, [r.text(0) for r in rows])
+    rows.sort(key=lambda r: r.text(0))
+    names = [r.text(0) for r in rows]
+    if not check("the dialog lists the session, and the one recovered in part",
+                 names == ["Bracket", "Housing"], names):
+        return
+    for _ in range(50):
+        if not os.path.exists(STATE["half"]):
+            break
+        settle(100)
+    check("what a recovery left of a folder it was taking away is cleaned away",
+          not os.path.exists(STATE["half"]))
+    check("the session is ticked", rows[0].checkState(0) == QtCore.Qt.Checked)
+    lost = STATE["lost"]
+    check("the case arose: one of the other's two files was missing", len(lost) == 1, lost)
+    text, tip = rows[1].text(1), rows[1].toolTip(1)
+    check("the one recovered in part is not ticked, and says so",
+          rows[1].checkState(0) == QtCore.Qt.Unchecked and "in part" in text, text)
+    when = QtCore.QLocale().toString(QtCore.QDate.currentDate(), QtCore.QLocale.ShortFormat)
+    check("and when", when in text or when in tip, (when, text, tip[:200]))
+    check("and which file was missing", bool(lost) and lost[0] in tip, tip[:300])
     start = [b for b in dlg.findChildren(QtWidgets.QPushButton)
              if b.text().replace("&", "") == "Start Recovery"][0]
     STATE["tries"] = 0
@@ -124,6 +184,7 @@ def run(dlg):
     home = STATE["home"]
     check("a box says that nothing was lost", "Nothing was lost" in said, said)
     check("and names the folder", os.path.basename(home) in said)
+    check("as plain text: the names in it are the user's", STATE.get("plain"))
     check("the row says it failed, and its tool tip why",
           rows[0].text(1) == "Failed to recover" and "Nothing was lost" in rows[0].toolTip(1),
           (rows[0].text(1), rows[0].toolTip(1)[:80]))
@@ -134,9 +195,9 @@ def run(dlg):
     del os.environ["FC_RECOVERY_TEST"]
     if os.path.isdir(home):
         doc = FreeCAD.recoverDocument(home)
-        obj = doc.getObject("Holder")
+        obj = doc.getObject("Holder0")
         check("with nothing in the way the session comes back",
-              obj is not None and obj.Note == "unsaved" and os.path.getsize(obj.File) == 307200,
+              obj is not None and obj.Note == "unsaved" and os.path.getsize(obj.File) == 1200000,
               obj and (obj.Note, obj.File))
         check("and the folder is gone", not os.path.exists(home))
     else:

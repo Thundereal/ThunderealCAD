@@ -124,14 +124,16 @@ void CosmeticEdgePy::setFormat(Py::Dict arg)
     double weight = 0.5;
     PyObject* pColor = color.ptr();
     PyObject* visible = Py_True;
-    static const std::array<const char *, 5> kw{"style", "weight", "color", "visible", nullptr};
-    if (!Base::Wrapped_ParseTupleAndKeywords(dummy.ptr(), arg.ptr(), "|idO!O!", kw,
-                                             &style, &weight, &PyTuple_Type, &pColor, &PyBool_Type, &visible)) {
-        throw Py::ValueError("Expected {'style':int, 'weight':float, 'color':tuple, 'visible':bool} dict");
+    int lineNumber = TechDraw::LineFormat::InvalidLine;
+    static const std::array<const char *, 6> kw{"style", "weight", "color", "visible", "lineNumber", nullptr};
+    if (!Base::Wrapped_ParseTupleAndKeywords(dummy.ptr(), arg.ptr(), "|idO!O!i", kw,
+                                             &style, &weight, &PyTuple_Type, &pColor, &PyBool_Type, &visible, &lineNumber)) {
+        throw Py::ValueError("Expected {'style':int, 'weight':float, 'color':tuple, 'visible':bool, 'lineNumber':int} dict");
     }
 
     TechDraw::LineFormat* format = &(this->getCosmeticEdgePtr()->m_format);
-    format->m_style = style;
+    format->setStyleAndLineFrom(arg.hasKey("style") ? &style : nullptr,
+                                arg.hasKey("lineNumber") ? &lineNumber : nullptr);
     format->m_weight = weight;
     format->m_color = DrawUtil::pyTupleToColor(pColor);
     format->m_visible = Base::asBoolean(visible);
@@ -146,6 +148,7 @@ Py::Dict CosmeticEdgePy::getFormat() const
     dict.setItem("weight", Py::Float(format->m_weight));
     dict.setItem("color", Py::Tuple(DrawUtil::colorToPyTuple(format->m_color), true));
     dict.setItem("visible", Py::Boolean(format->m_visible));
+    dict.setItem("lineNumber", Py::Long(format->getLineNumber()));
 
     return dict;
 }

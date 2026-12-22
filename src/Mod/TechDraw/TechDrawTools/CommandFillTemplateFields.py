@@ -69,7 +69,7 @@ class CommandFillTemplateFields:
         else:
             import TechDrawGui
 
-            page = TechDrawGui.findPage("TechDraw_FillTemplateFields")
+            page = TechDrawGui.findPage("TechDraw_FillTemplateFields", "fields")
             if page is None:
                 return
             pages = [page]

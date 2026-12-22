@@ -204,7 +204,8 @@ public:
         return *waiter;
     }
 
-    void arm(Gui::Command* cmd, const std::vector<App::DocumentObject*>& candidates)
+    void arm(Gui::Command* cmd, const std::vector<App::DocumentObject*>& candidates,
+             DrawGuiUtil::PageUse use)
     {
         disarm();
         command = cmd->getName();
@@ -227,12 +228,33 @@ public:
             });
         QString text = QCoreApplication::translate(cmd->className(), cmd->getMenuText());
         text.remove(QLatin1Char('&'));
-        hint = QObject::tr("%1: click a drawing page, or pick one in the tree, to put it on. "
-                           "Esc cancels.")
-                   .arg(text);
+        hint = hintFor(use).arg(text);
         // as long as it waits: no timeout (a negative one), not the status
         // bar's 5 s
         Gui::getMainWindow()->showMessage(hint, -1);
+    }
+
+    /// Whole sentences, for the translators; %1 is the command
+    static QString hintFor(DrawGuiUtil::PageUse use)
+    {
+        switch (use) {
+            case DrawGuiUtil::PageUse::WorkOn:
+                return QObject::tr("%1: click a drawing page, or pick one in the tree, "
+                                   "to work on it. Esc cancels.");
+            case DrawGuiUtil::PageUse::Redraw:
+                return QObject::tr("%1: click a drawing page, or pick one in the tree, "
+                                   "to redraw it. Esc cancels.");
+            case DrawGuiUtil::PageUse::Export:
+                return QObject::tr("%1: click a drawing page, or pick one in the tree, "
+                                   "to export it. Esc cancels.");
+            case DrawGuiUtil::PageUse::FillFields:
+                return QObject::tr("%1: click a drawing page, or pick one in the tree, "
+                                   "to fill in its fields. Esc cancels.");
+            case DrawGuiUtil::PageUse::PutOn:
+                break;
+        }
+        return QObject::tr("%1: click a drawing page, or pick one in the tree, to put it on. "
+                           "Esc cancels.");
     }
 
     void disarm()
@@ -418,15 +440,15 @@ void bookToPage(TechDraw::DrawPage* page)
     }
 }
 
-TechDraw::DrawPage* pageFor(Gui::Command* cmd, bool findAny);
+TechDraw::DrawPage* pageFor(Gui::Command* cmd, bool findAny, DrawGuiUtil::PageUse use);
 
 }  // namespace
 
 //! The page a command's result goes on, its step booked to it (bookToPage);
 //! null while the command waits for one (PageWaiter)
-TechDraw::DrawPage* DrawGuiUtil::findPage(Gui::Command* cmd, bool findAny)
+TechDraw::DrawPage* DrawGuiUtil::findPage(Gui::Command* cmd, bool findAny, PageUse use)
 {
-    TechDraw::DrawPage* page = pageFor(cmd, findAny);
+    TechDraw::DrawPage* page = pageFor(cmd, findAny, use);
     bookToPage(page);
     return page;
 }
@@ -434,7 +456,7 @@ TechDraw::DrawPage* DrawGuiUtil::findPage(Gui::Command* cmd, bool findAny)
 namespace
 {
 
-TechDraw::DrawPage* pageFor(Gui::Command* cmd, bool findAny)
+TechDraw::DrawPage* pageFor(Gui::Command* cmd, bool findAny, DrawGuiUtil::PageUse use)
 {
     //    Base::Console().Message("DGU::findPage()\n");
     // run again for the page that was waited for
@@ -466,7 +488,7 @@ TechDraw::DrawPage* pageFor(Gui::Command* cmd, bool findAny)
             if (auto page = activePage()) {
                 return page;
             }
-            PageWaiter::instance().arm(cmd, foundPageObjects);
+            PageWaiter::instance().arm(cmd, foundPageObjects, use);
             return nullptr;
         }
         else {
@@ -493,7 +515,7 @@ TechDraw::DrawPage* pageFor(Gui::Command* cmd, bool findAny)
                 return page;
             }
             // none of pages in document is active: wait for one
-            PageWaiter::instance().arm(cmd, docPages);
+            PageWaiter::instance().arm(cmd, docPages, use);
             return nullptr;
         }
         else {
@@ -503,7 +525,7 @@ TechDraw::DrawPage* pageFor(Gui::Command* cmd, bool findAny)
     }
     else if (selPages.size() > 1) {
         //multiple pages in selection: wait for one of them
-        PageWaiter::instance().arm(cmd, selPages);
+        PageWaiter::instance().arm(cmd, selPages, use);
         return nullptr;
     }
     else {

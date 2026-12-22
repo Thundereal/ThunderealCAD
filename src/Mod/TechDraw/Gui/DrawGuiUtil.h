@@ -65,7 +65,22 @@ class QGIEdge;
 class TechDrawGuiExport DrawGuiUtil {
     Q_DECLARE_TR_FUNCTIONS(TechDrawGui::DrawGuiUtil)
     public:
-    static TechDraw::DrawPage* findPage(Gui::Command* cmd, bool findAny = false);
+    /// What a command wants its page for, which the hint says while it waits
+    /// for one (register 861)
+    enum class PageUse
+    {
+        PutOn,       ///< its result goes on the page
+        WorkOn,      ///< it is for something on the page
+        Redraw,
+        Export,
+        FillFields   ///< the fields of the page's template
+    };
+    static TechDraw::DrawPage* findPage(Gui::Command* cmd, bool findAny = false,
+                                        PageUse use = PageUse::PutOn);
+    static TechDraw::DrawPage* findPage(Gui::Command* cmd, PageUse use)
+    {
+        return findPage(cmd, false, use);
+    }
     /** Show a command's panel that makes or changes something: it works
      * as an edit (Gui::TaskView::TaskDialog::setEditLike) -- Escape ends
      * nothing and says what does, End edit (Shift+Esc) ends it with OK --

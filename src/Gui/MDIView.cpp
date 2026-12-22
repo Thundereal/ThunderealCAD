@@ -27,8 +27,10 @@
 # include <boost/core/ignore_unused.hpp>
 # include <QApplication>
 # include <QEvent>
+# include <QFile>
 # include <QCloseEvent>
 # include <QMdiSubWindow>
+# include <QMessageBox>
 # include <QPrintDialog>
 # include <QPrintPreviewDialog>
 # include <QPrinter>
@@ -514,7 +516,7 @@ void MDIView::printPdf()
 {
     QString filename = FileDialog::getSaveFileName(this, tr("Export PDF"), QString(),
         QStringLiteral("%1 (*.pdf)").arg(tr("PDF file")));
-    if (!filename.isEmpty()) {
+    if (!filename.isEmpty() && canWriteFile(this, filename)) {
         QPrinter printer(QPrinter::ScreenResolution);
         // setPdfVersion sets the printied PDF Version to comply with PDF/A-1b, more details under: https://www.kdab.com/creating-pdfa-documents-qt/
         printer.setPdfVersion(QPagedPaintDevice::PdfVersion_A1b);
@@ -531,6 +533,24 @@ void MDIView::printPreview()
     connect(&dlg, &QPrintPreviewDialog::paintRequested,
             this, qOverload<QPrinter*>(&MDIView::print));
     dlg.exec();
+}
+
+bool MDIView::canWriteFile(QWidget* parent, const QString& filename)
+{
+    QFile file(filename);
+    const bool there = file.exists();
+    // for reading too, so that a file that is there is not emptied
+    if (file.open(QIODevice::ReadWrite)) {
+        file.close();
+        if (!there) {
+            file.remove();
+        }
+        return true;
+    }
+    QMessageBox::critical(parent, tr("Opening file failed"),
+        tr("Can't open file '%1' for writing.").arg(filename) + QStringLiteral("\n")
+            + file.errorString());
+    return false;
 }
 
 void MDIView::savePrinterSettings(QPrinter* printer)

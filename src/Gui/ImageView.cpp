@@ -42,6 +42,7 @@
 # include <QScrollBar>
 #endif
 
+#include <Base/Console.h>
 #include "ImageView.h"
 #include "BitmapFactory.h"
 
@@ -302,7 +303,11 @@ QImage ImageView::imageFromClipboard()
 
 void ImageView::print(QPrinter* printer)
 {
-    QPainter painter(printer);
+    QPainter painter;
+    if (!painter.begin(printer)) {
+        Base::Console().Warning("The image was not printed: printing did not start\n");
+        return;
+    }
     QPixmap pixmap = QPixmap::fromImage(rawImage);
     QRect rect = painter.viewport();
     QSize size = pixmap.size();

@@ -21,6 +21,10 @@ from PySide.QtCore import QT_TRANSLATE_NOOP
 import FreeCAD as App
 import FreeCADGui as Gui
 
+from TechDrawTools.CommandImportModelAnnotations import tell
+
+translate = App.Qt.translate
+
 # How long the views' projections are waited for before importing, in ms
 WAIT_MS = 60000
 STEP_MS = 100
@@ -30,37 +34,79 @@ def _pmi_views():
     return [o for o in Gui.Selection.getSelection() if o.TypeId == "PMI::View"]
 
 
-def _annotate(views, left, replace=False):
-    """Import each view's annotations once it is projected; those still
-    projecting are looked at again a moment later. With \a replace, those
-    placed before are placed again (TechDrawPMI.importAnnotations)"""
+class _Step:
+    """The one undo step a command makes, though it ends before its views are
+    projected and their annotations come after (register 872): open until
+    done(). If something else opened a step of its own meanwhile, which ends
+    this one, the rest goes into another of the same name"""
+
+    def __init__(self, name, title):
+        """\a title: the name as the user reads it, for what there is to tell"""
+        self.name, self.title = name, title
+        self.results = []
+        self.id = 0
+        self.resume()
+
+    def _open(self):
+        now = App.getActiveTransaction()
+        return bool(self.id and now and now[1] == self.id)
+
+    def resume(self):
+        if not self._open():
+            self.id = App.setActiveTransaction(self.name, True)
+
+    def done(self):
+        if self._open():
+            App.closeActiveTransaction()
+        self.id = 0
+
+
+def _annotate(step, views, left, replace=False):
+    """Import each view's annotations once it is projected, into \a step, and
+    close that with the last; those still projecting are looked at again a
+    moment later. With \a replace, those placed before are placed again
+    (TechDrawPMI.importAnnotations)"""
+    try:
+        waiting = _import(step, views, replace)
+    except Exception:
+        step.done()
+        raise
+    if waiting and left > 0:
+        QtCore.QTimer.singleShot(STEP_MS,
+                                 lambda: _annotate(step, waiting, left - STEP_MS, replace))
+        return
+    step.done()
+    if waiting:
+        App.Console.PrintTranslatedUserWarning(
+            ", ".join(v.Label for v in waiting),
+            translate("TechDraw_PageFromPMIViews",
+                      "Not drawn yet: run Import Model Annotations on it later") + "\n")
+    tell(step.title, [(v, got) for v, got in step.results if _alive(v)])
+
+
+def _alive(view):
+    try:
+        return view.Document is not None
+    except Exception:
+        return False  # deleted meanwhile
+
+
+def _import(step, views, replace):
+    """Import into those of \a views that are projected; returns the others"""
     import TechDrawPMI
 
     waiting = []
     for view in views:
-        try:
-            if view.Document is None:
-                continue
-        except Exception:
-            continue  # deleted meanwhile
+        if not _alive(view):
+            continue
         # A view projecting again still names the edges it had before
         if view.waitingForResult() or not view.getEdgeNames():
             waiting.append(view)
             continue
-        doc = view.Document
-        doc.openTransaction("Import Model Annotations")
-        try:
-            TechDrawPMI.importAnnotations(view, replace=replace)
-            doc.recompute()
-        finally:
-            doc.commitTransaction()
-    if waiting and left > 0:
-        QtCore.QTimer.singleShot(STEP_MS,
-                                 lambda: _annotate(waiting, left - STEP_MS, replace))
-    elif waiting:
-        App.Console.PrintWarning(
-            "Page from PMI views: %s not projected yet -- run Import Model Annotations "
-            "on it later\n" % ", ".join(v.Label for v in waiting))
+        step.resume()
+        step.results.append((view, TechDrawPMI.importAnnotations(view, replace=replace)))
+        view.Document.recompute()
+    return waiting
 
 
 class CommandPageFromPMIViews:
@@ -82,16 +128,18 @@ class CommandPageFromPMIViews:
     def Activated(self):
         import TechDrawPMI
 
-        doc = App.ActiveDocument
-        doc.openTransaction("Page From PMI Views")
+        step = _Step("Page From PMI Views",
+                     translate("TechDraw_PageFromPMIViews", "Page From PMI Views"))
         try:
             page, views = TechDrawPMI.pageFromViews(_pmi_views(), annotate=False)
-        finally:
-            doc.commitTransaction()
+        except Exception:
+            step.done()
+            raise
         if page is None:
+            step.done()
             return
         page.ViewObject.show()
-        _annotate(views, WAIT_MS)
+        _annotate(step, views, WAIT_MS)
 
 
 Gui.addCommand("TechDraw_PageFromPMIViews", CommandPageFromPMIViews())
@@ -124,12 +172,14 @@ class CommandSyncPMIViews:
         import TechDrawPMI
 
         views = _synced_views()
-        doc = views[0].Document
-        doc.openTransaction("Sync PMI Views")
+        step = _Step("Sync PMI Views", translate("TechDraw_SyncPMIViews", "Sync PMI Views"))
         try:
             synced, left = TechDrawPMI.syncViews(views, annotate=False)
-        finally:
-            doc.commitTransaction()
+        except Exception:
+            step.done()
+            raise
+        if not synced:
+            step.done()
         if not synced and not left:
             App.Console.PrintMessage("Sync PMI views: %s already as their PMI views are\n"
                                      % ", ".join(v.Label for v in views))
@@ -137,7 +187,7 @@ class CommandSyncPMIViews:
         if synced:
             App.Console.PrintMessage("Sync PMI views: %s synced\n"
                                      % ", ".join(v.Label for v in synced))
-            _annotate(synced, WAIT_MS, replace=True)
+            _annotate(step, synced, WAIT_MS, replace=True)
 
 
 Gui.addCommand("TechDraw_SyncPMIViews", CommandSyncPMIViews())

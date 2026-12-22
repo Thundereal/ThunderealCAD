@@ -2018,3 +2018,205 @@ class TestAdvisor(Base):
                 errors = self.issues(gt, "Error")
                 self.assertEqual(errors, [], "%s on %s: %s" % (c, feat.References, errors))
                 self.doc.removeObject(gt.Name)
+
+
+class TestUndone(unittest.TestCase):
+    """A change of the part undone, and redone: what refers to it has the
+    geometry the part has, for whatever is edited next"""
+
+    def test_a_dimension_edited_after(self):
+        """A width of 40, the part widened to 55 and that undone; then a tolerance:
+        it said 55 on a part of 40. The same undone and redone"""
+        for back, value in ((("undo",), 40.0), (("undo", "redo"), 55.0)):
+            with self.subTest(back):
+                doc = App.newDocument("PMIUndone")
+                self.addCleanup(App.closeDocument, doc.Name)
+                doc.UndoMode = 1
+                box = doc.addObject("Part::Feature", "Box")
+                box.Shape = Part.makeBox(40, 20, 10)
+                pset = doc.addObject("PMI::AnnotationSet", "PMI")
+                pset.Part = box
+                sides = doc.addObject("PMI::TolerancedFeature", "Sides")
+                pset.addObject(sides)
+                sides.References = [(box, [face_at(box.Shape, V(0, 10, 5)),
+                                           face_at(box.Shape, V(40, 10, 5))])]
+                dim = doc.addObject("PMI::Dimension", "Long")
+                pset.addObject(dim)
+                dim.Type, dim.Features = "Width", [sides]
+                doc.recompute()
+                self.assertAlmostEqual(dim.Nominal.Value, 40.0)
+                doc.openTransaction("Wider")
+                box.Shape = Part.makeBox(55, 20, 10)
+                doc.recompute()
+                doc.commitTransaction()
+                self.assertAlmostEqual(dim.Nominal.Value, 55.0)
+                for step in back:
+                    getattr(doc, step)()
+                self.assertNotIn("Touched", sides.State)
+                self.assertAlmostEqual(box.Shape.BoundBox.XLength, value)
+                dim.Upper = 0.1
+                doc.recompute()
+                self.assertAlmostEqual(dim.Nominal.Value, value)
+
+
+class TestAngleSide(unittest.TestCase):
+    """Register 887: two faces are at an angle and at its supplement. A dimension
+    keeps to the one it measures when the model changes, across 90 too: a file's
+    120, the corner changed to 118, said 62"""
+
+    def setUp(self):
+        self.doc = App.newDocument("PMIAngleSide")
+        self.addCleanup(self.close)
+
+    def close(self):
+        for name in list(App.listDocuments()):
+            App.closeDocument(name)
+
+    def corner(self, degrees):
+        """A plate with a corner of \a degrees between its lower side and its left"""
+        a = math.radians(degrees)
+        pts = [V(0, 0, 0), V(80, 0, 0), V(80, 35, 0), V(35 / math.tan(a), 35, 0)]
+        return Part.Face(Part.makePolygon(pts + pts[:1])).extrude(V(0, 0, 10))
+
+    def angle(self, degrees, given=None, kind="Angle"):
+        self.part = self.doc.addObject("Part::Feature", "Part")
+        self.part.Shape = self.corner(degrees)
+        pset = self.doc.addObject("PMI::AnnotationSet", "PMI")
+        pset.Part = self.part
+        faces = [face_at(self.part.Shape, V(40, 0, 5)),
+                 face_at(self.part.Shape, V(17.5 / math.tan(math.radians(degrees)), 17.5, 5))]
+        subs = [[f] for f in faces] if kind == "Angle" else [faces]
+        features = []
+        for names in subs:
+            o = self.doc.addObject("PMI::TolerancedFeature", "Feature")
+            pset.addObject(o)
+            o.References = [(self.part, names)]
+            features.append(o)
+        dim = self.dim = self.doc.addObject("PMI::Dimension", "Corner")
+        pset.addObject(dim)
+        dim.Type = kind
+        dim.Features = features
+        if given:
+            dim.Nominal = given
+        self.doc.recompute()
+        return dim
+
+    def bent(self, degrees):
+        """What it measures with the corner made \a degrees"""
+        self.part.Shape = self.corner(degrees)
+        self.doc.recompute()
+        return round(self.dim.Nominal.Value, 6)
+
+    def test_it_keeps_its_side_across_90(self):
+        """From either side, both ways, the angle the faces form or the one beside
+        it; a new one takes the smaller, one a file gives a value that one"""
+        corners = (118, 100, 90, 80, 60, 89, 91, 120)
+        for start, given, side in ((60, None, "Formed"), (120, None, "Beside"),
+                                   (120, 120, "Formed"), (60, 120, "Beside"),
+                                   (90, None, "Formed")):
+            for kind in ("Angle", "AngularSize"):
+                with self.subTest((start, given, kind)):
+                    dim = self.angle(start, given, kind)
+                    self.assertAlmostEqual(dim.Nominal.Value, given or min(start, 180 - start),
+                                           places=6)
+                    self.assertEqual(dim.AngleSide, side)
+                    want = [c if side == "Formed" else 180 - c for c in corners]
+                    self.assertEqual([self.bent(c) for c in corners], want)
+                    self.assertEqual(dim.AngleSide, side)
+
+    def older(self):
+        """The document saved, as a version without AngleSide has it, and opened"""
+        import re
+        import zipfile
+
+        import ArchiveMembers
+
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        new, old = os.path.join(folder, "new.FCStd"), os.path.join(folder, "old.FCStd")
+        self.doc.saveAs(new)
+        with zipfile.ZipFile(new) as a, zipfile.ZipFile(old, "w") as b:
+            for name in a.namelist():
+                data = ArchiveMembers.read(a, name)
+                if name == "Document.xml":
+                    text = data.decode("utf-8")
+                    text, n = re.subn(r'<Property name="AngleSide".*?</Property>', "", text,
+                                      flags=re.S)
+                    self.assertEqual(n, 1)
+                    # One property less in the one block that had it
+                    at = text.index('<Property name="Nominal"')
+                    head = text.rindex("<Properties Count=", 0, at)
+                    count = int(re.match(r'<Properties Count="(\d+)"', text[head:]).group(1))
+                    text = text[:head] + text[head:].replace(
+                        'Count="%d"' % count, 'Count="%d"' % (count - 1), 1)
+                    data = text.encode("utf-8")
+                b.writestr(name, data)
+        App.closeDocument(self.doc.Name)
+        self.doc = App.openDocument(old)
+        self.part, self.dim = self.doc.getObject("Part"), self.doc.getObject("Corner")
+
+    def test_an_older_file_keeps_its_value(self):
+        """Opened, its dimension takes the side of the value it has, before the
+        model changes: nothing in it changes, nor is it touched, and it follows
+        from there"""
+        for start, given in ((120, 120), (120, None), (60, None), (60, 120), (100, 100)):
+            self.close()
+            self.doc = App.newDocument("PMIAngleSide")
+            with self.subTest((start, given)):
+                has = round(self.angle(start, given).Nominal.Value, 6)
+                self.older()
+                self.assertEqual(round(self.dim.Nominal.Value, 6), has)
+                self.assertNotIn("Touched", self.dim.State)
+                formed = has == start
+                self.assertEqual(self.dim.AngleSide, "Formed" if formed else "Beside")
+                self.dim.touch()
+                self.doc.recompute()
+                self.assertEqual(round(self.dim.Nominal.Value, 6), has)
+                self.assertEqual(self.bent(80), 80 if formed else 100)
+
+    def test_other_sides_are_taken_anew(self):
+        """Its features changed, the side is that nearer the value it has; undone,
+        what it was"""
+        dim = self.angle(120, 120)
+        self.doc.UndoMode = 1
+        self.doc.openTransaction("Corner")
+        self.assertEqual(self.bent(80), 80)
+        self.doc.commitTransaction()
+        self.doc.undo()
+        self.assertEqual((dim.AngleSide, round(dim.Nominal.Value, 6)), ("Formed", 120))
+        self.doc.recompute()
+        self.assertAlmostEqual(dim.Nominal.Value, 120, places=6)
+        dim.Features = dim.Features[::-1]
+        self.doc.recompute()
+        self.assertEqual((dim.AngleSide, round(dim.Nominal.Value, 6)), ("Formed", 120))
+        dim.Type = "Distance"
+        self.assertEqual(dim.AngleSide, "Not set")
+
+    def test_an_axis_and_a_face(self):
+        """An angle to an axis: the smaller, or the file's bigger one, kept"""
+        def tilted(degrees):
+            a = math.radians(degrees)
+            return Part.makeCylinder(5, 40, V(20, 20, 0), V(math.cos(a), 0, math.sin(a)))
+
+        for given, want in ((None, (60, 50)), (120, (120, 130))):
+            with self.subTest(given):
+                box = self.doc.addObject("Part::Feature", "Box")
+                box.Shape = Part.makeBox(40, 40, 10)
+                pin = self.doc.addObject("Part::Feature", "Pin")
+                pin.Shape = tilted(60)
+                features = []
+                round_face = next("Face%d" % (i + 1) for i, f in enumerate(pin.Shape.Faces)
+                                  if isinstance(f.Surface, Part.Cylinder))
+                for part, sub in ((box, face_at(box.Shape, V(5, 5, 10))), (pin, round_face)):
+                    o = self.doc.addObject("PMI::TolerancedFeature", "Feature")
+                    o.References = [(part, [sub])]
+                    features.append(o)
+                dim = self.doc.addObject("PMI::Dimension", "Tilt")
+                dim.Type, dim.Features = "Angle", features
+                if given:
+                    dim.Nominal = given
+                self.doc.recompute()
+                self.assertAlmostEqual(dim.Nominal.Value, want[0], places=6)
+                pin.Shape = tilted(50)
+                self.doc.recompute()
+                self.assertAlmostEqual(dim.Nominal.Value, want[1], places=6)

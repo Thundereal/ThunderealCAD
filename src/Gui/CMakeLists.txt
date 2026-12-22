@@ -924,6 +924,8 @@ SET(Task_View_SRCS
     TaskView/TaskSolverMessages.cpp
     TaskView/TaskSolverMessages.h
     TaskView/TaskSolverMessages.ui
+    TaskView/TaskTextFit.cpp
+    TaskView/TaskTextFit.h
     TaskView/TaskView.cpp
     TaskView/TaskView.h
     TaskView/TaskPanelHost.cpp
@@ -1724,6 +1726,7 @@ if(MSVC)
         TaskView/TaskImage.cpp
         TaskView/TaskSelectLinkProperty.cpp
         TaskView/TaskEditControl.cpp
+        TaskView/TaskTextFit.cpp
         TaskView/TaskView.cpp
         TaskView/TaskPanelHost.cpp
         ${Command_CPP_SRCS}

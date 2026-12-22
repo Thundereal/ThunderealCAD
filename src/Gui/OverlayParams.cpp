@@ -59,6 +59,7 @@ public:
     std::atomic<bool> DockOverlayMoveNaviCube;
     std::atomic<bool> DockOverlayThemeItemColor;
     std::atomic<long> DockOverlayAlpha;
+    std::atomic<long> DockOverlayTextOutline;
     std::atomic<long> DockOverlayHintTriggerSize;
     std::atomic<long> DockOverlayHintSize;
     std::atomic<long> DockOverlayHintLeftLength;
@@ -108,6 +109,8 @@ public:
         funcs["DockOverlayThemeItemColor"] = &OverlayParamsP::updateDockOverlayThemeItemColor;
         DockOverlayAlpha = this->handle->GetInt("DockOverlayAlpha", 180);
         funcs["DockOverlayAlpha"] = &OverlayParamsP::updateDockOverlayAlpha;
+        DockOverlayTextOutline = this->handle->GetInt("DockOverlayTextOutline", 0);
+        funcs["DockOverlayTextOutline"] = &OverlayParamsP::updateDockOverlayTextOutline;
         DockOverlayHintTriggerSize = this->handle->GetInt("DockOverlayHintTriggerSize", 16);
         funcs["DockOverlayHintTriggerSize"] = &OverlayParamsP::updateDockOverlayHintTriggerSize;
         DockOverlayHintSize = this->handle->GetInt("DockOverlayHintSize", 8);
@@ -223,6 +226,13 @@ public:
         auto v = self->handle->GetInt("DockOverlayAlpha", 180);
         if (self->DockOverlayAlpha.exchange(v) != v) {
             OverlayParams::onDockOverlayAlphaChanged();
+        }
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateDockOverlayTextOutline(OverlayParamsP *self) {
+        auto v = self->handle->GetInt("DockOverlayTextOutline", 0);
+        if (self->DockOverlayTextOutline.exchange(v) != v) {
+            OverlayParams::onDockOverlayTextOutlineChanged();
         }
     }
     // Auto generated code (Tools/params_utils.py:define)
@@ -382,6 +392,12 @@ static const App::ParamRegistry::Registrar _OverlayParamsRegistrar({
         .setOnChange()
         .setProxy("SpinBox")
         .setRange(0, 255, 5, 0),
+    App::ParamInfo("Gui", "OverlayParams", "User parameter:BaseApp/Preferences/View", "DockOverlayTextOutline", "DockOverlayTextOutline", App::ParamInfo::Int, 0)
+        .setTitle("Outline text in overlaid panels")
+        .setDoc("Draw a dark or light edge around what is written in the panels laid over the 3D view, or leave it to the overlay style sheet in use. The texts read on any one coloured background without it. Turn it on where what is shown behind a panel has many colours, as a large model or a picture.")
+        .setOnChange()
+        .setProxy("ComboBox")
+        .setItems({{"As the style sheet says", "", nullptr}, {"Always", "", nullptr}, {"Never", "", nullptr}}, false, true),
     App::ParamInfo("Gui", "OverlayParams", "User parameter:BaseApp/Preferences/View", "DockOverlayHintTriggerSize", "DockOverlayHintTriggerSize", App::ParamInfo::Int, 16)
         .setTitle("Hint trigger size")
         .setDoc("Auto hide hint visual display triggering width")
@@ -846,6 +862,34 @@ void OverlayParams::setDockOverlayAlpha(const long &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void OverlayParams::removeDockOverlayAlpha() {
     instance()->handle->RemoveInt("DockOverlayAlpha");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *OverlayParams::docDockOverlayTextOutline() {
+    return QT_TRANSLATE_NOOP("OverlayParams",
+"Draw a dark or light edge around what is written in the panels laid over the 3D view, or leave it to the overlay style sheet in use. The texts read on any one coloured background without it. Turn it on where what is shown behind a panel has many colours, as a large model or a picture.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+long OverlayParams::getDockOverlayTextOutline() {
+    return instance()->DockOverlayTextOutline.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const long & OverlayParams::defaultDockOverlayTextOutline() {
+    const static long def = 0;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void OverlayParams::setDockOverlayTextOutline(const long &v) {
+    instance()->handle->SetInt("DockOverlayTextOutline",v);
+    instance()->DockOverlayTextOutline = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void OverlayParams::removeDockOverlayTextOutline() {
+    instance()->handle->RemoveInt("DockOverlayTextOutline");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -1385,6 +1429,10 @@ void OverlayParams::onDockOverlayThemeItemColorChanged() {
 
 void OverlayParams::onDockOverlayAlphaChanged() {
     TreeParams::refreshTreeViews();
+    OverlayManager::instance()->refresh(nullptr, true);
+}
+
+void OverlayParams::onDockOverlayTextOutlineChanged() {
     OverlayManager::instance()->refresh(nullptr, true);
 }
 

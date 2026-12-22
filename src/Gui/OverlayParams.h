@@ -251,6 +251,19 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
+    /// Accessor for parameter DockOverlayTextOutline
+    ///
+    /// Draw a dark or light edge around what is written in the panels laid over the 3D view, or leave it to the overlay style sheet in use. The texts read on any one coloured background without it. Turn it on where what is shown behind a panel has many colours, as a large model or a picture.
+    static long getDockOverlayTextOutline();
+    static const long & defaultDockOverlayTextOutline();
+    static void removeDockOverlayTextOutline();
+    static void setDockOverlayTextOutline(const long &v);
+    static const char *docDockOverlayTextOutline();
+    static void onDockOverlayTextOutlineChanged();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
     /// Accessor for parameter DockOverlayHintTriggerSize
     ///
     /// Auto hide hint visual display triggering width

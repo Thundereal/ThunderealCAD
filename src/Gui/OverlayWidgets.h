@@ -256,6 +256,9 @@ public:
     void setEffectBlurRadius(qreal);
     bool effectEnabled() const;
     void setEffectEnabled(bool);
+    /// Whether the outline is drawn: the style sheet's enableEffect, or the
+    /// user's View/DockOverlayTextOutline where that says so
+    bool outlinesText() const;
     qreal animation() const {return _animation;}
     void setAnimation(qreal);
     //@}

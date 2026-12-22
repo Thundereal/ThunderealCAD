@@ -105,6 +105,7 @@ ParamGroup = (
         'DockOverlayAlphaRadius',
         'DockOverlayMoveNaviCube',
         'DockOverlayAlpha',
+        'DockOverlayTextOutline',
         'DockOverlayHintTriggerSize',
         'DockOverlayHintSize',
         'DockOverlayHintLeftOffset',

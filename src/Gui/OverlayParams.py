@@ -143,6 +143,13 @@ Params = [
          doc="Opacity, 0 to 255, of the backgrounds an overlaid panel keeps: of\n"
              "the items of the tree view and of the property view, and of a task\n"
              "panel."),
+    ParamInt('DockOverlayTextOutline', 0, on_change=True, title="Outline text in overlaid panels",
+         proxy=ParamComboBox(items=['As the style sheet says', 'Always', 'Never']),
+         doc="Draw a dark or light edge around what is written in the panels laid "
+             "over the 3D view, or leave it to the overlay style sheet in use. The "
+             "texts read on any one coloured background without it. Turn it on where "
+             "what is shown behind a panel has many colours, as a large model or a "
+             "picture."),
     ParamInt('DockOverlayHintTriggerSize', 16, title="Hint trigger size", proxy=ParamSpinBox(1, 100, 1),
          doc="Auto hide hint visual display triggering width"),
     ParamInt('DockOverlayHintSize', 8, title="Hint width", proxy=ParamSpinBox(1, 100, 1),

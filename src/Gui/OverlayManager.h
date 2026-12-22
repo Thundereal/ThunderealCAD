@@ -243,7 +243,7 @@ public:
      */
     static void overlayRowBrushes(const QAbstractItemView *view, QBrush &even, QBrush &odd);
     /// Whether the overlay \a widget is in draws an outline around its texts
-    /// (the style sheet's enableEffect)
+    /// (OverlayTabWidget::outlinesText())
     static bool overlayOutlinesText(const QWidget *widget);
 
     /** Every scroll area in \a widget, \a widget too, given the thin bars

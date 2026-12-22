@@ -440,11 +440,12 @@ PyObject* DrawViewPartPy::makeCosmeticLine(PyObject *args)
     double weight = LineFormat::getDefEdgeWidth();
     App::Color defCol = LineFormat::getDefEdgeColor();
     PyObject* pColor = nullptr;
+    int lineNumber = LineFormat::InvalidLine;
 
-    if (!PyArg_ParseTuple(args, "O!O!|idO!", &(Base::VectorPy::Type), &pPnt1,
+    if (!PyArg_ParseTuple(args, "O!O!|idO!i", &(Base::VectorPy::Type), &pPnt1,
                                         &(Base::VectorPy::Type), &pPnt2,
                                         &style, &weight,
-                                        &PyTuple_Type, &pColor)) {
+                                        &PyTuple_Type, &pColor, &lineNumber)) {
         return nullptr;
     }
 
@@ -454,7 +455,7 @@ PyObject* DrawViewPartPy::makeCosmeticLine(PyObject *args)
     std::string newTag = dvp->addCosmeticEdge(pnt1, pnt2);
     TechDraw::CosmeticEdge* ce = dvp->getCosmeticEdge(newTag);
     if (ce) {
-        ce->m_format.m_style = style;
+        ce->m_format.setStyleAndLine(style, lineNumber);
         ce->m_format.m_weight = weight;
         ce->m_format.m_color = pColor ? DrawUtil::pyTupleToColor(pColor) : defCol;
     }
@@ -477,11 +478,12 @@ PyObject* DrawViewPartPy::makeCosmeticLine3D(PyObject *args)
     double weight = LineFormat::getDefEdgeWidth();
     App::Color defCol = LineFormat::getDefEdgeColor();
     PyObject* pColor = nullptr;
+    int lineNumber = LineFormat::InvalidLine;
 
-    if (!PyArg_ParseTuple(args, "O!O!|idO!", &(Base::VectorPy::Type), &pPnt1,
+    if (!PyArg_ParseTuple(args, "O!O!|idO!i", &(Base::VectorPy::Type), &pPnt1,
                                         &(Base::VectorPy::Type), &pPnt2,
                                         &style, &weight,
-                                        &PyTuple_Type, &pColor)) {
+                                        &PyTuple_Type, &pColor, &lineNumber)) {
         return nullptr;
     }
 
@@ -499,7 +501,7 @@ PyObject* DrawViewPartPy::makeCosmeticLine3D(PyObject *args)
     std::string newTag = dvp->addCosmeticEdge(pnt1, pnt2);
     TechDraw::CosmeticEdge* ce = dvp->getCosmeticEdge(newTag);
     if (ce) {
-        ce->m_format.m_style = style;
+        ce->m_format.setStyleAndLine(style, lineNumber);
         ce->m_format.m_weight = weight;
         ce->m_format.m_color = pColor ? DrawUtil::pyTupleToColor(pColor) : defCol;
     }
@@ -522,11 +524,12 @@ PyObject* DrawViewPartPy::makeCosmeticCircle(PyObject *args)
     double weight = LineFormat::getDefEdgeWidth();
     App::Color defCol = LineFormat::getDefEdgeColor();
     PyObject* pColor = nullptr;
+    int lineNumber = LineFormat::InvalidLine;
 
-    if (!PyArg_ParseTuple(args, "O!d|idO!", &(Base::VectorPy::Type), &pPnt1,
+    if (!PyArg_ParseTuple(args, "O!d|idO!i", &(Base::VectorPy::Type), &pPnt1,
                                         &radius,
                                         &style, &weight,
-                                        &PyTuple_Type, &pColor)) {
+                                        &PyTuple_Type, &pColor, &lineNumber)) {
         return nullptr;
     }
 
@@ -537,7 +540,7 @@ PyObject* DrawViewPartPy::makeCosmeticCircle(PyObject *args)
     TechDraw::CosmeticEdge* ce = dvp->getCosmeticEdge(newTag);
     if (ce) {
         ce->permaRadius = radius;
-        ce->m_format.m_style = style;
+        ce->m_format.setStyleAndLine(style, lineNumber);
         ce->m_format.m_weight = weight;
         ce->m_format.m_color = pColor ? DrawUtil::pyTupleToColor(pColor) : defCol;
     }
@@ -562,10 +565,11 @@ PyObject* DrawViewPartPy::makeCosmeticCircleArc(PyObject *args)
     double weight = LineFormat::getDefEdgeWidth();
     App::Color defCol = LineFormat::getDefEdgeColor();
     PyObject* pColor = nullptr;
+    int lineNumber = LineFormat::InvalidLine;
 
-    if (!PyArg_ParseTuple(args, "O!ddd|idO!", &(Base::VectorPy::Type), &pPnt1,
+    if (!PyArg_ParseTuple(args, "O!ddd|idO!i", &(Base::VectorPy::Type), &pPnt1,
                                         &radius, &angle1, &angle2,
-                                        &style, &weight, &PyTuple_Type, &pColor)) {
+                                        &style, &weight, &PyTuple_Type, &pColor, &lineNumber)) {
         return nullptr;
     }
 
@@ -577,7 +581,7 @@ PyObject* DrawViewPartPy::makeCosmeticCircleArc(PyObject *args)
     TechDraw::CosmeticEdge* ce = dvp->getCosmeticEdge(newTag);
     if (ce) {
         ce->permaRadius = radius;
-        ce->m_format.m_style = style;
+        ce->m_format.setStyleAndLine(style, lineNumber);
         ce->m_format.m_weight = weight;
         if (!pColor)
             ce->m_format.m_color = defCol;
@@ -604,11 +608,12 @@ PyObject* DrawViewPartPy::makeCosmeticCircle3d(PyObject *args)
     double weight = LineFormat::getDefEdgeWidth();
     App::Color defCol = LineFormat::getDefEdgeColor();
     PyObject* pColor = nullptr;
+    int lineNumber = LineFormat::InvalidLine;
 
-    if (!PyArg_ParseTuple(args, "O!d|idO!", &(Base::VectorPy::Type), &pPnt1,
+    if (!PyArg_ParseTuple(args, "O!d|idO!i", &(Base::VectorPy::Type), &pPnt1,
                                         &radius,
                                         &style, &weight,
-                                        &PyTuple_Type, &pColor)) {
+                                        &PyTuple_Type, &pColor, &lineNumber)) {
         return nullptr;
     }
 
@@ -622,7 +627,7 @@ PyObject* DrawViewPartPy::makeCosmeticCircle3d(PyObject *args)
     TechDraw::CosmeticEdge* ce = dvp->getCosmeticEdge(newTag);
     if (ce) {
         ce->permaRadius = radius;
-        ce->m_format.m_style = style;
+        ce->m_format.setStyleAndLine(style, lineNumber);
         ce->m_format.m_weight = weight;
         ce->m_format.m_color = pColor ? DrawUtil::pyTupleToColor(pColor) : defCol;
     }
@@ -647,10 +652,11 @@ PyObject* DrawViewPartPy::makeCosmeticCircleArc3d(PyObject *args)
     double weight = LineFormat::getDefEdgeWidth();
     App::Color defCol = LineFormat::getDefEdgeColor();
     PyObject* pColor = nullptr;
+    int lineNumber = LineFormat::InvalidLine;
 
-    if (!PyArg_ParseTuple(args, "O!ddd|idO!", &(Base::VectorPy::Type), &pPnt1,
+    if (!PyArg_ParseTuple(args, "O!ddd|idO!i", &(Base::VectorPy::Type), &pPnt1,
                                         &radius, &angle1, &angle2,
-                                        &style, &weight, &PyTuple_Type, &pColor)) {
+                                        &style, &weight, &PyTuple_Type, &pColor, &lineNumber)) {
         return nullptr;
     }
 
@@ -665,7 +671,7 @@ PyObject* DrawViewPartPy::makeCosmeticCircleArc3d(PyObject *args)
     TechDraw::CosmeticEdge* ce = dvp->getCosmeticEdge(newTag);
     if (ce) {
         ce->permaRadius = radius;
-        ce->m_format.m_style = style;
+        ce->m_format.setStyleAndLine(style, lineNumber);
         ce->m_format.m_weight = weight;
         if (!pColor)
             ce->m_format.m_color = defCol;
@@ -847,8 +853,10 @@ PyObject* DrawViewPartPy::formatGeometricEdge(PyObject *args)
     double weight = 0.5;
     int visible = 1;
     PyObject* pColor;
+    int lineNumber = LineFormat::InvalidLine;
 
-    if (!PyArg_ParseTuple(args, "iidOi", &idx, &style, &weight, &pColor, &visible)) {
+    if (!PyArg_ParseTuple(args, "iidOi|i", &idx, &style, &weight, &pColor, &visible,
+                                           &lineNumber)) {
         return nullptr;
     }
 
@@ -856,7 +864,7 @@ PyObject* DrawViewPartPy::formatGeometricEdge(PyObject *args)
     DrawViewPart* dvp = getDrawViewPartPtr();
     TechDraw::GeomFormat* gf = dvp->getGeomFormatBySelection(idx);
     if (gf) {
-        gf->m_format.m_style = style;
+        gf->m_format.setStyleAndLine(style, lineNumber);
         gf->m_format.m_color = color;
         gf->m_format.m_weight = weight;
         gf->m_format.m_visible = visible;
@@ -865,6 +873,7 @@ PyObject* DrawViewPartPy::formatGeometricEdge(PyObject *args)
     }
     else {
         TechDraw::LineFormat fmt(style, weight, color, visible);
+        fmt.setStyleAndLine(style, lineNumber);
         // addGeomFormat() keeps its own; this one is not kept (it leaked)
         TechDraw::GeomFormat newGF(idx, fmt);
         dvp->addGeomFormat(&newGF);

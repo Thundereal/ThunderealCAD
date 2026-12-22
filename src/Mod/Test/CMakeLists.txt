@@ -58,6 +58,7 @@ SET(Test_SRCS
     FeaturePythonChain.py
     ProxyKeptAsRead.py
     ExportsKeepTheFile.py
+    ExportersWork.py
     SandboxProgram.py
     SandboxProgramFixtures.py
 )

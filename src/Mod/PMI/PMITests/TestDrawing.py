@@ -834,7 +834,37 @@ class TestMarksOnTheirOwnFace(unittest.TestCase):
         self.assertEqual([kept.X.Value, kept.Y.Value, kept.OriginX.Value, kept.OriginY.Value,
                           kept.EndType], was)
         self.assertEqual({c.Name: why for c, why in result.left},
-                         {"Kept": TechDrawPMI.NOT_SEEN, "Gone": TechDrawPMI.NOT_SEEN})
+                         {"Kept": TechDrawPMI.KEPT, "Gone": TechDrawPMI.NOT_SEEN})
+        self.assertEqual([(why, [c.Name for c in those])
+                          for why, those in TechDrawPMI.leftOut([(view, result)])],
+                         [(TechDrawPMI.NOT_SEEN, ["Gone"]), (TechDrawPMI.KEPT, ["Kept"])])
+
+    def test_what_was_left_out_is_counted_once(self):
+        """Register 873: what an import left out, by reason, the most first; not
+        what another view of the page draws, nor twice what two views left"""
+        self.plate()
+        front, side, top = V(30, 0, 5), V(0, 20, 5), V(5, 5, 10)
+        self.on("Datum", "DatumC", front, facing=V(0, -1, 0), Letter="C")
+        self.on("Datum", "DatumB", side, facing=V(-1, 0, 0), Letter="B")
+        self.on("Datum", "DatumT", top, Letter="T")
+        self.on("Datum", "DatumA", V(5, 5, 0), Letter="A")
+        self.doc.recompute()
+
+        def left(*views):
+            got = [(v, TechDrawPMI.importAnnotations(v)) for v in views]
+            return [(why, sorted(o.Name for o in those))
+                    for why, those in TechDrawPMI.leftOut(got)]
+
+        # The left's and the front's face elsewhere, the bottom is behind the top
+        above = self.look()
+        self.assertEqual(left(above), [(TechDrawPMI.FACES_ELSEWHERE, ["DatumB", "DatumC"]),
+                                       (TechDrawPMI.NOT_SEEN, ["DatumA"])])
+        # With a front view, only what neither draws, each once
+        ahead = self.look(V(0, -1, 0), at=(140, 40))
+        want = [(TechDrawPMI.NOT_SEEN, ["DatumA"]), (TechDrawPMI.FACES_ELSEWHERE, ["DatumB"])]
+        self.assertEqual(sorted(left(above, ahead)), sorted(want))
+        # The top alone again: the front's is on the page already
+        self.assertEqual(sorted(left(above)), sorted(want))
 
     def test_dimensions_measure_what_they_did(self):
         """A width on the lines of its two faces, seen edge-on, a diameter on its

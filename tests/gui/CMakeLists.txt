@@ -4710,6 +4710,10 @@ fc_add_gui_test(GuiPMITechDrawCallouts_tests_run pmi-techdraw-callouts.py --time
 # each gets what its PMI view shows.
 fc_add_gui_test(GuiPMITechDrawPageFromViews_tests_run pmi-techdraw-page-from-views.py --timeout 240)
 
+# Page From PMI Views and Sync PMI Views are one undo step each (872); what an
+# import does not bring over is told in a notice, with the reasons (873).
+fc_add_gui_test(GuiPMITechDrawOneStepAndTold_tests_run pmi-techdraw-one-step-and-told.py --timeout 240)
+
 # PMI views (docs/GDandT.md sec 6.3): activated, a view sets the camera, shows
 # only its members and clips; an annotation made in it joins it, in its plane;
 # let go, the camera and clipping come back; the command makes one.

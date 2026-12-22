@@ -75,6 +75,7 @@ SET(importers_SRCS
     importers/importIFClegacy.py
     importers/importIFCHelper.py
     importers/importIFCmulticore.py
+    importers/exportItems.py
     importers/importDAE.py
     importers/importOBJ.py
     importers/importWebGL.py

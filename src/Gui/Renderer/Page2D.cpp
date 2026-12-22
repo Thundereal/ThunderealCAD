@@ -1803,6 +1803,17 @@ bool Page2D::render(uint16_t viewId, uint16_t width, uint16_t height)
 // simply fails and we use the existing device.
 static bool _offscreenDeviceUp = false;
 
+void Page2D::releaseOffscreenDevice()
+{
+    if (!_offscreenDeviceUp)
+        return;
+    _offscreenDeviceUp = false;
+    // The context first, it lives on the device; the generation it counts
+    // has every page make its items and targets anew.
+    Vg2D::instance().shutdown();
+    bgfx::shutdown();
+}
+
 bool Page2D::renderOffscreen(uint16_t width, uint16_t height,
                              std::vector<uint8_t>& rgba, bool transparent)
 {
@@ -2047,6 +2058,10 @@ void Page2D::forEachFont(const std::function<void(const std::string&,
 }
 
 #else // !HAVE_BGFX
+
+void Page2D::releaseOffscreenDevice()
+{
+}
 
 bool Page2D::render(uint16_t, uint16_t, uint16_t)
 {

@@ -11,6 +11,7 @@ references through edits of the Body under them (TestRepair, sec 7).
 
 import math
 import os
+import re
 import shutil
 import tempfile
 import unittest
@@ -2408,6 +2409,30 @@ class TestFormedAngle(unittest.TestCase):
         """The same without a tolerance. A kernel without the fix of register 894
         writes no file with such an angle at all: its unit is not in it"""
         self.through_step(0.0)
+
+    def test_step_says_which_angle(self):
+        """The file says whether the value is the larger or the smaller of the two
+        angles (register 893, in the kernel: an older one writes them as equal)"""
+        try:
+            import Import
+        except ImportError:
+            self.skipTest("Import is not built")
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        for degrees, word in ((90, "EQUAL"), (120, "LARGE"), (60, "SMALL")):
+            with self.subTest(degrees):
+                dim = self.corner(degrees)
+                dim.Upper, dim.Lower = 0.5, -0.5
+                self.doc.recompute()
+                path = os.path.join(folder, "%d.step" % degrees)
+                Import.export([dim.Features[0].References[0][0]], path)
+                with open(path) as f:
+                    text = "".join(f.read().split())
+                got = re.findall(r"=ANGULAR_LOCATION\([^;]*\.([A-Z]+)\.\);", text)
+                self.assertEqual(len(got), 1)
+                if word != "EQUAL" and got == ["EQUAL"]:
+                    self.skipTest("register 893: this OCCT writes no angle's side")
+                self.assertEqual(got, [word])
 
     def through_step(self, tolerance):
         try:

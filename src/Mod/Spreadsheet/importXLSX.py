@@ -442,8 +442,13 @@ def _keepExcelsValues(book):
     for sheet, ref, formula, value, cellType in book.formulas:
         content = sheet.getContents(ref)
         computed = getattr(sheet, ref, None)
-        failed = content.startswith("'") or (
-            isinstance(computed, str) and computed.startswith("ERR:") and cellType != "e"
+        # a formula that cannot be read is given as typed, and is its own value
+        # (register 821); a text would have a quote before its '='
+        unreadable = content.startswith("=") and computed == content
+        failed = (
+            unreadable
+            or content.startswith("'")
+            or (isinstance(computed, str) and computed.startswith("ERR:") and cellType != "e")
         )
         if not failed:
             continue

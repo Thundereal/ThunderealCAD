@@ -3907,6 +3907,12 @@ fc_add_gui_test(GuiPythonPanelApplyButton_tests_run
                 python-panel-apply-button.py
                 --timeout 300)
 
+# Cancel in the involute gear's and the sprocket's panel takes the whole edit
+# back, or the object just made, and leaves no step to undo (register 890).
+fc_add_gui_test(GuiGearCancelTakesTheEditBack_tests_run
+                gear-cancel-takes-the-edit-back.py
+                --timeout 400)
+
 # A spreadsheet's view is opened when it is asked for, not when a caller
 # only asks whether there is one: a click on the sheet in the tree opened it.
 fc_add_gui_test(GuiSheetViewOnRequest_tests_run

@@ -58,6 +58,7 @@ using Connection = fastsignals::connection;
 class TaskEditControl;
 class TaskDialog;
 class TaskPanelHost;
+class TaskTextFit;
 
 /// Father class of all content in TaskView
 class GuiExport TaskContent 
@@ -167,6 +168,8 @@ public:
     QBoxLayout *layout;
     QScrollArea *scrollarea;
     TaskPanel *panel;
+    /// The panel's texts: whole while there is room, "..." below that
+    TaskTextFit *textFit;
 };
 
 /// One open dialog as the task view keeps it
@@ -243,6 +246,15 @@ public:
      * an automatic width is never kept as the user's (register 771).
      */
     int userDockWidth() const;
+    /** What the dialog's page shown needs across with every text whole, no
+     * more than a third of the main window: what it asks for while nobody
+     * has chosen the width. Never less than its least width, which is what
+     * minimumSizeHint() says; 0 with no dialog's page shown, or one whose
+     * texts are whole at the least width (TaskTextFit).
+     */
+    int wholeTextWidth() const;
+    /// Whether the user has dragged the dock to a width of their own
+    bool dockWidthChosen() const { return dockDragged; }
 
     /// The dialog whose page is shown, or null while the watchers are
     const TaskInfo *currentTaskInfo() const;
@@ -338,6 +350,8 @@ private:
      * labels and its buttons' text.
      */
     int contentWidth() const;
+    /// The frame, the vertical bar and the margins round \a info's panel
+    int aroundPanel(const TaskInfo *info) const;
     /// Docked, the dock widened to contentWidth() while it needs it and back
     /// to the user's width after (register 501); \a before is the dock's
     /// width before the task view's least width changed

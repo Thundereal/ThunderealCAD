@@ -1142,6 +1142,22 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
+    /// Accessor for parameter OverlayLeftSizeDragged
+    ///
+    /// You have dragged the edge of the overlay panel of the left side. Its size
+    /// is then yours: a task panel shown in it is widened only as far as it
+    /// cannot do without, not to show every text whole. Stored by the
+    /// program at the drag; turned off, the panel is widened for its texts
+    /// again from the next start.
+    static bool getOverlayLeftSizeDragged();
+    static const bool & defaultOverlayLeftSizeDragged();
+    static void removeOverlayLeftSizeDragged();
+    static void setOverlayLeftSizeDragged(const bool &v);
+    static const char *docOverlayLeftSizeDragged();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
     /// Accessor for parameter OverlayRightWidgets
     ///
     /// The names of the dock windows laid over the right side of the 3D view,
@@ -1305,6 +1321,22 @@ public:
     static void removeOverlayRightTransparent();
     static void setOverlayRightTransparent(const bool &v);
     static const char *docOverlayRightTransparent();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
+    /// Accessor for parameter OverlayRightSizeDragged
+    ///
+    /// You have dragged the edge of the overlay panel of the right side. Its size
+    /// is then yours: a task panel shown in it is widened only as far as it
+    /// cannot do without, not to show every text whole. Stored by the
+    /// program at the drag; turned off, the panel is widened for its texts
+    /// again from the next start.
+    static bool getOverlayRightSizeDragged();
+    static const bool & defaultOverlayRightSizeDragged();
+    static void removeOverlayRightSizeDragged();
+    static void setOverlayRightSizeDragged(const bool &v);
+    static const char *docOverlayRightSizeDragged();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
@@ -1476,6 +1508,22 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
+    /// Accessor for parameter OverlayTopSizeDragged
+    ///
+    /// You have dragged the edge of the overlay panel of the top side. Its size
+    /// is then yours: a task panel shown in it is widened only as far as it
+    /// cannot do without, not to show every text whole. Stored by the
+    /// program at the drag; turned off, the panel is widened for its texts
+    /// again from the next start.
+    static bool getOverlayTopSizeDragged();
+    static const bool & defaultOverlayTopSizeDragged();
+    static void removeOverlayTopSizeDragged();
+    static void setOverlayTopSizeDragged(const bool &v);
+    static const char *docOverlayTopSizeDragged();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
     /// Accessor for parameter OverlayBottomWidgets
     ///
     /// The names of the dock windows laid over the bottom side of the 3D view,
@@ -1639,6 +1687,22 @@ public:
     static void removeOverlayBottomTransparent();
     static void setOverlayBottomTransparent(const bool &v);
     static const char *docOverlayBottomTransparent();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
+    /// Accessor for parameter OverlayBottomSizeDragged
+    ///
+    /// You have dragged the edge of the overlay panel of the bottom side. Its size
+    /// is then yours: a task panel shown in it is widened only as far as it
+    /// cannot do without, not to show every text whole. Stored by the
+    /// program at the drag; turned off, the panel is widened for its texts
+    /// again from the next start.
+    static bool getOverlayBottomSizeDragged();
+    static const bool & defaultOverlayBottomSizeDragged();
+    static void removeOverlayBottomSizeDragged();
+    static void setOverlayBottomSizeDragged(const bool &v);
+    static const char *docOverlayBottomSizeDragged();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)

@@ -1,0 +1,137 @@
+/***************************************************************************
+ *   Copyright (c) 2026 Zheng, Lei <realthunder.dev@gmail.com>             *
+ *                                                                         *
+ *   This file is part of the FreeCAD CAx development system.              *
+ *                                                                         *
+ *   This library is free software; you can redistribute it and/or         *
+ *   modify it under the terms of the GNU Library General Public           *
+ *   License as published by the Free Software Foundation; either          *
+ *   version 2 of the License, or (at your option) any later version.      *
+ *                                                                         *
+ *   This library  is distributed in the hope that it will be useful,      *
+ *   but WITHOUT ANY WARRANTY; without even the implied warranty of        *
+ *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the         *
+ *   GNU Library General Public License for more details.                  *
+ *                                                                         *
+ *   You should have received a copy of the GNU Library General Public     *
+ *   License along with this library; see the file COPYING.LIB. If not,    *
+ *   write to the Free Software Foundation, Inc., 59 Temple Place,         *
+ *   Suite 330, Boston, MA  02111-1307, USA                                *
+ *                                                                         *
+ ***************************************************************************/
+
+#ifndef GUI_TASKVIEW_TASKTEXTFIT_H
+#define GUI_TASKVIEW_TASKTEXTFIT_H
+
+#include <vector>
+#include <QObject>
+#include <QPointer>
+#include <QString>
+
+#include <FCGlobal.h>
+
+class QEvent;
+class QHelpEvent;
+class QScrollArea;
+class QTimer;
+class QWidget;
+
+namespace Gui
+{
+namespace TaskView
+{
+
+/** The texts of a dialog's page: whole while there is room, "..." below that.
+ *
+ * PartDesign's fitTaskWidgets() gives the widgets of its panels a least width
+ * of about six letters, so that a panel can be made narrow (the property
+ * "fitMinWidth"). With those alone the panel asked for no more, and its
+ * columns shared what room there was without regard to the texts: "Reversed"
+ * cut in a 320 px overlay, "Include in depth" in one as wide as every text
+ * needs.
+ *
+ * Such a widget has two least widths here: its whole text, while the page is
+ * as wide as that takes with every one of them, and its few letters below.
+ * What the page takes with each is wholeWidth() and leastWidth(): the first
+ * is what a panel asks for whose width nobody chose, the second what it never
+ * goes below. A page with no such widget is left alone, and both are 0.
+ *
+ * A text that is cut all the same ends in "...", and its tool tip starts with
+ * the whole of it.
+ */
+class TaskTextFit: public QObject
+{
+    Q_OBJECT
+
+public:
+    TaskTextFit(QWidget* panel, QScrollArea* area);
+
+    /// The panel's least width with the few letters, 0 with no such widget
+    int leastWidth() const
+    {
+        return least;
+    }
+    /** The panel's least width with every text whole, 0 with no such widget.
+     * The most it has been since the page was made: a panel whose texts
+     * change with its mode (the Pad's Type, the Hole's thread) stays as wide
+     * as the widest of them takes, and does not move back and forth.
+     */
+    int wholeWidth() const
+    {
+        return wholeMost;
+    }
+
+    /// The width `widget` takes to show its text whole; 0 for one that shows
+    /// no text of its own, or wraps it
+    static int wholeTextWidth(const QWidget* widget);
+
+    /** A form's own minimum width raised to what its layout needs, and let
+     * down again with it (register 854, see the definition).
+     */
+    static void raiseFormFloors(QWidget* panel);
+
+Q_SIGNALS:
+    /// leastWidth() or wholeWidth() changed
+    void changed();
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
+private:
+    struct Text
+    {
+        QPointer<QWidget> widget;
+        int few = 0;
+        int whole = 0;
+    };
+    /// Looks the page over again, and measures it if something moved
+    void check();
+    void watch(QWidget* widget);
+    /// The page's texts at their whole width, or at their few letters
+    void give(bool whole);
+    /// Whichever of the two the room allows
+    void giveForRoom();
+    /// The panel's least width as it is now, every layout asked anew
+    int need() const;
+    void refresh() const;
+    /// What a measure depends on: the same, and nothing is measured again
+    QString state() const;
+    static bool paintCut(QWidget* widget);
+    static bool showWholeTip(QWidget* widget, QHelpEvent* event);
+
+    QWidget* panel;
+    QPointer<QScrollArea> area;
+    QTimer* timer;
+    std::vector<Text> texts;
+    QString measured;
+    int least = 0;
+    int wholeNow = 0;
+    int wholeMost = 0;
+    bool given = false;
+    bool busy = false;
+};
+
+}  // namespace TaskView
+}  // namespace Gui
+
+#endif  // GUI_TASKVIEW_TASKTEXTFIT_H

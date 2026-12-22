@@ -23,6 +23,7 @@ icon, and it is the three lines of getToolTip.
 Scored against the tree before the change: the icon never changed.
 """
 import os
+import time
 import traceback
 
 import FreeCAD
@@ -48,8 +49,15 @@ def check(name, cond, detail=""):
 
 
 def settle():
-    for _ in range(20):
+    """Past the tree's next refresh: it makes and updates its items from a
+    timer (TreeView/StatusTimeout, 100 ms), so rounds of events alone are done
+    before it on a fast box."""
+    timeout = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/TreeView").GetInt(
+        "StatusTimeout", 100)
+    end = time.monotonic() + 3 * timeout / 1000.0
+    while time.monotonic() < end:
         QtWidgets.QApplication.processEvents()
+        time.sleep(0.005)
 
 
 def walk(model, parent):

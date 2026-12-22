@@ -361,6 +361,14 @@ public:
                          std::vector<uint8_t>& rgba,
                          bool transparent = false);
 
+    /// Take down the device renderOffscreen() brought up for itself, where
+    /// it did. There is one bgfx in a process: the 3D renderer calls this
+    /// before it starts its own, which was refused where a page had painted
+    /// while a device was changed (register 903). Every page makes its
+    /// items and targets again on the next device, by the generation
+    /// (Vg2D). Nothing where the device up is another's.
+    static void releaseOffscreenDevice();
+
     /// The interactive desktop compositor: render the page into a
     /// persistent page-owned color target (transparent background,
     /// premultiplied alpha) on the shared bgfx device and return the

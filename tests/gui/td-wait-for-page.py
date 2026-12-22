@@ -16,7 +16,11 @@ Claims:
   - Create Projection Group keeps the box picked in the 3D window: the group
     made on the page clicked is of the box;
   - unchanged: a page's window in front, a page picked with the box, a
-    document of one page -- each runs at once, no hint.
+    document of one page -- each runs at once, no hint;
+  - the hint says what the page is for (register 861): Insert View puts its
+    view on it; Redraw Page redraws it, the two exports export it, Update
+    Template Fields fills in its fields, and a command for what is on a page
+    works on it. Each said "to put it on" before.
 """
 import glob
 import os
@@ -228,6 +232,24 @@ def run():
         if dlg is not None:
             dlg.accept()
             settle(1500)
+
+        # What each waits for the page for
+        import TechDrawTools  # Update Template Fields, a Python command
+        for command, name, use in (
+                ("TechDraw_View", "Insert View", "to put it on"),
+                ("TechDraw_RedrawPage", "Redraw Page", "to redraw it"),
+                ("TechDraw_ExportPageSVG", "Export Page as SVG", "to export it"),
+                ("TechDraw_ExportPageDXF", "Export Page as DXF", "to export it"),
+                ("TechDraw_FillTemplateFields", None, "to fill in its fields"),
+                ("TechDraw_LeaderLine", None, "to work on it"),
+                ("TechDraw_CosmeticEraser", None, "to work on it"),
+                ("TechDraw_StackTop", None, "to work on it")):
+            start(command)
+            want = "click a drawing page, or pick one in the tree, %s. Esc cancels." % use
+            check("%s: the hint says %s" % (command, use),
+                  want in hint() and (name is None or name + ": " in hint()), hint())
+            QtTest.QTest.keyClick(mw(), Qt.Key_Escape)
+            settle(300)
 
         # Unchanged: a page's window in front
         n2 = len(views_of(p2, "TechDraw::DrawViewPart"))

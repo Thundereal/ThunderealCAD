@@ -55,6 +55,7 @@
 #include "Command.h"
 #include "DlgPreferencesImp.h"
 #include "Document.h"
+#include "RenderInfo.h"
 #include "SceneServeSource.h"
 #include "SceneLog.h"
 #include "Renderer/Renderer.h"
@@ -709,6 +710,12 @@ PyMethodDef Application::Methods[] = {
    "Activate the specified document.\n"
    "\n"
    "doc : str, App.Document\n    Document to activate."},
+  {"getRenderInfo", (PyCFunction)Application::sGetRenderInfo, METH_VARARGS,
+   "getRenderInfo() -> dict or None\n"
+   "\n"
+   "Tell what draws the active 3D view: the dict of the view's own\n"
+   "getRenderInfo(). None if the active view is not a 3D view, or no\n"
+   "view is open. It only reads: no view is opened or activated."},
   {"activeView", (PyCFunction)Application::sActiveView, METH_VARARGS,
    "activeView(typeName) -> object or None\n"
    "\n"
@@ -997,6 +1004,24 @@ PyObject* Gui::Application::sActiveView(PyObject * /*self*/, PyObject *args)
 
         Py_Return;
 
+    }
+    PY_CATCH
+}
+
+PyObject* Gui::Application::sGetRenderInfo(PyObject * /*self*/, PyObject *args)
+{
+    if (!PyArg_ParseTuple(args, ""))
+        return nullptr;
+
+    PY_TRY {
+        // Without a main window (setupWithoutGUI()) no document has a view
+        MDIView *view = getMainWindow() ? Instance->activeView() : nullptr;
+        if (view)
+            view = view->activeSubView();
+        auto view3d = Base::freecad_dynamic_cast<View3DInventor>(view);
+        if (!view3d || !view3d->getViewer())
+            Py_Return;
+        return RenderInfo::ofViewer(*view3d->getViewer()).getPyObject();
     }
     PY_CATCH
 }

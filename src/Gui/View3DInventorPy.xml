@@ -318,6 +318,30 @@ metadata: write a '&lt;path&gt;.json' sidecar (camera, viewport, backend,
       active Render_*/RenderDebug_* values) so the frame can be re-staged.</UserDocu>
       </Documentation>
     </Methode>
+    <Methode Name="getRenderInfo">
+      <Documentation>
+        <UserDocu>getRenderInfo() -> dict
+
+Tell what draws this 3D view. It only reads: no renderer is started and no
+frame is drawn. The keys:
+
+type:     what the setting 'Renderer type' says: 'Default', 'Legacy', or the
+          name of a backend, as 'bgfx - OpenGL'.
+backend:  the name of the backend that draws the view, by the names the
+          setting lists. With 'Default' this is the one chosen for this
+          computer. None if the render engine does not draw the view, or has
+          not started yet: ask again after the first frame
+          (waitFrameComplete()).
+device:   the graphics card and driver the backend runs on, as one line of
+          text to show or to log; its form differs between backends. Empty
+          with no backend.
+fellBack: False if the view is drawn by what the setting asks for. Otherwise
+          the reason, as a text, why another backend, or none, is used.
+
+A script that needs the render engine checks that backend is not None; one
+that reports a problem logs the whole dict.</UserDocu>
+      </Documentation>
+    </Methode>
     <Methode Name="getRenderStats" Keyword="true">
       <Documentation>
         <UserDocu>getRenderStats(wait=True)

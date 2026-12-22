@@ -48,6 +48,7 @@
 #include <vector>
 #include "Camera.h"
 #include "MiscParams.h"
+#include "RenderInfo.h"
 #include "Renderer/CyclesRenderer.h"
 #include "Renderer/Renderer.h"
 #include "Renderer/SceneServer.h"
@@ -1099,6 +1100,15 @@ PyObject* View3DInventorPy::waitFrameComplete(PyObject *args, PyObject *kwds)
     try {
         View3DInventorViewer *viewer = getView3DInventorPtr()->getViewer();
         return Py::new_reference_to(Py::Boolean(viewer->waitFrameComplete(timeout)));
+    } PY_CATCH
+}
+
+PyObject* View3DInventorPy::getRenderInfo(PyObject *args)
+{
+    if (!PyArg_ParseTuple(args, ""))
+        return nullptr;
+    try {
+        return RenderInfo::ofViewer(*getView3DInventorPtr()->getViewer()).getPyObject();
     } PY_CATCH
 }
 

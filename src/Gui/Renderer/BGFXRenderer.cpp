@@ -1431,6 +1431,37 @@ std::string BGFXRenderer::deviceName() const
     return _BGFXLib.deviceName;
 }
 
+std::string BGFXRenderer::runningType() const
+{
+    // A publish-only renderer draws nothing: its type is a label.
+    if (pimpl->publishOnly)
+        return pimpl->typeName;
+    if (_BGFXLib.glUnsupported || !_BGFXLib.deviceUp())
+        return std::string();
+    // The process has one device, whichever view asked for it.
+    for (const auto &v : _BGFXLib.typeMap) {
+        if (v.second == _BGFXLib.currentType)
+            return v.first;
+    }
+    // One this build does not offer by name: bgfx took it on its own.
+    return std::string("bgfx - ") + bgfx::getRendererName(_BGFXLib.currentType);
+}
+
+std::string BGFXRenderer::fallbackReason() const
+{
+    if (pimpl->publishOnly)
+        return std::string();
+    if (_BGFXLib.glUnsupported)
+        return _BGFXLib.glWhy;
+    if (!_BGFXLib.deviceUp() || _BGFXLib.currentType == pimpl->type)
+        return std::string();
+    const std::string asked = bgfx::getRendererName(pimpl->type);
+    if (pimpl->type == RendererType::Vulkan
+            && _BGFXLib.effectiveType(pimpl->type) != pimpl->type)
+        return asked + " " + _BGFXLib.vulkanWhy;
+    return asked + " did not start on this machine";
+}
+
 #ifdef FC_RENDERER_STANDALONE
 void BGFXRenderer::setWindowHandle(void *handle)
 {
@@ -2040,6 +2071,7 @@ bool BGFXRendererLibP::declineVulkan(QOpenGLWidget *widget, const std::string &w
     // renderer every release before this one ran.
     FC_RENDER_MSG("render backend: Vulkan %s; drawing with OpenGL\n", why.c_str());
     (unavailable ? vulkanUnavailable : vulkanNotShared) = true;
+    vulkanWhy = why;
     // Only the first prepare() gets here, so nothing is built on the
     // device yet; a no-op when it never came up.
     shutdown();

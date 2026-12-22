@@ -137,8 +137,9 @@ int Exporter::addObject(App::DocumentObject* obj, float tol)
             it->second.setTransform(matrix);
         }
 
-        // Add a new mesh
-        if (it != meshCache.end()) {
+        // Add a new mesh; one of nothing is not counted: a shape with no face,
+        // a mesh with no facet (902)
+        if (it != meshCache.end() && it->second.countFacets() > 0) {
             if (addMesh(sobj->Label.getValue(), it->second)) {
                 ++count;
             }
@@ -159,14 +160,12 @@ void Exporter::throwIfNoPermission(const std::string& filename)
 
 // ----------------------------------------------------------------------------
 
-MergeExporter::MergeExporter(std::string fileName, MeshIO::Format)
+MergeExporter::MergeExporter(std::string fileName, MeshIO::Format fmt)
     : fName(std::move(fileName))
+    , format(fmt)
 {}
 
-MergeExporter::~MergeExporter()
-{
-    write();
-}
+MergeExporter::~MergeExporter() = default;
 
 void MergeExporter::write()
 {
@@ -177,12 +176,7 @@ void MergeExporter::write()
         }
     }
 
-    try {
-        mergingMesh.save(fName.c_str());
-    }
-    catch (const Base::Exception& e) {
-        std::cerr << "Saving mesh failed: " << e.what() << std::endl;
-    }
+    mergingMesh.save(fName.c_str(), format);
 }
 
 bool MergeExporter::addMesh(const char* name, const MeshObject& mesh)
@@ -296,10 +290,7 @@ Exporter3MF::Exporter3MF(std::string fileName, const std::vector<Extension3MFPtr
     d = std::make_unique<Private>(fileName, ext);
 }
 
-Exporter3MF::~Exporter3MF()
-{
-    write();
-}
+Exporter3MF::~Exporter3MF() = default;
 
 bool Exporter3MF::addMesh(const char* name, const MeshObject& mesh)
 {
@@ -321,33 +312,38 @@ void Exporter3MF::setForceModel(bool model)
 
 void Exporter3MF::write()
 {
-    d->writer3mf.Save();
+    if (!d->writer3mf.Save()) {
+        THROWM(Base::FileException, "Export of 3MF failed");
+    }
 }
 
 // ----------------------------------------------------------------------------
 
 ExporterAMF::ExporterAMF(std::string fileName,
                          const std::map<std::string, std::string>& meta,
-                         bool compress)
+                         bool compress,
+                         const std::string& nameInZip)
+    : fName(fileName)
 {
     // ask for write permission
     throwIfNoPermission(fileName);
 
     Base::FileInfo fi(fileName);
     if (compress) {
-        fileStreamPtr = new Base::ofstream(fi, std::ios::out | std::ios::binary);
-        auto *zipStreamPtr( new zipios::ZipOutputStream(*fileStreamPtr));
+        fileStreamPtr = std::make_unique<Base::ofstream>(fi, std::ios::out | std::ios::binary);
+        auto zipStreamPtr = std::make_unique<zipios::ZipOutputStream>(*fileStreamPtr);
 
         // ISO 52915 specifies that compressed AMF files are zip-compressed and
         // must contain the AMF XML in an entry with the same name as the
         // compressed file.  It's OK to have other files in the zip too.
-        zipStreamPtr->putNextEntry(zipios::ZipCDirEntry(fi.fileName()));
+        zipStreamPtr->putNextEntry(
+            zipios::ZipCDirEntry(nameInZip.empty() ? fi.fileName() : nameInZip));
 
         // Default compression seems to work fine.
-        outputStreamPtr = zipStreamPtr;
+        outputStreamPtr = std::move(zipStreamPtr);
     }
     else {
-        outputStreamPtr = new Base::ofstream(fi, std::ios::out | std::ios::binary);
+        outputStreamPtr = std::make_unique<Base::ofstream>(fi, std::ios::out | std::ios::binary);
     }
 
     if (outputStreamPtr) {
@@ -360,10 +356,7 @@ ExporterAMF::ExporterAMF(std::string fileName,
     }
 }
 
-ExporterAMF::~ExporterAMF()
-{
-    write();
-}
+ExporterAMF::~ExporterAMF() = default;
 
 void ExporterAMF::write()
 {
@@ -378,9 +371,19 @@ void ExporterAMF::write()
         }
         *outputStreamPtr << "\t</constellation>\n"
                          << "</amf>\n";
-        delete outputStreamPtr;
+        outputStreamPtr->flush();
+        bool ok = outputStreamPtr->good();
+        // a zip has its directory written as it goes, into the file's stream
+        outputStreamPtr.reset();
+        if (fileStreamPtr) {
+            fileStreamPtr->flush();
+            ok = ok && fileStreamPtr->good();
+            fileStreamPtr.reset();
+        }
+        if (!ok) {
+            THROWM(Base::FileException, "Cannot write AMF file", Base::FileInfo(fName));
+        }
     }
-    delete fileStreamPtr;
 }
 
 class ExporterAMF::VertLess

@@ -4144,6 +4144,12 @@ fc_add_gui_test(GuiVulkanPickedAfterFallback_tests_run
                 vulkan-picked-after-fallback.py
                 --timeout 700)
 
+# A TechDraw page that paints between two backends has a device of its own,
+# which gives way to the one picked; the page is whole after every switch.
+fc_add_gui_test(GuiPagePaintsWhileBackendChanges_tests_run
+                page-paints-while-backend-changes.py
+                --timeout 500)
+
 # A change of the anti-aliasing setting leaves a split view as it is: a 3D
 # view that Coin draws is replaced by a copy, which took a tab of its own
 # and left its cell to collapse.

@@ -36,6 +36,7 @@ Needs a screen: a picture of the 3D view cannot be taken offscreen. The
 pointer is not moved.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -45,7 +46,10 @@ import FreeCAD
 import FreeCADGui
 import Part
 import Sketcher
-from PySide import QtCore, QtGui
+from PySide import QtCore, QtGui, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from render_capture import SizesDiffer, need_one_size, picture_size  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -55,6 +59,9 @@ STEPS = []
 S = {}
 LEVELS = 8
 SAME = 0.004
+# the size every picture is taken at, in the view's own pixels: less than the
+# view has beside the widest task panel of the edits here
+SIZE = (600, 450)
 
 
 def note(msg):
@@ -93,9 +100,35 @@ def picture(tag):
 
 
 def differ(a, b):
-    if a.shape != b.shape:
-        return 1.0
+    need_one_size(a, b)
     return float((np.abs(a - b).max(axis=2) > LEVELS).mean())
+
+
+def compare(name, first, second, holds, more=""):
+    """The claim `name`: holds(the share of the pixels that differ). Two
+    pictures of different sizes fail it whatever it claims, with both sizes"""
+    try:
+        share = differ(first, second)
+    except SizesDiffer as e:
+        return check(name, False, e)
+    return check(name, holds(share), "%.4f of the pixels differ%s" % (share, more))
+
+
+def hold_the_size(view):
+    """The view kept at SIZE from here on, whatever room the task panels
+    leave it: a panel some 80 pixels wider than the time before gave a
+    picture of another size, once in a loaded run (register 879)"""
+    viewers = [w for w in FreeCADGui.getMainWindow().findChildren(QtWidgets.QWidget)
+               if w.metaObject().className() == "Gui::View3DInventorViewer" and w.isVisible()]
+    if len(viewers) == 1:
+        viewers[0].setFixedSize(*SIZE)
+        settle(1.0)
+    ratio = viewers[0].devicePixelRatioF() if viewers else 1.0
+    want = tuple(int(round(v * ratio)) for v in SIZE)
+    got = picture_size(picture("0-size"))
+    return check("the view is held at one size for every picture",
+                 len(viewers) == 1 and got == want,
+                 "%d view(s); a picture is %dx%d, asked for %dx%d" % ((len(viewers),) + got + want))
 
 
 def drawn_on(image):
@@ -177,6 +210,9 @@ def start():
     view.setCameraType("Orthographic")
     view.setCameraOrientation(FreeCAD.Rotation(0.424708, 0.17592, 0.339851, 0.820473))
     settle(1.0)
+    if not hold_the_size(view):
+        STEPS[:] = []
+        return
     view.fitAll()
     settle(2.5)
 
@@ -186,28 +222,24 @@ def with_preview():
     check("preview on, everything shown: the edit draws on the view", drawn_on(shown) > 0.05,
           "%.4f of the view" % drawn_on(shown))
     body = in_edit("2-preview-body-hidden", True, ("Body",))
-    share = differ(shown, body)
-    check("preview on, the body hidden: the same picture", share < SAME,
-          "%.4f of the pixels differ; %.4f of the view drawn on" % (share, drawn_on(body)))
+    compare("preview on, the body hidden: the same picture", shown, body,
+            lambda share: share < SAME, "; %.4f of the view drawn on" % drawn_on(body))
     part = in_edit("3-preview-part-hidden", True, ("Holder",))
-    share = differ(shown, part)
-    check("preview on, the part hidden and the body shown: the same picture", share < SAME,
-          "%.4f of the pixels differ; %.4f of the view drawn on" % (share, drawn_on(part)))
+    compare("preview on, the part hidden and the body shown: the same picture", shown, part,
+            lambda share: share < SAME, "; %.4f of the view drawn on" % drawn_on(part))
 
 
 def without_preview():
     shown = in_edit("4-no-preview-all-shown", False)
     check("preview off, everything shown: the feature is drawn", drawn_on(shown) > 0.05,
           "%.4f of the view" % drawn_on(shown))
-    share = differ(S["1-preview-all-shown"], shown)
-    check("preview off, everything shown: another picture than with the preview, which is on top",
-          share > 0.01, "%.4f of the pixels differ" % share)
+    compare("preview off, everything shown: another picture than with the preview, which is on top",
+            S["1-preview-all-shown"], shown, lambda share: share > 0.01)
     hidden = in_edit("5-no-preview-body-hidden", False, ("Body",))
     check("preview off, the body hidden: something is drawn all the same",
           drawn_on(hidden) > 0.05, "%.4f of the view" % drawn_on(hidden))
-    share = differ(shown, hidden)
-    check("preview off, the body hidden: not the picture of the feature in its place",
-          share > 0.01, "%.4f of the pixels differ" % share)
+    compare("preview off, the body hidden: not the picture of the feature in its place",
+            shown, hidden, lambda share: share > 0.01)
 
 
 def left():

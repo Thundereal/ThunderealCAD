@@ -26,6 +26,7 @@ A plate and a block standing on it, the camera still throughout. Claims:
 Needs a screen: a picture of the 3D view cannot be taken offscreen.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -34,6 +35,9 @@ import numpy as np
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from render_capture import need_one_size  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -79,8 +83,7 @@ def picture(view, tag):
 
 def differing(a, b):
     """The share of pixels that differ, and how many"""
-    if a.shape != b.shape:
-        return 1.0, -1
+    need_one_size(a, b)
     off = np.abs(a - b).max(axis=2) > LEVELS
     return float(off.mean()), int(off.sum())
 

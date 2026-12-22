@@ -370,7 +370,7 @@ def _sheet(view):
     frames and dimensions)"""
     page = _page(view)
     tpl = page.Template if page is not None else None
-    vx, vy = view.X.Value, view.Y.Value
+    vx, vy = _on_sheet(view)
     bounds, boxes = None, []
     if tpl is not None and tpl.Width.Value > 0 and tpl.Height.Value > 0:
         width, height = tpl.Width.Value, tpl.Height.Value
@@ -379,13 +379,21 @@ def _sheet(view):
         # ISO 7200's title block: 180 wide, bottom right
         boxes.append((width - BORDER[2] - 180.0 - vx, BORDER[1] - vy, width - vx,
                       TITLE_BLOCK - vy))
-    for other in page.Views if page is not None else [view]:
-        if not other.isDerivedFrom("TechDraw::DrawViewPart"):
-            continue
+    holder = _holder(view)
+    if holder is not None and holder.isDerivedFrom("TechDraw::DrawViewClip"):
+        # Nothing of it is seen outside its clip group's frame
+        cx, cy = _on_sheet(holder)
+        w, h = holder.Width.Value / 2 - GAP, holder.Height.Value / 2 - GAP
+        clip = (cx - w - vx, cy - h - vy, cx + w - vx, cy + h - vy)
+        bounds = clip if bounds is None else (
+            max(bounds[0], clip[0]), max(bounds[1], clip[1]),
+            min(bounds[2], clip[2]), min(bounds[3], clip[3]))
+    for other in _part_views(page) if page is not None else [view]:
         names = other.getEdgeNames()
         if not names:
             continue
-        dx, dy = other.X.Value - vx, other.Y.Value - vy
+        ox, oy = _on_sheet(other)
+        dx, dy = ox - vx, oy - vy
         pts = [p for seg in _lines(other, names, other.getScale()) for p in seg]
         if pts:
             x0, y0 = min(p[0] for p in pts) + dx, min(p[1] for p in pts) + dy
@@ -529,11 +537,47 @@ def _box(c, scale):
     return (x - w / 2, y - h / 2, x + w / 2, y + h / 2)
 
 
+def _holder(view):
+    """The projection group, or the clip group, \a view is in, or None"""
+    for o in view.InList:
+        if (o.isDerivedFrom("TechDraw::DrawViewCollection")
+                or o.isDerivedFrom("TechDraw::DrawViewClip")) and view in o.Views:
+            return o
+    return None
+
+
 def _page(view):
+    """The page \a view is on, itself or in a group on it"""
     for o in view.InList:
         if o.isDerivedFrom("TechDraw::DrawPage"):
             return o
-    return None
+    holder = _holder(view)
+    return _page(holder) if holder is not None else None
+
+
+def _on_sheet(view):
+    """Where \a view stands on its page: in a projection group, or a clip
+    group, its place is told from the group's"""
+    x, y = view.X.Value, view.Y.Value
+    holder = _holder(view)
+    if holder is not None:
+        at = _on_sheet(holder)
+        x, y = x + at[0], y + at[1]
+    return x, y
+
+
+def _part_views(page):
+    """The part views on \a page, those in its groups too"""
+    out = []
+    todo = list(page.Views)
+    while todo:
+        o = todo.pop(0)
+        if o.isDerivedFrom("TechDraw::DrawViewCollection") \
+                or o.isDerivedFrom("TechDraw::DrawViewClip"):
+            todo += o.Views
+        elif o.isDerivedFrom("TechDraw::DrawViewPart") and o not in out:
+            out.append(o)
+    return out
 
 
 def _sources(view):
@@ -928,6 +972,9 @@ NOT_SEEN = "its face is not seen in this view"
 NO_FACE = "it is on no face"
 NOT_TRUE = "the view does not show its true size"
 ANGLE = "angle dimensions are not brought over yet"
+NO_PAGE = "the view is on no page"
+DETAIL = "a detail view cannot take them yet"
+NOT_DRAWN = "it was made, and is not on the page"
 
 
 def importAnnotations(view, every=False, replace=False):
@@ -939,11 +986,19 @@ def importAnnotations(view, every=False, replace=False):
     left out with why -- or None when the
     view has no projection yet (nothing changes then: run it once the view
     is computed)"""
+    page = _page(view)
+    sources = _sources(view)
+    # Where it could not be seen nothing is made. A detail's lines do not tell
+    # the edges of the part they are, so nothing says where a face is in it
+    why = NO_PAGE if page is None else \
+        DETAIL if view.isDerivedFrom("TechDraw::DrawViewDetail") else None
+    if why:
+        result = Imported(([], [], []))
+        result.left = [(o, why) for o in _callouts(sources) + _dimensions(sources)]
+        return result
     names = view.getEdgeNames()
     if not names:
         return None
-    page = _page(view)
-    sources = _sources(view)
     # The shape the view projected: its Edge n is a projected edge's
     # sourceIndex n (the same order: the projection works on a copy)
     if view.isDerivedFrom("TechDraw::DrawViewSection"):
@@ -1080,6 +1135,7 @@ def importAnnotations(view, every=False, replace=False):
             # Its leader to the feature as it is now, the frame where it was
             # against it
             dx, dy = c.X.Value - c.OriginX.Value, c.Y.Value - c.OriginY.Value
+            was = App.Vector(c.OriginX.Value, c.OriginY.Value, 0)
             half = None
             if callout.TypeId == "PMI::Datum":
                 half = _size(callout, _height(c))[0] / 2 / scale
@@ -1096,6 +1152,12 @@ def importAnnotations(view, every=False, replace=False):
                 dx, dy = c.X.Value + across * n.x - f[0], c.Y.Value + across * n.y - f[1]
                 # Its end slides with it along the line: placed by the user,
                 # which no offset from it would tell any more
+                c.ImportOffset = []
+            elif edge2d.distToShape(Part.Vertex(was))[0] < 1e-3:
+                # What it points at is where it was: so is the frame, to a hair,
+                # its end alone aimed anew from there
+                tip = _end(edge2d, tip, (c.X.Value, c.Y.Value))
+                dx, dy = c.X.Value - tip[0], c.Y.Value - tip[1]
                 c.ImportOffset = []
             else:
                 tip = _end(edge2d, tip, (tip[0] + dx, tip[1] + dy))
@@ -1300,6 +1362,18 @@ def importAnnotations(view, every=False, replace=False):
                 continue
             removed.append(c.Label)
             view.Document.removeObject(c.Name)
+    if page is not None:
+        # One of an import that did not know the view's page, for the view was
+        # in a projection group: on no page, and not seen
+        there = set(o.Name for o in page.Views)
+        for o in updated:
+            if o.Name not in there:
+                page.addView(o)
+        # What counts is what is on the page
+        there = set(o.Name for o in page.Views)
+        left += [(o.Source, NOT_DRAWN) for o in made + updated if o.Name not in there]
+        made = [o for o in made if o.Name in there]
+        updated = [o for o in updated if o.Name in there]
     result = Imported((made, updated, removed))
     result.left = left
     return result
@@ -1309,9 +1383,11 @@ def leftOut(results):
     """What imports into views did not bring over, to tell the user once:
     [(reason, [the 3D annotations])], the most first. \a results: [(view, what
     importAnnotations returned)]. One another view of the page draws is not left
-    out, nor one another of these views took"""
+    out, nor one another of these views took -- but where nothing came at all,
+    each is told of, for the user asked and sees nothing"""
     drawn, pages = set(), set()
-    for view, _got in results:
+    came = any(got is not None and (got[0] or got[1]) for _view, got in results)
+    for view, _got in results if came else ():
         page = _page(view)
         if page is None or page.Name in pages:
             continue

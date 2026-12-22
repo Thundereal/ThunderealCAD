@@ -71,6 +71,8 @@ void PropertyItemDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
             QVariant value = par->property("groupTextColor");
             if (value.canConvert<QColor>())
                 color = value.value<QColor>();
+            if (auto editor = qobject_cast<PropertyEditor*>(par); editor && editor->overlayLook())
+                color = editor->overlayGroupText();
         }
         option.palette.setColor(QPalette::Text, color);
         option.font.setBold(true);
@@ -99,6 +101,8 @@ void PropertyItemDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
             // Overlaid: the rows are all of the view that has a ground
             // (docs/HandsOnQueue.md entry 69), the overlay's bands under
             // the items, as every list's in an overlay (entry 193)
+            option.palette.setColor(QPalette::Text,
+                editor->overlayRowText(option.palette.color(QPalette::Text)));
         }
 #if QT_VERSION  >= 0x050000
         else if (!(option.features & QStyleOptionViewItem::Alternate)) {

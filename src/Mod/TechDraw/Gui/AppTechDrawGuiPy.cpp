@@ -39,17 +39,24 @@
 #include <Mod/Part/App/OCCError.h>
 #include <Mod/TechDraw/App/DrawPage.h>
 #include <Mod/TechDraw/App/DrawPagePy.h>
+#include <Mod/TechDraw/App/DrawViewClip.h>
+#include <Mod/TechDraw/App/DrawViewCollection.h>
 #include <Mod/TechDraw/App/DrawViewPart.h>
 #include <Mod/TechDraw/App/DrawViewPy.h>  // generated from DrawViewPy.xml
 
 #include "DrawGuiUtil.h"
 #include "MDIViewPage.h"
+#include "QGCustomBorder.h"
+#include "QGCustomLabel.h"
+#include "QGICaption.h"
+#include "QGIPrimPath.h"
 #include "QGIView.h"
 #include "QGSPage.h"
 #include "ViewProviderPage.h"
 #include "ViewProviderDrawingView.h"
 #include "PagePrinter.h"
 
+#include <QGraphicsPathItem>
 #include <QImage>
 #include <QPrinter>
 
@@ -60,6 +67,52 @@
 
 
 namespace TechDrawGui {
+
+namespace {
+/// What \a item and what it is made of draw on the page, in mm from the sheet's
+/// lower left corner, y up: a path's as its lines, anything else's as its box
+void paperOf(const QGraphicsItem* item, Py::List& boxes, Py::List& lines)
+{
+    if (!item->isVisible()) {
+        return;
+    }
+    // The frame, label and caption a view shows on the screen
+    if (item->type() == QGCustomBorder::Type || item->type() == QGCustomLabel::Type
+        || item->type() == QGICaption::Type) {
+        return;
+    }
+    // The module's own lines and arrows, and plain ones
+    auto own = dynamic_cast<const QGIPrimPath*>(item);
+    auto plain = dynamic_cast<const QGraphicsPathItem*>(item);
+    if (own || plain) {
+        const QPainterPath path = own ? own->path() : plain->path();
+        for (const QPolygonF& poly : path.toSubpathPolygons(item->sceneTransform())) {
+            for (int i = 1; i < poly.size(); ++i) {
+                lines.append(Py::TupleN(
+                    Py::TupleN(Py::Float(Rez::appX(poly[i - 1].x())),
+                               Py::Float(-Rez::appX(poly[i - 1].y()))),
+                    Py::TupleN(Py::Float(Rez::appX(poly[i].x())),
+                               Py::Float(-Rez::appX(poly[i].y())))));
+            }
+        }
+    }
+    else if (item->childItems().isEmpty()) {
+        const QRectF rect = item->sceneBoundingRect();
+        if (rect.width() > 0.0 && rect.height() > 0.0) {
+            boxes.append(Py::TupleN(Py::Float(Rez::appX(rect.left())),
+                                    Py::Float(-Rez::appX(rect.bottom())),
+                                    Py::Float(Rez::appX(rect.right())),
+                                    Py::Float(-Rez::appX(rect.top()))));
+        }
+    }
+    for (const QGraphicsItem* child : item->childItems()) {
+        // One of another object, a weld symbol on its leader, is listed itself
+        if (!dynamic_cast<const QGIView*>(child)) {
+            paperOf(child, boxes, lines);
+        }
+    }
+}
+}  // namespace
 
 class Module : public Py::ExtensionModule<Module>
 {
@@ -109,6 +162,14 @@ public:
         );
         add_varargs_method("getSceneForPage", &Module::getSceneForPage,
             "QGSPage = getSceneForPage(page) -- get the scene for a DrawPage."
+        );
+        add_varargs_method("itemsOnPaper", &Module::itemsOnPaper,
+            "itemsOnPaper(page) -> [(name, boxes, lines)] or None\n"
+            "What each dimension, balloon, leader, text, symbol and picture of the page takes\n"
+            "on the paper, by its object's name: boxes (left, bottom, right, top) and lines\n"
+            "((x, y), (x, y)), in mm from the sheet's lower left corner. The part views and\n"
+            "the groups are not among them. None when nothing has drawn the page yet: asking\n"
+            "does not."
         );
         add_varargs_method("findPage", &Module::findPage,
             "page = findPage(commandName, use='put') -- the page the command acts on, as every\n"
@@ -708,6 +769,35 @@ private:
         }
     }
 
+    Py::Object itemsOnPaper(const Py::Tuple& args)
+    {
+        PyObject* pagePy = nullptr;
+        if (!PyArg_ParseTuple(args.ptr(), "O!", &(TechDraw::DrawPagePy::Type), &pagePy)) {
+            throw Py::TypeError("expected (page)");
+        }
+        auto page = static_cast<TechDraw::DrawPagePy*>(pagePy)->getDrawPagePtr();
+        auto vpp = dynamic_cast<ViewProviderPage*>(
+            Gui::Application::Instance->getViewProvider(page));
+        QGSPage* scene = vpp ? vpp->getQGSPage() : nullptr;
+        if (!scene || !scene->isPopulated()) {
+            return Py::None();
+        }
+        Py::List out;
+        for (const QGIView* item : scene->getViews()) {
+            const TechDraw::DrawView* view = item->getViewObject();
+            if (!view || !view->getNameInDocument()
+                || view->isDerivedFrom<TechDraw::DrawViewPart>()
+                || view->isDerivedFrom<TechDraw::DrawViewCollection>()
+                || view->isDerivedFrom<TechDraw::DrawViewClip>()) {
+                continue;
+            }
+            Py::List boxes;
+            Py::List lines;
+            paperOf(item, boxes, lines);
+            out.append(Py::TupleN(Py::String(view->getNameInDocument()), boxes, lines));
+        }
+        return out;
+    }
     Py::Object getSceneForPage(const Py::Tuple& args)
     {
         PyObject *pagePy = nullptr;

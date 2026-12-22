@@ -108,6 +108,7 @@
 #include "ShuttingDown.h"
 #include "BrandText.h"
 #include "CacheSweep.h"
+#include "CrashRecovery.h"
 #include "ComplexGeoData.h"
 #include "Document.h"
 #include "FileHistory.h"
@@ -1434,6 +1435,7 @@ Document* Application::recoverDocument(const char* transientDir, bool createView
         closeDocument(doc->getName());
         throw;
     }
+    CrashRecovery::step("retired");
     FileInfo(dir).deleteDirectoryRecursive();
     return doc;
 }

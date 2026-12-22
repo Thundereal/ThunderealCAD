@@ -119,6 +119,7 @@ recompute path. Also, it enables more complicated dependencies beyond trees.
 #include "ElementNamingUtils.h"
 #include "private/DocumentP.h"
 #include "Application.h"
+#include "CrashRecovery.h"
 #include "AutoTransaction.h"
 #include "WriteScope.h"
 #include "BrandText.h"
@@ -9587,6 +9588,7 @@ bool Document::recoverFromLog(const std::string& oldDir)
     TransactionLog::RecoverInfo info;
     if (!log->recover(oldDir, info))
         return false;
+    CrashRecovery::step("taken");
     tTakeOver = split();
     auto& manager = getFileBlobManager();
     std::unique_ptr<void, std::function<void(void*)>> ending(
@@ -9620,6 +9622,7 @@ bool Document::recoverFromLog(const std::string& oldDir)
             Base::FlagToggler<> guard(d->checkingOut);
             restore(dir.c_str(), false);
             Base::FileInfo(dir).deleteDirectoryRecursive();
+            CrashRecovery::step("restored");
             tRestore = split();
         }
         FileName.setValue(info.fileName);
@@ -9627,6 +9630,7 @@ bool Document::recoverFromLog(const std::string& oldDir)
             Label.setValue(info.label);
         split();
         rows = _replayLog(haveAnchor ? anchor.seq : 0, last);
+        CrashRecovery::step("replayed");
         tReplay = split();
     }
     // The replay ended before an incomplete row (sec 25.2 item 3): the
@@ -9687,6 +9691,7 @@ bool Document::recoverFromLog(const std::string& oldDir)
         script << (i ? "," : "") << skipped[i];
     script << "]}";
     log->recordRecovery(script.str());
+    CrashRecovery::step("rebuilt");
     return true;
 }
 

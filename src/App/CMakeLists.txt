@@ -738,6 +738,7 @@ SET(Document_CPP_SRCS
     ServiceWorkers.cpp
     WorkerRecompute.cpp
     CacheSweep.cpp
+    CrashRecovery.cpp
     License.h
 )
 
@@ -839,6 +840,7 @@ SET(Document_HPP_SRCS
     WorkerPool.h
     ServiceWorkers.h
     CacheSweep.h
+    CrashRecovery.h
     WorkerRecompute.h
     RecomputeHook.h
     LogMoveKeep.h

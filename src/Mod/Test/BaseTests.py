@@ -168,6 +168,99 @@ class ConsoleTestCase(unittest.TestCase):
     def tearDown(self):
         pass
 
+    def queueFromAThread(self, lines, then=()):
+        """Has another thread send the lines while this one waits, then calls
+        what is in then: C calls all, with no Python bytecode between them on
+        which this thread would hand the lines to their observers first"""
+        import collections, operator, threading
+
+        go, sent = threading.Lock(), threading.Lock()
+        go.acquire()
+        sent.acquire()
+
+        def send():
+            go.acquire()
+            for line in lines:
+                FreeCAD.Console.PrintMessage(line)
+            sent.release()
+
+        thread = threading.Thread(target=send)
+        thread.start()
+        collections.deque(map(operator.call, (go.release, sent.acquire, *then)), maxlen=0)
+        thread.join()
+
+    def testALineOfTheMainThreadIsHandedOverAtOnce(self):
+        """A line sent on the main thread is with its observer when the call
+        returns, what other threads sent before it ahead of it (register 919:
+        on a Mac the main thread was not known as such, and its lines queued)"""
+        import functools
+
+        heard, then = [], []
+
+        def observer(notifier, msg, level):
+            if msg.startswith("at once"):
+                heard.append(msg)
+
+        FreeCAD.Console.AttachObserver(observer)
+        self.queueFromAThread(
+            ["at once, the thread's\n"],
+            (
+                functools.partial(FreeCAD.Console.PrintMessage, "at once, the main thread's\n"),
+                functools.partial(then.extend, heard),
+            ),
+        )
+        FreeCAD.Console.DetachObserver(observer)
+        self.assertEqual(then, ["at once, the thread's\n", "at once, the main thread's\n"])
+
+    def testDetachHandsOverWhatIsQueued(self):
+        """An observer detached while lines of another thread wait for it hears
+        them first (register 919: it was deleted, then asked for them)"""
+        import functools
+
+        lines = ["detach queued %d\n" % i for i in range(5)]
+        for turn in range(20):
+            heard = []
+
+            def observer(notifier, msg, level):
+                if msg.startswith("detach queued"):
+                    heard.append(msg)
+
+            FreeCAD.Console.AttachObserver(observer)
+            self.queueFromAThread(
+                lines, (functools.partial(FreeCAD.Console.DetachObserver, observer),)
+            )
+            self.assertEqual(heard, lines, "turn %d" % turn)
+            FreeCAD.Console.PrintMessage("detach queued, after\n")
+            self.assertEqual(heard, lines, "turn %d: nothing after the detach" % turn)
+
+    def testDetachFromInsideAnObserver(self):
+        """An observer may detach itself, and another one, while queued lines
+        are handed out: neither hears anything after that"""
+        lines = ["detach inside %d\n" % i for i in range(3)]
+        for turn in range(20):
+            first, second = [], []
+
+            def other(notifier, msg, level):
+                if msg.startswith("detach inside"):
+                    second.append(msg)
+
+            def observer(notifier, msg, level):
+                if msg.startswith("detach inside"):
+                    first.append(msg)
+                    FreeCAD.Console.DetachObserver(other)
+                    FreeCAD.Console.DetachObserver(observer)
+
+            FreeCAD.Console.AttachObserver(observer)
+            FreeCAD.Console.AttachObserver(other)
+            self.queueFromAThread(lines)
+            # on this thread: what is queued is handed out by now at the latest
+            FreeCAD.Console.PrintMessage("a line of this thread\n")
+            self.assertEqual(first, lines[:1], "turn %d" % turn)
+            self.assertEqual(second, [], "turn %d" % turn)
+            for gone in (observer, other):
+                with self.assertRaises(ValueError):
+                    FreeCAD.Console.DetachObserver(gone)
+
     def testILoggerBlocker(self):
         if FreeCAD.GuiUp:
             import QtUnitGui

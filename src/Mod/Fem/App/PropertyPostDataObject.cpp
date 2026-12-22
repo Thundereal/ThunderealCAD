@@ -361,12 +361,15 @@ void PropertyPostDataObject::Restore(Base::XMLReader& reader)
     }
 }
 
-void add_to_zip(Base::FileInfo path, int zip_path_idx, zipios::ZipOutputStream& ZipWriter)
+/// False when a folder in it could not be listed: what it holds is not in the zip
+bool add_to_zip(Base::FileInfo path, int zip_path_idx, zipios::ZipOutputStream& ZipWriter)
 {
-
+    bool all = true;
     if (path.isDir()) {
-        for (auto file : path.getDirectoryContent()) {
-            add_to_zip(file, zip_path_idx, ZipWriter);
+        std::vector<Base::FileInfo> files;
+        all = path.listDirectory(files);
+        for (const auto& file : files) {
+            all = add_to_zip(file, zip_path_idx, ZipWriter) && all;
         }
     }
     else {
@@ -377,6 +380,7 @@ void add_to_zip(Base::FileInfo path, int zip_path_idx, zipios::ZipOutputStream& 
             ZipWriter << buf;
         }
     }
+    return all;
 }
 
 void PropertyPostDataObject::SaveDocFile(Base::Writer& writer) const
@@ -469,7 +473,16 @@ void PropertyPostDataObject::save(std::ostream& s, Base::Writer& writer) const
         zipios::ZipOutputStream ZipWriter(fi.filePath());
         ZipWriter.putNextEntry("dummy");  // need to add a dummy first, as the read stream preloads
                                           // the first entry, and we cannot get the file name...
-        add_to_zip(datafolder, datafolder.filePath().length(), ZipWriter);
+        if (!add_to_zip(datafolder, datafolder.filePath().length(), ZipWriter)) {
+            // Not a document without the result, and nothing said: an error
+            // of the save's, as a file that cannot be written is above
+            auto* obj = freecad_cast<App::DocumentObject*>(this->getContainer());
+            const std::string error = std::string("The result data of '")
+                + (obj ? obj->Label.getValue() : getName()) + "' cannot be saved: the folder '"
+                + datafolder.filePath() + "' cannot be listed";
+            Base::Console().error("%s\n", error.c_str());
+            writer.addError(error);
+        }
         ZipWriter.close();
         datafolder.deleteDirectoryRecursive();
     }

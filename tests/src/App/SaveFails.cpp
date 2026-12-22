@@ -329,6 +329,12 @@ TEST_F(SaveFailsTest, anotherNameLeavesNoPartOfAFile)
     fill(1000000);
     refused(65536, other, [&] { _doc->saveAs(other.c_str()); });
     nothingChanged(before);
+    // and the document is still the file's that is there
+    EXPECT_EQ(_doc->FileName.getStrValue(), file);
+    EXPECT_EQ(_doc->Label.getStrValue(), "part");
+    ASSERT_TRUE(_doc->save());
+    opens(file, _text->getValue());
+    EXPECT_FALSE(Base::FileInfo(other).exists());
 }
 
 TEST_F(SaveFailsTest, aFolderStaysAsItWas)

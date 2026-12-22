@@ -6858,7 +6858,11 @@ bool Document::saveAs(const char* _file)
     ExpressionSecurity::checkHostPath(ExpressionSecurity::Permission::FsWrite, file);
     refuseOtherDocumentOfFile(this, file);
     Base::FileInfo fi(file.c_str());
-    if (this->FileName.getStrValue() != file) {
+    const std::string hadFile = this->FileName.getStrValue();
+    const std::string hadLabel = this->Label.getStrValue();
+    const auto hadSchema = d->fileSchema;
+    const DiskStamp there = DiskStamp::of(file);
+    if (hadFile != file) {
         Base::FlagToggler<> quiet(d->bookkeeping, false);
         this->FileName.setValue(file);
         this->Label.setValue(fi.fileNamePure());
@@ -6868,7 +6872,28 @@ bool Document::saveAs(const char* _file)
     // of save() protects a file opened, not one asked for.
     d->fileSchema = 0;
 
-    return save();
+    try {
+        return save();
+    }
+    catch (...) {
+        // With nothing written there the document is where it was, and its
+        // next save goes there (register 933)
+        const DiskStamp now = DiskStamp::of(file);
+        if (hadFile != file && now.valid() == there.valid()
+            && (!now.valid() || now.sameAs(there))) {
+            try {
+                Base::FlagToggler<> quiet(d->bookkeeping, false);
+                this->FileName.setValue(hadFile);
+                this->Label.setValue(hadLabel);
+                this->Uid.touch();
+                d->fileSchema = hadSchema;
+            }
+            catch (const Base::Exception& e) {
+                e.ReportException();
+            }
+        }
+        throw;
+    }
 }
 
 bool Document::saveCopy(const char* _file, bool withHistory) const

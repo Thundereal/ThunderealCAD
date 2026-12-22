@@ -18,6 +18,12 @@ namespace App
  */
 AppExport void setBackupRemoveHookForTest(void (*hook)(const std::string& path));
 
+/** For tests only: called just before the file a save wrote whole takes its
+ * name, with the name it has until then. A test takes it away here, and the
+ * rename fails as it does when a network folder goes. Null by default.
+ */
+AppExport void setSaveRenameHookForTest(void (*hook)(const std::string& path));
+
 }  // namespace App
 
 #endif  // APP_SAVEBACKUPHOOK_H

@@ -1,0 +1,351 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+
+// A save that cannot be written whole -- the disk full -- says so and leaves
+// what was there (register 933)
+
+#include "gtest/gtest.h"
+
+#ifndef _WIN32
+
+#include <csignal>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <random>
+#include <string>
+
+#include <sys/resource.h>
+
+#include "App/Application.h"
+#include "App/Document.h"
+#include "App/DocumentObject.h"
+#include "App/DocumentParams.h"
+#include "App/PropertyStandard.h"
+#include "App/SaveBackupHook.h"
+#include "Base/Exception.h"
+#include "Base/FileInfo.h"
+#include <src/App/InitApplication.h>
+
+// NOLINTBEGIN(readability-magic-numbers)
+
+namespace
+{
+
+/// No file grows past `bytes` while it lives: a write stops there, as on a
+/// full disk
+class Room
+{
+public:
+    explicit Room(rlim_t bytes)
+        : _handler(std::signal(SIGXFSZ, SIG_IGN))
+    {
+        ::getrlimit(RLIMIT_FSIZE, &_had);
+        struct rlimit low = _had;
+        low.rlim_cur = bytes;
+        ::setrlimit(RLIMIT_FSIZE, &low);
+    }
+    ~Room()
+    {
+        ::setrlimit(RLIMIT_FSIZE, &_had);
+        std::signal(SIGXFSZ, _handler);
+    }
+    Room(const Room&) = delete;
+    Room& operator=(const Room&) = delete;
+
+private:
+    struct rlimit _had {};
+    void (*_handler)(int);
+};
+
+/// The file a save wrote goes before it takes its name, as with a network
+/// folder that goes away
+void takeItAway(const std::string& path)
+{
+    std::filesystem::remove(path);
+}
+
+}  // namespace
+
+class SaveFailsTest: public ::testing::Test
+{
+protected:
+    static void SetUpTestSuite()
+    {
+        tests::initApplication();
+    }
+
+    void SetUp() override
+    {
+        _create = App::DocumentParams::getCreateBackupFiles();
+        _count = App::DocumentParams::getCountBackupFiles();
+        _dated = App::DocumentParams::getUseFCBakExtension();
+        App::DocumentParams::setCreateBackupFiles(true);
+        App::DocumentParams::setCountBackupFiles(1);
+        _dir = Base::FileInfo::getTempFileName("SaveFails");
+        ASSERT_TRUE(Base::FileInfo(_dir).createDirectory());
+        _name = App::GetApplication().getUniqueDocumentName("saveFails");
+        _doc = App::GetApplication().newDocument(_name.c_str(), "testUser");
+        auto obj = _doc->addObject("App::FeatureTest", "Holder");
+        ASSERT_NE(obj, nullptr);
+        _text = dynamic_cast<App::PropertyString*>(
+            obj->addDynamicProperty("App::PropertyString", "Text"));
+        ASSERT_NE(_text, nullptr);
+    }
+
+    void TearDown() override
+    {
+        App::GetApplication().closeDocument(_name.c_str());
+        Base::FileInfo(_dir).deleteDirectoryRecursive();
+        App::DocumentParams::setCreateBackupFiles(_create);
+        App::DocumentParams::setCountBackupFiles(_count);
+        App::DocumentParams::setUseFCBakExtension(_dated);
+    }
+
+    std::string path(const std::string& name) const
+    {
+        return _dir + "/" + name;
+    }
+
+    /// Text no compression makes much smaller
+    void fill(std::size_t bytes)
+    {
+        static const char digits[] = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_";
+        std::string text(bytes, ' ');
+        for (auto& c : text) {
+            c = digits[_random() % 64];
+        }
+        _text->setValue(text);
+    }
+
+    /// Every file below the folder of the test, with what is in it; not what is
+    /// kept beside a document while it is open or being saved (".~part.lock")
+    std::map<std::string, std::string> all() const
+    {
+        std::map<std::string, std::string> found;
+        for (const auto& it : std::filesystem::recursive_directory_iterator(_dir)) {
+            if (it.is_regular_file() && it.path().filename().string().rfind(".~", 0) != 0) {
+                std::ifstream in(it.path(), std::ios::binary);
+                found[it.path().string()] = {std::istreambuf_iterator<char>(in),
+                                             std::istreambuf_iterator<char>()};
+            }
+        }
+        return found;
+    }
+
+    /// The same files as `before`, each as it was
+    void nothingChanged(const std::map<std::string, std::string>& before) const
+    {
+        const auto now = all();
+        for (const auto& it : before) {
+            auto found = now.find(it.first);
+            if (found == now.end()) {
+                ADD_FAILURE() << it.first << " is gone";
+            }
+            else {
+                EXPECT_TRUE(found->second == it.second)
+                    << it.first << " is not as it was: " << it.second.size() << " bytes, now "
+                    << found->second.size();
+            }
+        }
+        for (const auto& it : now) {
+            EXPECT_TRUE(before.count(it.first)) << it.first << " is left behind";
+        }
+    }
+
+    /// `save` with no more room than `bytes` for a file raises, naming `file`
+    template<typename Save>
+    void refused(rlim_t bytes, const std::string& file, Save save) const
+    {
+        std::string what;
+        bool raised = false;
+        {
+            Room room(bytes);
+            try {
+                save();
+            }
+            catch (const Base::FileException& e) {
+                raised = true;
+                what = e.what();
+            }
+        }
+        EXPECT_TRUE(raised) << "said to be saved, with room for " << bytes << " bytes";
+        EXPECT_TRUE(!raised || what.find(Base::FileInfo(file).fileName()) != std::string::npos)
+            << what;
+    }
+
+    /// `save` raises where what it wrote cannot take its name
+    template<typename Save>
+    void notRenamed(Save save) const
+    {
+        bool raised = false;
+        App::setSaveRenameHookForTest(&takeItAway);
+        try {
+            save();
+        }
+        catch (const Base::FileException&) {
+            raised = true;
+        }
+        App::setSaveRenameHookForTest(nullptr);
+        EXPECT_TRUE(raised) << "said to be saved, though it did not take its name";
+    }
+
+    /// The document opens from `file`, with the text `text`
+    void opens(const std::string& file, const std::string& text) const
+    {
+        const std::string copy = path("opened.FCStd");
+        std::filesystem::copy_file(file, copy);
+        App::Document* doc = App::GetApplication().openDocument(copy.c_str());
+        ASSERT_NE(doc, nullptr);
+        auto obj = doc->getObject("Holder");
+        ASSERT_NE(obj, nullptr);
+        auto prop = dynamic_cast<App::PropertyString*>(obj->getPropertyByName("Text"));
+        ASSERT_NE(prop, nullptr);
+        EXPECT_TRUE(text == prop->getValue());
+        App::GetApplication().closeDocument(doc->getName());
+        std::filesystem::remove(copy);
+    }
+
+    App::Document* _doc {};
+    App::PropertyString* _text {};
+    std::string _dir;
+
+private:
+    std::string _name;
+    bool _create {true};
+    long _count {1};
+    bool _dated {true};
+    std::mt19937 _random {933};
+};
+
+TEST_F(SaveFailsTest, twoInARowLeaveTheFileAndItsBackup)
+{
+    const std::string file = path("part.FCStd");
+    fill(1000);
+    ASSERT_TRUE(_doc->saveAs(file.c_str()));
+    fill(1000);
+    ASSERT_TRUE(_doc->save());
+    const auto before = all();
+    ASSERT_EQ(before.size(), 2U);
+    fill(1000000);
+    for (int n = 0; n < 2; ++n) {
+        refused(65536, file, [&] { _doc->save(); });
+        nothingChanged(before);
+    }
+    // with room again it is saved
+    ASSERT_TRUE(_doc->save());
+    opens(file, _text->getValue());
+}
+
+TEST_F(SaveFailsTest, withNoBackupKeptTheFileStays)
+{
+    App::DocumentParams::setCreateBackupFiles(false);
+    const std::string file = path("part.FCStd");
+    fill(1000);
+    ASSERT_TRUE(_doc->saveAs(file.c_str()));
+    const auto before = all();
+    ASSERT_EQ(before.size(), 1U);
+    fill(1000000);
+    refused(65536, file, [&] { _doc->save(); });
+    nothingChanged(before);
+}
+
+TEST_F(SaveFailsTest, aNewFileThatCannotTakeItsNameLeavesTheOldAndItsBackup)
+{
+    const std::string file = path("part.FCStd");
+    for (const bool dated : {true, false}) {
+        App::DocumentParams::setUseFCBakExtension(dated);
+        fill(1000);
+        ASSERT_TRUE(_doc->saveAs(file.c_str()));
+        fill(1000);
+        ASSERT_TRUE(_doc->save());
+        const auto before = all();
+        ASSERT_GE(before.size(), 2U);
+        fill(1000);
+        for (int n = 0; n < 2; ++n) {
+            notRenamed([&] { _doc->save(); });
+            nothingChanged(before);
+        }
+        // and the next one keeps as many backups as before
+        ASSERT_TRUE(_doc->save());
+        EXPECT_EQ(all().size(), before.size());
+        opens(file, _text->getValue());
+    }
+}
+
+TEST_F(SaveFailsTest, aNewFileThatCannotTakeItsNameLeavesTheOldWithNoBackupKept)
+{
+    App::DocumentParams::setCreateBackupFiles(false);
+    const std::string file = path("part.FCStd");
+    for (const bool dated : {true, false}) {
+        App::DocumentParams::setUseFCBakExtension(dated);
+        fill(1000);
+        ASSERT_TRUE(_doc->saveAs(file.c_str()));
+        const auto before = all();
+        ASSERT_EQ(before.size(), 1U);
+        fill(1000);
+        notRenamed([&] { _doc->save(); });
+        nothingChanged(before);
+        ASSERT_TRUE(_doc->save());
+        EXPECT_EQ(all().size(), 1U);
+        opens(file, _text->getValue());
+    }
+}
+
+TEST_F(SaveFailsTest, whereverTheRoomEnds)
+{
+    const std::string file = path("part.FCStd");
+    fill(100000);
+    ASSERT_TRUE(_doc->saveAs(file.c_str()));
+    const auto size = Base::FileInfo(file).size();
+    const auto before = all();
+    // in the first member, half way, in the archive's directory at its end
+    for (const auto room : {uint64_t(100), size / 2, size - 100}) {
+        refused(room, file, [&] { _doc->save(); });
+        nothingChanged(before);
+    }
+}
+
+TEST_F(SaveFailsTest, aCopyLeavesTheCopyThatWasThere)
+{
+    const std::string file = path("part.FCStd");
+    const std::string copy = path("copy.FCStd");
+    fill(1000);
+    ASSERT_TRUE(_doc->saveAs(file.c_str()));
+    ASSERT_TRUE(_doc->saveCopy(copy.c_str()));
+    const auto before = all();
+    fill(1000000);
+    refused(65536, copy, [&] { _doc->saveCopy(copy.c_str()); });
+    nothingChanged(before);
+}
+
+TEST_F(SaveFailsTest, anotherNameLeavesNoPartOfAFile)
+{
+    const std::string file = path("part.FCStd");
+    const std::string other = path("other.FCStd");
+    fill(1000);
+    ASSERT_TRUE(_doc->saveAs(file.c_str()));
+    const auto before = all();
+    fill(1000000);
+    refused(65536, other, [&] { _doc->saveAs(other.c_str()); });
+    nothingChanged(before);
+}
+
+TEST_F(SaveFailsTest, aFolderStaysAsItWas)
+{
+    const std::string folder = path("part");
+    ASSERT_TRUE(Base::FileInfo(folder).createDirectory());
+    fill(1000);
+    ASSERT_TRUE(_doc->saveAs(folder.c_str()));
+    const auto before = all();
+    ASSERT_GE(before.size(), 1U);
+    fill(1000000);
+    refused(65536, folder, [&] { _doc->save(); });
+    nothingChanged(before);
+    ASSERT_TRUE(_doc->save());
+    EXPECT_GT(all().size(), 0U);
+}
+
+// NOLINTEND(readability-magic-numbers)
+
+#endif  // !_WIN32

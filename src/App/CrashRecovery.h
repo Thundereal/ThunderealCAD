@@ -52,6 +52,10 @@ void copyStore(const std::string& from, const std::string& to);
 /// written. False where it cannot be said.
 bool syncStore(const std::string& path);
 
+/// What was written to the file `path` is on the disk, not only taken by the
+/// system; false where that cannot be had
+bool flushToDisk(const std::string& path);
+
 /// A directory's own entries on the disk, where that is a separate step
 void syncDirectory(const std::string& path);
 

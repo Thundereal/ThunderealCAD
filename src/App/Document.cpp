@@ -67,6 +67,7 @@ recompute path. Also, it enables more complicated dependencies beyond trees.
 # include <boost/filesystem.hpp>
 #endif
 
+#include <cerrno>
 #include <cctype>
 #include <boost/algorithm/string.hpp>
 #include <boost/bimap.hpp>
@@ -7183,6 +7184,16 @@ void setBackupRemoveHookForTest(void (*hook)(const std::string&))
     backupRemoveHook = hook;
 }
 
+namespace {
+/// Called with the file a save wrote before it takes its name (SaveBackupHook.h)
+void (*saveRenameHook)(const std::string&) = nullptr;
+}  // namespace
+
+void setSaveRenameHookForTest(void (*hook)(const std::string&))
+{
+    saveRenameHook = hook;
+}
+
 // Helper class to handle different backup policies
 class BackupPolicy {
 public:
@@ -7248,9 +7259,37 @@ public:
     }
 
 private:
+    /** The file written, `sourcename`, takes the name `targetname`. Where it
+     * cannot, what had that name has it again -- `kept` is where the backup
+     * step put it, empty where it did not move it -- and the save says that
+     * it failed (register 933).
+     */
+    static void putInPlace(const std::string& sourcename, const std::string& targetname,
+                           const std::string& kept)
+    {
+        if (saveRenameHook)
+            saveRenameHook(sourcename);
+        Base::FileInfo tmp(sourcename);
+        if (tmp.renameFile(targetname.c_str()))
+            return;
+        if (!kept.empty())
+            Base::FileInfo(kept).renameFile(targetname.c_str());
+        std::string what = "Not saved: the new file is written, but cannot take its name. ";
+        if (Base::FileInfo(targetname).exists())
+            what += "The file that was there is as it was. ";
+        // it is whole: it stays, for the user to decide
+        if (Base::FileInfo(sourcename).exists())
+            what += "The new one is '" + sourcename + "'. ";
+        what += "File";
+        THROWM(Base::FileException, what.c_str(), Base::FileInfo(targetname));
+    }
+
     void applyStandard(const std::string& sourcename, const std::string& targetname) {
         // if saving the project data succeeded rename to the actual file name
         Base::FileInfo fi(targetname);
+        std::string kept;    // where the old file is until the new one has its name
+        std::string pruned;  // the oldest backup, whose name it takes
+        const std::string prunedAside = sourcename + ".old";
         if (fi.exists()) {
             if (numberOfFiles > 0) {
                 int nSuff = 0;
@@ -7282,8 +7321,10 @@ private:
                             del = it;
                     }
 
-                    del.deleteFile();
+                    // out of the way, not gone: the save is not in yet
                     fn = del.filePath();
+                    if (del.renameFile(prunedAside.c_str()))
+                        pruned = fn;
                 }
                 else {
                     // create a new backup file
@@ -7292,22 +7333,32 @@ private:
                     fn = str.str();
                 }
 
-                if (!fi.renameFile(fn.c_str()))
+                if (fi.renameFile(fn.c_str()))
+                    kept = fn;
+                else
                     Base::Console().Warning("Cannot rename project file to backup file\n");
             }
             else if (fi.isDir()) {
-                fi.deleteDirectoryRecursive();
+                kept = prunedAside;
+                if (!fi.renameFile(kept.c_str()))
+                    kept.clear();
             }
-            else {
-                fi.deleteFile();
-            }
+            // a file is replaced by the rename
         }
 
-        Base::FileInfo tmp(sourcename);
-        if (!tmp.renameFile(targetname.c_str())) {
-            THROWM(Base::FileException,
-                "Cannot rename tmp save file to project file", Base::FileInfo(targetname));
+        try {
+            putInPlace(sourcename, targetname, kept);
         }
+        catch (...) {
+            if (!pruned.empty())
+                Base::FileInfo(prunedAside).renameFile(pruned.c_str());
+            throw;
+        }
+        Base::FileInfo old(prunedAside);
+        if (old.isDir())
+            old.deleteDirectoryRecursive();
+        else if (old.exists())
+            old.deleteFile();
     }
     void applyTimeStamp(const std::string& sourcename, const std::string& targetname) {
         Base::FileInfo fi(targetname);
@@ -7332,12 +7383,15 @@ private:
             notRemoved += (notRemoved.empty() ? "" : ", ") + file.filePath();
             Base::Console().Warning("Cannot remove backup file : %s\n", file.fileName().c_str());
         };
+        // Nothing is removed before the new file has its name (register 933)
+        std::vector<Base::FileInfo> extra;  // the backups this save is one too many for
+        std::string kept;                   // where the old file is
         if (fi.exists()) {
             if (numberOfFiles > 0) {
                 // replace . by - in format to avoid . between base name and extension
                 boost::replace_all(saveBackupDateFormat, ".", "-");
                 {
-                    // Remove all extra backups
+                    // List all extra backups
                     std::string fn = fi.fileName();
                     Base::FileInfo di(fi.dirPath());
                     std::vector<Base::FileInfo> backup;
@@ -7377,9 +7431,8 @@ private:
                         int nb = 0;
                         for (Base::FileInfo& it : backup) {
                             nb++;
-                            // one another process pruned first is not an error
-                            if (nb >= numberOfFiles && !removeListed(it))
-                                failed(it);
+                            if (nb >= numberOfFiles)
+                                extra.push_back(it);
                         }
 
                     }
@@ -7412,13 +7465,16 @@ private:
                             }
                             else {
                                 done = true;
+                                kept = fn + "." + backupExtension;
                             }
                         }
 
                         if (!done) {
                             while (ext < numberOfFiles + 10) {
-                                if (renameFileNoErase(fi, fn+std::to_string(ext)+"."+backupExtension))
+                                kept = fn + std::to_string(ext) + "." + backupExtension;
+                                if (renameFileNoErase(fi, kept))
                                     break;
+                                kept.clear();
                                 ext++;
                             }
                         }
@@ -7427,8 +7483,10 @@ private:
                         // changed but simpler and solves also the delay sometimes introduced by google drive
                         while (ext < numberOfFiles + 10) {
                             // linux just replace the file if exists, and then the existence is to be tested before rename
-                            if (renameFileNoErase(fi, fi.filePath()+std::to_string(ext)))
+                            kept = fi.filePath() + std::to_string(ext);
+                            if (renameFileNoErase(fi, kept))
                                 break;
+                            kept.clear();
                             ext++;
                         }
                     }
@@ -7440,29 +7498,25 @@ private:
                 }
             }
             else {
-                // No backup kept: the old one goes, before the new one takes
-                // its name -- a folder as applyStandard() takes one away. A
-                // removal that throws is an error only while the file is
-                // still there: another process may have removed it first.
+                // No backup kept: the new one replaces the old by its rename;
+                // a folder, which a file cannot, is out of the way until then
                 if (backupRemoveHook)
                     backupRemoveHook(fi.filePath());
-                try {
-                    if (fi.isDir())
-                        fi.deleteDirectoryRecursive();
+                if (fi.isDir()) {
+                    kept = sourcename + ".old";
+                    if (renameFileNoErase(fi, kept))
+                        extra.emplace_back(kept);
                     else
-                        fi.deleteFile();
-                }
-                catch (...) {
-                    if (Base::FileInfo(fi.filePath()).exists())
-                        failed(fi);
+                        kept.clear();
                 }
             }
         }
 
-        Base::FileInfo tmp(sourcename);
-        if (!tmp.renameFile(targetname.c_str())) {
-            THROWM(Base::FileException,
-                "Save interrupted: Cannot rename temporary file to project file", tmp);
+        putInPlace(sourcename, targetname, kept);
+        for (const auto& file : extra) {
+            // one another process pruned first is not an error
+            if (!removeListed(file))
+                failed(file);
         }
         // Nothing after this rename may touch fi: it is the file just saved.
         // A second "no backup" deletion here (6a0a2ad81a, 2026-07-27) took
@@ -7674,6 +7728,23 @@ bool Document::saveToFile(const char* filename) const
         }
     } stageGuard {stage.empty() ? std::string() : nativePath};
 
+    // Nor does one that is not whole leave its part of an archive, which is
+    // beside the file until then (register 933).
+    struct TmpGuard
+    {
+        std::string file;
+        ~TmpGuard()
+        {
+            if (file.empty())
+                return;
+            try {
+                Base::FileInfo(file).deleteFile();
+            }
+            catch (...) {
+            }
+        }
+    } tmpGuard;
+
     std::vector<std::string> fileNames;
     std::vector<std::string> removals;
 
@@ -7686,6 +7757,8 @@ bool Document::saveToFile(const char* filename) const
             file.open(tmp, std::ios::out | std::ios::binary);
             if (!file.is_open())
                 THROWM(Base::FileException, "Failed to open file", tmp);
+            if (policy)
+                tmpGuard.file = tmp.filePath();
             auto zipwriter = new Base::ZipWriter(file);
             _writer.reset(zipwriter);
             zipwriter->setComment("FreeCAD Document");
@@ -7710,8 +7783,55 @@ bool Document::saveToFile(const char* filename) const
         }
         // Known once the save has resolved the schema; written when the zip closes
         if (archive) {
-            static_cast<Base::ZipWriter*>(_writer.get())
-                ->setComment(documentKind(_writer->getSchemaVersion()).c_str());
+            auto zipwriter = static_cast<Base::ZipWriter*>(_writer.get());
+            zipwriter->setComment(documentKind(_writer->getSchemaVersion()).c_str());
+
+            // Only a whole one takes the place of the file that is there: the
+            // archive and its directory, the file's own buffer, the size that
+            // comes to, and the disk behind it (register 933)
+            int error = 0;
+            bool whole = zipwriter->closeWhole(file, tmp, error);
+            if (whole) {
+                errno = 0;
+                if (!CrashRecovery::flushToDisk(tmp.filePath())
+                    && (errno == ENOSPC || errno == EIO
+#ifdef EDQUOT
+                        || errno == EDQUOT
+#endif
+                        )) {
+                    // others say that this file system has no such flush
+                    whole = false;
+                    error = errno;
+                }
+            }
+            if (!whole) {
+                // Places in the archive are kept in an int (zipios)
+                const bool large = zipwriter->written().size() > std::numeric_limits<int>::max();
+                const std::string what = "Not saved: "
+                    + (large ? std::string("it is larger than 2 GB, which one file cannot hold; "
+                                           "\"Save as Directory...\" in the File menu can")
+                             : Base::whyNotWhole(error))
+                    + (policy ? std::string(Base::FileInfo(nativePath).exists()
+                                                ? ". The file that was there is as it was"
+                                                : ". There is no part of a file left")
+                                    + ", and the document is still open with its changes. File"
+                              : std::string(". Backups are set to write straight over the file, "
+                                            "which is cut off now: save the document under another "
+                                            "name. File"));
+                THROWM(Base::FileException, what.c_str(), Base::FileInfo(nativePath));
+            }
+            // from here on it is what the backup step puts in place
+            tmpGuard.file.clear();
+        }
+        else {
+            folderWriter->close();
+            if (!folderWriter->brokenFile().empty()) {
+                const std::string what = "Not saved: " + Base::whyNotWhole(folderWriter->brokenError())
+                    + " ('" + folderWriter->brokenFile()
+                    + "'). The folder is as it was, and the document is still open with its "
+                      "changes. Folder";
+                THROWM(Base::FileException, what.c_str(), Base::FileInfo(nativePath));
+            }
         }
     }
 

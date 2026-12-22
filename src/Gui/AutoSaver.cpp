@@ -218,6 +218,10 @@ void AutoSaver::saveDocument(const std::string& name, AutoSaveProperty& saver)
 
                 // write additional files
                 writer.writeFiles();
+                writer.close();
+                if (!writer.brokenFile().empty()) {
+                    THROWM(Base::FileException, Base::whyNotWhole(writer.brokenError()).c_str())
+                }
             }
             // only create the file if something has changed
             else if (!saver.touched.empty()) {
@@ -249,6 +253,10 @@ void AutoSaver::saveDocument(const std::string& name, AutoSaveProperty& saver)
 
                     // write additional files
                     writer.writeFiles();
+                    int error = 0;
+                    if (!writer.closeWhole(file, tmp, error)) {
+                        THROWM(Base::FileException, Base::whyNotWhole(error).c_str())
+                    }
                 }
             }
         }
@@ -267,6 +275,10 @@ void AutoSaver::timerEvent(QTimerEvent * event)
                 saveDocument(it.first, *it.second);
                 it.second->touched.clear();
                 break;
+            }
+            catch (const Base::Exception& e) {
+                Base::Console().Error("Failed to auto-save document '%s': %s\n",
+                                      it.first.c_str(), e.what());
             }
             catch (...) {
                 Base::Console().Error("Failed to auto-save document '%s'\n", it.first.c_str());
@@ -379,6 +391,15 @@ public:
         ParameterWorkerScope scope("AutoSaver");
         prop->SaveDocFile(writer);
         writer.close();
+        // Part of it does not take the place of what the last save wrote
+        // (register 933)
+        if (!writer.brokenFile().empty()) {
+            Base::Console().Error("Auto-save: '%s' was not written: %s\n",
+                                  fileName.toUtf8().constData(),
+                                  Base::whyNotWhole(writer.brokenError()).c_str());
+            QFile::remove(dirName + QLatin1Char('/') + tmpName);
+            return;
+        }
 
         // We could have renamed the file in this thread. However, there is
         // still chance of crash when we deleted the original and before rename
@@ -407,7 +428,7 @@ void RecoveryWriter::writeFiles()
     // use a while loop because it is possible that while
     // processing the files new ones can be added
     size_t index = 0;
-    this->FileStream.close();
+    close();
     while (index < FileList.size()) {
         FileEntry entry = FileList.begin()[index];
 
@@ -439,7 +460,7 @@ void RecoveryWriter::writeFiles()
                 indent = 0;
                 indBuf[0] = 0;
                 entry.Object->SaveDocFile(*this);
-                this->FileStream.close();
+                close();
             }
         }
 

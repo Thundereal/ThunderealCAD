@@ -23,6 +23,8 @@
 
 #include "PreCompiled.h"
 
+#include <algorithm>
+#include <cerrno>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -30,6 +32,8 @@
 #include <map>
 #include <locale>
 #include <iomanip>
+#include <system_error>
+#include <vector>
 
 #include <Build/Version.h>
 
@@ -215,7 +219,7 @@ void Writer::insertAsciiFile(const char* FileName)
         THROWM(Base::FileException, "Writer::insertAsciiFile() Could not open file!")
     }
 
-    beginCharStream() << from.rdbuf();
+    copyWhole(from, beginCharStream(), fi);
     endCharStream();
 }
 
@@ -226,7 +230,7 @@ void Writer::insertBinFile(const char* FileName, unsigned line_size)
     if (!from)
         THROWM(Base::FileException, "Writer::insertBinaryFile() Could not open file!")
 
-    beginCharStream(CharStreamFormat::Base64Encoded, line_size) << from.rdbuf();
+    copyWhole(from, beginCharStream(CharStreamFormat::Base64Encoded, line_size), fi);
     endCharStream();
 }
 
@@ -732,16 +736,141 @@ Writer::~Writer() = default;
 
 // ----------------------------------------------------------------------------
 
+std::string Base::whyNotWhole(int error)
+{
+    switch (error) {
+        case ENOSPC:
+            return "the disk is full";
+#ifdef EDQUOT
+        case EDQUOT:
+            return "the space you may use on that disk is full";
+#endif
+        case EFBIG:
+            return "the file is larger than that disk, or a limit set here, allows";
+        case 0:
+            return "it could not be written whole, the disk may be full";
+        default:
+            return "it could not be written whole (" + std::generic_category().message(error)
+                + ")";
+    }
+}
+
+void Base::copyWhole(std::istream& from, std::ostream& to, const FileInfo& name)
+{
+    std::vector<char> piece(1 << 16);
+    while (from && to) {
+        from.read(piece.data(), static_cast<std::streamsize>(piece.size()));
+        if (from.gcount() > 0) {
+            to.write(piece.data(), from.gcount());
+        }
+    }
+    if (from.bad() || (to && !from.eof())) {
+        THROWM(Base::FileException, "Cannot read to its end", name);
+    }
+}
+
+void WatchedStreambuf::fail()
+{
+    if (!lost) {
+        lost = true;
+        reason = errno;
+    }
+}
+
+void WatchedStreambuf::wrote(std::streamsize n)
+{
+    pos += n;
+    end = std::max(end, pos);
+}
+
+WatchedStreambuf::int_type WatchedStreambuf::overflow(int_type c)
+{
+    if (traits_type::eq_int_type(c, traits_type::eof())) {
+        return traits_type::not_eof(c);
+    }
+    errno = 0;
+    const int_type taken = target->sputc(traits_type::to_char_type(c));
+    if (traits_type::eq_int_type(taken, traits_type::eof())) {
+        fail();
+    }
+    else {
+        wrote(1);
+    }
+    return taken;
+}
+
+std::streamsize WatchedStreambuf::xsputn(const char* s, std::streamsize n)
+{
+    errno = 0;
+    const std::streamsize taken = target->sputn(s, n);
+    wrote(std::max<std::streamsize>(taken, 0));
+    if (taken != n) {
+        fail();
+    }
+    return taken;
+}
+
+WatchedStreambuf::pos_type
+WatchedStreambuf::seekoff(off_type off, std::ios_base::seekdir dir, std::ios_base::openmode which)
+{
+    errno = 0;
+    const pos_type at = target->pubseekoff(off, dir, which);
+    if (at != pos_type(off_type(-1))) {
+        pos = off_type(at);
+    }
+    else if (off != 0 || dir != std::ios_base::cur) {
+        // only a question where it is may go unanswered
+        fail();
+    }
+    return at;
+}
+
+WatchedStreambuf::pos_type WatchedStreambuf::seekpos(pos_type to, std::ios_base::openmode which)
+{
+    errno = 0;
+    const pos_type at = target->pubseekpos(to, which);
+    if (at != pos_type(off_type(-1))) {
+        pos = off_type(at);
+    }
+    else {
+        fail();
+    }
+    return at;
+}
+
+int WatchedStreambuf::sync()
+{
+    errno = 0;
+    const int done = target->pubsync();
+    if (done == -1) {
+        fail();
+    }
+    return done;
+}
+
 ZipWriter::ZipWriter(const char* FileName)
-    : ZipStream(FileName)
+    : File(std::make_unique<Base::ofstream>(Base::FileInfo(FileName),
+                                            std::ios::out | std::ios::binary))
+    , Watch(File->rdbuf())
+    , Watched(&Watch)
+    , ZipStream(Watched)
 {
     setSaveNumberFormat(ZipStream);
 }
 
 ZipWriter::ZipWriter(std::ostream& os)
-    : ZipStream(os)
+    : Watch(os.rdbuf())
+    , Watched(&Watch)
+    , ZipStream(Watched)
 {
     setSaveNumberFormat(ZipStream);
+}
+
+bool ZipWriter::close()
+{
+    ZipStream.close();
+    Watched.flush();
+    return !Watch.failed();
 }
 
 std::size_t Writer::progressBase() const
@@ -794,9 +923,26 @@ void ZipWriter::writeFiles()
     }
 }
 
+bool ZipWriter::closeWhole(Base::ofstream& file, const FileInfo& where, int& error)
+{
+    const bool taken = close();
+    error = Watch.error();
+    errno = 0;
+    file.close();
+    if (!taken) {
+        return false;
+    }
+    if (!file) {
+        error = errno;
+        return false;
+    }
+    error = 0;
+    return where.size() == static_cast<uint64_t>(Watch.size());
+}
+
 ZipWriter::~ZipWriter()
 {
-    ZipStream.close();
+    close();
 }
 
 // ----------------------------------------------------------------------------
@@ -864,7 +1010,7 @@ void FileWriter::putNextEntry(const char* file, const char *obj)
     // the previous one -- or nowhere, once the stream is in a failed state.
     // writeFiles() closes between entries itself; anything writing two entries
     // in a row (the included-file blobs) relies on this.
-    this->FileStream.close();
+    close();
 
     std::string fileName = (StageDir.empty() ? DirName : StageDir) + "/" + file;
     if (!StageDir.empty()) {
@@ -876,13 +1022,43 @@ void FileWriter::putNextEntry(const char* file, const char *obj)
             parent.createDirectories();
         }
     }
+    Entry = file;
+    Watch.restart();
+    Watched.clear();
     this->FileStream.open(Base::FileInfo(fileName),
                           std::ios::out | std::ios::binary | std::ios::trunc);
+    if (!this->FileStream.is_open()) {
+        broken(errno);
+    }
     // One float format for every writer, the archive's (ZipWriter): a
     // value has to serialise to the same bytes whichever writer it goes
     // through, or the log cannot hold one copy of it (TransactionLogJournal.md
     // 23.3).
-    setSaveNumberFormat(this->FileStream);
+    setSaveNumberFormat(this->Watched);
+}
+
+void FileWriter::broken(int error)
+{
+    if (Broken.empty()) {
+        Broken = Entry;
+        BrokenError = error;
+    }
+}
+
+void FileWriter::close()
+{
+    if (!FileStream.is_open()) {
+        return;
+    }
+    if (Watch.failed()) {
+        broken(Watch.error());
+    }
+    // What the file had in its buffer is written now
+    errno = 0;
+    FileStream.close();
+    if (!FileStream) {
+        broken(errno);
+    }
 }
 
 void FileWriter::dropFile(const std::string& name)
@@ -915,7 +1091,7 @@ void FileWriter::writeFiles()
     // processing the files new ones can be added
     size_t index = 0;
     const size_t base = progressBase();
-    this->FileStream.close();
+    close();
     while (index < FileList.size()) {
         stepProgress(base, FileList.size());
         FileEntry entry = FileList[index];
@@ -932,7 +1108,7 @@ void FileWriter::writeFiles()
             }
 
             writeEntry(entry);
-            this->FileStream.close();
+            close();
         }
 
         index++;

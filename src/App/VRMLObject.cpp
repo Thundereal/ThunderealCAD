@@ -217,7 +217,7 @@ void VRMLObject::SaveDocFile (Base::Writer &writer) const
         this->index++;
         Base::ifstream file(fi, std::ios::in | std::ios::binary);
         if (file) {
-            writer.Stream() << file.rdbuf();
+            Base::copyWhole(file, writer.Stream(), fi);
         }
     }
 }

@@ -468,7 +468,7 @@ void PropertyFileIncluded::SaveDocFile (Base::Writer &writer) const
         THROWM(Base::FileSystemError, str.str())
     }
 
-    writer.Stream() << from.rdbuf();
+    Base::copyWhole(from, writer.Stream(), Base::FileInfo(path));
 }
 
 void PropertyFileIncluded::RestoreDocFile(Base::Reader &reader)

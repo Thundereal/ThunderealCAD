@@ -104,6 +104,11 @@ bool link(const std::string& from, const std::string& to)
 
 }  // namespace
 
+bool CrashRecovery::flushToDisk(const std::string& path)
+{
+    return syncFile(path);
+}
+
 void CrashRecovery::step(const char* name)
 {
     const char* test = std::getenv("FC_RECOVERY_TEST");

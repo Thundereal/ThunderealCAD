@@ -1870,7 +1870,7 @@ void FileBlobManager::writeBlobs(Base::Writer& writer)
             from.seekg(0);
         }
         writer.putNextEntry(entryName.c_str());
-        writer.Stream() << from.rdbuf();
+        Base::copyWhole(from, writer.Stream(), Base::FileInfo(entryName));
     }
 
     for (const auto& name : dropping) {
@@ -2266,6 +2266,11 @@ void FileBlobManager::rewriteArchive(
             writer.Stream().write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
         }
         writer.writeFiles();
+        int error = 0;
+        if (!writer.closeWhole(file, out, error)) {
+            const std::string what = "Not written: " + Base::whyNotWhole(error) + ". File";
+            THROWM(Base::FileException, what.c_str(), out);
+        }
     }
     archive.close();
 }

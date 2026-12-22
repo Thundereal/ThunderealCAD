@@ -2208,8 +2208,7 @@ void PropertyPartShape::saveToFile(Base::Writer &writer) const
 
     Base::ifstream file(fi, std::ios::in | std::ios::binary);
     if (file) {
-        std::streambuf* buf = file.rdbuf();
-        writer.Stream() << buf;
+        Base::copyWhole(file, writer.Stream(), fi);
     }
 
     file.close();

@@ -754,6 +754,15 @@ ProjectFile::replacePropertyFiles(const std::map<std::string, App::Property*>& p
             }
         }
         project.close();
+
+        // The caller puts it in the project's place
+        int error = 0;
+        if (!writer.closeWhole(newZip, tmp, error)) {
+            tmp.deleteFile();
+            const std::string what = "Not written: " + Base::whyNotWhole(error)
+                + ". The project is as it was. File";
+            THROWM(Base::FileException, what.c_str(), Base::FileInfo(stdFile));
+        }
     }
 
     return fn;

@@ -495,6 +495,70 @@ protected:
  * \see Base::Persistence
  * \author Juergen Riegel
  */
+/// Why something was not written whole, for the user, from errno
+BaseExport std::string whyNotWhole(int error);
+
+/** All that is left in `from` written to `to`. An exception, which names
+ * `name`, where `from` cannot be read to its end: "to << from.rdbuf()" takes a
+ * part for the whole and says nothing.
+ */
+BaseExport void copyWhole(std::istream& from, std::ostream& to, const FileInfo& name);
+
+/** Between a writer and the buffer it writes to: hands everything on, and
+ * remembers the first thing that was not taken.
+ *
+ * zipios writes to the buffer of its stream and asks nothing: an archive cut
+ * off by a full disk came out as one written (register 933). Its headers, its
+ * data and its directory all pass here.
+ */
+class BaseExport WatchedStreambuf: public std::streambuf
+{
+public:
+    explicit WatchedStreambuf(std::streambuf* target)
+        : target(target)
+    {}
+
+    /// Something written was not taken, or a place to write at not reached
+    bool failed() const
+    {
+        return lost;
+    }
+    /// errno as the first failure left it, 0 where that says nothing
+    int error() const
+    {
+        return reason;
+    }
+    /// As new, for the next thing written
+    void restart()
+    {
+        pos = end = 0;
+        lost = false;
+        reason = 0;
+    }
+    /// How far it was written, which is the size of what it is written to
+    std::streamoff size() const
+    {
+        return end;
+    }
+
+protected:
+    int_type overflow(int_type c) override;
+    std::streamsize xsputn(const char* s, std::streamsize n) override;
+    pos_type seekoff(off_type off, std::ios_base::seekdir dir, std::ios_base::openmode which) override;
+    pos_type seekpos(pos_type pos, std::ios_base::openmode which) override;
+    int sync() override;
+
+private:
+    void fail();
+    void wrote(std::streamsize n);
+
+    std::streambuf* target;
+    std::streamoff pos {0};
+    std::streamoff end {0};
+    bool lost {false};
+    int reason {0};
+};
+
 class BaseExport ZipWriter: public Writer
 {
 public:
@@ -523,12 +587,32 @@ public:
     void putNextEntry(const char *filename, const char *objName=nullptr) override;
     bool putRawEntry(const char* filename, const RawEntry& entry) override;
 
+    /** Ends the archive; nothing can be written after. False if anything of it
+     * was not taken by what it is written to. What that keeps in a buffer of
+     * its own -- a file does -- is its owner's to flush and to ask.
+     */
+    bool close();
+    /** close(), then `file`, which it is written to and which is at `where`;
+     * true if all of it is there. `error` is errno as the failure left it, 0
+     * where that says nothing.
+     */
+    bool closeWhole(Base::ofstream& file, const FileInfo& where, int& error);
+    /// What the archive is written through: how much, and what went wrong
+    const WatchedStreambuf& written() const
+    {
+        return Watch;
+    }
+
     ZipWriter(const ZipWriter&) = delete;
     ZipWriter(ZipWriter&&) = delete;
     ZipWriter& operator=(const ZipWriter&) = delete;
     ZipWriter& operator=(ZipWriter&&) = delete;
 
 private:
+    /// The file of the constructor that is given a name
+    std::unique_ptr<Base::ofstream> File;
+    WatchedStreambuf Watch;
+    std::ostream Watched;
     zipios::ZipOutputStream ZipStream;
 };
 
@@ -601,11 +685,20 @@ public:
 
     std::ostream& Stream() override
     {
-        return FileStream;
+        return Watched;
     }
-    void close()
+    /// Ends the entry, which is asked whether it was written whole
+    void close();
+    /// The first entry that was not written whole, empty if none; ask after
+    /// close()
+    const std::string& brokenFile() const
     {
-        FileStream.close();
+        return Broken;
+    }
+    /// errno as that left it, 0 where it says nothing
+    int brokenError() const
+    {
+        return BrokenError;
     }
     /*!
      This method can be re-implemented in sub-classes to avoid
@@ -672,6 +765,17 @@ protected:
     /// at all. Base::ofstream goes through FileInfo's wide form.
     Base::ofstream FileStream;
     // NOLINTEND
+
+private:
+    void broken(int error);
+
+    /// What the entries are written through: a stream takes a part of a copy
+    /// for all of it, and says nothing (register 933)
+    WatchedStreambuf Watch {FileStream.rdbuf()};
+    std::ostream Watched {&Watch};
+    std::string Entry;
+    std::string Broken;
+    int BrokenError {0};
 };
 
 

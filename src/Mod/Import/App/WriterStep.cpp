@@ -37,6 +37,7 @@
 #include "WriterStep.h"
 #include <Base/Console.h>
 #include <Base/Exception.h>
+#include <Base/WriteWhole.h>
 #include <App/Application.h>
 #include <Mod/Part/App/PartParams.h>
 #include <Mod/Part/App/encodeFilename.h>
@@ -51,9 +52,6 @@ WriterStep::WriterStep(const Base::FileInfo& file)  // NOLINT
 
 void WriterStep::write(Handle(TDocStd_Document) hDoc) const  // NOLINT
 {
-    std::string utf8Name = file.filePath();
-    std::string name8bit = Part::encodeFilename(utf8Name);
-
     // OCCT writes semantic GD&T only in AP242, and AP214's legacy form
     // otherwise: a document with PMI is written AP242, whatever the
     // preference, and the export says so (docs/GDandT.md sec 5.2,
@@ -118,8 +116,11 @@ void WriterStep::write(Handle(TDocStd_Document) hDoc) const  // NOLINT
     makeHeader.SetDescriptionValue(
         1,
         new TCollection_HAsciiString((App::Application::getExecutableName() + " Model").c_str()));
-    IFSelect_ReturnStatus ret = writer.Write(name8bit.c_str());
-    if (ret == IFSelect_RetError || ret == IFSelect_RetFail || ret == IFSelect_RetStop) {
+    Base::writeWhole(file, [&](const std::string& path) {
+        IFSelect_ReturnStatus ret = writer.Write(Part::encodeFilename(path).c_str());
+        if (ret != IFSelect_RetError && ret != IFSelect_RetFail && ret != IFSelect_RetStop) {
+            return;
+        }
         // What the writer says went wrong: a file it could not open is one
         // of them, a model it could not write (an exception while sending
         // it, kept in its checks) another
@@ -135,5 +136,5 @@ void WriterStep::write(Handle(TDocStd_Document) hDoc) const  // NOLINT
             THROWM(Base::FileException, "Cannot open file: ", file);
         }
         FC_THROWM(Base::FileException, "Cannot write " << file.filePath() << ": " << why);
-    }
+    });
 }

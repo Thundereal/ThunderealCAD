@@ -35,6 +35,7 @@
 
 #include "WriterGltf.h"
 #include <Base/Exception.h>
+#include <Base/WriteWhole.h>
 #include <Mod/Part/App/encodeFilename.h>
 
 using namespace Import;
@@ -45,23 +46,23 @@ WriterGltf::WriterGltf(const Base::FileInfo& file)  // NOLINT
 
 void WriterGltf::write(Handle(TDocStd_Document) hDoc) const  // NOLINT
 {
-    std::string utf8Name = file.filePath();
-    std::string name8bit = Part::encodeFilename(utf8Name);
-
 #if OCC_VERSION_HEX >= 0x070500
-    TColStd_IndexedDataMapOfStringString aMetadata;
-    RWGltf_CafWriter aWriter(name8bit.c_str(), file.hasExtension("glb"));
-    aWriter.SetTransformationFormat(RWGltf_WriterTrsfFormat_Compact);
-    // https://github.com/KhronosGroup/glTF/blob/master/specification/2.0/README.md#coordinate-system-and-units
-    aWriter.ChangeCoordinateSystemConverter().SetInputLengthUnit(0.001);  // NOLINT
-    aWriter.ChangeCoordinateSystemConverter().SetInputCoordinateSystem(RWMesh_CoordinateSystem_Zup);
+    // A .gltf has its data in a .bin beside it, which it names after itself
+    Base::writeWholeWithOthers(file, [&](const std::string& path) {
+        TColStd_IndexedDataMapOfStringString aMetadata;
+        RWGltf_CafWriter aWriter(Part::encodeFilename(path).c_str(), file.hasExtension("glb"));
+        aWriter.SetTransformationFormat(RWGltf_WriterTrsfFormat_Compact);
+        // https://github.com/KhronosGroup/glTF/blob/master/specification/2.0/README.md#coordinate-system-and-units
+        aWriter.ChangeCoordinateSystemConverter().SetInputLengthUnit(0.001);  // NOLINT
+        aWriter.ChangeCoordinateSystemConverter().SetInputCoordinateSystem(RWMesh_CoordinateSystem_Zup);
 #if OCC_VERSION_HEX >= 0x070700
-    aWriter.SetParallel(true);
+        aWriter.SetParallel(true);
 #endif
-    Standard_Boolean ret = aWriter.Perform(hDoc, aMetadata, Message_ProgressRange());
-    if (!ret) {
-        THROWM(Base::FileException, "Cannot save to file: ", file);
-    }
+        Standard_Boolean ret = aWriter.Perform(hDoc, aMetadata, Message_ProgressRange());
+        if (!ret) {
+            THROWM(Base::FileException, "Cannot save to file: ", file);
+        }
+    });
 #else
     boost::ignore_unused(hDoc);
     THROWM(Base::RuntimeError, "gITF support requires OCCT 7.5.0 or later")

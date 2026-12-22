@@ -295,6 +295,7 @@ SET(FreeCADBase_CPP_SRCS
     Vector3D.cpp
     VectorPyImp.cpp
     ViewProj.cpp
+    WriteWhole.cpp
     Writer.cpp
     XMLTools.cpp
     ZipHeader.cpp
@@ -373,6 +374,7 @@ SET(FreeCADBase_HPP_SRCS
     Uuid.h
     Vector3D.h
     ViewProj.h
+    WriteWhole.h
     Writer.h
     XMLTools.h
     ZipHeader.h

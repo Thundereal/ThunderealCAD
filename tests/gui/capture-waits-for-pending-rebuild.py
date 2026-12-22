@@ -20,7 +20,13 @@ at once, in the same turn as the edit:
   - with exact detail held (an export holds it), the edit does not go
     pending at all;
   - a document save: it does NOT wait -- its thumbnail is a preview of the
-    view as it stands, and a save never waits for meshing.
+    view as it stands, and a save never waits for meshing. So the rebuild
+    is still pending when the save returns, or it landed in passing: a save
+    looks at the event loop for Esc, once in 500 ms at most
+    (SequencerBar::checkAbort), and in a slow one the mesh lands in such a
+    look. A wait is told from that by the loop running on and on, as
+    settlePendingVisuals() runs it. How long the save took says nothing of
+    it: on a slow disk it takes longer than the mesh does (register 828).
 
 What is asserted, per capture: the picture has the plate at the place it was
 moved to and none at the place it left. A row whose edit did not go pending
@@ -159,6 +165,16 @@ class Beat:
         return result, t1 - t0, max(b - a for a, b in zip(stamps, stamps[1:]))
 
 
+def loop_stretch(ticks):
+    """The longest time the event loop ran without a break, by the 50 ms
+    timer's ticks: a look at it gives one tick, 500 ms from the next."""
+    longest = stretch = 0.0
+    for a, b in zip(ticks, ticks[1:]):
+        stretch = stretch + b - a if b - a < 0.2 else 0.0
+        longest = max(longest, stretch)
+    return longest
+
+
 def picture_row(name, obj, view, places, moved_to, capture):
     """Give the plate its next shape and capture at once. places: the
     pixel positions of the left and the right place's centres."""
@@ -285,22 +301,22 @@ def run():
     obj.Shape = shape
     if pending(obj.ViewObject):
         path = os.path.join(OUT, "saved-while-pending.FCStd")
-        t0 = time.monotonic()
-        doc.saveAs(path)
-        took = time.monotonic() - t0
+        _, took, _ = BEAT.run(lambda: doc.saveAs(path))
         still = pending(obj.ViewObject)
+        turns, stretch = len(BEAT.ticks), loop_stretch(BEAT.ticks)
         t1 = time.monotonic()
         landed = land(obj)
         rest = time.monotonic() - t1
         thumb = False
         with zipfile.ZipFile(path) as z:
             thumb = any(n.lower().startswith("thumbnails/") for n in z.namelist())
-        note("INFO the save while pending took %.3f s; still pending after it %s; the mesh"
-             " landed %.3f s later" % (took, still, rest))
+        note("INFO the save while pending took %.3f s, %d timer ticks in it, the event loop"
+             " run %.3f s at a stretch; still pending after it %s; nothing pending %.3f s"
+             " later" % (took, turns, stretch, still, rest))
         check("a document save while a rebuild is pending returns without waiting for the"
-              " mesh (still pending after it, the mesh landing later)",
-              still and landed and rest > took, "save %.3f s, landing %.3f s after it"
-              % (took, rest))
+              " mesh: still pending after it, or landed in passing", still or stretch < 0.25,
+              "pending %s, the event loop run %.3f s at a stretch" % (still, stretch))
+        check("and the mesh lands", landed)
         check("and writes its thumbnail", thumb)
     else:
         note("FAIL setup: a document save while pending -- the plate was not pending")

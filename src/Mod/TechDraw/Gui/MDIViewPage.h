@@ -128,6 +128,8 @@ public:
     /// (PageItemMenu) and the page's below them, the page's alone on empty
     /// paper -- opened at \a globalPos. Any way of asking for one comes here:
     /// the right button, the menu key, a finger held on the page, Python.
+    /// While a tool runs on the page it is the tool's menu instead of the
+    /// item's (TechDrawHandler::fillMenu(), register 924).
     void showMenuAt(const QPointF& scenePos, const QPoint& globalPos);
 
     void setScene(QGSPage* scene, QGVPage* view);

@@ -316,10 +316,12 @@ def dismissed(doc):
     menu = right_click("P1", *PAPER)
     gv = page_view("P1")
     window = mw().windowHandle()
-    p = at(gv, PAPER[0], PAPER[1] - 60)
-    p = window.mapFromGlobal(gv.viewport().mapToGlobal(p))
+    p = gv.viewport().mapToGlobal(at(gv, PAPER[0] - 15, PAPER[1] + 5))
+    beside = menu is not None and not menu.geometry().contains(p)
+    check("a place on the page beside the menu", beside)
+    p = window.mapFromGlobal(p)
     n = len(doc.UndoNames)
-    if menu is not None:
+    if beside:
         QtTest.QTest.mousePress(window, Qt.LeftButton, Qt.NoModifier, p)
         settle(0.1)
         QtTest.QTest.mouseRelease(window, Qt.LeftButton, Qt.NoModifier, p)
@@ -411,18 +413,25 @@ def place_it(doc, view):
           and abs(spot[0] - where[0]) < 6 and abs(spot[1] - where[1]) < 6, (spot, where))
 
 
+def measured(doc):
+    """the elements the newest dimension measures: a plain click on the page selects what
+    it hit alone, the tool keeps its picks itself"""
+    made = dims(doc)
+    return sorted(n for _obj, subs in (made[-1].References2D if made else [])
+                  for n in ([subs] if isinstance(subs, str) else subs))
+
+
 def take_back(doc, view, low, high):
     n = len(dims(doc))
+    first, second = "Edge%d" % low, "Edge%d" % high
     click("P1", *on_edge(view, low))
     click("P1", *on_edge(view, high))
     move(page_view("P1"), at(page_view("P1"), *PAPER))
-    check("two edges picked", len(picks()) == 2 and len(dims(doc)) == n + 1, picks())
+    check("two edges picked: their distance", len(dims(doc)) == n + 1
+          and measured(doc) == sorted([first, second]), (types(doc), measured(doc)))
     done = take(right_click("P1", *PAPER), BACK)
-    check("Take Back: the last pick alone", done and picks() == ["Edge%d" % low]
-          and len(dims(doc)) == n + 1, (picks(), types(doc)))
-    ref = dims(doc)[-1].References2D if dims(doc) else []
-    check("... the dimension is the first edge's", len(ref) == 1
-          and tuple(ref[0][1]) == ("Edge%d" % low,), ref)
+    check("Take Back: the last pick alone, the dimension the first edge's", done
+          and len(dims(doc)) == n + 1 and measured(doc) == [first], (types(doc), measured(doc)))
     done = take(right_click("P1", *PAPER), BACK)
     check("Take Back again: nothing picked, nothing open", done and picks() == []
           and len(dims(doc)) == n and not is_open(doc), (picks(), types(doc)))

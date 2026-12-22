@@ -1625,8 +1625,11 @@ void QGVPage::activateHandler(TechDrawHandler* handler)
     // as a window becomes the active one: that window's last focus,
     // restored with Qt::ActiveWindowFocusReason, may be another view's --
     // the main window's 3D view, when a click in the tree brings it forward
-    // (722). So the focus is judged by the FocusIn event, which says why it
-    // came (eventFilter), not by focusChanged, which does not.
+    // (722). Nor the keyboard it puts back as a menu closes
+    // (Qt::PopupFocusReason): the tool's own menu, opened on a page in a window
+    // of its own while the main window is the active one (924). So the focus is
+    // judged by the FocusIn event, which says why it came (eventFilter), not by
+    // focusChanged, which does not.
     qApp->installEventFilter(this);
 }
 
@@ -1651,8 +1654,10 @@ bool QGVPage::eventFilter(QObject* watched, QEvent* event)
     if (m_toolHandler && watched->isWidgetType()) {
         const QEvent::Type type = event->type();
         const bool pressed = type == QEvent::MouseButtonPress;
-        const bool focused = type == QEvent::FocusIn
-            && static_cast<QFocusEvent*>(event)->reason() != Qt::ActiveWindowFocusReason;
+        const auto reason = type == QEvent::FocusIn ? static_cast<QFocusEvent*>(event)->reason()
+                                                    : Qt::NoFocusReason;
+        const bool focused = type == QEvent::FocusIn && reason != Qt::ActiveWindowFocusReason
+            && reason != Qt::PopupFocusReason;
         if ((pressed || focused) && inOtherView(static_cast<QWidget*>(watched))) {
             deactivateHandler();
         }
@@ -1670,11 +1675,40 @@ void QGVPage::deactivateHandler()
     // quit(), called from its own event handler.
     std::unique_ptr<TechDrawHandler> ended = std::move(m_toolHandler);
     qApp->removeEventFilter(this);
+    if (m_toolMenu) {
+        // its entries are the ended tool's
+        m_toolMenu->close();
+    }
     ended->deactivate();
     m_retiredHandler = std::move(ended);
     QTimer::singleShot(0, this, [this]() { m_retiredHandler.reset(); });
     setDimensionsPickable(true);
     resetCursor();
+}
+
+void QGVPage::showToolMenu(const QPoint& viewportPos)
+{
+    if (m_toolHandler && m_parentMDI) {
+        m_parentMDI->showMenuAt(mapToScene(viewportPos), viewport()->mapToGlobal(viewportPos));
+    }
+}
+
+bool QGVPage::fillToolMenu(QMenu* menu, const QPointF& scenePos)
+{
+    if (!m_toolHandler) {
+        return false;
+    }
+    m_toolMenu = menu;
+    // A press beside the menu closes it and does nothing else: Qt would give
+    // the press to the page as well, and there the tool takes it as a pick or
+    // as the click that places the dimension -- as it would the release alone
+    menu->setAttribute(Qt::WA_NoMouseReplay);
+    m_toolMenuClosedBy = Qt::NoButton;
+    connect(menu, &QMenu::aboutToHide, this, [this]() {
+        m_toolMenuClosedBy = QGuiApplication::mouseButtons();
+    });
+    m_toolHandler->fillMenu(menu, mapFromScene(scenePos));
+    return true;
 }
 
 void QGVPage::setDimensionsPickable(bool pickable)
@@ -1704,8 +1738,16 @@ bool QGVPage::event(QEvent* event)
 
 void QGVPage::contextMenuEvent(QContextMenuEvent* event)
 {
+    if (m_toolHandler && event->reason() == QContextMenuEvent::Keyboard) {
+        // the menu key: the tool's menu, at the pointer
+        const QPoint at = viewport()->mapFromGlobal(QCursor::pos());
+        showToolMenu(viewport()->rect().contains(at) ? at : viewport()->rect().center());
+        event->accept();
+        return;
+    }
     if (m_toolHandler || m_swallowContextMenu) {
-        // the right button is the tool's: it clears a pick or ends the tool
+        // the right button is the tool's: its release opens the tool's menu,
+        // unless it was dragged
         m_swallowContextMenu = false;
         event->accept();
         return;
@@ -1916,6 +1958,7 @@ void QGVPage::mousePressEvent(QMouseEvent* event)
     // (602): a tool's gesture, the point mode, the page
     syncPickScale();
     m_swallowContextMenu = false;
+    m_toolMenuClosedBy = Qt::NoButton;
     if (m_toolHandler && event->button() != Qt::MiddleButton) {
         // A gesture under a tool (register 603): its presses go to the
         // navigation too, so a drag with buttons held pans or zooms as it
@@ -1936,6 +1979,8 @@ void QGVPage::mousePressEvent(QMouseEvent* event)
         m_toolHandler->mousePressEvent(event);
         if (event->button() == Qt::LeftButton && !m_toolGestureNavigates) {
             m_toolDeferredPress.reset(static_cast<QMouseEvent*>(event->clone()));
+            // a finger held: the tool's menu
+            armHold(event);
         }
         event->accept();
         return;
@@ -2013,7 +2058,16 @@ void QGVPage::holdDone()
     QMouseEvent release(QEvent::MouseButtonRelease, QPointF(m_holdAt),
                         QPointF(viewport()->mapToGlobal(m_holdAt)), Qt::LeftButton, Qt::NoButton,
                         Qt::NoModifier);
-    mouseReleaseEvent(&release);
+    if (m_toolHandler) {
+        // under a tool it was to be a pick, or the click that places: neither
+        m_toolDeferredPress.reset();
+        m_toolGestureButtons = Qt::NoButton;
+        m_toolGestureNavigates = false;
+        m_navStyle->handleMouseReleaseEvent(&release);
+    }
+    else {
+        mouseReleaseEvent(&release);
+    }
     m_holdTaken = true;
     // a system that brings a menu for a finger held does not bring a second
     m_swallowContextMenu = true;
@@ -2153,9 +2207,16 @@ void QGVPage::mouseReleaseEvent(QMouseEvent* event)
     }
     // the pick band at this zoom first (602)
     syncPickScale();
+    if (m_toolHandler && (m_toolMenuClosedBy & event->button())) {
+        // of the press that closed the tool's menu
+        m_toolMenuClosedBy &= ~Qt::MouseButtons(event->button());
+        event->accept();
+        return;
+    }
     if (m_toolHandler && event->button() != Qt::MiddleButton) {
         if (event->button() == Qt::RightButton) {
-            // no menu under a tool, whether the right button clicked or
+            // the system's menu event is not taken under a tool, whether the
+            // right button clicked -- the tool opens its own below -- or
             // navigated
             m_swallowContextMenu = true;
         }

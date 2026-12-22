@@ -88,7 +88,12 @@ os._exit(0)
 RECOVER = r"""
 import FreeCAD, hashlib, json, os
 FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt("TransactionLog", 2)
-out = {}
+out = {"told": []}
+# what the console tells its user, kept here: this program ends with no flush
+def told(who, text, level):
+    if level == "Warning":
+        out["told"].append(text)
+FreeCAD.Console.AttachObserver(told)
 try:
     doc = FreeCAD.recoverDocument(os.environ["CR_DIR"])
     out["dir"] = doc.TransientDir
@@ -264,9 +269,11 @@ class CrashRecovery(unittest.TestCase):
                 lost = sorted(n for n in made if got["found"].get(n, [None])[0] != made[n][0])
                 self.assertTrue(lost, "the case did not arise")
                 self.assertLess(len(lost), len(made))
+                told = [t for t in got["told"] if "was recovered, but not all of it" in t]
+                self.assertEqual(len(told), 1, got["told"])
                 for name in lost:
-                    self.assertIn(name, self.said)
-                self.assertIn(os.path.basename(old), self.said)
+                    self.assertIn(name, told[0])
+                self.assertIn(os.path.basename(old), told[0])
                 self.assertTrue(os.path.exists(file))
                 os.chmod(file, 0o600)
                 again = self.recover(old, temp)
@@ -298,7 +305,6 @@ class CrashRecovery(unittest.TestCase):
                 while shutil.disk_usage(volume).free - block >= left * 1024:
                     f.write(b"x" * block)
         got = self.recover(old, temp)
-        said = self.said
         os.remove(filler)
         offered = self.offered(temp)
         self.assertTrue(offered, "the session is gone: " + got.get("error", "recovered"))
@@ -309,7 +315,7 @@ class CrashRecovery(unittest.TestCase):
             self.assertIn("Nothing was lost", got["error"])
             self.assertIn(os.path.basename(old), got["error"])
         elif got["found"] != made:
-            self.assertIn("cannot be opened", said)
+            self.assertIn("cannot be opened", "\n".join(got["told"]))
 
 
 if __name__ == "__main__":

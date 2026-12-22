@@ -4979,6 +4979,12 @@ fc_add_gui_test(GuiRecoveryDialogCheckAll_tests_run
                 recovery-dialog-check-all.py
                 --timeout 180)
 
+# A recovery that fails says in a box that nothing was lost and where it is,
+# and the crashed session's folder is whole, to recover from again (857).
+fc_add_gui_test(GuiRecoveryDialogTells_tests_run
+                recovery-dialog-tells.py
+                --timeout 180)
+
 # File > Revert reads the document in again, and the program is still there.
 fc_add_gui_test(GuiRevertDocument_tests_run
                 revert-document.py

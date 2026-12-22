@@ -39,6 +39,7 @@
 #include <TopExp_Explorer.hxx>
 #include <TopoDS.hxx>
 
+#include <App/Document.h>
 #include <Base/Tools.h>
 #include <Base/Unit.h>
 #include <Mod/Part/App/PartFeature.h>
@@ -61,6 +62,8 @@ const char* Dimension::TypeEnums[] = {"Diameter",
                                       "CurveLength",
                                       "Depth",
                                       nullptr};
+
+const char* Dimension::AngleSideEnums[] = {"Not set", "Formed", "Beside", nullptr};
 
 PROPERTY_SOURCE(PMI::Dimension, PMI::Callout)
 
@@ -92,6 +95,11 @@ Dimension::Dimension()
                       "The tolerance shown as its limits, 34.8-35.2, not as deviations");
     ADD_PROPERTY_TYPE(Reference, (false), "PMI", App::Prop_None,
                       "A reference dimension, for information: in parentheses, no tolerance");
+    ADD_PROPERTY_TYPE(AngleSide, (0L), "PMI", App::Prop_ReadOnly,
+                      "Which of the two angles of its sides an angle measures: the one they "
+                      "form, or the one beside it, such as 60 at a corner of 120. It keeps to "
+                      "that one when the model changes.");
+    AngleSide.setEnums(AngleSideEnums);
     setUnits();
 }
 
@@ -118,6 +126,7 @@ void Dimension::setUnits()
             p->setUnit(unit);
         }
     }
+    AngleSide.setStatus(App::Property::Hidden, !isAngular());
 }
 
 void Dimension::onChanged(const App::Property* prop)
@@ -125,7 +134,70 @@ void Dimension::onChanged(const App::Property* prop)
     if (prop == &Type) {
         setUnits();
     }
+    // Of other sides, or no angle any more: taken anew
+    if ((prop == &Type || prop == &Features) && !isRestoring() && AngleSide.getValue() != NotSet
+        && !(getDocument() && getDocument()->isPerformingTransaction())) {
+        AngleSide.setValue(NotSet);
+    }
     Callout::onChanged(prop);
+}
+
+void Dimension::onDocumentRestored()
+{
+    // A file from before the side was kept: that of the value it has, before
+    // the model changes. Its features are restored before it
+    bool touched = isTouched();
+    try {
+        takeSide();
+    }
+    catch (...) {
+    }
+    Callout::onDocumentRestored();
+    if (!touched) {
+        purgeTouched();
+    }
+}
+
+bool Dimension::sides(double& smaller, bool& blunt, std::string& why) const
+{
+    std::vector<TolerancedFeature*> feats;
+    for (auto obj : Features.getValues()) {
+        if (auto f = freecad_cast<TolerancedFeature*>(obj)) {
+            feats.push_back(f);
+        }
+    }
+    const Primitive* a = nullptr;
+    const Primitive* b = nullptr;
+    if (getType() == Angle && feats.size() == 2) {
+        a = &feats[0]->primitive();
+        b = &feats[1]->primitive();
+    }
+    else if (getType() == AngularSize && feats.size() == 1
+             && feats[0]->facePrimitives().size() == 2
+             && feats[0]->facePrimitives()[0].type != Primitive::Cone) {
+        a = &feats[0]->facePrimitives()[0];
+        b = &feats[0]->facePrimitives()[1];
+    }
+    if (!a || !Geom::angle(*a, *b, smaller, why, &blunt)) {
+        return false;
+    }
+    smaller *= 180.0 / M_PI;
+    return true;
+}
+
+void Dimension::takeSide()
+{
+    double smaller = 0.0;
+    bool blunt = false;
+    std::string why;
+    if (!isAngular() || AngleSide.getValue() != NotSet || !sides(smaller, blunt, why)) {
+        return;
+    }
+    // 90 is both: the one they form
+    const double has = Nominal.getValue();
+    const bool bigger = std::fabs(180.0 - smaller - has) < std::fabs(smaller - has);
+    const bool square = 180.0 - 2 * smaller < 1e-6;
+    AngleSide.setValue(square || bigger == blunt ? Formed : Beside);
 }
 
 TolerancedFeature* Dimension::calloutFeature() const
@@ -191,6 +263,11 @@ bool Dimension::measure(double& value, std::string& why) const
         first(Primitive::Circle);
     }
     const Primitive& surface = *found;
+    bool blunt = false;
+    auto onSide = [&](double smaller) {
+        const long side = AngleSide.getValue();
+        return side != NotSet && (side == Formed) == blunt ? 180.0 - smaller : smaller;
+    };
     switch (getType()) {
         case Radius:
             // A fillet's radius: the tube of its torus
@@ -248,8 +325,8 @@ bool Dimension::measure(double& value, std::string& why) const
                 value = 2 * surface.angle * 180.0 / M_PI;
                 return true;
             }
-            if (faces.size() == 2 && Geom::angle(faces[0], faces[1], value, why)) {
-                value *= 180.0 / M_PI;
+            if (sides(value, blunt, why)) {
+                value = onSide(value);
                 return true;
             }
             why = "an angular size needs a cone or two planar faces";
@@ -270,8 +347,8 @@ bool Dimension::measure(double& value, std::string& why) const
         case Distance:
             return Geom::distance(p, feats[1]->primitive(), value, why);
         case Angle:
-            if (Geom::angle(p, feats[1]->primitive(), value, why)) {
-                value *= 180.0 / M_PI;
+            if (sides(value, blunt, why)) {
+                value = onSide(value);
                 return true;
             }
             return false;
@@ -297,6 +374,7 @@ bool Dimension::measure(double& value, std::string& why) const
 App::DocumentObjectExecReturn* Dimension::execute()
 {
     setUnits();
+    takeSide();
     double value = 0.0;
     std::string why;
     if (!measure(value, why)) {
@@ -323,12 +401,6 @@ App::DocumentObjectExecReturn* Dimension::execute()
     }
     // Measured again: a value that agrees with the one it has (a file's 90 as
     // 90.000000000292) leaves it as it is
-    // Two planes are at an angle and at its supplement: the one it has (a
-    // file's 120, measured 60) is the one meant
-    if ((getType() == Angle || getType() == AngularSize) && Nominal.getValue() > 90.0
-        && std::fabs(Nominal.getValue() - (180.0 - value)) < 1e-6 * 180.0) {
-        value = 180.0 - value;
-    }
     if (std::fabs(Nominal.getValue() - value) > 1e-9 * std::max(1.0, std::fabs(value))) {
         // Given as its limits, the limits stay: its deviations are about the
         // nominal, which a file gives as the middle of them and the model

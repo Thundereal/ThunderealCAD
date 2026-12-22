@@ -12,10 +12,14 @@ the smart Dimension tool all it can do at that moment. Claims:
     then Next, Place, Take Back, Clear and Exit; Next and Exit show their keys;
     opening it ends and clears nothing;
   - Next and an entry of the list change the dimension, as M does; M still does;
-  - Place puts the dimension where the menu was opened, one undo step;
+  - Place puts the dimension where the menu was opened, wherever the mouse is by then,
+    one undo step;
+  - Next shows the key it is set to; a right click on a dimension opens the tool's menu
+    too, and selects nothing;
   - Take Back lets go of the last pick alone, Clear of all, nothing left open;
   - Exit ends the tool, its preview gone, no step made;
-  - a click beside the menu closes it and is no click of the tool; so does Esc;
+  - a click beside the menu, of either button, closes it and is no click of the tool; so
+    does Esc;
   - the right button dragged opens no menu; the menu key opens it; so does a
     finger held on the page, which picks nothing, and one that moves does not;
   - the hints name the right button;
@@ -403,7 +407,11 @@ def other_ways(doc):
 def place_it(doc, view):
     n = len(doc.UndoNames) - (1 if is_open(doc) else 0)
     where = (150, 80)
-    done = take(right_click("P1", *where), PLACE)
+    menu = right_click("P1", *where)
+    gv = page_view("P1")
+    QtTest.QTest.mouseMove(gv.viewport(), at(gv, 200, 170))
+    settle(0.3)
+    done = take(menu, PLACE)
     names = list(doc.UndoNames)
     check("Place: one undo step, nothing open", done and len(names) == n + 1 and not is_open(doc),
           names)
@@ -419,6 +427,41 @@ def measured(doc):
     made = dims(doc)
     return sorted(n for _obj, subs in (made[-1].References2D if made else [])
                   for n in ([subs] if isinstance(subs, str) else subs))
+
+
+def on_a_dimension(doc, view, circle):
+    """a right click on the dimension placed; the key as set; a right click beside"""
+    made = dims(doc)[0]
+    label = (view.X.Value + made.X.Value, view.Y.Value + made.Y.Value)
+    got = entries(right_click("P1", *label))
+    close_menus()
+    check("on a dimension, nothing picked: the tool's menu", got == [EXIT, PAGE], got)
+    check("... nothing selected", FreeCADGui.Selection.getSelectionEx("", 0) == [])
+    click("P1", *on_edge(view, circle))
+    move(page_view("P1"), at(page_view("P1"), *PAPER))
+    got = entries(right_click("P1", *label))
+    close_menus()
+    check("... with a pick: all the tool can do", got == [MODE] * 3 + FULL, got)
+    cmd = FreeCADGui.Command.get("TechDraw_NextToolMode")
+    cmd.setShortcut("N")
+    settle(0.4)
+    text = text_of(right_click("P1", *PAPER), NEXT)
+    cmd.resetShortcut()
+    check("Next shows the key it is set to", text.endswith("\tN"), repr(text))
+    gv = page_view("P1")
+    window = mw().windowHandle()
+    p = gv.viewport().mapToGlobal(at(gv, PAPER[0] - 15, PAPER[1] + 5))
+    p = window.mapFromGlobal(p)
+    n = len(dims(doc))
+    if popup() is not None:
+        QtTest.QTest.mousePress(window, Qt.RightButton, Qt.NoModifier, p)
+        settle(0.1)
+        QtTest.QTest.mouseRelease(window, Qt.RightButton, Qt.NoModifier, p)
+        settle(0.8)
+    check("a right click beside the menu closes it alone", popup() is None and is_open(doc)
+          and len(dims(doc)) == n, (entries(popup()), types(doc)))
+    done = take(right_click("P1", *PAPER), CLEAR)
+    check("... cleared for the next", done and not is_open(doc))
 
 
 def take_back(doc, view, low, high):
@@ -504,6 +547,7 @@ def body():
     dragged(doc)
     other_ways(doc)
     place_it(doc, view)
+    on_a_dimension(doc, view, circle)
     take_back(doc, view, low, high)
     exit_it(doc, view, circle)
     other_window()

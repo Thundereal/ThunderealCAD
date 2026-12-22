@@ -1697,6 +1697,13 @@ fc_add_gui_test(GuiSpreadsheetMergeWarns_tests_run
                 spreadsheet-merge-warns.py
                 --timeout 180)
 
+# A formula that cannot be read ("=1 +") stays as typed, red, and its tooltip
+# says why in plain words -- after a recompute, a redo and a reopening too
+# (register 821).
+fc_add_gui_test(GuiSpreadsheetUnreadableFormula_tests_run
+                spreadsheet-unreadable-formula.py
+                --timeout 240)
+
 # Cut and Paste in a sheet moves the cells: references to them follow, a
 # stale cut pastes as a copy and clears nothing (register 780).
 fc_add_gui_test(GuiSpreadsheetCutPasteMoves_tests_run

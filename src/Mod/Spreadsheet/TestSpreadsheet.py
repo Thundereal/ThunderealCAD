@@ -24,6 +24,8 @@ import sys
 import math
 from math import sqrt
 import unittest
+import zipfile
+from xml.etree import ElementTree
 import FreeCAD
 import Part
 import Sketcher
@@ -1842,6 +1844,146 @@ class TestSpreadsheetRemoveRangeStart(unittest.TestCase):
         self.doc.recompute()
         self.assertIn("first", str(sheet.get("C8")))
         self.assertStillEditable(sheet)
+
+
+class TestSpreadsheetUnreadableFormula(unittest.TestCase):
+    """Register 821: a formula that does not parse ("=1 +") was marked as an
+    error and the mark was lost at the first recompute: the cell was read back
+    with a quote in front ("'=1 +"), an ordinary text, and saved as one. The
+    text stays as typed, in the file too; the sheet stays valid, and what
+    depends on its other cells follows them."""
+
+    BAD = "=1 +"
+
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("Unreadable")
+        self.sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+        self.folder = _temp.folder()
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def saved(self, name):
+        """the document saved, the A1 and A2 contents in the file, reopened"""
+        path = os.path.join(self.folder, name)
+        self.doc.saveAs(path)
+        with zipfile.ZipFile(path) as z:
+            root = ElementTree.fromstring(z.read("Document.xml"))
+        cells = {c.get("address"): c.get("content") for c in root.iter("Cell")}
+        FreeCAD.closeDocument(self.doc.Name)
+        self.doc = FreeCAD.openDocument(path)
+        self.sheet = self.doc.getObject("Sheet")
+        return cells
+
+    def testTheTextStaysAsTyped(self):
+        for text in (self.BAD, "=", "=(1 + 2", "=1 2", "=foo bar"):
+            self.sheet.set("A1", text)
+            self.assertEqual(self.sheet.getContents("A1"), text)
+            self.doc.recompute()
+            self.assertEqual(self.sheet.getContents("A1"), text)
+            self.assertEqual(self.sheet.get("A1"), text)
+
+    def testTwoSavesKeepTheText(self):
+        self.sheet.set("A1", self.BAD)
+        self.sheet.set("A2", "'" + self.BAD)
+        self.doc.recompute()
+        for name in ("one.FCStd", "two.FCStd"):
+            cells = self.saved(name)
+            self.assertEqual(cells["A1"], self.BAD, name)
+            self.assertEqual(cells["A2"], "'" + self.BAD, name)
+            self.assertEqual(self.sheet.getContents("A1"), self.BAD, name)
+            self.assertEqual(self.sheet.getContents("A2"), "'" + self.BAD, name)
+            self.sheet.touch()
+            self.doc.recompute()
+            self.assertEqual(self.sheet.getContents("A1"), self.BAD, name)
+
+    def testATextTypedWithAQuoteStaysText(self):
+        """a text on purpose, and an older file's unreadable formula"""
+        self.sheet.set("A1", "'" + self.BAD)
+        self.doc.recompute()
+        self.assertEqual(self.sheet.getContents("A1"), "'" + self.BAD)
+        self.assertEqual(self.sheet.get("A1"), self.BAD)
+
+    def testTheSheetStaysValidAndTheModelFollows(self):
+        box = self.doc.addObject("Part::Box", "Box")
+        self.sheet.set("A1", "10 mm")
+        self.sheet.setAlias("A1", "len")
+        self.doc.recompute()
+        box.setExpression("Length", "Sheet.len")
+        self.sheet.set("D1", self.BAD)
+        self.doc.recompute()
+        self.sheet.set("A1", "20 mm")
+        self.doc.recompute()
+        self.assertEqual(self.sheet.getContents("D1"), self.BAD)
+        self.assertTrue(self.sheet.isValid())
+        self.assertEqual(self.sheet.State, ["Up-to-date"])
+        self.assertEqual(box.Length.Value, 20)
+
+    def testUndoAndRedo(self):
+        self.doc.UndoMode = 1
+        self.sheet.set("A1", "5")
+        self.doc.recompute()
+        self.doc.openTransaction("edit")
+        self.sheet.set("A1", self.BAD)
+        self.doc.recompute()
+        self.doc.commitTransaction()
+        self.doc.undo()
+        self.doc.recompute()
+        self.assertEqual(self.sheet.getContents("A1"), "5")
+        self.doc.redo()
+        self.assertEqual(self.sheet.getContents("A1"), self.BAD)
+        self.doc.recompute()
+        self.assertEqual(self.sheet.getContents("A1"), self.BAD)
+
+    def testCorrectingAndClearing(self):
+        self.sheet.set("A1", self.BAD)
+        self.sheet.set("A2", self.BAD)
+        self.doc.recompute()
+        self.assertEqual(self.sheet.getContents("A1"), self.BAD)
+        self.sheet.set("A1", "=1 + 2")
+        self.sheet.clear("A2")
+        self.doc.recompute()
+        self.assertEqual(self.sheet.get("A1"), 3)
+        self.assertEqual(self.sheet.getContents("A2"), "")
+        self.sheet.set("A1", "'" + self.BAD)
+        self.doc.recompute()
+        self.assertEqual(self.sheet.getContents("A1"), "'" + self.BAD)
+
+    def testAMergedCell(self):
+        self.sheet.mergeCells("A1:B2")
+        self.sheet.set("A1", self.BAD)
+        self.doc.recompute()
+        self.assertEqual(self.sheet.getContents("A1"), self.BAD)
+        self.assertEqual(self.saved("merged.FCStd")["A1"], self.BAD)
+        self.doc.recompute()
+        self.assertEqual(self.sheet.getContents("A1"), self.BAD)
+
+    def testACopiedSheet(self):
+        self.sheet.set("A1", self.BAD)
+        self.doc.recompute()
+        copy = self.doc.copyObject(self.sheet)
+        self.doc.recompute()
+        self.assertEqual(copy.getContents("A1"), self.BAD)
+
+    def testTheReasonIsReportedOnceAnEdit(self):
+        said = []
+
+        def observe(notifier, msg, level):
+            if "syntax error" in msg:
+                said.append(msg)
+
+        FreeCAD.Console.AttachObserver(observe)
+        self.addCleanup(FreeCAD.Console.DetachObserver, observe)
+        self.sheet.set("A1", self.BAD)
+        for _ in range(3):
+            self.sheet.touch()
+            self.sheet.set("B1", "1")
+            self.doc.recompute()
+        self.assertEqual(len(said), 1, said)
+        self.sheet.set("A1", "=2 *")
+        self.doc.recompute()
+        self.doc.recompute()
+        self.assertEqual(len(said), 2, said)
 
 
 class TestSpreadsheetCsvFiles(unittest.TestCase):

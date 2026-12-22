@@ -37,6 +37,7 @@
 #endif
 
 #include <App/Application.h>
+#include <App/CacheSweep.h>
 #include <App/Document.h>
 #include <Gui/DocumentRecovery.h>
 #include <Gui/MainWindow.h>
@@ -248,8 +249,11 @@ bool ApplicationCache::performAction(qint64 total)
             }
             else {
                 if (ret == QMessageBox::Yes) {
-                    clearDirectory(path);
+                    const QString kept = keptText(clearDirectory(path));
                     performed = true;
+                    if (!kept.isEmpty()) {
+                        QMessageBox::information(Gui::getMainWindow(), tr("Cache directory"), kept);
+                    }
                 }
                 break;
             }
@@ -273,8 +277,9 @@ qint64 ApplicationCache::size() const
 /*!
  * \internal
  */
-void ApplicationCache::clearDirectory(const QString& path)
+ApplicationCache::Kept ApplicationCache::clearDirectory(const QString& path)
 {
+    Kept kept;
     // Add the transient directories and the lock files to the ignore list
     QDir tmp = QString::fromUtf8(App::Application::getUserCachePath().c_str());
     tmp.setNameFilters(QStringList() << QStringLiteral("*.lock"));
@@ -288,10 +293,58 @@ void ApplicationCache::clearDirectory(const QString& path)
         dirs.append(fi);
     }
 
+    // And the document folders with something to recover in them: the only
+    // place a crashed session's unsaved work is (register 860). The recovery
+    // dialog offers those at the next start, to recover or to delete. One of
+    // a program that runs is that program's.
+    const QFileInfoList folders = QDir(path).entryInfoList(
+        QStringList() << QStringLiteral("*_Doc_*"), QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QFileInfo& folder : folders) {
+        if (dirs.contains(folder) || !DocumentRecoveryFinder::isRecoverable(folder))
+            continue;
+        dirs.append(folder);
+        // {ExeName}_Doc_{UUID}_{HASH}_{PID}
+        const QString name = folder.fileName();
+        const qlonglong pid = name.mid(name.lastIndexOf(QLatin1Char('_')) + 1).toLongLong();
+        if (pid <= 0 || App::CacheSweep::processGone(pid))
+            ++kept.crashed;
+        else
+            ++kept.running;
+    }
+
     DocumentRecoveryCleaner cleaner;
     cleaner.setIgnoreFiles(tmp.entryList());
     cleaner.setIgnoreDirectories(dirs);
     cleaner.removeWithProgress(QFileInfoList() << QFileInfo(path), true, Gui::getMainWindow());
+    return kept;
+}
+
+/*!
+ * \internal
+ * What to tell the user of what was kept, empty for nothing
+ */
+QString ApplicationCache::keptText(const Kept& kept)
+{
+    QStringList texts;
+    const QString app = QCoreApplication::applicationName();
+    if (kept.crashed == 1) {
+        texts << tr("1 crashed session was kept: it has work in it that was not saved. "
+                    "%1 offers it when it starts next. You can recover it or delete it there.")
+                     .arg(app);
+    }
+    else if (kept.crashed > 1) {
+        texts << tr("%1 crashed sessions were kept: they have work in them that was not saved. "
+                    "%2 offers them when it starts next. You can recover or delete them there.")
+                     .arg(kept.crashed).arg(app);
+    }
+    if (kept.running == 1) {
+        texts << tr("1 document that another running program has open was kept.");
+    }
+    else if (kept.running > 1) {
+        texts << tr("%1 documents that another running program has open were kept.")
+                     .arg(kept.running);
+    }
+    return texts.join(QStringLiteral("\n\n"));
 }
 
 /*!

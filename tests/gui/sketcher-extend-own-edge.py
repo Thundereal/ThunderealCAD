@@ -139,10 +139,15 @@ def run():
           not [c for c in made if c[1] == c[3]], made)
     FreeCAD.closeDocument(doc.Name)
 
-    # its extension upwards crosses the first line's, at (12, 16.4)
+    # its extension upwards crosses the first line's, at (12, 16.4). The far
+    # line keeps that place out of the view's corner: there the navigation cube
+    # took the click where the side panel leaves the view narrow
     other = Part.LineSegment(V(9, -20, 0), V(10, -8, 0))
     along = V(10 + 24.4 / 12, 16.4, 0)
-    doc, sk, made = extended("OtherExtension", (line, other), V(-3, 13.4, 0), along)
+    doc, sk, made = extended("OtherExtension", (line, other, far), V(-3, 13.4, 0), along)
+    end = sk.Geometry[0].EndPoint
+    check("the line is extended to another line's extension", end.distanceToPoint(along) < 0.5,
+          end)
     check("an end on another line's extension is constrained to that line",
           ("PointOnObject", 0, 2, 1, 0) in made and len(made) == 1, made)
     FreeCAD.closeDocument(doc.Name)

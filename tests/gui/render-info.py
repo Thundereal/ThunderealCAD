@@ -190,7 +190,8 @@ def drawn():
     until(lambda: agrees(page, info), 5)
     check("the page says the same, the full device in its tool tip", agrees(page, info),
           (page.text(), page.tip()))
-    check("the page's text has no vendor numbers", "vendor 0x" not in page.text(), page.text())
+    check("the page's text has no vendor numbers, and no engine's talk of frames and GL",
+          "vendor 0x" not in page.text() and "frame" not in page.text(), page.text())
     check("two views alike are one line",
           len(view_list()) == 2 and page.text().count("In use") == 1, page.text())
     page.picture("default")

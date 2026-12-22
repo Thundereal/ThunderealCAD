@@ -344,7 +344,8 @@ device:   the same card with its numbers and driver, as one line of text to
           log or to put in a report; its form differs between backends.
           Empty with no backend.
 fellBack: False if the view is drawn by what the setting asks for. Otherwise
-          the reason, as a text, why another backend, or none, is used.
+          the reason, as a text, why another backend, or none, is used; the
+          technical cause is in the parenthesis at its end.
 
 A script that needs the render engine checks that backend is not None; one
 that reports a problem logs the whole dict.</UserDocu>

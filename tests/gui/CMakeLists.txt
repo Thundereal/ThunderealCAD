@@ -3996,6 +3996,10 @@ fc_add_gui_test(GuiTechDrawPageBackendLineWidths_tests_run
                 techdraw-page-backend-line-widths.py
                 --timeout 180)
 
+# A line break or a tab in a page's text is not drawn as a box by the 3D
+# renderer: each line as Qt draws it (register 884).
+fc_add_gui_test(GuiTdPageTextBreaks_tests_run td-page-text-breaks.py --timeout 240)
+
 # Small text on a page drawn by the backend is as crisp and as dark as Qt
 # draws it, and does not shimmer as it moves: glyphs rasterised at their size
 # on the device, the text's origin on a whole device pixel (register 310).

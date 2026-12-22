@@ -130,6 +130,10 @@ public:
     virtual void printPdf();
     /** Show a preview dialog */
     virtual void printPreview();
+    /// Whether a file asked for by the user can be written; a box with the
+    /// system's reason where not. A PDF was printed onto a file that did not
+    /// open, and nothing said (910)
+    static bool canWriteFile(QWidget* parent, const QString& filename);
     /** Save the printer configuration */
     void savePrinterSettings(QPrinter* printer);
     /** Restore the printer configuration */

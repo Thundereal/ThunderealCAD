@@ -44,6 +44,7 @@
 #endif
 
 #include <App/Application.h>
+#include <Base/Console.h>
 #include <App/Document.h>
 
 #include "GraphvizView.h"
@@ -520,7 +521,11 @@ bool GraphvizView::onHasMsg(const char* pMsg) const
 
 void GraphvizView::print(QPrinter* printer)
 {
-    QPainter p(printer);
+    QPainter p;
+    if (!p.begin(printer)) {
+        Base::Console().Warning("The graph was not printed: printing did not start\n");
+        return;
+    }
     QRect rect = printer->pageLayout().paintRectPixels(printer->resolution());
     view->scene()->render(&p, rect);
     //QByteArray buffer = exportGraph(QStringLiteral("svg"));
@@ -547,14 +552,14 @@ void GraphvizView::printPdf()
 
     QString selectedFilter;
     QString fn = Gui::FileDialog::getSaveFileName(this, tr("Export graph"), QString(), filter.join(QStringLiteral(";;")), &selectedFilter);
-    if (!fn.isEmpty()) {
+    if (!fn.isEmpty() && canWriteFile(this, fn)) {
         QByteArray buffer = exportGraph(selectedFilter);
         if (buffer.isEmpty())
             return;
         QFile file(fn);
-        if (file.open(QFile::WriteOnly)) {
-            file.write(buffer);
-            file.close();
+        if (!file.open(QFile::WriteOnly) || file.write(buffer) != buffer.size() || !file.flush()) {
+            QMessageBox::critical(this, tr("Export failed"),
+                                  fn + QStringLiteral("\n") + file.errorString());
         }
     }
 }

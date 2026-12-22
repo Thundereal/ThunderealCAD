@@ -37,6 +37,7 @@
 #include <gp_Trsf.hxx>
 #include <gp_Vec.hxx>
 
+#include <App/Document.h>
 #include <App/ElementNamingUtils.h>
 #include <App/IndexedName.h>
 #include <App/MappedElement.h>
@@ -505,7 +506,8 @@ const std::vector<Primitive>& TolerancedFeature::borePrimitives() const
     return _bores;
 }
 
-bool TolerancedFeature::derive(const std::vector<TopoDS_Shape>& faces, std::string& why)
+bool TolerancedFeature::derive(const std::vector<TopoDS_Shape>& faces, std::string& why,
+                               bool kept)
 {
     _boresFound = false;
     _faces.clear();
@@ -580,6 +582,9 @@ bool TolerancedFeature::derive(const std::vector<TopoDS_Shape>& faces, std::stri
             break;
     }
 
+    if (kept) {
+        return ok;
+    }
     Shape.setValue(shape);
     if (IsSize.getValue() != size) {
         IsSize.setValue(size);
@@ -592,11 +597,32 @@ void TolerancedFeature::onDocumentRestored()
     Annotation::onDocumentRestored();
     // Shape is not saved: made again from what was saved, so the check and
     // the dimensions have their geometry before the first recompute
+    deriveFromSaved(false);
+}
+
+void TolerancedFeature::onChanged(const App::Property* prop)
+{
+    if (prop == &SavedGeometry && getDocument() && getDocument()->isPerformingTransaction()) {
+        setStatus(App::PendingTransactionUpdate, true);
+    }
+    Annotation::onChanged(prop);
+}
+
+void TolerancedFeature::onUndoRedoFinished()
+{
+    Annotation::onUndoRedoFinished();
+    // The part is as it was, and nothing is recomputed for it: a dimension
+    // edited next was measured on the faces of the change undone
+    deriveFromSaved(true);
+}
+
+void TolerancedFeature::deriveFromSaved(bool kept)
+{
     std::string why;
     auto saved = getKind() == WholePart ? wholePart()
                                         : present(savedEach(SavedGeometry.getShape().getShape()));
     bool touched = isTouched();
-    derive(saved, why);
+    derive(saved, why, kept);
     if (!touched) {
         purgeTouched();
     }

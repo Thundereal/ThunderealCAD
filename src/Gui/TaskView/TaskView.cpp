@@ -1646,6 +1646,8 @@ void TaskView::showDialog(TaskDialog *dlg)
     info.ActiveDialog = dlg;
     info.owner = dlg->owner();
     info.page = new TaskPage(stack);
+    // A text that grows during the edit: the dock, or the overlay, follows
+    connect(info.page->textFit, &TaskTextFit::changed, this, &TaskView::triggerMinimumSizeHint);
     // As narrow as the watchers' page may be now: the minimum the one
     // shared scroll area had when a dialog came up in it.
     info.page->scrollarea->setMinimumWidth(scrollarea->minimumWidth());

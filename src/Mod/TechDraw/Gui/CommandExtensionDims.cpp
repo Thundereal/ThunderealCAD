@@ -352,23 +352,16 @@ void execIncreaseDecreaseDecimal(Gui::Command* cmd, int delta) {
     }
 
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Increase/Decrease Decimal"));
-    std::string numStr;
     for (auto selected : selection) {
-        auto object = selected.getObject();
-        if (object->isDerivedFrom(TechDraw::DrawViewDimension::getClassTypeId())) {
-            auto dim = static_cast<TechDraw::DrawViewDimension*>(selected.getObject());
-            std::string formatSpec = dim->FormatSpec.getStrValue();
-            std::string searchStr("%.");
-            int numFound = formatSpec.find(searchStr) + 2;
-            numStr = formatSpec[numFound];
-            int numInt = std::stoi(numStr, nullptr);
-            numInt = numInt + delta;
-            if (numInt >= 0 && numInt <= 9) {
-                numStr = std::to_string(numInt);
-                formatSpec.replace(numFound, 1, numStr);
-                dim->FormatSpec.setValue(formatSpec);
-            }
+        auto dim = dynamic_cast<TechDraw::DrawViewDimension*>(selected.getObject());
+        // a text that names no decimal places has none to change
+        const int places = DrawGuiUtil::decimalPlaces(dim);
+        if (places < 0 || places + delta < 0 || places + delta > 9) {
+            continue;
         }
+        std::string formatSpec = dim->FormatSpec.getStrValue();
+        formatSpec.replace(formatSpec.find("%.") + 2, 1, std::to_string(places + delta));
+        dim->FormatSpec.setValue(formatSpec);
     }
     Gui::Command::updateActive();
     Gui::Command::commitCommand();

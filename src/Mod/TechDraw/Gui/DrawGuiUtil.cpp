@@ -72,6 +72,7 @@
 #include <Mod/TechDraw/App/DrawGeomHatch.h>
 #include <Mod/TechDraw/App/DrawHatch.h>
 #include <Mod/TechDraw/App/DrawViewDimension.h>
+#include <Mod/TechDraw/App/DrawWeldSymbol.h>
 #include <Mod/TechDraw/App/LineGenerator.h>
 
 #include "DrawGuiUtil.h"
@@ -653,6 +654,27 @@ void DrawGuiUtil::refuseSelection(Gui::Command* cmd, const QString& what)
     name.remove(QLatin1Char('&'));
     QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Incorrect Selection"),
                          QObject::tr("%1: %2").arg(name, what));
+}
+
+int DrawGuiUtil::decimalPlaces(const TechDraw::DrawViewDimension* dim)
+{
+    if (!dim) {
+        return -1;
+    }
+    const std::string format = dim->FormatSpec.getStrValue();
+    const std::size_t at = format.find("%.");
+    if (at == std::string::npos || at + 2 >= format.size()
+        || !std::isdigit(static_cast<unsigned char>(format[at + 2]))) {
+        return -1;
+    }
+    return format[at + 2] - '0';
+}
+
+bool DrawGuiUtil::canLock(const TechDraw::DrawView* view)
+{
+    return view && !view->isDerivedFrom(TechDraw::DrawWeldSymbol::getClassTypeId())
+        && !view->LockPosition.testStatus(App::Property::Hidden)
+        && !view->LockPosition.testStatus(App::Property::ReadOnly);
 }
 
 bool DrawGuiUtil::needPage(Gui::Command* cmd, bool findAny)

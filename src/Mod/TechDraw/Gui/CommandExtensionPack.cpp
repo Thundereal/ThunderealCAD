@@ -1521,8 +1521,8 @@ CmdTechDrawExtensionLockUnlockView::CmdTechDrawExtensionLockUnlockView()
     sAppModule = "TechDraw";
     sGroup = QT_TR_NOOP("TechDraw");
     sMenuText = QT_TR_NOOP("Lock/Unlock View");
-    sToolTipText = QT_TR_NOOP("Lock or unlock the position of a view:<br>\
-- Select a single view<br>\
+    sToolTipText = QT_TR_NOOP("Lock or unlock the position of views:<br>\
+- Select one or more views<br>\
 - Click this tool");
     sWhatsThis = "TechDraw_ExtensionLockUnlockView";
     sStatusTip = sMenuText;
@@ -1533,17 +1533,33 @@ void CmdTechDrawExtensionLockUnlockView::activated(int iMsg)
 {
     // lock/unlock a selected view
     Q_UNUSED(iMsg);
-    std::vector<Gui::SelectionObject> selection;
-    TechDraw::DrawViewPart* objFeat;
-    if (!_checkSel(this, selection, objFeat, QT_TRANSLATE_NOOP("Command","TechDraw Lock/Unlock View")))
+    std::vector<Gui::SelectionObject> selection = getSelection().getSelectionEx();
+    if (selection.empty()) {
+        DrawGuiUtil::refuseSelection(this, QObject::tr("select what the tool works on first"));
         return;
+    }
+    // every view selected, of any kind; all of them locked, and all of them
+    // unlocked once they are (register 375)
+    std::vector<TechDraw::DrawView*> views;
+    bool allLocked = true;
+    for (auto& selected : selection) {
+        auto view = dynamic_cast<TechDraw::DrawView*>(selected.getObject());
+        if (DrawGuiUtil::canLock(view)) {
+            views.push_back(view);
+            allLocked = allLocked && view->LockPosition.getValue();
+        }
+    }
+    if (views.empty()) {
+        DrawGuiUtil::refuseSelection(
+            this, QObject::tr("select a view; the front view of a projection group always "
+                              "stays locked in it"));
+        return;
+    }
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Lock/Unlock View"));
     // one click, one undo step: never folded with the next (430)
     App::GetApplication().markStepDiscrete();
-    if (objFeat->isDerivedFrom(TechDraw::DrawViewPart::getClassTypeId())) {
-        bool lockPosition = objFeat->LockPosition.getValue();
-        lockPosition = !lockPosition;
-        objFeat->LockPosition.setValue(lockPosition);
+    for (auto view : views) {
+        view->LockPosition.setValue(!allLocked);
     }
     Gui::Command::updateActive();
     Gui::Command::commitCommand();
@@ -1552,7 +1568,7 @@ void CmdTechDrawExtensionLockUnlockView::activated(int iMsg)
 bool CmdTechDrawExtensionLockUnlockView::isActive()
 {
     bool havePage = DrawGuiUtil::needPage(this);
-    bool haveView = DrawGuiUtil::needView(this);
+    bool haveView = DrawGuiUtil::needView(this, false);
     return (havePage && haveView);
 }
 

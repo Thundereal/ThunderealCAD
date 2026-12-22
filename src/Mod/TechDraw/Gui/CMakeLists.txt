@@ -361,6 +361,10 @@ SET(TechDrawGuiView_SRCS
     PageFeed.cpp
     PageFeed.h
     HoverHolder.h
+    LineLook.cpp
+    LineLook.h
+    PageItemMenu.cpp
+    PageItemMenu.h
     PagePick.cpp
     PagePick.h
     PageSnap.cpp

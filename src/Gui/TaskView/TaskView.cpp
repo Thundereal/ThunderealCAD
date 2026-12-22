@@ -723,11 +723,59 @@ void TaskView::triggerMinimumSizeHint()
     QTimer::singleShot(100, this, &TaskView::adjustMinimumSizeHint);
 }
 
+// A form's own minimum width below what its layout needs (register 854): a
+// .ui's minimumSize stands in for the form's least width in the layout above
+// it, so the panel read 250 for the Welding Symbol form, whose layout needs
+// 297 in the Classic look on Linux and 274 on Windows, and the dock left the
+// form squeezed below that -- every check box cut ("Field Welc"). 19 task
+// forms set such a floor. Raised to the layout's need, deepest first, so a
+// form inside a form is read raised; the form's own floor stays the lower
+// bound, kept aside, since the need changes with the look. Nothing inside a
+// scroll area of the page's own content: what scrolls there may be wider than
+// its view.
+static void raiseFormFloors(QWidget *panel)
+{
+    constexpr const char *floorKey = "taskFormFloor";
+    const QList<QWidget*> all = panel->findChildren<QWidget*>();
+    // findChildren() lists a widget before its own children
+    for (auto it = all.crbegin(); it != all.crend(); ++it) {
+        QWidget *w = *it;
+        QLayout *l = w->layout();
+        if (!l)
+            continue;
+        QVariant floor = w->property(floorKey);
+        if (!floor.isValid()) {
+            // a widget with a layout and no minimum of its own has 0 here:
+            // its least width is its layout's already
+            if (w->minimumWidth() <= 0)
+                continue;
+            bool scrolled = false;
+            for (QWidget *p = w->parentWidget(); p && p != panel; p = p->parentWidget()) {
+                if (qobject_cast<QAbstractScrollArea*>(p)) {
+                    scrolled = true;
+                    break;
+                }
+            }
+            if (scrolled)
+                continue;
+            floor = w->minimumWidth();
+            w->setProperty(floorKey, floor);
+        }
+        const int least = std::max(floor.toInt(), l->totalMinimumSize().width());
+        if (least != w->minimumWidth())
+            w->setMinimumWidth(least);
+    }
+}
+
 void TaskView::adjustMinimumSizeHint()
 {
     QScrollArea *area = scrollarea;
-    if (TaskInfo *info = currentTaskInfo())
+    if (TaskInfo *info = currentTaskInfo()) {
         area = info->page->scrollarea;
+        // a dialog's page only: its forms' own floors (854)
+        if (info->page->panel)
+            raiseFormFloors(info->page->panel);
+    }
     QSize ms = area->minimumSizeHint();
     area->setMinimumWidth(ms.width());
     // The dock's width before it reads the new least width: the main window's

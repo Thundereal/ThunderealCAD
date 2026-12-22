@@ -88,6 +88,7 @@ from draftutils import groups
 from draftutils import params
 from draftutils import utils
 from draftutils.utils import pyopen
+from freecad import writewhole
 from PySide import QtCore, QtGui
 
 try:
@@ -3763,9 +3764,8 @@ def export(objectslist, filename, nospline=False, lwPoly=False):
             # arch view: export it "as is"
             dxf = exportList[0].Proxy.getDXF()
             if dxf:
-                f = pyopen(filename, "w")
-                f.write(dxf)
-                f.close()
+                with writewhole.whole(filename) as path, pyopen(path, "w") as f:
+                    f.write(dxf)
 
         elif (len(exportList) == 1) and (exportList[0].isDerivedFrom("TechDraw::DrawPage")):
             # page: special hack-export! (see below)
@@ -4163,9 +4163,8 @@ def exportPage(page, filename):
     c = dxfcounter()
     pat = re.compile(r"(_handle_)")
     template = pat.sub(c.incr, template)
-    f = pyopen(filename, "w")
-    f.write(template)
-    f.close()
+    with writewhole.whole(filename) as path, pyopen(path, "w") as f:
+        f.write(template)
 
 
 def getViewBlock(geom, view, blockcount):

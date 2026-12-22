@@ -59,6 +59,7 @@ from typing_extensions import NotRequired, TypedDict
 import numpy as np
 
 import FreeCAD
+from freecad import writewhole
 import Draft
 import Mesh
 import OfflineRenderingUtils
@@ -367,7 +368,7 @@ def export(
     html = html.replace("$data", json.dumps(data, separators=(",", ":")))  # Shape Data
     html = html.replace("$threejs_version", threejs_version)
 
-    with pyopen(filename, "w", encoding="utf-8") as outfile:
+    with writewhole.whole(filename) as path, pyopen(path, "w", encoding="utf-8") as outfile:
         outfile.write(html)
     FreeCAD.Console.PrintMessage(translate("Arch", "Successfully written") + f" {filename}\n")
     return True

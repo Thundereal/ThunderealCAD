@@ -28,6 +28,7 @@ import json
 from builtins import open as pyopen
 
 import FreeCAD
+from freecad import writewhole
 import Draft
 import Mesh
 import Part
@@ -54,9 +55,8 @@ def export(exportList, filename):
     }
 
     # Write file
-    outfile = pyopen(filename, "w")
-    json.dump(data, outfile, separators=(",", ":"))
-    outfile.close()
+    with writewhole.whole(filename) as path, pyopen(path, "w") as outfile:
+        json.dump(data, outfile, separators=(",", ":"))
 
     # Success
     FreeCAD.Console.PrintMessage(translate("Arch", "Successfully written") + " " + filename + "\n")

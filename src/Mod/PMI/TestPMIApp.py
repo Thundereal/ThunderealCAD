@@ -19,6 +19,7 @@ from PMITests.TestModel import (  # noqa: F401
 )
 from PMITests.TestDrawing import (  # noqa: F401
     TestAngles,
+    TestHoleDistances,
     TestImportModelAnnotations,
     TestMarksOnTheirOwnFace,
 )

@@ -6475,3 +6475,9 @@ fc_add_gui_test(GuiColorBarClearOfOverlays_tests_run colorbar-clear-of-overlays.
 # that row's layout once for each setting in it (register 758)
 fc_add_gui_test(GuiPrefsSelectionPageRows_tests_run prefs-selection-page-rows.py
                 --timeout 180)
+
+# Clearing the cache keeps the sessions a crash left to recover, and says how
+# many (register 860): it deleted the only place their unsaved work is.
+fc_add_gui_test(GuiClearCacheKeepsCrashed_tests_run
+                clear-cache-keeps-crashed.py
+                --timeout 180)

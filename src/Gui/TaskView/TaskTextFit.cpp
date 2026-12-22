@@ -38,6 +38,8 @@
 # include <QToolTip>
 #endif
 
+#include <set>
+
 #include <Base/Console.h>
 #include <Base/Tools.h>
 #include <Gui/ElideCheckBox.h>
@@ -248,10 +250,18 @@ void TaskTextFit::refresh() const
     // pass, and the panel read the same least width with either set of widths
     for (auto layout : panel->findChildren<QLayout*>()) {
         layout->invalidate();
-        if (auto w = qobject_cast<QWidget*>(layout->parent())) {
+    }
+    // And every widget above a text, each once: not the layouts' own alone. A
+    // splitter has none, and what it asked was kept in the layout it stands
+    // in: a pattern's panel had its whole width for its least one
+    std::set<QWidget*> told;
+    for (const Text& text : texts) {
+        for (QWidget* w = text.widget; w && told.insert(w).second && w != panel;
+             w = w->parentWidget()) {
             w->updateGeometry();
         }
     }
+    panel->updateGeometry();
 }
 
 int TaskTextFit::need() const

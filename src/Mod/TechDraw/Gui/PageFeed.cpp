@@ -852,6 +852,15 @@ void captureLineItem(Page2D::Recorder& rec, QGraphicsLineItem* item)
     rec.stroke(packColor(pen.color()), penWidth(pen, t));
 }
 
+// What places text and is not drawn: a tab, a break within a paragraph
+// (U+2028, <br> in HTML), one between two (U+2029), any other control
+bool setsNoGlyph(QChar c)
+{
+    return c.category() == QChar::Other_Control
+        || c.category() == QChar::Separator_Line
+        || c.category() == QChar::Separator_Paragraph;
+}
+
 // Text: one run per (line x fragment) of the laid-out document, at its
 // baseline, in the fragment's own font and color -- this keeps rich
 // text (annotations are HTML) faithful without rendering HTML engine-
@@ -923,32 +932,44 @@ void captureTextItem(Page2D::Recorder& rec, QGraphicsTextItem* item)
                 const QColor color = cf.foreground().style() != Qt::NoBrush
                     ? cf.foreground().color()
                     : item->defaultTextColor();
-                const float x =
-                    (float)(blockPos.x() + line.cursorToX(start));
                 const float y =
                     (float)(blockPos.y() + line.y() + line.ascent());
-                const QByteArray utf8 = run.toUtf8();
-                if (traceCapture())
-                    Base::Console().Message(
-                        "PageFeed:     text run %s size=%.1f at %.1f,%.1f "
-                        "upright=%d font=%s\n",
-                        utf8.constData(), size, x, y, upright ? 1 : 0,
-                        vgFontKey(font));
-                if (upright) {
-                    rec.text(vgFontKey(font), size, packColor(color),
-                             x + (float)t.dx(), y + (float)t.dy(),
-                             utf8.constData());
-                }
-                else {
-                    if (!pushed) {
-                        const float mtx[6] = {
-                            (float)t.m11(), (float)t.m12(), (float)t.m21(),
-                            (float)t.m22(), (float)t.dx(), (float)t.dy()};
-                        rec.pushTransform(mtx);
-                        pushed = true;
+                // A line break within a block and a tab are characters of
+                // the text, and a font has a box for them (register 884):
+                // what is between them, each where Qt's line has it
+                for (int from = 0, to = 0; from < run.size(); from = to + 1) {
+                    to = from;
+                    while (to < run.size() && !setsNoGlyph(run.at(to))) {
+                        ++to;
                     }
-                    rec.text(vgFontKey(font), size, packColor(color), x, y,
-                             utf8.constData());
+                    const QString piece = run.mid(from, to - from);
+                    if (piece.trimmed().isEmpty())
+                        continue;
+                    const float x =
+                        (float)(blockPos.x() + line.cursorToX(start + from));
+                    const QByteArray utf8 = piece.toUtf8();
+                    if (traceCapture())
+                        Base::Console().Message(
+                            "PageFeed:     text run %s size=%.1f at %.1f,%.1f "
+                            "upright=%d font=%s\n",
+                            utf8.constData(), size, x, y, upright ? 1 : 0,
+                            vgFontKey(font));
+                    if (upright) {
+                        rec.text(vgFontKey(font), size, packColor(color),
+                                 x + (float)t.dx(), y + (float)t.dy(),
+                                 utf8.constData());
+                    }
+                    else {
+                        if (!pushed) {
+                            const float mtx[6] = {
+                                (float)t.m11(), (float)t.m12(), (float)t.m21(),
+                                (float)t.m22(), (float)t.dx(), (float)t.dy()};
+                            rec.pushTransform(mtx);
+                            pushed = true;
+                        }
+                        rec.text(vgFontKey(font), size, packColor(color), x, y,
+                                 utf8.constData());
+                    }
                 }
             }
         }

@@ -9,7 +9,13 @@ horizontally. apply the same for the other dress up features."
 
 Measured before (r204): the fillet's parameters needed 273 px, a quantity
 spin box 144, a push button 75, "Transparent preview" 128; Revolution's axis
-box 150, Hole's parameters 378. Claims:
+box 150, Hole's parameters 378.
+
+Since 2026-12-22 a panel whose width nobody chose asks for its whole texts
+(panel-texts-whole-while-room.py), so the widths here are read with the dock
+dragged as narrow as it goes, which is what the request was about; it stays
+so for the panels after the fillet's. Claims:
+  - the dock dragged narrow during the fillet's edit is narrower than before;
   - the fillet's '+' and '-' and 'Clear': no fixed width, each able to go
     below Qt's minimum; '+' and '-' no wider than 30 px still;
   - the common check boxes, the default radius box: below Qt's minimum;
@@ -93,6 +99,34 @@ def panel_min(class_name):
     return w.minimumSizeHint().width() if w else None
 
 
+def drag_narrow(dock):
+    """The dock's edge toward the 3D view dragged 400 px into the dock, as the
+    mouse does it (task-box-fits-fresh-width.py): it stops at its least width"""
+    w = mw()
+    ext = w.style().pixelMetric(QtWidgets.QStyle.PM_DockWidgetSeparatorExtent, None, w)
+    g = dock.geometry()
+    if w.dockWidgetArea(dock) == Qt.LeftDockWidgetArea:
+        start = QtCore.QPoint(g.right() + max(ext, 2) // 2 + 1, g.center().y())
+        dx = -400
+    else:
+        start = QtCore.QPoint(g.left() - max(ext, 2) // 2 - 1, g.center().y())
+        dx = 400
+
+    def send(kind, pos, buttons):
+        QtWidgets.QApplication.sendEvent(w, QtGui.QMouseEvent(
+            kind, QtCore.QPointF(pos), QtCore.QPointF(w.mapToGlobal(pos)),
+            Qt.LeftButton, buttons, Qt.NoModifier))
+
+    send(QtCore.QEvent.MouseMove, start, Qt.NoButton)
+    pump(5)
+    send(QtCore.QEvent.MouseButtonPress, start, Qt.LeftButton)
+    for i in range(1, 11):
+        send(QtCore.QEvent.MouseMove, start + QtCore.QPoint(dx * i // 10, 0), Qt.LeftButton)
+        pump(3)
+    send(QtCore.QEvent.MouseButtonRelease, start + QtCore.QPoint(dx, 0), Qt.NoButton)
+    pump(60)
+
+
 def strip(image, width):
     return image.copy(0, 0, width, image.height())
 
@@ -148,6 +182,14 @@ def widths_part(gdoc):
     if not check("the fillet is in edit, its list shown",
                  gdoc.getInEdit() is not None and tree is not None):
         return
+    dock = visible(QtWidgets.QDockWidget, "Combo View")
+    if not check("the panel is in the Combo View's dock",
+                 dock is not None and dock.isAncestorOf(tree)):
+        return
+    wide = dock.width()
+    drag_narrow(dock)
+    check("the dock dragged as narrow as it goes: narrower than it opened",
+          dock.width() < wide, (wide, dock.width()))
     for name in ("btnAdd", "btnRemove"):
         b = visible(QtWidgets.QPushButton, name)
         check("the fillet's '%s': below Qt's minimum, not fixed, no wider than 30" % name,

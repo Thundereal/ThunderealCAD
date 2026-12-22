@@ -4389,6 +4389,11 @@ fc_add_gui_test(GuiTaskDockWidthKept_tests_run task-dock-width-kept.py --timeout
 # docked, docked wider by a drag, and in an overlay (register 854)
 fc_add_gui_test(GuiTaskFormLeastWidth_tests_run task-form-least-width-honoured.py
                 --timeout 240)
+# A PartDesign panel shows its texts whole while there is room, asks for that
+# much while nobody has dragged its width, and ends a cut text in "..." with
+# the whole of it in the hint: five panels, docked, in an overlay, dragged
+fc_add_gui_test(GuiPanelTextsWhole_tests_run panel-texts-whole-while-room.py
+                --timeout 600)
 # The Light and Dark packs switch the window to the custom title bar, and this
 # test runs through that switch: it is what guards the window being Qt's
 # active window again after it. On X11 it was not -- no overlaid panel had the

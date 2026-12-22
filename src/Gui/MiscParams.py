@@ -454,10 +454,10 @@ _OVERLAY_KEYS = [
     (ParamBool, 'Transparent', False, 'transparent',
         "The overlay panel of this side lets the 3D view show through."),
     (ParamBool, 'SizeDragged', False, 'size chosen',
-        "You have dragged the edge of the overlay panel of this side. Its size\n"
-        "is then yours: a task panel shown in it is widened only as far as it\n"
-        "cannot do without, not to show every text whole. Stored by the\n"
-        "program at the drag; turned off, the panel is widened for its texts\n"
+        "You have dragged the edge of the overlay panel of this side. Its size "
+        "is then yours: a task panel shown in it is widened only as far as it "
+        "cannot do without, not to show every text whole. Stored by the "
+        "program at the drag; turned off, the panel is widened for its texts "
         "again from the next start."),
 ]
 

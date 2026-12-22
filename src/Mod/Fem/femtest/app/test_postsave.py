@@ -11,6 +11,7 @@ the result, and nothing said so (register 862).
 import io
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -64,12 +65,21 @@ class TestPostSave(unittest.TestCase):
                         count += len([n for n in inner.namelist() if n.endswith(".vtp")])
         return count
 
+    def setListable(self, folder, listable):
+        """Lets the folder be listed, or only be written in"""
+        if sys.platform != "win32":
+            os.chmod(folder, 0o700 if listable else 0o300)
+            return
+        # the right to list it, denied to everyone (S-1-1-0): an owner may do so
+        everyone = "*S-1-1-0"
+        what = ["/remove:d", everyone] if listable else ["/deny", everyone + ":(RD)"]
+        subprocess.run(["icacls", folder] + what, check=True, capture_output=True)
+
     def testTheFramesAreSaved(self):
         self.doc.saveAs(self.path)
         self.assertEqual(self.frames(), 2)
 
-    @unittest.skipIf(sys.platform == "win32" or not hasattr(os, "geteuid") or os.geteuid() == 0,
-                     "needs a folder its owner may not list")
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root may list every folder")
     def testAFolderThatCannotBeListedIsNotAnEmptyResult(self):
         self.doc.saveAs(self.path)
         # The folder VTK writes to, there already: written in, not listed
@@ -78,11 +88,13 @@ class TestPostSave(unittest.TestCase):
         os.makedirs(folder)
 
         def remove():
-            os.chmod(folder, 0o700)
+            self.setListable(folder, True)
             shutil.rmtree(folder)
 
         self.addCleanup(remove)
-        os.chmod(folder, 0o300)
+        self.setListable(folder, False)
+        with self.assertRaises(PermissionError):
+            os.listdir(folder)
         self.pipeline.Label = "Renamed"
         with self.assertRaises(Exception):
             self.doc.save()

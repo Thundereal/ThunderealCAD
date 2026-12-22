@@ -259,6 +259,7 @@ DocumentRecovery::DocumentRecovery(const QList<QFileInfo>& dirs,
             this, &DocumentRecovery::onButtonCleanupClicked);
     d_ptr->ui.buttonBox->button(QDialogButtonBox::Ok)->setText(tr("Start Recovery"));
     QTreeWidget* tree = d_ptr->ui.treeWidget;
+    tree->setMinimumHeight(fontMetrics().height() * 7);
     // The name takes what the status and the time leave
     tree->header()->setStretchLastSection(false);
     tree->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
@@ -336,7 +337,16 @@ DocumentRecovery::DocumentRecovery(const QList<QFileInfo>& dirs,
 
     this->adjustSize();
     // Room for a document name beside the status and the time
-    resize(std::max(width(), fontMetrics().averageCharWidth() * 90), height());
+    const int wide = std::max(width(), fontMetrics().averageCharWidth() * 90);
+    // And the list for as many as 15 of them, before it scrolls
+    const int row = tree->topLevelItemCount() ? tree->visualItemRect(tree->topLevelItem(0)).height()
+                                              : 0;
+    const int rows = row * std::min(tree->topLevelItemCount() + 1, 15) + tree->header()->height();
+    const int more = std::max(0, rows - tree->sizeHint().height());
+    resize(wide, layout()->totalHeightForWidth(wide) + more);
+    // Never so small that the message is cut: narrower, it has more lines
+    const int narrow = std::min(wide, fontMetrics().averageCharWidth() * 60);
+    setMinimumSize(narrow, layout()->totalMinimumHeightForWidth(narrow));
 }
 
 QList<DocumentRecoveryPrivate::Warning> DocumentRecoveryPrivate::warnings(const Info& info)

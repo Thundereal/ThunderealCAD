@@ -32,7 +32,9 @@
 #include <string>
 #include <vector>
 
+#include <QActionGroup>
 #include <QApplication>
+#include <QMenu>
 #include <QTimer>
 #include <QKeyEvent>
 #include <QMessageBox>
@@ -56,6 +58,7 @@
 #include <Gui/CommandT.h>
 #include <Gui/Control.h>
 #include <Gui/Document.h>
+#include <Gui/InputHint.h>
 #include <Gui/MainWindow.h>
 #include <Gui/Selection.h>
 #include <Gui/SelectionObject.h>
@@ -164,10 +167,14 @@ QGIViewDimension* qgiOf(DrawViewDimension* dim)
  * moving off a slanted distance turns it horizontal or vertical.
  *
  * A click mode (docs/DragAbort.md sec 2): nothing is held down between its
- * clicks; Esc and the right button are its own. One step per dimension
+ * clicks; Esc and the right button, which opens its menu, are its own. One
+ * step per dimension
  * placed: the transaction opens with the first preview, is aborted when the
  * preview is remade, cleared or the tool ends, and committed when it is
  * placed. While the tool waits for picks nothing is open.
+ *
+ * All of it without a keyboard too (register 924): the right button, the menu
+ * key and a finger held on the page open its menu.
  */
 class TDHandlerDimension: public TechDrawHandler, public Gui::SelectionObserver
 {
@@ -203,6 +210,7 @@ public:
         }
         Gui::Selection().setSelectionStyle(Gui::SelectionSingleton::SelectionStyle::GreedySelection);
         handleInitialSelection();
+        updateHint();
     }
 
     void deactivated() override
@@ -240,12 +248,72 @@ public:
     //! the next dimension the picks make (TechDraw_NextToolMode, M)
     void iterateToolMode() override
     {
-        if (selectionEmpty() || modes.empty()) {
-            return;
+        if (!modes.empty()) {
+            takeMode((mode + 1) % modes.size());
         }
-        mode = (mode + 1) % modes.size();
-        makeMode();
+    }
+
+    //! all the tool can do now, the picks and the preview as they are
+    void fillMenu(QMenu* menu, const QPoint& viewportPos) override
+    {
+        // the preview at the menu's place, where Place Dimension leaves it: a
+        // finger held there moved no mouse
+        mousePos = viewportPos;
         followMouse();
+        if (modes.size() > 1) {
+            auto group = new QActionGroup(menu);
+            for (size_t i = 0; i < modes.size(); ++i) {
+                QAction* action = addMenuEntry(menu, "ToolMode", modes[i].label, {}, [this, i]() {
+                    takeMode(i);
+                });
+                action->setCheckable(true);
+                action->setChecked(i == mode);
+                group->addAction(action);
+            }
+            menu->addSeparator();
+            addMenuEntry(menu,
+                         "ToolNextMode",
+                         QObject::tr("Next Dimension Type"),
+                         nextToolModeKeys(),
+                         [this]() { iterateToolMode(); });
+        }
+        if (!dims.empty()) {
+            addMenuEntry(menu, "ToolPlace", QObject::tr("Place Dimension Here"), {}, [this]() {
+                finalizeCommand();// may end the tool: nothing of it after
+            });
+        }
+        if (!picked.empty()) {
+            menu->addSeparator();
+            addMenuEntry(menu, "ToolTakeBack", QObject::tr("Take Back Last Pick"), {}, [this]() {
+                takeBackLast();
+            });
+            addMenuEntry(menu, "ToolClear", QObject::tr("Clear Picks"), {}, [this]() {
+                Gui::Selection().clearSelection();
+                clearAndRestart();
+            });
+        }
+        TechDrawHandler::fillMenu(menu, viewportPos);
+    }
+
+    std::list<Gui::InputHint> getToolHints() const override
+    {
+        using UI = Gui::InputHint::UserInput;
+        std::list<Gui::InputHint> hints;
+        if (dims.empty()) {
+            hints.push_back({QObject::tr("%1 pick edges, vertexes or a face"), {UI::MouseLeft}});
+        }
+        else {
+            hints.push_back({QObject::tr("%1 place it on empty paper, or pick more"),
+                             {UI::MouseLeft}});
+        }
+        const QKeySequence next = nextToolModeKeys();
+        if (modes.size() > 1 && next.count() == 1
+            && next[0].keyboardModifiers() == Qt::NoModifier) {
+            hints.push_back({QObject::tr("%1 next type"), {UI(next[0].key())}});
+        }
+        hints.push_back({QObject::tr("%1 menu"), {UI::MouseRight}});
+        hints.push_back({QObject::tr("%1 exit"), {UI::KeyEscape}});
+        return hints;
     }
 
     //! Ctrl+Z ends the tool; the next-mode key and Esc as every page tool's
@@ -265,18 +333,8 @@ public:
 
     void mouseReleaseEvent(QMouseEvent* event) override
     {
-        if (event->button() == Qt::RightButton) {
-            event->accept();
-            if (!dims.empty() || !selectionEmpty()) {
-                // the right button clears what is picked; again, it ends the tool
-                Gui::Selection().clearSelection();
-                clearAndRestart();
-                return;
-            }
-            quit();
-            return;
-        }
         if (event->button() != Qt::LeftButton) {
+            TechDrawHandler::mouseReleaseEvent(event);
             return;
         }
         mousePos = event->pos();
@@ -284,13 +342,7 @@ public:
 
         if (haveRemoved) {
             finalize = false;
-            ReferenceVector& picks = pickVector(removedRef);
-            picks.erase(std::remove_if(picks.begin(),
-                                       picks.end(),
-                                       [this](const ReferenceEntry& r) {
-                                           return sameRef(r, removedRef);
-                                       }),
-                        picks.end());
+            dropPick(removedRef);
             if (!selectionEmpty()) {
                 if (!makeAppropriateDimension()) {
                     say(refusal);
@@ -308,6 +360,7 @@ public:
             if (!addedRef.getSubName().empty()) {
                 ReferenceVector& picks = pickVector(addedRef);
                 picks.push_back(addedRef);
+                picked.push_back(addedRef);
                 if (DrawUtil::getGeomTypeFromName(addedRef.getSubName()) == "Face") {
                     // the area's leader ends where its face was clicked
                     QPointF p = toViewLocal(mousePos);
@@ -316,17 +369,8 @@ public:
                 }
                 if (!makeAppropriateDimension()) {
                     // not a pick that makes a dimension: let go of it
-                    blockRemoveSel = true;
-                    Gui::Selection().rmvSelection(addedRef.getObject()->getDocument()->getName(),
-                                                  addedRef.getObject()->getNameInDocument(),
-                                                  addedRef.getSubName().c_str());
-                    blockRemoveSel = false;
-                    picks.erase(std::remove_if(picks.begin(),
-                                               picks.end(),
-                                               [this](const ReferenceEntry& r) {
-                                                   return sameRef(r, addedRef);
-                                               }),
-                                picks.end());
+                    deselect(addedRef);
+                    dropPick(addedRef);
                     if (&picks == &selFaces && !dims.empty()) {
                         // a face under the paper's click: the dimension is placed
                         finalize = true;
@@ -394,10 +438,13 @@ private:
     //! dimension measures
     ReferenceVector selPoints, selLine, selCircleArc, selEllipseArc, selSplineAndCo, selFaces,
         selWhole, noVector;
+    //! the same picks, in the order they were made
+    ReferenceVector picked;
     //! one dimension the picks make: its step's name, and how it is made
     struct Mode
     {
         const char* name;
+        QString label;//!< in the tool's menu
         std::function<void()> make;
     };
     //! the dimensions the picks make, in M's order, and the one previewed
@@ -487,6 +534,7 @@ private:
         partFeat = nullptr;
         dims.clear();
         hasAreaLeaderPoint = false;
+        updateHint();
     }
 
     void finalizeCommand()
@@ -657,6 +705,7 @@ private:
         }
         for (auto& ref : initial) {
             pickVector(ref).push_back(ref);
+            picked.push_back(ref);
         }
         if (!makeAppropriateDimension()) {
             say(refusal);
@@ -833,6 +882,49 @@ private:
                                    &noVector}) {
             v->clear();
         }
+        picked.clear();
+    }
+
+    //! \a ref out of the picks
+    void dropPick(const ReferenceEntry& ref)
+    {
+        for (ReferenceVector* v : {&pickVector(ref), &picked}) {
+            v->erase(std::remove_if(v->begin(),
+                                    v->end(),
+                                    [&ref](const ReferenceEntry& r) {
+                                        return sameRef(r, ref);
+                                    }),
+                     v->end());
+        }
+    }
+
+    //! \a ref out of the selection, which is no click of the user's
+    void deselect(const ReferenceEntry& ref)
+    {
+        blockRemoveSel = true;
+        Gui::Selection().rmvSelection(ref.getObject()->getDocument()->getName(),
+                                      ref.getObject()->getNameInDocument(),
+                                      ref.getSubName().c_str());
+        blockRemoveSel = false;
+    }
+
+    //! the last pick let go of: the dimension the others make, or none
+    void takeBackLast()
+    {
+        if (picked.empty()) {
+            return;
+        }
+        const ReferenceEntry last = picked.back();
+        deselect(last);
+        dropPick(last);
+        if (selectionEmpty()) {
+            clearAndRestart();
+            return;
+        }
+        if (!makeAppropriateDimension()) {
+            say(refusal);
+        }
+        followMouse();
     }
 
     // -- the modes: the dimensions the picks make, in M's order
@@ -853,11 +945,24 @@ private:
             abortOwn();
             special = Special::None;
             dims.clear();
+            updateHint();
             return true;
         }
         mode = first % modes.size();
         makeMode();
+        updateHint();
         return true;
+    }
+
+    //! the picks' dimension number \a i
+    void takeMode(size_t i)
+    {
+        if (selectionEmpty() || i >= modes.size()) {
+            return;
+        }
+        mode = i;
+        makeMode();
+        followMouse();
     }
 
     void makeMode()
@@ -876,9 +981,12 @@ private:
             || (first && radius && diameter && !closed) || (!first && radius && diameter && closed);
     }
 
-    void addDistance(std::vector<Mode>& out, const ReferenceVector& refs, const char* name)
+    void addDistance(std::vector<Mode>& out,
+                     const ReferenceVector& refs,
+                     const char* name,
+                     const QString& label = QObject::tr("Distance"))
     {
-        out.push_back({name, [this, refs]() {
+        out.push_back({name, label, [this, refs]() {
                            distanceRefs = refs;
                            createDistanceDimension("Distance", refs);
                            // horizontal or vertical as the mouse says
@@ -889,6 +997,7 @@ private:
     void addChamfer(std::vector<Mode>& out, const ReferenceVector& refs)
     {
         out.push_back({QT_TRANSLATE_NOOP("Command", "Add distanceX chamfer dimension"),
+                       QObject::tr("Chamfer"),
                        [this, refs]() {
                            distanceRefs = refs;
                            createDistanceDimension("DistanceX", refs, true);
@@ -898,7 +1007,9 @@ private:
 
     void addExtent(std::vector<Mode>& out)
     {
-        out.push_back({QT_TRANSLATE_NOOP("Command", "Add extent dimension"), [this]() {
+        out.push_back({QT_TRANSLATE_NOOP("Command", "Add extent dimension"),
+                       QObject::tr("Extent"),
+                       [this]() {
                            createExtentDistanceDimension("DistanceX");
                        }});
     }
@@ -910,6 +1021,7 @@ private:
             const bool radius = radiusFor(first, closed);
             out.push_back({radius ? QT_TRANSLATE_NOOP("Command", "Add radius dimension")
                                   : QT_TRANSLATE_NOOP("Command", "Add diameter dimension"),
+                           radius ? QObject::tr("Radius") : QObject::tr("Diameter"),
                            [this, ref, radius]() {
                                added(makeDim(radius ? "Radius" : "Diameter", {ref}));
                            }});
@@ -917,6 +1029,7 @@ private:
         if (!closed && !model) {
             // the arc length extension's: the view's edges only
             out.push_back({QT_TRANSLATE_NOOP("Command", "Add arc length dimension"),
+                           QObject::tr("Arc Length"),
                            [this, ref]() {
                                createArcLengthDimension(ref);
                            }});
@@ -1005,7 +1118,9 @@ private:
             if (s.fcs > 1) {
                 Base::Console().Warning("Several faces are picked: the first is measured.\n");
             }
-            out.push_back({QT_TRANSLATE_NOOP("Command", "Add area dimension"), [this]() {
+            out.push_back({QT_TRANSLATE_NOOP("Command", "Add area dimension"),
+                           QObject::tr("Area"),
+                           [this]() {
                                createAreaDimension(selFaces[0]);
                            }});
             return true;
@@ -1035,11 +1150,13 @@ private:
             }
             if (!model) {
                 out.push_back({QT_TRANSLATE_NOOP("Command", "Add horizontal chain dimensions"),
+                               QObject::tr("Chain"),
                                [this]() {
                                    createChainDimension("DistanceX");
                                }});
                 out.push_back(
                     {QT_TRANSLATE_NOOP("Command", "Add horizontal coordinate dimensions"),
+                     QObject::tr("Coordinates"),
                      [this]() {
                          createCoordDimension("DistanceX");
                      }});
@@ -1048,6 +1165,7 @@ private:
                 // the angle at each vertex in turn
                 for (size_t at : {0, 1, 2}) {
                     out.push_back({QT_TRANSLATE_NOOP("Command", "Add 3-points angle dimension"),
+                                   QObject::tr("Angle at Vertex %1").arg(at + 1),
                                    [this, at]() {
                                        added(makeDim("Angle3Pt",
                                                      {selPoints[at],
@@ -1086,7 +1204,10 @@ private:
         }
         if (edges == 1) {
             if (s.lns == 1) {
-                addDistance(out, {selLine[0]}, QT_TRANSLATE_NOOP("Command", "Add length dimension"));
+                addDistance(out,
+                            {selLine[0]},
+                            QT_TRANSLATE_NOOP("Command", "Add length dimension"),
+                            QObject::tr("Length"));
                 if (!model && isDiagonal({selLine[0]})) {
                     addChamfer(out, {selLine[0]});
                 }
@@ -1098,6 +1219,7 @@ private:
             else {
                 if (!model) {
                     out.push_back({QT_TRANSLATE_NOOP("Command", "Add edge length dimension"),
+                                   QObject::tr("Length"),
                                    [this]() {
                                        createArcLengthDimension(selSplineAndCo[0]);
                                    }});
@@ -1113,7 +1235,9 @@ private:
                           : TechDraw::isValidMultiEdge(two))
                     == TechDraw::isAngle;
             if (angle) {
-                out.push_back({QT_TRANSLATE_NOOP("Command", "Add angle dimension"), [this, two]() {
+                out.push_back({QT_TRANSLATE_NOOP("Command", "Add angle dimension"),
+                               QObject::tr("Angle"),
+                               [this, two]() {
                                    added(makeDim("Angle", two));
                                }});
             }
@@ -1412,7 +1536,8 @@ CmdTechDrawDimension::CmdTechDrawDimension()
     sToolTipText = QT_TR_NOOP(
         "Inserts the dimension that fits what you pick: click edges, vertexes or a face.\n"
         "Where several fit, Next Tool Mode (M by default) offers the others. A click on\n"
-        "empty paper places it; the right button clears the picks, and Esc ends the tool.");
+        "empty paper places it. The right button, or a finger held on the page, opens a menu\n"
+        "of all the tool can do; Esc ends the tool.");
     sWhatsThis = "TechDraw_Dimension";
     sStatusTip = sToolTipText;
     sPixmap = "TechDraw_Dimension";

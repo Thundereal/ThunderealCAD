@@ -3,12 +3,18 @@
 #ifndef TECHDRAWGUI_TECHDRAWHANDLER_H
 #define TECHDRAWGUI_TECHDRAWHANDLER_H
 
+#include <functional>
+
 #include <Gui/ToolHandler.h>
 
 #include <Mod/TechDraw/TechDrawGlobal.h>
 
+class QAction;
 class QKeyEvent;
+class QKeySequence;
+class QMenu;
 class QMouseEvent;
+class QPoint;
 
 namespace TechDraw
 {
@@ -25,7 +31,8 @@ class QGVPage;
  * page as the widget its cursor is set on: a page is no 3D view.
  *
  * A click mode, not a drag (docs/DragAbort.md sec 2): nothing is held down
- * between its clicks, so its own Esc and right button end it.
+ * between its clicks, so its own Esc ends it, and Exit in the menu its right
+ * button opens (fillMenu()).
  */
 class TechDrawGuiExport TechDrawHandler: public Gui::ToolHandler
 {
@@ -41,7 +48,7 @@ public:
 
     virtual void mouseMoveEvent(QMouseEvent* event) = 0;
     virtual void mousePressEvent(QMouseEvent* event);
-    //! the right button ends the tool
+    //! the right button opens the tool's menu (fillMenu())
     virtual void mouseReleaseEvent(QMouseEvent* event);
     virtual void keyPressEvent(QKeyEvent* event);
     //! Esc ends the tool
@@ -67,6 +74,15 @@ public:
      */
     static bool isNextToolModeKey(const QKeyEvent* event);
 
+    /** Puts into \a menu all the tool can do at this moment, for a user with
+     * no keyboard at hand (register 924): what its keys do, and what they do
+     * not. The page opens it at \a viewportPos -- by the right button, the menu
+     * key, a finger held on the page, Python (MDIViewPage::showMenuAt()) -- and
+     * adds its own menu below. A tool puts its entries in first and calls this,
+     * which adds the one every tool has: Exit.
+     */
+    virtual void fillMenu(QMenu* menu, const QPoint& viewportPos);
+
     TechDraw::DrawPage* getPage() const;
     /** Whether the tool's page is the active window: what a tool picks is
      * picked on its page, and the selection made elsewhere is no business
@@ -75,6 +91,18 @@ public:
     bool isPageActive() const;
 
 protected:
+    /** An entry of the tool's menu: \a key, the key that does the same, stands
+     * beside its text. \a run is called only while this is still the page's
+     * tool.
+     */
+    QAction* addMenuEntry(QMenu* menu,
+                          const char* name,
+                          const QString& text,
+                          const QKeySequence& key,
+                          std::function<void()> run);
+    //! what TechDraw_NextToolMode is bound to, or nothing
+    static QKeySequence nextToolModeKeys();
+
     QWidget* getCursorWidget() override;
 
     QGVPage* viewPage = nullptr;

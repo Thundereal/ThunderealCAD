@@ -535,7 +535,7 @@ void MDIViewPage::showMenuAt(const QPointF& scenePos, const QPoint& globalPos)
     menu->setObjectName(QStringLiteral("TechDrawPageMenu"));
     QMenu* pageMenu = menu;
     QGVPage* page = m_vpPage ? m_vpPage->getQGVPage() : nullptr;
-    if (page && PageItemMenu::fill(menu, page, scenePos)) {
+    if (page && (page->fillToolMenu(menu, scenePos) || PageItemMenu::fill(menu, page, scenePos))) {
         menu->addSeparator();
         pageMenu = menu->addMenu(tr("Page"));
         pageMenu->setObjectName(QStringLiteral("Page"));
@@ -1343,7 +1343,8 @@ void MDIViewPagePy::init_type()
                        "getPage() returns the page being displayed");
     add_varargs_method("showMenuAt", &MDIViewPagePy::showMenuAt,
                        "showMenuAt(x, y) opens the menu of what is at that place on the page, in\n"
-                       "mm from its lower left corner, as a right click there does, and selects it");
+                       "mm from its lower left corner, as a right click there does, and selects it.\n"
+                       "While a tool runs on the page, the tool's menu, and nothing is selected.");
     add_varargs_method("cast_to_base", &MDIViewPagePy::cast_to_base,
                        "cast_to_base() cast to MDIView class");
     behaviors().readyType();

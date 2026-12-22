@@ -4138,6 +4138,12 @@ fc_add_gui_test(GuiRenderInfo_tests_run
                 render-info.py
                 --timeout 240)
 
+# Vulkan picked by name after the default fell back from it is tried again,
+# once a pick; a try that fails ends with OpenGL drawing every view.
+fc_add_gui_test(GuiVulkanPickedAfterFallback_tests_run
+                vulkan-picked-after-fallback.py
+                --timeout 700)
+
 # A change of the anti-aliasing setting leaves a split view as it is: a 3D
 # view that Coin draws is replaced by a copy, which took a tab of its own
 # and left its cell to collapse.

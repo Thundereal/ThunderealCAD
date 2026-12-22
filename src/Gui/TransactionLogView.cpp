@@ -2406,7 +2406,7 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     _connRestoreDoc = App::GetApplication().signalFinishRestoreDocument.connect(
         [this](const App::Document& doc) {
             if (&doc == _doc)
-                reload();
+                reloadWhenShown();
         });
     //NOLINTEND
 
@@ -2462,7 +2462,7 @@ void TransactionLogView::attach(App::Document* doc)
         QTimer::singleShot(0, this, &TransactionLogView::keptChanged);
     }));
     //NOLINTEND
-    reload();
+    reloadWhenShown();
 }
 
 void TransactionLogView::detach()
@@ -2664,9 +2664,8 @@ void TransactionLogView::hideEvent(QHideEvent* ev)
     DockWindow::hideEvent(ev);
 }
 
-void TransactionLogView::reload()
+void TransactionLogView::clearRows()
 {
-    _reloadWanted = false;
     // the same document read again -- a branch switched, the store changed
     // under it -- keeps its place as one the panel came back to does
     if (_doc && _modelDoc == _doc && _txnModel->rowCount() > 0)
@@ -2679,6 +2678,30 @@ void TransactionLogView::reload()
     _kept->clear();
     _keptSaid.clear();
     _value->clear();
+}
+
+void TransactionLogView::reloadWhenShown()
+{
+    if (isVisible()) {
+        reload();
+        return;
+    }
+    clearRows();
+    _modelDoc = nullptr;
+    _keepPlace = false;
+    _txnModel->setStore(nullptr);
+    _txnModel->reload();
+    _keepPlace = true;
+    _lastSeq = 0;
+    _lastVersion = 0;
+    _status->clear();
+    scheduleReload();
+}
+
+void TransactionLogView::reload()
+{
+    _reloadWanted = false;
+    clearRows();
     // The rows read again: what the model has is the store's whole, and
     // refresh() then has nothing to add
     _keepPlace = false;

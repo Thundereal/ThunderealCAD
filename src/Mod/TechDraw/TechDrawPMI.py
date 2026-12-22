@@ -14,9 +14,12 @@
 Annotations. For a part view, each PMI callout of its source -- a feature
 control frame, a datum, a datum target, a note -- whose plane faces the view
 and whose feature the view shows becomes a TechDraw::DrawPMICallout linked to
-it: its leader ends on the feature's longest visible edge, and it stands
-where the 3D view shows it -- or, where that is on another frame or on the
-view's lines on paper, the nearest place clear of them. Each PMI dimension
+it: its leader ends on the feature -- on a face seen edge-on on its line, on
+a hole's rim, on a face seen straight on inside it, with a dot, where the
+view shows it (register 871) -- and it stands where the 3D view shows it,
+outside the part's outline where there is room, or, where that is on another
+frame or on the view's lines on paper, the nearest place clear of them. Each
+PMI dimension
 whose features the view shows true -- a hole end-on, two faces edge-on --
 becomes a TechDraw dimension on those edges, linked: its tolerance, basic
 flag and decimals are the 3D one's. Run again, it follows the model: a
@@ -35,10 +38,27 @@ KINDS = ("PMI::GeometricTolerance", "PMI::Datum", "PMI::DatumTarget", "PMI::Note
 PARALLEL = math.cos(math.radians(1.0))
 # Where a callout whose plane is not the view's stands: off its leader's end
 STAND_OFF = 12.0
+# The lettering's height where none is set, in mm: TechDraw's own default for
+# dimensions and labels (TechDrawParams), which the marks are drawn at
+LETTERING = 2.5
 # On paper, in mm: the space kept between a frame and another or a line
 GAP = 1.0
 # How many places are tried for a frame before it stands where it is asked
 TRIES = 200
+# On paper, in mm: how far a leader's dot on a face keeps from the lines round
+# it, and the least it is content with on a face too narrow for that
+DOT_CLEAR = 2.0
+DOT_LEAST = 0.4
+# On paper, in mm: how far out of the part the frame of a mark on a face's line
+# stands at least
+OUTSIDE = 8.0
+# On paper, in mm: the longest leader a frame is given to stand outside the
+# part's outline; one that needs a longer stands inside
+LEADER_LONG = 40.0
+# On paper, in mm: how far aside of a frame its leader's dot is at least
+LEADER_LEAST = 4.0
+# How many places along a face's longer side a leader's dot is looked for
+DOT_PLACES = 24
 # How far short of its tip a leader is tested for crossing the view's lines
 # (_leader): the tip is on one
 LEADER_SHORT = 0.5
@@ -70,7 +90,7 @@ def _height(c=None):
     if vo is not None and hasattr(vo, "Fontsize"):
         return vo.Fontsize.Value
     grp = App.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Dimensions")
-    return grp.GetFloat("FontSize", 5.0)
+    return grp.GetFloat("FontSize", LETTERING)
 
 
 def _centre3d(callout):
@@ -204,17 +224,21 @@ def _crosses(a, b, c, d):
     return d1 * d2 < 0 and d3 * d4 < 0
 
 
-def _place(wanted, size, boxes, segments, bounds=None, level=False, tip=None, square=None):
+def _place(wanted, size, boxes, segments, bounds=None, level=False, tip=None, square=None,
+           hard=(), only=None):
     """The place nearest \a wanted, (x, y) on paper, where a frame of \a size
     is clear of \a boxes and of the lines \a segments, and within \a bounds
     if given -- and, given its leader's \a tip (or a function of the place
     giving it), where the leader crosses none
-    of the lines nor of the boxes; failing that, none of the lines; failing
-    that, where it crosses some; failing that, clear
+    of the lines nor of the boxes; failing that, none of the boxes; failing
+    that, none of the lines; failing that, where it crosses some; failing that, clear
     of the boxes; failing that, \a wanted.
     With \a level, only left or right of it. Given \a square, a function of
     a place giving the nearest where the leader is square to its line,
-    first where it is, of those clear in every way"""
+    first where it is, of those clear in every way.
+    \a hard: lines not of the part, a dimension's or another leader, which a
+    leader that has to cross the part's still does not. \a only: that one way of
+    being clear, or None"""
     w, h = size[0] / 2 + GAP, size[1] / 2 + GAP
     # Just clear, not touching: a place on the edge of what it clears is
     # in the way of it again
@@ -222,9 +246,14 @@ def _place(wanted, size, boxes, segments, bounds=None, level=False, tip=None, sq
     # Its leader clear of the lines and the boxes; of the lines; then not
     passes = [(segments, None, False), ([], None, False)]
     if tip is not None:
-        passes[:0] = [(segments, "all", False), (segments, "lines", False)]
+        # Across the lines if it must -- into a hole inside the view it
+        # does -- before across a frame, whose text it would strike through
+        passes[:0] = [(segments, "all", False), (segments, "boxes", False),
+                      (segments, "lines", False)]
         if square is not None:
             passes[:0] = [(segments, "all", True)]
+    if only:
+        passes = [(segments, only, False)]
     for lines, leader, squared in passes:
         heap = [(0.0, wanted)]
         seen = set()
@@ -251,12 +280,12 @@ def _place(wanted, size, boxes, segments, bounds=None, level=False, tip=None, sq
             if leader and not hit:
                 seg = _leader((x, y), size, tip(x, y) if callable(tip) else tip)
                 if seg is not None:
-                    for a, b in lines:
+                    for a, b in lines if leader != "boxes" else hard:
                         if _crosses(seg[0], seg[1], a, b):
                             hit.append((min(a[0], b[0]), min(a[1], b[1]),
                                         max(a[0], b[0]), max(a[1], b[1])))
                     # Nor across a frame
-                    if leader == "all":
+                    if leader != "lines":
                         hit += [b for b in boxes if _clip(b, seg[0], seg[1])]
             if not hit and squared:
                 to = square(x, y)
@@ -275,7 +304,35 @@ def _place(wanted, size, boxes, segments, bounds=None, level=False, tip=None, sq
                 for to in tos:
                     d = math.hypot(to[0] - wanted[0], to[1] - wanted[1])
                     heapq.heappush(heap, (d, to))
-    return wanted
+    return None if only else wanted
+
+
+def _outside(extent, asked, tip, size, boxes, segments, bounds, end, hard):
+    """A place outside the view's outline, \a extent on paper, for a frame of
+    \a size whose leader ends about \a tip, inside: near where it is \a asked,
+    if that is outside; else above, below, left or right, the one with the
+    shortest leader; or None where none is clear, or each needs a leader longer
+    than LEADER_LONG"""
+    x0, y0, x1, y1 = extent
+    w, h = size[0] / 2 + OUTSIDE / 2, size[1] / 2 + OUTSIDE / 2
+    aside = size[0] / 2 + LEADER_LEAST
+    tries = [(tip[0] + s * aside, y) for s in (-1, 1) for y in (y1 + h, y0 - h)]
+    tries += [(x0 - w, tip[1]), (x1 + w, tip[1])]
+    best = None
+    for wanted in [asked] + tries:
+        at = _place(wanted, size, boxes, segments, bounds, tip=end, hard=hard, only="boxes")
+        if at is None:
+            continue
+        rect = (at[0] - size[0] / 2, at[1] - size[1] / 2, at[0] + size[0] / 2, at[1] + size[1] / 2)
+        seg = _leader(at, size, end(*at))
+        if seg is None or _overlap(rect, extent):
+            continue
+        long = math.hypot(seg[1][0] - seg[0][0], seg[1][1] - seg[0][1])
+        if long <= LEADER_LONG and (best is None or long < best[0] - 1e-6):
+            best = (long, at)
+        if best and wanted is asked:
+            break
+    return best[1] if best else None
 
 
 def _caption(text, x, bottom):
@@ -283,7 +340,7 @@ def _caption(text, x, bottom):
     view's lines, whose \a bottom is given, in the label font (QGIView::
     drawCaption; under the label instead when the view's frame is shown)"""
     size = App.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Labels").GetFloat(
-        "LabelSize", 5.0)
+        "LabelSize", LETTERING)
     w = 0.7 * size * len(text) + size
     return (x - w / 2, bottom - 1.8 * size, x + w / 2, bottom)
 
@@ -516,6 +573,135 @@ def _on(faces, edge):
     return any(all(f.distToShape(p)[0] <= 1e-6 for p in pts) for f in faces)
 
 
+class _Spots:
+    """Where a leader ending in a dot may end on the faces of a feature seen
+    straight on: places on paper on what the view shows of them, clear of its
+    lines, none where the part in front covers the face. The one nearest a
+    place is asked for: only it is looked at from the reader's side, which on
+    a big part takes a while"""
+
+    def __init__(self, view, shape, direction, offset, scale, segments, points, faces=()):
+        """\a points: places on \a faces, 3D"""
+        self.faces, self.scale = faces, scale
+        self.paper = lambda p: (view.projectPoint(p, False) + offset) * scale
+        self.shape, self.direction = shape, direction
+        self.far = max(shape.BoundBox.DiagonalLength, 1.0) * 2
+        self.seen = {}
+        self.places = []
+        on_paper = []
+        for p in points:
+            q = view.projectPoint(p, False) + offset
+            on_paper.append(((q.x * scale, q.y * scale), p))
+        # the lines near the face alone
+        xs, ys = [at[0] for at, _p in on_paper], [at[1] for at, _p in on_paper]
+        near = (min(xs) - DOT_CLEAR, min(ys) - DOT_CLEAR, max(xs) + DOT_CLEAR, max(ys) + DOT_CLEAR)
+        segments = [(a, b) for a, b in segments if _clip(near, a, b)]
+        placed = [(min([_distance(at, a, b) for a, b in segments] or [DOT_CLEAR]), at, p)
+                  for at, p in on_paper]
+        for clear in (DOT_CLEAR, DOT_CLEAR / 2, DOT_LEAST):
+            self.places = [(at, p) for room, at, p in placed if room >= clear]
+            if self.nearest(0, 0) is not None:
+                return
+        self.places = []
+
+    def covered(self, point):
+        """Whether something of the part is between a place and the reader, or
+        the place is not there: of a section, cut away"""
+        key = (round(point.x, 6), round(point.y, 6), round(point.z, 6))
+        if key not in self.seen:
+            off = 1e-3
+            ray = Part.makeLine(point + self.direction * off,
+                                point + self.direction * self.far)
+            self.seen[key] = (ray.distToShape(self.shape)[0] < off / 2
+                              or Part.Vertex(point).distToShape(self.shape)[0] > 1e-6)
+        return self.seen[key]
+
+    def holds(self, x, y):
+        """Whether the place (x, y) on paper is on one of the faces, off its
+        outline, and seen"""
+        for f in self.faces:
+            o, n = f.Surface.Position, f.Surface.Axis
+            a = n.cross(App.Vector(1, 0, 0) if abs(n.x) < 0.9 else App.Vector(0, 1, 0)).normalize()
+            b = n.cross(a)
+            at = self.paper(o)
+            u, v = self.paper(o + a) - at, self.paper(o + b) - at
+            det = u.x * v.y - u.y * v.x
+            if abs(det) < 1e-12:
+                continue
+            dx, dy = x - at.x, y - at.y
+            p = o + a * ((dx * v.y - dy * v.x) / det) + b * ((dy * u.x - dx * u.y) / det)
+            if not f.isInside(p, 1e-6, False):
+                continue
+            rim = min(w.distToShape(Part.Vertex(p))[0] for w in f.Wires)
+            if rim * self.scale >= DOT_LEAST and not self.covered(p):
+                return True
+        return False
+
+    def nearest(self, x, y, boxes=(), size=None):
+        """The place nearest (x, y) on paper; None where the view shows nothing
+        of the faces. For a frame of \a size there, one to its left or right,
+        where there is one: a leader starts from the middle of a side, and to a
+        place above or below runs through the frame's own text. And none under
+        \a boxes, where there is another"""
+        beside = size[0] / 2 + LEADER_LEAST if size else 0.0
+        best = None
+        for at, p in sorted(self.places, key=lambda s: math.hypot(s[0][0] - x, s[0][1] - y)):
+            aside = abs(at[0] - x) >= beside
+            free = not any(b[0] < at[0] < b[2] and b[1] < at[1] < b[3] for b in boxes)
+            good = 2 * aside + free
+            if (best is None or good > best[0]) and not self.covered(p):
+                best = (good, at)
+                if good == 3:
+                    break
+        return best[1] if best else None
+
+
+def _distance(p, a, b):
+    """From a point to a segment"""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    n = dx * dx + dy * dy
+    t = 0.0 if n < 1e-18 else min(max(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / n, 0.0), 1.0)
+    return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+
+
+def _towards(face, direction):
+    """How a plane face stands to the reader: 1 seen straight on, -1 from
+    behind, 0 edge-on; the cosine between for one aslant; None for one that is
+    no plane"""
+    if not isinstance(face.Surface, Part.Plane):
+        return None
+    u0, u1, v0, v1 = face.ParameterRange
+    c = face.normalAt((u0 + u1) / 2, (v0 + v1) / 2).normalize().dot(direction)
+    if abs(c) >= PARALLEL:
+        return 1 if c > 0 else -1
+    return 0 if abs(c) <= math.sqrt(1 - PARALLEL * PARALLEL) else c
+
+
+def _points_on(face):
+    """Places on a plane face, spread evenly, none in a hole of it"""
+    turned = face.copy()
+    axis = face.Surface.Axis
+    turn = App.Placement(App.Vector(), App.Rotation(axis, App.Vector(0, 0, 1)))
+    turned.transformShape((turn * App.Placement(-face.Surface.Position, App.Rotation())).toMatrix())
+    box = turned.BoundBox
+    step = max(box.XLength, box.YLength) / DOT_PLACES
+    if step < 1e-9:
+        return []
+    out = []
+    nx, ny = max(int(box.XLength / step), 1), max(int(box.YLength / step), 1)
+    for half in (0.5, 0.0):
+        if len(out) > DOT_PLACES:
+            break  # the places between only for a narrow ring
+        for i in range(nx + 1):
+            for j in range(ny + 1):
+                at = App.Vector(box.XMin + (i + half) * box.XLength / nx,
+                                box.YMin + (j + half) * box.YLength / ny, box.ZMin)
+                p = turn.inverse().multVec(at) + face.Surface.Position
+                if face.isInside(p, 1e-7, False):
+                    out.append(p)
+    return out
+
+
 def _visible(names):
     """(i, n): the view's visible edge i, projected from its source's Edge n"""
     return [(i, index) for i, (name, _source, index) in enumerate(names)
@@ -525,8 +711,10 @@ def _visible(names):
 def _offset(view, names, shape):
     """What takes a point the view projects (projectPoint, about the
     document's origin) to its lines (about the middle of what it shows):
-    a vector, unscaled and y up, from a visible edge whose ends agree; or
+    a vector, unscaled and y up, from a visible edge whose ends agree, or,
+    of a round part, that shows none with two ends, a circle's centre; or
     None"""
+    centre = None
     for i, index in _visible(names):
         e3 = shape.Edges[index - 1]
         e2 = view.getEdgeByIndex(i)
@@ -537,7 +725,11 @@ def _offset(view, names, shape):
             off = a2 - p3
             if (q3 + off - b2).Length < 1e-6 and (a3 - b3).Length > 1e-6:
                 return App.Vector(off.x, off.y, 0)
-    return None
+        if centre is None and isinstance(e3.Curve, Part.Circle) \
+                and isinstance(e2.Curve, (Part.Circle, Part.Ellipse)):
+            off = e2.Curve.Center - view.projectPoint(e3.Curve.Center, False)
+            centre = App.Vector(off.x, off.y, 0)
+    return centre
 
 
 def _paper(view, scale, p):
@@ -670,6 +862,20 @@ def _old(view):
     return out
 
 
+def _ending(c, callout, on_face, made=False):
+    """The leader's end: a dot on a face, else a datum's triangle or an arrow on
+    a line. One the user gave it of another kind is theirs, unless it is \a made
+    just now"""
+    ends = ("Filled Triangle", "Filled Arrow", "Dot")
+    want = "Dot" if on_face else ends[0 if callout.TypeId == "PMI::Datum" else 1]
+    if c.EndType != want and (made or c.EndType in ends):
+        c.EndType = want
+
+
+def _middle(places):
+    return (sum(p[0] for p in places) / len(places), sum(p[1] for p in places) / len(places))
+
+
 def _moved(c):
     at = c.ImportOffset
     if len(at) != 2:
@@ -678,12 +884,28 @@ def _moved(c):
             or abs(c.Y.Value - c.OriginY.Value - at[1]) > 1e-6)
 
 
+class Imported(tuple):
+    """What an import did: (made, updated, removed), and `left`: the 3D ones it
+    did not bring over, each with why -- [(callout or dimension, reason)]"""
+
+    left = ()
+
+
+# Why an annotation is not brought over
+FACES_ELSEWHERE = "it faces another way"
+NOT_SEEN = "its face is not seen in this view"
+NO_FACE = "it is on no face"
+NOT_TRUE = "the view does not show its true size"
+ANGLE = "angle dimensions are not brought over yet"
+
+
 def importAnnotations(view, every=False, replace=False):
     """Import or refresh the PMI callouts and dimensions of \\a view's source;
     with \\a every, those whose plane is not the view's too. With \\a replace
     -- the view looking another way than when they were placed -- the
     dimensions kept are placed again as new ones are (the callouts no one
-    moved always are). Returns (made, updated, removed), or None when the
+    moved always are). Returns Imported -- (made, updated, removed), and what was
+    left out with why -- or None when the
     view has no projection yet (nothing changes then: run it once the view
     is computed)"""
     names = view.getEdgeNames()
@@ -708,7 +930,10 @@ def importAnnotations(view, every=False, replace=False):
     pview = getattr(view, "PMIView", None)
     only = _members(pview) if pview is not None else None
     old = _old(view)
-    made, updated, keep, plans = [], [], set(), []
+    scale = view.getScale()
+    segments = _lines(view, names, scale)
+    offset = _offset(view, names, shape)
+    made, updated, keep, plans, left = [], [], set(), [], []
     for callout in _callouts(sources):
         pset = _set_of(callout)
         if pset is None:
@@ -720,53 +945,107 @@ def importAnnotations(view, every=False, replace=False):
             if callout not in only:
                 continue
         elif not square and not every:
+            left.append((callout, FACES_ELSEWHERE))
             continue
         faces = _feature_faces(callout)
         if not faces:
+            left.append((callout, NO_FACE))
             continue
-        # Its feature's longest visible edge: the leader's end, at its middle;
-        # of edges as long, the one nearest where the frame stands in 3D
         at = to_doc.multVec(callout.Plane.multVec(_centre3d(callout)))
-        found = []
-        for i, (name, _source, index) in enumerate(names):
-            if index <= 0 or ";HLR:V" not in name:
-                continue
-            edge3d = shape.Edges[index - 1]
-            mid3d = edge3d.valueAt((edge3d.FirstParameter + edge3d.LastParameter) / 2)
-            if min(f.distToShape(Part.Vertex(mid3d))[0] for f in faces) > 1e-6:
-                continue
-            edge2d = view.getEdgeByIndex(i)
-            mid2d = edge2d.valueAt((edge2d.FirstParameter + edge2d.LastParameter) / 2)
-            found.append((edge2d.Length, mid2d, mid3d, edge2d))
-        if not found:
-            continue
-        longest = max(f[0] for f in found)
-        _length, mid2d, mid3d, edge2d = min((f for f in found if f[0] >= longest * (1 - 1e-6)),
-                                            key=lambda f: (f[2] - at).Length)
-        # The view's frame, a balloon's Origin and X/Y: unscaled, y up, as
-        # getEdgeByIndex gives the edges (whatever its comment says)
-        tip = (mid2d.x, mid2d.y)
-        if square:
-            # Where the 3D view shows it: the middle of its frame, projected
-            offset = view.projectPoint(at - mid3d, False)
-            stand = (offset.x, offset.y)
+        spots, edge2d = None, None
+        plane = [_towards(f, direction) for f in faces]
+        if callout.TypeId == "PMI::DatumTarget":
+            # On the target itself, wherever on the face that is
+            facing = [f for f, c in zip(faces, plane) if c is not None and c > 1e-9]
+            points = [to_doc.multVec(callout.Target.Base)] if facing else []
+        elif None in plane:
+            points = []  # a hole, a pin: on its rim or its outline, below
         else:
-            stand = (STAND_OFF, STAND_OFF)
+            points = [p for f, c in zip(faces, plane) if c > 1e-9 for p in _points_on(f)]
+        if points and offset is not None:
+            # A plane seen from in front: on it. On its outline a mark is the
+            # next face's, seen edge-on there (register 871)
+            spots = _Spots(view, shape, direction, offset, scale,
+                           [] if callout.TypeId == "PMI::DatumTarget" else segments, points,
+                           [f for f, c in zip(faces, plane) if c is not None and c > 1e-9])
+            if not spots.places:
+                spots = None
+        if spots is None:
+            # Its feature's longest visible edge: the leader's end, at its
+            # middle; of edges as long, the one nearest where the frame stands
+            # in 3D. Of a plane only where it is seen edge-on: the outline of
+            # one seen from behind, or covered, is what is in front of it
+            edged = [f for f, c in zip(faces, plane) if c is None or c == 0]
+            found = []
+            for i, (name, _source, index) in enumerate(names if edged else []):
+                if index <= 0 or ";HLR:V" not in name:
+                    continue
+                edge3d = shape.Edges[index - 1]
+                mid3d = edge3d.valueAt((edge3d.FirstParameter + edge3d.LastParameter) / 2)
+                if min(f.distToShape(Part.Vertex(mid3d))[0] for f in edged) > 1e-6:
+                    continue
+                e2 = view.getEdgeByIndex(i)
+                mid2d = e2.valueAt((e2.FirstParameter + e2.LastParameter) / 2)
+                found.append((e2.Length, mid2d, mid3d, e2))
+            if not found:
+                left.append((callout, NOT_SEEN))
+                continue
+            longest = max(f[0] for f in found)
+            _length, mid2d, mid3d, edge2d = min(
+                (f for f in found if f[0] >= longest * (1 - 1e-6)),
+                key=lambda f: (f[2] - at).Length)
+            # The view's frame, a balloon's Origin and X/Y: unscaled, y up, as
+            # getEdgeByIndex gives the edges (whatever its comment says)
+            tip = (mid2d.x, mid2d.y)
+            if square:
+                # Where the 3D view shows it: the middle of its frame, projected
+                away = view.projectPoint(at - mid3d, False)
+                stand = (away.x, away.y)
+            else:
+                stand = (STAND_OFF, STAND_OFF)
+            on = [f for f, c in zip(faces, plane) if c == 0
+                  and f.distToShape(Part.Vertex(mid3d))[0] < 1e-6]
+            if on:
+                # On a plane's line: out of the part, where the plane looks to
+                u0, u1, v0, v1 = on[0].ParameterRange
+                out = view.projectPoint(on[0].normalAt((u0 + u1) / 2, (v0 + v1) / 2), False)
+                out = App.Vector(out.x, out.y, 0).normalize()
+                short = OUTSIDE / scale - (stand[0] * out.x + stand[1] * out.y)
+                if short > 0:
+                    stand = (stand[0] + short * out.x, stand[1] + short * out.y)
+        else:
+            stands = view.projectPoint(at, False) + offset
+            wanted = (stands.x * scale, stands.y * scale)
+            if not square:
+                middle = spots.nearest(*_middle([p[0] for p in spots.places]))
+                wanted = (middle[0] + STAND_OFF * scale, middle[1] + STAND_OFF * scale)
+            tip = spots.nearest(*wanted)
+            tip = (tip[0] / scale, tip[1] / scale)
+            stand = (wanted[0] / scale - tip[0], wanted[1] / scale - tip[1])
         olds = old.get(callout.Name, [])
         c = olds[0] if olds else None
         for extra in olds[1:]:
             view.Document.removeObject(extra.Name)
-        plans.append((callout, c, tip, stand, c is not None and _moved(c), edge2d))
+        plans.append((callout, c, tip, stand, c is not None and _moved(c), edge2d, spots))
         if c is not None:
             keep.add(c.Name)
     # On paper: the moved ones where the user put them, and the ones kept;
     # each other nearest where the 3D view shows it, clear of those, of the
     # ones placed before it, of the view's lines and of the dimensions'
-    scale = view.getScale()
-    segments = _lines(view, names, scale)
     bounds, boxes = _sheet(view)
-    for callout, c, tip, _stand, moved, edge2d in plans:
-        if moved:
+    for callout, c, tip, _stand, moved, edge2d, spots in plans:
+        if moved and spots is not None:
+            # The frame where the user put it. Its end stays where it is if
+            # that is on the face, as the user may have moved it too; an older
+            # drawing's, on the face's outline, goes onto it
+            if not spots.holds(c.OriginX.Value * scale, c.OriginY.Value * scale):
+                near = spots.nearest(c.X.Value * scale, c.Y.Value * scale)
+                c.OriginX, c.OriginY = near[0] / scale, near[1] / scale
+                c.ImportOffset = []
+            _ending(c, callout, True)
+            updated.append(c)
+            boxes.append(_box(c, scale))
+        elif moved:
             # Its leader to the feature as it is now, the frame where it was
             # against it
             dx, dy = c.X.Value - c.OriginX.Value, c.Y.Value - c.OriginY.Value
@@ -791,6 +1070,7 @@ def importAnnotations(view, every=False, replace=False):
                 tip = _end(edge2d, tip, (tip[0] + dx, tip[1] + dy))
             c.OriginX, c.OriginY = tip
             c.X, c.Y = tip[0] + dx, tip[1] + dy
+            _ending(c, callout, False)
             updated.append(c)
             boxes.append(_box(c, scale))
     for source, olds in old.items():
@@ -808,7 +1088,6 @@ def importAnnotations(view, every=False, replace=False):
     extent = (min(xs), min(ys), max(xs), max(ys))
     olddims = _old_dimensions(view)
     keepdims = set()
-    offset = _offset(view, names, shape)
     dimplans = []
     dimlines = []
     for dim in _dimensions(sources):
@@ -821,6 +1100,7 @@ def importAnnotations(view, every=False, replace=False):
             if dim not in only:
                 continue
         elif abs(normal.dot(direction)) < PARALLEL and not every:
+            left.append((dim, FACES_ELSEWHERE))
             continue
         at = None
         if abs(normal.dot(direction)) >= PARALLEL and offset is not None:
@@ -829,6 +1109,7 @@ def importAnnotations(view, every=False, replace=False):
             at = ((p.x + offset.x) * scale, (p.y + offset.y) * scale)
         plan = _dimension(view, names, shape, dim, direction, scale, extent, at)
         if plan is None:
+            left.append((dim, ANGLE if dim.Type == "Angle" else NOT_TRUE))
             continue
         kind, subs, wanted = plan
         ds = olddims.get(dim.Name, [])
@@ -856,14 +1137,19 @@ def importAnnotations(view, every=False, replace=False):
             dimlines += _dimension_lines(view, subs, kind, wanted, size, scale,
                                          DIMENSION_REACH)[:2]
     leaders = []
-    for callout, c, tip, stand, moved, edge2d in plans:
+    # Those whose leader ends on a line first: a dot on a face finds another
+    # place for itself, out of their way
+    plans.sort(key=lambda p: p[6] is not None)
+    for callout, c, tip, stand, moved, edge2d, spots in plans:
         if moved:
             continue
         size = _size(callout, _height(c))
-        half = size[0] / 2 / scale if callout.TypeId == "PMI::Datum" else None
+        half = size[0] / 2 / scale if callout.TypeId == "PMI::Datum" and spots is None else None
 
-        def end(x, y, edge2d=edge2d, mid=tip, half=half):
+        def end(x, y, edge2d=edge2d, mid=tip, half=half, spots=spots, size=size):
             """Its leader's end on paper for the frame at (x, y)"""
+            if spots is not None:
+                return spots.nearest(x, y, boxes, size)
             t = _end(edge2d, mid, (x / scale, y / scale), half)
             return (t[0] * scale, t[1] * scale)
 
@@ -873,16 +1159,31 @@ def importAnnotations(view, every=False, replace=False):
                 p = _square(edge2d, (x / scale, y / scale), half)
                 return (p[0] * scale, p[1] * scale)
 
-        x, y = _place(((tip[0] + stand[0]) * scale, (tip[1] + stand[1]) * scale), size,
-                      boxes, segments + dimlines + leaders, bounds, tip=end, square=squared)
+        wanted = ((tip[0] + stand[0]) * scale, (tip[1] + stand[1]) * scale)
+        lines, hard = segments + dimlines + leaders, dimlines + leaders
+        at = None
+        if spots is not None or isinstance(edge2d.Curve, Part.Circle):
+            # On a face, or a hole: outside the part's outline, where there is
+            # room for it and its leader, across that, need not be long
+            at = _outside(extent, wanted, (tip[0] * scale, tip[1] * scale), size, boxes, lines,
+                          bounds, end, hard)
+        x, y = at or _place(wanted, size, boxes, lines, bounds, tip=end, square=squared, hard=hard)
         boxes.append((x - size[0] / 2, y - size[1] / 2, x + size[0] / 2, y + size[1] / 2))
         # Its leader, for the next frames to keep off
         seg = _leader((x, y), size, end(x, y))
         if seg is not None:
             leaders.append(seg)
-        tip = _end(edge2d, tip, (x / scale, y / scale), half)
+        if spots is not None:
+            dot = end(x, y)
+            tip = (dot[0] / scale, dot[1] / scale)
+            # and no frame over it
+            boxes.append((dot[0] - DOT_CLEAR, dot[1] - DOT_CLEAR,
+                          dot[0] + DOT_CLEAR, dot[1] + DOT_CLEAR))
+        else:
+            tip = _end(edge2d, tip, (x / scale, y / scale), half)
         stand = (x / scale - tip[0], y / scale - tip[1])
         if c is not None:
+            _ending(c, callout, spots is not None)
             c.OriginX, c.OriginY = tip
             c.X, c.Y = tip[0] + stand[0], tip[1] + stand[1]
             c.ImportOffset = [stand[0], stand[1]]
@@ -894,7 +1195,7 @@ def importAnnotations(view, every=False, replace=False):
         c.SourceView = view
         c.Source = callout
         c.Label = callout.Label
-        c.EndType = "Filled Triangle" if callout.TypeId == "PMI::Datum" else "Filled Arrow"
+        _ending(c, callout, spots is not None, made=True)
         c.OriginX, c.OriginY = tip
         c.X, c.Y = tip[0] + stand[0], tip[1] + stand[1]
         c.ImportOffset = [stand[0], stand[1]]
@@ -936,7 +1237,9 @@ def importAnnotations(view, every=False, replace=False):
                 continue
             removed.append(c.Label)
             view.Document.removeObject(c.Name)
-    return made, updated, removed
+    result = Imported((made, updated, removed))
+    result.left = left
+    return result
 
 
 # Pages from PMI views (docs/GDandT.md sec 9 item 6)

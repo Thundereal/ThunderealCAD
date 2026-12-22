@@ -3607,7 +3607,10 @@ public:
         if (!ec)
             acc->bind(ep, ec);
         if (!ec)
-            acc->listen(4, ec);
+            // As many waiting connections as the system allows: a viewer
+            // makes one per request, and one that finds no room is reset
+            // on a Mac and waits a second on Linux (register 916)
+            acc->listen(boost::asio::socket_base::max_listen_connections, ec);
         if (ec) {
             acc->close(ec);
             return nullptr;

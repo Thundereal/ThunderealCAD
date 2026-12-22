@@ -36,6 +36,11 @@
 #include <QStringList>
 #endif
 
+#include <functional>
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QPainterPath>
 #include <QTextItem>
 
@@ -45,9 +50,11 @@
 #include <Base/Console.h>
 #include <Base/Stream.h>
 #include <Base/Tools.h>
+#include <Base/WriteWhole.h>
 #include <Gui/Application.h>
 #include <Gui/Command.h>
 #include <Gui/Document.h>
+#include <Gui/MainWindow.h>
 #include <Gui/ViewProvider.h>
 
 #include <Mod/TechDraw/App/DrawPage.h>
@@ -236,7 +243,72 @@ bool onNativePrinter(const QPainter& painter)
     return printer && printer->outputFormat() == QPrinter::NativeFormat;
 }
 
+[[noreturn]] void cannotWrite(const std::string& file, const QString& why)
+{
+    const std::string message = "Cannot write the file. " + why.toStdString() + ": ";
+    THROWM(Base::FileException, message.c_str(), Base::FileInfo(file));
+}
+
+/** A PDF drawn by \a draw, whole or not at all (registers 902 and 910).
+ *
+ * A file that cannot be written is refused before anything is drawn: a page
+ * went onto a painter that had not started, 2588 warnings and no word to the
+ * user. What the exception says is the system's reason and the file.
+ */
+void writePdf(const std::string& file,
+              const std::function<void(QPdfWriter& writer)>& layout,
+              const std::function<void(QPdfWriter& writer, QPainter& painter)>& draw)
+{
+    PagePrinter::refuseUnwritable(file);
+
+    Base::writeWhole(Base::FileInfo(file), [&](const std::string& path) {
+        QFile out(QString::fromStdString(path));
+        if (!out.open(QIODevice::WriteOnly)) {
+            cannotWrite(file, out.errorString());
+        }
+        QPdfWriter writer(&out);
+        layout(writer);
+        {
+            // first page does not respect page layout unless painter is created
+            // after pdfWriter layout is established.
+            QPainter painter;
+            if (!painter.begin(&writer)) {
+                cannotWrite(file, QObject::tr("The PDF writer did not start"));
+            }
+            draw(writer, painter);
+            painter.end();
+        }
+        // a full disk is known here
+        if (!out.flush() || out.error() != QFileDevice::NoError) {
+            cannotWrite(file, out.errorString());
+        }
+    });
+}
+
 } // namespace
+
+void PagePrinter::refuseUnwritable(const std::string& file)
+{
+    const QString name = QString::fromStdString(file);
+    QFile there(name);
+    if (there.exists()) {
+        // for reading too, so that it is not emptied
+        if (!there.open(QIODevice::ReadWrite)) {
+            cannotWrite(file, there.errorString());
+        }
+        there.close();
+    }
+    else if (!QFileInfo(name).dir().exists()) {
+        cannotWrite(file, QObject::tr("The folder is not there"));
+    }
+}
+
+void PagePrinter::sayItFailed(const Base::Exception& e)
+{
+    e.ReportException();
+    QMessageBox::critical(Gui::getMainWindow(), QObject::tr("Export failed"),
+                          QString::fromUtf8(e.what()));
+}
 
 /* TRANSLATOR TechDrawGui::PagePrinter */
 
@@ -299,34 +371,32 @@ void PagePrinter::printPdf(std::string file)
         Base::Console().Warning("PagePrinter - no file specified\n");
         return;
     }
-    QString filename = QString::fromUtf8(file.data(), file.size());
     // No QPrinter: all it gave was a resolution and a layout with no
     // margins, and its constructor asks the print system for the default
     // printer -- with no CUPS daemon answering, a minute's wait for every
     // export. A full-page PDF QPrinter at HighResolution is 1200 dpi.
     const int resolution = 1200;
 
-    QPdfWriter pdfWriter(filename);
-    QString documentName = QString::fromUtf8(m_vpPage->getDrawPage()->getNameInDocument());
-    pdfWriter.setTitle(documentName);
-    pdfWriter.setResolution(resolution);
-
     PaperAttributes attr = getPaperAttributes(m_vpPage->getDrawPage());
     double width = attr.pagewidth;
     double height = attr.pageheight;
-    QPageLayout pageLayout(QPageSize(QPageSize::A4), QPageLayout::Portrait, QMarginsF());
-    setPageLayout(pageLayout, m_vpPage->getDrawPage(), width, height);
-    pdfWriter.setPageLayout(pageLayout);
 
-    // first page does not respect page layout unless painter is created after
-    // pdfWriter layout is established.
-    QPainter painter(&pdfWriter);
-
-    QRectF sourceRect(0.0, Rez::guiX(-height), Rez::guiX(width), Rez::guiX(height));
-    double dpmm = resolution / 25.4;
-    QRect targetRect(0, 0, width * dpmm, height * dpmm);
-    renderPage(m_vpPage, painter, sourceRect, targetRect);
-    painter.end();
+    writePdf(file,
+        [&](QPdfWriter& pdfWriter) {
+            QString documentName =
+                QString::fromUtf8(m_vpPage->getDrawPage()->getNameInDocument());
+            pdfWriter.setTitle(documentName);
+            pdfWriter.setResolution(resolution);
+            QPageLayout pageLayout(QPageSize(QPageSize::A4), QPageLayout::Portrait, QMarginsF());
+            setPageLayout(pageLayout, m_vpPage->getDrawPage(), width, height);
+            pdfWriter.setPageLayout(pageLayout);
+        },
+        [&](QPdfWriter&, QPainter& painter) {
+            QRectF sourceRect(0.0, Rez::guiX(-height), Rez::guiX(width), Rez::guiX(height));
+            double dpmm = resolution / 25.4;
+            QRect targetRect(0, 0, width * dpmm, height * dpmm);
+            renderPage(m_vpPage, painter, sourceRect, targetRect);
+        });
 }
 
 
@@ -342,7 +412,12 @@ void PagePrinter::print(QPrinter* printer)
     setPageLayout(pageLayout, dp, width, height);
     printer->setPageLayout(pageLayout);
 
-    QPainter painter(printer);
+    QPainter painter;
+    if (!painter.begin(printer)) {
+        // also where the user closed the printer's own dialog: no box
+        Base::Console().Warning("PagePrinter - printing did not start\n");
+        return;
+    }
 
     QRect targetRect = printer->pageLayout().fullRectPixels(printer->resolution());
     QRectF sourceRect(0.0, Rez::guiX(-height), Rez::guiX(width), Rez::guiX(height));
@@ -355,7 +430,12 @@ void PagePrinter::printAll(QPrinter* printer, App::Document* doc,
                            const std::vector<App::DocumentObject*>& pages)
 {
 //    Base::Console().Message("PP::printAll()\n");
-    QPainter painter(printer);
+    QPainter painter;
+    if (!painter.begin(printer)) {
+        // also where the user closed the printer's own dialog: no box
+        Base::Console().Warning("PagePrinter - printing did not start\n");
+        return;
+    }
     QPageLayout pageLayout = printer->pageLayout();
     bool firstTime = true;
     // the pages given -- the selected ones (docs/HandsOnQueue.md entry 127)
@@ -405,53 +485,53 @@ void PagePrinter::printAllPdf(QPrinter* printer, App::Document* doc,
 //    Base::Console().Message("PP::printAllPdf()\n");
     double dpmm = printer->resolution() / 25.4;
 
-    QString outputFile = printer->outputFileName();
-    QString documentName = QString::fromUtf8(doc->getName());
-    QPdfWriter pdfWriter(outputFile);
-    // setPdfVersion sets the printed PDF Version to comply with PDF/A-1b, more details under: https://www.kdab.com/creating-pdfa-documents-qt/
-    // but this is not working as of Qt 5.12
-    //printer->setPdfVersion(QPagedPaintDevice::PdfVersion_A1b);
-    //pdfWriter.setPdfVersion(QPagedPaintDevice::PdfVersion_A1b);
-    pdfWriter.setTitle(documentName);
-    pdfWriter.setResolution(printer->resolution());
-    QPainter painter(&pdfWriter);
-    QPageLayout pageLayout = printer->pageLayout();
+    writePdf(printer->outputFileName().toStdString(),
+        [&](QPdfWriter& pdfWriter) {
+            // setPdfVersion sets the printed PDF Version to comply with PDF/A-1b, more details under: https://www.kdab.com/creating-pdfa-documents-qt/
+            // but this is not working as of Qt 5.12
+            //printer->setPdfVersion(QPagedPaintDevice::PdfVersion_A1b);
+            //pdfWriter.setPdfVersion(QPagedPaintDevice::PdfVersion_A1b);
+            pdfWriter.setTitle(QString::fromUtf8(doc->getName()));
+            pdfWriter.setResolution(printer->resolution());
+        },
+        [&](QPdfWriter& pdfWriter, QPainter& painter) {
+            QPageLayout pageLayout = printer->pageLayout();
 
-    bool firstTime = true;
-    std::vector<App::DocumentObject*> docObjs = !pages.empty()
-        ? pages : doc->getObjectsOfType(TechDraw::DrawPage::getClassTypeId());
-    for (auto& obj : docObjs) {
-        Gui::ViewProvider* vp = Gui::Application::Instance->getViewProvider(obj);
-        if (!vp) {
-            continue;// can't print this one
-        }
-        TechDrawGui::ViewProviderPage* vpp = dynamic_cast<TechDrawGui::ViewProviderPage*>(vp);
-        if (!vpp) {
-            continue;// can't print this one
-        }
+            bool firstTime = true;
+            std::vector<App::DocumentObject*> docObjs = !pages.empty()
+                ? pages : doc->getObjectsOfType(TechDraw::DrawPage::getClassTypeId());
+            for (auto& obj : docObjs) {
+                Gui::ViewProvider* vp = Gui::Application::Instance->getViewProvider(obj);
+                if (!vp) {
+                    continue;// can't print this one
+                }
+                TechDrawGui::ViewProviderPage* vpp = dynamic_cast<TechDrawGui::ViewProviderPage*>(vp);
+                if (!vpp) {
+                    continue;// can't print this one
+                }
 
-        TechDraw::DrawPage* dp = static_cast<TechDraw::DrawPage*>(obj);
-        PaperAttributes attr = getPaperAttributes(dp);
-        double width = attr.pagewidth;
-        double height = attr.pageheight;
-        setPageLayout(pageLayout, dp, width, height);
-        pdfWriter.setPageLayout(pageLayout);
+                TechDraw::DrawPage* dp = static_cast<TechDraw::DrawPage*>(obj);
+                PaperAttributes attr = getPaperAttributes(dp);
+                double width = attr.pagewidth;
+                double height = attr.pageheight;
+                setPageLayout(pageLayout, dp, width, height);
+                pdfWriter.setPageLayout(pageLayout);
 
-        //for some reason the first page doesn't obey the pageLayout, so we have to print
-        //a sacrificial blank page, but we make it a feature instead of a bug by printing a
-        //table of contents on the sacrificial page.
-        // see the note about this in printAll()
-        if (firstTime) {
-            firstTime = false;
-            printBannerPage(printer, painter, pageLayout, doc, docObjs);
-        }
-        pdfWriter.newPage();
+                //for some reason the first page doesn't obey the pageLayout, so we have to print
+                //a sacrificial blank page, but we make it a feature instead of a bug by printing a
+                //table of contents on the sacrificial page.
+                // see the note about this in printAll()
+                if (firstTime) {
+                    firstTime = false;
+                    printBannerPage(printer, painter, pageLayout, doc, docObjs);
+                }
+                pdfWriter.newPage();
 
-        QRectF sourceRect(0.0, Rez::guiX(-height), Rez::guiX(width), Rez::guiX(height));
-        QRect targetRect(0, 0, width * dpmm, height * dpmm);
-        renderPage(vpp, painter, sourceRect, targetRect);
-    }
-    painter.end();
+                QRectF sourceRect(0.0, Rez::guiX(-height), Rez::guiX(width), Rez::guiX(height));
+                QRect targetRect(0, 0, width * dpmm, height * dpmm);
+                renderPage(vpp, painter, sourceRect, targetRect);
+            }
+        });
 }
 
 //static
@@ -586,10 +666,16 @@ void PagePrinter::saveDXF(std::string fileName)
     TechDraw::DrawPage* page = m_vpPage->getDrawPage();
     std::string PageName = page->getNameInDocument();
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Save page to dxf"));
-    Gui::Command::doCommand(Gui::Command::Doc, "import TechDraw");
-    Gui::Command::doCommand(Gui::Command::Doc,
-                            "TechDraw.writeDXFPage(App.activeDocument().%s, %s)",
-                            PageName.c_str(), Base::Tools::pythonLiteral(fileName).c_str());
+    try {
+        Gui::Command::doCommand(Gui::Command::Doc, "import TechDraw");
+        Gui::Command::doCommand(Gui::Command::Doc,
+                                "TechDraw.writeDXFPage(App.activeDocument().%s, %s)",
+                                PageName.c_str(), Base::Tools::pythonLiteral(fileName).c_str());
+    }
+    catch (...) {
+        Gui::Command::abortCommand();
+        throw;
+    }
     Gui::Command::commitCommand();
 }
 

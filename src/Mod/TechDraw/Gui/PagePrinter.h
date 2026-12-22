@@ -32,6 +32,10 @@
 
 QT_BEGIN_NAMESPACE
 class QGraphicsScene;
+
+namespace Base {
+class Exception;
+}
 QT_END_NAMESPACE
 
 namespace TechDraw {
@@ -92,6 +96,12 @@ public:
     void saveSVG(std::string file);
     void saveDXF(std::string file);
     void savePDF(std::string file);
+
+    /// Throws a Base::FileException with the system's reason where \a file
+    /// cannot be written; asked before a page is drawn
+    static void refuseUnwritable(const std::string& file);
+    /// A box with what an export threw, for the commands and dialogs
+    static void sayItFailed(const Base::Exception& e);
 
     void setDocumentName(const std::string&);
     void setScene(QGSPage* scene, QGVPage* view);

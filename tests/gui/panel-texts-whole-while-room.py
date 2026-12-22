@@ -28,10 +28,15 @@ Hole and the Fillet, claims:
     says it, the one it took undragged;
   - the overlay dragged to that own width before: it stays, every text whole.
 And:
-  - the Pad's Type and the Hole's Threaded switched there and back: the overlay
-    is never narrower than before, and as wide the second time as the first;
+  - the Pad's Type and the Hole's Threaded switched there and back, docked and
+    overlaid: never narrower than before, as wide the second time as the first,
+    and every text whole after each switch;
+  - a text of the Pad's made longer during the edit, docked and overlaid: it is
+    whole as well; the width stays when it is short again, and is back after
+    the edit;
   - the dock dragged narrower during the Pad's edit: it stays there, at the
-    least width or above, its cut texts with "...".
+    least width or above, its cut texts with "...", and a text made longer
+    then does not widen it.
 Pictures of each, texts-<panel>-<phase>.png, go to notes.
 
 Run through scripts/gui-test.cmd (Windows, hidden desktop) or
@@ -347,18 +352,46 @@ def undragged(features, phase):
               (before, after))
 
 
-def modes(features):
+def longer(f, phase):
+    """A text that grows during the edit, as a mode's or a language's may"""
+    show_tasks()
+    before = holder().width()
+    edit(f)
+    opened = holder().width()
+    label = next((w for w in texts() if isinstance(w, QtWidgets.QLabel)
+                  and plain(w).startswith("Length")), None)
+    if check("%s: the Pad has its Length label" % phase, label is not None):
+        was = label.text()
+        label.setText("Length measured along the axis")
+        settle(1.5)
+        items = cut()
+        wide = holder().width()
+        check("%s: a text made longer during the edit is whole too" % phase, not items,
+              (told(items), opened, wide))
+        picture("Pad-longer-%s" % phase)
+        label.setText(was)
+        settle(1.5)
+        check("%s: short again, the width stays" % phase, abs(holder().width() - wide) <= 2,
+              (wide, holder().width()))
+    end()
+    check("%s: the edit with the longer text ended, the width is back" % phase,
+          abs(holder().width() - before) <= 8, (before, holder().width()))
+
+
+def modes(features, phase):
     def swing(name, switch, there, back):
+        name = "%s, %s" % (name, phase)
         first = holder().width()
-        switch(there)
-        settle(1.2)
-        second = holder().width()
-        switch(back)
-        settle(1.2)
-        third = holder().width()
-        switch(there)
-        settle(1.2)
-        fourth = holder().width()
+        bad = []
+
+        def at(value):
+            switch(value)
+            settle(1.2)
+            bad.extend(told(cut()))
+            return holder().width()
+
+        second, third, fourth = at(there), at(back), at(there)
+        check("%s: every text is whole after each switch" % name, not bad, bad)
         note("INFO %s: %s" % (name, (first, second, third, fourth)))
         check("%s: never narrower, no moving back and forth" % name,
               first <= second == third == fourth, (first, second, third, fourth))
@@ -380,8 +413,11 @@ def modes(features):
     thread = next((w for w in boxes if w.objectName() == "ThreadType" and w.count() > 1), None)
     if check("the Hole has its Standard box", thread is not None):
         now = thread.currentIndex()
-        swing("the Hole's Standard %d, 1 and back" % now, thread.setCurrentIndex,
-              1 if now != 1 else 0, now)
+        other = 1 if now != 1 else 0
+        swing("the Hole's Standard %d, %d and back" % (now, other), thread.setCurrentIndex,
+              other, now)
+        thread.setCurrentIndex(now)
+        settle(1)
     end()
 
 
@@ -456,6 +492,12 @@ def dock_dragged(features):
     picture("Pad-dock-dragged")
     items = check_cut("the Pad docked, dragged narrow")
     check("the Pad docked, dragged narrow: precondition, a text is cut", items, len(items))
+    label = next(w for w in texts() if isinstance(w, QtWidgets.QLabel)
+                 and plain(w).startswith("Length"))
+    label.setText("Length measured along the axis")
+    settle(1.5)
+    check("the Pad docked, dragged narrow: a text made longer does not widen it",
+          abs(d.width() - narrow) <= 2, (narrow, d.width()))
     end()
 
 
@@ -472,13 +514,16 @@ def run():
         if not check("the Combo View is docked", not overlaid()):
             return
         undragged(features, "docked")
+        longer(features["Pad"], "docked")
+        modes(features, "docked")
         dock_state = mw().saveState()
         FreeCADGui.runCommand("Std_DockOverlayAll")
         settle(2.5)
         show_tasks()
         if check("every dock overlaid: the Combo View is in an overlay", overlaid()):
             undragged(features, "overlaid")
-            modes(features)
+            longer(features["Pad"], "overlaid")
+            modes(features, "overlaid")
             dragged(features)
             FreeCADGui.runCommand("Std_DockOverlayAll")
             settle(2.5)

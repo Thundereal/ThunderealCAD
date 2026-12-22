@@ -95,8 +95,14 @@ Put writeOver(const Base::FileInfo& file, const Base::FileInfo& written)
         // of nothing it fails, though nothing is to be done
         out << in.rdbuf();
     }
+    in.close();
     out.close();
-    if (!out) {
+    if (!in || !out) {
+        return Put::Broken;
+    }
+    // A copy that stops part way is no error to the stream with GCC's library,
+    // which still reads as good after the close: what the disk has is asked
+    if (file.isFile() && file.size() != written.size()) {
         return Put::Broken;
     }
     return Put::Done;

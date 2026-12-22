@@ -14144,6 +14144,47 @@ class FolderSaveCases(unittest.TestCase):
         st = os.stat(path)
         return (st.st_ino, st.st_mtime_ns, st.st_size)
 
+    def testAFolderWhoseHistoryMayNotBeWrittenIsWorkedIn(self):
+        # The log continues in a copy of the folder's History.db. Read-only,
+        # or locked by its user (macOS), that file is not to be written; the
+        # copy is, where the file system clones it with what it is too
+        # (register 840).
+        for how in ("read-only", "locked"):
+            if how == "locked" and sys.platform != "darwin":
+                continue
+            with self.subTest(history=how):
+                name = "Kept" + how.replace("-", "")
+                doc, path = self.saved(name)
+                FreeCAD.closeDocument(doc.Name)
+                history = os.path.join(path, "History.db")
+                os.chmod(history, 0o400)
+                if how == "locked":
+                    os.chflags(history, 2)  # UF_IMMUTABLE
+                try:
+                    self.workIn(path, history)
+                finally:
+                    if how == "locked":
+                        os.chflags(history, 0)
+                    os.chmod(history, 0o600)
+
+    def workIn(self, path, history):
+        with open(history, "rb") as f:
+            before = f.read()
+        doc = self.track(FreeCAD.openDocument(path))
+        doc.UndoMode = 1
+        self.edit(doc, "longer", lambda d: setattr(d.Box0, "Length", 20))
+        names = [t["name"] for t in doc.getTransactionLog()]
+        self.assertIn("create", names)
+        self.assertIn("longer", names)
+        log = os.path.join(doc.TransientDir, "history", "log.db")
+        self.assertTrue(os.access(log, os.W_OK), oct(os.stat(log).st_mode))
+        self.assertEqual(getattr(os.stat(log), "st_flags", 0), 0)
+        transient = doc.TransientDir
+        FreeCAD.closeDocument(doc.Name)
+        self.assertFalse(os.path.exists(transient), "the copy could not be deleted")
+        with open(history, "rb") as f:
+            self.assertEqual(f.read(), before)
+
     def testASaveMovesInOnlyWhatChanged(self):
         doc, path = self.saved("Only")
         before = {n: self.stamp(os.path.join(path, n)) for n in ("Box1.xml", "Box2.xml")}

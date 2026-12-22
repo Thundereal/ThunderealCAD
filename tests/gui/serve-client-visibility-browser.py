@@ -28,6 +28,14 @@ a Chrome named by CHROME. Skips rather than fails when any is missing.
   CHROME=~/.cache/puppeteer/chrome/*/chrome-linux64/chrome \
   scripts/gui-test.sh tests/gui/serve-client-visibility-browser.py \
       /tmp/clientvis --timeout 600
+
+A browser that keeps its connection and never draws the first scene's boxes
+(register 916, seen once in ten runs) fails the first claim, and the run ends
+there with what was recorded: missed/record.txt, both pages' socket frames,
+requests and console on one clock; missed/decisions.txt, the viewers' own
+journals; the frames' bytes; and whether a camera move, a change of the
+document and a reload brought the boxes back. CLIENTVIS_JOIN_ONLY=1 ends each
+run after that first claim, for a loop.
 """
 import functools
 import http.server
@@ -62,7 +70,10 @@ DOC = "ServeClientVisBrowser"
 SETTLE_MS = 9000
 RUN_WAIT_S = 300
 
-state = {"doc": None, "done": False, "run": None, "t0": clock()}
+JOIN_ONLY = os.environ.get("CLIENTVIS_JOIN_ONLY") == "1"
+MISSED = os.path.join(OUT, "missed")
+
+state = {"doc": None, "done": False, "run": None, "t0": clock(), "changed": False}
 
 
 def viewer_stale():
@@ -109,6 +120,7 @@ class Run(threading.Thread):
                 + os.pathsep + env.get("LD_LIBRARY_PATH", ""))
             env["CLIENTVIS_PHASES"] = self.phase_path
             env["CLIENTVIS_RESULT"] = self.result_path
+            env["CLIENTVIS_RECORD"] = MISSED
             with open(self.log_path, "w", encoding="utf-8") as log:
                 proc = hiddenprocess.Popen(
                     ["node", DRIVER, self.url, str(SETTLE_MS)],
@@ -225,6 +237,12 @@ def build():
 
 def poll():
     run = state["run"]
+    if not state["changed"] and "change" in run.phases():
+        # a client missed the first scene: does a change bring it?
+        state["changed"] = True
+        doc = state["doc"]
+        doc.getObject("Box2").Height = 11
+        doc.recompute()
     if run.is_alive():
         if clock() - state["t0"] > RUN_WAIT_S:
             check("the browsers finished", False,
@@ -238,6 +256,18 @@ def poll():
 
 def count(shot, colour):
     return ((shot or {}).get(colour) or {}).get("n", 0)
+
+
+def say_missed(missed):
+    """What the driver recorded of a client that did not get the first scene"""
+    note("INFO the client(s) without the first scene: %s" % " ".join(missed.get("lost", [])))
+    for what in ("camera", "change", "reload"):
+        after = missed.get("after", {}).get(what, {})
+        note("INFO after a %s: %s" % (what, ", ".join(
+            "%s %s" % (tag, "has the boxes" if a.get("back") else "still without")
+            for tag, a in sorted(after.items())) or "not tried"))
+    note("INFO the scene the server gives a newcomer: %s" % missed.get("serverScene"))
+    note("INFO recorded in %s" % MISSED)
 
 
 def verify():
@@ -260,6 +290,11 @@ def verify():
               min(count(a0, "red"), count(a0, "green"),
                   count(b0, "red"), count(b0, "green")) > 200,
               (a0, b0))
+        if out.get("missed"):
+            say_missed(out["missed"])
+        if out.get("missed") or JOIN_ONLY:
+            finish()
+            return
         # A few hundred edge pixels blend red and green into "yellow";
         # the hidden box is tens of thousands.
         noise = max(count(a0, "yellow"), count(b0, "yellow"))

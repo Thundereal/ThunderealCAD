@@ -15,9 +15,21 @@
 // Usage:  node scripts/clientvis-drive.js <url> <settle_ms>
 // CLIENTVIS_PHASES and CLIENTVIS_RESULT name files (node buffers stdout to
 // a pipe): the phases as they pass, and the readings as JSON.
+//
+// A browser that keeps its connection and never draws the first scene
+// (register 916: once in ten runs, no trace of why) is recorded: what each
+// page received and sent on its socket and over HTTP, with one clock for
+// both, its console, and the viewers' own decision journals. Nothing of it
+// is written unless a picture misses a box; then it goes to the folder
+// CLIENTVIS_RECORD names, with what a camera move, a change of the document
+// (the test makes it, asked by the phase "change") and a reload brought
+// back. CLIENTVIS_JOIN_ONLY=1 ends after the first pictures, for a loop.
 const ppPath = process.env.PUPPETEER_PATH || 'puppeteer-core';
 const puppeteer = require(ppPath);
 const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const crypto = require('crypto');
 const oneScene = require('./browser-capture');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -134,6 +146,160 @@ async function capture(page, name) {
   return page.evaluate(n => window.__fcColours(n), name);
 }
 
+const t0 = Date.now();
+const recordDir = process.env.CLIENTVIS_RECORD;
+const MAX_LINES = 5000;
+const MAX_KEPT = 32 << 20;
+
+// Everything one page says and hears, on this process's clock.
+class Recorder {
+  constructor(tag) {
+    this.tag = tag;
+    this.lines = [];
+    this.bodies = [];
+    this.kept = 0;
+    this.urls = new Map();
+  }
+  say(text) {
+    if (this.lines.length < MAX_LINES)
+      this.lines.push([Date.now() - t0, this.tag, text]);
+  }
+  frame(way, response) {
+    if (response.opcode === 1) {
+      this.say(way + ' text ' + response.payloadData.length + ' '
+               + response.payloadData.slice(0, 300));
+      return;
+    }
+    const data = Buffer.from(response.payloadData, 'base64');
+    const n = this.bodies.length;
+    this.say(way + ' binary ' + data.length + ' #' + n + ' sha1 '
+             + crypto.createHash('sha1').update(data).digest('hex').slice(0, 12)
+             + ' starts ' + data.subarray(0, 24).toString('hex'));
+    const keep = this.kept + data.length <= MAX_KEPT;
+    this.bodies.push(keep ? data : null);
+    if (keep)
+      this.kept += data.length;
+  }
+  async attach(page) {
+    page.on('console', m => this.say('console ' + m.type() + ' '
+                                     + m.text().slice(0, 400)));
+    page.on('pageerror', e => this.say('page error ' + e.message));
+    const cdp = await page.target().createCDPSession();
+    await cdp.send('Network.enable');
+    cdp.on('Network.webSocketCreated', e => this.say('socket made ' + e.url));
+    cdp.on('Network.webSocketHandshakeResponseReceived',
+           e => this.say('socket open, status ' + e.response.status));
+    cdp.on('Network.webSocketFrameReceived',
+           e => this.frame('received', e.response));
+    cdp.on('Network.webSocketFrameSent', e => this.frame('sent', e.response));
+    cdp.on('Network.webSocketFrameError',
+           e => this.say('socket error ' + e.errorMessage));
+    cdp.on('Network.webSocketClosed', () => this.say('socket closed'));
+    cdp.on('Network.requestWillBeSent', e => {
+      this.urls.set(e.requestId, e.request.url);
+      this.say('asks ' + e.request.method + ' ' + e.request.url.slice(0, 300)
+               + (e.request.postData
+                  ? ' body ' + e.request.postData.slice(0, 600) : ''));
+    });
+    cdp.on('Network.responseReceived',
+           e => this.say('answer ' + e.response.status + ' '
+                         + e.response.url.slice(0, 300)));
+    cdp.on('Network.loadingFinished',
+           e => this.say('body in, ' + e.encodedDataLength + ' bytes, '
+                         + (this.urls.get(e.requestId) || '').slice(0, 300)));
+    cdp.on('Network.loadingFailed',
+           e => this.say('failed ' + e.errorText + ' '
+                         + (this.urls.get(e.requestId) || '').slice(0, 300)));
+  }
+}
+
+function get(url) {
+  return new Promise(resolve => {
+    const chunks = [];
+    const req = http.get(url, res => {
+      res.on('data', d => chunks.push(d));
+      res.on('end', () => resolve({status: res.statusCode,
+                                   body: Buffer.concat(chunks)}));
+    });
+    req.setTimeout(8000, () => req.destroy(new Error('no answer in 8 s')));
+    req.on('error', e => resolve({status: 0, body: Buffer.from(e.message)}));
+  });
+}
+
+const drawn = shot => !!shot && shot.red.n > 200 && shot.green.n > 200;
+
+// A client missed a box: what everybody said, and what brings it back.
+async function missed(pages, recorders, shots, sceneUrl) {
+  const lost = pages.map((page, i) => i).filter(i => !drawn(shots[i]));
+  const dir = recordDir;
+  fs.mkdirSync(dir, {recursive: true});
+  const report = {lost: lost.map(i => 'ab'[i]), first: shots, after: {}};
+  const picture = async (i, name) => {
+    try {
+      fs.writeFileSync(path.join(dir, name + '-' + 'ab'[i] + '.png'),
+                       Buffer.from(await oneScene.screenshot(
+                           pages[i], {encoding: 'base64'}), 'base64'));
+    }
+    catch (e) { recorders[i].say('no picture: ' + e.message); }
+  };
+  for (const i of pages.keys())
+    await picture(i, 'missed');
+  // The viewers' own journals, and the scene the server gives a newcomer
+  if (sceneUrl) {
+    const journals = await get(sceneUrl + '/decisions');
+    fs.writeFileSync(path.join(dir, 'decisions.txt'), journals.body);
+    const scene = await get(sceneUrl + '/scene');
+    report.serverScene = {status: scene.status, bytes: scene.body.length,
+                          starts: scene.body.subarray(0, 24).toString('hex')};
+    fs.writeFileSync(path.join(dir, 'server-scene.bin'), scene.body);
+  }
+  const again = async what => {
+    report.after[what] = {};
+    for (const i of lost) {
+      const shot = await capture(pages[i], 'after-' + what);
+      report.after[what]['ab'[i]] = {back: drawn(shot), shot: shot};
+      await picture(i, 'after-' + what);
+    }
+  };
+  recorders.forEach(r => r.say('TRIED: a camera move'));
+  for (const i of lost) {
+    await pages[i].evaluate(async () => {
+      const r = window.__fcRect();
+      window.__fcMouse('mousedown', r.cx, r.cy, 1, 0);
+      for (let k = 1; k <= 10; ++k) {
+        window.__fcMouse('mousemove', r.cx + 6 * k, r.cy + 3 * k, 1, 0);
+        await new Promise(ok => setTimeout(ok, 30));
+      }
+      window.__fcMouse('mouseup', r.cx + 60, r.cy + 30, 0, 0);
+    });
+  }
+  await sleep(4000);
+  await again('camera');
+  recorders.forEach(r => r.say('TRIED: a change of the document'));
+  phase('change');
+  await sleep(6000);
+  await again('change');
+  recorders.forEach(r => r.say('TRIED: a reload'));
+  for (const i of lost) {
+    await pages[i].reload({waitUntil: 'domcontentloaded'});
+    await pages[i].evaluate(HELPERS);
+  }
+  await sleep(9000);
+  await again('reload');
+  const lines = [].concat(...recorders.map(r => r.lines))
+      .sort((x, y) => x[0] - y[0]);
+  fs.writeFileSync(path.join(dir, 'record.txt'), lines.map(
+      l => String(l[0]).padStart(8) + ' ' + l[1] + ' ' + l[2]).join('\n') + '\n');
+  for (const r of recorders) {
+    r.bodies.forEach((data, n) => {
+      if (data)
+        fs.writeFileSync(path.join(dir, r.tag + '-frame-' + n + '.bin'), data);
+    });
+  }
+  fs.writeFileSync(path.join(dir, 'report.json'), JSON.stringify(report, null, 1));
+  return report;
+}
+
 (async () => {
   const url = process.argv[2];
   const settleMs = parseInt(process.argv[3] || '12000', 10);
@@ -154,8 +320,9 @@ async function capture(page, name) {
   });
   const browsers = [await launch(), await launch()];
   const out = {};
-  try {
+  steps: try {
     const pages = [];
+    const recorders = [new Recorder('a'), new Recorder('b')];
     for (const [i, tag] of ['a', 'b'].entries()) {
       const page = (await browsers[i].pages())[0] || await browsers[i].newPage();
       page.setDefaultTimeout(60000);
@@ -169,6 +336,8 @@ async function capture(page, name) {
         }
       });
       page.on('pageerror', e => console.log(tag + ' ERROR: ' + e.message));
+      if (recordDir)
+        await recorders[i].attach(page);
       await page.goto(url, {waitUntil: 'domcontentloaded'});
       await page.evaluate(HELPERS);
       pages.push(page);
@@ -188,6 +357,13 @@ async function capture(page, name) {
 
     out.a0 = await capture(a, 'a0');
     out.b0 = await capture(b, 'b0');
+    if (recordDir && !(drawn(out.a0) && drawn(out.b0))) {
+      const scene = new URL(url).searchParams.get('scene');
+      out.missed = await missed(pages, recorders, [out.a0, out.b0], scene);
+      break steps;
+    }
+    if (process.env.CLIENTVIS_JOIN_ONLY === '1')
+      break steps;
 
     // 1. A hides Box2, for itself.
     out.hideReply = await a.evaluate(

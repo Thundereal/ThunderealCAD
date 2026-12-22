@@ -41,6 +41,7 @@
 # include <QTreeWidget>
 #endif
 
+#include <QScrollBar>
 #include <map>
 #include <set>
 #include <boost/algorithm/string/predicate.hpp>
@@ -389,7 +390,6 @@ void TaskTransformedParameters::setupBaseUI() {
         }
         return false;
     });
-    linkEditor->setMinimumHeight(150);
 
     checkBoxSubTransform = new QCheckBox(this);
     checkBoxSubTransform->setText(tr("Transform sub-feature"));
@@ -434,7 +434,12 @@ void TaskTransformedParameters::setupBaseUI() {
     splitter->addWidget(labelMessage);
     splitter->addWidget(linkEditor);
     splitter->addWidget(proxy);
-    proxy->setMinimumHeight(proxy->minimumHeight() + defaultMinimumHeight);
+    // The form's least height is its layout's, whatever is shown in it. A
+    // minimum set here stood in for that: 150 px for a Linear pattern that
+    // needs 480, so the panel said it had room enough, nothing scrolled, and
+    // the fields of its two directions were squeezed to nothing (register 936)
+    splitter->setStretchFactor(splitter->indexOf(linkEditor), 1);
+    splitter->setStretchFactor(splitter->indexOf(proxy), 0);
 
     this->groupLayout()->addWidget(splitter);
 
@@ -551,6 +556,23 @@ void TaskTransformedParameters::setupBaseUI() {
     }
 
     linkEditor->init(App::DocumentObjectT(&pcTransformed->OriginalSubs),false);
+
+    // The first to give up its room in a low window: down to its header, four
+    // rows and the scroll bar across. Again once the panel is in its place,
+    // with the style it has there: an overlay's header is higher
+    auto fitList = [this]() {
+        auto tree = linkEditor->treeWidget();
+        if (!tree || !tree->header() || !linkEditor->layout()) {
+            return;
+        }
+        const QMargins around = linkEditor->layout()->contentsMargins();
+        const int row = std::max(tree->sizeHintForRow(0), tree->fontMetrics().height() + 4);
+        linkEditor->setMinimumHeight(around.top() + around.bottom() + 2 * tree->frameWidth()
+                                     + tree->header()->sizeHint().height() + 4 * row
+                                     + tree->horizontalScrollBar()->sizeHint().height());
+    };
+    fitList();
+    QTimer::singleShot(0, this, fitList);
 
     QMetaObject::connectSlotsByName(this);
     Base::connect(checkBoxSubTransform, &QCheckBox::toggled, this, &TaskTransformedParameters::onChangedSubTransform);

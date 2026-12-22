@@ -1252,9 +1252,9 @@ class TestAngles(TestMarksOnTheirOwnFace):
             with self.subTest(degrees):
                 self.solid.Shape = self.corner(degrees)
                 self.assertIs(self.drawn(view), d)
-                self.assertAlmostEqual(d.getRawValue(), self.dim.Nominal.Value, places=5)
-                self.assertAlmostEqual(math.sin(math.radians(d.getRawValue())),
-                                       math.sin(math.radians(degrees)), places=6)
+                # The 3D one keeps to the angle the faces form (887)
+                self.assertAlmostEqual(self.dim.Nominal.Value, degrees, places=6)
+                self.assertAlmostEqual(d.getRawValue(), degrees, places=5)
 
     def test_its_3d_one_gone(self):
         """It keeps the side it shows"""

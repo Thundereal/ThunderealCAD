@@ -3,6 +3,7 @@
 
 from PMITests.TestModel import (  # noqa: F401
     TestAdvisor,
+    TestAngleSide,
     TestApi,
     TestCheck,
     TestDatumTarget,
@@ -11,6 +12,7 @@ from PMITests.TestModel import (  # noqa: F401
     TestPresentation,
     TestQuery,
     TestRepair,
+    TestUndone,
     TestView,
     TestViewObjects,
 )

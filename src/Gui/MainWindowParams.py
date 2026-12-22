@@ -162,6 +162,18 @@ Params = [
               "it. Stored by the program when the window closes; a preference\n"
               "pack that holds a layout stores it too, and the layout follows a\n"
               "change. Not for editing by hand."),
+    ParamBool('TaskDockDragged', False,
+        title = 'Main window: task panel width chosen',
+        doc = "You have dragged the edge of the docked panel that shows the tasks.\n"
+              "Its width is then yours, and the program no longer widens the panel\n"
+              "to show its commands whole. Stored by the program at the drag;\n"
+              "turned off, the width is chosen for you again from the next start."),
+    ParamInt('TaskDockOwnWidth', 0,
+        title = 'Main window: task panel width before widening',
+        doc = "Width in pixels the docked panel that shows the tasks had before\n"
+              "the program widened it to show its commands whole; laid over the\n"
+              "3D view, the panel takes this width. 0 means it was not widened.\n"
+              "Stored by the program."),
     ParamBool('StatusBar', True,
         title = 'Main window: status bar',
         doc = "The status bar was last shown. Stored by the program when the\n"

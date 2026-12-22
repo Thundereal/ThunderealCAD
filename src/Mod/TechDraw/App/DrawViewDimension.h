@@ -81,6 +81,7 @@ enum DimensionType {
 
     App::PropertyBool               TheoreticalExact;
     App::PropertyBool               Inverted;
+    App::PropertyBool               Supplement;
     App::PropertyString             FormatSpec;
     App::PropertyString             FormatSpecOverTolerance;
     App::PropertyString             FormatSpecUnderTolerance;
@@ -309,6 +310,8 @@ protected:
     virtual arcPoints arcPointsFromEdge(TopoDS_Edge occEdge);
 
     virtual anglePoints getAnglePointsTwoEdges(ReferenceVector references);
+    //! Which of the two angles of its lines Source's value is, set as Supplement
+    void takeSideOfSource(const ReferenceVector& references);
     virtual anglePoints getAnglePointsThreeVerts(ReferenceVector references);
 
     //! Work out the points from the references and the view's geometry as they

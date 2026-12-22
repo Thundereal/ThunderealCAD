@@ -1101,44 +1101,57 @@ bool FileInfo::deleteDirectoryRecursive() const
 std::vector<Base::FileInfo> FileInfo::getDirectoryContent() const
 {
     std::vector<Base::FileInfo> List;
+    listDirectory(List);
+    return List;
+}
+
+bool FileInfo::listDirectory(std::vector<Base::FileInfo>& entries) const
+{
+    entries.clear();
 #if defined(FC_OS_WIN32)
     struct _wfinddata_t dentry;
 
-    intptr_t hFile;
-
-    // Find first directory entry
+    // Find first directory entry. A long path is in its \\?\ form here, which
+    // takes no '/': with one the call found nothing
     std::wstring wstr = toStdWString();
-    wstr += L"/*";
+    wstr += wstr.compare(0, 4, L"\\\\?\\") == 0 ? L"\\*" : L"/*";
 
-    if ((hFile = _wfindfirst(wstr.c_str(), &dentry)) == -1L) {
-        return List;
+    const intptr_t hFile = _wfindfirst(wstr.c_str(), &dentry);
+    if (hFile == -1) {
+        // Nothing to find: a drive with nothing on it, whose root has no "."
+        return errno == ENOENT && isDir();
     }
 
-    while (_wfindnext(hFile, &dentry) == 0) {
-        if (wcscmp(dentry.name, L"..") != 0) {
-            List.push_back(
+    // The first one is "." -- but in a drive's root, which has none
+    do {
+        if (wcscmp(dentry.name, L".") != 0 && wcscmp(dentry.name, L"..") != 0) {
+            entries.push_back(
                 FileInfo(FileName + "/" + ConvertFromWideString(std::wstring(dentry.name))));
         }
-    }
+    } while (_wfindnext(hFile, &dentry) == 0);
 
+    const bool all = errno == ENOENT;
     _findclose(hFile);
+    return all;
 
 #elif defined(FC_OS_LINUX) || defined(FC_OS_CYGWIN) || defined(FC_OS_MACOSX) || defined(FC_OS_BSD)
     DIR* dp(nullptr);
     struct dirent* dentry(nullptr);
     if (!(dp = opendir(FileName.c_str()))) {
-        return List;
+        return false;
     }
 
-    while ((dentry = readdir(dp))) {
+    // No entry is the end, or an error, which errno alone tells
+    while (errno = 0, (dentry = readdir(dp))) {
         std::string dir = dentry->d_name;
         if (dir != "." && dir != "..") {
-            List.emplace_back(FileName + "/" + dir);
+            entries.emplace_back(FileName + "/" + dir);
         }
     }
+    const bool all = errno == 0;
     closedir(dp);
+    return all;
 #else
-#error "FileInfo::getDirectoryContent() not implemented for this platform!"
+#error "FileInfo::listDirectory() not implemented for this platform!"
 #endif
-    return List;
 }

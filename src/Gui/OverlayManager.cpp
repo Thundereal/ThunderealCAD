@@ -172,6 +172,14 @@ public:
             activeStyleSheet = _default;
         }
 
+        // One sheet, Dark-Outline.qss, for a theme with a grey 3D view and one
+        // with a blue: the second rows that show on the grey are a group's on
+        // the blue (register 918)
+        const QColor second = themeColour("OverlayAlternateBackgroundColor", QColor(50, 50, 50));
+        activeStyleSheet.replace(QLatin1String("@OverlayAlternateBackgroundColor"),
+                                 QStringLiteral("rgba(%1,%2,%3,120)")
+                                     .arg(second.red()).arg(second.green()).arg(second.blue()));
+
         // What the settings state goes in FRONT of the sheet: a sheet that
         // states its own for the same thing comes later and wins.
         const QColor sheetText = textColour(activeStyleSheet);

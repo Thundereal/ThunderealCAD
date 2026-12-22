@@ -1,9 +1,9 @@
-/* The second rows of a list are lighter than the Dark theme's 3D view, not
-   darker: rgb(50,50,50) on its #3c3c3c was told apart by no one (register
-   918, the user's choice). The opacity is the overlay's own setting. */
+/* The second rows of a list: the theme's OverlayAlternateBackgroundColor, or
+   rgb(50,50,50) where it names none, as Classic, whose dark blue 3D view that
+   one stands out from. The opacity is the overlay's own setting. */
 * {
   color: #f0f0f0;
-  alternate-background-color: rgba(100,100,100,120);
+  alternate-background-color: @OverlayAlternateBackgroundColor;
 }
 
 /* A group box's title stands on the panel's own see-through ground, not on

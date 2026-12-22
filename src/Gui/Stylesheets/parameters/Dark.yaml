@@ -22,6 +22,10 @@ DialogBackgroundColor: "@PrimaryColorLighten3"
 # The second rows of a list: @PrimaryColorLighten2, #232323 on #191919, was
 # told apart from the first by no one (register 918, the user's choice)
 GeneralAlternateBackgroundColor: "#3C3C3C"
+# The second rows of a list in an overlay, over this theme's 3D view, #3c3c3c:
+# lighter than it, where the sheet's rgb(50,50,50) was told apart by no one
+# (register 918, the user's choice)
+OverlayAlternateBackgroundColor: "#646464"
 GeneralBackgroundColor: "@PrimaryColor"
 GeneralBackgroundHoverColor: "@PrimaryColorLighten4"
 # Lighter than the grounds it is drawn on, not darker: @PrimaryColorDarken5 is

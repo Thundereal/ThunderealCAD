@@ -84,7 +84,9 @@ def dismiss():
     if w is not None and not paused["dismiss"]:
         note("INFO a box: %r %r" % (w.windowTitle(), getattr(w, "text", lambda: "")()))
         merge = None
-        if w.windowTitle() == "Merge cells" and isinstance(w, QtWidgets.QMessageBox):
+        # by its text: a message box has no title on macOS
+        if (isinstance(w, QtWidgets.QMessageBox)
+                and w.text().startswith("Merging keeps only")):
             merge = next((b for b in w.buttons() if b.text().replace("&", "") == "Merge"),
                          None)
         if merge is not None:

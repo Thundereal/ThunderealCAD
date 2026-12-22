@@ -337,6 +337,9 @@ private:
     //! the buttons held as that menu closed -- a press beside it: their
     //! release is no click of the tool
     Qt::MouseButtons m_toolMenuClosedBy = Qt::NoButton;
+    //! that press may still come to the page, as long as its button is held:
+    //! Qt gives it on to what is under the menu
+    bool m_toolMenuPressReplayed = false;
     //! A finger pressed on the page and held there opens the menu of what is
     //! under it, as the right button does (register 375): the press' place,
     //! the time it is held

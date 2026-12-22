@@ -1946,6 +1946,8 @@ public:
         RENDER_ERR("asked bgfx for " << bgfx::getRendererName(currentType)
                    << ", it came up on " << bgfx::getRendererName(actual)
                    << " -- that is what every frame is drawn on");
+        refusedType = currentType;
+        refusedFor = actual;
         currentType = actual;
     }
 
@@ -1984,8 +1986,17 @@ public:
     bool vulkanNotShared = false;
     /// What declineVulkan() said, kept for fallbackReason()
     std::string vulkanWhy;
+    /// A type bgfx did not bring up, and the one it took instead
+    /// (adoptActualRenderer()): what asking for it means until another type
+    /// is picked (BGFXRendererLib::create). Without this the running device
+    /// never matched the type asked for, and every view made after it took
+    /// the device down to try again.
+    RendererType::Enum refusedType = RendererType::Count;
+    RendererType::Enum refusedFor = RendererType::Noop;
     RendererType::Enum effectiveType(RendererType::Enum want) const
     {
+        if (want == refusedType)
+            return refusedFor;
         if (want != RendererType::Vulkan)
             return want;
         if (vulkanUnavailable

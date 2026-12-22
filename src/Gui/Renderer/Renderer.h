@@ -1837,6 +1837,13 @@ public:
     /// cause, which a page may leave out. Empty where the backend asked for
     /// runs, or none has been tried yet.
     virtual std::string fallbackReason() const { return std::string(); }
+    /// True when this renderer is not on the device its type() stands for
+    /// now, so that asking for the type again means a new one: the default
+    /// had it traded for another and the user has named it since, or the
+    /// other way round, or its device was taken down. Asked when a type is
+    /// picked, never for a frame. False after a try that failed: that is
+    /// the answer until another type is picked.
+    virtual bool outdated() const { return false; }
     /// Reload the backend's shader programs from disk on the next
     /// rendered frame (docs/RenderDebug.md §3): with FC_BGFX_SHADER_DIR
     /// pointing at a development asset tree, recompiling a shader

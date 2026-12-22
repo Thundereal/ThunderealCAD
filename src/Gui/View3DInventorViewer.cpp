@@ -5850,7 +5850,11 @@ void View3DInventorViewer::setRendererType(const std::string &type)
             getSoRenderManager()->scheduleRedraw();
         }
     }
-    else if (!_pimpl->renderer || _pimpl->renderer->type() != type) {
+    // The same type again is another renderer where the one held is not on
+    // the device that type stands for now (register 889: a Vulkan picked by
+    // name after the default had fallen back from it)
+    else if (!_pimpl->renderer || _pimpl->renderer->type() != type
+             || _pimpl->renderer->outdated()) {
         _pimpl->detachCyclesConsumer();
         _pimpl->clearOverlayCaptures();
         if (selectionRoot)

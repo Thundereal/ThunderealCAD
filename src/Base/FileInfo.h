@@ -154,7 +154,11 @@ public:
     bool deleteFile() const;
     /// Rename the file
     bool renameFile(const char* NewName);
-    /// Rename the file
+    /** Copy the file. True when the whole of it is at \a NewName; a copy
+     * that fails part way -- the disk full, the source not to be read to its
+     * end -- leaves no file there. A file already at \a NewName is replaced on
+     * macOS and Linux, and on Windows makes it fail.
+     */
     bool copyTo(const char* NewName) const;
 
     /** @name A refusal for a moment

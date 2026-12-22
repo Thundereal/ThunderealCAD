@@ -36,8 +36,10 @@
 #include <locale>
 #include <mutex>
 #include <thread>
+#include <vector>
 #if defined(FC_OS_LINUX) || defined(FC_OS_CYGWIN) || defined(FC_OS_MACOSX) || defined(FC_OS_BSD)
 #include <dirent.h>
+#include <fcntl.h>
 #include <unistd.h>
 #elif defined(FC_OS_WIN32)
 #include <io.h>
@@ -946,6 +948,90 @@ bool FileInfo::renameFile(const char* NewName)
     return res;
 }
 
+#if defined(FC_OS_LINUX) || defined(FC_OS_CYGWIN) || defined(FC_OS_MACOSX) || defined(FC_OS_BSD)
+namespace
+{
+
+/// Everything left to read of `from`, written to `to`: how many bytes, or -1
+/// where a read or a write failed.
+off_t copyBytes(int from, int to)
+{
+    std::vector<char> buffer(1 << 20);
+    off_t total = 0;
+    while (true) {
+        const ssize_t got = ::read(from, buffer.data(), buffer.size());
+        if (got < 0 && errno == EINTR) {
+            continue;
+        }
+        if (got <= 0) {
+            return got < 0 ? -1 : total;
+        }
+        // A disk that fills up takes part of a write and says how much; the
+        // next one says why
+        for (ssize_t done = 0; done < got;) {
+            const ssize_t put = ::write(to, buffer.data() + done, size_t(got - done));
+            if (put < 0 && errno == EINTR) {
+                continue;
+            }
+            if (put <= 0) {
+                return -1;
+            }
+            done += put;
+        }
+        total += got;
+    }
+}
+
+/** `source` copied over `target`, true for the whole of it only (register 857).
+ *
+ * Every read, every write and the close of the target is looked at, and its
+ * size at the end against what was read and what the source held. A copy that
+ * fails leaves no target: part of a file must not be taken for the file. What
+ * was at `target` before stays where the copy never began -- the source not to
+ * be read, the two the same file, the target not to be opened.
+ */
+bool copyWhole(const std::string& source, const std::string& target)
+{
+    const int from = ::open(source.c_str(), O_RDONLY | O_CLOEXEC);
+    if (from < 0) {
+        return false;
+    }
+    struct stat before {};
+    struct stat there {};
+    if (::fstat(from, &before) != 0 || S_ISDIR(before.st_mode)
+        || (::stat(target.c_str(), &there) == 0 && there.st_dev == before.st_dev
+            && there.st_ino == before.st_ino)) {
+        ::close(from);
+        return false;
+    }
+    const int to = ::open(target.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666);
+    if (to < 0) {
+        ::close(from);
+        return false;
+    }
+    const off_t copied = copyBytes(from, to);
+    struct stat after {};
+    const bool known = ::fstat(to, &after) == 0;
+    // Only a file has a size to compare, and is ours to remove
+    const bool file = known && S_ISREG(after.st_mode);
+    bool whole = copied >= 0 && known;
+    if (whole && file) {
+        whole = after.st_size == copied && (!S_ISREG(before.st_mode) || copied >= before.st_size);
+    }
+    ::close(from);
+    // Some file systems say here that what they took could not be kept
+    if (::close(to) != 0) {
+        whole = false;
+    }
+    if (!whole && file) {
+        ::unlink(target.c_str());
+    }
+    return whole;
+}
+
+}  // namespace
+#endif
+
 bool FileInfo::copyTo(const char* NewName) const
 {
 #if defined(FC_OS_WIN32)
@@ -953,13 +1039,7 @@ bool FileInfo::copyTo(const char* NewName) const
     std::wstring newname = toLongPath(ConvertToWideString(NewName));
     return CopyFileW(oldname.c_str(), newname.c_str(), true) != 0;
 #elif defined(FC_OS_LINUX) || defined(FC_OS_CYGWIN) || defined(FC_OS_MACOSX) || defined(FC_OS_BSD)
-    FileInfo fi1(FileName);
-    FileInfo fi2(NewName);
-    Base::ifstream file(fi1, std::ios::in | std::ios::binary);
-    file.unsetf(std::ios_base::skipws);
-    Base::ofstream copy(fi2, std::ios::out | std::ios::binary);
-    file >> copy.rdbuf();
-    return file.is_open() && copy.is_open();
+    return copyWhole(FileName, FileInfo(NewName).filePath());
 #else
 #error "FileInfo::copyTo() not implemented for this platform!"
 #endif

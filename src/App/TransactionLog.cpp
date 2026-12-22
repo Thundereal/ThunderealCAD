@@ -1301,6 +1301,14 @@ bool TransactionLogCore::adoptEmbedded(const std::string& path, const std::strin
     Base::FileInfo(_path + "-shm").deleteFile();
     if (!Base::FileInfo(path).copyTo(_path.c_str())) {
         FC_ERR("cannot adopt the embedded history of " << _history.path());
+        // The file has it still; the next save over it would not (register 857)
+        Base::Console().userWarning(
+            _history.path(),
+            "The history of '%s' could not be opened: it could not be copied to '%s'. Is the "
+            "disk full? The document itself is open, and its history is still in the file; "
+            "saving over the file replaces it with one that starts now.\n",
+            _history.path().c_str(),
+            _path.c_str());
         openStore();
         return false;
     }

@@ -4165,8 +4165,14 @@ void Application::LoadParameters()
         if (vendorPrefix.size() && !FileInfo(path).exists()) {
             FileInfo fi(mConfig["UserConfigPath"] + "user.cfg");
             if (fi.exists()) {
-                fi.copyTo(path.c_str());
-                convertLegacyConfigColours(path);
+                if (fi.copyTo(path.c_str())) {
+                    convertLegacyConfigColours(path);
+                }
+                else {
+                    Base::Console().Warning("Your settings could not be copied from '%s' to "
+                                            "'%s': this version starts with its defaults\n",
+                                            fi.filePath().c_str(), path.c_str());
+                }
             }
         }
         mConfig["UserParameter"] = path;
@@ -4175,8 +4181,11 @@ void Application::LoadParameters()
         std::string path = mConfig["UserConfigPath"] + vendorPrefix + "system.cfg";
         if (vendorPrefix.size() && !FileInfo(path).exists()) {
             FileInfo fi(mConfig["UserConfigPath"] + "system.cfg");
-            if (fi.exists())
-                fi.copyTo(path.c_str());
+            if (fi.exists() && !fi.copyTo(path.c_str())) {
+                Base::Console().Warning("The system settings could not be copied from '%s' to "
+                                        "'%s': this version starts with its defaults\n",
+                                        fi.filePath().c_str(), path.c_str());
+            }
         }
         mConfig["SystemParameter"] = path;
     }

@@ -478,7 +478,7 @@ void EditorView::printPdf()
 {
     QString filename = FileDialog::getSaveFileName(this, tr("Export PDF"), QString(),
         QStringLiteral("%1 (*.pdf)").arg(tr("PDF file")));
-    if (!filename.isEmpty()) {
+    if (!filename.isEmpty() && canWriteFile(this, filename)) {
         QPrinter printer(QPrinter::ScreenResolution);
         // setPdfVersion sets the printied PDF Version to comply with PDF/A-1b, more details under: https://www.kdab.com/creating-pdfa-documents-qt/
         printer.setPdfVersion(QPagedPaintDevice::PdfVersion_A1b);

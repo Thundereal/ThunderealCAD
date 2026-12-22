@@ -358,8 +358,13 @@ void DlgPrintPages::run(QWidget* parent)
         }
         printer.setOutputFormat(QPrinter::PdfFormat);
         printer.setOutputFileName(fn);
-        Gui::WaitCursor wc;
-        PagePrinter::printAllPdf(&printer, doc, pages);
+        try {
+            Gui::WaitCursor wc;
+            PagePrinter::printAllPdf(&printer, doc, pages);
+        }
+        catch (const Base::Exception& e) {
+            PagePrinter::sayItFailed(e);
+        }
         return;
     }
 
@@ -371,7 +376,12 @@ void DlgPrintPages::run(QWidget* parent)
         PagePrinter::printAll(&printer, doc, pages);
     }
     else {
-        PagePrinter::printAllPdf(&printer, doc, pages);
+        try {
+            PagePrinter::printAllPdf(&printer, doc, pages);
+        }
+        catch (const Base::Exception& e) {
+            PagePrinter::sayItFailed(e);
+        }
     }
 }
 

@@ -802,8 +802,9 @@ void DlgCustomizeSpaceball::goPrint()
     QPrintDialog printDialog(&printer, this);
     if (printDialog.exec() == QDialog::Accepted)
     {
-        QPainter p(&printer);
-        view->render(&p);
+        QPainter p;
+        if (p.begin(&printer))
+            view->render(&p);
     }
 }
 

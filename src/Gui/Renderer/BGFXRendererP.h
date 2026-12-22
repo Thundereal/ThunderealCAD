@@ -2239,8 +2239,8 @@ public:
                                " renderer's GL backend cannot run on;"
                                " drawing through the render cache instead");
                     glUnsupported = true;
-                    glWhy = "the 3D view has OpenGL ES, which the render"
-                            " engine cannot use";
+                    glWhy = "the render engine cannot use the OpenGL of this"
+                            " computer (the 3D view has OpenGL ES)";
                     currentType = RendererType::Noop;
                     widget->makeCurrent();
                     return false;
@@ -2263,9 +2263,10 @@ public:
                     // Said once. The device is not going to grow a
                     // version, and every frame asks again.
                     glUnsupported = true;
-                    glWhy = "OpenGL " + std::to_string(fmt.majorVersion())
-                        + "." + std::to_string(fmt.minorVersion())
-                        + " is older than the 3.1 the render engine needs";
+                    glWhy = "the OpenGL of this computer is too old for the"
+                            " render engine (it is "
+                        + std::to_string(fmt.majorVersion()) + "."
+                        + std::to_string(fmt.minorVersion()) + ", 3.1 is needed)";
                     currentType = RendererType::Noop;
                     widget->makeCurrent();
                     return false;

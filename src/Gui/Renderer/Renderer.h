@@ -1832,8 +1832,10 @@ public:
     /// the backend is unavailable(). Asks only, never starts one.
     virtual std::string runningType() const { return type(); }
     /// Why runningType() is not type(), or why the backend is
-    /// unavailable(): a phrase to show the user. Empty where the backend
-    /// asked for runs, or none has been tried yet.
+    /// unavailable(). First a phrase for the user, what they can do before
+    /// what is wrong; then, in one parenthesis at the end, the technical
+    /// cause, which a page may leave out. Empty where the backend asked for
+    /// runs, or none has been tried yet.
     virtual std::string fallbackReason() const { return std::string(); }
     /// Reload the backend's shader programs from disk on the next
     /// rendered frame (docs/RenderDebug.md §3): with FC_BGFX_SHADER_DIR

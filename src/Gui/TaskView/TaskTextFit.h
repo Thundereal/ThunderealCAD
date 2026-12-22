@@ -26,7 +26,6 @@
 #include <vector>
 #include <QObject>
 #include <QPointer>
-#include <QString>
 
 #include <FCGlobal.h>
 
@@ -81,14 +80,11 @@ public:
         return wholeMost;
     }
 
-    /// The width `widget` takes to show its text whole; 0 for one that shows
-    /// no text of its own, or wraps it
-    static int wholeTextWidth(const QWidget* widget);
-
     /** A form's own minimum width raised to what its layout needs, and let
-     * down again with it (register 854, see the definition).
+     * down again with it (register 854, see the definition). Returns whether
+     * one moved.
      */
-    static void raiseFormFloors(QWidget* panel);
+    static bool raiseFormFloors(QWidget* panel);
 
 Q_SIGNALS:
     /// leastWidth() or wholeWidth() changed
@@ -115,7 +111,7 @@ private:
     int need() const;
     void refresh() const;
     /// What a measure depends on: the same, and nothing is measured again
-    QString state() const;
+    std::vector<int> state() const;
     static bool paintCut(QWidget* widget);
     static bool showWholeTip(QWidget* widget, QHelpEvent* event);
 
@@ -123,7 +119,7 @@ private:
     QPointer<QScrollArea> area;
     QTimer* timer;
     std::vector<Text> texts;
-    QString measured;
+    std::vector<int> measured;
     int least = 0;
     int wholeNow = 0;
     int wholeMost = 0;

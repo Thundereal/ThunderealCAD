@@ -86,7 +86,13 @@ public:
     static qint64 toBytes(unsigned int);
 
 private:
-    void clearDirectory(const QString& path);
+    /// What clearDirectory() left, having unsaved work in it
+    struct Kept {
+        int crashed = 0;   ///< sessions a crash left, to be recovered
+        int running = 0;   ///< documents another running program has open
+    };
+    Kept clearDirectory(const QString& path);
+    static QString keptText(const Kept& kept);
     qint64 dirSize(QString dirPath) const;
 
 private:

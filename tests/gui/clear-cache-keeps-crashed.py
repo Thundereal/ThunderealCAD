@@ -9,15 +9,16 @@ documents.
 
 What is done, in the run's own cache: a crashed session is left there (a
 document made here, its transient folder copied as a dead process's), a
-folder of a dead process with nothing to recover, and a file that takes the
-cache over its limit. The page's "Check now" is pressed, "Yes" answered.
+folder of a dead process with nothing to recover, a document's folder of a
+process that runs, and a file that takes the cache over its limit. The page's "Check now" is pressed, "Yes" answered.
 
 Claims:
   - the page asks;
   - after "Yes" the big file and the folder with nothing to recover are gone,
     and so is a folder beside the documents' ones;
   - the crashed session's folder has every file it had;
-  - the open document's folder is there;
+  - the open document's folder is there, and that of the other process, which
+    the box says too;
   - a box says that one crashed session was kept, and that it can be
     recovered or deleted when the program starts next;
   - the session can be recovered.
@@ -124,6 +125,9 @@ def run():
         shutil.copytree(made.TransientDir, crashed)
         FreeCAD.closeDocument(made.Name)
         had = files(crashed)
+        # this script's launcher runs as long as it does
+        running = os.path.join(cache, "%s_Doc_running_abcdef_%d" % (exe, os.getppid()))
+        shutil.copytree(crashed, running)
         empty = os.path.join(cache, "%s_Doc_nothing_abcdef_%d" % (exe, DEAD))
         other = os.path.join(cache, "thumbnails-of-something")
         for folder in (os.path.join(empty, "blobs"), other):
@@ -150,7 +154,9 @@ def run():
         check("the crashed session has every file it had",
               files(crashed) == had and "history/log.db" in had, (files(crashed), had))
         check("the open document's folder is there", bool(files(doc.TransientDir)))
+        check("and so is another running program's", files(running) == had, files(running))
         told = STATE["told"] or ""
+        check("which the box says", "1 document that another running program has open" in told, told)
         check("a box says that one crashed session was kept", "1 crashed session" in told, told)
         check("and that it can be recovered or deleted at the next start",
               "recover" in told and "delete" in told and "start" in told)

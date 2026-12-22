@@ -41,6 +41,12 @@ The default docked layout, a fresh profile, Draft, a new document. Claims:
     horizontal scroll bar, and its profile row's caption button and clear
     button are whole -- the row's reference table alone gives way (the
     clear button was a 2 px sliver below the table's preferred width);
+  - every dock overlaid, the dock never dragged: the overlay on the right is as
+    wide as the dock was before the idle need widened it (a fresh Combo View's
+    least width), not the idle need: that covered 270 px of the 3D view for a
+    box asking 113, was saved as the user's width, and the colour bars slid
+    clear of it (GuiColorBarClearOfOverlays). Docked again, the dock is at its
+    idle need again;
   - PartDesign, a box's vertex selected (Vertex tools, its "Create a local
     coordinate system"), the dock dragged to 180 by the user, Draft and back:
     the dock is still 180, there is no horizontal scroll bar, and an entry
@@ -358,6 +364,44 @@ def vertex_selected():
     settle(1.5)
 
 
+def overlay_of(d):
+    """The overlay holding the dock, None while it is docked"""
+    w = d
+    while w is not None and cls(w) != "Gui::OverlayTabWidget":
+        w = w.parentWidget()
+    return w
+
+
+def overlaid():
+    FreeCADGui.Selection.clearSelection()
+    FreeCADGui.activateWorkbench("DraftWorkbench")
+    settle(1.5)
+    FreeCADGui.activateWorkbench("PartDesignWorkbench")
+    settle(2)
+    d = combo_dock()
+    idle = d.width()
+    fresh = d.minimumSizeHint().width()
+    if not check("overlaid: docked, the idle need holds the dock wider than a fresh one",
+                 overlay_of(d) is None and idle > fresh + 8, (idle, fresh)):
+        return
+    FreeCADGui.runCommand("Std_DockOverlayAll")
+    settle(2.5)
+    hold = overlay_of(combo_dock())
+    if not check("overlaid: the Combo View is in an overlay", hold is not None):
+        return
+    stored = FreeCAD.ParamGet("User parameter:BaseApp/MainWindow/DockWindows/OverlayRight")
+    note("INFO overlaid: dock %d, a fresh one %d; the overlay %d, stored %d" % (
+        idle, fresh, hold.width(), stored.GetInt("Width", 0)))
+    check("overlaid: the overlay is as wide as a fresh dock, not as the idle need",
+          abs(hold.width() - fresh) <= 8, (hold.width(), fresh, idle))
+    FreeCADGui.runCommand("Std_DockOverlayAll")
+    settle(2.5)
+    d = combo_dock()
+    check("overlaid, docked again: the dock is at its idle need again",
+          overlay_of(d) is None and abs(d.width() - idle) <= 4,
+          (overlay_of(d) is None, d.width(), idle))
+
+
 def dragged():
     # PartDesign's own watchers back: capped() cleared the long title's
     FreeCADGui.activateWorkbench("DraftWorkbench")
@@ -438,6 +482,7 @@ def run():
         settle(1)
         partdesign(idle)
         pad_row()
+        overlaid()
         capped()
         dragged()
     except Exception:

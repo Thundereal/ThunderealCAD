@@ -3927,6 +3927,12 @@ fc_add_gui_test(GuiPythonSettingsDoor_tests_run
                 python-settings-door.py
                 --timeout 180)
 
+# Apply in a task panel written in Python does what the panel says: its
+# clicked() was given a number no PySide button is equal to (register 886).
+fc_add_gui_test(GuiPythonPanelApplyButton_tests_run
+                python-panel-apply-button.py
+                --timeout 300)
+
 # A spreadsheet's view is opened when it is asked for, not when a caller
 # only asks whether there is one: a click on the sheet in the tree opened it.
 fc_add_gui_test(GuiSheetViewOnRequest_tests_run

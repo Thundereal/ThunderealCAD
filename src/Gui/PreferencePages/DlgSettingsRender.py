@@ -71,8 +71,7 @@ class InUseLabel:
     Gui::RenderInfo::follow(labelInUse);""")
 
     def retranslate(self):
-        cog.out(f"""
-    labelInUse->setToolTip(QObject::tr("The backend and the graphics device that draw the open 3D views now."));""")
+        pass  # the text and its tool tip are Gui::RenderInfo's
 
     def widget_save(self):
         pass

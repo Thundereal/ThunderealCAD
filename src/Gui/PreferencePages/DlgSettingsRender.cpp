@@ -999,7 +999,6 @@ void DlgSettingsRender::retranslateUi()
     // Auto generated code (Gui/RenderParams.py:retranslate)
     Type->setItemText(0, QObject::tr("Default (the render engine)"));
     Type->setItemText(1, QObject::tr("Legacy (Coin, without the render engine)"));
-    labelInUse->setToolTip(QObject::tr("The backend and the graphics device that draw the open 3D views now."));
     OutputTransform->setToolTip(Gui::wrapDocToolTip(QApplication::translate("RenderParams", Gui::RenderParams::docOutputTransform())));
     labelOutputTransform->setText(QObject::tr("Output colour transform"));
     labelOutputTransform->setToolTip(OutputTransform->toolTip());

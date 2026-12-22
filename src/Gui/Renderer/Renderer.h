@@ -1820,6 +1820,11 @@ public:
     /// desktop window produce three visibly different captures and one
     /// identical type() string.
     virtual std::string deviceName() const { return std::string(); }
+    /// The graphics adapter of deviceName() by the name it is sold under,
+    /// for a user to read: no ids, bus or driver. Empty when the backend
+    /// cannot say, and while no device is up. Not const: the system may be
+    /// asked, once for a device.
+    virtual std::string adapterName() { return std::string(); }
     /// The backend this renderer's frames are drawn with, by the name
     /// types() gives it. type() is the one ASKED for, and the library may
     /// run another: a default traded for one that runs better here, or a

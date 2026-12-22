@@ -38,10 +38,12 @@ RenderInfo RenderInfo::ofViewer(const View3DInventorViewer &viewer)
         info.fellBack = "this version of the program has no '" + info.type + "'";
 
     std::string reason;
-    if (const Render::Renderer *renderer = viewer.getExternalRenderer()) {
+    if (Render::Renderer *renderer = viewer.getExternalRenderer()) {
         info.backend = renderer->runningType();
-        if (!info.backend.empty())
+        if (!info.backend.empty()) {
             info.device = renderer->deviceName();
+            info.adapter = renderer->adapterName();
+        }
         reason = renderer->fallbackReason();
     }
     else if (!info.engineOff) {
@@ -82,20 +84,25 @@ QString RenderInfo::inUse()
         return QObject::tr("In use: shown once a 3D view is open");
     QStringList lines;
     for (const auto &info : infos) {
-        const QString reason = QString::fromUtf8(info.fellBack.c_str());
+        // the details, in a parenthesis, are for the tool tip
+        const QString reason = QString::fromUtf8(info.fellBack.c_str())
+            .section(QStringLiteral(" ("), 0, 0);
         if (info.backend.empty()) {
             lines << (reason.isEmpty()
                     ? QObject::tr("In use: shown once the 3D view is drawn")
                     : QObject::tr("In use: the old rendering (%1)").arg(reason));
             continue;
         }
-        // The device's line starts with the backend's own name for itself,
-        // "Direct3D 11 / vendor ...": said already
-        QString device = QString::fromUtf8(info.device.c_str());
-        const QString separator = QStringLiteral(" / ");
-        const auto pos = device.indexOf(separator);
-        if (pos >= 0)
-            device = device.mid(pos + separator.size());
+        QString device = QString::fromUtf8(info.adapter.c_str());
+        if (device.isEmpty()) {
+            // The device's line starts with the backend's own name for
+            // itself, "Vulkan 1.3 / vendor ...": said already
+            device = QString::fromUtf8(info.device.c_str());
+            const QString separator = QStringLiteral(" / ");
+            const auto pos = device.indexOf(separator);
+            if (pos >= 0)
+                device = device.mid(pos + separator.size());
+        }
         const QString backend = QString::fromUtf8(info.backend.c_str());
         QString line = device.isEmpty()
             ? QObject::tr("In use: %1").arg(backend)
@@ -105,6 +112,23 @@ QString RenderInfo::inUse()
         lines << line;
     }
     return lines.join(QLatin1Char('\n'));
+}
+
+QString RenderInfo::inUseToolTip()
+{
+    QStringList lines(QObject::tr("What draws the open 3D views now."));
+    for (const auto &info : ofOpenViews()) {
+        const QString device = QString::fromUtf8(info.device.c_str());
+        const QString reason = QString::fromUtf8(info.fellBack.c_str());
+        for (const QString &line : {device, reason}) {
+            if (!line.isEmpty() && !lines.contains(line))
+                lines << line;
+        }
+    }
+    // rich text, so that a long line wraps; escaped, as a driver names itself
+    return QStringLiteral("<p>%1</p>").arg(
+        lines.join(QLatin1Char('\n')).toHtmlEscaped().replace(
+            QLatin1Char('\n'), QStringLiteral("<br>")));
 }
 
 void RenderInfo::follow(QLabel *label)
@@ -118,15 +142,19 @@ void RenderInfo::follow(QLabel *label)
         const QString text = inUse();
         if (label->text() != text)
             label->setText(text);
+        const QString tip = inUseToolTip();
+        if (label->toolTip() != tip)
+            label->setToolTip(tip);
     });
     label->setText(inUse());
+    label->setToolTip(inUseToolTip());
     timer->start(300);
 }
 
 bool RenderInfo::operator==(const RenderInfo &other) const
 {
-    return type == other.type && backend == other.backend && device == other.device
-        && fellBack == other.fellBack && engineOff == other.engineOff;
+    return type == other.type && backend == other.backend && adapter == other.adapter
+        && device == other.device && fellBack == other.fellBack && engineOff == other.engineOff;
 }
 
 PyObject *RenderInfo::getPyObject() const
@@ -137,6 +165,7 @@ PyObject *RenderInfo::getPyObject() const
         dict.setItem("backend", Py::None());
     else
         dict.setItem("backend", Py::String(backend, "utf-8"));
+    dict.setItem("adapter", Py::String(adapter, "utf-8"));
     dict.setItem("device", Py::String(device, "utf-8"));
     if (fellBack.empty())
         dict.setItem("fellBack", Py::Boolean(false));

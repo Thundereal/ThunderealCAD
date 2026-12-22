@@ -33,7 +33,12 @@ And:
     the edit;
   - the dock dragged narrower during the Pad's edit: it stays there, at the
     least width or above, its cut texts with "...", and a text made longer
-    then does not widen it.
+    then does not widen it;
+  - "Select reference..." chosen in the Pad's direction box and in a Linear
+    pattern's, whose button or box blinks between two texts while it waits:
+    the panel does not grow at each blink, docked, overlaid, and with the dock
+    dragged narrow, where it does not move at all; and it can be dragged
+    narrower than its texts take whole, the pattern's form in a splitter too.
 Pictures of each, texts-<panel>-<phase>.png, go to notes.
 
 Run through scripts/gui-test.cmd (Windows, hidden desktop) or
@@ -413,6 +418,92 @@ def modes(features, phase):
     end()
 
 
+def pattern(doc):
+    # a body of its own: the box alone, as a user patterns it
+    body = doc.addObject("PartDesign::Body", "PatternBody")
+    box = body.newObject("PartDesign::AdditiveBox", "PatternBox")
+    box.Length = box.Width = box.Height = 10
+    f = body.newObject("PartDesign::LinearPattern", "Linear")
+    f.Originals = [box]
+    f.Direction = (box, ["Edge1"])
+    f.Length = 100
+    f.Occurrences = 2
+    doc.recompute()
+    return f
+
+
+def says(w):
+    # what Gui::WidgetBlinker blinks: any of these
+    if isinstance(w, QtWidgets.QComboBox):
+        return w.currentText()
+    if isinstance(w, QtWidgets.QLineEdit):
+        return w.placeholderText()
+    if isinstance(w, (QtWidgets.QAbstractButton, QtWidgets.QLabel)):
+        return plain(w)
+    return ""
+
+
+def wait_for_pick(tag, dragged_narrow=False):
+    """The open panel's "Select reference..." chosen: the widths while it waits"""
+    select = "Select reference..."
+    box = next((w for w in task_area().widget().findChildren(QtWidgets.QComboBox)
+                if w.isVisible() and w.findText(select) >= 0), None)
+    if not check("%s: a box with %r is shown" % (tag, select), box is not None):
+        return
+    before = holder().width()
+    index = box.findText(select)
+    box.setCurrentIndex(index)
+    box.activated.emit(index)
+    widths, blinked = [], set()
+    end_at = time.time() + 6
+    while time.time() < end_at:
+        settle(0.1)
+        blinked.add("Selecting" in [says(w) for w in
+                                    task_area().widget().findChildren(QtWidgets.QWidget)
+                                    if w.isVisible()])
+        now = (holder().width(), box.width())
+        if not widths or widths[-1] != now:
+            widths.append(now)
+    check("%s: precondition, it waits and blinks" % tag, blinked == {True, False}, blinked)
+    # it may take its place once, at the first blink; not step by step
+    check("%s: waiting for the pick, the panel does not grow at each blink" % tag,
+          len(widths) <= 2, (before, widths))
+    if dragged_narrow:
+        check("%s: waiting for the pick, the dock stays as dragged" % tag,
+              all(abs(w[0] - before) <= 2 for w in widths), (before, widths))
+    picture("waiting-%s" % tag.replace(" ", "-").replace(",", ""))
+
+
+whole = {}   # as wide as each panel is with every text whole, nothing dragged
+
+
+def picks(features, linear, phase):
+    for name, f in (("the Pad", features["Pad"]), ("the Linear pattern", linear)):
+        show_tasks()
+        before = holder().width()
+        edit(f)
+        whole[name] = holder().width()
+        wait_for_pick("%s, %s" % (name, phase))
+        end()
+        check("%s, %s: the edit ended while it waited, the width is back" % (name, phase),
+              abs(holder().width() - before) <= 8, (before, holder().width()))
+
+
+def picks_dragged(features, linear):
+    for name, f in (("the Pad", features["Pad"]), ("the Linear pattern", linear)):
+        show_tasks()
+        edit(f)
+        d = combo_dock()
+        least = task_view().minimumSizeHint().width() + d.width() - task_view().width()
+        drag_edge(d, least - d.width() - 60)
+        settle(1)
+        # the pattern's form is in a splitter: its least width was the whole one
+        check("%s, docked: it can be dragged narrower than its texts take whole" % name,
+              d.width() <= whole[name] - 30, (whole[name], d.width()))
+        wait_for_pick("%s, docked, dragged narrow" % name, True)
+        end()
+
+
 def dragged(features):
     show_tasks()
     drag_overlay(200)
@@ -488,11 +579,13 @@ def run():
         settle(2)
         doc, body, box, sk = make()
         features = {kind: feature(doc, body, box, sk, kind) for kind in KINDS}
+        linear = pattern(doc)
         if not check("the Combo View is docked", not overlaid()):
             return
         undragged(features, "docked")
         longer(features["Pad"], "docked")
         modes(features, "docked")
+        picks(features, linear, "docked")
         dock_state = mw().saveState()
         FreeCADGui.runCommand("Std_DockOverlayAll")
         settle(2.5)
@@ -501,6 +594,7 @@ def run():
             undragged(features, "overlaid")
             longer(features["Pad"], "overlaid")
             modes(features, "overlaid")
+            picks(features, linear, "overlaid")
             dragged(features)
             FreeCADGui.runCommand("Std_DockOverlayAll")
             settle(2.5)
@@ -508,6 +602,7 @@ def run():
             mw().restoreState(dock_state)
             settle(1)
             dock_dragged(features)
+            picks_dragged(features, linear)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

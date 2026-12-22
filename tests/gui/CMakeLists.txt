@@ -3628,6 +3628,9 @@ fc_add_gui_test(GuiNotificationAreaSettings_tests_run
 # in a page's window or a page picked in the tree -- in place of the page dialog
 fc_add_gui_test(GuiTdWaitForPage_tests_run td-wait-for-page.py
                 --timeout 300)
+# Import Edge Labels draws every label it makes at its place at once: the last one
+# stood at the page's corner, off the sheet
+fc_add_gui_test(GuiTdImportEdgeLabelsDrawn_tests_run td-import-edge-labels-drawn.py --timeout 200)
 # register 641: a message the notification area folds into an earlier one gets a real
 # bubble, and none while the bubbles are off; no bubble comes up empty
 fc_add_gui_test(GuiNotificationFoldedRepeatBubbles_tests_run notification-folded-repeat-bubbles.py

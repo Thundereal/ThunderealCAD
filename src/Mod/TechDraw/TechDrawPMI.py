@@ -884,6 +884,10 @@ def _moved(c):
             or abs(c.Y.Value - c.OriginY.Value - at[1]) > 1e-6)
 
 
+# Not in the view any more, but the user moved its mark: that stays as it is
+KEPT = "you moved its mark, which stays as it is"
+
+
 class Imported(tuple):
     """What an import did: (made, updated, removed), and `left`: the 3D ones it
     did not bring over, each with why -- [(callout or dimension, reason)]"""
@@ -1234,12 +1238,44 @@ def importAnnotations(view, every=False, replace=False):
             # Its 3D object gone, or its feature not shown: gone, unless
             # the user placed it where they want it
             if source is not None and c.Source is not None and _moved(c):
+                left = [(o, KEPT if o == c.Source else why) for o, why in left]
                 continue
             removed.append(c.Label)
             view.Document.removeObject(c.Name)
     result = Imported((made, updated, removed))
     result.left = left
     return result
+
+
+def leftOut(results):
+    """What imports into views did not bring over, to tell the user once:
+    [(reason, [the 3D annotations])], the most first. \a results: [(view, what
+    importAnnotations returned)]. One another view of the page draws is not left
+    out, nor one another of these views took"""
+    drawn, pages = set(), set()
+    for view, _got in results:
+        page = _page(view)
+        if page is None or page.Name in pages:
+            continue
+        pages.add(page.Name)
+        for o in view.Document.Objects:
+            if o.isDerivedFrom("TechDraw::DrawPMICallout") \
+                    or o.isDerivedFrom("TechDraw::DrawViewDimension"):
+                source = getattr(o, "Source", None)
+                if source is not None and _page(o) == page:
+                    drawn.add((source.Document.Name, source.Name))
+    why = {}
+    for _view, got in results:
+        for o, reason in got.left if got is not None else ():
+            key = (o.Document.Name, o.Name)
+            # The view that shows most of it says why
+            if (reason == KEPT or key not in drawn) \
+                    and why.get(key, (None, FACES_ELSEWHERE))[1] in (FACES_ELSEWHERE, reason):
+                why[key] = (o, reason)
+    reasons = {}
+    for o, reason in why.values():
+        reasons.setdefault(reason, []).append(o)
+    return sorted(reasons.items(), key=lambda r: (-len(r[1]), r[0]))
 
 
 # Pages from PMI views (docs/GDandT.md sec 9 item 6)

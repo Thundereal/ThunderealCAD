@@ -61,6 +61,9 @@ class CalculiXTools(ObjectTools):
         super().__init__(obj)
         self.model_file = ""
 
+    def programs(self):
+        return ["Calculix"]
+
     def prepare(self):
 
         self._clear_results()

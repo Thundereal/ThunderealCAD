@@ -1432,6 +1432,41 @@ std::string BGFXRenderer::deviceName() const
     return _BGFXLib.deviceName;
 }
 
+const std::string &BGFXRendererLibP::adapterName()
+{
+#ifndef FC_RENDERER_STANDALONE
+    if (adapterAsked || !deviceUp())
+        return adapter;
+    adapterAsked = true;
+    // Of the device that runs: a machine can have several adapters, and the
+    // first one listed need not be it.
+    void *device = bgfx::getInternalData()->context;
+    switch (currentType) {
+    case RendererType::Direct3D11:
+        adapter = adapterNameFromD3D(device, false);
+        break;
+    case RendererType::Direct3D12:
+        adapter = adapterNameFromD3D(device, true);
+        break;
+    case RendererType::Metal:
+        adapter = adapterNameFromMetal(device);
+        break;
+    case RendererType::Vulkan:
+        if (const bgfx::Caps *caps = bgfx::getCaps())
+            adapter = adapterNameFromVulkan(caps->vendorId, caps->deviceId);
+        break;
+    default:  // OpenGL: resolveDeviceName() had it
+        break;
+    }
+#endif
+    return adapter;
+}
+
+std::string BGFXRenderer::adapterName()
+{
+    return pimpl->publishOnly ? std::string() : _BGFXLib.adapterName();
+}
+
 std::string BGFXRenderer::runningType() const
 {
     // A publish-only renderer draws nothing: its type is a label.
@@ -1460,6 +1495,12 @@ std::string BGFXRenderer::fallbackReason() const
     if (pimpl->type == RendererType::Vulkan
             && _BGFXLib.effectiveType(pimpl->type) != pimpl->type)
         return asked + " " + _BGFXLib.vulkanWhy;
+    // Up, but not on the device that runs (warnTypeLocked()): a Vulkan the
+    // default gave up, then picked by name, is one -- the view keeps the
+    // renderer it has, which was asked for by that name already.
+    if (_BGFXLib.typeLockWarned == pimpl->type
+            || (pimpl->type == RendererType::Vulkan && _BGFXLib.vulkanNotShared))
+        return asked + " is used from the next start of the program";
     return asked + " did not start on this machine";
 }
 
@@ -3062,6 +3103,8 @@ void BGFXRendererLibP::shutdown()
     // records the PREVIOUS device under a golden drawn by the new one,
     // which is exactly the confusion that field exists to prevent.
     deviceName.clear();
+    adapter.clear();
+    adapterAsked = false;
     typeLockWarned = RendererType::Count;
 }
 

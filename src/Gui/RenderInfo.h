@@ -28,7 +28,10 @@ struct GuiExport RenderInfo
     /// The backend that runs, by the name the setting lists it under; empty
     /// with none, or while it has not started
     std::string backend;
-    /// The graphics device it runs on (Render::Renderer::deviceName())
+    /// The graphics adapter it runs on, by the name people know
+    /// (Render::Renderer::adapterName()); empty where that is not known
+    std::string adapter;
+    /// The same with ids and driver (Render::Renderer::deviceName())
     std::string device;
     /// Why something else than \a type draws; empty where it does
     std::string fellBack;
@@ -40,6 +43,9 @@ struct GuiExport RenderInfo
     static std::vector<RenderInfo> ofOpenViews();
     /// The Render engine page's text: a line for each of ofOpenViews()
     static QString inUse();
+    /// The tool tip of that text: what it is, and the full device line of
+    /// each view's backend and why it is not the one asked for, for a report
+    static QString inUseToolTip();
     /// Keep \a label at inUse() for as long as it is shown: a backend
     /// started or changed by Apply is known only after the views' next frame
     static void follow(QLabel *label);

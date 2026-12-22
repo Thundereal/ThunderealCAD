@@ -63,7 +63,11 @@ endif()
 
 if(BUILD_BGFX)
     add_definitions(-DHAVE_BGFX)
+    # BGFXAdapterName.cpp reads the Vulkan declarations bgfx carries.
+    set_source_files_properties(BGFXAdapterName.cpp PROPERTIES INCLUDE_DIRECTORIES
+        "${CMAKE_SOURCE_DIR}/src/3rdParty/bgfx/bgfx/3rdparty/khronos")
     list(APPEND Renderer_CPP_SRCS
+        BGFXAdapterName.cpp
         BGFXCallback.cpp
         BGFXDeviceTrim.cpp
         BGFXDrawDevice.cpp
@@ -79,7 +83,7 @@ if(BUILD_BGFX)
         BGFXFrame.cpp
         Vg2D.cpp
     )
-    list(APPEND Renderer_HPP_SRCS BGFXRenderer.h BGFXRendererP.h
+    list(APPEND Renderer_HPP_SRCS AdapterName.h BGFXRenderer.h BGFXRendererP.h
                                   ClipConvention.h GLErrorName.h GridLevels.h RenderLog.h Vg2D.h)
     # Private: nothing outside this library calls bgfx, and example-common
     # carries bgfx's own entry point, which asks any executable that links

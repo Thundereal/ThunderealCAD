@@ -6353,6 +6353,21 @@ fc_add_gui_test(GuiTdDecorateLineListOnly_tests_run
                 td-decorate-line-list-only.py
                 --timeout 300)
 
+# Change Appearance of Lines: a selected line's style sample, and a hidden line's name, read
+# in every look -- white on Windows 11's nearly white selection before (863)
+fc_add_gui_test(GuiTdLineListSelectedReadsClassic_tests_run td-line-list-selected-reads.py
+                --timeout 240)
+set_property(TEST GuiTdLineListSelectedReadsClassic_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_THEME=Classic")
+fc_add_gui_test(GuiTdLineListSelectedReadsLight_tests_run td-line-list-selected-reads.py
+                --timeout 240)
+set_property(TEST GuiTdLineListSelectedReadsLight_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_THEME=Light")
+fc_add_gui_test(GuiTdLineListSelectedReadsDark_tests_run td-line-list-selected-reads.py
+                --timeout 240)
+set_property(TEST GuiTdLineListSelectedReadsDark_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_THEME=Dark")
+
 # A corner handle or a border closes a whole row or column: a neighbour's
 # past its minimum, a view's own dragged across it, and from the border's
 # menu (register 439)

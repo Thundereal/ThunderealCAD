@@ -154,7 +154,13 @@ def tree_item(label):
 
 
 def click(label, double=False):
+    # The tree makes the items of new objects on a timer of its own, up to
+    # 0.15 s after the document is there: wait for this one to be made
+    end = time.monotonic() + 10
     tree, rect = tree_item(label)
+    while tree is None and time.monotonic() < end:
+        wait(10)
+        tree, rect = tree_item(label)
     if tree is None:
         return False
     pos = QtCore.QPoint(rect.left() + 30, rect.center().y())

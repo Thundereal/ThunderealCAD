@@ -38,6 +38,7 @@
 #include <QPaintEvent>
 #include <QPainter>
 #include <QScrollBar>
+#include <QStyleHints>
 #include <QTimer>
 #include <QWheelEvent>
 #endif
@@ -93,6 +94,7 @@
 #include "MDIViewPage.h"
 #include "PageFeed.h"
 #include "HoverHolder.h"
+#include "PageItemMenu.h"
 #include "PagePick.h"
 #include "PageSnap.h"
 #include "PreferencesGui.h"
@@ -1964,7 +1966,60 @@ void QGVPage::mousePressEvent(QMouseEvent* event)
         m_pointModeEndedByRightClick = false;
     }
     m_navStyle->handleMousePressEvent(event);
+    if (event->button() == Qt::RightButton && !m_pointMode
+        && PageItemMenu::hasItemAt(this, mapToScene(event->pos()))) {
+        // The press before an item's menu: no item takes a right press, and
+        // the scene, given one that none takes, clears the selection, which
+        // is what the menu is to work on
+        dropHold();
+        event->accept();
+        return;
+    }
     steeredPress(event, false);
+    armHold(event);
+}
+
+void QGVPage::armHold(QMouseEvent* press)
+{
+    dropHold();
+    m_holdTaken = false;
+    // the mouse has its right button; a panel that takes the page's clicks
+    // says it wants no menu (TaskLeaderLine)
+    if (press->button() != Qt::LeftButton
+        || press->pointerType() != QPointingDevice::PointerType::Finger || balloonPlacing
+        || !m_parentMDI || m_parentMDI->contextMenuPolicy() != Qt::DefaultContextMenu) {
+        return;
+    }
+    if (!m_holdTimer) {
+        m_holdTimer = new QTimer(this);
+        m_holdTimer->setSingleShot(true);
+        connect(m_holdTimer, &QTimer::timeout, this, &QGVPage::holdDone);
+    }
+    m_holdAt = press->pos();
+    m_holdTimer->start(QGuiApplication::styleHints()->mousePressAndHoldInterval());
+}
+
+void QGVPage::dropHold()
+{
+    if (m_holdTimer) {
+        m_holdTimer->stop();
+    }
+}
+
+void QGVPage::holdDone()
+{
+    // the press began a click or a drag of what is under it: ended here,
+    // nothing moved
+    QMouseEvent release(QEvent::MouseButtonRelease, QPointF(m_holdAt),
+                        QPointF(viewport()->mapToGlobal(m_holdAt)), Qt::LeftButton, Qt::NoButton,
+                        Qt::NoModifier);
+    mouseReleaseEvent(&release);
+    m_holdTaken = true;
+    // a system that brings a menu for a finger held does not bring a second
+    m_swallowContextMenu = true;
+    if (m_parentMDI) {
+        m_parentMDI->showMenuAt(mapToScene(m_holdAt), viewport()->mapToGlobal(m_holdAt));
+    }
 }
 
 void QGVPage::mouseDoubleClickEvent(QMouseEvent* event)
@@ -2060,6 +2115,10 @@ void QGVPage::steeredMove(QMouseEvent* event)
 
 void QGVPage::mouseMoveEvent(QMouseEvent* event)
 {
+    if (m_holdTimer && m_holdTimer->isActive()
+        && (event->pos() - m_holdAt).manhattanLength() >= QApplication::startDragDistance()) {
+        dropHold();
+    }
     // the pick band at this zoom first (602)
     syncPickScale();
     aimAt(event->pos());
@@ -2086,6 +2145,12 @@ void QGVPage::mouseMoveEvent(QMouseEvent* event)
 
 void QGVPage::mouseReleaseEvent(QMouseEvent* event)
 {
+    dropHold();
+    if (m_holdTaken && event->button() == Qt::LeftButton) {
+        m_holdTaken = false;
+        event->accept();
+        return;
+    }
     // the pick band at this zoom first (602)
     syncPickScale();
     if (m_toolHandler && event->button() != Qt::MiddleButton) {

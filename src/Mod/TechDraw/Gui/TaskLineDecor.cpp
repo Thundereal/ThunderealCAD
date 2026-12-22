@@ -61,6 +61,7 @@
 
 
 #include "TaskLineDecor.h"
+#include "LineLook.h"
 #include "ui_TaskLineDecor.h"
 #include "PathBuilder.h"
 #include "PreferencesGui.h"
@@ -197,20 +198,7 @@ static QColor inkOf(const QStyleOptionViewItem& option)
         style->drawControl(QStyle::CE_ItemViewItem, &row, &painter, option.widget);
     }
     const QColor ground = under.pixelColor(side / 2, side / 2);
-    // WCAG's contrast, 1 to 21
-    auto light = [](const QColor& c) {
-        auto part = [](double v) {
-            return v <= 0.03928 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
-        };
-        return 0.2126 * part(c.redF()) + 0.7152 * part(c.greenF()) + 0.0722 * part(c.blueF());
-    };
-    auto contrast = [&](const QColor& c) {
-        const double a = light(c);
-        const double b = light(ground);
-        return (std::max(a, b) + 0.05) / (std::min(a, b) + 0.05);
-    };
-    constexpr double seen = 3.0;
-    return contrast(chosen) >= seen || contrast(chosen) >= contrast(text) ? chosen : text;
+    return LineLook::readable(chosen, text, ground);
 }
 
 void LineListDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option,
@@ -276,18 +264,8 @@ void LineListDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
         eyeIcon(index.data(ValueRole).toBool()).paint(painter, box);
     }
     else if (column == TaskLineDecor::ColStyle) {
-        QPen pen = m_owner->m_lineGenerator->getLinePen(index.data(ValueRole).toInt(), 1.0);
-        pen.setDashOffset(0.0);
-        pen.setCapStyle(Qt::FlatCap);
-        pen.setWidthF(1.0);
-        pen.setColor(inkOf(opt));
-        painter->setRenderHint(QPainter::Antialiasing, false);
-        painter->setPen(pen);
-        // two strokes one above the other: a sample that reads at the size
-        // of a row, the dashes not stretched
-        const int y = r.center().y();
-        painter->drawLine(r.left() + 6, y, r.right() - 6, y);
-        painter->drawLine(r.left() + 6, y + 1, r.right() - 6, y + 1);
+        LineLook::drawSample(painter, r.adjusted(6, 0, -6, 0), m_owner->m_lineGenerator,
+                             index.data(ValueRole).toInt(), inkOf(opt));
     }
     else if (column == TaskLineDecor::ColColor) {
         const QColor color = index.data(ValueRole).value<QColor>();
@@ -794,14 +772,7 @@ void TaskLineDecor::fillList()
 
 int TaskLineDecor::drawnStyle(TechDraw::DrawViewPart* view, int index) const
 {
-    const TechDraw::BaseGeomPtrVector edges = view->getEdgeGeometry();
-    BaseGeomPtr geom = index >= 0 && index < int(edges.size()) ? edges.at(index) : nullptr;
-    // a hidden edge takes the hidden line style whatever its format says
-    // (QGIViewPart::drawViewPart)
-    if (geom && !geom->getCosmetic() && !geom->getHlrVisible()) {
-        return Preferences::HiddenLineStyle();
-    }
-    return lookOf(view, index).getLineNumber();
+    return LineLook::drawnStyle(view, index);
 }
 
 void TaskLineDecor::refreshRows()
@@ -996,13 +967,7 @@ void TaskLineDecor::onShowAll()
     if (!view) {
         return;
     }
-    std::vector<int> hidden;
-    for (int row = 0; row < m_list->topLevelItemCount(); row++) {
-        const int i = m_list->topLevelItem(row)->data(ColLine, IndexRole).toInt();
-        if (!lookOf(view, i).m_visible) {
-            hidden.push_back(i);
-        }
-    }
+    const std::vector<int> hidden = LineLook::switchedOff(view);
     if (!hidden.empty()) {
         setField(hidden, Field::Visible, true);
     }
@@ -1407,30 +1372,7 @@ void TaskLineDecor::setField(const std::vector<int>& indexes, Field field, const
 
 TechDraw::LineFormat TaskLineDecor::lookOf(TechDraw::DrawViewPart* view, int index) const
 {
-    const TechDraw::BaseGeomPtrVector edges = view->getEdgeGeometry();
-    if (index >= 0 && index < int(edges.size()) && edges.at(index)) {
-        BaseGeomPtr geom = edges.at(index);
-        if (geom->getCosmetic()) {
-            if (geom->source() == SourceType::COSEDGE) {
-                if (auto ce = view->getCosmeticEdge(geom->getCosmeticTag())) {
-                    return ce->m_format;
-                }
-            }
-            else if (geom->source() == SourceType::CENTERLINE) {
-                if (auto cl = view->getCenterLine(geom->getCosmeticTag())) {
-                    return cl->m_format;
-                }
-            }
-        }
-        else if (auto gf = view->getGeomFormatBySelection(index)) {
-            return gf->m_format;
-        }
-    }
-    auto vp = dynamic_cast<ViewProviderViewPart*>(QGIView::getViewProvider(view));
-    LineFormat lf(Qt::SolidLine, vp ? vp->LineWidth.getValue() : LineFormat::getDefEdgeWidth(),
-                  LineFormat::getDefEdgeColor(), true);
-    lf.setLineNumber(1);
-    return lf;
+    return LineLook::of(view, index);
 }
 
 TechDraw::LineFormat* TaskLineDecor::formatOf(TechDraw::DrawViewPart* view, const LineKey& key,
@@ -1593,9 +1535,7 @@ void TaskLineDecor::commit()
     struct Final
     {
         std::string name;
-        std::map<int, LineFormat> geoms;               // by edge number
-        std::map<std::string, LineFormat> cosmetics;   // by tag
-        std::map<std::string, LineFormat> centres;     // by tag
+        LineLook::Looks looks;
     };
     std::vector<Final> finals;
     bool any = false;
@@ -1614,15 +1554,7 @@ void TaskLineDecor::commit()
             // the look before the dialog, the edit on it
             LineFormat lf = originalOf(view, lines, index);
             applyEdit(e, lf);
-            if (e.key.kind == 0) {
-                f.geoms[index] = lf;
-            }
-            else if (e.key.kind == 1) {
-                f.cosmetics[e.key.tag] = lf;
-            }
-            else {
-                f.centres[e.key.tag] = lf;
-            }
+            f.looks.set(view, index, lf);
             any = true;
         }
         finals.push_back(f);
@@ -1641,61 +1573,7 @@ void TaskLineDecor::commit()
         if (!view) {
             continue;
         }
-        if (!f.geoms.empty()) {
-            std::vector<TechDraw::GeomFormat*> formats;
-            for (auto gf : view->GeomFormats.getValues()) {
-                formats.push_back(gf->clone());
-            }
-            for (auto& [index, lf] : f.geoms) {
-                TechDraw::GeomFormat* found = nullptr;
-                for (auto gf : formats) {
-                    if (gf->m_geomIndex == index) {
-                        found = gf;
-                        break;
-                    }
-                }
-                if (!found) {
-                    const std::string subName = DrawUtil::makeGeomName("Edge", index);
-                    found = new TechDraw::GeomFormat(index, lf);
-                    found->m_geomName = view->getGeometryName(subName);
-                    found->m_geomSignature = view->geometrySignature(subName);
-                    formats.push_back(found);
-                }
-                found->m_format = lf;
-                // edited on this edge: the user has seen which edge it is on
-                found->m_placedByNumber = false;
-            }
-            view->GeomFormats.setValues(formats);
-            for (auto gf : formats) {
-                delete gf;
-            }
-        }
-        if (!f.cosmetics.empty()) {
-            // records of their own, so the step keeps the ones before
-            std::vector<TechDraw::CosmeticEdge*> edges;
-            for (auto ce : view->CosmeticEdges.getValues()) {
-                auto copy = ce->clone();
-                auto it = f.cosmetics.find(ce->getTagAsString());
-                if (it != f.cosmetics.end()) {
-                    copy->m_format = it->second;
-                }
-                edges.push_back(copy);
-            }
-            view->CosmeticEdges.setValues(edges);
-        }
-        if (!f.centres.empty()) {
-            std::vector<TechDraw::CenterLine*> centres;
-            for (auto cl : view->CenterLines.getValues()) {
-                auto copy = cl->clone();
-                auto it = f.centres.find(cl->getTagAsString());
-                if (it != f.centres.end()) {
-                    copy->m_format = it->second;
-                }
-                centres.push_back(copy);
-            }
-            view->CenterLines.setValues(centres);
-        }
-        view->requestPaint();
+        LineLook::write(view, f.looks);
     }
     Gui::Command::commitCommand();
 }

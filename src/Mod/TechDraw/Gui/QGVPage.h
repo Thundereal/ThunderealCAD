@@ -326,6 +326,16 @@ private:
     std::unique_ptr<TechDrawHandler> m_retiredHandler;
     //! the context menu the right button a tool took brings is no menu
     bool m_swallowContextMenu = false;
+    //! A finger pressed on the page and held there opens the menu of what is
+    //! under it, as the right button does (register 375): the press' place,
+    //! the time it is held
+    void armHold(QMouseEvent* press);
+    void dropHold();
+    void holdDone();
+    QTimer* m_holdTimer = nullptr;
+    QPoint m_holdAt;
+    //! the menu is open: the finger's own release is not the page's
+    bool m_holdTaken = false;
     //! A page tool's gesture (register 603): the buttons it holds, where its
     //! first press was, whether it turned into navigation -- another button
     //! pressed, or a move past the drag distance with a button held -- and

@@ -124,6 +124,11 @@ public:
     void setTabText(std::string tabText);
 
     void contextMenuEvent(QContextMenuEvent *event) override;
+    /// The menu of what is at \a scenePos on the page -- the item's entries
+    /// (PageItemMenu) and the page's below them, the page's alone on empty
+    /// paper -- opened at \a globalPos. Any way of asking for one comes here:
+    /// the right button, the menu key, a finger held on the page, Python.
+    void showMenuAt(const QPointF& scenePos, const QPoint& globalPos);
 
     void setScene(QGSPage* scene, QGVPage* view);
     void fixSceneDependencies();
@@ -204,6 +209,7 @@ public:
     Py::Object repr() override;
     Py::Object getattr(const char * attrName) override;
     Py::Object getPage(const Py::Tuple&);
+    Py::Object showMenuAt(const Py::Tuple&);
     Py::Object cast_to_base(const Py::Tuple&);
 
     MDIViewPage* getMDIViewPagePtr();

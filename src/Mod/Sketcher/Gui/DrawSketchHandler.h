@@ -265,18 +265,26 @@ public:
     // get the actual highest edge index, the next use will be +1
     int getHighestCurveIndex();
 
+    /** The constraints to suggest for a point at Pos.
+     *
+     * A tool that moves a point of an edge the sketch has names that edge in
+     * editedGeoId: it is where it was until the click, and no constraint
+     * between it and its own point is of any use (register 928).
+     */
     int seekAutoConstraint(
         std::vector<AutoConstraint>& suggestedConstraints,
         const Base::Vector2d& Pos,
         const Base::Vector2d& Dir,
-        AutoConstraint::TargetType type = AutoConstraint::VERTEX
+        AutoConstraint::TargetType type = AutoConstraint::VERTEX,
+        int editedGeoId = Sketcher::GeoEnum::GeoUndef
     );
 
     int seekAndRenderAutoConstraint(
         std::vector<AutoConstraint>& suggestedConstraints,
         const Base::Vector2d& Pos,
         const Base::Vector2d& Dir,
-        AutoConstraint::TargetType type = AutoConstraint::VERTEX
+        AutoConstraint::TargetType type = AutoConstraint::VERTEX,
+        int editedGeoId = Sketcher::GeoEnum::GeoUndef
     );
 
     // createowncommand indicates whether a separate command shall be create and committed (for
@@ -467,13 +475,15 @@ protected:
         std::vector<AutoConstraint>& constraints,
         const Base::Vector2d& Pos,
         const Base::Vector2d& Dir,
-        AutoConstraint::TargetType type
+        AutoConstraint::TargetType type,
+        int editedGeoId
     );
 
     bool seekLineExtensionAutoConstraint(
         std::vector<AutoConstraint>& constraints,
         const Base::Vector2d& Pos,
-        AutoConstraint::TargetType type
+        AutoConstraint::TargetType type,
+        int editedGeoId
     );
 
     void resetLineExtensionAutoConstraintHint();

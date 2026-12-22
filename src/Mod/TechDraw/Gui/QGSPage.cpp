@@ -43,6 +43,7 @@
 #include <App/Document.h>
 #include <App/Application.h>
 #include <Base/Console.h>
+#include <Base/WriteWhole.h>
 #include <Base/Parameter.h>
 #include <Gui/CommandT.h>
 #include <Gui/Document.h>
@@ -92,6 +93,7 @@
 #include "PreferencesGui.h"
 #include "QGIPrimPath.h"
 #include "QGIWeldSymbol.h"
+#include "PagePrinter.h"
 #include "QGSPage.h"
 #include "Rez.h"
 #include "TemplateTextField.h"
@@ -1157,6 +1159,8 @@ void QGSPage::setExportingSvg(bool enable)
 
 void QGSPage::saveSvg(QString filename)
 {
+    PagePrinter::refuseUnwritable(filename.toStdString());
+
     // TODO: We only have m_vpPage because constructor gets passed a view provider...
     //NOTE: this makes wrong size pages in low-Rez
     TechDraw::DrawPage* page(m_vpPage->getDrawPage());
@@ -1258,13 +1262,13 @@ void QGSPage::postProcessXml(QTemporaryFile& temporaryFile, QString fileName, QS
     QDomDocument exportDoc(QString::fromUtf8("SvgDoc"));
     QFile file(temporaryFile.fileName());
     if (!file.open(QIODevice::ReadOnly)) {
-        Base::Console().Error("QGSPage::ppsvg - tempfile open error\n");
-        return;
+        THROWM(Base::FileException, "Cannot write the SVG, its temporary file is gone: ",
+                                    Base::FileInfo(fileName.toStdString()));
     }
     if (!exportDoc.setContent(&file)) {
-        Base::Console().Error("QGSPage::ppsvg - xml error\n");
         file.close();
-        return;
+        THROWM(Base::FileException, "Cannot write the SVG, what was drawn is not XML: ",
+                                    Base::FileInfo(fileName.toStdString()));
     }
     file.close();
 
@@ -1346,21 +1350,32 @@ void QGSPage::postProcessXml(QTemporaryFile& temporaryFile, QString fileName, QS
     // As icing on the cake, get rid of the empty <g>'s Qt SVG generator painting inserts.
     removeEmptyGroups(exportDocElem);
 
-    // Time to save our product
-    QFile outFile(fileName);
-    if (!outFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        Base::Console().Error("QGSP::ppxml - failed to open file for writing: %s\n",
-                              qPrintable(fileName));
-    }
+    // Time to save our product, whole or not at all (902). It wrote on after
+    // saying in the Report view that the file could not be opened (910)
+    const Base::FileInfo wanted(fileName.toStdString());
+    Base::writeWhole(wanted, [&](const std::string& path) {
+        QFile outFile(QString::fromStdString(path));
+        auto cannotWrite = [&]() {
+            const std::string message =
+                "Cannot write the SVG. " + outFile.errorString().toStdString() + ": ";
+            THROWM(Base::FileException, message.c_str(), wanted);
+        };
+        if (!outFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            cannotWrite();
+        }
 
-    QTextStream stream(&outFile);
-    stream.setGenerateByteOrderMark(false);
+        QTextStream stream(&outFile);
+        stream.setGenerateByteOrderMark(false);
 #if QT_VERSION < QT_VERSION_CHECK(6,0,0)
-    stream.setCodec("UTF-8");
+        stream.setCodec("UTF-8");
 #endif
 
-    stream << exportDoc.toByteArray();
-    outFile.close();
+        stream << exportDoc.toByteArray();
+        stream.flush();
+        if (!outFile.flush() || outFile.error() != QFileDevice::NoError) {
+            cannotWrite();
+        }
+    });
 }
 
 TechDraw::DrawPage* QGSPage::getDrawPage() { return m_vpPage->getDrawPage(); }

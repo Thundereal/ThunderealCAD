@@ -364,7 +364,12 @@ void MDIViewPage::printPdf()
     Gui::WaitCursor wc;
     std::string utf8Content = fn.toUtf8().constData();
     if (m_pagePrinter) {
-        m_pagePrinter->printPdf(utf8Content);
+        try {
+            m_pagePrinter->printPdf(utf8Content);
+        }
+        catch (const Base::Exception& e) {
+            PagePrinter::sayItFailed(e);
+        }
     }
 }
 
@@ -544,7 +549,12 @@ void MDIViewPage::saveSVG()
         return;
     }
     static_cast<void>(blockSelection(true));// avoid to be notified by itself
-    saveSVG(Base::Tools::toStdString(fn));
+    try {
+        saveSVG(Base::Tools::toStdString(fn));
+    }
+    catch (const Base::Exception& e) {
+        PagePrinter::sayItFailed(e);
+    }
     static_cast<void>(blockSelection(false));
 }
 
@@ -566,7 +576,12 @@ void MDIViewPage::saveDXF()
     }
 
     std::string sFileName = fileName.toUtf8().constData();
-    saveDXF(sFileName);
+    try {
+        saveDXF(sFileName);
+    }
+    catch (const Base::Exception& e) {
+        PagePrinter::sayItFailed(e);
+    }
 }
 
 void MDIViewPage::savePDF(std::string filename)
@@ -587,7 +602,12 @@ void MDIViewPage::savePDF()
     }
 
     std::string sFileName = fileName.toUtf8().constData();
-    savePDF(sFileName);
+    try {
+        savePDF(sFileName);
+    }
+    catch (const Base::Exception& e) {
+        PagePrinter::sayItFailed(e);
+    }
 }
 
 /// a slot for printing all the pages
@@ -616,7 +636,12 @@ void MDIViewPage::printAllPages()
             PagePrinter::printAll(&printer, doc);
         }
         else {
-            PagePrinter::printAllPdf(&printer, doc);
+            try {
+                PagePrinter::printAllPdf(&printer, doc);
+            }
+            catch (const Base::Exception& e) {
+                PagePrinter::sayItFailed(e);
+            }
         }
     }
 }
@@ -649,8 +674,14 @@ void MDIViewPage::printPages(const std::vector<App::DocumentObject*>& pages)
     App::Document* doc = pages.front()->getDocument();
     if (printer.outputFileName().isEmpty())
         PagePrinter::printAll(&printer, doc, pages);
-    else
-        PagePrinter::printAllPdf(&printer, doc, pages);
+    else {
+        try {
+            PagePrinter::printAllPdf(&printer, doc, pages);
+        }
+        catch (const Base::Exception& e) {
+            PagePrinter::sayItFailed(e);
+        }
+    }
 }
 
 //flag to prevent selection activity within mdivp

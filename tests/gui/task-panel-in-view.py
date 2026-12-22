@@ -468,6 +468,17 @@ def build():
     settle(500)
 
 
+def room_in_two_cells():
+    """The side panels' width is not this test's matter (a fresh profile's Combo View is
+    wider since register 771, and wider still in some fonts): the window makes up for
+    what the two cells are short of"""
+    short = 700 - min(cell_of("a1").width(), cell_of("a2").width())
+    note("INFO the window %d wide, a cell short of %d" % (mw().width(), max(short, 0)))
+    if short > 0:
+        mw().resize(mw().width() + 2 * short, mw().height())
+        settle(500)
+
+
 @step
 def name_views():
     va, vb = views3d(DOC_A), views3d(DOC_B)
@@ -480,6 +491,7 @@ def name_views():
         note("ABORT the two views of A are not two cells")
         del steps[:]
         return
+    room_in_two_cells()
     state["watcher"] = Watcher()
     Control.addTaskWatcher([state["watcher"]])
     FreeCADGui.Selection.clearSelection()

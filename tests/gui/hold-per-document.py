@@ -18,7 +18,7 @@ first pictures ahead of an earlier load's.
   got nothing for a second builds one visual, and stays visibly alive.
 
 What is done, with Render/LevelTolerance at 0.01 so that every solid asks
-for its exact mesh, four times over:
+for its exact mesh, six times over:
 
   1. `Old` (40 solids of 992 faces) is opened; as its drain ends `New` (80)
      is opened and Old's view made the active one again. Old's refinements
@@ -28,11 +28,18 @@ for its exact mesh, four times over:
      both fill in at once, Small the later opened.
   4. The same, and New's view made the active one: the active document
      goes ahead of the later opened.
+  5. As 2 with `Many` (300) for Old, New opened in the turn after Many's
+     first refinement is rebuilt: most others have landed by then, or are
+     about to, and what is left of them is their rebuild -- more than get
+     through before New builds. A shape of 500 faces or more leaves that to a
+     later turn (Render/VisualFillMinFaces). It was held by nothing, and
+     Many's went on among New's first pictures (register 938).
+  6. The same, and Many is closed while its rebuilds wait.
 
 What is asserted:
   1. the case arose (Old had refinements still to land when New was
-     opened, and Old's view was the active one); 15 or more of Old's 40
-     refinements landed while New was loading; none of New's own did;
+     opened, and Old's view was the active one); half or more of those
+     left landed while New was loading; none of New's own did;
   2. with New's view active 5 of Old's at most landed while New built its
      visuals (a landing or two get in before the load has parked its
      first visual; counted from New's first, as a file read that takes
@@ -58,7 +65,11 @@ What is asserted:
      was still charged for the frame drawn inside it, which mostly left
      nothing to hand on, and builds 14 or 15 since (docs/DocumentLoad.md
      sec 18.16): New through after 9.8 to 10.7 s where it took 9.7 to
-     10.0, Small after 10.5 to 11.7 s where it took 13.0 to 13.3.
+     10.0, Small after 10.5 to 11.7 s where it took 13.0 to 13.3;
+  5. the case arose (10 or more of Many's left when New built its first);
+     5 of Many's at most were rebuilt while New built its visuals; and once
+     New was through all that had been asked for were, by themselves;
+  6. none of Many's was rebuilt after its close, and New refined as ever.
 
 Run through scripts/gui-test.sh (xvfb, isolated configuration, external
 timeout). Scored against the tree before the change: see the commit
@@ -77,16 +88,21 @@ from PySide import QtCore
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
-FILES = {"Old": ("A", 40), "New": ("B", 80), "Small": ("C", 20)}
+FILES = {"Old": ("A", 40), "New": ("B", 80), "Small": ("C", 20), "Many": ("D", 300)}
 # Each file's solids its own: identical geometry is held once across
 # documents (one TShape, docs/DocumentLoad.md sec 18.19), so Small's 20
 # were New's first 20 and were meshed as New's -- what the order sequences
 # measured was then not the order at all
-RADIUS = {"A": 30.0, "B": 31.0, "C": 32.0}
+RADIUS = {"A": 30.0, "B": 31.0, "C": 32.0, "D": 33.0}
 QUIET = 4.0
+# Of the refinements of the document behind, or in front, left as New is opened
+# or builds its first visual: twice what may be rebuilt while it builds
+LEFT = 10
 
 VISUAL = re.compile(r"progressive load (\S+): (\d+) of (\d+) visuals in (\d+) slices")
 BUILD = re.compile(r"slow visual build: \S+#([A-Z])\d+\.ViewObject .* drain (\d) pump (\d)")
+
+CLIMB = re.compile(r"level climb \((\S+), \d+ faces\)")
 
 state = {"done": False, "events": [], "t0": 0.0, "results": {}}
 
@@ -117,6 +133,10 @@ def observe(notifier, msg, level):
     m = VISUAL.search(msg)
     if m:
         state["events"].append((now, "drained", m.group(1)))
+        return
+    m = CLIMB.search(msg)
+    if m:
+        state["events"].append((now, "asked", m.group(1)))
 
 
 def count(kind, letter, t_from, t_to):
@@ -182,8 +202,10 @@ def start_sequence():
     state["t0"] = time.monotonic()
 
 
-def refine_sequence(key, old_active, then):
-    """Old settles its drain, New is opened; who refines while New fills in."""
+def refine_sequence(key, old_active, then, tries=4):
+    """Old settles its drain, New is opened; who refines while New fills in.
+    Done again as left_over_sequence is, where a busy box opened New so late
+    that most of Old's had landed."""
     start_sequence()
     old = FreeCAD.openDocument(path("Old")).Name
     run = {}
@@ -230,9 +252,70 @@ def refine_sequence(key, old_active, then):
              % (key, t0, run["t_fill"], t1, "Old" if run["old_is_active"] else "New",
                 run["landed_before"],
                 run["old_during"], run["old_after"], run["new_during"], run["new_after"]))
-        then()
+        if run["old_during"] + run["old_after"] < LEFT and tries > 1:
+            refine_sequence(key, old_active, then, tries - 1)
+        else:
+            then()
 
     wait(old_drained, open_new)
+
+
+def left_over_sequence(key, close_it, then, tries=4):
+    """New is opened as Many's refinements land; what is left of them waits.
+    Done again, `tries` times in all, where too few were left: how far they
+    get before New has its first visual parked is the box's."""
+    start_sequence()
+    many = FreeCAD.openDocument(path("Many")).Name
+    run = {"t_closed": None}
+
+    def first_landed():
+        return count("landing", "D", 0.0, 1e9) > 0
+
+    def open_new():
+        run["new"] = FreeCAD.openDocument(path("New")).Name
+        run["active"] = active_doc()
+        wait(new_filling, close if close_it else fill)
+
+    def new_filling():
+        return count("build", "B", 0.0, 1e9) > 0
+
+    def close():
+        run["before_close"] = count("landing", "D", 0.0, 1e9)
+        FreeCAD.closeDocument(many)
+        run["t_closed"] = now()
+        fill()
+
+    def fill():
+        wait(lambda: drained(run["new"]) is not None, settle)
+
+    def settle():
+        wait(lambda: now() - last_event() > QUIET, record)
+
+    def record():
+        t1 = drained(run["new"])
+        run["t_fill"] = min(t for t, k, n in state["events"] if k == "build" and n == "B")
+        run["before"] = count("landing", "D", 0.0, run["t_fill"])
+        run["filling"] = count("landing", "D", run["t_fill"], t1)
+        run["after"] = count("landing", "D", t1, 1e9)
+        run["after_close"] = (count("landing", "D", run["t_closed"], 1e9) if close_it else None)
+        run["new_after"] = count("landing", "B", t1, 1e9)
+        # Not all 300: what New's view covered before Many's asked for it is
+        # not refined until Many's is shown again
+        run["asked"] = count("asked", many, 0.0, 1e9)
+        run["many_is_active"] = run["active"] == many
+        state["results"][key] = run
+        note("INFO %s: New built visuals from %.2f to %.2f s | Many's refinements: %d asked for, "
+             "rebuilt %d before, %d while New built, %d after%s | New's after: %d"
+             % (key, run["t_fill"], t1, run["asked"], run["before"], run["filling"],
+                run["after"],
+                ", %d after its close" % run["after_close"] if close_it else "",
+                run["new_after"]))
+        if run["asked"] - run["before"] < LEFT and tries > 1:
+            left_over_sequence(key, close_it, then, tries - 1)
+        else:
+            then()
+
+    wait(first_landed, open_new)
 
 
 def order_sequence(key, new_active, then):
@@ -275,18 +358,19 @@ def verdict():
         res = state["results"]
         r = res["1"]
         check("1 the case arose: Old's view is the active one and Old had refinements to land",
-              r["old_is_active"] and r["old_during"] + r["old_after"] >= 10,
+              r["old_is_active"] and r["old_during"] + r["old_after"] >= LEFT,
               "%d landed before New was opened, %d after" % (r["landed_before"],
                                                              r["old_during"] + r["old_after"]))
         check("1 the active view's document refines while another document loads",
-              r["old_during"] >= 15, "%d of Old's refinements landed while New loaded"
-              % r["old_during"])
+              r["old_during"] >= 0.5 * (r["old_during"] + r["old_after"]),
+              "%d of Old's refinements landed while New loaded, %d after"
+              % (r["old_during"], r["old_after"]))
         check("1 the loading document's own refinements wait for its visuals",
               r["new_during"] == 0,
               "%d while it filled in, %d after" % (r["new_during"], r["new_after"]))
         r = res["2"]
         check("2 the case arose: New's view is the active one and Old had refinements to land",
-              not r["old_is_active"] and r["old_during"] + r["old_after"] >= 10,
+              not r["old_is_active"] and r["old_during"] + r["old_after"] >= LEFT,
               "%d after New was opened" % (r["old_during"] + r["old_after"]))
         check("2 a document in the background waits for the load in front of it",
               r["old_filling"] <= 5, "%d of Old's refinements landed while New built its "
@@ -313,6 +397,23 @@ def verdict():
               "Small built %d of its %d visuals while New built its %d; New filled in by %.2f s, "
               "Small by %.2f s" % (r["small_while_new"], r["small_built"], r["new_while_new"],
                                    r["t_new"], r["t_small"]))
+        r = res["5"]
+        check("5 the case arose: New in front, refinements of Many's still to be rebuilt",
+              not r["many_is_active"] and r["asked"] - r["before"] >= LEFT,
+              "%d of %d rebuilt before New's first visual" % (r["before"], r["asked"]))
+        check("5 what the landings left to do waits for the load in front",
+              r["filling"] <= 5, "%d of Many's rebuilt while New built its visuals" % r["filling"])
+        check("5 and goes on by itself once that is through",
+              r["before"] + r["filling"] + r["after"] == r["asked"],
+              "%d, %d and %d of the %d asked for" % (r["before"], r["filling"], r["after"],
+                                                     r["asked"]))
+        r = res["6"]
+        check("6 a document closed meanwhile leaves none behind",
+              r["before_close"] < r["asked"] and r["after_close"] == 0,
+              "%d of %d rebuilt before the close, %d after"
+              % (r["before_close"], r["asked"], r["after_close"]))
+        check("6 and the one that loaded refines as ever", r["new_after"] >= FILES["New"][1],
+              r["new_after"])
     except Exception:
         note("ABORT verdict:\n" + traceback.format_exc())
     finish()
@@ -371,7 +472,9 @@ def build():
         refine_sequence("warm", True, lambda: refine_sequence(
             "1", True, lambda: refine_sequence(
                 "2", False, lambda: order_sequence(
-                    "3", False, lambda: order_sequence("4", True, verdict)))))
+                    "3", False, lambda: order_sequence(
+                        "4", True, lambda: left_over_sequence(
+                            "5", False, lambda: left_over_sequence("6", True, verdict)))))))
     except Exception:
         note("ABORT build:\n" + traceback.format_exc())
         finish()

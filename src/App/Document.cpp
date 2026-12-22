@@ -9231,7 +9231,7 @@ std::string Document::materialiseVersion(TransactionLogCore& log, int64_t num, c
         // reason to give up the rest of it (sec 25.9)
         if (isBlob && CrashRecovery::running() && !log.liveBlob(e.hash)
                 && !log.restoreBlob(e.hash, Base::FileInfo(e.entry).extension())) {
-            CrashRecovery::missing(e.entry);
+            CrashRecovery::missing(e.entry, e.hash);
             continue;
         }
         ++written;
@@ -9622,7 +9622,10 @@ bool Document::recoverFromLog(const std::string& oldDir)
         Base::FlagToggler<> replaying(d->replaying);
         if (haveAnchor) {
             // Materialised outside this document's transient directory: the
-            // restore takes the version's Uid and renames it.
+            // restore takes the version's Uid and renames it. Nor in the
+            // crashed session's, which is read only. Named as a document's
+            // directory of this process, so that the next start clears it
+            // away if this one ends here.
             split();
             // Gone with this block, however it ends: an error on a full disk
             // must not leave what filled it (register 857)
@@ -9630,7 +9633,9 @@ bool Document::recoverFromLog(const std::string& oldDir)
             {
                 std::string dir;
                 ~Checkout() { Base::FileInfo(dir).deleteDirectoryRecursive(); }
-            } checkout {oldDir + "/checkout"};
+            } checkout {Application::getUserCachePath() + Application::getExecutableName()
+                        + "_Doc_checkout-" + Base::Uuid::createUuid() + "_recovery_"
+                        + std::to_string(QCoreApplication::applicationPid())};
             const std::string dir = _materialiseVersion(anchor.num, checkout.dir);
             tMaterialise = split();
             Base::FlagToggler<> guard(d->checkingOut);
@@ -9895,8 +9900,7 @@ size_t Document::_replayLog(int64_t after, int64_t& last, int64_t head, bool* wh
                 auto& core = TransactionLogCore::of(getFileHistory());
                 for (const auto& r : entity.refs) {
                     if (r.role == "blob" && !core.liveBlob(r.target)) {
-                        CrashRecovery::missing(name);
-                        break;
+                        CrashRecovery::missing(name, r.target);
                     }
                 }
             }

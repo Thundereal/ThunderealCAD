@@ -195,6 +195,11 @@ public:
         /// The transient directory, when the document is recovered from the
         /// transaction log it holds (docs/TransactionLogJournal.md sec 25).
         QString logDir;
+        /// When it was recovered before, but not whole: its directory is
+        /// kept for that (register 857)
+        QDateTime recovered;
+        /// What was missing then
+        QStringList missing;
         Status status = Unknown;
     };
     Ui_DocumentRecovery ui;
@@ -303,7 +308,10 @@ DocumentRecovery::DocumentRecovery(const QList<QFileInfo>& dirs,
             QStringList texts;
             for (const auto& warning : info.warnings)
                 texts << warning.text;
-            QString tooltip = texts.join(QStringLiteral("\n\n"));
+            // As it is written, a document's name with a tag in it too
+            QString tooltip = QStringLiteral("<qt>%1</qt>").arg(
+                texts.join(QStringLiteral("\n\n")).toHtmlEscaped()
+                    .replace(QLatin1Char('\n'), QStringLiteral("<br>")));
             item->setIcon(0, warningIcon);
             item->setText(1, info.warnings.front().reason);
             for (int column = 0; column < tree->columnCount(); ++column)
@@ -332,6 +340,16 @@ DocumentRecovery::DocumentRecovery(const QList<QFileInfo>& dirs,
 QList<DocumentRecoveryPrivate::Warning> DocumentRecoveryPrivate::warnings(const Info& info)
 {
     QList<Warning> list;
+    if (info.recovered.isValid()) {
+        const QString when = QLocale().toString(info.recovered.toLocalTime(), QLocale::ShortFormat);
+        list.append({DocumentRecovery::tr("Recovered in part, %1").arg(when),
+                     DocumentRecovery::tr("This session was recovered already, on %1, but not all "
+                                          "of it. This could not be read:\n%2\n\n"
+                                          "Recovering it again makes another document. Do that if "
+                                          "what was missing can be read now; delete the session "
+                                          "here if you do not need it any more.")
+                         .arg(when, info.missing.join(QLatin1Char('\n')))});
+    }
     if (info.status == Overage) {
         QString text = DocumentRecovery::tr("The recovery data is older than the saved file\n%1\n\n"
                                             "Recovering it brings back an older state of the "
@@ -511,6 +529,16 @@ void DocumentRecovery::closeEvent(QCloseEvent* e)
     e->accept();
 }
 
+namespace
+{
+/// `text` as a tool tip that shows it as it is, a name with a tag in it too,
+/// and breaks its lines
+QString plainTip(const QString& text)
+{
+    return QStringLiteral("<qt>%1</qt>").arg(text.toHtmlEscaped());
+}
+}
+
 void DocumentRecovery::accept()
 {
     Q_D(DocumentRecovery);
@@ -578,7 +606,7 @@ void DocumentRecovery::accept()
                         }
                         else {
                             item->setText(1, tr("Recovered, but not all of it"));
-                            item->setToolTip(1, notice);
+                            item->setToolTip(1, plainTip(notice));
                             item->setForeground(1, QColor(200,110,0));
                         }
                         // Nothing is left to recover or clean up for it:
@@ -597,7 +625,7 @@ void DocumentRecovery::accept()
                     told << errorInfo;
                     if (item) {
                         item->setText(1, tr("Failed to recover"));
-                        item->setToolTip(1, errorInfo);
+                        item->setToolTip(1, plainTip(errorInfo));
                         item->setForeground(1, QColor(170,0,0));
                     }
                 }
@@ -712,8 +740,13 @@ void DocumentRecovery::accept()
         d->ui.buttonBox->button(QDialogButtonBox::Cancel)->setEnabled(false);
         d->recovered = true;
         updateButtons();
-        if (!told.isEmpty())
-            QMessageBox::warning(this, windowTitle(), told.join(QStringLiteral("\n\n")));
+        if (!told.isEmpty()) {
+            // Plain: it has the names of folders and documents in it
+            QMessageBox box(QMessageBox::Warning, windowTitle(),
+                            told.join(QStringLiteral("\n\n")), QMessageBox::Ok, this);
+            box.setTextFormat(Qt::PlainText);
+            box.exec();
+        }
     }
     else {
         QDialog::accept();
@@ -781,6 +814,12 @@ DocumentRecoveryPrivate::Info DocumentRecoveryPrivate::getRecoveryInfo(const QFi
             if (!meta.label.empty())
                 info.label = QString::fromUtf8(meta.label.c_str());
             info.fileName = QString::fromUtf8(meta.fileName.c_str());
+            const auto part =
+                App::CrashRecovery::partOf(fi.absoluteFilePath().toUtf8().constData());
+            info.recovered = QDateTime::fromString(QString::fromUtf8(part.when.c_str()),
+                                                   Qt::ISODate);
+            for (const auto& what : part.lost)
+                info.missing << QString::fromUtf8(what.c_str());
             QDateTime written = QFileInfo(logFile).lastModified();
             QFileInfo wal(logFile + QStringLiteral("-wal"));
             if (wal.exists() && wal.lastModified() > written)

@@ -4034,8 +4034,9 @@ names are the test hook's, `FC_RECOVERY_TEST=fail:<step>|kill:<step>`):
    included, whoever has it open. Never a link: SQLite writes both files, and
    a WAL left beside a database that has moved on is replayed onto it.
 3. `taken`, `restored`, `replayed`, `rebuilt`: 25.7, from the new directory.
-   The version written out for the restore goes however that ends, and does
-   not stay on a disk it filled.
+   The version written out for the restore is in a directory of its own in the
+   cache, not in the old one, and goes however the restore ends: it does not
+   stay on a disk it filled.
 4. `durable`: the log's worker done, the log checkpointed and flushed, the
    directories flushed. The new directory can now be recovered from by itself.
 5. `retired`: `history/log.db` renamed in the old directory, which is what
@@ -4056,9 +4057,21 @@ exception from Python:
   object and property. One attached file that cannot be read stops nothing --
   in the saved version it stopped the recovery, after it nobody was told --
   and the old directory is kept. A value the replay could not set is told the
-  same way; it was a line in the report view;
+  same way; it was a line in the report view. So is content only an undo or an
+  older version would ask for, by number: "an attached file kept for undo";
 - attached files there is no room to write out: how many, how large, which.
   Their content is in the new directory, and they open once there is room.
+
+**A session recovered in part** keeps its directory, with a note in it,
+`recovered-in-part.txt`: when, and what was missing. The dialog offers it after
+the others, not ticked, "Recovered in part, <when>", what was missing in its
+tool tip: it can be recovered again, which makes another document, or deleted
+there. A note that cannot be written changes nothing.
+
+A directory whose process ended while it was being taken away has no
+`history/log.db`: the start-up scan of the Gui (`DocumentRecoveryFinder`) finds
+nothing to recover in it and deletes the whole of it in the background. A
+program without the Gui leaves it for that; its sweep takes empty ones.
 
 What it costs: the log is copied, 60 MB for an 18000-object document, where it
 was moved.

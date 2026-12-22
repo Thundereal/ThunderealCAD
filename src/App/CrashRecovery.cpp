@@ -15,9 +15,12 @@
 #endif
 #endif
 
+#include <QDateTime>
+
 #include <Base/Console.h>
 #include <Base/Exception.h>
 #include <Base/FileInfo.h>
+#include <Base/Stream.h>
 
 #include "CrashRecovery.h"
 #include "FileBlobManager.h"
@@ -135,11 +138,67 @@ void CrashRecovery::syncDirectory(const std::string& path)
 #endif
 }
 
-void CrashRecovery::missing(const std::string& what)
+void CrashRecovery::lacking(const std::string& hash)
 {
     if (current) {
-        current->lost.push_back(what);
+        current->contents.insert(hash);
     }
+}
+
+void CrashRecovery::missing(const std::string& what, const std::string& hash)
+{
+    if (current) {
+        current->named.push_back(what);
+        current->contents.erase(hash);
+    }
+}
+
+std::vector<std::string> CrashRecovery::Run::lost() const
+{
+    std::vector<std::string> all = named;
+    if (contents.size() == 1) {
+        all.emplace_back("an attached file kept for undo");
+    }
+    else if (!contents.empty()) {
+        all.push_back(std::to_string(contents.size()) + " attached files kept for undo");
+    }
+    return all;
+}
+
+namespace
+{
+const char* const PartNote = "/recovered-in-part.txt";
+}
+
+void CrashRecovery::notePart(const std::string& dir, const std::vector<std::string>& lost)
+{
+    Base::ofstream out(Base::FileInfo(dir + PartNote), std::ios::out | std::ios::binary);
+    out << QDateTime::currentDateTimeUtc().toString(Qt::ISODate).toStdString() << "\n";
+    for (const auto& what : lost) {
+        out << what << "\n";
+    }
+    out.close();
+    if (!out) {
+        FC_WARN("recovery: no note could be left in '" << dir << "'");
+    }
+}
+
+CrashRecovery::Part CrashRecovery::partOf(const std::string& dir)
+{
+    Part part;
+    Base::FileInfo file(dir + PartNote);
+    if (!file.exists()) {
+        return part;
+    }
+    Base::ifstream in(file, std::ios::in | std::ios::binary);
+    std::string line;
+    if (std::getline(in, line)) {
+        part.when = line;
+    }
+    while (std::getline(in, line)) {
+        part.lost.push_back(line);
+    }
+    return part;
 }
 
 bool CrashRecovery::running()

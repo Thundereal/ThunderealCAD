@@ -280,8 +280,14 @@ class CrashRecovery(unittest.TestCase):
                                                   if n.startswith("seg-")),
                                                  key=lambda n: int(n[4:].split(".")[0])))
                 os.chmod(file, 0)
+                if which is max:
+                    # nor can the note of it be left there: no matter
+                    os.chmod(old, 0o500)
                 got = self.recover(old, temp)
+                os.chmod(old, 0o700)
                 self.assertNotIn("error", got)
+                self.assertEqual(os.path.exists(os.path.join(old, "recovered-in-part.txt")),
+                                 which is min)
                 lost = sorted(n for n in made if got["found"].get(n, [None])[0] != made[n][0])
                 self.assertTrue(lost, "the case did not arise")
                 self.assertLess(len(lost), len(made))

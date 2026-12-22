@@ -3,6 +3,7 @@
 #ifndef APP_CRASHRECOVERY_H
 #define APP_CRASHRECOVERY_H
 
+#include <set>
 #include <string>
 #include <vector>
 
@@ -53,10 +54,15 @@ bool syncStore(const std::string& path);
 /// A directory's own entries on the disk, where that is a separate step
 void syncDirectory(const std::string& path);
 
+/// Attached content the crashed session's log names, by hash, that is not
+/// there: said by whoever takes the store over, before anything asks for it.
+/// Nothing when no recovery runs.
+void lacking(const std::string& hash);
+
 /// What a recovery running on this thread could not bring back, by the name
-/// its user knows it by: said by whoever finds it missing. Nothing when no
-/// recovery runs.
-void missing(const std::string& what);
+/// its user knows it by: said by whoever finds it missing, with the content's
+/// hash where that is what is missing. Nothing when no recovery runs.
+void missing(const std::string& what, const std::string& hash = std::string());
 
 /// Whether a recovery runs on this thread: what cannot be read is then said
 /// by missing() and gone past, where it would else be an error
@@ -71,11 +77,35 @@ public:
     Run(const Run&) = delete;
     Run& operator=(const Run&) = delete;
 
-    std::vector<std::string> lost;
+    /// All that is missing: what missing() said, and how many contents
+    /// lacking() named that nothing in the document asked for, which only an
+    /// undo or an older version would
+    std::vector<std::string> lost() const;
 
 private:
+    friend void lacking(const std::string& hash);
+    friend void missing(const std::string& what, const std::string& hash);
+
     Run* outer;
+    std::vector<std::string> named;
+    std::set<std::string> contents;
 };
+
+/** A crashed session recovered but not whole keeps its directory: a note in it
+ * of when that was and what was missing, for the next start that offers it.
+ * It is a help to the reader, no part of the recovery: one that cannot be
+ * written changes nothing.
+ */
+void notePart(const std::string& dir, const std::vector<std::string>& lost);
+
+/// The note in `dir`: when, in ISO 8601 and UTC, empty for no note, and what
+/// was missing
+struct Part
+{
+    std::string when;
+    std::vector<std::string> lost;
+};
+AppExport Part partOf(const std::string& dir);
 
 /** What the last recovery left to say to the user: a document recovered but
  * not whole, and which part of it is not there. Empty for one that is whole.

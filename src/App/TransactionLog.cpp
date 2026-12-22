@@ -2188,10 +2188,13 @@ bool TransactionLog::recover(const std::string& oldDir, RecoverInfo& info)
     _c._sourced.clear();
     size_t missing = 0;
     for (const auto& hash : _c._store->entitiesStoredAs("file")) {
-        if (auto blob = manager.recovered(hash))
+        if (auto blob = manager.recovered(hash)) {
             _c._blobs[hash] = blob;
-        else
+        }
+        else {
             ++missing;
+            CrashRecovery::lacking(hash);
+        }
     }
     if (missing)
         FC_WARN("recovery of " << _doc.getName() << ": " << missing

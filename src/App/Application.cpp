@@ -1594,12 +1594,16 @@ Document* Application::recoverDocument(const char* transientDir, bool createView
         closeDocument(docName.c_str());
         THROWM(Base::RuntimeError, text)
     }
-    const std::string notice = notWhole(*doc, dir, run.lost);
+    const std::vector<std::string> lost = run.lost();
+    const std::string notice = notWhole(*doc, dir, lost);
     CrashRecovery::setLastNotice(notice);
     if (!notice.empty()) {
         Base::Console().userWarning(doc->Label.getStrValue(), "%s\n", notice.c_str());
     }
-    if (run.lost.empty()) {
+    if (!lost.empty()) {
+        CrashRecovery::notePart(dir, lost);
+    }
+    else {
         // First the name a recovery looks for: what is left if this ends
         // half way is then nothing to recover from, and is cleaned away
         const std::string log = dir + "/history/log.db";

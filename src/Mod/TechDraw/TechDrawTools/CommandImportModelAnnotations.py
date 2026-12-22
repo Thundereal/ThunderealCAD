@@ -40,8 +40,10 @@ def tell(command, results):
         TechDrawPMI.NO_FACE: translate(context, "on no face of the part: %d"),
         TechDrawPMI.NOT_TRUE: translate(context, "a size the view does not show true: %d"),
         TechDrawPMI.ANGLE: translate(context, "the angle of a cone, not supported yet: %d"),
-        TechDrawPMI.AXIS: translate(context, "a distance or an angle to a hole or a pin, not "
-                                             "supported yet: %d"),
+        TechDrawPMI.AXIS: translate(context, "an angle to a hole or a pin, not supported yet: "
+                                             "%d"),
+        TechDrawPMI.POINT: translate(context, "a distance to a point, an edge or a curved face, "
+                                              "not supported yet: %d"),
         TechDrawPMI.KIND: translate(context, "spherical, depth and curve length dimensions, not "
                                              "supported yet: %d"),
         TechDrawPMI.NO_PAGE: translate(context, "for a view that is on no page: %d"),

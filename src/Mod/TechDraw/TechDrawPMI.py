@@ -117,6 +117,19 @@ def _centre3d(callout):
     return App.Vector((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, 0)
 
 
+def _text3d(dim):
+    """Where a dimension's text stands as the 3D view lays it out, in its plane's
+    coordinates. Not the middle of all it draws: from a hole its extension lines
+    come from inside the part"""
+    if dim.Type in ("Width", "Distance"):
+        # Its line along the plane's x axis from side to side, the text on it
+        h = dim.TextHeight.Value if dim.TextHeight.Value > 0 else 3.5
+        return App.Vector(_centre3d(dim).x, h, 0)
+    if dim.Type in ("Angle", "AngularSize"):
+        return App.Vector()
+    return _centre3d(dim)
+
+
 def _size(callout, height):
     """Its frame's width and height on paper at lettering \a height"""
     import PMI
@@ -395,9 +408,8 @@ def _taken(view):
         for p, q in segments:
             p, q = (p[0] - vx, p[1] - vy), (q[0] - vx, q[1] - vy)
             lines.append((p, q))
-            if dimension and min(abs(p[0] - q[0]), abs(p[1] - q[1])) < 1e-3 \
-                    and max(abs(p[0] - q[0]), abs(p[1] - q[1])) > FRAME_CLEAR:
-                boxes.append(_line_box(p, q))
+            if dimension and math.hypot(p[0] - q[0], p[1] - q[1]) > FRAME_CLEAR:
+                boxes += _line_boxes(p, q)
     return boxes, lines
 
 
@@ -406,6 +418,15 @@ def _line_box(p, q):
     their own"""
     return _grown((min(p[0], q[0]), min(p[1], q[1]), max(p[0], q[0]), max(p[1], q[1])),
                   FRAME_CLEAR - GAP - 1e-3)
+
+
+def _line_boxes(p, q):
+    """The same for a line of any slant: piece by piece"""
+    if min(abs(p[0] - q[0]), abs(p[1] - q[1])) < 1e-3:
+        return [_line_box(p, q)]
+    n = max(int(math.hypot(p[0] - q[0], p[1] - q[1]) / FRAME_CLEAR), 1)
+    pts = [(p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n) for i in range(n + 1)]
+    return [_line_box(a, b) for a, b in zip(pts, pts[1:])]
 
 
 def _sheet(view):
@@ -487,6 +508,20 @@ def _text_size(dim, kind):
     return (h, w) if kind == "DistanceY" else (w, h)
 
 
+def _across(view, subs, scale):
+    """The way a distance between two of the view's elements is measured: square
+    to a line of them, or from point to point"""
+    pts = []
+    for sub in subs:
+        if sub.startswith("Edge"):
+            d = view.getEdgeByIndex(int(sub[4:])).Curve.Direction
+            return -d.y, d.x
+        pts.append(_paper(view, scale, view.getVertexByIndex(int(sub[6:])).Point))
+    dx, dy = pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]
+    n = math.hypot(dx, dy)
+    return (dx / n, dy / n) if n > 1e-9 else (1.0, 0.0)
+
+
 # How an angle is drawn, both TechDraw's Type Angle: between its two lines, or
 # between the first and the other one's extension (its Supplement)
 ANGLES = ("Angle", "AngleBeside")
@@ -511,7 +546,24 @@ def _dimension_lines(view, subs, kind, at, size, scale, reach=0.0):
             pts = [(p.x * scale, p.y * scale) for p in
                    view.getEdgeByIndex(int(sub[4:])).discretize(Deflection=0.05)]
             near.append(min(pts, key=lambda p: math.hypot(p[0] - at[0], p[1] - at[1])))
+        elif sub.startswith("Vertex"):
+            near.append(_paper(view, scale, view.getVertexByIndex(int(sub[6:])).Point))
     out = []
+    if kind == "Distance" and len(near) == 2:
+        # Its line along what it measures, under its text, which is turned with it
+        ux, uy = _across(view, subs, scale)
+        nx, ny = -uy, ux
+        if ny < -1e-9 or (abs(ny) <= 1e-9 and nx > 0):
+            nx, ny = -nx, -ny
+        under = ARC_UNDER_TEXT * _height()
+        lx, ly = at[0] - under * nx, at[1] - under * ny
+        ends = []
+        for p in near:
+            t = (lx - p[0]) * nx + (ly - p[1]) * ny
+            ends.append((p[0] + t * nx, p[1] + t * ny))
+            far = t + math.copysign(reach, t)
+            out.append((p, (p[0] + far * nx, p[1] + far * ny)))
+        return out + [(ends[0], ends[1])]
     if kind == "DistanceX" and len(near) == 2:
         y = at[1] - LINE_UNDER_TEXT[0] * size[1]
         for p in near:
@@ -655,6 +707,10 @@ def _grown(box, by):
     return box[0] - by, box[1] - by, box[2] + by, box[3] + by
 
 
+def _within(bounds, p):
+    return bounds is None or (bounds[0] <= p[0] <= bounds[2] and bounds[1] <= p[1] <= bounds[3])
+
+
 def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, scale, frames=()):
     """Where a dimension's text of \a size stands on paper: nearest
     \a wanted, the text clear (\a _place), and its lines clear of \a boxes
@@ -671,6 +727,10 @@ def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, sc
             bb = view.getEdgeByIndex(int(sub[4:])).BoundBox
             xs += [bb.XMin * scale, bb.XMax * scale]
             ys += [bb.YMin * scale, bb.YMax * scale]
+        elif sub.startswith("Vertex"):
+            p = _paper(view, scale, view.getVertexByIndex(int(sub[6:])).Point)
+            xs.append(p[0])
+            ys.append(p[1])
     # The middle of what it measures
     mx = (min(xs) + max(xs)) / 2 if xs else 0.0
     my = (min(ys) + max(ys)) / 2 if ys else 0.0
@@ -682,6 +742,11 @@ def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, sc
         sides.append((2 * mx - wanted[0], wanted[1]))
     else:
         sides.append((2 * mx - wanted[0], 2 * my - wanted[1]))
+        # and close by, on either side, going out from there: its slant takes the
+        # far ends off the sheet, or into the title block, before its text
+        ux, uy = _across(view, subs, scale)
+        side = math.copysign(10.0, -(wanted[0] - mx) * uy + (wanted[1] - my) * ux)
+        sides += [(mx - uy * s, my + ux * s) for s in (side, -side)]
     off = [_grown(b, FRAME_CLEAR) for b in frames]
     for want, clear in [(want, clear) for want in sides for clear in (off, [])]:
         # Out: from the middle of what it measures, where nearest, to its text
@@ -693,14 +758,20 @@ def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, sc
             ox = 0.0
         elif kind == "DistanceY" or level:
             oy = 0.0
+        elif kind == "Distance":
+            # square to what it measures
+            ux, uy = _across(view, subs, scale)
+            out = -ox * uy + oy * ux
+            ox, oy = -uy * out, ux * out
         n = math.hypot(ox, oy)
         ox, oy = (ox / n, oy / n) if n > 1e-9 else (0.0, 1.0)
         at, last = want, None
         for _ in range(TRIES // 4):
             x, y = _place(at, size, boxes, segments, bounds, level=level)
             lines = _dimension_lines(view, subs, kind, (x, y), size, scale)
-            # The last is its line, the others reach out to it
-            if not any(_clip(b, p, q) for b in boxes for p, q in lines) \
+            # The last is its line, the others reach out to it; all on the sheet
+            if all(_within(bounds, p) for line in lines for p in line) \
+                    and not any(_clip(b, p, q) for b in boxes for p, q in lines) \
                     and not any(_clip(b, *lines[-1]) for b in clear if lines):
                 return x, y
             if last is not None and math.hypot(x - last[0], y - last[1]) < 1e-9:
@@ -1035,6 +1106,13 @@ def _unknown(dim):
         return None
     if dim.Type == "AngularSize":
         return ANGLE
+    if dim.Type == "Distance" and len(sides) == 2:
+        # A hole's or a pin's rim stands for it as its face does
+        axes = [_axis_of(f) for f in dim.Features]
+        if all(axis or any(isinstance(f.Surface, Part.Plane) for f in side)
+               for axis, side in zip(axes, sides)):
+            return None
+        return POINT
     # Of features that are gone there is nothing to say but that
     return AXIS if len(sides) == 2 and all(sides) else NO_FACE
 
@@ -1046,9 +1124,46 @@ def _sides(dim):
     return [_faces_of(f) for f in dim.Features]
 
 
-def _dimension(view, names, shape, dim, direction, scale, extent, at=None):
+def _axis_of(feat):
+    """The axis of the hole or the pin a toleranced feature is, or of its rim: (a
+    point, its direction) in the document's coordinates, or None"""
+    for obj, subs in feat.References:
+        for sub in subs:
+            try:
+                e = _global(obj, sub)
+            except Exception:
+                continue
+            c = e.Surface if sub.startswith("Face") else getattr(e, "Curve", None)
+            if isinstance(c, (Part.Cylinder, Part.Circle)):
+                return c.Center, App.Vector(c.Axis).normalize()
+    return None
+
+
+def _hold(view, names, shape, feat, faces, direction, offset):
+    """What a distance holds on to in the view for one of its two sides: (the
+    view's element, its line's direction or None, a point of it) -- the line of a
+    plane seen edge-on, or, looking along a hole's or a pin's axis, the view's
+    own point at its centre; or None"""
+    axis = _axis_of(feat)
+    if axis is None:
+        found = _edge_on(view, names, shape, faces, direction)
+        if found is None:
+            return None
+        i, e = found
+        return "Edge%d" % i, e.Curve.Direction, e.valueAt((e.FirstParameter + e.LastParameter) / 2)
+    if offset is None or abs(axis[1].dot(direction)) < PARALLEL:
+        return None
+    at = view.projectPoint(axis[0], False) + offset
+    for i in range(len(view.getVertexNames())):
+        p = view.getVertexByIndex(i).Point
+        if abs(p.x - at.x) < 1e-4 and abs(p.y - at.y) < 1e-4:
+            return "Vertex%d" % i, None, p
+    return None
+
+
+def _dimension(view, names, shape, dim, direction, scale, extent, at=None, offset=None):
     """How a PMI dimension is drawn in the view, measured from what the view
-    shows: (TechDraw Type, [the view's edges], where its text wants to stand
+    shows: (TechDraw Type, [the view's elements], where its text wants to stand
     on paper -- \a at, where the 3D view has it, if given; a diameter's or
     radius's level with its centre all the same), or None when the view does
     not show it true"""
@@ -1066,6 +1181,12 @@ def _dimension(view, names, shape, dim, direction, scale, extent, at=None):
     sides = _sides(dim)
     if len(sides) != 2:
         return None
+    if dim.Type == "Distance":
+        found = [_hold(view, names, shape, feat, side, direction, offset)
+                 for feat, side in zip(dim.Features, sides)]
+        if None in found:
+            return None
+        return _distance_plan(dim, found, scale, extent, at)
     found = [_edge_on(view, names, shape, side, direction) for side in sides]
     if None in found:
         return None
@@ -1078,22 +1199,36 @@ def _dimension(view, names, shape, dim, direction, scale, extent, at=None):
             if wedge.apex and abs(wedge.degrees() - dim.Nominal.Value) < ANGLE_SAME:
                 return kind, subs, at
         return None
-    da, db = a.Curve.Direction, b.Curve.Direction
-    if abs(abs(da.dot(db)) - 1) > 1e-9:
+    return _distance_plan(dim, [("Edge%d" % i, e.Curve.Direction,
+                                 e.valueAt((e.FirstParameter + e.LastParameter) / 2))
+                                for i, e in found], scale, extent, at)
+
+
+def _distance_plan(dim, found, scale, extent, at):
+    """_dimension's for a distance between two of the view's lines or points,
+    each (element, a line's direction or None, a point of it)"""
+    (sub0, da, a), (sub1, db, b) = found
+    if da is not None and db is not None and abs(abs(da.dot(db)) - 1) > 1e-9:
         return None
-    ma = _paper(view, scale, a.valueAt((a.FirstParameter + a.LastParameter) / 2))
-    mb = _paper(view, scale, b.valueAt((b.FirstParameter + b.LastParameter) / 2))
-    mid = ((ma[0] + mb[0]) / 2, (ma[1] + mb[1]) / 2)
-    x0, y0, x1, y1 = extent
-    if abs(da.x) < 1e-9:
-        # Up the page: measured across, the text above the view
-        return "DistanceX", ["Edge%d" % i0, "Edge%d" % i1], at or (mid[0], y1 + 10.0)
-    if abs(da.y) < 1e-9:
-        return "DistanceY", ["Edge%d" % i0, "Edge%d" % i1], at or (x1 + 10.0, mid[1])
-    # Askew: off the middle, square to the edges
-    n = (-da.y, da.x)
-    return "Distance", ["Edge%d" % i0, "Edge%d" % i1], \
-        at or (mid[0] + 10 * n[0], mid[1] + 10 * n[1])
+    # Measured along `across`: square to the lines, or from point to point
+    line = da if da is not None else db
+    across = App.Vector(-line.y, line.x, 0) if line is not None else b - a
+    if across.Length < 1e-9:
+        return None
+    across.normalize()
+    # The 3D one's own number, or none
+    if abs(abs((b - a).dot(across)) - dim.Nominal.Value) > 1e-4 * max(1.0, dim.Nominal.Value):
+        return None
+    mid = ((a.x + b.x) * scale / 2, (a.y + b.y) * scale / 2)
+    _x0, _y0, x1, y1 = extent
+    if abs(across.y) < 1e-9:
+        # Measured across, the text above the view
+        return "DistanceX", [sub0, sub1], at or (mid[0], y1 + 10.0)
+    if abs(across.x) < 1e-9:
+        return "DistanceY", [sub0, sub1], at or (x1 + 10.0, mid[1])
+    # Askew: off the middle, beside what is measured
+    return "Distance", [sub0, sub1], \
+        at or (mid[0] - 10 * across.y, mid[1] + 10 * across.x)
 
 
 def _dimensions(sources):
@@ -1178,7 +1313,8 @@ NOT_SEEN = "its face is not seen in this view"
 NO_FACE = "it is on no face"
 NOT_TRUE = "the view does not show its true size"
 ANGLE = "the angle of a cone is not brought over yet"
-AXIS = "a distance or an angle to a hole or a pin is not brought over yet"
+AXIS = "an angle to a hole or a pin is not brought over yet"
+POINT = "a distance to a point, an edge or a curved face is not brought over yet"
 KIND = "dimensions of its kind are not brought over yet"
 NO_PAGE = "the view is on no page"
 DETAIL = "a detail view cannot take them yet"
@@ -1412,9 +1548,9 @@ def importAnnotations(view, every=False, replace=False):
         at = None
         if abs(normal.dot(direction)) >= PARALLEL and offset is not None:
             # Where the 3D view has its text
-            p = view.projectPoint(to_doc.multVec(dim.Plane.multVec(_centre3d(dim))), False)
+            p = view.projectPoint(to_doc.multVec(dim.Plane.multVec(_text3d(dim))), False)
             at = ((p.x + offset.x) * scale, (p.y + offset.y) * scale)
-        plan = _dimension(view, names, shape, dim, direction, scale, extent, at)
+        plan = _dimension(view, names, shape, dim, direction, scale, extent, at, offset)
         if plan is None:
             left.append((dim, NOT_TRUE))
             continue
@@ -1424,6 +1560,10 @@ def importAnnotations(view, every=False, replace=False):
         for extra in ds[1:]:
             view.Document.removeObject(extra.Name)
         size = _text_size(dim, kind)
+        if kind == "Distance":
+            # turned along its line
+            ux, uy = (abs(u) for u in _across(view, subs, scale))
+            size = size[0] * ux + size[1] * uy, size[0] * uy + size[1] * ux
         if kind in ANGLES:
             if d is not None and sorted(_subs(d)) == sorted(subs):
                 subs = _subs(d)  # in the order it is drawn in
@@ -1455,8 +1595,8 @@ def importAnnotations(view, every=False, replace=False):
                     boxes += _angle_room(stays, _Wedge(view, subs, scale, kind == "AngleBeside")
                                          .text(at, size))
                     continue
-                if stays and kind in ("DistanceX", "DistanceY"):
-                    boxes.append(_line_box(*stays[-1]))
+                if stays and kind in ("DistanceX", "DistanceY", "Distance"):
+                    boxes += _line_boxes(*stays[-1])
                 boxes.append((at[0] - size[0] / 2, at[1] - size[1] / 2,
                               at[0] + size[0] / 2, at[1] + size[1] / 2))
         else:
@@ -1464,7 +1604,7 @@ def importAnnotations(view, every=False, replace=False):
         # Its extension lines, where what it measures puts them: its
         # dimension line moves out past the frames instead. The same for one
         # made before, for a frame to stand where it stood then
-        if kind in ("DistanceX", "DistanceY"):
+        if kind in ("DistanceX", "DistanceY", "Distance"):
             dimlines += _dimension_lines(view, subs, kind, wanted, size, scale,
                                          DIMENSION_REACH)[:2]
     leaders = []

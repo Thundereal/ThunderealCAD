@@ -21,6 +21,7 @@
 
 import FreeCAD, Mesh, ArchCommands, os, numpy, Draft, Part, types
 from freecad import writewhole
+from importers import exportItems
 from collections import defaultdict
 if FreeCAD.GuiUp:
     import FreeCADGui
@@ -573,9 +574,7 @@ def _export(exportSet, filename, colors):
     geomcache = defaultdict(list)
     effects = {}
 
-    objectslist = Draft.get_group_contents(exportList, walls=True,
-                                           addgroups=True)
-    objectslist = ArchCommands.pruneIncluded(objectslist)
+    objectslist = exportItems.expand(exportList)
 
     if colors is None:
         colors = {}

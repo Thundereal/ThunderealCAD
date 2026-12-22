@@ -48,9 +48,10 @@ fafs = '$fa = %f, $fs = %f' % (fa, fs)
 convexity = 'convexity = %d' % conv
 #***************************************************************************
 # Radius values not fixed for value apart from cylinder & Cone
-# no doubt there will be a problem when they do implement Value
-if open.__module__ in ['__builtin__', 'io']:
-    pythonopen = open # to distinguish python built-in open function from the one declared here
+# Python's own, before the open() of this module takes its name. It was saved
+# only where open.__module__ is "__builtin__" or "io", and that is "_io" now
+# (register 914)
+pythonopen = open
 
 
 def center(b):
@@ -256,7 +257,7 @@ def export(exportList, filename):
     print("\nStart Export 0.1d\n")
     print("Open Output File")
     # a file that was there stays where the export fails (902)
-    with writewhole.whole(filename) as path, pythonopen(path, 'w') as csg:
+    with writewhole.whole(filename) as path, pythonopen(path, 'w', encoding='utf8') as csg:
         print("Write Initial Output")
         # Not sure if comments as per scad are allowed in csg file
         csg.write("// CSG file generated from %s %s\n" % \

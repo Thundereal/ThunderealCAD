@@ -3,7 +3,7 @@
 (register 873).
 
 A plate with annotations facing up, one on its front, one on its bottom, and
-an angle dimension. The views are projected on threads in the GUI, so the
+a distance to its hole, which the import does not know. The views are projected on threads in the GUI, so the
 commands bring the annotations over a moment after they return.
 
 Claims:
@@ -131,11 +131,11 @@ def make():
     on("Datum", "DatumT", V(5, 5, 10), up, Letter="T")
     on("Datum", "DatumC", V(30, 0, 5), V(0, -1, 0), Letter="C")
     on("Datum", "DatumA", V(5, 5, 0), up, Letter="A")
-    add("Dimension", "Turn", Type="Angle", Plane=FreeCAD.Placement(V(5, 5, 10),
+    add("Dimension", "ToHole", Type="Distance", Plane=FreeCAD.Placement(V(5, 5, 10),
                                                                     FreeCAD.Rotation()),
         Features=[add("TolerancedFeature", "Feature",
                       References=[(solid, [face_at(solid.Shape, at)])])
-                  for at in (V(0, 20, 5), V(30, 0, 5))])
+                  for at in (V(0, 20, 5), V(40, 20, 5))])
     top = add("View", "Plan", Standard="Top")
     front = add("View", "Elevation", Standard="Front")
     doc.getObject("Flat").Views = [top]
@@ -234,7 +234,7 @@ def notices():
 def what_is_left_out():
     view = view_from("Above", V(0, 0, 1), V(1, 0, 0))
     run("TechDraw_ImportModelAnnotations", view)
-    seen = wait(lambda: any("left out" in text and "angle dimensions" in text
+    seen = wait(lambda: any("left out" in text and "to a hole or a pin" in text
                             for text in notices()), 5)
     note("said: %s" % SAID)
     check("the marks that face the view come over", marks(view) == ["DatumT", "Flat"], marks(view))
@@ -243,20 +243,20 @@ def what_is_left_out():
           len(told()) == 1 and "left out" in text
           and "facing another way than the view: 1" in text
           and "on a face the view does not show: 1" in text
-          and "angle dimensions, not supported yet: 1" in text, SAID)
+          and "to a hole or a pin, not supported yet: 1" in text, SAID)
     check("in a notice on the screen, not in the Report view alone", seen, notices())
 
 
 @step(500)
 def nothing_at_all():
-    # The four marks face another way; an angle dimension comes to no view
+    # The four marks face another way; the distance to a hole comes to no view
     view = view_from("Aslant", V(1, 1, 1), V(-1, 1, 0))
     run("TechDraw_ImportModelAnnotations", view)
     text = "\n".join(told())
     check("that nothing came over at all is told, with the reason",
           marks(view) == [] and len(told()) == 1 and "None of the" in text
           and "facing another way than the view: 4" in text
-          and "angle dimensions, not supported yet: 1" in text, SAID)
+          and "to a hole or a pin, not supported yet: 1" in text, SAID)
 
 
 def finish():

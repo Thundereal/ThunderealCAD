@@ -3,7 +3,8 @@
 TechDraw's own angle dimension (register 882).
 
 A plate with a blunt corner of 120 and a sharp one of 60 at its lower side, both
-dimensioned in 3D, where each measures 60; two flatnesses on its top. Claims, by
+dimensioned in 3D, the blunt one set to the side beside, so that each measures 60;
+two flatnesses on its top. Claims, by
 what the page draws:
   - both angles come, each showing 60, the blunt one between its first line and
     the other's extension;
@@ -154,6 +155,10 @@ def body():
         part.add("Dimension", name, Type="Angle", Features=[part.feature(low),
                                                             part.feature(side)],
                  Plane=FreeCAD.Placement(at, FreeCAD.Rotation()))
+    doc.recompute()
+    check("a new angle is the one its faces form: 120 and 60",
+          [round(doc.getObject(n).Nominal.Value, 6) for n in ("Blunt", "Sharp")] == [120, 60])
+    doc.getObject("Blunt").AngleSide = "Supplement"
     for name, value in (("Flat", 0.05), ("Flat2", 0.1)):
         part.on("GeometricTolerance", name, V(40, 20, 10), Characteristic="Flatness",
                 Value=value)

@@ -2109,16 +2109,16 @@ class TestAngleSide(unittest.TestCase):
 
     def test_it_keeps_its_side_across_90(self):
         """From either side, both ways, the angle the faces form or the one beside
-        it; a new one takes the smaller, one a file gives a value that one"""
+        it; a new one takes the one they form (885), one a file gives a value that
+        one"""
         corners = (118, 100, 90, 80, 60, 89, 91, 120)
-        for start, given, side in ((60, None, "Formed"), (120, None, "Beside"),
-                                   (120, 120, "Formed"), (60, 120, "Beside"),
-                                   (90, None, "Formed")):
+        for start, given, side in ((60, None, "Formed"), (120, None, "Formed"),
+                                   (120, 60, "Supplement"), (120, 120, "Formed"),
+                                   (60, 120, "Supplement"), (90, None, "Formed")):
             for kind in ("Angle", "AngularSize"):
                 with self.subTest((start, given, kind)):
                     dim = self.angle(start, given, kind)
-                    self.assertAlmostEqual(dim.Nominal.Value, given or min(start, 180 - start),
-                                           places=6)
+                    self.assertAlmostEqual(dim.Nominal.Value, given or start, places=6)
                     self.assertEqual(dim.AngleSide, side)
                     want = [c if side == "Formed" else 180 - c for c in corners]
                     self.assertEqual([self.bent(c) for c in corners], want)
@@ -2159,7 +2159,7 @@ class TestAngleSide(unittest.TestCase):
         """Opened, its dimension takes the side of the value it has, before the
         model changes: nothing in it changes, nor is it touched, and it follows
         from there"""
-        for start, given in ((120, 120), (120, None), (60, None), (60, 120), (100, 100)):
+        for start, given in ((120, 120), (120, 60), (60, None), (60, 120), (100, 100)):
             self.close()
             self.doc = App.newDocument("PMIAngleSide")
             with self.subTest((start, given)):
@@ -2168,15 +2168,14 @@ class TestAngleSide(unittest.TestCase):
                 self.assertEqual(round(self.dim.Nominal.Value, 6), has)
                 self.assertNotIn("Touched", self.dim.State)
                 formed = has == start
-                self.assertEqual(self.dim.AngleSide, "Formed" if formed else "Beside")
+                self.assertEqual(self.dim.AngleSide, "Formed" if formed else "Supplement")
                 self.dim.touch()
                 self.doc.recompute()
                 self.assertEqual(round(self.dim.Nominal.Value, 6), has)
                 self.assertEqual(self.bent(80), 80 if formed else 100)
 
     def test_other_sides_are_taken_anew(self):
-        """Its features changed, the side is that nearer the value it has; undone,
-        what it was"""
+        """Undone, the side is what it was; its features changed, a new one's"""
         dim = self.angle(120, 120)
         self.doc.UndoMode = 1
         self.doc.openTransaction("Corner")
@@ -2186,6 +2185,9 @@ class TestAngleSide(unittest.TestCase):
         self.assertEqual((dim.AngleSide, round(dim.Nominal.Value, 6)), ("Formed", 120))
         self.doc.recompute()
         self.assertAlmostEqual(dim.Nominal.Value, 120, places=6)
+        dim.AngleSide = "Supplement"
+        self.doc.recompute()
+        self.assertAlmostEqual(dim.Nominal.Value, 60, places=6)
         dim.Features = dim.Features[::-1]
         self.doc.recompute()
         self.assertEqual((dim.AngleSide, round(dim.Nominal.Value, 6)), ("Formed", 120))
@@ -2220,3 +2222,208 @@ class TestAngleSide(unittest.TestCase):
                 pin.Shape = tilted(50)
                 self.doc.recompute()
                 self.assertAlmostEqual(dim.Nominal.Value, want[1], places=6)
+
+
+class TestFormedAngle(unittest.TestCase):
+    """Register 885: a new angle is the one its two faces form, 120 at a blunt
+    corner, 60 in a V groove, told from which way they look out of the part; and
+    3D draws its arc on that side"""
+
+    def setUp(self):
+        self.doc = App.newDocument("PMIFormed")
+        self.addCleanup(App.closeDocument, self.doc.Name)
+
+    def profile(self, points, depth=10):
+        """A part of the outline \a points, seen from the top"""
+        pts = [V(x, y, 0) for x, y in points]
+        return Part.Face(Part.makePolygon(pts + pts[:1])).extrude(V(0, 0, depth))
+
+    def angle(self, shape, at1, at2, kind="Part::Feature"):
+        """The angle of the faces at two places of the outline, half way up"""
+        part = self.doc.addObject(kind, "Part")
+        part.Shape = shape
+        pset = self.doc.addObject("PMI::AnnotationSet", "PMI")
+        pset.Part = part
+        features = []
+        for at in (at1, at2):
+            o = self.doc.addObject("PMI::TolerancedFeature", "Feature")
+            pset.addObject(o)
+            o.References = [(part, [face_at(shape, V(at[0], at[1], 5))])]
+            features.append(o)
+        dim = self.doc.addObject("PMI::Dimension", "Angle")
+        pset.addObject(dim)
+        dim.Type, dim.Features, dim.TextHeight = "Angle", features, 2.0
+        self.doc.recompute()
+        self.assertEqual(dim.Condition, "Ok", dim.ConditionMessage)
+        return dim
+
+    def corner(self, degrees):
+        a = math.radians(degrees)
+        return self.angle(self.profile([(0, 0), (80, 0), (80, 35), (35 / math.tan(a), 35)]),
+                          (40, 0), (17.5 / math.tan(a), 17.5))
+
+    def groove(self, degrees, floor=0.0):
+        """A groove of \a degrees in the upper side of a plate, 15 deep"""
+        w = 15 * math.tan(math.radians(degrees / 2))
+        f = floor / 2
+        pts = [(0, 0), (100, 0), (100, 40), (50 + f + w, 40), (50 + f, 25)]
+        pts += [(50 - f, 25)] if floor else []
+        pts += [(50 - f - w, 40), (0, 40)]
+        return self.angle(self.profile(pts), (50 + f + w / 2, 32.5), (50 - f - w / 2, 32.5))
+
+    def arc(self, dim, apex):
+        """The dimension's arc, drawn as short lines through as many points: (radius,
+        its sweep in degrees, the directions of its ends and of its middle from the
+        apex)"""
+        at = dim.Plane.Base
+        c = V(apex[0], apex[1], at.z)
+        r = (at - c).Length
+        found = {}
+        for e in dim.Presentation.Edges:
+            a, b = (v.Point - c for v in (e.Vertexes[0], e.Vertexes[-1]))
+            if abs(a.Length - r) < 1e-5 and abs(b.Length - r) < 1e-5 \
+                    and abs(a.z) < 1e-6 and e.Length > 0.05:
+                for p in (a, b):
+                    found[round(math.degrees(math.atan2(p.y, p.x)), 5)] = p
+        self.assertGreater(len(found), 4, dim.Label)
+        ways = sorted(found)
+        # The one gap in the ring is where the arc is not
+        self.assertLess(max(b - a for a, b in zip(ways, ways[1:])), 25)
+        return r, ways[-1] - ways[0], [ways[0], ways[-1]], (ways[0] + ways[-1]) / 2
+
+    def test_corners_and_grooves(self):
+        """Sharp and blunt, a groove with a point and with a flat floor, a taper's
+        two sides, a blunt corner rounded"""
+        for degrees in (30, 60, 90, 120, 150):
+            with self.subTest(("corner", degrees)):
+                self.assertAlmostEqual(self.corner(degrees).Nominal.Value, degrees, places=6)
+        for degrees in (40, 60, 120):
+            for floor in (0.0, 10.0):
+                with self.subTest(("groove", degrees, floor)):
+                    self.assertAlmostEqual(self.groove(degrees, floor).Nominal.Value, degrees,
+                                           places=6)
+        with self.subTest("taper"):
+            t = 80 * math.tan(math.radians(10))
+            dim = self.angle(self.profile([(0, 0), (80, 0), (80, 20 + t), (0, 20)]), (40, 0),
+                             (40, 20 + t / 2))
+            self.assertAlmostEqual(dim.Nominal.Value, 10, places=6)
+        with self.subTest("rounded"):
+            a = math.radians(120)
+            sharp = self.profile([(0, 0), (80, 0), (80, 35), (35 / math.tan(a), 35)])
+            edge = next(e for e in sharp.Edges if e.BoundBox.ZLength > 9
+                        and e.BoundBox.Center.sub(V(0, 0, 5)).Length < 1e-6)
+            dim = self.angle(sharp.makeFillet(5, [edge]), (40, 0),
+                             (17.5 / math.tan(a), 17.5))
+            self.assertAlmostEqual(dim.Nominal.Value, 120, places=6)
+
+    def test_the_side_is_the_users_to_set(self):
+        """Two slopes looking nearly the same way, 30 apart: 150 by the rule; set to
+        the side beside, 30, and the model changed it stays there"""
+        def slopes(turn):
+            return self.profile([(0, 0), (90, 0), (90, 30),
+                                 (50, 30 - 40 * math.tan(math.radians(turn))), (50, 5),
+                                 (0, 5)])
+
+        dim = self.angle(slopes(30), (25, 5), (70, 30 - 20 * math.tan(math.radians(30))))
+        self.assertAlmostEqual(dim.Nominal.Value, 150, places=6)
+        self.assertNotIn("ReadOnly", dim.getEditorMode("AngleSide"))
+        dim.AngleSide = "Supplement"
+        self.doc.recompute()
+        self.assertAlmostEqual(dim.Nominal.Value, 30, places=6)
+        self.doc.getObject("Part").Shape = slopes(20)
+        self.doc.recompute()
+        self.assertAlmostEqual(dim.Nominal.Value, 20, places=6)
+
+    def test_of_no_solid_the_smaller(self):
+        """A loose surface has no outside: the smaller angle, as before"""
+        a = math.radians(120)
+        shell = self.profile([(0, 0), (80, 0), (80, 35), (35 / math.tan(a), 35)]).Shells[0]
+        for shape in (shell, Part.makeShell(shell.reversed().Faces)):
+            with self.subTest(shape.ShapeType):
+                dim = self.angle(shape, (40, 0), (17.5 / math.tan(a), 17.5))
+                self.assertAlmostEqual(dim.Nominal.Value, 60, places=6)
+
+    def test_the_arc_on_its_side(self):
+        """Its arc is about the corner, as wide as its value, between the two faces
+        -- or, set beside, between the first and the other one's line beyond the
+        corner -- and its value stands between them, in front of the part"""
+        for degrees in (60, 120):
+            for side in ("Formed", "Supplement"):
+                with self.subTest((degrees, side)):
+                    dim = self.corner(degrees)
+                    dim.AngleSide = side
+                    self.doc.recompute()
+                    want = degrees if side == "Formed" else 180 - degrees
+                    _r, sweep, ends, middle = self.arc(dim, (0, 0))
+                    self.assertAlmostEqual(sweep, want, places=4)
+                    lines = [0, degrees if side == "Formed" else degrees - 180]
+                    for got, line in zip(ends, sorted(lines)):
+                        self.assertAlmostEqual(got, line, places=4)
+                    self.assertAlmostEqual(middle, sum(lines) / 2, places=4)
+                    at = dim.Plane.Base
+                    self.assertAlmostEqual(math.degrees(math.atan2(at.y, at.x)), sum(lines) / 2,
+                                           places=4)
+                    self.assertGreater(at.z, 10)
+                    self.assertGreater(dim.Plane.Rotation.multVec(V(0, 0, 1)).z, 1 - 1e-9)
+
+    def test_the_arc_in_a_groove(self):
+        """In the groove, in the air, not in the part under it"""
+        dim = self.groove(60)
+        _r, sweep, ends, middle = self.arc(dim, (50, 25))
+        self.assertAlmostEqual(sweep, 60, places=4)
+        self.assertAlmostEqual(middle, 90, places=4)
+        self.assertEqual([round(e, 4) for e in ends], [60, 120])
+
+    def test_the_arc_goes_where_its_value_is_put(self):
+        """The value moved by the user, the arc passes there; turned to a plane the
+        angle does not lie in, the value on a leader as before"""
+        dim = self.corner(120)
+        dim.AutoPlace = False
+        dim.Plane = App.Placement(V(20, 40, 12), App.Rotation())
+        self.doc.recompute()
+        self.assertAlmostEqual(self.arc(dim, (0, 0))[0], math.hypot(20, 40), places=5)
+        dim.Plane = App.Placement(V(20, 40, 12), App.Rotation(V(1, 0, 0), 90))
+        self.doc.recompute()
+        # The number and its leader: nothing about the corner any more
+        self.assertFalse([e for e in dim.Presentation.Edges for v in e.Vertexes
+                          if abs(V(v.X, v.Y, 0).Length - math.hypot(20, 40)) < 1e-5
+                          and abs(v.Z - 12) < 1e-6 and (v.Point - V(20, 40, 12)).Length > 10])
+
+    def test_through_step(self):
+        """Written and read again: 120 is 120, on its side"""
+        self.through_step(0.5)
+
+    def test_through_step_with_no_tolerance(self):
+        """The same without a tolerance. A kernel without the fix of register 894
+        writes no file with such an angle at all: its unit is not in it"""
+        try:
+            self.through_step(0.0)
+        except OSError as e:
+            if "UnknownReference" not in str(e):
+                raise
+            self.skipTest("register 894: this OCCT cannot write an angle without a tolerance")
+
+    def through_step(self, tolerance):
+        try:
+            import Import
+        except ImportError:
+            self.skipTest("Import is not built")
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        for side, value in (("Formed", 120), ("Supplement", 60)):
+            with self.subTest(side):
+                dim = self.corner(120)
+                dim.AngleSide = side
+                dim.Upper, dim.Lower = tolerance, -tolerance
+                self.doc.recompute()
+                path = os.path.join(folder, side + ".step")
+                part = self.doc.getObject("PMI").Part if side == "Formed" else \
+                    dim.Features[0].References[0][0]
+                Import.export([part], path)
+                back = App.newDocument("PMIFormedBack")
+                self.addCleanup(App.closeDocument, back.Name)
+                Import.insert(path, back.Name)
+                back.recompute()
+                got = [o for o in back.Objects if o.TypeId == "PMI::Dimension"]
+                self.assertEqual([(round(d.Nominal.Value, 6), d.AngleSide) for d in got],
+                                 [(value, side)])

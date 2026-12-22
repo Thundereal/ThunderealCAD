@@ -1160,7 +1160,8 @@ class TestMarksOnTheirOwnFace(unittest.TestCase):
 class TestAngles(TestMarksOnTheirOwnFace):
     """Register 882: an angle between two flat faces seen edge-on becomes
     TechDraw's own angle dimension, linked, showing the number the 3D one has: of
-    the two its lines make, 60 and 120, the one meant, or none"""
+    the two its lines make, 60 and 120, the one meant, or none. In 3D a new one is
+    the one its faces form (885); an older file's may be the other"""
 
     def corner(self, degrees, cut=0.0):
         """A plate with a corner of \a degrees at the origin between its lower side
@@ -1210,12 +1211,12 @@ class TestAngles(TestMarksOnTheirOwnFace):
         return self.drawn(view)
 
     def test_the_side_the_3d_one_measures(self):
-        """Sharp and blunt corners, 3D measuring the smaller angle or, as a file
-        may have it, the bigger one; two faces of one feature too"""
-        for degrees, given, value, beside in ((60, None, 60, False), (120, None, 60, True),
-                                              (120, 120, 120, False), (60, 120, 120, True),
+        """Sharp and blunt corners, 3D measuring the angle they form or, as a file
+        may have it, the other one; two faces of one feature too"""
+        for degrees, given, value, beside in ((60, None, 60, False), (120, None, 120, False),
+                                              (120, 60, 60, True), (60, 120, 120, True),
                                               (90, None, 90, False), (35, None, 35, False),
-                                              (155, None, 25, True)):
+                                              (155, None, 155, False), (155, 25, 25, True)):
             for kind in ("Angle", "AngularSize"):
                 with self.subTest((degrees, given, kind)):
                     dim = self.angled(degrees, given, kind=kind)
@@ -1228,7 +1229,7 @@ class TestAngles(TestMarksOnTheirOwnFace):
         """The corner cut off: the lines meet outside the part"""
         for degrees, beside in ((60, False), (120, True)):
             with self.subTest(degrees):
-                self.angled(degrees, cut=12.0)
+                self.angled(degrees, 60, cut=12.0)
                 d = self.imports(self.look())
                 self.assertEqual(d.Supplement, beside)
                 self.assertAlmostEqual(d.getRawValue(), 60.0, places=6)
@@ -1258,7 +1259,7 @@ class TestAngles(TestMarksOnTheirOwnFace):
 
     def test_its_3d_one_gone(self):
         """It keeps the side it shows"""
-        self.angled(120)
+        self.angled(120, 60)
         view = self.look()
         d = self.imports(view)
         self.doc.removeObject(self.dim.Name)
@@ -1269,7 +1270,7 @@ class TestAngles(TestMarksOnTheirOwnFace):
 
     def test_linked_both_ways(self):
         """Tolerance, basic and decimals: set on either, the other has them"""
-        dim = self.angled(120)
+        dim = self.angled(120, 60)
         dim.Upper, dim.Lower, dim.DecimalPlaces = 0.5, -0.25, 1
         view = self.look()
         d = self.imports(view)
@@ -1289,7 +1290,7 @@ class TestAngles(TestMarksOnTheirOwnFace):
     def test_again_it_stays(self):
         """Imported again: the one dimension, where it was; where the user put it;
         and after its side changed, drawn on that"""
-        self.angled(120)
+        self.angled(120, 60)
         view = self.look()
         d = self.imports(view)
         for at in ((d.X.Value, d.Y.Value), (d.X.Value + 6, d.Y.Value + 4)):
@@ -1297,14 +1298,27 @@ class TestAngles(TestMarksOnTheirOwnFace):
             self.assertIs(self.imports(view), d)
             self.assertEqual((d.X.Value, d.Y.Value), at)
             self.assertAlmostEqual(d.getRawValue(), 60.0, places=6)
+        self.dim.AngleSide = "Formed"
+        self.doc.recompute()
+        self.assertAlmostEqual(self.imports(view).getRawValue(), 120.0, places=6)
+        self.assertFalse(d.Supplement)
+
+    def test_placed_by_itself_it_comes(self):
+        """In 3D placed by itself it lies in the plane its two faces are edge-on in:
+        it faces the view that shows it"""
+        dim = self.angled(120)
+        dim.AutoPlace = True
+        self.doc.recompute()
+        self.assertGreater(dim.Plane.Rotation.multVec(V(0, 0, 1)).z, 1 - 1e-9)
+        self.assertAlmostEqual(self.imports(self.look()).getRawValue(), 120.0, places=6)
 
     def test_the_text_between_its_lines(self):
         """Its text stands between the two lines it measures, on the sheet and off
         the part's lines, at three scales"""
-        for degrees in (30, 60, 120, 150):
+        for degrees, given in ((30, None), (60, None), (120, None), (120, 60), (150, 30)):
             for scale in (0.5, 1.0, 1.5):
-                with self.subTest((degrees, scale)):
-                    self.angled(degrees)
+                with self.subTest((degrees, given, scale)):
+                    self.angled(degrees, given)
                     view = self.look(scale=scale)
                     d = self.imports(view)
                     wedge = TechDrawPMI._Wedge(view, TechDrawPMI._subs(d), scale, d.Supplement)
@@ -1322,9 +1336,9 @@ class TestAngles(TestMarksOnTheirOwnFace):
 
     def test_the_frames_keep_off_it(self):
         """No frame on its text or within 4 mm of its arc, no leader across either"""
-        for degrees in (60, 120):
-            with self.subTest(degrees):
-                self.angled(degrees)
+        for degrees, given in ((60, None), (120, None), (120, 60)):
+            with self.subTest((degrees, given)):
+                self.angled(degrees, given)
                 top = V(40, 25, 10)
                 for name, value in (("Flat", 0.05), ("Flat2", 0.1), ("Flat3", 0.2)):
                     self.on("GeometricTolerance", name, top, Characteristic="Flatness",

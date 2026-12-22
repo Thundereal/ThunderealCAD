@@ -27,6 +27,9 @@ at that step, kill:<step> ends the process there. Claims:
   - an attached file that cannot be read stops nothing: the rest is recovered, the file is
     named, and the old directory is kept;
   - so is one that only an undo would bring back;
+  - the folder of the attached files emptied, or gone, is no folder without any: all of
+    them are said missing, and the old directory is kept. One that cannot be looked into
+    makes the recovery fail, nothing lost: what is in it may be all there;
   - on a volume that fills up, whatever the recovery says, no attached file is lost: this
     one needs a small volume of its own, FC_TEST_SMALL_VOLUME=<an empty folder on a volume
     of at most 200 MB>, which it fills; without it, skipped.
@@ -325,6 +328,37 @@ class CrashRecovery(unittest.TestCase):
         self.assertEqual(len(told), 1, got["told"])
         self.assertIn("kept for undo", told[0])
         self.assertTrue(os.path.exists(os.path.join(old, "history", "log.db")))
+
+    def testNoAttachedFilesAreNotAnEmptySession(self):
+        crashed, made = self.session()
+        for how in ("emptied", "gone"):
+            with self.subTest(blobs=how):
+                temp = os.path.join(self.dir, how)
+                old = self.copyOf(crashed, temp)
+                shutil.rmtree(os.path.join(old, "blobs"))
+                if how == "emptied":
+                    os.makedirs(os.path.join(old, "blobs"))
+                got = self.recover(old, temp)
+                self.assertNotIn("error", got)
+                told = [t for t in got["told"] if "was recovered, but not all of it" in t]
+                self.assertEqual(len(told), 1, got["told"])
+                for name in made:
+                    self.assertIn(name, told[0])
+                self.assertTrue(os.path.exists(os.path.join(old, "history", "log.db")))
+
+    @unittest.skipIf(sys.platform == "win32" or not hasattr(os, "geteuid") or os.geteuid() == 0,
+                     "needs a folder its owner may not look into")
+    def testAFolderThatCannotBeListedIsNotAnEmptyOne(self):
+        crashed, made = self.session()
+        temp = os.path.join(self.dir, "unlistable")
+        old = self.copyOf(crashed, temp)
+        blobs = os.path.join(old, "blobs")
+        os.chmod(blobs, 0)
+        got = self.recover(old, temp)
+        os.chmod(blobs, 0o700)
+        self.assertIn("Nothing was lost", got.get("error", "recovered"))
+        again = self.recover(old, temp)
+        self.assertEqual(again.get("found"), made, again.get("error"))
 
     def testAFullDiskLosesNothing(self):
         volume = os.environ.get("FC_TEST_SMALL_VOLUME")

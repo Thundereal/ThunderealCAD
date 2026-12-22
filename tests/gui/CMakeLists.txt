@@ -3968,6 +3968,12 @@ fc_add_gui_test(GuiRenderTypeDefaultAndLegacy_tests_run
                 render-type-default-and-legacy.py
                 --timeout 180)
 
+# The Render engine page's "In use: ..." and getRenderInfo() say the same:
+# the backend and the device that draw the 3D views, or why none does.
+fc_add_gui_test(GuiRenderInfo_tests_run
+                render-info.py
+                --timeout 240)
+
 # A change of the anti-aliasing setting leaves a split view as it is: a 3D
 # view that Coin draws is replaced by a copy, which took a tab of its own
 # and left its cell to collapse.

@@ -12,7 +12,7 @@ the log file and the log levels alike. They now go through the console
 under the "Renderer" log tag (src/Gui/Renderer/RenderLog.h): narration at
 Log, silent by default; a lost effect or a fallback a warning.
 
-A 3D view on bgfx - OpenGL, the report view logging on:
+A 3D view on bgfx - OpenGL (Metal on macOS), the report view logging on:
   - a plain start: nothing from the renderer on the process's stdout or
     stderr (the test's run.log, read after a flush), and no renderer
     line in the report view -- no Renderer warning on a plain start;
@@ -21,6 +21,7 @@ A 3D view on bgfx - OpenGL, the report view logging on:
 """
 import ctypes
 import os
+import sys
 import time
 import traceback
 
@@ -32,7 +33,9 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 VIEW = "User parameter:BaseApp/Preferences/View"
 OUTPUT = "User parameter:BaseApp/Preferences/OutputWindow"
-GL = "bgfx - OpenGL"
+# macOS has OpenGL 2.1 alone, below what the renderer needs, and says so with a
+# warning: right there, and not what this test asks about
+BACKEND = {"darwin": "bgfx - Metal"}.get(sys.platform, "bgfx - OpenGL")
 state = {"done": False, "saved": None}
 
 
@@ -115,7 +118,7 @@ def run():
                       out.GetBool("checkLogging", False))
     try:
         prefs.SetInt("RenderCache", 3)
-        prefs.GetGroup("Render").SetString("Type", GL)
+        prefs.GetGroup("Render").SetString("Type", BACKEND)
         out.SetBool("checkLogging", True)
         if os.name == "nt":
             check("the flush reaches the C runtime the renderer prints through",

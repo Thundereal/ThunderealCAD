@@ -75,6 +75,12 @@ bool RendererFactory::deviceMakeCurrent()
 }
 void RendererFactory::deviceDoneCurrent()
 {}
+// Asked by BGFXCallback, compiled in too: a tool names no folder, so no
+// shader is kept between runs, as in the library with none set.
+std::string shaderCacheDirectory()
+{
+    return {};
+}
 }  // namespace Render
 
 static std::vector<uint8_t> readFile(const char* path)

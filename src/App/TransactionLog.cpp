@@ -68,6 +68,8 @@
 # include <windows.h>
 #elif defined(FC_OS_MACOSX)
 # include <sys/clonefile.h>
+# include <sys/stat.h>
+# include <unistd.h>
 #elif defined(FC_OS_LINUX)
 # include <fcntl.h>
 # include <linux/fs.h>
@@ -1307,7 +1309,16 @@ namespace
 bool cloneFile(const std::string& from, const std::string& to)
 {
 #if defined(FC_OS_MACOSX)
-    return ::clonefile(from.c_str(), to.c_str(), 0) == 0;
+    if (::clonefile(from.c_str(), to.c_str(), 0) != 0) {
+        return false;
+    }
+    // Its flags with it: of a file its user locked in the Finder a locked
+    // one, not to be written and its mode not to be changed
+    if (::chflags(to.c_str(), 0) == 0) {
+        return true;
+    }
+    ::unlink(to.c_str());
+    return false;
 #elif defined(FC_OS_LINUX) && defined(FICLONE)
     const int source = ::open(from.c_str(), O_RDONLY | O_CLOEXEC);
     if (source < 0) {

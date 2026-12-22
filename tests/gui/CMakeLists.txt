@@ -5025,6 +5025,12 @@ fc_add_gui_test(GuiOverlayTextFollowsView_tests_run
                 overlay-text-follows-view.py
                 --timeout 420)
 
+# The outline around the texts of overlaid panels: as the overlay's style sheet
+# says, always or never, on its preferences page (register 923)
+fc_add_gui_test(GuiOverlayTextOutlineSetting_tests_run
+                overlay-text-outline-setting.py
+                --timeout 240)
+
 # The console's and the report view's colours stand out on their grounds.
 fc_add_gui_test(GuiOverlayTextColours_tests_run
                 overlay-text-colours.py

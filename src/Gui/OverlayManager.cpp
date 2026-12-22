@@ -2991,7 +2991,7 @@ static const OverlayTabWidget *overlayOf(const QWidget *widget)
 bool OverlayManager::overlayOutlinesText(const QWidget *widget)
 {
     auto tab = overlayOf(widget);
-    return tab && tab->effectEnabled();
+    return tab && tab->outlinesText();
 }
 
 /// The side of the main window the overlay of \a widget is on;

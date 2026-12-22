@@ -707,6 +707,21 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
 
     // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
+    labelDockOverlayTextOutline = new QLabel(this);
+    layoutRow->addWidget(labelDockOverlayTextOutline);
+    DockOverlayTextOutline = new Gui::PrefComboBox(this);
+    layoutRow->addWidget(DockOverlayTextOutline);
+    DockOverlayTextOutline->setEntryName("DockOverlayTextOutline");
+    DockOverlayTextOutline->setParamGrpPath("View");
+    for (int i=0; i<3; ++i) // Auto generated code (Tools/params_utils.py:init_widget)
+        DockOverlayTextOutline->addItem(QString());
+    DockOverlayTextOutline->setCurrentIndex(Gui::OverlayParams::defaultDockOverlayTextOutline());
+
+    // Auto generated code (Tools/params_utils.py:widgets_init)
+    layoutRow = new QHBoxLayout();
+
+    // Auto generated code (Tools/params_utils.py:widgets_init)
+    layoutOverlay->addLayout(layoutRow);
     labelDockOverlayHintTriggerSize = new QLabel(this);
     layoutRow->addWidget(labelDockOverlayHintTriggerSize);
     DockOverlayHintTriggerSize = new Gui::PrefSpinBox(this);
@@ -1047,6 +1062,7 @@ void DlgSettingsUI::saveSettings()
     DockOverlayAlphaRadius->onSave();
     DockOverlayMoveNaviCube->onSave();
     DockOverlayAlpha->onSave();
+    DockOverlayTextOutline->onSave();
     DockOverlayHintTriggerSize->onSave();
     DockOverlayHintSize->onSave();
     DockOverlayHintLeftOffset->onSave();
@@ -1110,6 +1126,7 @@ void DlgSettingsUI::loadSettings()
     DockOverlayAlphaRadius->onRestore();
     DockOverlayMoveNaviCube->onRestore();
     DockOverlayAlpha->onRestore();
+    DockOverlayTextOutline->onRestore();
     DockOverlayHintTriggerSize->onRestore();
     DockOverlayHintSize->onRestore();
     DockOverlayHintLeftOffset->onRestore();
@@ -1257,6 +1274,13 @@ void DlgSettingsUI::retranslateUi()
     DockOverlayAlpha->setToolTip(Gui::wrapDocToolTip(QApplication::translate("OverlayParams", Gui::OverlayParams::docDockOverlayAlpha())));
     labelDockOverlayAlpha->setText(QObject::tr("Overlay background opacity"));
     labelDockOverlayAlpha->setToolTip(DockOverlayAlpha->toolTip());
+    DockOverlayTextOutline->setToolTip(Gui::wrapDocToolTip(QApplication::translate("OverlayParams", Gui::OverlayParams::docDockOverlayTextOutline())));
+    labelDockOverlayTextOutline->setText(QObject::tr("Outline text in overlaid panels"));
+    labelDockOverlayTextOutline->setToolTip(DockOverlayTextOutline->toolTip());
+    // Auto generated code (Tools/params_utils.py:retranslate)
+    DockOverlayTextOutline->setItemText(0, QObject::tr("As the style sheet says"));
+    DockOverlayTextOutline->setItemText(1, QObject::tr("Always"));
+    DockOverlayTextOutline->setItemText(2, QObject::tr("Never"));
     DockOverlayHintTriggerSize->setToolTip(Gui::wrapDocToolTip(QApplication::translate("OverlayParams", Gui::OverlayParams::docDockOverlayHintTriggerSize())));
     labelDockOverlayHintTriggerSize->setText(QObject::tr("Hint trigger size"));
     labelDockOverlayHintTriggerSize->setToolTip(DockOverlayHintTriggerSize->toolTip());

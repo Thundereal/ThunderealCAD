@@ -150,6 +150,8 @@ private:
     Gui::PrefCheckBox *DockOverlayMoveNaviCube = nullptr;
     QLabel *labelDockOverlayAlpha = nullptr;
     Gui::PrefSpinBox *DockOverlayAlpha = nullptr;
+    QLabel *labelDockOverlayTextOutline = nullptr;
+    Gui::PrefComboBox *DockOverlayTextOutline = nullptr;
     QLabel *labelDockOverlayHintTriggerSize = nullptr;
     Gui::PrefSpinBox *DockOverlayHintTriggerSize = nullptr;
     QLabel *labelDockOverlayHintSize = nullptr;

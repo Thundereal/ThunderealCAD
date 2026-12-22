@@ -875,6 +875,13 @@ void OverlayTabWidget::setEffectEnabled(bool enable)
     _effectEnabled = enable;
 }
 
+bool OverlayTabWidget::outlinesText() const
+{
+    // 0 as the style sheet says, 1 always, 2 never
+    const long wanted = OverlayParams::getDockOverlayTextOutline();
+    return wanted == 1 || (wanted != 2 && _effectEnabled);
+}
+
 bool OverlayTabWidget::eventFilter(QObject *o, QEvent *ev)
 {
     if(ev->type() == QEvent::Resize && o == tabBar()) {
@@ -2006,7 +2013,7 @@ void OverlayTabWidget::setOverlayMode(bool enable)
     setOverlayMode(this, option);
     OverlayManager::updateScrollBars(this);
 
-    _graphicsEffect->setEnabled(effectEnabled() && (enable || isTransparent()));
+    _graphicsEffect->setEnabled(outlinesText() && (enable || isTransparent()));
 
     if (_state == State::Hint && OverlayParams::getDockOverlayHintTabBar()) {
         tabBar()->setToolTip(proxyWidget->toolTip());

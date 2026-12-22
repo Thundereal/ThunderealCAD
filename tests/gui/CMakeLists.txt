@@ -3758,6 +3758,10 @@ fc_add_gui_test(GuiTdWaitForPage_tests_run td-wait-for-page.py
 # bubble, and none while the bubbles are off; no bubble comes up empty
 fc_add_gui_test(GuiNotificationFoldedRepeatBubbles_tests_run notification-folded-repeat-bubbles.py
                 --timeout 120)
+# register 907: a notification deleted while its bubble is up is not written to when the
+# bubble's time is over, and the list's Delete takes what is selected then
+fc_add_gui_test(GuiNotificationDeletedWhileShown_tests_run notification-deleted-while-shown.py
+                --timeout 120)
 # register 640: the Report view does not pop up for a warning or an error the notification
 # area shows a bubble for; anything with no bubble still pops it
 fc_add_gui_test(GuiReportViewQuietWhenBubbled_tests_run report-view-quiet-when-bubbled.py

@@ -292,6 +292,9 @@ DrawViewDimension::DrawViewDimension()
     UnderTolerance.setConstraints(&ToleranceConstraint);
     ADD_PROPERTY_TYPE(Inverted, (false), "", App::Prop_None,
                       "The dimensional value is displayed inverted");
+    ADD_PROPERTY_TYPE(Supplement, (false), "PMI", App::Prop_ReadOnly,
+                      "On: shows the angle beside the one between the two lines, such as 60 "
+                      "instead of 120. A dimension from the 3D model sets this itself.");
 
     ADD_PROPERTY_TYPE(AngleOverride, (false), "Override", App::Prop_None,
                       "User specified angles");
@@ -921,6 +924,7 @@ App::DocumentObjectExecReturn* DrawViewDimension::execute()
     }
 
     try {
+        takeSideOfSource(references);
         measure(references);
     }
     catch (const Base::Exception& e) {
@@ -963,6 +967,29 @@ void DrawViewDimension::noExtentOnAxis(const ReferenceVector& references) const
                    : QCoreApplication::translate("TechDraw", "%1 has no extent in Y"))
                .arg(sub.isEmpty() ? QCoreApplication::translate("TechDraw", "the edge") : sub)
                .toStdString())
+}
+
+//! Two lines are at an angle and at its supplement. A dimension of the 3D model
+//! says which of them is meant, and may say the other after a change of the
+//! model: the drawing never shows the number the model does not (register 882).
+//! Its 3D dimension gone, it keeps the side it had.
+void DrawViewDimension::takeSideOfSource(const ReferenceVector& references)
+{
+    auto nominal = sourceProperty<App::PropertyQuantity>(Source.getValue(), "Nominal");
+    if (!nominal || !Type.isValue("Angle") || getRefType() != twoEdge) {
+        return;
+    }
+    anglePoints pts = getAnglePointsTwoEdges(references);
+    double drawn = (pts.first() - pts.vertex()).GetAngle(pts.second() - pts.vertex())
+        * 180.0 / M_PI;
+    if (Supplement.getValue()) {
+        drawn = 180.0 - drawn;
+    }
+    const double wanted = nominal->getValue();
+    const bool beside = std::fabs(180.0 - drawn - wanted) + 1e-6 < std::fabs(drawn - wanted);
+    if (Supplement.getValue() != beside) {
+        Supplement.setValue(beside);
+    }
 }
 
 //! the points of the references as the view's geometry has them now
@@ -2002,6 +2029,13 @@ anglePoints DrawViewDimension::getAnglePointsTwoEdges(ReferenceVector references
                                          generic0->getEndPoint())) {
                 extenPoint0 = projFar1OnLeg0;
             }
+        }
+
+        if (Supplement.getValue()) {
+            // Between the first line and the second one's extension past the
+            // apex, where its extension line starts
+            Base::Vector3d beyond = apex - farPoint1;
+            extenPoint1 = apex + beyond.Normalize() * 0.01;
         }
 
         anglePoints pts;

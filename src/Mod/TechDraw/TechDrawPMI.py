@@ -77,6 +77,15 @@ DIMENSION_REACH = 12.0
 # spacing off, the label taller than its lettering): 1.45 and 0.77; a
 # little more kept
 LINE_UNDER_TEXT = (1.6, 0.9)
+# An angle's: from its text's middle to its arc, in heights of its text, measured
+# on the page; and how far its text's middle is from the apex at least, and how much further it is
+# tried, in mm on paper
+ARC_UNDER_TEXT = 1.2
+ANGLE_NEAR = 12.0
+ANGLE_FAR = 90.0
+# How far, in degrees, a drawn angle may be from the 3D one and still be it: a
+# view may be turned from the faces by as much as PARALLEL lets it
+ANGLE_SAME = 0.05
 # The sheet's border, in mm: left, bottom, right, top (ISO 5457, and room
 # for the grid's letters)
 BORDER = (22.0, 12.0, 12.0, 12.0)
@@ -449,7 +458,7 @@ def _sheet(view):
                 # All of it: from what it measures out to its text
                 size = _text_size(c.Source, c.Type)
                 at = (c.X.Value, c.Y.Value)
-                pts = [p for seg in _dimension_lines(other, list(c.References2D[0][1]), c.Type,
+                pts = [p for seg in _dimension_lines(other, _subs(c), _kind(c),
                                                      at, size, other.getScale())
                        for p in seg]
                 pts += [(at[0] - size[0] / 2, at[1] - size[1] / 2),
@@ -478,12 +487,24 @@ def _text_size(dim, kind):
     return (h, w) if kind == "DistanceY" else (w, h)
 
 
+# How an angle is drawn, both TechDraw's Type Angle: between its two lines, or
+# between the first and the other one's extension (its Supplement)
+ANGLES = ("Angle", "AngleBeside")
+
+
+def _kind(d):
+    """How the dimension \a d is drawn: its Type, or AngleBeside"""
+    return "AngleBeside" if d.Type == "Angle" and d.Supplement else d.Type
+
+
 def _dimension_lines(view, subs, kind, at, size, scale, reach=0.0):
     """A dimension's lines on paper with its text at \a at, of \a size: its
     extension lines from each edge of \a subs it measures, where nearest the
     text, and its dimension line -- the text above it, or left of a
     DistanceY's, as far as LINE_UNDER_TEXT has it; for the rest, a line from
     each to the text. \a reach more of the extension lines past it"""
+    if kind in ANGLES:
+        return _Wedge(view, subs, scale, kind == "AngleBeside").lines(at, size, reach)
     near = []
     for sub in subs:
         if sub.startswith("Edge"):
@@ -504,6 +525,130 @@ def _dimension_lines(view, subs, kind, at, size, scale, reach=0.0):
     else:
         out = [(p, at) for p in near]
     return out
+
+
+class _Wedge:
+    """An angle on paper between two of the view's lines as TechDraw draws it:
+    from the apex, along the first line's far end to the second one's -- or, with
+    \a beside, to that one's extension past the apex, the angle's supplement"""
+
+    def __init__(self, view, subs, scale, beside=False):
+        ends = []
+        for sub in subs:
+            e = view.getEdgeByIndex(int(sub[4:]))
+            ends.append([_paper(view, scale, e.valueAt(t))
+                         for t in (e.FirstParameter, e.LastParameter)])
+        (p, q), (r, s) = ends
+        dx, dy, ex, ey = q[0] - p[0], q[1] - p[1], s[0] - r[0], s[1] - r[1]
+        det = dx * ey - dy * ex
+        self.apex = None
+        if abs(det) < 1e-9 * math.hypot(dx, dy) * math.hypot(ex, ey):
+            return  # no apex: the lines are parallel
+        t = ((r[0] - p[0]) * ey - (r[1] - p[1]) * ex) / det
+        self.apex = ax, ay = p[0] + t * dx, p[1] + t * dy
+        self.legs = []  # (direction, from, to): where along it the line is
+        for i, pair in enumerate(ends):
+            near, far = sorted(math.hypot(x - ax, y - ay) for x, y in pair)
+            x, y = max(pair, key=lambda e: math.hypot(e[0] - ax, e[1] - ay))
+            at = math.atan2(y - ay, x - ax)
+            if beside and i == 1:
+                at, near, far = at + math.pi, 0.0, 0.0
+            # The apex on the line itself, not beyond its end
+            if min(pair[0][0], pair[1][0]) - 1e-6 <= ax <= max(pair[0][0], pair[1][0]) + 1e-6 \
+                    and min(pair[0][1], pair[1][1]) - 1e-6 <= ay \
+                    <= max(pair[0][1], pair[1][1]) + 1e-6:
+                near = 0.0
+            self.legs.append((at, near, far))
+        self.start = self.legs[0][0]
+        self.sweep = math.remainder(self.legs[1][0] - self.start, 2 * math.pi)
+
+    def degrees(self):
+        return abs(math.degrees(self.sweep))
+
+    def at(self, radius, part=0.5):
+        """The place \a part of the way round, \a radius from the apex"""
+        a = self.start + part * self.sweep
+        return self.apex[0] + radius * math.cos(a), self.apex[1] + radius * math.sin(a)
+
+    def text(self, at, size):
+        """The room its text of \a size takes at \a at: turned along the arc"""
+        a = math.atan2(at[1] - self.apex[1], at[0] - self.apex[0]) + math.pi / 2
+        c, s = abs(math.cos(a)), abs(math.sin(a))
+        w, h = (size[0] * c + size[1] * s) / 2, (size[0] * s + size[1] * c) / 2
+        return at[0] - w, at[1] - h, at[0] + w, at[1] + h
+
+    def lines(self, at, size, reach=0.0):
+        """Its lines with the text at \a at: an extension line out from each of
+        the view's to the arc, and the arc, on to a text beside it"""
+        x, y = at[0] - self.apex[0], at[1] - self.apex[1]
+        # The text stands above the arc
+        r = max(math.hypot(x, y) - math.copysign(ARC_UNDER_TEXT * size[1], y), 1.0)
+        out = []
+        for a, near, far in self.legs:
+            begin = near if r < near else min(far, r)
+            out.append(tuple((self.apex[0] + d * math.cos(a), self.apex[1] + d * math.sin(a))
+                             for d in (begin, r + reach)))
+        first, last = 0.0, 1.0
+        part = math.remainder(math.atan2(y, x) - self.start - self.sweep / 2, 2 * math.pi) \
+            / self.sweep + 0.5
+        first, last = min(first, part), max(last, part)
+        n = max(int(abs(self.sweep) * (last - first) / math.radians(7.5)), 4)
+        pts = [self.at(r, first + (last - first) * i / n) for i in range(n + 1)]
+        return out + list(zip(pts, pts[1:]))
+
+
+def _place_angle(view, subs, beside, at, size, boxes, segments, others, bounds, scale):
+    """Where an angle's text stands on paper, and its lines in the order it is
+    measured in: ([subs], (x, y)). Between its two lines, at \a at if that is
+    clear, else as near the apex as it is: the text and the arc clear of \a boxes
+    and of \a others, lines not of the part, and of the part's \a segments, or,
+    with no such place, across these"""
+    # Beside, it is from either line to the other's extension: the same angle
+    # on either side of the apex
+    sides = [(s, _Wedge(view, s, scale, beside))
+             for s in ([subs, subs[::-1]] if beside else [subs])]
+
+    def clear(wedge, place, lines, part=0.5):
+        box = _grown(wedge.text(place, size), GAP)
+        if bounds is not None and not (bounds[0] <= box[0] and box[2] <= bounds[2]
+                                       and bounds[1] <= box[1] and box[3] <= bounds[3]):
+            return False
+        drawn = wedge.lines(place, size)
+        # The arc ends on the lines it is of: all but its ends
+        arc = drawn[3:-1]
+        return not (any(_overlap(box, b) for b in boxes)
+                    or any(_clip(box, *s) for s in lines + others)
+                    or any(_clip(b, *s) for b in boxes for s in drawn)
+                    or any(_crosses(*s, *o) for s in arc for o in lines + others))
+
+    best = None
+    for lines in (segments, []):
+        for order, wedge in sides:
+            if at is not None:
+                part = math.remainder(math.atan2(at[1] - wedge.apex[1], at[0] - wedge.apex[0])
+                                      - wedge.start, 2 * math.pi) / wedge.sweep
+                if 0.1 < part < 0.9 and clear(wedge, at, lines):
+                    return order, at
+            # Far enough out for the text to stand between the two lines
+            near = max(ANGLE_NEAR, (size[0] + 6.0) / max(abs(wedge.sweep), 1e-3))
+            for i in range(int(ANGLE_FAR / DIMENSION_STEP)):
+                r = near + i * DIMENSION_STEP
+                if best is not None and best[0] <= r:
+                    break
+                place = next((p for p in (wedge.at(r), wedge.at(r, 0.3), wedge.at(r, 0.7))
+                              if clear(wedge, p, lines)), None)
+                if place is not None:
+                    best = (r, order, place)
+                    break
+        if best is not None:
+            return best[1], best[2]
+    order, wedge = sides[0]
+    return order, wedge.at(max(ANGLE_NEAR, (size[0] + 6.0) / max(abs(wedge.sweep), 1e-3)))
+
+
+def _angle_room(lines, text):
+    """What the frames keep off: an angle's text and its arc"""
+    return [text] + [_line_box(*s) for s in lines[2:]]
 
 
 def _grown(box, by):
@@ -880,9 +1025,25 @@ def _edge_on(view, names, shape, faces, direction):
 
 def _unknown(dim):
     """Why no view gets \a dim: its kind is one _dimension does not draw; or None"""
-    if dim.Type in ("Diameter", "Radius", "Width", "Distance"):
+    if dim.Type in ("Diameter", "Radius", "Width"):
         return None
-    return ANGLE if dim.Type in ("Angle", "AngularSize") else KIND
+    if dim.Type not in ("Distance", "Angle", "AngularSize"):
+        return KIND
+    sides = _sides(dim)
+    if len(sides) == 2 and all(any(isinstance(f.Surface, Part.Plane) for f in side)
+                               for side in sides):
+        return None
+    if dim.Type == "AngularSize":
+        return ANGLE
+    # Of features that are gone there is nothing to say but that
+    return AXIS if len(sides) == 2 and all(sides) else NO_FACE
+
+
+def _sides(dim):
+    """The faces of each of the two things \a dim is between"""
+    if dim.Type in ("Width", "AngularSize"):
+        return [[f] for f in (_faces_of(dim.Features[0]) if dim.Features else [])]
+    return [_faces_of(f) for f in dim.Features]
 
 
 def _dimension(view, names, shape, dim, direction, scale, extent, at=None):
@@ -902,19 +1063,21 @@ def _dimension(view, names, shape, dim, direction, scale, extent, at=None):
         # as the place it is cleared for (an aslant one is turned along it)
         out = e2.Curve.Radius * scale + 10.0
         return dim.Type, ["Edge%d" % i], (cx + out, cy)
-    if dim.Type == "Width":
-        faces = _faces_of(dim.Features[0]) if dim.Features else []
-        sides = [[f] for f in faces]
-    elif dim.Type == "Distance":
-        sides = [_faces_of(f) for f in dim.Features]
-    else:
-        return None
+    sides = _sides(dim)
     if len(sides) != 2:
         return None
     found = [_edge_on(view, names, shape, side, direction) for side in sides]
     if None in found:
         return None
     (i0, a), (i1, b) = found
+    if dim.Type in ("Angle", "AngularSize"):
+        # The side the 3D one measures, or none: never its supplement's number
+        subs = ["Edge%d" % i0, "Edge%d" % i1]
+        for kind in ANGLES:
+            wedge = _Wedge(view, subs, scale, kind == "AngleBeside")
+            if wedge.apex and abs(wedge.degrees() - dim.Nominal.Value) < ANGLE_SAME:
+                return kind, subs, at
+        return None
     da, db = a.Curve.Direction, b.Curve.Direction
     if abs(abs(da.dot(db)) - 1) > 1e-9:
         return None
@@ -1014,7 +1177,8 @@ FACES_ELSEWHERE = "it faces another way"
 NOT_SEEN = "its face is not seen in this view"
 NO_FACE = "it is on no face"
 NOT_TRUE = "the view does not show its true size"
-ANGLE = "angle dimensions are not brought over yet"
+ANGLE = "the angle of a cone is not brought over yet"
+AXIS = "a distance or an angle to a hole or a pin is not brought over yet"
 KIND = "dimensions of its kind are not brought over yet"
 NO_PAGE = "the view is on no page"
 DETAIL = "a detail view cannot take them yet"
@@ -1260,10 +1424,21 @@ def importAnnotations(view, every=False, replace=False):
         for extra in ds[1:]:
             view.Document.removeObject(extra.Name)
         size = _text_size(dim, kind)
+        if kind in ANGLES:
+            if d is not None and sorted(_subs(d)) == sorted(subs):
+                subs = _subs(d)  # in the order it is drawn in
+            if d is None or replace or _subs(d) != subs:
+                subs, wanted = _place_angle(view, subs, kind == "AngleBeside", wanted, size,
+                                            boxes, segments, dimlines, bounds, scale)
+                # The frames are placed after, and make way for it
+                lines = _dimension_lines(view, subs, kind, wanted, size, scale)
+                dimlines += lines
+                boxes += _angle_room(lines, _Wedge(view, subs, scale,
+                                                   kind == "AngleBeside").text(wanted, size))
         if d is not None:
             # Where the user has it; on what the view shows now
-            if d.Type != kind:
-                d.Type = kind
+            if d.Type != kind.replace("Beside", ""):
+                d.Type = kind.replace("Beside", "")
             if _subs(d) != subs:
                 d.References2D = [(view, sub) for sub in subs]
             updated.append(d)
@@ -1276,6 +1451,10 @@ def importAnnotations(view, every=False, replace=False):
                 at = (d.X.Value, d.Y.Value)
                 stays = _dimension_lines(view, subs, kind, at, size, scale)
                 dimlines += stays
+                if kind in ANGLES:
+                    boxes += _angle_room(stays, _Wedge(view, subs, scale, kind == "AngleBeside")
+                                         .text(at, size))
+                    continue
                 if stays and kind in ("DistanceX", "DistanceY"):
                     boxes.append(_line_box(*stays[-1]))
                 boxes.append((at[0] - size[0] / 2, at[1] - size[1] / 2,
@@ -1374,14 +1553,17 @@ def importAnnotations(view, every=False, replace=False):
     frames = [_box(c, scale) for c in made + updated
               if c.isDerivedFrom("TechDraw::DrawPMICallout")]
     for dim, kind, subs, wanted, size, d in dimplans:
-        x, y = _place_dimension(view, subs, kind, wanted, size, boxes, segments + own, bounds,
-                                scale, frames)
-        boxes.append((x - size[0] / 2, y - size[1] / 2, x + size[0] / 2, y + size[1] / 2))
+        if kind in ANGLES:
+            x, y = wanted  # its room was kept before the frames took theirs
+        else:
+            x, y = _place_dimension(view, subs, kind, wanted, size, boxes, segments + own, bounds,
+                                    scale, frames)
+            boxes.append((x - size[0] / 2, y - size[1] / 2, x + size[0] / 2, y + size[1] / 2))
         if d is not None:
             d.X, d.Y = x, y
             continue
         d = view.Document.addObject("TechDraw::DrawViewDimension", "Dimension")
-        d.Type = kind
+        d.Type = kind.replace("Beside", "")
         d.MeasureType = "Projected"
         d.References2D = [(view, sub) for sub in subs]
         d.Source = dim

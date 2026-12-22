@@ -158,7 +158,9 @@ void Drawing::rect(double x, double y, double w, double h)
 
 void Drawing::arc(double cx, double cy, double r, double a0, double a1)
 {
-    int steps = std::max(4, int(std::ceil(std::fabs(a1 - a0) / (2 * M_PI) * CircleSteps)));
+    // An angle's arc is as large as its sides, a modifier's circle a letter's size
+    const double turn = std::fabs(a1 - a0) / (2 * M_PI);
+    int steps = std::max(4, int(std::ceil(turn * (turn < 1 ? 3 * CircleSteps : CircleSteps))));
     std::vector<gp_Pnt2d> pts;
     for (int i = 0; i <= steps; ++i) {
         double a = a0 + (a1 - a0) * i / steps;

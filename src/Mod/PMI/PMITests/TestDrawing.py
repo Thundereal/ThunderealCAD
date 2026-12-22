@@ -950,6 +950,105 @@ class TestMarksOnTheirOwnFace(unittest.TestCase):
         TechDrawPMI.importAnnotations(view)
         self.assertEqual({n: (c.X.Value, c.Y.Value) for n, c in self.got(view).items()}, was)
 
+    def test_a_moved_frame_at_a_hole_stays(self):
+        """The frame of a hole's mark, moved by the user, stays to a hair when it is
+        imported again, its end aimed at the hole from there; the hole moved, it
+        goes along"""
+        self.plate()
+        self.on("GeometricTolerance", "Bore", V(20, 20, 5), Characteristic="Cylindricity",
+                Value=0.1)
+        self.doc.recompute()
+        view = self.look()
+        TechDrawPMI.importAnnotations(view)
+        c = self.got(view)["Bore"]
+        c.X, c.Y = -20.0, -35.0
+        for _ in range(2):
+            TechDrawPMI.importAnnotations(view)
+            self.assertAlmostEqual(c.X.Value, -20.0, places=9)
+            self.assertAlmostEqual(c.Y.Value, -35.0, places=9)
+            end = V(c.OriginX.Value, c.OriginY.Value, 0)
+            self.assertAlmostEqual(end.Length, 10.0, places=6)
+            self.assertLess(end.cross(V(-20, -35, 0)).Length, 1e-6)
+        self.solid.Shape = Part.makeBox(60, 40, 10).cut(Part.makeCylinder(10, 10, V(35, 20, 0)))
+        self.doc.recompute()
+        self.assertTrue(wait_for(view))
+        TechDrawPMI.importAnnotations(view)
+        c = self.got(view)["Bore"]
+        self.assertAlmostEqual(math.hypot(c.OriginX.Value - 5, c.OriginY.Value), 10.0, places=6)
+        self.assertGreater(c.X.Value, -18.0)
+
+    def group(self, *kinds):
+        """A projection group of the part, its front view first: {kind: view}"""
+        g = self.doc.addObject("TechDraw::DrawProjGroup", "Group")
+        self.page.addView(g)
+        g.Source = [self.solid]
+        g.addProjection("Front")
+        g.Anchor.Direction, g.Anchor.XDirection = V(0, -1, 0), V(1, 0, 0)
+        g.ScaleType, g.Scale = "Custom", 1.0
+        g.X, g.Y = 130, 110
+        self.doc.recompute()
+        for kind in kinds:
+            g.addProjection(kind)
+        self.doc.recompute()
+        for v in g.Views:
+            self.assertTrue(wait_for(v), v.Label)
+        return {v.Type: v for v in g.Views}
+
+    def test_on_a_projection_group(self):
+        """A view of a projection group is on its group's page: what is imported
+        into it is on that page, clear of the group's other views and on the
+        sheet; and what an earlier import left on no page comes onto it"""
+        self.plate()
+        top = V(5, 5, 10)
+        self.on("GeometricTolerance", "Flat", top, Characteristic="Flatness", Value=0.05)
+        self.on("GeometricTolerance", "Bore", V(20, 20, 5), Characteristic="Cylindricity",
+                Value=0.1)
+        self.on("Datum", "DatumC", V(30, 0, 5), facing=V(0, -1, 0), Letter="C")
+        feature = self.add("TolerancedFeature", "Feature", References=[
+            (self.solid, [face_at(self.solid.Shape, p) for p in (V(0, 20, 5), V(60, 20, 5))])])
+        self.add("Dimension", "Long", Type="Width", Features=[feature],
+                 Plane=App.Placement(V(30, 45, 10), App.Rotation()))
+        self.doc.recompute()
+        views = self.group("Top", "Right")
+        above, ahead = views["Top"], views["Front"]
+        got = [(v, TechDrawPMI.importAnnotations(v)) for v in (above, ahead)]
+        self.assertEqual(sorted(self.got(above)), ["Bore", "Flat"])
+        self.assertEqual(sorted(self.got(ahead)), ["DatumC"])
+        for view, (made, _updated, _removed) in got:
+            for o in made:
+                self.assertIn(o, self.page.Views, o.Label)
+        # The dimension came to one of them, so nothing is left out
+        self.assertEqual(TechDrawPMI.leftOut(got), [])
+        # On the sheet: the group's place and the view's in it
+        width, height = self.page.Template.Width.Value, self.page.Template.Height.Value
+        base = self.doc.getObject("Group")
+
+        def place(view):
+            return base.X.Value + view.X.Value, base.Y.Value + view.Y.Value
+
+        around = {}
+        for v in views.values():
+            pts = [p for seg in TechDrawPMI._lines(v, v.getEdgeNames(), 1.0) for p in seg]
+            x, y = place(v)
+            around[v.Type] = (min(p[0] for p in pts) + x, min(p[1] for p in pts) + y,
+                              max(p[0] for p in pts) + x, max(p[1] for p in pts) + y)
+        for view in (above, ahead):
+            x, y = place(view)
+            for name, c in self.got(view).items():
+                b = TechDrawPMI._box(c, 1.0)
+                b = (b[0] + x, b[1] + y, b[2] + x, b[3] + y)
+                self.assertTrue(0 < b[0] and b[2] < width and 0 < b[1] and b[3] < height,
+                                (name, b))
+                for kind, other in around.items():
+                    if kind != view.Type:
+                        self.assertFalse(TechDrawPMI._overlap(b, other), (name, kind, b, other))
+        # As an earlier import left them
+        for o in got[0][1][0]:
+            self.page.removeView(o)
+        TechDrawPMI.importAnnotations(above)
+        for o in got[0][1][0]:
+            self.assertIn(o, self.page.Views, o.Label)
+
     def test_again_nothing_moves(self):
         """Imported again with nothing changed, on a drawing with little room, no
         frame moves for the dimensions that came after it"""

@@ -26,6 +26,7 @@ from collections import defaultdict
 # import numpy as np
 
 import FreeCAD
+from freecad import writewhole
 import Arch
 import Draft
 import DraftGeomUtils
@@ -157,14 +158,26 @@ def exportSelection(filename, colors=None):
         FreeCAD.Console.PrintError("No shape selected for export\n")
 
 def _export(exportSet, filename, colors):
+    """The objects to filename and its .mtl, both whole or, where the export
+    fails, both as they were (902)"""
+
+    # opened here: left open by an error it could not be removed on Windows
+    with writewhole.whole_with_others(filename) as path, \
+            codecs.open(path, "wb", encoding="utf8") as outfile:
+        _write(exportSet, outfile, path, colors)
+        materials = os.path.exists(path[:-4] + ".mtl")
+    for name in [filename] + ([filename[:-4] + ".mtl"] if materials else []):
+        FreeCAD.Console.PrintMessage(translate("Arch","Successfully written") + " " + name + "\n")
+
+
+def _write(exportSet, outfile, filename, colors):
     '''Internal function used to export a list of object to OBJ format.
 
        exportSet : a set of (obj, subname)
+       outfile : filename, open to write
        filename : output file name
        colors: dict(obj_full_name, color/colors)
     '''
-    import codecs
-    outfile = codecs.open(filename,"wb",encoding="utf8")
     ver = FreeCAD.Version()
     outfile.write("# " + FreeCAD.ConfigGet("ExeName") + " v" + ver[0] + "." + ver[1] + " build" + ver[2] + " Arch module\n")
     outfile.write("# " + (FreeCAD.ConfigGet("ProgramUrl") or "https://www.freecad.org") + "\n")
@@ -355,7 +368,6 @@ def _export(exportSet, filename, colors):
         tmpobj.Document.removeObject(tmpobj.Name)
 
     outfile.close()
-    FreeCAD.Console.PrintMessage(translate("Arch","Successfully written") + " " + filename + "\n")
     if materials:
         outfile = pythonopen(filenamemtl,"w")
         outfile.write("# " + FreeCAD.ConfigGet("ExeName") + " v" + ver[0] + "." + ver[1] + " build" + ver[2] + " Arch module\n")
@@ -379,7 +391,6 @@ def _export(exportSet, filename, colors):
                     done.append(mat.Name)
         outfile.write("# Material Count: " + str(len(materials)))
         outfile.close()
-        FreeCAD.Console.PrintMessage(translate("Arch","Successfully written") + ' ' + filenamemtl + "\n")
 
 
 def open(filename):

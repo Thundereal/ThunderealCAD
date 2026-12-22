@@ -163,8 +163,8 @@ def drawn():
 
 
 def flatness_tip():
-    """Where the flatness's leader ends on the plan, unscaled, y up: on a
-    long edge of the top face"""
+    """Where the flatness's leader ends on the plan, unscaled, y up: on the
+    top face, with a dot (871)"""
     for c in STATE["doc"].Objects:
         if c.isDerivedFrom("TechDraw::DrawPMICallout") and c.Source \
                 and c.Source.Name == "Flatness" and c.SourceView == STATE["views"]["Plan view"]:
@@ -172,12 +172,16 @@ def flatness_tip():
     return None
 
 
+def on_top(tip, x, y):
+    return tip is not None and abs(tip[0]) < x and abs(tip[1]) < y \
+        and tip[0] ** 2 + tip[1] ** 2 > 9
+
+
 @step(500)
 def sync_command():
     tip = flatness_tip()
-    # The top's long edges, 40 along x, at y +-10 from its middle
-    check("the plan's flatness ends on a long edge, across", tip is not None
-          and abs(tip[0]) < 1e-6 and abs(abs(tip[1]) - 10) < 1e-6, tip)
+    # The top, 40 along x and 20 along y about its middle, where the hole is
+    check("the plan's flatness ends on the top face, off its hole", on_top(tip, 20, 10), tip)
     top, front, cut = STATE["pviews"]
     page = STATE["page"]
     # The icon as drawn: each change builds a QIcon of its own
@@ -214,8 +218,7 @@ def sync_command():
 
 def resynced():
     tip = flatness_tip()
-    return (tip is not None and abs(abs(tip[0]) - 10) < 1e-6 and abs(tip[1]) < 1e-6
-            and imported() == WANT
+    return (on_top(tip, 10, 20) and imported() == WANT
             and not any(v.waitingForResult() for v in STATE["views"].values()))
 
 
@@ -225,7 +228,7 @@ def reimported():
         loop = QtCore.QEventLoop()
         QtCore.QTimer.singleShot(100, loop.quit)
         loop.exec_()
-    check("once projected again, their annotations follow: the flatness on a long edge, "
+    check("once projected again, their annotations follow: the flatness on the top face, "
           "now upright", resynced(), (flatness_tip(), imported()))
     note("waited %.1f s" % (time.time() - STATE["t0"]))
     box = STATE["views"]["Cut view"].getCutPieces().BoundBox

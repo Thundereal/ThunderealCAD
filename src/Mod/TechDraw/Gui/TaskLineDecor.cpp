@@ -32,6 +32,7 @@
 # include <QGraphicsPathItem>
 # include <QGraphicsScene>
 # include <QHBoxLayout>
+# include <QImage>
 # include <QLabel>
 # include <QMouseEvent>
 # include <QPainter>
@@ -163,6 +164,55 @@ private:
 };
 }   // namespace TechDrawGui
 
+/// What a cell's text and lines are drawn in here. On a selected row the
+/// palette's colour for it, unless that cannot be seen on what the style paints
+/// under the row: it is meant for a selection in the highlight colour, and
+/// Windows 11's style tints the row a little instead, white on nearly white, as
+/// macOS greys the row of a list out of the focus (register 863). Which one it
+/// is, is asked of the style, by letting it paint.
+static QColor inkOf(const QStyleOptionViewItem& option)
+{
+    QPalette::ColorGroup group = QPalette::Disabled;
+    if (option.state & QStyle::State_Enabled) {
+        group = option.state & QStyle::State_Active ? QPalette::Normal : QPalette::Inactive;
+    }
+    const QColor text = option.palette.color(group, QPalette::Text);
+    if (!(option.state & QStyle::State_Selected)) {
+        return text;
+    }
+    const QColor chosen = option.palette.color(group, QPalette::HighlightedText);
+    constexpr int side = 24;
+    QImage under(side, side, QImage::Format_ARGB32_Premultiplied);
+    under.fill(option.palette.color(group, QPalette::Base));
+    QStyleOptionViewItem row(option);
+    row.rect = under.rect();
+    row.text.clear();
+    row.icon = QIcon();
+    row.features = QStyleOptionViewItem::None;
+    row.state &= ~QStyle::State_HasFocus;
+    row.viewItemPosition = QStyleOptionViewItem::Middle;
+    {
+        QPainter painter(&under);
+        const QStyle* style = option.widget ? option.widget->style() : QApplication::style();
+        style->drawControl(QStyle::CE_ItemViewItem, &row, &painter, option.widget);
+    }
+    const QColor ground = under.pixelColor(side / 2, side / 2);
+    // WCAG's contrast, 1 to 21
+    auto light = [](const QColor& c) {
+        auto part = [](double v) {
+            return v <= 0.03928 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * part(c.redF()) + 0.7152 * part(c.greenF()) + 0.0722 * part(c.blueF());
+    };
+    auto contrast = [&](const QColor& c) {
+        const double a = light(c);
+        const double b = light(ground);
+        return (std::max(a, b) + 0.05) / (std::min(a, b) + 0.05);
+    };
+    constexpr double seen = 3.0;
+    return contrast(chosen) >= seen || contrast(chosen) >= contrast(text) ? chosen : text;
+}
+
 void LineListDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option,
                              const QModelIndex& index) const
 {
@@ -190,8 +240,7 @@ void LineListDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
         painter->save();
         painter->setFont(opt.font);
         const bool selected = opt.state & QStyle::State_Selected;
-        QColor ink = selected ? opt.palette.color(QPalette::HighlightedText)
-                              : opt.palette.color(QPalette::Text);
+        const QColor ink = inkOf(opt);
         painter->setPen(ink);
         const QString name = index.data(Qt::DisplayRole).toString();
         painter->drawText(r, Qt::AlignVCenter | Qt::AlignLeft, name);
@@ -231,9 +280,7 @@ void LineListDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
         pen.setDashOffset(0.0);
         pen.setCapStyle(Qt::FlatCap);
         pen.setWidthF(1.0);
-        const bool selected = opt.state & QStyle::State_Selected;
-        pen.setColor(selected ? opt.palette.color(QPalette::HighlightedText)
-                              : opt.palette.color(QPalette::Text));
+        pen.setColor(inkOf(opt));
         painter->setRenderHint(QPainter::Antialiasing, false);
         painter->setPen(pen);
         // two strokes one above the other: a sample that reads at the size

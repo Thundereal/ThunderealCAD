@@ -82,8 +82,10 @@ def win():
 
 
 def inside(dx=0, dy=0):
-    g = gl().mapToGlobal(QtCore.QPoint(int(gl().width() * 0.3) + dx,
-                                       int(gl().height() * 0.6) + dy))
+    """A point over nothing: right of the vertical axis, below the line. Over
+    the axis it is preselected, and an Escape puts that out and does no more"""
+    g = gl().mapToGlobal(QtCore.QPoint(int(gl().width() * 0.4) + dx,
+                                       int(gl().height() * 0.75) + dy))
     return FreeCADGui.getMainWindow().mapFromGlobal(g)
 
 
@@ -133,6 +135,8 @@ def held_escape(shift=False):
         QtTest.QTest.mouseMove(win(), inside(5 * i, 3 * i))
         settle(0.05)
     held = QtWidgets.QApplication.mouseButtons() == Qt.MiddleButton
+    under = FreeCADGui.Selection.getPreselection().ObjectName
+    check("(nothing is under the pointer)", not under, under)
     escape(shift)
     QtTest.QTest.mouseRelease(win(), Qt.MiddleButton, Qt.NoModifier, inside(15, 9))
     settle(0.6)

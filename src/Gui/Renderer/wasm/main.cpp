@@ -7651,6 +7651,7 @@ static void applySnapshot(bool fit)
 
 /// Install a fully resolved snapshot as the scene being rendered.
 static bool stillArriving(const Render::SceneSnapshot &snap);
+static void statusLoaded();
 
 /// Ride the geometry ladders of unchanged objects across a delta
 /// commit (docs/SceneStreaming.md §7): a delta names only what
@@ -7780,7 +7781,7 @@ static void commitSnapshot(Render::SceneSnapshot &&snap, uint64_t version)
     // tick until the next round put it back — a flicker at the moment
     // the model first appears, which is the worst moment for one.
     if (!stillArriving(s_snap))
-        fcviewer_status(nullptr, 0.0, 0.0);
+        statusLoaded();
     decLog("commit v%llu: %zu draws, %zu overlays",
            (unsigned long long)version, s_snap.scene.size(),
            s_snap.overlays.size());
@@ -8103,6 +8104,11 @@ static size_t s_requestsInFlight = 0;
 /// Keys this snapshot could not obtain. Cleared whenever a new
 /// snapshot is staged: one retry per publish, never a fetch loop.
 static std::set<std::string> s_blobFailed;
+/// Those of them whose request kept breaking on the way, which the user is
+/// told: the server has them, and a reload may bring them.
+static std::set<std::string> s_blobLost;
+/// How often in a row the request for a key broke (requestsBroke).
+static std::map<std::string, int> s_blobBroke;
 
 /// Which ask of a key is the live one. Every requestBlob numbers its ask
 /// and every route a payload takes (IndexedDB, GET, batched POST) carries
@@ -8663,6 +8669,8 @@ static void blobResolved(const std::string &key, BlobData data,
     s_blobInFlight.erase(key);
     s_blobAsk.erase(key);
     s_netInFlight.erase(key);
+    s_blobBroke.erase(key);
+    s_blobLost.erase(key);
     s_blobCache[key] = data;
     if (!fromDb && data && blobPersistEnabled()) {
         // Persist for the next page load. The store is keyed by content
@@ -8685,8 +8693,19 @@ static void blobResolved(const std::string &key, BlobData data,
         resolvePending();
 }
 
+/// Nothing is on its way any more: the loading indicator goes, or says that
+/// parts are missing (register 916).
+static void statusLoaded()
+{
+    if (s_blobLost.empty())
+        fcviewer_status(nullptr, 0.0, 0.0);
+    else
+        fcviewer_status("Some parts did not arrive -- reload to retry", 0.0, -1.0);
+}
+
 static void blobFailed(const std::string &key)
 {
+    s_blobBroke.erase(key);
     s_blobInFlight.erase(key);
     s_blobAsk.erase(key);
     s_netInFlight.erase(key);
@@ -8706,13 +8725,65 @@ static void blobFailedAsk(const std::string &key, uint64_t ask)
         blobFailed(key);
 }
 
-/// What a GET carries back to its callbacks.
-struct BlobAsk {
-    std::string key;
-    uint64_t ask;
-};
+static void fetchFromNetwork(const std::string &key, uint32_t size, uint64_t ask);
 
-static void fetchBlob(const std::string &key, uint64_t ask)
+/// Whether a request that ended with this status broke on the way -- no
+/// answer at all, or one from something between that could not reach the
+/// server just now -- where any other answer is the server's own.
+static bool brokeOnTheWay(unsigned short status)
+{
+    return status == 0 || status == 408 || status == 429 || status >= 500;
+}
+
+/// How often a request that broke is made again, and the pause before the
+/// first of these; each pause is twice the one before, some 8 s in all.
+static const int kAsksAfterBreak = 5;
+static const int kBreakPauseMs = 250;
+
+/// The request for `items` broke on the way: they are asked for again after
+/// a pause, and given up only when it keeps breaking (register 916: one
+/// connection reset left a part out of the model until the next reload).
+/// They stay in flight meanwhile, but hold no request slot, so nothing else
+/// waits for them.
+static void requestsBroke(const std::vector<QueuedBlob> &items)
+{
+    std::map<int, std::vector<QueuedBlob>> again;   // by the pause
+    std::vector<std::string> lost;
+    for (const auto &item : items) {
+        if (!blobAskCurrent(item.key, item.ask))
+            continue;
+        const int broke = ++s_blobBroke[item.key];
+        if (broke > kAsksAfterBreak) {
+            lost.push_back(item.key);
+            continue;
+        }
+        // not to be taken for one that never answered
+        s_blobInFlight[item.key] = emscripten_get_now();
+        again[kBreakPauseMs << (broke - 1)].push_back(item);
+    }
+    for (auto &it : again) {
+        std::printf("fcviewer: a request for %zu blobs broke, again in %d ms\n",
+                    it.second.size(), it.first);
+        emscripten_async_call([](void *arg) {
+            std::unique_ptr<std::vector<QueuedBlob>> items(
+                static_cast<std::vector<QueuedBlob> *>(arg));
+            if (s_blobStoreReset)
+                return;
+            for (const auto &item : *items) {
+                if (blobAskCurrent(item.key, item.ask))
+                    fetchFromNetwork(item.key, item.size, item.ask);
+            }
+        }, new std::vector<QueuedBlob>(std::move(it.second)), it.first);
+    }
+    for (const auto &key : lost) {
+        s_blobLost.insert(key);
+        blobFailed(key);
+    }
+    if (!lost.empty())
+        statusLoaded();
+}
+
+static void fetchBlob(const std::string &key, uint32_t size, uint64_t ask)
 {
     if (s_sceneUrl.empty()) {
         blobFailed(key);
@@ -8731,10 +8802,10 @@ static void fetchBlob(const std::string &key, uint64_t ask)
     // into onerror, which fails the keys and frees the slot; the
     // in-flight sweep then re-asks.
     attr.timeoutMSecs = (unsigned long)kInFlightTimeoutMs;
-    attr.userData = new BlobAsk{key, ask};
+    attr.userData = new QueuedBlob{key, size, ask};
     attr.onsuccess = [](emscripten_fetch_t *fetch) {
         --s_requestsInFlight;
-        std::unique_ptr<BlobAsk> item(static_cast<BlobAsk *>(fetch->userData));
+        std::unique_ptr<QueuedBlob> item(static_cast<QueuedBlob *>(fetch->userData));
         auto data = std::make_shared<std::vector<uint8_t>>(
             fetch->data, fetch->data + fetch->numBytes);
         emscripten_fetch_close(fetch);
@@ -8742,9 +8813,13 @@ static void fetchBlob(const std::string &key, uint64_t ask)
     };
     attr.onerror = [](emscripten_fetch_t *fetch) {
         --s_requestsInFlight;
-        std::unique_ptr<BlobAsk> item(static_cast<BlobAsk *>(fetch->userData));
+        std::unique_ptr<QueuedBlob> item(static_cast<QueuedBlob *>(fetch->userData));
+        const bool broke = brokeOnTheWay(fetch->status);
         emscripten_fetch_close(fetch);
-        blobFailedAsk(item->key, item->ask);
+        if (broke)
+            requestsBroke({*item});
+        else
+            blobFailedAsk(item->key, item->ask);
     };
     attr.requestHeaders = sceneHeaders();
     ++s_requestsInFlight;
@@ -8807,6 +8882,7 @@ struct BatchRequest {
     std::string body;
     std::vector<std::string> keys;
     std::vector<uint64_t> asks;
+    std::vector<QueuedBlob> items;
 };
 
 static void flushBatch()
@@ -8826,6 +8902,7 @@ static void flushBatch()
         req->body += '\n';
         bytes += item.size;
     }
+    req->items = std::move(items);
     if (s_sceneUrl.empty()) {
         std::unique_ptr<BatchRequest> owned(req);
         for (const auto &key : owned->keys)
@@ -8859,8 +8936,12 @@ static void flushBatch()
         --s_requestsInFlight;
         std::unique_ptr<BatchRequest> req(
             static_cast<BatchRequest *>(fetch->userData));
+        const bool broke = brokeOnTheWay(fetch->status);
         emscripten_fetch_close(fetch);
-        applyBatch(nullptr, 0, req->keys, req->asks);
+        if (broke)
+            requestsBroke(req->items);
+        else
+            applyBatch(nullptr, 0, req->keys, req->asks);
     };
     // Not just meshes since v33: group manifests, materials and
     // shaders are all many-and-small and share this path.
@@ -8923,7 +9004,7 @@ static void fetchFromNetwork(const std::string &key, uint32_t size, uint64_t ask
     if (size && size < kOwnRequestBytes)
         queueBatch(key, size, ask);
     else
-        fetchBlob(key, ask);
+        fetchBlob(key, size, ask);
 }
 
 static void loadFromDb(const std::string &key, uint32_t size, uint64_t ask);
@@ -9511,7 +9592,7 @@ static void commitResolved()
         // move as the geometry inside them arrives.
         applySnapshot(!s_userCam);
         if (!s_liveOutstanding) {
-            fcviewer_status(nullptr, 0.0, 0.0);
+            statusLoaded();
             // The breakdown that matters is the one for the whole
             // load, and the periodic report is unlikely to land on its
             // last pass.
@@ -10595,7 +10676,7 @@ static void resolvePending()
         && s_provider.outstanding() == 0 && s_batchQueue.empty();
     if (atBudget && !s_atBudgetReported) {
         s_atBudgetReported = true;
-        fcviewer_status(nullptr, 0.0, 0.0);
+        statusLoaded();
         std::printf("fcviewer: at the geometry budget (%zu MB) — the plan "
                     "holds %zu objects below their wanted detail. Holding "
                     "%zu KB in %zu payloads, %zu KB planned\n",
@@ -11022,6 +11103,7 @@ static bool applyScenePayload(const char *data, size_t size)
         if (!s_userCam)
             autoFitCamera();
         s_blobFailed.clear();
+        s_blobLost.clear();
         resolvePending();
         return true;
     }

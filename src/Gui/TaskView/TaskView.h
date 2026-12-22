@@ -237,6 +237,13 @@ public:
      */
     int idleCommandWidth() const;
 
+    /** The dock's width that is the user's while it is widened -- for the idle
+     * command boxes or for a dialog's page -- and 0 while it is not: its
+     * width is the user's then. What an overlay the dock goes into takes, as
+     * an automatic width is never kept as the user's (register 771).
+     */
+    int userDockWidth() const;
+
     /// The dialog whose page is shown, or null while the watchers are
     const TaskInfo *currentTaskInfo() const;
     /// The open dialog of \a owner's view, or null
@@ -450,6 +457,14 @@ protected:
     /// width wins, and below the need the titles elide (register 771)
     int dockIdleNeed = 0;
     bool dockDragged = false;
+    /// The width the dock had before the idle need first widened it, 0 with
+    /// none or once the user dragged it. Kept over a restart, as dockDragged
+    /// is: the main window restores the widened width
+    /// (MainWindowParams::TaskDockOwnWidth, TaskDockDragged)
+    int dockOwnWidth = 0;
+    /// fitDock(): the dock is about to be widened from \a width for the idle
+    /// need: kept as dockOwnWidth, unless one is
+    void keepOwnWidth(int width);
     /// fitDock(): the width last asked of the main window's resizeDocks(),
     /// 0 once the dock lands near it. It lands at the next layout pass, and a
     /// fitDock() before that took the old width for the user's (771: 431

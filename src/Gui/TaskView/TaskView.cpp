@@ -50,6 +50,7 @@
 #include <Gui/Control.h>
 #include <Gui/Document.h>
 #include <Gui/MainWindow.h>
+#include <Gui/MainWindowParams.h>
 #include <Gui/MDIView.h>
 #include <Gui/View3DInventor.h>
 #include <Gui/ViewerContext.h>
@@ -417,6 +418,9 @@ TaskView::TaskView(QWidget *parent)
     //addWidget(new TaskAppearance(this));
     //addStretch();
     
+    dockDragged = MainWindowParams::getTaskDockDragged();
+    dockOwnWidth = dockDragged ? 0 : MainWindowParams::getTaskDockOwnWidth();
+
     this->setAutoFillBackground(true);
     this->layout = new QVBoxLayout(this);
     this->layout->setSpacing(0);
@@ -436,7 +440,11 @@ TaskView::TaskView(QWidget *parent)
     this->scrollarea->setWidget(taskPanel);
     this->scrollarea->setWidgetResizable(true);
     // this->scrollarea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    this->scrollarea->setMinimumWidth(200);
+    // Its own least width, as adjustMinimumSizeHint() sets it later: a fixed
+    // 200 until then held the dock at 224 while the main window restored its
+    // state, and a dock the user had dragged narrower came back wider
+    // (register 771: 200 -> 224)
+    this->scrollarea->setMinimumWidth(this->scrollarea->minimumSizeHint().width());
 
     // Where the panels are, when the page shown is the watchers' and a
     // dialog is open for another view: a box above the watchers with a
@@ -837,6 +845,20 @@ void TaskView::takeUserWidth()
         dockSeenWidth = dock->width();
 }
 
+int TaskView::userDockWidth() const
+{
+    return dockOwnWidth > 0 ? dockOwnWidth : dockUserWidth;
+}
+
+void TaskView::keepOwnWidth(int width)
+{
+    // the first widening's: a later one starts from a widened width
+    if (dockOwnWidth > 0 || width <= 0)
+        return;
+    dockOwnWidth = width;
+    MainWindowParams::setTaskDockOwnWidth(width);
+}
+
 void TaskView::fitDock(int before)
 {
     QDockWidget *dock = dockToFit();
@@ -904,9 +926,12 @@ void TaskView::fitDock(int before)
     // next switch, and the dock then knew no width to return to after the
     // edits (Combo View: 270 -> 396 kept)
     if (idle) {
-        if (dockUserWidth && dockUserWidth < need)
+        if (dockUserWidth && dockUserWidth < need) {
+            keepOwnWidth(dockUserWidth);
             dockUserWidth = need;
+        }
         else if (!dockUserWidth && need > now) {
+            keepOwnWidth(now);
             ask(need);
             dockSeenWidth = need;
             return;
@@ -1711,6 +1736,11 @@ bool TaskView::eventFilter(QObject *o, QEvent *ev)
                         return;
                     FC_LOG("dock dragged " << pressed << " -> " << watched->width());
                     dockDragged = true;
+                    MainWindowParams::setTaskDockDragged(true);
+                    if (dockOwnWidth) {
+                        dockOwnWidth = 0;
+                        MainWindowParams::setTaskDockOwnWidth(0);
+                    }
                     dockAskedWidth = 0;
                     dockUserWidth = 0;
                     dockWidenedTo = 0;

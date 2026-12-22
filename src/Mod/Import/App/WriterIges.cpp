@@ -33,6 +33,7 @@
 
 #include "WriterIges.h"
 #include <Base/Exception.h>
+#include <Base/WriteWhole.h>
 #include <App/Application.h>
 #include <Mod/Part/App/encodeFilename.h>
 #include <Mod/Part/App/Interface.h>
@@ -45,9 +46,6 @@ WriterIges::WriterIges(const Base::FileInfo& file)  // NOLINT
 
 void WriterIges::write(Handle(TDocStd_Document) hDoc) const  // NOLINT
 {
-    std::string utf8Name = file.filePath();
-    std::string name8bit = Part::encodeFilename(utf8Name);
-
     IGESControl_Controller::Init();
     IGESCAFControl_Writer writer;
     IGESData_GlobalSection header = writer.Model()->GlobalSection();
@@ -56,8 +54,9 @@ void WriterIges::write(Handle(TDocStd_Document) hDoc) const  // NOLINT
     header.SetSendName(new TCollection_HAsciiString(Part::Interface::writeIgesHeaderProduct()));
     writer.Model()->SetGlobalSection(header);
     writer.Transfer(hDoc);
-    Standard_Boolean ret = writer.Write(name8bit.c_str());
-    if (!ret) {
-        THROWM(Base::FileException, "Cannot open file: ", file);
-    }
+    Base::writeWhole(file, [&](const std::string& path) {
+        if (!writer.Write(Part::encodeFilename(path).c_str())) {
+            THROWM(Base::FileException, "Cannot open file: ", file);
+        }
+    });
 }

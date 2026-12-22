@@ -180,6 +180,7 @@
 #include "BRepOffsetAPI_MakeOffsetFix.h"
 #include "CrossSection.h"
 #include "encodeFilename.h"
+#include <Base/WriteWhole.h>
 #include "FaceMakerBullseye.h"
 #include "Interface.h"
 #include "modelRefine.h"
@@ -864,8 +865,10 @@ void TopoShape::exportIges(const char *filename) const
         aWriter.Model()->SetGlobalSection(header);
         aWriter.AddShape(this->_Shape);
         aWriter.ComputeModel();
-        if (aWriter.Write(encodeFilename(filename).c_str()) != IFSelect_RetDone)
-            THROWM(Base::FileException, "Writing of IGES failed")
+        Base::writeWhole(Base::FileInfo(filename), [&](const std::string& path) {
+            if (!aWriter.Write(encodeFilename(path).c_str()))
+                THROWM(Base::FileException, "Writing of IGES failed")
+        });
     }
     catch (Standard_Failure& e) {
         THROWM(Base::CADKernelError, e.GetMessageString())
@@ -905,8 +908,10 @@ void TopoShape::exportStep(const char *filename) const
         makeHeader.SetOriginatingSystem(new TCollection_HAsciiString(program.c_str()));
         makeHeader.SetDescriptionValue(1, new TCollection_HAsciiString((program + " Model").c_str()));
 
-        if (aWriter.Write(encodeFilename(filename).c_str()) != IFSelect_RetDone)
-            THROWM(Base::FileException, "Writing of STEP failed")
+        Base::writeWhole(Base::FileInfo(filename), [&](const std::string& path) {
+            if (aWriter.Write(encodeFilename(path).c_str()) != IFSelect_RetDone)
+                THROWM(Base::FileException, "Writing of STEP failed")
+        });
 #if OCC_VERSION_HEX < 0x070500
         pi->EndScope();
 #endif
@@ -918,13 +923,15 @@ void TopoShape::exportStep(const char *filename) const
 
 void TopoShape::exportBrep(const char *filename) const
 {
+    Base::writeWhole(Base::FileInfo(filename), [&](const std::string& path) {
 #if OCC_VERSION_HEX >= 0x070600
-    if (!BRepTools::Write(this->_Shape,encodeFilename(filename).c_str(), Standard_False, Standard_False, TopTools_FormatVersion_VERSION_1))
-        THROWM(Base::FileException, "Writing of BREP failed")
+        if (!BRepTools::Write(this->_Shape,encodeFilename(path).c_str(), Standard_False, Standard_False, TopTools_FormatVersion_VERSION_1))
+            THROWM(Base::FileException, "Writing of BREP failed")
 #else
-    if (!BRepTools::Write(this->_Shape,encodeFilename(filename).c_str()))
-        THROWM(Base::FileException, "Writing of BREP failed")
+        if (!BRepTools::Write(this->_Shape,encodeFilename(path).c_str()))
+            THROWM(Base::FileException, "Writing of BREP failed")
 #endif
+    });
 }
 
 /** The savings a document save is allowed and an export to a file for someone

@@ -46,6 +46,7 @@
 #include <Base/Console.h>
 #include <Base/Exception.h>
 
+#include "CrashRecovery.h"
 #include "TransactionLog.h"
 #include "TransactionStore.h"
 
@@ -3895,6 +3896,95 @@ private:
 int64_t TransactionStore::sqlCommits(bool reset)
 {
     return reset ? SqlCommits.exchange(0) : SqlCommits.load();
+}
+
+namespace
+{
+
+/// A connection of its own to a database file, closed with it
+struct PlainDb
+{
+    PlainDb(const std::string& path, int flags)
+        : path(path)
+    {
+        if (sqlite3_open_v2(path.c_str(), &db, flags, nullptr) != SQLITE_OK) {
+            const std::string why = db ? sqlite3_errmsg(db) : "cannot allocate";
+            sqlite3_close(db);
+            THROWM(Base::RuntimeError, "Cannot open '" + path + "': " + why);
+        }
+        sqlite3_busy_timeout(db, 5000);
+    }
+    ~PlainDb()
+    {
+        sqlite3_close(db);
+    }
+    PlainDb(const PlainDb&) = delete;
+    PlainDb& operator=(const PlainDb&) = delete;
+
+    std::string path;
+    sqlite3* db {nullptr};
+};
+
+}  // namespace
+
+void CrashRecovery::copyStore(const std::string& from, const std::string& to)
+{
+    auto drop = [&to]() {
+        for (const char* suffix : {"", "-wal", "-shm", "-journal"}) {
+            Base::FileInfo(to + suffix).deleteFile();
+        }
+    };
+    std::string why;
+    try {
+        PlainDb source(from, SQLITE_OPEN_READWRITE);
+        // Read, not tidied: closing it would fold the WAL into the file
+        sqlite3_db_config(source.db, SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, 1, nullptr);
+        PlainDb target(to, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE);
+        sqlite3_backup* backup = sqlite3_backup_init(target.db, "main", source.db, "main");
+        int rc = SQLITE_ERROR;
+        if (backup) {
+            // All of it in one step, one state of the store; asked again
+            // for a while where somebody holds a lock on it
+            for (int tries = 0; tries < 100; ++tries) {
+                rc = sqlite3_backup_step(backup, -1);
+                if (rc != SQLITE_BUSY && rc != SQLITE_LOCKED) {
+                    break;
+                }
+                sqlite3_sleep(50);
+            }
+            // which says nothing of a step that never got its lock
+            const int end = sqlite3_backup_finish(backup);
+            rc = rc == SQLITE_DONE ? end : (rc == SQLITE_OK ? SQLITE_ERROR : rc);
+        }
+        if (rc != SQLITE_OK) {
+            why = sqlite3_errstr(rc);
+        }
+    }
+    catch (const Base::Exception& e) {
+        why = e.what();
+    }
+    if (why.empty() && !syncStore(to)) {
+        why = "it could not be written to the disk";
+    }
+    if (!why.empty()) {
+        drop();
+        THROWM(Base::RuntimeError, "its history could not be copied: " + why);
+    }
+}
+
+bool CrashRecovery::syncStore(const std::string& path)
+{
+    // The checkpoint flushes the WAL and then the database it is folded into
+    try {
+        PlainDb store(path, SQLITE_OPEN_READWRITE);
+        sqlite3_exec(store.db, "PRAGMA synchronous=FULL", nullptr, nullptr, nullptr);
+        return sqlite3_wal_checkpoint_v2(store.db, "main", SQLITE_CHECKPOINT_FULL, nullptr, nullptr)
+            == SQLITE_OK;
+    }
+    catch (const Base::Exception& e) {
+        FC_WARN("transaction log: " << e.what());
+    }
+    return false;
 }
 
 std::unique_ptr<TransactionStore> TransactionStore::openSQLite(const std::string& path,

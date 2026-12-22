@@ -72,6 +72,7 @@
 #include <App/Document.h>
 #include <Base/Console.h>
 #include <App/DocumentParams.h>
+#include <App/CrashRecovery.h>
 #include <App/TransactionLog.h>
 #include <Base/Exception.h>
 #include <Gui/Application.h>
@@ -545,6 +546,9 @@ void DocumentRecovery::accept()
         WaitCursor wc;
         std::vector<QTreeWidgetItem*> pending;
         std::vector<std::string> filenames, paths, labels, errs;
+        // What a recovery that failed, or did not bring all back, says: shown,
+        // where a tool tip alone is not read (register 857)
+        QStringList told;
         for (QTreeWidgetItem* item : checked) {
             auto& info = d->info(item);
             QString errorInfo;
@@ -563,9 +567,20 @@ void DocumentRecovery::accept()
                         gdoc->setModified(true);
                     }
                     info.status = DocumentRecoveryPrivate::Success;
+                    const QString notice =
+                        QString::fromUtf8(App::CrashRecovery::lastNotice().c_str());
+                    if (!notice.isEmpty())
+                        told << notice;
                     if (item) {
-                        item->setText(1, tr("Successfully recovered"));
-                        item->setForeground(1, QColor(0,170,0));
+                        if (notice.isEmpty()) {
+                            item->setText(1, tr("Successfully recovered"));
+                            item->setForeground(1, QColor(0,170,0));
+                        }
+                        else {
+                            item->setText(1, tr("Recovered, but not all of it"));
+                            item->setToolTip(1, notice);
+                            item->setForeground(1, QColor(200,110,0));
+                        }
                         // Nothing is left to recover or clean up for it:
                         // the directory went with the recovery
                         item->setFlags(item->flags() & ~Qt::ItemIsUserCheckable);
@@ -578,10 +593,13 @@ void DocumentRecovery::accept()
                 catch (const std::exception& e) {
                     errorInfo = QString::fromUtf8(e.what());
                 }
-                if (!errorInfo.isEmpty() && item) {
-                    item->setText(1, tr("Failed to recover"));
-                    item->setToolTip(1, errorInfo);
-                    item->setForeground(1, QColor(170,0,0));
+                if (!errorInfo.isEmpty()) {
+                    told << errorInfo;
+                    if (item) {
+                        item->setText(1, tr("Failed to recover"));
+                        item->setToolTip(1, errorInfo);
+                        item->setForeground(1, QColor(170,0,0));
+                    }
                 }
                 continue;
             }
@@ -694,6 +712,8 @@ void DocumentRecovery::accept()
         d->ui.buttonBox->button(QDialogButtonBox::Cancel)->setEnabled(false);
         d->recovered = true;
         updateButtons();
+        if (!told.isEmpty())
+            QMessageBox::warning(this, windowTitle(), told.join(QStringLiteral("\n\n")));
     }
     else {
         QDialog::accept();

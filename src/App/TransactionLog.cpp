@@ -45,6 +45,7 @@
 #include <Base/Uuid.h>
 
 #include "Animation.h"
+#include "CrashRecovery.h"
 #include "TransactionLog.h"
 #include "Actor.h"
 #include "Application.h"
@@ -2141,70 +2142,37 @@ bool TransactionLog::recover(const std::string& oldDir, RecoverInfo& info)
     }
     _c.closeSessions();
     _c._store.reset();
-    for (const char* suffix : {"", "-wal", "-shm"}) {
-        Base::FileInfo(_c._path + suffix).deleteFile();
-    }
-    // The WAL moves with the database: the rows the crashed process
-    // committed and SQLite had not yet written back are in it. The shared
-    // memory index is rebuilt from it on open.
-    // Both or neither (sec 37.7 item 6): a database without its WAL is the
-    // history short of its last rows, and opening it would let a later
-    // close delete the only copy. On a failure what moved goes back, and
-    // the crashed session's directory is left whole for another try.
-    bool moved = true;
-    std::vector<std::pair<std::string, bool>> done;   // suffix, renamed (not copied)
-    for (const char* suffix : {"", "-wal"}) {
-        Base::FileInfo from(oldLog + suffix);
-        if (!from.exists())
-            continue;
-        if (from.renameFile((_c._path + suffix).c_str()))
-            done.emplace_back(suffix, true);
-        else if (Base::FileInfo(oldLog + suffix).copyTo((_c._path + suffix).c_str()))
-            done.emplace_back(suffix, false);
-        else {
-            moved = false;
-            break;
+    auto dropOwn = [this]() {
+        for (const char* suffix : {"", "-wal", "-shm", "-journal"}) {
+            Base::FileInfo(_c._path + suffix).deleteFile();
         }
-    }
-    if (!moved) {
-        // A copy leaves the original where it was; a rename is undone, and
-        // one that will not go back is copied back before it goes.
-        bool back = true;
-        for (auto& d : done) {
-            Base::FileInfo to(_c._path + d.first);
-            if (!d.second || to.renameFile((oldLog + d.first).c_str()))
-                continue;
-            if (Base::FileInfo(_c._path + d.first).copyTo((oldLog + d.first).c_str()))
-                continue;
-            back = false;
-        }
-        if (back) {
-            for (const char* suffix : {"", "-wal", "-shm"})
-                Base::FileInfo(_c._path + suffix).deleteFile();
-            FC_ERR("cannot take over the log of " << oldDir << "; it is left as it was");
-        }
-        else
-            FC_ERR("cannot take over the log of " << oldDir << ", nor put it back: it is in "
-                   << _c._path);
-        openStore();
-        _c.openProcessSession();
-        return false;
-    }
-    Base::FileInfo(oldLog + "-shm").deleteFile();
-
-    // The blobs: every file of the old store into this one's, then swept.
+    };
+    dropOwn();
+    // Taken, not moved (sec 25.9, register 857): `oldDir` is the only place
+    // the crashed session is, and stays as it is until the document rebuilt
+    // from what is taken here can be recovered from by itself.
+    // Application::recoverDocument() removes it then.
     auto& manager = _doc.getFileBlobManager();
-    const std::string oldBlobs = oldDir + "/blobs";
-    const std::string newBlobs = _doc.getFileHistory().directory() + "/blobs";
-    if (Base::FileInfo(oldBlobs).isDir()) {
-        Base::FileInfo(newBlobs).createDirectories();
-        for (const auto& file : Base::FileInfo(oldBlobs).getDirectoryContent()) {
-            if (!file.isFile())
-                continue;
-            const std::string target = newBlobs + "/" + file.fileName();
-            if (!Base::FileInfo(file).renameFile(target.c_str()))
-                Base::FileInfo(file).copyTo(target.c_str());
+    try {
+        for (const auto& name : CrashRecovery::takeBlobs(
+                 oldDir + "/blobs", _doc.getFileHistory().directory() + "/blobs")) {
+            FC_WARN("recovery of " << oldDir << ": '" << name << "' cannot be read");
         }
+        CrashRecovery::step("blobs");
+        CrashRecovery::copyStore(oldLog, _c._path);
+        CrashRecovery::step("log");
+    }
+    catch (...) {
+        // This document has a log of its own again, for as long as it lives
+        try {
+            dropOwn();
+            openStore();
+            _c.openProcessSession();
+        }
+        catch (const Base::Exception& e) {
+            FC_ERR("transaction log of " << _doc.getName() << ": " << e.what());
+        }
+        throw;
     }
     manager.recoverStore();
 

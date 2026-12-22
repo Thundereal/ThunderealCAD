@@ -9227,6 +9227,13 @@ std::string Document::materialiseVersion(TransactionLogCore& log, int64_t num, c
             ++fromStore;
             continue;
         }
+        // A crashed session's attached file that cannot be read any more: no
+        // reason to give up the rest of it (sec 25.9)
+        if (isBlob && CrashRecovery::running() && !log.liveBlob(e.hash)
+                && !log.restoreBlob(e.hash, Base::FileInfo(e.entry).extension())) {
+            CrashRecovery::missing(e.entry);
+            continue;
+        }
         ++written;
         // A blob written under the transient directory ends in ".blob"
         // (docs/HandsOnQueue.md entry 206): the directory restore reads the
@@ -9617,11 +9624,17 @@ bool Document::recoverFromLog(const std::string& oldDir)
             // Materialised outside this document's transient directory: the
             // restore takes the version's Uid and renames it.
             split();
-            const std::string dir = _materialiseVersion(anchor.num, oldDir + "/checkout");
+            // Gone with this block, however it ends: an error on a full disk
+            // must not leave what filled it (register 857)
+            struct Checkout
+            {
+                std::string dir;
+                ~Checkout() { Base::FileInfo(dir).deleteDirectoryRecursive(); }
+            } checkout {oldDir + "/checkout"};
+            const std::string dir = _materialiseVersion(anchor.num, checkout.dir);
             tMaterialise = split();
             Base::FlagToggler<> guard(d->checkingOut);
             restore(dir.c_str(), false);
-            Base::FileInfo(dir).deleteDirectoryRecursive();
             CrashRecovery::step("restored");
             tRestore = split();
         }
@@ -9806,9 +9819,11 @@ size_t Document::_replayLog(int64_t after, int64_t& last, int64_t head, bool* wh
         }
         catch (Base::Exception& e) {
             FC_ERR("recovery, " << what << " " << name << ": " << e.what());
+            CrashRecovery::missing(name);
         }
         catch (std::exception& e) {
             FC_ERR("recovery, " << what << " " << name << ": " << e.what());
+            CrashRecovery::missing(name);
         }
     };
     auto container = [&](const Key& key) -> PropertyContainer* {
@@ -9857,7 +9872,11 @@ size_t Document::_replayLog(int64_t after, int64_t& last, int64_t head, bool* wh
     const auto touchedNow = touched.save(*this, valued);
     RestoreBatch batch;   // each afterRestore() once all are in (sec 27.67)
     for (const auto& kv : values) {
-        guarded("value of", std::get<2>(kv.first), [&]() {
+        // Under the object's name: a property's alone is nobody's
+        std::string name = std::get<2>(kv.first);
+        if (auto obj = getObjectByID(std::get<1>(kv.first)))
+            name = std::string(obj->getNameInDocument()) + "." + name;
+        guarded("value of", name, [&]() {
             auto c = container(kv.first);
             if (!c)
                 return;   // a view with no Gui, or an object gone
@@ -9869,6 +9888,18 @@ size_t Document::_replayLog(int64_t after, int64_t& last, int64_t head, bool* wh
                 THROWM(Base::RuntimeError, "value " + kv.second + " is not in the log");
             log->restoreBlobsOf(kv.second);
             restoreValue(*prop, v);
+            // A value names its attached files; one that is not there is
+            // no error of the restore
+            LogEntity entity;
+            if (CrashRecovery::running() && store.getEntity(kv.second, entity)) {
+                auto& core = TransactionLogCore::of(getFileHistory());
+                for (const auto& r : entity.refs) {
+                    if (r.role == "blob" && !core.liveBlob(r.target)) {
+                        CrashRecovery::missing(name);
+                        break;
+                    }
+                }
+            }
         });
     }
     batch.finish();

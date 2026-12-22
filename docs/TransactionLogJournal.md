@@ -4004,6 +4004,76 @@ version are the one thing a recovery loses, bounded by the cadence (7.b).
 Phase 7's recovery half is built. A crashed session's lock file is left
 for the next start's scan to remove, as before.
 
+### 25.9 A recovery takes nothing away until it is done (2026-12-22)
+
+Register 857. What a crash leaves of a session -- its log, and the files
+attached to its document -- is in its transient directory and nowhere else.
+25.7 moved both into the new document's directory and rebuilt the document
+after. Any step that failed after the move closed that document, and a closed
+document deletes its directory: the whole session was gone, the dialog saying
+"Failed to recover". An error with plenty of room on the disk did it at each
+of the four steps there were; a full disk, the likeliest, with 64 KB to
+1.5 MB left. Where the files could not be moved, a copy that failed was passed
+over and the old directory deleted all the same. And on a disk with a little
+more room the document came back with attached files that could not be opened,
+and nothing said so.
+
+**On a build before this one: make room on the disk BEFORE the first
+recovery.** After a failed one there may be nothing left to try again with.
+
+**The rule.** The crashed session's directory is read, never emptied, and goes
+last. The steps, and what each is made of (`src/App/CrashRecovery.h`; the
+names are the test hook's, `FC_RECOVERY_TEST=fail:<step>|kill:<step>`):
+
+1. `blobs`: every file of the blob store, a hard link where the file system
+   makes one, a copy where not, checked (`FileInfo::copyTo`) and flushed. None
+   is ever written in place -- a segment's generation is replaced by the next,
+   a loose file is read-only -- so a link shares nothing that changes, and the
+   sweep that follows deletes links.
+2. `log`: a copy by SQLite's backup, always: one state of the store, its WAL
+   included, whoever has it open. Never a link: SQLite writes both files, and
+   a WAL left beside a database that has moved on is replayed onto it.
+3. `taken`, `restored`, `replayed`, `rebuilt`: 25.7, from the new directory.
+   The version written out for the restore goes however that ends, and does
+   not stay on a disk it filled.
+4. `durable`: the log's worker done, the log checkpointed and flushed, the
+   directories flushed. The new directory can now be recovered from by itself.
+5. `retired`: `history/log.db` renamed in the old directory, which is what
+   makes a directory one to recover; then the directory deleted. A crash half
+   way leaves nothing that would be offered, and the next start's scan cleans
+   it away.
+
+A crash at any of them leaves one directory, or two, that each give the whole
+session back.
+
+**What the user is told**, in the dialog, in a box and in the row, and by the
+exception from Python:
+
+- a recovery that failed: why, that nothing was lost, the folder that has it,
+  the room it may take where the disk has less (the size of that folder and
+  10 MB), and that the session is offered again at the next start;
+- a document that is not whole: what could not be read, by the name of the
+  object and property. One attached file that cannot be read stops nothing --
+  in the saved version it stopped the recovery, after it nobody was told --
+  and the old directory is kept. A value the replay could not set is told the
+  same way; it was a line in the report view;
+- attached files there is no room to write out: how many, how large, which.
+  Their content is in the new directory, and they open once there is room.
+
+What it costs: the log is copied, 60 MB for an 18000-object document, where it
+was moved.
+
+Who else deletes a session's directory, looked at and left: a failed open
+closes the new document, whose directory has nothing of an earlier session;
+revert and reload delete none; the sweep of the cache at start (`CacheSweep`)
+takes empty ones; "Delete" in the dialog asks first. The preferences' "clear
+the cache" takes crashed sessions nobody has recovered: register 860.
+
+Tests: `FreeCADCmd -t CrashRecovery` (a failure, and a kill, at every step; a
+recovered session that crashes again unsaved; a file that cannot be read; a
+volume that fills up, given one in `FC_TEST_SMALL_VOLUME`), GuiRecoveryDialogTells,
+and in `Tests_run` CopyTo and TransactionLogTest.aRecovery*.
+
 ## 26. Phase 4, the rest: branches (design, 2026-09-25)
 
 Section 15's phase 4 is named versions, embedding, branches and trimming.

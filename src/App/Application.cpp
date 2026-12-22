@@ -52,8 +52,13 @@
 #endif
 
 #include <boost/algorithm/string/predicate.hpp>
+#include <algorithm>
+#include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <iostream>
+#include <limits>
+#include <system_error>
 #include <mutex>
 #include <thread>
 #include <QTemporaryDir>
@@ -1411,6 +1416,137 @@ Document* Application::openDocumentPrivate(const char * FileName,
     }
 }
 
+namespace
+{
+
+/// A size to make room for: rounded up
+std::string megabytes(std::uintmax_t bytes)
+{
+    return std::to_string((bytes + 999999) / 1000000) + " MB";
+}
+
+/// The room there is: rounded down
+std::string megabytesFree(std::uintmax_t bytes)
+{
+    return bytes < 1000000 ? std::string("less than 1 MB") : std::to_string(bytes / 1000000) + " MB";
+}
+
+/// The bytes free where `path` is, or will be; all of them where that is not
+/// known, which then says nothing of the disk
+std::uintmax_t freeAt(const std::string& path)
+{
+    std::error_code error;
+    const auto space = std::filesystem::space(std::filesystem::u8path(path), error);
+    if (error) {
+        return std::numeric_limits<std::uintmax_t>::max();
+    }
+    // libc++ gives -1, its "not known", for no byte at all
+    return space.available == static_cast<std::uintmax_t>(-1) ? 0 : space.available;
+}
+
+/// `lost` as a sentence has them: each once, the first few by name
+std::string named(std::vector<std::string> lost)
+{
+    std::sort(lost.begin(), lost.end());
+    lost.erase(std::unique(lost.begin(), lost.end()), lost.end());
+    std::string out;
+    const std::size_t shown = std::min<std::size_t>(lost.size(), 10);
+    for (std::size_t i = 0; i < shown; ++i) {
+        out += (i ? ", " : "") + lost[i];
+    }
+    if (lost.size() > shown) {
+        out += " and " + std::to_string(lost.size() - shown) + " more";
+    }
+    return out;
+}
+
+/// What a recovery that failed says: nothing is lost, and where it is
+std::string notRecovered(const std::string& dir, const std::string& why)
+{
+    std::uintmax_t size = 0;
+    std::error_code error;
+    for (auto it = std::filesystem::recursive_directory_iterator(
+             std::filesystem::u8path(dir), error);
+         !error && it != std::filesystem::recursive_directory_iterator(); it.increment(error)) {
+        std::error_code none;
+        if (it->is_regular_file(none)) {
+            const auto bytes = it->file_size(none);
+            size += none ? 0 : bytes;
+        }
+    }
+    const std::string app = Application::Config()["ExeName"];
+    std::string text = "The session could not be recovered: " + why
+        + ". Nothing was lost: all of it is still in the folder '" + dir + "'. ";
+    // Its log is copied, and its last saved state written out once
+    const std::string cache = Application::getUserCachePath();
+    const std::uintmax_t room = freeAt(cache);
+    if (room < size + 10000000) {
+        text += "The disk with '" + cache + "' has " + megabytesFree(room)
+            + " free, and recovering may take up to " + megabytes(size + 10000000)
+            + ": make room there first. ";
+    }
+    return text + app + " offers the session again when it starts next.";
+}
+
+/// The rebuilt document on the disk, enough of it to be recovered from its
+/// own directory if this process ends now; throws where it cannot be said
+void settleRecovered(Document& doc)
+{
+    auto log = doc.getTransactionLog();
+    if (!log) {
+        THROWM(Base::RuntimeError, "the recovered document has no history")
+    }
+    log->flush();
+    const std::string dir = doc.TransientDir.getStrValue();
+    if (!CrashRecovery::syncStore(log->path())) {
+        THROWM(Base::RuntimeError, "its history could not be written to the disk")
+    }
+    for (const char* sub : {"/history", "/blobs", ""}) {
+        CrashRecovery::syncDirectory(dir + sub);
+    }
+    CrashRecovery::syncDirectory(FileInfo(dir).dirPath());
+    CrashRecovery::step("durable");
+}
+
+/// What to say of a document recovered but not whole, empty for one that is:
+/// what is `lost`, and the attached files there is no room to write out.
+std::string notWhole(const Document& doc, const std::string& dir,
+                     const std::vector<std::string>& lost)
+{
+    std::string text;
+    if (!lost.empty()) {
+        text = "'" + doc.Label.getStrValue() + "' was recovered, but not all of it. This could "
+               "not be read: " + named(lost) + ". The session it comes from is kept in the folder '"
+            + dir + "', and is offered again at the next start.";
+    }
+    std::vector<std::string> unwritten;
+    std::uintmax_t size = 0;
+    std::vector<Property*> props;
+    for (auto obj : doc.getObjects()) {
+        props.clear();
+        obj->getPropertyList(props);
+        for (auto prop : props) {
+            auto file = Base::freecad_dynamic_cast<PropertyFileIncluded>(prop);
+            if (file && file->getBlob() && file->getBlob()->inArchive()) {
+                size += file->getBlob()->size();
+                unwritten.push_back(std::string(obj->getNameInDocument()) + "." + prop->getName());
+            }
+        }
+    }
+    const std::string at = doc.TransientDir.getStrValue();
+    const std::uintmax_t room = freeAt(at);
+    if (!unwritten.empty() && room < size + 1000000) {
+        text += (text.empty() ? "'" + doc.Label.getStrValue() + "' was recovered. " : " ")
+            + std::to_string(unwritten.size()) + " of its attached files cannot be opened, or not "
+              "all of them, until there is room for them: they take " + megabytes(size)
+            + ", and the disk with '" + at + "' has " + megabytesFree(room) + " free. They are: "
+            + named(unwritten) + ". Make room before you go on working in it.";
+    }
+    return text;
+}
+
+}  // namespace
+
 Document* Application::recoverDocument(const char* transientDir, bool createView)
 {
     if (DocumentParams::getTransactionLog() == 0)
@@ -1426,17 +1562,52 @@ Document* Application::recoverDocument(const char* transientDir, bool createView
     // The history carries on across the crash (sec 25.3): undo is on for the
     // recovered document whatever a new one gets, so its stacks are rebuilt.
     doc->setUndoMode(1);
+    // `dir` is the only place the session is until this document can be
+    // recovered from its own directory: read, never emptied, and removed as
+    // the last thing (docs/TransactionLogJournal.md sec 25.9, register 857).
+    CrashRecovery::setLastNotice({});
+    CrashRecovery::Run run;
+    const std::string docName = doc->getName();
+    std::string why;
     try {
-        if (!doc->recoverFromLog(dir))
-            THROWM(Base::RuntimeError, std::string("nothing recovered from ") + dir
-                   + "; the report view says why")
+        if (!doc->getTransactionLog()) {
+            why = "the new document could not be given a folder of its own";
+        }
+        else if (doc->recoverFromLog(dir)) {
+            settleRecovered(*doc);
+        }
+        else {
+            why = "the report view says why";
+        }
+    }
+    catch (const Base::Exception& e) {
+        why = e.what();
+    }
+    catch (const std::exception& e) {
+        why = e.what();
     }
     catch (...) {
-        closeDocument(doc->getName());
-        throw;
+        why = "an unknown error";
     }
-    CrashRecovery::step("retired");
-    FileInfo(dir).deleteDirectoryRecursive();
+    if (!why.empty()) {
+        const std::string text = notRecovered(dir, why);
+        closeDocument(docName.c_str());
+        THROWM(Base::RuntimeError, text)
+    }
+    const std::string notice = notWhole(*doc, dir, run.lost);
+    CrashRecovery::setLastNotice(notice);
+    if (!notice.empty()) {
+        Base::Console().userWarning(doc->Label.getStrValue(), "%s\n", notice.c_str());
+    }
+    if (run.lost.empty()) {
+        // First the name a recovery looks for: what is left if this ends
+        // half way is then nothing to recover from, and is cleaned away
+        const std::string log = dir + "/history/log.db";
+        if (FileInfo(log).renameFile((log + ".recovered").c_str())) {
+            CrashRecovery::step("retired");
+            FileInfo(dir).deleteDirectoryRecursive();
+        }
+    }
     return doc;
 }
 

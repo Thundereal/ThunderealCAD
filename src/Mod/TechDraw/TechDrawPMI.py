@@ -363,6 +363,42 @@ def _caption(text, x, bottom):
     return (x - w / 2, bottom - 1.8 * size, x + w / 2, bottom)
 
 
+def _taken(view):
+    """What the user's own items on the page -- the dimensions made there, the
+    balloons, leaders, texts, symbols, pictures -- take on paper, in the view's
+    frame: (boxes, lines). As the page has them drawn; where nothing has drawn
+    it, without a GUI or with the page not opened yet, nothing is known"""
+    page = _page(view)
+    if page is None or not App.GuiUp:
+        return [], []
+    import TechDrawGui
+
+    vx, vy = _on_sheet(view)
+    boxes, lines = [], []
+    for name, rects, segments in TechDrawGui.itemsOnPaper(page) or ():
+        o = page.Document.getObject(name)
+        if o is None or o.isDerivedFrom("TechDraw::DrawPMICallout"):
+            continue
+        dimension = o.isDerivedFrom("TechDraw::DrawViewDimension")
+        if dimension and o.Source is not None:
+            continue
+        boxes += [(b[0] - vx, b[1] - vy, b[2] - vx, b[3] - vy) for b in rects]
+        for p, q in segments:
+            p, q = (p[0] - vx, p[1] - vy), (q[0] - vx, q[1] - vy)
+            lines.append((p, q))
+            if dimension and min(abs(p[0] - q[0]), abs(p[1] - q[1])) < 1e-3 \
+                    and max(abs(p[0] - q[0]), abs(p[1] - q[1])) > FRAME_CLEAR:
+                boxes.append(_line_box(p, q))
+    return boxes, lines
+
+
+def _line_box(p, q):
+    """The room a dimension's line keeps from the frames, which keep GAP of
+    their own"""
+    return _grown((min(p[0], q[0]), min(p[1], q[1]), max(p[0], q[0]), max(p[1], q[1])),
+                  FRAME_CLEAR - GAP - 1e-3)
+
+
 def _sheet(view):
     """What the page holds around \a view, on paper in the view's frame (its
     middle the origin, y up): (the sheet inside its border, or None; boxes in
@@ -1182,7 +1218,10 @@ def importAnnotations(view, every=False, replace=False):
     olddims = _old_dimensions(view)
     keepdims = set()
     dimplans = []
-    dimlines = []
+    # The user's own items stay where they are; what comes makes way
+    taken, own = _taken(view)
+    boxes += taken
+    dimlines = list(own)
     for dim in _dimensions(sources):
         pset = _set_of(dim)
         if pset is None:
@@ -1227,10 +1266,7 @@ def importAnnotations(view, every=False, replace=False):
                 stays = _dimension_lines(view, subs, kind, at, size, scale)
                 dimlines += stays
                 if stays and kind in ("DistanceX", "DistanceY"):
-                    p, q = stays[-1]
-                    boxes.append(_grown((min(p[0], q[0]), min(p[1], q[1]),
-                                         max(p[0], q[0]), max(p[1], q[1])),
-                                        FRAME_CLEAR - GAP - 1e-3))
+                    boxes.append(_line_box(*stays[-1]))
                 boxes.append((at[0] - size[0] / 2, at[1] - size[1] / 2,
                               at[0] + size[0] / 2, at[1] + size[1] / 2))
         else:
@@ -1327,8 +1363,8 @@ def importAnnotations(view, every=False, replace=False):
     frames = [_box(c, scale) for c in made + updated
               if c.isDerivedFrom("TechDraw::DrawPMICallout")]
     for dim, kind, subs, wanted, size, d in dimplans:
-        x, y = _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, scale,
-                                frames)
+        x, y = _place_dimension(view, subs, kind, wanted, size, boxes, segments + own, bounds,
+                                scale, frames)
         boxes.append((x - size[0] / 2, y - size[1] / 2, x + size[0] / 2, y + size[1] / 2))
         if d is not None:
             d.X, d.Y = x, y

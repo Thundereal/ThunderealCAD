@@ -22,8 +22,11 @@ Hole and the Fillet, claims:
   - the overlay dragged to 200 before: no wider than the panel's least width;
     a text is cut, each one cut has its whole text first in its hint, and is
     drawn with "..."; the edit ended, 200 again;
-  - the overlay dragged to 320 before: it stays at 320, and what the panel has
-    room for is whole.
+  - the overlay dragged to 320 before: it stays at 320, and every text is whole
+    where 320 is as wide as the panel's texts take. How wide that is depends on
+    the fonts (g1pro's Revolution: 333), so it is the panel's own width that
+    says it, the one it took undragged;
+  - the overlay dragged to that own width before: it stays, every text whole.
 And:
   - the Pad's Type and the Hole's Threaded switched there and back, docked and
     overlaid: never narrower than before, as wide the second time as the first,
@@ -320,6 +323,9 @@ def drag_edge(dock, dx):
     settle(0.8)
 
 
+own = {}   # as wide as each panel's overlay is by itself, solid, every text whole
+
+
 def undragged(features, phase):
     for kind, f in features.items():
         show_tasks()
@@ -337,7 +343,9 @@ def undragged(features, phase):
                 task_area().viewport().width()))
             picture("%s-%s%s" % (kind, phase, "-" + look if look else ""))
             items = cut()
-            check("%s: every text is whole" % name, not items, told(items))
+            whole_here = check("%s: every text is whole" % name, not items, told(items))
+            if look == "solid" and whole_here:
+                own[kind] = holder().width()
             check("%s: no wider than a third of the window" % name, holder().width() <= third + 8,
                   (holder().width(), third))
         if overlaid():
@@ -541,8 +549,23 @@ def dragged(features):
               abs(wide - max(320, least + around)) <= 12, (wide, least, around))
         items = check_cut(tag)
         picture("%s-dragged-320" % kind)
-        if kind != "Hole":
+        note("INFO %s: %d wide, by itself %s" % (tag, wide, own.get(kind)))
+        if kind in own and own[kind] <= wide:
             check("%s: room for every text, and each is whole" % tag, not items, told(items))
+        end()
+    for kind, f in features.items():
+        if not check("%s: precondition, its own width is known" % kind, kind in own):
+            continue
+        show_tasks()
+        drag_overlay(own[kind])
+        edit(f)
+        focus_field()
+        tag = "%s, dragged to its own width before" % kind
+        wide = holder().width()
+        check("%s: it stays" % tag, abs(wide - own[kind]) <= 4, (wide, own[kind]))
+        items = cut()
+        picture("%s-dragged-own" % kind)
+        check("%s: every text is whole" % tag, not items, told(items))
         end()
 
 

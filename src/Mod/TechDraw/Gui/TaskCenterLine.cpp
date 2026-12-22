@@ -42,6 +42,7 @@
 #include <Mod/TechDraw/App/DrawPage.h>
 #include <Mod/TechDraw/App/DrawUtil.h>
 #include <Mod/TechDraw/App/DrawViewPart.h>
+#include <Mod/TechDraw/App/LineGenerator.h>
 #include <Mod/TechDraw/App/Geometry.h>
 #include <Mod/TechDraw/App/LineGroup.h>
 
@@ -280,8 +281,15 @@ void TaskCenterLine::setUiEdit()
     ui->dsbWeight->setValue(m_cl->m_format.m_weight);
 
     DrawGuiUtil::loadLineStyleChoices(ui->cboxStyle);
-    if (ui->cboxStyle->count() >= m_cl->m_format.m_style ) {
-        ui->cboxStyle->setCurrentIndex(m_cl->m_format.m_style - 1);
+    // the line it is drawn in, not the pen style beside it, which another
+    // panel or the page's menu leaves as it was
+    int lineNumber = m_cl->m_format.getLineNumber();
+    if (lineNumber == LineFormat::InvalidLine) {
+        // of a file from before lines had numbers: as it is drawn
+        lineNumber = LineGenerator::fromQtStyle((Qt::PenStyle)m_cl->m_format.m_style);
+    }
+    if (ui->cboxStyle->count() >= lineNumber) {
+        ui->cboxStyle->setCurrentIndex(lineNumber - 1);
     }
 
     ui->rbVertical->setChecked(false);

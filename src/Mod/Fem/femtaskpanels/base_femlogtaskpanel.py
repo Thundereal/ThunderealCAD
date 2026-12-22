@@ -30,6 +30,7 @@ __url__ = "https://www.freecad.org"
 #  \brief base task panel for logging
 
 from abc import ABC, abstractmethod
+import weakref
 
 from PySide import QtCore
 from PySide import QtGui
@@ -60,7 +61,30 @@ class _Thread(QtCore.QThread):
             self.prepare_ok = True
         except Exception as e:
             self.prepare_ok = False
-            FreeCAD.Console.PrintError("{}\n".format(e))
+            if not self.tool.abandoned:
+                FreeCAD.Console.PrintError("{}\n".format(e))
+
+
+class _CloseObserver:
+    """
+    Tells a panel that its document is being closed. The panel is not kept by it
+    """
+
+    def __init__(self, panel):
+        self.document = panel.obj.Document.Name
+        self.tool = panel.tool
+        self.panel = weakref.ref(panel)
+
+    def slotDeletedDocument(self, document):
+        if document.Name != self.document:
+            return
+        self.document = None
+        self.tool.abandon()
+        panel = self.panel()
+        if panel:
+            panel.document_closed()
+        # not from in here, where the observer is being called
+        QtCore.QTimer.singleShot(0, lambda: FreeCAD.removeDocumentObserver(self))
 
 
 class _BaseLogTaskPanel(base_femtaskpanel._BaseTaskPanel, ABC):
@@ -82,7 +106,23 @@ class _BaseLogTaskPanel(base_femtaskpanel._BaseTaskPanel, ABC):
             self.text_log = None
             self.text_time = None
 
+    # the panels whose document was closed while their thread ran: a thread
+    # must not be deleted before it ends
+    _closing = set()
+
+    def document_closed(self):
+        """
+        The document is being closed, and the panel with it. The tool stops its
+        program; what still comes from it, or from the thread, only ends the run
+        """
+        self.timer.stop()
+        self.text_log = None
+        self.text_time = None
+        if self._thread.isRunning():
+            self._closing.add(self)
+
     def setup_connections(self):
+        FreeCAD.addDocumentObserver(_CloseObserver(self))
         QtCore.QObject.connect(self._thread, QtCore.SIGNAL("started()"), self.thread_started)
         QtCore.QObject.connect(self._thread, QtCore.SIGNAL("finished()"), self.thread_finished)
         QtCore.QObject.connect(
@@ -126,6 +166,9 @@ class _BaseLogTaskPanel(base_femtaskpanel._BaseTaskPanel, ABC):
 
     def thread_finished(self):
         QtGui.QApplication.restoreOverrideCursor()
+        if self.tool.abandoned:
+            self._closing.discard(self)
+            return None
         if self._thread.prepare_ok:
             self.write_log("Preparation finished\n", QtGui.QColor(getOutputWinColor("Text")))
             self.preparation_finished()
@@ -154,8 +197,10 @@ class _BaseLogTaskPanel(base_femtaskpanel._BaseTaskPanel, ABC):
     def process_failed(self, error):
         match error:
             case QtCore.QProcess.ProcessError.FailedToStart:
+                reason = self.tool.start_problem() or self.tool.process.errorString()
                 self.write_log(
-                    "Process failed to start\n", QtGui.QColor(getOutputWinColor("Error"))
+                    "Process failed to start. {}\n".format(reason),
+                    QtGui.QColor(getOutputWinColor("Error")),
                 )
             case QtCore.QProcess.ProcessError.Crashed:
                 self.write_log("Process crashed\n", QtGui.QColor(getOutputWinColor("Error")))
@@ -188,6 +233,13 @@ class _BaseLogTaskPanel(base_femtaskpanel._BaseTaskPanel, ABC):
         cursor.endEditBlock()
         self.text_log.ensureCursorVisible()
 
+    def warn(self, text):
+        """
+        Say why a button did nothing, in the log too: the Report view may be closed
+        """
+        FreeCAD.Console.PrintWarning(text)
+        self.write_log(text, QtGui.QColor(getOutputWinColor("Warning")))
+
     @abstractmethod
     def set_object_params(self):
         pass
@@ -207,7 +259,7 @@ class _BaseLogTaskPanel(base_femtaskpanel._BaseTaskPanel, ABC):
             self._thread.isRunning()
             or self.tool.process.state() != QtCore.QProcess.ProcessState.NotRunning
         ):
-            FreeCAD.Console.PrintWarning("Process still running\n")
+            self.warn("Process still running\n")
             return None
 
         self.timer.stop()
@@ -233,7 +285,7 @@ class _BaseLogTaskPanel(base_femtaskpanel._BaseTaskPanel, ABC):
                 self._thread.isRunning()
                 or self.tool.process.state() != QtCore.QProcess.ProcessState.NotRunning
             ):
-                FreeCAD.Console.PrintWarning("Process already running\n")
+                self.warn("Process already running. It was not started a second time.\n")
                 return None
 
             self.apply()
@@ -242,8 +294,23 @@ class _BaseLogTaskPanel(base_femtaskpanel._BaseTaskPanel, ABC):
         btn_apply = box.button(QtGui.QDialogButtonBox.Apply)
         btn_apply.setText(FreeCAD.Qt.translate("FEM", "Run"))
 
+    def can_start(self):
+        """
+        Whether the tool's programs are there; the log says which one is not
+        """
+        problem = self.tool.start_problem()
+        if problem:
+            if self.text_log:
+                self.text_log.clear()
+            self.write_log(
+                "Process failed to start. {}\n".format(problem),
+                QtGui.QColor(getOutputWinColor("Error")),
+            )
+        return not problem
+
     def apply(self):
-        self.run_process()
+        if self.can_start():
+            self.run_process()
 
     def update_timer_text(self):
         if self.text_time:
@@ -304,6 +371,11 @@ class _BaseWorkerTaskPanel(_BaseLogTaskPanel):
             lambda: FreeCAD.removeDocumentObserver(self.observer),
         )
 
+    def document_closed(self):
+        super().document_closed()
+        # its object is about to go
+        FreeCAD.removeDocumentObserver(self.observer)
+
     def preparation_finished(self):
         # override base class method to not auto compute
         self.prepared = True
@@ -314,6 +386,8 @@ class _BaseWorkerTaskPanel(_BaseLogTaskPanel):
             super().preparation_finished()
 
     def apply(self):
+        if not self.can_start():
+            return
         self.text_log.clear()
         self.elapsed.restart()
         if self.prepared:

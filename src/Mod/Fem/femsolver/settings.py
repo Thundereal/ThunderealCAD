@@ -107,6 +107,25 @@ def get_binary(name, silent=False):
         return None
 
 
+def missing_program(names):
+    """What to tell the user when a program cannot be started for want of it.
+
+    The first of the programs *names* that is not where the settings say, or
+    not to be run: the text says which one and where to set its path. An empty
+    text when they are all there.
+
+    :param names: solver ids as ``str`` (see :mod:`femsolver.settings`)
+    """
+    for name in names:
+        if not get_binary(name, silent=True):
+            return FreeCAD.Qt.translate(
+                "FEM",
+                "The program '{program}' was not found or cannot be run. "
+                "Set its path in the preferences: FEM, page {page}.",
+            ).format(program=_SOLVER_PARAM[name].program(), page=_PREFERENCES_PAGE[name])
+    return ""
+
+
 def get_cores(name):
     """Read number of CPU cores for solver *name* honoring user settings.
 
@@ -221,6 +240,10 @@ class _SolverDlg:
 
         self.param_group = FreeCAD.ParamGet(self.param_path)
 
+    def program(self):
+        """The program as the settings name it: the path set, or the default name"""
+        return self.param_group.GetString(self.custom_path) or self.default
+
     def get_binary(self, silent=False):
 
         # set the binary path to the FreeCAD defaults
@@ -253,6 +276,17 @@ class _SolverDlg:
 
     def get_write_comments(self):
         return self.param_group.GetBool(self.WRITE_COMMENTS_PARAM, True)
+
+
+# the page of the FEM preferences each program's path is set on
+_PREFERENCES_PAGE = {
+    "Calculix": "CalculiX",
+    "ElmerSolver": "Elmer",
+    "ElmerGrid": "Elmer",
+    "MPIElmer": "Elmer",
+    "Mystran": "Mystran",
+    "Z88": "Z88",
+}
 
 
 _SOLVER_PARAM = {

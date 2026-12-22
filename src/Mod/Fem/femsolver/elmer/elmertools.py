@@ -52,6 +52,13 @@ class ElmerTools(ObjectTools):
         self.frames_info = writer.FRAMES_INFO
         self.frames_values_file = ""
 
+    def programs(self):
+        # the mesh converter runs first
+        names = ["ElmerGrid", "ElmerSolver"]
+        if self.fem_param.GetGroup("Elmer").GetInt("NumberOfTasks", 1) > 1:
+            names.append("MPIElmer")
+        return names
+
     def prepare(self):
         w = writer.Writer(self.obj, self.obj.WorkingDirectory)
         w.write_solver_input()

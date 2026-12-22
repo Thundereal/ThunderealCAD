@@ -106,6 +106,12 @@ def run_fem_solver(solver, working_dir=None, blocking=False):
     """
 
     tool = None
+    running = getattr(solver, "Tool", None)
+    if running is not None and running.process.state() != QtCore.QProcess.ProcessState.NotRunning:
+        # as the solver's panel does: a second one would write over the files
+        # of the first
+        _already_running(blocking)
+        return
     if working_dir:
         solver.WorkingDirectory = working_dir
 
@@ -118,19 +124,20 @@ def run_fem_solver(solver, working_dir=None, blocking=False):
             tool = z88tools.Z88Tools(solver)
 
     if tool is not None:
+        problem = tool.start_problem()
+        if problem:
+            _not_started(problem, blocking)
+            return
         # Redirect process error to report view
         print_error = lambda: App.Console.PrintError(
             tool.process.readAllStandardError().data().decode("utf-8")
         )
         tool.process.readyReadStandardError.connect(print_error)
-        tool.process.finished.connect(_solver_finish(solver))
+        watch = _RunWatch(solver, tool, blocking)
         try:
-            if App.GuiUp:
-                QtGui.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
             tool.run(blocking)
         except Exception as e:
-            if App.GuiUp:
-                QtGui.QApplication.restoreOverrideCursor()
+            watch.end()
             App.Console.PrintError("".join(format_exception_only(e)))
         return
 
@@ -228,15 +235,88 @@ def getMachine(solver, path=None):
     return m
 
 
-def _solver_finish(obj):
-    def receiver(code, status):
-        if status != QtCore.QProcess.ExitStatus.NormalExit or code != 0:
-            App.Console.PrintError("Solver finished with errors. Result not updated\n")
+def _not_started(reason, blocking):
+    """Tell the user that the solver did not start, and why. In a message box
+    too when the run was asked for in the GUI; a blocking run is a script's,
+    which a box would hold up."""
+    text = App.Qt.translate("FEM", "The solver did not start.") + " " + reason
+    App.Console.PrintError(text + "\n")
+    if App.GuiUp and not blocking:
+        QtGui.QMessageBox.critical(
+            FreeCADGui.getMainWindow(), App.Qt.translate("FEM", "Run Solver"), text
+        )
+
+
+def _already_running(blocking):
+    """Tell the user that the solver is running and no second run was started,
+    in a message box as _not_started() does"""
+    text = App.Qt.translate(
+        "FEM", "The solver is already running. It was not started a second time."
+    )
+    App.Console.PrintWarning(text + "\n")
+    if App.GuiUp and not blocking:
+        # the box is answered with an ordinary pointer, not the run's wait cursor
+        QtGui.QApplication.setOverrideCursor(QtCore.Qt.ArrowCursor)
+        try:
+            QtGui.QMessageBox.information(
+                FreeCADGui.getMainWindow(), App.Qt.translate("FEM", "Run Solver"), text
+            )
+        finally:
+            QtGui.QApplication.restoreOverrideCursor()
+
+
+class _RunWatch:
+    """The wait cursor of one run, taken off however the run ends: the program
+    finishes, does not start, or the document is closed meanwhile, which stops
+    the program too."""
+
+    # the runs going on: Qt holds a connected method's object weakly
+    _going = set()
+
+    def __init__(self, solver, tool, blocking):
+        self.solver = solver
+        self.document = solver.Document.Name
+        self.tool = tool
+        self.blocking = blocking
+        self.over = False
+        _RunWatch._going.add(self)
+        tool.process.finished.connect(self.finished)
+        tool.process.errorOccurred.connect(self.failed)
+        App.addDocumentObserver(self)
+        if App.GuiUp:
+            QtGui.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
+
+    def end(self):
+        """The run is over: False if it was already"""
+        if self.over:
+            return False
+        self.over = True
+        App.removeDocumentObserver(self)
+        _RunWatch._going.discard(self)
         if App.GuiUp:
             QtGui.QApplication.restoreOverrideCursor()
-        obj.Document.recompute()
+        return True
 
-    return receiver
+    def finished(self, code, status):
+        if not self.end() or self.tool.abandoned:
+            return
+        if status != QtCore.QProcess.ExitStatus.NormalExit or code != 0:
+            App.Console.PrintError("Solver finished with errors. Result not updated\n")
+        self.solver.Document.recompute()
+
+    def failed(self, error):
+        # any other error comes with finished()
+        if error == QtCore.QProcess.ProcessError.FailedToStart and self.end():
+            _not_started(
+                self.tool.start_problem() or self.tool.process.errorString(), self.blocking
+            )
+
+    def slotDeletedDocument(self, document):
+        if document.Name != self.document or self.over:
+            return
+        self.tool.abandon()
+        # killed, it finishes, and that ends the run: not from in here, where
+        # the observer is being called
 
 
 def _isPathValid(m, path):

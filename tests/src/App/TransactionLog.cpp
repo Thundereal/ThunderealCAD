@@ -3638,6 +3638,107 @@ TEST_F(TransactionLogTest, aRecoveryThatCannotTakeTheWalLeavesTheLogWhole)
     App::GetApplication().closeDocument(again->getName());
 }
 
+// Register 857: the same for the blobs. A blob file that neither moves nor
+// copies was passed over, the recovery called good, and the crashed session's
+// directory deleted with the only copy of it.
+TEST_F(TransactionLogTest, aRecoveryThatCannotTakeABlobLeavesTheLogWhole)
+{
+    doc()->openTransaction("create");
+    auto obj = make("Obj");
+    obj->Integer.setValue(7);
+    doc()->commitTransaction();
+    log().flush();
+    const std::string crashed = tmp() + "txnlog-crashed-blob";
+    Base::FileInfo(crashed).deleteDirectoryRecursive();
+    const std::string from = doc()->TransientDir.getStrValue() + "/history";
+    Base::FileInfo(crashed + "/history").createDirectories();
+    Base::FileInfo(crashed + "/blobs").createDirectories();
+    removeAtEnd(crashed);
+    for (const auto& file : Base::FileInfo(from).getDirectoryContent()) {
+        if (file.isFile())
+            ASSERT_TRUE(file.copyTo((crashed + "/history/" + file.fileName()).c_str()));
+    }
+    const std::string oldLog = crashed + "/history/log.db";
+    ASSERT_TRUE(Base::FileInfo(oldLog).exists());
+    const std::vector<std::string> blobs = {"first", "second", "third"};
+    for (const auto& name : blobs)
+        std::ofstream(crashed + "/blobs/" + name) << "content of " << name;
+
+    auto other = App::GetApplication().newDocument("RecoverBlobs", "RecoverBlobs");
+    const std::string otherName = other->getName();
+    other->setUndoMode(1);
+    ASSERT_TRUE(other->getTransactionLog());
+    // In the way of one: a directory, which neither a rename nor a copy
+    // replaces.
+    const std::string inTheWay = other->TransientDir.getStrValue() + "/blobs/second";
+    std::filesystem::create_directories(inTheWay + "/blocked");
+    bool recovered = true;
+    try {
+        recovered = other->recoverFromLog(crashed);
+    }
+    catch (const Base::Exception&) {
+        recovered = false;
+    }
+    EXPECT_FALSE(recovered);
+    EXPECT_TRUE(Base::FileInfo(oldLog).exists());
+    for (const auto& name : blobs) {
+        std::ifstream in(crashed + "/blobs/" + name);
+        std::string content;
+        std::getline(in, content);
+        EXPECT_EQ(content, "content of " + name);
+    }
+    App::GetApplication().closeDocument(otherName.c_str());
+
+    // Another try, nothing in the way, takes it over whole.
+    auto again = App::GetApplication().recoverDocument(crashed.c_str(), false);
+    ASSERT_TRUE(again);
+    auto robj = dynamic_cast<App::FeatureTest*>(again->getObject("Obj"));
+    ASSERT_TRUE(robj);
+    EXPECT_EQ(robj->Integer.getValue(), 7);
+    EXPECT_FALSE(Base::FileInfo(crashed).exists());
+    App::GetApplication().closeDocument(again->getName());
+}
+
+#ifndef _WIN32
+// ... but one that cannot be read at all is no reason to refuse the rest: what
+// is there is recovered, and the directory stays, with the blob in it.
+TEST_F(TransactionLogTest, aRecoveryKeepsTheDirectoryOfABlobItCannotRead)
+{
+    if (geteuid() == 0)
+        GTEST_SKIP() << "root reads every file";
+    doc()->openTransaction("create");
+    auto obj = make("Obj");
+    obj->Integer.setValue(7);
+    doc()->commitTransaction();
+    log().flush();
+    const std::string crashed = tmp() + "txnlog-crashed-unreadable";
+    Base::FileInfo(crashed).deleteDirectoryRecursive();
+    const std::string from = doc()->TransientDir.getStrValue() + "/history";
+    Base::FileInfo(crashed + "/history").createDirectories();
+    Base::FileInfo(crashed + "/blobs").createDirectories();
+    removeAtEnd(crashed);
+    for (const auto& file : Base::FileInfo(from).getDirectoryContent()) {
+        if (file.isFile())
+            ASSERT_TRUE(file.copyTo((crashed + "/history/" + file.fileName()).c_str()));
+    }
+    const std::string blob = crashed + "/blobs/unreadable";
+    std::ofstream(blob) << "content";
+    // A folder that lets nothing out of it, so the rename fails, and a file
+    // that cannot be read, so the copy does.
+    std::filesystem::permissions(blob, std::filesystem::perms::none);
+    std::filesystem::permissions(crashed + "/blobs", std::filesystem::perms::owner_read
+                                 | std::filesystem::perms::owner_exec);
+    auto recovered = App::GetApplication().recoverDocument(crashed.c_str(), false);
+    std::filesystem::permissions(crashed + "/blobs", std::filesystem::perms::owner_all);
+    ASSERT_TRUE(recovered);
+    auto robj = dynamic_cast<App::FeatureTest*>(recovered->getObject("Obj"));
+    ASSERT_TRUE(robj);
+    EXPECT_EQ(robj->Integer.getValue(), 7);
+    EXPECT_TRUE(Base::FileInfo(blob).exists());
+    App::GetApplication().closeDocument(recovered->getName());
+}
+#endif
+
 namespace
 {
 /// `sql` run on the database at `path` by a connection of its own.

@@ -30,6 +30,7 @@ configure_file(UiTools.py ${NAMESPACE_DIR}/UiTools.py)
 configure_file(utils.py ${NAMESPACE_DIR}/utils.py)
 configure_file(deprecation.py ${NAMESPACE_DIR}/deprecation.py)
 configure_file(prefs.py ${NAMESPACE_DIR}/prefs.py)
+configure_file(panelbutton.py ${NAMESPACE_DIR}/panelbutton.py COPYONLY)
 
 # The way into the settings registry for the modules written in Python:
 # params.py reads definition files written with the classes of the code
@@ -76,6 +77,7 @@ INSTALL(
     FILES
         ${NAMESPACE_INIT}
         deprecation.py
+        panelbutton.py
         params.py
         ${CMAKE_SOURCE_DIR}/src/Tools/params_utils.py
         prefs.py

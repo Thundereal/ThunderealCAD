@@ -1428,10 +1428,8 @@ class MachineEditorDialog(QtGui.QDialog):
         # Legacy prefer_positive
         prefer_positive_check = QtGui.QCheckBox()
         prefer_positive_check.setChecked(axis_obj.prefer_positive)
-        prefer_positive_check.stateChanged.connect(
-            lambda state, ax=axis: self._on_rotary_prefer_positive_changed(
-                ax, state == QtCore.Qt.Checked
-            )
+        prefer_positive_check.toggled.connect(
+            lambda checked, ax=axis: self._on_rotary_prefer_positive_changed(ax, checked)
         )
         form.addRow(translate("CAM_MachineEditor", "Prefer Positive"), prefer_positive_check)
 

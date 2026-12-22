@@ -898,6 +898,30 @@ void TaskDialogPython::open()
     }
 }
 
+// The button as a panel's clicked() gets it: a value equal to PySide's member
+// and to the number (freecad/panelbutton.py). The plain number alone is equal
+// to no member since PySide 6, and Apply did nothing in the panels that ask
+// "button == QDialogButtonBox.Apply" (register 886).
+static Py::Object panelButton(int button)
+{
+    try {
+        PyObject* module = PyImport_ImportModule("freecad.panelbutton");
+        if (!module) {
+            throw Py::Exception();
+        }
+        Py::Module mod(module, true);
+        Py::Callable type(mod.getAttr("PanelButton"));
+        Py::Tuple args(1);
+        args.setItem(0, Py::Int(button));
+        return type.apply(args);
+    }
+    catch (Py::Exception&) {
+        Base::PyException e; // extract the Python error text
+        e.ReportException();
+    }
+    return Py::Int(button);
+}
+
 void TaskDialogPython::clicked(int i)
 {
     Base::PyGILStateLocker lock;
@@ -905,7 +929,7 @@ void TaskDialogPython::clicked(int i)
         if (dlg.hasAttr(std::string("clicked"))) {
             Py::Callable method(dlg.getAttr(std::string("clicked")));
             Py::Tuple args(1);
-            args.setItem(0, Py::Int(i));
+            args.setItem(0, panelButton(i));
             method.apply(args);
         }
     }

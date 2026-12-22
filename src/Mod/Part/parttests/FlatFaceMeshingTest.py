@@ -3,10 +3,15 @@
 
 With FastFlatFaceMeshing of Preferences/Mod/Part on (the default), the
 flat faces of a shape a view meshes are meshed by a faster method than
-the other faces; a flat face it leaves without a mesh is meshed the usual
-way after it. Measured on a plate of 2300 round holes (dell): 9.95 s
-before, 1.42 s with it, the same triangles. Off, a shape is meshed as it
-always was.
+the other faces; a flat face it leaves without a mesh, or with one that does
+not cover the face, is meshed the usual way after it. Off, a shape is meshed
+as it always was.
+
+The faster method is OCCT's Delabella, used only where the OCCT loaded has it
+with exact signs (Part::isOCCTDelabellaExact). Before, and in upstream's, it
+filled holes of plates like the ones here, ran for minutes and ended the
+program once, where long double is no more than double -- Windows, Apple
+silicon. With such an OCCT the setting changes nothing, on or off.
 
 What is asserted, here and in a helper (Part.meshShape, docs/WorkerProcess.md
 sec 65):
@@ -17,8 +22,12 @@ sec 65):
     own choice of mesher (CSF_MeshAlgo=watson), which the setting leaves
     alone;
   - on reaches the mesher: the plate's flat faces are meshed differently;
-  - a flat face the fast method fails is meshed the usual way, so the
-    shape comes out as it does with the setting off;
+  - a flat face the fast method fails, or meshes short of a triangle, is
+    meshed the usual way, so the shape comes out as it does with the setting
+    off; also where the shape is a document object's own;
+  - plates of evenly spaced holes, the ones that came out with holes filled,
+    have the triangles' area their boundary encloses, on and off;
+  - with an OCCT whose fast method is not exact, on is off, bit for bit;
   - the setting is on by default and listed with its title.
 
 Before the change there was no such setting: the plate took as long either
@@ -37,6 +46,8 @@ PATH = "User parameter:BaseApp/Preferences/Mod/Part"
 NAME = "FastFlatFaceMeshing"
 TITLE = "Fast meshing of flat faces"
 ANGLE = 0.5
+EXACT = Part.hasOCCTFunction("TKMesh", "BRepMesh_Delabella_ExactSigns")
+needsExact = unittest.skipUnless(EXACT, "needs an OCCT with the exact Delabella")
 
 
 def plate(holes, pitch=10.0):
@@ -53,6 +64,29 @@ def plate(holes, pitch=10.0):
         hole.reverse()
         wires.append(hole)
     return Part.Face(wires).extrude(V(0, 0, 2))
+
+
+def holedFace(holes, pitch, cols):
+    """A square flat face of round holes of radius 3, cols in a row"""
+    V = App.Vector
+    s = pitch * (cols + 1)
+    wires = [Part.makePolygon([V(0, 0, 0), V(s, 0, 0), V(s, s, 0), V(0, s, 0), V(0, 0, 0)])]
+    for k in range(holes):
+        circle = Part.Circle(V(pitch * (k % cols + 1), pitch * (k // cols + 1), 0), V(0, 0, 1), 3)
+        hole = Part.Wire([circle.toShape()])
+        hole.reverse()
+        wires.append(hole)
+    return Part.Face(wires)
+
+
+def areaShort(face, holes):
+    """How far the triangles are from tiling the face: their count from what
+    its points and holes make, and their area"""
+    points, triangles = face.tessellate(1e6)
+    area = 0.0
+    for i, j, k in triangles:
+        area += ((points[j] - points[i]).cross(points[k] - points[i])).Length / 2
+    return len(triangles) - (len(points) + 2 * holes - 2), area
 
 
 def deflection(shape):
@@ -110,6 +144,7 @@ class FlatFaceMeshingTest(unittest.TestCase):
         self.assertTrue(Part.meshShape(copy, deflection(copy), ANGLE, where, False, *test))
         return Part.meshDigest(copy)
 
+    @needsExact
     def testPlateIsFaster(self):
         big = plate(1200)
         took = {}
@@ -145,6 +180,7 @@ class FlatFaceMeshingTest(unittest.TestCase):
                     del os.environ["CSF_MeshAlgo"]
                 self.assertEqual(off, usual, "%s, %s" % (name, where))
 
+    @needsExact
     def testOnReachesTheMesher(self):
         for where in ("here", "worker"):
             self.set(False)
@@ -158,27 +194,76 @@ class FlatFaceMeshingTest(unittest.TestCase):
             self.set(True)
             self.assertEqual(self.mesh(Part.makeSphere(7), where), off, where)
 
-    def testFailedFlatFacesAreMeshedTheUsualWay(self):
+    @needsExact
+    def testFaultyFlatFacesAreMeshedTheUsualWay(self):
+        for fault in (1, 2):
+            for where in ("here", "worker"):
+                for name, shape in shapes().items():
+                    told = "fault %d, %s, %s" % (fault, name, where)
+                    self.set(False)
+                    off = self.mesh(shape, where)
+                    self.set(True)
+                    before = Part.meshServiceInfo()
+                    self.assertEqual(self.mesh(shape, where, fault), off, told)
+                    after = Part.meshServiceInfo()
+                    if where == "here" and name not in ("sphere", "torus"):
+                        self.assertGreater(after["FlatRetried"], before["FlatRetried"], told)
+
+    @needsExact
+    def testFaultyFlatFacesOfAnObjectsShape(self):
+        doc = App.newDocument("FlatFaceMeshing", hidden=True, temp=True)
+        self.addCleanup(App.closeDocument, doc.Name)
+        digests = {}
+        for on, fault in ((False, 0), (True, 2)):
+            self.set(on)
+            obj = doc.addObject("Part::Feature", "Plate")
+            obj.Shape = plate(40)
+            shape = obj.Shape
+            self.assertTrue(Part.meshShape(shape, deflection(shape), ANGLE, "here", False, fault))
+            digests[on] = Part.meshDigest(shape)
+        self.assertEqual(digests[True], digests[False])
+
+    def testSoundFlatFacesAreNotMeshedAgain(self):
+        self.set(True)
+        before = Part.meshServiceInfo()["FlatRetried"]
+        for shape in shapes().values():
+            self.mesh(shape, "here")
+        self.assertEqual(Part.meshServiceInfo()["FlatRetried"], before)
+
+    def testPlatesKeepTheirHoles(self):
+        plates = [(20, 5, 10.29, 20), (20, 5, 10.30, 20)]
+        plates += [(150, 13, p, a) for p, a in ((10.02, 28.65), (10.17, 28.65), (10.14, 38))]
+        plates += [(150, 13, p, 20) for p in (10.11, 10.26)]
+        for holes, cols, pitch, angle in plates:
+            told = "%d holes, pitch %.2f, angle %s" % (holes, pitch, angle)
+            areas = []
+            for on in (False, True):
+                self.set(on)
+                face = holedFace(holes, pitch, cols)
+                before = Part.meshServiceInfo()["FlatRetried"]
+                self.assertTrue(Part.meshShape(face, 0.5, math.radians(angle), "here"))
+                self.assertEqual(Part.meshServiceInfo()["FlatRetried"], before, told)
+                excess, area = areaShort(face, holes)
+                self.assertEqual(excess, 0, told)
+                areas.append(area)
+            self.assertAlmostEqual(areas[0], areas[1], places=6, msg=told)
+
+    @unittest.skipIf(EXACT, "the OCCT loaded has the exact Delabella")
+    def testUsualMeshWithoutTheExactMethod(self):
         for where in ("here", "worker"):
             for name, shape in shapes().items():
                 self.set(False)
                 off = self.mesh(shape, where)
                 self.set(True)
-                before = Part.meshServiceInfo()
-                failed = self.mesh(shape, where, True)
-                after = Part.meshServiceInfo()
-                self.assertEqual(failed, off, "%s, %s" % (name, where))
-                if where == "here" and name != "sphere" and name != "torus":
-                    self.assertGreater(
-                        after["FlatRetried"], before["FlatRetried"], "%s, %s" % (name, where)
-                    )
+                self.assertEqual(self.mesh(shape, where), off, "%s, %s" % (name, where))
 
     def testOnByDefault(self):
         self.params.RemBool(NAME)
-        self.set(False)
-        off = self.mesh(plate(300), "here")
-        self.params.RemBool(NAME)
-        self.assertNotEqual(self.mesh(plate(300), "here"), off)
+        if EXACT:
+            self.set(False)
+            off = self.mesh(plate(300), "here")
+            self.params.RemBool(NAME)
+            self.assertNotEqual(self.mesh(plate(300), "here"), off)
         rows = [r for r in App.listParams() if r["displayPath"].endswith("Mod/Part/" + NAME)]
         self.assertEqual(len(rows), 1, rows)
         self.assertEqual(rows[0].get("title"), TITLE)

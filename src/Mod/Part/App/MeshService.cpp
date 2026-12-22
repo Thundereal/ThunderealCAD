@@ -22,8 +22,10 @@
 
 #include "PreCompiled.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <mutex>
@@ -624,8 +626,8 @@ bool readShape(In& in, TopoDS_Shape& shape, std::string& error)
 
 /// Whether a call meshes its flat faces the fast way: FastFlatFaceMeshing of
 /// Preferences/Mod/Part (on by default; register 798), unless the method is
-/// chosen -- by the caller, or by OCCT's own CSF_MeshAlgo -- when the call is
-/// the one it always was. Decided by the caller, whose environment that is,
+/// chosen -- by the caller, or by OCCT's own CSF_MeshAlgo -- or OCCT's fast
+/// mesher is one that goes wrong, when the call is the one it always was. Decided by the caller, whose environment that is,
 /// and sent to a helper as it stands.
 bool flatFaceMeshingFast(const IMeshTools_Parameters& params)
 {
@@ -636,6 +638,7 @@ bool flatFaceMeshingFast(const IMeshTools_Parameters& params)
         ? PartParams::defaultFastFlatFaceMeshing()
         : PartParams::getFastFlatFaceMeshing();
     return setting
+        && Part::isOCCTDelabellaExact()
         && params.MeshAlgo == IMeshTools_MeshAlgoType_DEFAULT
         && OSD_Environment("CSF_MeshAlgo").Value().IsEmpty();
 }
@@ -643,8 +646,8 @@ bool flatFaceMeshingFast(const IMeshTools_Parameters& params)
 #if OCC_VERSION_HEX >= 0x070600
 /// Each face's meshing method: a flat face by OCCT's Delabella, many times
 /// faster on a face of many holes (a plate of 2300: 9.95 s -> 1.42 s, the
-/// same triangles); every other face by the usual one. `fails` stands for a
-/// fast method that fails every flat face: a test's (Part.meshShape)
+/// same count of triangles); every other face by the usual one. `fails` stands
+/// for a fast method that fails every flat face: a test's (Part.meshShape)
 class FlatFacesFast: public IMeshTools_MeshAlgoFactory
 {
 public:
@@ -670,48 +673,137 @@ private:
 };
 #endif
 
+#if OCC_VERSION_HEX >= 0x070600
+/// Whether the triangles of a flat face cover what its own boundary, as it is
+/// discretized, encloses: a hole filled in or a triangle missing shows in the
+/// area. True where there is nothing to compare: an edge without its polygon.
+bool coversItsBoundary(const TopoDS_Face& face, const Handle(Poly_Triangulation)& mesh,
+                       const TopLoc_Location& loc, gp_XYZ normal)
+{
+    if (!loc.IsIdentity()) {
+        normal = gp_Dir(normal).Transformed(loc.Transformation().Inverted()).XYZ();
+    }
+    const gp_XYZ origin = mesh->Node(1).XYZ();
+    const auto at = [&](int node) { return mesh->Node(node).XYZ() - origin; };
+    double covered = 0.0;
+    for (int i = 1; i <= mesh->NbTriangles(); ++i) {
+        int a, b, c;
+        mesh->Triangle(i).Get(a, b, c);
+        const gp_XYZ p = at(a);
+        covered += std::abs((at(b) - p).Crossed(at(c) - p).Dot(normal));
+    }
+    double enclosed = 0.0;
+    for (TopExp_Explorer it(face.Oriented(TopAbs_FORWARD), TopAbs_EDGE); it.More(); it.Next()) {
+        const TopoDS_Edge& edge = TopoDS::Edge(it.Current());
+        const TopAbs_Orientation way = edge.Orientation();
+        if (way != TopAbs_FORWARD && way != TopAbs_REVERSED) {
+            continue;
+        }
+        const Handle(Poly_PolygonOnTriangulation) polygon =
+            BRep_Tool::PolygonOnTriangulation(edge, mesh, loc);
+        if (polygon.IsNull()) {
+            return true;
+        }
+        double part = 0.0;
+        gp_XYZ p = at(polygon->Node(1));
+        for (int i = 2; i <= polygon->NbNodes(); ++i) {
+            const gp_XYZ q = at(polygon->Node(i));
+            part += p.Crossed(q).Dot(normal);
+            p = q;
+        }
+        enclosed += way == TopAbs_REVERSED ? -part : part;
+    }
+    enclosed = std::abs(enclosed);
+    return std::abs(covered - enclosed) <= 1e-6 * std::max(covered, enclosed);
+}
+
+/// Takes the face's mesh off it and off its edges
+void removeMesh(const TopoDS_Face& face, const Handle(Poly_Triangulation)& mesh,
+                const TopLoc_Location& loc)
+{
+    BRep_Builder builder;
+    for (TopExp_Explorer it(face, TopAbs_EDGE); it.More(); it.Next()) {
+        builder.UpdateEdge(TopoDS::Edge(it.Current()), Handle(Poly_PolygonOnTriangulation)(),
+                           mesh, loc);
+    }
+    builder.UpdateFace(face, Handle(Poly_Triangulation)());
+}
+#endif
+
 /** BRepMesh_IncrementalMesh(shape, params), with the flat faces meshed the
- * fast way when `flatFast` says so (flatFaceMeshingFast()). The flat faces it leaves without a mesh -- one the fast
- * method failed is not given one -- are meshed the usual way by a second
- * pass, which meshes only the faces without a mesh fit for `params`: those.
- * Returns how many there were.
+ * fast way when `flatFast` says so (flatFaceMeshingFast()). The flat faces it
+ * leaves without a mesh, or gives one that does not cover them, are meshed the
+ * usual way by a second pass, which meshes only the faces without a mesh fit
+ * for `params`: those. Returns how many there were. A mesh the shape came with
+ * is not looked at.
  */
 long incrementalMesh(const TopoDS_Shape& shape, const IMeshTools_Parameters& params,
-                     bool flatFast, bool flatFails)
+                     bool flatFast, FlatFault fault)
 {
 #if OCC_VERSION_HEX >= 0x070600
     if (!flatFast || params.MeshAlgo != IMeshTools_MeshAlgoType_DEFAULT) {
         BRepMesh_IncrementalMesh(shape, params);
         return 0;
     }
+    struct Flat
+    {
+        TopoDS_Face face;
+        gp_XYZ normal;
+        Handle(Poly_Triangulation) before;
+    };
+    std::vector<Flat> flats;
+    {
+        TopTools_IndexedMapOfShape faces;
+        TopExp::MapShapes(shape, TopAbs_FACE, faces);
+        for (int i = 1; i <= faces.Extent(); ++i) {
+            const TopoDS_Face& face = TopoDS::Face(faces(i));
+            TopLoc_Location loc;
+            if (BRep_Tool::Surface(face, loc).IsNull()) {
+                continue;
+            }
+            const BRepAdaptor_Surface surface(face, Standard_False);
+            if (surface.GetType() == GeomAbs_Plane) {
+                flats.push_back({face, surface.Plane().Axis().Direction().XYZ(),
+                                 BRep_Tool::Triangulation(face, loc)});
+            }
+        }
+    }
+
     Handle(BRepMesh_Context) context = new BRepMesh_Context(params.MeshAlgo);
-    context->SetFaceDiscret(new BRepMesh_FaceDiscret(new FlatFacesFast(flatFails)));
+    context->SetFaceDiscret(
+        new BRepMesh_FaceDiscret(new FlatFacesFast(fault == FlatFault::Fails)));
     BRepMesh_IncrementalMesh mesher;
     mesher.SetShape(shape);
     mesher.ChangeParameters() = params;
     mesher.Perform(context);
 
-    long bare = 0;
-    TopTools_IndexedMapOfShape faces;
-    TopExp::MapShapes(shape, TopAbs_FACE, faces);
-    for (int i = 1; i <= faces.Extent(); ++i) {
-        const TopoDS_Face& face = TopoDS::Face(faces(i));
+    long again = 0;
+    for (const Flat& flat : flats) {
         TopLoc_Location loc;
-        if (!BRep_Tool::Triangulation(face, loc).IsNull()
-            || BRep_Tool::Surface(face, loc).IsNull()) {
+        const Handle(Poly_Triangulation) mesh = BRep_Tool::Triangulation(flat.face, loc);
+        if (mesh.IsNull()) {
+            ++again;
             continue;
         }
-        if (BRepAdaptor_Surface(face, Standard_False).GetType() == GeomAbs_Plane) {
-            ++bare;
+        if (mesh == flat.before || mesh->NbTriangles() == 0) {
+            continue;
+        }
+        if (fault == FlatFault::Short) {
+            const int node = mesh->Triangle(1).Value(1);
+            mesh->SetTriangle(1, Poly_Triangle(node, node, node));
+        }
+        if (!coversItsBoundary(flat.face, mesh, loc, flat.normal)) {
+            removeMesh(flat.face, mesh, loc);
+            ++again;
         }
     }
-    if (bare > 0) {
+    if (again > 0) {
         BRepMesh_IncrementalMesh(shape, params);
     }
-    return bare;
+    return again;
 #else
     (void)flatFast;
-    (void)flatFails;
+    (void)fault;
     BRepMesh_IncrementalMesh(shape, params);
     return 0;
 #endif
@@ -729,7 +821,7 @@ bool meshHandler(const std::string& request, std::string& reply, std::string& er
     const IMeshTools_Parameters params = getParams(in);
     const bool crash = in.get<std::uint8_t>() != 0;
     const bool flatFast = in.get<std::uint8_t>() != 0;
-    const bool flatFails = in.get<std::uint8_t>() != 0;
+    const auto flatFault = static_cast<FlatFault>(in.get<std::uint8_t>());
     if (crash) {
         // As a mesher's own crash would: a fault, not an exception
         volatile int* nowhere = nullptr;
@@ -757,7 +849,7 @@ bool meshHandler(const std::string& request, std::string& reply, std::string& er
         before3D.push_back(ownPolygon3D(e));
     }
 
-    incrementalMesh(shape, params, flatFast, flatFails);
+    incrementalMesh(shape, params, flatFast, flatFault);
 
     Out o;
     o.put(ReplyMagic);
@@ -983,10 +1075,10 @@ bool apply(const TopoDS_Shape& shape, const std::string& body, std::string& why,
 }
 
 bool meshHere(const TopoDS_Shape& shape, const IMeshTools_Parameters& params, bool flatFast,
-              bool flatFails)
+              FlatFault flatFault)
 {
     const double began = now();
-    const long retried = incrementalMesh(shape, params, flatFast, flatFails);
+    const long retried = incrementalMesh(shape, params, flatFast, flatFault);
     std::lock_guard<std::mutex> lock(client().lock);
     ++client().stats.here;
     client().stats.flatRetried += retried;
@@ -1012,7 +1104,7 @@ bool Part::meshInWorker()
 
 bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& params,
                      const char* what, const TopoDS_Shape* standsFor, MeshWhere where,
-                     bool crashForTest, bool flatFailsForTest)
+                     bool crashForTest, FlatFault flatFaultForTest)
 {
     if (shape.IsNull()) {
         return true;
@@ -1026,7 +1118,7 @@ bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& par
         ++client().stats.calls[what ? what : "a shape"];
     }
     if (!worker) {
-        return meshHere(shape, params, flatFast, flatFailsForTest);
+        return meshHere(shape, params, flatFast, flatFaultForTest);
     }
     const std::string name = what ? what : "a shape";
     const TopoDS_Shape& key = standsFor && !standsFor->IsNull() ? *standsFor : shape;
@@ -1043,7 +1135,7 @@ bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& par
     putParams(o, params);
     o.put<std::uint8_t>(crashForTest ? 1 : 0);
     o.put<std::uint8_t>(flatFast ? 1 : 0);
-    o.put<std::uint8_t>(flatFailsForTest ? 1 : 0);
+    o.put<std::uint8_t>(static_cast<std::uint8_t>(flatFaultForTest));
     {
         writeShape(o, shape);
         const Topology topo(shape);
@@ -1085,7 +1177,7 @@ bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& par
                 FC_WARN("meshing in a helper: " << reply.error << "; meshed here instead");
             }
         }
-        return meshHere(shape, params, flatFast, flatFailsForTest);
+        return meshHere(shape, params, flatFast, flatFaultForTest);
     }
     std::string why;
     long faces = 0;
@@ -1120,7 +1212,7 @@ bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& par
         std::lock_guard<std::mutex> lock(client().lock);
         ++client().stats.fellBack;
     }
-    return ok ? true : meshHere(shape, params, flatFast, flatFailsForTest);
+    return ok ? true : meshHere(shape, params, flatFast, flatFaultForTest);
 }
 
 MeshServiceInfo Part::meshServiceInfo()

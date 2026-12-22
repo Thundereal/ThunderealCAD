@@ -308,6 +308,16 @@ private:
     int previous;
 };
 
+// --- TKMesh: the fork's exact Delabella --------------------------------------
+
+/// Whether OCCT's fast mesher of flat faces, Delabella, can be used: 1 from
+/// the fork's BRepMesh_Delabella_ExactSigns, which decides by exact signs.
+/// False without it -- upstream's libraries, or the fork's from before --
+/// and where that build's arithmetic does not allow them (0): such a
+/// Delabella fills holes of a plate, runs for minutes or ends the program
+/// where long double is no more than double (Windows, Apple silicon).
+PartExport bool isOCCTDelabellaExact();
+
 // --- TKXCAF, TKDESTEP: the fork's data exchange -----------------------------
 
 /// The version of the fork's GD&T extensions of XCAF (XCAFDoc_DimTolTool_PMI):

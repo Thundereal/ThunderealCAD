@@ -336,6 +336,16 @@ int setOCCTOffsetFixLevel(int level)
 
 // --- TKXCAF, TKDESTEP -----------------------------------------------------
 
+typedef int (*FuncDelabellaExactSigns)();
+
+bool isOCCTDelabellaExact()
+{
+    static const auto func =
+        (FuncDelabellaExactSigns)lookUpOCCT("TKMesh", "BRepMesh_Delabella_ExactSigns");
+    static const bool exact = func && func() == 1;
+    return exact;
+}
+
 typedef int (*FuncPMIVersion)();
 
 int occtPMIVersion()

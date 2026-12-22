@@ -57,6 +57,15 @@ enum class MeshWhere
     Worker,
 };
 
+/// A fault of the fast way of meshing flat faces, a test's: every flat face
+/// left without a mesh, or with one short of a triangle
+enum class FlatFault : unsigned char
+{
+    None,
+    Fails,
+    Short
+};
+
 /// Whether meshShape() meshes in a helper: MeshInWorker of
 /// Preferences/Workers (on; off in a build that runs no processes)
 PartExport bool meshInWorker();
@@ -69,15 +78,17 @@ PartExport bool meshInWorker();
  * the next twin of it is not sent again. A helper that cannot be had at
  * all -- no program, no start -- meshes it here, said once.
  * Flat faces are meshed the fast way while FastFlatFaceMeshing of
- * Preferences/Mod/Part is on (the default; register 798), read at the call:
- * a flat face that way leaves without a mesh is meshed the usual way after.
+ * Preferences/Mod/Part is on (the default; register 798), read at the call,
+ * and OCCT's fast mesher is sound (isOCCTDelabellaExact()): a flat face that
+ * way leaves without a mesh, or with one that does not cover it, is meshed
+ * the usual way after.
  * `crashForTest` makes the helper die of a segmentation fault making it;
- * `flatFailsForTest` has the fast way fail every flat face.
+ * `flatFaultForTest` puts a fault in the fast way.
  */
 PartExport bool meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& params,
                           const char* what = nullptr, const TopoDS_Shape* standsFor = nullptr,
                           MeshWhere where = MeshWhere::Setting, bool crashForTest = false,
-                          bool flatFailsForTest = false);
+                          FlatFault flatFaultForTest = FlatFault::None);
 
 /// Every triangulation and edge polygon the shape holds, as a digest: the
 /// same for two shapes the same mesh was put on, bit for bit
@@ -91,8 +102,8 @@ struct MeshServiceInfo
     long refused = 0;    ///< not tried: killed a helper before
     long fellBack = 0;   ///< meshed here, a helper not to be had
     long faces = 0;      ///< faces a helper gave a new mesh
-    /// flat faces the fast way left without a mesh, meshed the usual way
-    /// after (here: a helper's are its own)
+    /// flat faces the fast way left without a mesh, or with one that does not
+    /// cover them, meshed the usual way after (here: a helper's are its own)
     long flatRetried = 0;
     double seconds = 0;  ///< meshShape() by a helper, end to end
     double write = 0;    ///< of it, the shape written for the helper

@@ -34,6 +34,7 @@
 #include <deque>
 #include <functional>
 #include <list>
+#include <vector>
 #include <thread>
 #endif
 
@@ -668,7 +669,8 @@ PyMethodDef ConsoleSingleton::Methods[] = {
      METH_VARARGS,
      "DetachObserver(callable) -> None\n\n"
      "Detach a Python observer previously attached with AttachObserver().\n"
-     "On the main thread, what is queued for it is handed over first.\n\n"
+     "On the main thread, what is queued for it is handed over first; not when\n"
+     "called from inside an observer: then what is queued is dropped.\n\n"
      "callable : the same callable (or one comparing equal to it)."},
     {nullptr, nullptr, 0, nullptr} /* Sentinel */
 };
@@ -1097,6 +1099,10 @@ public:
             return;
         }
         for (;;) {
+            if (retired) {
+                // the callable just called detached this very observer
+                return;
+            }
             Line line;
             std::size_t lost = 0;
             {
@@ -1211,10 +1217,45 @@ std::list<PyConsoleObserver*> _pyObservers;
 std::atomic<bool> pendingCallOnItsWay {false};
 std::atomic<bool> queuedCallOnItsWay {false};
 
+/// How many drainPyObservers() are under way, one inside another, and what was
+/// detached meanwhile, to be deleted after the outermost; under the GIL
+int drainsUnderWay = 0;
+std::vector<PyConsoleObserver*> detachedInDrain;
+
+/// Deletes a detached observer once nothing can be inside it any more
+void releasePyObserver(PyConsoleObserver* observer)
+{
+    if (drainsUnderWay > 0) {
+        detachedInDrain.push_back(observer);
+        return;
+    }
+    // not at once either where a message is being handed out
+    ConsoleSingleton::Instance().RetireObserver(observer);
+}
+
 /// Every attached observer's queue, on the main thread, the GIL held
 void drainPyObservers()
 {
-    // copied: a callable may attach or detach an observer
+    struct Drain
+    {
+        Drain()
+        {
+            ++drainsUnderWay;
+        }
+        ~Drain()
+        {
+            if (--drainsUnderWay > 0) {
+                return;
+            }
+            std::vector<PyConsoleObserver*> gone;
+            gone.swap(detachedInDrain);
+            for (PyConsoleObserver* observer : gone) {
+                releasePyObserver(observer);
+            }
+        }
+    } underWay;
+    // copied: a callable may attach or detach an observer; one detached is
+    // still there until the end of this, and takes no more lines
     const std::list<PyConsoleObserver*> observers = _pyObservers;
     for (PyConsoleObserver* observer : observers) {
         observer->drain();
@@ -1283,13 +1324,18 @@ PyObject* ConsoleSingleton::sPyDetachObserver(PyObject* /*self*/, PyObject* args
             return nullptr;
         }
         if (eq) {
-            // RetireObserver, not DetachObserver + delete: a worker thread may
-            // be inside SendLog on this observer right now (TechDraw logs OCCT
-            // failures from QtConcurrent threads), and freeing it under them
-            // calls the Python callback through a dangling pointer.
-            Instance().RetireObserver(*it);
-            (*it)->retire();
+            // Off both lists first: retire() runs the callable, which may
+            // detach observers itself.
+            PyConsoleObserver* observer = *it;
             _pyObservers.erase(it);
+            Instance().DetachObserver(observer);
+            observer->retire();
+            // Deleted last, and not here where something may be inside it
+            // (register 919: it was deleted first, and retire() wrote into
+            // freed memory): a worker thread in SendLog right now (TechDraw
+            // logs OCCT failures from QtConcurrent threads), or the drain
+            // whose callable called this.
+            releasePyObserver(observer);
             Py_Return;
         }
     }

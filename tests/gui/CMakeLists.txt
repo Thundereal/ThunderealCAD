@@ -4882,6 +4882,13 @@ fc_add_gui_test(GuiListSecondRowsAndGroups_tests_run
                 list-second-rows-and-groups.py
                 --timeout 420)
 
+# The texts of an overlaid panel read over any 3D background with no outline
+# around them, in Dark, Light and Classic, an addon's plain widgets too
+# (register 923, 944)
+fc_add_gui_test(GuiOverlayTextFollowsView_tests_run
+                overlay-text-follows-view.py
+                --timeout 420)
+
 # The console's and the report view's colours stand out on their grounds.
 fc_add_gui_test(GuiOverlayTextColours_tests_run
                 overlay-text-colours.py

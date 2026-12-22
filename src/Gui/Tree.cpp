@@ -1132,6 +1132,37 @@ void TreeWidgetItemDelegate::initStyleOption(QStyleOptionViewItem *option,
 {
     inherited::initStyleOption(option, index);
 
+    // A row with a colour of its own -- the object in edit, the active one --
+    // is written on in the tree's text colour, which was chosen for another
+    // ground: near-white on Classic's yellow in an overlay (register 904).
+    // Where it is lost there, the theme's own text colour or its ground, the
+    // one that reads better; black or white where both are lost too. Lost is
+    // under 3 to 1, not WCAG's 4.5: Dark's white on its blue edit row is 4.3,
+    // black 4.9, and a look is not turned over for that
+    const QBrush &ground = option->backgroundBrush;
+    if (ground.style() == Qt::SolidPattern && ground.color().alpha() > 127
+            && !option->state.testFlag(QStyle::State_Selected))
+    {
+        constexpr double Lost = 3.0;
+        const QColor colour = ground.color();
+        const auto group = option->state.testFlag(QStyle::State_Enabled)
+            ? QPalette::Active : QPalette::Disabled;
+        auto better = [&colour](const QColor &a, const QColor &b) {
+            return OverlayManager::contrast(a, colour) >= OverlayManager::contrast(b, colour)
+                ? a : b;
+        };
+        if (OverlayManager::contrast(option->palette.color(group, QPalette::Text), colour)
+                < Lost)
+        {
+            const QPalette theme = QApplication::palette();
+            QColor text = better(theme.color(QPalette::Active, QPalette::Text),
+                                 theme.color(QPalette::Active, QPalette::Base));
+            if (OverlayManager::contrast(text, colour) < Lost)
+                text = better(Qt::black, Qt::white);
+            option->palette.setColor(QPalette::Text, text);
+        }
+    }
+
     TreeWidget * tree = static_cast<TreeWidget*>(parent());
     QTreeWidgetItem * item = tree->itemFromIndex(index);
     if (!item || item->type() != TreeWidget::ObjectType)

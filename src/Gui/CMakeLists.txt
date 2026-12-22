@@ -1420,6 +1420,7 @@ SET(Params_CPP_SRCS
     ViewParams.cpp
     OpenViewParams.cpp
     RenderParams.cpp
+    RenderInfo.cpp
     ExprParams.cpp
     GeneralParams.cpp
     MainWindowParams.cpp
@@ -1444,6 +1445,7 @@ SET(Params_HPP_SRCS
     ViewParams.h
     OpenViewParams.h
     RenderParams.h
+    RenderInfo.h
     ExprParams.h
     GeneralParams.h
     MainWindowParams.h

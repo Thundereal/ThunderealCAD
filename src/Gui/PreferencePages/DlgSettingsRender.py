@@ -43,13 +43,52 @@ UserFini = 'Active = false;'
 
 _RenderParams = { param.name : param for param in RenderParams.Params }
 
+
+class InUseLabel:
+    '''What draws the open 3D views now, under "Renderer type": no setting
+    but a text, kept up by Gui::RenderInfo (register 838).
+
+    A row of its own, wrapped at the width the settings above and below give
+    the group: a device's name can be longer than the page is wide, and
+    beside the list it stretched every row of the group.'''
+
+    header_file = ['Gui/RenderInfo.h']
+
+    def declare_widget(self):
+        cog.out(f"""
+    QLabel *labelInUse = nullptr;""")
+
+    def init_widget(self, _row, _group_name):
+        cog.out(f"""
+
+    {auto_comment()}
+    labelInUse = new QLabel(this);
+    labelInUse->setObjectName(QStringLiteral("labelInUse"));
+    labelInUse->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    labelInUse->setWordWrap(true);
+    labelInUse->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    layoutRow->addWidget(labelInUse);
+    Gui::RenderInfo::follow(labelInUse);""")
+
+    def retranslate(self):
+        cog.out(f"""
+    labelInUse->setToolTip(QObject::tr("The backend and the graphics device that draw the open 3D views now."));""")
+
+    def widget_save(self):
+        pass
+
+    def widget_restore(self):
+        pass
+
+
 ParamGroup = (
-    ('General', [_RenderParams[name] for name in (
-        'Sync',
-        'Type',
-        'OutputTransform',
-        'Exposure',
-    )]),
+    ('General', [
+        _RenderParams['Sync'],
+        _RenderParams['Type'],
+        InUseLabel(),
+        _RenderParams['OutputTransform'],
+        _RenderParams['Exposure'],
+    ]),
 
     ('Idle refinement', [_RenderParams[name] for name in (
         'TemporalAccum',
@@ -180,7 +219,7 @@ def sync_params():
     out = []
     for _, params in ParamGroup:
         for param in params:
-            if param.name in SyncLeftOut:
+            if isinstance(param, InUseLabel) or param.name in SyncLeftOut:
                 continue
             prop, ptype = SyncExceptions.get(param.name, (None, None))
             out.append((param, prop or f'Render_{param.name}', ptype or param.PropertyType))

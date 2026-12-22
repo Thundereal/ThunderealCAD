@@ -1981,6 +1981,8 @@ public:
     /// (BGFXRendererLib::create) nor warns that the type is locked.
     bool vulkanUnavailable = false;
     bool vulkanNotShared = false;
+    /// What declineVulkan() said, kept for fallbackReason()
+    std::string vulkanWhy;
     RendererType::Enum effectiveType(RendererType::Enum want) const
     {
         if (want != RendererType::Vulkan)
@@ -2236,6 +2238,8 @@ public:
                                " renderer's GL backend cannot run on;"
                                " drawing through the render cache instead");
                     glUnsupported = true;
+                    glWhy = "the 3D view has OpenGL ES, which the render"
+                            " engine cannot use";
                     currentType = RendererType::Noop;
                     widget->makeCurrent();
                     return false;
@@ -2258,6 +2262,9 @@ public:
                     // Said once. The device is not going to grow a
                     // version, and every frame asks again.
                     glUnsupported = true;
+                    glWhy = "OpenGL " + std::to_string(fmt.majorVersion())
+                        + "." + std::to_string(fmt.minorVersion())
+                        + " is older than the 3.1 the render engine needs";
                     currentType = RendererType::Noop;
                     widget->makeCurrent();
                     return false;
@@ -2919,6 +2926,8 @@ public:
     /// shader pack needs: there is nothing to retry, and a frame asks
     /// every time.
     bool glUnsupported = false;
+    /// What made it so, kept for fallbackReason()
+    std::string glWhy;
     /// bgfx was brought up with no backbuffer: every non-GL backend on the
     /// desktop and the adopted-device route run headless (prepare()). A
     /// view left on BGFX_INVALID_HANDLE then targets a framebuffer that

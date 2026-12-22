@@ -1820,6 +1820,16 @@ public:
     /// desktop window produce three visibly different captures and one
     /// identical type() string.
     virtual std::string deviceName() const { return std::string(); }
+    /// The backend this renderer's frames are drawn with, by the name
+    /// types() gives it. type() is the one ASKED for, and the library may
+    /// run another: a default traded for one that runs better here, or a
+    /// device that did not come up. Empty while no device is up, and where
+    /// the backend is unavailable(). Asks only, never starts one.
+    virtual std::string runningType() const { return type(); }
+    /// Why runningType() is not type(), or why the backend is
+    /// unavailable(): a phrase to show the user. Empty where the backend
+    /// asked for runs, or none has been tried yet.
+    virtual std::string fallbackReason() const { return std::string(); }
     /// Reload the backend's shader programs from disk on the next
     /// rendered frame (docs/RenderDebug.md §3): with FC_BGFX_SHADER_DIR
     /// pointing at a development asset tree, recompiling a shader

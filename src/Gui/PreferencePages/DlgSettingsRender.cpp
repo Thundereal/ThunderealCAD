@@ -40,6 +40,7 @@ DlgSettingsRender.define()
 #   include <QHBoxLayout>
 #endif
 #include <Gui/RenderParams.h>
+#include <Gui/RenderInfo.h>
 // Auto generated code (Tools/params_utils.py:preference_dialog_define)
 #include <Gui/Widgets.h>
 #include "Gui/PreferencePages/DlgSettingsRender.h"
@@ -98,6 +99,21 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
         Type->addItem(QString::fromUtf8(type.c_str()), QByteArray(type.c_str()));
     Type->setCurrentIndex(Type->findData(QByteArray(
                 Gui::RenderParams::defaultType().c_str())));
+
+    // Auto generated code (Tools/params_utils.py:widgets_init)
+    layoutRow = new QHBoxLayout();
+
+    // Auto generated code (Tools/params_utils.py:widgets_init)
+    layoutGeneral->addLayout(layoutRow);
+
+    // Auto generated code (Gui/PreferencePages/DlgSettingsRender.py:init_widget)
+    labelInUse = new QLabel(this);
+    labelInUse->setObjectName(QStringLiteral("labelInUse"));
+    labelInUse->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    labelInUse->setWordWrap(true);
+    labelInUse->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    layoutRow->addWidget(labelInUse);
+    Gui::RenderInfo::follow(labelInUse);
 
     // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
@@ -983,6 +999,7 @@ void DlgSettingsRender::retranslateUi()
     // Auto generated code (Gui/RenderParams.py:retranslate)
     Type->setItemText(0, QObject::tr("Default (the render engine)"));
     Type->setItemText(1, QObject::tr("Legacy (Coin, without the render engine)"));
+    labelInUse->setToolTip(QObject::tr("The backend and the graphics device that draw the open 3D views now."));
     OutputTransform->setToolTip(Gui::wrapDocToolTip(QApplication::translate("RenderParams", Gui::RenderParams::docOutputTransform())));
     labelOutputTransform->setText(QObject::tr("Output colour transform"));
     labelOutputTransform->setToolTip(OutputTransform->toolTip());

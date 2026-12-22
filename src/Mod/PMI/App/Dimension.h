@@ -73,6 +73,18 @@ public:
     /// A reference dimension, for information only: in parentheses, no
     /// tolerance (STEP: a 'dimensional note' that is 'auxiliary')
     App::PropertyBool Reference;
+    /// Which of the two angles of its sides an angle measures (AngleSideValue)
+    App::PropertyEnumeration AngleSide;
+
+    enum AngleSideValue
+    {
+        /// Not measured yet, or not an angle
+        NotSet,
+        /// The one they form: 120 at a blunt corner
+        Formed,
+        /// Its supplement: 60 there
+        Beside,
+    };
 
     enum TypeValue
     {
@@ -108,6 +120,7 @@ public:
     void layout(Drawing& d, double h) const override;
     std::u32string equivalentText() const override;
     void onChanged(const App::Property* prop) override;
+    void onDocumentRestored() override;
     /// A linear dimension (a width, a distance) lies in a plane along what
     /// it measures, beside the part, its dimension line between extension
     /// lines from the features
@@ -127,6 +140,7 @@ public:
     bool measure(double& value, std::string& why) const;
 
     static const char* TypeEnums[];
+    static const char* AngleSideEnums[];
     static const std::vector<std::string>& modifierNames();
     /// Whether \a fit is an ISO 286 fit: a deviation (A..ZC, a..zc, JS, js)
     /// and a grade (01, 0, 1..18)
@@ -134,6 +148,12 @@ public:
 
 private:
     void setUnits();
+    /// The smaller angle of an angle's two sides, in degrees, and whether the
+    /// one they form is its supplement; false if it is of no two sides (a cone)
+    bool sides(double& smaller, bool& blunt, std::string& why) const;
+    /// AngleSide, where it is not set: the side nearer the Nominal it has, the
+    /// smaller angle for a new one
+    void takeSide();
     /// Draws the text (and its box, if basic) with the baseline's start at
     /// (x, y); returns its width
     double label(Drawing& d, double h, double x, double y) const;

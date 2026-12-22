@@ -114,8 +114,12 @@ PMIExport std::vector<Primitive> bores(const TopoDS_Shape& solid,
 PMIExport bool distance(const Primitive& a, const Primitive& b, double& result, std::string& why);
 
 /// The angle in radians between two primitives with a direction (planes by
-/// their normals, axes and lines by their directions), in [0, pi/2]
-PMIExport bool angle(const Primitive& a, const Primitive& b, double& result, std::string& why);
+/// their normals, axes and lines by their directions), in [0, pi/2]. With
+/// \a blunt, whether the angle the two form is its supplement: two faces' is
+/// pi less the angle between their outward normals, a blunt corner's and a
+/// wide groove's over pi/2. False for a plane against an axis, which has none
+PMIExport bool angle(const Primitive& a, const Primitive& b, double& result, std::string& why,
+                     bool* blunt = nullptr);
 
 /// A width (ASME Y14.5 1.3.32): planes in pairs facing opposite ways, each
 /// pair \a width apart -- one, or a pattern of them ("2X"), slots or tabs

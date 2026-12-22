@@ -47,6 +47,7 @@ except ImportError:
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from window_picture import widget_image  # noqa: E402
 from navi_cube_box import frame_clear, path_clear  # noqa: E402
+from render_capture import need_one_size  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -164,13 +165,13 @@ def screen():
 
 
 def differing(a, b):
-    """Pixels that differ by more than a little; every pixel when the view
-    changed size (a panel or a notice took room from it)"""
+    """Pixels that differ by more than a little. A view that changed size (a
+    panel or a notice took room from it) ends the row, both sizes said."""
     import numpy
 
-    if a.shape != b.shape:
-        return a.shape[0] * a.shape[1] // 4
-    d = numpy.abs(a.astype(int) - b.astype(int)).reshape(a.shape[0], -1, 4)[:, :, :3]
+    a, b = (p.reshape(p.shape[0], -1, 4) for p in (a, b))
+    need_one_size(a, b)
+    d = numpy.abs(a.astype(int) - b.astype(int))[:, :, :3]
     return int((d.max(axis=2) > 24).sum())
 
 

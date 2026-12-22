@@ -37,6 +37,9 @@ import Part
 from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtOpenGL, QtOpenGLWidgets
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from render_capture import need_one_size  # noqa: E402
+
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 BOUND = 0.002
@@ -126,8 +129,7 @@ def held(tag):
 def differing(a, b):
     """The share of the samples (every second row and column) with a channel
     more than 12 apart."""
-    if a.size() != b.size():
-        return 1.0
+    need_one_size(a, b)
     n = d = 0
     for y in range(0, a.height(), 2):
         for x in range(0, a.width(), 2):

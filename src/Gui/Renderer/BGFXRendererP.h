@@ -42,6 +42,7 @@
 #include "MaskedOcclusion.h"
 #include "Simd4.h"
 #include "OcclusionCull.h"
+#include "Page2D.h"
 #include "MeshSimplify.h"
 #ifndef FC_RENDERER_STANDALONE
 #include "SceneServer.h"
@@ -2020,6 +2021,7 @@ public:
         warnTypeLocked(type);
         if (currentType == RendererType::Noop) {
             currentType = type;
+            Page2D::releaseOffscreenDevice();
             bgfx::Init init;
             init.callback = &Render::BGFXCallback::instance();   // a user shader is no fatal
             init.type = type;
@@ -2095,6 +2097,7 @@ public:
         if (!dev.valid())
             return false;
         currentType = type;
+        Page2D::releaseOffscreenDevice();
         bgfx::renderFrame();
         bgfx::Init init;
         init.callback = &Render::BGFXCallback::instance();   // a user shader is no fatal
@@ -2221,6 +2224,8 @@ public:
         if (currentType == RendererType::Noop) {
             currentType = type;
 
+            // A page that painted while no device was up has its own
+            Page2D::releaseOffscreenDevice();
             bgfx::renderFrame();
             bgfx::Init init;
             init.callback = &Render::BGFXCallback::instance();   // a user shader is no fatal

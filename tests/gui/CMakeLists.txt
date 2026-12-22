@@ -1683,6 +1683,12 @@ fc_add_gui_test(GuiServeClientVisibilityBrowser_tests_run
                 serve-client-visibility-browser.py
                 --timeout 600)
 
+# register 916: a request for a part of the model that breaks on the way is made
+# again; given up, the page says so. The same needs, and skips without.
+fc_add_gui_test(GuiServeBrokenRequestBrowser_tests_run
+                serve-broken-request-browser.py
+                --timeout 420)
+
 # Ctrl+A in a focused spreadsheet selects its cells (upstream 4f4e9244e6):
 # Ctrl+A is Std_SelectAll's window shortcut, and the table keeps it only by
 # claiming it in ShortcutOverride.

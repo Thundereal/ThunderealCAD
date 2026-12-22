@@ -20,6 +20,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <chrono>
@@ -576,6 +577,70 @@ TEST_F(SceneServerWire, httpBlobRoutes)
     std::memcpy(&len, r.body.data() + off + 40, 4);
     EXPECT_EQ(len, 0xffffffffu);
     EXPECT_EQ(r.body.size(), off + 44);
+}
+
+/// Every request of a burst is answered, and at once (register 916). A
+/// viewer opens a connection per request and several viewers open a scene
+/// together; with room for four waiting connections the system broke one now
+/// and then -- a part of the model that never came -- or, on Linux, let it
+/// wait a second.
+TEST_F(SceneServerWire, aBurstOfConnectionsIsAnsweredWhole)
+{
+    using Clock = std::chrono::steady_clock;
+    auto& server = Render::SceneStreamServer::instance();
+    const std::string key(40, 'a');
+    server.publishBlob(key, makePayload(9, 300));
+    ASSERT_EQ(httpRequest(port, http::verb::get, "/blob?key=" + key).status, 200u);
+
+    const int burst = 32;
+    const tcp::endpoint ep(net::ip::make_address("127.0.0.1"), uint16_t(port));
+    std::mutex mutex;
+    int whole = 0;
+    double slowest = 0.0;
+    std::string broken;
+    for (int round = 0; round < 10; ++round) {
+        std::atomic<bool> go {false};
+        std::vector<std::thread> clients;
+        for (int i = 0; i < burst; ++i) {
+            clients.emplace_back([&] {
+                net::io_context ioc;
+                tcp::socket sock(ioc);
+                http::request<http::string_body> req {http::verb::get, "/blob?key=" + key, 11};
+                req.set(http::field::host, "localhost");
+                req.set(http::field::connection, "close");
+                http::response<http::string_body> res;
+                beast::flat_buffer buf;
+                beast::error_code ec;
+                while (!go) {
+                    std::this_thread::yield();
+                }
+                // Asked once: what a browser does with a broken one is its own test
+                const auto from = Clock::now();
+                sock.connect(ep, ec);
+                if (!ec) {
+                    http::write(sock, req, ec);
+                }
+                if (!ec) {
+                    http::read(sock, buf, res, ec);
+                }
+                const double took = std::chrono::duration<double>(Clock::now() - from).count();
+                std::lock_guard<std::mutex> guard(mutex);
+                slowest = std::max(slowest, took);
+                if (!ec && res.result_int() == 200u && res.body().size() == 300u) {
+                    ++whole;
+                }
+                else if (broken.empty()) {
+                    broken = ec ? ec.message() : "status " + std::to_string(res.result_int());
+                }
+            });
+        }
+        go = true;
+        for (auto& client : clients) {
+            client.join();
+        }
+    }
+    EXPECT_EQ(whole, 10 * burst) << "the first broken one: " << broken;
+    EXPECT_LT(slowest, 0.9) << "a connection that found no room is tried again after a second";
 }
 
 TEST_F(SceneServerWire, handshakeThenHelloThenSnapshot)

@@ -85,88 +85,52 @@ QString labelText(const QLabel* label)
     return label->buddy() ? plainText(label->text()) : label->text();
 }
 
-/// What the widget's own initStyleOption(), which is protected, would say
-QStyleOptionButton optionOf(const QAbstractButton* button)
+/// How a button draws itself: its option, and the style's names for its parts
+struct Drawn
 {
     QStyleOptionButton opt;
-    opt.initFrom(button);
-    opt.text = button->text();
-    opt.icon = button->icon();
-    opt.iconSize = button->iconSize();
-    if (button->isDown()) {
-        opt.state |= QStyle::State_Sunken;
-    }
-    if (auto push = qobject_cast<const QPushButton*>(button)) {
-        if (push->isFlat()) {
-            opt.features |= QStyleOptionButton::Flat;
-        }
-        if (push->menu()) {
-            opt.features |= QStyleOptionButton::HasMenu;
-        }
-        if (push->autoDefault() || push->isDefault()) {
-            opt.features |= QStyleOptionButton::AutoDefaultButton;
-        }
-        if (push->isDefault()) {
-            opt.features |= QStyleOptionButton::DefaultButton;
-        }
-        if (push->isChecked()) {
-            opt.state |= QStyle::State_On;
-        }
-        if (!push->isFlat() && !push->isDown()) {
-            opt.state |= QStyle::State_Raised;
-        }
-        return opt;
-    }
-    auto box = qobject_cast<const QCheckBox*>(button);
-    if (box && box->checkState() == Qt::PartiallyChecked) {
-        opt.state |= QStyle::State_NoChange;
-    }
-    else {
-        opt.state |= button->isChecked() ? QStyle::State_On : QStyle::State_Off;
-    }
-    return opt;
-}
+    QStyle::ControlElement control = QStyle::CE_PushButton;
+    QStyle::SubElement contents = QStyle::SE_PushButtonContents;
+};
 
-QStyle::SubElement contentsOf(const QAbstractButton* button)
+template<class Button>
+bool ownOption(const QWidget* widget, QStyleOptionButton& opt)
 {
-    if (qobject_cast<const QCheckBox*>(button)) {
-        return QStyle::SE_CheckBoxContents;
+    // initStyleOption() is protected: reached as a class of its own would
+    struct Open: Button
+    {
+        static auto get()
+        {
+            return &Open::initStyleOption;
+        }
+    };
+    auto button = qobject_cast<const Button*>(widget);
+    if (button) {
+        (button->*Open::get())(&opt);
     }
-    if (qobject_cast<const QRadioButton*>(button)) {
-        return QStyle::SE_RadioButtonContents;
-    }
-    return QStyle::SE_PushButtonContents;
+    return button != nullptr;
 }
 
-/// The buttons whose text is looked after: not a tool button, whose style
-/// shortens it already
-bool isTextButton(const QAbstractButton* button)
+/// False for any other widget, a tool button too: its style shortens its text
+bool drawnAs(const QWidget* widget, Drawn& drawn)
 {
-    return button
-        && (qobject_cast<const QCheckBox*>(button) || qobject_cast<const QRadioButton*>(button)
-            || qobject_cast<const QPushButton*>(button));
+    if (ownOption<QCheckBox>(widget, drawn.opt)) {
+        drawn.control = QStyle::CE_CheckBox;
+        drawn.contents = QStyle::SE_CheckBoxContents;
+        return true;
+    }
+    if (ownOption<QRadioButton>(widget, drawn.opt)) {
+        drawn.control = QStyle::CE_RadioButton;
+        drawn.contents = QStyle::SE_RadioButtonContents;
+        return true;
+    }
+    return ownOption<QPushButton>(widget, drawn.opt);
 }
 
-int iconRoom(const QAbstractButton* button)
+int iconRoom(const QStyleOptionButton& opt)
 {
     // the 4 px a style puts between an icon and the text
-    return button->icon().isNull() ? 0 : button->iconSize().width() + 4;
-}
-
-/** A widget's layout and every layout in it told to ask again.
- *
- * updateGeometry() tells the outermost one only; the rows inside it kept what
- * their widgets asked before, until the next layout pass, and the panel read
- * the same least width with either set of widths.
- */
-void askAgain(QLayout* layout)
-{
-    for (int i = 0; i < layout->count(); ++i) {
-        if (QLayout* inner = layout->itemAt(i)->layout()) {
-            askAgain(inner);
-        }
-    }
-    layout->invalidate();
+    return opt.icon.isNull() ? 0 : opt.iconSize.width() + 4;
 }
 
 /// The edit a number field shows its value in
@@ -280,13 +244,39 @@ Room textRoom(const QWidget* widget)
         return {box->width() - aroundNumber(box, edit),
                 QFontMetrics(edit->font()).horizontalAdvance(edit->text())};
     }
-    auto button = qobject_cast<const QAbstractButton*>(widget);
-    if (!isTextButton(button) || button->text().isEmpty()) {
+    Drawn drawn;
+    if (!drawnAs(widget, drawn) || drawn.opt.text.isEmpty()) {
         return {};
     }
-    const QStyleOptionButton opt = optionOf(button);
-    const QRect contents = widget->style()->subElementRect(contentsOf(button), &opt, widget);
-    return {contents.width() - iconRoom(button), fm.horizontalAdvance(plainText(button->text()))};
+    const QRect contents = widget->style()->subElementRect(drawn.contents, &drawn.opt, widget);
+    return {contents.width() - iconRoom(drawn.opt),
+            fm.horizontalAdvance(plainText(drawn.opt.text))};
+}
+
+/// The width the widget takes to show its text whole; 0 for one that shows no
+/// text of its own, or wraps it
+int wholeTextWidth(const QWidget* widget)
+{
+    const Room room = textRoom(widget);
+    if (room.takes <= 0) {
+        return 0;
+    }
+    if (qobject_cast<const QAbstractSpinBox*>(widget) || qobject_cast<const QComboBox*>(widget)) {
+        return room.takes + widget->width() - room.has;
+    }
+    // never less than Qt would have it; an Elide widget's own is the short one
+    const int own = widget->minimumSizeHint().width();
+    Drawn drawn;
+    if (!drawnAs(widget, drawn)) {
+        return std::max(room.takes + widget->width() - room.has, own);
+    }
+    // What the style puts round the text, asked at a width of its own: the
+    // button may be narrower than its frame now
+    drawn.opt.rect = QRect(0, 0, 1000, std::max(widget->height(), 1));
+    const int whole = room.takes + iconRoom(drawn.opt) + drawn.opt.rect.width()
+        - widget->style()->subElementRect(drawn.contents, &drawn.opt, widget).width();
+    // but a push button's, which is a width of the style's for any text
+    return drawn.control == QStyle::CE_PushButton ? whole : std::max(whole, own);
 }
 
 }  // namespace
@@ -304,34 +294,6 @@ TaskTextFit::TaskTextFit(QWidget* panel, QScrollArea* area)
     area->viewport()->installEventFilter(this);
 }
 
-int TaskTextFit::wholeTextWidth(const QWidget* widget)
-{
-    const Room room = textRoom(widget);
-    if (room.takes <= 0) {
-        return 0;
-    }
-    // never less than Qt would have it; an Elide widget's own is the short one
-    if (auto label = qobject_cast<const QLabel*>(widget)) {
-        return std::max(room.takes + label->width() - room.has,
-                        label->minimumSizeHint().width());
-    }
-    if (qobject_cast<const QAbstractSpinBox*>(widget) || qobject_cast<const QComboBox*>(widget)) {
-        return room.takes + widget->width() - room.has;
-    }
-    auto button = qobject_cast<const QAbstractButton*>(widget);
-    QStyleOptionButton opt = optionOf(button);
-    // What the style puts round the text, asked at a width of its own: the
-    // button may be narrower than its frame now
-    opt.rect = QRect(0, 0, 1000, std::max(widget->height(), 1));
-    const int around =
-        opt.rect.width() - widget->style()->subElementRect(contentsOf(button), &opt, widget).width();
-    const int whole = room.takes + around + iconRoom(button);
-    // but a push button's, which is a width of the style's for any text
-    return qobject_cast<const QPushButton*>(widget)
-        ? whole
-        : std::max(whole, widget->minimumSizeHint().width());
-}
-
 // A form's own minimum width below what its layout needs (register 854): a
 // .ui's minimumSize stands in for the form's least width in the layout above
 // it, so the panel read 250 for the Welding Symbol form, whose layout needs
@@ -342,8 +304,9 @@ int TaskTextFit::wholeTextWidth(const QWidget* widget)
 // bound, kept aside, since the need changes with the look. Nothing inside a
 // scroll area of the page's own content: what scrolls there may be wider than
 // its view.
-void TaskTextFit::raiseFormFloors(QWidget* panel)
+bool TaskTextFit::raiseFormFloors(QWidget* panel)
 {
+    bool moved = false;
     constexpr const char *floorKey = "taskFormFloor";
     const QList<QWidget*> all = panel->findChildren<QWidget*>();
     // findChildren() lists a widget before its own children
@@ -371,34 +334,33 @@ void TaskTextFit::raiseFormFloors(QWidget* panel)
             w->setProperty(floorKey, floor);
         }
         const int least = std::max(floor.toInt(), l->totalMinimumSize().width());
-        if (least != w->minimumWidth())
+        if (least != w->minimumWidth()) {
             w->setMinimumWidth(least);
+            moved = true;
+        }
     }
+    return moved;
 }
 
 void TaskTextFit::refresh() const
 {
-    // Each level told, from the texts up to the panel: a widget says what it
-    // asks, and the layout it stands in asks it again
-    for (const Text& text : texts) {
-        for (QWidget* w = text.widget; w && w != panel; w = w->parentWidget()) {
-            if (QLayout* layout = w->layout()) {
-                askAgain(layout);
-            }
+    // updateGeometry() tells the outermost layout of a parent only; the rows
+    // inside it kept what their widgets asked before, until the next layout
+    // pass, and the panel read the same least width with either set of widths
+    for (auto layout : panel->findChildren<QLayout*>()) {
+        layout->invalidate();
+        if (auto w = qobject_cast<QWidget*>(layout->parent())) {
             w->updateGeometry();
         }
     }
-    if (QLayout* layout = panel->layout()) {
-        askAgain(layout);
-    }
-    panel->updateGeometry();
 }
 
 int TaskTextFit::need() const
 {
     refresh();
-    raiseFormFloors(panel);
-    refresh();
+    if (raiseFormFloors(panel)) {
+        refresh();
+    }
     return panel->minimumSizeHint().width();
 }
 
@@ -437,21 +399,17 @@ void TaskTextFit::giveForRoom()
     measured = state();
 }
 
-QString TaskTextFit::state() const
+std::vector<int> TaskTextFit::state() const
 {
-    QString res = QString::number(given) + QLatin1Char(':')
-        + QString::number(panel->minimumSizeHint().width());
+    std::vector<int> res {given, panel->minimumSizeHint().width()};
     for (const Text& text : texts) {
         if (text.widget) {
             // a blinking button's width is held for it, whichever of its two
             // texts it shows
             const int now = text.widget->minimumWidth();
             const bool held = now != text.few && now != text.whole;
-            res += QStringLiteral(",%1/%2/%3/%4")
-                       .arg(text.few)
-                       .arg(held ? 0 : text.whole)
-                       .arg(now)
-                       .arg(text.widget->isVisibleTo(panel) ? 1 : 0);
+            res.insert(res.end(), {text.few, held ? 0 : text.whole, now,
+                                   text.widget->isVisibleTo(panel)});
         }
     }
     return res;
@@ -640,15 +598,11 @@ bool TaskTextFit::paintCut(QWidget* widget)
                              label->foregroundRole());
         return true;
     }
-    auto button = qobject_cast<QAbstractButton*>(widget);
-    QStyleOptionButton opt = optionOf(button);
-    opt.text = fm.elidedText(button->text(), Qt::ElideRight, std::max(room.has, 0),
-                             Qt::TextShowMnemonic);
-    QStylePainter painter(widget);
-    painter.drawControl(qobject_cast<QCheckBox*>(widget)          ? QStyle::CE_CheckBox
-                            : qobject_cast<QRadioButton*>(widget) ? QStyle::CE_RadioButton
-                                                                  : QStyle::CE_PushButton,
-                        opt);
+    Drawn drawn;
+    drawnAs(widget, drawn);
+    drawn.opt.text = fm.elidedText(drawn.opt.text, Qt::ElideRight, std::max(room.has, 0),
+                                   Qt::TextShowMnemonic);
+    QStylePainter(widget).drawControl(drawn.control, drawn.opt);
     return true;
 }
 

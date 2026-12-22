@@ -109,6 +109,15 @@ class ExportersWork(unittest.TestCase):
         self.doc.recompute()
         self.assertEqual(expand([(level, "")]), [(wall, "")])
 
+    def testGbxmlSaysItIsNotFinished(self):
+        """And touches no file (register 915)"""
+        with open(self.path("a.xml"), "wb") as f:
+            f.write(b"good")
+        with self.assertRaisesRegex(NotImplementedError, "gbXML"):
+            bim("importGBXML").export([self.box], self.path("a.xml"))
+        with open(self.path("a.xml"), "rb") as f:
+            self.assertEqual(f.read(), b"good")
+
     def testCsg(self):
         try:
             import exportCSG

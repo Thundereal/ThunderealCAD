@@ -188,7 +188,7 @@ bool CmdTechDrawStackTop::isActive(void)
 
 void execStackTop(Gui::Command* cmd)
 {
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd);
+    TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd, DrawGuiUtil::PageUse::WorkOn);
     if (!page) {
         return;
     }
@@ -248,7 +248,7 @@ bool CmdTechDrawStackBottom::isActive(void)
 
 void execStackBottom(Gui::Command* cmd)
 {
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd);
+    TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd, DrawGuiUtil::PageUse::WorkOn);
     if (!page) {
         return;
     }
@@ -308,7 +308,7 @@ bool CmdTechDrawStackUp::isActive(void)
 
 void execStackUp(Gui::Command* cmd)
 {
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd);
+    TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd, DrawGuiUtil::PageUse::WorkOn);
     if (!page) {
         return;
     }
@@ -368,7 +368,7 @@ bool CmdTechDrawStackDown::isActive(void)
 
 void execStackDown(Gui::Command* cmd)
 {
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd);
+    TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd, DrawGuiUtil::PageUse::WorkOn);
     if (!page) {
         return;
     }

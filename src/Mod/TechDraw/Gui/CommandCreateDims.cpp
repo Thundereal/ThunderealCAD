@@ -1431,7 +1431,7 @@ void CmdTechDrawDimension::activated(int iMsg)
     // The page as every page command takes it (register 656): the one
     // picked, the only one, the one in front -- else a wait for a click on
     // a page or a pick in the tree, after which this runs again for it
-    TechDraw::DrawPage* drawPage = DrawGuiUtil::findPage(this);
+    TechDraw::DrawPage* drawPage = DrawGuiUtil::findPage(this, DrawGuiUtil::PageUse::WorkOn);
     auto vpp = drawPage ? dynamic_cast<ViewProviderPage*>(
                               Gui::Application::Instance->getViewProvider(drawPage))
                         : nullptr;
@@ -2338,7 +2338,7 @@ CmdTechDrawLinkDimension::CmdTechDrawLinkDimension()
 void CmdTechDrawLinkDimension::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this);
+    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this, DrawGuiUtil::PageUse::WorkOn);
     if (!page) {
         return;
     }

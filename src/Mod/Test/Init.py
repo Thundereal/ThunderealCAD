@@ -45,6 +45,7 @@ FreeCAD.__unit_test__ += [
     "TestPythonSyntax",
     "FeaturePythonChain",
     "ProxyKeptAsRead",
+    "ExportsKeepTheFile",
     "SandboxProgram",
     "SandboxPyodide",
     "SandboxModelDump",

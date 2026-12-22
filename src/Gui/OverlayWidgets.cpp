@@ -1106,6 +1106,17 @@ void OverlayTabWidget::fitMembers()
             continue;
         const QSize minimum = memberMinimum(dock);
         acrossNeed = std::max(acrossNeed, across ? minimum.height() : minimum.width());
+        // At the left or the right, of a width nobody has chosen, here or
+        // while docked: as wide as the panel's texts take whole
+        if (across || _acrossDragged)
+            continue;
+        for (const TaskView::TaskView *view : dock->findChildren<TaskView::TaskView*>()) {
+            const int whole = view->isVisibleTo(dock) && !view->dockWidthChosen()
+                ? view->wholeTextWidth() : 0;
+            if (whole > 0)
+                acrossNeed = std::max(acrossNeed,
+                                      minimum.width() + whole - view->minimumSizeHint().width());
+        }
     }
     if (acrossNeed > 0)
         acrossNeed += across ? height() - splitter->height() : width() - splitter->width();
@@ -1185,6 +1196,7 @@ void OverlayTabWidget::restore(ParameterGrp::handle handle)
     int offset2 = handle->GetInt("Offset3", 0);
     setOffset(QSize(offset1,offset2));
     setSizeDelta(handle->GetInt("Offset2", 0));
+    _acrossDragged = handle->GetBool("SizeDragged", false);
     if(width && height) {
         QRect rect(0, 0, width, height);
         switch(dockArea) {
@@ -2560,6 +2572,14 @@ void OverlayTabWidget::onSizeGripMove(const QPoint &p)
             return;
         rect.setTop(pos.y());
         break;
+    }
+    if (!_acrossDragged) {
+        _acrossDragged = true;
+        if (hGrp) {
+            Base::StateLocker lock(_saving);
+            hGrp->SetBool("SizeDragged", true);
+        }
+        queueFit();
     }
     this->setRect(rect.translated(-offset));
     OverlayManager::instance()->refresh();

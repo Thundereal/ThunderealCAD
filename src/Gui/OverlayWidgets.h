@@ -455,6 +455,9 @@ private:
     int _acrossNeed = 0;
     int _userAcross = 0;
     int _shownAcross = 0;
+    /// The size across is one the user dragged to: a dialog's panel then asks
+    /// for its least width only, not for its texts whole. Kept over a restart
+    bool _acrossDragged = false;
     QSize _userSize;
     bool _saving = false;
     /// Tabs asked for -- by Sizes that name no size, or a tab picked -- while

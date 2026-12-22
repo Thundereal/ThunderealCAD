@@ -126,6 +126,7 @@ public:
     std::atomic<bool> OverlayLeftTaskShow;
     std::atomic<bool> OverlayLeftClosed;
     std::atomic<bool> OverlayLeftTransparent;
+    std::atomic<bool> OverlayLeftSizeDragged;
     std::string OverlayRightWidgets;
     std::atomic<long> OverlayRightWidth;
     std::atomic<long> OverlayRightHeight;
@@ -139,6 +140,7 @@ public:
     std::atomic<bool> OverlayRightTaskShow;
     std::atomic<bool> OverlayRightClosed;
     std::atomic<bool> OverlayRightTransparent;
+    std::atomic<bool> OverlayRightSizeDragged;
     std::string OverlayTopWidgets;
     std::atomic<long> OverlayTopWidth;
     std::atomic<long> OverlayTopHeight;
@@ -152,6 +154,7 @@ public:
     std::atomic<bool> OverlayTopTaskShow;
     std::atomic<bool> OverlayTopClosed;
     std::atomic<bool> OverlayTopTransparent;
+    std::atomic<bool> OverlayTopSizeDragged;
     std::string OverlayBottomWidgets;
     std::atomic<long> OverlayBottomWidth;
     std::atomic<long> OverlayBottomHeight;
@@ -165,6 +168,7 @@ public:
     std::atomic<bool> OverlayBottomTaskShow;
     std::atomic<bool> OverlayBottomClosed;
     std::atomic<bool> OverlayBottomTransparent;
+    std::atomic<bool> OverlayBottomSizeDragged;
     std::string RemoveDownloadsPolicy;
     mutable std::shared_mutex valueLock;
 
@@ -398,6 +402,8 @@ public:
         funcs["Closed"] = &MiscParamsP::updateOverlayLeftClosed;
         OverlayLeftTransparent = this->subHandles[26]->GetBool("Transparent", false);
         funcs["Transparent"] = &MiscParamsP::updateOverlayLeftTransparent;
+        OverlayLeftSizeDragged = this->subHandles[26]->GetBool("SizeDragged", false);
+        funcs["SizeDragged"] = &MiscParamsP::updateOverlayLeftSizeDragged;
         OverlayRightWidgets = this->subHandles[27]->GetASCII("Widgets", "");
         funcs["Widgets"] = &MiscParamsP::updateOverlayRightWidgets;
         OverlayRightWidth = this->subHandles[27]->GetInt("Width", 0);
@@ -424,6 +430,8 @@ public:
         funcs["Closed"] = &MiscParamsP::updateOverlayRightClosed;
         OverlayRightTransparent = this->subHandles[27]->GetBool("Transparent", false);
         funcs["Transparent"] = &MiscParamsP::updateOverlayRightTransparent;
+        OverlayRightSizeDragged = this->subHandles[27]->GetBool("SizeDragged", false);
+        funcs["SizeDragged"] = &MiscParamsP::updateOverlayRightSizeDragged;
         OverlayTopWidgets = this->subHandles[28]->GetASCII("Widgets", "");
         funcs["Widgets"] = &MiscParamsP::updateOverlayTopWidgets;
         OverlayTopWidth = this->subHandles[28]->GetInt("Width", 0);
@@ -450,6 +458,8 @@ public:
         funcs["Closed"] = &MiscParamsP::updateOverlayTopClosed;
         OverlayTopTransparent = this->subHandles[28]->GetBool("Transparent", false);
         funcs["Transparent"] = &MiscParamsP::updateOverlayTopTransparent;
+        OverlayTopSizeDragged = this->subHandles[28]->GetBool("SizeDragged", false);
+        funcs["SizeDragged"] = &MiscParamsP::updateOverlayTopSizeDragged;
         OverlayBottomWidgets = this->subHandles[29]->GetASCII("Widgets", "");
         funcs["Widgets"] = &MiscParamsP::updateOverlayBottomWidgets;
         OverlayBottomWidth = this->subHandles[29]->GetInt("Width", 0);
@@ -476,6 +486,8 @@ public:
         funcs["Closed"] = &MiscParamsP::updateOverlayBottomClosed;
         OverlayBottomTransparent = this->subHandles[29]->GetBool("Transparent", false);
         funcs["Transparent"] = &MiscParamsP::updateOverlayBottomTransparent;
+        OverlayBottomSizeDragged = this->subHandles[29]->GetBool("SizeDragged", false);
+        funcs["SizeDragged"] = &MiscParamsP::updateOverlayBottomSizeDragged;
         RemoveDownloadsPolicy = this->subHandles[30]->GetASCII("RemoveDownloadsPolicy", "Never");
         funcs["RemoveDownloadsPolicy"] = &MiscParamsP::updateRemoveDownloadsPolicy;
     }
@@ -845,6 +857,10 @@ public:
         self->OverlayLeftTransparent = self->subHandles[26]->GetBool("Transparent", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
+    static void updateOverlayLeftSizeDragged(MiscParamsP *self) {
+        self->OverlayLeftSizeDragged = self->subHandles[26]->GetBool("SizeDragged", false);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayRightWidgets(MiscParamsP *self) {
         auto v = self->subHandles[27]->GetASCII("Widgets", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
@@ -899,6 +915,10 @@ public:
     // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayRightTransparent(MiscParamsP *self) {
         self->OverlayRightTransparent = self->subHandles[27]->GetBool("Transparent", false);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateOverlayRightSizeDragged(MiscParamsP *self) {
+        self->OverlayRightSizeDragged = self->subHandles[27]->GetBool("SizeDragged", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayTopWidgets(MiscParamsP *self) {
@@ -957,6 +977,10 @@ public:
         self->OverlayTopTransparent = self->subHandles[28]->GetBool("Transparent", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
+    static void updateOverlayTopSizeDragged(MiscParamsP *self) {
+        self->OverlayTopSizeDragged = self->subHandles[28]->GetBool("SizeDragged", false);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayBottomWidgets(MiscParamsP *self) {
         auto v = self->subHandles[29]->GetASCII("Widgets", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
@@ -1011,6 +1035,10 @@ public:
     // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayBottomTransparent(MiscParamsP *self) {
         self->OverlayBottomTransparent = self->subHandles[29]->GetBool("Transparent", false);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateOverlayBottomSizeDragged(MiscParamsP *self) {
+        self->OverlayBottomSizeDragged = self->subHandles[29]->GetBool("SizeDragged", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateRemoveDownloadsPolicy(MiscParamsP *self) {
@@ -1375,6 +1403,13 @@ static const App::ParamRegistry::Registrar _MiscParamsRegistrar({
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/MainWindow/DockWindows/OverlayLeft", "OverlayLeftTransparent", "Transparent", App::ParamInfo::Bool, false)
         .setTitle("Overlay left: transparent")
         .setDoc("The overlay panel of the left side lets the 3D view show through."),
+    App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/MainWindow/DockWindows/OverlayLeft", "OverlayLeftSizeDragged", "SizeDragged", App::ParamInfo::Bool, false)
+        .setTitle("Overlay left: size chosen")
+        .setDoc("You have dragged the edge of the overlay panel of the left side. Its size\n"
+"is then yours: a task panel shown in it is widened only as far as it\n"
+"cannot do without, not to show every text whole. Stored by the\n"
+"program at the drag; turned off, the panel is widened for its texts\n"
+"again from the next start."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/MainWindow/DockWindows/OverlayRight", "OverlayRightWidgets", "Widgets", App::ParamInfo::String, "")
         .setTitle("Overlay right: dock windows")
         .setDoc("The names of the dock windows laid over the right side of the 3D view,\n"
@@ -1425,6 +1460,13 @@ static const App::ParamRegistry::Registrar _MiscParamsRegistrar({
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/MainWindow/DockWindows/OverlayRight", "OverlayRightTransparent", "Transparent", App::ParamInfo::Bool, false)
         .setTitle("Overlay right: transparent")
         .setDoc("The overlay panel of the right side lets the 3D view show through."),
+    App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/MainWindow/DockWindows/OverlayRight", "OverlayRightSizeDragged", "SizeDragged", App::ParamInfo::Bool, false)
+        .setTitle("Overlay right: size chosen")
+        .setDoc("You have dragged the edge of the overlay panel of the right side. Its size\n"
+"is then yours: a task panel shown in it is widened only as far as it\n"
+"cannot do without, not to show every text whole. Stored by the\n"
+"program at the drag; turned off, the panel is widened for its texts\n"
+"again from the next start."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/MainWindow/DockWindows/OverlayTop", "OverlayTopWidgets", "Widgets", App::ParamInfo::String, "")
         .setTitle("Overlay top: dock windows")
         .setDoc("The names of the dock windows laid over the top side of the 3D view,\n"
@@ -1475,6 +1517,13 @@ static const App::ParamRegistry::Registrar _MiscParamsRegistrar({
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/MainWindow/DockWindows/OverlayTop", "OverlayTopTransparent", "Transparent", App::ParamInfo::Bool, false)
         .setTitle("Overlay top: transparent")
         .setDoc("The overlay panel of the top side lets the 3D view show through."),
+    App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/MainWindow/DockWindows/OverlayTop", "OverlayTopSizeDragged", "SizeDragged", App::ParamInfo::Bool, false)
+        .setTitle("Overlay top: size chosen")
+        .setDoc("You have dragged the edge of the overlay panel of the top side. Its size\n"
+"is then yours: a task panel shown in it is widened only as far as it\n"
+"cannot do without, not to show every text whole. Stored by the\n"
+"program at the drag; turned off, the panel is widened for its texts\n"
+"again from the next start."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/MainWindow/DockWindows/OverlayBottom", "OverlayBottomWidgets", "Widgets", App::ParamInfo::String, "")
         .setTitle("Overlay bottom: dock windows")
         .setDoc("The names of the dock windows laid over the bottom side of the 3D view,\n"
@@ -1525,6 +1574,13 @@ static const App::ParamRegistry::Registrar _MiscParamsRegistrar({
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/MainWindow/DockWindows/OverlayBottom", "OverlayBottomTransparent", "Transparent", App::ParamInfo::Bool, false)
         .setTitle("Overlay bottom: transparent")
         .setDoc("The overlay panel of the bottom side lets the 3D view show through."),
+    App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/MainWindow/DockWindows/OverlayBottom", "OverlayBottomSizeDragged", "SizeDragged", App::ParamInfo::Bool, false)
+        .setTitle("Overlay bottom: size chosen")
+        .setDoc("You have dragged the edge of the overlay panel of the bottom side. Its size\n"
+"is then yours: a task panel shown in it is widened only as far as it\n"
+"cannot do without, not to show every text whole. Stored by the\n"
+"program at the drag; turned off, the panel is widened for its texts\n"
+"again from the next start."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/DownloadManager", "RemoveDownloadsPolicy", "RemoveDownloadsPolicy", App::ParamInfo::String, "Never")
         .setTitle("Downloads: when finished downloads leave the list")
         .setDoc("When the Downloads window takes a finished download off its list. Never: it stays until you press Clean up. Exit: the list is emptied when the program exits. SuccessFullDownload: a download leaves the list as soon as it has finished well; a failed one stays. Change it if the list grows long or you never look back at it. Another value counts as Never."),
@@ -3956,6 +4012,38 @@ void MiscParams::removeOverlayLeftTransparent() {
 }
 
 // Auto generated code (Tools/params_utils.py:define)
+const char *MiscParams::docOverlayLeftSizeDragged() {
+    return QT_TRANSLATE_NOOP("MiscParams",
+"You have dragged the edge of the overlay panel of the left side. Its size\n"
+"is then yours: a task panel shown in it is widened only as far as it\n"
+"cannot do without, not to show every text whole. Stored by the\n"
+"program at the drag; turned off, the panel is widened for its texts\n"
+"again from the next start.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+bool MiscParams::getOverlayLeftSizeDragged() {
+    return instance()->OverlayLeftSizeDragged.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & MiscParams::defaultOverlayLeftSizeDragged() {
+    const static bool def = false;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void MiscParams::setOverlayLeftSizeDragged(const bool &v) {
+    instance()->subHandles[26]->SetBool("SizeDragged",v);
+    instance()->OverlayLeftSizeDragged = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void MiscParams::removeOverlayLeftSizeDragged() {
+    instance()->subHandles[26]->RemoveBool("SizeDragged");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayRightWidgets() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The names of the dock windows laid over the right side of the 3D view,\n"
@@ -4336,6 +4424,38 @@ void MiscParams::setOverlayRightTransparent(const bool &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayRightTransparent() {
     instance()->subHandles[27]->RemoveBool("Transparent");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *MiscParams::docOverlayRightSizeDragged() {
+    return QT_TRANSLATE_NOOP("MiscParams",
+"You have dragged the edge of the overlay panel of the right side. Its size\n"
+"is then yours: a task panel shown in it is widened only as far as it\n"
+"cannot do without, not to show every text whole. Stored by the\n"
+"program at the drag; turned off, the panel is widened for its texts\n"
+"again from the next start.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+bool MiscParams::getOverlayRightSizeDragged() {
+    return instance()->OverlayRightSizeDragged.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & MiscParams::defaultOverlayRightSizeDragged() {
+    const static bool def = false;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void MiscParams::setOverlayRightSizeDragged(const bool &v) {
+    instance()->subHandles[27]->SetBool("SizeDragged",v);
+    instance()->OverlayRightSizeDragged = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void MiscParams::removeOverlayRightSizeDragged() {
+    instance()->subHandles[27]->RemoveBool("SizeDragged");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4722,6 +4842,38 @@ void MiscParams::removeOverlayTopTransparent() {
 }
 
 // Auto generated code (Tools/params_utils.py:define)
+const char *MiscParams::docOverlayTopSizeDragged() {
+    return QT_TRANSLATE_NOOP("MiscParams",
+"You have dragged the edge of the overlay panel of the top side. Its size\n"
+"is then yours: a task panel shown in it is widened only as far as it\n"
+"cannot do without, not to show every text whole. Stored by the\n"
+"program at the drag; turned off, the panel is widened for its texts\n"
+"again from the next start.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+bool MiscParams::getOverlayTopSizeDragged() {
+    return instance()->OverlayTopSizeDragged.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & MiscParams::defaultOverlayTopSizeDragged() {
+    const static bool def = false;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void MiscParams::setOverlayTopSizeDragged(const bool &v) {
+    instance()->subHandles[28]->SetBool("SizeDragged",v);
+    instance()->OverlayTopSizeDragged = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void MiscParams::removeOverlayTopSizeDragged() {
+    instance()->subHandles[28]->RemoveBool("SizeDragged");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayBottomWidgets() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The names of the dock windows laid over the bottom side of the 3D view,\n"
@@ -5102,6 +5254,38 @@ void MiscParams::setOverlayBottomTransparent(const bool &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayBottomTransparent() {
     instance()->subHandles[29]->RemoveBool("Transparent");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *MiscParams::docOverlayBottomSizeDragged() {
+    return QT_TRANSLATE_NOOP("MiscParams",
+"You have dragged the edge of the overlay panel of the bottom side. Its size\n"
+"is then yours: a task panel shown in it is widened only as far as it\n"
+"cannot do without, not to show every text whole. Stored by the\n"
+"program at the drag; turned off, the panel is widened for its texts\n"
+"again from the next start.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+bool MiscParams::getOverlayBottomSizeDragged() {
+    return instance()->OverlayBottomSizeDragged.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & MiscParams::defaultOverlayBottomSizeDragged() {
+    const static bool def = false;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void MiscParams::setOverlayBottomSizeDragged(const bool &v) {
+    instance()->subHandles[29]->SetBool("SizeDragged",v);
+    instance()->OverlayBottomSizeDragged = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void MiscParams::removeOverlayBottomSizeDragged() {
+    instance()->subHandles[29]->RemoveBool("SizeDragged");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

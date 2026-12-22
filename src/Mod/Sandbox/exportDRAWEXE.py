@@ -25,8 +25,7 @@ __author__ = "Sebastian Hoogen <github@sebastianhoogen.de>"
 
 import FreeCAD, Part
 
-if open.__module__ == '__builtin__':
-        pythonopen = open
+pythonopen = open  # before the open() of this module
 
 # unsupported primitives
 # Part:: Wedge, Helix, Spiral, Elipsoid

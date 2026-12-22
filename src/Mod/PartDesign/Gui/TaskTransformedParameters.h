@@ -265,7 +265,6 @@ protected:
     QCheckBox *checkBoxHideBase = nullptr;
 
     QSplitter *splitter = nullptr;
-    int defaultMinimumHeight = 150;
 
     QLabel *labelMessage = nullptr;
     /// The originals' elements found again by name when the panel opened,

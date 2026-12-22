@@ -65,8 +65,6 @@ TaskMultiTransformParameters::TaskMultiTransformParameters(ViewProviderTransform
     ui->setupUi(proxy);
     this->groupLayout()->addWidget(proxy);
 
-    defaultMinimumHeight = 300;
-
     setupBaseUI();
 
     // Create a context menu for the listview of transformation features
@@ -207,7 +205,6 @@ void TaskMultiTransformParameters::closeSubTask()
         disconnect(ui->checkBoxUpdateView, nullptr, subTask, nullptr);
         delete subTask;
         subTask = nullptr;
-        this->proxy->setMinimumHeight(this->defaultMinimumHeight);
     }
 }
 
@@ -257,9 +254,6 @@ void TaskMultiTransformParameters::onTransformEdit()
     else
         return; // TODO: Show an error?
     
-    this->proxy->setMinimumHeight(this->defaultMinimumHeight
-            + subTask->getProxyWidget()->minimumHeight());
-
     subTask->setEnabledTransaction(isEnabledTransaction());
     Base::connect(ui->checkBoxUpdateView, &QCheckBox::toggled,
             subTask, &TaskTransformedParameters::onUpdateView);

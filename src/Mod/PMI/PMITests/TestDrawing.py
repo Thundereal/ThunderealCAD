@@ -896,6 +896,126 @@ class TestMarksOnTheirOwnFace(unittest.TestCase):
         self.assertEqual([(d.Name, why) for d, why in result.left],
                          [(turn.Name, TechDrawPMI.ANGLE)])
 
+    def dimension_line_gaps(self, view):
+        """From each frame to each dimension's line -- not its extension lines --
+        on paper, in mm: {(frame, dimension): mm}"""
+        out = {}
+        for d in self.doc.Objects:
+            if not d.isDerivedFrom("TechDraw::DrawViewDimension") or not d.Source \
+                    or d.References2D[0][0] != view:
+                continue
+            size = TechDrawPMI._text_size(d.Source, d.Type)
+            p, q = TechDrawPMI._dimension_lines(view, list(d.References2D[0][1]), d.Type,
+                                                (d.X.Value, d.Y.Value), size, view.getScale())[-1]
+            line = Part.makeLine(V(*p, 0), V(*q, 0))
+            for name, c in self.got(view).items():
+                x0, y0, x1, y1 = TechDrawPMI._box(c, view.getScale())
+                frame = Part.makePlane(x1 - x0, y1 - y0, V(x0, y0, 0))
+                out[name, d.Source.Name] = frame.distToShape(line)[0]
+        return out
+
+    def test_frames_keep_off_dimension_lines(self):
+        """A frame outside the part is 4 mm off its outline; a dimension's line is
+        as far from the frame. Also one the user drags onto a frame, imported
+        again: the frame no one moved makes way"""
+        self.plate()
+        sides = self.add("TolerancedFeature", "Feature", References=[
+            (self.solid, [face_at(self.solid.Shape, p) for p in (V(30, 0, 5), V(30, 40, 5))])])
+        self.add("Dimension", "Deep", Type="Width", Features=[sides],
+                 Plane=App.Placement(V(-12, 20, 10), App.Rotation()))
+        for name, value in (("Flat", 0.05), ("Flat2", 0.1)):
+            self.on("GeometricTolerance", name, V(5, 5, 10), Characteristic="Flatness",
+                    Value=value)
+        self.doc.recompute()
+        view = self.look()
+        TechDrawPMI.importAnnotations(view)
+        self.doc.recompute()
+        gaps = self.dimension_line_gaps(view)
+        self.assertEqual(len(gaps), 2, gaps)
+        self.assertGreaterEqual(min(gaps.values()), 4.0 - 1e-6, gaps)
+        # Its line through the middle of the frame on its side
+        dim = [d for d in self.doc.Objects if d.isDerivedFrom("TechDraw::DrawViewDimension")][0]
+        beside = min(self.got(view).values(), key=lambda c: c.X.Value)
+        self.assertLess(beside.X.Value, -30.0)
+        dim.X = beside.X.Value - TechDrawPMI.LINE_UNDER_TEXT[1] \
+            * TechDrawPMI._text_size(dim.Source, dim.Type)[0]
+        at = (dim.X.Value, dim.Y.Value)
+        self.assertLess(min(self.dimension_line_gaps(view).values()), 1e-6)
+        TechDrawPMI.importAnnotations(view)
+        self.assertEqual((dim.X.Value, dim.Y.Value), at)
+        gaps = self.dimension_line_gaps(view)
+        self.assertGreaterEqual(min(gaps.values()), 4.0 - 1e-2, gaps)
+        # And stands still from then on
+        was = {n: (c.X.Value, c.Y.Value) for n, c in self.got(view).items()}
+        TechDrawPMI.importAnnotations(view)
+        self.assertEqual({n: (c.X.Value, c.Y.Value) for n, c in self.got(view).items()}, was)
+
+    def test_again_nothing_moves(self):
+        """Imported again with nothing changed, on a drawing with little room, no
+        frame moves for the dimensions that came after it"""
+        plate = Part.makeBox(80, 50, 10)
+        for x in (15, 65):
+            plate = plate.cut(Part.makeCylinder(4, 10, V(x, 25, 0)))
+        self.part(plate)
+        top = V(5, 5, 10)
+        self.on("GeometricTolerance", "Flat", top, Characteristic="Flatness", Value=0.05)
+        self.on("Datum", "DatumT", top, Letter="T")
+        self.on("Note", "Say", top, Text=["GROUND"])
+        self.on("GeometricTolerance", "Cyl", V(19, 25, 5), Characteristic="Cylindricity",
+                Value=0.1)
+        for name, kind, points, at in (
+                ("Long", "Width", (V(0, 20, 5), V(80, 20, 5)), V(40, 62, 10)),
+                ("Deep", "Width", (V(40, 0, 5), V(40, 50, 5)), V(-12, 25, 10)),
+                ("Bore", "Diameter", (V(69, 25, 5),), V(75, 40, 10))):
+            feature = self.add("TolerancedFeature", "Feature", References=[
+                (self.solid, [face_at(self.solid.Shape, p) for p in points])])
+            self.add("Dimension", name, Type=kind, Features=[feature],
+                     Plane=App.Placement(at, App.Rotation()))
+        self.doc.recompute()
+        for scale in (0.5, 0.75, 1.0):
+            with self.subTest(scale):
+                view = self.look(scale=scale)
+                TechDrawPMI.importAnnotations(view)
+                self.doc.recompute()
+
+                def places():
+                    return {n: (c.X.Value, c.Y.Value, c.OriginX.Value, c.OriginY.Value)
+                            for n, c in self.got(view).items()}
+
+                was = places()
+                self.assertEqual(len(was), 4)
+                TechDrawPMI.importAnnotations(view)
+                now = places()
+                for n in was:
+                    for a, b in zip(was[n], now[n]):
+                        self.assertAlmostEqual(a, b, places=6, msg=n)
+
+    def test_out_of_sync_is_said_in_words(self):
+        """The notice of a page behind its PMI views names what changed as a user
+        does, not by property"""
+        self.plate()
+        pview = self.add("View", "Plan", Standard="Top")
+        self.on("Datum", "DatumT", V(5, 5, 10), Letter="T", Views=[pview])
+        self.doc.recompute()
+        TechDrawPMI.pageFromViews([pview])
+        said = []
+
+        def hear(_who, text, level):
+            if level == "Warning":
+                said.append(text)
+
+        App.Console.AttachObserver(hear)
+        try:
+            pview.Standard = "Front"
+            self.doc.recompute()
+            TechDrawPMI.markOutOfSync(self.doc)
+        finally:
+            App.Console.DetachObserver(hear)
+        said = [text for text in said if "no longer looks" in text]
+        self.assertEqual(len(said), 1, said)
+        self.assertNotIn("Direction", said[0])
+        self.assertIn("the direction it looks in", said[0])
+
     def test_the_lettering_is_the_drawing_s(self):
         """With no size set, the places are planned for the size the marks are drawn
         at, TechDraw's own default"""

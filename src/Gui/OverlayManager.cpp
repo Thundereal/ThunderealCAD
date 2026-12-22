@@ -207,20 +207,6 @@ public:
     /// What WCAG 2 asks of a text of a panel's size
     static constexpr double Readable = 4.5;
 
-    /// The contrast of two colours, 1 to 21, as WCAG 2 defines it
-    static double contrast(const QColor &a, const QColor &b) {
-        auto luminance = [](const QColor &c) {
-            auto linear = [](double v) {
-                return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
-            };
-            return 0.2126 * linear(c.redF()) + 0.7152 * linear(c.greenF())
-                + 0.0722 * linear(c.blueF());
-        };
-        const double la = luminance(a);
-        const double lb = luminance(b);
-        return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
-    }
-
     /** The text of an overlaid task panel, where the sheet's own does not read
      * on it (register 899). The panel's ground is the theme's
      * (docs/HandsOnQueue.md entry 69), the sheet's text is for what lies
@@ -238,8 +224,9 @@ public:
         const QColor field = themeColour("TextEditFieldBackgroundColor",
                                          palette.color(QPalette::Base));
         panelField = field;
-        const double read = sheetText.isValid() ? contrast(sheetText, panel) : Readable;
-        if (read >= Readable || contrast(text, panel) <= read) {
+        const double read = sheetText.isValid()
+            ? OverlayManager::contrast(sheetText, panel) : Readable;
+        if (read >= Readable || OverlayManager::contrast(text, panel) <= read) {
             return {};
         }
         const QColor disabled = themeColour("TextDisabledColor",
@@ -2804,6 +2791,20 @@ int OverlayManager::overlayAlpha(int alpha)
     return std::clamp(alpha, 0, 255);
 }
 
+double OverlayManager::contrast(const QColor &a, const QColor &b)
+{
+    auto luminance = [](const QColor &c) {
+        auto linear = [](double v) {
+            return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * linear(c.redF()) + 0.7152 * linear(c.greenF())
+            + 0.0722 * linear(c.blueF());
+    };
+    const double la = luminance(a);
+    const double lb = luminance(b);
+    return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
+}
+
 QBrush OverlayManager::overlayHoverBackground(int alpha)
 {
     auto manager = Application::Instance ? Application::Instance->styleParameterManager()
@@ -3276,8 +3277,9 @@ static void paintRowBands(QAbstractItemView *view, const QPaintEvent *ev)
         const QColor text = view->palette().color(QPalette::Text);
         const QBrush items = OverlayManager::overlayItemBackground(own, alpha, view);
         const bool lost = field.isValid() && items.style() != Qt::NoBrush
-            && Sheet::contrast(text, items.color()) < Sheet::Readable
-            && Sheet::contrast(text, field) > Sheet::contrast(text, items.color());
+            && OverlayManager::contrast(text, items.color()) < Sheet::Readable
+            && OverlayManager::contrast(text, field)
+                > OverlayManager::contrast(text, items.color());
         for (auto p = lost ? view->parentWidget() : nullptr; p; p = p->parentWidget()) {
             if (qobject_cast<QFrame*>(p)
                     && p->property("class").toString() == QLatin1String("content")) {

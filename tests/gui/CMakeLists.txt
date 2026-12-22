@@ -6762,6 +6762,13 @@ fc_add_gui_test(GuiFemWarpTrueScale_tests_run fem-warp-true-scale.py
 fc_add_gui_test(GuiFemResultHidesMesh_tests_run fem-result-hides-mesh.py
                 --timeout 300)
 
+# FEM's Run Solver with a program that is not there, that ends badly or that
+# is still running as the document closes: no wait cursor is left, and the
+# user is told which program and where to set its path (register 878). Needs
+# no solver installed: small scripts stand in for one.
+fc_add_gui_test(GuiFemRunSolverNotStarted_tests_run fem-run-solver-not-started.py
+                --timeout 300)
+
 # A colour bar stays in sight beside a panel laid over its view: slid left of
 # the FEM result's panel in the overlay on the right, back at the edge when it
 # closes (register 768). It is laid out at the view's right edge under the

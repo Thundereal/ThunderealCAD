@@ -2749,6 +2749,7 @@ class TestSpreadsheetXlsxImport(unittest.TestCase):
         '<row r="6"><c r="B6" t="str"><v>plain text</v></c><c r="C6" t="e"><v>#N/A</v></c></row>'
         '<row r="7"><c r="B7"><f>len*2</f><v>50</v></c><c r="C7"><f>dat+1</f><v>8</v></c></row>'
         '<row r="8"><c r="B8"><f>Other!A1+1</f><v>4</v></c></row>'
+        '<row r="9"><c r="B9" t="str"><f>IF(B1&gt;20,"=B1+1","small")</f><v>=B1+1</v></c></row>'
     )
 
     def setUp(self):
@@ -2831,6 +2832,14 @@ class TestSpreadsheetXlsxImport(unittest.TestCase):
         main = self.sheet("Main")
         self.assertEqual(main.B4, 13)
         self.assertTrue(any("B4" in m and "ROUND" in m for m in self.heard), self.heard)
+
+    def testAFormulaGivingATextLikeAFormulaStays(self):
+        """817 with 821: a value that begins with '=' is no sign of an unreadable formula"""
+        main = self.sheet("Main")
+        self.assertEqual(main.B9, "=B1+1")
+        self.assertIn("B1", main.getContents("B9"))
+        self.assertIn("small", main.getContents("B9"))
+        self.assertFalse(any("B9" in m for m in self.heard), self.heard)
 
     def testBooleanTextAndErrorCells(self):
         """818: t="b", t="str" and t="e" cells are imported"""

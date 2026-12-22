@@ -4374,6 +4374,21 @@ fc_add_gui_test(GuiTaskPanelWidthCombo_tests_run task-panel-content-width.py --t
 set_property(TEST GuiTaskPanelWidthCombo_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_KIND=combo"
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/task-panel-width-combo.user.cfg")
+# The idle task panel fits the Combo View at its fresh width (register 771):
+# no horizontal scroll bar; a dock the user never dragged as wide as the idle
+# command boxes need (a quarter of the window at most), kept for the session;
+# dragged narrower, the user's width kept and the titles elided with "...";
+# 501's widen and restore unchanged.
+fc_add_gui_test(GuiTaskBoxFitsFreshWidth_tests_run task-box-fits-fresh-width.py --timeout 240)
+# The width the idle need gives that dock is never kept as the user's: not by an
+# overlay it goes into, nor over a restart; one the user dragged is, both ways.
+# Seven sessions, one after another
+fc_add_gui_test(GuiTaskDockWidthKept_tests_run task-dock-width-kept.py --timeout 900)
+# A dialog's form is never squeezed below what its layout needs, whatever
+# minimum width its .ui gives it: the Welding Symbol form in the Classic look,
+# docked, docked wider by a drag, and in an overlay (register 854)
+fc_add_gui_test(GuiTaskFormLeastWidth_tests_run task-form-least-width-honoured.py
+                --timeout 240)
 # The Light and Dark packs switch the window to the custom title bar, and this
 # test runs through that switch: it is what guards the window being Qt's
 # active window again after it. On X11 it was not -- no overlaid panel had the

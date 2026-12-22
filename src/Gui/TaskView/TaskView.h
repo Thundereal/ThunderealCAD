@@ -227,6 +227,22 @@ public:
     void restoreActionStyle();
 
     QSize minimumSizeHint() const override;
+    /** What the watchers' command boxes need across to show their titles
+     * and entries whole -- every watcher of the workbench, shown or not, so
+     * that a selection never moves it -- with the panel's margins, the scroll
+     * area's frame and vertical bar and the task view's margins; 0 for none.
+     * A box holding other widgets does not count: the idle page asks for no
+     * room for those (register 501). The width a docked task view the user
+     * never dragged follows with no dialog shown (fitDock(), register 771).
+     */
+    int idleCommandWidth() const;
+
+    /** The dock's width that is the user's while it is widened -- for the idle
+     * command boxes or for a dialog's page -- and 0 while it is not: its
+     * width is the user's then. What an overlay the dock goes into takes, as
+     * an automatic width is never kept as the user's (register 771).
+     */
+    int userDockWidth() const;
 
     /// The dialog whose page is shown, or null while the watchers are
     const TaskInfo *currentTaskInfo() const;
@@ -434,6 +450,26 @@ protected:
     /// with none; a drag of the dock's edge changes it by the release
     int dockPressWidth = -1;
     bool watchedMainWindow = false;
+    /// fitDock(): the widest the watchers' command boxes have needed this
+    /// session (idleCommandWidth()), which a dock the user never dragged
+    /// follows with no dialog shown -- never narrowing it again on a
+    /// workbench switch -- and whether the user has dragged it: then their
+    /// width wins, and below the need the titles elide (register 771)
+    int dockIdleNeed = 0;
+    bool dockDragged = false;
+    /// The width the dock had before the idle need first widened it, 0 with
+    /// none or once the user dragged it. Kept over a restart, as dockDragged
+    /// is: the main window restores the widened width
+    /// (MainWindowParams::TaskDockOwnWidth, TaskDockDragged)
+    int dockOwnWidth = 0;
+    /// fitDock(): the dock is about to be widened from \a width for the idle
+    /// need: kept as dockOwnWidth, unless one is
+    void keepOwnWidth(int width);
+    /// fitDock(): the width last asked of the main window's resizeDocks(),
+    /// 0 once the dock lands near it. It lands at the next layout pass, and a
+    /// fitDock() before that took the old width for the user's (771: 431
+    /// seen after going back to 270, and the Pad's OK stayed at 431)
+    int dockAskedWidth = 0;
 
     /// The open dialogs. One at most while ControlSingleton::exclusive().
     std::vector<TaskInfo> taskInfos;

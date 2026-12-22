@@ -35,7 +35,8 @@ TaskHeader::TaskHeader(const QIcon &icon, const QString &title, bool expandable,
     myTitle->setProperty("class", "header");
     myTitle->setText(title);
     myTitle->setIcon(icon);
-    myTitle->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Preferred);
+    // narrower than its text when the box is: it elides it (register 771)
+    myTitle->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
 
     connect(myTitle, &ActionLabel::clicked, this, &TaskHeader::fold);
 

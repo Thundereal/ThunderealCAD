@@ -71,6 +71,8 @@ public:
         signalParamChanged("Geometry");
         signalParamChanged("Maximized");
         signalParamChanged("MainWindowState");
+        signalParamChanged("TaskDockDragged");
+        signalParamChanged("TaskDockOwnWidth");
         signalParamChanged("StatusBar");
         signalParamChanged("WindowStateRestored");
         signalParamChanged("Theme");
@@ -101,6 +103,8 @@ public:
     std::string Geometry;
     std::atomic<bool> Maximized;
     std::string MainWindowState;
+    std::atomic<bool> TaskDockDragged;
+    std::atomic<long> TaskDockOwnWidth;
     std::atomic<bool> StatusBar;
     std::atomic<bool> WindowStateRestored;
     std::string Theme;
@@ -158,6 +162,10 @@ public:
         funcs["Maximized"] = &MainWindowParamsP::updateMaximized;
         MainWindowState = this->handle->GetASCII("MainWindowState", "");
         funcs["MainWindowState"] = &MainWindowParamsP::updateMainWindowState;
+        TaskDockDragged = this->handle->GetBool("TaskDockDragged", false);
+        funcs["TaskDockDragged"] = &MainWindowParamsP::updateTaskDockDragged;
+        TaskDockOwnWidth = this->handle->GetInt("TaskDockOwnWidth", 0);
+        funcs["TaskDockOwnWidth"] = &MainWindowParamsP::updateTaskDockOwnWidth;
         StatusBar = this->handle->GetBool("StatusBar", true);
         funcs["StatusBar"] = &MainWindowParamsP::updateStatusBar;
         WindowStateRestored = this->handle->GetBool("WindowStateRestored", false);
@@ -304,6 +312,14 @@ public:
         self->MainWindowState = std::move(v);
     }
     // Auto generated code (Tools/params_utils.py:define)
+    static void updateTaskDockDragged(MainWindowParamsP *self) {
+        self->TaskDockDragged = self->handle->GetBool("TaskDockDragged", false);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateTaskDockOwnWidth(MainWindowParamsP *self) {
+        self->TaskDockOwnWidth = self->handle->GetInt("TaskDockOwnWidth", 0);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateStatusBar(MainWindowParamsP *self) {
         self->StatusBar = self->handle->GetBool("StatusBar", true);
     }
@@ -446,6 +462,18 @@ static const App::ParamRegistry::Registrar _MainWindowParamsRegistrar({
 "it. Stored by the program when the window closes; a preference\n"
 "pack that holds a layout stores it too, and the layout follows a\n"
 "change. Not for editing by hand."),
+    App::ParamInfo("Gui", "MainWindowParams", "User parameter:BaseApp/Preferences/MainWindow", "TaskDockDragged", "TaskDockDragged", App::ParamInfo::Bool, false)
+        .setTitle("Main window: task panel width chosen")
+        .setDoc("You have dragged the edge of the docked panel that shows the tasks.\n"
+"Its width is then yours, and the program no longer widens the panel\n"
+"to show its commands whole. Stored by the program at the drag;\n"
+"turned off, the width is chosen for you again from the next start."),
+    App::ParamInfo("Gui", "MainWindowParams", "User parameter:BaseApp/Preferences/MainWindow", "TaskDockOwnWidth", "TaskDockOwnWidth", App::ParamInfo::Int, 0)
+        .setTitle("Main window: task panel width before widening")
+        .setDoc("Width in pixels the docked panel that shows the tasks had before\n"
+"the program widened it to show its commands whole; laid over the\n"
+"3D view, the panel takes this width. 0 means it was not widened.\n"
+"Stored by the program."),
     App::ParamInfo("Gui", "MainWindowParams", "User parameter:BaseApp/Preferences/MainWindow", "StatusBar", "StatusBar", App::ParamInfo::Bool, true)
         .setTitle("Main window: status bar")
         .setDoc("The status bar was last shown. Stored by the program when the\n"
@@ -1222,6 +1250,68 @@ void MainWindowParams::setMainWindowState(const std::string &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeMainWindowState() {
     instance()->handle->RemoveASCII("MainWindowState");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *MainWindowParams::docTaskDockDragged() {
+    return QT_TRANSLATE_NOOP("MainWindowParams",
+"You have dragged the edge of the docked panel that shows the tasks.\n"
+"Its width is then yours, and the program no longer widens the panel\n"
+"to show its commands whole. Stored by the program at the drag;\n"
+"turned off, the width is chosen for you again from the next start.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+bool MainWindowParams::getTaskDockDragged() {
+    return instance()->TaskDockDragged.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & MainWindowParams::defaultTaskDockDragged() {
+    const static bool def = false;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void MainWindowParams::setTaskDockDragged(const bool &v) {
+    instance()->handle->SetBool("TaskDockDragged",v);
+    instance()->TaskDockDragged = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void MainWindowParams::removeTaskDockDragged() {
+    instance()->handle->RemoveBool("TaskDockDragged");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *MainWindowParams::docTaskDockOwnWidth() {
+    return QT_TRANSLATE_NOOP("MainWindowParams",
+"Width in pixels the docked panel that shows the tasks had before\n"
+"the program widened it to show its commands whole; laid over the\n"
+"3D view, the panel takes this width. 0 means it was not widened.\n"
+"Stored by the program.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+long MainWindowParams::getTaskDockOwnWidth() {
+    return instance()->TaskDockOwnWidth.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const long & MainWindowParams::defaultTaskDockOwnWidth() {
+    const static long def = 0;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void MainWindowParams::setTaskDockOwnWidth(const long &v) {
+    instance()->handle->SetInt("TaskDockOwnWidth",v);
+    instance()->TaskDockOwnWidth = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void MainWindowParams::removeTaskDockOwnWidth() {
+    instance()->handle->RemoveInt("TaskDockOwnWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

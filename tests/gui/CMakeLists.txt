@@ -6556,7 +6556,7 @@ set_property(TEST GuiTdSmartDimPickModelGeometry_tests_run APPEND PROPERTY ENVIR
              "GT_SMART_ROW=22")
 
 # A drag with mouse buttons held navigates the page while a page tool runs:
-# the tool stays with its picks; plain clicks act as before (register 603)
+# the tool stays with its picks; a plain right click opens its menu (603, 924)
 fc_add_gui_test(GuiTdPageToolDragNavigates_tests_run
                 td-page-tool-drag-navigates.py
                 --timeout 300)

@@ -40,18 +40,44 @@ std::string& notice()
     return text;
 }
 
+/// `path` as the file system calls take it. On Windows one near the 260
+/// characters they stop at is given its \\?\ form, which has no such end.
+std::filesystem::path native(const std::string& path)
+{
+    std::filesystem::path out = std::filesystem::u8path(path);
+#ifdef _WIN32
+    if (out.is_absolute() && out.native().size() >= 240 && out.native().rfind(L"\\\\", 0) != 0) {
+        // taken as it is written: no '/', no "..", no two separators in a row
+        out = out.lexically_normal().make_preferred();
+        out = std::filesystem::path(L"\\\\?\\" + out.native());
+    }
+#endif
+    return out;
+}
+
 /// What was written to `path`, on the disk
 bool syncFile(const std::string& path)
 {
 #ifdef _WIN32
-    HANDLE file = CreateFileW(std::filesystem::u8path(path).c_str(), GENERIC_WRITE,
-                              FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
-                              FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file == INVALID_HANDLE_VALUE) {
-        return false;
+    // A flush needs a handle that may write, which a read-only file gives
+    // nobody -- the attached files are, and a copy of one is
+    const std::wstring name = native(path).native();
+    const DWORD attributes = GetFileAttributesW(name.c_str());
+    const bool readOnly = attributes != INVALID_FILE_ATTRIBUTES
+        && (attributes & FILE_ATTRIBUTE_READONLY) != 0;
+    if (readOnly) {
+        SetFileAttributesW(name.c_str(), attributes & ~DWORD(FILE_ATTRIBUTE_READONLY));
     }
-    const bool done = FlushFileBuffers(file) != 0;
-    CloseHandle(file);
+    HANDLE file = CreateFileW(name.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                              nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    bool done = false;
+    if (file != INVALID_HANDLE_VALUE) {
+        done = FlushFileBuffers(file) != 0;
+        CloseHandle(file);
+    }
+    if (readOnly) {
+        SetFileAttributesW(name.c_str(), attributes);
+    }
     return done;
 #else
     const int file = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
@@ -66,9 +92,13 @@ bool syncFile(const std::string& path)
 
 bool link(const std::string& from, const std::string& to)
 {
+    // For the tests: a file system that makes none
+    const char* test = std::getenv("FC_RECOVERY_TEST");
+    if (test && std::string("nolink") == test) {
+        return false;
+    }
     std::error_code error;
-    std::filesystem::create_hard_link(std::filesystem::u8path(from), std::filesystem::u8path(to),
-                                      error);
+    std::filesystem::create_hard_link(native(from), native(to), error);
     return !error;
 }
 
@@ -91,17 +121,36 @@ void CrashRecovery::step(const char* name)
 std::vector<std::string> CrashRecovery::takeBlobs(const std::string& from, const std::string& to)
 {
     std::vector<std::string> unreadable;
-    if (!Base::FileInfo(from).isDir()) {
+    // Listed here, and not by FileInfo, which has no way to say that it could
+    // not: a folder that cannot be looked into is not an empty one. One that
+    // is not there is, and what the log misses then is said (lacking()).
+    std::error_code error;
+    const auto status = std::filesystem::status(native(from), error);
+    if (status.type() == std::filesystem::file_type::not_found) {
         return unreadable;
+    }
+    std::vector<std::string> names;
+    if (!error) {
+        std::filesystem::directory_iterator it(native(from), error);
+        for (; !error && it != std::filesystem::directory_iterator(); it.increment(error)) {
+            std::error_code none;
+            if (!it->is_directory(none)) {
+                // char8_t since C++20
+                const auto name = it->path().filename().u8string();
+                names.emplace_back(name.begin(), name.end());
+            }
+        }
+    }
+    if (error) {
+        THROWM(Base::FileSystemError, "the folder with the files attached to it, '" + from
+                                      + "', cannot be looked into: " + error.message());
     }
     Base::FileInfo(to).createDirectories();
     std::vector<std::string> taken;
     std::size_t copied = 0;
-    for (const auto& file : Base::FileInfo(from).getDirectoryContent()) {
-        if (!file.isFile()) {
-            continue;
-        }
-        const std::string target = to + "/" + file.fileName();
+    for (const auto& name : names) {
+        const Base::FileInfo file(from + "/" + name);
+        const std::string target = to + "/" + name;
         if (link(file.filePath(), target)) {
             taken.push_back(target);
             continue;
@@ -114,9 +163,10 @@ std::vector<std::string> CrashRecovery::takeBlobs(const std::string& from, const
         // Not for want of room or of a right to write, where it is the file
         // itself that cannot be read: what it held is gone, the rest is not
         if (FileBlobManager::hashFile(file.filePath().c_str()).empty()) {
-            unreadable.push_back(file.fileName());
+            unreadable.push_back(name);
             continue;
         }
+        Base::FileInfo(target).deleteFile();
         for (const auto& path : taken) {
             Base::FileInfo(path).deleteFile();
         }

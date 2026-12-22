@@ -27,6 +27,7 @@ at that step, kill:<step> ends the process there. Claims:
   - an attached file that cannot be read stops nothing: the rest is recovered, the file is
     named, and the old directory is kept;
   - so is one that only an undo would bring back;
+  - where the file system makes no hard link the files are copied, read-only ones too;
   - the folder of the attached files emptied, or gone, is no folder without any: all of
     them are said missing, and the old directory is kept. One that cannot be looked into
     makes the recovery fail, nothing lost: what is in it may be all there;
@@ -328,6 +329,23 @@ class CrashRecovery(unittest.TestCase):
         self.assertEqual(len(told), 1, got["told"])
         self.assertIn("kept for undo", told[0])
         self.assertTrue(os.path.exists(os.path.join(old, "history", "log.db")))
+
+    def testWhereNoHardLinkIsMadeTheFilesAreCopied(self):
+        # large ones too: a file each in the store, and read-only
+        for count, size in ((self.COUNT, self.SIZE), (2, 24000000)):
+            with self.subTest(size=size):
+                shutil.rmtree(os.path.join(self.dir, "work"), True)
+                crashed, made = self.session(count, size)
+                temp = os.path.join(self.dir, "copied%d" % size)
+                old = self.copyOf(crashed, temp)
+                blobs = os.path.join(old, "blobs")
+                if size > self.SIZE:
+                    self.assertTrue([n for n in os.listdir(blobs)
+                                     if not os.access(os.path.join(blobs, n), os.W_OK)],
+                                    "the case did not arise")
+                got = self.recover(old, temp, "nolink")
+                self.assertEqual(got.get("found"), made, got.get("error"))
+                self.assertFalse(os.path.exists(old))
 
     def testNoAttachedFilesAreNotAnEmptySession(self):
         crashed, made = self.session()

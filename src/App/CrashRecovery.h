@@ -24,7 +24,8 @@ namespace App::CrashRecovery
 
 /** A step of the recovery reached, for its tests
  * (src/Mod/Test/CrashRecovery.py): FC_RECOVERY_TEST=fail:<step> throws here,
- * kill:<step> ends the process as a crash does. Nothing without it.
+ * kill:<step> ends the process as a crash does; nolink makes takeBlobs() copy
+ * where it could link. Nothing without it.
  */
 AppExport void step(const char* name);
 

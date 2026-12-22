@@ -4029,7 +4029,9 @@ names are the test hook's, `FC_RECOVERY_TEST=fail:<step>|kill:<step>`):
    makes one, a copy where not, checked (`FileInfo::copyTo`) and flushed. None
    is ever written in place -- a segment's generation is replaced by the next,
    a loose file is read-only -- so a link shares nothing that changes, and the
-   sweep that follows deletes links.
+   sweep that follows deletes links. A folder that cannot be listed stops the
+   recovery here: it is not an empty one. One that is empty, or not there, does
+   not: what the log names and nobody has is told as missing.
 2. `log`: a copy by SQLite's backup, always: one state of the store, its WAL
    included, whoever has it open. Never a link: SQLite writes both files, and
    a WAL left beside a database that has moved on is replayed onto it.

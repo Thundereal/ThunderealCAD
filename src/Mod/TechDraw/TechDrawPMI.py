@@ -748,6 +748,8 @@ def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, sc
         side = math.copysign(10.0, -(wanted[0] - mx) * uy + (wanted[1] - my) * ux)
         sides += [(mx - uy * s, my + ux * s) for s in (side, -side)]
     off = [_grown(b, FRAME_CLEAR) for b in frames]
+    # Its lines too keep the room its text does: where they come is reckoned
+    around = [_grown(b, GAP) for b in boxes]
     for want, clear in [(want, clear) for want in sides for clear in (off, [])]:
         # Out: from the middle of what it measures, where nearest, to its text
         near = [p for p, _q in _dimension_lines(view, subs, "", want, size, scale)]
@@ -771,7 +773,7 @@ def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, sc
             lines = _dimension_lines(view, subs, kind, (x, y), size, scale)
             # The last is its line, the others reach out to it; all on the sheet
             if all(_within(bounds, p) for line in lines for p in line) \
-                    and not any(_clip(b, p, q) for b in boxes for p, q in lines) \
+                    and not any(_clip(b, p, q) for b in around for p, q in lines) \
                     and not any(_clip(b, *lines[-1]) for b in clear if lines):
                 return x, y
             if last is not None and math.hypot(x - last[0], y - last[1]) < 1e-9:

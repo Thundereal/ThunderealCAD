@@ -1,0 +1,476 @@
+"""A PartDesign panel shows its texts whole while there is room, "..." below.
+
+opwin, in the Classic look, the right overlay dragged to 320 px: the Pad's
+"Reversed" had 72 of the 79 px it needs, "Linearize" 72 of 78. PartDesign's
+panels let a text go down to about six letters so that a panel can be made
+narrow (the reporter, 2026-10-23: "to have sensible minimum size too"), and
+asked for no more than that: 226 px for the Pad as an overlay, 299 with every
+text whole. Width alone did not cure it either: the Hole's panel as wide as all
+its texts take still gave "Include in depth" 74 of its 109 px.
+
+As ruled (notes, 2026-12-22): a panel whose width nobody chose asks for its
+whole texts, up to a third of the window; a width the user dragged stays, also
+one dragged before the panel opened, widened to the least width only; what does
+not fit ends in "...", the whole text in its hint; a panel does not move back
+and forth as its texts change with its mode.
+
+The Classic look, a fresh profile. For the Pad, the Pocket, the Revolution, the
+Hole and the Fillet, claims:
+  - docked, never dragged: every text whole; the edit ended, the dock is back;
+  - laid over the view, never dragged: the same, solid and see-through, and the
+    overlay no wider than a third of the window;
+  - the overlay dragged to 200 before: no wider than the panel's least width;
+    a text is cut, each one cut has its whole text first in its hint, and is
+    drawn with "..."; the edit ended, 200 again;
+  - the overlay dragged to 320 before: it stays at 320, and what the panel has
+    room for is whole.
+And:
+  - the Pad's Type and the Hole's Threaded switched there and back: the overlay
+    is never narrower than before, and as wide the second time as the first;
+  - the dock dragged narrower during the Pad's edit: it stays there, at the
+    least width or above, its cut texts with "...".
+Pictures of each, texts-<panel>-<phase>.png, go to notes.
+
+Run through scripts/gui-test.cmd (Windows, hidden desktop) or
+scripts/gui-test.sh (xvfb).
+"""
+import os
+import time
+import traceback
+
+import FreeCAD
+import FreeCADGui
+import Part
+from PySide import QtCore, QtGui, QtWidgets
+
+Qt = QtCore.Qt
+OUT = os.environ["GT_OUT"]
+RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
+DOC = "PanelTexts"
+KINDS = ("Pad", "Pocket", "Revolution", "Hole", "Fillet")
+counts = {"pass": 0, "fail": 0}
+
+
+def note(msg):
+    with open(RESULT, "a", encoding="utf-8") as f:
+        f.write(str(msg) + "\n")
+        f.flush()
+
+
+def check(name, cond, detail=""):
+    cond = bool(cond)
+    counts["pass" if cond else "fail"] += 1
+    note(("PASS " if cond else "FAIL ") + name + (" | " + str(detail) if detail else ""))
+    return cond
+
+
+def settle(seconds):
+    end = time.time() + seconds
+    while time.time() < end:
+        QtWidgets.QApplication.processEvents()
+        time.sleep(0.02)
+
+
+def mw():
+    return FreeCADGui.getMainWindow()
+
+
+def cls(w):
+    return w.metaObject().className()
+
+
+def combo_dock():
+    return next((d for d in mw().findChildren(QtWidgets.QDockWidget)
+                 if d.objectName() == "Combo View"), None)
+
+
+def show_tasks():
+    d = combo_dock()
+    d.show()
+    tabs = d.widget().findChild(QtWidgets.QTabWidget)
+    for i in range(tabs.count() if tabs else 0):
+        if tabs.tabText(i).replace("&", "") == "Tasks":
+            tabs.setCurrentIndex(i)
+    settle(0.6)
+
+
+def holder():
+    """The overlay the Combo View is in, or its dock"""
+    w = combo_dock()
+    while w is not None:
+        if cls(w) == "Gui::OverlayTabWidget":
+            return w
+        w = w.parentWidget()
+    return combo_dock()
+
+
+def overlaid():
+    return cls(holder()) == "Gui::OverlayTabWidget"
+
+
+def task_area():
+    for a in combo_dock().findChildren(QtWidgets.QScrollArea):
+        w = a.widget()
+        if a.isVisible() and w is not None and cls(w) == "Gui::TaskView::TaskPanel":
+            return a
+    return None
+
+
+def task_view():
+    return next((w for w in combo_dock().findChildren(QtWidgets.QWidget)
+                 if cls(w) == "Gui::TaskView::TaskView"), None)
+
+
+def plain(w):
+    return w.text().replace("&", "")
+
+
+def room_and_text(w):
+    """The width the widget has for its text, and the text's own"""
+    fm = w.fontMetrics()
+    if isinstance(w, QtWidgets.QLabel):
+        pad = 8 if cls(w) == "Gui::ElideLabel" else 0
+        return (w.contentsRect().width() - 2 * w.margin() - pad, fm.horizontalAdvance(w.text()))
+    opt = QtWidgets.QStyleOptionButton()
+    opt.initFrom(w)
+    opt.text = w.text()
+    opt.icon = w.icon()
+    opt.iconSize = w.iconSize()
+    if isinstance(w, QtWidgets.QPushButton):
+        if w.autoDefault():
+            opt.features |= QtWidgets.QStyleOptionButton.AutoDefaultButton
+        what = QtWidgets.QStyle.SE_PushButtonContents
+    elif isinstance(w, QtWidgets.QRadioButton):
+        what = QtWidgets.QStyle.SE_RadioButtonContents
+    else:
+        what = QtWidgets.QStyle.SE_CheckBoxContents
+    icon = 0 if w.icon().isNull() else w.iconSize().width() + 4
+    return (w.style().subElementRect(what, opt, w).width() - icon,
+            fm.horizontalAdvance(plain(w)))
+
+
+def texts():
+    out = []
+    kinds = (QtWidgets.QCheckBox, QtWidgets.QRadioButton, QtWidgets.QLabel, QtWidgets.QPushButton)
+    for w in task_area().widget().findChildren(QtWidgets.QWidget):
+        if not isinstance(w, kinds) or not w.isVisible() or not w.text():
+            continue
+        if isinstance(w, QtWidgets.QLabel) and (w.wordWrap() or "<" in w.text()):
+            continue
+        out.append(w)
+    return out
+
+
+def cut():
+    res = []
+    for w in texts():
+        has, takes = room_and_text(w)
+        if has < takes:
+            res.append((w, has, takes))
+    return res
+
+
+def told(items):
+    return ["%s %r %d<%d" % (cls(w), plain(w)[:20], has, takes) for w, has, takes in items]
+
+
+def picture(name):
+    holder().grab().save(os.path.join(OUT, "texts-%s.png" % name))
+
+
+def hint_of(w):
+    """What the widget's hint says, asked as the pointer resting on it does"""
+    QtWidgets.QToolTip.hideText()
+    p = QtCore.QPoint(4, w.height() // 2)
+    QtWidgets.QApplication.sendEvent(
+        w, QtGui.QHelpEvent(QtCore.QEvent.ToolTip, p, w.mapToGlobal(p)))
+    text = QtWidgets.QToolTip.text()
+    QtWidgets.QToolTip.hideText()
+    return text
+
+
+def dotted(w, has):
+    """Drawn as the text shortened with "..." is: the same picture as the
+    widget holding that shorter text, at the same size. An Elide widget is
+    left out: it draws itself."""
+    if cls(w).startswith("Gui::Elide"):
+        return True
+    full = w.text()
+    short = w.fontMetrics().elidedText(full, Qt.ElideRight, has, Qt.TextShowMnemonic)
+    now = w.grab().toImage()
+    was = w.blockSignals(True)
+    w.setText(short)
+    other = w.grab().toImage()
+    w.setText(full)
+    w.blockSignals(was)
+    return now == other
+
+
+def check_cut(tag):
+    """Each text cut is drawn with "...", its hint begins with the whole of it"""
+    items = cut()
+    note("INFO %s: cut %s" % (tag, told(items)))
+    bad = []
+    for w, has, takes in items:
+        hint = hint_of(w)
+        if not hint.replace("<p>", "").startswith(plain(w)):
+            bad.append("%r hint %r" % (plain(w), hint[:50]))
+        if not dotted(w, has):
+            bad.append("%r not drawn with dots" % plain(w))
+    check("%s: each cut text ends in '...', the whole of it in its hint" % tag, not bad, bad)
+    return items
+
+
+def make():
+    doc = FreeCAD.newDocument(DOC)
+    body = doc.addObject("PartDesign::Body", "Body")
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    box.Length = box.Width = box.Height = 10
+    sk = body.newObject("Sketcher::SketchObject", "Sketch")
+    sk.Support = (box, ["Face6"])
+    sk.MapMode = "FlatFace"
+    sk.addGeometry(Part.Circle(FreeCAD.Vector(5, 5, 0), FreeCAD.Vector(0, 0, 1), 2))
+    doc.recompute()
+    return doc, body, box, sk
+
+
+def feature(doc, body, box, sk, kind):
+    f = body.newObject("PartDesign::" + kind, kind)
+    if kind == "Fillet":
+        f.Base = (box, ["Edge1", "Edge2"])
+    else:
+        f.Profile = sk
+    if kind == "Revolution":
+        f.ReferenceAxis = (sk, ["V_Axis"])
+    doc.recompute()
+    return f
+
+
+def edit(f):
+    FreeCADGui.getDocument(DOC).setEdit(f, 0)
+    settle(2.5)
+
+
+def end():
+    FreeCADGui.getDocument(DOC).resetEdit()
+    settle(1.5)
+
+
+def focus_field():
+    """The focus in a field of the panel: an overlay is solid then"""
+    mw().activateWindow()
+    spin = next((w for w in task_area().widget().findChildren(QtWidgets.QAbstractSpinBox)
+                 if w.isVisible() and w.isEnabled()), None)
+    if spin is not None:
+        spin.setFocus()
+    settle(0.8)
+
+
+def drag_overlay(width):
+    """The overlay's size grip dragged until it is width px wide"""
+    for _ in range(3):
+        hold = holder()
+        grip = next(w for w in hold.findChildren(QtWidgets.QWidget)
+                    if cls(w) == "Gui::OverlaySizeGrip")
+        g = hold.mapToGlobal(QtCore.QPoint(0, 0))
+        middle = mw().mapToGlobal(QtCore.QPoint(0, 0)).x() + mw().width() // 2
+        at_left = g.x() + hold.width() // 2 < middle
+        x = g.x() + width if at_left else g.x() + hold.width() - width
+        QtWidgets.QApplication.sendEvent(grip, QtGui.QMouseEvent(
+            QtCore.QEvent.MouseMove, QtCore.QPointF(1, 1),
+            QtCore.QPointF(x, g.y() + hold.height() / 2),
+            Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
+        settle(0.4)
+
+
+def drag_edge(dock, dx):
+    """The dock's edge toward the 3D view dragged by dx away from the dock, as
+    the mouse does it (task-box-fits-fresh-width.py)"""
+    w = mw()
+    ext = w.style().pixelMetric(QtWidgets.QStyle.PM_DockWidgetSeparatorExtent, None, w)
+    g = dock.geometry()
+    if w.dockWidgetArea(dock) == Qt.LeftDockWidgetArea:
+        start = QtCore.QPoint(g.right() + max(ext, 2) // 2 + 1, g.center().y())
+        dx = -dx
+    else:
+        start = QtCore.QPoint(g.left() - max(ext, 2) // 2 - 1, g.center().y())
+
+    def send(kind, pos, buttons):
+        QtWidgets.QApplication.sendEvent(w, QtGui.QMouseEvent(
+            kind, QtCore.QPointF(pos), QtCore.QPointF(w.mapToGlobal(pos)),
+            Qt.LeftButton, buttons, Qt.NoModifier))
+
+    send(QtCore.QEvent.MouseMove, start, Qt.NoButton)
+    settle(0.1)
+    send(QtCore.QEvent.MouseButtonPress, start, Qt.LeftButton)
+    for i in range(1, 11):
+        send(QtCore.QEvent.MouseMove, start + QtCore.QPoint(-dx * i // 10, 0), Qt.LeftButton)
+        settle(0.03)
+    send(QtCore.QEvent.MouseButtonRelease, start + QtCore.QPoint(-dx, 0), Qt.NoButton)
+    settle(0.8)
+
+
+def undragged(features, phase):
+    for kind, f in features.items():
+        show_tasks()
+        before = holder().width()
+        edit(f)
+        tag = "%s, %s" % (kind, phase)
+        third = mw().width() // 3
+        for look in ("solid", "see-through") if overlaid() else ("",):
+            if look == "see-through":
+                FreeCADGui.runCommand("Std_DockOverlayTransparentAll")
+            focus_field()
+            name = tag + (", " + look if look else "")
+            note("INFO %s: %d before, %d now, a third of the window %d, least %d, room %d" % (
+                name, before, holder().width(), third, task_view().minimumSizeHint().width(),
+                task_area().viewport().width()))
+            picture("%s-%s%s" % (kind, phase, "-" + look if look else ""))
+            items = cut()
+            check("%s: every text is whole" % name, not items, told(items))
+            check("%s: no wider than a third of the window" % name, holder().width() <= third + 8,
+                  (holder().width(), third))
+        if overlaid():
+            FreeCADGui.runCommand("Std_DockOverlayTransparentAll")
+            settle(0.8)
+        end()
+        after = holder().width()
+        check("%s: the edit ended, the width is back" % tag, abs(after - before) <= 8,
+              (before, after))
+
+
+def modes(features):
+    def swing(name, switch, there, back):
+        first = holder().width()
+        switch(there)
+        settle(1.2)
+        second = holder().width()
+        switch(back)
+        settle(1.2)
+        third = holder().width()
+        switch(there)
+        settle(1.2)
+        fourth = holder().width()
+        note("INFO %s: %s" % (name, (first, second, third, fourth)))
+        check("%s: never narrower, no moving back and forth" % name,
+              first <= second == third == fourth, (first, second, third, fourth))
+
+    edit(features["Pad"])
+    combo = next((w for w in task_area().widget().findChildren(QtWidgets.QComboBox)
+                  if w.objectName() == "changeMode" and w.isVisible()), None)
+    if check("the Pad has its Type box", combo is not None):
+        now = combo.currentIndex()
+        for i in range(combo.count()):
+            if i != now:
+                swing("the Pad's Type %d, %d and back" % (now, i), combo.setCurrentIndex, i, now)
+        combo.setCurrentIndex(now)
+        settle(1)
+    end()
+    edit(features["Hole"])
+    boxes = [w for w in task_area().widget().findChildren(QtWidgets.QComboBox) if w.isVisible()]
+    note("INFO the Hole's boxes: %s" % [(w.objectName(), w.count()) for w in boxes])
+    thread = next((w for w in boxes if w.objectName() == "ThreadType" and w.count() > 1), None)
+    if check("the Hole has its Standard box", thread is not None):
+        now = thread.currentIndex()
+        swing("the Hole's Standard %d, 1 and back" % now, thread.setCurrentIndex,
+              1 if now != 1 else 0, now)
+    end()
+
+
+def dragged(features):
+    show_tasks()
+    drag_overlay(200)
+    if not check("the overlay is dragged to 200", abs(holder().width() - 200) <= 4,
+                 holder().width()):
+        return
+    some = 0
+    for kind, f in features.items():
+        show_tasks()
+        edit(f)
+        focus_field()
+        tag = "%s, dragged to 200 before" % kind
+        least = task_view().minimumSizeHint().width()
+        around = holder().width() - task_view().width()
+        note("INFO %s: %d wide, least %d, around %d" % (tag, holder().width(), least, around))
+        picture("%s-dragged-200" % kind)
+        check("%s: as wide as its least width and no more" % tag,
+              holder().width() <= max(200, least + around + 12), (holder().width(), least, around))
+        some += len(check_cut(tag))
+        end()
+        check("%s: the edit ended, 200 again" % tag, abs(holder().width() - 200) <= 4,
+              holder().width())
+    check("precondition: texts were cut at that width", some > 0, some)
+    show_tasks()
+    drag_overlay(320)
+    for kind, f in features.items():
+        show_tasks()
+        edit(f)
+        focus_field()
+        tag = "%s, dragged to 320 before" % kind
+        wide = holder().width()
+        least = task_view().minimumSizeHint().width()
+        around = wide - task_view().width()
+        check("%s: it stays, or has the least width" % tag,
+              abs(wide - max(320, least + around)) <= 12, (wide, least, around))
+        items = check_cut(tag)
+        picture("%s-dragged-320" % kind)
+        if kind != "Hole":
+            check("%s: room for every text, and each is whole" % tag, not items, told(items))
+        end()
+
+
+def dock_dragged(features):
+    show_tasks()
+    edit(features["Pad"])
+    d = combo_dock()
+    least = task_view().minimumSizeHint().width() + d.width() - task_view().width()
+    drag_edge(d, least - d.width() - 60)
+    settle(1)
+    narrow = d.width()
+    note("INFO the dock dragged during the Pad's edit: %d, least %d" % (narrow, least))
+    check("the Pad docked, dragged as narrow as it goes: near its least width, and it stays",
+          abs(narrow - least) <= 8, (narrow, least))
+    picture("Pad-dock-dragged")
+    items = check_cut("the Pad docked, dragged narrow")
+    check("the Pad docked, dragged narrow: precondition, a text is cut", items, len(items))
+    end()
+
+
+def run():
+    try:
+        FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt(
+            "AutoSaveTimeout", 0)
+        check("the Classic look is applied", FreeCADGui.applyTheme("Classic"))
+        settle(2.5)
+        FreeCADGui.activateWorkbench("PartDesignWorkbench")
+        settle(2)
+        doc, body, box, sk = make()
+        features = {kind: feature(doc, body, box, sk, kind) for kind in KINDS}
+        if not check("the Combo View is docked", not overlaid()):
+            return
+        undragged(features, "docked")
+        dock_state = mw().saveState()
+        FreeCADGui.runCommand("Std_DockOverlayAll")
+        settle(2.5)
+        show_tasks()
+        if check("every dock overlaid: the Combo View is in an overlay", overlaid()):
+            undragged(features, "overlaid")
+            modes(features)
+            dragged(features)
+            FreeCADGui.runCommand("Std_DockOverlayAll")
+            settle(2.5)
+        if check("docked again", not overlaid()):
+            mw().restoreState(dock_state)
+            settle(1)
+            dock_dragged(features)
+    except Exception:
+        note("ABORT " + traceback.format_exc().replace("\n", " | "))
+    finally:
+        note("INFO %d passed, %d failed" % (counts["pass"], counts["fail"]))
+        for n in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(n)
+        note("DONE")
+        QtCore.QTimer.singleShot(300, mw().close)
+
+
+QtCore.QTimer.singleShot(3000, run)

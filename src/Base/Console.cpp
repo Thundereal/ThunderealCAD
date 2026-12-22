@@ -57,9 +57,19 @@ namespace
 thread_local std::string consoleContext;
 /// Inside the replay of a queued message: it was named where it was sent
 thread_local bool replayingQueued = false;
-/// The thread the console was made on, at start-up: the main thread, the
-/// only one the Python observers are called on (register 839)
-std::thread::id consoleMainThread;
+/// Each thread's own mark: its address tells the threads apart
+thread_local char threadMark = 0;
+/// The mark of the thread the console was made on, at start-up: the main
+/// thread, the only one the Python observers are called on (register 839).
+/// Initialised at compile time: the console may be made while the globals of
+/// other files are, before this file's, and an object with a constructor (a
+/// std::thread::id) was emptied again after that
+std::atomic<const char*> consoleMainThread {nullptr};
+
+bool onConsoleMainThread()
+{
+    return consoleMainThread == &threadMark;
+}
 
 /// \a msg naming the context, if a warning or an error that does not yet
 std::string inContext(bool warnOrError, const std::string& msg)
@@ -210,7 +220,7 @@ ConsoleSingleton::ConsoleSingleton()
     : _defaultLogLevel(FC_LOGLEVEL_MSG)
 #endif
 {
-    consoleMainThread = std::this_thread::get_id();
+    consoleMainThread = &threadMark;
 }
 
 ConsoleSingleton::~ConsoleSingleton()
@@ -1067,7 +1077,7 @@ public:
         if (!Py_IsInitialized()) {
             return;
         }
-        if (std::this_thread::get_id() != consoleMainThread) {
+        if (!onConsoleMainThread()) {
             {
                 std::lock_guard<std::mutex> guard(queueMutex);
                 if (queue.size() < maxQueued) {
@@ -1136,7 +1146,7 @@ public:
     /// is dropped: it is never handed over there.
     void retire()
     {
-        if (std::this_thread::get_id() == consoleMainThread) {
+        if (onConsoleMainThread()) {
             drain();
         }
         retired = true;

@@ -44,9 +44,10 @@ import Draft
 from OpenSCADFeatures import *
 from OpenSCADUtils import *
 
-# Save the native open function to avoid collisions
-if open.__module__ in ['__builtin__', 'io']:
-    pythonopen = open
+# Python's own, before the open() of this module takes its name. It was saved
+# only where open.__module__ is "__builtin__" or "io", and that is "_io" now
+# (register 914)
+pythonopen = open
 import ply.lex as lex
 import ply.yacc as yacc
 
@@ -901,7 +902,7 @@ def processSVG(fname, ext):
     # pathName is a Global
     filename = os.path.join(pathName,fname+'.'+ext)
     # Use the native Python open which was saved as `pythonopen`
-    parser.parse(pythonopen(filename))
+    parser.parse(pythonopen(filename, encoding='utf8'))
 
     #combine SVG objects into one
     shapes = []

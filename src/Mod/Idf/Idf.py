@@ -26,9 +26,10 @@ from FreeCAD import Base
 from math import *
 import ImportGui
 
-# to distinguish python built-in open function from the one declared here
-if open.__module__ in ['__builtin__','io']:
-    pythonopen = open
+# Python's own, before the open() of this module takes its name. It was saved
+# only where open.__module__ is "__builtin__" or "io", and that is "_io" now
+# (register 914)
+pythonopen = open
 
 ##########################################################
 # Script version dated 19-Jan-2012                       #

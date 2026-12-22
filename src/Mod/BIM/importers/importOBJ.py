@@ -27,6 +27,7 @@ from collections import defaultdict
 
 import FreeCAD
 from freecad import writewhole
+from importers import exportItems
 import Arch
 import Draft
 import DraftGeomUtils
@@ -52,8 +53,10 @@ else:
 #  and supports exporting faces with more than 3 vertices
 #  and supports object colors / materials
 
-if open.__module__ in ['__builtin__','io']:
-    pythonopen = open
+# Python's own, before the open() of this module takes its name. It was saved
+# only where open.__module__ is "__builtin__" or "io", and that is "_io" now
+# (register 914)
+pythonopen = open
 
 def findVert(aVertex,aList):
     "finds aVertex in aList, returns index"
@@ -189,9 +192,7 @@ def _write(exportSet, outfile, filename, colors):
     dosegment = param.GetBool("ColladaExportFaceColor", True)
 
     exportList = list(exportSet)
-    objectslist = Draft.get_group_contents(exportList, walls=True,
-                                           addgroups=True)
-    objectslist = Arch.pruneIncluded(objectslist)
+    objectslist = exportItems.expand(exportList)
 
     filenamemtl = filename[:-4] + ".mtl"
     materials = []
@@ -296,7 +297,9 @@ def _write(exportSet, outfile, filename, colors):
                         vobj.mapShapeColors(sobj.Document)
                         facecolors = vobj.DiffuseColor
 
-                if len(facecolors) <= 1 or len(facecolors) != shape.countElement('Face'):
+                # none without the GUI where none was given (913)
+                if not facecolors or len(facecolors) <= 1 \
+                        or len(facecolors) != shape.countElement('Face'):
                     shapelist.append((sobj.Label, shape, colors.get(sobj.FullName, None)))
                 else:
                     shapelist.append((sobj.Label, shape, facecolors))
@@ -341,7 +344,9 @@ def _write(exportSet, outfile, filename, colors):
                 shapecolor = getattr(sobj.ViewObject, 'ShapeColor', (0.8, 0.8, 0.8))
                 transp = getattr(sobj.ViewObject, 'Transparency', 0.0)
             else:
-                shapecolor = (0.8, 0.8, 0.8)
+                shapecolor = colors.get(sobj.FullName, colors.get(obj.FullName, None))
+                if not shapecolor or isinstance(shapecolor[0], tuple):
+                    shapecolor = (0.8, 0.8, 0.8)
                 transp = 0.0
 
             if segments:
@@ -369,7 +374,7 @@ def _write(exportSet, outfile, filename, colors):
 
     outfile.close()
     if materials:
-        outfile = pythonopen(filenamemtl,"w")
+        outfile = pythonopen(filenamemtl,"w",encoding="utf8")
         outfile.write("# " + FreeCAD.ConfigGet("ExeName") + " v" + ver[0] + "." + ver[1] + " build" + ver[2] + " Arch module\n")
         outfile.write("# " + (FreeCAD.ConfigGet("ProgramUrl") or "https://www.freecad.org") + "\n")
         kinds = {"AmbientColor":"Ka ","DiffuseColor":"Kd ","SpecularColor":"Ks ","EmissiveColor":"Ke ","Transparency":"Tr ","Dissolve":"d "}
@@ -414,7 +419,7 @@ def insert(filename,docname):
         doc = FreeCAD.newDocument(docname)
     FreeCAD.ActiveDocument = doc
 
-    with pythonopen(filename,"r") as infile:
+    with pythonopen(filename,"r",encoding="utf8",errors="replace") as infile:
         verts = []
         facets = []
         activeobject = None
@@ -435,7 +440,7 @@ def insert(filename,docname):
         if line[:7] == "mtllib ":
             matlib = os.path.join(os.path.dirname(filename),line[7:])
             if os.path.exists(matlib):
-                with pythonopen(matlib,"r") as matfile:
+                with pythonopen(matlib,"r",encoding="utf8",errors="replace") as matfile:
                     mname = None
                     color = None
                     trans = None

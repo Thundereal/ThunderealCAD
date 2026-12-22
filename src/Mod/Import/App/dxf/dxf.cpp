@@ -157,6 +157,12 @@ void CDxfWrite::endRun()
 
     (*m_ofs) << "  0" << endl;
     (*m_ofs) << "EOF";
+
+    // the last of it is written here, and a full disk is known only then
+    m_ofs->close();
+    if (!(*m_ofs)) {
+        m_fail = true;
+    }
 }
 
 //***************************

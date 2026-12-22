@@ -24,6 +24,7 @@
 #define MESH_EXPORTER_H
 
 #include <map>
+#include <memory>
 #include <ostream>
 #include <vector>
 
@@ -40,8 +41,9 @@ namespace Mesh
  * Constructors of derived classes are expected to be required, for passing
  * in the name of output file.
  *
- * If objects are meant to be combined into a single file, then the file should
- * be saved from the derived class' destructor.
+ * If objects are meant to be combined into a single file, then the file is
+ * finished by write(), not by the destructor: that cannot say that it failed,
+ * and a mesh that was not written was a line on stderr (register 902).
  */
 class Exporter
 {
@@ -54,12 +56,16 @@ public:
      * @param obj The object to export. If this is a group like object, its
      *            sub-objects will be added.
      * @param tol The tolerance/accuracy with which to generate the triangle mesh
-     * @return The number of objects/subobjects that was exported from the document.
+     * @return The number of objects/subobjects that was exported from the document;
+     *         one with no facet is not.
                See the parameter `accuracy` of ComplexGeoData::getFaces
      */
     int addObject(App::DocumentObject* obj, float tol);
 
     virtual bool addMesh(const char* name, const MeshObject& mesh) = 0;
+
+    /// Write what was added and finish the file; throws where it cannot
+    virtual void write() = 0;
 
     Exporter(const Exporter&) = delete;
     Exporter(Exporter&&) = delete;
@@ -88,15 +94,13 @@ public:
     MergeExporter& operator=(MergeExporter&&) = delete;
 
     bool addMesh(const char* name, const MeshObject& mesh) override;
-
-private:
-    /// Write the meshes of the added objects to the output file
-    void write();
+    void write() override;
 
 protected:
     // NOLINTBEGIN
     MeshObject mergingMesh;
     std::string fName;
+    MeshCore::MeshIO::Format format;
     // NOLINTEND
 };
 
@@ -199,7 +203,7 @@ private:
 
 /// Used for exporting to 3D Manufacturing Format (3MF)
 /*!
- * The constructor and destructor write the beginning and end of the 3MF,
+ * The constructor and write() write the beginning and end of the 3MF,
  * addObject() is used to add geometry
  */
 class Exporter3MF: public Exporter
@@ -220,10 +224,7 @@ public:
      * \param model
      */
     void setForceModel(bool model);
-
-private:
-    /// Write the meshes of the added objects to the output file
-    void write();
+    void write() override;
 
 private:
     class Private;
@@ -232,7 +233,7 @@ private:
 
 /// Used for exporting to Additive Manufacturing File (AMF) format
 /*!
- * The constructor and destructor write the beginning and end of the AMF,
+ * The constructor and write() write the beginning and end of the AMF,
  * addObject() is used to add geometry
  */
 class ExporterAMF: public Exporter
@@ -240,13 +241,14 @@ class ExporterAMF: public Exporter
 public:
     /// Writes AMF header
     /*!
-     * meta information passed in is applied at the <amf> tag level
+     * meta information passed in is applied at the <amf> tag level;
+     * nameInZip is the name of the compressed file, where fileName is not
      */
     ExporterAMF(std::string fileName,
                 const std::map<std::string, std::string>& meta,
-                bool compress = true);
+                bool compress = true,
+                const std::string& nameInZip = {});
 
-    /// Writes AMF footer
     ~ExporterAMF() override;
 
     ExporterAMF(const ExporterAMF&) = delete;
@@ -255,14 +257,14 @@ public:
     ExporterAMF& operator=(ExporterAMF&&) = delete;
 
     bool addMesh(const char* name, const MeshObject& mesh) override;
+    /// Writes AMF footer
+    void write() override;
 
 private:
-    /// Write the meshes of the added objects to the output file
-    void write();
-
-private:
-    std::ostream *outputStreamPtr {nullptr};
-    std::ostream *fileStreamPtr {nullptr};
+    std::string fName;
+    /// Before outputStreamPtr, which writes into it
+    std::unique_ptr<std::ostream> fileStreamPtr;
+    std::unique_ptr<std::ostream> outputStreamPtr;
     int nextObjectIndex {0};
 
     /// Helper for putting Base::Vector3f objects into a std::map in addMesh()

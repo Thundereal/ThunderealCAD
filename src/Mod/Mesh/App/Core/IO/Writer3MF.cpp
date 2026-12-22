@@ -110,7 +110,9 @@ bool Writer3MF::Save()
         zip.closeEntry();
     }
 
-    return true;
+    // a full disk is seen here
+    zip.flush();
+    return zip.good();
 }
 
 bool Writer3MF::SaveObject(std::ostream& str, int id, const MeshKernel& mesh) const

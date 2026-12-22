@@ -40,6 +40,7 @@
 #include <App/DocumentObject.h>
 #include <App/DocumentObjectPy.h>
 #include <Base/Console.h>
+#include <Base/WriteWhole.h>
 #include <Base/Exception.h>
 #include <Base/PyWrapParseTupleAndKeywords.h>
 #include <Base/Vector3D.h>
@@ -689,19 +690,26 @@ private:
         }
 
         try {
-            ImpExpDxfWrite writer(filePath);
-            writer.init();
-            App::DocumentObject* obj = nullptr;
-            TechDraw::DrawViewPart* dvp = nullptr;
-            if (PyObject_TypeCheck(viewObj, &(TechDraw::DrawViewPartPy::Type))) {
-                obj = static_cast<App::DocumentObjectPy*>(viewObj)->getDocumentObjectPtr();
-                dvp = static_cast<TechDraw::DrawViewPart*>(obj);
+            // a file that was there stays where the export fails (902)
+            const Base::FileInfo file(filePath);
+            Base::writeWhole(file, [&](const std::string& path) {
+                ImpExpDxfWrite writer(path);
+                writer.init();
+                App::DocumentObject* obj = nullptr;
+                TechDraw::DrawViewPart* dvp = nullptr;
+                if (PyObject_TypeCheck(viewObj, &(TechDraw::DrawViewPartPy::Type))) {
+                    obj = static_cast<App::DocumentObjectPy*>(viewObj)->getDocumentObjectPtr();
+                    dvp = static_cast<TechDraw::DrawViewPart*>(obj);
 
-                layerName = dvp->getNameInDocument();
-                writer.setLayerName(layerName);
-                write1ViewDxf(writer, dvp, align);
-            }
-            writer.endRun();
+                    layerName = dvp->getNameInDocument();
+                    writer.setLayerName(layerName);
+                    write1ViewDxf(writer, dvp, align);
+                }
+                writer.endRun();
+                if (writer.Failed()) {
+                    THROWM(Base::FileException, "Cannot write DXF file", file);
+                }
+            });
         }
         catch (const Base::Exception& e) {
             throw Py::RuntimeError(e.what());
@@ -723,129 +731,136 @@ private:
         PyMem_Free(name);
 
         try {
-            ImpExpDxfWrite writer(filePath);
-            writer.init();
-            App::DocumentObject* obj = nullptr;
-            TechDraw::DrawPage* dPage = nullptr;
-            if (PyObject_TypeCheck(pageObj, &(TechDraw::DrawPagePy::Type))) {
-                obj = static_cast<App::DocumentObjectPy*>(pageObj)->getDocumentObjectPtr();
-                dPage = static_cast<TechDraw::DrawPage*>(obj);
-                auto views = dPage->getAllViews();
-                for (auto& view : views) {
-                    if (view->isDerivedFrom(TechDraw::DrawViewPart::getClassTypeId())) {
-                        TechDraw::DrawViewPart* dvp = static_cast<TechDraw::DrawViewPart*>(view);
-                        layerName = dvp->getNameInDocument();
-                        writer.setLayerName(layerName);
-                        write1ViewDxf(writer, dvp, true);
+            // a file that was there stays where the export fails (902)
+            const Base::FileInfo file(filePath);
+            Base::writeWhole(file, [&](const std::string& path) {
+                ImpExpDxfWrite writer(path);
+                writer.init();
+                App::DocumentObject* obj = nullptr;
+                TechDraw::DrawPage* dPage = nullptr;
+                if (PyObject_TypeCheck(pageObj, &(TechDraw::DrawPagePy::Type))) {
+                    obj = static_cast<App::DocumentObjectPy*>(pageObj)->getDocumentObjectPtr();
+                    dPage = static_cast<TechDraw::DrawPage*>(obj);
+                    auto views = dPage->getAllViews();
+                    for (auto& view : views) {
+                        if (view->isDerivedFrom(TechDraw::DrawViewPart::getClassTypeId())) {
+                            TechDraw::DrawViewPart* dvp = static_cast<TechDraw::DrawViewPart*>(view);
+                            layerName = dvp->getNameInDocument();
+                            writer.setLayerName(layerName);
+                            write1ViewDxf(writer, dvp, true);
 
-                    } else if (view->isDerivedFrom(TechDraw::DrawViewAnnotation::getClassTypeId())) {
-                        TechDraw::DrawViewAnnotation* dva = static_cast<TechDraw::DrawViewAnnotation*>(view);
-                        layerName = dva->getNameInDocument();
-                        writer.setLayerName(layerName);
-                        double height = dva->TextSize.getValue();  //mm
-                        int just = 1;                              //centered
-                        Base::Vector3d loc(dva->X.getValue(), dva->Y.getValue(), 0.0);
-                        auto lines = dva->Text.getValues();
-                        writer.exportText(lines[0].c_str(), loc, loc, height, just);
+                        } else if (view->isDerivedFrom(TechDraw::DrawViewAnnotation::getClassTypeId())) {
+                            TechDraw::DrawViewAnnotation* dva = static_cast<TechDraw::DrawViewAnnotation*>(view);
+                            layerName = dva->getNameInDocument();
+                            writer.setLayerName(layerName);
+                            double height = dva->TextSize.getValue();  //mm
+                            int just = 1;                              //centered
+                            Base::Vector3d loc(dva->X.getValue(), dva->Y.getValue(), 0.0);
+                            auto lines = dva->Text.getValues();
+                            writer.exportText(lines[0].c_str(), loc, loc, height, just);
 
-                    } else if (view->isDerivedFrom(TechDraw::DrawViewDimension::getClassTypeId())) {
-                        DrawViewDimension* dvd = static_cast<TechDraw::DrawViewDimension*>(view);
-                        TechDraw::DrawViewPart* dvp = dvd->getViewPart();
-                        if (!dvp) {
-                            continue;
-                        }
-                        double grandParentX = 0.0;
-                        double grandParentY = 0.0;
-                        if (dvp->isDerivedFrom(TechDraw::DrawProjGroupItem::getClassTypeId())) {
-                            TechDraw::DrawProjGroupItem* dpgi = static_cast<TechDraw::DrawProjGroupItem*>(dvp);
-                            TechDraw::DrawProjGroup* dpg = dpgi->getPGroup();
-                            if (!dpg) {
+                        } else if (view->isDerivedFrom(TechDraw::DrawViewDimension::getClassTypeId())) {
+                            DrawViewDimension* dvd = static_cast<TechDraw::DrawViewDimension*>(view);
+                            TechDraw::DrawViewPart* dvp = dvd->getViewPart();
+                            if (!dvp) {
                                 continue;
                             }
-                            grandParentX = dpg->X.getValue();
-                            grandParentY = dpg->Y.getValue();
-                        }
-                        double parentX = dvp->X.getValue() + grandParentX;
-                        double parentY = dvp->Y.getValue() + grandParentY;
-                        Base::Vector3d parentPos(parentX, parentY, 0.0);
-                        std::string sDimText;
-                        //this is the same code as in QGIViewDimension::updateDim
-                        if (dvd->isMultiValueSchema()) {
-                            sDimText = dvd->getFormattedDimensionValue(0); //don't format multis
-                        } else {
-                            sDimText = dvd->getFormattedDimensionValue(1);
-                        }
-                        char* dimText = &sDimText[0u];                  //hack for const-ness
-                        float gap = 5.0;                                //hack. don't know font size here.
-                        layerName = dvd->getNameInDocument();
-                        writer.setLayerName(layerName);
-                        int type = 0;                                   //Aligned/Distance
-                        if ( dvd->Type.isValue("Distance")  ||
-                             dvd->Type.isValue("DistanceX") ||
-                             dvd->Type.isValue("DistanceY") )  {
-                            Base::Vector3d textLocn(dvd->X.getValue() + parentX, dvd->Y.getValue() + parentY, 0.0);
-                            Base::Vector3d lineLocn(dvd->X.getValue() + parentX, dvd->Y.getValue() + parentY, 0.0);
-                            pointPair pts = dvd->getLinearPoints();
-                            Base::Vector3d dimLine = pts.first() - pts.second();
-                            Base::Vector3d norm(-dimLine.y, dimLine.x, 0.0);
-                            norm.Normalize();
-                            lineLocn = lineLocn + (norm * gap);
-                            Base::Vector3d extLine1Start = Base::Vector3d(pts.first().x, - pts.first().y, 0.0) +
-                                                           Base::Vector3d(parentX, parentY, 0.0);
-                            Base::Vector3d extLine2Start = Base::Vector3d(pts.second().x, - pts.second().y, 0.0) +
-                                                           Base::Vector3d(parentX, parentY, 0.0);
-                            if (dvd->Type.isValue("DistanceX") ) {
-                                type = 1;
-                            } else if (dvd->Type.isValue("DistanceY") ) {
-                                type = 2;
+                            double grandParentX = 0.0;
+                            double grandParentY = 0.0;
+                            if (dvp->isDerivedFrom(TechDraw::DrawProjGroupItem::getClassTypeId())) {
+                                TechDraw::DrawProjGroupItem* dpgi = static_cast<TechDraw::DrawProjGroupItem*>(dvp);
+                                TechDraw::DrawProjGroup* dpg = dpgi->getPGroup();
+                                if (!dpg) {
+                                    continue;
+                                }
+                                grandParentX = dpg->X.getValue();
+                                grandParentY = dpg->Y.getValue();
                             }
-                            writer.exportLinearDim(textLocn, lineLocn, extLine1Start, extLine2Start, dimText, type);
-                        } else if (dvd->Type.isValue("Angle")) {
-                            Base::Vector3d textLocn(dvd->X.getValue() + parentX, dvd->Y.getValue() + parentY, 0.0);
-                            Base::Vector3d lineLocn(dvd->X.getValue() + parentX, dvd->Y.getValue() + parentY, 0.0);
-                            anglePoints pts = dvd->getAnglePoints();
-                            Base::Vector3d end1 = pts.first();
-                            end1.y = -end1.y;
-                            Base::Vector3d end2 = pts.second();
-                            end2.y = -end2.y;
+                            double parentX = dvp->X.getValue() + grandParentX;
+                            double parentY = dvp->Y.getValue() + grandParentY;
+                            Base::Vector3d parentPos(parentX, parentY, 0.0);
+                            std::string sDimText;
+                            //this is the same code as in QGIViewDimension::updateDim
+                            if (dvd->isMultiValueSchema()) {
+                                sDimText = dvd->getFormattedDimensionValue(0); //don't format multis
+                            } else {
+                                sDimText = dvd->getFormattedDimensionValue(1);
+                            }
+                            char* dimText = &sDimText[0u];                  //hack for const-ness
+                            float gap = 5.0;                                //hack. don't know font size here.
+                            layerName = dvd->getNameInDocument();
+                            writer.setLayerName(layerName);
+                            int type = 0;                                   //Aligned/Distance
+                            if ( dvd->Type.isValue("Distance")  ||
+                                 dvd->Type.isValue("DistanceX") ||
+                                 dvd->Type.isValue("DistanceY") )  {
+                                Base::Vector3d textLocn(dvd->X.getValue() + parentX, dvd->Y.getValue() + parentY, 0.0);
+                                Base::Vector3d lineLocn(dvd->X.getValue() + parentX, dvd->Y.getValue() + parentY, 0.0);
+                                pointPair pts = dvd->getLinearPoints();
+                                Base::Vector3d dimLine = pts.first() - pts.second();
+                                Base::Vector3d norm(-dimLine.y, dimLine.x, 0.0);
+                                norm.Normalize();
+                                lineLocn = lineLocn + (norm * gap);
+                                Base::Vector3d extLine1Start = Base::Vector3d(pts.first().x, - pts.first().y, 0.0) +
+                                                               Base::Vector3d(parentX, parentY, 0.0);
+                                Base::Vector3d extLine2Start = Base::Vector3d(pts.second().x, - pts.second().y, 0.0) +
+                                                               Base::Vector3d(parentX, parentY, 0.0);
+                                if (dvd->Type.isValue("DistanceX") ) {
+                                    type = 1;
+                                } else if (dvd->Type.isValue("DistanceY") ) {
+                                    type = 2;
+                                }
+                                writer.exportLinearDim(textLocn, lineLocn, extLine1Start, extLine2Start, dimText, type);
+                            } else if (dvd->Type.isValue("Angle")) {
+                                Base::Vector3d textLocn(dvd->X.getValue() + parentX, dvd->Y.getValue() + parentY, 0.0);
+                                Base::Vector3d lineLocn(dvd->X.getValue() + parentX, dvd->Y.getValue() + parentY, 0.0);
+                                anglePoints pts = dvd->getAnglePoints();
+                                Base::Vector3d end1 = pts.first();
+                                end1.y = -end1.y;
+                                Base::Vector3d end2 = pts.second();
+                                end2.y = -end2.y;
 
-                            Base::Vector3d apex = pts.vertex();
-                            apex.y = -apex.y;
-                            apex = apex + parentPos;
+                                Base::Vector3d apex = pts.vertex();
+                                apex.y = -apex.y;
+                                apex = apex + parentPos;
 
-                            Base::Vector3d dimLine = end2 - end1;
-                            Base::Vector3d norm(-dimLine.y, dimLine.x, 0.0);
-                            norm.Normalize();
-                            lineLocn = lineLocn + (norm * gap);
-                            end1 = end1 + parentPos;
-                            end2 = end2 + parentPos;
-                            writer.exportAngularDim(textLocn, lineLocn, end1, end2, apex, dimText);
-                        } else if (dvd->Type.isValue("Radius")) {
-                            Base::Vector3d textLocn(dvd->X.getValue() + parentX, dvd->Y.getValue() + parentY, 0.0);
-                            arcPoints pts = dvd->getArcPoints();
-                            pointPair arrowPts = dvd->getArrowPositions();
-                            Base::Vector3d center = pts.center;
-                            center.y = -center.y;
-                            center = center + parentPos;
-                            Base::Vector3d lineDir = (arrowPts.first() - arrowPts.second()).Normalize();
-                            Base::Vector3d arcPoint = center + lineDir * pts.radius;
-                            writer.exportRadialDim(center, textLocn, arcPoint, dimText);
-                        } else if(dvd->Type.isValue("Diameter")){
-                            Base::Vector3d textLocn(dvd->X.getValue() + parentX, dvd->Y.getValue() + parentY, 0.0);
-                            arcPoints pts = dvd->getArcPoints();
-                            pointPair arrowPts = dvd->getArrowPositions();
-                            Base::Vector3d center = pts.center;
-                            center.y = -center.y;
-                            center = center + parentPos;
-                            Base::Vector3d lineDir = (arrowPts.first() - arrowPts.second()).Normalize();
-                            Base::Vector3d end1 = center + lineDir * pts.radius;
-                            Base::Vector3d end2 = center - lineDir * pts.radius;
-                            writer.exportDiametricDim(textLocn, end1, end2, dimText);
-                        }
-                   }
+                                Base::Vector3d dimLine = end2 - end1;
+                                Base::Vector3d norm(-dimLine.y, dimLine.x, 0.0);
+                                norm.Normalize();
+                                lineLocn = lineLocn + (norm * gap);
+                                end1 = end1 + parentPos;
+                                end2 = end2 + parentPos;
+                                writer.exportAngularDim(textLocn, lineLocn, end1, end2, apex, dimText);
+                            } else if (dvd->Type.isValue("Radius")) {
+                                Base::Vector3d textLocn(dvd->X.getValue() + parentX, dvd->Y.getValue() + parentY, 0.0);
+                                arcPoints pts = dvd->getArcPoints();
+                                pointPair arrowPts = dvd->getArrowPositions();
+                                Base::Vector3d center = pts.center;
+                                center.y = -center.y;
+                                center = center + parentPos;
+                                Base::Vector3d lineDir = (arrowPts.first() - arrowPts.second()).Normalize();
+                                Base::Vector3d arcPoint = center + lineDir * pts.radius;
+                                writer.exportRadialDim(center, textLocn, arcPoint, dimText);
+                            } else if(dvd->Type.isValue("Diameter")){
+                                Base::Vector3d textLocn(dvd->X.getValue() + parentX, dvd->Y.getValue() + parentY, 0.0);
+                                arcPoints pts = dvd->getArcPoints();
+                                pointPair arrowPts = dvd->getArrowPositions();
+                                Base::Vector3d center = pts.center;
+                                center.y = -center.y;
+                                center = center + parentPos;
+                                Base::Vector3d lineDir = (arrowPts.first() - arrowPts.second()).Normalize();
+                                Base::Vector3d end1 = center + lineDir * pts.radius;
+                                Base::Vector3d end2 = center - lineDir * pts.radius;
+                                writer.exportDiametricDim(textLocn, end1, end2, dimText);
+                            }
+                       }
+                    }
                 }
-            }
-            writer.endRun();
+                writer.endRun();
+                if (writer.Failed()) {
+                    THROWM(Base::FileException, "Cannot write DXF file", file);
+                }
+            });
         }
         catch (const Base::Exception& e) {
             throw Py::RuntimeError(e.what());

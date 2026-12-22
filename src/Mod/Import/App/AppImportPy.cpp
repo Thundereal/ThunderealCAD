@@ -58,6 +58,7 @@
 #include <App/DocumentObjectPy.h>
 #include <App/DocumentObserver.h>
 #include <Base/Console.h>
+#include <Base/WriteWhole.h>
 #include <Base/PyWrapParseTupleAndKeywords.h>
 #include <Mod/Part/App/ImportIges.h>
 #include <Mod/Part/App/ImportStep.h>
@@ -552,25 +553,32 @@ private:
         }
         try {
             // Throws Base::FileException, an IOError here, for a file it
-            // cannot open
-            ImpExpDxfWrite writer(filePath);
-            writer.setOptionSource(defaultOptions);
-            writer.setOptions();
-            if (versionOverride) {
-                writer.setVersion(versionParm);
-            }
-            writer.setPolyOverride(polyOverride);
-            writer.setLayerName(layerName);
-            writer.init();
+            // cannot open; one that was there stays as it was where the
+            // export fails (902)
+            const Base::FileInfo file(filePath);
+            Base::writeWhole(file, [&](const std::string& path) {
+                ImpExpDxfWrite writer(path);
+                writer.setOptionSource(defaultOptions);
+                writer.setOptions();
+                if (versionOverride) {
+                    writer.setVersion(versionParm);
+                }
+                writer.setPolyOverride(polyOverride);
+                writer.setLayerName(layerName);
+                writer.init();
 
-            auto shapeInfo = getShapes(Py::Object(shapeObj), PyObject_IsTrue(autoTransform));
-            for (auto &item : shapeInfo) {
-                if (item.first.empty())
-                    item.first = layerName;
-                writer.setLayerName(item.first);
-                writer.exportShape(item.second.getShape());
-            }
-            writer.endRun();
+                auto shapeInfo = getShapes(Py::Object(shapeObj), PyObject_IsTrue(autoTransform));
+                for (auto &item : shapeInfo) {
+                    if (item.first.empty())
+                        item.first = layerName;
+                    writer.setLayerName(item.first);
+                    writer.exportShape(item.second.getShape());
+                }
+                writer.endRun();
+                if (writer.Failed()) {
+                    THROWM(Base::FileException, "Cannot write DXF file", file);
+                }
+            });
             return Py::None();
         } _PY_CATCH_OCC(throw Py::Exception());
     }

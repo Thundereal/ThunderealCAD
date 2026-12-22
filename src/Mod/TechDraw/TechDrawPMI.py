@@ -878,6 +878,13 @@ def _edge_on(view, names, shape, faces, direction):
     return best
 
 
+def _unknown(dim):
+    """Why no view gets \a dim: its kind is one _dimension does not draw; or None"""
+    if dim.Type in ("Diameter", "Radius", "Width", "Distance"):
+        return None
+    return ANGLE if dim.Type in ("Angle", "AngularSize") else KIND
+
+
 def _dimension(view, names, shape, dim, direction, scale, extent, at=None):
     """How a PMI dimension is drawn in the view, measured from what the view
     shows: (TechDraw Type, [the view's edges], where its text wants to stand
@@ -1008,6 +1015,7 @@ NOT_SEEN = "its face is not seen in this view"
 NO_FACE = "it is on no face"
 NOT_TRUE = "the view does not show its true size"
 ANGLE = "angle dimensions are not brought over yet"
+KIND = "dimensions of its kind are not brought over yet"
 NO_PAGE = "the view is on no page"
 DETAIL = "a detail view cannot take them yet"
 NOT_DRAWN = "it was made, and is not on the page"
@@ -1231,7 +1239,10 @@ def importAnnotations(view, every=False, replace=False):
         if only is not None:
             if dim not in only:
                 continue
-        elif abs(normal.dot(direction)) < PARALLEL and not every:
+        if _unknown(dim):
+            left.append((dim, _unknown(dim)))
+            continue
+        if only is None and abs(normal.dot(direction)) < PARALLEL and not every:
             left.append((dim, FACES_ELSEWHERE))
             continue
         at = None
@@ -1241,7 +1252,7 @@ def importAnnotations(view, every=False, replace=False):
             at = ((p.x + offset.x) * scale, (p.y + offset.y) * scale)
         plan = _dimension(view, names, shape, dim, direction, scale, extent, at)
         if plan is None:
-            left.append((dim, ANGLE if dim.Type == "Angle" else NOT_TRUE))
+            left.append((dim, NOT_TRUE))
             continue
         kind, subs, wanted = plan
         ds = olddims.get(dim.Name, [])

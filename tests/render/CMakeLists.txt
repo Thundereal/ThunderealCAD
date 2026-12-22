@@ -136,8 +136,8 @@ endif()
 # background is drawn by the engine too, so neither case replaces the
 # other.
 # A golden is a picture of ONE backend, so a backend that is not the
-# blessed one looks for its own set beside it (refs/<set>-metal) and
-# registers nothing at all until that set is blessed. Handing the
+# blessed one looks for its own set beside it (refs/<set>-metal) and is
+# skipped until that set is blessed. Handing the
 # OpenGL set to another backend is not a stricter test, it is a
 # different one -- and while the first such run did find three real
 # defects (a mirrored frame, a clipped far half, and every orthographic
@@ -162,6 +162,15 @@ endif()
 function(fc_add_golden_test name scene refs bg)
     set(_refs_dir "${FC_RENDER_REFS_DIR}/${refs}${_fc_refs_variant}")
     if(NOT IS_DIRECTORY "${_refs_dir}")
+        # Skipped by name, not left out: a tree without the references ran
+        # none of these, and nothing in ctest's report said so (register
+        # 880). sh, as render-verify.sh itself: no other platform gets here.
+        string(CONCAT _why "SKIP no reference pictures: ${_refs_dir} was not there when this "
+               "tree was configured (git submodule update --init tests/render/refs, or set "
+               "FC_RENDER_REFS_DIR, then run cmake again)")
+        add_test(NAME ${name}
+                 COMMAND sh -c "printf '%s\\n' \"$1\"; exit 77" sh "${_why}")
+        set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77)
         return()
     endif()
     # A build that cannot path trace must not be handed a golden that
@@ -187,7 +196,7 @@ function(fc_add_golden_test name scene refs bg)
         ENVIRONMENT "FC_BUILD=${CMAKE_BINARY_DIR};FC_RENDER_TEST_BG=${bg}")
 endfunction()
 
-if(_fc_golden_ready AND IS_DIRECTORY "${FC_RENDER_REFS_DIR}")
+if(_fc_golden_ready)
     set(_fc_verify "${CMAKE_SOURCE_DIR}/scripts/render-verify.sh")
     set(_fc_scene "${CMAKE_SOURCE_DIR}/scripts/render-test-scene.py")
     set(_fc_chess "${CMAKE_SOURCE_DIR}/scripts/render-test-chess.py")

@@ -1183,7 +1183,7 @@ checked out.
 
 **A golden is a picture of one backend, and the blessed sets are
 OpenGL.** So `fc_add_golden_test` looks for `refs/<set>-metal` on Apple
-and registers nothing until that set exists. Handing the OpenGL set to
+and the row is Skipped, by name, until that set exists. Handing the OpenGL set to
 Metal is not a stricter test, it is a different one, and the first run
 that tried it said so (2026-09-07, this box, Metal on `0x8086 0x1622`):
 with the camera restaged from `refs/raster` -- byte-identical Coin camera

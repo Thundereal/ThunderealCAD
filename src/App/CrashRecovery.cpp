@@ -90,6 +90,14 @@ bool syncFile(const std::string& path)
 #endif
 }
 
+/// Whether `path` is a file nobody is to write, as the attached ones are
+bool readOnly(const std::string& path)
+{
+    std::error_code error;
+    const auto perms = std::filesystem::status(native(path), error).permissions();
+    return !error && (perms & std::filesystem::perms::owner_write) == std::filesystem::perms::none;
+}
+
 bool link(const std::string& from, const std::string& to)
 {
     // For the tests: a file system that makes none
@@ -161,6 +169,9 @@ std::vector<std::string> CrashRecovery::takeBlobs(const std::string& from, const
             continue;
         }
         if (Base::FileInfo(file).copyTo(target.c_str()) && syncFile(target)) {
+            if (readOnly(file.filePath())) {   // the copy is not everywhere
+                Base::FileInfo(target).setPermissions(Base::FileInfo::ReadOnly);
+            }
             taken.push_back(target);
             ++copied;
             continue;
@@ -223,11 +234,46 @@ std::vector<std::string> CrashRecovery::Run::lost() const
 namespace
 {
 const char* const PartNote = "/recovered-in-part.txt";
+const char* const WholeNote = "/recovered.txt";
 }
 
-void CrashRecovery::notePart(const std::string& dir, const std::vector<std::string>& lost)
+void CrashRecovery::retire(const std::string& dir, const std::string& blobs)
 {
-    Base::ofstream out(Base::FileInfo(dir + PartNote), std::ios::out | std::ios::binary);
+    // First the name a recovery looks for: what is left if this ends half
+    // way is then nothing to recover from, and is cleaned away
+    const std::string log = dir + "/history/log.db";
+    if (!Base::FileInfo(log).renameFile((log + ".recovered").c_str())) {
+        FC_WARN("recovery: the session was recovered, but its folder '"
+                << dir << "' could not be removed. Another program may be using it");
+        noteRecovered(dir, {});
+        return;
+    }
+    step("retired");
+    // A read-only file is made writable to be deleted, and a hard link to it
+    // is that same file: the document's would be left writable
+    std::vector<std::string> guarded;
+    std::error_code error;
+    for (std::filesystem::directory_iterator it(native(blobs), error);
+         !error && it != std::filesystem::directory_iterator(); it.increment(error)) {
+        const auto name = it->path().filename().u8string();
+        const std::string path = blobs + "/" + std::string(name.begin(), name.end());
+        if (readOnly(path)) {
+            guarded.push_back(path);
+        }
+    }
+    Base::FileInfo(dir).deleteDirectoryRecursive();
+    for (const auto& path : guarded) {
+        Base::FileInfo file(path);
+        if (file.exists()) {
+            file.setPermissions(Base::FileInfo::ReadOnly);
+        }
+    }
+}
+
+void CrashRecovery::noteRecovered(const std::string& dir, const std::vector<std::string>& lost)
+{
+    Base::ofstream out(Base::FileInfo(dir + (lost.empty() ? WholeNote : PartNote)),
+                       std::ios::out | std::ios::binary);
     out << QDateTime::currentDateTimeUtc().toString(Qt::ISODate).toStdString() << "\n";
     for (const auto& what : lost) {
         out << what << "\n";
@@ -241,7 +287,11 @@ void CrashRecovery::notePart(const std::string& dir, const std::vector<std::stri
 CrashRecovery::Part CrashRecovery::partOf(const std::string& dir)
 {
     Part part;
-    Base::FileInfo file(dir + PartNote);
+    // Recovered whole says more than an earlier time in part
+    Base::FileInfo file(dir + WholeNote);
+    if (!file.exists()) {
+        file.setFile(dir + PartNote);
+    }
     if (!file.exists()) {
         return part;
     }

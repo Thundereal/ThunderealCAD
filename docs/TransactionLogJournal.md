@@ -4044,7 +4044,8 @@ names are the test hook's, `FC_RECOVERY_TEST=fail:<step>|kill:<step>`):
 5. `retired`: `history/log.db` renamed in the old directory, which is what
    makes a directory one to recover; then the directory deleted. A crash half
    way leaves nothing that would be offered, and the next start's scan cleans
-   it away.
+   it away. Deleting makes a read-only file writable first, and a hard link is
+   that same file: the new directory's are made read-only again after.
 
 A crash at any of them leaves one directory, or two, that each give the whole
 session back.
@@ -4069,6 +4070,18 @@ exception from Python:
 the others, not ticked, "Recovered in part, <when>", what was missing in its
 tool tip: it can be recovered again, which makes another document, or deleted
 there. A note that cannot be written changes nothing.
+
+One recovered whole whose log cannot be renamed -- on Windows, for a program
+that has it open -- stays too, with a note of its own, `recovered.txt`, and is
+offered as "Recovered already, <when>", not ticked.
+
+**A log that cannot be read** (`CrashRecovery::look()`): in use by another
+program, damaged, written by a newer version, or what the system says. The
+recovery says which, nothing touched, and the dialog lists the session, not
+ticked, "Cannot be read now", the reason in its tool tip. It was not listed
+before, so that nobody knew of it. `look()` reads the log as it lies: opened as
+a store of this program's it had its WAL folded in, which made the session's
+time the time of the look, and "Older than the saved file" was never said.
 
 A directory whose process ended while it was being taken away has no
 `history/log.db`: the start-up scan of the Gui (`DocumentRecoveryFinder`) finds

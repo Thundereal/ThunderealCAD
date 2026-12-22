@@ -261,9 +261,8 @@ void PropertySheet::setDirty()
     AtomicPropertyChange signaller(*this);
     for (auto& address : getNonEmptyCells()) {
         auto cell = cellAt(address);
-        std::string content;
-        if (cell && cell->getStringContent(content, false)) {
-            cell->setContent(content.c_str());
+        if (cell && cell->getExpression()) {
+            cell->rereadContent();
         }
     }
 }
@@ -711,6 +710,9 @@ void PropertySheet::pasteCells(XMLReader &reader, Range dstRange, int type)
                                                              << newCellAddr.toString());
                         }
                         cell->setExpression(ExpressionPtr(expr->copy()), type);
+                        if (type & (Cell::PasteValue | Cell::PasteFormula)) {
+                            cell->copyParseException(*newCell);
+                        }
                     }
                     cell->checkAutoAlias();
 

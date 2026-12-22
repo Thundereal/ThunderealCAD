@@ -25,6 +25,7 @@
 #ifndef _PreComp_
 #include <QFont>
 #include <QLocale>
+#include <QRegularExpression>
 #endif
 
 #include <App/AutoTransaction.h>
@@ -45,6 +46,69 @@ using namespace SpreadsheetGui;
 using namespace Spreadsheet;
 using namespace App;
 namespace sp = std::placeholders;
+
+namespace
+{
+
+// The tooltip of a formula that cannot be read (register 821): why, in plain
+// words, and the place under it. The parser's own reason, which names its
+// tokens ("unexpected IDENTIFIER, expecting end of input"), is in the Report
+// view. \a cell must be Cell::isUnreadable().
+QString unreadableToolTip(const Cell* cell)
+{
+    // the reason, and with a known place two more lines: spaces and a 'v',
+    // counted in bytes, over the formula's line
+    QList<QByteArray> lines = QByteArray::fromStdString(cell->getException()).split('\n');
+    const QString reason = QString::fromUtf8(lines.front());
+    QString mark;
+    QString line;
+    QString found;
+    if (lines.size() >= 3 && lines[lines.size() - 2].trimmed() == "v") {
+        const int column = lines[lines.size() - 2].indexOf('v');
+        const QByteArray& formula = lines.back();
+        line = QString::fromUtf8(formula);
+        mark = QString(QString::fromUtf8(formula.left(column)).size(), QLatin1Char(' '))
+            + QLatin1Char('v');
+        const QString rest = QString::fromUtf8(formula.mid(column));
+        static const QRegularExpression word(QStringLiteral("^(?:[\\w.]+|.)"),
+                                             QRegularExpression::UseUnicodePropertiesOption);
+        found = word.match(rest).captured();
+    }
+
+    std::string content;
+    cell->getStringContent(content);
+    QString why;
+    if (QString::fromStdString(content).trimmed() == QLatin1String("=")) {
+        why = SheetModel::tr("This formula can't be read: '=' needs a formula after it.");
+        line.clear();
+    }
+    else if (reason.startsWith(QLatin1String("syntax error, unexpected end of input"))) {
+        why = SheetModel::tr("This formula can't be read: it ends too early.");
+    }
+    else if (reason.startsWith(QLatin1String("syntax error, unexpected ")) && !found.isEmpty()) {
+        why = SheetModel::tr("This formula can't be read: unexpected '%1'.").arg(found);
+    }
+    else if (reason.startsWith(QLatin1String("Write '"))) {
+        // plain advice already ("Write 'inch' ...", register 804)
+        why = reason;
+    }
+    else {
+        why = SheetModel::tr("This formula can't be read.");
+    }
+
+    QString tip;
+    std::string alias;
+    if (cell->getAlias(alias)) {
+        tip += QStringLiteral("<p>%1</p>").arg(QString::fromStdString(alias).toHtmlEscaped());
+    }
+    tip += QStringLiteral("<p>%1</p>").arg(why.toHtmlEscaped());
+    if (!line.isEmpty()) {
+        tip += QStringLiteral("<pre>%1\n%2</pre>").arg(mark, line.toHtmlEscaped());
+    }
+    return tip;
+}
+
+}  // namespace
 
 SheetModel::SheetModel(Sheet* _sheet, QObject* parent)
     : QAbstractTableModel(parent)
@@ -214,6 +278,9 @@ QVariant SheetModel::data(const QModelIndex& index, int role) const
     if (cell->hasException()) {
         switch (role) {
             case Qt::ToolTipRole: {
+                if (cell->isUnreadable()) {
+                    return QVariant(unreadableToolTip(cell));
+                }
                 QString txt(Base::Tools::fromStdString(cell->getException()).toHtmlEscaped());
                 return QVariant(QStringLiteral("<pre>%1</pre>").arg(txt));
             }

@@ -1212,14 +1212,15 @@ void Sheet::recomputeCell(CellAddress p)
 
     try {
         if (cell && cell->hasException()) {
-            std::string content;
-            cell->getStringContent(content);
-            cell->setContent(content.c_str());
+            cell->rereadContent();
         }
 
         updateProperty(p);
 
-        if (!cell || !cell->hasException()) {
+        // A formula that cannot be read keeps its mark and is done with: its
+        // value is the text typed, and the sheet stays valid, so the model
+        // that depends on its other cells is not held up (register 821).
+        if (!cell || !cell->hasException() || cell->isUnreadable()) {
             cells.clearDirty(p);
             cellErrors.erase(p);
         }

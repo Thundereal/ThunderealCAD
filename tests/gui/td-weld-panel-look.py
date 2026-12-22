@@ -11,7 +11,8 @@ GT_THEME picks the look (FreeCADGui.applyTheme): Classic, Light or Dark. On a bo
 view with a leader line, the leader selected, Add Welding Information. Claims:
   - the panel as wide as its contents ask -- the classic look's dock widened to it,
     as a user would, where it starts narrower --, every button of the panel with a
-    text is as wide as its size hint: no text cut;
+    text has the room for it inside its frame: no text cut. (Not its size hint: that
+    has spare room in it, and a layout takes 2 px of it on a Mac with the text whole.)
   - in the Select a symbol dialog, a symbol's icon contrasts CONTRAST to 1 or more
     with the list's ground, both read off the list as it draws;
   - the symbol picked, the arrow side's Symbol button likewise, read off the button.
@@ -253,12 +254,18 @@ def run():
         for b in form.findChildren(QtWidgets.QPushButton):
             if b.isVisible() and b.text() and b.parent() is not None \
                     and b.parent().metaObject().className() != "Gui::FileChooser":
-                note("INFO %s %r: %d px wide, its size hint %d"
-                     % (b.objectName(), b.text(), b.width(), b.sizeHint().width()))
-                if b.width() < b.sizeHint().width():
-                    cut.append("%s %r %d < %d" % (b.objectName(), b.text(), b.width(),
-                                                  b.sizeHint().width()))
-        check("every button with a text is as wide as its size hint: no text cut",
+                opt = QtWidgets.QStyleOptionButton()
+                opt.initFrom(b)
+                opt.text = b.text()
+                room = b.style().subElementRect(QtWidgets.QStyle.SE_PushButtonContents,
+                                                opt, b).width()
+                text = b.fontMetrics().size(QtCore.Qt.TextShowMnemonic, b.text()).width()
+                note("INFO %s %r: %d px wide, its size hint %d; the text %d in %d"
+                     % (b.objectName(), b.text(), b.width(), b.sizeHint().width(),
+                        text, room))
+                if room < text:
+                    cut.append("%s %r %d in %d" % (b.objectName(), b.text(), text, room))
+        check("every button with a text has the room for it: no text cut",
               not cut, cut)
 
         QtCore.QTimer.singleShot(300, chooser_when_shown)

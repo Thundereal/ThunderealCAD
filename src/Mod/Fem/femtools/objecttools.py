@@ -42,6 +42,8 @@ class ObjectTools(ABC):
         self.obj = obj
         self.model_file = ""
         self.process = QProcess()
+        # the object's document was closed: nothing to run for any more
+        self.abandoned = False
         self.analysis = obj.getParentGroup()
         self.fem_param = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Fem")
         self._create_working_directory()
@@ -85,6 +87,21 @@ class ObjectTools(ABC):
     def update_properties(self):
         pass
 
+    def programs(self):
+        """
+        The programs the tool starts, as femsolver.settings names them
+        """
+        return []
+
+    def start_problem(self):
+        """
+        Why the tool cannot run, in words for the user: which of its programs
+        is not there and where to set its path. Empty if they all are
+        """
+        from femsolver import settings
+
+        return settings.missing_program(self.programs())
+
     def run(self, blocking=False):
         self.prepare()
         self.compute()
@@ -92,6 +109,18 @@ class ObjectTools(ABC):
             return self.process.waitForFinished(-1)
         return None
 
+    def abandon(self):
+        """
+        The object's document is being closed: stop the program, and take no
+        result from it, nothing is left to load one into. Its process finishes
+        later, as after any kill
+        """
+        self.abandoned = True
+        if self.process.state() != QProcess.ProcessState.NotRunning:
+            self.process.kill()
+
     def _process_finished(self, code, status):
+        if self.abandoned:
+            return
         if status == QProcess.ExitStatus.NormalExit and code == 0:
             self.update_properties()

@@ -56,6 +56,9 @@ class Z88Tools(ObjectTools):
         super().__init__(obj)
         self.model_file = ""
 
+    def programs(self):
+        return ["Z88"]
+
     def prepare(self):
         self._clear_results()
 

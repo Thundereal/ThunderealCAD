@@ -31,6 +31,11 @@ at that step, kill:<step> ends the process there. Claims:
   - the folder of the attached files emptied, or gone, is no folder without any: all of
     them are said missing, and the old directory is kept. One that cannot be looked into
     makes the recovery fail, nothing lost: what is in it may be all there;
+  - a log another program holds, or that is damaged, is said to be that;
+  - a session recovered whole whose directory cannot be taken away has a note that says
+    so, for the next start that offers it;
+  - the files attached are as they were in the recovered document, read-only where they
+    were, the old directory gone;
   - on a volume that fills up, whatever the recovery says, no attached file is lost: this
     one needs a small volume of its own, FC_TEST_SMALL_VOLUME=<an empty folder on a volume
     of at most 200 MB>, which it fills; without it, skipped.
@@ -42,6 +47,7 @@ import hashlib
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -116,6 +122,9 @@ FreeCAD.Console.AttachObserver(told)
 try:
     doc = FreeCAD.recoverDocument(os.environ["CR_DIR"])
     out["dir"] = doc.TransientDir
+    blobs = os.path.join(doc.TransientDir, "blobs")
+    out["writable"] = {n: bool(os.stat(os.path.join(blobs, n)).st_mode & 0o200)
+                       for n in sorted(os.listdir(blobs))}
     out["found"] = {}
     for obj in doc.Objects:
         if not hasattr(obj, "File"):
@@ -346,6 +355,66 @@ class CrashRecovery(unittest.TestCase):
                 got = self.recover(old, temp, "nolink")
                 self.assertEqual(got.get("found"), made, got.get("error"))
                 self.assertFalse(os.path.exists(old))
+
+    def testALogThatCannotBeReadSaysWhy(self):
+        crashed, made = self.session()
+        temp = os.path.join(self.dir, "held")
+        old = self.copyOf(crashed, temp)
+        # held by this program, as a virus scanner or a backup would on Windows
+        held = sqlite3.connect(os.path.join(old, "history", "log.db"), isolation_level=None)
+        held.execute("PRAGMA locking_mode=EXCLUSIVE")
+        held.execute("BEGIN IMMEDIATE")
+        got = self.recover(old, temp)
+        held.execute("ROLLBACK")
+        held.close()
+        self.assertIn("in use by another program", got.get("error", "recovered"))
+        self.assertIn("Nothing was lost", got["error"])
+        self.assertIn(os.path.basename(old), got["error"])
+        again = self.recover(old, temp)
+        self.assertEqual(again.get("found"), made, again.get("error"))
+
+        temp = os.path.join(self.dir, "damaged")
+        old = self.copyOf(crashed, temp)
+        for name in os.listdir(os.path.join(old, "history")):
+            os.remove(os.path.join(old, "history", name))   # its WAL alone repairs it
+        with open(os.path.join(old, "history", "log.db"), "wb") as f:
+            f.write(b"no database at all " * 1000)
+        before = contents(old)
+        got = self.recover(old, temp)
+        self.assertIn("damaged", got.get("error", "recovered"))
+        self.assertEqual(contents(old), before)
+
+    @unittest.skipIf(sys.platform == "win32" or not hasattr(os, "geteuid") or os.geteuid() == 0,
+                     "needs a folder its owner may not write in")
+    def testAWholeRecoveryNotedWhereTheFolderStays(self):
+        crashed, made = self.session()
+        temp = os.path.join(self.dir, "stays")
+        old = self.copyOf(crashed, temp)
+        history = os.path.join(old, "history")
+        os.chmod(history, 0o500)
+        got = self.recover(old, temp)
+        os.chmod(history, 0o700)
+        self.assertEqual(got.get("found"), made, got.get("error"))
+        self.assertTrue(os.path.exists(os.path.join(history, "log.db")), "the case did not arise")
+        self.assertTrue(os.path.exists(os.path.join(old, "recovered.txt")), os.listdir(old))
+
+    def testTheAttachedFilesStayReadOnly(self):
+        crashed, made = self.session(2, 24000000)
+        for how in ("linked", "nolink"):
+            with self.subTest(files=how):
+                temp = os.path.join(self.dir, how)
+                old = self.copyOf(crashed, temp)
+                blobs = os.path.join(old, "blobs")
+                was = [n for n in sorted(os.listdir(blobs))
+                       if not os.stat(os.path.join(blobs, n)).st_mode & 0o200]
+                self.assertTrue(was, "the case did not arise")
+                got = self.recover(old, temp, None if how == "linked" else how)
+                self.assertEqual(got.get("found"), made, got.get("error"))
+                self.assertFalse(os.path.exists(old))
+                # one the document has no use for may be gone from its store
+                writable = got["writable"]
+                self.assertTrue([n for n in was if n in writable], (was, writable))
+                self.assertEqual([n for n in was if writable.get(n)], [], (was, writable))
 
     def testNoAttachedFilesAreNotAnEmptySession(self):
         crashed, made = self.session()

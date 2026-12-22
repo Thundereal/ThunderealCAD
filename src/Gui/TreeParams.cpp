@@ -61,6 +61,7 @@ public:
     std::atomic<bool> KeepRootOrder;
     std::atomic<bool> TreeActiveAutoExpand;
     std::atomic<unsigned long> TreeActiveColor;
+    std::atomic<bool> TreeActiveColorChecked;
     std::atomic<unsigned long> TreeEditColor;
     std::atomic<unsigned long> SelectingGroupColor;
     std::atomic<bool> TreeActiveBold;
@@ -119,6 +120,8 @@ public:
         funcs["TreeActiveAutoExpand"] = &TreeParamsP::updateTreeActiveAutoExpand;
         TreeActiveColor = this->handle->GetUnsigned("TreeActiveColor", 3873898495);
         funcs["TreeActiveColor"] = &TreeParamsP::updateTreeActiveColor;
+        TreeActiveColorChecked = this->handle->GetBool("TreeActiveColorChecked", false);
+        funcs["TreeActiveColorChecked"] = &TreeParamsP::updateTreeActiveColorChecked;
         TreeEditColor = this->handle->GetUnsigned("TreeEditColor", 2459042047);
         funcs["TreeEditColor"] = &TreeParamsP::updateTreeEditColor;
         SelectingGroupColor = this->handle->GetUnsigned("SelectingGroupColor", 1082163711);
@@ -250,6 +253,10 @@ public:
         if (self->TreeActiveColor.exchange(v) != v) {
             TreeParams::onTreeActiveColorChanged();
         }
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateTreeActiveColorChecked(TreeParamsP *self) {
+        self->TreeActiveColorChecked = self->handle->GetBool("TreeActiveColorChecked", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateTreeEditColor(TreeParamsP *self) {
@@ -461,6 +468,12 @@ static const App::ParamRegistry::Registrar _TreeParamsRegistrar({
         .setDoc("Background colour of the tree view item of an active object, such\n"
 "as the active body or part.")
         .setOnChange(),
+    App::ParamInfo("Gui", "TreeParams", "User parameter:BaseApp/Preferences/TreeView", "TreeActiveColorChecked", "TreeActiveColorChecked", App::ParamInfo::Bool, false)
+        .setTitle("Tree Active Color Checked")
+        .setDoc("Set by the program once it has looked at the stored background colour\n"
+"of the active object. The Light themes used to store a magenta; one\n"
+"found on that first look is replaced by the colour they have now. A\n"
+"magenta chosen afterwards stays."),
     App::ParamInfo("Gui", "TreeParams", "User parameter:BaseApp/Preferences/TreeView", "TreeEditColor", "TreeEditColor", App::ParamInfo::UInt, 2459042047)
         .setTitle("Tree Edit Color")
         .setDoc("Background colour of the tree view item of the object being edited.")
@@ -1035,6 +1048,37 @@ void TreeParams::setTreeActiveColor(const unsigned long &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeTreeActiveColor() {
     instance()->handle->RemoveUnsigned("TreeActiveColor");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *TreeParams::docTreeActiveColorChecked() {
+    return QT_TRANSLATE_NOOP("TreeParams",
+"Set by the program once it has looked at the stored background colour\n"
+"of the active object. The Light themes used to store a magenta; one\n"
+"found on that first look is replaced by the colour they have now. A\n"
+"magenta chosen afterwards stays.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+bool TreeParams::getTreeActiveColorChecked() {
+    return instance()->TreeActiveColorChecked.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & TreeParams::defaultTreeActiveColorChecked() {
+    const static bool def = false;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TreeParams::setTreeActiveColorChecked(const bool &v) {
+    instance()->handle->SetBool("TreeActiveColorChecked",v);
+    instance()->TreeActiveColorChecked = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TreeParams::removeTreeActiveColorChecked() {
+    instance()->handle->RemoveBool("TreeActiveColorChecked");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -1668,6 +1712,21 @@ void TreeParams::refreshTreeViews()
 void TreeParams::onTreeActiveColorChanged()
 {
     refreshTreeViews();
+}
+
+void TreeParams::migrate()
+{
+    // The Light themes had #dd00ff behind the active object's name, and a
+    // theme once applied is stored: a profile with it would keep it for good
+    // (register 917). Looked at once, or a magenta the user picks later would
+    // be taken away at the next start
+    constexpr unsigned long OldLight = 0xdd00ffff;
+    constexpr unsigned long Light = 0xf3c99fff;
+    if (getTreeActiveColorChecked())
+        return;
+    if (getTreeActiveColor() == OldLight)
+        setTreeActiveColor(Light);
+    setTreeActiveColorChecked(true);
 }
 
 void TreeParams::onTreeEditColorChanged()

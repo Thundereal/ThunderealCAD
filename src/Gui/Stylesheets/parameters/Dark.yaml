@@ -19,7 +19,9 @@ CheckBoxBackgroundColor: "@TextEditFieldBackgroundColor"
 # than its field; this one has to be lighter.
 CheckBoxBorderColor: "@PrimaryColorLighten5"
 DialogBackgroundColor: "@PrimaryColorLighten3"
-GeneralAlternateBackgroundColor: "@PrimaryColorLighten2"
+# The second rows of a list: @PrimaryColorLighten2, #232323 on #191919, was
+# told apart from the first by no one (register 918, the user's choice)
+GeneralAlternateBackgroundColor: "#3C3C3C"
 GeneralBackgroundColor: "@PrimaryColor"
 GeneralBackgroundHoverColor: "@PrimaryColorLighten4"
 # Lighter than the grounds it is drawn on, not darker: @PrimaryColorDarken5 is

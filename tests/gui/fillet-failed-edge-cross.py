@@ -91,7 +91,8 @@ def crosses():
 
 def selection_pixels(name):
     """How many pixels of a picture of the view are near the selection
-    colour (View/SelectionColor)"""
+    colour (View/SelectionColor): each of them, for a line two pixels wide
+    counted at every other column is there or half gone by where it stands"""
     from PySide import QtGui
 
     path = os.path.join(OUT, name)
@@ -101,8 +102,8 @@ def selection_pixels(name):
     r, g, b = (packed >> 24) & 0xFF, (packed >> 16) & 0xFF, (packed >> 8) & 0xFF
     img = QtGui.QImage(path)
     count = 0
-    for y in range(0, img.height(), 2):
-        for x in range(0, img.width(), 2):
+    for y in range(img.height()):
+        for x in range(img.width()):
             c = QtGui.QColor(img.pixel(x, y))
             if abs(c.red() - r) < 40 and abs(c.green() - g) < 40 and abs(c.blue() - b) < 40:
                 count += 1

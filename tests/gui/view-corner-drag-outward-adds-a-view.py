@@ -380,6 +380,12 @@ def run():
         doc.recompute()
         OPEN_VIEW.SetInt("MinimumCellSize", LEAST)
         settle(1.5)
+        # The side panels' width is not this test's matter (a fresh profile's
+        # Combo View is wider since register 771): the window makes up for it
+        short = 980 - place(cells()[0]).width() if len(cells()) == 1 else 0
+        if short > 0:
+            mw.resize(mw.width() + short, mw.height())
+            settle(0.5)
         if not check("one cell, at least 900 x 460, to start from",
                      area() is not None and len(cells()) == 1
                      and place(cells()[0]).width() >= 900

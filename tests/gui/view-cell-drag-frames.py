@@ -472,6 +472,12 @@ def run():
             return (area() is not None and len(cells()) == 1
                     and rects()[0].width() >= 900 and rects()[0].height() >= 460)
 
+        if area() is not None and len(cells()) == 1 and rects()[0].width() < 980:
+            # The side panels' width is not this test's matter (a fresh
+            # profile's Combo View is wider since register 771): the window
+            # makes up for it
+            mw.resize(mw.width() + 980 - rects()[0].width(), mw.height())
+            settle(0.5)
         if area() is not None and len(cells()) == 1 and not roomy():
             # Short still: the window as tall as the screen gives it (the Mac
             # mini's 720-high screen gave a 1280x635 window, a cell of 311)

@@ -213,9 +213,17 @@ def make():
     settle(3)
     v = page_view()
     if v is not None:
+        # Wide enough that a centre mark's thin lines are drawn in their full
+        # colour, however wide the side panels are (register 771)
+        short = 900 - v.viewport().width()
+        if short > 0:
+            mw().showNormal()
+            mw().resize(mw().width() + short, mw().height())
+            settle(1.0)
         r = v.scene().itemsBoundingRect()
         v.fitInView(r, QtCore.Qt.KeepAspectRatio)
         settle(1.0)
+        note("INFO the page's window %d x %d" % (v.viewport().width(), v.viewport().height()))
     return doc, page, [view, sec]
 
 

@@ -203,6 +203,13 @@ def make():
     page.ViewObject.doubleClicked()
     settle(3)
     gv = page_view()
+    # The paper clicked on is 174 px right of the middle: a page wide enough
+    # for it, however wide the side panels are (register 771)
+    short = 600 - gv.viewport().width()
+    if short > 0:
+        mw().showNormal()
+        mw().resize(mw().width() + short, mw().height())
+        settle(1)
     gv.resetTransform()
     gv.scale(0.3, 0.3)
     gv.centerOn(QtCore.QPointF(VIEW_X * 10.0, -VIEW_Y * 10.0))

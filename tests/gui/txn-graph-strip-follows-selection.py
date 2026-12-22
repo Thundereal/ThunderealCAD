@@ -226,7 +226,13 @@ def run():
         lst.clearSelection()
         lst.scrollToTop()
         pump(0.3)
-        row = 6
+        # Two rows the pane shows, before and after: how many it does follows
+        # the docks' sizes (a wider Combo View, register 771), and a pixel read
+        # below the picture is of no row
+        shows = graph.viewport().height() // column_rect(graph, 1).height()
+        row = min(6, shows - 2)
+        if not check("scrolled: the pane shows enough rows", row >= 2, shows):
+            return
         first = band_pixel(grab(graph), graph, row)
         bar = lst.verticalScrollBar()
         step = 2 if lst.verticalScrollMode() == QtWidgets.QAbstractItemView.ScrollPerItem \

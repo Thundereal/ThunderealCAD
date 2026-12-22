@@ -52,6 +52,9 @@ DOT_LEAST = 0.4
 # On paper, in mm: how far out of the part the frame of a mark on a face's line
 # stands at least
 OUTSIDE = 8.0
+# On paper, in mm: how far a frame outside keeps from the part's outline, and
+# from a dimension's line
+FRAME_CLEAR = OUTSIDE / 2
 # On paper, in mm: the longest leader a frame is given to stand outside the
 # part's outline; one that needs a longer stands inside
 LEADER_LONG = 40.0
@@ -307,6 +310,21 @@ def _place(wanted, size, boxes, segments, bounds=None, level=False, tip=None, sq
     return None if only else wanted
 
 
+def _stands(at, size, boxes, segments, bounds, end, hard):
+    """Whether a frame of \a size made before, at \a at with its leader's end at
+    \a end, still stands well: on the sheet, on no line nor box, its leader
+    across neither the lines \a hard nor a box"""
+    rect = (at[0] - size[0] / 2, at[1] - size[1] / 2, at[0] + size[0] / 2, at[1] + size[1] / 2)
+    if bounds is not None and not (bounds[0] <= rect[0] and bounds[1] <= rect[1]
+                                   and rect[2] <= bounds[2] and rect[3] <= bounds[3]):
+        return False
+    if any(_overlap(rect, b) for b in boxes) or any(_clip(rect, a, b) for a, b in segments):
+        return False
+    seg = _leader(at, size, end)
+    return seg is None or not (any(_crosses(*seg, a, b) for a, b in hard)
+                               or any(_clip(b, *seg) for b in boxes))
+
+
 def _outside(extent, asked, tip, size, boxes, segments, bounds, end, hard):
     """A place outside the view's outline, \a extent on paper, for a frame of
     \a size whose leader ends about \a tip, inside: near where it is \a asked,
@@ -314,7 +332,7 @@ def _outside(extent, asked, tip, size, boxes, segments, bounds, end, hard):
     shortest leader; or None where none is clear, or each needs a leader longer
     than LEADER_LONG"""
     x0, y0, x1, y1 = extent
-    w, h = size[0] / 2 + OUTSIDE / 2, size[1] / 2 + OUTSIDE / 2
+    w, h = size[0] / 2 + FRAME_CLEAR, size[1] / 2 + FRAME_CLEAR
     aside = size[0] / 2 + LEADER_LEAST
     tries = [(tip[0] + s * aside, y) for s in (-1, 1) for y in (y1 + h, y0 - h)]
     tries += [(x0 - w, tip[1]), (x1 + w, tip[1])]
@@ -444,11 +462,17 @@ def _dimension_lines(view, subs, kind, at, size, scale, reach=0.0):
     return out
 
 
-def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, scale):
+def _grown(box, by):
+    return box[0] - by, box[1] - by, box[2] + by, box[3] + by
+
+
+def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, scale, frames=()):
     """Where a dimension's text of \a size stands on paper: nearest
     \a wanted, the text clear (\a _place), and its lines clear of \a boxes
     (\a _dimension_lines), moved out further from what it measures as far as
     it must; failing that, the same on the other side of what it measures.
+    From \a frames, the callouts', which are in \a boxes too, its line keeps
+    FRAME_CLEAR, or, with no room on that side, is just clear.
     A diameter's or radius's text stays level with its centre: moved up or
     down, its line would be aslant and its text turned along it"""
     level = kind in ("Diameter", "Radius")
@@ -469,7 +493,8 @@ def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, sc
         sides.append((2 * mx - wanted[0], wanted[1]))
     else:
         sides.append((2 * mx - wanted[0], 2 * my - wanted[1]))
-    for want in sides:
+    off = [_grown(b, FRAME_CLEAR) for b in frames]
+    for want, clear in [(want, clear) for want in sides for clear in (off, [])]:
         # Out: from the middle of what it measures, where nearest, to its text
         near = [p for p, _q in _dimension_lines(view, subs, "", want, size, scale)]
         nx = sum(p[0] for p in near) / len(near) if near else mx
@@ -485,7 +510,9 @@ def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, sc
         for _ in range(TRIES // 4):
             x, y = _place(at, size, boxes, segments, bounds, level=level)
             lines = _dimension_lines(view, subs, kind, (x, y), size, scale)
-            if not any(_clip(b, p, q) for b in boxes for p, q in lines):
+            # The last is its line, the others reach out to it
+            if not any(_clip(b, p, q) for b in boxes for p, q in lines) \
+                    and not any(_clip(b, *lines[-1]) for b in clear if lines):
                 return x, y
             if last is not None and math.hypot(x - last[0], y - last[1]) < 1e-9:
                 # At the sheet's edge: no further out
@@ -1132,6 +1159,18 @@ def importAnnotations(view, every=False, replace=False):
             if replace:
                 # Where it stood says nothing of where it goes now
                 dimplans.append((dim, kind, subs, wanted, size, d))
+            else:
+                # It stays: the frames keep off its line and its text
+                at = (d.X.Value, d.Y.Value)
+                stays = _dimension_lines(view, subs, kind, at, size, scale)
+                dimlines += stays
+                if stays and kind in ("DistanceX", "DistanceY"):
+                    p, q = stays[-1]
+                    boxes.append(_grown((min(p[0], q[0]), min(p[1], q[1]),
+                                         max(p[0], q[0]), max(p[1], q[1])),
+                                        FRAME_CLEAR - GAP - 1e-3))
+                boxes.append((at[0] - size[0] / 2, at[1] - size[1] / 2,
+                              at[0] + size[0] / 2, at[1] + size[1] / 2))
         else:
             dimplans.append((dim, kind, subs, wanted, size, None))
         # Its extension lines, where what it measures puts them: its
@@ -1166,7 +1205,22 @@ def importAnnotations(view, every=False, replace=False):
         wanted = ((tip[0] + stand[0]) * scale, (tip[1] + stand[1]) * scale)
         lines, hard = segments + dimlines + leaders, dimlines + leaders
         at = None
-        if spots is not None or isinstance(edge2d.Curve, Part.Circle):
+        if c is not None and not replace:
+            # Made before and moved by no one: it stays where it points right
+            # and is still clear, whatever has come round it since
+            at = (c.X.Value * scale, c.Y.Value * scale)
+            was = (c.OriginX.Value * scale, c.OriginY.Value * scale)
+            if spots is not None:
+                right = c.EndType == "Dot" and spots.holds(*was)
+            else:
+                to = end(*at)
+                right = math.hypot(to[0] - was[0], to[1] - was[1]) < 1e-3
+            if right and _stands(at, size, boxes, lines, bounds, was, hard):
+                def end(_x, _y, was=was):
+                    return was
+            else:
+                at = None
+        if at is None and (spots is not None or isinstance(edge2d.Curve, Part.Circle)):
             # On a face, or a hole: outside the part's outline, where there is
             # room for it and its leader, across that, need not be long
             at = _outside(extent, wanted, (tip[0] * scale, tip[1] * scale), size, boxes, lines,
@@ -1184,7 +1238,8 @@ def importAnnotations(view, every=False, replace=False):
             boxes.append((dot[0] - DOT_CLEAR, dot[1] - DOT_CLEAR,
                           dot[0] + DOT_CLEAR, dot[1] + DOT_CLEAR))
         else:
-            tip = _end(edge2d, tip, (x / scale, y / scale), half)
+            to = end(x, y)
+            tip = (to[0] / scale, to[1] / scale)
         stand = (x / scale - tip[0], y / scale - tip[1])
         if c is not None:
             _ending(c, callout, spots is not None)
@@ -1207,8 +1262,11 @@ def importAnnotations(view, every=False, replace=False):
             page.addView(c)
         made.append(c)
         keep.add(c.Name)
+    frames = [_box(c, scale) for c in made + updated
+              if c.isDerivedFrom("TechDraw::DrawPMICallout")]
     for dim, kind, subs, wanted, size, d in dimplans:
-        x, y = _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, scale)
+        x, y = _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, scale,
+                                frames)
         boxes.append((x - size[0] / 2, y - size[1] / 2, x + size[0] / 2, y + size[1] / 2))
         if d is not None:
             d.X, d.Y = x, y
@@ -1591,6 +1649,14 @@ def syncViews(views, annotate=True):
 _said = {}
 
 
+# What changed, as a user calls it
+_CHANGED = {"Source": "the parts it shows",
+            "Direction": "the direction it looks in",
+            "XDirection": "the direction it looks in",
+            "SectionNormal": "where it is cut",
+            "SectionOrigin": "where it is cut"}
+
+
 def markOutOfSync(doc):
     """Mark each page of \a doc whose views drawn from PMI views no longer
     look as those do (outOfSync), and say so once per change. Returns the
@@ -1612,7 +1678,7 @@ def markOutOfSync(doc):
                 continue
             stale = True
             what = got if isinstance(got, str) else ", ".join(
-                sorted({prop for _, prop, _ in got}))
+                sorted({_CHANGED.get(prop, prop) for _, prop, _ in got}))
             if _said.get(key) != what:
                 _said[key] = what
                 # One that cannot follow (a section now, or no longer) is

@@ -1794,6 +1794,8 @@ Gui::Fw::QAction::QAction(Widget* parent)
     declare(QStringLiteral("exclusive"), false);
     declare(QStringLiteral("dropDown"), false);
     declare(QStringLiteral("memberCommand"), QString());
+    // what it runs waits for the desktop's own window (Command::OwnWindowOnly)
+    declare(QStringLiteral("ownWindowOnly"), false);
 }
 
 Gui::Fw::QAction::QAction(const QString& text, Widget* parent)

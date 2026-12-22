@@ -1542,6 +1542,9 @@ CmdTechDrawDimension::CmdTechDrawDimension()
     sStatusTip = sToolTipText;
     sPixmap = "TechDraw_Dimension";
     sAccel = "D";
+    // its tool takes the picks, the placing click and the keys of the page's
+    // window here, and a browser has no part in that
+    eType |= OwnWindowOnly;
 }
 
 void CmdTechDrawDimension::activated(int iMsg)

@@ -20,6 +20,8 @@ export interface CommandRow {
   desc: string;
   shortcut?: string;
   group?: boolean;
+  /// It waits for the program's own window: not to be run from here
+  ownWindow?: boolean;
 }
 
 export interface ParamItem { text: string; tooltip?: string; data?: string }

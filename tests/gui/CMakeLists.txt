@@ -1074,6 +1074,10 @@ fc_add_gui_test(GuiServePanelPicture_tests_run serve-panel-picture.py --timeout 
 # without a built viewer, PUPPETEER_PATH and CHROME
 fc_add_gui_test(GuiServePanelTwoUsersBrowser_tests_run serve-panel-two-users-browser.py
                 --timeout 500)
+# A command that waits for a pick or a key in the program's own window is
+# refused to a browser, whichever way it asks (register 926)
+fc_add_gui_test(GuiServeOwnWindowCommands_tests_run serve-own-window-commands.py
+                --timeout 300)
 # The browser half: the undo list's page (web/src/undolist.tsx); skips
 # without a built viewer, PUPPETEER_PATH and CHROME
 fc_add_gui_test(GuiServeUndoBrowser_tests_run serve-undo-browser.py

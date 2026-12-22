@@ -101,6 +101,7 @@ interface Row extends PickRow {
   complete?: string;
   kind: 'mode' | 'command' | 'param' | 'object' | 'property' | 'member';
   group?: boolean;
+  ownWindow?: boolean;
   param?: Indexed<ParamRow>;
   prop?: { target: PropTarget; prop: PropDescriptor };
 }
@@ -280,6 +281,7 @@ export function OmniBox(props: {
             key: c.name, kind: 'command' as const, title: c.title,
             desc: `${c.shortcut ? c.shortcut + '   ' : ''}${c.desc || c.name}`,
             group: !!c.group,
+            ownWindow: !!c.ownWindow,
           })),
         };
       }
@@ -337,11 +339,12 @@ export function OmniBox(props: {
   /// 2.2). A group row is not judged here: what it runs is only known once
   /// its children are fetched, and each child is judged by its `command`.
   const refused = (row: Row) =>
-    row.kind === 'command' && !row.group && !props.host?.() && !isBrowserSafeCommand(row.key);
+    row.kind === 'command' && !row.group
+    && (!!row.ownWindow || (!props.host?.() && !isBrowserSafeCommand(row.key)));
   /// The same for one row of a group's menu, by the member it runs. An
   /// unnamed row (a recent file, say) is refused too, as the server does.
   const refusedChild = (item: CommandChild) =>
-    !props.host?.() && !isBrowserSafeCommand(item.command ?? '');
+    !!item.ownWindow || (!props.host?.() && !isBrowserSafeCommand(item.command ?? ''));
 
   // ---- actions
 
@@ -440,7 +443,9 @@ export function OmniBox(props: {
         break;
       case 'command':
         if (refused(row)) {
-          setStatus({ text: `${row.title} runs only for the desktop's owner`, error: true });
+          setStatus({ text: row.ownWindow
+            ? `${row.title} works only in the program's own window for now`
+            : `${row.title} runs only for the desktop's owner`, error: true });
           break;
         }
         if (inactive(row)) { setStatus({ text: `${row.title} is not active`, error: true }); break; }
@@ -622,8 +627,9 @@ export function OmniBox(props: {
               {(item) => item.separator ? <div class="fc-omni-sep" /> : (
                 <button class="fc-omni-menu-item"
                         disabled={item.enabled === false || refusedChild(item)}
-                        title={refusedChild(item) ? 'Runs only for the desktop\'s owner'
-                                                  : (item.tooltip ?? '')}
+                        title={item.ownWindow ? 'Works only in the program\'s own window for now'
+                               : refusedChild(item) ? 'Runs only for the desktop\'s owner'
+                               : (item.tooltip ?? '')}
                         onClick={() => run(pn.name, item.index)}>
                   <span class="fc-menu-tick">
                     {item.checkable ? (item.checked ? (pn.exclusive ? '\u25CF' : '\u2713') : '') : ''}

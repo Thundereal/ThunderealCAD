@@ -544,6 +544,13 @@ bool SceneContextMenu::allowed(Kind kind,
     // turns its camera
     if (kind == Kind::Local || kind == Kind::Viewer)
         return true;
+    // What waits for a pick in the program's own window is nobody's here
+    if (kind == Kind::Command) {
+        Command* cmd = Application::Instance->commandManager().getCommandByName(
+            command.toUtf8().constData());
+        if (cmd && (cmd->getType() & Command::OwnWindowOnly))
+            return refuse(QStringLiteral("Works only in the program's own window for now"));
+    }
     // The desktop's owner, who takes the modal risk as at the machine
     // (docs/ShareAccess.md sec 2.2)
     if (access == Render::ClientAccess::Host)

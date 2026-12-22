@@ -625,6 +625,8 @@ public:
         NoHistory      = 64, /**< Do not record usage history of this command */
         NoUpdateActions = 128, /**< Do not update actions status */
         ViewTransaction = 256, /**< Record view object changes in transaction */
+        OwnWindowOnly = 512, /**< Waits for a pick or a key in the program's own window, which a
+                                  browser can neither give nor take back: refused there (register 926) */
     };
 
     /** Obtain a child action of this command

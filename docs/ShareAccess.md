@@ -112,6 +112,13 @@ The rules that keep it that:
   a hand promotion included, and the client is told its level
   (`{"cmd":"config","viewOnly":...,"access":"view|edit|host"}`) -- at that change, at a
   hand change, and at the hello whenever the level is not edit.
+- **What only the program's own window can do is for no connection, a host included.** A
+  command that waits there for a pick, a click or a key would run where the browser can
+  neither give it one nor end it. It says so with `Command::OwnWindowOnly` (a Python
+  command with "OwnWindowOnly" in its CmdType), and a request that comes to run it,
+  whichever way, is answered `OwnWindowOnly` with a sentence for the user; its button and
+  rows are drawn disabled. What waits only sometimes asks `Gui::refuseForBrowser()` when
+  it is about to: TechDraw's wait for a page does (register 926).
 - **The process's own callers are hosts.** `FormWidgets.control()` and the C++ tests
   answer as the desktop unless they say which connection they stand in for.
 

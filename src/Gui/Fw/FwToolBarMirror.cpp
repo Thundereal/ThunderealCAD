@@ -423,6 +423,10 @@ Fw::QAction* ToolBarMirror::modelOf(::QAction* real, const QString& id, const QS
         model->setInitial(QStringLiteral("command"), command);
         model->setInitial(QStringLiteral("commandIndex"), index);
         model->setInitial(QStringLiteral("memberCommand"), memberCommand);
+        if (Command* runs = commandByName(index > 0 ? memberCommand : command)) {
+            model->setInitial(QStringLiteral("ownWindowOnly"),
+                              (runs->getType() & Command::OwnWindowOnly) != 0);
+        }
     }
     model->setInitial(QStringLiteral("objectName"), real->objectName());
     // bound by pointer, not through the command write filter: a client's

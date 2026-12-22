@@ -32,7 +32,9 @@
 #include <App/Application.h>
 #include <App/Document.h>
 #include <App/DocumentObjectPy.h>
+#include <Base/Console.h>
 #include <Base/GeometryPyCXX.h>
+#include <Base/WriteWhole.h>
 #include <Base/Interpreter.h>
 #include <Base/PlacementPy.h>
 #include <Base/PyWrapParseTupleAndKeywords.h>
@@ -257,37 +259,67 @@ private:
 
         auto exportFormat(MeshOutput::GetFormat(outputFileName.c_str()));
 
-        std::unique_ptr<Exporter> exporter;
-        if (exportFormat == MeshIO::AMF) {
-            std::map<std::string, std::string> meta;
-            meta["cad"] = App::Application::Config()["ExeName"] + " "
-                + App::Application::Config()["ExeVersion"];
-            meta[App::Application::Config()["ExeName"] + "-buildRevisionHash"] =
-                App::Application::Config()["BuildRevisionHash"];
-
-            exporter = std::make_unique<ExporterAMF>(outputFileName, meta, exportAmfCompressed);
-        }
-        else if (exportFormat == MeshIO::ThreeMF) {
-            Extension3MFFactory::initialize();
-            exporter = std::make_unique<Exporter3MF>(outputFileName,
-                                                     Extension3MFFactory::createExtensions());
-            dynamic_cast<Exporter3MF*>(exporter.get())->setForceModel(export3mfModel);
-        }
-        else if (exportFormat != MeshIO::Undefined) {
-            exporter = std::make_unique<MergeExporter>(outputFileName, exportFormat);
-        }
-        else {
+        if (exportFormat == MeshIO::Undefined) {
             std::string exStr("Can't determine mesh format from file name.\nPlease specify mesh "
                               "format file extension: '");
             exStr += outputFileName + "'";
             throw Py::ValueError(exStr.c_str());
         }
 
-        for (auto it : objectList) {
-            exporter->addObject(it, fTolerance);
-        }
+        // Whole in the place of what was there, or not at all, and an export
+        // that fails says so (902)
+        const Base::FileInfo outputFile(outputFileName);
+        auto write = [&](const std::string& path) {
+            std::unique_ptr<Exporter> exporter;
+            if (exportFormat == MeshIO::AMF) {
+                std::map<std::string, std::string> meta;
+                meta["cad"] = App::Application::Config()["ExeName"] + " "
+                    + App::Application::Config()["ExeVersion"];
+                meta[App::Application::Config()["ExeName"] + "-buildRevisionHash"] =
+                    App::Application::Config()["BuildRevisionHash"];
 
-        exporter.reset();  // deletes Exporter, mesh file is written by destructor
+                exporter = std::make_unique<ExporterAMF>(path,
+                                                         meta,
+                                                         exportAmfCompressed,
+                                                         outputFile.fileName());
+            }
+            else if (exportFormat == MeshIO::ThreeMF) {
+                Extension3MFFactory::initialize();
+                exporter =
+                    std::make_unique<Exporter3MF>(path, Extension3MFFactory::createExtensions());
+                dynamic_cast<Exporter3MF*>(exporter.get())->setForceModel(export3mfModel);
+            }
+            else {
+                exporter = std::make_unique<MergeExporter>(path, exportFormat);
+            }
+
+            // An empty file in the place of a good one is never what was wanted
+            int count = 0;
+            std::string nothing;
+            for (auto it : objectList) {
+                const int added = exporter->addObject(it, fTolerance);
+                count += added;
+                if (added == 0) {
+                    nothing += (nothing.empty() ? "" : ", ") + std::string(it->Label.getValue());
+                }
+            }
+            if (count == 0) {
+                throw Py::ValueError("Nothing to export, no mesh or shape in: " + nothing);
+            }
+            if (!nothing.empty()) {
+                Base::Console().Warning("Not exported, no mesh or shape in: %s\n",
+                                        nothing.c_str());
+            }
+
+            exporter->write();
+        };
+        if (exportFormat == MeshIO::AMF || exportFormat == MeshIO::ThreeMF) {
+            Base::writeWhole(outputFile, write);
+        }
+        else {
+            // MeshOutput::SaveAny() does that itself
+            write(outputFileName);
+        }
 
         return Py::None();
     }

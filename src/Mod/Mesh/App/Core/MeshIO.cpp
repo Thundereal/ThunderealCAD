@@ -44,6 +44,7 @@
 #include "IO/WriterInventor.h"
 #include "IO/WriterOBJ.h"
 #include <Base/Builder3D.h>
+#include <Base/WriteWhole.h>
 #include <App/Application.h>
 #include <App/BrandText.h>
 #include <Base/Console.h>
@@ -1881,147 +1882,163 @@ bool MeshOutput::SaveAny(const char* FileName, MeshIO::Format format) const
         fileformat = GetFormat(FileName);
     }
 
-    Base::ofstream str(file, std::ios::out | std::ios::binary);
+    auto write = [&](const std::string& path) {
+        Base::ofstream str(Base::FileInfo(path), std::ios::out | std::ios::binary);
 
-    if (fileformat == MeshIO::BMS) {
-        _rclMesh.Write(str);
-    }
-    else if (fileformat == MeshIO::BSTL) {
-        MeshOutput aWriter(_rclMesh);
-        aWriter.Transform(this->_transform);
+        if (fileformat == MeshIO::BMS) {
+            _rclMesh.Write(str);
+        }
+        else if (fileformat == MeshIO::BSTL) {
+            MeshOutput aWriter(_rclMesh);
+            aWriter.Transform(this->_transform);
 
-        // write file
-        bool ok = false;
-        ok = aWriter.SaveBinarySTL(str);
-        if (!ok) {
-            THROWM(Base::FileException, "Export of STL mesh failed", FileName);
+            // write file
+            bool ok = false;
+            ok = aWriter.SaveBinarySTL(str);
+            if (!ok) {
+                THROWM(Base::FileException, "Export of STL mesh failed", FileName);
+            }
         }
-    }
-    else if (fileformat == MeshIO::ASTL) {
-        MeshOutput aWriter(_rclMesh);
-        aWriter.SetObjectName(objectName);
-        aWriter.Transform(this->_transform);
+        else if (fileformat == MeshIO::ASTL) {
+            MeshOutput aWriter(_rclMesh);
+            aWriter.SetObjectName(objectName);
+            aWriter.Transform(this->_transform);
 
-        // write file
-        bool ok = false;
-        ok = aWriter.SaveAsciiSTL(str);
-        if (!ok) {
-            THROWM(Base::FileException, "Export of STL mesh failed", FileName);
+            // write file
+            bool ok = false;
+            ok = aWriter.SaveAsciiSTL(str);
+            if (!ok) {
+                THROWM(Base::FileException, "Export of STL mesh failed", FileName);
+            }
         }
-    }
-    else if (fileformat == MeshIO::OBJ) {
-        // write file
-        if (!SaveOBJ(str, FileName)) {
-            THROWM(Base::FileException, "Export of OBJ mesh failed", FileName);
+        else if (fileformat == MeshIO::OBJ) {
+            // write file
+            if (!SaveOBJ(str, path.c_str())) {
+                THROWM(Base::FileException, "Export of OBJ mesh failed", FileName);
+            }
         }
-    }
-    else if (fileformat == MeshIO::SMF) {
-        // write file
-        if (!SaveSMF(str)) {
-            THROWM(Base::FileException, "Export of SMF mesh failed", FileName);
+        else if (fileformat == MeshIO::SMF) {
+            // write file
+            if (!SaveSMF(str)) {
+                THROWM(Base::FileException, "Export of SMF mesh failed", FileName);
+            }
         }
-    }
-    else if (fileformat == MeshIO::OFF) {
-        // write file
-        if (!SaveOFF(str)) {
-            THROWM(Base::FileException, "Export of OFF mesh failed", FileName);
+        else if (fileformat == MeshIO::OFF) {
+            // write file
+            if (!SaveOFF(str)) {
+                THROWM(Base::FileException, "Export of OFF mesh failed", FileName);
+            }
         }
-    }
-    else if (fileformat == MeshIO::PLY) {
-        // write file
-        if (!SaveBinaryPLY(str)) {
-            THROWM(Base::FileException, "Export of PLY mesh failed", FileName);
+        else if (fileformat == MeshIO::PLY) {
+            // write file
+            if (!SaveBinaryPLY(str)) {
+                THROWM(Base::FileException, "Export of PLY mesh failed", FileName);
+            }
         }
-    }
-    else if (fileformat == MeshIO::APLY) {
-        // write file
-        if (!SaveAsciiPLY(str)) {
-            THROWM(Base::FileException, "Export of PLY mesh failed", FileName);
+        else if (fileformat == MeshIO::APLY) {
+            // write file
+            if (!SaveAsciiPLY(str)) {
+                THROWM(Base::FileException, "Export of PLY mesh failed", FileName);
+            }
         }
-    }
-    else if (fileformat == MeshIO::IDTF) {
-        // write file
-        if (!SaveIDTF(str)) {
-            THROWM(Base::FileException, "Export of IDTF mesh failed", FileName);
+        else if (fileformat == MeshIO::IDTF) {
+            // write file
+            if (!SaveIDTF(str)) {
+                THROWM(Base::FileException, "Export of IDTF mesh failed", FileName);
+            }
         }
-    }
-    else if (fileformat == MeshIO::MGL) {
-        // write file
-        if (!SaveMGL(str)) {
-            THROWM(Base::FileException, "Export of MGL mesh failed", FileName);
+        else if (fileformat == MeshIO::MGL) {
+            // write file
+            if (!SaveMGL(str)) {
+                THROWM(Base::FileException, "Export of MGL mesh failed", FileName);
+            }
         }
-    }
-    else if (fileformat == MeshIO::IV) {
-        // write file
-        if (!SaveInventor(str)) {
-            THROWM(Base::FileException, "Export of Inventor mesh failed", FileName);
+        else if (fileformat == MeshIO::IV) {
+            // write file
+            if (!SaveInventor(str)) {
+                THROWM(Base::FileException, "Export of Inventor mesh failed", FileName);
+            }
         }
-    }
-    else if (fileformat == MeshIO::X3D) {
-        // write file
-        if (!SaveX3D(str)) {
-            THROWM(Base::FileException, "Export of X3D failed", FileName);
+        else if (fileformat == MeshIO::X3D) {
+            // write file
+            if (!SaveX3D(str)) {
+                THROWM(Base::FileException, "Export of X3D failed", FileName);
+            }
         }
-    }
-    else if (fileformat == MeshIO::X3DZ) {
-        // Compressed X3D is nothing else than a GZIP'ped X3D ascii file
-        zipios::GZIPOutputStream gzip(str);
-        // write file
-        if (!SaveX3D(gzip)) {
-            THROWM(Base::FileException, "Export of compressed X3D mesh failed", FileName);
+        else if (fileformat == MeshIO::X3DZ) {
+            // Compressed X3D is nothing else than a GZIP'ped X3D ascii file
+            zipios::GZIPOutputStream gzip(str);
+            // write file
+            if (!SaveX3D(gzip)) {
+                THROWM(Base::FileException, "Export of compressed X3D mesh failed", FileName);
+            }
         }
-    }
-    else if (fileformat == MeshIO::X3DOM) {
-        // write file
-        if (!SaveX3DOM(str)) {
-            THROWM(Base::FileException, "Export of X3DOM failed", FileName);
+        else if (fileformat == MeshIO::X3DOM) {
+            // write file
+            if (!SaveX3DOM(str)) {
+                THROWM(Base::FileException, "Export of X3DOM failed", FileName);
+            }
         }
-    }
-    else if (fileformat == MeshIO::ThreeMF) {
-        // write file
-        if (!Save3MF(str)) {
-            THROWM(Base::FileException, "Export of 3MF failed", FileName);
+        else if (fileformat == MeshIO::ThreeMF) {
+            // write file
+            if (!Save3MF(str)) {
+                THROWM(Base::FileException, "Export of 3MF failed", FileName);
+            }
         }
-    }
-    else if (fileformat == MeshIO::PY) {
-        // write file
-        if (!SavePython(str)) {
-            THROWM(Base::FileException, "Export of Python mesh failed", FileName);
+        else if (fileformat == MeshIO::PY) {
+            // write file
+            if (!SavePython(str)) {
+                THROWM(Base::FileException, "Export of Python mesh failed", FileName);
+            }
         }
-    }
-    else if (fileformat == MeshIO::VRML) {
-        // write file
-        if (!SaveVRML(str)) {
-            THROWM(Base::FileException, "Export of VRML mesh failed", FileName);
+        else if (fileformat == MeshIO::VRML) {
+            // write file
+            if (!SaveVRML(str)) {
+                THROWM(Base::FileException, "Export of VRML mesh failed", FileName);
+            }
         }
-    }
-    else if (fileformat == MeshIO::WRZ) {
-        // Compressed VRML is nothing else than a GZIP'ped VRML ascii file
-        // str.close();
-        // Base::ogzstream gzip(FileName, std::ios::out | std::ios::binary);
-        // Hint: The compression level seems to be higher than with ogzstream
-        // which leads to problems to load the wrz file in debug mode, the
-        // application simply crashes.
-        zipios::GZIPOutputStream gzip(str);
-        // write file
-        if (!SaveVRML(gzip)) {
-            THROWM(Base::FileException, "Export of compressed VRML mesh failed", FileName);
+        else if (fileformat == MeshIO::WRZ) {
+            // Compressed VRML is nothing else than a GZIP'ped VRML ascii file
+            // str.close();
+            // Base::ogzstream gzip(FileName, std::ios::out | std::ios::binary);
+            // Hint: The compression level seems to be higher than with ogzstream
+            // which leads to problems to load the wrz file in debug mode, the
+            // application simply crashes.
+            zipios::GZIPOutputStream gzip(str);
+            // write file
+            if (!SaveVRML(gzip)) {
+                THROWM(Base::FileException, "Export of compressed VRML mesh failed", FileName);
+            }
         }
-    }
-    else if (fileformat == MeshIO::NAS) {
-        // write file
-        if (!SaveNastran(str)) {
-            THROWM(Base::FileException, "Export of NASTRAN mesh failed", FileName);
+        else if (fileformat == MeshIO::NAS) {
+            // write file
+            if (!SaveNastran(str)) {
+                THROWM(Base::FileException, "Export of NASTRAN mesh failed", FileName);
+            }
         }
-    }
-    else if (fileformat == MeshIO::ASY) {
-        // write file
-        if (!SaveAsymptote(str)) {
-            THROWM(Base::FileException, "Export of ASY mesh failed", FileName);
+        else if (fileformat == MeshIO::ASY) {
+            // write file
+            if (!SaveAsymptote(str)) {
+                THROWM(Base::FileException, "Export of ASY mesh failed", FileName);
+            }
         }
+        else {
+            THROWM(Base::FileException, "File format not supported", FileName);
+        }
+        // a full disk is known only when the last of it is written
+        str.close();
+        if (!str) {
+            THROWM(Base::FileException, "Cannot write file", FileName);
+        }
+    };
+    // A mesh that cannot be written leaves the file that was there (902); an OBJ
+    // with colours has its materials in a file of their own beside it
+    if (fileformat == MeshIO::OBJ && _material
+        && _material->binding == MeshCore::MeshIO::PER_FACE) {
+        Base::writeWholeWithOthers(file, write);
     }
     else {
-        THROWM(Base::FileException, "File format not supported", FileName);
+        Base::writeWhole(file, write);
     }
 
     return true;
@@ -2197,6 +2214,9 @@ bool MeshOutput::SaveOBJ(std::ostream& out, const char* filename) const
             Base::ofstream mtl(fi, std::ios::out | std::ios::binary);
             writer.SaveMaterial(mtl);
             mtl.close();
+            if (!mtl) {
+                return false;
+            }
         }
 
         return true;

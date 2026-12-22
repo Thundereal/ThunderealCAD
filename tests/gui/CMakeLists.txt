@@ -6112,6 +6112,12 @@ fc_add_gui_test(GuiAppSaveClearsModified_tests_run
                 app-save-clears-modified.py
                 --timeout 300)
 
+# register 933: a save the disk has no room for says so in a dialog, leaves the
+# file as it was and the document open and modified
+fc_add_gui_test(GuiSaveThatFailsSaysSo_tests_run
+                save-that-fails-says-so.py
+                --timeout 200)
+
 # register 658: a click on a section line's arrow flips the section (one step), a drag on
 # it does not; the line's menu has the flip; the arrow is lit alone with a hint in the
 # status bar; the panel's compass follows; simple and complex sections

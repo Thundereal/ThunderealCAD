@@ -3688,6 +3688,7 @@ bool Document::saveAs()
         catch (const Base::Exception& e) {
             QMessageBox::critical(getMainWindow(), QObject::tr("Saving document failed"),
                 QString::fromUtf8(e.what()));
+            return false;
         }
         return true;
     }
@@ -3788,8 +3789,18 @@ bool Document::saveCopy()
         // save as new file name
         Gui::WaitCursor wc;
         std::string pyfn = Base::Tools::pythonLiteral(fn);
-        Command::doCommand(Command::Doc,"App.getDocument(\"%s\").saveCopy(%s)"
-                                       , DocName, pyfn.c_str());
+        try {
+            Command::doCommand(Command::Doc,"App.getDocument(\"%s\").saveCopy(%s)"
+                                           , DocName, pyfn.c_str());
+        }
+        catch (const Base::Exception& e) {
+            // said in the Report view alone, a copy that is not there was
+            // taken for one (register 933)
+            e.ReportException();
+            QMessageBox::critical(getMainWindow(), QObject::tr("Saving document failed"),
+                QString::fromUtf8(e.what()));
+            return false;
+        }
 
         return true;
     }
@@ -6640,7 +6651,7 @@ bool Document::canClose (bool checkModify, bool checkLink)
                     QObject::tr("The document%1 could not be saved. Do you want to cancel closing it?")
                     .arg(docName?(QString::fromUtf8(" ")+QString::fromUtf8(docName)):QString()),
                     QMessageBox::Discard | QMessageBox::Cancel,
-                    QMessageBox::Discard);
+                    QMessageBox::Cancel);
                 if (ret == QMessageBox::Discard)
                     ok = true;
             }

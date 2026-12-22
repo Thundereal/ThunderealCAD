@@ -1444,7 +1444,7 @@ bool MainWindow::closeAllDocuments (bool close)
             QObject::tr("%1 Document(s) not saved").arg(QString::number(failedSaves)),
             QObject::tr("Some documents could not be saved. Do you want to cancel closing?"),
             QMessageBox::Discard | QMessageBox::Cancel,
-            QMessageBox::Discard);
+            QMessageBox::Cancel);
         if (ret == QMessageBox::Cancel)
             return false;
     }

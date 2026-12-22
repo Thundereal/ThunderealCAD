@@ -249,13 +249,14 @@ def what_is_left_out():
 
 @step(500)
 def nothing_at_all():
-    # All five face another way, the angle dimension too
+    # The four marks face another way; an angle dimension comes to no view
     view = view_from("Aslant", V(1, 1, 1), V(-1, 1, 0))
     run("TechDraw_ImportModelAnnotations", view)
     text = "\n".join(told())
     check("that nothing came over at all is told, with the reason",
           marks(view) == [] and len(told()) == 1 and "None of the" in text
-          and "facing another way than the view: 5" in text, SAID)
+          and "facing another way than the view: 4" in text
+          and "angle dimensions, not supported yet: 1" in text, SAID)
 
 
 def finish():

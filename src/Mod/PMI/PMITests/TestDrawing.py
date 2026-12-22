@@ -1115,6 +1115,25 @@ class TestMarksOnTheirOwnFace(unittest.TestCase):
         self.assertNotIn("Direction", said[0])
         self.assertIn("the direction it looks in", said[0])
 
+    def test_a_kind_not_brought_over_is_told_as_such(self):
+        """A dimension of a kind the import does not know is told of as that, on a
+        view it faces and on another alike, not as one the view does not show"""
+        self.plate()
+        for name in ("Angle", "AngularSize", "SphericalDiameter", "SphericalRadius", "Depth",
+                     "CurveLength"):
+            feature = self.add("TolerancedFeature", "Feature", References=[
+                (self.solid, [face_at(self.solid.Shape, V(0, 20, 5))])])
+            self.add("Dimension", name, Type=name, Features=[feature],
+                     Plane=App.Placement(V(5, 5, 10), App.Rotation()))
+        self.doc.recompute()
+        for view in (self.look(), self.look(V(0, -1, 0), at=(140, 40))):
+            result = TechDrawPMI.importAnnotations(view)
+            self.assertEqual({d.Name: why for d, why in result.left},
+                             {"Angle": TechDrawPMI.ANGLE, "AngularSize": TechDrawPMI.ANGLE,
+                              "SphericalDiameter": TechDrawPMI.KIND,
+                              "SphericalRadius": TechDrawPMI.KIND, "Depth": TechDrawPMI.KIND,
+                              "CurveLength": TechDrawPMI.KIND})
+
     def test_the_lettering_is_the_drawing_s(self):
         """With no size set, the places are planned for the size the marks are drawn
         at, TechDraw's own default"""

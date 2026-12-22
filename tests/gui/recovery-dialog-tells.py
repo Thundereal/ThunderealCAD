@@ -143,8 +143,9 @@ def leave_behind():
             f.write(b"left")
     STATE["half"] = half
     whole = crashed("Lever", 1)
-    with open(os.path.join(whole, "recovered.txt"), "w", encoding="utf-8") as f:
-        f.write("2026-12-22T09:00:00Z\n")
+    # as an editor on Windows would leave it
+    with open(os.path.join(whole, "recovered.txt"), "wb") as f:
+        f.write(b"2026-12-22T09:00:00Z\r\n")
     older = crashed("Older", 1, os.path.join(OUT, "Older.FCStd"))
     hour = time.time() - 3600
     for name in os.listdir(os.path.join(older, "history")):

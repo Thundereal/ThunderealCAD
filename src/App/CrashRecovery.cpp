@@ -297,10 +297,19 @@ CrashRecovery::Part CrashRecovery::partOf(const std::string& dir)
     }
     Base::ifstream in(file, std::ios::in | std::ios::binary);
     std::string line;
-    if (std::getline(in, line)) {
+    // An editor, or a program that keeps folders in step, may have given it
+    // the line ends of Windows
+    const auto next = [&in, &line]() {
+        const bool got = bool(std::getline(in, line));
+        if (got && !line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+        return got;
+    };
+    if (next()) {
         part.when = line;
     }
-    while (std::getline(in, line)) {
+    while (next()) {
         part.lost.push_back(line);
     }
     return part;

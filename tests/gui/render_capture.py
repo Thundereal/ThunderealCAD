@@ -31,6 +31,10 @@ near black.
 
     clear, detail = no_dark_bands(pixels, box)
     check("the capture has no black bands over the floor", clear, detail)
+
+need_one_size(a, b) raises SizesDiffer, with both sizes, for two pictures of
+different sizes: a row that compares two pictures calls it first, so that a
+view that changed its size is a failure that says so.
 """
 import os
 
@@ -46,6 +50,30 @@ SHARE_SLACK = 0.001
 DARK_LEVEL = 8
 #: a row is dark where more than this share of its pixels in the box is
 DARK_ROW_SHARE = 0.5
+
+
+class SizesDiffer(ValueError):
+    """Two pictures of different sizes were to be compared"""
+
+
+def picture_size(picture):
+    """(width, height) of a QImage or of an h x w x channels array"""
+    if isinstance(picture, np.ndarray):
+        return picture.shape[1], picture.shape[0]
+    return picture.width(), picture.height()
+
+
+def need_one_size(first, second):
+    """Raises SizesDiffer, saying both sizes, unless the two pictures are of
+    one size. Called before two pictures of a view are compared: a view whose
+    size changed between them (a task panel wider than the time before) has
+    no pixel to compare with, and counted as "all of them differ" it failed a
+    claim that nothing changed with a number that says nothing, and PASSED a
+    claim that something did (register 879)."""
+    a, b = picture_size(first), picture_size(second)
+    if a != b:
+        raise SizesDiffer("the two pictures are of different sizes, %dx%d and %dx%d: nothing "
+                          "to compare" % (a + b))
 
 
 def pixels(path):

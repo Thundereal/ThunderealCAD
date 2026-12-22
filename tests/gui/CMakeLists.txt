@@ -6111,6 +6111,12 @@ fc_add_gui_test(GuiClosedPanelsStayClosed_tests_run
 # still folds into one
 fc_add_gui_test(GuiUndoDiscreteSteps_tests_run undo-discrete-steps.py --timeout 600)
 
+# register 928: Extend edge constrains no edge to itself; another line's
+# extension and end are still found
+fc_add_gui_test(GuiSketcherExtendOwnEdge_tests_run
+                sketcher-extend-own-edge.py
+                --timeout 180)
+
 # Insert Active View with No Background, checked at first: the picture saved
 # and the view drawn clear around the model, not black; Solid Background its
 # colour; the 3D view's saveImage with a Transparent background clear too (590)

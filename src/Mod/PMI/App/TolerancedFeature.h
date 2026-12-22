@@ -119,13 +119,20 @@ public:
 
 protected:
     void onDocumentRestored() override;
+    void onChanged(const App::Property* prop) override;
+    void onUndoRedoFinished() override;
 
 private:
+    /// _faces and _primitive made again of the geometry it has saved, after
+    /// what put that back without a recompute; Shape and IsSize too unless
+    /// \a kept, as an undo brings them back itself
+    void deriveFromSaved(bool kept);
     /// The faces of the part a WholePart feature is, as the part is now
     std::vector<TopoDS_Shape> wholePart() const;
     /// Recompute _faces, _primitive, Shape and IsSize from \a faces;
     /// false with \a why if the kind cannot be made from them
-    bool derive(const std::vector<TopoDS_Shape>& faces, std::string& why);
+    /// With \a kept Shape and IsSize are left as they are
+    bool derive(const std::vector<TopoDS_Shape>& faces, std::string& why, bool kept = false);
 
     std::vector<Primitive> _faces;
     mutable std::vector<Primitive> _bores;

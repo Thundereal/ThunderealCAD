@@ -25,6 +25,10 @@ What is asserted:
 Where the first start's selection is fast already (under 150 ms: a
 software renderer, or a driver that compiles fast), there is nothing to
 carry over, and the row says SKIP for the second claim.
+On a backend that never calls the cache (bgfx's Direct3D 11, the default on
+Windows, and Metal) the folder stays empty by design, and the row says SKIP
+for both. That is decided by the backend that drew, not by the speed or by
+the empty folder: no entries on OpenGL or Vulkan is a failure (register 866).
 
 Run through scripts/gui-test.sh (isolated configuration, external timeout);
 on the GPU desk (--vdesk) for a real driver. Before the change: no entries,
@@ -44,6 +48,8 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 NAME = FreeCAD.ConfigGet("ExeName") or "FreeCAD"
 SLOW = 0.150
+# The renderer types whose bgfx backend has no cacheRead()/cacheWrite() call
+NO_CACHE = ("bgfx - Direct3D11", "bgfx - Metal")
 
 CHILD = r'''
 import json, os, time, traceback
@@ -118,6 +124,15 @@ def run():
     out["cache"] = FreeCAD.getUserCachePath()
     out["renderer"] = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/Render").GetString(
         "Type", "Default")
+    # The backend that drew, not the preference, which is unset by default;
+    # after the measuring, which it must not disturb
+    try:
+        dump = os.path.join(os.path.dirname(REPORT), "backend.png")
+        view.saveRenderDump(dump)
+        with open(dump + ".json", encoding="utf-8") as f:
+            out["backend"] = json.load(f).get("backend", "")
+    except Exception as e:
+        out["backend"] = "unknown: %s" % e
     FreeCADGui.Selection.clearSelection()
     FreeCAD.closeDocument(doc.Name)
     return out
@@ -206,11 +221,16 @@ def run():
         check("the first start reports", False, first["error"][-400:])
         return
     stored = entries(first["cache"])
-    note("INFO the first start (renderer %s): the selection's longest paint %.3f s, the event"
-         " loop's longest gap %.3f s; %d shader cache entries in %s"
-         % (first.get("renderer"), first["paint"], first["gap"], stored, first["cache"]))
+    backend = first.get("backend", "")
+    note("INFO the first start (renderer %s, backend %s): the selection's longest paint %.3f s,"
+         " the event loop's longest gap %.3f s; %d shader cache entries in %s"
+         % (first.get("renderer"), backend, first["paint"], first["gap"], stored, first["cache"]))
+    if stored == 0 and backend in NO_CACHE:
+        note("SKIP the shader cache carries the first start's shaders over: the backend is %r,"
+             " which never calls the cache" % backend)
+        return
     check("after the first start the shader cache folder holds entries", stored > 0,
-          "%d entries" % stored)
+          "%d entries, backend %r" % (stored, backend))
     second = start("second", made)
     if "error" in second:
         check("the second start reports", False, second["error"][-400:])

@@ -3544,7 +3544,8 @@ fc_add_gui_test(GuiInstantTurnLight_tests_run instant-turn-light.py --timeout 24
 # A second start does not compile the shaders the first one did: the render
 # engine's shader cache carries them over, the drivers' own caches off; the
 # first selection's paint 0.4-0.6 s cold on an RTX 3060 (register 847). On a
-# renderer that compiles fast there is nothing to carry: SKIP
+# renderer that compiles fast there is nothing to carry: SKIP; and on a
+# backend that never calls the cache, Direct3D 11 and Metal (register 866)
 fc_add_gui_test(GuiShaderCacheWarmStart_tests_run shader-cache-warm-start.py --timeout 600)
 # The link commands' test does not make the tree catch up when nothing is
 # selected: with 3000 objects pending the ask runs no tree update and takes

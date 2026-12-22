@@ -2246,6 +2246,16 @@ void OverlayTabWidget::addWidget(QDockWidget *dock, const QString &title)
         switch(dockArea) {
         case Qt::LeftDockWidgetArea:
         case Qt::RightDockWidgetArea:
+            // A dock the task view widened, for its idle commands or for a
+            // dialog: the width it had before is the user's, the size across
+            // kept here and saved. The widened one, taken for it, laid an
+            // idle panel over 270 px of the 3D view for a box asking 113
+            // (register 771)
+            for (const TaskView::TaskView *view : dock->findChildren<TaskView::TaskView*>()) {
+                const int own = view->userDockWidth();
+                if (own > 0 && own < rect.width())
+                    rect.setWidth(own);
+            }
             if (rect.width() > sizeMain.width()/3)
                 rect.setWidth(sizeMain.width()/3);
             break;

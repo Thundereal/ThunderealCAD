@@ -141,6 +141,13 @@ public:
     bool createDirectories() const;
     /// Get a list of the directory content
     std::vector<Base::FileInfo> getDirectoryContent() const;
+    /** The entries of the directory, in \a entries. False when it could not be
+     * opened, or not be read to its end: \a entries then has what was read,
+     * which is not all there is. getDirectoryContent() gives the same list
+     * and cannot say so: where an entry not seen is taken for one not there,
+     * ask here.
+     */
+    bool listDirectory(std::vector<Base::FileInfo>& entries) const;
     /// Delete an empty directory
     bool deleteDirectory() const;
     /// Delete a directory and all its content: each entry as itself, a link

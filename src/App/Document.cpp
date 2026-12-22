@@ -7257,7 +7257,8 @@ private:
                 std::string fn = fi.fileName();
                 Base::FileInfo di(fi.dirPath());
                 std::vector<Base::FileInfo> backup;
-                std::vector<Base::FileInfo> files = di.getDirectoryContent();
+                std::vector<Base::FileInfo> files;
+                const bool listed = di.listDirectory(files);
                 for (const Base::FileInfo& it : files) {
                     std::string file = it.fileName();
                     if (file.substr(0,fn.length()) == fn) {
@@ -7274,7 +7275,20 @@ private:
                     }
                 }
 
-                if (!backup.empty() && (int)backup.size() >= numberOfFiles) {
+                if (!listed) {
+                    // Which backups there are is not known, and one taken
+                    // for not there would be replaced: each name is asked
+                    // for, and none is removed
+                    int next = 1;
+                    while (Base::FileInfo(fi.filePath() + std::to_string(next)).exists())
+                        ++next;
+                    fn = fi.filePath() + std::to_string(next);
+                    Base::Console().Warning("The folder '%s' cannot be listed. Old backup files "
+                                            "there are kept, and the new one is '%s'.\n",
+                                            di.filePath().c_str(),
+                                            Base::FileInfo(fn).fileName().c_str());
+                }
+                else if (!backup.empty() && (int)backup.size() >= numberOfFiles) {
                     // delete the oldest backup file we found
                     Base::FileInfo del = backup.front();
                     for (const Base::FileInfo& it : backup) {

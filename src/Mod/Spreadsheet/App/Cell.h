@@ -124,6 +124,23 @@ public:
             || isUsed(RESOLVE_EXCEPTION_SET);
     }
 
+    /// whether the cell holds a formula that cannot be read ("=1 +"), kept as
+    /// the text typed, and has no other error: getException() is then the
+    /// parser's reason (register 821)
+    bool isUnreadable() const
+    {
+        return isUsed(PARSE_EXCEPTION_SET) && !isUsed(EXCEPTION_SET)
+            && !isUsed(RESOLVE_EXCEPTION_SET);
+    }
+
+    /// read the content again, as a recompute does for a cell with an error;
+    /// a formula already said to be unreadable is not reported again
+    void rereadContent();
+
+    /// take over that \a other, whose expression this cell was given, holds a
+    /// formula that cannot be read
+    void copyParseException(const Cell& other);
+
     void moveAbsolute(App::CellAddress newAddress);
 
     enum PasteType {
@@ -259,7 +276,9 @@ private:
      */
     App::ExpressionPtr evalWhole(const App::Expression* expr) const;
 
-    void setParseException(const std::string& e);
+    void setParseException(const std::string& e, bool silent = false);
+
+    void readContent(const char* value, bool eval, bool silent);
 
     void setExpression(App::ExpressionPtr &&expr, int type=PasteAll);
 

@@ -6504,6 +6504,13 @@ fc_add_gui_test(GuiTdDecorateLineListOnly_tests_run
                 td-decorate-line-list-only.py
                 --timeout 300)
 
+# A right click on an item of a page opens its menu: decimals, arrows, lock, line style,
+# hide and unhide, delete, each one step; the menu key, a finger held, a page whose window
+# is not the active one (375). With Qt's page and with the 3D renderer's
+fc_add_gui_test(GuiTdPageItemMenu_tests_run td-page-item-menu.py --timeout 400)
+fc_add_gui_test(GuiTdPageItemMenuRenderer_tests_run td-page-item-menu.py --timeout 400)
+set_property(TEST GuiTdPageItemMenuRenderer_tests_run APPEND PROPERTY ENVIRONMENT "GT_RENDERER=1")
+
 # Change Appearance of Lines: a selected line's style sample, and a hidden line's name, read
 # in every look -- white on Windows 11's nearly white selection before (863)
 fc_add_gui_test(GuiTdLineListSelectedReadsClassic_tests_run td-line-list-selected-reads.py

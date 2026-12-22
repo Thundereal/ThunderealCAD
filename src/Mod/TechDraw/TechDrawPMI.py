@@ -720,7 +720,8 @@ def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, sc
     """Where a dimension's text of \a size stands on paper: nearest
     \a wanted, the text clear (\a _place), and its lines clear of \a boxes
     (\a _dimension_lines), moved out further from what it measures as far as
-    it must; failing that, the same on the other side of what it measures.
+    it must; failing that, the same on the other side of what it measures; failing
+    that, moved in towards it, on either side.
     From \a frames, the callouts', which are in \a boxes too, its line keeps
     FRAME_CLEAR, or, with no room on that side, is just clear.
     A diameter's or radius's text stays level with its centre: moved up or
@@ -756,7 +757,8 @@ def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, sc
     # Its lines too keep the room its text does: where they come is reckoned
     around = [_grown(b, GAP) for b in boxes]
     solid = [_grown(b, GAP) for b in boxes if not isinstance(b, _Line)]
-    for want, clear in [(want, clear) for want in sides for clear in (off, [])]:
+    ways = [(want, clear, 1.0) for want in sides for clear in (off, [])]
+    for want, clear, way in ways + [(want, [], -1.0) for want in sides[:2]]:
         # Out: from the middle of what it measures, where nearest, to its text
         near = [p for p, _q in _dimension_lines(view, subs, "", want, size, scale)]
         nx = sum(p[0] for p in near) / len(near) if near else mx
@@ -773,8 +775,9 @@ def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, sc
             ox, oy = -uy * out, ux * out
         n = math.hypot(ox, oy)
         ox, oy = (ox / n, oy / n) if n > 1e-9 else (0.0, 1.0)
+        ox, oy = ox * way, oy * way
         at, last = want, None
-        for _ in range(TRIES // 4):
+        for _ in range(TRIES // 4 if way > 0 else int(n / DIMENSION_STEP)):
             x, y = _place(at, size, boxes, segments, bounds, level=level)
             lines = _dimension_lines(view, subs, kind, (x, y), size, scale)
             # The last is its line, the others reach out to it; all on the sheet
@@ -1704,6 +1707,9 @@ def importAnnotations(view, every=False, replace=False):
         keep.add(c.Name)
     frames = [_box(c, scale) for c in made + updated
               if c.isDerivedFrom("TechDraw::DrawPMICallout")]
+    # Of the distances the shortest first: a longer one makes way for it, out
+    # from the part
+    dimplans.sort(key=lambda p: p[0].Nominal.Value if p[1].startswith("Distance") else 0.0)
     for dim, kind, subs, wanted, size, d in dimplans:
         if kind in ANGLES:
             x, y = wanted  # its room was kept before the frames took theirs
@@ -1711,6 +1717,10 @@ def importAnnotations(view, every=False, replace=False):
             x, y = _place_dimension(view, subs, kind, wanted, size, boxes, segments + own, bounds,
                                     scale, frames)
             boxes.append((x - size[0] / 2, y - size[1] / 2, x + size[0] / 2, y + size[1] / 2))
+            lines = _dimension_lines(view, subs, kind, (x, y), size, scale)
+            if lines and kind.startswith("Distance"):
+                # The next one's is not drawn on it
+                boxes += _line_boxes(*lines[-1])
         if d is not None:
             d.X, d.Y = x, y
             continue

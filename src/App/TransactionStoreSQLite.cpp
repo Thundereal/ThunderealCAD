@@ -32,6 +32,8 @@
 # include <queue>
 # include <set>
 # include <sstream>
+# include <string>
+# include <system_error>
 # include <unordered_map>
 # include <unordered_set>
 #endif
@@ -3926,6 +3928,73 @@ struct PlainDb
 };
 
 }  // namespace
+
+CrashRecovery::Session CrashRecovery::look(const std::string& dir)
+{
+    Session out;
+    const std::string path = dir + "/history/log.db";
+    sqlite3* db = nullptr;
+    int rc = sqlite3_open_v2(path.c_str(), &db, SQLITE_OPEN_READWRITE, nullptr);
+    // The first row's first value of `sql`, empty for none
+    auto value = [&db, &rc](const char* sql) {
+        std::string text;
+        sqlite3_stmt* stmt = nullptr;
+        if (rc == SQLITE_OK) {
+            rc = sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr);
+        }
+        if (rc == SQLITE_OK) {
+            const int row = sqlite3_step(stmt);
+            if (row == SQLITE_ROW) {
+                if (const auto* value = sqlite3_column_text(stmt, 0)) {
+                    text = reinterpret_cast<const char*>(value);
+                }
+            }
+            else if (row != SQLITE_DONE) {
+                rc = row;
+            }
+        }
+        sqlite3_finalize(stmt);
+        return text;
+    };
+    if (rc == SQLITE_OK) {
+        sqlite3_busy_timeout(db, 5000);
+        sqlite3_db_config(db, SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, 1, nullptr);
+        const int version = std::atoi(value("PRAGMA user_version").c_str());
+        if (version > StoreVersion) {
+            out.trouble = "a newer version of this program wrote its history";
+        }
+        else if (version > 0) {   // else nothing was written in it yet
+            out.label = value("SELECT value FROM meta WHERE key='label'");
+            out.fileName = value("SELECT value FROM meta WHERE key='file'");
+        }
+    }
+    if (rc != SQLITE_OK) {
+        const int system = db ? sqlite3_system_errno(db) : 0;
+        const int kind = rc & 0xff;
+        bool held = kind == SQLITE_BUSY || kind == SQLITE_LOCKED;
+#ifdef _WIN32
+        held = held || ((kind == SQLITE_CANTOPEN || kind == SQLITE_IOERR)
+                        && (system == 32 || system == 33));   // a sharing or a lock violation
+#endif
+        if (held) {
+            out.trouble = "its history is in use by another program, a virus scanner or a backup "
+                          "for example. Close that program, or let it finish, and try again";
+        }
+        else if (kind == SQLITE_NOTADB || kind == SQLITE_CORRUPT) {
+            out.trouble = "its history, the file 'history/log.db', is damaged";
+        }
+        else {
+            out.trouble = "its history cannot be read: "
+                + (kind == SQLITE_CANTOPEN && system
+                       ? std::error_code(system, std::system_category()).message()
+                       : std::string(sqlite3_errstr(rc)));
+        }
+        FC_ERR("transaction log: cannot read " << path << ": " << sqlite3_errstr(rc)
+               << ", system error " << system);
+    }
+    sqlite3_close(db);
+    return out;
+}
 
 void CrashRecovery::copyStore(const std::string& from, const std::string& to)
 {

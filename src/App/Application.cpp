@@ -1552,9 +1552,12 @@ Document* Application::recoverDocument(const char* transientDir, bool createView
     if (DocumentParams::getTransactionLog() == 0)
         THROWM(Base::RuntimeError, "recovery from the transaction log needs the log on")
     const std::string dir(transientDir);
-    TransactionLog::RecoverInfo info;
-    if (!TransactionLog::readRecoveryMeta(dir, info))
+    if (!FileInfo(dir + "/history/log.db").exists())
         THROWM(Base::FileSystemError, std::string("no transaction log in ") + dir)
+    const auto info = CrashRecovery::look(dir);
+    if (!info.trouble.empty()) {
+        THROWM(Base::RuntimeError, notRecovered(dir, info.trouble))
+    }
     std::string name = info.fileName.empty() ? std::string("Recovered")
                                              : FileInfo(info.fileName).fileNamePure();
     const std::string label = info.label.empty() ? name : info.label;
@@ -1601,16 +1604,10 @@ Document* Application::recoverDocument(const char* transientDir, bool createView
         Base::Console().userWarning(doc->Label.getStrValue(), "%s\n", notice.c_str());
     }
     if (!lost.empty()) {
-        CrashRecovery::notePart(dir, lost);
+        CrashRecovery::noteRecovered(dir, lost);
     }
     else {
-        // First the name a recovery looks for: what is left if this ends
-        // half way is then nothing to recover from, and is cleaned away
-        const std::string log = dir + "/history/log.db";
-        if (FileInfo(log).renameFile((log + ".recovered").c_str())) {
-            CrashRecovery::step("retired");
-            FileInfo(dir).deleteDirectoryRecursive();
-        }
+        CrashRecovery::retire(dir, doc->getFileHistory().directory() + "/blobs");
     }
     return doc;
 }

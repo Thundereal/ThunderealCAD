@@ -41,6 +41,21 @@ AppExport void step(const char* name);
  */
 std::vector<std::string> takeBlobs(const std::string& from, const std::string& to);
 
+/// What the log in a crashed session's directory says of its document
+struct Session
+{
+    std::string label;
+    std::string fileName;
+    /// Why it cannot be read, in words for its user; empty where it can
+    std::string trouble;
+};
+
+/** Read as it lies there: no row is folded in from its WAL, no layout brought
+ * up to date, and its files keep their times, which say when the session last
+ * changed.
+ */
+AppExport Session look(const std::string& dir);
+
 /** A copy at `to` of the log at `from`, as its last commit left it, made by
  * SQLite's backup: one state of it, the rows still in its WAL included,
  * whoever has it open. `from` and its WAL stay as they are. Throws
@@ -92,15 +107,22 @@ private:
     std::set<std::string> contents;
 };
 
-/** A crashed session recovered but not whole keeps its directory: a note in it
- * of when that was and what was missing, for the next start that offers it.
- * It is a help to the reader, no part of the recovery: one that cannot be
- * written changes nothing.
+/** Takes the directory of a session away that was recovered whole into a
+ * document with its attached files in `blobs`. Where it cannot be, for a
+ * program that has its log open, it stays with a note in it (noteRecovered()).
  */
-void notePart(const std::string& dir, const std::vector<std::string>& lost);
+void retire(const std::string& dir, const std::string& blobs);
+
+/** A crashed session recovered but not whole keeps its directory: a note in it
+ * of when that was and what was missing, for the next start that offers it;
+ * nothing missing for one recovered whole that could not be taken away. It is
+ * a help to the reader, no part of the recovery: one that cannot be written
+ * changes nothing.
+ */
+void noteRecovered(const std::string& dir, const std::vector<std::string>& lost);
 
 /// The note in `dir`: when, in ISO 8601 and UTC, empty for no note, and what
-/// was missing
+/// was missing, nothing where it was recovered whole
 struct Part
 {
     std::string when;

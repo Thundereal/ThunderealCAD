@@ -195,11 +195,13 @@ public:
         /// The transient directory, when the document is recovered from the
         /// transaction log it holds (docs/TransactionLogJournal.md sec 25).
         QString logDir;
-        /// When it was recovered before, but not whole: its directory is
-        /// kept for that (register 857)
+        /// When it was recovered before, its directory kept: not whole, or
+        /// it could not be removed (register 857)
         QDateTime recovered;
-        /// What was missing then
+        /// What was missing then, nothing where it was recovered whole
         QStringList missing;
+        /// Why it cannot be recovered now, for a log that cannot be read
+        QString trouble;
         Status status = Unknown;
     };
     Ui_DocumentRecovery ui;
@@ -340,7 +342,23 @@ DocumentRecovery::DocumentRecovery(const QList<QFileInfo>& dirs,
 QList<DocumentRecoveryPrivate::Warning> DocumentRecoveryPrivate::warnings(const Info& info)
 {
     QList<Warning> list;
-    if (info.recovered.isValid()) {
+    if (!info.trouble.isEmpty()) {
+        list.append({DocumentRecovery::tr("Cannot be read now"),
+                     DocumentRecovery::tr("This session cannot be recovered now: %1.\n\n"
+                                          "Nothing was removed. It is in the folder\n%2")
+                         .arg(info.trouble, info.directory)});
+    }
+    if (info.recovered.isValid() && info.missing.isEmpty()) {
+        const QString when = QLocale().toString(info.recovered.toLocalTime(), QLocale::ShortFormat);
+        list.append({DocumentRecovery::tr("Recovered already, %1").arg(when),
+                     DocumentRecovery::tr("This session was recovered already, all of it, on %1. "
+                                          "Its folder could not be removed then. Another program "
+                                          "may have been using it.\n\n"
+                                          "Recovering it again makes another document. Delete the "
+                                          "session here if you do not need it any more.")
+                         .arg(when)});
+    }
+    else if (info.recovered.isValid()) {
         const QString when = QLocale().toString(info.recovered.toLocalTime(), QLocale::ShortFormat);
         list.append({DocumentRecovery::tr("Recovered in part, %1").arg(when),
                      DocumentRecovery::tr("This session was recovered already, on %1, but not all "
@@ -804,9 +822,13 @@ DocumentRecoveryPrivate::Info DocumentRecoveryPrivate::getRecoveryInfo(const QFi
     // when the project file was saved after its last write.
     const QString logFile = doc_dir.absoluteFilePath(QStringLiteral("history/log.db"));
     if (App::DocumentParams::getTransactionLog() != 0 && QFileInfo::exists(logFile)) {
-        App::TransactionLog::RecoverInfo meta;
-        if (App::TransactionLog::readRecoveryMeta(fi.absoluteFilePath().toUtf8().constData(),
-                                                  meta)) {
+        const auto meta = App::CrashRecovery::look(fi.absoluteFilePath().toUtf8().constData());
+        // One that cannot be read is listed too, and says why: it is there
+        // to recover later, or to delete
+        if (meta.trouble.empty()
+            || !(doc_dir.exists(QStringLiteral("fc_recovery_file.fcstd"))
+                 || rec_dir.exists(QStringLiteral("Document.xml")))) {
+            info.trouble = QString::fromUtf8(meta.trouble.c_str());
             info.status = DocumentRecoveryPrivate::Created;
             info.logDir = fi.absoluteFilePath();
             info.projectFile = logFile;
@@ -824,8 +846,12 @@ DocumentRecoveryPrivate::Info DocumentRecoveryPrivate::getRecoveryInfo(const QFi
             QFileInfo wal(logFile + QStringLiteral("-wal"));
             if (wal.exists() && wal.lastModified() > written)
                 written = wal.lastModified();
+            info.modified = written;
             QFileInfo project(info.fileName);
-            if (!info.fileName.isEmpty() && project.exists() && written < project.lastModified())
+            // A save writes the log and the file, in that order or the other
+            // and a moment apart: that is no older session
+            if (!info.fileName.isEmpty() && project.exists()
+                && written.addSecs(2) < project.lastModified())
                 info.status = DocumentRecoveryPrivate::Overage;
             return info;
         }

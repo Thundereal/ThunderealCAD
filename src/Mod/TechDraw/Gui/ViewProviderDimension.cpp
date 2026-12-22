@@ -226,6 +226,7 @@ void ViewProviderDimension::updateData(const App::Property* prop)
         prop == &(getViewObject()->OverTolerance) ||
         prop == &(getViewObject()->UnderTolerance) ||
         prop == &(getViewObject()->Inverted) ||
+        prop == &(getViewObject()->Supplement) ||
         // what it measures: written by a worker's put-in, an undo or a
         // script with no recompute of its own to draw it (312)
         prop == &(getViewObject()->References2D) ||

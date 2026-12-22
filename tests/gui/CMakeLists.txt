@@ -4514,6 +4514,10 @@ fc_add_gui_test(GuiPMITechDrawOneStepAndTold_tests_run pmi-techdraw-one-step-and
 # section, a detail, and a view on no page: what is made is drawn, or told (881).
 fc_add_gui_test(GuiPMITechDrawOnGroups_tests_run pmi-techdraw-on-groups.py --timeout 240)
 
+# An angle between two flat faces of the 3D model becomes TechDraw's angle
+# dimension, showing the 3D one's number, the frames off its arc (882).
+fc_add_gui_test(GuiPMITechDrawAngle_tests_run pmi-techdraw-angle.py --timeout 240)
+
 # Imported marks make way for the dimensions, balloons and notes the user has
 # on the page already, which never move (877).
 fc_add_gui_test(GuiPMITechDrawRoomForOwnItems_tests_run pmi-techdraw-room-for-own-items.py --timeout 240)

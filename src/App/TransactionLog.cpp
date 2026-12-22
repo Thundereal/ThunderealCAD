@@ -2107,16 +2107,10 @@ bool TransactionLog::readRecoveryMeta(const std::string& oldDir, RecoverInfo& in
     const std::string path = oldDir + "/history/log.db";
     if (!Base::FileInfo(path).exists())
         return false;
-    try {
-        auto store = TransactionStore::openSQLite(path);
-        info.label = store->getMeta("label");
-        info.fileName = store->getMeta("file");
-        return true;
-    }
-    catch (Base::Exception& e) {
-        FC_ERR("transaction log: cannot read " << path << ": " << e.what());
-    }
-    return false;
+    const auto session = CrashRecovery::look(oldDir);
+    info.label = session.label;
+    info.fileName = session.fileName;
+    return session.trouble.empty();
 }
 
 void TransactionLog::noteIdentity()

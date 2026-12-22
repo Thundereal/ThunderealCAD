@@ -179,6 +179,8 @@ public:
     /// The contrast of two colours, 1 to 21, as WCAG 2 defines it: it asks
     /// for 4.5 between a text of a panel's size and its ground
     static double contrast(const QColor &a, const QColor &b);
+    /// The colour seen where \a top lies over the opaque \a below
+    static QColor laidOver(const QBrush &top, const QColor &below);
     /** The colour of the 3D view's background where the overlay of \a where
      * lies over it, by the background's pattern and the overlay's side, as
      * overlayItemBackground() takes it with the setting on; opaque.
@@ -212,10 +214,12 @@ public:
      * items: Classic has a black text in the console, for the white page a
      * docked one has, and gives the tree a light text on the dark of its 3D
      * view. Black on that dark was the "scrambled" text of the entry; the
-     * setting off puts it back on its own white.
+     * setting off puts it back on its own white. So does \a text, the colour
+     * of the view's plain text, where it is lost on the items' ground.
      */
     static QBrush overlayTextGround(const QColor &own = QColor(),
-                                    const QWidget *where = nullptr);
+                                    const QWidget *where = nullptr,
+                                    const QColor &text = QColor());
     /** The brush an item of an overlaid tree is backed with while the pointer
      * is on it (docs/HandsOnQueue.md entry 87): the theme's colour for that at
      * the opacity of the item backgrounds, as wide as those. No brush under
@@ -316,8 +320,15 @@ public:
     /// Return the last widget whose mouse event got intercepted by the overlay manager for mouse pass through
     QWidget *getLastMouseInterceptWidget() const;
 
-    /// Return the stylesheet for overlay widgets
-    const QString &getStyleSheet() const;
+    /** The style sheet for overlay widgets: the one the theme or the user
+     * named, or, for \a where over a 3D view on which its text is lost, the
+     * other of its pair (register 923)
+     */
+    const QString &getStyleSheet(const OverlayTabWidget *where = nullptr) const;
+
+    /// The 3D view's background has changed: each overlay takes the
+    /// style sheet that reads on it, where that is another one now
+    void followView();
 
     /// Check whether to hide tab in overlay dock widget
     bool getHideTab() const;

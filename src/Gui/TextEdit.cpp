@@ -88,11 +88,13 @@ void TextEdit::paintEvent(QPaintEvent* e)
 {
     if (testAttribute(Qt::WA_NoSystemBackground)) {
         // (the colour a console or an editor has of its own, where one is set)
-        const unsigned long own = EditorParams::getHandle()->GetUnsigned("Background", 0);
-        const QBrush ground = OverlayManager::overlayTextGround(
-                own ? QColor((own >> 24) & 0xff, (own >> 16) & 0xff, (own >> 8) & 0xff)
-                    : QColor(),
-                this);
+        auto colour = [](const char *name) {
+            const unsigned long own = EditorParams::getHandle()->GetUnsigned(name, 0);
+            return own ? QColor((own >> 24) & 0xff, (own >> 16) & 0xff, (own >> 8) & 0xff)
+                       : QColor();
+        };
+        const QBrush ground =
+            OverlayManager::overlayTextGround(colour("Background"), this, colour("Text"));
         if (ground.style() != Qt::NoBrush) {
             QPainter painter(viewport());
             const QPointF offset = contentOffset();

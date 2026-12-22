@@ -162,32 +162,121 @@ public:
     }
 
     void update() {
-        activeStyleSheet.clear();
-
-        QString overlayStylesheetFileName = detectOverlayStyleSheetFileName();
-        loadFromFile(overlayStylesheetFileName);
+        const QString name = detectOverlayStyleSheetFileName();
+        QString sheet = loadFromFile(name);
 
         // If after loading the result is still empty we need to apply some defaults
-        if (activeStyleSheet.isEmpty()) {
-            activeStyleSheet = _default;
+        if (sheet.isEmpty()) {
+            sheet = _default;
         }
+        activeText = textColour(sheet);
+        activeStyleSheet = compose(sheet);
 
+        otherStyleSheet.clear();
+        otherText = QColor();
+        sheet = loadFromFile(otherOfPair(name));
+        if (!sheet.isEmpty()) {
+            otherText = textColour(sheet);
+            otherStyleSheet = compose(sheet);
+        }
+    }
+
+    /** The sheet for an overlay over \a ground. The program's come
+     * in pairs, one for a dark 3D view and one for a light. A theme names the
+     * one for its own view, and over another a tree's names, a label or a tab
+     * had the colour of what is behind them, 1.1 to 1, and the outline alone
+     * to be read by, where there was one (register 923). Where the text of the
+     * sheet in force is lost on the ground, the pair's other one. A sheet of
+     * the user's own has no other. \a worn is the sheet the overlay has now:
+     * the other one is kept until the first reads well again, or a small
+     * change of a ground near the bound turned the whole panel over and back.
+     */
+    const QString &sheetOver(const QColor &ground, const QString &worn) const {
+        // Over a middle grey, #8c8c8c, the dark sheets' text is 2.95 to 1: the
+        // user saw it there and kept it (register 918). Back at #7d7d7d
+        constexpr double Lost = 2.9;
+        constexpr double Found = 3.6;
+        if (otherStyleSheet.isEmpty() || !activeText.isValid() || !otherText.isValid()) {
+            return activeStyleSheet;
+        }
+        const double read = OverlayManager::contrast(activeText, ground);
+        const double bound = worn == otherStyleSheet ? Found : Lost;
+        return read < bound && OverlayManager::contrast(otherText, ground) > read
+            ? otherStyleSheet : activeStyleSheet;
+    }
+
+    /// The file of the pair's other sheet, or none
+    static QString otherOfPair(const QString &name) {
+        for (const auto &[dark, light] :
+             {std::pair {"overlay:Dark-Outline.qss", "overlay:Light-Outline.qss"},
+              std::pair {"overlay:Dark.qss", "overlay:Light.qss"}}) {
+            if (name == QLatin1String(dark)) {
+                return QString::fromLatin1(light);
+            }
+            if (name == QLatin1String(light)) {
+                return QString::fromLatin1(dark);
+            }
+        }
+        return {};
+    }
+
+    /// The sheet \a sheet with what the settings and the theme add to it
+    QString compose(QString sheet) {
         // One sheet, Dark-Outline.qss, for a theme with a grey 3D view and one
         // with a blue: the second rows that show on the grey are a group's on
         // the blue (register 918)
         const QColor second = themeColour("OverlayAlternateBackgroundColor", QColor(50, 50, 50));
-        activeStyleSheet.replace(QLatin1String("@OverlayAlternateBackgroundColor"),
-                                 QStringLiteral("rgba(%1,%2,%3,120)")
-                                     .arg(second.red()).arg(second.green()).arg(second.blue()));
+        sheet.replace(QLatin1String("@OverlayAlternateBackgroundColor"),
+                      QStringLiteral("rgba(%1,%2,%3,120)")
+                          .arg(second.red()).arg(second.green()).arg(second.blue()));
 
         // What the settings state goes in FRONT of the sheet: a sheet that
         // states its own for the same thing comes later and wins.
-        const QColor sheetText = textColour(activeStyleSheet);
-        activeStyleSheet.prepend(fromSettings());
-        activeStyleSheet = headerAtOverlayAlpha(activeStyleSheet);
-        // ... and this one behind it: it is there only where the sheet's own
+        const QColor sheetText = textColour(sheet);
+        sheet.prepend(fromSettings(sheetText));
+        sheet = headerAtOverlayAlpha(sheet);
+        // ... and these behind it: they are there only where the sheet's own
         // does not read
-        activeStyleSheet += panelTextRules(sheetText);
+        sheet += buttonTextRules(sheetText);
+        sheet += panelTextRules(sheetText);
+        return sheet;
+    }
+
+    /** The text of a button in an overlaid panel, where the sheet's own does
+     * not read on it (register 944). A button's ground is the theme's: Classic,
+     * a light theme with a dark overlay sheet, had near-white on its light
+     * buttons, 1.2 to 1, in the transaction log and in any panel of an addon.
+     * The title of a dock widget the same. In a task panel panelTextRules()
+     * says it, for all that is there.
+     */
+    QString buttonTextRules(const QColor &sheetText) const {
+        const QPalette palette = qApp ? qApp->palette() : QPalette();
+        const QColor button = themeColour("ButtonTopBackgroundColor",
+                                          palette.color(QPalette::Button));
+        const QColor text = themeColour("TextForegroundColor",
+                                        palette.color(QPalette::ButtonText));
+        if (!sheetText.isValid()) {
+            return {};
+        }
+        const double read = OverlayManager::contrast(sheetText, button);
+        if (read >= Readable || OverlayManager::contrast(text, button) <= read) {
+            return {};
+        }
+        const QColor disabled = themeColour("TextDisabledColor",
+                                            palette.color(QPalette::Disabled, QPalette::ButtonText));
+        QString rules = QStringLiteral(
+                   "\n"
+                   "QPushButton, QDockWidget { color: %1; }\n"
+                   "QPushButton:disabled { color: %2; }\n");
+        // Every tool button has a ground by a theme's sheet. By the style alone
+        // one that raises itself has none until the pointer is on it, and the
+        // sheet's text is right for it
+        const QString tool = handle->GetASCII("StyleSheet").empty()
+            ? QStringLiteral("QToolButton[autoRaise=\"false\"]")
+            : QStringLiteral("QToolButton");
+        rules += tool + QStringLiteral(" { color: %1; }\n")
+            + tool + QStringLiteral(":disabled { color: %2; }\n");
+        return rules.arg(text.name(), disabled.name());
     }
 
     /// The colour a sheet gives every text, its rule for "*", or none
@@ -316,7 +405,7 @@ public:
      * their own for it, at an opacity of their own. What is inside the
      * panel has no second ground over that one.
      */
-    static QString fromSettings() {
+    static QString fromSettings(const QColor &sheetText) {
         const QPalette palette = qApp ? qApp->palette() : QPalette();
         const QColor panel = themeColour("DialogBackgroundColor", palette.color(QPalette::Window));
         const int alpha = OverlayManager::overlayAlpha();
@@ -399,6 +488,10 @@ public:
         // console/report view) in non-transparent overlay mode")
         const QColor text = themeColour("TextEditFieldBackgroundColor",
                                         palette.color(QPalette::Base));
+        // ... unless the sheet's text is lost on it: the sheet's own then
+        if (sheetText.isValid() && OverlayManager::contrast(sheetText, text) < Readable) {
+            return rules;
+        }
         rules += QStringLiteral(
                    "Gui--DockWnd--SelectionView QTreeView {"
                    " background-color: rgb(%1,%2,%3); }\n")
@@ -425,6 +518,12 @@ public:
 
     ParameterGrp::handle handle;
     QString activeStyleSheet;
+    /// The other sheet of the pair, for a view the active one's text is lost
+    /// on (sheetOver()); empty for a sheet that has none
+    QString otherStyleSheet;
+    /// The text colours of the two
+    QColor activeText;
+    QColor otherText;
     /// The theme's ground for a list, for the ones of an overlaid task panel
     /// whose text does not read on the 3D view's colour (paintRowBands())
     QColor panelField;
@@ -473,16 +572,17 @@ private:
         return overlayStyleSheet;
     }
 
-    void loadFromFile(const QString& name) {
-        if (!QFile::exists(name)) {
-            return;
+    static QString loadFromFile(const QString& name) {
+        if (name.isEmpty() || !QFile::exists(name)) {
+            return {};
         }
 
         QFile file(name);
 
         if (file.open(QFile::ReadOnly)) {
-            activeStyleSheet = QTextStream(&file).readAll();
+            return QTextStream(&file).readAll();
         }
+        return {};
     }
 
     static const QString _default;
@@ -2799,6 +2899,17 @@ int OverlayManager::overlayAlpha(int alpha)
     return std::clamp(alpha, 0, 255);
 }
 
+QColor OverlayManager::laidOver(const QBrush &top, const QColor &below)
+{
+    if (top.style() == Qt::NoBrush)
+        return below;
+    const QColor colour = top.color();
+    const double a = colour.alphaF();
+    return QColor::fromRgbF(float(colour.redF() * a + below.redF() * (1 - a)),
+                            float(colour.greenF() * a + below.greenF() * (1 - a)),
+                            float(colour.blueF() * a + below.blueF() * (1 - a)));
+}
+
 double OverlayManager::contrast(const QColor &a, const QColor &b)
 {
     auto luminance = [](const QColor &c) {
@@ -2843,18 +2954,26 @@ void OverlayManager::paintTextGround(QPainter &painter, const QTextBlock &block,
     }
 }
 
-QBrush OverlayManager::overlayTextGround(const QColor &own, const QWidget *where)
+QBrush OverlayManager::overlayTextGround(const QColor &own, const QWidget *where,
+                                         const QColor &text)
 {
     // The items' ground, followed by the theme or set -- "item background
     // color (when auto not enabled) shall apply to tree view and python
     // console and report view, and selection view" (docs/HandsOnQueue.md
     // entry 98, 2026-10-14)
     QBrush brush = overlayItemBackground(QBrush(), -1, where);
-    if (brush.style() != Qt::NoBrush)
-        return brush;
     // None set: the view's own background. Not its palette's: an overlay's
     // style sheet has made that one transparent.
     QColor colour = own.isValid() ? own : QApplication::palette().color(QPalette::Base);
+    // The same where the text is lost on the items' ground: its colours are
+    // made for the page it has when docked (register 923)
+    constexpr double Lost = 2.9;
+    if (brush.style() != Qt::NoBrush) {
+        const double read = text.isValid()
+            ? contrast(text, laidOver(brush, overlayViewGround(where))) : Lost;
+        if (read >= Lost || contrast(text, colour) <= read)
+            return brush;
+    }
     colour.setAlpha(overlayAlpha());
     return QBrush(colour);
 }
@@ -3583,9 +3702,33 @@ QWidget *OverlayManager::getLastMouseInterceptWidget() const
     return d->lastIntercept;
 }
 
-const QString &OverlayManager::getStyleSheet() const
+const QString &OverlayManager::getStyleSheet(const OverlayTabWidget *where) const
 {
-    return OverlayStyleSheet::instance()->activeStyleSheet;
+    auto sheets = OverlayStyleSheet::instance();
+    if (!where)
+        return sheets->activeStyleSheet;
+    // Asked of one that is not see-through as well: with the eye off a panel
+    // is opaque while the pointer is on it and see-through when it has gone,
+    // and would turn from dark to light at each pass
+    // What stands behind the texts: the items' ground over the view
+    return sheets->sheetOver(laidOver(overlayItemBackground(QBrush(), -1, where),
+                                      overlayViewGround(where)),
+                             where->styleSheet());
+}
+
+void OverlayManager::followView()
+{
+    bool changed = false;
+    for (auto o : d->_overlayInfos) {
+        auto tab = o->tabWidget;
+        if (tab->count() && !tab->styleSheet().isEmpty()
+                && tab->styleSheet() != getStyleSheet(tab)) {
+            tab->touch();
+            changed = true;
+        }
+    }
+    if (changed)
+        d->refresh();
 }
 
 bool OverlayManager::getHideTab() const

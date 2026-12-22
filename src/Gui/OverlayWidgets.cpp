@@ -1987,7 +1987,7 @@ void OverlayTabWidget::setOverlayMode(bool enable)
     }
 
     QString stylesheet;
-    stylesheet = OverlayManager::instance()->getStyleSheet();
+    stylesheet = OverlayManager::instance()->getStyleSheet(this);
     currentTransparent = isTransparent();
 
     OverlayOption option;

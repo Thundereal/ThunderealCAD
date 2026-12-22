@@ -653,19 +653,6 @@ bool PropertyEditor::isGroupRow(const QModelIndex& index) const
 /// WCAG 2, for a text of this size
 static constexpr double Readable = 4.5;
 
-/// The colour seen where \a top lies over the opaque \a below
-static QColor laidOver(const QBrush& top, const QColor& below)
-{
-    if (top.style() == Qt::NoBrush) {
-        return below;
-    }
-    const QColor colour = top.color();
-    const double a = colour.alphaF();
-    return QColor::fromRgbF(float(colour.redF() * a + below.redF() * (1 - a)),
-                            float(colour.greenF() * a + below.greenF() * (1 - a)),
-                            float(colour.blueF() * a + below.blueF() * (1 - a)));
-}
-
 QColor PropertyEditor::groupText(const QColor& sheet) const
 {
     // As a coloured row of the tree (register 904): not Readable, a look is
@@ -685,8 +672,9 @@ QColor PropertyEditor::overlayGroupText() const
 {
     const QBrush rows =
         OverlayManager::overlayItemBackground(_overlayItemBackground, _overlayAlpha, this);
-    const QColor ground =
-        laidOver(background, laidOver(rows, OverlayManager::overlayViewGround(this)));
+    const QColor ground = OverlayManager::laidOver(
+        background,
+        OverlayManager::laidOver(rows, OverlayManager::overlayViewGround(this)));
     for (const QColor& colour : {groupColor, palette().color(QPalette::Text)}) {
         if (OverlayManager::contrast(colour, ground) >= Readable) {
             return colour;
@@ -708,8 +696,8 @@ QColor PropertyEditor::overlayRowText(const QColor& sheet) const
     QBrush even, odd;
     OverlayManager::overlayRowBrushes(this, even, odd);
     const QColor behind = OverlayManager::overlayViewGround(this);
-    const QColor first = laidOver(even, behind);
-    const QColor second = laidOver(odd, behind);
+    const QColor first = OverlayManager::laidOver(even, behind);
+    const QColor second = OverlayManager::laidOver(odd, behind);
     auto worst = [&](const QColor& text) {
         return std::min(OverlayManager::contrast(text, first),
                         OverlayManager::contrast(text, second));

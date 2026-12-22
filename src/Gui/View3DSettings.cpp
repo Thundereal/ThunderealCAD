@@ -43,6 +43,7 @@
 #include "View3DSettings.h"
 #include "View3DInventorViewer.h"
 #include "MainWindow.h"
+#include "OverlayManager.h"
 #include "OverlayWidgets.h"
 
 #include <QAbstractScrollArea>
@@ -66,6 +67,7 @@ static void repaintOverlayItems()
         auto mw = getMainWindow();
         if (!mw)
             return;
+        OverlayManager::instance()->followView();
         const auto tabs = mw->findChildren<OverlayTabWidget*>();
         for (auto tab : tabs) {
             const auto areas = tab->findChildren<QAbstractScrollArea*>();

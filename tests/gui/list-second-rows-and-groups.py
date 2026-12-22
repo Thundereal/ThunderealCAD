@@ -21,8 +21,8 @@ sheet: it would be read for the text. Claims, a row's ground being the colour mo
     the middle grey 2.9: a first row has the grey itself behind it, 2.95 to 1
     before and after, and the user chose the second rows' colour as it looks
     there;
-  - Dark over white, with the sheet as it is, outline and all: the names keep
-    the sheet's colour. A black one runs into its dark outline.
+  - Dark over white, with the sheet as it is, outline and all: the names are
+    the light sheet's dark, whose outline is light (register 923).
 
 Run through scripts/gui-test.cmd (Windows, hidden desktop) or
 scripts/gui-test.sh (xvfb).
@@ -272,9 +272,9 @@ def run():
             if theme == "Dark":
                 image = rows()[1]
                 image.save(os.path.join(OUT, "Dark-over_white-outlined.png"))
-                sheets = sum((image.pixel(x, y) & 0xffffff) == 0xf0f0f0
+                sheets = sum((image.pixel(x, y) & 0xffffff) == 0x202020
                              for y in range(image.height()) for x in range(image.width()))
-                check("Dark, over white, outlined: the names are the sheet's colour",
+                check("Dark, over white, outlined: the names are the light sheet's",
                       sheets > 100, sheets)
             for k, v in kept:
                 VIEW.SetBool(k, v)

@@ -82,7 +82,7 @@ Gui--OverlayTabWidget::tab-bar:right {
 
 QHeaderView { background:transparent }
 QHeaderView::section {
-  color: rgb(80, 80, 80);
+  color: #202020;
   background-color: rgba(128,128,128,50);
   border: 1px solid rgb(100,100,100);
   padding: 2px;

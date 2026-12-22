@@ -20,9 +20,9 @@ empty paper places it, and the tool's own Esc ends it.
     its extent (register 604), M a third time a diameter. M is the key of a command, TechDraw_NextToolMode: rebound to
     N, N gives the radius and M changes nothing.
   - Esc: the tool ends, its preview gone, no step, nothing open, no menu.
-  - The plate's face clicked: an area. The right button clears it -- the
-    tool still on, nothing open; the right button again ends the tool, no
-    context menu.
+  - The plate's face clicked: an area. The right button opens the tool's
+    menu (register 924): Clear Picks clears it -- the tool still on, nothing
+    open; Exit ends the tool.
   - Started with two parallel edges picked: their distance, placed by a
     click beside them vertical (register 604); with the bottom edge and the
     slanted one: their angle; placed, one step each.
@@ -187,6 +187,18 @@ def close_popup():
     if popup is not None:
         STATE["menu_shown"] = True
         popup.close()
+
+
+def menu_take(name):
+    """an entry of the tool's menu, which the right click opened"""
+    popup = QtWidgets.QApplication.activePopupWidget()
+    found = [a for a in (popup.actions() if popup is not None else [])
+             if a.objectName() == name]
+    check("the right button: the tool's menu has %s" % name, len(found) == 1)
+    if popup is not None:
+        popup.close()
+    if found:
+        found[0].trigger()
 
 
 def no_menu(name):
@@ -425,40 +437,40 @@ def area():
 @step(1500)
 def judge_area():
     preview("the plate's face clicked", "Area")
-    QtCore.QTimer.singleShot(400, close_popup)
     click(empty_point(), R)
+
+
+@step(700)
+def clear_right():
+    menu_take("ToolClear")
 
 
 @step(1500)
 def judge_right():
-    gone("the right button")
-    no_menu("the right button")
+    gone("Clear Picks")
     click(edge_point("slanted"))
 
 
 @step(1500)
 def judge_still_on():
-    preview("the right button: the tool still on, a pick", "Distance")
-    QtCore.QTimer.singleShot(400, close_popup)
+    preview("Clear Picks: the tool still on, a pick", "Distance")
     click(empty_point(), R)
 
 
-@step(1200)
-def right_again():
-    gone("the right button clears the pick")
-    QtCore.QTimer.singleShot(400, close_popup)
-    click(empty_point(), R)
+@step(700)
+def exit_right():
+    menu_take("ToolExit")
 
 
 @step(1500)
-def judge_right_again():
-    no_menu("the right button again")
+def judge_exit():
+    gone("Exit")
     click(edge_point("slanted"))
 
 
 @step(1200)
 def judge_ended():
-    gone("the right button again: the tool ended -- a click picks nothing")
+    gone("Exit: the tool ended -- a click picks nothing")
     FreeCADGui.Selection.clearSelection()
     view = "View"
     bottom = top = slanted = None

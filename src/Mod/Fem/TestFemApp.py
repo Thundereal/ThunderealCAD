@@ -30,6 +30,7 @@ from femtest.app.test_settings import TestSettings as FemTestSettings
 from femtest.app.test_object import TestObjectCreate as FemTest03
 from femtest.app.test_object import TestObjectType as FemTest04
 from femtest.app.test_open import TestObjectOpen as FemTest05
+from femtest.app.test_postsave import TestPostSave as FemTestPostSave
 from femtest.app.test_material import TestMaterialUnits as FemTest06
 from femtest.app.test_mesh import TestMeshCommon as FemTest07
 from femtest.app.test_mesh import TestMeshEleTetra10 as FemTest08
@@ -49,6 +50,7 @@ False if FemTestSettings.__name__ else True
 False if FemTest03.__name__ else True
 False if FemTest04.__name__ else True
 False if FemTest05.__name__ else True
+False if FemTestPostSave.__name__ else True
 False if FemTest06.__name__ else True
 False if FemTest07.__name__ else True
 False if FemTest08.__name__ else True

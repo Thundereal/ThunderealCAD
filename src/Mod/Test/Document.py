@@ -21,7 +21,7 @@
 # *                                                                         *
 # ***************************************************************************/
 
-import FreeCAD, os, unittest, tempfile
+import FreeCAD, os, sys, unittest, tempfile
 import shutil
 
 
@@ -4055,6 +4055,41 @@ class SaveBackupPolicyCases(unittest.TestCase):
 
     def testBackupsOnNumberedNaming(self):
         self.check(True, False)
+
+    @unittest.skipIf(sys.platform == "win32" or not hasattr(os, "geteuid") or os.geteuid() == 0,
+                     "needs a folder its owner may not list")
+    def testNoBackupIsReplacedWhereTheFolderCannotBeListed(self):
+        """A folder that can be written in but not listed: which backups there
+        are is not known, and is not "none". With the numbered names the old
+        file was renamed over backup 1 (register 862)."""
+        self.param.SetBool("CreateBackupFiles", True)
+        self.param.SetInt("CountBackupFiles", 2)
+        for fcbak in (False, True):
+            with self.subTest(fcbak=fcbak):
+                self.param.SetBool("UseFCBakExtension", fcbak)
+                doc = FreeCAD.newDocument("Unlisted")
+                self.docs.append(doc.Name)
+                obj = doc.addObject("App::FeatureTest", "Obj")
+                folder = os.path.join(self.dir, "unlisted-%s" % fcbak)
+                os.makedirs(folder)
+                path = os.path.join(folder, "Part.FCStd")
+                obj.Integer = 10
+                doc.saveAs(path)
+                obj.Integer = 11
+                doc.save()
+                self.assertEqual([self.valueIn(os.path.join(folder, n))
+                                  for n in self.backups(path)], [10])
+                os.chmod(folder, 0o300)
+                try:
+                    for value in (12, 13):
+                        obj.Integer = value
+                        doc.save()
+                finally:
+                    os.chmod(folder, 0o700)
+                self.assertEqual(self.valueIn(path), 13)
+                # none pruned: what is too many is not known either
+                self.assertEqual(sorted(self.valueIn(os.path.join(folder, n))
+                                        for n in self.backups(path)), [10, 11, 12])
 
     def testAFolderProjectWithBackupsOff(self):
         self.param.SetBool("CreateBackupFiles", False)

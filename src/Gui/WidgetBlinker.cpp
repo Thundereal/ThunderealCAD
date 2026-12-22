@@ -241,9 +241,16 @@ void WidgetBlinker::Info::setText(const QString& text)
             || (w->itemText(index) != this->text && w->itemText(index) != altText)) {
             return;
         }
-        int width = w->width();
+        // The width it has, up to what its widest entry takes, so that it does
+        // not move from one text to the other. No more than that: a box in a
+        // column that had been given more held it all, its panel asked for
+        // that much and was made as wide with a scroll bar's room on top, the
+        // box took that too, and the panel grew by 17 px at each blink. And no
+        // more than it has: a panel dragged narrow is not widened by a pick
+        const int width =
+            std::max(w->minimumWidth(), std::min(w->width(), w->sizeHint().width()));
         w->setItemText(index, text);
-        w->setMinimumWidth(std::max(width, w->sizeHint().width()));
+        w->setMinimumWidth(width);
     }
     else if (auto w = qobject_cast<QLineEdit*>(widget)) {
         w->setPlaceholderText(text);

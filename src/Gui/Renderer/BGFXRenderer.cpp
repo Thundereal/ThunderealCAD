@@ -1492,18 +1492,24 @@ std::string BGFXRenderer::fallbackReason() const
     if (!_BGFXLib.deviceUp() || _BGFXLib.currentType == pimpl->type)
         return std::string();
     const std::string asked = bgfx::getRendererName(pimpl->type);
+    if (pimpl->type == _BGFXLib.refusedType)
+        return asked + " does not work with this graphics driver (bgfx came up on "
+            + bgfx::getRendererName(_BGFXLib.currentType) + " instead)";
     if (pimpl->type == RendererType::Vulkan
             && _BGFXLib.effectiveType(pimpl->type) != pimpl->type)
         return asked + " does not work with this graphics driver ("
             + _BGFXLib.vulkanWhy + ")";
-    // Up, but not on the device that runs (warnTypeLocked()): a Vulkan the
-    // default gave up, then picked by name, is one -- the view keeps the
-    // renderer it has, which was asked for by that name already.
-    if (_BGFXLib.typeLockWarned == pimpl->type
-            || (pimpl->type == RendererType::Vulkan && _BGFXLib.vulkanNotShared))
-        return "restart the program to use " + asked;
-    return asked + " does not work with this graphics driver (bgfx came up on "
-        + bgfx::getRendererName(_BGFXLib.currentType) + " instead)";
+    // Not the device that runs, and nothing refused it (warnTypeLocked())
+    return "restart the program to use " + asked;
+}
+
+bool BGFXRenderer::outdated() const
+{
+    if (pimpl->publishOnly)
+        return false;
+    return pimpl->_deinit
+        || (_BGFXLib.deviceUp()
+            && _BGFXLib.currentType != _BGFXLib.effectiveType(pimpl->type));
 }
 
 #ifdef FC_RENDERER_STANDALONE
@@ -1888,7 +1894,13 @@ std::unique_ptr<Renderer> BGFXRendererLib::create(
     // The type the device would run, not the one named: a Vulkan the
     // session already traded for OpenGL must not tear the device down
     // to be refused again.
+    if (it->second != _BGFXLib.refusedType)
+        _BGFXLib.refusedType = RendererType::Count;  // another pick, another try
     if (_BGFXLib.currentType != _BGFXLib.effectiveType(it->second)) {
+        // Whatever runs on the device goes with it, a renderer of the same
+        // type too: one named "bgfx - Vulkan" is on OpenGL where the default
+        // traded it, and the Vulkan asked for now is the user's.
+        const bool deviceGoes = _BGFXLib.deviceUp();
         for (auto renderer : _BGFXLib.renderers) {
             // A publish-only renderer owns no device state, so the
             // backend switch has nothing of its to tear down -- and
@@ -1896,8 +1908,9 @@ std::unique_ptr<Renderer> BGFXRendererLib::create(
             // publishing into a dead renderer with no diagnostic.
             if (renderer->publishOnly)
                 continue;
-            if (_BGFXLib.effectiveType(renderer->type)
-                    != _BGFXLib.effectiveType(it->second))
+            if (deviceGoes
+                    || _BGFXLib.effectiveType(renderer->type)
+                        != _BGFXLib.effectiveType(it->second))
                 renderer->deinit();
         }
         _BGFXLib.shutdown();

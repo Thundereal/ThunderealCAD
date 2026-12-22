@@ -194,6 +194,7 @@ public:
     virtual std::string adapterName() override;
     virtual std::string runningType() const override;
     virtual std::string fallbackReason() const override;
+    virtual bool outdated() const override;
     virtual bool reloadShaders() override;
     /// Drop this view's sized targets (BGFXView::destroyTargets, the
     /// resize path's release); the next frame rebuilds them.

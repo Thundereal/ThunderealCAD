@@ -1547,6 +1547,14 @@ private:
         obj->SetType(type);
         double value = dim->Nominal.getValue();
         obj->SetValue(value);
+        // Which of the two angles of its sides the value is (893)
+        if (dim->isAngular()) {
+            obj->SetAngularQualifier(std::fabs(value - 90.0) < 1e-6
+                                         ? XCAFDimTolObjects_AngularQualifier_Equal
+                                         : value > 90.0
+                                         ? XCAFDimTolObjects_AngularQualifier_Large
+                                         : XCAFDimTolObjects_AngularQualifier_Small);
+        }
         double upper = dim->Upper.getValue();
         double lower = dim->Lower.getValue();
         if (dim->Basic.getValue()) {

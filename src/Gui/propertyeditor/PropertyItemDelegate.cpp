@@ -71,8 +71,12 @@ void PropertyItemDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
             QVariant value = par->property("groupTextColor");
             if (value.canConvert<QColor>())
                 color = value.value<QColor>();
-            if (auto editor = qobject_cast<PropertyEditor*>(par); editor && editor->overlayLook())
-                color = editor->overlayGroupText();
+            if (auto editor = qobject_cast<PropertyEditor*>(par)) {
+                if (editor->overlayLook())
+                    color = editor->overlayGroupText();
+                else
+                    color = editor->groupText(color);
+            }
         }
         option.palette.setColor(QPalette::Text, color);
         option.font.setBold(true);

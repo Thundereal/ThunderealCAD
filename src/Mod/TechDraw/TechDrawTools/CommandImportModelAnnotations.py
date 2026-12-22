@@ -40,6 +40,9 @@ def tell(command, results):
         TechDrawPMI.NO_FACE: translate(context, "on no face of the part: %d"),
         TechDrawPMI.NOT_TRUE: translate(context, "a size the view does not show true: %d"),
         TechDrawPMI.ANGLE: translate(context, "angle dimensions, not supported yet: %d"),
+        TechDrawPMI.NO_PAGE: translate(context, "for a view that is on no page: %d"),
+        TechDrawPMI.DETAIL: translate(context, "for a detail view, not supported yet: %d"),
+        TechDrawPMI.NOT_DRAWN: translate(context, "made, but missing on the page: %d"),
     }
     lines = []
     if left:

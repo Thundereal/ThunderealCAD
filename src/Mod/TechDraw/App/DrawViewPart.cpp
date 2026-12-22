@@ -3104,35 +3104,25 @@ void DrawViewPart::unsetupObject()
                                          docName.c_str(), viewName.c_str());
     }
 
-    // Remove Dimensions which reference this DVP
-    // must use page->removeObject first
-    TechDraw::DrawPage* page = findParentPage();
-    if (page) {
-        std::vector<TechDraw::DrawViewDimension*> dims = getDimensions();
-        std::vector<TechDraw::DrawViewDimension*>::iterator it3 = dims.begin();
-        for (; it3 != dims.end(); it3++) {
-            page->removeView(*it3);
-            const char* name = (*it3)->getNameInDocument();
-            if (name) {
-                Base::Interpreter().runStringArg("App.getDocument(\"%s\").removeObject(\"%s\")",
-                                                 docName.c_str(), name);
-            }
-        }
+    // Remove Dimensions and Balloons which reference this DVP
+    // must use page->removeObject first: the page each is on, for this view is
+    // on none any more when its projection group took it out before deleting it
+    // (register 881)
+    std::vector<TechDraw::DrawView*> onView;
+    for (auto* dim : getDimensions()) {
+        onView.push_back(dim);
     }
-
-    // Remove Balloons which reference this DVP
-    // must use page->removeObject first
-    page = findParentPage();
-    if (page) {
-        std::vector<TechDraw::DrawViewBalloon*> balloons = getBalloons();
-        std::vector<TechDraw::DrawViewBalloon*>::iterator it3 = balloons.begin();
-        for (; it3 != balloons.end(); it3++) {
-            page->removeView(*it3);
-            const char* name = (*it3)->getNameInDocument();
-            if (name) {
-                Base::Interpreter().runStringArg("App.getDocument(\"%s\").removeObject(\"%s\")",
-                                                 docName.c_str(), name);
-            }
+    for (auto* balloon : getBalloons()) {
+        onView.push_back(balloon);
+    }
+    for (auto* item : onView) {
+        if (TechDraw::DrawPage* page = item->findParentPage()) {
+            page->removeView(item);
+        }
+        const char* name = item->getNameInDocument();
+        if (name) {
+            Base::Interpreter().runStringArg("App.getDocument(\"%s\").removeObject(\"%s\")",
+                                             docName.c_str(), name);
         }
     }
 }

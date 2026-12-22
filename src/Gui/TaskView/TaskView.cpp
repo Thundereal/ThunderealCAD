@@ -65,6 +65,7 @@
 #include "TaskDialog.h"
 #include "TaskEditControl.h"
 #include "TaskPanelHost.h"
+#include "TaskTextFit.h"
 #include <Gui/Control.h>
 
 #include <Gui/QSint/actionpanel/taskgroup_p.h>
@@ -402,6 +403,7 @@ TaskPage::TaskPage(QWidget *parent)
     // start-up, empty. A page asked with its dialog's content in it would
     // have its dock widened to fit, so it is asked here, empty as well.
     (void)this->scrollarea->sizeHint();
+    textFit = new TaskTextFit(panel, scrollarea);
 }
 
 TaskPage::~TaskPage() = default;
@@ -723,50 +725,6 @@ void TaskView::triggerMinimumSizeHint()
     QTimer::singleShot(100, this, &TaskView::adjustMinimumSizeHint);
 }
 
-// A form's own minimum width below what its layout needs (register 854): a
-// .ui's minimumSize stands in for the form's least width in the layout above
-// it, so the panel read 250 for the Welding Symbol form, whose layout needs
-// 297 in the Classic look on Linux and 274 on Windows, and the dock left the
-// form squeezed below that -- every check box cut ("Field Welc"). 19 task
-// forms set such a floor. Raised to the layout's need, deepest first, so a
-// form inside a form is read raised; the form's own floor stays the lower
-// bound, kept aside, since the need changes with the look. Nothing inside a
-// scroll area of the page's own content: what scrolls there may be wider than
-// its view.
-static void raiseFormFloors(QWidget *panel)
-{
-    constexpr const char *floorKey = "taskFormFloor";
-    const QList<QWidget*> all = panel->findChildren<QWidget*>();
-    // findChildren() lists a widget before its own children
-    for (auto it = all.crbegin(); it != all.crend(); ++it) {
-        QWidget *w = *it;
-        QLayout *l = w->layout();
-        if (!l)
-            continue;
-        QVariant floor = w->property(floorKey);
-        if (!floor.isValid()) {
-            // a widget with a layout and no minimum of its own has 0 here:
-            // its least width is its layout's already
-            if (w->minimumWidth() <= 0)
-                continue;
-            bool scrolled = false;
-            for (QWidget *p = w->parentWidget(); p && p != panel; p = p->parentWidget()) {
-                if (qobject_cast<QAbstractScrollArea*>(p)) {
-                    scrolled = true;
-                    break;
-                }
-            }
-            if (scrolled)
-                continue;
-            floor = w->minimumWidth();
-            w->setProperty(floorKey, floor);
-        }
-        const int least = std::max(floor.toInt(), l->totalMinimumSize().width());
-        if (least != w->minimumWidth())
-            w->setMinimumWidth(least);
-    }
-}
-
 void TaskView::adjustMinimumSizeHint()
 {
     QScrollArea *area = scrollarea;
@@ -774,7 +732,7 @@ void TaskView::adjustMinimumSizeHint()
         area = info->page->scrollarea;
         // a dialog's page only: its forms' own floors (854)
         if (info->page->panel)
-            raiseFormFloors(info->page->panel);
+            TaskTextFit::raiseFormFloors(info->page->panel);
     }
     QSize ms = area->minimumSizeHint();
     area->setMinimumWidth(ms.width());
@@ -811,15 +769,39 @@ int TaskView::contentWidth() const
         return 0;
     // The panel's least width: a box asks only for its layout now, no 200 px
     // floor (register 771), so this is the width at which nothing is cut --
-    // not the preferred width, which stretches every field (the Pad 431 px)
-    int need = panel->minimumSizeHint().width()
-        + 2 * area->frameWidth()
-        + area->verticalScrollBar()->sizeHint().width();
-    const QMargins m = layout->contentsMargins();
-    need += m.left() + m.right();
+    // not the preferred width, which stretches every field (the Pad 431 px).
+    // A panel whose texts may go down to a few letters has them whole now if
+    // there is room: its least width is the one with the few letters
+    const int least = info->page->textFit->leastWidth();
+    int need = (least > 0 ? least : panel->minimumSizeHint().width()) + aroundPanel(info);
     if (auto mw = getMainWindow())
         need = std::min(need, mw->width() / 2);
     return need;
+}
+
+int TaskView::aroundPanel(const TaskInfo *info) const
+{
+    const QScrollArea *area = info->page->scrollarea;
+    const QMargins m = layout->contentsMargins();
+    return 2 * area->frameWidth() + area->verticalScrollBar()->sizeHint().width()
+        + m.left() + m.right();
+}
+
+int TaskView::wholeTextWidth() const
+{
+    const int least = contentWidth();
+    if (least <= 0)
+        return 0;
+    const TaskInfo *info = currentTaskInfo();
+    const int whole = info->page->textFit->wholeWidth();
+    if (whole <= 0)
+        return 0;
+    int need = whole + aroundPanel(info);
+    // a third of the window is as much as texts alone are worth: beyond it
+    // they end in "..."
+    if (auto mw = getMainWindow())
+        need = std::min(need, mw->width() / 3);
+    return std::max(need, least);
 }
 
 // A box of nothing but titles and command entries: a watcher's commands
@@ -918,6 +900,11 @@ void TaskView::fitDock(int before)
     // only while a page is shown (register 713)
     const int pageNeed = contentWidth();
     int content = pageNeed;
+    // A dock the user never dragged: as wide as the page's texts take whole.
+    // Dragged, the width is theirs, widened to the least width only; the
+    // texts it cuts end in "..."
+    if (pageNeed > 0 && !dockDragged)
+        content = std::max(content, wholeTextWidth());
     bool idle = false;
     // No dialog shown, a dock the user never dragged: as wide as the
     // watchers' command boxes need to show their titles and entries whole,

@@ -252,7 +252,10 @@ void WidgetBlinker::Info::setText(const QString& text)
         w->setText(text);
     }
     else if (auto w = qobject_cast<QAbstractButton*>(widget)) {
-        int width = w->width();
+        // the wider of its two texts, not the width it happens to have: a
+        // button in a column that had been given more held it all, and its
+        // panel asked for that much from then on
+        const int width = std::max(w->minimumWidth(), w->sizeHint().width());
         w->setText(text);
         w->setMinimumWidth(std::max(width, w->sizeHint().width()));
     }

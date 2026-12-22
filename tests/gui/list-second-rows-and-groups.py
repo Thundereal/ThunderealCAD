@@ -166,6 +166,16 @@ def outline(on):
         check("%s: a copy without the outline" % own, plain != sheet)
         window.SetString("OverlayActiveStyleSheet", copy)
     settle(1)
+    # an overlay takes its sheet in a turn of its own: later than that second
+    # on a slow machine
+    panel = overlay_of(editor())
+    end = time.monotonic() + 20
+    while panel and panel.property("enableEffect") != on and time.monotonic() < end:
+        settle(0.2)
+    if panel:
+        check("the overlay's outline is %s" % ("on" if on else "off"),
+              panel.property("enableEffect") == on)
+        settle(0.5)
 
 
 def look(name, theme, over, own, reads=READS):

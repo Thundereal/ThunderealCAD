@@ -256,7 +256,7 @@ CmdTechDrawRedrawPage::CmdTechDrawRedrawPage() : Command("TechDraw_RedrawPage")
 void CmdTechDrawRedrawPage::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this);
+    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this, DrawGuiUtil::PageUse::Redraw);
     if (!page) {
         return;
     }
@@ -1615,7 +1615,7 @@ CmdTechDrawExportPageSVG::CmdTechDrawExportPageSVG() : Command("TechDraw_ExportP
 void CmdTechDrawExportPageSVG::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this);
+    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this, DrawGuiUtil::PageUse::Export);
     if (!page) {
         return;
     }
@@ -1667,7 +1667,7 @@ static inline QString _getDefaultName(const App::DocumentObject *obj) {
 void CmdTechDrawExportPageDXF::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this);
+    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this, DrawGuiUtil::PageUse::Export);
     if (!page) {
         return;
     }

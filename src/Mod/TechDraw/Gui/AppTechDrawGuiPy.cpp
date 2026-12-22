@@ -22,6 +22,9 @@
 
 #include "PreCompiled.h"
 
+#include <map>
+#include <string>
+
 #include <App/Document.h>
 #include <App/DocumentObject.h>
 #include <App/DocumentObjectPy.h>
@@ -108,11 +111,13 @@ public:
             "QGSPage = getSceneForPage(page) -- get the scene for a DrawPage."
         );
         add_varargs_method("findPage", &Module::findPage,
-            "page = findPage(commandName) -- the page the command acts on, as every TechDraw\n"
-            "command takes it: the one picked, the only one of the document, or the one in\n"
+            "page = findPage(commandName, use='put') -- the page the command acts on, as every\n"
+            "TechDraw command takes it: the one picked, the only one of the document, or the one in\n"
             "front. With none of those it waits for a click on a page or a pick in the tree,\n"
             "and runs the command again for that page, and None is returned: the command\n"
-            "ends there and goes on when it runs again (register 656)."
+            "ends there and goes on when it runs again (register 656). use: what it wants the\n"
+            "page for, said while it waits: 'put' something on it, 'work' on it, 'redraw' it,\n"
+            "'export' it, or 'fields', to fill in its template's fields."
         );
         initialize("This is a module for displaying drawings"); // register with Python
     }
@@ -670,8 +675,20 @@ private:
     Py::Object findPage(const Py::Tuple& args)
     {
         const char* name = nullptr;
-        if (!PyArg_ParseTuple(args.ptr(), "s", &name)) {
-            throw Py::TypeError("expected (commandName)");
+        const char* useName = "put";
+        if (!PyArg_ParseTuple(args.ptr(), "s|s", &name, &useName)) {
+            throw Py::TypeError("expected (commandName, [use])");
+        }
+        using Use = DrawGuiUtil::PageUse;
+        static const std::map<std::string, Use> uses {{"put", Use::PutOn},
+                                                      {"work", Use::WorkOn},
+                                                      {"redraw", Use::Redraw},
+                                                      {"export", Use::Export},
+                                                      {"fields", Use::FillFields}};
+        const auto use = uses.find(useName);
+        if (use == uses.end()) {
+            throw Py::ValueError(std::string("use is put, work, redraw, export or fields, not ")
+                                 + useName);
         }
         Gui::Command* cmd =
             Gui::Application::Instance->commandManager().getCommandByName(name);
@@ -679,7 +696,7 @@ private:
             throw Py::ValueError(std::string("no command named ") + name);
         }
         try {
-            TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd);
+            TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd, use->second);
             if (!page) {
                 return Py::None();
             }

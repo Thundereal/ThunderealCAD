@@ -118,7 +118,7 @@ void CmdTechDrawLeaderLine::activated(int iMsg)
         return;
     }
 
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this);
+    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this, DrawGuiUtil::PageUse::WorkOn);
     if (!page) {
         return;
     }
@@ -362,7 +362,7 @@ void execCosmeticVertex(Gui::Command* cmd)
         }
     }
     if (!page) {
-        page = DrawGuiUtil::findPage(cmd);
+        page = DrawGuiUtil::findPage(cmd, DrawGuiUtil::PageUse::WorkOn);
     }
     if (!page) {
         return;
@@ -719,7 +719,7 @@ bool CmdTechDrawFaceCenterLine::isActive()
 
 void execCenterLine(Gui::Command* cmd)
 {
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd);
+    TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd, DrawGuiUtil::PageUse::WorkOn);
     if (!page) {
         return;
     }
@@ -830,7 +830,7 @@ bool CmdTechDraw2LineCenterLine::isActive()
 
 void exec2LineCenterLine(Gui::Command* cmd)
 {
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd);
+    TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd, DrawGuiUtil::PageUse::WorkOn);
     if (!page) {
         return;
     }
@@ -907,7 +907,7 @@ bool CmdTechDraw2PointCenterLine::isActive()
 
 void exec2PointCenterLine(Gui::Command* cmd)
 {
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd);
+    TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd, DrawGuiUtil::PageUse::WorkOn);
     if (!page) {
         return;
     }
@@ -1021,7 +1021,7 @@ bool CmdTechDraw2PointCosmeticLine::isActive()
 
 void execLine2Points(Gui::Command* cmd)
 {
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd);
+    TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd, DrawGuiUtil::PageUse::WorkOn);
     if (!page) {
         return;
     }
@@ -1172,7 +1172,7 @@ bool CmdTechDrawCosmeticCircle::isActive()
 
 void execCosmeticCircle(Gui::Command* cmd)
 {
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd);
+    TechDraw::DrawPage* page = DrawGuiUtil::findPage(cmd, DrawGuiUtil::PageUse::WorkOn);
     if (!page) {
         return;
     }
@@ -1306,7 +1306,7 @@ void CmdTechDrawCosmeticEraser::activated(int iMsg)
         return;
     }
 
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this);
+    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this, DrawGuiUtil::PageUse::WorkOn);
     if (!page) {
         return;
     }
@@ -1450,7 +1450,7 @@ void CmdTechDrawDecorateLine::activated(int iMsg)
         return;
     }
 
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this);
+    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this, DrawGuiUtil::PageUse::WorkOn);
     if (!page) {
         return;
     }
@@ -1525,7 +1525,7 @@ void CmdTechDrawShowAll::activated(int iMsg)
         return;
     }
 
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this);
+    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this, DrawGuiUtil::PageUse::WorkOn);
     if (!page) {
         return;
     }
@@ -1591,7 +1591,7 @@ void CmdTechDrawWeldSymbol::activated(int iMsg)
         return;
     }
 
-    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this);
+    TechDraw::DrawPage* page = DrawGuiUtil::findPage(this, DrawGuiUtil::PageUse::WorkOn);
     if (!page) {
         return;
     }

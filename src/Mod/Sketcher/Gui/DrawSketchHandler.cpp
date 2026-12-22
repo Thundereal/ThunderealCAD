@@ -619,12 +619,13 @@ void DrawSketchHandler::seekPreselectionAutoConstraint(
     std::vector<AutoConstraint>& suggestedConstraints,
     const Base::Vector2d& Pos,
     const Base::Vector2d& Dir,
-    AutoConstraint::TargetType type
+    AutoConstraint::TargetType type,
+    int editedGeoId
 )
 {
     PreselectionData preSel = getPreselectionData();
 
-    if (preSel.geoId != GeoEnum::GeoUndef) {
+    if (preSel.geoId != GeoEnum::GeoUndef && preSel.geoId != editedGeoId) {
         // Currently only considers objects in current Sketcher
         AutoConstraint constr;
         constr.Type = Sketcher::None;
@@ -675,7 +676,8 @@ double DrawSketchHandler::getAutoConstraintSearchDistance() const
 bool DrawSketchHandler::seekLineExtensionAutoConstraint(
     std::vector<AutoConstraint>& suggestedConstraints,
     const Base::Vector2d& Pos,
-    AutoConstraint::TargetType type
+    AutoConstraint::TargetType type,
+    int editedGeoId
 )
 {
     if (type != AutoConstraint::VERTEX && type != AutoConstraint::VERTEX_NO_TANGENCY) {
@@ -704,6 +706,9 @@ bool DrawSketchHandler::seekLineExtensionAutoConstraint(
     Base::Vector2d bestProjection;
 
     for (int geoId = 0; geoId <= getHighestCurveIndex(); ++geoId) {
+        if (geoId == editedGeoId) {
+            continue;
+        }
         const Part::Geometry* geo = obj->getGeometry(geoId);
         if (!geo) {
             continue;
@@ -1280,7 +1285,8 @@ int DrawSketchHandler::seekAutoConstraint(
     std::vector<AutoConstraint>& suggestedConstraints,
     const Base::Vector2d& Pos,
     const Base::Vector2d& Dir,
-    AutoConstraint::TargetType type
+    AutoConstraint::TargetType type,
+    int editedGeoId
 )
 {
     suggestedConstraints.clear();
@@ -1312,8 +1318,8 @@ int DrawSketchHandler::seekAutoConstraint(
         }
     }
 
-    seekPreselectionAutoConstraint(suggestedConstraints, Pos, Dir, type);
-    seekLineExtensionAutoConstraint(suggestedConstraints, Pos, type);
+    seekPreselectionAutoConstraint(suggestedConstraints, Pos, Dir, type, editedGeoId);
+    seekLineExtensionAutoConstraint(suggestedConstraints, Pos, type, editedGeoId);
 
     if (Dir.Length() > 1e-8 && type != AutoConstraint::CURVE) {
         bool tangentCreated = false;
@@ -1814,10 +1820,11 @@ int DrawSketchHandler::seekAndRenderAutoConstraint(
     std::vector<AutoConstraint>& suggestedConstraints,
     const Base::Vector2d& Pos,
     const Base::Vector2d& Dir,
-    AutoConstraint::TargetType type
+    AutoConstraint::TargetType type,
+    int editedGeoId
 )
 {
-    const int constraintCount = seekAutoConstraint(suggestedConstraints, Pos, Dir, type);
+    const int constraintCount = seekAutoConstraint(suggestedConstraints, Pos, Dir, type, editedGeoId);
     renderLineExtensionAutoConstraintHint();
     renderDirectionalAutoConstraintHints();
 

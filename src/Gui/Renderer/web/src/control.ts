@@ -399,6 +399,8 @@ export interface CommandChild {
   text?: string;
   /// The command a click on the row runs; absent for an unnamed row
   command?: string;
+  /// That one waits for the program's own window: not to be run from here
+  ownWindow?: boolean;
   tooltip?: string;
   checkable?: boolean;
   checked?: boolean;

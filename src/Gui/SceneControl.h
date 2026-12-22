@@ -112,6 +112,13 @@ GuiExport App::Document *sceneControlDocument(const QJsonObject &req,
 /// sec 2.2). Host outside a request: the desktop's own call.
 GuiExport Render::ClientAccess sceneControlAccess();
 
+/// For what can only be done at the program's own window, where it would
+/// wait for a pick or a key (register 926). True while a browser's request
+/// is being answered: the caller is not to go on, and the answer is the
+/// error OwnWindowOnly with \a said, whatever the op makes of it. False
+/// for the desktop's own call, a request without a connection included.
+GuiExport bool refuseForBrowser(const QString &said);
+
 /// Route the scene stream server's control requests ("op" JSON text
 /// frames) through handleSceneControlRequest on the GUI thread.
 /// Idempotent; safe to call whenever a serving renderer comes up.

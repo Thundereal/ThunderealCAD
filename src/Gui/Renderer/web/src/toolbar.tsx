@@ -41,6 +41,9 @@ const skipArea = (area: unknown) =>
   area === 'statusbar' || (typeof area === 'string' && area.startsWith('menubar'));
 
 const REFUSED_TIP = 'Runs from the desktop until dialogs are mirrored';
+/// A command that waits for a pick or a key in the program's own window: for
+/// nobody here, its owner included
+const OWN_WINDOW_TIP = 'Works only in the program\'s own window for now';
 
 /// Whether this client is in an edit session ('fc:edit'). A button's
 /// q_enabled is the DESKTOP's answer, taken against the desktop's active
@@ -676,10 +679,12 @@ function identity(objs: Record<string, WidgetObj>, st: Record<string, any>) {
     const def = Number(st.q_defaultAction);
     const mid = def >= 0 ? unref(members[def]) : null;
     const m = mid ? objs[mid]?.state : undefined;
-    return { name, index: m ? def + 1 : 0, runs: m?.q_memberCommand ?? '' };
+    return { name, index: m ? def + 1 : 0, runs: m?.q_memberCommand ?? '',
+             ownWindow: !!m?.q_ownWindowOnly };
   }
   const index = Number(st.q_commandIndex) || 0;
-  return { name, index, runs: index > 0 ? (st.q_memberCommand ?? '') : name };
+  return { name, index, runs: index > 0 ? (st.q_memberCommand ?? '') : name,
+           ownWindow: !!st.q_ownWindowOnly };
 }
 
 function ActionButton(props: ButtonCtx & { id: string; size: () => number }) {
@@ -690,7 +695,8 @@ function ActionButton(props: ButtonCtx & { id: string; size: () => number }) {
       && s.q_dropDown !== false;
   };
   const who = () => identity(props.objs, st() ?? {});
-  const safe = () => !!who().name && (props.host() || isBrowserSafeCommand(who().runs));
+  const safe = () => !!who().name && !who().ownWindow
+    && (props.host() || isBrowserSafeCommand(who().runs));
   const [open, setOpen] = createSignal(false);
   let root: HTMLDivElement | undefined;
 
@@ -715,7 +721,7 @@ function ActionButton(props: ButtonCtx & { id: string; size: () => number }) {
             classList={{ 'fc-tb-on': !!st()!.q_checked && !isGroup(),
                          'fc-tb-refused': !safe() }}
             disabled={!runnable(safe(), st()!)}
-            title={tip(st()!, safe())}
+            title={tip(st()!, safe(), who().ownWindow)}
             aria-label={plainText(st()!.q_text)}
             aria-pressed={st()!.q_checkable ? !!st()!.q_checked : undefined}
             data-command={who().runs || who().name}
@@ -743,10 +749,10 @@ function ActionButton(props: ButtonCtx & { id: string; size: () => number }) {
   );
 }
 
-function tip(st: Record<string, any>, safe: boolean) {
+function tip(st: Record<string, any>, safe: boolean, ownWindow: boolean) {
   let t = plainText(st.q_toolTip) || plainText(st.q_text);
   if (st.q_shortcut) t += ` (${st.q_shortcut})`;
-  return safe ? t : `${t}\n\n${REFUSED_TIP}`;
+  return safe ? t : `${t}\n\n${ownWindow ? OWN_WINDOW_TIP : REFUSED_TIP}`;
 }
 
 /// An icon by the desktop's name, or the label when there is none -- an
@@ -850,15 +856,15 @@ function GroupMenu(props: ButtonCtx & { id: string; size: () => number;
             <Show when={m() && m()!.q_visible !== false}>
               <Show when={!m()!.q_separator} fallback={<div class="fc-tb-menu-sep" />}>
                 {(() => {
-                  const safe = () => props.host()
-                    || isBrowserSafeCommand(m()!.q_memberCommand ?? '');
+                  const safe = () => !m()!.q_ownWindowOnly && (props.host()
+                    || isBrowserSafeCommand(m()!.q_memberCommand ?? ''));
                   return (
                     <button
                       class="fc-tb-menu-item"
                       role={m()!.q_checkable ? 'menuitemcheckbox' : 'menuitem'}
                       aria-checked={m()!.q_checkable ? !!m()!.q_checked : undefined}
                       disabled={!runnable(safe(), m()!)}
-                      title={tip(m()!, safe())}
+                      title={tip(m()!, safe(), !!m()!.q_ownWindowOnly)}
                       data-command={m()!.q_memberCommand || m()!.q_command}
                       onClick={() => {
                         props.run(m()!.q_command, Number(m()!.q_commandIndex) || 0);

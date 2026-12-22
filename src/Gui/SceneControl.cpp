@@ -1569,20 +1569,37 @@ Render::ClientAccess &currentAccess()
     return access;
 }
 
+/// Whose request it is, 0 for the desktop's own, and what was refused in it
+/// (refuseForBrowser)
+struct RequestState
+{
+    uint64_t client {0};
+    QString refused;
+};
+RequestState &currentRequest()
+{
+    static RequestState state;
+    return state;
+}
+
 struct AccessScope
 {
-    explicit AccessScope(Render::ClientAccess access)
+    explicit AccessScope(Render::ClientAccess access, uint64_t client)
         : saved(currentAccess())
+        , savedRequest(currentRequest())
     {
         currentAccess() = access;
+        currentRequest() = RequestState {client, QString()};
     }
     ~AccessScope()
     {
         currentAccess() = saved;
+        currentRequest() = savedRequest;
     }
     AccessScope(const AccessScope &) = delete;
     AccessScope &operator=(const AccessScope &) = delete;
     Render::ClientAccess saved;
+    RequestState savedRequest;
 };
 
 } // namespace
@@ -1590,6 +1607,15 @@ struct AccessScope
 Render::ClientAccess Gui::sceneControlAccess()
 {
     return currentAccess();
+}
+
+bool Gui::refuseForBrowser(const QString &said)
+{
+    RequestState &request = currentRequest();
+    if (!request.client)
+        return false;
+    request.refused = said;
+    return true;
 }
 
 namespace
@@ -1644,7 +1670,7 @@ std::string Gui::handleSceneControlRequest(const std::string &json,
         const Render::ClientAccess required =
             std::max(mutating ? Render::ClientAccess::Edit : Render::ClientAccess::View,
                      OmniControl::requiredAccess(op));
-        AccessScope scope(access);
+        AccessScope scope(access, client);
         // What a connection's op writes is the connection's
         // (docs/TransactionLogJournal.md sec 30.3 S.b); a request with no
         // connection behind it is the desktop's own.
@@ -1685,6 +1711,11 @@ std::string Gui::handleSceneControlRequest(const std::string &json,
             ;
         else
             reply = errorReply(req.value(QLatin1String("id")), "UnknownOp", op);
+        // The op ran a command, and that did nothing: said here, since most
+        // of the ways to one do not hear back from it
+        if (!currentRequest().refused.isEmpty())
+            reply = errorReply(req.value(QLatin1String("id")), "OwnWindowOnly",
+                               currentRequest().refused);
     }
     return QJsonDocument(reply)
         .toJson(QJsonDocument::Compact)

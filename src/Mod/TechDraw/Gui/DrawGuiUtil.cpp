@@ -64,6 +64,7 @@
 #include <Gui/View3DInventor.h>
 #include <Gui/View3DInventorViewer.h>
 #include <Gui/PrefWidgets.h>
+#include <Gui/SceneControl.h>
 #include <Inventor/SbVec3f.h>
 
 #include <Mod/TechDraw/App/ArrowPropEnum.h>
@@ -224,6 +225,17 @@ public:
     void arm(Gui::Command* cmd, const std::vector<App::DocumentObject*>& candidates,
              DrawGuiUtil::PageUse use)
     {
+        QString text = QCoreApplication::translate(cmd->className(), cmd->getMenuText());
+        text.remove(QLatin1Char('&'));
+        // The click, and the Esc that ends the wait, are this window's: a
+        // browser could give neither (register 926)
+        if (Gui::refuseForBrowser(
+                QObject::tr("%1: there are several drawing pages, and which one is picked in the "
+                            "program's own window. Bring the page to the front there, then run "
+                            "it again.")
+                    .arg(text))) {
+            return;
+        }
         disarm();
         command = cmd->getName();
         for (auto obj : candidates) {
@@ -243,8 +255,6 @@ public:
             [this](const Gui::Document&) {
                 disarm();
             });
-        QString text = QCoreApplication::translate(cmd->className(), cmd->getMenuText());
-        text.remove(QLatin1Char('&'));
         hint = hintFor(use).arg(text);
         // as long as it waits: no timeout (a negative one), not the status
         // bar's 5 s

@@ -233,6 +233,8 @@ QJsonObject commandRow(Command *cmd)
         group = dynamic_cast<GroupCommand*>(cmd) != nullptr;
     if (group)
         row[QLatin1String("group")] = true;
+    if (cmd->getType() & Command::OwnWindowOnly)
+        row[QLatin1String("ownWindow")] = true;
     return row;
 }
 
@@ -632,8 +634,13 @@ QJsonObject opCommandChildren(const QJsonObject &req)
         // so a client can draw a member off its allowlist disabled.
         // command.run still decides.
         const QString runs = groupMemberCommand(cmd, index);
-        if (!runs.isEmpty())
+        if (!runs.isEmpty()) {
             o[QLatin1String("command")] = runs;
+            auto member = Application::Instance->commandManager().getCommandByName(
+                runs.toUtf8().constData());
+            if (member && (member->getType() & Command::OwnWindowOnly))
+                o[QLatin1String("ownWindow")] = true;
+        }
         const QString tip = action->toolTip();
         if (!tip.isEmpty() && tip != text)
             o[QLatin1String("tooltip")] = tip;

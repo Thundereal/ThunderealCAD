@@ -73,6 +73,7 @@
 #include "Workbench.h"
 #include "PieMenu.h"
 #include "ShortcutManager.h"
+#include "SceneControl.h"
 
 
 FC_LOG_LEVEL_INIT("Command", true, true)
@@ -575,6 +576,13 @@ void Command::invoke(int i, TriggerSource trigger)
         }
         // Anything else is allowed to run. If it changes this document, the
         // guard below throws and _invoke() reports it.
+    }
+    // Every way a browser runs a command comes through here: its tool bar, the
+    // palette, a menu, a group's member (register 926)
+    if ((eType & OwnWindowOnly)
+        && refuseForBrowser(QObject::tr("'%1' works only in the program's own window for now")
+                                .arg(Action::commandMenuText(this)))) {
+        return;
     }
     {
         QString said;
@@ -1728,6 +1736,8 @@ PythonCommand::PythonCommand(const char* name, PyObject * pcPyCommand, const cha
             type += int(AlterSelection);
         if (cmdType.find("ForEdit") != std::string::npos)
             type += int(ForEdit);
+        if (cmdType.find("OwnWindowOnly") != std::string::npos)
+            type += int(OwnWindowOnly);
         if (cmdType.find("NoTransaction") != std::string::npos)
             type += int(NoTransaction);
         if (cmdType.find("NoDefaultAction") != std::string::npos)
@@ -1972,6 +1982,8 @@ PythonGroupCommand::PythonGroupCommand(const char* name, PyObject * pcPyCommand)
             type += int(AlterSelection);
         if (cmdType.find("ForEdit") != std::string::npos)
             type += int(ForEdit);
+        if (cmdType.find("OwnWindowOnly") != std::string::npos)
+            type += int(OwnWindowOnly);
         eType = type;
     }
 

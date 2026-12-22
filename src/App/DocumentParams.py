@@ -263,7 +263,7 @@ Params = [
     ParamBool('BackupPolicy', True,
         doc = "Save a document to a temporary file first and move it over the old\n"
               "file only once the write succeeded, keeping backups as configured.\n"
-              "Turn off to write straight over the file, with no backup."),
+              "Turn off to keep no backup, whatever the backup settings say."),
     ParamBool('CreateBackupFiles', True,
         doc = "Keep the previous version of a document file as a backup each time\n"
               "it is saved. When off the old file is deleted once the new one is\n"

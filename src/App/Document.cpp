@@ -7272,6 +7272,10 @@ public:
     void setDateFormat(const std::string& fmt) {
         saveBackupDateFormat = fmt;
     }
+    /// The file written takes the old one's place, and no backup is kept
+    static void replace(const std::string& sourcename, const std::string& targetname) {
+        putInPlace(sourcename, targetname, std::string());
+    }
     void apply(const std::string& sourcename, const std::string& targetname) {
         switch (policy) {
         case Standard:
@@ -7654,7 +7658,10 @@ bool Document::saveToFile(const char* filename) const
     compression = Base::clamp<int>(compression, Z_NO_COMPRESSION, Z_BEST_COMPRESSION);
 
     bool archive = !Base::FileInfo(filename).isDir();
-    bool policy = archive?DocumentParams::getBackupPolicy():false;
+    // Written beside the file first; with the policy off no backup is kept
+    // (register 933)
+    bool beside = archive;
+    const bool policy = archive && DocumentParams::getBackupPolicy();
 
     std::string _realfile;
     const char *realfile = filename;
@@ -7713,7 +7720,7 @@ bool Document::saveToFile(const char* filename) const
     // fails so that the data of the work up to now isn't lost.
     std::string uuid = Base::Uuid::createUuid();
     std::string fn = nativePath;
-    if (policy) {
+    if (beside) {
         fn += ".";
         fn += uuid;
     }
@@ -7779,10 +7786,33 @@ bool Document::saveToFile(const char* filename) const
         std::unique_ptr<Base::Writer> _writer;
         Base::FileWriter* folderWriter = nullptr;
         if(archive) {
+            errno = 0;
             file.open(tmp, std::ios::out | std::ios::binary);
-            if (!file.is_open())
-                THROWM(Base::FileException, "Failed to open file", tmp);
-            if (policy)
+            int error = file.is_open() ? 0 : errno;
+            if (!policy && (error == EACCES || error == EPERM)) {
+                // No new file may be made in that folder, but the one that is
+                // there may be written. Not where the disk is full: opening
+                // that one empties it.
+                beside = false;
+                fn = nativePath;
+                tmp.setFile(fn);
+                file.clear();
+                errno = 0;
+                file.open(tmp, std::ios::out | std::ios::binary);
+                error = file.is_open() ? 0 : errno;
+            }
+            if (!file.is_open()) {
+                const std::string what = "Not saved: "
+                    + (error == EACCES || error == EPERM || error == EROFS
+                           ? std::string("you may not write there")
+                           : Base::whyNotWhole(error))
+                    + (Base::FileInfo(nativePath).exists()
+                           ? ". The file that was there is as it was"
+                           : ". There is no part of a file left")
+                    + ", and the document is still open with its changes. File";
+                THROWM(Base::FileException, what.c_str(), Base::FileInfo(nativePath));
+            }
+            if (beside)
                 tmpGuard.file = tmp.filePath();
             auto zipwriter = new Base::ZipWriter(file);
             _writer.reset(zipwriter);
@@ -7836,13 +7866,13 @@ bool Document::saveToFile(const char* filename) const
                     + (large ? std::string("it is larger than 2 GB, which one file cannot hold; "
                                            "\"Save as Directory...\" in the File menu can")
                              : Base::whyNotWhole(error))
-                    + (policy ? std::string(Base::FileInfo(nativePath).exists()
+                    + (beside ? std::string(Base::FileInfo(nativePath).exists()
                                                 ? ". The file that was there is as it was"
                                                 : ". There is no part of a file left")
                                     + ", and the document is still open with its changes. File"
-                              : std::string(". Backups are set to write straight over the file, "
-                                            "which is cut off now: save the document under another "
-                                            "name. File"));
+                              : std::string(". No file can be made in that folder, so it was "
+                                            "written straight over, and is cut off now: save the "
+                                            "document under another name. File"));
                 THROWM(Base::FileException, what.c_str(), Base::FileInfo(nativePath));
             }
             // from here on it is what the backup step puts in place
@@ -7919,6 +7949,9 @@ bool Document::saveToFile(const char* filename) const
         }
         policy.setNumberOfFiles(count_bak);
         policy.apply(fn, nativePath);
+    }
+    else if (beside) {
+        BackupPolicy::replace(fn, nativePath);
     }
 
     // Blobs read in place belong to the document's folder (sec 38.9): a save

@@ -250,6 +250,45 @@ TEST_F(SaveFailsTest, withNoBackupKeptTheFileStays)
     nothingChanged(before);
 }
 
+TEST_F(SaveFailsTest, withTheBackupPolicyOffTheFileStays)
+{
+    const bool had = App::DocumentParams::getBackupPolicy();
+    App::DocumentParams::setBackupPolicy(false);
+    const std::string file = path("part.FCStd");
+    fill(1000);
+    ASSERT_TRUE(_doc->saveAs(file.c_str()));
+    const auto before = all();
+    ASSERT_EQ(before.size(), 1U);
+    fill(1000000);
+    refused(65536, file, [&] { _doc->save(); });
+    nothingChanged(before);
+    ASSERT_TRUE(_doc->save());
+    EXPECT_EQ(all().size(), 1U) << "no backup is kept";
+    opens(file, _text->getValue());
+
+    // where no file can be made beside it, it is written over as it is
+    namespace fs = std::filesystem;
+    fill(1000);
+    fs::permissions(_dir, fs::perms::owner_write, fs::perm_options::remove);
+    EXPECT_NO_THROW(EXPECT_TRUE(_doc->save()));
+    fs::permissions(_dir, fs::perms::owner_write, fs::perm_options::add);
+    opens(file, _text->getValue());
+    App::DocumentParams::setBackupPolicy(had);
+
+    // with it on that is refused, in the same words as the others
+    fs::permissions(_dir, fs::perms::owner_write, fs::perm_options::remove);
+    std::string what;
+    try {
+        _doc->save();
+    }
+    catch (const Base::FileException& e) {
+        what = e.what();
+    }
+    fs::permissions(_dir, fs::perms::owner_write, fs::perm_options::add);
+    EXPECT_EQ(what.rfind("Not saved: ", 0), 0U) << what;
+    EXPECT_EQ(what.find("part.FCStd."), std::string::npos) << what;
+}
+
 TEST_F(SaveFailsTest, aNewFileThatCannotTakeItsNameLeavesTheOldAndItsBackup)
 {
     const std::string file = path("part.FCStd");

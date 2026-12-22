@@ -1478,6 +1478,43 @@ class TestHoleDistances(TestMarksOnTheirOwnFace):
                                                   -p.y / scale - (y - 30)) for p in ends)
                             self.assertLess(near, 1e-4, what)
 
+    def test_each_has_a_line_of_its_own(self):
+        """A plate's length and width, and where a hole is from the same sides, all
+        brought over at once: no two stand on one line, the shorter one's
+        text not on the longer one's line"""
+        for scale in (0.75, 1.0, 1.5):
+            for size in ((80, 50), (60, 60)):
+                with self.subTest((scale, size)):
+                    w, h = size
+                    self.part(Part.makeBox(w, h, 10).cut(
+                        Part.makeCylinder(4, 10, V(20, h / 2, 0))))
+                    hole, left, front = V(24, h / 2, 5), V(0, 5, 5), V(5, 0, 5)
+                    for name, far in (("Long", V(w, 5, 5)), ("Wide", V(5, h, 5))):
+                        self.add("Dimension", name, Type="Distance", Features=[
+                            self.feature(left if name == "Long" else front), self.feature(far)])
+                    for name, side in (("Across", left), ("Up", front)):
+                        self.add("Dimension", name, Type="Distance",
+                                 Features=[self.feature(side), self.feature(hole)])
+                    self.doc.recompute()
+                    view = self.look(scale=scale)
+                    self.assertEqual(TechDrawPMI.importAnnotations(view).left, [])
+                    lines, texts = {}, {}
+                    for d in self.doc.findObjects("TechDraw::DrawViewDimension"):
+                        if d.References2D[0][0] != view:
+                            continue
+                        at, text = (d.X.Value, d.Y.Value), TechDrawPMI._text_size(d.Source, d.Type)
+                        name = d.Source.Label.rstrip("0123456789")
+                        lines[name] = TechDrawPMI._dimension_lines(
+                            view, TechDrawPMI._subs(d), d.Type, at, text, scale)[-1]
+                        texts[name] = (at[0] - text[0] / 2, at[1] - text[1] / 2,
+                                       at[0] + text[0] / 2, at[1] + text[1] / 2)
+                    self.assertEqual(sorted(lines), ["Across", "Long", "Up", "Wide"])
+                    for a, b, i in (("Across", "Long", 1), ("Up", "Wide", 0)):
+                        self.assertGreater(abs(lines[a][0][i] - lines[b][0][i]), 4.0, (a, lines))
+                        for one, other in ((a, b), (b, a)):
+                            self.assertFalse(TechDrawPMI._clip(texts[one], *lines[other]),
+                                             (one, lines, texts))
+
     def test_a_counterbored_hole(self):
         """Its bore and its hole have one centre"""
         self.drilled(sink=True)

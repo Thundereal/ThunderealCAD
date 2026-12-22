@@ -82,6 +82,10 @@ if not defined FC_EXE set "FC_EXE=%FC_BUILD%\bin\Thundereal.exe"
 if not exist "%FC_EXE%" goto :no_exe
 rem A seed named and not there fails the run: started on an empty profile
 rem instead, a test that needs it says SKIP or passes for the wrong reason.
+rem The rows in tests/gui/CMakeLists.txt name theirs with forward slashes, and
+rem so does who runs one by hand: "if exist" takes them, "copy" does not
+rem (register 867).
+if defined GT_SEED_CFG set "GT_SEED_CFG=%GT_SEED_CFG:/=\%"
 if defined GT_SEED_CFG if not exist "%GT_SEED_CFG%" goto :no_seed
 
 rem A directory of an earlier run is replaced; anything else in the way is not
@@ -95,7 +99,7 @@ if exist "%OUT%" goto :held
 :fresh
 mkdir "%OUT%\home"
 > "%OUT%\gui-test.out" echo %SCRIPT%
-if defined GT_SEED_CFG copy /y "%GT_SEED_CFG%" "%OUT%\home\user.cfg" > nul || goto :no_seed
+if defined GT_SEED_CFG copy /y "%GT_SEED_CFG%" "%OUT%\home\user.cfg" > nul || goto :seed_not_copied
 if defined GT_ADDONS if exist "%GT_ADDONS%" mklink /J "%OUT%\home\Mod" "%GT_ADDONS%" > nul
 if not defined GT_CLONE goto :cloned
 if not exist "%GT_CLONE%\user.cfg" goto :no_clone
@@ -301,6 +305,9 @@ echo gui-test: FAIL, no neutral home made: "%NEUTRAL%"
 exit /b 2
 :no_seed
 echo gui-test: FAIL, GT_SEED_CFG names no file: "%GT_SEED_CFG%"
+exit /b 2
+:seed_not_copied
+echo gui-test: FAIL, GT_SEED_CFG is there but was not copied: "%GT_SEED_CFG%"
 exit /b 2
 :not_ours
 echo gui-test: "%OUT%" exists and is not a gui-test.cmd output directory; not touching it

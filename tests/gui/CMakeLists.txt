@@ -4902,6 +4902,14 @@ fc_add_gui_test(GuiOverlayHoverButtonsStill_tests_run
                 overlay-hover-buttons-still.py
                 --timeout 180)
 
+# The text of an overlaid task panel reads on what is painted behind it, in
+# Classic, Light, Dark and Light with a dark overlay sheet chosen: Classic had
+# near-white text on its light boxes (register 899). The floor is 4.4, not
+# WCAG's 4.5: Dark-Outline.qss has its fields at 4.47, chosen before
+fc_add_gui_test(GuiOverlayPanelTextReads_tests_run
+                overlay-panel-text-reads.py
+                --timeout 420)
+
 # The console's and the report view's colours stand out on their grounds.
 fc_add_gui_test(GuiOverlayTextColours_tests_run
                 overlay-text-colours.py

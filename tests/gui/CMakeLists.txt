@@ -4853,6 +4853,13 @@ fc_add_gui_test(GuiOverlayPanelTextReads_tests_run
                 overlay-panel-text-reads.py
                 --timeout 420)
 
+# The name of a tree row with a colour of its own -- the object in edit, the
+# active body -- reads on that colour, docked and overlaid: near-white on
+# yellow in an overlay in Classic, 1.1 to 1 (register 904)
+fc_add_gui_test(GuiTreeColouredRowTextReads_tests_run
+                tree-coloured-row-text-reads.py
+                --timeout 300)
+
 # The console's and the report view's colours stand out on their grounds.
 fc_add_gui_test(GuiOverlayTextColours_tests_run
                 overlay-text-colours.py

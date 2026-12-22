@@ -77,6 +77,7 @@
 #include "QGIHighlight.h"
 #include "QGITemplate.h"
 #include "QGIVertex.h"
+#include "PageItemMenu.h"
 #include "QGIView.h"
 #include "QGIViewBalloon.h"
 #include "QGIViewDimension.h"
@@ -504,14 +505,48 @@ PyObject* MDIViewPage::getPyObject()
 void MDIViewPage::contextMenuEvent(QContextMenuEvent* event)
 {
     //    Base::Console().Message("MDIVP::contextMenuEvent() - reason: %d\n", event->reason());
-    QMenu menu;
-    menu.addAction(m_toggleFrameAction);
-    menu.addAction(m_toggleKeepUpdatedAction);
-    menu.addAction(m_exportSVGAction);
-    menu.addAction(m_exportDXFAction);
-    menu.addAction(m_exportPDFAction);
-    menu.addAction(m_printAllAction);
-    menu.exec(event->globalPos());
+    QGVPage* page = m_vpPage ? m_vpPage->getQGVPage() : nullptr;
+    if (!page) {
+        return;
+    }
+    QPoint globalPos = event->globalPos();
+    if (event->reason() == QContextMenuEvent::Keyboard) {
+        // the menu key: for the item selected last, where it is
+        QGraphicsItem* item = m_qgSceneSelected.isEmpty() ? nullptr : m_qgSceneSelected.last();
+        if (item && item->scene() == m_scene && item->isVisible()) {
+            // on a line itself: the middle of what is round it may be another
+            const auto path = dynamic_cast<QGraphicsPathItem*>(item);
+            const QPointF at = path && !path->path().isEmpty()
+                ? path->path().pointAtPercent(0.5)
+                : item->shape().boundingRect().center();
+            page->ensureVisible(QRectF(item->mapToScene(at), QSizeF(1.0, 1.0)));
+            showMenuAt(item->mapToScene(at),
+                       page->viewport()->mapToGlobal(page->mapFromScene(item->mapToScene(at))));
+            return;
+        }
+    }
+    showMenuAt(page->mapToScene(page->viewport()->mapFromGlobal(globalPos)), globalPos);
+}
+
+void MDIViewPage::showMenuAt(const QPointF& scenePos, const QPoint& globalPos)
+{
+    auto menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    menu->setObjectName(QStringLiteral("TechDrawPageMenu"));
+    QMenu* pageMenu = menu;
+    QGVPage* page = m_vpPage ? m_vpPage->getQGVPage() : nullptr;
+    if (page && PageItemMenu::fill(menu, page, scenePos)) {
+        menu->addSeparator();
+        pageMenu = menu->addMenu(tr("Page"));
+        pageMenu->setObjectName(QStringLiteral("Page"));
+    }
+    pageMenu->addAction(m_toggleFrameAction);
+    pageMenu->addAction(m_toggleKeepUpdatedAction);
+    pageMenu->addAction(m_exportSVGAction);
+    pageMenu->addAction(m_exportDXFAction);
+    pageMenu->addAction(m_exportPDFAction);
+    pageMenu->addAction(m_printAllAction);
+    menu->popup(globalPos);
 }
 
 void MDIViewPage::toggleFrame() { m_vpPage->toggleFrameState(); }
@@ -1306,6 +1341,9 @@ void MDIViewPagePy::init_type()
 
     add_varargs_method("getPage", &MDIViewPagePy::getPage,
                        "getPage() returns the page being displayed");
+    add_varargs_method("showMenuAt", &MDIViewPagePy::showMenuAt,
+                       "showMenuAt(x, y) opens the menu of what is at that place on the page, in\n"
+                       "mm from its lower left corner, as a right click there does, and selects it");
     add_varargs_method("cast_to_base", &MDIViewPagePy::cast_to_base,
                        "cast_to_base() cast to MDIView class");
     behaviors().readyType();
@@ -1364,6 +1402,23 @@ Py::Object MDIViewPagePy::getattr(const char* attrName)
 MDIViewPage* MDIViewPagePy::getMDIViewPagePtr()
 {
     return qobject_cast<MDIViewPage*>(base->getMDIViewPtr());
+}
+
+Py::Object MDIViewPagePy::showMenuAt(const Py::Tuple& args)
+{
+    double x = 0.0;
+    double y = 0.0;
+    if (!PyArg_ParseTuple(args.ptr(), "dd", &x, &y)) {
+        throw Py::Exception();
+    }
+    MDIViewPage* mdi = getMDIViewPagePtr();
+    QGVPage* page = mdi->getViewProviderPage() ? mdi->getViewProviderPage()->getQGVPage() : nullptr;
+    if (!page) {
+        throw Py::RuntimeError("the page is not shown");
+    }
+    const QPointF at(Rez::guiX(x), -Rez::guiX(y));
+    mdi->showMenuAt(at, page->viewport()->mapToGlobal(page->mapFromScene(at)));
+    return Py::None();
 }
 
 Py::Object MDIViewPagePy::getPage(const Py::Tuple& args)

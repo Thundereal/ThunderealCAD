@@ -46,6 +46,8 @@ class Feature;
 
 namespace TechDraw {
 class DrawPage;
+class DrawView;
+class DrawViewDimension;
 class DrawViewPart;
 class LineGenerator;
 }
@@ -72,6 +74,14 @@ class TechDrawGuiExport DrawGuiUtil {
      * as an edit's panel does, and as PartDesign's do.
      */
     static void showCreationDialog(Gui::TaskView::TaskDialog* dlg);
+
+    /// The decimal places a dimension's text is written with, -1 for a text
+    /// that names none
+    static int decimalPlaces(const TechDraw::DrawViewDimension* dim);
+    /// Whether locking the position of \a view does something: not for a view
+    /// that has no place of its own (a dimension, a weld symbol), nor for the
+    /// front view of a projection group, which always stays locked in it
+    static bool canLock(const TechDraw::DrawView* view);
 
     static bool isDraftObject(App::DocumentObject* obj);
     static bool isArchObject(App::DocumentObject* obj);

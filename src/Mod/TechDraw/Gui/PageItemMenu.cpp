@@ -1,0 +1,605 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+
+#include "PreCompiled.h"
+#ifndef _PreComp_
+# include <algorithm>
+# include <map>
+# include <memory>
+# include <optional>
+# include <string>
+# include <vector>
+# include <QActionGroup>
+# include <QCoreApplication>
+# include <QGraphicsItem>
+# include <QImage>
+# include <QMenu>
+# include <QPainter>
+#endif
+
+#include <App/Application.h>
+#include <App/Document.h>
+#include <App/DocumentObject.h>
+#include <Gui/Application.h>
+#include <Gui/BitmapFactory.h>
+#include <Gui/Command.h>
+#include <Gui/Control.h>
+#include <Gui/Document.h>
+#include <Gui/Selection.h>
+#include <Mod/TechDraw/App/DrawPage.h>
+#include <Mod/TechDraw/App/DrawUtil.h>
+#include <Mod/TechDraw/App/DrawViewDimension.h>
+#include <Mod/TechDraw/App/DrawViewPart.h>
+#include <Mod/TechDraw/App/LineGenerator.h>
+
+#include "DrawGuiUtil.h"
+#include "LineLook.h"
+#include "PageItemMenu.h"
+#include "PagePick.h"
+#include "QGIDecoration.h"
+#include "QGIEdge.h"
+#include "QGIVertex.h"
+#include "QGIView.h"
+#include "QGVPage.h"
+#include "ViewProviderDimension.h"
+#include "ViewProviderPage.h"
+
+using namespace TechDraw;
+
+namespace TechDrawGui
+{
+
+namespace
+{
+
+enum class Kind
+{
+    Dimension,
+    View,
+    Line,
+    Point,   ///< a cosmetic vertex
+    Other
+};
+
+/// An item by name: what it is may be gone by the time an entry is chosen
+struct Target
+{
+    std::string doc;
+    std::string name;
+    std::string sub;   ///< "Edge3", "Vertex5"; empty for the object
+
+    App::DocumentObject* object() const
+    {
+        auto document = App::GetApplication().getDocument(doc.c_str());
+        return document ? document->getObject(name.c_str()) : nullptr;
+    }
+    DrawViewPart* part() const
+    {
+        return dynamic_cast<DrawViewPart*>(object());
+    }
+    int index() const
+    {
+        return DrawUtil::getIndexFromName(sub);
+    }
+    bool operator==(const Target& other) const
+    {
+        return doc == other.doc && name == other.name && sub == other.sub;
+    }
+};
+
+Target targetOf(const App::DocumentObject* obj, const std::string& sub = {})
+{
+    return {obj->getDocument()->getName(), obj->getNameInDocument(), sub};
+}
+
+Kind kindOf(const Target& target)
+{
+    if (!target.sub.empty()) {
+        return DrawUtil::getGeomTypeFromName(target.sub) == "Edge" ? Kind::Line : Kind::Point;
+    }
+    auto obj = target.object();
+    if (dynamic_cast<DrawViewDimension*>(obj)) {
+        return Kind::Dimension;
+    }
+    return DrawGuiUtil::canLock(dynamic_cast<DrawView*>(obj)) || dynamic_cast<DrawViewPart*>(obj)
+        ? Kind::View
+        : Kind::Other;
+}
+
+/// What \a item stands for on the page, as a click on it selects it -- but a
+/// face, and a point the part has, for the view they are of
+std::optional<Target> targetOf(QGraphicsItem* item)
+{
+    for (; item; item = item->parentItem()) {
+        std::string sub;
+        if (auto edge = dynamic_cast<QGIEdge*>(item)) {
+            sub = DrawUtil::makeGeomName("Edge", edge->getProjIndex());
+        }
+        else if (auto vertex = dynamic_cast<QGIVertex*>(item)) {
+            sub = DrawUtil::makeGeomName("Vertex", vertex->getProjIndex());
+        }
+        else if (auto deco = dynamic_cast<QGIDecoration*>(item)) {
+            // a section line, a detail's circle: the view it is of
+            if (auto obj = deco->getFeatureT().getObject()) {
+                return targetOf(obj);
+            }
+        }
+        if (!sub.empty()) {
+            auto view = dynamic_cast<QGIView*>(item->parentItem());
+            auto part = view ? dynamic_cast<DrawViewPart*>(view->getViewObject()) : nullptr;
+            if (!part || part->isRemoving()) {
+                return std::nullopt;
+            }
+            if (dynamic_cast<QGIVertex*>(item)) {
+                auto point = part->getProjVertexByIndex(DrawUtil::getIndexFromName(sub));
+                if (!point || point->getCosmeticTag().empty()) {
+                    return targetOf(part);
+                }
+            }
+            return targetOf(part, sub);
+        }
+        if (auto view = dynamic_cast<QGIView*>(item)) {
+            auto obj = view->getViewObject();
+            if (!obj || obj->isRemoving()) {
+                return std::nullopt;
+            }
+            return targetOf(obj);
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<Target> targetAt(QGVPage* page, const QPointF& scenePos)
+{
+    if (!page->scene()) {
+        return std::nullopt;
+    }
+    const QList<QGraphicsItem*> under = page->items(page->mapFromScene(scenePos));
+    if (auto target = targetOf(PagePick::pick(under, scenePos))) {
+        return target;
+    }
+    // a view's frame, a picture, the paper between a view's lines
+    for (auto item : under) {
+        if (item->isVisible()) {
+            if (auto target = targetOf(item)) {
+                return target;
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+/// The items the entries work on: every one selected of the kind of \a hit
+/// where it is one of them; else it alone, selected now
+std::vector<Target> takeSelection(const Target& hit)
+{
+    std::vector<Target> selected;
+    for (auto& sel : Gui::Selection().getSelectionEx("*", App::DocumentObject::getClassTypeId(),
+                                                     Gui::ResolveMode::NoResolve)) {
+        auto obj = sel.getObject();
+        if (!obj) {
+            continue;
+        }
+        if (sel.getSubNames().empty()) {
+            selected.push_back(targetOf(obj));
+        }
+        for (auto& sub : sel.getSubNames()) {
+            // a face stands for its view, as it does under the pointer
+            const bool whole = sub.empty() || DrawUtil::getGeomTypeFromName(sub) == "Face";
+            Target target = targetOf(obj, whole ? std::string() : sub);
+            if (std::find(selected.begin(), selected.end(), target) == selected.end()) {
+                selected.push_back(target);
+            }
+        }
+    }
+    if (std::find(selected.begin(), selected.end(), hit) == selected.end()) {
+        Gui::Selection().clearSelection();
+        Gui::Selection().addSelection(hit.doc.c_str(), hit.name.c_str(),
+                                      hit.sub.empty() ? nullptr : hit.sub.c_str());
+        return {hit};
+    }
+    const Kind kind = kindOf(hit);
+    std::vector<Target> same;
+    for (auto& target : selected) {
+        if (kindOf(target) == kind) {
+            same.push_back(target);
+        }
+    }
+    return same;
+}
+
+/// The steps made while it lives are booked to a page, whichever window is
+/// active and whatever input came last (docs/MultiViewEdit.md sec 12.2)
+class OnPage
+{
+public:
+    explicit OnPage(const Target& page)
+        : m_before(App::GetApplication().getInputView())
+    {
+        auto obj = page.object();
+        auto gdoc = obj ? Gui::Application::Instance->getDocument(obj->getDocument()) : nullptr;
+        if (gdoc) {
+            App::GetApplication().setInputView(gdoc->undoViewIdOf(obj));
+        }
+    }
+    ~OnPage()
+    {
+        App::GetApplication().setInputView(m_before);
+    }
+    OnPage(const OnPage&) = delete;
+    OnPage& operator=(const OnPage&) = delete;
+
+private:
+    int m_before;
+};
+
+/// The line styles: each entry its name and, in a column on the right, a sample
+/// of the line. Not an icon: a style, or a style sheet, makes an icon's place a
+/// square, a small one that shrinks a sample or one as high as it is wide.
+class StyleMenu: public QMenu
+{
+public:
+    StyleMenu(const QString& title, QWidget* parent)
+        : QMenu(title, parent)
+        , m_generator(std::make_unique<LineGenerator>())
+    {}
+
+    /// An entry for each line of the standard; its number is its data
+    void addStyles()
+    {
+        ensurePolished();
+        m_ink = inkOf(this);
+        // the column of a shortcut, blank, as wide as a sample
+        const int space = std::max(1, fontMetrics().horizontalAdvance(QLatin1Char(' ')));
+        const QString room((Width + Margin) / space + 1, QLatin1Char(' '));
+        int number = 0;
+        for (auto& name : m_generator->getLoadedDescriptions()) {
+            QAction* action = addAction(QString::fromStdString(name) + QLatin1Char('\t') + room);
+            action->setData(++number);
+        }
+    }
+
+protected:
+    void paintEvent(QPaintEvent* event) override
+    {
+        QMenu::paintEvent(event);
+        QPainter painter(this);
+        for (auto action : actions()) {
+            const QRect row = actionGeometry(action);
+            const QRect place(isRightToLeft() ? row.left() + Margin
+                                              : row.right() - Margin - Width,
+                              row.top(), Width, row.height());
+            LineLook::drawSample(&painter, place, m_generator.get(), action->data().toInt(),
+                                 m_ink);
+        }
+    }
+
+private:
+    static constexpr int Width = 80;
+    static constexpr int Margin = 14;
+
+    /// What reads on \a menu: asked of a menu as it paints itself, whose
+    /// colours a style sheet gives and the palette may not know (register 863)
+    static QColor inkOf(QMenu* menu)
+    {
+        QMenu probe(menu->parentWidget());
+        probe.addAction(QStringLiteral("        "));
+        probe.ensurePolished();
+        const QImage seen = probe.grab().toImage();
+        const QColor text = probe.palette().color(QPalette::Active, QPalette::WindowText);
+        if (seen.isNull()) {
+            return text;
+        }
+        const QColor ground = seen.pixelColor(seen.width() / 2, seen.height() / 2);
+        return LineLook::readable(text, ground.lightness() < 128 ? Qt::white : Qt::black, ground);
+    }
+
+    std::unique_ptr<LineGenerator> m_generator;
+    QColor m_ink;
+};
+
+/// Builds one menu
+class Builder
+{
+public:
+    Builder(QMenu* menu, const Target& page, const std::vector<Target>& items)
+        : m_menu(menu)
+        , m_page(page)
+        , m_items(items)
+    {}
+
+    void build()
+    {
+        switch (kindOf(m_items.front())) {
+            case Kind::Dimension:
+                decimals();
+                flipArrows();
+                remove(m_items);
+                break;
+            case Kind::View:
+                lock();
+                unhideLines();
+                remove(m_items);
+                break;
+            case Kind::Line:
+                lines();
+                break;
+            case Kind::Point:
+            case Kind::Other:
+                lock();
+                remove(m_items);
+                break;
+        }
+    }
+
+private:
+    static QString tr(const char* text)
+    {
+        return QCoreApplication::translate("TechDrawGui::PageItemMenu", text);
+    }
+
+    /// An entry that runs a command on the selection, with its text and icon
+    QAction* command(const char* name, const QString& text = QString())
+    {
+        auto cmd = Gui::Application::Instance->commandManager().getCommandByName(name);
+        if (!cmd) {
+            return nullptr;
+        }
+        QString shown = text.isEmpty()
+            ? QCoreApplication::translate(cmd->className(), cmd->getMenuText())
+            : text;
+        QAction* action = m_menu->addAction(shown);
+        if (cmd->getPixmap() && *cmd->getPixmap()) {
+            action->setIcon(Gui::BitmapFactory().iconFromTheme(cmd->getPixmap()));
+        }
+        action->setObjectName(QString::fromLatin1(name));
+        const Target page = m_page;
+        const std::string run = name;
+        QObject::connect(action, &QAction::triggered, action, [page, run]() {
+            OnPage booked(page);
+            Gui::Application::Instance->commandManager().runCommandByName(run.c_str());
+        });
+        return action;
+    }
+
+    void decimals()
+    {
+        bool more = false;
+        bool fewer = false;
+        for (auto& item : m_items) {
+            const int places =
+                DrawGuiUtil::decimalPlaces(dynamic_cast<DrawViewDimension*>(item.object()));
+            more = more || (places >= 0 && places < 9);
+            fewer = fewer || places > 0;
+        }
+        if (more) {
+            command("TechDraw_ExtensionIncreaseDecimal");
+        }
+        if (fewer) {
+            command("TechDraw_ExtensionDecreaseDecimal");
+        }
+    }
+
+    void flipArrows()
+    {
+        const std::vector<Target> items = m_items;
+        const Target page = m_page;
+        bool all = true;
+        for (auto& item : items) {
+            auto vp = dynamic_cast<ViewProviderDimension*>(
+                Gui::Application::Instance->getViewProvider(item.object()));
+            all = all && vp && vp->FlipArrowheads.getValue();
+        }
+        QAction* action = m_menu->addAction(tr("Flip Arrows"));
+        action->setObjectName(QStringLiteral("FlipArrows"));
+        action->setCheckable(true);
+        action->setChecked(all);
+        QObject::connect(action, &QAction::triggered, action, [items, page, all]() {
+            OnPage booked(page);
+            Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Flip Arrows"));
+            App::GetApplication().markStepDiscrete();
+            for (auto& item : items) {
+                if (auto vp = dynamic_cast<ViewProviderDimension*>(
+                        Gui::Application::Instance->getViewProvider(item.object()))) {
+                    vp->FlipArrowheads.setValue(!all);
+                }
+            }
+            Gui::Command::commitCommand();
+        });
+    }
+
+    void lock()
+    {
+        int count = 0;
+        bool all = true;
+        for (auto& item : m_items) {
+            auto view = item.sub.empty() ? dynamic_cast<DrawView*>(item.object()) : nullptr;
+            if (DrawGuiUtil::canLock(view)) {
+                ++count;
+                all = all && view->LockPosition.getValue();
+            }
+        }
+        if (!count) {
+            return;
+        }
+        if (QAction* action = command("TechDraw_ExtensionLockUnlockView", tr("Lock Position"))) {
+            // a tick, which some styles show round an icon if there is one
+            action->setIcon(QIcon());
+            action->setCheckable(true);
+            action->setChecked(all);
+        }
+    }
+
+    void unhideLines()
+    {
+        std::vector<Target> views;
+        for (auto& item : m_items) {
+            auto part = item.part();
+            if (part && !LineLook::switchedOff(part).empty()) {
+                views.push_back(item);
+            }
+        }
+        if (views.empty()) {
+            return;
+        }
+        const Target page = m_page;
+        QAction* action = m_menu->addAction(tr("Unhide All Lines"));
+        action->setObjectName(QStringLiteral("UnhideAllLines"));
+        QObject::connect(action, &QAction::triggered, action, [views, page]() {
+            changeLines(page, QT_TRANSLATE_NOOP("Command", "Unhide All Lines"), [&]() {
+                std::vector<Target> lines;
+                for (auto& view : views) {
+                    if (auto part = view.part()) {
+                        for (int i : LineLook::switchedOff(part)) {
+                            lines.push_back(targetOf(part, DrawUtil::makeGeomName("Edge", i)));
+                        }
+                    }
+                }
+                return lines;
+            }(), [](LineFormat& look) { look.m_visible = true; });
+        });
+    }
+
+    void lines()
+    {
+        std::vector<Target> styled;     // whose own style the page draws
+        std::vector<Target> shown;
+        std::vector<Target> cosmetic;
+        for (auto& item : m_items) {
+            auto part = item.part();
+            if (!part) {
+                continue;
+            }
+            if (!LineLook::isHiddenEdge(part, item.index())) {
+                styled.push_back(item);
+            }
+            if (LineLook::of(part, item.index()).m_visible) {
+                shown.push_back(item);
+            }
+            if (!LineLook::cosmeticTag(part, item.index()).empty()) {
+                cosmetic.push_back(item);
+            }
+        }
+        if (!styled.empty()) {
+            styles(styled);
+        }
+        const Target page = m_page;
+        if (!shown.empty()) {
+            QAction* action = m_menu->addAction(shown.size() == 1 ? tr("Hide This Line")
+                                                                   : tr("Hide These Lines"));
+            action->setObjectName(QStringLiteral("HideLine"));
+            QObject::connect(action, &QAction::triggered, action, [shown, page]() {
+                changeLines(page, QT_TRANSLATE_NOOP("Command", "Hide Line"), shown,
+                            [](LineFormat& look) { look.m_visible = false; });
+                // what cannot be seen is not left selected, for the next key
+                Gui::Selection().clearSelection();
+            });
+        }
+        if (!cosmetic.empty()) {
+            remove(cosmetic);
+        }
+    }
+
+    void styles(const std::vector<Target>& items)
+    {
+        int now = LineLook::drawnStyle(items.front().part(), items.front().index());
+        for (auto& item : items) {
+            if (LineLook::drawnStyle(item.part(), item.index()) != now) {
+                now = 0;
+            }
+        }
+        auto menu = new StyleMenu(tr("Style"), m_menu);
+        menu->setObjectName(QStringLiteral("LineStyle"));
+        menu->addStyles();
+        m_menu->addMenu(menu);
+        const Target page = m_page;
+        for (auto action : menu->actions()) {
+            const int number = action->data().toInt();
+            if (number == now) {
+                QFont font = action->font();
+                font.setBold(true);
+                action->setFont(font);
+            }
+            QObject::connect(action, &QAction::triggered, action, [items, page, number]() {
+                changeLines(page, QT_TRANSLATE_NOOP("Command", "Line Style"), items,
+                            [number](LineFormat& look) { look.setLineNumber(number); });
+            });
+        }
+    }
+
+    void remove(const std::vector<Target>& items)
+    {
+        m_menu->addSeparator();
+        QAction* action = command("Std_Delete");
+        if (!action) {
+            return;
+        }
+        // The key deletes what is selected, all of it; an edge of the part
+        // among it is its view to the key. So the selection is made these
+        // items first.
+        action->disconnect();
+        const Target page = m_page;
+        QObject::connect(action, &QAction::triggered, action, [items, page]() {
+            OnPage booked(page);
+            Gui::Selection().clearSelection();
+            for (auto& item : items) {
+                Gui::Selection().addSelection(item.doc.c_str(), item.name.c_str(),
+                                              item.sub.empty() ? nullptr : item.sub.c_str());
+            }
+            Gui::Application::Instance->commandManager().runCommandByName("Std_Delete");
+        });
+    }
+
+    /// \a change made on the look of each of \a lines, in one step
+    template<typename Change>
+    static void changeLines(const Target& page, const char* step, const std::vector<Target>& lines,
+                            Change change)
+    {
+        std::map<DrawViewPart*, LineLook::Looks> looks;
+        for (auto& line : lines) {
+            if (auto part = line.part()) {
+                LineFormat look = LineLook::of(part, line.index());
+                change(look);
+                looks[part].set(part, line.index(), look);
+            }
+        }
+        if (looks.empty()) {
+            return;
+        }
+        OnPage booked(page);
+        Gui::Command::openCommand(step);
+        App::GetApplication().markStepDiscrete();
+        for (auto& [part, look] : looks) {
+            LineLook::write(part, look);
+        }
+        Gui::Command::commitCommand();
+    }
+
+    QMenu* m_menu;
+    Target m_page;
+    std::vector<Target> m_items;
+};
+
+}  // namespace
+
+bool PageItemMenu::hasItemAt(QGVPage* page, const QPointF& scenePos)
+{
+    return targetAt(page, scenePos).has_value();
+}
+
+bool PageItemMenu::fill(QMenu* menu, QGVPage* page, const QPointF& scenePos)
+{
+    // An edit's picks are the selection, and its panel has the last word on
+    // what it works on
+    if (Gui::Control().activeDialog()) {
+        return false;
+    }
+    auto drawPage = page->getDrawPage();
+    const auto hit = targetAt(page, scenePos);
+    if (!hit || !drawPage) {
+        return false;
+    }
+    Builder(menu, targetOf(drawPage), takeSelection(*hit)).build();
+    return !menu->isEmpty();
+}
+
+}  // namespace TechDrawGui

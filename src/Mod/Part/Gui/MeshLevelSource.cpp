@@ -409,6 +409,16 @@ struct GuiWorkItem {
     bool first = false;
 };
 std::deque<GuiWorkItem> s_guiWork;
+
+/// What the pump item running now waited for: it was the refinement of a
+/// drawn object, and of which document. The rebuild it leaves to a turn of its
+/// own is the rest of the same refinement and waits the same way
+/// (queueLandingRebuild).
+struct RunningItem {
+    bool refines = false;
+    std::string doc;
+};
+RunningItem s_running;
 bool s_landingScheduled = false;
 /// A look at what the pump is holding back is on its way.
 bool s_landingPollScheduled = false;
@@ -553,6 +563,8 @@ void pumpLandings()
             // deferred rebuild) inherit its sweep order -- the
             // downgrade ledger's horizon rides the whole chain.
             Render::MeshSourceRegistry::DescentGenScope scope(item.gen);
+            Base::StateLocker refines(s_running.refines, item.waits);
+            s_running.doc = item.doc;
             item.fn();
         }
         const double d = since(t0, now());
@@ -584,6 +596,9 @@ void pumpLandings()
         auto t0 = now();
         {
             Render::MeshSourceRegistry::DescentGenScope scope(item.gen);
+            Base::StateLocker refines(s_running.refines,
+                                      !item.descent && !item.first);
+            s_running.doc = item.doc;
             item.body();
         }
         const double d = since(t0, now());
@@ -1315,6 +1330,17 @@ void PartGui::queueLevelGuiWork(const void *tag, std::function<void()> body,
     s_guiWork.push_back({tag, std::move(body), descent, gen, std::move(doc),
                          first});
     scheduleLandingPump();
+}
+
+void PartGui::queueLandingRebuild(const void *tag, std::function<void()> body)
+{
+    // Of a refinement: a load that would hold the landing holds this too, as
+    // the climb body it is (register 938). Of anything else -- a demote's
+    // rung drop, which frees memory -- it is not held.
+    if (s_running.refines)
+        queueLevelGuiWork(tag, std::move(body), /*descent*/ false, s_running.doc);
+    else
+        queueLevelGuiWork(tag, std::move(body));
 }
 
 bool PartGui::inLandingPump()

@@ -292,10 +292,7 @@ public:
     //@{
     /// Accessor for parameter TreeActiveColorChecked
     ///
-    /// Set by the program once it has looked at the stored background colour
-    /// of the active object. The Light themes used to store a magenta; one
-    /// found on that first look is replaced by the colour they have now. A
-    /// magenta chosen afterwards stays.
+    /// Set by the program once it has looked at the stored background colour of the active object. The Light themes used to store a magenta; one found on that first look is replaced by the colour they have now. A magenta chosen afterwards stays.
     static bool getTreeActiveColorChecked();
     static const bool & defaultTreeActiveColorChecked();
     static void removeTreeActiveColorChecked();

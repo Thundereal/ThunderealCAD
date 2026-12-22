@@ -101,9 +101,10 @@ Params = [
         doc = "Background colour of the tree view item of an active object, such\n"
               "as the active body or part."),
     ParamBool('TreeActiveColorChecked', False,
-        doc = "Set by the program once it has looked at the stored background colour\n"
-              "of the active object. The Light themes used to store a magenta; one\n"
-              "found on that first look is replaced by the colour they have now. A\n"
+        title = 'Tree Active Color Checked',
+        doc = "Set by the program once it has looked at the stored background colour "
+              "of the active object. The Light themes used to store a magenta; one "
+              "found on that first look is replaced by the colour they have now. A "
               "magenta chosen afterwards stays."),
     ParamUInt('TreeEditColor',  0x929200ff, on_change=True,
         title = 'Tree Edit Color',

@@ -470,10 +470,7 @@ static const App::ParamRegistry::Registrar _TreeParamsRegistrar({
         .setOnChange(),
     App::ParamInfo("Gui", "TreeParams", "User parameter:BaseApp/Preferences/TreeView", "TreeActiveColorChecked", "TreeActiveColorChecked", App::ParamInfo::Bool, false)
         .setTitle("Tree Active Color Checked")
-        .setDoc("Set by the program once it has looked at the stored background colour\n"
-"of the active object. The Light themes used to store a magenta; one\n"
-"found on that first look is replaced by the colour they have now. A\n"
-"magenta chosen afterwards stays."),
+        .setDoc("Set by the program once it has looked at the stored background colour of the active object. The Light themes used to store a magenta; one found on that first look is replaced by the colour they have now. A magenta chosen afterwards stays."),
     App::ParamInfo("Gui", "TreeParams", "User parameter:BaseApp/Preferences/TreeView", "TreeEditColor", "TreeEditColor", App::ParamInfo::UInt, 2459042047)
         .setTitle("Tree Edit Color")
         .setDoc("Background colour of the tree view item of the object being edited.")
@@ -1053,10 +1050,7 @@ void TreeParams::removeTreeActiveColor() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docTreeActiveColorChecked() {
     return QT_TRANSLATE_NOOP("TreeParams",
-"Set by the program once it has looked at the stored background colour\n"
-"of the active object. The Light themes used to store a magenta; one\n"
-"found on that first look is replaced by the colour they have now. A\n"
-"magenta chosen afterwards stays.");
+"Set by the program once it has looked at the stored background colour of the active object. The Light themes used to store a magenta; one found on that first look is replaced by the colour they have now. A magenta chosen afterwards stays.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

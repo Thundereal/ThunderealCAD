@@ -6504,6 +6504,10 @@ fc_add_gui_test(GuiTdDecorateLineListOnly_tests_run
                 td-decorate-line-list-only.py
                 --timeout 300)
 
+# A line style that draws nothing (ASME's "Other plane", "noline") is offered in no list of
+# styles, whose rows stay the lines' numbers; what has it keeps it and shows it (869)
+fc_add_gui_test(GuiTdNoUndrawnLineStyles_tests_run td-no-undrawn-line-styles.py --timeout 300)
+
 # A right click on an item of a page opens its menu: decimals, arrows, lock, line style,
 # hide and unhide, delete, each one step; the menu key, a finger held, a page whose window
 # is not the active one (375). With Qt's page and with the 3D renderer's

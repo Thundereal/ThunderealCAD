@@ -1623,10 +1623,13 @@ TEST_F(TransactionLogTest, anAdoptedHistoryIsAFileOfItsOwn)
     const std::string before = App::FileBlobManager::hashFile(theirs.c_str());
     ASSERT_FALSE(before.empty());
 
+    // static_cast: FeatureTest is not exported, so its type id does not link here
+    auto theirObj = static_cast<App::FeatureTest*>(opened->getObject("Obj"));
+    ASSERT_TRUE(theirObj);
     opened->setUndoMode(1);
     for (int i = 0; i < 50; ++i) {
         opened->openTransaction("more");
-        Base::freecad_dynamic_cast<App::FeatureTest>(opened->getObject("Obj"))->Integer.setValue(100 + i);
+        theirObj->Integer.setValue(100 + i);
         opened->commitTransaction();
     }
     opened->getTransactionLog()->flush();

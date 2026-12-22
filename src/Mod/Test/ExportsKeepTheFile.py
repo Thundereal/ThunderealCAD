@@ -264,6 +264,20 @@ class Exporters(KeepsTheFile):
 
         self.keeps("a.oca", export, Boom)
 
+    def testBimObj(self):
+        """The .mtl beside it stays too"""
+        try:
+            from importers import importOBJ
+        except ImportError as e:
+            self.skipTest(str(e))
+        count = self.boomAfter(importOBJ, "getIndices", 1)
+
+        def export(path):
+            count[0] = 0
+            importOBJ.export([self.box, self.other], path)
+
+        self.keeps("a.obj", export, Boom, ("a.mtl",))
+
     def testBimJson(self):
         try:
             from importers import importJSON

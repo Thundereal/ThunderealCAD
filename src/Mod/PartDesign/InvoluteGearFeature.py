@@ -174,6 +174,8 @@ class _InvoluteGearTaskPanel:
     '''The editmode TaskPanel for InvoluteGear objects'''
     def __init__(self,obj,mode):
         self.obj = obj
+        # before the panel writes: Cancel leaves it so
+        self.waiting = "Touched" in obj.State
 
         self.form=FreeCADGui.PySideUic.loadUi(str(pathlib.Path(__file__).with_suffix(".ui")))
         self.form.setWindowIcon(QtGui.QIcon(":/icons/PartDesign_InternalExternalGear.svg"))
@@ -276,8 +278,19 @@ class _InvoluteGearTaskPanel:
         
                     
     def reject(self):
-        FreeCADGui.ActiveDocument.resetEdit()
-        FreeCAD.ActiveDocument.abortTransaction()
+        # The document first: aborted, an object just made is gone. And
+        # aborted before the edit ends, as that commits the edit's step and
+        # leaves nothing to take back (register 890)
+        gui_doc = self.obj.ViewObject.Document
+        doc, name = gui_doc.Document, self.obj.Name
+        doc.abortTransaction()
+        gui_doc.resetEdit()
+        # The values put back marked it for a recompute, whose result is
+        # the shape put back with them. It alone, and not if it was waiting
+        # for one before: what the user has left for later stays so
+        obj = doc.getObject(name)
+        if obj and not self.waiting:
+            doc.recompute([obj])
 
 
 if FreeCAD.GuiUp and not FreeCADGui.Command.get('PartDesign_InvoluteGear'):

@@ -646,7 +646,8 @@ bool Geom::distance(const Primitive& pa, const Primitive& pb, double& result, st
     return true;
 }
 
-bool Geom::angle(const Primitive& pa, const Primitive& pb, double& result, std::string& why)
+bool Geom::angle(const Primitive& pa, const Primitive& pb, double& result, std::string& why,
+                 bool* blunt)
 {
     Primitive a = pa.reference();
     Primitive b = pb.reference();
@@ -655,8 +656,11 @@ bool Geom::angle(const Primitive& pa, const Primitive& pb, double& result, std::
         why = "an angle needs planes or axes";
         return false;
     }
-    double c = std::fabs(gp_Vec(a.dir).Dot(gp_Vec(b.dir)));
-    c = std::min(1.0, c);
+    const double dot = gp_Vec(a.dir).Dot(gp_Vec(b.dir));
+    if (blunt) {
+        *blunt = a.type == b.type && (a.type == Primitive::Plane ? dot > 0 : dot < 0);
+    }
+    double c = std::min(1.0, std::fabs(dot));
     double ang = std::acos(c);
     // A plane's direction is its normal: against an axis the angle is to
     // the plane itself

@@ -1144,6 +1144,39 @@ class TestMarksOnTheirOwnFace(unittest.TestCase):
                               "SphericalRadius": TechDrawPMI.KIND, "Depth": TechDrawPMI.KIND,
                               "CurveLength": TechDrawPMI.KIND})
 
+    def test_one_dimension_outside_another(self):
+        """Beside one that is there it stands further out, its extension lines past
+        the ends of the other's line, and touches neither its line nor its text"""
+        self.plate()
+        sides = self.add("TolerancedFeature", "Feature", References=[
+            (self.solid, [face_at(self.solid.Shape, p) for p in (V(30, 0, 5), V(30, 40, 5))])])
+        plane = App.Placement(V(-10, 20, 10), App.Rotation())
+        self.add("Dimension", "Inner", Type="Width", Features=[sides], Plane=plane)
+        self.doc.recompute()
+        view = self.look()
+        TechDrawPMI.importAnnotations(view)
+        # The same again, where the first is now
+        outer = self.add("Dimension", "Outer", Type="Width", Features=[sides], Plane=plane)
+        self.doc.recompute()
+        TechDrawPMI.importAnnotations(view)
+        dims = {d.Source.Name: d for d in self.doc.Objects
+                if d.isDerivedFrom("TechDraw::DrawViewDimension") and d.Source}
+        self.assertEqual(sorted(dims), ["Inner", "Outer"])
+        size = TechDrawPMI._text_size(outer, "DistanceY")
+        drawn = {}
+        for name, d in dims.items():
+            at = (d.X.Value, d.Y.Value)
+            drawn[name] = (TechDrawPMI._dimension_lines(
+                view, TechDrawPMI._subs(d), d.Type, at, size, 1.0),
+                (at[0] - size[0] / 2, at[1] - size[1] / 2, at[0] + size[0] / 2,
+                 at[1] + size[1] / 2))
+        for a, b in (("Inner", "Outer"), ("Outer", "Inner")):
+            lines, text = drawn[a][0], drawn[b][1]
+            self.assertFalse([s for s in lines if TechDrawPMI._clip(text, *s)], (a, b))
+        x = {n: lines[-1][0][0] for n, (lines, _t) in drawn.items()}
+        self.assertEqual((x["Inner"] < -30, x["Outer"] < -30), (True, True), x)
+        self.assertGreater(abs(x["Inner"] - x["Outer"]), 4.0, x)
+
     def test_the_lettering_is_the_drawing_s(self):
         """With no size set, the places are planned for the size the marks are drawn
         at, TechDraw's own default"""

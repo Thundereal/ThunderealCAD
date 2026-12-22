@@ -413,11 +413,16 @@ def _taken(view):
     return boxes, lines
 
 
+class _Line(tuple):
+    """The box round a dimension's line: another's extension lines may cross it, as
+    those of the outer one of two run past the inner one's ends"""
+
+
 def _line_box(p, q):
     """The room a dimension's line keeps from the frames, which keep GAP of
     their own"""
-    return _grown((min(p[0], q[0]), min(p[1], q[1]), max(p[0], q[0]), max(p[1], q[1])),
-                  FRAME_CLEAR - GAP - 1e-3)
+    return _Line(_grown((min(p[0], q[0]), min(p[1], q[1]), max(p[0], q[0]), max(p[1], q[1])),
+                        FRAME_CLEAR - GAP - 1e-3))
 
 
 def _line_boxes(p, q):
@@ -750,6 +755,7 @@ def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, sc
     off = [_grown(b, FRAME_CLEAR) for b in frames]
     # Its lines too keep the room its text does: where they come is reckoned
     around = [_grown(b, GAP) for b in boxes]
+    solid = [_grown(b, GAP) for b in boxes if not isinstance(b, _Line)]
     for want, clear in [(want, clear) for want in sides for clear in (off, [])]:
         # Out: from the middle of what it measures, where nearest, to its text
         near = [p for p, _q in _dimension_lines(view, subs, "", want, size, scale)]
@@ -773,11 +779,15 @@ def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, sc
             lines = _dimension_lines(view, subs, kind, (x, y), size, scale)
             # The last is its line, the others reach out to it; all on the sheet
             if all(_within(bounds, p) for line in lines for p in line) \
-                    and not any(_clip(b, p, q) for b in around for p, q in lines) \
+                    and not any(_clip(b, p, q) for b in solid for p, q in lines[:-1]) \
+                    and not any(_clip(b, *lines[-1]) for b in around if lines) \
                     and not any(_clip(b, *lines[-1]) for b in clear if lines):
                 return x, y
-            if last is not None and math.hypot(x - last[0], y - last[1]) < 1e-9:
-                # At the sheet's edge: no further out
+            if last is not None and math.hypot(x - last[0], y - last[1]) < 1e-9 \
+                    and (at[0] - x) * ox + (at[1] - y) * oy > 1e-6:
+                # At the sheet's edge: no further out, though it was asked for.
+                # What is in its way puts it further out than it was asked for,
+                # and more than one step may ask for less
                 break
             last = (x, y)
             at = (at[0] + ox * DIMENSION_STEP, at[1] + oy * DIMENSION_STEP)

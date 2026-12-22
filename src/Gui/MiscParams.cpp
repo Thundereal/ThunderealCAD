@@ -1405,11 +1405,7 @@ static const App::ParamRegistry::Registrar _MiscParamsRegistrar({
         .setDoc("The overlay panel of the left side lets the 3D view show through."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/MainWindow/DockWindows/OverlayLeft", "OverlayLeftSizeDragged", "SizeDragged", App::ParamInfo::Bool, false)
         .setTitle("Overlay left: size chosen")
-        .setDoc("You have dragged the edge of the overlay panel of the left side. Its size\n"
-"is then yours: a task panel shown in it is widened only as far as it\n"
-"cannot do without, not to show every text whole. Stored by the\n"
-"program at the drag; turned off, the panel is widened for its texts\n"
-"again from the next start."),
+        .setDoc("You have dragged the edge of the overlay panel of the left side. Its size is then yours: a task panel shown in it is widened only as far as it cannot do without, not to show every text whole. Stored by the program at the drag; turned off, the panel is widened for its texts again from the next start."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/MainWindow/DockWindows/OverlayRight", "OverlayRightWidgets", "Widgets", App::ParamInfo::String, "")
         .setTitle("Overlay right: dock windows")
         .setDoc("The names of the dock windows laid over the right side of the 3D view,\n"
@@ -1462,11 +1458,7 @@ static const App::ParamRegistry::Registrar _MiscParamsRegistrar({
         .setDoc("The overlay panel of the right side lets the 3D view show through."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/MainWindow/DockWindows/OverlayRight", "OverlayRightSizeDragged", "SizeDragged", App::ParamInfo::Bool, false)
         .setTitle("Overlay right: size chosen")
-        .setDoc("You have dragged the edge of the overlay panel of the right side. Its size\n"
-"is then yours: a task panel shown in it is widened only as far as it\n"
-"cannot do without, not to show every text whole. Stored by the\n"
-"program at the drag; turned off, the panel is widened for its texts\n"
-"again from the next start."),
+        .setDoc("You have dragged the edge of the overlay panel of the right side. Its size is then yours: a task panel shown in it is widened only as far as it cannot do without, not to show every text whole. Stored by the program at the drag; turned off, the panel is widened for its texts again from the next start."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/MainWindow/DockWindows/OverlayTop", "OverlayTopWidgets", "Widgets", App::ParamInfo::String, "")
         .setTitle("Overlay top: dock windows")
         .setDoc("The names of the dock windows laid over the top side of the 3D view,\n"
@@ -1519,11 +1511,7 @@ static const App::ParamRegistry::Registrar _MiscParamsRegistrar({
         .setDoc("The overlay panel of the top side lets the 3D view show through."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/MainWindow/DockWindows/OverlayTop", "OverlayTopSizeDragged", "SizeDragged", App::ParamInfo::Bool, false)
         .setTitle("Overlay top: size chosen")
-        .setDoc("You have dragged the edge of the overlay panel of the top side. Its size\n"
-"is then yours: a task panel shown in it is widened only as far as it\n"
-"cannot do without, not to show every text whole. Stored by the\n"
-"program at the drag; turned off, the panel is widened for its texts\n"
-"again from the next start."),
+        .setDoc("You have dragged the edge of the overlay panel of the top side. Its size is then yours: a task panel shown in it is widened only as far as it cannot do without, not to show every text whole. Stored by the program at the drag; turned off, the panel is widened for its texts again from the next start."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/MainWindow/DockWindows/OverlayBottom", "OverlayBottomWidgets", "Widgets", App::ParamInfo::String, "")
         .setTitle("Overlay bottom: dock windows")
         .setDoc("The names of the dock windows laid over the bottom side of the 3D view,\n"
@@ -1576,11 +1564,7 @@ static const App::ParamRegistry::Registrar _MiscParamsRegistrar({
         .setDoc("The overlay panel of the bottom side lets the 3D view show through."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/MainWindow/DockWindows/OverlayBottom", "OverlayBottomSizeDragged", "SizeDragged", App::ParamInfo::Bool, false)
         .setTitle("Overlay bottom: size chosen")
-        .setDoc("You have dragged the edge of the overlay panel of the bottom side. Its size\n"
-"is then yours: a task panel shown in it is widened only as far as it\n"
-"cannot do without, not to show every text whole. Stored by the\n"
-"program at the drag; turned off, the panel is widened for its texts\n"
-"again from the next start."),
+        .setDoc("You have dragged the edge of the overlay panel of the bottom side. Its size is then yours: a task panel shown in it is widened only as far as it cannot do without, not to show every text whole. Stored by the program at the drag; turned off, the panel is widened for its texts again from the next start."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/DownloadManager", "RemoveDownloadsPolicy", "RemoveDownloadsPolicy", App::ParamInfo::String, "Never")
         .setTitle("Downloads: when finished downloads leave the list")
         .setDoc("When the Downloads window takes a finished download off its list. Never: it stays until you press Clean up. Exit: the list is emptied when the program exits. SuccessFullDownload: a download leaves the list as soon as it has finished well; a failed one stays. Change it if the list grows long or you never look back at it. Another value counts as Never."),
@@ -4014,11 +3998,7 @@ void MiscParams::removeOverlayLeftTransparent() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayLeftSizeDragged() {
     return QT_TRANSLATE_NOOP("MiscParams",
-"You have dragged the edge of the overlay panel of the left side. Its size\n"
-"is then yours: a task panel shown in it is widened only as far as it\n"
-"cannot do without, not to show every text whole. Stored by the\n"
-"program at the drag; turned off, the panel is widened for its texts\n"
-"again from the next start.");
+"You have dragged the edge of the overlay panel of the left side. Its size is then yours: a task panel shown in it is widened only as far as it cannot do without, not to show every text whole. Stored by the program at the drag; turned off, the panel is widened for its texts again from the next start.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4429,11 +4409,7 @@ void MiscParams::removeOverlayRightTransparent() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayRightSizeDragged() {
     return QT_TRANSLATE_NOOP("MiscParams",
-"You have dragged the edge of the overlay panel of the right side. Its size\n"
-"is then yours: a task panel shown in it is widened only as far as it\n"
-"cannot do without, not to show every text whole. Stored by the\n"
-"program at the drag; turned off, the panel is widened for its texts\n"
-"again from the next start.");
+"You have dragged the edge of the overlay panel of the right side. Its size is then yours: a task panel shown in it is widened only as far as it cannot do without, not to show every text whole. Stored by the program at the drag; turned off, the panel is widened for its texts again from the next start.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4844,11 +4820,7 @@ void MiscParams::removeOverlayTopTransparent() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayTopSizeDragged() {
     return QT_TRANSLATE_NOOP("MiscParams",
-"You have dragged the edge of the overlay panel of the top side. Its size\n"
-"is then yours: a task panel shown in it is widened only as far as it\n"
-"cannot do without, not to show every text whole. Stored by the\n"
-"program at the drag; turned off, the panel is widened for its texts\n"
-"again from the next start.");
+"You have dragged the edge of the overlay panel of the top side. Its size is then yours: a task panel shown in it is widened only as far as it cannot do without, not to show every text whole. Stored by the program at the drag; turned off, the panel is widened for its texts again from the next start.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -5259,11 +5231,7 @@ void MiscParams::removeOverlayBottomTransparent() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayBottomSizeDragged() {
     return QT_TRANSLATE_NOOP("MiscParams",
-"You have dragged the edge of the overlay panel of the bottom side. Its size\n"
-"is then yours: a task panel shown in it is widened only as far as it\n"
-"cannot do without, not to show every text whole. Stored by the\n"
-"program at the drag; turned off, the panel is widened for its texts\n"
-"again from the next start.");
+"You have dragged the edge of the overlay panel of the bottom side. Its size is then yours: a task panel shown in it is widened only as far as it cannot do without, not to show every text whole. Stored by the program at the drag; turned off, the panel is widened for its texts again from the next start.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

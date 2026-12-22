@@ -868,8 +868,8 @@ class TestMarksOnTheirOwnFace(unittest.TestCase):
 
     def test_dimensions_measure_what_they_did(self):
         """A width on the lines of its two faces, seen edge-on, a diameter on its
-        circle: right before, and left as they were; an angle is left out and
-        told"""
+        circle: right before, and left as they were; an angle on its two lines
+        (882)"""
         self.plate()
         solid = self.solid
 
@@ -881,8 +881,8 @@ class TestMarksOnTheirOwnFace(unittest.TestCase):
                  Plane=App.Placement(V(30, 45, 10), App.Rotation()))
         self.add("Dimension", "Bore", Type="Diameter", Features=[feat(V(20, 20, 5))],
                  Plane=App.Placement(V(45, 30, 10), App.Rotation()))
-        turn = self.add("Dimension", "Turn", Type="Angle",
-                        Features=[feat(V(0, 20, 5)), feat(V(30, 0, 5))],
+        self.add("Dimension", "Turn", Type="Angle",
+                 Features=[feat(V(0, 20, 5)), feat(V(30, 0, 5))],
                         Plane=App.Placement(V(5, 5, 10), App.Rotation()))
         self.doc.recompute()
         view = self.look()
@@ -890,11 +890,11 @@ class TestMarksOnTheirOwnFace(unittest.TestCase):
         self.doc.recompute()
         dims = {d.Source.Name: d for d in self.doc.Objects
                 if d.isDerivedFrom("TechDraw::DrawViewDimension") and d.Source}
-        self.assertEqual(sorted(dims), ["Bore", "Long"])
+        self.assertEqual(sorted(dims), ["Bore", "Long", "Turn"])
+        self.assertAlmostEqual(dims["Turn"].getRawValue(), 90.0, places=6)
         self.assertAlmostEqual(dims["Long"].getRawValue(), 60.0, places=6)
         self.assertAlmostEqual(dims["Bore"].getRawValue(), 20.0, places=6)
-        self.assertEqual([(d.Name, why) for d, why in result.left],
-                         [(turn.Name, TechDrawPMI.ANGLE)])
+        self.assertEqual(result.left, [])
 
     def dimension_line_gaps(self, view):
         """From each frame to each dimension's line -- not its extension lines --
@@ -1118,18 +1118,28 @@ class TestMarksOnTheirOwnFace(unittest.TestCase):
     def test_a_kind_not_brought_over_is_told_as_such(self):
         """A dimension of a kind the import does not know is told of as that, on a
         view it faces and on another alike, not as one the view does not show"""
-        self.plate()
-        for name in ("Angle", "AngularSize", "SphericalDiameter", "SphericalRadius", "Depth",
-                     "CurveLength"):
-            feature = self.add("TolerancedFeature", "Feature", References=[
-                (self.solid, [face_at(self.solid.Shape, V(0, 20, 5))])])
-            self.add("Dimension", name, Type=name, Features=[feature],
+        # The hole countersunk
+        self.part(Part.makeBox(60, 40, 10).cut(Part.makeCylinder(10, 10, V(30, 20, 0)))
+                  .cut(Part.makeCone(10, 13, 3, V(30, 20, 7))))
+        for i, f in enumerate(self.solid.Shape.Faces):
+            if isinstance(f.Surface, Part.Cone):
+                cone_name = "Face%d" % (i + 1)
+        side, hole = V(0, 20, 5), V(20, 20, 3)
+        for name, points in (("Distance", (side, hole)), ("Angle", (side, hole)),
+                             ("AngularSize", (None,)), ("SphericalDiameter", (side,)),
+                             ("SphericalRadius", (side,)), ("Depth", (side,)),
+                             ("CurveLength", (side,))):
+            features = [self.add("TolerancedFeature", "Feature", References=[
+                (self.solid, [face_at(self.solid.Shape, p) if p else cone_name])])
+                for p in points]
+            self.add("Dimension", name, Type=name, Features=features,
                      Plane=App.Placement(V(5, 5, 10), App.Rotation()))
         self.doc.recompute()
         for view in (self.look(), self.look(V(0, -1, 0), at=(140, 40))):
             result = TechDrawPMI.importAnnotations(view)
             self.assertEqual({d.Name: why for d, why in result.left},
-                             {"Angle": TechDrawPMI.ANGLE, "AngularSize": TechDrawPMI.ANGLE,
+                             {"Distance": TechDrawPMI.AXIS, "Angle": TechDrawPMI.AXIS,
+                              "AngularSize": TechDrawPMI.ANGLE,
                               "SphericalDiameter": TechDrawPMI.KIND,
                               "SphericalRadius": TechDrawPMI.KIND, "Depth": TechDrawPMI.KIND,
                               "CurveLength": TechDrawPMI.KIND})
@@ -1145,3 +1155,203 @@ class TestMarksOnTheirOwnFace(unittest.TestCase):
         finally:
             if had:
                 grp.SetFloat("FontSize", had)
+
+
+class TestAngles(TestMarksOnTheirOwnFace):
+    """Register 882: an angle between two flat faces seen edge-on becomes
+    TechDraw's own angle dimension, linked, showing the number the 3D one has: of
+    the two its lines make, 60 and 120, the one meant, or none"""
+
+    def corner(self, degrees, cut=0.0):
+        """A plate with a corner of \a degrees at the origin between its lower side
+        and its slanted one, that corner cut off by \a cut: its outline"""
+        a = math.radians(degrees)
+        d = V(math.cos(a), math.sin(a), 0)
+        pts = [V(cut, 0, 0), V(80, 0, 0), V(80, 35, 0), d * (35 / math.sin(a))]
+        if cut:
+            pts.append(d * cut)
+        return Part.Face(Part.makePolygon(pts + pts[:1])).extrude(V(0, 0, 10))
+
+    def angled(self, degrees, given=None, cut=0.0, kind="Angle"):
+        """The corner's angle dimensioned in 3D, \a given as a file's value"""
+        self.degrees = degrees
+        a = math.radians(degrees)
+        self.part(self.corner(degrees, cut))
+        points = (V(50, 0, 5), V(30 * math.cos(a), 30 * math.sin(a), 5))
+        faces = [face_at(self.solid.Shape, p) for p in points]
+        if kind == "Angle":
+            features = [self.add("TolerancedFeature", "Feature", References=[(self.solid, [f])])
+                        for f in faces]
+        else:
+            features = [self.add("TolerancedFeature", "Feature",
+                                 References=[(self.solid, faces)])]
+        dim = self.add("Dimension", "Corner", Type=kind, Features=features,
+                       Plane=App.Placement(V(0, 0, 10), App.Rotation()))
+        if given:
+            dim.Nominal = given
+        self.doc.recompute()
+        self.dim = dim
+        return dim
+
+    def drawn(self, view):
+        """What is drawn of the 3D dimension on \a view, up to date"""
+        self.doc.recompute()
+        self.assertTrue(wait_for(view))
+        self.doc.recompute()
+        got = [d for d in self.doc.Objects if d.isDerivedFrom("TechDraw::DrawViewDimension")
+               and d.Source == self.dim and d.References2D[0][0] == view]
+        self.assertEqual(len(got), 1)
+        self.assertTrue(got[0].isValid(), got[0].getStatusString())
+        return got[0]
+
+    def imports(self, view):
+        result = TechDrawPMI.importAnnotations(view)
+        self.assertEqual(result.left, [])
+        return self.drawn(view)
+
+    def test_the_side_the_3d_one_measures(self):
+        """Sharp and blunt corners, 3D measuring the smaller angle or, as a file
+        may have it, the bigger one; two faces of one feature too"""
+        for degrees, given, value, beside in ((60, None, 60, False), (120, None, 60, True),
+                                              (120, 120, 120, False), (60, 120, 120, True),
+                                              (90, None, 90, False), (35, None, 35, False),
+                                              (155, None, 25, True)):
+            for kind in ("Angle", "AngularSize"):
+                with self.subTest((degrees, given, kind)):
+                    dim = self.angled(degrees, given, kind=kind)
+                    self.assertAlmostEqual(dim.Nominal.Value, value, places=6)
+                    d = self.imports(self.look())
+                    self.assertEqual((d.Type, d.Supplement), ("Angle", beside))
+                    self.assertAlmostEqual(d.getRawValue(), value, places=6)
+
+    def test_faces_that_do_not_meet(self):
+        """The corner cut off: the lines meet outside the part"""
+        for degrees, beside in ((60, False), (120, True)):
+            with self.subTest(degrees):
+                self.angled(degrees, cut=12.0)
+                d = self.imports(self.look())
+                self.assertEqual(d.Supplement, beside)
+                self.assertAlmostEqual(d.getRawValue(), 60.0, places=6)
+
+    def test_neither_side_is_left_out(self):
+        """A 3D value the lines do not make, nor their supplement: nothing drawn,
+        and told"""
+        dim = self.angled(60)
+        view = self.look()
+        dim.Nominal = 75
+        result = TechDrawPMI.importAnnotations(view)
+        self.assertEqual((result[0], result.left), ([], [(dim, TechDrawPMI.NOT_TRUE)]))
+
+    def test_the_model_changed_across_90(self):
+        """The part's corner from 60 to 100 and on to 120 and back: the drawing
+        shows what the 3D one measures, with nothing imported again"""
+        self.angled(60)
+        view = self.look()
+        d = self.imports(view)
+        for degrees in (100, 120, 90, 60, 100):
+            with self.subTest(degrees):
+                self.solid.Shape = self.corner(degrees)
+                self.assertIs(self.drawn(view), d)
+                self.assertAlmostEqual(d.getRawValue(), self.dim.Nominal.Value, places=5)
+                self.assertAlmostEqual(math.sin(math.radians(d.getRawValue())),
+                                       math.sin(math.radians(degrees)), places=6)
+
+    def test_its_3d_one_gone(self):
+        """It keeps the side it shows"""
+        self.angled(120)
+        view = self.look()
+        d = self.imports(view)
+        self.doc.removeObject(self.dim.Name)
+        d.touch()
+        self.doc.recompute()
+        self.assertTrue(d.Supplement)
+        self.assertAlmostEqual(d.getRawValue(), 60.0, places=6)
+
+    def test_linked_both_ways(self):
+        """Tolerance, basic and decimals: set on either, the other has them"""
+        dim = self.angled(120)
+        dim.Upper, dim.Lower, dim.DecimalPlaces = 0.5, -0.25, 1
+        view = self.look()
+        d = self.imports(view)
+        self.assertAlmostEqual(d.OverTolerance.Value, 0.5)
+        self.assertAlmostEqual(d.UnderTolerance.Value, -0.25)
+        self.assertRegex(d.FormatSpec, r"%\.1[a-zA-Z]")
+        self.assertRegex(d.FormatSpecOverTolerance, r"%\+\.1[a-zA-Z]")
+        d.OverTolerance = 1.5
+        self.assertAlmostEqual(dim.Upper.Value, 1.5)
+        d.TheoreticalExact = True
+        self.assertTrue(dim.Basic)
+        dim.Basic = False
+        self.doc.recompute()
+        self.assertFalse(d.TheoreticalExact)
+        self.assertAlmostEqual(d.OverTolerance.Value, 1.5)
+
+    def test_again_it_stays(self):
+        """Imported again: the one dimension, where it was; where the user put it;
+        and after its side changed, drawn on that"""
+        self.angled(120)
+        view = self.look()
+        d = self.imports(view)
+        for at in ((d.X.Value, d.Y.Value), (d.X.Value + 6, d.Y.Value + 4)):
+            d.X, d.Y = at
+            self.assertIs(self.imports(view), d)
+            self.assertEqual((d.X.Value, d.Y.Value), at)
+            self.assertAlmostEqual(d.getRawValue(), 60.0, places=6)
+
+    def test_the_text_between_its_lines(self):
+        """Its text stands between the two lines it measures, on the sheet and off
+        the part's lines, at three scales"""
+        for degrees in (30, 60, 120, 150):
+            for scale in (0.5, 1.0, 1.5):
+                with self.subTest((degrees, scale)):
+                    self.angled(degrees)
+                    view = self.look(scale=scale)
+                    d = self.imports(view)
+                    wedge = TechDrawPMI._Wedge(view, TechDrawPMI._subs(d), scale, d.Supplement)
+                    self.assertAlmostEqual(wedge.degrees(), d.getRawValue(), places=6)
+                    at = (d.X.Value, d.Y.Value)
+                    a = math.atan2(at[1] - wedge.apex[1], at[0] - wedge.apex[0])
+                    part = math.remainder(a - wedge.start, 2 * math.pi) / wedge.sweep
+                    self.assertTrue(0.05 < part < 0.95, part)
+                    box = wedge.text(at, TechDrawPMI._text_size(self.dim, "Angle"))
+                    bounds, _boxes = TechDrawPMI._sheet(view)
+                    self.assertTrue(bounds[0] <= box[0] and bounds[1] <= box[1]
+                                    and box[2] <= bounds[2] and box[3] <= bounds[3], box)
+                    self.assertFalse([s for s in TechDrawPMI._lines(
+                        view, view.getEdgeNames(), scale) if TechDrawPMI._clip(box, *s)])
+
+    def test_the_frames_keep_off_it(self):
+        """No frame on its text or within 4 mm of its arc, no leader across either"""
+        for degrees in (60, 120):
+            with self.subTest(degrees):
+                self.angled(degrees)
+                top = V(40, 25, 10)
+                for name, value in (("Flat", 0.05), ("Flat2", 0.1), ("Flat3", 0.2)):
+                    self.on("GeometricTolerance", name, top, Characteristic="Flatness",
+                            Value=value)
+                self.doc.recompute()
+                view = self.look()
+                d = self.imports(view)
+                size = TechDrawPMI._text_size(self.dim, "Angle")
+                at = (d.X.Value, d.Y.Value)
+                wedge = TechDrawPMI._Wedge(view, TechDrawPMI._subs(d), 1.0, d.Supplement)
+                lines, text = wedge.lines(at, size), wedge.text(at, size)
+                got = self.got(view)
+                self.assertEqual(len(got), 3)
+                for name, c in got.items():
+                    b = TechDrawPMI._box(c, 1.0)
+                    seg = TechDrawPMI._leader(((b[0] + b[2]) / 2, (b[1] + b[3]) / 2),
+                                              (b[2] - b[0], b[3] - b[1]),
+                                              (c.OriginX.Value, c.OriginY.Value))
+                    self.assertFalse(TechDrawPMI._overlap(b, text), name)
+                    self.assertFalse(TechDrawPMI._clip(text, *seg), name)
+                    self.assertFalse([s for s in lines if TechDrawPMI._crosses(*seg, *s)], name)
+                    frame = Part.makePlane(b[2] - b[0], b[3] - b[1], V(b[0], b[1], 0))
+                    for p, q in lines[2:]:
+                        arc = Part.makeLine(V(*p, 0), V(*q, 0))
+                        self.assertGreater(frame.distToShape(arc)[0], 4.0 - 1e-2, name)
+
+
+# Its tests run once, not again in the class made from it
+for _name in [n for n in dir(TestMarksOnTheirOwnFace) if n.startswith("test_")]:
+    setattr(TestAngles, _name, None)

@@ -29,9 +29,11 @@
 # include <QBitmap>
 # include <QComboBox>
 # include <QKeyEvent>
+# include <QListView>
 # include <QMessageBox>
 # include <QPointF>
 # include <QRectF>
+# include <QStandardItemModel>
 # include <QString>
 # include <QTimer>
 
@@ -116,10 +118,24 @@ void DrawGuiUtil::loadLineStyleChoices(QComboBox* combo, LineGenerator* generato
         choices = LineGenerator::getLineDescriptions();
     }
 
+    LineGenerator own;
+    LineGenerator* lines = generator ? generator : &own;
     int itemNumber{0};
     for (auto& entry : choices) {
         QString qentry = Base::Tools::fromStdString(entry);
         combo->addItem(qentry);
+        if (!lines->isDrawn(itemNumber + 1)) {
+            // Left out of the list, and not to be stepped to -- but its row
+            // stays: a row is its line's number, to the callers and in the
+            // preferences, and what has the style already still shows it
+            // (register 869)
+            if (auto view = qobject_cast<QListView*>(combo->view())) {
+                view->setRowHidden(itemNumber, true);
+            }
+            if (auto model = qobject_cast<QStandardItemModel*>(combo->model())) {
+                model->item(itemNumber)->setEnabled(false);
+            }
+        }
         if (generator) {
             combo->setItemIcon(itemNumber, iconForLine(itemNumber + 1, generator));
         }

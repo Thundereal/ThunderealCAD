@@ -102,6 +102,11 @@ QPen LineGenerator::getBestPen(size_t isoNumber, Qt::PenStyle qtStyle, double wi
 
 //! create a QPen for a given line number and line width.  ISO lines are numbered
 //! 1-15 and ANSI lines are 1-4(?)  The line width is the nominal width in mm.
+bool LineGenerator::isDrawn(size_t lineNumber)
+{
+    return getLinePen(lineNumber, 1.0).style() != Qt::NoPen;
+}
+
 QPen LineGenerator::getLinePen(size_t lineNumber, double nominalLineWidth)
 {
 //    Base::Console().Message("LG::getLinePen(%d, %.3f)\n",

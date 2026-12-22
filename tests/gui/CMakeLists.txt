@@ -4510,6 +4510,14 @@ fc_add_gui_test(GuiPMITechDrawPageFromViews_tests_run pmi-techdraw-page-from-vie
 # import does not bring over is told in a notice, with the reasons (873).
 fc_add_gui_test(GuiPMITechDrawOneStepAndTold_tests_run pmi-techdraw-one-step-and-told.py --timeout 240)
 
+# Import Model Annotations on a view in a projection group or a clip group, on a
+# section, a detail, and a view on no page: what is made is drawn, or told (881).
+fc_add_gui_test(GuiPMITechDrawOnGroups_tests_run pmi-techdraw-on-groups.py --timeout 240)
+
+# Imported marks make way for the dimensions, balloons and notes the user has
+# on the page already, which never move (877).
+fc_add_gui_test(GuiPMITechDrawRoomForOwnItems_tests_run pmi-techdraw-room-for-own-items.py --timeout 240)
+
 # PMI views (docs/GDandT.md sec 6.3): activated, a view sets the camera, shows
 # only its members and clips; an annotation made in it joins it, in its plane;
 # let go, the camera and clipping come back; the command makes one.

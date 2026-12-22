@@ -127,65 +127,44 @@ class TestImportModelAnnotations(unittest.TestCase):
         for c in got.values():
             self.assertEqual(c.SourceView, self.view)
             self.assertIn(c, self.page.Views)
-        # Everything asked for: B too, its feature's top edge seen; A still not
+        # Everything asked for: B too, its feature's top edge seen; A still not:
+        # it is seen from behind, and its outline is the top's
         TechDrawPMI.importAnnotations(self.view, every=True)
         got = self.imported()
         self.assertEqual(sorted(got), ["DatumB", "Flatness", "Note", "Position"])
         self.assertEqual(got["DatumB"].EndType, "Filled Triangle")
-        self.assertEqual(got["Flatness"].EndType, "Filled Arrow")
+        self.assertEqual(got["Position"].EndType, "Filled Arrow")
+        self.assertEqual(got["Flatness"].EndType, "Dot")
 
-    def test_on_the_feature_where_the_3d_view_shows_it(self):
+    def test_a_hole_is_pointed_at_its_centre(self):
+        """The position's leader ends on the hole's rim, on the frame's side,
+        pointed at its centre"""
         TechDrawPMI.importAnnotations(self.view)
-        edges = [self.view.getEdgeByIndex(i)
-                 for i, (name, _source, _index) in enumerate(self.view.getEdgeNames())
-                 if ";HLR:V" in name]
-        self.assertTrue(edges, "no visible edge named as the view names them")
-        got = self.imported()
-        for name, c in got.items():
-            # The leader ends on a visible edge of the view: in its middle; on
-            # a circle, pointed at its centre from the frame's side
-            tip = V(c.OriginX.Value, c.OriginY.Value, 0)
-            e = min(edges, key=lambda e: e.distToShape(Part.Vertex(tip))[0])
-            self.assertLess(e.distToShape(Part.Vertex(tip))[0], 1e-6, name)
-            if isinstance(e.Curve, Part.Circle):
-                out = tip - e.Curve.Center
-                frame = V(c.X.Value, c.Y.Value, 0) - e.Curve.Center
-                self.assertLess(out.cross(frame).Length, 1e-6 * frame.Length, name)
-                self.assertGreater(out.dot(frame), 0, name)
-            else:
-                m = e.valueAt((e.FirstParameter + e.LastParameter) / 2)
-                self.assertLess((m - tip).Length, 1e-6, name)
-            self.assertEqual(list(c.ImportOffset),
-                             [c.X.Value - c.OriginX.Value, c.Y.Value - c.OriginY.Value])
-        # Seen from the top, x right and y up, in the model's lengths: the
-        # flatness, clear of all on paper, stands against its leader's end as
-        # its 3D frame against the middle of the long top edge it ends on, at
-        # (20, 0) or (20, 20) in the Body
-        f = got["Flatness"]
-        at = f.Source.Plane.multVec(TechDrawPMI._centre3d(f.Source))
-        stands = (f.X.Value - f.OriginX.Value, f.Y.Value - f.OriginY.Value)
-        self.assertTrue(any(abs(stands[0] - (at.x - 20)) < 1e-6
-                            and abs(stands[1] - (at.y - y)) < 1e-6 for y in (0, 20)),
-                        (stands, at))
-        # The leaders' ends as far apart as in the model: the flatness's in
-        # the middle of a long top edge (x 20, y 0 or 20), the position's on
-        # the hole's rim, 3 from its axis at (20, 10)
-        p, f = got["Position"], got["Flatness"]
-        dx = p.OriginX.Value - f.OriginX.Value
-        dy = p.OriginY.Value - f.OriginY.Value
-        self.assertLess(abs(dx), 3.0 + 1e-6)
-        self.assertAlmostEqual(math.hypot(dx, abs(dy) - 10.0), 3.0, places=6)
+        c = self.imported()["Position"]
+        rim = next(self.view.getEdgeByIndex(i)
+                   for i, (name, _source, _index) in enumerate(self.view.getEdgeNames())
+                   if ";HLR:V" in name
+                   and isinstance(self.view.getEdgeByIndex(i).Curve, Part.Circle))
+        tip = V(c.OriginX.Value, c.OriginY.Value, 0)
+        self.assertLess(rim.distToShape(Part.Vertex(tip))[0], 1e-6)
+        out = tip - rim.Curve.Center
+        frame = V(c.X.Value, c.Y.Value, 0) - rim.Curve.Center
+        self.assertLess(out.cross(frame).Length, 1e-6 * frame.Length)
+        self.assertGreater(out.dot(frame), 0)
+        self.assertEqual(list(c.ImportOffset),
+                         [c.X.Value - c.OriginX.Value, c.Y.Value - c.OriginY.Value])
 
     def test_leaders_and_dimensions_clear(self):
-        """No leader crosses a line of the view -- a hole's from the near side,
-        pointed at its centre; each from the middle of its frame's side nearer
-        its end, as TechDraw draws it -- nor a frame; no dimension's lines, from what
-        it measures out to its text, cross a frame"""
+        """No leader crosses a frame, nor a dimension's lines or another leader --
+        the part's own outline it does, from a frame outside to a hole or a
+        face; each from the middle of its frame's side nearer its end, as
+        TechDraw draws it -- and no dimension's lines, from what it measures out
+        to its text, cross a frame"""
         TechDrawPMI.importAnnotations(self.view)
         scale = self.view.getScale()
-        lines = TechDrawPMI._lines(self.view, self.view.getEdgeNames(), scale)
         got = self.imported()
         boxes = {n: TechDrawPMI._box(c, scale) for n, c in got.items()}
+        leaders = {}
         for name, c in got.items():
             # From the middle of the frame's side nearer its end
             b = boxes[name]
@@ -193,7 +172,9 @@ class TestImportModelAnnotations(unittest.TestCase):
             seg = TechDrawPMI._leader(((b[0] + b[2]) / 2, (b[1] + b[3]) / 2),
                                       (b[2] - b[0], b[3] - b[1]), tip)
             self.assertIsNotNone(seg, name)
-            self.assertFalse([s for s in lines if TechDrawPMI._crosses(*seg, *s)], name)
+            self.assertFalse([o for o, s in leaders.items() if TechDrawPMI._crosses(*seg, *s)],
+                             name)
+            leaders[name] = seg
             self.assertFalse([o for o, ob in boxes.items()
                               if o != name and TechDrawPMI._clip(ob, *seg)], name)
         dims = [d for d in self.doc.Objects
@@ -387,7 +368,7 @@ class TestImportModelAnnotations(unittest.TestCase):
         self.assertIsNotNone(seg)
         self.assertAlmostEqual(seg[0][0], seg[1][0], places=6)
         # Moved, it stays, and its leader square to the line from there
-        datum.X = datum.X.Value + 3.0
+        datum.X = datum.X.Value - 3.0
         self.doc.recompute()
         TechDrawPMI.importAnnotations(df)
         b = TechDrawPMI._box(datum, scale)
@@ -585,3 +566,314 @@ class TestImportModelAnnotations(unittest.TestCase):
         self.page.addView(view)
         view.Source = [self.body]
         self.assertIsNone(TechDrawPMI.importAnnotations(view))
+
+
+def end_face(view, callout, shape=None):
+    """The face of the part a leader's end is on, as a reader of the view sees it:
+    the first one a line of sight through it meets"""
+    shape = shape or Part.makeCompound([TechDrawPMI._global(o) for o in view.Source])
+    d, x = V(view.Direction).normalize(), V(view.XDirection).normalize()
+    y = d.cross(x)
+    off = TechDrawPMI._offset(view, view.getEdgeNames(), shape)
+    p = x * (callout.OriginX.Value - off.x) + y * (callout.OriginY.Value - off.y)
+    sight = Part.makeLine(p + d * 1000, p - d * 1000)
+    met = []
+    for i, f in enumerate(shape.Faces):
+        dist, pairs, _info = f.distToShape(sight)
+        if dist < 1e-7:
+            met.append((max(q[0].dot(d) for q in pairs), i))
+    top = max(m[0] for m in met) if met else 0
+    return sorted(i for h, i in met if h > top - 1e-6)
+
+
+@unittest.skipIf(TechDrawPMI is None, "TechDraw is not built")
+@needs_part_design
+class TestMarksOnTheirOwnFace(unittest.TestCase):
+    """Register 871: a mark on a face seen straight on ended on the face's
+    outline, where the reader sees the next face, edge-on: the datum of the
+    front stood on the top's line. Now its leader ends on the face, with a dot.
+    Told by which face a reader sees at the leader's end"""
+
+    def setUp(self):
+        doc = self.doc = App.newDocument("PMIMarks")
+        self.addCleanup(App.closeDocument, doc.Name)
+        self.page = doc.addObject("TechDraw::DrawPage", "Page")
+        template = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+        template.Template = App.getResourceDir() + "Mod/TechDraw/Templates/A4_Landscape_blank.svg"
+        self.page.Template = template
+        self.count = 0
+
+    def part(self, shape):
+        """\a shape as a part with annotations"""
+        self.solid = self.doc.addObject("Part::Feature", "Part")
+        self.solid.Shape = shape
+        self.pset = self.doc.addObject("PMI::AnnotationSet", "PMI")
+        self.pset.Part = self.solid
+        self.doc.recompute()
+
+    def add(self, kind, name, **props):
+        o = self.doc.addObject("PMI::" + kind, name)
+        self.pset.addObject(o)
+        for k, v in props.items():
+            setattr(o, k, v)
+        return o
+
+    def on(self, kind, name, point, facing=V(0, 0, 1), **props):
+        """An annotation on the face at \a point, its plane \a facing"""
+        feat = self.add("TolerancedFeature", "Feature",
+                        References=[(self.solid, [face_at(self.solid.Shape, point)])])
+        plane = App.Placement(point, App.Rotation(V(0, 0, 1), facing))
+        return self.add(kind, name, Feature=feat, Plane=plane, AutoPlace=False, **props)
+
+    def look(self, direction=V(0, 0, 1), x=V(1, 0, 0), at=(140, 110), scale=1.0):
+        self.count += 1
+        view = self.doc.addObject("TechDraw::DrawViewPart", "Look%d" % self.count)
+        self.page.addView(view)
+        view.Source = [self.solid]
+        view.Direction, view.XDirection = direction, x
+        view.ScaleType = "Custom"
+        view.Scale = scale
+        view.X, view.Y = at
+        self.doc.recompute()
+        self.assertTrue(wait_for(view), "the view never projected")
+        return view
+
+    def got(self, view):
+        return {o.Source.Name: o for o in self.doc.Objects
+                if o.isDerivedFrom("TechDraw::DrawPMICallout") and o.Source
+                and o.SourceView == view}
+
+    def face(self, point):
+        return int(face_at(self.solid.Shape, point)[4:]) - 1
+
+    def plate(self):
+        """60 x 40 x 10, a hole 20 across in its middle"""
+        self.part(Part.makeBox(60, 40, 10).cut(Part.makeCylinder(10, 10, V(30, 20, 0))))
+
+    def assertOnFace(self, view, callout, point):
+        self.assertEqual(callout.EndType, "Dot", callout.Label)
+        self.assertEqual(end_face(view, callout), [self.face(point)], callout.Label)
+
+    def test_each_kind_ends_on_its_face(self):
+        """A datum, a tolerance, a note and a datum target on the top, seen from
+        above: each on the top, clear of its outline and of the hole; the
+        target on itself"""
+        self.plate()
+        top = V(5, 5, 10)
+        self.on("Datum", "DatumT", top, Letter="T")
+        self.on("GeometricTolerance", "Flat", top, Characteristic="Flatness", Value=0.05)
+        self.on("Note", "Say", top, Text=["GROUND"])
+        self.on("DatumTarget", "Target", top, Target=App.Placement(V(50, 30, 10), App.Rotation()))
+        self.doc.recompute()
+        view = self.look()
+        TechDrawPMI.importAnnotations(view)
+        got = self.got(view)
+        self.assertEqual(sorted(got), ["DatumT", "Flat", "Say", "Target"])
+        lines = TechDrawPMI._lines(view, view.getEdgeNames(), 1.0)
+        for name, c in got.items():
+            with self.subTest(name):
+                self.assertOnFace(view, c, top)
+                at = (c.OriginX.Value, c.OriginY.Value)
+                self.assertGreaterEqual(min(TechDrawPMI._distance(at, a, b) for a, b in lines),
+                                        TechDrawPMI.DOT_CLEAR - 1e-6)
+        with self.subTest("the target itself"):
+            t = got["Target"]
+            self.assertAlmostEqual(t.OriginX.Value, 20.0, places=6)
+            self.assertAlmostEqual(t.OriginY.Value, 10.0, places=6)
+
+    def test_the_front_datum_on_the_front(self):
+        """What was found: the datum of the front, on the view from the front"""
+        self.plate()
+        front = V(30, 0, 5)
+        self.on("Datum", "DatumC", front, facing=V(0, -1, 0), Letter="C")
+        view = self.look(V(0, -1, 0))
+        TechDrawPMI.importAnnotations(view)
+        self.assertOnFace(view, self.got(view)["DatumC"], front)
+
+    def test_edge_on_it_keeps_its_line(self):
+        """The bottom's datum from the front: its triangle on the bottom line, its
+        frame below it, out of the part"""
+        self.plate()
+        self.on("Datum", "DatumA", V(5, 5, 0), Letter="A")
+        view = self.look(V(0, -1, 0))
+        TechDrawPMI.importAnnotations(view, every=True)
+        c = self.got(view)["DatumA"]
+        self.assertEqual(c.EndType, "Filled Triangle")
+        self.assertAlmostEqual(c.OriginY.Value, -5.0, places=6)
+        self.assertLess(c.Y.Value, -5.0 - TechDrawPMI.OUTSIDE + 1e-6)
+
+    def test_from_behind_or_covered_it_is_left_out(self):
+        """The bottom from above, and a floor a lid covers: no mark, and why; a lid
+        over half of it: on the half that is seen"""
+        base = Part.makeBox(40, 20, 5).fuse(Part.makeBox(4, 20, 6, V(0, 0, 5)))
+        whole = base.fuse(Part.makeBox(40, 20, 3, V(0, 0, 11))).removeSplitter()
+        half = base.fuse(Part.makeBox(20, 20, 3, V(0, 0, 11))).removeSplitter()
+        self.part(whole)
+        floor = V(35, 10, 5)
+        a = self.on("Datum", "DatumA", V(5, 5, 0), Letter="A")
+        b = self.on("Datum", "DatumB", floor, Letter="B")
+        view = self.look()
+        got = TechDrawPMI.importAnnotations(view, every=True)
+        self.assertEqual(self.got(view), {})
+        self.assertEqual({c.Name: why for c, why in got.left},
+                         {a.Name: TechDrawPMI.NOT_SEEN, b.Name: TechDrawPMI.NOT_SEEN})
+        self.part(half)
+        self.on("Datum", "DatumD", floor, Letter="D")
+        view = self.look()
+        TechDrawPMI.importAnnotations(view)
+        self.assertOnFace(view, self.got(view)["DatumD"], floor)
+
+    def test_on_a_section(self):
+        """A step cut above its lower floor: the floor's mark on the floor; the
+        upper one's, cut away, left out"""
+        self.part(Part.makeBox(40, 20, 5).fuse(Part.makeBox(20, 20, 15)).removeSplitter())
+        floor, upper = V(30, 10, 5), V(10, 10, 15)
+        cut = self.add("View", "Cut", Standard="Top", Clip=True,
+                       ClipPlane=App.Placement(V(20, 10, 10), App.Rotation()))
+        for name, at in (("Low", floor), ("High", upper)):
+            self.on("GeometricTolerance", name, at, Characteristic="Flatness", Value=0.05,
+                    Views=[cut])
+        self.doc.recompute()
+        _page, views = TechDrawPMI.pageFromViews([cut])
+        got = self.got(views[0])
+        self.assertEqual(sorted(got), ["Low"])
+        self.assertEqual(got["Low"].EndType, "Dot")
+        pieces = views[0].getCutPieces()
+        seen = end_face(views[0], got["Low"], pieces)
+        self.assertEqual([round(pieces.Faces[i].CenterOfMass.z, 6) for i in seen], [5.0])
+
+    def test_a_narrow_ring(self):
+        """A ring 3 wide on paper: on the ring, not in its hole. A round part, its
+        view all full circles, which have no two ends to be told by"""
+        self.part(Part.makeCylinder(15, 5).cut(Part.makeCylinder(12, 5)))
+        rim = V(13.5, 0, 5)
+        self.on("GeometricTolerance", "Flat", rim, Characteristic="Flatness", Value=0.05)
+        view = self.look()
+        TechDrawPMI.importAnnotations(view)
+        self.assertOnFace(view, self.got(view)["Flat"], rim)
+
+    def test_the_frame_outside_where_there_is_room(self):
+        """The frames outside the outline, their leaders across it and across no
+        dimension's lines nor each other; on a big face in the middle of
+        which a hole is, too far for a leader, inside"""
+        self.plate()
+        top = V(5, 5, 10)
+        self.on("GeometricTolerance", "Flat", top, Characteristic="Flatness", Value=0.05)
+        self.on("GeometricTolerance", "Bore", V(20, 20, 5), Characteristic="Cylindricity",
+                Value=0.1)
+        self.doc.recompute()
+        view = self.look()
+        TechDrawPMI.importAnnotations(view)
+        for name, c in self.got(view).items():
+            self.assertFalse(TechDrawPMI._overlap(TechDrawPMI._box(c, 1.0), (-30, -20, 30, 20)),
+                             name)
+        view = self.look(scale=4.0)
+        TechDrawPMI.importAnnotations(view)
+        c = self.got(view)["Bore"]
+        box = TechDrawPMI._box(c, 4.0)
+        self.assertTrue(TechDrawPMI._overlap(box, (-120, -80, 120, 80)), box)
+
+    def older(self, view, c):
+        """\a c as a drawing made before has it: an arrow on the middle of the
+        face's upper outline"""
+        c.EndType = "Filled Arrow"
+        dx, dy = c.X.Value - c.OriginX.Value, c.Y.Value - c.OriginY.Value
+        c.OriginX, c.OriginY = 0.0, 20.0
+        c.X, c.Y = dx, 20.0 + dy
+        c.ImportOffset = [dx, dy]
+
+    def test_an_older_drawing_is_put_right(self):
+        """Imported again, a mark no one moved goes onto its face; one the user
+        moved keeps its frame where they put it, its end alone put right; an end
+        they moved stays where it is on the face, and one on another face does
+        not"""
+        self.plate()
+        top = V(5, 5, 10)
+        for name in ("Left", "Moved"):
+            self.on("GeometricTolerance", name, top, Characteristic="Flatness", Value=0.05)
+        self.doc.recompute()
+        view = self.look()
+        TechDrawPMI.importAnnotations(view)
+        got = self.got(view)
+        for c in got.values():
+            self.older(view, c)
+        moved = got["Moved"]
+        moved.X, moved.Y = 45.0, 30.0
+        self.doc.recompute()
+        TechDrawPMI.importAnnotations(view)
+        self.assertOnFace(view, got["Left"], top)
+        self.assertOnFace(view, moved, top)
+        self.assertEqual((moved.X.Value, moved.Y.Value), (45.0, 30.0))
+        # The end where the user puts it, on the face: kept
+        moved.OriginX, moved.OriginY = -27.31, 13.17
+        TechDrawPMI.importAnnotations(view)
+        self.assertEqual((moved.OriginX.Value, moved.OriginY.Value), (-27.31, 13.17))
+        # In the hole, which is not the face
+        moved.OriginX, moved.OriginY = 1.0, 2.0
+        TechDrawPMI.importAnnotations(view)
+        self.assertOnFace(view, moved, top)
+        self.assertEqual((moved.X.Value, moved.Y.Value), (45.0, 30.0))
+
+    def test_a_moved_mark_whose_face_is_gone_from_view(self):
+        """Neither deleted nor changed, and told; one no one moved goes"""
+        self.plate()
+        for name in ("Kept", "Gone"):
+            self.on("GeometricTolerance", name, V(5, 5, 10), Characteristic="Flatness", Value=0.05)
+        self.doc.recompute()
+        view = self.look()
+        TechDrawPMI.importAnnotations(view)
+        kept = self.got(view)["Kept"]
+        kept.X = kept.X.Value + 7
+        was = [kept.X.Value, kept.Y.Value, kept.OriginX.Value, kept.OriginY.Value, kept.EndType]
+        # The same view from below
+        view.Direction = V(0, 0, -1)
+        self.doc.recompute()
+        wait_for(view)
+        result = TechDrawPMI.importAnnotations(view)
+        self.assertEqual(sorted(self.got(view)), ["Kept"])
+        self.assertEqual([kept.X.Value, kept.Y.Value, kept.OriginX.Value, kept.OriginY.Value,
+                          kept.EndType], was)
+        self.assertEqual({c.Name: why for c, why in result.left},
+                         {"Kept": TechDrawPMI.NOT_SEEN, "Gone": TechDrawPMI.NOT_SEEN})
+
+    def test_dimensions_measure_what_they_did(self):
+        """A width on the lines of its two faces, seen edge-on, a diameter on its
+        circle: right before, and left as they were; an angle is left out and
+        told"""
+        self.plate()
+        solid = self.solid
+
+        def feat(*points):
+            return self.add("TolerancedFeature", "Feature", References=[
+                (solid, [face_at(solid.Shape, p) for p in points])])
+
+        self.add("Dimension", "Long", Type="Width", Features=[feat(V(0, 20, 5), V(60, 20, 5))],
+                 Plane=App.Placement(V(30, 45, 10), App.Rotation()))
+        self.add("Dimension", "Bore", Type="Diameter", Features=[feat(V(20, 20, 5))],
+                 Plane=App.Placement(V(45, 30, 10), App.Rotation()))
+        turn = self.add("Dimension", "Turn", Type="Angle",
+                        Features=[feat(V(0, 20, 5)), feat(V(30, 0, 5))],
+                        Plane=App.Placement(V(5, 5, 10), App.Rotation()))
+        self.doc.recompute()
+        view = self.look()
+        result = TechDrawPMI.importAnnotations(view)
+        self.doc.recompute()
+        dims = {d.Source.Name: d for d in self.doc.Objects
+                if d.isDerivedFrom("TechDraw::DrawViewDimension") and d.Source}
+        self.assertEqual(sorted(dims), ["Bore", "Long"])
+        self.assertAlmostEqual(dims["Long"].getRawValue(), 60.0, places=6)
+        self.assertAlmostEqual(dims["Bore"].getRawValue(), 20.0, places=6)
+        self.assertEqual([(d.Name, why) for d, why in result.left],
+                         [(turn.Name, TechDrawPMI.ANGLE)])
+
+    def test_the_lettering_is_the_drawing_s(self):
+        """With no size set, the places are planned for the size the marks are drawn
+        at, TechDraw's own default"""
+        grp = App.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Dimensions")
+        had = grp.GetFloat("FontSize", 0.0)
+        grp.RemFloat("FontSize")
+        try:
+            self.assertEqual(TechDrawPMI._height(), 2.5)
+        finally:
+            if had:
+                grp.SetFloat("FontSize", had)

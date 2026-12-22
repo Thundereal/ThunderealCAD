@@ -701,6 +701,10 @@ fc_add_gui_test(GuiDressUpTypedGroupKeepsRow_tests_run dressup-typed-group-keeps
 # a dress-up's element column stays put while the others scroll sideways.
 fc_add_gui_test(GuiPdPanelWidthsStickyColumn_tests_run pd-panel-widths-sticky-column.py
                 --timeout 200)
+# Register 936: a pattern's direction fields were squeezed to nothing on a
+# 1080 screen and nothing scrolled; every PartDesign panel in low windows.
+fc_add_gui_test(GuiPdPanelLowWindow_tests_run pd-panel-low-window.py
+                --timeout 900)
 
 # Entry 213, the reporter 2026-10-23: a dress-up handle made active (a click
 # on it) selects its edge, as a click on the edge's row does.

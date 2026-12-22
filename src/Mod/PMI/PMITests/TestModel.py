@@ -2343,6 +2343,17 @@ class TestFormedAngle(unittest.TestCase):
                 dim = self.angle(shape, (40, 0), (17.5 / math.tan(a), 17.5))
                 self.assertAlmostEqual(dim.Nominal.Value, 60, places=6)
 
+    def test_its_side_taken_is_no_edit(self):
+        """One read from a file is drawn as the file draws it, also after it is
+        measured and its side taken; the side set by the user, from what it says"""
+        dim = self.corner(120)
+        dim.AngleSide = "Not set"
+        dim.UseImported = True
+        self.doc.recompute()
+        self.assertEqual((dim.AngleSide, dim.UseImported), ("Formed", True))
+        dim.AngleSide = "Supplement"
+        self.assertFalse(dim.UseImported)
+
     def test_the_arc_on_its_side(self):
         """Its arc is about the corner, as wide as its value, between the two faces
         -- or, set beside, between the first and the other one's line beyond the
@@ -2396,12 +2407,7 @@ class TestFormedAngle(unittest.TestCase):
     def test_through_step_with_no_tolerance(self):
         """The same without a tolerance. A kernel without the fix of register 894
         writes no file with such an angle at all: its unit is not in it"""
-        try:
-            self.through_step(0.0)
-        except OSError as e:
-            if "UnknownReference" not in str(e):
-                raise
-            self.skipTest("register 894: this OCCT cannot write an angle without a tolerance")
+        self.through_step(0.0)
 
     def through_step(self, tolerance):
         try:
@@ -2419,7 +2425,13 @@ class TestFormedAngle(unittest.TestCase):
                 path = os.path.join(folder, side + ".step")
                 part = self.doc.getObject("PMI").Part if side == "Formed" else \
                     dim.Features[0].References[0][0]
-                Import.export([part], path)
+                try:
+                    Import.export([part], path)
+                except OSError as e:
+                    if tolerance or "UnknownReference" not in str(e):
+                        raise
+                    self.skipTest("register 894: this OCCT cannot write an angle without a "
+                                  "tolerance")
                 back = App.newDocument("PMIFormedBack")
                 self.addCleanup(App.closeDocument, back.Name)
                 Import.insert(path, back.Name)

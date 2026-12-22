@@ -603,7 +603,13 @@ double Dimension::label(Drawing& d, double h, double x0, double y0) const
 
 void Dimension::layout(Drawing& d, double h) const
 {
-    _linear = false;
+    _lines = false;
+    if (isAngular()) {
+        if (!layoutAngle(d, h)) {
+            label(d, h, 0, 0);
+        }
+        return;
+    }
     gp_Vec dir;
     gp_Pnt p1, p2;
     TopoDS_Shape s1, s2;
@@ -618,7 +624,7 @@ void Dimension::layout(Drawing& d, double h) const
         label(d, h, 0, 0);
         return;
     }
-    _linear = true;
+    _lines = true;
     const double gap = 0.3 * h, beyond = 0.6 * h;
     double u[2];
     int i = 0;

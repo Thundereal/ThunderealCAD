@@ -74,6 +74,7 @@ private:
     Gui::PrefComboBox *Sync = nullptr;
     QLabel *labelType = nullptr;
     Gui::PrefComboBox *Type = nullptr;
+    QLabel *labelInUse = nullptr;
     QLabel *labelOutputTransform = nullptr;
     Gui::PrefComboBox *OutputTransform = nullptr;
     QLabel *labelExposure = nullptr;

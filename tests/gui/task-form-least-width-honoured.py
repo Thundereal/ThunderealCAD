@@ -1,9 +1,10 @@
 """A dialog's form is never squeezed below what its layout needs (register 854).
 
 g1pro, in the Classic look: the docked task panel starts 262 px wide, the
-Welding Symbol form needs 297 there (270 on Windows), and the task view squeezed the form below that
-instead of widening the dock or scrolling -- every widget cut, the check boxes
-too ("Field Welc", "All Aroun"). The form's .ui sets a minimum width of its
+Welding Symbol form needs 297 there (274 to 297 on Windows, by its fonts), and
+the task view squeezed the form below that instead of widening the dock or
+scrolling -- every widget cut, the check boxes too ("Field Welc", "All
+Aroun"). The form's .ui sets a minimum width of its
 own, 250: an explicit minimum stands in for the form's least width in the
 layout above it, so the task view read 250 and the dock stayed narrow. 18
 task forms set such a floor (200 or 250), each squeezed the same way in a
@@ -19,7 +20,8 @@ Claims:
     width, and more than the dock's room before the dialog -- else this row
     proves nothing;
   - the form is as wide as its layout needs, and every check box, button and
-    label in it shows its text whole;
+    label in it shows its text whole: a button's within what the style leaves
+    inside its frame, and a button made narrower than that is told;
   - the task panel's least width holds the form's need: a dock that cannot
     widen that far scrolls rather than cuts;
   - the dialog cancelled, the dock is back at its width before it (501);
@@ -164,8 +166,8 @@ def make():
 
 
 def whole(form):
-    """Every check box, button and one-line label of the form with text shorter
-    than its text needs"""
+    """Every check box, button and one-line label of the form that has less
+    room than its text needs"""
     cut = []
     kinds = (QtWidgets.QCheckBox, QtWidgets.QPushButton, QtWidgets.QRadioButton,
              QtWidgets.QLabel)
@@ -174,14 +176,48 @@ def whole(form):
             continue
         if isinstance(w, QtWidgets.QLabel) and w.wordWrap():
             continue
-        needs = w.minimumSizeHint().width()
+        room, needs = w.width(), w.minimumSizeHint().width() - 1
         if isinstance(w, QtWidgets.QPushButton):
-            # the text and its frame, not the style's nominal 75 px: the form
-            # fixes some buttons at 60, their text whole
-            needs = w.fontMetrics().horizontalAdvance(w.text().replace("&", "")) + 6
-        if w.width() < needs - 1:
-            cut.append("%s %r %d<%d" % (cls(w), w.text()[:16], w.width(), needs))
+            room, needs = contents(w), text_width(w)
+        if room < needs:
+            cut.append("%s %r %d<%d" % (cls(w), w.text()[:16], room, needs))
     return cut
+
+
+def text_width(button):
+    return button.fontMetrics().horizontalAdvance(button.text().replace("&", ""))
+
+
+def contents(button):
+    """The width the style leaves for a button's text inside its frame. Not
+    the button's size hint, which is the style's nominal 75 px or more for
+    any text; not a guess of the frame, which took a cut "Flip Sides" for
+    whole (6 px, where the frame takes more)"""
+    opt = QtWidgets.QStyleOptionButton()
+    opt.initFrom(button)
+    opt.text = button.text()
+    if button.autoDefault():
+        opt.features |= QtWidgets.QStyleOptionButton.AutoDefaultButton
+    return button.style().subElementRect(
+        QtWidgets.QStyle.SE_PushButtonContents, opt, button).width()
+
+
+def judges_buttons(form, tag):
+    """whole() tells a button a little too narrow for its text and frame"""
+    b = next((w for w in form.findChildren(QtWidgets.QPushButton)
+              if w.isVisible() and w.text().replace("&", "") == "Flip Sides"), None)
+    if not check("%s: the form has its Flip Sides button" % tag, b is not None):
+        return
+    least, most, width = b.minimumWidth(), b.maximumWidth(), b.width()
+    frame = width - contents(b)
+    b.setFixedWidth(text_width(b) + frame - 1)
+    settle(0.3)
+    told = whole(form)
+    check("%s: Flip Sides a pixel narrower than its text and frame is told" % tag,
+          any("Flip Sides" in c for c in told), (b.width(), text_width(b), frame, told))
+    b.setMinimumWidth(least)
+    b.setMaximumWidth(most)
+    settle(0.3)
 
 
 def weld_dialog(doc, tag, docked):
@@ -237,6 +273,7 @@ def weld_dialog(doc, tag, docked):
         cut = whole(form)
         check("%s: every check box, button and label of the form shows its text whole" % tag,
               not cut, cut)
+        judges_buttons(form, tag)
         return before, during, None, need
     finally:
         if FreeCADGui.Control.activeDialog():

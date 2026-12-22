@@ -58,7 +58,7 @@ def settle(ms=150):
 def files(path):
     if not os.path.isdir(path):
         return None
-    return sorted(os.path.relpath(os.path.join(r, n), path)
+    return sorted(os.path.relpath(os.path.join(r, n), path).replace(os.sep, "/")
                   for r, _d, names in os.walk(path) for n in names)
 
 

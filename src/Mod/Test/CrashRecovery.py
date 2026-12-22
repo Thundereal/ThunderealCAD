@@ -353,7 +353,11 @@ class CrashRecovery(unittest.TestCase):
             with self.subTest(blobs=how):
                 temp = os.path.join(self.dir, how)
                 old = self.copyOf(crashed, temp)
-                shutil.rmtree(os.path.join(old, "blobs"))
+                blobs = os.path.join(old, "blobs")
+                for name in os.listdir(blobs):
+                    # some are read-only, which Windows does not delete
+                    os.chmod(os.path.join(blobs, name), 0o600)
+                shutil.rmtree(blobs)
                 if how == "emptied":
                     os.makedirs(os.path.join(old, "blobs"))
                 got = self.recover(old, temp)

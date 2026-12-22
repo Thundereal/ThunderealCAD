@@ -135,6 +135,7 @@ Cell::Cell(PropertySheet* _owner, const Cell& other)
     , computedUnit(other.computedUnit)
     , rowSpan(other.rowSpan)
     , colSpan(other.colSpan)
+    , exceptionStr(other.exceptionStr)
     , editMode(other.editMode)
     , editPersistent(other.editPersistent)
 {
@@ -150,6 +151,7 @@ Cell& Cell::operator=(const Cell& rhs)
     address = rhs.address;
 
     setExpression(App::ExpressionPtr(rhs.expression ? rhs.expression->copy() : nullptr));
+    copyParseException(rhs);
     setAlignment(rhs.alignment);
     setStyle(rhs.style);
     setBackground(rhs.backgroundColor);
@@ -238,6 +240,9 @@ void Cell::setExpression(App::ExpressionPtr &&expr, int type)
         expression = std::move(expr);
 
     setUsed(EXPRESSION_SET, !!expression);
+    // The mark of an unreadable formula goes with the content it was set for;
+    // whoever puts such a content in sets it again
+    setUsed(PARSE_EXCEPTION_SET, false);
 
     /* Update dependencies */
     owner->addDependencies(address);
@@ -285,7 +290,10 @@ bool Cell::getStringContent(std::string& s, bool persistent) const
         auto sexpr = SimpleStatement::cast<App::StringExpression>(expression.get());
         if(sexpr) {
             s = sexpr->getText();
-            if (needsQuotePrefix(s)) {
+            // A formula that cannot be read is given as typed: with a quote it
+            // would be read back, and saved, as an ordinary text and lose its
+            // error (register 821).
+            if (!isUsed(PARSE_EXCEPTION_SET) && needsQuotePrefix(s)) {
                 // If the text would not come back as this same string,
                 // prepend a single quote to force it to be a string.
                 s.insert(s.begin(), '\'');
@@ -377,8 +385,22 @@ void Cell::markShadowIds() const
 
 void Cell::setContent(const char * value, bool eval)
 {
+    readContent(value, eval, false);
+}
+
+void Cell::rereadContent()
+{
+    std::string content;
+    getStringContent(content);
+    readContent(content.c_str(), false, isUsed(PARSE_EXCEPTION_SET));
+}
+
+void Cell::readContent(const char * value, bool eval, bool silent)
+{
     PropertySheet::AtomicPropertyChange signaller(*owner);
     ExpressionPtr newExpr;
+    bool unreadable = false;
+    std::string reason;
 
     clearException();
     if (value) {
@@ -396,7 +418,8 @@ void Cell::setContent(const char * value, bool eval)
             }
             catch (Base::Exception & e) {
                 newExpr = App::StringExpression::create(owner->sheet(), value);
-                setParseException(e.what());
+                unreadable = true;
+                reason = e.what();
             }
         }
         else if (*value == '\'') {
@@ -422,6 +445,9 @@ void Cell::setContent(const char * value, bool eval)
         if(eval && newExpr)
             newExpr = evalWhole(newExpr.get());
         setExpression(std::move(newExpr));
+        if (unreadable) {
+            setParseException(reason, silent);
+        }
         applyAutoAlias();
         signaller.tryInvoke();
     }
@@ -434,7 +460,7 @@ void Cell::setContent(const char * value, bool eval)
                 value = _value.c_str();
             }
             setExpression(App::StringExpression::create(owner->sheet(), value));
-            setParseException(e.what());
+            setParseException(e.what(), silent);
         }
     }
 }
@@ -822,9 +848,16 @@ void Cell::setException(const std::string& e, bool silent)
     setDirty();
 }
 
-void Cell::setParseException(const std::string& e)
+void Cell::copyParseException(const Cell& other)
 {
-    if (!e.empty() && owner && owner->sheet()) {
+    if (other.isUsed(PARSE_EXCEPTION_SET)) {
+        setParseException(other.exceptionStr, true);
+    }
+}
+
+void Cell::setParseException(const std::string& e, bool silent)
+{
+    if (!silent && !e.empty() && owner && owner->sheet()) {
         FC_ERR(owner->sheet()->getFullName() << '.' << address.toString() << ": " << e);
     }
     exceptionStr = e;

@@ -259,7 +259,15 @@ def closeThenRecompute(path):
     """A close queued inside a snapshot is put off; a recompute of the
     document started at once, whose own sequencer pumps, outlives it: the
     document is deleted only once the recompute is over, and closes once
-    (dell's reading of commit 2, commit 4)"""
+    (dell's reading of commit 2, commit 4).
+
+    The put-off delete is due after 50 ms, and runs when the recompute's
+    progress bar lets events through, every 200 ms: the case is there only if
+    that happens before the recompute ends. A bound on how long it took said
+    so before, 0.3 s, which a fast machine does not need (0.22 s on a Mac
+    mini, 868). Asked for itself now: a timer due 10 ms after the delete ran
+    inside the recompute. And made to be so on any machine: the recompute
+    stops for 0.1 s at four of its objects"""
     doc = FreeCAD.openDocument(path)
     name = doc.Name
     state = {"inside": False, "ranInside": None}
@@ -272,16 +280,36 @@ def closeThenRecompute(path):
     state["inside"] = True
     doc.snapshotTransactionLog()
     state["inside"] = False
+
+    class Slow:
+        seen = 0
+
+        def slotRecomputedObject(self, _obj):
+            self.seen += 1
+            if self.seen % (COUNT // 5) == 0 and self.seen < COUNT:
+                time.sleep(0.1)
+
+    slow = Slow()
+    state["recomputing"], state["dueInside"] = False, None
+
+    def due():
+        state["dueInside"] = state["recomputing"]
+
     # No pump: the put-off delete is due in 50 ms, inside the recompute
     for o in doc.Objects:
         o.touch()
+    FreeCAD.addDocumentObserver(slow)
+    QtCore.QTimer.singleShot(60, due)
     began = time.time()
+    state["recomputing"] = True
     made = doc.recompute()
+    state["recomputing"] = False
     took = time.time() - began
+    FreeCAD.removeDocumentObserver(slow)
     pump(2)
     check("a close put off by a snapshot waits for a recompute begun after it: the "
-          "recompute ends, then the document is gone",
-          state["ranInside"] is True and made == COUNT and took > 0.3
+          "recompute ends, then the document is gone (the delete came due inside it)",
+          state["ranInside"] is True and state["dueInside"] is True and made == COUNT
           and name not in FreeCAD.listDocuments(),
           (state, made, round(took, 2), name in FreeCAD.listDocuments()))
 

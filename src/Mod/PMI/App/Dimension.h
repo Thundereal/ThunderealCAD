@@ -37,6 +37,7 @@
 namespace PMI
 {
 
+struct Primitive;
 class TolerancedFeature;
 
 /** A size or location dimension, or a basic one (docs/GDandT.md sec 4.4).
@@ -82,8 +83,8 @@ public:
         NotSet,
         /// The one they form: 120 at a blunt corner
         Formed,
-        /// Its supplement: 60 there
-        Beside,
+        /// The one beside it: 60 there
+        Supplement,
     };
 
     enum TypeValue
@@ -127,13 +128,32 @@ public:
     bool autoPlane(double h, gp_Ax3& plane, gp_Pnt& target) const override;
     LeaderStyle leaderStyle() const override
     {
-        return _linear ? NoLeader : ArrowLeader;
+        return _lines ? NoLeader : ArrowLeader;
     }
 
     /// What a linear dimension measures along (\a dir), from a point of the
     /// first side to one of the second, and the shapes of the two sides;
     /// false if it is not one
     bool linear(gp_Vec& dir, gp_Pnt& p1, gp_Pnt& p2, TopoDS_Shape& s1, TopoDS_Shape& s2) const;
+
+    /// An angle between two planar sides, as it is drawn: in the plane square
+    /// to both, about the point their planes meet at
+    struct Wedge
+    {
+        gp_Pnt apex;
+        gp_Dir axis;
+        /// Along each side from the apex, the second beyond it where the
+        /// angle is the one beside
+        gp_Vec leg[2];
+        /// Where along its leg a side is
+        double from[2] = {0.0, 0.0}, to[2] = {0.0, 0.0};
+        /// The value, in radians
+        double angle = 0.0;
+        /// How far the part comes out along the axis, before and after the apex
+        double front = 0.0, back = 0.0;
+    };
+    /// False if it is no angle, or none of two planar sides
+    bool angular(Wedge& wedge) const;
 
     /// Measure the nominal; false with \a why if the features do not have
     /// one of this type. Lengths in mm, angles in degrees.
@@ -151,15 +171,24 @@ private:
     /// The smaller angle of an angle's two sides, in degrees, and whether the
     /// one they form is its supplement; false if it is of no two sides (a cone)
     bool sides(double& smaller, bool& blunt, std::string& why) const;
-    /// AngleSide, where it is not set: the side nearer the Nominal it has, the
-    /// smaller angle for a new one
+    /// The two sides of an angle, and with \a shapes their faces; false if it
+    /// has no two
+    bool sidesOf(const Primitive*& a, const Primitive*& b, TopoDS_Shape* shapes = nullptr) const;
+    /// AngleSide, where it is not set: the side nearer the Nominal it has; for
+    /// a new one the angle its faces form, or, of no solid, the smaller
     void takeSide();
+    /// Whether its features are all of solids, whose faces have an outside
+    bool ofSolids() const;
+    bool layoutAngle(Drawing& d, double h) const;
+    /// The standard view most square to \a z, or the PMI view it is made in
+    /// if that is: a frame of right, up and toward the reader
+    gp_Ax3 facing(const gp_Dir& z) const;
     /// Draws the text (and its box, if basic) with the baseline's start at
     /// (x, y); returns its width
     double label(Drawing& d, double h, double x, double y) const;
 
     /// Whether the last layout drew dimension and extension lines
-    mutable bool _linear = false;
+    mutable bool _lines = false;
 };
 
 }  // namespace PMI

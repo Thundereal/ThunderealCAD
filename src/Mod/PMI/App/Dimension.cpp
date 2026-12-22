@@ -45,6 +45,7 @@
 #include <Mod/Part/App/PartFeature.h>
 
 #include "Dimension.h"
+#include "Drawing.h"
 #include "ExactValue.h"
 #include "TolerancedFeature.h"
 #include "View.h"
@@ -63,7 +64,7 @@ const char* Dimension::TypeEnums[] = {"Diameter",
                                       "Depth",
                                       nullptr};
 
-const char* Dimension::AngleSideEnums[] = {"Not set", "Formed", "Beside", nullptr};
+const char* Dimension::AngleSideEnums[] = {"Not set", "Formed", "Supplement", nullptr};
 
 PROPERTY_SOURCE(PMI::Dimension, PMI::Callout)
 
@@ -95,10 +96,10 @@ Dimension::Dimension()
                       "The tolerance shown as its limits, 34.8-35.2, not as deviations");
     ADD_PROPERTY_TYPE(Reference, (false), "PMI", App::Prop_None,
                       "A reference dimension, for information: in parentheses, no tolerance");
-    ADD_PROPERTY_TYPE(AngleSide, (0L), "PMI", App::Prop_ReadOnly,
-                      "Which of the two angles of its sides an angle measures: the one they "
-                      "form, or the one beside it, such as 60 at a corner of 120. It keeps to "
-                      "that one when the model changes.");
+    ADD_PROPERTY_TYPE(AngleSide, (0L), "PMI", App::Prop_None,
+                      "Which angle is measured. Formed: the one the two faces form, such as "
+                      "120 at a blunt corner. Supplement: the one beside it, there 60. It "
+                      "stays when the model changes.");
     AngleSide.setEnums(AngleSideEnums);
     setUnits();
 }
@@ -137,7 +138,9 @@ void Dimension::onChanged(const App::Property* prop)
     // Of other sides, or no angle any more: taken anew
     if ((prop == &Type || prop == &Features) && !isRestoring() && AngleSide.getValue() != NotSet
         && !(getDocument() && getDocument()->isPerformingTransaction())) {
+        // and measured as a new one's
         AngleSide.setValue(NotSet);
+        Nominal.setValue(0.0);
     }
     Callout::onChanged(prop);
 }
@@ -158,7 +161,7 @@ void Dimension::onDocumentRestored()
     }
 }
 
-bool Dimension::sides(double& smaller, bool& blunt, std::string& why) const
+bool Dimension::sidesOf(const Primitive*& a, const Primitive*& b, TopoDS_Shape* shapes) const
 {
     std::vector<TolerancedFeature*> feats;
     for (auto obj : Features.getValues()) {
@@ -166,19 +169,36 @@ bool Dimension::sides(double& smaller, bool& blunt, std::string& why) const
             feats.push_back(f);
         }
     }
-    const Primitive* a = nullptr;
-    const Primitive* b = nullptr;
+    a = b = nullptr;
     if (getType() == Angle && feats.size() == 2) {
         a = &feats[0]->primitive();
         b = &feats[1]->primitive();
+        if (shapes) {
+            shapes[0] = feats[0]->Shape.getShape().getShape();
+            shapes[1] = feats[1]->Shape.getShape().getShape();
+        }
     }
     else if (getType() == AngularSize && feats.size() == 1
              && feats[0]->facePrimitives().size() == 2
              && feats[0]->facePrimitives()[0].type != Primitive::Cone) {
         a = &feats[0]->facePrimitives()[0];
         b = &feats[0]->facePrimitives()[1];
+        if (shapes) {
+            int i = 0;
+            for (TopExp_Explorer xp(feats[0]->Shape.getShape().getShape(), TopAbs_FACE);
+                 xp.More() && i < 2; xp.Next()) {
+                shapes[i++] = xp.Current();
+            }
+        }
     }
-    if (!a || !Geom::angle(*a, *b, smaller, why, &blunt)) {
+    return a && b;
+}
+
+bool Dimension::sides(double& smaller, bool& blunt, std::string& why) const
+{
+    const Primitive* a = nullptr;
+    const Primitive* b = nullptr;
+    if (!sidesOf(a, b) || !Geom::angle(*a, *b, smaller, why, &blunt)) {
         return false;
     }
     smaller *= 180.0 / M_PI;
@@ -193,11 +213,17 @@ void Dimension::takeSide()
     if (!isAngular() || AngleSide.getValue() != NotSet || !sides(smaller, blunt, why)) {
         return;
     }
-    // 90 is both: the one they form
+    // Measured, not edited: a file's graphic stays what is drawn
+    Base::StateLocker guard(_placing);
     const double has = Nominal.getValue();
+    if (has == 0.0 && ofSolids()) {
+        AngleSide.setValue(Formed);
+        return;
+    }
+    // 90 is both: the one they form
     const bool bigger = std::fabs(180.0 - smaller - has) < std::fabs(smaller - has);
     const bool square = 180.0 - 2 * smaller < 1e-6;
-    AngleSide.setValue(square || bigger == blunt ? Formed : Beside);
+    AngleSide.setValue(square || bigger == blunt ? Formed : Supplement);
 }
 
 TolerancedFeature* Dimension::calloutFeature() const
@@ -208,6 +234,192 @@ TolerancedFeature* Dimension::calloutFeature() const
         }
     }
     return nullptr;
+}
+
+bool Dimension::ofSolids() const
+{
+    for (auto obj : Features.getValues()) {
+        auto f = freecad_cast<TolerancedFeature*>(obj);
+        for (auto part : f ? f->References.getValues() : std::vector<App::DocumentObject*>()) {
+            auto feat = freecad_cast<Part::Feature*>(part);
+            if (!feat || !TopExp_Explorer(feat->Shape.getShape().getShape(), TopAbs_SOLID).More()) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool Dimension::angular(Wedge& wedge) const
+{
+    const Primitive* a = nullptr;
+    const Primitive* b = nullptr;
+    TopoDS_Shape shapes[2];
+    double value = 0.0;
+    std::string why;
+    if (!isAngular() || !sidesOf(a, b, shapes) || a->type != Primitive::Plane
+        || b->type != Primitive::Plane || shapes[0].IsNull() || shapes[1].IsNull()
+        || !measure(value, why)) {
+        return false;
+    }
+    const gp_Vec n1(a->dir), n2(b->dir);
+    gp_Vec z = n1.Crossed(n2);
+    if (z.Magnitude() < 1e-6) {
+        return false;
+    }
+    z.Normalize();
+    // The point of both planes nearest the first side's
+    const double c = n1.Dot(n2), k = gp_Vec(a->loc, b->loc).Dot(n2);
+    wedge.apex = a->loc.Translated((n2 - n1 * c) * (k / (1 - c * c)));
+    wedge.axis = gp_Dir(z);
+    wedge.angle = value * M_PI / 180.0;
+    const gp_Vec normals[2] = {n1, n2};
+    wedge.front = wedge.back = 0.0;
+    for (int i = 0; i < 2; ++i) {
+        gp_Vec leg = z.Crossed(normals[i]);
+        double lo = 1e100, hi = -1e100;
+        for (TopExp_Explorer xp(shapes[i], TopAbs_VERTEX); xp.More(); xp.Next()) {
+            const gp_Vec v(wedge.apex, BRep_Tool::Pnt(TopoDS::Vertex(xp.Current())));
+            lo = std::min(lo, v.Dot(leg));
+            hi = std::max(hi, v.Dot(leg));
+            wedge.front = std::max(wedge.front, v.Dot(z));
+            wedge.back = std::min(wedge.back, v.Dot(z));
+        }
+        if (lo > hi) {
+            return false;
+        }
+        // Along the side, to where most of it is
+        if (hi + lo < 0) {
+            leg.Reverse();
+            std::swap(lo, hi);
+            lo = -lo;
+            hi = -hi;
+        }
+        wedge.leg[i] = leg;
+        wedge.from[i] = std::max(lo, 0.0);
+        wedge.to[i] = hi;
+    }
+    // The supplement: to the second one's line beyond the apex
+    if (std::fabs(wedge.leg[0].Angle(wedge.leg[1]) - wedge.angle) > 1e-6) {
+        wedge.leg[1].Reverse();
+        wedge.from[1] = wedge.to[1] = 0.0;
+    }
+    for (auto obj : Features.getValues()) {
+        auto f = freecad_cast<TolerancedFeature*>(obj);
+        if (!f || f->References.getValues().empty()) {
+            continue;
+        }
+        auto part = freecad_cast<Part::Feature*>(f->References.getValues().front());
+        Bnd_Box box;
+        if (part) {
+            BRepBndLib::Add(part->Shape.getShape().getShape(), box);
+        }
+        if (box.IsVoid()) {
+            continue;
+        }
+        double x0, y0, z0, x1, y1, z1;
+        box.Get(x0, y0, z0, x1, y1, z1);
+        for (int i = 0; i < 8; ++i) {
+            const gp_Vec v(wedge.apex, gp_Pnt(i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0));
+            wedge.front = std::max(wedge.front, v.Dot(z));
+            wedge.back = std::min(wedge.back, v.Dot(z));
+        }
+    }
+    return true;
+}
+
+gp_Ax3 Dimension::facing(const gp_Dir& z) const
+{
+    gp_Ax3 best(gp_Pnt(), gp_Dir(0, 0, 1), gp_Dir(1, 0, 0));
+    if (PMI::View* pv = planeView()) {
+        if (pv->frame().Direction().IsParallel(z, 1e-6)) {
+            return pv->frame();
+        }
+    }
+    double most = -1;
+    for (const gp_Ax3& v : {gp_Ax3(gp_Pnt(), gp_Dir(0, 0, 1), gp_Dir(1, 0, 0)),
+                            gp_Ax3(gp_Pnt(), gp_Dir(0, -1, 0), gp_Dir(1, 0, 0)),
+                            gp_Ax3(gp_Pnt(), gp_Dir(1, 0, 0), gp_Dir(0, 1, 0))}) {
+        const double d = std::fabs(v.Direction().Dot(z));
+        if (d > most + 1e-9) {
+            most = d;
+            best = v;
+        }
+    }
+    return best;
+}
+
+bool Dimension::layoutAngle(Drawing& d, double h) const
+{
+    Wedge w;
+    gp_Trsf toPlane;
+    Part::TopoShape::convertTogpTrsf(Plane.getValue().toMatrix(), toPlane);
+    const gp_Vec pz = gp_Vec(0, 0, 1).Transformed(toPlane);
+    toPlane.Invert();
+    if (!angular(w) || std::fabs(pz.Dot(gp_Vec(w.axis))) < 1 - 1e-6) {
+        return false;
+    }
+    const gp_Pnt apex = w.apex.Transformed(toPlane);
+    const double ax = apex.X(), ay = apex.Y();
+    // Through the plane's origin, where its value is
+    const double r = std::hypot(ax, ay);
+    if (r < 0.5 * h) {
+        return false;
+    }
+    _lines = true;
+    const double gap = 0.3 * h, beyond = 0.6 * h;
+    double at[2];
+    for (int i = 0; i < 2; ++i) {
+        const gp_Vec leg = w.leg[i].Transformed(toPlane);
+        at[i] = std::atan2(leg.Y(), leg.X());
+        const double c = std::cos(at[i]), s = std::sin(at[i]);
+        auto out = [&](double from, double to) {
+            d.line(ax + from * c, ay + from * s, ax + to * c, ay + to * s);
+        };
+        // From the side to a little past the arc; none where that ends on it
+        if (r > w.to[i] + gap) {
+            out(w.to[i] + gap, r + beyond);
+        }
+        else if (r < w.from[i] - gap) {
+            out(w.from[i] - gap, std::max(r - beyond, 0.0));
+        }
+    }
+    // Counter-clockwise from one to the other, and on to a value beside them
+    double sweep = std::remainder(at[1] - at[0], 2 * M_PI);
+    if (sweep < 0) {
+        std::swap(at[0], at[1]);
+        sweep = -sweep;
+    }
+    const double value = std::remainder(std::atan2(-ay, -ax) - at[0] - sweep / 2, 2 * M_PI)
+        + sweep / 2;
+    double first = std::min(0.0, value), last = std::max(sweep, value);
+    const bool narrow = r * sweep < 2.5 * h;
+    if (narrow) {
+        // Too narrow for the arrows: they point in from outside
+        first = std::min(first, -2 * h / r);
+        last = std::max(last, sweep + 2 * h / r);
+    }
+    if (last - first < 2 * M_PI - 1e-3) {
+        d.arc(ax, ay, r, at[0] + first, at[0] + last);
+    }
+    else {
+        d.circle(ax, ay, r);
+    }
+    const double out = narrow ? -1 : 1;
+    const double a0 = at[0], a1 = at[0] + sweep;
+    d.arrow(ax + r * std::cos(a0), ay + r * std::sin(a0), out * std::sin(a0), -out * std::cos(a0),
+            h);
+    d.arrow(ax + r * std::cos(a1), ay + r * std::sin(a1), -out * std::sin(a1), out * std::cos(a1),
+            h);
+    // Its value outside the arc, clear of it
+    Drawing scratch;
+    const double width = label(scratch, h, 0, 0);
+    const double ux = -ax / r, uy = -ay / r;
+    const double off = 0.5 * h + std::fabs(ux) * width / 2 + std::fabs(uy) * h / 2;
+    d.beginUpright();
+    label(d, h, ux * off - width / 2, uy * off - h / 2);
+    d.endUpright();
+    return true;
 }
 
 bool Dimension::measure(double& value, std::string& why) const
@@ -511,6 +723,34 @@ bool Dimension::linear(gp_Vec& dir, gp_Pnt& p1, gp_Pnt& p2, TopoDS_Shape& s1,
 
 bool Dimension::autoPlane(double h, gp_Ax3& plane, gp_Pnt& target) const
 {
+    Wedge w;
+    if (angular(w)) {
+        // Between the two sides, in front of the part; as far from the apex
+        // as the middle of what both have, or as its value needs
+        const gp_Ax3 view = facing(w.axis);
+        gp_Vec z(w.axis);
+        double front = w.front;
+        if (z.Dot(gp_Vec(view.Direction())) < 0) {
+            z.Reverse();
+            front = -w.back;
+        }
+        gp_Vec x(view.XDirection());
+        x -= z * x.Dot(z);
+        if (x.Magnitude() > 1e-6) {
+            Drawing scratch;
+            const double width = label(scratch, h, 0, 0);
+            const double most = std::max(w.to[0], w.to[1]);
+            const double from = std::max(w.from[0], w.from[1]);
+            const double to = w.to[1] > 0 ? std::min(w.to[0], w.to[1]) : w.to[0];
+            double r = from < to ? (from + to) / 2 : most + 2 * h;
+            r = std::max({r, 3 * h, std::min((width + 2 * h) / w.angle, most + 6 * h)});
+            gp_Vec middle = w.leg[0] + w.leg[1];
+            middle.Normalize();
+            target = w.apex.Translated(middle * r + z * (front + 0.05 * h));
+            plane = gp_Ax3(target, gp_Dir(z), gp_Dir(x));
+            return true;
+        }
+    }
     gp_Vec x;
     gp_Pnt p1, p2;
     TopoDS_Shape s1, s2;

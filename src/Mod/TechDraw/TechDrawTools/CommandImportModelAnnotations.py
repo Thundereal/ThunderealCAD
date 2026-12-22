@@ -18,6 +18,44 @@ from PySide.QtCore import QT_TRANSLATE_NOOP
 import FreeCAD as App
 import FreeCADGui as Gui
 
+translate = App.Qt.translate
+
+
+def tell(command, results):
+    """Say, in a notice the user sees, what \a results -- [(view, what
+    TechDrawPMI.importAnnotations returned)] -- did not bring over, and why;
+    nothing when everything is there (register 873)"""
+    import TechDrawPMI
+
+    results = [(view, got) for view, got in results if got is not None]
+    if not results:
+        return
+    context = "TechDraw_ImportModelAnnotations"
+    left = TechDrawPMI.leftOut(results)
+    kept = sum(len(those) for why, those in left if why == TechDrawPMI.KEPT)
+    left = [(why, len(those)) for why, those in left if why != TechDrawPMI.KEPT]
+    words = {
+        TechDrawPMI.FACES_ELSEWHERE: translate(context, "facing another way than the view: %d"),
+        TechDrawPMI.NOT_SEEN: translate(context, "on a face the view does not show: %d"),
+        TechDrawPMI.NO_FACE: translate(context, "on no face of the part: %d"),
+        TechDrawPMI.NOT_TRUE: translate(context, "a size the view does not show true: %d"),
+        TechDrawPMI.ANGLE: translate(context, "angle dimensions, not supported yet: %d"),
+    }
+    lines = []
+    if left:
+        came = any(made or updated for _view, (made, updated, _removed) in results)
+        lines.append(translate(context, "Some of the 3D model's annotations were left out")
+                     if came else
+                     translate(context, "None of the 3D model's annotations came over"))
+        lines += ["- " + words[why] % n for why, n in left]
+    elif not kept and not any(any(got) for _view, got in results):
+        lines.append(translate(context, "The 3D model has no annotations for this drawing"))
+    if kept:
+        lines.append(translate(context, "Marks you moved, left as they are though the view no "
+                                        "longer shows their face: %d") % kept)
+    if lines:
+        App.Console.PrintTranslatedUserWarning(command, "\n".join(lines) + "\n")
+
 
 def _views():
     return [o for o in Gui.Selection.getSelection()
@@ -44,14 +82,18 @@ class CommandImportModelAnnotations:
     def Activated(self):
         import TechDrawPMI
 
+        results = []
         App.ActiveDocument.openTransaction("Import Model Annotations")
         try:
             for view in _views():
                 result = TechDrawPMI.importAnnotations(view)
                 if result is None:
-                    App.Console.PrintWarning(
-                        "%s: no projection yet -- recompute it, then import\n" % view.Label)
+                    App.Console.PrintTranslatedUserWarning(
+                        view.Label,
+                        translate("TechDraw_ImportModelAnnotations",
+                                  "Not drawn yet: recompute it, then import again") + "\n")
                     continue
+                results.append((view, result))
                 made, updated, removed = result
                 App.Console.PrintMessage(
                     "%s: %d model annotations imported, %d updated, %d removed\n"
@@ -59,6 +101,7 @@ class CommandImportModelAnnotations:
             App.ActiveDocument.recompute()
         finally:
             App.ActiveDocument.commitTransaction()
+        tell(translate("TechDraw_ImportModelAnnotations", "Import Model Annotations"), results)
 
 
 Gui.addCommand("TechDraw_ImportModelAnnotations", CommandImportModelAnnotations())

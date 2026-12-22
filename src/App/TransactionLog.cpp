@@ -66,6 +66,13 @@
 #  define NOMINMAX
 # endif
 # include <windows.h>
+#elif defined(FC_OS_MACOSX)
+# include <sys/clonefile.h>
+#elif defined(FC_OS_LINUX)
+# include <fcntl.h>
+# include <linux/fs.h>
+# include <sys/ioctl.h>
+# include <unistd.h>
 #endif
 
 FC_LOG_LEVEL_INIT("App", true, true)
@@ -1296,6 +1303,45 @@ size_t TransactionLogCore::flushUntil(std::chrono::steady_clock::time_point dead
     return left;
 }
 
+namespace
+{
+
+/** `to`, which is not there yet, made a copy of `from` whose content the file
+ * system shares until either is written: APFS, btrfs, XFS, whatever the size,
+ * in no time and no room. False, and nothing at `to`, where it does not do
+ * that, for the two on different volumes too. On Windows CopyFileW, the copy
+ * after this, does it by itself where it can.
+ */
+bool cloneFile(const std::string& from, const std::string& to)
+{
+#if defined(FC_OS_MACOSX)
+    return ::clonefile(from.c_str(), to.c_str(), 0) == 0;
+#elif defined(FC_OS_LINUX) && defined(FICLONE)
+    const int source = ::open(from.c_str(), O_RDONLY | O_CLOEXEC);
+    if (source < 0) {
+        return false;
+    }
+    const int target = ::open(to.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+    if (target < 0) {
+        ::close(source);
+        return false;
+    }
+    bool done = ::ioctl(target, FICLONE, source) == 0;
+    ::close(source);
+    done = ::close(target) == 0 && done;
+    if (!done) {
+        ::unlink(to.c_str());
+    }
+    return done;
+#else
+    (void)from;
+    (void)to;
+    return false;
+#endif
+}
+
+}  // namespace
+
 bool TransactionLogCore::adoptEmbedded(const std::string& path, const std::string& folder)
 {
     flush();
@@ -1308,7 +1354,9 @@ bool TransactionLogCore::adoptEmbedded(const std::string& path, const std::strin
     Base::FileInfo(_path).deleteFile();
     Base::FileInfo(_path + "-wal").deleteFile();
     Base::FileInfo(_path + "-shm").deleteFile();
-    if (!Base::FileInfo(path).copyTo(_path.c_str())) {
+    // 60 MB for a document of 18000 objects, at the end of its open
+    const bool cloned = cloneFile(path, _path);
+    if (!cloned && !Base::FileInfo(path).copyTo(_path.c_str())) {
         FC_ERR("cannot adopt the embedded history of " << _history.path());
         // The file has it still; the next save over it would not (register 857)
         Base::Console().userWarning(
@@ -1347,7 +1395,8 @@ bool TransactionLogCore::adoptEmbedded(const std::string& path, const std::strin
                     << " is not in the file's store");
     }
     openProcessSession();
-    FC_LOG("transaction log of " << _history.path() << " continues from the embedded copy: seq "
+    FC_LOG("transaction log of " << _history.path() << " continues from the embedded copy, "
+           << (cloned ? "cloned" : "copied") << ": seq "
            << _nextSeq << ", next version " << (_nextVersion + 1));
     return true;
 }

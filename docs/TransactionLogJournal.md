@@ -27037,6 +27037,20 @@ is the clock; the column widths equal (`[0, 32, 64, 64, 100, 47, 69, 45, 48,
 **All 67 GUI tests that touch the panel** (the browser ones included) pass,
 with the three ported; none skipped.
 
+**A hidden panel reads nothing (register 840, 2026-12-22).** The panel is made
+with the main window and follows the active document, shown or not, and read
+every row at each document made active and at the end of its restore: 0.3 s of
+the open of an 18000-object document (a 20 MB file, 61 MB of history), on the
+Mac mini, with nobody looking. Hidden, `reloadWhenShown()` lets go of the rows
+and of the store -- which a restore in place replaces -- and the panel reads as
+it is shown. The history the file carries is adopted in a clone of the file
+where the file system makes one (APFS, btrfs, XFS; `cloneFile()` in
+`TransactionLog.cpp`), and in the checked copy of `FileInfo::copyTo()` where it
+does not: 10 to 90 ms less. The whole open: 4.8 to 5.1 s before, 4.4 to 4.7 s
+after. What is left of the adoption, 0.4 s, is the store's own opening -- its
+indexes made again, the objects' names and uids read out of the ops.
+Test: GuiTxnPanelHiddenReadsNothing; TransactionLogTest.anAdoptedHistoryIsAFileOfItsOwn.
+
 ### 39.9 The operations tree as a model over the store (register 649 item 11, 2026-12-18)
 
 **Asked (user, via notes, 2026-12-18):** "make the tree view display model

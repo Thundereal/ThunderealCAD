@@ -1595,6 +1595,48 @@ TEST_F(TransactionLogTest, restoresAVersion)
     EXPECT_THROW(doc()->restoreVersion(99), Base::Exception);
 }
 
+TEST_F(TransactionLogTest, anAdoptedHistoryIsAFileOfItsOwn)
+{
+    // The log continues in a copy of the history the file carries, made by
+    // the file system where it can share the content (register 840): what is
+    // written from there on is not in the file's.
+    App::DocumentParams::setTransactionLog(2);   // embedded
+    doc()->openTransaction("create");
+    auto obj = make("Obj");
+    obj->Integer.setValue(1);
+    doc()->commitTransaction();
+    const std::string path = tmp() + "txnlog-own.FCStd";
+    ASSERT_TRUE(doc()->saveAs(path.c_str()));
+    const std::string copy = tmp() + "txnlog-own-copy.FCStd";
+    ASSERT_TRUE(Base::FileInfo(path).copyTo(copy.c_str()));
+
+    App::Document* opened = App::GetApplication().openDocument(copy.c_str(), false);
+    ASSERT_TRUE(opened);
+    const std::string name = opened->getName();
+    auto history = Base::freecad_dynamic_cast<App::PropertyHistory>(opened->getPropertyByName("History"));
+    ASSERT_TRUE(history);
+    const std::string theirs = history->databasePath();
+    const std::string ours = opened->getTransactionLog()->path();
+    ASSERT_NE(theirs, ours);
+    EXPECT_FALSE(std::filesystem::equivalent(theirs, ours));
+    EXPECT_EQ(std::filesystem::hard_link_count(ours), 1u);
+    const std::string before = App::FileBlobManager::hashFile(theirs.c_str());
+    ASSERT_FALSE(before.empty());
+
+    opened->setUndoMode(1);
+    for (int i = 0; i < 50; ++i) {
+        opened->openTransaction("more");
+        Base::freecad_dynamic_cast<App::FeatureTest>(opened->getObject("Obj"))->Integer.setValue(100 + i);
+        opened->commitTransaction();
+    }
+    opened->getTransactionLog()->flush();
+    EXPECT_GE(opened->getTransactionLog()->store().transactions().size(), 50u);
+    EXPECT_EQ(App::FileBlobManager::hashFile(theirs.c_str()), before);
+    App::GetApplication().closeDocument(name.c_str());
+    Base::FileInfo(path).deleteFile();
+    Base::FileInfo(copy).deleteFile();
+}
+
 TEST_F(TransactionLogTest, embeddedHistoryRoundTrips)
 {
     App::DocumentParams::setTransactionLog(2);   // embedded

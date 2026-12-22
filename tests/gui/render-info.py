@@ -8,17 +8,25 @@ both, and held against each other.
 Claims:
   - with no document open getRenderInfo() is None, and the page says that a
     3D view has to be open;
-  - with a 3D view drawn: the dict has the keys type, backend, device and
-    fellBack; on Default the backend is one the page lists, on a named
-    device; the program's getRenderInfo() is the view's; the page names the
-    same backend, device and reason, in one line for two views alike;
+  - with a 3D view drawn: the dict has the keys type, backend, adapter,
+    device and fellBack; on Default the backend is one the page lists, on a
+    named device; the program's getRenderInfo() is the view's; the page names
+    the same backend, adapter and reason, in one line for two views alike;
+  - the adapter is the graphics card's name as people know it: no vendor
+    numbers, bus or driver version. Those are in the device line, which the
+    page has in the text's tool tip;
   - with a spreadsheet as the active view it is None, and no view is
     activated by asking;
-  - another backend picked and applied: the dict and the page have it
-    within a moment, the dialog still open;
+  - every other backend this build has, picked and applied: the dict and the
+    page have it within a moment, the dialog still open, and all of them name
+    their adapter;
   - Legacy applied: no backend, no fallback; the page says the engine is off;
   - a stored name this build has not: the backend is as on Default, and
     fellBack and the page name what is missing.
+
+Windows has Direct3D 12 and Vulkan too with FC_BGFX_D3D12=1 and
+FC_BGFX_VULKAN=1; FC_BGFX_D3D11=0 with the latter makes Vulkan the default,
+which falls back to OpenGL there, for a real reason.
 
 A picture of the page is kept (page-*.png), for the eye.
 
@@ -30,13 +38,13 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 from PySide6.QtTest import QTest
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 RP = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/Render")
-KEYS = ["backend", "device", "fellBack", "type"]
+KEYS = ["adapter", "backend", "device", "fellBack", "type"]
 
 
 def note(msg):
@@ -96,6 +104,11 @@ class Page:
     def text(self):
         return self.label.text() if self.label is not None else ""
 
+    def tip(self):
+        doc = QtGui.QTextDocument()
+        doc.setHtml(self.label.toolTip() if self.label is not None else "")
+        return doc.toPlainText()
+
     def types(self):
         """The names the setting takes, which the items carry as bytes"""
         data = [self.type.itemData(i) for i in range(self.type.count())]
@@ -111,8 +124,9 @@ class Page:
         self.dlg.grab().save(os.path.join(OUT, "page-%s.png" % name))
 
     def close(self):
-        self.dlg.findChild(QtWidgets.QDialogButtonBox).button(
-            QtWidgets.QDialogButtonBox.Cancel).click()
+        # not Cancel: that asks first when a page wrote a setting of its own
+        # accord meanwhile (the Addon Manager's git), and waits
+        self.dlg.close()
         until(lambda: dialog() is None)
         wait(0.5)
 
@@ -122,12 +136,20 @@ def view():
 
 
 def agrees(page, info):
-    """The page's text has what the dict has, the backend's own name for
-    itself left out of the device"""
+    """The page's text has what the dict has, and its tool tip the device"""
     text = page.text()
-    device = info["device"].split(" / ", 1)[-1]
-    return (info["backend"] is not None and info["backend"] in text and device in text
-            and (info["fellBack"] is False or info["fellBack"] in text))
+    return (info["backend"] is not None and info["backend"] in text
+            and bool(info.get("adapter")) and info["adapter"] in text
+            and info["device"] in page.tip()
+            and (info["fellBack"] is False
+                 or (info["fellBack"].split(" (")[0] in text
+                     and info["fellBack"] in page.tip())))
+
+
+def short(name):
+    """An adapter's name and nothing of its bus, numbers or driver"""
+    return bool(name) and not any(
+        s in name for s in ("vendor 0x", "/PCIe", "/SSE2", " / ", "LLVM", "DRM"))
 
 
 def no_view():
@@ -163,8 +185,12 @@ def drawn():
     check("on Default: a reason only if there is one",
           info["fellBack"] is False or (isinstance(info["fellBack"], str) and info["fellBack"]),
           info["fellBack"])
+    check("on Default: the adapter by its short name", short(info.get("adapter")),
+          info.get("adapter"))
     until(lambda: agrees(page, info), 5)
-    check("the page says the same", agrees(page, info), page.text())
+    check("the page says the same, the full device in its tool tip", agrees(page, info),
+          (page.text(), page.tip()))
+    check("the page's text has no vendor numbers", "vendor 0x" not in page.text(), page.text())
     check("two views alike are one line",
           len(view_list()) == 2 and page.text().count("In use") == 1, page.text())
     page.picture("default")
@@ -181,18 +207,20 @@ def picked(page, default):
     if not others:
         note("INFO this build has one backend: no other to pick")
         return
-    other = "bgfx - OpenGL" if "bgfx - OpenGL" in others else others[0]
-    page.apply(other)
-    until(lambda: view().getRenderInfo()["backend"] is not None
-          and agrees(page, view().getRenderInfo()), 20)
-    info = view().getRenderInfo()
-    note("INFO on %s: %s" % (other, info))
-    check("another backend applied: the dict has it",
-          info["type"] == other and info["backend"]
-          and (info["backend"] == other) == (info["fellBack"] is False), info)
-    check("another backend applied: the page has it, the dialog still open",
-          dialog() is not None and agrees(page, info), page.text())
-    page.picture("picked")
+    for other in others:
+        page.apply(other)
+        until(lambda: view().getRenderInfo()["backend"] is not None
+              and agrees(page, view().getRenderInfo()), 20)
+        info = view().getRenderInfo()
+        note("INFO on %s: %s" % (other, info))
+        check("%s applied: the dict has it" % other,
+              info["type"] == other and info["backend"]
+              and (info["backend"] == other) == (info["fellBack"] is False), info)
+        check("%s applied: the adapter by its short name" % other, short(info.get("adapter")),
+              info.get("adapter"))
+        check("%s applied: the page has it, the dialog still open" % other,
+              dialog() is not None and agrees(page, info), page.text())
+        page.picture("picked-" + other.split(" - ")[-1].replace(" ", ""))
 
 
 def legacy(page):
@@ -200,7 +228,8 @@ def legacy(page):
     until(lambda: "engine is off" in page.text(), 10)
     info = view().getRenderInfo()
     check("Legacy: no backend, no device, no fallback",
-          info == {"type": "Legacy", "backend": None, "device": "", "fellBack": False}, info)
+          info == {"type": "Legacy", "backend": None, "adapter": "", "device": "",
+                   "fellBack": False}, info)
     check("Legacy: the page says the render engine is off", "engine is off" in page.text(),
           page.text())
     page.picture("legacy")

@@ -69,6 +69,7 @@ from draftutils.utils import svg_precision
 from draftutils.translate import translate
 from draftutils.messages import _err, _msg, _wrn
 from draftutils.utils import pyopen
+from freecad import writewhole
 from SVGPath import SvgPathParser
 import xml.etree.ElementTree as ET
 from copy import deepcopy
@@ -1389,54 +1390,52 @@ def export(exportList, filename):
     sizey = maxy - miny
     miny += margin
 
+    # A file that was there stays where the export fails (902).
     # Use the native Python open which was saved as `pyopen`
-    svg = pyopen(filename, "w")
-
-    # Write header.
-    # We specify the SVG width and height in FreeCAD's physical units (mm),
-    # and specify the viewBox so that user units maps one-to-one to mm.
-    svg.write('<?xml version="1.0"?>\n')
-    svg.write('<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"')
-    svg.write(' "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n')
-    svg.write("<svg")
-    svg.write(' width="' + str(sizex) + 'mm" height="' + str(sizey) + 'mm"')
-    if svg_export_style == 0:
-        # translated-style exports have the viewbox starting at X=0, Y=0
-        svg.write(' viewBox="0 0 ' + str(sizex) + " " + str(sizey) + '"')
-    else:
-        # Raw-style exports have the viewbox starting at X=xmin, Y=-ymax
-        # We need the negative Y here because SVG is upside down, and we
-        # flip the sketch right-way up with a scale later
-        svg.write(' viewBox="%f %f %f %f"' % (minx, -maxy, sizex, sizey))
-
-    svg.write(' xmlns="http://www.w3.org/2000/svg" version="1.1"')
-    svg.write(">\n")
-
-    # Write paths
-    for ob in exportList:
+    with writewhole.whole(filename) as path, pyopen(path, "w") as svg:
+        # Write header.
+        # We specify the SVG width and height in FreeCAD's physical units (mm),
+        # and specify the viewBox so that user units maps one-to-one to mm.
+        svg.write('<?xml version="1.0"?>\n')
+        svg.write('<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"')
+        svg.write(' "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n')
+        svg.write("<svg")
+        svg.write(' width="' + str(sizex) + 'mm" height="' + str(sizey) + 'mm"')
         if svg_export_style == 0:
-            # translated-style exports have the entire sketch translated
-            # to fit in the X>0, Y>0 quadrant
-            # svg.write('<g transform="translate('
-            #           + str(-minx) + ',' + str(-miny + 2*margin)
-            #           + ') scale(1,-1)">\n')
-            svg.write(
-                '<g id="%s" transform="translate(%f,%f) ' 'scale(1,-1)">\n' % (ob.Name, -minx, maxy)
-            )
+            # translated-style exports have the viewbox starting at X=0, Y=0
+            svg.write(' viewBox="0 0 ' + str(sizex) + " " + str(sizey) + '"')
         else:
-            # raw-style exports do not translate the sketch
-            svg.write('<g id="%s" transform="scale(1,-1)">\n' % ob.Name)
+            # Raw-style exports have the viewbox starting at X=xmin, Y=-ymax
+            # We need the negative Y here because SVG is upside down, and we
+            # flip the sketch right-way up with a scale later
+            svg.write(' viewBox="%f %f %f %f"' % (minx, -maxy, sizex, sizey))
 
-        svg.write(get_svg(ob, override=False))
-        _label_enc = str(ob.Label.encode("utf8"))
-        _label = _label_enc.replace("<", "&lt;").replace(">", "&gt;")
-        # replace('"', "&quot;")
-        svg.write("<title>%s</title>\n" % _label)
-        svg.write("</g>\n")
+        svg.write(' xmlns="http://www.w3.org/2000/svg" version="1.1"')
+        svg.write(">\n")
 
-    # Close the file
-    svg.write("</svg>")
-    svg.close()
+        # Write paths
+        for ob in exportList:
+            if svg_export_style == 0:
+                # translated-style exports have the entire sketch translated
+                # to fit in the X>0, Y>0 quadrant
+                # svg.write('<g transform="translate('
+                #           + str(-minx) + ',' + str(-miny + 2*margin)
+                #           + ') scale(1,-1)">\n')
+                svg.write(
+                    '<g id="%s" transform="translate(%f,%f) ' 'scale(1,-1)">\n' % (ob.Name, -minx, maxy)
+                )
+            else:
+                # raw-style exports do not translate the sketch
+                svg.write('<g id="%s" transform="scale(1,-1)">\n' % ob.Name)
+
+            svg.write(get_svg(ob, override=False))
+            _label_enc = str(ob.Label.encode("utf8"))
+            _label = _label_enc.replace("<", "&lt;").replace(">", "&gt;")
+            # replace('"', "&quot;")
+            svg.write("<title>%s</title>\n" % _label)
+            svg.write("</g>\n")
+
+        svg.write("</svg>")
     if hidden_doc is not None:
         try:
             FreeCAD.closeDocument(hidden_doc.Name)

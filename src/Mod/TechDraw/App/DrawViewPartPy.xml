@@ -127,32 +127,38 @@ reference stored by name finds its element again after the numbering has moved.<
     </Methode>
     <Methode Name="makeCosmeticLine">
       <Documentation>
-        <UserDocu>tag = makeCosmeticLine(p1, p2) - add a CosmeticEdge from p1 to p2(View coordinates). Returns tag of new CosmeticEdge.</UserDocu>
+        <UserDocu>tag = makeCosmeticLine(p1, p2, [style, weight, color, lineNumber]) - add a CosmeticEdge from p1 to p2(View coordinates). Returns tag of new CosmeticEdge.
+style: 1 solid, 2 dashed, 3 dotted, 4 dash-dot, 5 dash-dot-dot, in the line standard's closest line; lineNumber: the line by its number in the line standard, instead of the style's.</UserDocu>
       </Documentation>
     </Methode>
     <Methode Name="makeCosmeticLine3D">
       <Documentation>
-        <UserDocu>tag = makeCosmeticLine3D(p1, p2) - add a CosmeticEdge from p1 to p2(3D coordinates). Returns tag of new CosmeticEdge.</UserDocu>
+        <UserDocu>tag = makeCosmeticLine3D(p1, p2, [style, weight, color, lineNumber]) - add a CosmeticEdge from p1 to p2(3D coordinates). Returns tag of new CosmeticEdge.
+style: 1 solid, 2 dashed, 3 dotted, 4 dash-dot, 5 dash-dot-dot, in the line standard's closest line; lineNumber: the line by its number in the line standard, instead of the style's.</UserDocu>
       </Documentation>
     </Methode>
     <Methode Name="makeCosmeticCircle">
       <Documentation>
-        <UserDocu>tag = makeCosmeticCircle(center, radius) - add a CosmeticEdge at center with radius radius(View coordinates). Returns tag of new CosmeticEdge.</UserDocu>
+        <UserDocu>tag = makeCosmeticCircle(center, radius, [style, weight, color, lineNumber]) - add a CosmeticEdge at center with radius radius(View coordinates). Returns tag of new CosmeticEdge.
+style: 1 solid, 2 dashed, 3 dotted, 4 dash-dot, 5 dash-dot-dot, in the line standard's closest line; lineNumber: the line by its number in the line standard, instead of the style's.</UserDocu>
       </Documentation>
     </Methode>
     <Methode Name="makeCosmeticCircleArc">
       <Documentation>
-        <UserDocu>tag = makeCosmeticCircleArc(center, radius, start, end) - add a CosmeticEdge at center with radius radius(View coordinates) from start angle to end angle. Returns tag of new CosmeticEdge.</UserDocu>
+        <UserDocu>tag = makeCosmeticCircleArc(center, radius, start, end, [style, weight, color, lineNumber]) - add a CosmeticEdge at center with radius radius(View coordinates) from start angle to end angle. Returns tag of new CosmeticEdge.
+style: 1 solid, 2 dashed, 3 dotted, 4 dash-dot, 5 dash-dot-dot, in the line standard's closest line; lineNumber: the line by its number in the line standard, instead of the style's.</UserDocu>
       </Documentation>
     </Methode>
     <Methode Name="makeCosmeticCircle3d">
       <Documentation>
-        <UserDocu>tag = makeCosmeticCircle3d(center, radius) - add a CosmeticEdge at center (3d point) with radius. Returns tag of new CosmeticEdge.</UserDocu>
+        <UserDocu>tag = makeCosmeticCircle3d(center, radius, [style, weight, color, lineNumber]) - add a CosmeticEdge at center (3d point) with radius. Returns tag of new CosmeticEdge.
+style: 1 solid, 2 dashed, 3 dotted, 4 dash-dot, 5 dash-dot-dot, in the line standard's closest line; lineNumber: the line by its number in the line standard, instead of the style's.</UserDocu>
       </Documentation>
     </Methode>
     <Methode Name="makeCosmeticCircleArc3d">
       <Documentation>
-        <UserDocu>tag = makeCosmeticCircleArc3d(center, radius, start, end) - add a CosmeticEdge at center (3d point) with radius from start angle to end angle. Returns tag of new CosmeticEdge.</UserDocu>
+        <UserDocu>tag = makeCosmeticCircleArc3d(center, radius, start, end, [style, weight, color, lineNumber]) - add a CosmeticEdge at center (3d point) with radius from start angle to end angle. Returns tag of new CosmeticEdge.
+style: 1 solid, 2 dashed, 3 dotted, 4 dash-dot, 5 dash-dot-dot, in the line standard's closest line; lineNumber: the line by its number in the line standard, instead of the style's.</UserDocu>
       </Documentation>
     </Methode>
     <Methode Name="getCosmeticEdge">
@@ -207,7 +213,8 @@ reference stored by name finds its element again after the numbering has moved.<
     </Methode>
     <Methode Name="formatGeometricEdge">
       <Documentation>
-        <UserDocu>formatGeometricEdge(index, style, weight, color, visible). Returns None.</UserDocu>
+        <UserDocu>formatGeometricEdge(index, style, weight, color, visible, [lineNumber]). Returns None.
+style: 1 solid, 2 dashed, 3 dotted, 4 dash-dot, 5 dash-dot-dot, in the line standard's closest line; lineNumber: the line by its number in the line standard, instead of the style's.</UserDocu>
       </Documentation>
     </Methode>
     <Methode Name="getEdgeByIndex">

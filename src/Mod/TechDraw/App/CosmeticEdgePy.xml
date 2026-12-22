@@ -79,7 +79,9 @@ moves a line's end; a circle or an arc takes Center and Radius instead.</UserDoc
 <!--    </Attribute> -->
     <Attribute Name="Format">
       <Documentation>
-        <UserDocu>The appearance attributes (style, weight, color, visible) for this CosmeticEdge.</UserDocu>
+        <UserDocu>The appearance attributes (style, weight, color, visible, lineNumber) for this CosmeticEdge.
+style: 1 solid, 2 dashed, 3 dotted, 4 dash-dot, 5 dash-dot-dot, in the line standard's closest line; lineNumber: the line by its number in the line standard, instead of the style's.
+A change is drawn when the view is next painted: its requestPaint().</UserDocu>
       </Documentation>
       <Parameter Name="Format" Type="Dict"/>
     </Attribute>

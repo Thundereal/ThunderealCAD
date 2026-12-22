@@ -79,6 +79,28 @@ LineFormat::LineFormat(const int style,
 {
 }
 
+void LineFormat::setStyleAndLine(int style, int lineNumber)
+{
+    m_style = style;
+    m_lineNumber = lineNumber > static_cast<int>(InvalidLine)
+        ? lineNumber
+        : LineGenerator::fromQtStyle((Qt::PenStyle)style);
+}
+
+void LineFormat::setStyleAndLineFrom(const int* style, const int* lineNumber)
+{
+    const bool styleChanged = style && *style != m_style;
+    if (lineNumber && !(styleChanged && *lineNumber == m_lineNumber)) {
+        setStyleAndLine(style ? *style : m_style, *lineNumber);
+    }
+    else if (style) {
+        setStyleAndLine(*style);
+    }
+    else {
+        m_style = static_cast<int>(Qt::SolidLine);
+    }
+}
+
 void LineFormat::dump(const char* title)
 {
     Base::Console().Message("LF::dump - %s \n", title);

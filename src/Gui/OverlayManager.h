@@ -174,6 +174,10 @@ public:
                                         const QWidget *where = nullptr);
     /// View/DockOverlayAlpha, or \a alpha where a style sheet set one
     static int overlayAlpha(int alpha = -1);
+
+    /// The contrast of two colours, 1 to 21, as WCAG 2 defines it: it asks
+    /// for 4.5 between a text of a panel's size and its ground
+    static double contrast(const QColor &a, const QColor &b);
     /** The colour of the 3D view's background where the overlay of \a where
      * lies over it, by the background's pattern and the overlay's side, as
      * overlayItemBackground() takes it with the setting on; opaque.

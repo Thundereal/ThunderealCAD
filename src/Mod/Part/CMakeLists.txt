@@ -92,6 +92,7 @@ set(Part_tests
     parttests/TopoShapeListTest.py
     parttests/ColorPerFaceTest.py
     parttests/ElementAppearanceTest.py
+    parttests/ExportKeepsFileTest.py
     parttests/ElementNameTest.py
     parttests/ElementTest.py
     parttests/ElementsPanelTest.py

@@ -341,7 +341,7 @@ def lines(doc, a, cosmetic):
     style = entry(menu, "LineStyle")
     acts = style.menu().actions() if style else []
     check("... Style: a list of the standard's lines", len(acts) > 5
-          and [x.data() for x in acts] == list(range(1, len(acts) + 1)), len(acts))
+          and [x.data() for x in acts] == sorted({x.data() for x in acts}), len(acts))
     if style:
         ink = sample_contrast(style.menu(), 0)
         check("... each with a sample that can be read", ink >= 3.0, ink)

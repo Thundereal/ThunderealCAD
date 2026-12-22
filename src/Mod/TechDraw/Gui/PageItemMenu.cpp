@@ -253,8 +253,13 @@ public:
         const QString room((Width + Margin) / space + 1, QLatin1Char(' '));
         int number = 0;
         for (auto& name : m_generator->getLoadedDescriptions()) {
+            if (!m_generator->isDrawn(++number)) {
+                // a line it was given could not be seen, nor picked again;
+                // Hide This Line does that, with a way back (register 869)
+                continue;
+            }
             QAction* action = addAction(QString::fromStdString(name) + QLatin1Char('\t') + room);
-            action->setData(++number);
+            action->setData(number);
         }
     }
 

@@ -61,6 +61,10 @@ public:
 
     QPen getBestPen(size_t lineNumber, Qt::PenStyle qtStyle, double width);
     QPen getLinePen(size_t lineNumber, double nominalLineWidth);
+    //! Whether a line of the standard is drawn at all: one whose pattern is
+    //! "noline" is not (ASME's 11, "Other plane"). A list of styles leaves it
+    //! out, as a line given it could not be seen, nor picked again
+    bool isDrawn(size_t lineNumber);
 
     static int fromQtStyle(Qt::PenStyle style);
     static std::vector<std::string> getAvailableLineStandards();

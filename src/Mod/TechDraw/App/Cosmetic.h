@@ -73,6 +73,17 @@ public:
     int getLineNumber() const { return m_lineNumber; }
     void setLineNumber(int number) { m_lineNumber = number; }
 
+    /// A pen style as a script gives it, with the line that draws it: a line is
+    /// drawn by its number in the line standard, and the pen style only when it
+    /// has none. \a lineNumber: the line itself, which wins over the style;
+    /// InvalidLine, the line the style names (LineGenerator::fromQtStyle).
+    void setStyleAndLine(int style, int lineNumber = InvalidLine);
+    /// The style and the line number of a Python Format dictionary, each null
+    /// when it was not given. A dictionary read, its style changed and set
+    /// again still holds the number read: there the style, being what changed,
+    /// is what is drawn. With neither, a solid style and the line it had.
+    void setStyleAndLineFrom(const int* style, const int* lineNumber);
+
     int m_style;
     double m_weight;
     App::Color m_color;

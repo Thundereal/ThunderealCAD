@@ -10,7 +10,7 @@ picks, a second ended the tool, a left release placed.
 The ruling, for every page tool: presses go to the navigation too; a press while another
 button is held, or a move past the drag distance with a button held, makes the gesture
 navigation, and until every button is up its releases are the navigation's. A plain click
-is as it was.
+is the tool's: the left one picks or places, the right one opens the tool's menu (924).
 
 A plate seen from above at 2:1, Insert Dimension running with its slanted edge picked
 (a preview following the mouse). Driven through the main window, as the window system
@@ -18,7 +18,8 @@ sends a hand's presses (QTest), so the navigation sees the buttons held. Claims:
   - Revit navigation: a left+right drag pans the page, and the tool stays with its pick
     -- the preview there, nothing placed, no menu;
   - Gesture navigation: a right drag pans, the tool stays with its pick, no menu;
-  - a right click clears the pick, the tool on; a second right click ends it;
+  - a right click opens the tool's menu, the pick kept: its Clear Picks clears it, the tool
+    on; its Exit ends the tool;
   - a left click places, one step;
   - a left press moved less than the drag distance and let go is a click: it places.
 """
@@ -142,6 +143,23 @@ def moves(p, dx, dy, steps=8):
     return p + QtCore.QPoint(dx, dy)
 
 
+def menu_has(name):
+    menu = QtWidgets.QApplication.activePopupWidget()
+    return menu is not None and any(a.objectName() == name for a in menu.actions())
+
+
+def menu_take(name):
+    """an entry of the open menu; the menu closed whether it is there or not"""
+    menu = QtWidgets.QApplication.activePopupWidget()
+    for a in menu.actions() if menu is not None else []:
+        if a.objectName() == name:
+            a.trigger()
+            break
+    if menu is not None:
+        menu.close()
+    settle(0.6)
+
+
 def close_popup():
     popup = QtWidgets.QApplication.activePopupWidget()
     if popup is not None:
@@ -248,20 +266,22 @@ def run():
 
         # plain clicks as before
         start_with_pick()
-        QtCore.QTimer.singleShot(1200, close_popup)
         click(paper_point(), Qt.RightButton)
-        check("a right click clears the pick, the tool on, no menu",
-              len(dims()) == STATE["placed"] and not doc().HasPendingTransaction and no_menu(),
+        check("a right click opens the tool's menu, the pick kept",
+              picked() and menu_has("ToolClear") and menu_has("ToolExit"),
+              [o.Name for o in dims()])
+        menu_take("ToolClear")
+        check("... Clear Picks clears the pick",
+              len(dims()) == STATE["placed"] and not doc().HasPendingTransaction,
               ([o.Name for o in dims()], doc().HasPendingTransaction))
         click(slanted_point())
         on = picked()
-        QtCore.QTimer.singleShot(1200, close_popup)
         click(paper_point(), Qt.RightButton)
-        QtCore.QTimer.singleShot(1200, close_popup)
-        click(paper_point(), Qt.RightButton)
+        menu_take("ToolExit")
+        FreeCADGui.Selection.clearSelection()
         click(slanted_point())
-        check("... a pick again takes; two right clicks end the tool (a pick then makes "
-              "nothing)", on and len(dims()) == STATE["placed"], [o.Name for o in dims()])
+        check("... a pick again takes; Exit ends the tool (a pick then makes nothing)",
+              on and len(dims()) == STATE["placed"], [o.Name for o in dims()])
 
         start_with_pick()
         click(paper_point())

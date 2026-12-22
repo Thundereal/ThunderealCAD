@@ -1651,6 +1651,13 @@ bool QGVPage::inOtherView(QWidget* widget) const
 
 bool QGVPage::eventFilter(QObject* watched, QEvent* event)
 {
+    if (m_toolMenuPressReplayed
+        && (event->type() == QEvent::MouseButtonRelease || event->type() == QEvent::MouseMove)
+        && !(static_cast<QMouseEvent*>(event)->buttons() & m_toolMenuClosedBy)) {
+        // the press that closed the tool's menu is over, wherever it was let
+        // go: the next one is a new one
+        m_toolMenuPressReplayed = false;
+    }
     if (m_toolHandler && watched->isWidgetType()) {
         const QEvent::Type type = event->type();
         const bool pressed = type == QEvent::MouseButtonPress;
@@ -1701,11 +1708,17 @@ bool QGVPage::fillToolMenu(QMenu* menu, const QPointF& scenePos)
     m_toolMenu = menu;
     // A press beside the menu closes it and does nothing else: Qt would give
     // the press to the page as well, and there the tool takes it as a pick or
-    // as the click that places the dimension -- as it would the release alone
+    // as the click that places the dimension -- as it would the release alone.
+    // Qt's own way to ask for that is not enough: with Qt 6.11 on Windows the
+    // menu has lost the attribute by the time it closes, and the press comes,
+    // the event loop having run in between. mousePressEvent() drops it: it is
+    // that press for as long as its button is held (eventFilter()).
     menu->setAttribute(Qt::WA_NoMouseReplay);
     m_toolMenuClosedBy = Qt::NoButton;
+    m_toolMenuPressReplayed = false;
     connect(menu, &QMenu::aboutToHide, this, [this]() {
         m_toolMenuClosedBy = QGuiApplication::mouseButtons();
+        m_toolMenuPressReplayed = m_toolMenuClosedBy != Qt::NoButton;
     });
     m_toolHandler->fillMenu(menu, mapFromScene(scenePos));
     return true;
@@ -1958,6 +1971,13 @@ void QGVPage::mousePressEvent(QMouseEvent* event)
     // (602): a tool's gesture, the point mode, the page
     syncPickScale();
     m_swallowContextMenu = false;
+    if (m_toolHandler && m_toolMenuPressReplayed && (m_toolMenuClosedBy & event->button())) {
+        // the press that closed the tool's menu, given to the page as well: it
+        // is done, and so is its release (mouseReleaseEvent())
+        m_toolMenuPressReplayed = false;
+        event->accept();
+        return;
+    }
     m_toolMenuClosedBy = Qt::NoButton;
     if (m_toolHandler && event->button() != Qt::MiddleButton) {
         // A gesture under a tool (register 603): its presses go to the

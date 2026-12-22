@@ -10,6 +10,8 @@
 #ifdef FC_OS_WIN32
 #include <windows.h>
 #else
+#include <csignal>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
@@ -60,6 +62,19 @@ protected:
     std::size_t files() const
     {
         return _dir.getDirectoryContent().size();
+    }
+
+    /// Of part.step, whose writing over failed half way: the export whole in
+    /// another file, which \a what names
+    void theExportIsKept(const std::string& what, const std::string& whole) const
+    {
+        ASSERT_EQ(files(), 2U);
+        for (const auto& f : _dir.getDirectoryContent()) {
+            if (f.fileName() != "part.step") {
+                EXPECT_EQ(text(f), whole);
+                EXPECT_NE(what.find(f.filePath()), std::string::npos) << what;
+            }
+        }
     }
 
 private:
@@ -153,11 +168,66 @@ TEST_F(WriteWholeTest, aFileOpenInAnotherProgram)
                          OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     ASSERT_NE(held, INVALID_HANDLE_VALUE);
     Base::writeWhole(file("part.step"), [](const std::string& path) { put(path, "new"); });
-    ::CloseHandle(held);
     EXPECT_EQ(text(file("part.step")), "new");
+    Base::writeWhole(file("part.step"), [](const std::string& path) { put(path, ""); });
+    ::CloseHandle(held);
+    EXPECT_EQ(text(file("part.step")), "");
     EXPECT_EQ(files(), 1U);
 }
+
+TEST_F(WriteWholeTest, aWriteOverThatFailsKeepsTheExport)
+{
+    put(file("part.step").filePath(), "old");
+    const std::wstring name = file("part.step").toStdWString();
+    // held, not to be replaced, and nobody may write past its first 64 KB: a
+    // write over it stops there, as on a full disk
+    HANDLE held = ::CreateFileW(name.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    ASSERT_NE(held, INVALID_HANDLE_VALUE);
+    ASSERT_TRUE(::LockFile(held, 65536, 0, 0x10000000, 0));
+    const std::string whole(1000000, 'x');
+    std::string what;
+    try {
+        Base::writeWhole(file("part.step"), [&](const std::string& path) { put(path, whole); });
+        ADD_FAILURE() << "written past the lock";
+    }
+    catch (const Base::FileException& e) {
+        what = e.what();
+    }
+    ::CloseHandle(held);
+    theExportIsKept(what, whole);
+}
 #else
+TEST_F(WriteWholeTest, aWriteOverThatFailsKeepsTheExport)
+{
+    // of two names, not to be replaced, and past 64 KB no file grows once the
+    // export is written: a write over it stops there, as on a full disk
+    put(file("part.step").filePath(), "old");
+    const std::string second = file("part.step").filePath() + ".link";
+    ASSERT_EQ(::link(file("part.step").filePath().c_str(), second.c_str()), 0);
+    const std::string whole(1000000, 'x');
+    struct rlimit had {};
+    ASSERT_EQ(::getrlimit(RLIMIT_FSIZE, &had), 0);
+    auto handler = std::signal(SIGXFSZ, SIG_IGN);
+    std::string what;
+    try {
+        Base::writeWhole(file("part.step"), [&](const std::string& path) {
+            put(path, whole);
+            struct rlimit low = had;
+            low.rlim_cur = 65536;
+            ::setrlimit(RLIMIT_FSIZE, &low);
+        });
+        ADD_FAILURE() << "written past the limit";
+    }
+    catch (const Base::FileException& e) {
+        what = e.what();
+    }
+    ::setrlimit(RLIMIT_FSIZE, &had);
+    std::signal(SIGXFSZ, handler);
+    ::unlink(second.c_str());
+    theExportIsKept(what, whole);
+}
+
 TEST_F(WriteWholeTest, theFileKeepsWhatIsItsOwn)
 {
     put(file("part.step").filePath(), "old");

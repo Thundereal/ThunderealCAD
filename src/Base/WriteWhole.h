@@ -46,6 +46,10 @@ namespace Base
  * and its exception goes on to the caller. A writer that opens its file first
  * and fails after left half of one where a good one was.
  *
+ * Where another program holds the file, or it is someone else's, it cannot be
+ * replaced and is written over. Should that fail half way -- the disk full, a
+ * network folder gone -- what was finished is kept, and the exception names it.
+ *
  * The file keeps its rights and its owner. A link is followed, a file that
  * cannot be written refused before \a write is asked. Where the folder takes no
  * new file the file itself is written.

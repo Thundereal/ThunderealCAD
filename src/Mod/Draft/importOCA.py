@@ -48,6 +48,7 @@ from FreeCAD import Vector
 from FreeCAD import Console as FCC
 from draftutils import params
 from draftutils.utils import pyopen
+from freecad import writewhole
 
 if FreeCAD.GuiUp:
     from draftutils.translate import translate
@@ -408,44 +409,41 @@ def export(exportList, filename):
         FCC.PrintMessage(translate("importOCA", "OCA: found no data to export") + "\n")
         return
 
-    # writing file
-    oca = pyopen(filename, "w")
-    oca.write("#oca file generated from %s\r\n" % FreeCAD.ConfigGet("ExeName"))
-    oca.write("# edges\r\n")
-    count = 1
-    for e in edges:
-        if DraftGeomUtils.geomType(e) == "Line":
-            oca.write("L" + str(count) + "=")
-            oca.write(writepoint(e.Vertexes[0].Point))
-            oca.write(" ")
-            oca.write(writepoint(e.Vertexes[-1].Point))
-            oca.write("\r\n")
-        elif DraftGeomUtils.geomType(e) == "Circle":
-            if len(e.Vertexes) > 1:
-                oca.write("C" + str(count) + "=ARC ")
+    # writing file; one that was there stays where the export fails (902)
+    with writewhole.whole(filename) as path, pyopen(path, "w") as oca:
+        oca.write("#oca file generated from %s\r\n" % FreeCAD.ConfigGet("ExeName"))
+        oca.write("# edges\r\n")
+        count = 1
+        for e in edges:
+            if DraftGeomUtils.geomType(e) == "Line":
+                oca.write("L" + str(count) + "=")
                 oca.write(writepoint(e.Vertexes[0].Point))
                 oca.write(" ")
-                oca.write(writepoint(DraftGeomUtils.findMidpoint(e)))
-                oca.write(" ")
                 oca.write(writepoint(e.Vertexes[-1].Point))
-            else:
-                oca.write("C" + str(count) + "= ")
-                oca.write(writepoint(e.Curve.Center))
+                oca.write("\r\n")
+            elif DraftGeomUtils.geomType(e) == "Circle":
+                if len(e.Vertexes) > 1:
+                    oca.write("C" + str(count) + "=ARC ")
+                    oca.write(writepoint(e.Vertexes[0].Point))
+                    oca.write(" ")
+                    oca.write(writepoint(DraftGeomUtils.findMidpoint(e)))
+                    oca.write(" ")
+                    oca.write(writepoint(e.Vertexes[-1].Point))
+                else:
+                    oca.write("C" + str(count) + "= ")
+                    oca.write(writepoint(e.Curve.Center))
+                    oca.write(" ")
+                    oca.write(str(e.Curve.Radius))
+                oca.write("\r\n")
+            count += 1
+        oca.write("# faces\r\n")
+        for f in faces:
+            oca.write("A" + str(count) + "=S(POL")
+            for v in f.Vertexes:
                 oca.write(" ")
-                oca.write(str(e.Curve.Radius))
-            oca.write("\r\n")
-        count += 1
-    oca.write("# faces\r\n")
-    for f in faces:
-        oca.write("A" + str(count) + "=S(POL")
-        for v in f.Vertexes:
+                oca.write(writepoint(v.Point))
             oca.write(" ")
-            oca.write(writepoint(v.Point))
-        oca.write(" ")
-        oca.write(writepoint(f.Vertexes[0].Point))
-        oca.write(")\r\n")
-        count += 1
-
-    # closing
-    oca.close()
+            oca.write(writepoint(f.Vertexes[0].Point))
+            oca.write(")\r\n")
+            count += 1
     FCC.PrintMessage(translate("importOCA", "successfully exported") + " " + filename + "\n")

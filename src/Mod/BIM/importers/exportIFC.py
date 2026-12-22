@@ -45,6 +45,7 @@ import tempfile
 from builtins import open as pyopen
 
 import FreeCAD
+from freecad import writewhole
 import FreeCADGui
 import Arch
 import Draft
@@ -1643,10 +1644,13 @@ def export(exportList, filename, colors=None, preferences=None):
         if preferences["DEBUG"]:
             print("writing ", filename, "...")
 
-        if filename.lower().endswith("json"):
-            writeJson(filename, ifcfile)
-        else:
-            ifcfile.write(filename)
+        # a file that was there stays where the library fails (902); it goes by
+        # the extension, so the name is kept
+        with writewhole.whole_with_others(filename) as path:
+            if filename.lower().endswith("json"):
+                writeJson(path, ifcfile)
+            else:
+                ifcfile.write(path)
 
         if preferences["STORE_UID"]:
             # some properties might have been changed

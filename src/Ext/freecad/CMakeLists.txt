@@ -31,6 +31,7 @@ configure_file(utils.py ${NAMESPACE_DIR}/utils.py)
 configure_file(deprecation.py ${NAMESPACE_DIR}/deprecation.py)
 configure_file(prefs.py ${NAMESPACE_DIR}/prefs.py)
 configure_file(panelbutton.py ${NAMESPACE_DIR}/panelbutton.py COPYONLY)
+configure_file(writewhole.py ${NAMESPACE_DIR}/writewhole.py COPYONLY)
 
 # The way into the settings registry for the modules written in Python:
 # params.py reads definition files written with the classes of the code
@@ -90,6 +91,7 @@ INSTALL(
         worker.py
         worker_gui.py
         hiddenprocess.py
+        writewhole.py
     DESTINATION
         ${SITE_PACKAGE_DIR}
 )

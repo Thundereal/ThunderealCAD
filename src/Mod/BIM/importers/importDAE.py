@@ -20,6 +20,7 @@
 #***************************************************************************
 
 import FreeCAD, Mesh, ArchCommands, os, numpy, Draft, Part, types
+from freecad import writewhole
 from collections import defaultdict
 if FreeCAD.GuiUp:
     import FreeCADGui
@@ -686,6 +687,8 @@ def _export(exportSet, filename, colors):
     myscene = collada.scene.Scene("myscene", scenenodes)
     colmesh.scenes.append(myscene)
     colmesh.scene = myscene
-    colmesh.write(filename)
+    # a file that was there stays where the library fails (902)
+    with writewhole.whole(filename) as path:
+        colmesh.write(path)
     FreeCAD.Console.PrintMessage(
             translate("Arch","file %s successfully created.\n") % filename)

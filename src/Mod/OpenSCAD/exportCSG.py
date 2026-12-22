@@ -29,6 +29,7 @@ __author__ = "Keith Sloan <keith@sloan-home.co.uk>"
 __url__ = ["http://www.sloan-home.co.uk/Export/Export.html"]
 
 import FreeCAD
+from freecad import writewhole
 
 if FreeCAD.GuiUp:
     gui = True
@@ -254,23 +255,22 @@ def export(exportList, filename):
     # process Objects
     print("\nStart Export 0.1d\n")
     print("Open Output File")
-    csg = pythonopen(filename,'w')
-    print("Write Initial Output")
-    # Not sure if comments as per scad are allowed in csg file
-    csg.write("// CSG file generated from %s %s\n" % \
-            (FreeCAD.ConfigGet("ExeName"), '.'.join(FreeCAD.Version()[0:3])))
-    #write initial group statements - not sure if required
-    csg.write("group() {\n group(){\n")
-    for ob in exportList:
-        print(ob)
-        print("Name : " + ob.Name)
-        print("Type : " + ob.TypeId)
-        print("Shape : ")
-        print(ob.Shape)
-        process_object(csg, ob)
+    # a file that was there stays where the export fails (902)
+    with writewhole.whole(filename) as path, pythonopen(path, 'w') as csg:
+        print("Write Initial Output")
+        # Not sure if comments as per scad are allowed in csg file
+        csg.write("// CSG file generated from %s %s\n" % \
+                (FreeCAD.ConfigGet("ExeName"), '.'.join(FreeCAD.Version()[0:3])))
+        #write initial group statements - not sure if required
+        csg.write("group() {\n group(){\n")
+        for ob in exportList:
+            print(ob)
+            print("Name : " + ob.Name)
+            print("Type : " + ob.TypeId)
+            print("Shape : ")
+            print(ob.Shape)
+            process_object(csg, ob)
 
-    # write closing group braces
-    csg.write("}\n}\n")
-    # close file
-    csg.close()
+        # write closing group braces
+        csg.write("}\n}\n")
     FreeCAD.Console.PrintMessage("successfully exported" + " " + filename)

@@ -172,8 +172,12 @@ def run():
         check("over the block, the colour bar is drawn in front of it", on is not None,
               "zoomed out %s, over the block %s" % (off, on))
         if on is not None:
-            check("... its whole height", abs((on[3] - on[2]) - (off[3] - off[2])) <= SAME_HEIGHT,
-                  "%d px over the block, %d px off it" % (on[3] - on[2], off[3] - off[2]))
+            # not cut short; more is no fault: the block may be of the bar's own
+            # red above it, and those rows then count with the bar's
+            check("... its whole height",
+                  on[2] <= off[2] + SAME_HEIGHT and on[3] >= off[3] - SAME_HEIGHT,
+                  "rows %d to %d over the block, %d to %d off it"
+                  % (on[2], on[3], off[2], off[3]))
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

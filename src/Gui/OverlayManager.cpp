@@ -2861,6 +2861,12 @@ static const OverlayTabWidget *overlayOf(const QWidget *widget)
     return nullptr;
 }
 
+bool OverlayManager::overlayOutlinesText(const QWidget *widget)
+{
+    auto tab = overlayOf(widget);
+    return tab && tab->effectEnabled();
+}
+
 /// The side of the main window the overlay of \a widget is on;
 /// Qt::NoDockWidgetArea for a widget in no overlay
 static Qt::DockWidgetArea overlaySideOf(const QWidget *widget)
@@ -3226,37 +3232,8 @@ static void paintBoxGround(QWidget *widget, const QPaintEvent *ev)
     painter.drawRoundedRect(QRectF(area).adjusted(0.5, 0.5, -0.5, -0.5), 2.0, 2.0);
 }
 
-/// The overlay's row bands of \a view, painted on its viewport before its
-/// items are (OverlayManager::hasOverlayRowBands()). Every second row shown,
-/// counted by the rows shown above it as the style counts them -- in a tree
-/// a row with a colour to show is taller than one with a number, and
-/// collapsed rows do not count.
-static void paintRowBands(QAbstractItemView *view, const QPaintEvent *ev)
+void OverlayManager::overlayRowBrushes(const QAbstractItemView *view, QBrush &even, QBrush &odd)
 {
-    // The view's own alternate fill is the style sheet's, at its opacity
-    // and no other: off while the bands are on, back after
-    static const char *ownAlternate = "_fc_overlayOwnAlternate";
-    if (!OverlayManager::hasOverlayRowBands(view)) {
-        if (view->property(ownAlternate).toBool()) {
-            view->setProperty(ownAlternate, QVariant());
-            view->setAlternatingRowColors(true);
-        }
-        return;
-    }
-    if (view->alternatingRowColors()) {
-        view->setProperty(ownAlternate, true);
-        view->setAlternatingRowColors(false);
-    }
-    if (!view->model())
-        return;
-    // The rows as the view is about to paint them: its paint event lays out
-    // what is pending first, and this runs before it -- a property view's
-    // rows read here were those of before a row grew taller
-    struct LayoutAccess : QAbstractItemView {
-        using QAbstractItemView::executeDelayedItemsLayout;
-    };
-    (view->*&LayoutAccess::executeDelayedItemsLayout)();
-
     // what a style sheet set on the view, as for its items (PropertyEditor,
     // TreeWidget): its overlayItemBackground and overlayAlpha
     QBrush own;
@@ -3289,9 +3266,45 @@ static void paintRowBands(QAbstractItemView *view, const QPaintEvent *ev)
             }
         }
     }
-    const QBrush even = OverlayManager::overlayItemBackground(own, alpha, view);
-    QColor odd = view->palette().color(QPalette::AlternateBase);
-    odd.setAlpha(OverlayManager::overlayAlpha(alpha));
+    even = OverlayManager::overlayItemBackground(own, alpha, view);
+    QColor second = view->palette().color(QPalette::AlternateBase);
+    second.setAlpha(OverlayManager::overlayAlpha(alpha));
+    odd = QBrush(second);
+}
+
+/// The overlay's row bands of \a view, painted on its viewport before its
+/// items are (OverlayManager::hasOverlayRowBands()). Every second row shown,
+/// counted by the rows shown above it as the style counts them -- in a tree
+/// a row with a colour to show is taller than one with a number, and
+/// collapsed rows do not count.
+static void paintRowBands(QAbstractItemView *view, const QPaintEvent *ev)
+{
+    // The view's own alternate fill is the style sheet's, at its opacity
+    // and no other: off while the bands are on, back after
+    static const char *ownAlternate = "_fc_overlayOwnAlternate";
+    if (!OverlayManager::hasOverlayRowBands(view)) {
+        if (view->property(ownAlternate).toBool()) {
+            view->setProperty(ownAlternate, QVariant());
+            view->setAlternatingRowColors(true);
+        }
+        return;
+    }
+    if (view->alternatingRowColors()) {
+        view->setProperty(ownAlternate, true);
+        view->setAlternatingRowColors(false);
+    }
+    if (!view->model())
+        return;
+    // The rows as the view is about to paint them: its paint event lays out
+    // what is pending first, and this runs before it -- a property view's
+    // rows read here were those of before a row grew taller
+    struct LayoutAccess : QAbstractItemView {
+        using QAbstractItemView::executeDelayedItemsLayout;
+    };
+    (view->*&LayoutAccess::executeDelayedItemsLayout)();
+
+    QBrush even, odd;
+    OverlayManager::overlayRowBrushes(view, even, odd);
 
     QWidget *viewport = view->viewport();
     const int width = viewport->width();
@@ -3299,13 +3312,14 @@ static void paintRowBands(QAbstractItemView *view, const QPaintEvent *ev)
     QPainter painter(viewport);
     painter.setClipRegion(ev->region());
     auto band = [&](int top, int rowHeight, int shown) {
-        const QBrush &brush = (shown & 1) ? QBrush(odd) : even;
+        const QBrush &brush = (shown & 1) ? odd : even;
         if (brush.style() != Qt::NoBrush && brush.color().alpha() != 0)
             painter.fillRect(QRect(0, top, width, rowHeight), brush);
     };
 
     if (auto tree = qobject_cast<QTreeView*>(view)) {
         // a point past the indentation, in the first column shown
+        auto properties = qobject_cast<PropertyEditor::PropertyEditor*>(tree);
         auto header = tree->header();
         const int first = header->logicalIndexAt(0) >= 0 ? header->logicalIndexAt(0) : 0;
         const int x = std::max(header->sectionViewportPosition(first)
@@ -3320,7 +3334,10 @@ static void paintRowBands(QAbstractItemView *view, const QPaintEvent *ev)
             const QRect rect = tree->visualRect(index);
             if (rect.top() >= height)
                 break;
-            band(rect.top(), rect.height(), shown);
+            // a property view's group has a ground of its own over this one:
+            // the same under each, or their names' colour could not be one
+            // (PropertyEditor::overlayGroupText())
+            band(rect.top(), rect.height(), properties && properties->isGroupRow(index) ? 0 : shown);
         }
     }
     else if (auto table = qobject_cast<QTableView*>(view)) {

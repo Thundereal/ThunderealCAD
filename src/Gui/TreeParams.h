@@ -290,6 +290,21 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
+    /// Accessor for parameter TreeActiveColorChecked
+    ///
+    /// Set by the program once it has looked at the stored background colour
+    /// of the active object. The Light themes used to store a magenta; one
+    /// found on that first look is replaced by the colour they have now. A
+    /// magenta chosen afterwards stays.
+    static bool getTreeActiveColorChecked();
+    static const bool & defaultTreeActiveColorChecked();
+    static void removeTreeActiveColorChecked();
+    static void setTreeActiveColorChecked(const bool &v);
+    static const char *docTreeActiveColorChecked();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
     /// Accessor for parameter TreeEditColor
     ///
     /// Background colour of the tree view item of the object being edited.
@@ -560,6 +575,10 @@ public:
     static void setTreeToolTipIcon(const bool &v);
     static const char *docTreeToolTipIcon();
     //@}
+
+    // Auto generated code (Gui/TreeParams.py:declare_begin)
+    /// One-time replacement of a colour the Light themes used to store.
+    static void migrate();
 //[[[end]]]
 
     static void refreshTreeViews();

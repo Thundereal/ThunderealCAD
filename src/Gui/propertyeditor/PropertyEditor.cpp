@@ -40,6 +40,7 @@
 # include <QTimer>
 #endif
 
+#include <algorithm>
 #include <boost/algorithm/string/predicate.hpp>
 
 #include <App/Application.h>
@@ -641,6 +642,71 @@ void PropertyEditor::onRowsRemoved(const QModelIndex &, int, int)
     if (removingRows < 0 && activeEditor)
         activeEditor->setFocus();
     removingRows = 0;
+}
+
+bool PropertyEditor::isGroupRow(const QModelIndex& index) const
+{
+    auto item = index.isValid() ? static_cast<PropertyItem*>(index.internalPointer()) : nullptr;
+    return item && item->isSeparator();
+}
+
+/// WCAG 2, for a text of this size
+static constexpr double Readable = 4.5;
+
+/// The colour seen where \a top lies over the opaque \a below
+static QColor laidOver(const QBrush& top, const QColor& below)
+{
+    if (top.style() == Qt::NoBrush) {
+        return below;
+    }
+    const QColor colour = top.color();
+    const double a = colour.alphaF();
+    return QColor::fromRgbF(float(colour.redF() * a + below.redF() * (1 - a)),
+                            float(colour.greenF() * a + below.greenF() * (1 - a)),
+                            float(colour.blueF() * a + below.blueF() * (1 - a)));
+}
+
+QColor PropertyEditor::overlayGroupText() const
+{
+    const QBrush rows =
+        OverlayManager::overlayItemBackground(_overlayItemBackground, _overlayAlpha, this);
+    const QColor ground =
+        laidOver(background, laidOver(rows, OverlayManager::overlayViewGround(this)));
+    for (const QColor& colour : {groupColor, palette().color(QPalette::Text)}) {
+        if (OverlayManager::contrast(colour, ground) >= Readable) {
+            return colour;
+        }
+    }
+    return OverlayManager::contrast(Qt::black, ground) > OverlayManager::contrast(Qt::white, ground)
+        ? Qt::black
+        : Qt::white;
+}
+
+QColor PropertyEditor::overlayRowText(const QColor& sheet) const
+{
+    // Not Readable: over a middle grey the Dark sheets' text is 2.95 to 1 on a
+    // first row, and the user chose the second rows' colour as it looks there
+    constexpr double Lost = 2.9;
+    if (OverlayManager::overlayOutlinesText(this)) {
+        return sheet;
+    }
+    QBrush even, odd;
+    OverlayManager::overlayRowBrushes(this, even, odd);
+    const QColor behind = OverlayManager::overlayViewGround(this);
+    const QColor first = laidOver(even, behind);
+    const QColor second = laidOver(odd, behind);
+    auto worst = [&](const QColor& text) {
+        return std::min(OverlayManager::contrast(text, first),
+                        OverlayManager::contrast(text, second));
+    };
+    if (worst(sheet) < Lost) {
+        for (const QColor& colour : {QColor(Qt::black), QColor(Qt::white)}) {
+            if (worst(colour) >= Readable) {
+                return colour;
+            }
+        }
+    }
+    return sheet;
 }
 
 void PropertyEditor::drawBranches(QPainter *painter, const QRect &rect, const QModelIndex &index) const

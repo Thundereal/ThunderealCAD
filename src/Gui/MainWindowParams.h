@@ -393,10 +393,7 @@ public:
     //@{
     /// Accessor for parameter TaskDockDragged
     ///
-    /// You have dragged the edge of the docked panel that shows the tasks.
-    /// Its width is then yours, and the program no longer widens the panel
-    /// to show its commands whole. Stored by the program at the drag;
-    /// turned off, the width is chosen for you again from the next start.
+    /// You have dragged the edge of the docked panel that shows the tasks. Its width is then yours, and the program no longer widens the panel to show its commands whole. Stored by the program at the drag; turned off, the width is chosen for you again from the next start.
     static bool getTaskDockDragged();
     static const bool & defaultTaskDockDragged();
     static void removeTaskDockDragged();
@@ -408,10 +405,7 @@ public:
     //@{
     /// Accessor for parameter TaskDockOwnWidth
     ///
-    /// Width in pixels the docked panel that shows the tasks had before
-    /// the program widened it to show its commands whole; laid over the
-    /// 3D view, the panel takes this width. 0 means it was not widened.
-    /// Stored by the program.
+    /// Width in pixels the docked panel that shows the tasks had before the program widened it to show its commands whole; laid over the 3D view, the panel takes this width. 0 means it was not widened. Stored by the program.
     static long getTaskDockOwnWidth();
     static const long & defaultTaskDockOwnWidth();
     static void removeTaskDockOwnWidth();

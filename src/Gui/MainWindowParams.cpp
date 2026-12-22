@@ -464,16 +464,10 @@ static const App::ParamRegistry::Registrar _MainWindowParamsRegistrar({
 "change. Not for editing by hand."),
     App::ParamInfo("Gui", "MainWindowParams", "User parameter:BaseApp/Preferences/MainWindow", "TaskDockDragged", "TaskDockDragged", App::ParamInfo::Bool, false)
         .setTitle("Main window: task panel width chosen")
-        .setDoc("You have dragged the edge of the docked panel that shows the tasks.\n"
-"Its width is then yours, and the program no longer widens the panel\n"
-"to show its commands whole. Stored by the program at the drag;\n"
-"turned off, the width is chosen for you again from the next start."),
+        .setDoc("You have dragged the edge of the docked panel that shows the tasks. Its width is then yours, and the program no longer widens the panel to show its commands whole. Stored by the program at the drag; turned off, the width is chosen for you again from the next start."),
     App::ParamInfo("Gui", "MainWindowParams", "User parameter:BaseApp/Preferences/MainWindow", "TaskDockOwnWidth", "TaskDockOwnWidth", App::ParamInfo::Int, 0)
         .setTitle("Main window: task panel width before widening")
-        .setDoc("Width in pixels the docked panel that shows the tasks had before\n"
-"the program widened it to show its commands whole; laid over the\n"
-"3D view, the panel takes this width. 0 means it was not widened.\n"
-"Stored by the program."),
+        .setDoc("Width in pixels the docked panel that shows the tasks had before the program widened it to show its commands whole; laid over the 3D view, the panel takes this width. 0 means it was not widened. Stored by the program."),
     App::ParamInfo("Gui", "MainWindowParams", "User parameter:BaseApp/Preferences/MainWindow", "StatusBar", "StatusBar", App::ParamInfo::Bool, true)
         .setTitle("Main window: status bar")
         .setDoc("The status bar was last shown. Stored by the program when the\n"
@@ -1255,10 +1249,7 @@ void MainWindowParams::removeMainWindowState() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docTaskDockDragged() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
-"You have dragged the edge of the docked panel that shows the tasks.\n"
-"Its width is then yours, and the program no longer widens the panel\n"
-"to show its commands whole. Stored by the program at the drag;\n"
-"turned off, the width is chosen for you again from the next start.");
+"You have dragged the edge of the docked panel that shows the tasks. Its width is then yours, and the program no longer widens the panel to show its commands whole. Stored by the program at the drag; turned off, the width is chosen for you again from the next start.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -1286,10 +1277,7 @@ void MainWindowParams::removeTaskDockDragged() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docTaskDockOwnWidth() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
-"Width in pixels the docked panel that shows the tasks had before\n"
-"the program widened it to show its commands whole; laid over the\n"
-"3D view, the panel takes this width. 0 means it was not widened.\n"
-"Stored by the program.");
+"Width in pixels the docked panel that shows the tasks had before the program widened it to show its commands whole; laid over the 3D view, the panel takes this width. 0 means it was not widened. Stored by the program.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

@@ -333,8 +333,8 @@ public:
                      * right button of the mouse */
                 }
                 else {
-                    sketchgui->purgeHandler();  // no code after this line, Handler get deleted in
-                                                // ViewProvider
+                    sketchgui->purgeHandler();  // deletes this handler
+                    return true;
                 }
             }
             catch (const Base::Exception&) {
@@ -348,7 +348,8 @@ public:
         }
         else {  // exit extension tool if user clicked on empty space
             BaseGeoId = -1;
-            sketchgui->purgeHandler();  // no code after this line, Handler get deleted in ViewProvider
+            sketchgui->purgeHandler();  // deletes this handler
+            return true;
         }
 
         updateHint();

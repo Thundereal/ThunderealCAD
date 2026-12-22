@@ -4967,6 +4967,28 @@ fc_add_gui_test(GuiTreeColouredRowTextReads_tests_run
                 tree-coloured-row-text-reads.py
                 --timeout 300)
 
+# The Light themes' active object is not magenta, and a magenta an earlier
+# version stored goes at the first start; one chosen since stays (register
+# 917). The runs start from a user.cfg with it (GT_SEED_CFG).
+fc_add_gui_test(GuiLightActiveRowColour_tests_run
+                light-active-row-colour.py
+                --timeout 180)
+set_property(TEST GuiLightActiveRowColour_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/light-active-row-unchecked.user.cfg")
+fc_add_gui_test(GuiLightActiveRowColour_kept_tests_run
+                light-active-row-colour.py
+                --timeout 180)
+set_property(TEST GuiLightActiveRowColour_kept_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_CHECKED=1"
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/light-active-row-checked.user.cfg")
+
+# A list's second rows show in the Dark theme, docked and overlaid, and the
+# names of an overlaid property view's groups read, over any 3D background, in
+# Dark, Light and Classic (register 918)
+fc_add_gui_test(GuiListSecondRowsAndGroups_tests_run
+                list-second-rows-and-groups.py
+                --timeout 420)
+
 # The console's and the report view's colours stand out on their grounds.
 fc_add_gui_test(GuiOverlayTextColours_tests_run
                 overlay-text-colours.py

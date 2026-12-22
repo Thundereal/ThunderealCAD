@@ -6587,6 +6587,13 @@ fc_add_gui_test(GuiTdAreaDimension_tests_run
                 td-area-dimension.py
                 --timeout 300)
 
+# A moved section line undone and redone: the section's shapes, its drawing and the
+# dimension's missing mark come back with the line, nothing is cut again, and the step
+# after it can be redone; the dimension takes no guess by itself (register 927)
+fc_add_gui_test(GuiTdSectionUndoRedo_tests_run
+                td-section-undo-redo.py
+                --timeout 300)
+
 # The smart Dimension tool: picks by click, the preview following the mouse
 # and switching X / Y / aligned, a click on paper placing it as one step,
 # M cycling, Esc and its menu's Exit ending it with nothing left open, a

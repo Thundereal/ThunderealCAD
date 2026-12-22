@@ -34,6 +34,7 @@
 #include <vector>
 
 #include <QGraphicsView>
+#include <QMenu>
 #include <QPointer>
 
 #include <memory>
@@ -169,6 +170,11 @@ public:
     //! the tool ends; deleted once the event that ended it is done
     void deactivateHandler();
     bool isHandlerActive() const { return m_toolHandler != nullptr; }
+    //! opens the running tool's menu at \a viewportPos
+    void showToolMenu(const QPoint& viewportPos);
+    //! puts the running tool's entries for \a scenePos into \a menu, which is
+    //! closed with the tool; false where no tool runs
+    bool fillToolMenu(QMenu* menu, const QPointF& scenePos);
     //! the window the page is shown in (it may move to another: a page
     //! closed and opened again keeps its view)
     Gui::MDIView* ownView() const;
@@ -326,6 +332,11 @@ private:
     std::unique_ptr<TechDrawHandler> m_retiredHandler;
     //! the context menu the right button a tool took brings is no menu
     bool m_swallowContextMenu = false;
+    //! the running tool's menu while it is open (register 924)
+    QPointer<QMenu> m_toolMenu;
+    //! the buttons held as that menu closed -- a press beside it: their
+    //! release is no click of the tool
+    Qt::MouseButtons m_toolMenuClosedBy = Qt::NoButton;
     //! A finger pressed on the page and held there opens the menu of what is
     //! under it, as the right button does (register 375): the press' place,
     //! the time it is held

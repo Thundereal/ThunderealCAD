@@ -35,8 +35,15 @@ button** aborts it:
   move-then-click, not press-drag-release: picks are clicks, the preview
   follows the mouse with no button held, a click on empty paper places it.
   Nothing is registered. Its own keys end it, with nothing left of the
-  preview and no step: Esc ends the tool, the right button clears the
-  picks and again ends the tool, Ctrl+Z ends it. A page tool claims its keys
+  preview and no step: Esc and Ctrl+Z end it. The right button opens its
+  menu (register 924), as do the menu key, a finger held on the page and
+  Python's `showMenuAt()`: each dimension the picks make by name, Next
+  Dimension Type, Place Dimension Here, Take Back Last Pick, Clear Picks,
+  Exit Tool, and the page's own menu below. So the tool needs no keyboard.
+  Every page tool has this menu: `TechDrawHandler::fillMenu()` gives Exit,
+  and a tool adds what it can do at that moment. The right button dragged is
+  the navigation's and opens none; a press beside the open menu closes it and
+  is no click of the tool. A page tool claims its keys
   (`TechDrawHandler::takesKey()`) before any shortcut: Esc, and the key of
   the `TechDraw_NextToolMode` command (M unless rebound), which reaches it
   even though "M, M" is a shortcut. It also ends, the same way, when the
@@ -52,7 +59,7 @@ button** aborts it:
   move is the system's, not the user's (722). The keyboard is judged by the
   `FocusIn` event, which carries its reason, in the page's application-wide
   event filter, not by `QApplication::focusChanged`, which carries none.
-  `GuiTdSmartDimension`, `GuiTdDimensionToolPageSwitch`.
+  `GuiTdSmartDimension`, `GuiTdDimensionToolPageSwitch`, `GuiTdToolMenu`.
 - **Qt-native drags** (`QDrag`, drag and drop between widgets, a dock or a
   splitter dragged) stay Qt's: Qt already cancels them on Esc.
 

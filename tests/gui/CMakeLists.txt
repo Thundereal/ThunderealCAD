@@ -6304,7 +6304,7 @@ fc_add_gui_test(GuiTdAreaDimension_tests_run
 
 # The smart Dimension tool: picks by click, the preview following the mouse
 # and switching X / Y / aligned, a click on paper placing it as one step,
-# M cycling, Esc and the right button ending it with nothing left open, a
+# M cycling, Esc and its menu's Exit ending it with nothing left open, a
 # face giving an area, a preselection taken (register 541)
 fc_add_gui_test(GuiTdSmartDimension_tests_run
                 td-smart-dimension.py
@@ -6514,6 +6514,13 @@ fc_add_gui_test(GuiTdNoUndrawnLineStyles_tests_run td-no-undrawn-line-styles.py 
 fc_add_gui_test(GuiTdPageItemMenu_tests_run td-page-item-menu.py --timeout 400)
 fc_add_gui_test(GuiTdPageItemMenuRenderer_tests_run td-page-item-menu.py --timeout 400)
 set_property(TEST GuiTdPageItemMenuRenderer_tests_run APPEND PROPERTY ENVIRONMENT "GT_RENDERER=1")
+
+# A page tool's right-click menu: all the smart Dimension tool can do without a keyboard --
+# each dimension by name, next, place, take back a pick, clear, exit; the menu key, a finger
+# held, a page whose window is not the active one (924). With Qt's page and the 3D renderer's
+fc_add_gui_test(GuiTdToolMenu_tests_run td-tool-menu.py --timeout 300)
+fc_add_gui_test(GuiTdToolMenuRenderer_tests_run td-tool-menu.py --timeout 300)
+set_property(TEST GuiTdToolMenuRenderer_tests_run APPEND PROPERTY ENVIRONMENT "GT_RENDERER=1")
 
 # Change Appearance of Lines: a selected line's style sample, and a hidden line's name, read
 # in every look -- white on Windows 11's nearly white selection before (863)

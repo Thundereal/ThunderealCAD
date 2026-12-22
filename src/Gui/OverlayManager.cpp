@@ -174,8 +174,102 @@ public:
 
         // What the settings state goes in FRONT of the sheet: a sheet that
         // states its own for the same thing comes later and wins.
+        const QColor sheetText = textColour(activeStyleSheet);
         activeStyleSheet.prepend(fromSettings());
         activeStyleSheet = headerAtOverlayAlpha(activeStyleSheet);
+        // ... and this one behind it: it is there only where the sheet's own
+        // does not read
+        activeStyleSheet += panelTextRules(sheetText);
+    }
+
+    /// The colour a sheet gives every text, its rule for "*", or none
+    static QColor textColour(const QString &sheet) {
+        QString rules = sheet;
+        static const QRegularExpression comment(QStringLiteral("/\\*.*?\\*/"),
+                                                QRegularExpression::DotMatchesEverythingOption);
+        rules.remove(comment);
+        static const QRegularExpression all(QStringLiteral(
+            "(?:^|\\})\\s*\\*\\s*\\{([^}]*)\\}"));
+        static const QRegularExpression colour(QStringLiteral(
+            "(?:^|;)\\s*color\\s*:\\s*(?:(#\\w+|[a-zA-Z]+)|rgb\\(\\s*(\\d+)\\s*,"
+            "\\s*(\\d+)\\s*,\\s*(\\d+)\\s*\\))"));
+        const auto found = colour.match(all.match(rules).captured(1));
+        if (!found.hasMatch()) {
+            return {};
+        }
+        if (!found.captured(1).isEmpty()) {
+            return QColor(found.captured(1));
+        }
+        return QColor(found.captured(2).toInt(), found.captured(3).toInt(),
+                      found.captured(4).toInt());
+    }
+
+    /// What WCAG 2 asks of a text of a panel's size
+    static constexpr double Readable = 4.5;
+
+    /// The contrast of two colours, 1 to 21, as WCAG 2 defines it
+    static double contrast(const QColor &a, const QColor &b) {
+        auto luminance = [](const QColor &c) {
+            auto linear = [](double v) {
+                return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
+            };
+            return 0.2126 * linear(c.redF()) + 0.7152 * linear(c.greenF())
+                + 0.0722 * linear(c.blueF());
+        };
+        const double la = luminance(a);
+        const double lb = luminance(b);
+        return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
+    }
+
+    /** The text of an overlaid task panel, where the sheet's own does not read
+     * on it (register 899). The panel's ground is the theme's
+     * (docs/HandsOnQueue.md entry 69), the sheet's text is for what lies
+     * behind the overlay, and the two need not go together: Classic is a
+     * light theme that names a dark sheet, for its dark 3D view, and its task
+     * panels had near-white text on light boxes and buttons, 1.0 to 1.2 to 1.
+     * There the panel's text, its fields and its lists are the theme's, as in
+     * a docked panel. Asked of the two colours, not of the theme's name: a
+     * sheet somebody chose for another theme gets the same.
+     */
+    QString panelTextRules(const QColor &sheetText) {
+        const QPalette palette = qApp ? qApp->palette() : QPalette();
+        const QColor panel = themeColour("DialogBackgroundColor", palette.color(QPalette::Window));
+        const QColor text = themeColour("TextForegroundColor", palette.color(QPalette::WindowText));
+        const QColor field = themeColour("TextEditFieldBackgroundColor",
+                                         palette.color(QPalette::Base));
+        panelField = field;
+        const double read = sheetText.isValid() ? contrast(sheetText, panel) : Readable;
+        if (read >= Readable || contrast(text, panel) <= read) {
+            return {};
+        }
+        const QColor disabled = themeColour("TextDisabledColor",
+                                            palette.color(QPalette::Disabled, QPalette::WindowText));
+        // the second rows of a list, and a group box's ground: the panel's
+        // colour, a shade off the field's
+        const QColor band = field.lightness() < 128 ? field.lighter(125) : field.darker(106);
+        return QStringLiteral(
+                   "\n"
+                   "Gui--TaskView--TaskView QPushButton,"
+                   " Gui--TaskView--TaskPanelHost QPushButton { color: %1; }\n"
+                   "Gui--TaskView--TaskView QPushButton:disabled,"
+                   " Gui--TaskView--TaskPanelHost QPushButton:disabled { color: %2; }\n"
+                   "QSint--ActionGroup QToolButton[class=\"header\"] { color: %1; }\n"
+                   "QSint--ActionGroup QFrame[class=\"content\"] * {"
+                   " color: %1; alternate-background-color: %4; }\n"
+                   "QSint--ActionGroup QFrame[class=\"content\"] QComboBox,"
+                   " QSint--ActionGroup QFrame[class=\"content\"] QLineEdit,"
+                   " QSint--ActionGroup QFrame[class=\"content\"] QAbstractSpinBox,"
+                   " QSint--ActionGroup QFrame[class=\"content\"] QTextEdit,"
+                   " QSint--ActionGroup QFrame[class=\"content\"] QPlainTextEdit,"
+                   " QSint--ActionGroup QFrame[class=\"content\"] QAbstractItemView {"
+                   " background-color: %3; }\n"
+                   "QSint--ActionGroup QFrame[class=\"content\"] QTabBar::tab,"
+                   " QSint--ActionGroup QFrame[class=\"content\"] QHeaderView::section {"
+                   " color: %1; background-color: %4; }\n"
+                   "QSint--ActionGroup QFrame[class=\"content\"] QTabBar::tab:selected {"
+                   " background-color: %3; }\n"
+                   "QSint--ActionGroup QFrame[class=\"content\"] *:disabled { color: %2; }\n")
+            .arg(text.name(), disabled.name(), field.name(), band.name());
     }
 
     /** A list's column header in an overlay (docs/HandsOnQueue.md entry
@@ -336,6 +430,9 @@ public:
 
     ParameterGrp::handle handle;
     QString activeStyleSheet;
+    /// The theme's ground for a list, for the ones of an overlaid task panel
+    /// whose text does not read on the 3D view's colour (paintRowBands())
+    QColor panelField;
     bool hideTab = false;
     std::array<std::string, 3> seen;
 
@@ -3169,6 +3266,27 @@ static void paintRowBands(QAbstractItemView *view, const QPaintEvent *ev)
     const QVariant ownAlpha = view->property("overlayAlpha");
     if (ownAlpha.isValid())
         alpha = ownAlpha.toInt();
+    if (own.style() == Qt::NoBrush) {
+        // A list in a task panel has the panel's text colour, which need not
+        // read on the 3D view's: black on Classic's dark blue, or in the Light
+        // theme on a dark background. The theme's ground for a list then
+        // (register 899)
+        using Sheet = OverlayStyleSheet;
+        const QColor field = Sheet::instance()->panelField;
+        const QColor text = view->palette().color(QPalette::Text);
+        const QBrush items = OverlayManager::overlayItemBackground(own, alpha, view);
+        const bool lost = field.isValid() && items.style() != Qt::NoBrush
+            && Sheet::contrast(text, items.color()) < Sheet::Readable
+            && Sheet::contrast(text, field) > Sheet::contrast(text, items.color());
+        for (auto p = lost ? view->parentWidget() : nullptr; p; p = p->parentWidget()) {
+            if (qobject_cast<QFrame*>(p)
+                    && p->property("class").toString() == QLatin1String("content")) {
+                own = QBrush(field);
+                alpha = OverlayManager::overlayAlpha(alpha);
+                break;
+            }
+        }
+    }
     const QBrush even = OverlayManager::overlayItemBackground(own, alpha, view);
     QColor odd = view->palette().color(QPalette::AlternateBase);
     odd.setAlpha(OverlayManager::overlayAlpha(alpha));

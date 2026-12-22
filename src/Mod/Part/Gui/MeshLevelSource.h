@@ -232,6 +232,13 @@ void queueLevelGuiWork(const void *tag, std::function<void()> body,
                        bool descent = true, std::string doc = {},
                        bool first = false);
 
+/// Queue the rebuild that the pump item running now leaves to a turn of its
+/// own. The rest of a refinement waits for a load as its landing did
+/// (docs/DocumentLoad.md sec 18.11): not held, the rebuilds of many landings
+/// that ran just before a load parked its first visual went on among the
+/// load's first pictures (register 938).
+void queueLandingRebuild(const void *tag, std::function<void()> body);
+
 /// Whether the load of the document named \a doc still has visuals to
 /// build: its queue of parked visuals is not empty. Defined with that
 /// queue, in ViewProviderExt.cpp. GUI thread.

@@ -8428,7 +8428,7 @@ void ViewProviderPartExt::updateVisual()
         ++meshLadder.visualFillSeq;
         const void *tsh = cachedShape.getShape().TShape().get();
         const unsigned seq = meshLadder.visualFillSeq;
-        queueLevelGuiWork(
+        queueLandingRebuild(
             faceset ? static_cast<const void *>(faceset)
                     : static_cast<const void *>(lineset),
             [this, tsh, seq]() {
@@ -8443,8 +8443,7 @@ void ViewProviderPartExt::updateVisual()
                     return;
                 Base::StateLocker deferred(s_deferredVisualRun);
                 updateVisual();
-            },
-            /*descent*/ true);
+            });
         VisualTouched = false;
         return;
     }

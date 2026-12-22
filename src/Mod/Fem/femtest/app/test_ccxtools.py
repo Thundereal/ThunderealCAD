@@ -145,8 +145,11 @@ class TestCcxTools(unittest.TestCase):
         exit 201, "the number of characters in the name of the input deck
         (without .inp) exceeds 127 characters"."""
         import os
+        from femsolver import settings
         from femsolver.calculix.calculixtools import CalculiXTools
 
+        if not settings.get_binary("Calculix", silent=True):
+            self.skipTest("no CalculiX binary")
         solver, mesh = self._calculix_solver_on_box()
         # the deck is named after the mesh object
         deck = mesh.Name
@@ -157,7 +160,8 @@ class TestCcxTools(unittest.TestCase):
         solver.WorkingDirectory = work
 
         tool = CalculiXTools(solver)
-        tool.run(blocking=True)
+        # False for a ccx that did not start, whose exit code reads 0
+        self.assertTrue(tool.run(blocking=True), tool.process.errorString())
         out = tool.process.readAllStandardOutput().data().decode(errors="replace")
         self.assertEqual(
             (tool.process.exitStatus(), tool.process.exitCode()),

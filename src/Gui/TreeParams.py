@@ -21,6 +21,7 @@
 # ***************************************************************************
 '''Auto code generator for parameters in Preferences/TreeView
 '''
+import cog
 import sys
 from os import sys, path
 
@@ -29,7 +30,7 @@ sys.path.append(path.join(path.dirname(path.dirname(path.abspath(__file__))), 'T
 import params_utils
 
 from params_utils import ParamBool, ParamInt, ParamString, ParamUInt,\
-                         ParamFloat, ParamSpinBox, ParamColor, ParamHex
+                         ParamFloat, ParamSpinBox, ParamColor, ParamHex, auto_comment
 
 NameSpace = 'Gui'
 ClassName = 'TreeParams'
@@ -99,6 +100,11 @@ Params = [
     ParamUInt('TreeActiveColor',  0xe6e6ffff, on_change=True,
         doc = "Background colour of the tree view item of an active object, such\n"
               "as the active body or part."),
+    ParamBool('TreeActiveColorChecked', False,
+        doc = "Set by the program once it has looked at the stored background colour\n"
+              "of the active object. The Light themes used to store a magenta; one\n"
+              "found on that first look is replaced by the colour they have now. A\n"
+              "magenta chosen afterwards stays."),
     ParamUInt('TreeEditColor',  0x929200ff, on_change=True,
         title = 'Tree Edit Color',
         doc = "Background colour of the tree view item of the object being edited."),
@@ -164,6 +170,11 @@ Params = [
 
 def declare_begin():
     params_utils.declare_begin(sys.modules[__name__])
+    cog.out(f'''
+    {auto_comment()}
+    /// One-time replacement of a colour the Light themes used to store.
+    static void migrate();
+''')
 
 def declare_end():
     params_utils.declare_end(sys.modules[__name__])

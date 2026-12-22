@@ -103,6 +103,24 @@ public:
     /// when; OverlayManager::hasOverlayRowBands())
     bool overlayLook() const { return _overlayLook; }
     void setOverlayLook(bool on);
+    /// Whether the row of \a index is a group's name, not a property
+    bool isGroupRow(const QModelIndex& index) const;
+    /** The colour of a group's name while the view is overlaid. The style
+     * sheet's where it reads on what is behind it, groupBackground over the
+     * overlay's rows over the 3D view; the other rows' text where that one
+     * does; else black or white, one of which always does (register 918: 50
+     * on a grey of 108 was 2.4 to 1 in the Dark theme).
+     */
+    QColor overlayGroupText() const;
+    /** The colour of the properties' names and values while the view is
+     * overlaid: \a sheet, the style sheet's, unless it is lost on one of the
+     * two bands they stand on and black or white reads on both. The Dark
+     * sheets' #f0f0f0 over a white 3D view: 1.1 to 1 on a first row and 3 on
+     * a second one (register 918). An overlay that outlines its texts keeps
+     * the sheet's: the outline is dark, made for a light text, and a black one
+     * runs into it.
+     */
+    QColor overlayRowText(const QColor& sheet) const;
 
     bool isBinding() const { return binding; }
     void openEditor(const QModelIndex &index);

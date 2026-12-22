@@ -28,6 +28,7 @@
 #include <QRegion>
 #include <FCGlobal.h>
 
+class QAbstractItemView;
 class QAction;
 class QDockWidget;
 class QPainter;
@@ -232,6 +233,14 @@ public:
      * tree, which keeps its ground behind each item's text (TreeWidget).
      */
     static bool hasOverlayRowBands(const QWidget *view);
+    /** The two brushes of the bands of \a view: \a even under the first row
+     * shown and every other one after it, \a odd under the rest; laid over the
+     * 3D view (overlayViewGround()).
+     */
+    static void overlayRowBrushes(const QAbstractItemView *view, QBrush &even, QBrush &odd);
+    /// Whether the overlay \a widget is in draws an outline around its texts
+    /// (the style sheet's enableEffect)
+    static bool overlayOutlinesText(const QWidget *widget);
 
     /** Every scroll area in \a widget, \a widget too, given the thin bars
      * laid over it (Gui::OverlayScrollBars) while it shows the overlay look,

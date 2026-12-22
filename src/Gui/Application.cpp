@@ -162,6 +162,7 @@
 #include "TaskView/TaskDialogPython.h"
 #include "ToolBarManager.h"
 #include "TransactionObject.h"
+#include "TreeParams.h"
 #include "TextDocumentEditorView.h"
 #ifdef FC_SHADER_GRAPH_EDITOR
 # include "ShaderGraphView.h"
@@ -3039,6 +3040,7 @@ void Application::initApplication()
         // Preferences/View/Render before anything reads them.
         RenderParams::migrate();
         ViewParams::migrate();
+        TreeParams::migrate();
         new Base::ScriptProducer( "FreeCADGuiInit", FreeCADGuiInit );
         init_resources();
         setCategoryFilterRules();

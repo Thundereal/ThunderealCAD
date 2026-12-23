@@ -154,6 +154,69 @@ class TestModel(Base):
         self.assertTrue(hole.IsSize)
         self.assertTrue(width.IsSize)
 
+    def test_the_length_of_one_edge(self):
+        # The user, 2026-12-23: "I select an edge, it says edge length dimension is
+        # not supported. We should support that" (register 972)
+        def edge(*points):
+            for i, e in enumerate(self.solid.Shape.Edges):
+                if all(e.distToShape(Part.Vertex(p))[0] < 1e-6 for p in points):
+                    return "Edge%d" % (i + 1)
+            self.fail("no edge at %s" % (points,))
+
+        def length(name, *points):
+            feat = self.add("TolerancedFeature", "Feature",
+                            References=[(self.solid, [edge(*points)])])
+            return self.add("Dimension", name, Type="CurveLength", Features=[feat])
+
+        front = length("Front", V(5, 0, 10), V(35, 0, 10))
+        rim = length("Rim", V(23, 10, 10), V(17, 10, 10))
+        self.recompute()
+        self.assertAlmostEqual(front.Nominal.Value, 40)
+        self.assertEqual(front.EquivalentText, "40.00")
+        # Drawn as a distance is, along the edge and beside the part; no leader
+        along = front.Plane.Rotation.multVec(V(1, 0, 0))
+        self.assertAlmostEqual(abs(along.x), 1)
+        self.assertGreater(front.Presentation.BoundBox.XLength, 39.9)
+        # A curved one's is said to be along the curve
+        self.assertAlmostEqual(rim.Nominal.Value, 6 * math.pi)
+        self.assertEqual(rim.EquivalentText, "\u231218.85")
+
+    def test_one_size_for_several_holes(self):
+        box = Part.makeBox(60, 40, 10)
+        spots = ((10, 10), (50, 10), (10, 30), (50, 30))
+        for x, y in spots:
+            box = box.cut(Part.makeCylinder(3, 10, V(x, y, 0)))
+        box = box.cut(Part.makeCylinder(5, 10, V(30, 20, 0)))
+        plain = self.doc.addObject("Part::Feature", "Plate")
+        plain.Shape = box
+        self.doc.recompute()
+        pset = PMI.getSet(plain)
+
+        def size(name, faces, **props):
+            dim = self.doc.addObject("PMI::Dimension", name)
+            pset.addObject(dim)
+            dim.Features = [PMI.feature(pset, plain, faces)]
+            for key, value in props.items():
+                setattr(dim, key, value)
+            return dim
+
+        holes = [face_at(box, V(x + 3, y, 5)) for x, y in spots]
+        rim = next("Edge%d" % (i + 1) for i, e in enumerate(box.Edges)
+                   if isinstance(e.Curve, Part.Circle) and e.Curve.Center.isEqual(
+                       V(10, 10, 10), 1e-6))
+        four = size("Four", holes, Upper=0.1, Lower=-0.1)
+        basic = size("Exact", holes[:3], Basic=True)
+        radius = size("Radii", holes[:2], Type="Radius")
+        one = size("One", holes[:1])
+        same = size("Same", [holes[0], rim])
+        self.recompute()
+        self.assertEqual(four.EquivalentText, "4X \u23006.00 \u00b10.1")
+        self.assertEqual(basic.EquivalentText, "3X [\u23006.00]")
+        self.assertEqual(radius.EquivalentText, "2X R3.00")
+        self.assertEqual(one.EquivalentText, "\u23006.00")
+        # A hole with its rim is one hole
+        self.assertEqual(same.EquivalentText, "\u23006.00")
+
     def test_a_pattern_of_holes_is_of_size(self):
         # Two more holes, one of the same size: "2X" is a pattern of features
         # of size, a hole of another size with them is not

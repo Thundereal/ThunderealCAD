@@ -230,6 +230,32 @@ bool Transaction::absorbable() const
     return true;
 }
 
+bool Transaction::derivedOnly() const
+{
+    if (!absorbable())
+        return false;
+    for (const auto& info : _Objects.get<0>()) {
+        for (const auto& pd : info.second->_PropChangeMap) {
+            if (!pd.second.derived)
+                return false;
+        }
+    }
+    return true;
+}
+
+bool Transaction::wroteByHand(const TransactionalObject* obj) const
+{
+    const auto& objects = _Objects.get<1>();
+    auto it = objects.find(obj);
+    if (it == objects.end())
+        return false;
+    const TransactionObject* to = it->second;
+    if (to->status != TransactionObject::Chn || to->_frozen >= 0)
+        return true;
+    return std::any_of(to->_PropChangeMap.begin(), to->_PropChangeMap.end(),
+                       [](const auto& pd) { return !pd.second.derived; });
+}
+
 bool Transaction::absorb(Transaction& later)
 {
     if (!later.absorbable())
@@ -929,6 +955,16 @@ void TransactionObject::setProperty(const Property* pcProp)
         auto obj = Base::freecad_dynamic_cast<DocumentObject>(pcProp->getContainer());
         if (!obj || !obj->isRecomputing())
             data.followed = false;
+    }
+    if (data.derived) {
+        // The same for one a recompute derived and somebody set after it, in
+        // the one step: theirs, and no redo takes it back (register 927).
+        // Not a write some recompute makes, which is no one's
+        auto obj = Base::freecad_dynamic_cast<DocumentObject>(pcProp->getContainer());
+        auto doc = obj ? obj->getDocument() : nullptr;
+        if (obj && !obj->isRecomputing() && !TransactionDerived::active(obj)
+                && !(doc && doc->testStatus(Document::Recomputing)))
+            data.derived = false;
     }
     if(!data.property && data.name.empty()) {
         static_cast<DynamicProperty::PropData&>(data) = 

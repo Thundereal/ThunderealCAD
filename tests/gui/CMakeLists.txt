@@ -6483,6 +6483,13 @@ fc_add_gui_test(GuiTdViewDotsUnderPointer_tests_run
 # radius in screen pixels at any zoom, Qt and the page renderer
 fc_add_gui_test(GuiTdPickRadiusPixels_tests_run td-pick-radius-pixels.py --timeout 300)
 
+# register 961: a picture, a symbol and a text on a TechDraw page are picked where they are
+# drawn at any zoom, with the frames hidden; and the same on a high resolution screen
+fc_add_gui_test(GuiTdPickContentAnyZoom_tests_run td-pick-content-any-zoom.py --timeout 420)
+fc_add_gui_test(GuiTdPickContentAnyZoomHiDpi_tests_run td-pick-content-any-zoom.py --timeout 420)
+set_property(TEST GuiTdPickContentAnyZoomHiDpi_tests_run APPEND PROPERTY
+             ENVIRONMENT "QT_SCALE_FACTOR=2;GT_RATIO=2")
+
 # register 602, the follow-up: every line item on a TechDraw page -- a leader's line, an arrow
 # head, dimension, balloon and section lines, a detail's circle -- is picked within the same
 # radius in screen pixels as an edge, at any zoom

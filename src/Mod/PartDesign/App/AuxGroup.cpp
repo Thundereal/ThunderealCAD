@@ -26,6 +26,7 @@
 
 #include <boost/algorithm/string/predicate.hpp>
 
+#include <Mod/Part/App/BodyBase.h>
 #include <Mod/Part/App/PartParams.h>
 
 #include "Body.h"
@@ -78,6 +79,21 @@ bool AuxGroup::allowDuplicateLabel() const
 {
     return inherited::allowDuplicateLabel()
         && !Part::PartParams::getAuxGroupUniqueLabel();
+}
+
+void AuxGroup::onDocumentRestored()
+{
+    inherited::onDocumentRestored();
+    // A file from before Misc left PMI's set beside it has the set, and every
+    // annotation in it, saved here a second time (register 973)
+    if (getBody() && getGroupType() == MiscGroup) {
+        for (auto obj : Group.getValues()) {
+            if (obj && Part::BodyBase::typeKind(obj->getTypeId()) == "Annotation") {
+                refresh();
+                break;
+            }
+        }
+    }
 }
 
 PartDesign::Body *AuxGroup::getBody() const

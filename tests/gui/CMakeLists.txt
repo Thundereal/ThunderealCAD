@@ -4465,6 +4465,11 @@ fc_add_gui_test(GuiTaskFormLeastWidth_tests_run task-form-least-width-honoured.p
 # the whole of it in the hint: five panels, docked, in an overlay, dragged
 fc_add_gui_test(GuiPanelTextsWhole_tests_run panel-texts-whole-while-room.py
                 --timeout 600)
+# ... and a number in it is never cut, docked, in an overlay, dragged narrow, in
+# Classic and Dark: the names give way (register 953)
+fc_add_gui_test(GuiPanelNumbersWholeClassic_tests_run panel-numbers-whole.py --timeout 600)
+fc_add_gui_test(GuiPanelNumbersWholeDark_tests_run panel-numbers-whole.py --timeout 600)
+set_property(TEST GuiPanelNumbersWholeDark_tests_run APPEND PROPERTY ENVIRONMENT "GT_KIND=Dark")
 # The Light and Dark packs switch the window to the custom title bar, and this
 # test runs through that switch: it is what guards the window being Qt's
 # active window again after it. On X11 it was not -- no overlaid panel had the

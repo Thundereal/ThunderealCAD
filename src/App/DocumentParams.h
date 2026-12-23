@@ -424,9 +424,7 @@ public:
     //@{
     /// Accessor for parameter BackupPolicy
     ///
-    /// Save a document to a temporary file first and move it over the old
-    /// file only once the write succeeded, keeping backups as configured.
-    /// Turn off to keep no backup, whatever the backup settings say.
+    /// Save a document to a temporary file first and move it over the old file only once the write succeeded, keeping backups as configured. Turn off to keep no backup, whatever the backup settings say.
     static bool getBackupPolicy();
     static const bool & defaultBackupPolicy();
     static void removeBackupPolicy();

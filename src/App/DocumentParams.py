@@ -261,8 +261,9 @@ Params = [
               "valid name or already taken, instead of refusing to add it. A\n"
               "warning reports the name chosen."),
     ParamBool('BackupPolicy', True,
-        doc = "Save a document to a temporary file first and move it over the old\n"
-              "file only once the write succeeded, keeping backups as configured.\n"
+        title = 'Backup Policy',
+        doc = "Save a document to a temporary file first and move it over the old "
+              "file only once the write succeeded, keeping backups as configured. "
               "Turn off to keep no backup, whatever the backup settings say."),
     ParamBool('CreateBackupFiles', True,
         doc = "Keep the previous version of a document file as a backup each time\n"

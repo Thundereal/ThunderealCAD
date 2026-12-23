@@ -77,7 +77,6 @@ Preferences/Document/AutoRemoveFile cb94658adc
 Preferences/Document/AutoSaveCompressed 63b4eec946
 Preferences/Document/AutoSaveEnabled ecaaa1f4f9
 Preferences/Document/AutoSaveTimeout b59c2b6974
-Preferences/Document/BackupPolicy df532f6742
 Preferences/Document/BlobAppendSize 7e4ed9bc7c
 Preferences/Document/BlobCompression 4d99c42d20
 Preferences/Document/BlobSegmentSize 7bcf9e03a6

@@ -862,9 +862,7 @@ static const App::ParamRegistry::Registrar _DocumentParamsRegistrar({
 "warning reports the name chosen."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "BackupPolicy", "BackupPolicy", App::ParamInfo::Bool, true)
         .setTitle("Backup Policy")
-        .setDoc("Save a document to a temporary file first and move it over the old\n"
-"file only once the write succeeded, keeping backups as configured.\n"
-"Turn off to keep no backup, whatever the backup settings say."),
+        .setDoc("Save a document to a temporary file first and move it over the old file only once the write succeeded, keeping backups as configured. Turn off to keep no backup, whatever the backup settings say."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "CreateBackupFiles", "CreateBackupFiles", App::ParamInfo::Bool, true)
         .setTitle("Create Backup Files")
         .setDoc("Keep the previous version of a document file as a backup each time\n"
@@ -1864,9 +1862,7 @@ void DocumentParams::removeAutoNameDynamicProperty() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docBackupPolicy() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"Save a document to a temporary file first and move it over the old\n"
-"file only once the write succeeded, keeping backups as configured.\n"
-"Turn off to keep no backup, whatever the backup settings say.");
+"Save a document to a temporary file first and move it over the old file only once the write succeeded, keeping backups as configured. Turn off to keep no backup, whatever the backup settings say.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

@@ -61,6 +61,7 @@
 #include <QSaveFile>
 #include <QSysInfo>
 
+#include <Base/InnerName.h>
 #include <Base/Console.h>
 #include <Base/Exception.h>
 #include <Base/FileInfo.h>
@@ -629,10 +630,7 @@ bool rollForward(const QString& folder, const QString& stage, bool sync)
             // record naming anything outside it was not written by a save,
             // and is taken for no record, so the stage is thrown away.
             const QString rel = line.mid(7);
-            const QString clean = QDir::cleanPath(rel);
-            if (rel.isEmpty() || QDir::isAbsolutePath(rel) || clean == QLatin1String("..")
-                    || clean.startsWith(QLatin1String("../")) || rel.contains(QLatin1Char('\\'))
-                    || rel.contains(QLatin1Char(':'))) {
+            if (!Base::isInnerName(rel.toStdString())) {
                 FC_WARN("the save record beside '" << folder.toStdString()
                         << "' names a file outside it, '" << rel.toStdString()
                         << "'; the stage is thrown away");
@@ -766,6 +764,9 @@ void FolderSave::commit(const std::string& folder, const std::vector<std::string
     QByteArray bytes(commitHeader);
     bytes += '\n';
     for (const auto& rel : removals) {
+        // the record has a line for each
+        if (rel.find('\n') != std::string::npos)
+            continue;
         bytes += "remove ";
         bytes += QByteArray::fromStdString(rel);
         bytes += '\n';

@@ -17,7 +17,20 @@ TEST(InnerNameTest, namesOfADocumentsOwnFiles)
 TEST(InnerNameTest, namesThatLeaveTheFolder)
 {
     for (const char* name : {"", "/a", "\\a", "..", "../a", "..\\a", "a/../../b", "a\\..\\b",
-                             "a/..", "C:a", "C:\\a", "a:b", "a\nb"}) {
+                             "a/.."}) {
         EXPECT_FALSE(Base::isInnerName(name)) << name;
+    }
+}
+
+TEST(InnerNameTest, namesOnlySomeSystemsHave)
+{
+    // lawful for a file here and there, a drive or a stream on Windows
+#ifdef _WIN32
+    constexpr bool lawful = false;
+#else
+    constexpr bool lawful = true;
+#endif
+    for (const char* name : {"C:a", "C:\\a", "photo 12:30.png", "a\nb"}) {
+        EXPECT_EQ(Base::isInnerName(name), lawful) << name;
     }
 }

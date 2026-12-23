@@ -14131,6 +14131,48 @@ class EntriesStayInTheirFolderCases(unittest.TestCase):
         self.assertIsNotNone(doc.getObject("Other"), "the save did not go in")
         self.assertEqual(doc.Other.Integer, 9)
 
+    @unittest.skipIf(sys.platform == "win32", "no such file name there")
+    def testAnOldNameWithAColonIsTheDocumentsOwn(self):
+        """An attached file was once saved under its own name, which may have a
+        colon where the system allows one"""
+        folder = os.path.join(self.dir, "part")
+        os.makedirs(folder)
+        attached = os.path.join(self.dir, "photo 12:30.png")
+        with open(attached, "wb") as f:
+            f.write(b"picture" * 1000)
+        doc = FreeCAD.newDocument("Entries")
+        doc.SaveSchemaVersion = 4
+        obj = doc.addObject("App::FeaturePython", "Obj")
+        obj.addProperty("App::PropertyFileIncluded", "File")
+        obj.File = attached
+        doc.saveAs(folder)
+        FreeCAD.closeDocument(doc.Name)
+        # as it was written then
+        cleaned = [n for n in os.listdir(folder) if n.endswith(".png")]
+        self.assertEqual(len(cleaned), 1)
+        old = os.path.join(folder, "photo 12:30.png")
+        os.rename(os.path.join(folder, cleaned[0]), old)
+        for name in os.listdir(folder):
+            if name.endswith(".xml"):
+                path = os.path.join(folder, name)
+                with open(path, encoding="utf-8") as f:
+                    text = f.read()
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(text.replace(cleaned[0], "photo 12:30.png"))
+
+        def content(document):
+            with open(document.Obj.File, "rb") as f:
+                return f.read()
+
+        doc = FreeCAD.openDocument(folder)
+        self.assertEqual(content(doc), b"picture" * 1000)
+        doc.addObject("App::FeatureTest", "Other")
+        doc.save()
+        FreeCAD.closeDocument(doc.Name)
+        doc = FreeCAD.openDocument(folder)
+        self.assertIsNotNone(doc.getObject("Other"), "the save did not go in")
+        self.assertEqual(content(doc), b"picture" * 1000)
+
     def testAProjectIsUnpackedIntoItsFolder(self):
         import zipfile
 

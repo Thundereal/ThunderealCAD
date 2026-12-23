@@ -6,8 +6,6 @@
 
 bool Base::isInnerName(const std::string& name)
 {
-    // ':' is a drive's or a stream's on Windows, and no name of ours has one;
-    // nor a control character, a line end among them
     if (name.empty() || name.front() == '/' || name.front() == '\\') {
         return false;
     }
@@ -15,9 +13,14 @@ bool Base::isInnerName(const std::string& name)
     for (std::size_t i = 0; i <= name.size(); ++i) {
         if (i < name.size()) {
             const char c = name[i];
+#ifdef _WIN32
+            // ':' is a drive's or a stream's there. Elsewhere a document may
+            // have a file with one, or with a control character: attached
+            // files were once saved under their own name ("photo 12:30.png")
             if (c == ':' || (static_cast<unsigned char>(c) < 0x20)) {
                 return false;
             }
+#endif
             if (c != '/' && c != '\\') {
                 continue;
             }

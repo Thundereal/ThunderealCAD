@@ -63,12 +63,55 @@ const runnable = (safe: boolean, st: Record<string, any>) =>
 /// members), filed by its content: the same bytes at any theme and size.
 const iconCache = new Map<string, Promise<string | null>>();
 
+/// How long one ask for an icon waits. Longer than another op: a desktop busy
+/// with a load answers late, and an ask given up is one it answers for nothing
+/// while the next one queues behind it (register 948).
+const ICON_ANSWER_MS = 30000;
+/// The pauses between the asks for an icon that got no answer; after the last
+/// one the button keeps its text until something asks anew.
+const ICON_PAUSES_MS = [1000, 2000, 4000, 8000];
+/// How long a button stays blank for its icon before it shows its text, which
+/// gives way to the icon whenever that comes.
+const ICON_BLANK_MS = 10000;
+
+/// The next time the connection is up.
+const connectionUp = () => new Promise<void>((resolve) => {
+  const seen = (e: Event) => {
+    if (!(e as CustomEvent).detail) return;
+    window.removeEventListener('fc:connection', seen);
+    resolve();
+  };
+  window.addEventListener('fc:connection', seen);
+});
+
+/// An icon's answer, asked for again where none came: on the next connection
+/// when this one went, after a growing pause when the desktop was silent. Any
+/// answer of the server's, a refusal too, is the answer.
+async function askIcon(op: string, fields: Record<string, unknown>): Promise<any> {
+  for (let silent = 0; ;) {
+    try {
+      return await sendOp(op, fields, ICON_ANSWER_MS);
+    }
+    catch (err: any) {
+      if (err?.code === 'Offline') {
+        await connectionUp();
+      }
+      else if (err?.code === 'Timeout' && silent < ICON_PAUSES_MS.length) {
+        await new Promise((r) => setTimeout(r, ICON_PAUSES_MS[silent++]));
+      }
+      else {
+        throw err;
+      }
+    }
+  }
+}
+
 function iconUrl(theme: string, name: string, px: number): Promise<string | null> {
   const image = isImageId(name);
   const key = image ? name : `${theme}\n${name}\n${px}`;
   let p = iconCache.get(key);
   if (!p) {
-    p = (image ? sendOp('widgets.image', { name }) : sendOp('widgets.icon', { name, size: px }))
+    p = (image ? askIcon('widgets.image', { name }) : askIcon('widgets.icon', { name, size: px }))
       .then((r) => {
         if (r.format === 'svg' && typeof r.data === 'string')
           return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(r.data);
@@ -77,8 +120,8 @@ function iconUrl(theme: string, name: string, px: number): Promise<string | null
         return null;
       })
       .catch((err) => {
-        // Offline is not an answer about the icon: forget it, ask again.
-        if (err?.code === 'Offline' || err?.code === 'Timeout') iconCache.delete(key);
+        // Silence is not an answer about the icon: forget it, ask again.
+        if (err?.code === 'Timeout') iconCache.delete(key);
         return null;
       });
     iconCache.set(key, p);
@@ -719,7 +762,8 @@ function Face(props: { name: unknown; text: unknown; size: () => number;
     setFailed(false);
     if (!name) { setFailed(true); return; }
     let current = true;
-    onCleanup(() => { current = false; });
+    const blank = window.setTimeout(() => setFailed(true), ICON_BLANK_MS);
+    onCleanup(() => { current = false; clearTimeout(blank); });
     iconUrl(theme, name, px).then((url) => {
       if (!current) return;
       if (url) setSrc(url);

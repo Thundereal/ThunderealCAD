@@ -73,6 +73,9 @@
 #endif
 
 #include <QItemSelectionModel>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSignalBlocker>
 #include <QTimer>
 #include <algorithm>
@@ -2015,9 +2018,10 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     _allBranches = new QCheckBox(tr("All branches"), this);
     _allBranches->setToolTip(tr("Show the rows of every branch, not only this branch's history"));
     branchBar->addWidget(_allBranches);
-    _hideRecords = new QCheckBox(tr("Hide records"), this);
-    _hideRecords->setToolTip(tr("Hide the rows that changed nothing: recompute records, "
-                                "snapshots, saves, switches"));
+    _hideRecords = new QCheckBox(tr("Hide records (grey rows)"), this);
+    _hideRecords->setToolTip(tr("Hide the rows that changed nothing in the document: recomputes, "
+                                "saves, snapshots, copies made for the worker processes, "
+                                "switches of branch"));
     branchBar->addWidget(_hideRecords);
     _showLogins = new QCheckBox(tr("Logins"), this);
     _showLogins->setToolTip(tr("Show the rows that record a connection being admitted to a "
@@ -3335,6 +3339,153 @@ void TransactionLogView::fitColumns()
     fitTreeColumns(_transactions, TxnName, {TxnGraph});
 }
 
+QString TransactionLogView::recordText(int64_t seq) const
+{
+    auto l = log();
+    if (!l || !_doc)
+        return {};
+    constexpr int fewNames = 5;
+    // the first few, the rest counted
+    auto few = [](const QStringList& names) {
+        const QString text = QStringList(names.mid(0, fewNames)).join(QStringLiteral(", "));
+        return names.size() > fewNames
+            ? tr("%1 and %2 more").arg(text).arg(names.size() - fewNames)
+            : text;
+    };
+    const QString kind = rowText(seq, TxnKind);
+    const QString name = rowText(seq, TxnName);
+    const QJsonObject said = QJsonDocument::fromJson(_txnModel->script(seq).toUtf8()).object();
+    // The version a save or a snapshot took, by the moment both carry
+    auto version = [&]() {
+        App::LogVersion found;
+        try {
+            for (const auto& t : l->store().transactionsBetween(seq, seq, false)) {
+                for (const auto& v : l->store().versions()) {
+                    if (v.created == t.time && v.branch == t.branch)
+                        found = v;
+                }
+            }
+        }
+        catch (Base::Exception& e) {
+            FC_ERR("transaction log view: " << e.what());
+        }
+        return found;
+    };
+    QStringList lines;
+    if (kind == QLatin1String("recompute")) {
+        QStringList rebuilt;
+        QStringList failed;
+        int count = 0;
+        int gone = 0;
+        int errors = 0;
+        const QJsonArray objects = said.value(QLatin1String("objects")).toArray();
+        for (const auto& value : objects) {
+            const QJsonObject o = value.toObject();
+            const long id = static_cast<long>(o.value(QLatin1String("id")).toDouble());
+            // One deleted since has no name here: it is counted
+            const bool there = _doc->getObjectByID(id) != nullptr;
+            const QString text = there ? loggedName(_doc, l, id, std::string(), std::string())
+                                       : tr("an object deleted since");
+            if (o.contains(QLatin1String("error"))) {
+                if (++errors <= fewNames) {
+                    failed << tr("%1 failed: %2")
+                                  .arg(text, o.value(QLatin1String("error")).toString());
+                }
+                continue;
+            }
+            if (!o.contains(QLatin1String("s")))
+                continue;   // looked at, not rebuilt
+            ++count;
+            if (there)
+                rebuilt << text;
+            else
+                ++gone;
+        }
+        const double seconds = said.value(QLatin1String("seconds")).toDouble();
+        const QString took = seconds < 0.01 ? tr("less than 0.01 s")
+                                            : tr("%1 s").arg(seconds, 0, 'f', seconds < 10 ? 2 : 1);
+        if (said.isEmpty())
+            lines << tr("The document was recomputed.");
+        else if (count == 0)
+            lines << tr("The document was recomputed: no object was rebuilt.");
+        else if (count == 1)
+            lines << tr("The document was recomputed: 1 object rebuilt in %1.").arg(took);
+        else
+            lines << tr("The document was recomputed: %1 objects rebuilt in %2.").arg(count).arg(took);
+        if (!rebuilt.isEmpty())
+            lines << tr("Rebuilt: %1").arg(few(rebuilt));
+        if (gone)
+            lines << tr("Deleted since: %1").arg(gone);
+        lines << failed;
+        if (errors > fewNames)
+            lines << tr("%1 more failed").arg(errors - fewNames);
+    }
+    else if (kind == QLatin1String("workers")) {
+        lines << tr("A copy of the document was made for the background worker processes.");
+    }
+    else if (kind == QLatin1String("save") || kind == QLatin1String("history")) {
+        const auto v = version();
+        lines << (v.num ? tr("The document was saved, as version %1.").arg(v.num)
+                        : tr("The document was saved."));
+    }
+    else if (kind == QLatin1String("snapshot")) {
+        const auto v = version();
+        lines << (v.num ? tr("A snapshot of the document was stored in the log, as version %1.")
+                              .arg(v.num)
+                        : tr("A snapshot of the document was stored in the log."));
+        const QString cause = v.num ? versionCauseText(v) : QString();
+        if (!cause.isEmpty())
+            lines << cause;
+    }
+    else if (kind == QLatin1String("restore")) {
+        lines << tr("The document was opened from its file.");
+    }
+    else if (kind == QLatin1String("recover")) {
+        lines << tr("The document was recovered from its log after a crash.");
+    }
+    else if (kind == QLatin1String("switch")) {
+        const QString from = said.value(QLatin1String("from_branch")).toString();
+        const QString to = rowText(seq, TxnBranch);
+        lines << (from.isEmpty() ? tr("The document was switched to branch %1.").arg(to)
+                                 : tr("The document was switched from branch %1 to branch %2.")
+                                       .arg(from, to));
+    }
+    else if (kind == QLatin1String("branch")) {
+        lines << tr("A branch was made here: %1").arg(name);
+    }
+    else if (kind == QLatin1String("trim")) {
+        lines << tr("Older rows or versions were taken out of the log: %1").arg(name);
+    }
+    else if (kind == QLatin1String("squash")) {
+        lines << tr("Several rows were put together into one: %1").arg(name);
+    }
+    else if (kind == QLatin1String("merge")) {
+        lines << tr("Another branch was merged into this one: %1").arg(name);
+    }
+    else if (kind == QLatin1String("import")) {
+        lines << tr("Another copy of the file was brought in: %1").arg(name);
+    }
+    else if (kind == QLatin1String("set")) {
+        lines << tr("The documents linked together were imported or merged as a set: %1").arg(name);
+    }
+    else if (kind == QLatin1String("request")) {
+        lines << tr("A file with changes was sent to be merged: %1").arg(name);
+    }
+    else if (kind == QLatin1String("drop")) {
+        lines << tr("A file that was sent is no longer kept: %1").arg(name);
+    }
+    else if (kind == QLatin1String("login")) {
+        lines << tr("Someone connected to the shared session: %1").arg(name);
+    }
+    else {
+        // A step that came to nothing
+        lines << (kind == name || name.isEmpty() ? kind : QStringLiteral("%1: %2").arg(kind, name));
+    }
+    lines << tr("This row is a record: it changed nothing in the document, so there is nothing to "
+                "undo.");
+    return lines.join(QLatin1Char('\n'));
+}
+
 QString TransactionLogView::rowSummary(int64_t seq)
 {
     // The step in words (register 649 item 8, the user: "make it use human
@@ -3348,6 +3499,12 @@ QString TransactionLogView::rowSummary(int64_t seq)
     auto l = log();
     if (!l)
         return {};
+    const auto* head = _txnModel->rowHead(seq);
+    if (head && head->record) {
+        const QString text = wrapToolTip(recordText(seq), true);
+        _summaries[seq] = text;
+        return text;
+    }
     const QString kind = rowText(seq, TxnKind);
     QString what;
     if (kind == QLatin1String("user")) {
@@ -3531,13 +3688,16 @@ QString TransactionLogView::rowSummary(int64_t seq)
 
 bool TransactionLogView::eventFilter(QObject* obj, QEvent* ev)
 {
-    // The Name's tooltip: the row's summary, made the first time it is
-    // asked for -- a long log is not read whole for tips no one hovers
+    // The Name's tooltip, and a grey row's Kind's: the row's summary, made
+    // the first time it is asked for -- a long log is not read whole for tips
+    // no one hovers
     if (ev->type() == QEvent::ToolTip && obj == _transactions->viewport()) {
         auto help = static_cast<QHelpEvent*>(ev);
         const QModelIndex index = _transactions->indexAt(help->pos());
         const int64_t seq = index.isValid() ? _txnModel->seqAt(index.row()) : 0;
-        if (seq && index.column() == TxnName) {
+        const auto* head = seq ? _txnModel->rowHead(seq) : nullptr;
+        if (seq && (index.column() == TxnName
+                    || (index.column() == TxnKind && head && head->record))) {
             QToolTip::showText(help->globalPos(), rowSummary(seq), _transactions->viewport());
             return true;
         }
@@ -3643,8 +3803,16 @@ void TransactionLogView::onTransactionSelected()
         showRowDiff(seq);
     // A transaction with no ops -- the recompute record -- carries its
     // payload in the script column; show it where a value would go.
-    if (_opsModel->rowCount() == 0)
-        _value->setPlainText(_txnModel->script(seq));
+    // A record is said in words first, for a finger that cannot hover
+    // (register 960)
+    if (_opsModel->rowCount() == 0) {
+        const auto* head = _txnModel->rowHead(seq);
+        const QString script = _txnModel->script(seq);
+        const QString words = head && head->record ? recordText(seq) : QString();
+        _value->setPlainText(words.isEmpty()        ? script
+                                 : script.isEmpty() ? words
+                                                    : words + QStringLiteral("\n\n") + script);
+    }
 }
 
 void TransactionLogView::showRowDiff(int64_t seq)

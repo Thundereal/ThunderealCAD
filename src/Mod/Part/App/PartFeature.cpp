@@ -140,6 +140,8 @@ struct Feature::ShapeVersion {
      * generation was taken and has been missing since.
      */
     std::set<std::string> referrers;
+    /// What was said of this generation, once each (searchElementCache())
+    mutable std::set<std::string> told;
     /// Search memo per element, against the current live shape of 'prop'
     mutable std::map<std::string, std::vector<std::string>> searched;
     /** What the last save wrote for this shape, taken from the live
@@ -2294,6 +2296,32 @@ static void searchLiveShape(const PropertyPartShape *propShape,
     }
 }
 
+/** Whether a generation read from a file has another element at the number a
+ * missing reference had: one that does not have the reference's name for it.
+ * Files saved before 979 can hold such a one, for a link of several elements,
+ * and by number and geometry the reference would become that other element.
+ *
+ * Not told, and no: the generation has no name for it, or has the names of
+ * another map version, which spells them its own way.
+ */
+bool Feature::keptForAnother(const ShapeVersion &version,
+                             const std::string &element,
+                             const char *oldName) const
+{
+    if (!version.materialized)
+        return false;
+    const std::string made = getElementMapVersion(version.materialized, true);
+    if (!made.empty() && made != getElementMapVersion(version.materialized, false))
+        return false;
+    const auto names = version.geometry().getElementMappedNames(
+            Data::IndexedName(element.c_str() + version.prefix.size()));
+    for (const auto &v : names) {
+        if (v.first.toString() == oldName)
+            return false;
+    }
+    return !names.empty();
+}
+
 const std::vector<std::string> &
 Feature::searchElementCache(const std::string &element,
                             Data::SearchOptions options,
@@ -2301,7 +2329,8 @@ Feature::searchElementCache(const std::string &element,
                             double atol,
                             const App::PropertyLinkBase *referrer,
                             const App::DocumentObject *obj,
-                            const char *subname) const
+                            const char *subname,
+                            const char *oldName) const
 {
     static std::vector<std::string> none;
     if(element.empty())
@@ -2337,6 +2366,15 @@ Feature::searchElementCache(const std::string &element,
             continue;
         if (!key.empty() && !version.referrers.count(key))
             continue;
+        if (oldName && keptForAnother(version, element, oldName)) {
+            // Said once for each element and what refers to it
+            if (referrer && version.told.insert(key + '|' + element).second) {
+                FC_WARN(referrer->getFullName() << ": " << element << " of " << getFullName()
+                        << " is missing, and the shape this file keeps to find it again is not "
+                           "the one it was in. It stays marked as missing: pick it again");
+            }
+            continue;
+        }
         auto res = version.searched.emplace(element, std::vector<std::string>());
         auto &names = res.first->second;
         if (res.second) {

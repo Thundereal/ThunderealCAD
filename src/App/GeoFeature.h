@@ -192,6 +192,10 @@ public:
      * ending in the old, indexed element name).  Optional: it lets a
      * feature answer from evidence the referrer's own document keeps for a
      * reference into another document (docs/TopoNamingEnhance.md 7.13).
+     *
+     * @param oldName: the mapped name the reference has for the element, given
+     * for one that is missing.  Evidence read from a file whose element at that
+     * number has another name was not kept for it, and is not asked (986).
      */
     virtual const std::vector<std::string>& searchElementCache(const std::string &element,
                                                                Data::SearchOptions options = Data::SearchOption::CheckGeometry,
@@ -199,7 +203,8 @@ public:
                                                                double atol = 1e-10,
                                                                const PropertyLinkBase *referrer = nullptr,
                                                                const DocumentObject *obj = nullptr,
-                                                               const char *subname = nullptr) const;
+                                                               const char *subname = nullptr,
+                                                               const char *oldName = nullptr) const;
 
     /** Called when a link property stops holding element references into
      * this feature: it is being re-set, or destroyed with its owner.

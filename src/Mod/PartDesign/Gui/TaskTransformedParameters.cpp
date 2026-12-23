@@ -565,9 +565,13 @@ void TaskTransformedParameters::setupBaseUI() {
         if (!tree || !tree->header() || !linkEditor->layout()) {
             return;
         }
-        const QMargins around = linkEditor->layout()->contentsMargins();
+        // What the editor has around the list: its margins, and on macOS a
+        // spacing below for its hidden rows, 7 px, by which the list was too
+        // low for its fourth row (register 935)
+        const int around = linkEditor->layout()->minimumSize().height()
+            - std::max(tree->minimumHeight(), tree->minimumSizeHint().height());
         const int row = std::max(tree->sizeHintForRow(0), tree->fontMetrics().height() + 4);
-        linkEditor->setMinimumHeight(around.top() + around.bottom() + 2 * tree->frameWidth()
+        linkEditor->setMinimumHeight(std::max(0, around) + 2 * tree->frameWidth()
                                      + tree->header()->sizeHint().height() + 4 * row
                                      + tree->horizontalScrollBar()->sizeHint().height());
     };

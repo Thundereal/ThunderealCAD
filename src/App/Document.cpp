@@ -1549,6 +1549,15 @@ bool Document::undoLogged(const std::vector<int64_t>& seqs)
     return undoLogged(seqs, UndoConflicts::Refuse);
 }
 
+int Document::viewOfNewStep(int id) const
+{
+    const auto& app = GetApplication();
+    const int group = app.getInputGroup();
+    if (group && group == d->openedInGroup)
+        return 0;
+    return app.getStepView(id);
+}
+
 std::vector<int64_t> Document::logSeqsOf(const std::vector<int>& tids)
 {
     std::vector<int64_t> seqs;
@@ -1675,7 +1684,7 @@ bool Document::undoLogged(const std::vector<int64_t>& seqs, UndoConflicts confli
             // Made in the view its input went to, as _openTransaction's: an
             // edit's Cancel is that edit's view's (docs/MultiViewEdit.md
             // sec 12.9), not a step every view lists
-            step->View = GetApplication().getStepView(step->getID());
+            step->View = viewOfNewStep(step->getID());
             mUndoMap[step->getID()] = step;
             d->activeUndoTransaction = step;
         }
@@ -2882,8 +2891,7 @@ int Document::_openTransaction(const char* name, int id, bool implicit)
         d->activeUndoTransaction->Name = name;
         d->activeUndoTransaction->Implicit = implicit;
         // Made in the view its input went to (docs/MultiViewEdit.md sec 12.9)
-        d->activeUndoTransaction->View =
-            GetApplication().getStepView(d->activeUndoTransaction->getID());
+        d->activeUndoTransaction->View = viewOfNewStep(d->activeUndoTransaction->getID());
         d->activeUndoTransaction->Discrete =
             GetApplication().isStepDiscrete(d->activeUndoTransaction->getID());
         mUndoMap[d->activeUndoTransaction->getID()] = d->activeUndoTransaction;

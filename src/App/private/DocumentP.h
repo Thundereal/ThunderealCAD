@@ -238,6 +238,9 @@ struct DocumentP
     /// the old one back when a step is applied from its copies.
     int64_t stateToken {1};
     int64_t stateCounter {1};
+    /// The input that opened the document's file (Application::getInputGroup),
+    /// 0 for none: what it writes is made in no view of it (viewOfNewStep())
+    int openedInGroup {0};
     /// Why the last undo or redo was refused, empty when it was not.
     std::string undoRefusal;
     /// While _takeRun takes a run: the objects a step from the log touched

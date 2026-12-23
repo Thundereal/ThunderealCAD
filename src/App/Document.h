@@ -2577,6 +2577,13 @@ protected:
      */
     int _openTransaction(const char* name=nullptr, int id=0, bool implicit=false);
     void _openImplicitTransaction();
+    /** The view the step \a id of this document is made in
+     * (Application::getStepView), and none while the input that opened the
+     * document's file is handled: that went to a tab of something else -- the
+     * Start page, another document's view -- and what an opening file writes
+     * is nobody's work in any view (register 958).
+     */
+    int viewOfNewStep(int id) const;
     /// Internally called by App::Application to commit the Command transaction.
     void _commitTransaction(bool notify=false);
     /// Internally called by App::Application to abort the running transaction.

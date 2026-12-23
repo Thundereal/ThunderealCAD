@@ -622,10 +622,20 @@ int MDIView::undoViewId() const
             return id;
         }
     }
-    // another view of no object -- a start page, a web page -- is known
-    // only as such
-    App::GetApplication().setUndoViewIdentity(
-        undoId, isDerivedFrom(View3DInventor::getClassTypeId()) ? "3d" : "view");
+    // Another view of no object is known by what kind of tab it is, where
+    // the transaction panel has a name for that (viewLabel() there), by class
+    // name as above. Never by its title: that can hold a file's name, and the
+    // log goes with the document.
+    const char* identity = "view";
+    if (isDerivedFrom(View3DInventor::getClassTypeId()))
+        identity = "3d";
+    else if (inherits("StartGui::StartView"))
+        identity = "view:start";
+    else if (inherits("Gui::EditorView"))
+        identity = "view:editor";
+    else if (inherits("WebGui::BrowserView"))
+        identity = "view:web";
+    App::GetApplication().setUndoViewIdentity(undoId, identity);
     return undoId;
 }
 

@@ -286,6 +286,7 @@ SET(FreeCADBase_CPP_SRCS
     ThreadPool.cpp
     TimeInfo.cpp
     StringUtils.cpp
+    SystemMemory.cpp
     Tools.cpp
     Tools2D.cpp
     Tools3D.cpp
@@ -368,6 +369,7 @@ SET(FreeCADBase_HPP_SRCS
     ThreadPool.h
     TimeInfo.h
     StringUtils.h
+    SystemMemory.h
     Tools.h
     Tools2D.h
     Tools3D.h

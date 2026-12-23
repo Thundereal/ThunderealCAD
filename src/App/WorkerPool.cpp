@@ -136,6 +136,7 @@
 #include "WriteScope.h"
 #include <App/WorkerParams.h>
 #include <Base/ChildProcess.h>
+#include <Base/SystemMemory.h>
 
 FC_LOG_LEVEL_INIT("Workers", true, true)
 
@@ -199,76 +200,12 @@ double now()
     return duration<double>(steady_clock::now().time_since_epoch()).count();
 }
 
-std::size_t totalMemory()
-{
-#if defined(_WIN32)
-    MEMORYSTATUSEX status;
-    status.dwLength = sizeof(status);
-    if (GlobalMemoryStatusEx(&status)) {
-        return static_cast<std::size_t>(status.ullTotalPhys);
-    }
-    return 0;
-#elif defined(__APPLE__)
-    int64_t bytes = 0;
-    size_t len = sizeof(bytes);
-    if (sysctlbyname("hw.memsize", &bytes, &len, nullptr, 0) == 0 && bytes > 0) {
-        return static_cast<std::size_t>(bytes);
-    }
-    return 0;
-#else
-    const long pages = sysconf(_SC_PHYS_PAGES);
-    const long size = sysconf(_SC_PAGE_SIZE);
-    return pages > 0 && size > 0 ? static_cast<std::size_t>(pages) * static_cast<std::size_t>(size)
-                                 : 0;
-#endif
-}
-
-/// What can be had without the machine swapping, or 0 when not known
-std::size_t availableMemory()
-{
-#if defined(_WIN32)
-    MEMORYSTATUSEX status;
-    status.dwLength = sizeof(status);
-    if (GlobalMemoryStatusEx(&status)) {
-        return static_cast<std::size_t>(status.ullAvailPhys);
-    }
-    return 0;
-#elif defined(__APPLE__)
-    // Free, and what the kernel gives up without writing it out first
-    mach_port_t host = mach_host_self();
-    vm_size_t page = 0;
-    vm_statistics64_data_t vm {};
-    mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
-    if (host_page_size(host, &page) != KERN_SUCCESS
-        || host_statistics64(host, HOST_VM_INFO64, reinterpret_cast<host_info64_t>(&vm), &count)
-            != KERN_SUCCESS) {
-        return 0;
-    }
-    return static_cast<std::size_t>(vm.free_count + vm.inactive_count + vm.purgeable_count)
-        * static_cast<std::size_t>(page);
-#else
-    if (std::FILE* f = std::fopen("/proc/meminfo", "r")) {
-        char line[128];
-        std::size_t kb = 0;
-        while (std::fgets(line, sizeof(line), f)) {
-            if (std::sscanf(line, "MemAvailable: %zu kB", &kb) == 1) {
-                break;
-            }
-            kb = 0;
-        }
-        std::fclose(f);
-        return kb * 1024;
-    }
-    return 0;
-#endif
-}
-
 /// Percent of the machine's memory in use, 100 * (1 - available / total),
 /// or -1 when not known
 double memoryUse()
 {
-    const std::size_t total = totalMemory();
-    const std::size_t available = availableMemory();
+    const std::size_t total = Base::totalMemory();
+    const std::size_t available = Base::availableMemory();
     if (!total || !available || available > total) {
         return -1;
     }
@@ -4350,9 +4287,9 @@ bool WorkerPool::Private::roomForAnother() const
     if (!biggest) {
         return false;
     }
-    const std::size_t total = totalMemory();
+    const std::size_t total = Base::totalMemory();
     const std::size_t reserve = std::max<std::size_t>(std::size_t(1) << 30, total / 7);
-    const std::size_t available = availableMemory();
+    const std::size_t available = Base::availableMemory();
     const std::size_t need = biggest + biggest / 4;
     if (available) {
         return available >= reserve + need;

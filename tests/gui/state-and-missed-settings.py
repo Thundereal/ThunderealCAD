@@ -55,7 +55,7 @@ MiscParams. Their readers are left as they are; the keys are described:
   - "/param last folder of the file dialogs" lists
     General/FileOpenSavePath, and "/param main window layout"
     MainWindow/MainWindowState;
-  - the four overlay panels' keys, 13 each, are listed from their groups
+  - the four overlay panels' keys, each by its name, are listed from their groups
     outside Preferences: "/param overlay left dock windows" lists
     MainWindow/DockWindows/OverlayLeft/Widgets;
   - "/param share port" lists SceneShare/Port;
@@ -271,9 +271,15 @@ def kept_by_the_program():
     listed = FreeCAD.listParams()
     overlay = [r for r in listed
                if r["path"].startswith("User parameter:BaseApp/MainWindow/DockWindows/Overlay")]
-    check("and the overlay panels' keys, 13 for each of the four",
-          "MainWindow/DockWindows/OverlayLeft/Widgets" in rows and len(overlay) == 52
-          and len({(r["path"], r["entry"]) for r in overlay}) == 52, (rows[:3], len(overlay)))
+    # _OVERLAY_KEYS in src/Gui/MiscParams.py
+    keys = {"Widgets", "Width", "Height", "Sizes", "Offset1", "Offset2", "Offset3", "AutoHide",
+            "EditHide", "EditShow", "TaskShow", "Closed", "Transparent", "SizeDragged"}
+    got = sorted((r["path"].rsplit("/Overlay", 1)[1], r["entry"]) for r in overlay)
+    want = sorted((side, key) for side in ("Left", "Right", "Top", "Bottom") for key in keys)
+    check("and the overlay panels' keys, all of them once for each of the four",
+          "MainWindow/DockWindows/OverlayLeft/Widgets" in rows and got == want,
+          (rows[:3], "missing %s" % sorted(set(want) - set(got)),
+           "not known %s" % sorted(set(got) - set(want))))
     rows = param_rows("share port")
     check("and the Share dialog's fields", "Preferences/SceneShare/Port" in rows, rows[:3])
     out = [r["path"].split("Preferences/")[-1] + "/" + r["entry"] for r in listed

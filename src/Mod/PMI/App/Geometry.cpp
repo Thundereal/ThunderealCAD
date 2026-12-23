@@ -441,6 +441,40 @@ bool Geom::holes(const std::vector<Primitive>& faces, std::size_t& hole)
     return true;
 }
 
+int Geom::repeated(const std::vector<Primitive>& faces, double radius)
+{
+    std::vector<const Primitive*> found;
+    for (auto& p : faces) {
+        const bool ball = p.type == Primitive::Sphere;
+        if ((!ball && p.type != Primitive::Cylinder && p.type != Primitive::Circle)
+            || std::fabs(p.radius - radius) > SizeTol) {
+            continue;
+        }
+        if (std::none_of(found.begin(), found.end(), [&](const Primitive* o) {
+                if (ball || o->type == Primitive::Sphere) {
+                    return ball && o->type == Primitive::Sphere
+                        && p.loc.Distance(o->loc) < SizeTol;
+                }
+                return p.dir.IsParallel(o->dir, 1e-9)
+                    && gp_Lin(o->loc, o->dir).Distance(p.loc) < SizeTol;
+            })) {
+            found.push_back(&p);
+        }
+    }
+    return int(found.size());
+}
+
+int Geom::equalHoles(const std::vector<Primitive>& faces)
+{
+    if (faces.empty() || std::any_of(faces.begin(), faces.end(), [&](const Primitive& p) {
+            return (p.type != Primitive::Cylinder && p.type != Primitive::Circle)
+                || std::fabs(p.radius - faces.front().radius) > SizeTol;
+        })) {
+        return 0;
+    }
+    return repeated(faces, faces.front().radius);
+}
+
 std::vector<Primitive> Geom::bores(const TopoDS_Shape& solid,
                                    const std::vector<TopoDS_Shape>& floors)
 {

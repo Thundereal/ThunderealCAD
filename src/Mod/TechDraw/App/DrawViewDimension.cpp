@@ -621,6 +621,15 @@ void DrawViewDimension::syncFromSource()
     if (!fit.empty()) {
         spec += " " + fit;
     }
+    // One size for several holes, "4X", as the 3D one says it
+    if (auto text = sourceProperty<App::PropertyString>(src, "EquivalentText")) {
+        static const std::regex times("^[0-9]+X ");
+        std::smatch found;
+        const std::string said = text->getStrValue();
+        if (std::regex_search(said, found, times)) {
+            spec = found.str() + spec;
+        }
+    }
     if (spec != FormatSpec.getValue()) {
         FormatSpec.setValue(spec);
     }

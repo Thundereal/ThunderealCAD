@@ -429,6 +429,14 @@ void DrawViewPart::onChanged(const App::Property* prop)
         }
     }
 
+    if (!m_drewSinceOpen && !m_geometryFromStore && !isRestoring() && prop
+        && changesTheDrawing(*prop)) {
+        // Nothing stored and nothing drawn yet, and now another drawing than
+        // the file's: its numbers have nothing to be checked against either
+        // (register 971)
+        m_emptyAtOpen = true;
+    }
+
     // If the user has set PropertyVector Direction to zero, set it along the default value instead (Front View).
     // Otherwise bad things will happen because there'll be a normalization for direction calculations later.
     Base::Vector3d dir = Direction.getValue();
@@ -880,6 +888,13 @@ bool DrawViewPart::canReuseStoredGeometry() const
     return (!m_restoredOutOfDate && !isTouched()) || (doc && doc->isReplaying());
 }
 
+bool DrawViewPart::leftToTheJob() const
+{
+    auto doc = getDocument();
+    return m_restoredOutOfDate && makesInline() && doc
+        && doc->testStatus(App::Document::VersionDoc);
+}
+
 //! The projection was cancelled -- its progress bar, the application
 //! going: what waited for it (waitsForInputs()) is made with what is drawn,
 //! as after a making that kept the last drawing (register 297)
@@ -1074,6 +1089,11 @@ App::DocumentObjectExecReturn* DrawViewPart::recompute()
     return ret;
 }
 
+bool DrawViewPart::changesTheDrawing(const App::Property& prop) const
+{
+    return &prop == &Direction || &prop == &Rotation || &prop == &Source || &prop == &XSource;
+}
+
 void DrawViewPart::onDocumentRestored()
 {
     // A view written while it was out of date has to project again whatever
@@ -1093,6 +1113,12 @@ void DrawViewPart::onDocumentRestored()
     // against them (371)
     assignIds();
     m_geometryFromStore = restoreStoredGeometry();
+    // Its last making failed and left nothing to restore: the first drawing
+    // from here on has nothing its numbers could be checked against. Only a
+    // failure in this program said so, and one that had just opened the file
+    // -- a worker always has -- took the edge at a dimension's number for its
+    // own (register 971)
+    m_emptyAtOpen = !m_geometryFromStore && (isError() || ProjectedGeometry.isFailed());
     if (m_geometryFromStore) {
         // the drawing as it was saved: where a format written before its
         // edge's geometry was kept records it (docs/TechDrawErrors.md 4)

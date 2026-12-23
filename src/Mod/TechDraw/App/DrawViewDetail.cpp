@@ -558,6 +558,12 @@ bool DrawViewDetail::restoreStoredGeometry()
     return true;
 }
 
+bool DrawViewDetail::changesTheDrawing(const App::Property& prop) const
+{
+    return &prop == &AnchorPoint || &prop == &Radius || &prop == &BaseView
+        || DrawViewPart::changesTheDrawing(prop);
+}
+
 void DrawViewDetail::dropDrawing()
 {
     m_detailShape = TopoDS_Shape();

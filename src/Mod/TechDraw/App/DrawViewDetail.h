@@ -120,6 +120,7 @@ protected:
     void captureGeometry() override;
     bool restoreStoredGeometry() override;
     void dropDrawing() override;
+    bool changesTheDrawing(const App::Property& prop) const override;
 
     struct Output {
         TopoDS_Shape shape;

@@ -7045,6 +7045,58 @@ TEST_F(TransactionLogTest, redoAfterRedoEndsInTheSameState)
     App::GetApplication().closeDocument(again->getName());
 }
 
+// Register 980: what waited for a recompute before the undo -- one the user
+// declined as the file was opened -- is not the undo's to make. It keeps its
+// mark, and what the undo left is made without it.
+TEST_F(TransactionLogTest, anUndoMakesNothingThatWaitedBefore)
+{
+    edit(doc(), "create", [&]() {
+        for (const char* name : {"A", "Reads", "Waits", "Above"})
+            make(name);
+    });
+    auto a = featureOf(doc(), "A");
+    auto reads = featureOf(doc(), "Reads");
+    auto waits = featureOf(doc(), "Waits");
+    auto above = featureOf(doc(), "Above");
+    edit(doc(), "link", [&]() {
+        reads->Link.setValue(a);
+        above->LinkList.setValues({a, waits});
+    });
+    doc()->recompute();
+    edit(doc(), "one", [&]() { a->Integer.setValue(1); });   // not recomputed
+    edit(doc(), "two", [&]() { a->Integer.setValue(2); });
+    doc()->recompute();
+    edit(doc(), "three", [&]() { a->Integer.setValue(3); });
+    doc()->recompute();
+    waits->touch();
+    const long made = waits->ExecCount.getValue();
+
+    // back in a state all was made in: nothing to make
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    ASSERT_FALSE(a->isTouched());
+    const std::size_t rows = log().store().transactions().size();
+    EXPECT_FALSE(doc()->recomputeAfterUndo(true));
+    EXPECT_EQ(log().store().transactions().size(), rows);
+    EXPECT_EQ(waits->ExecCount.getValue(), made);
+    EXPECT_TRUE(waits->isTouched()) << "still marked, for the tree to show";
+
+    // back in one that was not: that is made, and what reads it
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    ASSERT_TRUE(a->isTouched());
+    const long before = reads->ExecCount.getValue();
+    EXPECT_TRUE(doc()->recomputeAfterUndo(true));
+    EXPECT_FALSE(a->isTouched());
+    EXPECT_GT(reads->ExecCount.getValue(), before);
+    EXPECT_EQ(waits->ExecCount.getValue(), made);
+    EXPECT_TRUE(waits->isTouched());
+    EXPECT_FALSE(doc()->recomputeAfterUndo(true));
+
+    // the user's own recompute makes it all
+    doc()->recompute();
+    EXPECT_FALSE(waits->isTouched());
+    EXPECT_FALSE(above->isTouched());
+}
+
 // A redo through the log is one recompute at its end, however many steps
 // ride on it, and an object that only stays in error brings on none.
 TEST_F(TransactionLogTest, aRedoIsOneRecompute)

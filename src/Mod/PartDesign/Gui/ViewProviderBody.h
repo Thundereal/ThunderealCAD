@@ -113,6 +113,9 @@ public:
     bool canReorderObject(App::DocumentObject* obj, App::DocumentObject* before) override;
 
     std::vector<App::DocumentObject*> claimChildren3D(void) const override;
+    /// The children as the tree shows them: what one of the body's groups
+    /// (Sketches, Datums, Misc, a user's) lists is under it only
+    std::vector<App::DocumentObject*> claimChildren(void) const override;
 
     unsigned long generateIconColor(App::DocumentObject * feat = nullptr) const;
 

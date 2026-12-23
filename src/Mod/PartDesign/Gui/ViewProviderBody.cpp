@@ -1279,6 +1279,29 @@ std::vector<App::DocumentObject*> ViewProviderBody::claimChildren3D(void) const 
     return children;
 }
 
+std::vector<App::DocumentObject*> ViewProviderBody::claimChildren(void) const {
+    auto children = inherited::claimChildren();
+    // A group's link to what it shows is Global, no claim, so that the body
+    // still exports it: the export list holds it, and this is where the tree
+    // differs from it, as an App::Part's does (Gui::ViewProviderPart)
+    std::set<App::DocumentObject*> shown;
+    for (auto obj : children) {
+        auto group = Base::freecad_dynamic_cast<App::AuxGroup>(obj);
+        if (group && !group->isOwning()) {
+            const auto &members = group->Group.getValues();
+            shown.insert(members.begin(), members.end());
+        }
+    }
+    if (!shown.empty()) {
+        children.erase(std::remove_if(children.begin(), children.end(),
+                                      [&shown](App::DocumentObject *obj) {
+                                          return shown.count(obj) > 0;
+                                      }),
+                       children.end());
+    }
+    return children;
+}
+
 void ViewProviderBody::groupSiblings(PartDesign::Feature *feat, bool collapse, bool all)
 {
     auto body = Base::freecad_dynamic_cast<PartDesign::Body>(getObject());

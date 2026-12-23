@@ -5758,6 +5758,10 @@ fc_add_gui_test(GuiTxnLogOpsScale_tests_run txn-log-ops-scale.py --timeout 600)
 # the objects are "Of:", the status ends their line
 fc_add_gui_test(GuiTxnDiffBarLayout_tests_run txn-diff-bar-layout.py --timeout 240)
 
+# register 957: docked at a side the panel can be made narrow and grows no line for it:
+# what has no room is under a ">>" button, and a comparison that is on is seen to be on
+fc_add_gui_test(GuiTxnPanelNarrow_tests_run txn-panel-narrow.py --timeout 240)
+
 # register 649 item 9: a transaction row is one row across the graph pane and the list --
 # a click anywhere in the pane selects it, its highlight one colour across the two
 fc_add_gui_test(GuiTxnLogGraphRowWhole_tests_run txn-log-graph-row-whole.py --timeout 180)

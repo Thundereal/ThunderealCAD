@@ -73,6 +73,8 @@
 
 #include <QLoggingCategory>
 
+#include <set>
+#include <App/UnreadAtOpening.h>
 #include <App/Document.h>
 #include <App/ParamRegistry.h>
 #include <App/SaveTrigger.h>
@@ -1154,6 +1156,12 @@ void Application::open(const char* FileName, const char* Module)
         qApp->processEvents(); // an update is needed otherwise the new view isn't shown
     }
 
+    // open already: what they lack was said then
+    std::set<const App::Document*> told;
+    for (const auto& v : d->documents) {
+        told.insert(v.first);
+    }
+
     if (Module) {
         try {
             if (File.isDir() || File.hasExtension("FCStd") || File.hasExtension("TStd")) {
@@ -1193,6 +1201,28 @@ void Application::open(const char* FileName, const char* Module)
             QString filename = QString::fromUtf8(File.filePath().c_str());
             getMainWindow()->appendRecentFile(filename);
             FileDialog::setWorkingDirectory(filename);
+
+            // What could not be read whole, and that it is not lost: a file
+            // it links to may be the one (register 959)
+            QString unread;
+            for (const auto& v : d->documents) {
+                for (const auto& what : App::unreadAtOpening(*v.first)) {
+                    if (!told.count(v.first))
+                        unread += QStringLiteral("\n- ") + QString::fromUtf8(what.c_str());
+                }
+            }
+            if (!unread.isEmpty()) {
+                wc.restoreCursor();
+                QMessageBox::warning(
+                    getMainWindow(), QObject::tr("Not everything could be read"),
+                    QObject::tr("The disk of the temporary files may be full. This could not be "
+                                "read whole:")
+                        + unread
+                        + QObject::tr("\n\nIt is kept as it is in the file, and saved with the "
+                                      "document again. To work with it, make room on that disk "
+                                      "and open the document again."));
+                wc.setWaitCursor();
+            }
         }
         catch (const Base::Exception& e){
             // Usually thrown if the file is invalid somehow

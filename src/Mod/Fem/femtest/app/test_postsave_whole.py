@@ -4,6 +4,7 @@
 
 __title__ = "Saving results FEM unit tests"
 
+import contextlib
 import os
 import shutil
 import tempfile
@@ -100,6 +101,18 @@ class TestPostSaveWhole(unittest.TestCase):
     def tearDown(self):
         FreeCAD.closeDocument(self.doc.Name)
 
+    @contextlib.contextmanager
+    def room(self, bytes):
+        """No file grows past `bytes`: a write stops there, as on a full disk"""
+        had = resource.getrlimit(resource.RLIMIT_FSIZE)
+        handler = signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (bytes, had[1]))
+        try:
+            yield
+        finally:
+            resource.setrlimit(resource.RLIMIT_FSIZE, had)
+            signal.signal(signal.SIGXFSZ, handler)
+
     def check(self, data):
         try:
             holder = self.doc.addObject("App::FeaturePython", "Holder")
@@ -112,17 +125,12 @@ class TestPostSaveWhole(unittest.TestCase):
         with open(self.path, "rb") as f:
             before = f.read()
 
-        had = resource.getrlimit(resource.RLIMIT_FSIZE)
-        handler = signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
         said = None
-        resource.setrlimit(resource.RLIMIT_FSIZE, (whole + 4096, had[1]))
         try:
-            self.doc.saveCopy(self.path, False)
+            with self.room(whole + 4096):
+                self.doc.saveCopy(self.path, False)
         except Exception as e:
             said = str(e)
-        finally:
-            resource.setrlimit(resource.RLIMIT_FSIZE, had)
-            signal.signal(signal.SIGXFSZ, handler)
 
         if said is not None:
             with open(self.path, "rb") as f:
@@ -151,3 +159,91 @@ class TestPostSaveWhole(unittest.TestCase):
     def test_several_blocks_do_not_end_the_program(self):
         # written by VTK as files of their own first
         self.assertIsNotNone(self.check(multi()), "said to be saved")
+
+
+@unittest.skipIf(vtk is None, "no VTK for Python")
+@unittest.skipIf(resource is None, "no limit on the size of a file here")
+class TestPostOpenWhole(TestPostSaveWhole):
+    """Opened where the disk of the temporary files has no room, results and a
+    mesh were read in part or not at all, and the next save wrote that into the
+    file (register 959)."""
+
+    test_a_grid_is_not_left_out = None
+    test_poly_data_does_not_end_the_program = None
+    test_a_table_is_not_saved_empty = None
+    test_several_blocks_do_not_end_the_program = None
+
+    def checkOpened(self, kind, data, count, unread):
+        """Opened without room, saved with it, and opened again it is whole.
+        `unread`: it could not be read the first time, and is none then rather
+        than a part."""
+        try:
+            holder = self.doc.addObject("App::FeaturePython", "Holder")
+            holder.addProperty(kind, "Data")
+            holder.Data = data
+        except NotImplementedError:
+            self.skipTest("built without VTK's Python classes")
+        whole = count(holder.Data)
+        self.doc.saveCopy(self.path, False)
+        with self.room(100000):
+            doc = FreeCAD.openDocument(self.path)
+        try:
+            read = count(doc.Holder.Data) if doc.Holder.Data else 0
+            self.assertEqual(read, 0 if unread else whole, "a part was read")
+            doc.save()
+            other = os.path.join(self.dir, "other.FCStd")
+            doc.saveCopy(other, False)
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+        for path in (self.path, other):
+            doc = FreeCAD.openDocument(path)
+            try:
+                self.assertIsNotNone(doc.Holder.Data, "nothing of it is in the file")
+                self.assertEqual(count(doc.Holder.Data), whole, "a part of it is in the file")
+            finally:
+                FreeCAD.closeDocument(doc.Name)
+
+    def test_a_grid_opened(self):
+        self.checkOpened("Fem::PropertyPostDataObject", grid(), size, False)
+
+    def test_poly_data_opened(self):
+        self.checkOpened("Fem::PropertyPostDataObject", poly(), size, False)
+
+    def test_a_table_opened(self):
+        self.checkOpened("Fem::PropertyPostDataObject", table(), size, False)
+
+    def test_several_blocks_opened(self):
+        # read by VTK from files of their own
+        self.checkOpened("Fem::PropertyPostDataObject", multi(), size, True)
+
+    def test_a_mesh_opened(self):
+        # read by SMESH from a file
+        mesh = Fem.FemMesh()
+        for i in range(1, 20001):
+            mesh.addNode(i % 20 + 0.123, i // 20 % 20, i // 400, i)
+        self.checkOpened("Fem::PropertyFemMesh", mesh, lambda m: m.NodeCount, True)
+
+    def test_one_set_since_is_what_is_saved(self):
+        """Results and a mesh given to the property after the opening are not
+        replaced by what could not be read"""
+        holder = self.doc.addObject("App::FeaturePython", "Holder")
+        holder.addProperty("Fem::PropertyFemMesh", "Data")
+        mesh = Fem.FemMesh()
+        for i in range(1, 20001):
+            mesh.addNode(i % 20 + 0.123, i // 20 % 20, i // 400, i)
+        holder.Data = mesh
+        self.doc.saveCopy(self.path, False)
+        with self.room(100000):
+            doc = FreeCAD.openDocument(self.path)
+        try:
+            mesh = doc.Holder.Data.copy()
+            mesh.addNode(1, 2, 3, 7)
+            doc.Holder.Data = mesh
+            doc.save()
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+        doc = FreeCAD.openDocument(self.path)
+        try:
+            self.assertEqual(doc.Holder.Data.NodeCount, 1)
+        finally:
+            FreeCAD.closeDocument(doc.Name)

@@ -24,6 +24,8 @@
 #include <Python.h>
 #include <algorithm>
 #include <memory>
+#include <sstream>
+#include <vector>
 #include <vtkCompositeDataSet.h>
 #include <vtkMultiBlockDataSet.h>
 #include <vtkMultiPieceDataSet.h>
@@ -53,6 +55,7 @@
 
 #include <App/Application.h>
 #include <App/DocumentObject.h>
+#include <App/UnreadAtOpening.h>
 #include <Base/Console.h>
 #include <Base/FileInfo.h>
 #include <Base/Reader.h>
@@ -126,9 +129,32 @@ void PropertyPostDataObject::scale(double s)
     }
 }
 
+namespace
+{
+
+/// Nothing in it that a save could lose
+bool isEmpty(vtkDataObject* data)
+{
+    if (!data) {
+        return true;
+    }
+    if (auto table = vtkTable::SafeDownCast(data)) {
+        return table->GetNumberOfRows() == 0;
+    }
+    return data->GetNumberOfElements(vtkDataObject::POINT) == 0;
+}
+
+}  // namespace
+
 void PropertyPostDataObject::setValue(const vtkSmartPointer<vtkDataObject>& ds)
 {
     aboutToSetValue();
+
+    // Results of its own take the place of those that could not be read. None,
+    // as a recompute may give from what is missing here, do not.
+    if (!isEmpty(ds)) {
+        m_unread.reset();
+    }
 
     if (ds) {
         createDataObjectByExternalType(ds);
@@ -198,6 +224,9 @@ void PropertyPostDataObject::setPyObject([[maybe_unused]] PyObject* value)
     createDataObjectByExternalType(dobj);
 
     aboutToSetValue();
+    if (!isEmpty(dobj)) {
+        m_unread.reset();
+    }
     m_dataObject->DeepCopy(dobj);
     hasSetValue();
 #else
@@ -208,6 +237,8 @@ void PropertyPostDataObject::setPyObject([[maybe_unused]] PyObject* value)
 App::Property* PropertyPostDataObject::Copy() const
 {
     PropertyPostDataObject* prop = new PropertyPostDataObject();
+    prop->m_unread = m_unread;
+    prop->m_unreadExtension = m_unreadExtension;
     if (m_dataObject) {
 
         prop->createDataObjectByExternalType(m_dataObject);
@@ -258,7 +289,10 @@ void PropertyPostDataObject::createDataObjectByExternalType(vtkSmartPointer<vtkD
 void PropertyPostDataObject::Paste(const App::Property& from)
 {
     aboutToSetValue();
-    m_dataObject = dynamic_cast<const PropertyPostDataObject&>(from).m_dataObject;
+    const auto& other = dynamic_cast<const PropertyPostDataObject&>(from);
+    m_dataObject = other.m_dataObject;
+    m_unread = other.m_unread;
+    m_unreadExtension = other.m_unreadExtension;
     hasSetValue();
 }
 
@@ -295,7 +329,7 @@ void PropertyPostDataObject::getPaths(std::vector<App::ObjectIdentifier>& /*path
 void PropertyPostDataObject::Save(Base::Writer& writer) const
 {
     std::string extension;
-    if (!m_dataObject) {
+    if (!m_dataObject && !m_unread) {
         writer.Stream() << writer.ind() << "<Data/>\n";
         return;
     }
@@ -305,7 +339,10 @@ void PropertyPostDataObject::Save(Base::Writer& writer) const
         extension = ".";
     }
 
-    switch (m_dataObject->GetDataObjectType()) {
+    if (m_unread) {
+        extension += m_unreadExtension;
+    }
+    else switch (m_dataObject->GetDataObjectType()) {
 
         case VTK_POLY_DATA:
             extension += "vtp";
@@ -349,7 +386,9 @@ void PropertyPostDataObject::Restore(Base::XMLReader& reader)
 
     std::string ext = reader.getAttribute("cdata", "");
     if (!ext.empty()) {
-        restore(reader.beginCharStream(), ext);
+        if (!restore(reader.beginCharStream(), ext)) {
+            App::noteUnread(*this, "the result data");
+        }
         return;
     }
     if (!reader.hasAttribute("file")) {
@@ -429,6 +468,33 @@ struct DataFolder
     DataFolder& operator=(const DataFolder&) = delete;
 };
 
+/// The zip file `data` unpacked into `folder`; false where a file is not whole
+/// there
+bool unpack(const std::string& data, const std::string& folder)
+{
+    std::istringstream packed(data);
+    zipios::ZipInputStream zip(packed);
+    try {
+        for (auto entry = zip.getNextEntry(); entry->isValid(); entry = zip.getNextEntry()) {
+            const Base::FileInfo path(folder + entry->getName());
+            if (entry->isDirectory()) {
+                // seems not to be called
+                path.createDirectories();
+                continue;
+            }
+            Base::FileInfo(path.dirPath()).createDirectories();
+            std::string kept;
+            if (!App::stageWhole(zip, path, kept)) {
+                return false;
+            }
+        }
+    }
+    catch (const std::exception&) {
+        // there is no further entry
+    }
+    return true;
+}
+
 }  // namespace
 
 void PropertyPostDataObject::SaveDocFile(Base::Writer& writer) const
@@ -444,6 +510,12 @@ std::string PropertyPostDataObject::ownerLabel() const
 
 void PropertyPostDataObject::save(std::ostream& s, Base::Writer& writer) const
 {
+    // What could not be read goes back as the file had it (register 959)
+    if (m_unread) {
+        s.write(m_unread->data(), static_cast<std::streamsize>(m_unread->size()));
+        return;
+    }
+
     // If the shape is empty we simply store nothing. The file size will be 0 which
     // can be checked when reading in the data.
     if (!m_dataObject) {
@@ -555,132 +627,82 @@ void PropertyPostDataObject::save(std::ostream& s, Base::Writer& writer) const
 void PropertyPostDataObject::RestoreDocFile(Base::Reader& reader)
 {
     Base::FileInfo xml(reader.getFileName());
-    restore(reader, xml.extension());
+    if (!restore(reader, xml.extension())) {
+        App::noteUnread(*this, "the result data");
+    }
 }
 
-void PropertyPostDataObject::restore(std::istream& reader, const std::string& extension)
+bool PropertyPostDataObject::restore(std::istream& reader, const std::string& extension)
 {
-    // create a temporary file and copy the content from the zip stream
-    Base::FileInfo fi(App::Application::getTempFileName());
+    // Read in memory, not through a temporary file: a part of one, the disk
+    // full, was taken for the whole, and the next save wrote it (register 959)
+    std::string data;
+    std::vector<char> piece(1 << 20);
+    std::streamsize got = 0;
+    while (reader
+           && (got = reader.rdbuf()->sgetn(piece.data(), std::streamsize(piece.size()))) > 0) {
+        data.append(piece.data(), static_cast<std::size_t>(got));
+    }
+    if (data.empty()) {
+        return true;
+    }
+
+    vtkSmartPointer<vtkXMLReader> xmlReader;
     // what is unpacked of several files; gone at the end, after the reader
     std::unique_ptr<DataFolder> unpacked;
-
-    // read in the ASCII file and write back to the file stream
-    Base::ofstream file(fi, std::ios::out | std::ios::binary);
-    unsigned long ulSize = 0;
-    if (reader) {
-        std::streambuf* buf = file.rdbuf();
-        reader >> buf;
-        file.flush();
-        ulSize = buf->pubseekoff(0, std::ios::cur, std::ios::in);
+    if (extension == "vtp") {
+        xmlReader = vtkSmartPointer<vtkXMLPolyDataReader>::New();
     }
-    file.close();
-
-    // Read the data from the temp file
-    if (ulSize > 0) {
-        // TODO: read in of composite data structures need to be coded,
-        // including replace of "GetOutputAsDataSet()"
-        vtkSmartPointer<vtkXMLReader> xmlReader = nullptr;
-        if (extension == "vtp") {
-            xmlReader = vtkSmartPointer<vtkXMLPolyDataReader>::New();
-        }
-        else if (extension == "vts") {
-            xmlReader = vtkSmartPointer<vtkXMLStructuredGridReader>::New();
-        }
-        else if (extension == "vtr") {
-            xmlReader = vtkSmartPointer<vtkXMLRectilinearGridReader>::New();
-        }
-        else if (extension == "vtu") {
-            xmlReader = vtkSmartPointer<vtkXMLUnstructuredGridReader>::New();
-        }
-        else if (extension == "vti") {
-            xmlReader = vtkSmartPointer<vtkXMLImageDataReader>::New();
-        }
-        else if (extension == "vtt") {
-            xmlReader = vtkSmartPointer<vtkXMLTableReader>::New();
-        }
-        else if (extension == "zip") {
-
-            // first unzip the file into a datafolder
-            zipios::ZipInputStream ZipReader(fi.filePath());
-            unpacked = std::make_unique<DataFolder>("vtk_extract_datadir");
-            const std::string folder = unpacked->folder.filePath();
-
-            try {
-                zipios::ConstEntryPointer entry = ZipReader.getNextEntry();
-                while (entry->isValid()) {
-                    Base::FileInfo entry_path(folder + entry->getName());
-                    if (entry->isDirectory()) {
-                        // seems not to be called
-                        entry_path.createDirectories();
-                    }
-                    else {
-                        auto entry_dir = Base::FileInfo(entry_path.dirPath());
-                        if (!entry_dir.exists()) {
-                            entry_dir.createDirectories();
-                        }
-
-                        Base::ofstream file(entry_path, std::ios::out | std::ios::binary);
-                        std::streambuf* buf = file.rdbuf();
-                        ZipReader >> buf;
-                        file.flush();
-                        file.close();
-                    }
-                    entry = ZipReader.getNextEntry();
-                }
-            }
-            catch (const std::exception&) {
-                // there is no further entry
-            }
-
-            // create the reader, and change the file for it to read. Also delete zip file, not
-            // needed anymore
-            fi.deleteFile();
-            fi = Base::FileInfo(folder + "/datafile.vtm");
-            xmlReader = vtkSmartPointer<vtkXMLMultiBlockDataReader>::New();
-        }
-
-        if (xmlReader) {
-            xmlReader->SetFileName(fi.filePath().c_str());
-            xmlReader->Update();
-
-            if (!xmlReader->GetOutputDataObject(0)) {
-                // Note: Do NOT throw an exception here because if the tmp. created file could
-                // not be read it's NOT an indication for an invalid input stream 'reader'.
-                // We only print an error message but continue reading the next files from the
-                // stream...
-                App::PropertyContainer* father = this->getContainer();
-                if (father && father->isDerivedFrom<App::DocumentObject>()) {
-                    App::DocumentObject* obj = static_cast<App::DocumentObject*>(father);
-                    Base::Console().error(
-                        "Dataset file '%s' with data of '%s' seems to be empty\n",
-                        fi.filePath().c_str(),
-                        obj->Label.getValue()
-                    );
-                }
-                else {
-                    Base::Console().warning(
-                        "Loaded Dataset file '%s' seems to be empty\n",
-                        fi.filePath().c_str()
-                    );
-                }
-            }
-            else {
-                aboutToSetValue();
-                createDataObjectByExternalType(xmlReader->GetOutputDataObject(0));
-                m_dataObject->DeepCopy(xmlReader->GetOutputDataObject(0));
-                hasSetValue();
-            }
-        }
-        else {
-            Base::Console().error(
-                "Dataset file '%s' is of unsupported type: %s. Data not loaded.\n",
-                fi.filePath().c_str(),
-                extension
-            );
-        }
+    else if (extension == "vts") {
+        xmlReader = vtkSmartPointer<vtkXMLStructuredGridReader>::New();
     }
+    else if (extension == "vtr") {
+        xmlReader = vtkSmartPointer<vtkXMLRectilinearGridReader>::New();
+    }
+    else if (extension == "vtu") {
+        xmlReader = vtkSmartPointer<vtkXMLUnstructuredGridReader>::New();
+    }
+    else if (extension == "vti") {
+        xmlReader = vtkSmartPointer<vtkXMLImageDataReader>::New();
+    }
+    else if (extension == "vtt") {
+        xmlReader = vtkSmartPointer<vtkXMLTableReader>::New();
+    }
+    else if (extension == "zip") {
+        // VTK reads these from a folder
+        unpacked = std::make_unique<DataFolder>("vtk_extract_datadir");
+        const std::string folder = unpacked->folder.filePath();
+        if (!unpack(data, folder)) {
+            m_unread = std::make_shared<const std::string>(std::move(data));
+            m_unreadExtension = extension;
+            return false;
+        }
+        xmlReader = vtkSmartPointer<vtkXMLMultiBlockDataReader>::New();
+        xmlReader->SetFileName((folder + "/datafile.vtm").c_str());
+    }
+    else {
+        Base::Console().error(
+            "The data of '%s' is of unsupported type: %s. Data not loaded.\n",
+            ownerLabel().c_str(),
+            extension.c_str()
+        );
+        return true;
+    }
+    if (!unpacked) {
+        xmlReader->ReadFromInputStringOn();
+        xmlReader->SetInputString(data);
+    }
+    xmlReader->Update();
 
-    // delete the temp file
-    fi.deleteFile();
+    if (!xmlReader->GetOutputDataObject(0)) {
+        // Note: Do NOT throw an exception here: we only print an error message
+        // but continue reading the next files from the stream...
+        Base::Console().error("The data of '%s' seems to be empty\n", ownerLabel().c_str());
+        return true;
+    }
+    aboutToSetValue();
+    createDataObjectByExternalType(xmlReader->GetOutputDataObject(0));
+    m_dataObject->DeepCopy(xmlReader->GetOutputDataObject(0));
+    hasSetValue();
+    return true;
 }

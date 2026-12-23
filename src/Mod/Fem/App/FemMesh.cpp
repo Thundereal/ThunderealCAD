@@ -57,6 +57,7 @@
 #include <boost/tokenizer.hpp>  //to simplify parsing input files we use the boost lib
 
 #include <App/Application.h>
+#include <App/UnreadAtOpening.h>
 #include <Base/Console.h>
 #include <Base/Exception.h>
 #include <Base/FileInfo.h>
@@ -138,6 +139,7 @@ FemMesh& FemMesh::operator=(const FemMesh& mesh)
 void FemMesh::copyMeshData(const FemMesh& mesh)
 {
     _Mtrx = mesh._Mtrx;
+    _unread = mesh._unread;
 
     // 1. Get source mesh
     SMESHDS_Mesh* srcMeshDS = mesh.myMesh->GetMeshDS();
@@ -2453,8 +2455,19 @@ void FemMesh::SaveDocFile(Base::Writer& writer) const
     save(writer.Stream());
 }
 
+bool FemMesh::isUnread() const
+{
+    // one filled since is a mesh of its own
+    return _unread && myMesh->NbNodes() == 0;
+}
+
 void FemMesh::save(std::ostream& s) const
 {
+    if (isUnread()) {
+        s.write(_unread->data(), static_cast<std::streamsize>(_unread->size()));
+        return;
+    }
+
     // create a temporary file and copy the content to the stream
     Base::FileInfo fi(App::Application::getTempFileName(), true);
 
@@ -2479,12 +2492,13 @@ void FemMesh::restore(std::istream& s)
     // create a temporary file and copy the content from the stream
     Base::FileInfo fi(App::Application::getTempFileName(), true);
 
-    // read in the ASCII file and write back to the file stream
-    Base::ofstream file(fi, std::ios::out | std::ios::binary);
-    if (s) {
-        s >> file.rdbuf();
+    std::string kept;
+    if (!App::stageWhole(s, fi, kept)) {
+        // Not a part of it for the mesh: that would be saved next
+        _unread = std::make_shared<const std::string>(std::move(kept));
+        return;
     }
-    file.close();
+    _unread.reset();
 
     // read the shape from the temp file
     myMesh->UNVToMesh(fi.filePath().c_str());

@@ -748,6 +748,8 @@ SET(Document_HPP_SRCS
     Document.h
     DocumentParams.h
     SaveBackupHook.h
+    UnreadAtOpening.cpp
+    UnreadAtOpening.h
     UnitsParams.h
     SandboxParams.h
     SandboxSettings.h

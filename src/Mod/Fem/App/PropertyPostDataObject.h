@@ -22,6 +22,9 @@
 
 #pragma once
 
+#include <memory>
+#include <string>
+
 #include <vtkDataObject.h>
 #include <vtkSmartPointer.h>
 
@@ -91,10 +94,18 @@ protected:
     void save(std::ostream& s, Base::Writer& writer) const;
     /// What the user calls the object this belongs to
     std::string ownerLabel() const;
-    void restore(std::istream& s, const std::string& extension);
+    /// False where it could not be read for want of room on the disk; it is
+    /// kept then (m_unread)
+    bool restore(std::istream& s, const std::string& extension);
 
     void createDataObjectByExternalType(vtkSmartPointer<vtkDataObject> ex);
     vtkSmartPointer<vtkDataObject> m_dataObject;
+
+private:
+    /// What the file had where that could not be read, and of which kind;
+    /// saved as it is (register 959)
+    std::shared_ptr<const std::string> m_unread;
+    std::string m_unreadExtension;
 };
 
 }  // namespace Fem

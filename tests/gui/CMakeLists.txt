@@ -4455,6 +4455,11 @@ fc_add_gui_test(GuiTaskBoxFitsFreshWidth_tests_run task-box-fits-fresh-width.py 
 # overlay it goes into, nor over a restart; one the user dragged is, both ways.
 # Seven sessions, one after another
 fc_add_gui_test(GuiTaskDockWidthKept_tests_run task-dock-width-kept.py --timeout 900)
+# A dock opened for the first time is as high as it asks to be, in a new profile
+# and in one with a saved layout; a height the user dragged stays (register 942).
+# Nine sessions, one after another
+fc_add_gui_test(GuiDockOpensAtItsOwnHeight_tests_run dock-opens-at-its-own-height.py
+                --timeout 900)
 # A dialog's form is never squeezed below what its layout needs, whatever
 # minimum width its .ui gives it: the Welding Symbol form in the Classic look,
 # docked, docked wider by a drag, and in an overlay (register 854)

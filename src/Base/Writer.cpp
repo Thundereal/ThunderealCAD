@@ -870,7 +870,7 @@ bool ZipWriter::close()
 {
     ZipStream.close();
     Watched.flush();
-    return !Watch.failed();
+    return !Watch.failed() && !ZipStream.entryTooLarge();
 }
 
 std::size_t Writer::progressBase() const

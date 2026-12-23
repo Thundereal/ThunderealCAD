@@ -18,7 +18,7 @@ using std::ios ;
 using std::cerr ;
 using std::endl ;
 
-ZipInputStreambuf::ZipInputStreambuf( streambuf *inbuf, int s_pos, bool del_inbuf ) 
+ZipInputStreambuf::ZipInputStreambuf( streambuf *inbuf, std::streamoff s_pos, bool del_inbuf ) 
   : InflateInputStreambuf( inbuf, s_pos, del_inbuf ),
     _open_entry( false                   ),
     _data_start( 0 ),
@@ -39,10 +39,10 @@ void ZipInputStreambuf::closeEntry() {
     return ;
   
   // check if we're positioned correctly, otherwise position us correctly
-  int position = _inbuf->pubseekoff(0, ios::cur, 
+  const std::streamoff position = _inbuf->pubseekoff(0, ios::cur, 
 				    ios::in);
-  if ( position != _data_start + static_cast< int >( _curr_entry.getCompressedSize() ) )
-    _inbuf->pubseekoff(_data_start + _curr_entry.getCompressedSize(), 
+  if ( position != _data_start + static_cast< std::streamoff >( _curr_entry.getCompressedSize() ) )
+    _inbuf->pubseekoff(_data_start + static_cast< std::streamoff >( _curr_entry.getCompressedSize() ), 
 		       ios::beg, ios::in) ;
 
 }
@@ -121,7 +121,7 @@ int ZipInputStreambuf::underflow() {
     return zstdUnderflow() ;
 
   // Ok, we're are stored, so we handle it ourselves.
-  int num_b = min( _remain, _outvecsize ) ;
+  int num_b = static_cast< int >( min( _remain, static_cast< long long >( _outvecsize ) ) ) ;
   int g = _inbuf->sgetn( &(_outvec[ 0 ] ) , num_b ) ;
   setg( &( _outvec[ 0 ] ),
 	&( _outvec[ 0 ] ),
@@ -141,7 +141,7 @@ int ZipInputStreambuf::zstdUnderflow() {
   ZSTD_DStream *stream = static_cast< ZSTD_DStream * >( _zstd ) ;
   for ( ;; ) {
     if ( _zin_pos == _zin_len && _remain > 0 ) {
-      int want = min( _remain, static_cast< int >( _zin.size() ) ) ;
+      int want = static_cast< int >( min( _remain, static_cast< long long >( _zin.size() ) ) ) ;
       int got = _inbuf->sgetn( &( _zin[ 0 ] ), want ) ;
       if ( got <= 0 )
         return EOF ;

@@ -67,6 +67,17 @@ public:
       supported. */
   void setMethod( StorageMethod method ) ;
 
+  /** Whether an entry was written that is too large for one, 4 GB or more,
+      compressed or not: its local header has 32 bits for each, and is
+      written before the size is known. The archive is not readable then.
+      The archive itself may be of any size, and have any number of entries:
+      where the classic records cannot say it, zip64 ones do. */
+  bool entryTooLarge() const { return _too_large ; }
+
+  /** Whether zip64 records were needed, known once it is finished: what
+      reads the classic ones alone does not find the entries. */
+  bool zip64() const { return _zip64 ; }
+
   /** Destructor. */
   virtual ~ZipOutputStreambuf() ;
 
@@ -79,7 +90,9 @@ protected:
   void updateEntryHeaderInfo() ;
 
   // Should/could be moved to zipheadio.h ?!
-  static void writeCentralDirectory( const vector< ZipCDirEntry > &entries, 
+  /** True where it took zip64 records. */
+  static bool writeCentralDirectory( const vector< ZipCDirEntry > &entries, 
+				     const vector< unsigned long long > &offsets,
 				     EndOfCentralDirectory eocd,
 				     ostream &os ) ;
 
@@ -88,6 +101,9 @@ protected:
 private:
   string _zip_comment ;
   vector< ZipCDirEntry > _entries ;
+  vector< unsigned long long > _offsets ; // of each entry's local header
+  bool _too_large = false ;
+  bool _zip64 = false ;
   bool _open_entry ;
   bool _open ;
   StorageMethod _method ;

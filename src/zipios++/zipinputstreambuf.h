@@ -24,7 +24,7 @@ public:
       @param del_inbuf if true is specified inbuf will be deleted, when 
       the ZipInputStreambuf is destructed.
   */
-  explicit ZipInputStreambuf( streambuf *inbuf, int s_pos = -1, bool del_inbuf = false ) ;
+  explicit ZipInputStreambuf( streambuf *inbuf, std::streamoff s_pos = -1, bool del_inbuf = false ) ;
 
   /** Closes the current entry, and positions the stream read pointer at 
       the beginning of the next entry (if there is one). */
@@ -46,8 +46,8 @@ protected:
 private:
   bool _open_entry ;
   ZipLocalEntry _curr_entry ;
-  int _data_start ; // Don't forget entry header has a length too.
-  int _remain ; // For STORED and ZSTANDARD entries only. the number of bytes that
+  std::streamoff _data_start ; // Don't forget entry header has a length too.
+  long long _remain ; // For STORED and ZSTANDARD entries only. the number of bytes that
   // hasn't been put in the _outvec yet.
 
   // A ZSTANDARD entry: the decompression stream and its input buffer.

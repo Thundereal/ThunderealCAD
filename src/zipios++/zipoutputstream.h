@@ -68,6 +68,12 @@ public:
       supported. */
   void setMethod( StorageMethod method ) ;
 
+  /** See ZipOutputStreambuf::entryTooLarge(). */
+  bool entryTooLarge() const { return ozf->entryTooLarge() ; }
+
+  /** See ZipOutputStreambuf::zip64(). */
+  bool zip64() const { return ozf->zip64() ; }
+
   /** Destructor. */
   virtual ~ZipOutputStream() ;
 

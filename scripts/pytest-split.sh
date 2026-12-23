@@ -62,6 +62,10 @@ if [ -z "${RUN+x}" ]; then
     # ${HOME:-}: a caller may run it with no HOME at all (env -i)
     [ -x "${HOME:-}/works/sw/fcad/.conda/run.sh" ] && RUN=${HOME:-}/works/sw/fcad/.conda/run.sh
 fi
+# Absolute: each module runs from inside the build tree, where a relative
+# name of it points nowhere -- the sandbox's runtime was then not found
+# under it, and the tests that need the sandbox skipped themselves.
+[ -d "$BUILD" ] && BUILD=$(cd "$BUILD" && pwd)
 CMD=$BUILD/bin/FreeCADCmd
 [ -x "$CMD" ] || { echo "no FreeCADCmd in $BUILD/bin" >&2; exit 2; }
 MAC=

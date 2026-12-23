@@ -66,9 +66,12 @@ What is asserted:
      nothing to hand on, and builds 14 or 15 since (docs/DocumentLoad.md
      sec 18.16): New through after 9.8 to 10.7 s where it took 9.7 to
      10.0, Small after 10.5 to 11.7 s where it took 13.0 to 13.3;
-  5. the case arose (10 or more of Many's left when New built its first);
-     5 of Many's at most were rebuilt while New built its visuals; and once
-     New was through all that had been asked for were, by themselves;
+  5. where 10 or more of Many's had landed and were not rebuilt when New
+     built its first visual, 5 at most were while New built (SKIP where a box
+     rebuilds as fast as it lands, so that none wait); every one that landed
+     is rebuilt, by itself; and with Many's view shown again all 300 are
+     refined, those the plan had taken back meanwhile too. By name: with a GPU
+     budget the plan asks for some, takes the asks back and makes them again;
   6. none of Many's was rebuilt after its close, and New refined as ever.
 
 Run through scripts/gui-test.sh (xvfb, isolated configuration, external
@@ -102,9 +105,10 @@ LEFT = 10
 VISUAL = re.compile(r"progressive load (\S+): (\d+) of (\d+) visuals in (\d+) slices")
 BUILD = re.compile(r"slow visual build: \S+#([A-Z])\d+\.ViewObject .* drain (\d) pump (\d)")
 
-CLIMB = re.compile(r"level climb \((\S+), \d+ faces\)")
+LEFTOVER = re.compile(r"level rebuild (left for later|run|given up): \S+#(D\d+)\.ViewObject"
+                      r"(?: \((.*)\))?")
 
-state = {"done": False, "events": [], "t0": 0.0, "results": {}}
+state = {"done": False, "events": [], "leftover": [], "t0": 0.0, "results": {}}
 
 
 def note(msg):
@@ -134,14 +138,29 @@ def observe(notifier, msg, level):
     if m:
         state["events"].append((now, "drained", m.group(1)))
         return
-    m = CLIMB.search(msg)
+    m = LEFTOVER.search(msg)
     if m:
-        state["events"].append((now, "asked", m.group(1)))
+        state["leftover"].append((now, m.group(1), m.group(2), m.group(3)))
 
 
 def count(kind, letter, t_from, t_to):
     return len([1 for t, k, n in state["events"]
                 if k == kind and n == letter and t_from <= t < t_to])
+
+
+def owed(until):
+    """The solids of Many whose refinement has landed by then and whose
+    rebuild, left for a later turn, has neither run nor given way to a newer
+    one: by name, as a plan may take an ask back and make it again."""
+    names = set()
+    for t, what, name, why in state["leftover"]:
+        if t > until:
+            break
+        if what == "left for later":
+            names.add(name)
+        elif what == "run" or why == "a newer rebuild":
+            names.discard(name)
+    return names
 
 
 def drained(doc):
@@ -199,6 +218,7 @@ def start_sequence():
         FreeCAD.closeDocument(name)
     QtCore.QCoreApplication.processEvents()
     state["events"] = []
+    state["leftover"] = []
     state["t0"] = time.monotonic()
 
 
@@ -299,21 +319,34 @@ def left_over_sequence(key, close_it, then, tries=4):
         run["after"] = count("landing", "D", t1, 1e9)
         run["after_close"] = (count("landing", "D", run["t_closed"], 1e9) if close_it else None)
         run["new_after"] = count("landing", "B", t1, 1e9)
-        # Not all 300: what New's view covered before Many's asked for it is
-        # not refined until Many's is shown again
-        run["asked"] = count("asked", many, 0.0, 1e9)
+        run["owed"] = len(owed(run["t_closed"] if close_it else run["t_fill"]))
+        run["lost"] = sorted(owed(1e9))
+        run["why"] = sorted({why for _t, _w, _n, why in state["leftover"] if why})
         run["many_is_active"] = run["active"] == many
         state["results"][key] = run
-        note("INFO %s: New built visuals from %.2f to %.2f s | Many's refinements: %d asked for, "
-             "rebuilt %d before, %d while New built, %d after%s | New's after: %d"
-             % (key, run["t_fill"], t1, run["asked"], run["before"], run["filling"],
-                run["after"],
+        note("INFO %s: New built visuals from %.2f to %.2f s | Many's rebuilds: %d before, "
+             "%d while New built, %d after%s | landed and not rebuilt: %d %s, %d in the "
+             "end%s | New's after: %d"
+             % (key, run["t_fill"], t1, run["before"], run["filling"], run["after"],
                 ", %d after its close" % run["after_close"] if close_it else "",
+                run["owed"], "at its close" if close_it else "as New began", len(run["lost"]),
+                " (given up: %s)" % ", ".join(run["why"]) if run["why"] else "",
                 run["new_after"]))
-        if run["asked"] - run["before"] < LEFT and tries > 1:
+        if run["owed"] < LEFT and tries > 1:
             left_over_sequence(key, close_it, then, tries - 1)
-        else:
+        elif close_it:
             then()
+        else:
+            # Gone back to: what the plan took back meanwhile is asked for again
+            activate(many)
+            wait(lambda: now() - last_event() > QUIET, shown_again)
+
+    def shown_again():
+        run["refined"] = len({n for _t, w, n, _why in state["leftover"] if w == "run"})
+        run["lost"] = sorted(owed(1e9))
+        note("INFO %s: Many shown again: %d of its %d solids refined"
+             % (key, run["refined"], FILES["Many"][1]))
+        then()
 
     wait(first_landed, open_new)
 
@@ -398,20 +431,24 @@ def verdict():
               "Small by %.2f s" % (r["small_while_new"], r["small_built"], r["new_while_new"],
                                    r["t_new"], r["t_small"]))
         r = res["5"]
-        check("5 the case arose: New in front, refinements of Many's still to be rebuilt",
-              not r["many_is_active"] and r["asked"] - r["before"] >= LEFT,
-              "%d of %d rebuilt before New's first visual" % (r["before"], r["asked"]))
-        check("5 what the landings left to do waits for the load in front",
-              r["filling"] <= 5, "%d of Many's rebuilt while New built its visuals" % r["filling"])
-        check("5 and goes on by itself once that is through",
-              r["before"] + r["filling"] + r["after"] == r["asked"],
-              "%d, %d and %d of the %d asked for" % (r["before"], r["filling"], r["after"],
-                                                     r["asked"]))
+        check("5 New's view is the active one", not r["many_is_active"])
+        arose = r["owed"] >= LEFT
+        if arose:
+            check("5 what the landings left to do waits for the load in front",
+                  r["filling"] <= 5,
+                  "%d waiting as New began, %d of Many's rebuilt while New built its visuals"
+                  % (r["owed"], r["filling"]))
+        else:
+            note("SKIP 5 whether what the landings left to do waits: %d were waiting as New "
+                 "began, %d are needed to tell (a box that rebuilds as fast as it lands)"
+                 % (r["owed"], LEFT))
+        check("5 every landing gets its rebuild, by itself", not r["lost"],
+              "%d never came %s" % (len(r["lost"]), r["lost"][:5]))
+        check("5 and gone back to, the document refines whole",
+              r["refined"] == FILES["Many"][1], "%d of %d" % (r["refined"], FILES["Many"][1]))
         r = res["6"]
-        check("6 a document closed meanwhile leaves none behind",
-              r["before_close"] < r["asked"] and r["after_close"] == 0,
-              "%d of %d rebuilt before the close, %d after"
-              % (r["before_close"], r["asked"], r["after_close"]))
+        check("6 a document closed meanwhile leaves none behind", r["after_close"] == 0,
+              "%d waited at the close, %d rebuilt after" % (r["owed"], r["after_close"]))
         check("6 and the one that loaded refines as ever", r["new_after"] >= FILES["New"][1],
               r["new_after"])
     except Exception:

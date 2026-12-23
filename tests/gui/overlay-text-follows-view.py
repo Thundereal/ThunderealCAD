@@ -47,11 +47,25 @@ def check(name, cond, detail=""):
     return cond
 
 
-def settle(seconds):
-    end = time.monotonic() + seconds
+def settle(seconds, limit=60):
+    """So long with nothing of weight done: a sheet laid on the panels holds the
+    program for seconds on a busy computer, and what it leads to comes after"""
+    begun = time.monotonic()
+    end = begun + seconds
     while time.monotonic() < end:
+        turn = time.monotonic()
         QtWidgets.QApplication.processEvents()
+        now = time.monotonic()
+        if now - turn > 0.2 and now - begun < limit:
+            end = now + seconds
         time.sleep(0.01)
+
+
+def wait(done, limit=30):
+    """Until it is so, or the limit"""
+    end = time.monotonic() + limit
+    while not done() and time.monotonic() < end:
+        settle(0.1)
 
 
 def mw():
@@ -289,10 +303,13 @@ def run():
                     f.write(sheet)
                 over("ffffff")
                 WINDOW.SetString("OverlayActiveStyleSheet", own)
+                def label_ink():
+                    return parts["label"].palette().color(QtGui.QPalette.WindowText).name()
+
+                wait(lambda: label_ink() == "#f0f0f0")
                 settle(1.5)
-                ink = parts["label"].palette().color(QtGui.QPalette.WindowText).name()
                 check("Dark over white: a sheet of the user's own keeps its text colour",
-                      ink == "#f0f0f0", ink)
+                      label_ink() == "#f0f0f0", label_ink())
                 WINDOW.SetString("OverlayActiveStyleSheet", named)
                 settle(1)
             over("own")

@@ -899,17 +899,18 @@ def _global(obj, sub=""):
     return shape
 
 
-def _faces_of(feat):
-    """A toleranced feature's faces, in the document's coordinates"""
-    faces = []
+def _faces_of(feat, kind="Face"):
+    """A toleranced feature's faces, or its elements of another \a kind, in the
+    document's coordinates"""
+    found = []
     for obj, subs in feat.References:
         for sub in subs:
-            if sub.startswith("Face"):
+            if sub.startswith(kind):
                 try:
-                    faces.append(_global(obj, sub))
+                    found.append(_global(obj, sub))
                 except Exception:
                     pass
-    return faces
+    return found
 
 
 def _feature_faces(callout):
@@ -1089,9 +1090,28 @@ def _paper(view, scale, p):
     return (p.x * scale, p.y * scale)
 
 
-def _end_on(view, names, shape, faces, direction):
-    """The view's longest circle of \a faces whose axis is the view's: a
-    cylinder seen end-on -- (i, its 2D edge) or None"""
+def _same_circle(edges, edge, direction):
+    """Whether a 3D circle or arc shows, looked at along \a direction, where one of
+    \a edges does: that edge, or the one in front of it at the other end of its hole"""
+    def flat(p):
+        return p - direction * p.dot(direction)
+
+    def middle(e):
+        return flat(e.valueAt((e.FirstParameter + e.LastParameter) / 2))
+
+    for e in edges:
+        if isinstance(e.Curve, Part.Circle) \
+                and abs(e.Curve.Radius - edge.Curve.Radius) < 1e-6 \
+                and (flat(e.Curve.Center) - flat(edge.Curve.Center)).Length < 1e-6 \
+                and (e.isClosed() or edge.isClosed()
+                     or (middle(e) - middle(edge)).Length < 1e-6):
+            return True
+    return False
+
+
+def _end_on(view, names, shape, faces, direction, edges=()):
+    """The view's longest circle of \a faces, or of the picked \a edges, whose
+    axis is the view's: a cylinder seen end-on -- (i, its 2D edge) or None"""
     best = None
     for i, index in _visible(names):
         e = shape.Edges[index - 1]
@@ -1099,7 +1119,7 @@ def _end_on(view, names, shape, faces, direction):
             continue
         if abs(App.Vector(e.Curve.Axis).normalize().dot(direction)) < PARALLEL:
             continue
-        if not _on(faces, e):
+        if not _on(faces, e) and not _same_circle(edges, e, direction):
             continue
         e2 = view.getEdgeByIndex(i)
         if best is None or e2.Length > best[1].Length:
@@ -1252,14 +1272,20 @@ def _dimension(view, names, shape, dim, direction, scale, extent, at=None, offse
     not show it true"""
     if dim.Type in ("Diameter", "Radius"):
         faces = [f for feat in dim.Features for f in _faces_of(feat)]
-        found = _end_on(view, names, shape, faces, direction)
+        edges = [e for feat in dim.Features for e in _faces_of(feat, "Edge")]
+        found = _end_on(view, names, shape, faces, direction, edges)
         if found is None:
             return None
         i, e2 = found
         cx, cy = _paper(view, scale, e2.Curve.Center)
         # Level, to the right: its line across the circle, its text as wide
-        # as the place it is cleared for (an aslant one is turned along it)
+        # as the place it is cleared for (an aslant one is turned along it).
+        # An arc's to the side the arc is on
         out = e2.Curve.Radius * scale + 10.0
+        if edges and not e2.isClosed():
+            t = (e2.FirstParameter + e2.LastParameter) / 2
+            if e2.valueAt(t).x < e2.Curve.Center.x - 1e-6:
+                out = -out
         return dim.Type, ["Edge%d" % i], (cx + out, cy)
     if dim.Type == "CurveLength":
         return _length_plan(view, names, shape, dim, scale, extent, at)

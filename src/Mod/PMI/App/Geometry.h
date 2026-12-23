@@ -62,6 +62,8 @@ struct PMIExport Primitive
     double radius = 0.0;
     double angle = 0.0;
     double major = 0.0;
+    /// A circular edge that is an arc, not the whole circle
+    bool open = false;
     /// A cylindrical face's extent along dir, from loc
     double from = 0.0;
     double to = 0.0;
@@ -82,7 +84,8 @@ namespace Geom
 /// sphere or a cone
 PMIExport Primitive ofFace(const TopoDS_Shape& face);
 
-/// The curve of an edge: a Line (loc its start), a Circle; None for others
+/// The curve of an edge: a Line (loc its start), a Circle, open where the
+/// edge is an arc of it; None for others
 PMIExport Primitive ofEdge(const TopoDS_Shape& edge);
 
 /// The primitive of an element a feature refers to: a face's surface, an

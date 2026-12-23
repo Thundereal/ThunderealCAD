@@ -233,6 +233,11 @@ Primitive Geom::ofEdge(const TopoDS_Shape& shape)
             res.loc = circ.Location();
             res.dir = circ.Axis().Direction();
             res.radius = circ.Radius();
+            // By its span, not its ends: a whole rim may have two vertices
+            // a hair apart
+            res.open = (2 * M_PI - std::fabs(use->LastParameter() - use->FirstParameter()))
+                    * res.radius
+                > std::max(BRep_Tool::Tolerance(edge), Precision::Confusion());
             break;
         }
         default:

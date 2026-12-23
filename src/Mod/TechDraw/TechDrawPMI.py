@@ -77,6 +77,13 @@ DIMENSION_REACH = 12.0
 # spacing off, the label taller than its lettering): 1.45 and 0.77; a
 # little more kept
 LINE_UNDER_TEXT = (1.6, 0.9)
+# Where the page draws the text of a diameter or a radius, as TechDrawGui.
+# dimensionTextPlace gives it, near enough to keep room for it, in heights of the
+# text: its middle under its place, and its line under that, in the ISO styles
+TEXT_UNDER_PLACE = 0.6
+LINE_UNDER_MIDDLE = 0.95
+# How far, in degrees, the line of an arc's radius keeps from the arc's ends
+ARC_IN = 15.0
 # An angle's: from its text's middle to its arc, in heights of its text, measured
 # on the page; and how far its text's middle is from the apex at least, and how much further it is
 # tried, in mm on paper
@@ -531,6 +538,8 @@ def _across(view, subs, scale):
 # How an angle is drawn, both TechDraw's Type Angle: between its two lines, or
 # between the first and the other one's extension (its Supplement)
 ANGLES = ("Angle", "AngleBeside")
+# The dimensions of one circle or arc
+SIZES = ("Diameter", "Radius")
 
 
 # How the length of a curved edge is drawn: a Distance on it that MeasureAlongEdge
@@ -549,6 +558,58 @@ def _type(kind):
     return "Distance" if kind == ALONG else kind.replace("Beside", "")
 
 
+def _text_place(size, d=None):
+    """Where the page draws the text of a size, as TechDrawGui.dimensionTextPlace
+    has it: of the dimension \a d, or about, of one of \a size to be made"""
+    if d is not None and App.GuiUp:
+        import TechDrawGui
+
+        return TechDrawGui.dimensionTextPlace(d)
+    grp = App.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Dimensions")
+    style = grp.GetInt("StandardAndStyle", 0)  # ISO along, ISO level, ASME along, ASME level
+    h = _height()
+    return (0.0, -TEXT_UNDER_PLACE * h, LINE_UNDER_MIDDLE * h if style < 2 else 0.0,
+            size[0] / 2 + 2.0 if style in (1, 3) else 0.0)
+
+
+def _aim(edge, right):
+    """The direction from its circle's centre, in radians, the line of an edge's size
+    goes in to a text to its \a right or left: level; an arc's that a level line
+    misses, or meets by its end, leaning until it meets it ARC_IN from that"""
+    level = 0.0 if right else math.pi
+    if edge.isClosed():
+        return level
+    c = edge.Curve.Center
+    p = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2)
+    middle = math.atan2(p.y - c.y, p.x - c.x)
+    half = edge.Length / edge.Curve.Radius / 2
+    room = half - min(math.radians(ARC_IN), half / 2)
+    # To the arc, or away from it, through the centre
+    off, back = (math.remainder(a - middle, 2 * math.pi) for a in (level, level + math.pi))
+    if min(abs(off), abs(back)) <= room:
+        return level
+    if abs(off) <= abs(back):
+        return middle + math.copysign(room, off)
+    return middle + math.copysign(room, back) + math.pi
+
+
+def _size_height(edge, scale, x, place):
+    """How high on paper a size's text at \a x is to be given for its line to go as
+    \a _aim has it, its text drawn as \a place says (_text_place); None where that is
+    steeper than it goes aside, the text then not to be moved along it"""
+    cx, cy = _paper(None, scale, edge.Curve.Center)
+    lean = math.tan(_aim(edge, x >= cx))
+    if abs(lean) > 1.0:
+        return None
+    mx, my, above, reach = place
+    dx = x + mx - cx
+    if reach:
+        # The leader's end, from which the text's line goes on level
+        dx = math.copysign(max(abs(dx) - reach, 0.0), dx)
+        return cy + lean * dx + above - my
+    return cy + lean * dx + above * math.hypot(1.0, lean) - my
+
+
 def _dimension_lines(view, subs, kind, at, size, scale, reach=0.0):
     """A dimension's lines on paper with its text at \a at, of \a size: its
     extension lines from each edge of \a subs it measures, where nearest the
@@ -557,6 +618,9 @@ def _dimension_lines(view, subs, kind, at, size, scale, reach=0.0):
     each to the text. \a reach more of the extension lines past it"""
     if kind in ANGLES:
         return _Wedge(view, subs, scale, kind == "AngleBeside").lines(at, size, reach)
+    if kind in SIZES:
+        _x, y, above, _reach = _text_place(size)
+        at = at[0], at[1] + y - above
     near = []
     for sub in subs:
         if sub.startswith("Edge"):
@@ -728,6 +792,18 @@ def _within(bounds, p):
     return bounds is None or (bounds[0] <= p[0] <= bounds[2] and bounds[1] <= p[1] <= bounds[3])
 
 
+def _level(view, d, kind, scale):
+    """A size's text put where its line goes as \a _aim has it, by how the page draws
+    that text: it is measured, and drawn, for that"""
+    if kind not in SIZES or not App.GuiUp:
+        return
+    d.recompute()
+    y = _size_height(view.getEdgeByIndex(int(_subs(d)[0][4:])), scale, d.X.Value,
+                     _text_place(None, d))
+    if y is not None:
+        d.Y = y
+
+
 def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, scale, frames=()):
     """Where a dimension's text of \a size stands on paper: nearest
     \a wanted, the text clear (\a _place), and its lines clear of \a boxes
@@ -736,9 +812,11 @@ def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, sc
     that, moved in towards it, on either side.
     From \a frames, the callouts', which are in \a boxes too, its line keeps
     FRAME_CLEAR, or, with no room on that side, is just clear.
-    A diameter's or radius's text stays level with its centre: moved up or
-    down, its line would be aslant and its text turned along it"""
-    level = kind in ("Diameter", "Radius")
+    A diameter's or radius's text stays as high as it is wanted, for its line to be
+    level (\a _size_height): moved up or down, it would be aslant and its text turned
+    along it"""
+    level = kind in SIZES and _size_height(view.getEdgeByIndex(int(subs[0][4:])), scale,
+                                           wanted[0], _text_place(size)) is not None
     xs, ys = [], []
     for sub in subs:
         if sub.startswith("Edge"):
@@ -753,12 +831,12 @@ def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, sc
     mx = (min(xs) + max(xs)) / 2 if xs else 0.0
     my = (min(ys) + max(ys)) / 2 if ys else 0.0
     sides = [wanted]
-    if kind in ("DistanceX", "Diameter", "Radius"):
+    if kind == "DistanceX" or level:
         sides.append((wanted[0] if kind == "DistanceX" else 2 * mx - wanted[0],
                       2 * my - wanted[1] if kind == "DistanceX" else wanted[1]))
     elif kind == "DistanceY":
         sides.append((2 * mx - wanted[0], wanted[1]))
-    elif kind == ALONG:
+    elif kind == ALONG or kind in SIZES:
         sides.append((2 * mx - wanted[0], 2 * my - wanted[1]))
     else:
         sides.append((2 * mx - wanted[0], 2 * my - wanted[1]))
@@ -801,10 +879,12 @@ def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, sc
                     and not any(_clip(b, *lines[-1]) for b in clear if lines):
                 return x, y
             if last is not None and math.hypot(x - last[0], y - last[1]) < 1e-9 \
-                    and (at[0] - x) * ox + (at[1] - y) * oy > 1e-6:
+                    and (at[0] - x) * ox + (at[1] - y) * oy > 1e-6 \
+                    and not (_within(bounds, (at[0] - size[0] / 2, at[1] - size[1] / 2))
+                             and _within(bounds, (at[0] + size[0] / 2, at[1] + size[1] / 2))):
                 # At the sheet's edge: no further out, though it was asked for.
                 # What is in its way puts it further out than it was asked for,
-                # and more than one step may ask for less
+                # or not as far, and more than one step may ask for it
                 break
             last = (x, y)
             at = (at[0] + ox * DIMENSION_STEP, at[1] + oy * DIMENSION_STEP)
@@ -1268,7 +1348,7 @@ def _dimension(view, names, shape, dim, direction, scale, extent, at=None, offse
     """How a PMI dimension is drawn in the view, measured from what the view
     shows: (TechDraw Type, [the view's elements], where its text wants to stand
     on paper -- \a at, where the 3D view has it, if given; a diameter's or
-    radius's level with its centre all the same), or None when the view does
+    radius's beside its circle all the same, its line level), or None when the view does
     not show it true"""
     if dim.Type in ("Diameter", "Radius"):
         faces = [f for feat in dim.Features for f in _faces_of(feat)]
@@ -1278,15 +1358,19 @@ def _dimension(view, names, shape, dim, direction, scale, extent, at=None, offse
             return None
         i, e2 = found
         cx, cy = _paper(view, scale, e2.Curve.Center)
-        # Level, to the right: its line across the circle, its text as wide
+        # To the right, its line level across the circle, its text as wide
         # as the place it is cleared for (an aslant one is turned along it).
-        # An arc's to the side the arc is on
+        # An arc's to the side the arc is on, and its line where that is
         out = e2.Curve.Radius * scale + 10.0
-        if edges and not e2.isClosed():
-            t = (e2.FirstParameter + e2.LastParameter) / 2
-            if e2.valueAt(t).x < e2.Curve.Center.x - 1e-6:
-                out = -out
-        return dim.Type, ["Edge%d" % i], (cx + out, cy)
+        t = (e2.FirstParameter + e2.LastParameter) / 2
+        right = e2.isClosed() or e2.valueAt(t).x >= e2.Curve.Center.x - 1e-6
+        x = cx + (out if right else -out)
+        place = _text_place(_text_size(dim, dim.Type))
+        y = _size_height(e2, scale, x, place)
+        if y is None:
+            a = _aim(e2, right)
+            x, y = cx + out * math.cos(a), cy + out * math.sin(a) - place[1]
+        return dim.Type, ["Edge%d" % i], (x, y)
     if dim.Type == "CurveLength":
         return _length_plan(view, names, shape, dim, scale, extent, at)
     sides = _sides(dim)
@@ -1813,8 +1897,14 @@ def importAnnotations(view, every=False, replace=False):
         if kind in ANGLES:
             x, y = wanted  # its room was kept before the frames took theirs
         else:
-            x, y = _place_dimension(view, subs, kind, wanted, size, boxes, segments + own, bounds,
+            # A circle's size comes where the frames' leaders do, and keeps its text
+            # off them: they would make way for it at the next import
+            x, y = _place_dimension(view, subs, kind, wanted, size, boxes,
+                                    segments + own + (leaders if kind in SIZES else []), bounds,
                                     scale, frames)
+            if kind in SIZES:
+                y = _size_height(view.getEdgeByIndex(int(subs[0][4:])), scale, x,
+                                 _text_place(size)) or y
             boxes.append((x - size[0] / 2, y - size[1] / 2, x + size[0] / 2, y + size[1] / 2))
             lines = _dimension_lines(view, subs, kind, (x, y), size, scale)
             if lines and kind.startswith("Distance"):
@@ -1822,6 +1912,7 @@ def importAnnotations(view, every=False, replace=False):
                 boxes += _line_boxes(*lines[-1])
         if d is not None:
             d.X, d.Y = x, y
+            _level(view, d, kind, scale)
             continue
         d = view.Document.addObject("TechDraw::DrawViewDimension", "Dimension")
         d.Type = _type(kind)
@@ -1833,6 +1924,7 @@ def importAnnotations(view, every=False, replace=False):
         d.X, d.Y = x, y
         if page is not None:
             page.addView(d)
+        _level(view, d, kind, scale)
         made.append(d)
         keepdims.add(d.Name)
     removed = []

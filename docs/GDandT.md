@@ -1442,9 +1442,12 @@ Frames and dimension texts are now placed:
 - **clear of the title block** (ISO 7200's, 180 wide, bottom right);
 - **clear of the page's other views** and their frames.
 
-A diameter's or radius's text stands level with its centre, to the right of it, moved only
-sideways. TechDraw turns an aslant one along its line, and the box it was cleared for no
-longer holds it.
+A diameter's or radius's line is level across its centre, its text to the right of it, moved
+only sideways, as high as the page's drawing of it needs for that (`TechDrawGui.
+dimensionTextPlace`, register 990: the ISO styles have the text above its line). The radius of
+an arc that a level line misses, or meets by its end, leans until it meets it 15 degrees in.
+Its text keeps off the frames' leaders, which come where it does.
+TechDraw turns an aslant text along its line, and the box it was cleared for no longer holds it.
 
 Of a feature's edges equally long, the leader ends on the one nearest the frame.
 

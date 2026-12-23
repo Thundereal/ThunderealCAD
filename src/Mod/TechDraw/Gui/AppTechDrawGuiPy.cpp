@@ -39,6 +39,7 @@
 #include <Mod/Part/App/OCCError.h>
 #include <Mod/TechDraw/App/DrawPage.h>
 #include <Mod/TechDraw/App/DrawPagePy.h>
+#include <Mod/TechDraw/App/DrawViewDimensionPy.h>
 #include <Mod/TechDraw/App/DrawViewClip.h>
 #include <Mod/TechDraw/App/DrawViewCollection.h>
 #include <Mod/TechDraw/App/DrawViewPart.h>
@@ -50,6 +51,7 @@
 #include "QGCustomLabel.h"
 #include "QGICaption.h"
 #include "QGIPrimPath.h"
+#include "QGIViewDimension.h"
 #include "QGIView.h"
 #include "QGSPage.h"
 #include "ViewProviderPage.h"
@@ -170,6 +172,13 @@ public:
             "((x, y), (x, y)), in mm from the sheet's lower left corner. The part views and\n"
             "the groups are not among them. None when nothing has drawn the page yet: asking\n"
             "does not."
+        );
+        add_varargs_method("dimensionTextPlace", &Module::dimensionTextPlace,
+            "dimensionTextPlace(dimension) -> (x, y, above, reach)\n"
+            "Where a dimension's text is drawn, in mm on the paper, y up, its page shown or\n"
+            "not: (x, y), the middle of the text from the place its X and Y give; above, how\n"
+            "far under that middle its line runs; reach, where a leader goes to a level text,\n"
+            "how far beside its middle that begins, and 0 where the text goes along its line."
         );
         add_varargs_method("findPage", &Module::findPage,
             "page = findPage(commandName, use='put') -- the page the command acts on, as every\n"
@@ -767,6 +776,22 @@ private:
             e.setPyException();
             throw Py::Exception();
         }
+    }
+
+    Py::Object dimensionTextPlace(const Py::Tuple& args)
+    {
+        PyObject* dimPy = nullptr;
+        if (!PyArg_ParseTuple(args.ptr(), "O!", &(TechDraw::DrawViewDimensionPy::Type), &dimPy)) {
+            throw Py::TypeError("expected (dimension)");
+        }
+        auto dim = static_cast<TechDraw::DrawViewDimensionPy*>(dimPy)->getDrawViewDimensionPtr();
+        // Laid out as the page would, by an item of its own on no page: the page
+        // may have none yet
+        QGIViewDimension item;
+        item.setViewPartFeature(dim);
+        const auto place = item.textPlace();
+        return Py::TupleN(Py::Float(place.middle.x), Py::Float(place.middle.y),
+                          Py::Float(place.above), Py::Float(place.reach));
     }
 
     Py::Object itemsOnPaper(const Py::Tuple& args)

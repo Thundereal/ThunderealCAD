@@ -261,6 +261,22 @@ public:
     void setGroupSelection(bool isSelected) override;
     virtual QGIDatumLabel* getDatumLabel() const { return datumLabel; }
 
+    /** Where its text stands as it is drawn, in mm on paper, y up, for one who
+     * places it by its line (register 990)
+     */
+    struct TextPlace
+    {
+        //! the middle of the label from the place the dimension gives it (X, Y):
+        //! that is no middle of what the label draws
+        Base::Vector2d middle;
+        //! how far under that middle its line runs, across the line
+        double above = 0.0;
+        //! where the text stays level and a leader goes to it: how far beside its
+        //! middle that begins; 0 where the text goes along its line
+        double reach = 0.0;
+    };
+    TextPlace textPlace() const;
+
     void setNormalColorAll();
     TechDraw::DrawViewDimension* getDimFeat() { return dvDimension; }
 

@@ -1484,6 +1484,38 @@ Base::Vector2d QGIViewDimension::getIsoRefJointPoint(const Base::BoundBox2d& lab
     return getIsoRefOutsetPoint(labelRectangle, !right);
 }
 
+QGIViewDimension::TextPlace QGIViewDimension::textPlace() const
+{
+    TextPlace res;
+    auto vp = static_cast<ViewProviderDimension*>(getViewProvider(getViewObject()));
+    if (!vp) {
+        return res;
+    }
+    // In the label's own coordinates, so not turned with it: it turns about
+    // its middle. setPosFromCenter() puts half its text's size at the place
+    const QRectF label = datumLabel->boundingRect();
+    const QRectF text = datumLabel->getDimText()->boundingRect();
+    res.middle.x = Rez::appX(label.center().x() - text.width() / 2.0);
+    res.middle.y = -Rez::appX(label.center().y() - text.height() / 2.0);
+    const double width = Rez::appX(label.width());
+    const double under = Rez::appX(label.height()) / 2.0 + getIsoDimensionLineSpacing();
+    switch (vp->StandardAndStyle.getValue()) {
+        case ViewProviderDimension::STD_STYLE_ISO_ORIENTED:
+            res.above = under;
+            break;
+        case ViewProviderDimension::STD_STYLE_ISO_REFERENCING:
+            res.above = under;
+            res.reach = width / 2.0 + getDefaultIsoReferenceLineOverhang();
+            break;
+        case ViewProviderDimension::STD_STYLE_ASME_REFERENCING:
+            res.reach = width / 2.0 + getDefaultAsmeHorizontalLeaderLength();
+            break;
+        default:
+            break;
+    }
+    return res;
+}
+
 Base::Vector2d QGIViewDimension::getAsmeRefOutsetPoint(const Base::BoundBox2d& labelRectangle,
                                                        bool right) const
 {

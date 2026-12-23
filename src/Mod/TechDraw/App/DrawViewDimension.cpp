@@ -1554,6 +1554,11 @@ pointPair DrawViewDimension::getPointsOneEdge(ReferenceVector references)
         if (!geom) {
             THROWM(Base::RuntimeError, notInView(references.at(0)))
         }
+        if (MeasureAlongEdge.getValue() && Type.isValue("Distance")
+            && geom->getGeomType() != TechDraw::GeomType::GENERIC) {
+            // the length along a curve, drawn between its ends (502, 972)
+            return {geom->getStartPoint(), geom->getEndPoint()};
+        }
         if (geom->getGeomType() != TechDraw::GeomType::GENERIC) {
             THROWM(Base::RuntimeError,
                    QCoreApplication::translate("TechDraw", "%1 is a %2, not a straight line")

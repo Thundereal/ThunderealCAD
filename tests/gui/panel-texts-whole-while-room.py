@@ -57,6 +57,7 @@ import FreeCAD
 import FreeCADGui
 import Part
 from PySide import QtCore, QtGui, QtWidgets
+from PySide6 import QtTest
 
 Qt = QtCore.Qt
 OUT = os.environ["GT_OUT"]
@@ -282,19 +283,46 @@ def focus_field():
 
 
 def drag_overlay(width):
-    """The overlay's size grip dragged until it is width px wide"""
-    for _ in range(3):
-        hold = holder()
-        grip = next(w for w in hold.findChildren(QtWidgets.QWidget)
-                    if cls(w) == "Gui::OverlaySizeGrip")
-        g = hold.mapToGlobal(QtCore.QPoint(0, 0))
-        middle = mw().mapToGlobal(QtCore.QPoint(0, 0)).x() + mw().width() // 2
-        at_left = g.x() + hold.width() // 2 < middle
-        x = g.x() + width if at_left else g.x() + hold.width() - width
-        QtWidgets.QApplication.sendEvent(grip, QtGui.QMouseEvent(
-            QtCore.QEvent.MouseMove, QtCore.QPointF(1, 1),
-            QtCore.QPointF(x, g.y() + hold.height() / 2),
-            Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
+    """The overlay's size grip dragged until it is width px wide: brought up by
+    the pointer on the title, pressed, and moved with the button held. A move
+    with no button held is passed on through a clear part of the panel to the
+    view (register 949), so the grip never saw one that ended over the panel"""
+    win = mw().windowHandle()
+
+    def point(p, wait):
+        FreeCADGui._setOverlayTestPointer(p.x(), p.y())
+        QtTest.QTest.mouseMove(win, mw().mapFromGlobal(p))
+        settle(wait)
+
+    try:
+        for _ in range(3):
+            hold = holder()
+            if abs(hold.width() - width) <= 1:
+                break
+            g = hold.mapToGlobal(QtCore.QPoint(0, 0))
+            grip = None
+            for step in range(12):
+                point(g + QtCore.QPoint(hold.width() // 2 + step % 3, 6 + 4 * (step // 3 % 3)), 0.3)
+                grip = next((w for w in hold.findChildren(QtWidgets.QWidget)
+                             if cls(w) == "Gui::OverlaySizeGrip" and w.isVisible()), None)
+                if grip is not None:
+                    break
+            if grip is None:
+                note("INFO the overlay's size grip did not come up")
+                return
+            middle = mw().mapToGlobal(QtCore.QPoint(0, 0)).x() + mw().width() // 2
+            at_left = g.x() + hold.width() // 2 < middle
+            start = grip.mapToGlobal(grip.rect().center())
+            # to where the edge is to be, not by as much as it has to move
+            end = QtCore.QPoint(g.x() + (width if at_left else hold.width() - width), start.y())
+            point(start, 0.2)
+            QtTest.QTest.mousePress(win, Qt.LeftButton, Qt.NoModifier, mw().mapFromGlobal(start))
+            for i in range(1, 6):
+                point(start + (end - start) * i / 5, 0.05)
+            QtTest.QTest.mouseRelease(win, Qt.LeftButton, Qt.NoModifier, mw().mapFromGlobal(end))
+            settle(0.4)
+    finally:
+        FreeCADGui._setOverlayTestPointer()
         settle(0.4)
 
 
@@ -601,6 +629,18 @@ def dock_dragged(features):
           abs(narrow - least) <= 8, (narrow, least))
     picture("Pad-dock-dragged")
     items = check_cut("the Pad docked, dragged narrow")
+    # One of Gui's own tips shown, as a field's "f(x)" has: from then on it
+    # answers for whatever has a hint of its own, a cut check box too (996)
+    sign = next((w for w in task_area().widget().findChildren(QtWidgets.QLabel)
+                 if isinstance(w.parentWidget(), QtWidgets.QLineEdit)), None)
+    if check("precondition: a field of the Pad has its expression sign", sign is not None):
+        p = QtCore.QPoint(2, 2)
+        QtWidgets.QApplication.sendEvent(
+            sign, QtGui.QHelpEvent(QtCore.QEvent.ToolTip, p, sign.mapToGlobal(p)))
+        settle(0.5)
+        with_hint = [w for w, _, _ in cut() if w.toolTip()]
+        check("precondition: a text with a hint of its own is cut", with_hint, len(with_hint))
+        check_cut("the Pad docked, dragged narrow, after a tip of Gui's own")
     check("the Pad docked, dragged narrow: precondition, a text is cut", items, len(items))
     label = next(w for w in texts() if isinstance(w, QtWidgets.QLabel)
                  and plain(w).startswith("Length"))

@@ -338,14 +338,21 @@ def left_over_sequence(key, close_it, then, tries=4):
             then()
         else:
             # Gone back to: what the plan took back meanwhile is asked for again
+            run["t_shown"] = now()
             activate(many)
-            wait(lambda: now() - last_event() > QUIET, shown_again)
+            # quiet since the switch: the last event before it is old already
+            wait(lambda: now() - max(run["t_shown"], last_event()) > QUIET, shown_again)
 
     def shown_again():
         run["refined"] = len({n for _t, w, n, _why in state["leftover"] if w == "run"})
         run["lost"] = sorted(owed(1e9))
-        note("INFO %s: Many shown again: %d of its %d solids refined"
-             % (key, run["refined"], FILES["Many"][1]))
+        since = [t - run["t_shown"] for t, w, _n, _why in state["leftover"]
+                 if w == "run" and t >= run["t_shown"]]
+        run["took"] = max(since, default=0.0)
+        note("INFO %s: Many shown again: %d of its %d solids refined, %d of them after the "
+             "switch, the first %.2f s and the last %.2f s after it"
+             % (key, run["refined"], FILES["Many"][1], len(since),
+                min(since, default=0.0), run["took"]))
         then()
 
     wait(first_landed, open_new)

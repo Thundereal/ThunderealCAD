@@ -2403,6 +2403,14 @@ void OverlayTabWidget::removeWidget(QDockWidget *dock, QDockWidget *lastDock)
     setOverlayMode(dock, OverlayOption::Disable);
     OverlayManager::updateScrollBars(dock);
 
+    // Given to the main window it is hidden, and Qt shows it in a later turn
+    // of the event loop. Hidden and in no overlay is what a panel the user
+    // closed is, and as that it was taken by whoever asked in between: the
+    // save of the window settings, Qt's own state in it, had the panel closed
+    // for the next theme and the next start (register 991), and a task panel
+    // opened just then closed the Combo View. So it is shown here
+    dock->show();
+
     saveTabs();
     fitMembers();
 }

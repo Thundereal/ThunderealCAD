@@ -227,7 +227,7 @@ TolerancedFeature* Api::feature(AnnotationSet* set, App::DocumentObject* solid,
     // time; a face the solid has not is a feature broken from the start
     if (kind) {
         bool known = false;
-        for (const char** k = TolerancedFeature::KindEnums; *k; ++k) {
+        for (const char** k = ElementReference::KindEnums; *k; ++k) {
             known = known || std::strcmp(*k, kind) == 0;
         }
         if (!known) {
@@ -259,8 +259,8 @@ TolerancedFeature* Api::feature(AnnotationSet* set, App::DocumentObject* solid,
         return nullptr;
     }
     for (auto feat : set->features()) {
-        if (feat->refersTo(solid, faces)
-            && (!kind || std::string(feat->Kind.getValueAsString()) == kind)) {
+        if (feat->reference().refersTo(solid, faces)
+            && (!kind || std::string(feat->reference().kindName()) == kind)) {
             return feat;
         }
     }
@@ -360,14 +360,14 @@ Callout* Api::stackUnder(const Callout* callout)
         return nullptr;
     }
     auto set = callout->getSet();
-    TolerancedFeature* feature = callout->calloutFeature();
+    const ElementReference* feature = callout->calloutReference();
     if (!set || !feature) {
         return nullptr;
     }
     Callout* under = nullptr;
     for (auto obj : set->Group.getValues()) {
         auto c = freecad_cast<Callout*>(obj);
-        if (!c || c == callout || ownLines(c) || c->calloutFeature() != feature) {
+        if (!c || c == callout || ownLines(c) || c->calloutReference() != feature) {
             continue;
         }
         under = c;
@@ -375,18 +375,14 @@ Callout* Api::stackUnder(const Callout* callout)
     return under;
 }
 
-std::vector<TolerancedFeature*> Api::featuresOf(const Callout* callout)
+std::vector<const ElementReference*> Api::referencesOf(const Callout* callout)
 {
-    std::vector<TolerancedFeature*> out;
+    std::vector<const ElementReference*> out;
     if (auto dim = freecad_cast<const Dimension*>(callout)) {
-        for (auto obj : dim->Features.getValues()) {
-            if (auto f = freecad_cast<TolerancedFeature*>(obj)) {
-                out.push_back(f);
-            }
-        }
+        out = dim->references();
     }
     else if (callout) {
-        if (auto f = callout->calloutFeature()) {
+        if (auto f = callout->calloutReference()) {
             out.push_back(f);
         }
     }
@@ -401,13 +397,13 @@ std::vector<Api::Applies> Api::query(const App::DocumentObject* solid, const std
         return out;
     }
     const std::string name = Data::oldElementName(face.c_str());
-    auto holds = [&](const TolerancedFeature* f) {
-        const auto& objs = f->References.getValues();
+    auto holds = [&](const ElementReference* f) {
+        const auto& objs = f->references().getValues();
         // The whole part holds every face of it
-        if (f->getKind() == TolerancedFeature::WholePart) {
+        if (f->getKind() == ElementReference::WholePart) {
             return !objs.empty() && objs.front() == solid;
         }
-        auto subs = f->References.getSubValues(false);
+        auto subs = f->references().getSubValues(false);
         for (std::size_t i = 0; i < objs.size() && i < subs.size(); ++i) {
             if (objs[i] == solid && Data::oldElementName(subs[i].c_str()) == name) {
                 return true;
@@ -422,9 +418,9 @@ std::vector<Api::Applies> Api::query(const App::DocumentObject* solid, const std
         if (!c) {
             continue;
         }
-        for (auto f : featuresOf(c)) {
+        for (auto f : referencesOf(c)) {
             if (holds(f)) {
-                const bool whole = f->getKind() == TolerancedFeature::WholePart;
+                const bool whole = f->getKind() == ElementReference::WholePart;
                 out.push_back({c, whole ? "all over" : "on"});
                 seen.insert(c);
                 if (auto datum = freecad_cast<Datum*>(c)) {
@@ -439,7 +435,7 @@ std::vector<Api::Applies> Api::query(const App::DocumentObject* solid, const std
     }
     for (auto obj : set->Group.getValues()) {
         auto gt = freecad_cast<GeometricTolerance*>(obj);
-        if (!gt || seen.count(gt) || AnnotationSet::solidOf(gt->getFeature()) != solid) {
+        if (!gt || seen.count(gt) || AnnotationSet::solidOf(gt->getReference()) != solid) {
             continue;
         }
         auto drf = gt->getDatumSystem();
@@ -485,15 +481,15 @@ std::vector<Api::FaceCoverage> Api::coverage(const AnnotationSet* set)
         if (!c) {
             continue;
         }
-        for (auto f : featuresOf(c)) {
-            const auto& objs = f->References.getValues();
-            if (f->getKind() == TolerancedFeature::WholePart) {
+        for (auto f : referencesOf(c)) {
+            const auto& objs = f->references().getValues();
+            if (f->getKind() == ElementReference::WholePart) {
                 if (!objs.empty()) {
                     allOver.insert(objs.front());
                 }
                 continue;
             }
-            auto subs = f->References.getSubValues(false);
+            auto subs = f->references().getSubValues(false);
             for (std::size_t i = 0; i < objs.size() && i < subs.size(); ++i) {
                 on[objs[i]].insert(Data::oldElementName(subs[i].c_str()));
             }

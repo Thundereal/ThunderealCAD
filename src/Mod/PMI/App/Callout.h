@@ -44,7 +44,7 @@ namespace PMI
 {
 
 class Drawing;
-class TolerancedFeature;
+class ElementReference;
 class View;
 
 /** What an annotation looks like (docs/GDandT.md sec 6): drawn from its
@@ -132,7 +132,7 @@ public:
     };
 
     /// The toleranced feature the callout is drawn to, or null
-    virtual TolerancedFeature* calloutFeature() const = 0;
+    virtual const ElementReference* calloutReference() const = 0;
     /// Draw the callout in its plane's coordinates at text height \a h
     virtual void layout(Drawing& d, double h) const = 0;
     /// The CAx-IF equivalent string
@@ -197,10 +197,10 @@ public:
     /// The plane a callout on \a feature takes: the face's own if planar,
     /// else the standard view looking most squarely at it; \a target is the
     /// point on the feature the leader goes to
-    static bool defaultPlane(const TolerancedFeature* feature, double h, gp_Ax3& plane,
+    static bool defaultPlane(const ElementReference* feature, double h, gp_Ax3& plane,
                              gp_Pnt& target);
     /// The point on the feature a leader goes to
-    static bool targetPoint(const TolerancedFeature* feature, gp_Pnt& target);
+    static bool targetPoint(const ElementReference* feature, gp_Pnt& target);
 
     /// A number as a drawing writes it: \a decimals places, or (-1) as few
     /// as it needs

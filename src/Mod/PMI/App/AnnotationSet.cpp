@@ -87,13 +87,12 @@ AnnotationSet* AnnotationSet::find(const App::DocumentObject* part)
     return nullptr;
 }
 
-const App::DocumentObject* AnnotationSet::solidOf(const TolerancedFeature* feature)
+const App::DocumentObject* AnnotationSet::solidOf(const ElementReference* feature)
 {
     if (!feature) {
         return nullptr;
     }
-    const auto& objs = feature->References.getValues();
-    return objs.empty() ? nullptr : objs.front();
+    return feature->part();
 }
 
 App::DocumentObject* AnnotationSet::getPart() const

@@ -654,7 +654,7 @@ private:
 
     /// The labels of the elements \a feature refers to, added to the part's
     /// shape as its sub-shapes; false with \a why if one is not in it
-    bool labels(const TolerancedFeature* feature, Exported& ex,
+    bool labels(const ElementReference* feature, Exported& ex,
                 NCollection_Sequence<TDF_Label>& out, std::string& why,
                 std::vector<std::string>* names = nullptr)
     {
@@ -667,7 +667,7 @@ private:
             return false;
         }
         // The whole part: its own label, no element of it
-        if (feature->getKind() == TolerancedFeature::WholePart) {
+        if (feature->getKind() == ElementReference::WholePart) {
             if (ex.label.IsNull()) {
                 why = "its part is not exported";
                 return false;
@@ -676,7 +676,7 @@ private:
             return true;
         }
         bool first = true;
-        for (auto& [obj, subs] : feature->References.getSubListValues()) {
+        for (auto& [obj, subs] : feature->references().getSubListValues()) {
             // Its elements named as the import names them: as they are on the first object,
             // else qualified by theirs (StepImport namesOf)
             const std::string qualifier =
@@ -938,7 +938,7 @@ private:
                 continue;
             }
             guard(hole, [&]() {
-                auto feat = freecad_cast<TolerancedFeature*>(hole->Feature.getValue());
+                auto feat = TolerancedFeature::referenceOf(hole->Feature.getValue());
                 NCollection_Sequence<TDF_Label> faces;
                 std::string why;
                 if (!feat || !labels(feat, ex, faces, why)) {
@@ -1118,7 +1118,7 @@ private:
 
     void datum(Datum* d, Exported& ex)
     {
-        auto feature = freecad_cast<TolerancedFeature*>(d->Feature.getValue());
+        auto feature = TolerancedFeature::referenceOf(d->Feature.getValue());
         if (!feature && !d->Targets.getValues().empty()) {
             // Established by its targets alone: they carry its letter
             return;
@@ -1180,7 +1180,7 @@ private:
         }
         NCollection_Sequence<TDF_Label> shapes;
         std::string why;
-        auto feature = freecad_cast<TolerancedFeature*>(t->Feature.getValue());
+        auto feature = TolerancedFeature::referenceOf(t->Feature.getValue());
         if (type == XCAFDimTolObjects_DatumTargetType_Area || feature) {
             if (!labels(feature, ex, shapes, why)) {
                 return skip(t, why);
@@ -1303,7 +1303,7 @@ private:
         if (!characteristic(gt->Characteristic.getValue(), type)) {
             return skip(gt, "it has no characteristic");
         }
-        auto feature = freecad_cast<TolerancedFeature*>(gt->Feature.getValue());
+        auto feature = TolerancedFeature::referenceOf(gt->Feature.getValue());
         NCollection_Sequence<TDF_Label> shapes;
         std::vector<std::string> names;
         std::string why;
@@ -1385,7 +1385,7 @@ private:
         }
         // On the whole part it is all over, said or not: what the writer
         // writes it on the product's shape by
-        if (feature->getKind() == TolerancedFeature::WholePart) {
+        if (feature->getKind() == ElementReference::WholePart) {
             bool over = false;
             for (auto m : obj->GetModifiers()) {
                 over = over || m == XCAFDimTolObjects_GeomToleranceModif_All_Over;
@@ -1523,7 +1523,7 @@ private:
         if (!dimensionType(dim->Type.getValue(), type)) {
             return skip(dim, "its type is not written");
         }
-        auto feats = dim->Features.getValues();
+        const auto feats = dim->references();
         bool location = !dim->isSize();
         if (feats.empty() || (location && feats.size() < 2)) {
             return skip(dim, "it has not the features it measures");
@@ -1531,12 +1531,11 @@ private:
         NCollection_Sequence<TDF_Label> first, second;
         std::vector<std::string> firstNames, secondNames;
         std::string why;
-        if (!labels(freecad_cast<TolerancedFeature*>(feats[0]), ex, first, why, &firstNames)) {
+        if (!labels(feats[0], ex, first, why, &firstNames)) {
             return skip(dim, why);
         }
         if (location
-            && !labels(freecad_cast<TolerancedFeature*>(feats[1]), ex, second, why,
-                       &secondNames)) {
+            && !labels(feats[1], ex, second, why, &secondNames)) {
             return skip(dim, "its second feature: " + why);
         }
         TDF_Label l = _tool->AddDimension();
@@ -1617,7 +1616,7 @@ private:
     {
         NCollection_Sequence<TDF_Label> shapes;
         std::string why;
-        auto feature = freecad_cast<TolerancedFeature*>(n->Feature.getValue());
+        auto feature = TolerancedFeature::referenceOf(n->Feature.getValue());
         if (feature && !labels(feature, ex, shapes, why)) {
             return skip(n, why);
         }

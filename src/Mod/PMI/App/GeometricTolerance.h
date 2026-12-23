@@ -35,7 +35,7 @@ namespace PMI
 {
 
 class DatumReferenceFrame;
-class TolerancedFeature;
+class ElementReference;
 
 /** A feature control frame (docs/GDandT.md sec 4.5). Upstream's
  * PMI_GeometricTolerance. The enumerations follow OCCT's
@@ -125,7 +125,7 @@ public:
         return static_cast<CharacteristicValue>(Characteristic.getValue());
     }
     static Category category(CharacteristicValue c);
-    TolerancedFeature* getFeature() const;
+    const ElementReference* getReference() const;
     DatumReferenceFrame* getDatumSystem() const;
     /// The upper segment of the composite frame this is a lower segment of,
     /// or null: none, itself, or one that is a lower segment itself
@@ -135,7 +135,7 @@ public:
     std::vector<GeometricTolerance*> lowerSegments() const;
 
     App::DocumentObjectExecReturn* execute() override;
-    TolerancedFeature* calloutFeature() const override;
+    const ElementReference* calloutReference() const override;
     void layout(Drawing& d, double h) const override;
     std::u32string equivalentText() const override;
     Callout* composedUnder(double h, double& below) const override;

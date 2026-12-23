@@ -438,12 +438,12 @@ private:
                 TCollection_AsciiString structure;
                 std::string named;
                 auto tf = side < pending.sides.size()
-                    ? freecad_cast<TolerancedFeature*>(pending.sides[side])
+                    ? TolerancedFeature::referenceOf(pending.sides[side])
                     : nullptr;
                 if (tf && XCAFDoc_DimTolTool::GetAspectStructure(pending.label, side == 1,
                                                                  structure)) {
                     std::vector<Part::Feature*> objects;
-                    for (auto& [obj, subs] : tf->References.getSubListValues()) {
+                    for (auto& [obj, subs] : tf->references().getSubListValues()) {
                         if (auto feat = freecad_cast<Part::Feature*>(obj)) {
                             objects.push_back(feat);
                         }
@@ -566,7 +566,7 @@ private:
         for (auto feat : aset->features()) {
             auto refs = feat->References.getSubListValues();
             if (!refs.empty() && refs.front().first == f.object && key(refs) == wanted
-                && (!kind || std::string(feat->Kind.getValueAsString()) == kind)) {
+                && (!kind || std::string(feat->reference().kindName()) == kind)) {
                 return feat;
             }
         }
@@ -2205,13 +2205,11 @@ public:
         }
         auto faces = [](const Dimension* d) {
             std::set<std::pair<App::DocumentObject*, std::string>> res;
-            for (auto f : d->Features.getValues()) {
-                if (auto tf = freecad_cast<TolerancedFeature*>(f)) {
-                    const auto& objs = tf->References.getValues();
-                    const auto& subs = tf->References.getSubValues();
-                    for (std::size_t i = 0; i < objs.size() && i < subs.size(); ++i) {
-                        res.emplace(objs[i], subs[i]);
-                    }
+            for (auto ref : d->references()) {
+                const auto& objs = ref->references().getValues();
+                const auto& subs = ref->references().getSubValues();
+                for (std::size_t i = 0; i < objs.size() && i < subs.size(); ++i) {
+                    res.emplace(objs[i], subs[i]);
                 }
             }
             return res;

@@ -509,10 +509,10 @@ void ViewProviderCallout::showFaces(bool show)
     TopoDS_Compound comp;
     builder.MakeCompound(comp);
     Bnd_Box box;
-    for (auto feat : PMI::Api::featuresOf(callout)) {
-        TopoDS_Shape faces = feat->SavedGeometry.getShape().getShape();
+    for (auto feat : PMI::Api::referencesOf(callout)) {
+        TopoDS_Shape faces = feat->savedGeometry();
         if (faces.IsNull()) {
-            faces = feat->Shape.getShape().getShape();
+            faces = feat->shape();
         }
         if (!faces.IsNull()) {
             builder.Add(comp, faces);
@@ -754,15 +754,16 @@ void ViewProviderFeature::refresh()
         return;
     }
     // The faces are the part's, drawn by it; what is derived is drawn here
-    bool derived = feat->getKind() == PMI::TolerancedFeature::Axis
-        || feat->getKind() == PMI::TolerancedFeature::CentrePlane
-        || feat->getKind() == PMI::TolerancedFeature::CentrePoint
-        || feat->getKind() == PMI::TolerancedFeature::Apex;
+    const PMI::ElementReference& ref = feat->reference();
+    bool derived = ref.getKind() == PMI::ElementReference::Axis
+        || ref.getKind() == PMI::ElementReference::CentrePlane
+        || ref.getKind() == PMI::ElementReference::CentrePoint
+        || ref.getKind() == PMI::ElementReference::Apex;
     if (!derived) {
         _drawing.set(TopoDS_Shape());
         return;
     }
-    TopoDS_Shape shape = feat->Shape.getShape().getShape();
+    TopoDS_Shape shape = ref.shape();
     // A centre plane drawn as its outline
     if (!shape.IsNull() && shape.ShapeType() == TopAbs_FACE) {
         BRep_Builder builder;

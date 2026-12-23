@@ -163,19 +163,14 @@ void Dimension::onDocumentRestored()
 
 bool Dimension::sidesOf(const Primitive*& a, const Primitive*& b, TopoDS_Shape* shapes) const
 {
-    std::vector<TolerancedFeature*> feats;
-    for (auto obj : Features.getValues()) {
-        if (auto f = freecad_cast<TolerancedFeature*>(obj)) {
-            feats.push_back(f);
-        }
-    }
+    const std::vector<const ElementReference*> feats = references();
     a = b = nullptr;
     if (getType() == Angle && feats.size() == 2) {
         a = &feats[0]->primitive();
         b = &feats[1]->primitive();
         if (shapes) {
-            shapes[0] = feats[0]->Shape.getShape().getShape();
-            shapes[1] = feats[1]->Shape.getShape().getShape();
+            shapes[0] = feats[0]->shape();
+            shapes[1] = feats[1]->shape();
         }
     }
     else if (getType() == AngularSize && feats.size() == 1
@@ -185,7 +180,7 @@ bool Dimension::sidesOf(const Primitive*& a, const Primitive*& b, TopoDS_Shape* 
         b = &feats[0]->facePrimitives()[1];
         if (shapes) {
             int i = 0;
-            for (TopExp_Explorer xp(feats[0]->Shape.getShape().getShape(), TopAbs_FACE);
+            for (TopExp_Explorer xp(feats[0]->shape(), TopAbs_FACE);
                  xp.More() && i < 2; xp.Next()) {
                 shapes[i++] = xp.Current();
             }
@@ -226,21 +221,27 @@ void Dimension::takeSide()
     AngleSide.setValue(square || bigger == blunt ? Formed : Supplement);
 }
 
-TolerancedFeature* Dimension::calloutFeature() const
+std::vector<const ElementReference*> Dimension::references() const
 {
+    std::vector<const ElementReference*> res;
     for (auto obj : Features.getValues()) {
-        if (auto f = freecad_cast<TolerancedFeature*>(obj)) {
-            return f;
+        if (auto f = TolerancedFeature::referenceOf(obj)) {
+            res.push_back(f);
         }
     }
-    return nullptr;
+    return res;
+}
+
+const ElementReference* Dimension::calloutReference() const
+{
+    const auto refs = references();
+    return refs.empty() ? nullptr : refs.front();
 }
 
 bool Dimension::ofSolids() const
 {
-    for (auto obj : Features.getValues()) {
-        auto f = freecad_cast<TolerancedFeature*>(obj);
-        for (auto part : f ? f->References.getValues() : std::vector<App::DocumentObject*>()) {
+    for (auto f : references()) {
+        for (auto part : f->references().getValues()) {
             auto feat = freecad_cast<Part::Feature*>(part);
             if (!feat || !TopExp_Explorer(feat->Shape.getShape().getShape(), TopAbs_SOLID).More()) {
                 return false;
@@ -304,12 +305,8 @@ bool Dimension::angular(Wedge& wedge) const
         wedge.leg[1].Reverse();
         wedge.from[1] = wedge.to[1] = 0.0;
     }
-    for (auto obj : Features.getValues()) {
-        auto f = freecad_cast<TolerancedFeature*>(obj);
-        if (!f || f->References.getValues().empty()) {
-            continue;
-        }
-        auto part = freecad_cast<Part::Feature*>(f->References.getValues().front());
+    for (auto f : references()) {
+        auto part = freecad_cast<Part::Feature*>(f->part());
         Bnd_Box box;
         if (part) {
             BRepBndLib::Add(part->Shape.getShape().getShape(), box);
@@ -424,12 +421,7 @@ bool Dimension::layoutAngle(Drawing& d, double h) const
 
 bool Dimension::measure(double& value, std::string& why) const
 {
-    std::vector<TolerancedFeature*> feats;
-    for (auto obj : Features.getValues()) {
-        if (auto f = freecad_cast<TolerancedFeature*>(obj)) {
-            feats.push_back(f);
-        }
-    }
+    const std::vector<const ElementReference*> feats = references();
     std::size_t need = isSize() ? 1 : 2;
     if (feats.size() != need) {
         why = isSize() ? "a size dimension needs one toleranced feature"
@@ -567,7 +559,7 @@ bool Dimension::measure(double& value, std::string& why) const
         case CurveLength: {
             // The edges' length; along faces (a file's curve on them) it is
             // not measured: the value stays as given
-            TopoDS_Shape shape = feats[0]->Shape.getValue();
+            TopoDS_Shape shape = feats[0]->shape();
             if (shape.IsNull() || TopExp_Explorer(shape, TopAbs_FACE).More()
                 || !TopExp_Explorer(shape, TopAbs_EDGE).More()) {
                 value = Nominal.getValue();
@@ -592,20 +584,17 @@ int Dimension::count() const
     if ((!across && type != Radius && type != SphericalRadius) || !measure(size, why)) {
         return 1;
     }
-    auto feat = Features.getSize() ? freecad_cast<TolerancedFeature*>(Features.getValues().front())
-                                   : nullptr;
-    return feat ? std::max(1, Geom::repeated(feat->facePrimitives(), across ? size / 2 : size)) : 1;
+    auto ref = calloutReference();
+    return ref ? std::max(1, Geom::repeated(ref->facePrimitives(), across ? size / 2 : size)) : 1;
 }
 
 TopoDS_Shape Dimension::edge() const
 {
-    auto feat = getType() == CurveLength && Features.getSize() == 1
-        ? freecad_cast<TolerancedFeature*>(Features.getValues().front())
-        : nullptr;
-    if (!feat) {
+    const auto refs = references();
+    if (getType() != CurveLength || refs.size() != 1) {
         return TopoDS_Shape();
     }
-    auto members = Geom::members(feat->Shape.getShape().getShape());
+    auto members = Geom::members(refs.front()->shape());
     return members.size() == 1 && !members.front().IsNull()
             && members.front().ShapeType() == TopAbs_EDGE
         ? members.front()
@@ -663,10 +652,9 @@ App::DocumentObjectExecReturn* Dimension::execute()
         }
     }
     updatePresentation();
-    for (auto obj : Features.getValues()) {
-        auto f = freecad_cast<TolerancedFeature*>(obj);
-        if (f && f->getState() == Broken) {
-            setState(Broken, "its feature is broken: " + f->ConditionMessage.getStrValue());
+    for (auto f : references()) {
+        if (f->getState() == Broken) {
+            setState(Broken, "its feature is broken: " + f->message());
             return App::DocumentObject::StdReturn;
         }
     }
@@ -677,12 +665,7 @@ App::DocumentObjectExecReturn* Dimension::execute()
 bool Dimension::linear(gp_Vec& dir, gp_Pnt& p1, gp_Pnt& p2, TopoDS_Shape& s1,
                        TopoDS_Shape& s2) const
 {
-    std::vector<TolerancedFeature*> feats;
-    for (auto obj : Features.getValues()) {
-        if (auto f = freecad_cast<TolerancedFeature*>(obj)) {
-            feats.push_back(f);
-        }
-    }
+    const std::vector<const ElementReference*> feats = references();
     const double atol = 1e-9;
     if (getType() == Width) {
         if (feats.size() != 1) {
@@ -690,7 +673,7 @@ bool Dimension::linear(gp_Vec& dir, gp_Pnt& p1, gp_Pnt& p2, TopoDS_Shape& s1,
         }
         const auto& faces = feats[0]->facePrimitives();
         std::vector<TopoDS_Shape> shapes;
-        for (TopExp_Explorer xp(feats[0]->Shape.getShape().getShape(), TopAbs_FACE); xp.More();
+        for (TopExp_Explorer xp(feats[0]->shape(), TopAbs_FACE); xp.More();
              xp.Next()) {
             shapes.push_back(xp.Current());
         }
@@ -743,8 +726,8 @@ bool Dimension::linear(gp_Vec& dir, gp_Pnt& p1, gp_Pnt& p2, TopoDS_Shape& s1,
         }
         p1 = a.loc;
         p2 = b.loc;
-        s1 = feats[0]->Shape.getShape().getShape();
-        s2 = feats[1]->Shape.getShape().getShape();
+        s1 = feats[0]->shape();
+        s2 = feats[1]->shape();
     }
     else if (getType() == CurveLength && isStraight()) {
         // A straight edge's length, from end to end
@@ -858,12 +841,8 @@ bool Dimension::autoPlane(double h, gp_Ax3& plane, gp_Pnt& target) const
     // Beside the whole part, not just the faces measured: a distance
     // between two holes' axes would be inside it, and dimensions landing
     // beside the part together are stacked a slot apart (autoSlot)
-    for (auto obj : Features.getValues()) {
-        auto f = freecad_cast<TolerancedFeature*>(obj);
-        if (!f || f->References.getValues().empty()) {
-            continue;
-        }
-        auto part = freecad_cast<Part::Feature*>(f->References.getValues().front());
+    for (auto f : references()) {
+        auto part = freecad_cast<Part::Feature*>(f->part());
         if (!part) {
             continue;
         }

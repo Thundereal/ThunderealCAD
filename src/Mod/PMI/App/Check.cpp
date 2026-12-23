@@ -58,7 +58,7 @@ void checkTolerance(const GT* gt, const AnnotationSet* set, std::vector<Issue>& 
     const auto c = gt->getCharacteristic();
     const auto cat = GT::category(c);
     const std::string name = GT::CharacteristicEnums[c];
-    const auto feat = gt->getFeature();
+    const auto feat = gt->getReference();
     const auto drf = gt->getDatumSystem();
     const auto zone = static_cast<GT::ZoneShapeValue>(gt->ZoneShape.getValue());
     const auto material = static_cast<GT::MaterialValue>(gt->MaterialCondition.getValue());
@@ -109,7 +109,8 @@ void checkTolerance(const GT* gt, const AnnotationSet* set, std::vector<Issue>& 
 
     // The zone's shape
     if (zone == GT::DiameterZone) {
-        bool axial = feat && (feat->primitive().isAxial() || feat->getKind() == TolerancedFeature::Axis);
+        bool axial = feat
+            && (feat->primitive().isAxial() || feat->getKind() == ElementReference::Axis);
         bool allowed = c == GT::Position || c == GT::Coaxiality || c == GT::Concentricity
             || c == GT::Straightness || cat == GT::Orientation;
         if (!allowed) {
@@ -131,7 +132,7 @@ void checkTolerance(const GT* gt, const AnnotationSet* set, std::vector<Issue>& 
             error(std::string(material == GT::Maximum ? "MMR" : "LMR") + " does not apply to "
                   + name);
         }
-        else if (feat && !feat->IsSize.getValue()) {
+        else if (feat && !feat->isSize()) {
             error(std::string(material == GT::Maximum ? "MMR" : "LMR")
                   + " needs a feature of size, and the feature is not one");
         }
@@ -162,13 +163,13 @@ void checkTolerance(const GT* gt, const AnnotationSet* set, std::vector<Issue>& 
         else if (upper->getCharacteristic() != c || (c != GT::Position && cat != GT::Profile)) {
             error("a composite frame is of position or profile, the same in every segment");
         }
-        else if (upper->getFeature() != feat) {
+        else if (upper->getReference() != feat) {
             error("the segments of a composite frame tolerance the same feature");
         }
     }
 
     if (feat && feat->getState() == Annotation::Broken) {
-        error("its feature is broken: " + feat->ConditionMessage.getStrValue());
+        error("its feature is broken: " + feat->message());
     }
 }
 
@@ -213,16 +214,17 @@ void checkDimension(const Dimension* dim, std::vector<Issue>& out)
     }
 }
 
-void checkFeature(const TolerancedFeature* feat, std::vector<Issue>& out)
+void checkFeature(const App::DocumentObject* obj, const ElementReference* feat,
+                  std::vector<Issue>& out)
 {
     if (feat->getState() == Annotation::Broken) {
-        out.push_back({feat, Error, "broken: " + feat->ConditionMessage.getStrValue()});
+        out.push_back({obj, Error, "broken: " + feat->message()});
     }
     else if (feat->getState() == Annotation::Remapped) {
-        out.push_back({feat, Warning, "remapped: " + feat->ConditionMessage.getStrValue()});
+        out.push_back({obj, Warning, "remapped: " + feat->message()});
     }
     else if (feat->getState() == Annotation::Invalid) {
-        out.push_back({feat, Error, feat->ConditionMessage.getStrValue()});
+        out.push_back({obj, Error, feat->message()});
     }
 }
 }  // namespace
@@ -254,7 +256,7 @@ void checkTarget(const DatumTarget* t, std::vector<Issue>& out)
             }
             break;
         case DatumTarget::Area:
-            if (!t->calloutFeature()) {
+            if (!t->calloutReference()) {
                 out.push_back({obj, Error, "an area target needs its faces"});
             }
             break;
@@ -278,15 +280,15 @@ std::vector<Issue> Check::object(const App::DocumentObject* obj)
     else if (auto dim = freecad_cast<Dimension*>(obj)) {
         checkDimension(dim, out);
     }
-    else if (auto feat = freecad_cast<TolerancedFeature*>(obj)) {
-        checkFeature(feat, out);
+    else if (auto feat = TolerancedFeature::referenceOf(obj)) {
+        checkFeature(obj, feat, out);
     }
     else if (auto datum = freecad_cast<Datum*>(obj)) {
         std::string why;
         if (!Datum::isLegalLetter(datum->Letter.getStrValue(), set && set->isASME(), why)) {
             out.push_back({obj, Error, why});
         }
-        if (!datum->getFeature() && datum->getTargets().empty()) {
+        if (!datum->getReference() && datum->getTargets().empty()) {
             out.push_back({obj, Error, "a datum needs a datum feature or datum targets"});
         }
     }
@@ -341,7 +343,7 @@ std::vector<Issue> Check::set(const AnnotationSet* set)
         if (!drf->parse(comps, why)) {
             continue;
         }
-        Solid solid = gt ? AnnotationSet::solidOf(gt->getFeature()) : nullptr;
+        Solid solid = gt ? AnnotationSet::solidOf(gt->getReference()) : nullptr;
         for (auto& comp : comps) {
             for (auto& d : comp.datums) {
                 if (!anywhere.count(d)) {

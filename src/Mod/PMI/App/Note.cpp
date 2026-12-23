@@ -39,9 +39,9 @@ Note::Note()
                       "The toleranced feature it is about, if any");
 }
 
-TolerancedFeature* Note::calloutFeature() const
+const ElementReference* Note::calloutReference() const
 {
-    return freecad_cast<TolerancedFeature*>(Feature.getValue());
+    return TolerancedFeature::referenceOf(Feature.getValue());
 }
 
 App::DocumentObjectExecReturn* Note::execute()

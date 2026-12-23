@@ -40,6 +40,7 @@ namespace PMI
 
 class AnnotationSet;
 class Callout;
+class ElementReference;
 class TolerancedFeature;
 
 /** What the commands do, App side: headless, scriptable, tested
@@ -82,7 +83,7 @@ PMIExport Callout* stackUnder(const Callout* callout);
 
 /// The features a callout is about: a dimension's, or the one feature of a
 /// tolerance, a datum or a note
-PMIExport std::vector<TolerancedFeature*> featuresOf(const Callout* callout);
+PMIExport std::vector<const ElementReference*> referencesOf(const Callout* callout);
 
 /// A callout that applies to a face, and how: "on" it, or citing a datum on
 /// it ("datum A")

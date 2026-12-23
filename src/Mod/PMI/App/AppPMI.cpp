@@ -183,7 +183,7 @@ private:
             subs.push_back(Py::String(*it).as_std_string());
         }
         for (auto feat : set->features()) {
-            if (feat->refersTo(part, subs)) {
+            if (feat->reference().refersTo(part, subs)) {
                 return Py::asObject(feat->getPyObject());
             }
         }
@@ -353,7 +353,7 @@ private:
         if (!PyArg_ParseTuple(args.ptr(), "O|z", &pyfeat, &name)) {
             throw Py::Exception();
         }
-        auto feat = freecad_cast<TolerancedFeature*>(toObject(pyfeat));
+        auto feat = TolerancedFeature::referenceOf(toObject(pyfeat));
         if (!feat) {
             throw Py::TypeError("a PMI::TolerancedFeature is expected");
         }

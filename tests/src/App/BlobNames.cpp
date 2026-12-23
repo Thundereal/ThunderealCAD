@@ -207,4 +207,18 @@ TEST_F(BlobNamesTest, aSourceInTheStoresNamingKeepsItsType)
     EXPECT_TRUE(endsWith(third->File.getValue(), ".png.blob")) << third->File.getValue();
 }
 
+TEST_F(BlobNamesTest, aStagedFileIsInTheDocumentsFolder)
+{
+    // The name comes from the file that is opened (register 968)
+    const auto& manager = _doc->getFileBlobManager();
+    const std::string folder = Base::FileInfo(manager.uniquePath("plain.png")).dirPath();
+    EXPECT_TRUE(endsWith(manager.uniquePath("plain.png"), "/plain.png"));
+    for (const char* name : {"../a.png", "../../a.png", "/a.png", "b/../../a.png", "..", "..\\a.png",
+                             "C:\\a.png", ""}) {
+        const Base::FileInfo staged(manager.uniquePath(name));
+        EXPECT_EQ(staged.dirPath(), folder) << name;
+        EXPECT_EQ(staged.fileName().find(':'), std::string::npos) << name;
+    }
+}
+
 }  // namespace

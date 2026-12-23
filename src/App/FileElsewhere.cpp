@@ -779,5 +779,8 @@ void FolderSave::commit(const std::string& folder, const std::vector<std::string
         syncFile(QDir(stage).filePath(QLatin1String(commitName)));
         syncDir(stage);
     }
-    rollForward(target, stage, sync);
+    if (!rollForward(target, stage, sync)) {
+        THROWM(Base::FileException, "the save could not be moved into the folder, which is as it was",
+               Base::FileInfo(folder));
+    }
 }

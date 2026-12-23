@@ -58,6 +58,7 @@
 #include <App/UnreadAtOpening.h>
 #include <Base/Console.h>
 #include <Base/FileInfo.h>
+#include <Base/InnerName.h>
 #include <Base/Reader.h>
 #include <Base/Stream.h>
 #include <Base/Writer.h>
@@ -476,7 +477,15 @@ bool unpack(const std::string& data, const std::string& folder)
     zipios::ZipInputStream zip(packed);
     try {
         for (auto entry = zip.getNextEntry(); entry->isValid(); entry = zip.getNextEntry()) {
-            const Base::FileInfo path(folder + entry->getName());
+            // Entries stay in their folder (register 968). They are written
+            // with a '/' in front, add_to_zip().
+            std::string name = entry->getName();
+            name.erase(0, name.find_first_not_of('/'));
+            if (!Base::isInnerName(name)) {
+                Base::Console().error("Not a file of this result: %s\n", entry->getName().c_str());
+                return false;
+            }
+            const Base::FileInfo path(folder + "/" + name);
             if (entry->isDirectory()) {
                 // seems not to be called
                 path.createDirectories();

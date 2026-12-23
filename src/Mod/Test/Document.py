@@ -14090,6 +14090,84 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertEqual(doc.Box.Height.Value, 10)
 
 
+class EntriesStayInTheirFolderCases(unittest.TestCase):
+    """The names a document's file gives to its own files lead nowhere else
+    (register 968)."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="fc-entries-")
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.addCleanup(self.closeAll)
+
+    def closeAll(self):
+        for doc in list(FreeCAD.listDocuments().values()):
+            if doc.FileName.startswith(self.dir):
+                FreeCAD.closeDocument(doc.Name)
+
+    def testAFolderDocumentReadsAndTakesAwayItsOwnFilesOnly(self):
+        folder = os.path.join(self.dir, "part")
+        os.makedirs(folder)
+        doc = FreeCAD.newDocument("Entries")
+        doc.addObject("App::FeatureTest", "Obj").Integer = 7
+        doc.saveAs(folder)
+        FreeCAD.closeDocument(doc.Name)
+        listed = os.path.join(folder, "Document.xml")
+        with open(listed, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn('file="Obj.xml"', text)
+        beside = os.path.join(self.dir, "beside.xml")
+        os.rename(os.path.join(folder, "Obj.xml"), beside)
+        with open(listed, "w", encoding="utf-8") as f:
+            f.write(text.replace('file="Obj.xml"', 'file="../beside.xml"'))
+
+        doc = FreeCAD.openDocument(folder)
+        obj = doc.getObject("Obj")
+        self.assertTrue(obj is None or obj.Integer != 7, "a file beside the folder was read")
+        doc.addObject("App::FeatureTest", "Other").Integer = 9
+        doc.save()
+        FreeCAD.closeDocument(doc.Name)
+        self.assertTrue(os.path.exists(beside), "a file beside the folder was removed")
+        doc = FreeCAD.openDocument(folder)
+        self.assertIsNotNone(doc.getObject("Other"), "the save did not go in")
+        self.assertEqual(doc.Other.Integer, 9)
+
+    def testAProjectIsUnpackedIntoItsFolder(self):
+        import zipfile
+
+        from freecad import project_utility
+
+        path = os.path.join(self.dir, "part.FCStd")
+        doc = FreeCAD.newDocument("Entries")
+        doc.BlobCompression = "Deflate"  # which zipfile here reads
+        for n in range(3):
+            obj = doc.addObject("App::FeaturePython", "Obj")
+            obj.addProperty("App::PropertyFileIncluded", "File")
+            attached = os.path.join(self.dir, "file%d.txt" % n)
+            with open(attached, "w", encoding="utf-8") as f:
+                f.write("content %d" % n)
+            obj.File = attached
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        out = os.path.join(self.dir, "out")
+        os.makedirs(out)
+        project_utility.extractDocument(path, out)
+        with zipfile.ZipFile(path) as z:
+            names = [n for n in z.namelist() if not n.endswith("/")]
+        self.assertGreater(len(names), 1)
+        for name in names:
+            self.assertTrue(os.path.isfile(os.path.join(out, name)), name)
+
+        made = os.path.join(self.dir, "made.FCStd")
+        with zipfile.ZipFile(made, "w") as z:
+            z.writestr("Document.xml", "x")
+            z.writestr("../outside.txt", "x")
+        inner = os.path.join(self.dir, "inner", "out")
+        os.makedirs(inner)
+        with self.assertRaises(ValueError):
+            project_utility.extractDocument(made, inner)
+        self.assertEqual(os.listdir(os.path.join(self.dir, "inner")), ["out"])
+
+
 class FolderSaveCases(unittest.TestCase):
     # A document saved as a folder goes in whole (docs/TransactionLogJournal.md sec
     # 38): the save writes into a stage beside the folder, `.~<name>.save`,

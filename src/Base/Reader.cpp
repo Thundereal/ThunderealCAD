@@ -44,6 +44,7 @@
 #include <boost/algorithm/string/predicate.hpp>
 
 #include "Reader.h"
+#include "InnerName.h"
 #include "Base64.h"
 #include "Base64Filter.h"
 #include "Console.h"
@@ -1670,6 +1671,15 @@ void Base::FileReader::readFiles(Base::XMLReader &xmlReader) {
         // restored from one entry registers entries of its own -- and may
         // move under a reference (register 692)
         const FileEntry entry = FileList[i];
+        // The document's folder has its files, and nothing else is read for
+        // one of them (register 968)
+        if (!Base::isInnerName(entry.FileName)) {
+            const std::string msg = "Not a file of this document: " + entry.FileName;
+            FC_ERR(msg);
+            entry.Object->SetRestoreError(msg.c_str());
+            seq.next();
+            continue;
+        }
         Base::FileInfo fi(_dir+'/'+entry.FileName);
         try {
             Base::FileReader freader(fi, dirname+'/'+entry.FileName, &xmlReader);

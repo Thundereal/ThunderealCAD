@@ -65,6 +65,21 @@ public:
     void capture(const GeometryObject& source, const Base::Vector3d& centroid,
                  const TopoDS_Shape& cutFaces = TopoDS_Shape());
     void clear();
+    //! The last making failed, a section whose plane misses the part for
+    //! one: the view draws what it drew before, held here, or nothing. Known,
+    //! so that an undo or a redo to the state shows that, not the drawing
+    //! of the state it left, and to a state that was made well leaves no
+    //! error behind; a property only cleared, or one from an older file,
+    //! says nothing of it (register 927).
+    void setFailed();
+    bool isFailed() const
+    {
+        return m_failed;
+    }
+    bool isNothingDrawn() const
+    {
+        return m_failed && isEmpty();
+    }
     bool isEmpty() const
     {
         return m_edges.empty() && m_vertices.empty();
@@ -173,6 +188,7 @@ private:
     std::vector<VertexRecord> m_vertices;
     std::vector<FaceRecord> m_faces;
     Base::Vector3d m_centroid;
+    bool m_failed {false};
 };
 
 }// namespace TechDraw

@@ -36,6 +36,7 @@
 #include <Base/Interpreter.h>
 #include <Base/Reader.h>
 #include <Base/Writer.h>
+#include <App/Document.h>
 #include <App/RecomputeHook.h>
 #include <Mod/Part/App/TopoShape.h>
 
@@ -68,6 +69,17 @@ void PropertyProjectedGeometry::clear()
     m_vertices.clear();
     m_faces.clear();
     m_centroid = Base::Vector3d();
+    m_failed = false;
+    hasSetValue();
+}
+
+void PropertyProjectedGeometry::setFailed()
+{
+    if (m_failed) {
+        return;
+    }
+    aboutToSetValue();
+    m_failed = true;
     hasSetValue();
 }
 
@@ -92,6 +104,7 @@ void PropertyProjectedGeometry::capture(const GeometryObject& source,
     m_vertices.clear();
     m_faces.clear();
     m_centroid = centroid;
+    m_failed = false;
 
     BRep_Builder builder;
     TopoDS_Compound edgeShapes;
@@ -286,6 +299,7 @@ bool PropertyProjectedGeometry::isSame(const App::Property& other) const
     return m_edges.size() == twin->m_edges.size()
         && m_vertices.size() == twin->m_vertices.size()
         && m_faces.size() == twin->m_faces.size() && m_centroid == twin->m_centroid
+        && m_failed == twin->m_failed
         && m_edgeShapes.IsSame(twin->m_edgeShapes)
         && m_faceEdgeShapes.IsSame(twin->m_faceEdgeShapes)
         && m_cutFaces.IsSame(twin->m_cutFaces);
@@ -301,6 +315,7 @@ App::Property* PropertyProjectedGeometry::Copy() const
     copy->m_vertices = m_vertices;
     copy->m_faces = m_faces;
     copy->m_centroid = m_centroid;
+    copy->m_failed = m_failed;
     return copy;
 }
 
@@ -315,7 +330,21 @@ void PropertyProjectedGeometry::Paste(const App::Property& from)
     m_vertices = other.m_vertices;
     m_faces = other.m_faces;
     m_centroid = other.m_centroid;
+    m_failed = other.m_failed;
     hasSetValue();
+    // The drawing of a state made well, put back by an undo or a redo: an
+    // error is of the state left. Here and not in the view's onChanged(),
+    // which comes when the transaction is done: before that the state put
+    // back has its touched state set, and what is in error is left touched
+    // (636) -- the view was made again after every redo that had its drawing
+    // back (927)
+    if (!isEmpty() && !m_failed) {
+        auto view = dynamic_cast<DrawViewPart*>(getContainer());
+        auto doc = view ? view->getDocument() : nullptr;
+        if (doc && doc->isPerformingTransaction()) {
+            doc->clearErrorDescription(view);
+        }
+    }
 }
 
 unsigned int PropertyProjectedGeometry::getMemSize() const
@@ -348,6 +377,10 @@ void PropertyProjectedGeometry::Save(Base::Writer& writer) const
                     << "\" edges=\"" << m_edges.size() << "\" vertices=\"" << m_vertices.size()
                     << "\" faces=\"" << m_faces.size() << "\" cx=\"" << m_centroid.x << "\" cy=\""
                     << m_centroid.y << "\" cz=\"" << m_centroid.z << "\"";
+    if (m_failed) {
+        // read by this build on; an older one passes over it
+        writer.Stream() << " failed=\"1\"";
+    }
     if (isEmpty()) {
         writer.Stream() << "/>\n";
         return;
@@ -423,6 +456,7 @@ void PropertyProjectedGeometry::Restore(Base::XMLReader& reader)
     m_vertices.clear();
     m_faces.clear();
     m_centroid = centroid;
+    m_failed = reader.hasAttribute("failed") && reader.getAttributeAsInteger("failed") != 0;
 
     if (!hasFile) {
         // nothing was stored, and nothing follows the opening element

@@ -13,8 +13,9 @@ A box and a section of it, at x -5 (outside, nothing drawn) and at x 4. Claims:
     the redo after it is as complete;
   - saved in that state and opened: nothing drawn;
   - moved out of the part and undone: the drawing of the state inside, at once;
-  - with drawings not stored (the preference, and files from before), the undo
-    is as it was: the redo is there.
+  - with drawings not stored (the preference, and files from before), the redo
+    is there after the undo, and the recompute that finds nothing to draw takes
+    the drawing of the other state away.
 
 Run through scripts/gui-test.cmd (Windows, hidden desktop) or
 scripts/gui-test.sh (xvfb).
@@ -162,6 +163,12 @@ def not_stored():
         check("not stored: undone, the redo is there and the view waits for a recompute",
               list(doc.RedoNames) == ["Move section line"] and "Touched" in section.State,
               (list(doc.RedoNames), section.State))
+        section.touch()
+        doc.recompute()
+        settle(doc)
+        check("not stored: recomputed, the cut fails and the other state's drawing goes",
+              drawn(section) == 0 and list(doc.RedoNames) == ["Move section line"],
+              (drawn(section), section.State, list(doc.RedoNames)))
         FreeCAD.closeDocument(doc.Name)
     finally:
         TDGEN.SetBool("StoreProjectedGeometry", True)

@@ -160,6 +160,7 @@ public:
     //! surface is drawn from, and making them again means cutting again
     void captureGeometry() override;
     bool restoreStoredGeometry() override;
+    void dropDrawing() override;
     virtual void postSectionCutTasks();
     bool waitingForCut(void) const { return m_waitingForCut; }
     bool waitingForResult() const override;

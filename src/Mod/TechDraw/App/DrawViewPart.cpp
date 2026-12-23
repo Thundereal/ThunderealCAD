@@ -40,6 +40,7 @@
 
 #include <atomic>
 #include <cctype>
+#include <mutex>
 #include <cstring>
 
 #include "TechDrawParams.h"
@@ -70,6 +71,7 @@
 #include <ShapeAnalysis.hxx>
 #include <TopExp.hxx>
 #include <TopExp_Explorer.hxx>
+#include <TopTools_IndexedMapOfShape.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Edge.hxx>
 #include <TopoDS_Face.hxx>
@@ -89,6 +91,7 @@
 
 #include <set>
 
+#include <App/Application.h>
 #include <App/Document.h>
 #include <App/DocumentObserver.h>
 #include <App/RecomputeHook.h>
@@ -102,6 +105,7 @@
 #include <Base/Parameter.h>
 #include <Base/Sequencer.h>
 #include <Base/Tools.h>
+#include <Mod/Part/App/PartFeature.h>
 #include <Mod/Part/App/WireJoiner.h>
 
 #include "Cosmetic.h"
@@ -1094,6 +1098,141 @@ bool DrawViewPart::changesTheDrawing(const App::Property& prop) const
     return &prop == &Direction || &prop == &Rotation || &prop == &Source || &prop == &XSource;
 }
 
+std::vector<App::DocumentObject*> DrawViewPart::drawingInputs() const
+{
+    return getAllSources();
+}
+
+namespace
+{
+//! The views opened with nothing stored, by document: asked once, before the
+//! document's first recompute, to keep what they would be drawn of
+std::mutex theUndrawnMutex;
+std::map<const App::Document*, std::vector<long>> theUndrawn;
+
+void keepInputsBefore(const App::Document& doc)
+{
+    std::vector<long> ids;
+    {
+        std::lock_guard<std::mutex> lock(theUndrawnMutex);
+        auto it = theUndrawn.find(&doc);
+        if (it == theUndrawn.end()) {
+            return;
+        }
+        ids.swap(it->second);
+        theUndrawn.erase(it);
+    }
+    for (long id : ids) {
+        if (auto view = dynamic_cast<DrawViewPart*>(doc.getObjectByID(id))) {
+            view->keepInputsOfOpen();
+        }
+    }
+}
+
+void noteUndrawn(const App::Document* doc, long id)
+{
+    static std::once_flag connected;
+    std::call_once(connected, []() {
+        App::GetApplication().signalBeforeRecomputeDocument.connect(&keepInputsBefore);
+    });
+    std::lock_guard<std::mutex> lock(theUndrawnMutex);
+    theUndrawn[doc].push_back(id);
+}
+
+//! The same shape, made again or not: in order, each vertex's point and each
+//! edge's middle where the other's is
+bool sameInOrder(const TopoDS_Shape& a, const TopoDS_Shape& b)
+{
+    if (a.IsNull() || b.IsNull()) {
+        return a.IsNull() == b.IsNull();
+    }
+    if (a.IsPartner(b) && a.Location() == b.Location()) {
+        return true;
+    }
+    const double tolerance = 1e-6;
+    TopTools_IndexedMapOfShape va, vb, ea, eb;
+    TopExp::MapShapes(a, TopAbs_VERTEX, va);
+    TopExp::MapShapes(b, TopAbs_VERTEX, vb);
+    TopExp::MapShapes(a, TopAbs_EDGE, ea);
+    TopExp::MapShapes(b, TopAbs_EDGE, eb);
+    if (va.Extent() != vb.Extent() || ea.Extent() != eb.Extent()) {
+        return false;
+    }
+    for (int i = 1; i <= va.Extent(); ++i) {
+        if (BRep_Tool::Pnt(TopoDS::Vertex(va(i)))
+                .Distance(BRep_Tool::Pnt(TopoDS::Vertex(vb(i)))) > tolerance) {
+            return false;
+        }
+    }
+    auto middle = [](const TopoDS_Shape& edge, gp_Pnt& at) {
+        try {
+            BRepAdaptor_Curve curve(TopoDS::Edge(edge));
+            at = curve.Value(0.5 * (curve.FirstParameter() + curve.LastParameter()));
+            return true;
+        }
+        catch (const Standard_Failure&) {
+            return false;   // a degenerate edge: its vertices said it
+        }
+    };
+    for (int i = 1; i <= ea.Extent(); ++i) {
+        gp_Pnt pa, pb;
+        const bool hasA = middle(ea(i), pa);
+        const bool hasB = middle(eb(i), pb);
+        if (hasA != hasB || (hasA && pa.Distance(pb) > tolerance)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::vector<TopoDS_Shape> shapesOf(const std::vector<App::DocumentObject*>& inputs)
+{
+    std::vector<TopoDS_Shape> shapes;
+    shapes.reserve(inputs.size());
+    for (auto obj : inputs) {
+        TopoDS_Shape shape;
+        try {
+            if (obj && obj->getNameInDocument()) {
+                shape = Part::Feature::getShape(obj);
+            }
+        }
+        catch (const Base::Exception&) {
+        }
+        catch (const Standard_Failure&) {
+        }
+        shapes.push_back(shape);
+    }
+    return shapes;
+}
+}  // namespace
+
+void DrawViewPart::keepInputsOfOpen()
+{
+    if (m_drewSinceOpen || m_geometryFromStore || m_inputsKept) {
+        return;
+    }
+    m_inputsOfOpen = shapesOf(drawingInputs());
+    m_inputsKept = true;
+}
+
+bool DrawViewPart::inputsChangedSinceOpen() const
+{
+    if (!m_inputsKept) {
+        // no recompute since the file was opened: drawn of what the file has
+        return false;
+    }
+    const std::vector<TopoDS_Shape> now = shapesOf(drawingInputs());
+    if (now.size() != m_inputsOfOpen.size()) {
+        return true;
+    }
+    for (std::size_t i = 0; i < now.size(); ++i) {
+        if (!sameInOrder(m_inputsOfOpen[i], now[i])) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void DrawViewPart::onDocumentRestored()
 {
     // A view written while it was out of date has to project again whatever
@@ -1119,6 +1258,11 @@ void DrawViewPart::onDocumentRestored()
     // -- a worker always has -- took the edge at a dimension's number for its
     // own (register 971)
     m_emptyAtOpen = !m_geometryFromStore && (isError() || ProjectedGeometry.isFailed());
+    m_inputsOfOpen.clear();
+    m_inputsKept = false;
+    if (!m_geometryFromStore && doc) {
+        noteUndrawn(doc, getID());
+    }
     if (m_geometryFromStore) {
         // the drawing as it was saved: where a format written before its
         // edge's geometry was kept records it (docs/TechDrawErrors.md 4)

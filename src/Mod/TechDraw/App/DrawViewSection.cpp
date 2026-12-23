@@ -1912,6 +1912,18 @@ bool DrawViewSection::changesTheDrawing(const App::Property& prop) const
         || DrawViewPart::changesTheDrawing(prop);
 }
 
+std::vector<App::DocumentObject*> DrawViewSection::drawingInputs() const
+{
+    // the base view's shape is what is cut
+    std::vector<App::DocumentObject*> inputs = DrawViewPart::drawingInputs();
+    auto base = dynamic_cast<DrawViewPart*>(BaseView.getValue());
+    if (base && base != this) {
+        const auto more = base->drawingInputs();
+        inputs.insert(inputs.end(), more.begin(), more.end());
+    }
+    return inputs;
+}
+
 void DrawViewSection::dropDrawing()
 {
     m_sectionTopoDSFaces = TopoDS_Compound();

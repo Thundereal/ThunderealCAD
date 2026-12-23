@@ -52,6 +52,8 @@ public:
     Part::TopoShape makeCuttingTool(double dMax) override;
     gp_Ax2 getCSFromBase(const std::string sectionName) const override;
     bool isBaseValid() const override;
+    bool changesTheDrawing(const App::Property& prop) const override;
+    std::vector<App::DocumentObject*> drawingInputs() const override;
     TopoDS_Compound findSectionPlaneIntersections(const TopoDS_Shape& cutShape) override;
     Part::TopoShape prepareShape(const Part::TopoShape& cutShape, double shapeSize) override;
     Part::TopoShape getShapeToPrepare() const override;

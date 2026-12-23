@@ -1215,6 +1215,19 @@ gp_Pln DrawComplexSection::getSectionPlane() const
     return gp_Pln(gPlaneCS);
 }
 
+bool DrawComplexSection::changesTheDrawing(const App::Property& prop) const
+{
+    return &prop == &CuttingToolWireObject || DrawViewSection::changesTheDrawing(prop);
+}
+
+std::vector<App::DocumentObject*> DrawComplexSection::drawingInputs() const
+{
+    // the profile is what the cut follows
+    std::vector<App::DocumentObject*> inputs = DrawViewSection::drawingInputs();
+    inputs.push_back(CuttingToolWireObject.getValue());
+    return inputs;
+}
+
 bool DrawComplexSection::isBaseValid() const
 {
     App::DocumentObject* base = BaseView.getValue();

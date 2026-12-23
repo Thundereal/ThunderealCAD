@@ -5766,6 +5766,9 @@ fc_add_gui_test(GuiTxnPanelNarrow_tests_run txn-panel-narrow.py --timeout 240)
 # in front; a step made with the Start page in front says so, not "another view"
 fc_add_gui_test(GuiTxnViewOfOpenedFile_tests_run txn-view-of-opened-file.py --timeout 240)
 
+# register 966: a save shows in the transaction panel's lists at once, not with the next step
+fc_add_gui_test(GuiTxnListsTellOfSave_tests_run txn-lists-tell-of-save.py --timeout 180)
+
 # register 960: a grey row of the transaction panel says what it is, on its Name and its
 # Kind and, selected, in the value pane; the box reads "Hide records (grey rows)"
 fc_add_gui_test(GuiTxnGreyRowsExplained_tests_run txn-grey-rows-explained.py --timeout 300)

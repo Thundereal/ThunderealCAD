@@ -45,6 +45,7 @@ class DrawHatch;
 class DrawGeomHatch;
 class DrawViewDetail;
 class DrawView;
+class LineFormat;
 class LineGenerator;
 }
 
@@ -153,8 +154,11 @@ protected:
     bool prefFaceEdges();
     bool prefPrintCenters();
 
-    bool formatGeomFromCosmetic(std::string cTag, QGIEdge* item);
-    bool formatGeomFromCenterLine(std::string cTag, QGIEdge* item);
+    bool formatGeomFromCosmetic(std::string cTag, QGIEdge* item, const TechDraw::BaseGeomPtr& geom);
+    bool formatGeomFromCenterLine(std::string cTag, QGIEdge* item, const TechDraw::BaseGeomPtr& geom);
+    //! the pen of a cosmetic line or a centre line; a centre line's dashes laid out
+    //! from its middle (LineGenerator::layCentreLine())
+    QPen linePenOf(const TechDraw::LineFormat& format, double width, const TechDraw::BaseGeomPtr& geom);
 
     bool vertexMade();
     bool vertexShown();

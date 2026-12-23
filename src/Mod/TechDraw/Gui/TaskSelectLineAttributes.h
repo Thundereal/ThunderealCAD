@@ -101,6 +101,10 @@ public:
     virtual bool reject();
     void updateTask();
 
+    //! whether the user chose a line style here in this session: the commands with
+    //! a style of their own, the circles' centre lines, take the chosen one then
+    static bool styleChosen();
+
 protected:
     void changeEvent(QEvent *e) override;
 

@@ -600,11 +600,11 @@ void QGIViewPart::drawAllEdges()
             int source = (*itGeom)->source();
             if (source == COSMETICEDGE) {
                 std::string cTag = (*itGeom)->getCosmeticTag();
-                showItem = formatGeomFromCosmetic(cTag, item);
+                showItem = formatGeomFromCosmetic(cTag, item, *itGeom);
             }
             else if (source == CENTERLINE) {
                 std::string cTag = (*itGeom)->getCosmeticTag();
-                showItem = formatGeomFromCenterLine(cTag, item);
+                showItem = formatGeomFromCenterLine(cTag, item, *itGeom);
             }
             else {
                 Base::Console().Message("QGIVP::drawVP - cosmetic edge: %d is confused - source: %d\n",
@@ -782,7 +782,21 @@ bool QGIViewPart::centerMarkShown()
     return dotsShownOf(getViewObject()) || prefPrintCenters();
 }
 
-bool QGIViewPart::formatGeomFromCosmetic(std::string cTag, QGIEdge* item)
+QPen QGIViewPart::linePenOf(const TechDraw::LineFormat& format, double width,
+                            const TechDraw::BaseGeomPtr& geom)
+{
+    QPen pen = m_dashedLineGenerator->getBestPen(format.getLineNumber(),
+                                                 (Qt::PenStyle)format.m_style, width);
+    if (auto partFeat = dynamic_cast<TechDraw::DrawViewPart*>(getViewObject())) {
+        // Qt draws a circle from three o'clock and up: against the angle, y being down
+        TechDraw::LineGenerator::layCentreLine(pen, geom, partFeat->getEdgeGeometry(), 0.0,
+                                               false);
+    }
+    return pen;
+}
+
+bool QGIViewPart::formatGeomFromCosmetic(std::string cTag, QGIEdge* item,
+                                         const TechDraw::BaseGeomPtr& geom)
 {
     //    Base::Console().Message("QGIVP::formatGeomFromCosmetic(%s)\n", cTag.c_str());
     bool result = true;
@@ -792,9 +806,8 @@ bool QGIViewPart::formatGeomFromCosmetic(std::string cTag, QGIEdge* item)
         App::Color color = Preferences::getAccessibleColor(ce->m_format.m_color);
         item->setNormalColor(color.asValue<QColor>());
         auto vp = static_cast<ViewProviderViewPart*>(getViewProvider(getViewObject()));
-        item->setLinePen(m_dashedLineGenerator->getBestPen(ce->m_format.getLineNumber(),
-                                                     (Qt::PenStyle)ce->m_format.m_style,
-                                                     vp->formatWeightScaled(ce->m_format.m_weight)));
+        item->setLinePen(
+            linePenOf(ce->m_format, vp->formatWeightScaled(ce->m_format.m_weight), geom));
         item->setWidth(Rez::guiX(vp->formatWeightScaled(ce->m_format.m_weight)));
         result = ce->m_format.m_visible;
     }
@@ -802,7 +815,8 @@ bool QGIViewPart::formatGeomFromCosmetic(std::string cTag, QGIEdge* item)
 }
 
 
-bool QGIViewPart::formatGeomFromCenterLine(std::string cTag, QGIEdge* item)
+bool QGIViewPart::formatGeomFromCenterLine(std::string cTag, QGIEdge* item,
+                                           const TechDraw::BaseGeomPtr& geom)
 {
 //    Base::Console().Message("QGIVP::formatGeomFromCenterLine()\n");
     bool result = true;
@@ -812,9 +826,8 @@ bool QGIViewPart::formatGeomFromCenterLine(std::string cTag, QGIEdge* item)
         App::Color color = Preferences::getAccessibleColor(cl->m_format.m_color);
         item->setNormalColor(color.asValue<QColor>());
         auto vp = static_cast<ViewProviderViewPart*>(getViewProvider(getViewObject()));
-        item->setLinePen(m_dashedLineGenerator->getBestPen(cl->m_format.getLineNumber(),
-                                                     (Qt::PenStyle)cl->m_format.m_style,
-                                                     vp->formatWeightScaled(cl->m_format.m_weight)));
+        item->setLinePen(
+            linePenOf(cl->m_format, vp->formatWeightScaled(cl->m_format.m_weight), geom));
         item->setWidth(Rez::guiX(vp->formatWeightScaled(cl->m_format.m_weight)));
         result = cl->m_format.m_visible;
     }

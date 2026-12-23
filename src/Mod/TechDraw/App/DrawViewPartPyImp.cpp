@@ -45,6 +45,7 @@
 #include "DrawViewPart.h"
 #include "Geometry.h"
 #include "GeometryObject.h"
+#include "Preferences.h"
 #include "Cosmetic.h"
 #include "DrawUtil.h"
 
@@ -777,6 +778,8 @@ PyObject* DrawViewPartPy::makeCenterLine(PyObject *args)
     if (!subs.empty()) {
         cl = CenterLine::CenterLineBuilder(dvp, subs, mode);     //vert, horiz, align
         if (cl) {
+            // in the centre line style, as the commands make them (946)
+            cl->m_format.setLineNumber(Preferences::CenterLineStyle());
             tag = dvp->addCenterLine(cl);
         }
         else {

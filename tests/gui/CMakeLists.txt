@@ -6594,6 +6594,12 @@ fc_add_gui_test(GuiTdSectionUndoRedo_tests_run
                 td-section-undo-redo.py
                 --timeout 300)
 
+# An undo back to a section that had nothing drawn, its plane beside the part, shows
+# nothing at once, not the drawing of the state it left (register 927)
+fc_add_gui_test(GuiTdSectionNothingDrawn_tests_run
+                td-section-nothing-drawn.py
+                --timeout 240)
+
 # The smart Dimension tool: picks by click, the preview following the mouse
 # and switching X / Y / aligned, a click on paper placing it as one step,
 # M cycling, Esc and its menu's Exit ending it with nothing left open, a

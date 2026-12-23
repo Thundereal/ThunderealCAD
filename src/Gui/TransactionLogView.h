@@ -368,8 +368,8 @@ private:
     bool _fillingBranches {false};
 
     QLabel* _status {nullptr};
-    /// the log's file, a line of its own (cut short in the middle)
-    QLabel* _path {nullptr};
+    /// the status's: the log's file, which its tooltip ends with
+    QAction* _copyPath {nullptr};
     QLineEdit* _filter {nullptr};
     QPushButton* _snapshot {nullptr};
     QComboBox* _branch {nullptr};

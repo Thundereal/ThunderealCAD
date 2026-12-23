@@ -28,21 +28,21 @@ Claims:
   - a window narrower than the status leaves the panel no wider than the
     room it is given (the status is cut short, not pushing).
 And where the log lives does not set the panel's width. The panel's own
-status line (the document, its counts) is word-wrapped, and a wrapped
+status line (the document, its counts) was word-wrapped, and a wrapped
 label is as wide as its longest stretch without a place to break: the log
 file's path, which ended it, broke only at its separators, so a deep made
 home on Windows (C:\\...\\Thundereal_Doc_<uuid>...) set the panel's minimum
-at 340..851 px, by document. The path has a line of its own, cut short in
-the middle (the drive and the file name show), in full in its tooltip and
-copied whole by its Copy path action. Registered twice: as it is, and as
+at 340..851 px, by document. The status is one line now, cut short, and the
+path is in its tooltip, below the status in full, and copied whole by the
+Copy path action of its menu (register 957). Registered twice: as it is, and as
 GuiTransactionLogLongPath, with GT_TEMP_LEAF naming the made temporary
 folder 141 characters without a break, so the path has such a stretch on
 any platform:
   - the panel's minimum width is its diff bar's and its margins', not the
     path's;
-  - the path line says the log's path, in full in its tooltip, and its Copy
-    path action carries that path; it is copied and read back only on a
-    display that is the run's own (GT_PRIVATE_DISPLAY, set by gui-test.sh for
+  - the status's tooltip ends with the log's path, no line of the panel
+    says it, and the Copy path action of the status carries it; it is copied
+    and read back only on a display that is the run's own (GT_PRIVATE_DISPLAY, set by gui-test.sh for
     its Xvfb or headless compositor) -- elsewhere the clipboard is the
     user's and is not touched.
 Pictures of the row: row-before.png, row-picking.png, row-long.png. The combo asks for
@@ -222,19 +222,9 @@ def narrow():
           (status().geometry().getRect(), d.width()))
 
 
-def log_path_line():
-    for w in panel().findChildren(QtWidgets.QLabel):
-        if w.objectName() == "logPath":
-            return w
-    return None
-
-
 def status_line():
-    """The panel's own status: the wrapped label above the path line"""
-    for w in panel().findChildren(QtWidgets.QLabel):
-        if w.wordWrap() and w.parent() is panel():
-            return w
-    return None
+    """The panel's own status, one line"""
+    return panel().findChild(QtWidgets.QLabel, "logStatus")
 
 
 def longest_unbroken(text):
@@ -264,22 +254,27 @@ def where_the_log_lives():
         note("INFO GT_TEMP_LEAF is set but the made temporary folder %r does not end in it: "
              "the launcher did not lay it (gui-test.cmd); the path is as the platform makes it"
              % made_temp)
-    line = log_path_line()
-    path = line.toolTip() if line is not None else ""
+    line = status_line()
+    if line is not None:
+        line.grab()  # its tooltip is made as it is drawn
+    path = line.toolTip().split("\n")[-1] if line is not None else ""
     run = longest_unbroken(path) if path else ""
     fm = panel().fontMetrics()
     note("INFO the log's path %r (%d characters), its longest stretch without a break %d "
          "characters, %d px; the made temporary folder's leaf %r" % (
              path, len(path), len(run), fm.horizontalAdvance(run), leaf if laid else ""))
     m = minimum()
-    # what its rows need, the log's path line left out
+    # what its rows need, the status left out
     own = max([w.minimumSizeHint().width() for w in panel().children()
                if isinstance(w, QtWidgets.QWidget) and w.isVisible() and w is not line] or [0])
     check("the panel's minimum width is its rows' and margins', not where its log lives",
           m <= own + 24, (m, own, fm.horizontalAdvance(run)))
-    check("the log's path has a line of its own, in full in its tooltip",
-          line is not None and bool(path) and line.text() == path
+    check("the log's path ends the status's tooltip, below all the status says",
+          line is not None and path.endswith("log.db")
+          and line.toolTip() == line.text() + "\n" + path
           and (not laid or leaf in path), (path, line.text() if line is not None else None))
+    check("... and has no line of its own",
+          not [w for w in panel().findChildren(QtWidgets.QLabel) if path and path in w.text()])
     copy = [a for a in (line.actions() if line is not None else [])
             if a.text().replace("&", "") == "Copy path"]
     if check("... with a Copy path action", bool(copy), [a.text() for a in line.actions()]
@@ -300,16 +295,6 @@ def where_the_log_lives():
             settle(200)
             got = board.text()
             check("... which puts the whole path on the clipboard", got == path, (got, path))
-    # the status and the path line, as the panel shows them
-    if line is not None:
-        top = min(line.geometry().top(), status_line().geometry().top()) if status_line() else \
-            line.geometry().top()
-        area = QtCore.QRect(0, top, panel().width(), line.geometry().bottom() - top + 1)
-        path_png = os.path.join(OUT, "path-line.png")
-        panel().grab(area).save(path_png)
-        note("INFO picture %s: the status and the path line, %dx%d" % (
-            path_png, area.width(), area.height()))
-
 
 def finish():
     for n in list(FreeCAD.listDocuments()):

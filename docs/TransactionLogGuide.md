@@ -90,8 +90,8 @@ From top to bottom:
    make, rename, delete and merge branches -- sections 9 and 10.
 3. **The status line** -- the document, whether the log is written into the
    file (`embedded`) or kept for the session, the branch, and counts. One
-   line: cut short in a narrow panel, all of it in its tooltip, and **Copy
-   text** in its menu.
+   line, cut short in a narrow panel. Its tooltip has all of it and the
+   log's file; **Copy text** in its menu copies both, **Copy path** the file.
 4. **Three tabs:** *Transactions* (what was done), *Versions* (the document
    at a moment), *Kept* (shapes kept in the file).
 5. **The detail** of what is selected in the tab: a row's operations, or a

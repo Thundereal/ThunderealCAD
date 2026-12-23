@@ -901,34 +901,35 @@ public:
         return {0, sizeHint().height()};
     }
 
-    /// Where what does not fit is cut: at the end, or in the middle (a path:
-    /// its drive and its file name both show)
-    void setElideMode(Qt::TextElideMode mode)
+    /// From now on its tooltip is its text, whatever that is set to, and
+    /// \a more on a line below it
+    void setToolTipBelowText(const QString& more)
     {
-        _mode = mode;
+        _tip = true;
+        _more = more;
         update();
     }
 
-    /// Its tooltip is its text, whatever that is set to
-    void setTextIsToolTip(bool on)
+    /// Its text in full, and what its tooltip adds
+    QString wholeText() const
     {
-        _tip = on;
+        return _more.isEmpty() ? text() : text() + QLatin1Char('\n') + _more;
     }
 
 protected:
     void paintEvent(QPaintEvent*) override
     {
-        if (_tip && toolTip() != text())
-            setToolTip(text());
+        if (_tip && toolTip() != wholeText())
+            setToolTip(wholeText());
         QPainter painter(this);
         const QRect room = contentsRect();
         painter.drawText(room, int(alignment()) | Qt::TextSingleLine,
-                         fontMetrics().elidedText(text(), _mode, room.width()));
+                         fontMetrics().elidedText(text(), Qt::ElideRight, room.width()));
     }
 
 private:
-    Qt::TextElideMode _mode = Qt::ElideRight;
     bool _tip = false;
+    QString _more;
 };
 
 /// A combo whose least width is a few characters: given less than it asks
@@ -2038,40 +2039,28 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
 
     // One line, cut short where the panel is narrow, in full in its tooltip:
     // wrapped, it took up to four lines from the panes below (register 957).
-    // Its text is copied from its menu, as the path's below.
+    // The log's file, which says nothing to most users, had a line of its own
+    // below it: it ends the tooltip. Both are copied from its menu.
     auto status = new ElidedLabel(this);
     status->setObjectName(QStringLiteral("logStatus"));
-    status->setTextIsToolTip(true);
+    status->setToolTipBelowText(QString());
     status->setContextMenuPolicy(Qt::ActionsContextMenu);
     auto copyStatus = new QAction(tr("Copy text"), status);
     copyStatus->setObjectName(QStringLiteral("copyLogStatus"));
     connect(copyStatus, &QAction::triggered, status, [status]() {
-        QApplication::clipboard()->setText(status->text());
+        QApplication::clipboard()->setText(status->wholeText());
     });
     status->addAction(copyStatus);
+    // the path to copy is the action's data, set with the status: what a copy
+    // would put on the clipboard can be read without copying
+    _copyPath = new QAction(tr("Copy path"), status);
+    _copyPath->setObjectName(QStringLiteral("copyLogPath"));
+    connect(_copyPath, &QAction::triggered, this, [this]() {
+        QApplication::clipboard()->setText(_copyPath->data().toString());
+    });
+    status->addAction(_copyPath);
     _status = status;
     layout->addWidget(_status);
-    // The log's file on a line of its own. In the wrapped status it set the
-    // panel's minimum width: a wrapped label is as wide as its longest
-    // stretch with no place to break, and a path breaks only at its
-    // separators -- 340..851 px on Windows, by document, with a made home's
-    // C:\...\Thundereal_Doc_<uuid>... Cut short in the middle here, in full
-    // in its tooltip, and copied whole by Copy path (the status was
-    // selectable, and a path is what a user copies).
-    auto path = new ElidedLabel(this);
-    path->setObjectName(QStringLiteral("logPath"));
-    path->setElideMode(Qt::ElideMiddle);
-    path->setContextMenuPolicy(Qt::ActionsContextMenu);
-    // the path to copy is the action's data, set with the line's text: what
-    // a copy would put on the clipboard can be read without copying
-    auto copyPath = new QAction(tr("Copy path"), path);
-    copyPath->setObjectName(QStringLiteral("copyLogPath"));
-    connect(copyPath, &QAction::triggered, path, [copyPath]() {
-        QApplication::clipboard()->setText(copyPath->data().toString());
-    });
-    path->addAction(copyPath);
-    _path = path;
-    layout->addWidget(_path);
 
     // The requests (sec 30.20 H2): what someone else has done to a copy of
     // this file and offers to it. Shown only while there is one.
@@ -6756,12 +6745,12 @@ void TransactionLogView::pinMenu(QMenu& menu, std::initializer_list<QAction*> re
 void TransactionLogView::updateStatus()
 {
     // the log's file, or none: said again below when there is one
-    _path->clear();
-    _path->setToolTip(QString());
-    for (auto action : _path->actions()) {
-        action->setData(QString());
-        action->setEnabled(false);
-    }
+    auto tellFile = [this](const QString& file) {
+        static_cast<ElidedLabel*>(_status)->setToolTipBelowText(file);
+        _copyPath->setData(file);
+        _copyPath->setEnabled(!file.isEmpty());
+    };
+    tellFile(QString());
     if (!_doc) {
         _status->setText(tr("No active document"));
         _snapshot->setEnabled(false);
@@ -6834,19 +6823,16 @@ void TransactionLogView::updateStatus()
                         .arg(QString::fromStdString(_doc->pendingSaveMerge()));
     else if (_doc->isFileChangedElsewhere())
         modeText += QStringLiteral(", ") + tr("saved by another process: merged at the next save");
-    _status->setText(tr("%1 [%5]: %2 transactions, %3 versions, session %4")
+    _status->setText(tr("%1 [%5]: %2, %3, session %4")
                          .arg(QString::fromUtf8(_doc->getName()))
-                         .arg(_lastSeq)
-                         .arg(static_cast<qulonglong>(versions))
+                         .arg(_lastSeq == 1 ? tr("1 transaction")
+                                            : tr("%1 transactions").arg(_lastSeq))
+                         .arg(versions == 1
+                                  ? tr("1 version")
+                                  : tr("%1 versions").arg(static_cast<qulonglong>(versions)))
                          .arg(static_cast<qlonglong>(l->session()))
                          .arg(modeText));
-    const QString file = QString::fromStdString(l->path());
-    _path->setText(file);
-    _path->setToolTip(file);
-    for (auto action : _path->actions()) {
-        action->setData(file);
-        action->setEnabled(!file.isEmpty());
-    }
+    tellFile(QString::fromStdString(l->path()));
 }
 
 #include "moc_TransactionLogView.cpp"

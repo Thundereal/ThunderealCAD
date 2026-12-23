@@ -117,7 +117,9 @@ def solve(tag):
     """Run solver from the toolbar, on the selected solver; wait for its result"""
     doc, solver = STATE["doc"], STATE["solver"]
     output = [r for r in solver.Results if r.TypeId == "App::TextDocument"]
-    before = output[0].Text if output else None
+    # emptied: a solver may write the same text for the same model again
+    if output:
+        output[0].Text = ""
     FreeCADGui.Selection.clearSelection()
     FreeCADGui.Selection.addSelection(doc.Name, solver.Name)
     FreeCADGui.runCommand("FEM_SolverRun")
@@ -127,7 +129,7 @@ def solve(tag):
         settle(500)
         output = [r for r in solver.Results if r.TypeId == "App::TextDocument"]
         found = [r for r in solver.Results if r.isDerivedFrom("Fem::FemPostPipeline")]
-        if found and output and output[0].Text and output[0].Text != before:
+        if found and output and output[0].Text:
             pipeline = found[0]
             settle(1500)
             break

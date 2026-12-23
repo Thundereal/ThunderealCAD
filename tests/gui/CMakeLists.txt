@@ -4474,6 +4474,10 @@ fc_add_gui_test(GuiOverlayToggleAllFirstProfile_tests_run overlay-toggle-all-fir
                 --timeout 180)
 set_property(TEST GuiOverlayToggleAllFirstProfile_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/task-panel-width-overlay.user.cfg")
+# ... and after a theme that docks what the theme before it overlaid (931)
+fc_add_gui_test(GuiOverlayF4AfterTheme_tests_run overlay-f4-after-theme.py --timeout 240)
+# The panels a theme moves out of the overlays stay open, whenever that is saved (991)
+fc_add_gui_test(GuiThemeKeepsPanelsOpen_tests_run theme-keeps-panels-open.py --timeout 420)
 # A theme leaves none of Qt's grab strips for the separators behind (984)
 fc_add_gui_test(GuiThemeLeavesNoDeadStrips_tests_run theme-leaves-no-dead-strips.py --timeout 180)
 # ... and Classic after Dark is what Classic is after a start (985)

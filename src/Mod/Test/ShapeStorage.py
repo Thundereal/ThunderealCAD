@@ -1228,6 +1228,52 @@ class ShapeCongruenceCases(ShapeTestCase):
             self.assertLess((self.centre(shape) - centre).Length, 1e-8, name)
             self.assertLess((shape.Faces[0].normalAt(1, 1) - normal).Length, 1e-9, name)
 
+    def testAShapeTurnedRoundIsNotTheOther(self):
+        """Two shapes equal in all but the side a face looks to, or the way an edge
+        runs, are two shapes: the top and the bottom of a box, one face held both
+        ways, a path and the path run backwards, a shell inside out. They were one
+        file, and after the next open one of the two was the other -- a PMI tolerance
+        on a bottom face stood on its other side (978)."""
+        box = Part.makeBox(4, 3, 2)
+        top, bottom = (max(box.Faces, key=lambda f, s=s: s * f.CenterOfMass.z) for s in (1, -1))
+        points = [FreeCAD.Vector(*p) for p in ((0, 0, 0), (5, 0, 0), (5, 3, 0), (7, 4, 1))]
+        path = Part.makePolygon(points)
+        shell = Part.makeShell([f for f in box.Faces if f.CenterOfMass.z < 1.9])
+        cases = {
+            "Opposite": {"One": top, "Other": bottom},
+            "FaceBothWays": {"One": top, "Other": top.reversed()},
+            "InTwo": {"One": Part.makeCompound([top, bottom]),
+                      "Other": Part.makeCompound([top, bottom.reversed()])},
+            "Path": {"One": path, "Other": path.reversed()},
+            "Edges": {"One": Part.makeCompound(path.Edges),
+                      "Other": Part.makeCompound([e.reversed() for e in path.Edges])},
+            "Shell": {"One": shell, "Other": shell.reversed()},
+        }
+
+        def sides(shape):
+            return ([shape.Orientation], [f.Orientation for f in shape.Faces],
+                    [e.Orientation for e in shape.Edges])
+
+        for case, shapes in cases.items():
+            with self.subTest(case):
+                doc = self.newDocument("Side" + case)
+                for name, shape in shapes.items():
+                    doc.addObject("Part::Feature", name).Shape = shape
+                doc.recompute()
+                project = self.directoryPath("Side%s_dir" % case)
+                doc.saveAs(project)
+                FreeCAD.closeDocument(doc.Name)
+                self.docs.remove("Side" + case)
+                doc = self.openDocument(project)
+                for name, shape in shapes.items():
+                    now = doc.getObject(name).Shape
+                    self.assertEqual(sides(now), sides(shape), name)
+                    for a, b in zip(now.Faces, shape.Faces):
+                        self.assertLess((a.normalAt(1, 1) - b.normalAt(1, 1)).Length, 1e-9, name)
+                        self.assertLess((self.centre(a) - self.centre(b)).Length, 1e-8, name)
+                    for a, b in zip(now.Edges, shape.Edges):
+                        self.assertLess((self.centre(a) - self.centre(b)).Length, 1e-8, name)
+
     def testPlacementIsNotUsedToCarryTheMotion(self):
         """The motion goes into the geometry, never into the placement.
 

@@ -7142,6 +7142,74 @@ TEST_F(TransactionLogTest, anUndoMakesNothingThatWaitedBefore)
     EXPECT_FALSE(above->isTouched());
 }
 
+// Register 980, the second half: what waited is made by the full recompute
+// after the user's next step, in that step's own recompute row. The undo
+// takes that row back with the step: the objects are as before the step,
+// their mark with them, and the undo's recompute leaves them waiting -- made
+// again, their row stood in the way of the redo.
+TEST_F(TransactionLogTest, anUndoLeavesWaitingWhatItsStepsRecomputeMade)
+{
+    edit(doc(), "create", [&]() {
+        for (const char* name : {"A", "Reads", "Waits", "WaitsReads"})
+            make(name);
+    });
+    auto a = featureOf(doc(), "A");
+    auto reads = featureOf(doc(), "Reads");
+    auto waits = featureOf(doc(), "Waits");
+    auto waitsReads = featureOf(doc(), "WaitsReads");
+    edit(doc(), "link", [&]() {
+        reads->Link.setValue(a);
+        waitsReads->Link.setValue(a);
+    });
+    doc()->recompute();
+    doc()->commitImplicitTransaction();
+    // put off, as a recompute declined when the file was opened
+    waits->touch();
+    waitsReads->touch();
+    const long waited = waits->ExecCount.getValue();
+    const long was = a->Integer.getValue();
+
+    edit(doc(), "one", [&]() { a->Integer.setValue(1); });
+    doc()->recompute();   // the full one: makes what waited too
+    doc()->commitImplicitTransaction();
+    ASSERT_GT(waits->ExecCount.getValue(), waited);
+    ASSERT_FALSE(waits->isTouched());
+    edit(doc(), "two", [&]() { a->Integer.setValue(2); });
+    doc()->recompute();
+    doc()->commitImplicitTransaction();
+
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    doc()->recomputeAfterUndo(true);
+    EXPECT_FALSE(waits->isTouched()) << "made in the state gone back to";
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    EXPECT_EQ(a->Integer.getValue(), was);
+    EXPECT_TRUE(waits->isTouched()) << "its mark is back";
+    EXPECT_TRUE(waitsReads->isTouched()) << "its mark is back";
+    // the counts are results, put back with the rest
+    const long made = waits->ExecCount.getValue();
+    const long madeReads = waitsReads->ExecCount.getValue();
+    EXPECT_EQ(made, waited);
+    const std::size_t rows = log().store().transactions().size();
+    doc()->recomputeAfterUndo(true);
+    EXPECT_EQ(waits->ExecCount.getValue(), made) << "not made again";
+    EXPECT_EQ(waitsReads->ExecCount.getValue(), madeReads) << "not made again";
+    EXPECT_TRUE(waits->isTouched()) << "still marked, for the tree to show";
+    EXPECT_TRUE(waitsReads->isTouched()) << "still marked, for the tree to show";
+    EXPECT_FALSE(a->isTouched());
+    EXPECT_FALSE(reads->isTouched());
+    EXPECT_EQ(log().store().transactions().size(), rows) << "no row of the undo's own";
+
+    ASSERT_TRUE(doc()->redo()) << doc()->undoRefusal();
+    doc()->recomputeAfterUndo(true);
+    EXPECT_EQ(a->Integer.getValue(), 1);
+    EXPECT_FALSE(waits->isTouched()) << "made by the step's recompute, put back";
+    EXPECT_FALSE(waitsReads->isTouched());
+    ASSERT_TRUE(doc()->redo()) << doc()->undoRefusal();
+    doc()->recomputeAfterUndo(true);
+    EXPECT_EQ(a->Integer.getValue(), 2);
+    EXPECT_FALSE(doc()->isTouched());
+}
+
 // A redo through the log is one recompute at its end, however many steps
 // ride on it, and an object that only stays in error brings on none.
 TEST_F(TransactionLogTest, aRedoIsOneRecompute)

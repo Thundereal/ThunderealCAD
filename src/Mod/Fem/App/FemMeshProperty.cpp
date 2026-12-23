@@ -24,6 +24,7 @@
 #include <sstream>
 
 
+#include <App/UnreadAtOpening.h>
 #include <Base/PlacementPy.h>
 #include <Base/Reader.h>
 #include <Base/Writer.h>
@@ -155,4 +156,13 @@ void PropertyFemMesh::RestoreDocFile(Base::Reader& reader)
     aboutToSetValue();
     _FemMesh->RestoreDocFile(reader);
     hasSetValue();
+}
+
+void PropertyFemMesh::afterRestore()
+{
+    // Said here: it is the mesh that reads its file, and it has no owner
+    if (_FemMesh->isUnread()) {
+        App::noteUnread(*this, "the mesh");
+    }
+    App::PropertyComplexGeoData::afterRestore();
 }

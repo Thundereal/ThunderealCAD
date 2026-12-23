@@ -79,6 +79,7 @@ public:
     void Restore(Base::XMLReader& reader) override;
     void SaveDocFile(Base::Writer& writer) const override;
     void RestoreDocFile(Base::Reader& reader) override;
+    void afterRestore() override;
 
     App::Property* Copy() const override;
     void Paste(const App::Property& from) override;

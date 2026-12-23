@@ -6361,6 +6361,14 @@ fc_add_gui_test(GuiSaveThatFailsSaysSo_tests_run
                 save-that-fails-says-so.py
                 --timeout 200)
 
+# register 959: a document opened with no room for temporary files says what it
+# could not read whole, by its object's label, and keeps it
+if(BUILD_FEM)
+    fc_add_gui_test(GuiOpenWithoutRoomSaysSo_tests_run
+                    open-without-room-says-so.py
+                    --timeout 200)
+endif()
+
 # register 658: a click on a section line's arrow flips the section (one step), a drag on
 # it does not; the line's menu has the flip; the arrow is lit alone with a hint in the
 # status bar; the panel's compass follows; simple and complex sections

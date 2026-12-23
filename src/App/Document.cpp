@@ -6883,6 +6883,8 @@ bool Document::saveAs(const char* _file)
     const std::string hadLabel = this->Label.getStrValue();
     const auto hadSchema = d->fileSchema;
     const DiskStamp there = DiskStamp::of(file);
+    const std::string lockFile = SaveLock::lockPath(file);
+    const bool hadLock = Base::FileInfo(lockFile).exists();
     if (hadFile != file) {
         Base::FlagToggler<> quiet(d->bookkeeping, false);
         this->FileName.setValue(file);
@@ -6908,6 +6910,10 @@ bool Document::saveAs(const char* _file)
                 this->Label.setValue(hadLabel);
                 this->Uid.touch();
                 d->fileSchema = hadSchema;
+                // The lock file beside a file that is not there; one that
+                // was, or one another save of this process has, stays
+                if (!hadLock && !there.valid() && !SaveLock::heldHere(file))
+                    Base::FileInfo(lockFile).deleteFile();
             }
             catch (const Base::Exception& e) {
                 e.ReportException();
@@ -7971,31 +7977,41 @@ bool Document::saveToFile(const char* filename) const
         }
     }
 
-    if (policy) {
-        // if saving the project data succeeded rename to the actual file name
-        int count_bak = DocumentParams::getCountBackupFiles();
-        bool backup = DocumentParams::getCreateBackupFiles();
-        if (!backup) {
-            count_bak = -1;
-        }
-        bool useFCBakExtension = DocumentParams::getUseFCBakExtension();
-        std::string	saveBackupDateFormat = DocumentParams::getSaveBackupDateFormat();
+    // What a refused save leaves beside the file, whole and named to the user,
+    // goes when the document is saved after all (register 943)
+    try {
+        if (policy) {
+            // if saving the project data succeeded rename to the actual file name
+            int count_bak = DocumentParams::getCountBackupFiles();
+            bool backup = DocumentParams::getCreateBackupFiles();
+            if (!backup) {
+                count_bak = -1;
+            }
+            bool useFCBakExtension = DocumentParams::getUseFCBakExtension();
+            std::string	saveBackupDateFormat = DocumentParams::getSaveBackupDateFormat();
 
-        BackupPolicy policy;
-        if (useFCBakExtension) {
-            policy.setPolicy(BackupPolicy::TimeStamp);
-            policy.useBackupExtension(useFCBakExtension);
-            policy.setBackupExtension(getBackupExtension(nativePath));
-            policy.setDateFormat(saveBackupDateFormat);
+            BackupPolicy policy;
+            if (useFCBakExtension) {
+                policy.setPolicy(BackupPolicy::TimeStamp);
+                policy.useBackupExtension(useFCBakExtension);
+                policy.setBackupExtension(getBackupExtension(nativePath));
+                policy.setDateFormat(saveBackupDateFormat);
+            }
+            else {
+                policy.setPolicy(BackupPolicy::Standard);
+            }
+            policy.setNumberOfFiles(count_bak);
+            policy.apply(fn, nativePath);
         }
-        else {
-            policy.setPolicy(BackupPolicy::Standard);
+        else if (beside) {
+            BackupPolicy::replace(fn, nativePath);
         }
-        policy.setNumberOfFiles(count_bak);
-        policy.apply(fn, nativePath);
     }
-    else if (beside) {
-        BackupPolicy::replace(fn, nativePath);
+    catch (...) {
+        const DiskStamp left = beside ? DiskStamp::of(fn) : DiskStamp();
+        if (left.valid())
+            d->refusedSaves.push_back(left);
+        throw;
     }
 
     // Blobs read in place belong to the document's folder (sec 38.9): a save
@@ -8004,6 +8020,12 @@ bool Document::saveToFile(const char* filename) const
     // The document's own file however it is spelled: FileName may keep an
     // 8.3 short name where the writer's path is long.
     if (FileHistory::samePath(FileName.getStrValue(), nativePath)) {
+        for (const auto& left : d->refusedSaves) {
+            // only as this session left it
+            if (DiskStamp::of(left.path).sameAs(left))
+                Base::FileInfo(left.path).deleteFile();
+        }
+        d->refusedSaves.clear();
         getFileBlobManager().settleInPlace(archive ? std::string() : nativePath);
         // What the next save of the folder keeps from (sec 38.12).
         d->folderLast = archive ? DocumentP::FolderState() : d->folderNext;

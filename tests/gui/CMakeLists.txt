@@ -4807,6 +4807,9 @@ fc_add_gui_test(GuiAnimationTimelineLargeDocument_tests_run
 fc_add_gui_test(GuiPMIWorkbench_tests_run pmi-workbench.py --timeout 300)
 # One edge, several equal holes, picks that are no dimension: PMI_Dimension (972)
 fc_add_gui_test(GuiPMIDimensionPicks_tests_run pmi-dimension-picks.py --timeout 200)
+# An annotation is one object, on its own references; a document of before opens so,
+# unmarked; an axis is drawn while its annotation is selected (975)
+fc_add_gui_test(GuiPMIOwnReferences_tests_run pmi-own-references.py --timeout 200)
 
 # The 3D model's PMI on a TechDraw page (docs/GDandT.md sec 9, P4): Import
 # Model Annotations makes linked callouts, drawn on the page, in its SVG and

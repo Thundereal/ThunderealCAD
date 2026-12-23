@@ -23,6 +23,12 @@ from PMITests.TestDrawing import (  # noqa: F401
     TestImportModelAnnotations,
     TestMarksOnTheirOwnFace,
 )
+from PMITests.TestReferences import (  # noqa: F401
+    TestOldFiles,
+    TestOwnReferences,
+    TestOwnRepair,
+    TestOwnUndone,
+)
 from PMITests.TestStep import (  # noqa: F401
     TestNistSet,
     TestStepExport,

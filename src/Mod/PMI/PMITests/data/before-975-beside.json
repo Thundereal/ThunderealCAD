@@ -1,0 +1,887 @@
+{
+ "made": {
+  "annotations": {
+   "Ball": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "S\u230012.00",
+    "Lower": 0.0,
+    "Nominal": 12.0,
+    "Plane": [
+     40.5,
+     37.0,
+     20.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "SphericalDiameter",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     30.0,
+     30.0,
+     20.175,
+     55.23245,
+     40.5,
+     20.175
+    ],
+    "label": "Ball",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Part",
+        [
+         "Face9"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "BallPlace": {
+    "AutoPlace": true,
+    "Characteristic": "Position",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u2316|S\u23000.2",
+    "Plane": [
+     40.5,
+     47.5,
+     14.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.2,
+    "Views": [],
+    "drawn": [
+     30.0,
+     30.0,
+     14.175,
+     62.121192,
+     54.5,
+     14.175
+    ],
+    "label": "BallPlace",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "CentrePoint",
+      "message": "",
+      "on": [
+       [
+        "Part",
+        [
+         "Face9"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "ConeAngle": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "43.60\u00b0",
+    "Lower": 0.0,
+    "Nominal": 43.602818973,
+    "Plane": [
+     15.3474138,
+     20.5,
+     24.0689655,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ],
+    "Type": "AngularSize",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     15.347414,
+     10.0,
+     17.068966,
+     15.347414,
+     32.362914,
+     27.580555
+    ],
+    "label": "ConeAngle",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Part",
+        [
+         "Face8"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Fillet": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "R2.00",
+    "Lower": 0.0,
+    "Nominal": 1.99999,
+    "Plane": [
+     10.5,
+     -0.175,
+     15.00001,
+     0.7071068,
+     0.0,
+     0.0,
+     0.7071068
+    ],
+    "Type": "Radius",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     -0.0,
+     -0.175,
+     8.00001,
+     20.554967,
+     -0.175,
+     18.50001
+    ],
+    "label": "Fillet",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Part",
+        [
+         "Face3"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "OnBoth": {
+    "AutoPlace": true,
+    "Characteristic": "ProfileOfSurface",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u2313|0.3",
+    "Plane": [
+     -0.175,
+     9.5,
+     13.0,
+     0.5,
+     -0.5,
+     -0.5,
+     0.5
+    ],
+    "Value": 0.3,
+    "Views": [],
+    "drawn": [
+     -0.175,
+     -6.456291,
+     6.0,
+     -0.175,
+     20.0,
+     20.0
+    ],
+    "label": "OnBoth",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Part",
+        [
+         "Face1"
+        ]
+       ],
+       [
+        "Curves",
+        [
+         "Edge1"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Tip": {
+    "AutoPlace": true,
+    "Characteristic": "Position",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u2316|0.2",
+    "Plane": [
+     20.5,
+     38.0,
+     30.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.2,
+    "Views": [],
+    "drawn": [
+     10.0,
+     10.0,
+     30.175,
+     36.389073,
+     45.0,
+     30.175
+    ],
+    "label": "Tip",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Apex",
+      "message": "",
+      "on": [
+       [
+        "Part",
+        [
+         "Face8"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   }
+  },
+  "check": [
+   [
+    "BallPlace",
+    "Warning",
+    "a position tolerance without datums locates a pattern only to itself"
+   ],
+   [
+    "Tip",
+    "Warning",
+    "a position tolerance without datums locates a pattern only to itself"
+   ]
+  ]
+ },
+ "opened": {
+  "annotations": {
+   "Ball": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "S\u230012.00",
+    "Lower": 0.0,
+    "Nominal": 12.0,
+    "Plane": [
+     40.5,
+     37.0,
+     20.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "SphericalDiameter",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     30.0,
+     30.0,
+     20.175,
+     55.23245,
+     40.5,
+     20.175
+    ],
+    "label": "Ball",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Part",
+        [
+         "Face9"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "BallPlace": {
+    "AutoPlace": true,
+    "Characteristic": "Position",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u2316|S\u23000.2",
+    "Plane": [
+     40.5,
+     47.5,
+     14.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.2,
+    "Views": [],
+    "drawn": [
+     30.0,
+     30.0,
+     14.175,
+     62.121192,
+     54.5,
+     14.175
+    ],
+    "label": "BallPlace",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "CentrePoint",
+      "message": "",
+      "on": [
+       [
+        "Part",
+        [
+         "Face9"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "ConeAngle": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "43.60\u00b0",
+    "Lower": 0.0,
+    "Nominal": 43.602818973,
+    "Plane": [
+     15.3474138,
+     20.5,
+     24.0689655,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ],
+    "Type": "AngularSize",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     15.347414,
+     10.0,
+     17.068966,
+     15.347414,
+     32.362914,
+     27.580555
+    ],
+    "label": "ConeAngle",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Part",
+        [
+         "Face8"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Fillet": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "R2.00",
+    "Lower": 0.0,
+    "Nominal": 1.99999,
+    "Plane": [
+     10.5,
+     -0.175,
+     15.00001,
+     0.7071068,
+     0.0,
+     0.0,
+     0.7071068
+    ],
+    "Type": "Radius",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     -0.0,
+     -0.175,
+     8.00001,
+     20.554967,
+     -0.175,
+     18.50001
+    ],
+    "label": "Fillet",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Part",
+        [
+         "Face3"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "OnBoth": {
+    "AutoPlace": true,
+    "Characteristic": "ProfileOfSurface",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u2313|0.3",
+    "Plane": [
+     -0.175,
+     9.5,
+     13.0,
+     0.5,
+     -0.5,
+     -0.5,
+     0.5
+    ],
+    "Value": 0.3,
+    "Views": [],
+    "drawn": [
+     -0.175,
+     -6.456291,
+     6.0,
+     -0.175,
+     20.0,
+     20.0
+    ],
+    "label": "OnBoth",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Part",
+        [
+         "Face1"
+        ]
+       ],
+       [
+        "Curves",
+        [
+         "Edge1"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Tip": {
+    "AutoPlace": true,
+    "Characteristic": "Position",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u2316|0.2",
+    "Plane": [
+     20.5,
+     38.0,
+     30.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.2,
+    "Views": [],
+    "drawn": [
+     10.0,
+     10.0,
+     30.175,
+     36.389073,
+     45.0,
+     30.175
+    ],
+    "label": "Tip",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Apex",
+      "message": "",
+      "on": [
+       [
+        "Part",
+        [
+         "Face8"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   }
+  },
+  "check": [
+   [
+    "BallPlace",
+    "Warning",
+    "a position tolerance without datums locates a pattern only to itself"
+   ],
+   [
+    "Tip",
+    "Warning",
+    "a position tolerance without datums locates a pattern only to itself"
+   ]
+  ]
+ },
+ "recomputed": {
+  "annotations": {
+   "Ball": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "S\u230012.00",
+    "Lower": 0.0,
+    "Nominal": 12.0,
+    "Plane": [
+     40.5,
+     37.0,
+     20.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "SphericalDiameter",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     30.0,
+     30.0,
+     20.175,
+     55.23245,
+     40.5,
+     20.175
+    ],
+    "label": "Ball",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Part",
+        [
+         "Face9"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "BallPlace": {
+    "AutoPlace": true,
+    "Characteristic": "Position",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u2316|S\u23000.2",
+    "Plane": [
+     40.5,
+     47.5,
+     14.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.2,
+    "Views": [],
+    "drawn": [
+     30.0,
+     30.0,
+     14.175,
+     62.121192,
+     54.5,
+     14.175
+    ],
+    "label": "BallPlace",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "CentrePoint",
+      "message": "",
+      "on": [
+       [
+        "Part",
+        [
+         "Face9"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "ConeAngle": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "43.60\u00b0",
+    "Lower": 0.0,
+    "Nominal": 43.602818973,
+    "Plane": [
+     15.3474138,
+     20.5,
+     24.0689655,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ],
+    "Type": "AngularSize",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     15.347414,
+     10.0,
+     17.068966,
+     15.347414,
+     32.362914,
+     27.580555
+    ],
+    "label": "ConeAngle",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Part",
+        [
+         "Face8"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Fillet": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "R2.00",
+    "Lower": 0.0,
+    "Nominal": 1.99999,
+    "Plane": [
+     10.5,
+     -0.175,
+     15.00001,
+     0.7071068,
+     0.0,
+     0.0,
+     0.7071068
+    ],
+    "Type": "Radius",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     -0.0,
+     -0.175,
+     8.00001,
+     20.554967,
+     -0.175,
+     18.50001
+    ],
+    "label": "Fillet",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Part",
+        [
+         "Face3"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "OnBoth": {
+    "AutoPlace": true,
+    "Characteristic": "ProfileOfSurface",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u2313|0.3",
+    "Plane": [
+     -0.175,
+     9.5,
+     13.0,
+     0.5,
+     -0.5,
+     -0.5,
+     0.5
+    ],
+    "Value": 0.3,
+    "Views": [],
+    "drawn": [
+     -0.175,
+     -6.456291,
+     6.0,
+     -0.175,
+     20.0,
+     20.0
+    ],
+    "label": "OnBoth",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Part",
+        [
+         "Face1"
+        ]
+       ],
+       [
+        "Curves",
+        [
+         "Edge1"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Tip": {
+    "AutoPlace": true,
+    "Characteristic": "Position",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u2316|0.2",
+    "Plane": [
+     20.5,
+     38.0,
+     30.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.2,
+    "Views": [],
+    "drawn": [
+     10.0,
+     10.0,
+     30.175,
+     36.389073,
+     45.0,
+     30.175
+    ],
+    "label": "Tip",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Apex",
+      "message": "",
+      "on": [
+       [
+        "Part",
+        [
+         "Face8"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   }
+  },
+  "check": [
+   [
+    "BallPlace",
+    "Warning",
+    "a position tolerance without datums locates a pattern only to itself"
+   ],
+   [
+    "Tip",
+    "Warning",
+    "a position tolerance without datums locates a pattern only to itself"
+   ]
+  ]
+ }
+}

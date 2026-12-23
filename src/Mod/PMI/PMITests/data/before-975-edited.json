@@ -1,0 +1,758 @@
+{
+ "made": {
+  "annotations": {
+   "ByGeometry": {
+    "AutoPlace": true,
+    "Characteristic": "Flatness",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u23e5|0.1",
+    "Plane": [
+     16.5,
+     27.0,
+     15.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.1,
+    "Views": [],
+    "drawn": [
+     6.0,
+     20.0,
+     15.175,
+     31.798013,
+     34.0,
+     15.175
+    ],
+    "label": "ByGeometry",
+    "references": [
+     {
+      "condition": "Remapped",
+      "kind": "Integral",
+      "message": "Face10 (by geometry)",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face10"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "DatumA": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "A",
+    "Letter": "A",
+    "Plane": [
+     3.25,
+     19.5,
+     -0.175,
+     0.0,
+     1.0,
+     0.0,
+     0.0
+    ],
+    "Targets": [],
+    "Views": [],
+    "drawn": [
+     -3.75,
+     10.621703,
+     -0.175,
+     14.689149,
+     26.5,
+     -0.175
+    ],
+    "label": "DatumA",
+    "references": [
+     {
+      "condition": "Remapped",
+      "kind": "Integral",
+      "message": "Face5 (by geometry)",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face5"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "shape": "Face",
+    "type": "PMI::Datum"
+   },
+   "Kept": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u230010.00",
+    "Lower": 0.0,
+    "Nominal": 10.0,
+    "Plane": [
+     40.5,
+     37.5,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Diameter",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     30.0,
+     20.0,
+     10.175,
+     52.678146,
+     41.0,
+     10.175
+    ],
+    "label": "Kept",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face18"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Lost": {
+    "AutoPlace": true,
+    "Characteristic": "Flatness",
+    "Condition": "Invalid",
+    "ConditionMessage": "its feature is broken: missing: Face2 -- no element has its name or the geometry it was made on; edit the feature and pick it again",
+    "EquivalentText": "\u23e5|0.1",
+    "Plane": [
+     40.5,
+     -0.175,
+     12.0,
+     0.7071068,
+     0.0,
+     0.0,
+     0.7071068
+    ],
+    "Value": 0.1,
+    "Views": [],
+    "drawn": [
+     30.0,
+     -0.175,
+     5.0,
+     55.798013,
+     -0.175,
+     19.0
+    ],
+    "label": "Lost",
+    "references": [
+     {
+      "condition": "Broken",
+      "kind": "Integral",
+      "message": "missing: Face2 -- no element has its name or the geometry it was made on; edit the feature and pick it again",
+      "on": [
+       [
+        "Solid",
+        [
+         "?Face2"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Split": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Broken",
+    "ConditionMessage": "its feature is broken: missing: Face8 -- no element has its name or the geometry it was made on; edit the feature and pick it again",
+    "EquivalentText": "10.00",
+    "Lower": 0.0,
+    "Nominal": 10.0,
+    "Plane": [
+     -7.0000001,
+     -1.1750002,
+     5.0,
+     0.5,
+     -0.5,
+     0.5,
+     0.5
+    ],
+    "Type": "Distance",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     -12.25,
+     -1.175,
+     0.0,
+     10.95,
+     -1.175,
+     10.0
+    ],
+    "label": "Split",
+    "references": [
+     {
+      "condition": "Remapped",
+      "kind": "Integral",
+      "message": "Face5 (by geometry)",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face5"
+        ]
+       ]
+      ],
+      "size": false
+     },
+     {
+      "condition": "Broken",
+      "kind": "Integral",
+      "message": "missing: Face8 -- no element has its name or the geometry it was made on; edit the feature and pick it again",
+      "on": [
+       [
+        "Solid",
+        [
+         "?Face8"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Dimension"
+   }
+  },
+  "check": [
+   [
+    "Lost",
+    "Error",
+    "its feature is broken: missing: Face2 -- no element has its name or the geometry it was made on; edit the feature and pick it again"
+   ]
+  ]
+ },
+ "opened": {
+  "annotations": {
+   "ByGeometry": {
+    "AutoPlace": true,
+    "Characteristic": "Flatness",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u23e5|0.1",
+    "Plane": [
+     16.5,
+     27.0,
+     15.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.1,
+    "Views": [],
+    "drawn": [
+     6.0,
+     20.0,
+     15.175,
+     31.798013,
+     34.0,
+     15.175
+    ],
+    "label": "ByGeometry",
+    "references": [
+     {
+      "condition": "Remapped",
+      "kind": "Integral",
+      "message": "Face10 (by geometry)",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face10"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "DatumA": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "A",
+    "Letter": "A",
+    "Plane": [
+     3.25,
+     19.5,
+     -0.175,
+     0.0,
+     1.0,
+     0.0,
+     0.0
+    ],
+    "Targets": [],
+    "Views": [],
+    "drawn": [
+     -3.75,
+     10.621703,
+     -0.175,
+     14.689149,
+     26.5,
+     -0.175
+    ],
+    "label": "DatumA",
+    "references": [
+     {
+      "condition": "Remapped",
+      "kind": "Integral",
+      "message": "Face5 (by geometry)",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face5"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "shape": "Face",
+    "type": "PMI::Datum"
+   },
+   "Kept": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u230010.00",
+    "Lower": 0.0,
+    "Nominal": 10.0,
+    "Plane": [
+     40.5,
+     37.5,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Diameter",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     30.0,
+     20.0,
+     10.175,
+     52.678146,
+     41.0,
+     10.175
+    ],
+    "label": "Kept",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face18"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Lost": {
+    "AutoPlace": true,
+    "Characteristic": "Flatness",
+    "Condition": "Invalid",
+    "ConditionMessage": "its feature is broken: missing: Face2 -- no element has its name or the geometry it was made on; edit the feature and pick it again",
+    "EquivalentText": "\u23e5|0.1",
+    "Plane": [
+     40.5,
+     -0.175,
+     12.0,
+     0.7071068,
+     0.0,
+     0.0,
+     0.7071068
+    ],
+    "Value": 0.1,
+    "Views": [],
+    "drawn": [
+     30.0,
+     -0.175,
+     5.0,
+     55.798013,
+     -0.175,
+     19.0
+    ],
+    "label": "Lost",
+    "references": [
+     {
+      "condition": "Broken",
+      "kind": "Integral",
+      "message": "missing: Face2 -- no element has its name or the geometry it was made on; edit the feature and pick it again",
+      "on": [
+       [
+        "Solid",
+        [
+         "?Face2"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Split": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Broken",
+    "ConditionMessage": "its feature is broken: missing: Face8 -- no element has its name or the geometry it was made on; edit the feature and pick it again",
+    "EquivalentText": "10.00",
+    "Lower": 0.0,
+    "Nominal": 10.0,
+    "Plane": [
+     -7.0000001,
+     -1.1750002,
+     5.0,
+     0.5,
+     -0.5,
+     0.5,
+     0.5
+    ],
+    "Type": "Distance",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     -12.25,
+     -1.175,
+     -0.0,
+     10.95,
+     -1.175,
+     10.0
+    ],
+    "label": "Split",
+    "references": [
+     {
+      "condition": "Remapped",
+      "kind": "Integral",
+      "message": "Face5 (by geometry)",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face5"
+        ]
+       ]
+      ],
+      "size": false
+     },
+     {
+      "condition": "Broken",
+      "kind": "Integral",
+      "message": "missing: Face8 -- no element has its name or the geometry it was made on; edit the feature and pick it again",
+      "on": [
+       [
+        "Solid",
+        [
+         "?Face8"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Dimension"
+   }
+  },
+  "check": [
+   [
+    "Lost",
+    "Error",
+    "its feature is broken: missing: Face2 -- no element has its name or the geometry it was made on; edit the feature and pick it again"
+   ]
+  ]
+ },
+ "recomputed": {
+  "annotations": {
+   "ByGeometry": {
+    "AutoPlace": true,
+    "Characteristic": "Flatness",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u23e5|0.1",
+    "Plane": [
+     16.5,
+     27.0,
+     15.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.1,
+    "Views": [],
+    "drawn": [
+     6.0,
+     20.0,
+     15.175,
+     31.798013,
+     34.0,
+     15.175
+    ],
+    "label": "ByGeometry",
+    "references": [
+     {
+      "condition": "Remapped",
+      "kind": "Integral",
+      "message": "Face10 (by geometry)",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face10"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "DatumA": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "A",
+    "Letter": "A",
+    "Plane": [
+     3.25,
+     19.5,
+     -0.175,
+     0.0,
+     1.0,
+     0.0,
+     0.0
+    ],
+    "Targets": [],
+    "Views": [],
+    "drawn": [
+     -3.75,
+     10.621703,
+     -0.175,
+     14.689149,
+     26.5,
+     -0.175
+    ],
+    "label": "DatumA",
+    "references": [
+     {
+      "condition": "Remapped",
+      "kind": "Integral",
+      "message": "Face5 (by geometry)",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face5"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "shape": "Face",
+    "type": "PMI::Datum"
+   },
+   "Kept": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u230010.00",
+    "Lower": 0.0,
+    "Nominal": 10.0,
+    "Plane": [
+     40.5,
+     37.5,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Diameter",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     30.0,
+     20.0,
+     10.175,
+     52.678146,
+     41.0,
+     10.175
+    ],
+    "label": "Kept",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face18"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Lost": {
+    "AutoPlace": true,
+    "Characteristic": "Flatness",
+    "Condition": "Invalid",
+    "ConditionMessage": "its feature is broken: missing: Face2 -- no element has its name or the geometry it was made on; edit the feature and pick it again",
+    "EquivalentText": "\u23e5|0.1",
+    "Plane": [
+     40.5,
+     -0.175,
+     12.0,
+     0.7071068,
+     0.0,
+     0.0,
+     0.7071068
+    ],
+    "Value": 0.1,
+    "Views": [],
+    "drawn": [
+     30.0,
+     -0.175,
+     5.0,
+     55.798013,
+     -0.175,
+     19.0
+    ],
+    "label": "Lost",
+    "references": [
+     {
+      "condition": "Broken",
+      "kind": "Integral",
+      "message": "missing: Face2 -- no element has its name or the geometry it was made on; edit the feature and pick it again",
+      "on": [
+       [
+        "Solid",
+        [
+         "?Face2"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Split": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Broken",
+    "ConditionMessage": "its feature is broken: missing: Face8 -- no element has its name or the geometry it was made on; edit the feature and pick it again",
+    "EquivalentText": "10.00",
+    "Lower": 0.0,
+    "Nominal": 10.0,
+    "Plane": [
+     -7.0000001,
+     -1.1750002,
+     5.0,
+     0.5,
+     -0.5,
+     0.5,
+     0.5
+    ],
+    "Type": "Distance",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     -12.25,
+     -1.175,
+     -0.0,
+     10.95,
+     -1.175,
+     10.0
+    ],
+    "label": "Split",
+    "references": [
+     {
+      "condition": "Remapped",
+      "kind": "Integral",
+      "message": "Face5 (by geometry)",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face5"
+        ]
+       ]
+      ],
+      "size": false
+     },
+     {
+      "condition": "Broken",
+      "kind": "Integral",
+      "message": "missing: Face8 -- no element has its name or the geometry it was made on; edit the feature and pick it again",
+      "on": [
+       [
+        "Solid",
+        [
+         "?Face8"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Dimension"
+   }
+  },
+  "check": [
+   [
+    "Lost",
+    "Error",
+    "its feature is broken: missing: Face2 -- no element has its name or the geometry it was made on; edit the feature and pick it again"
+   ]
+  ]
+ }
+}

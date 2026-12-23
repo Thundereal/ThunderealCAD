@@ -164,10 +164,13 @@ class TestModel(Base):
     def test_a_file_with_the_set_listed_in_misc_is_put_right(self):
         # As files before 973 have it: Misc saved with the set and its members
         misc = self.autoGroups()["Misc"]
-        feat = self.feature(TOP)
+        # (a note: a Feature object nothing is on does not come back from a
+        # file, 975)
+        note = self.add("Note", "Note", Text=["NOTE"],
+                        References=[(self.solid, [face_at(self.solid.Shape, TOP)])])
         values = self.body.newObject("App::VarSet", "Values")
         self.recompute()
-        misc.Group = [self.set, feat, values]
+        misc.Group = [self.set, note, values]
         folder = tempfile.mkdtemp(prefix="fc-pmi-misc-")
         self.addCleanup(shutil.rmtree, folder, True)
         path = os.path.join(folder, "misc.FCStd")
@@ -176,7 +179,7 @@ class TestModel(Base):
         self.doc = App.openDocument(path)
         misc = self.doc.getObject("Misc")
         self.assertEqual([o.Name for o in misc.Group], ["Values"])
-        self.assertEqual([o.Name for o in self.doc.getObject("PMI").Group], ["Feature"])
+        self.assertEqual([o.Name for o in self.doc.getObject("PMI").Group], ["Note"])
 
     def test_set_beside_a_shape_that_is_no_body(self):
         box = self.doc.addObject("Part::Box", "Plain")
@@ -655,10 +658,13 @@ class TestModel(Base):
         dim = self.doc.getObject("Dia")
         self.assertEqual(self.set.Standard, "ASME Y14.5-2018")
         self.assertEqual(self.set.Part, self.doc.getObject("Body"))
-        self.assertIn(hole, self.set.Group)
+        # What the dimension is on is its own, and the Feature object it was
+        # given by is not in the file (975)
+        self.assertIsNone(hole)
+        self.assertIn(dim, self.set.Group)
         # The derived geometry is back before any recompute; the simulated
         # datums too, and the targets (transient, made again)
-        self.assertFalse(hole.Shape.isNull())
+        self.assertFalse(dim.ReferenceShape.isNull())
         for n, shape in shapes.items():
             got = self.doc.getObject(n).Shape
             self.assertFalse(got.isNull(), n)
@@ -668,7 +674,7 @@ class TestModel(Base):
         self.assertAlmostEqual(dim.Upper.Value, 0.1, 9)
         self.assertEqual(self.issues(dim, "Error"), [])
         self.recompute()
-        self.assertEqual(hole.Condition, "Ok")
+        self.assertEqual(dim.ReferenceCondition, "Ok")
 
 
 class TestCheck(Base):
@@ -1631,12 +1637,16 @@ class TestEdges(Base):
         self.doc = App.openDocument(path)
         self.set = self.doc.getObject("PMI")
         rim, corner = (self.doc.getObject(n) for n in names)
+        dim = self.doc.getObject("Dia")
+        # The dimension holds the edge itself; the Feature objects, the one it
+        # was given by and the one nothing used, are not in the file (975)
+        self.assertIsNone(rim)
+        self.assertIsNone(corner)
         # Back before a recompute, from what was saved
-        self.assertEqual(rim.Shape.ShapeType, "Edge")
-        self.assertEqual(corner.Shape.ShapeType, "Vertex")
-        self.assertAlmostEqual(self.doc.getObject("Dia").Nominal.Value, 6, 6)
+        self.assertEqual(dim.ReferenceShape.ShapeType, "Edge")
+        self.assertAlmostEqual(dim.Nominal.Value, 6, 6)
         self.recompute()
-        self.assertEqual(rim.Condition, "Ok", rim.ConditionMessage)
+        self.assertEqual(dim.ReferenceCondition, "Ok", dim.ReferenceMessage)
 
 
 class TestViewObjects(Base):

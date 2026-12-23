@@ -1,0 +1,3951 @@
+{
+ "made": {
+  "annotations": {
+   "AllOver": {
+    "AutoPlace": true,
+    "Characteristic": "ProfileOfSurface",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u2313|0.5",
+    "Plane": [
+     35.825,
+     9.5,
+     22.5,
+     0.5,
+     -0.5,
+     -0.5,
+     0.5
+    ],
+    "Value": 0.5,
+    "Views": [],
+    "drawn": [
+     35.825,
+     -6.535099,
+     5.0,
+     35.825,
+     20.0,
+     29.5
+    ],
+    "label": "AllOver",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "WholePart",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         ""
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Along": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "60.00",
+    "Lower": 0.0,
+    "Nominal": 60.0,
+    "Plane": [
+     30.0,
+     183.5000001,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "CurveLength",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     0.0,
+     1.05,
+     10.175,
+     60.0,
+     188.75,
+     10.175
+    ],
+    "label": "Along",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Edge7"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Between": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "44.00",
+    "Lower": 0.0,
+    "Nominal": 44.0,
+    "Plane": [
+     30.0,
+     141.5000001,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Distance",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     8.0,
+     9.05,
+     10.175,
+     52.0,
+     146.76159,
+     10.175
+    ],
+    "label": "Between",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face7"
+        ]
+       ]
+      ],
+      "size": true
+     },
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face8"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Bore": {
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "label": "Bore",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face10"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Hole"
+   },
+   "Corners": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "72.11",
+    "Lower": 0.0,
+    "Nominal": 72.111025509,
+    "Plane": [
+     -27.2905523,
+     105.9358284,
+     10.1750001,
+     0.0,
+     0.0,
+     0.2897841,
+     0.957092
+    ],
+    "Type": "Distance",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     -58.455423,
+     0.873653,
+     10.175,
+     59.417565,
+     127.683134,
+     10.175
+    ],
+    "label": "Corners",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Vertex1"
+        ]
+       ]
+      ],
+      "size": false
+     },
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Vertex7"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "DatumA": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "A",
+    "Letter": "A",
+    "Plane": [
+     3.25,
+     26.1666667,
+     -0.175,
+     0.0,
+     1.0,
+     0.0,
+     0.0
+    ],
+    "Targets": [],
+    "Views": [],
+    "drawn": [
+     -3.75,
+     17.28837,
+     -0.175,
+     14.689149,
+     33.166667,
+     -0.175
+    ],
+    "label": "DatumA",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face5"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "shape": "Face",
+    "type": "PMI::Datum"
+   },
+   "DatumB": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "B",
+    "Letter": "B",
+    "Plane": [
+     40.5,
+     27.0,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Targets": [],
+    "Views": [],
+    "drawn": [
+     29.060851,
+     18.121703,
+     10.175,
+     47.5,
+     34.0,
+     10.175
+    ],
+    "label": "DatumB",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face10"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "shape": "Edge",
+    "type": "PMI::Datum"
+   },
+   "DatumC": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "",
+    "Letter": "C",
+    "Plane": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Targets": [
+     "Target1",
+     "Target2",
+     "Target3",
+     "TargetArea"
+    ],
+    "Views": [],
+    "drawn": null,
+    "label": "DatumC",
+    "references": [],
+    "shape": "Compound",
+    "type": "PMI::Datum"
+   },
+   "Depth": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u21a710.00",
+    "Lower": 0.0,
+    "Nominal": 10.0,
+    "Plane": [
+     40.5,
+     142.5,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Depth",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     29.360233,
+     20.0,
+     10.175,
+     52.003642,
+     146.0,
+     10.175
+    ],
+    "label": "Depth",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face10"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Diameter": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u230012.00 +0.021/+0",
+    "Lower": 0.0,
+    "Nominal": 12.0,
+    "Plane": [
+     40.5,
+     69.0,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Diameter",
+    "Upper": 0.021,
+    "Views": [],
+    "drawn": [
+     29.790747,
+     20.0,
+     10.175,
+     72.931788,
+     72.5,
+     10.175
+    ],
+    "label": "Diameter",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face10"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Flat": {
+    "AutoPlace": true,
+    "Characteristic": "Flatness",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u23e5|0.05",
+    "Plane": [
+     24.25,
+     183.6666667,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.05,
+    "Views": [],
+    "drawn": [
+     13.032328,
+     19.166667,
+     10.175,
+     42.505629,
+     190.666667,
+     10.175
+    ],
+    "label": "Flat",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face3"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "FourHoles": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "4X \u23006.00 \u00b10.1",
+    "Lower": -0.1,
+    "Nominal": 6.0,
+    "Plane": [
+     21.5,
+     57.0,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Diameter",
+    "Upper": 0.1,
+    "Views": [],
+    "drawn": [
+     10.790747,
+     8.0,
+     10.175,
+     48.443046,
+     60.511589,
+     10.175
+    ],
+    "label": "FourHoles",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face7",
+         "Face8",
+         "Face9",
+         "Face11"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "FourPositions": {
+    "AutoPlace": true,
+    "Characteristic": "Position",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "DatumSystem": "SystemAB",
+    "EquivalentText": "\u2316|\u23000.2|A|B\u24c2",
+    "Plane": [
+     21.5,
+     67.5,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.2,
+    "Views": [],
+    "drawn": [
+     10.650334,
+     8.0,
+     10.175,
+     59.422848,
+     74.5,
+     10.175
+    ],
+    "label": "FourPositions",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face7",
+         "Face8",
+         "Face9",
+         "Face11"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Front": {
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "label": "Front",
+    "references": [],
+    "type": "PMI::View"
+   },
+   "Lower": {
+    "AutoPlace": true,
+    "Characteristic": "Position",
+    "Composite": "Upper",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u2316|\u23000.1",
+    "Plane": [
+     21.5,
+     176.0,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.1,
+    "Views": [],
+    "drawn": [
+     21.5,
+     176.0,
+     10.175,
+     39.968874,
+     183.0,
+     10.175
+    ],
+    "label": "Lower",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face7",
+         "Face8",
+         "Face9",
+         "Face11"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Middle": {
+    "AutoPlace": true,
+    "Characteristic": "Position",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "DatumSystem": "SystemAB",
+    "EquivalentText": "\u2316|0.3|A|B\u24c2",
+    "Plane": [
+     40.5,
+     111.0,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.3,
+    "Views": [],
+    "drawn": [
+     29.454424,
+     20.0,
+     10.175,
+     75.319205,
+     118.0,
+     10.175
+    ],
+    "label": "Middle",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "CentrePlane",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face2",
+         "Face4"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Moved": {
+    "AngleSide": "Not set",
+    "AutoPlace": false,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "40.00",
+    "Lower": 0.0,
+    "Nominal": 40.0,
+    "Plane": [
+     -79.0000001,
+     20.0,
+     10.1750001,
+     0.0,
+     0.0,
+     0.7071068,
+     0.7071068
+    ],
+    "Type": "Distance",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     -84.26159,
+     0.0,
+     10.175,
+     -1.05,
+     40.0,
+     10.175
+    ],
+    "label": "Moved",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face2"
+        ]
+       ]
+      ],
+      "size": false
+     },
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face4"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "OnFace": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "BREAK EDGES\n0.2 MAX",
+    "Plane": [
+     70.5,
+     100.5,
+     5.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Views": [
+     "Front"
+    ],
+    "drawn": [
+     59.498087,
+     20.0,
+     5.175,
+     98.444371,
+     109.611589,
+     5.175
+    ],
+    "label": "OnFace",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face6"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Note"
+   },
+   "OnNothing": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "GENERAL NOTE",
+    "Plane": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Views": [],
+    "drawn": [
+     0.347682,
+     -0.006954,
+     0.0,
+     30.396689,
+     3.511589,
+     0.0
+    ],
+    "label": "OnNothing",
+    "references": [],
+    "type": "PMI::Note"
+   },
+   "Position": {
+    "AttachedTo": "Diameter",
+    "AutoPlace": true,
+    "Characteristic": "Position",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "DatumSystem": "SystemAB",
+    "EquivalentText": "\u2316|\u23000.1|A|B\u24c2",
+    "Plane": [
+     40.5,
+     60.25,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.1,
+    "Views": [],
+    "drawn": [
+     40.5,
+     60.25,
+     10.175,
+     77.831788,
+     67.25,
+     10.175
+    ],
+    "label": "Position",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face10"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Rim": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "R6.00",
+    "Lower": 0.0,
+    "Nominal": 6.0,
+    "Plane": [
+     46.5,
+     163.5,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Radius",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     35.316972,
+     20.0,
+     10.175,
+     56.689404,
+     167.0,
+     10.175
+    ],
+    "label": "Rim",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Edge13"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Square": {
+    "AngleSide": "Formed",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "90.00\u00b0",
+    "Lower": 0.0,
+    "Nominal": 90.0,
+    "Plane": [
+     14.1421356,
+     119.1421356,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Angle",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     0.0,
+     0.0,
+     10.175,
+     122.078533,
+     125.04963,
+     10.175
+    ],
+    "label": "Square",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face2"
+        ]
+       ]
+      ],
+      "size": false
+     },
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face1"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Straight": {
+    "AutoPlace": true,
+    "Characteristic": "Straightness",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u23e4|0.02",
+    "Plane": [
+     10.5,
+     184.5,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.02,
+    "Views": [],
+    "drawn": [
+     -0.717672,
+     20.0,
+     10.175,
+     28.609603,
+     191.5,
+     10.175
+    ],
+    "label": "Straight",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Edge2"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "SystemAB": {
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "label": "SystemAB",
+    "references": [],
+    "type": "PMI::DatumReferenceFrame"
+   },
+   "Target1": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "C1",
+    "Number": 1,
+    "Plane": [
+     15.5,
+     41.0,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "TargetType": "Point",
+    "Views": [],
+    "drawn": [
+     2.375,
+     17.375,
+     10.0,
+     29.5,
+     55.0,
+     10.175
+    ],
+    "label": "Target1",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face3"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "shape": "Vertex",
+    "type": "PMI::DatumTarget"
+   },
+   "Target2": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "C2",
+    "Number": 2,
+    "Plane": [
+     65.5,
+     41.0,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "TargetType": "Point",
+    "Views": [],
+    "drawn": [
+     52.375,
+     17.375,
+     10.0,
+     79.5,
+     55.0,
+     10.175
+    ],
+    "label": "Target2",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face3"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "shape": "Vertex",
+    "type": "PMI::DatumTarget"
+   },
+   "Target3": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "C3",
+    "Number": 3,
+    "Plane": [
+     40.5,
+     78.0,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "TargetType": "Point",
+    "Views": [],
+    "drawn": [
+     27.375,
+     33.375,
+     10.0,
+     54.5,
+     92.0,
+     10.175
+    ],
+    "label": "Target3",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face3"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "shape": "Vertex",
+    "type": "PMI::DatumTarget"
+   },
+   "TargetArea": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "C4",
+    "Number": 4,
+    "Plane": [
+     -0.175,
+     9.5,
+     12.0,
+     0.5,
+     -0.5,
+     -0.5,
+     0.5
+    ],
+    "TargetType": "Area",
+    "Views": [],
+    "drawn": [
+     -0.175,
+     -4.5,
+     5.0,
+     -0.175,
+     20.0,
+     26.0
+    ],
+    "label": "TargetArea",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face1"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "shape": "Face",
+    "type": "PMI::DatumTarget"
+   },
+   "Upper": {
+    "AutoPlace": true,
+    "Characteristic": "Position",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "DatumSystem": "SystemAB",
+    "EquivalentText": "\u2316|\u23000.4|A|B\u24c2",
+    "Plane": [
+     21.5,
+     183.0,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.4,
+    "Views": [],
+    "drawn": [
+     10.269323,
+     8.0,
+     10.175,
+     59.645364,
+     190.0,
+     10.175
+    ],
+    "label": "Upper",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face7",
+         "Face8",
+         "Face9",
+         "Face11"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Width": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "[60.00]",
+    "Lower": 0.0,
+    "Nominal": 60.0,
+    "Plane": [
+     30.0,
+     120.5000001,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Width",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     0.0,
+     41.05,
+     10.175,
+     60.0,
+     127.5,
+     10.175
+    ],
+    "label": "Width",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face1",
+         "Face6"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   }
+  },
+  "check": [
+   [
+    "Lower",
+    "Warning",
+    "a position tolerance without datums locates a pattern only to itself"
+   ]
+  ]
+ },
+ "opened": {
+  "annotations": {
+   "AllOver": {
+    "AutoPlace": true,
+    "Characteristic": "ProfileOfSurface",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u2313|0.5",
+    "Plane": [
+     35.825,
+     9.5,
+     22.5,
+     0.5,
+     -0.5,
+     -0.5,
+     0.5
+    ],
+    "Value": 0.5,
+    "Views": [],
+    "drawn": [
+     35.825,
+     -6.535099,
+     5.0,
+     35.825,
+     20.0,
+     29.5
+    ],
+    "label": "AllOver",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "WholePart",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         ""
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Along": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "60.00",
+    "Lower": 0.0,
+    "Nominal": 60.0,
+    "Plane": [
+     30.0,
+     183.5000001,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "CurveLength",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     0.0,
+     1.05,
+     10.175,
+     60.0,
+     188.75,
+     10.175
+    ],
+    "label": "Along",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Edge7"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Between": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "44.00",
+    "Lower": 0.0,
+    "Nominal": 44.0,
+    "Plane": [
+     30.0,
+     141.5000001,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Distance",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     8.0,
+     9.05,
+     10.175,
+     52.0,
+     146.76159,
+     10.175
+    ],
+    "label": "Between",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face7"
+        ]
+       ]
+      ],
+      "size": true
+     },
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face8"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Bore": {
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "label": "Bore",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face10"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Hole"
+   },
+   "Corners": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "72.11",
+    "Lower": 0.0,
+    "Nominal": 72.111025509,
+    "Plane": [
+     -27.2905523,
+     105.9358284,
+     10.1750001,
+     0.0,
+     0.0,
+     0.2897841,
+     0.957092
+    ],
+    "Type": "Distance",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     -58.455423,
+     0.873653,
+     10.175,
+     59.417565,
+     127.683134,
+     10.175
+    ],
+    "label": "Corners",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Vertex1"
+        ]
+       ]
+      ],
+      "size": false
+     },
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Vertex7"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "DatumA": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "A",
+    "Letter": "A",
+    "Plane": [
+     3.25,
+     26.1666667,
+     -0.175,
+     0.0,
+     1.0,
+     0.0,
+     0.0
+    ],
+    "Targets": [],
+    "Views": [],
+    "drawn": [
+     -3.75,
+     17.28837,
+     -0.175,
+     14.689149,
+     33.166667,
+     -0.175
+    ],
+    "label": "DatumA",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face5"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "shape": "Face",
+    "type": "PMI::Datum"
+   },
+   "DatumB": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "B",
+    "Letter": "B",
+    "Plane": [
+     40.5,
+     27.0,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Targets": [],
+    "Views": [],
+    "drawn": [
+     29.060851,
+     18.121703,
+     10.175,
+     47.5,
+     34.0,
+     10.175
+    ],
+    "label": "DatumB",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face10"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "shape": "Edge",
+    "type": "PMI::Datum"
+   },
+   "DatumC": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "C",
+    "Letter": "C",
+    "Plane": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Targets": [
+     "Target1",
+     "Target2",
+     "Target3",
+     "TargetArea"
+    ],
+    "Views": [],
+    "drawn": [
+     0.0,
+     0.0,
+     0.0,
+     7.0,
+     7.0,
+     0.0
+    ],
+    "label": "DatumC",
+    "references": [],
+    "shape": "Compound",
+    "type": "PMI::Datum"
+   },
+   "Depth": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u21a710.00",
+    "Lower": 0.0,
+    "Nominal": 10.0,
+    "Plane": [
+     40.5,
+     142.5,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Depth",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     29.360233,
+     20.0,
+     10.175,
+     52.003642,
+     146.0,
+     10.175
+    ],
+    "label": "Depth",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face10"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Diameter": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u230012.00 +0.021/+0",
+    "Lower": 0.0,
+    "Nominal": 12.0,
+    "Plane": [
+     40.5,
+     69.0,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Diameter",
+    "Upper": 0.021,
+    "Views": [],
+    "drawn": [
+     29.790747,
+     20.0,
+     10.175,
+     72.931788,
+     72.5,
+     10.175
+    ],
+    "label": "Diameter",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face10"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Flat": {
+    "AutoPlace": true,
+    "Characteristic": "Flatness",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u23e5|0.05",
+    "Plane": [
+     24.25,
+     183.6666667,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.05,
+    "Views": [],
+    "drawn": [
+     13.032328,
+     19.166667,
+     10.175,
+     42.505629,
+     190.666667,
+     10.175
+    ],
+    "label": "Flat",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face3"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "FourHoles": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "4X \u23006.00 \u00b10.1",
+    "Lower": -0.1,
+    "Nominal": 6.0,
+    "Plane": [
+     21.5,
+     57.0,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Diameter",
+    "Upper": 0.1,
+    "Views": [],
+    "drawn": [
+     10.790747,
+     8.0,
+     10.175,
+     48.443046,
+     60.511589,
+     10.175
+    ],
+    "label": "FourHoles",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face7",
+         "Face8",
+         "Face9",
+         "Face11"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "FourPositions": {
+    "AutoPlace": true,
+    "Characteristic": "Position",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "DatumSystem": "SystemAB",
+    "EquivalentText": "\u2316|\u23000.2|A|B\u24c2",
+    "Plane": [
+     21.5,
+     67.5,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.2,
+    "Views": [],
+    "drawn": [
+     10.650334,
+     8.0,
+     10.175,
+     59.422848,
+     74.5,
+     10.175
+    ],
+    "label": "FourPositions",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face7",
+         "Face8",
+         "Face9",
+         "Face11"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Front": {
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "label": "Front",
+    "references": [],
+    "type": "PMI::View"
+   },
+   "Lower": {
+    "AutoPlace": true,
+    "Characteristic": "Position",
+    "Composite": "Upper",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u2316|\u23000.1",
+    "Plane": [
+     21.5,
+     176.0,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.1,
+    "Views": [],
+    "drawn": [
+     21.5,
+     176.0,
+     10.175,
+     39.968874,
+     183.0,
+     10.175
+    ],
+    "label": "Lower",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face7",
+         "Face8",
+         "Face9",
+         "Face11"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Middle": {
+    "AutoPlace": true,
+    "Characteristic": "Position",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "DatumSystem": "SystemAB",
+    "EquivalentText": "\u2316|0.3|A|B\u24c2",
+    "Plane": [
+     40.5,
+     111.0,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.3,
+    "Views": [],
+    "drawn": [
+     29.454424,
+     20.0,
+     10.175,
+     75.319205,
+     118.0,
+     10.175
+    ],
+    "label": "Middle",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "CentrePlane",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face2",
+         "Face4"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Moved": {
+    "AngleSide": "Not set",
+    "AutoPlace": false,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "40.00",
+    "Lower": 0.0,
+    "Nominal": 40.0,
+    "Plane": [
+     -79.0000001,
+     20.0,
+     10.1750001,
+     0.0,
+     0.0,
+     0.7071068,
+     0.7071068
+    ],
+    "Type": "Distance",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     -84.26159,
+     -0.0,
+     10.175,
+     -1.05,
+     40.0,
+     10.175
+    ],
+    "label": "Moved",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face2"
+        ]
+       ]
+      ],
+      "size": false
+     },
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face4"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "OnFace": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "BREAK EDGES\n0.2 MAX",
+    "Plane": [
+     70.5,
+     100.5,
+     5.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Views": [
+     "Front"
+    ],
+    "drawn": [
+     59.498087,
+     20.0,
+     5.175,
+     98.444371,
+     109.611589,
+     5.175
+    ],
+    "label": "OnFace",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face6"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Note"
+   },
+   "OnNothing": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "GENERAL NOTE",
+    "Plane": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Views": [],
+    "drawn": [
+     0.347682,
+     -0.006954,
+     0.0,
+     30.396689,
+     3.511589,
+     0.0
+    ],
+    "label": "OnNothing",
+    "references": [],
+    "type": "PMI::Note"
+   },
+   "Position": {
+    "AttachedTo": "Diameter",
+    "AutoPlace": true,
+    "Characteristic": "Position",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "DatumSystem": "SystemAB",
+    "EquivalentText": "\u2316|\u23000.1|A|B\u24c2",
+    "Plane": [
+     40.5,
+     60.25,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.1,
+    "Views": [],
+    "drawn": [
+     40.5,
+     60.25,
+     10.175,
+     77.831788,
+     67.25,
+     10.175
+    ],
+    "label": "Position",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face10"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Rim": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "R6.00",
+    "Lower": 0.0,
+    "Nominal": 6.0,
+    "Plane": [
+     46.5,
+     163.5,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Radius",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     35.316972,
+     20.0,
+     10.175,
+     56.689404,
+     167.0,
+     10.175
+    ],
+    "label": "Rim",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Edge13"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Square": {
+    "AngleSide": "Formed",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "90.00\u00b0",
+    "Lower": 0.0,
+    "Nominal": 90.0,
+    "Plane": [
+     14.1421356,
+     119.1421356,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Angle",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     0.0,
+     0.0,
+     10.175,
+     122.078533,
+     125.04963,
+     10.175
+    ],
+    "label": "Square",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face2"
+        ]
+       ]
+      ],
+      "size": false
+     },
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face1"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Straight": {
+    "AutoPlace": true,
+    "Characteristic": "Straightness",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u23e4|0.02",
+    "Plane": [
+     10.5,
+     184.5,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.02,
+    "Views": [],
+    "drawn": [
+     -0.717672,
+     20.0,
+     10.175,
+     28.609603,
+     191.5,
+     10.175
+    ],
+    "label": "Straight",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Edge2"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "SystemAB": {
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "label": "SystemAB",
+    "references": [],
+    "type": "PMI::DatumReferenceFrame"
+   },
+   "Target1": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "C1",
+    "Number": 1,
+    "Plane": [
+     15.5,
+     41.0,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "TargetType": "Point",
+    "Views": [],
+    "drawn": [
+     2.375,
+     17.375,
+     10.0,
+     29.5,
+     55.0,
+     10.175
+    ],
+    "label": "Target1",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face3"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "shape": "Vertex",
+    "type": "PMI::DatumTarget"
+   },
+   "Target2": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "C2",
+    "Number": 2,
+    "Plane": [
+     65.5,
+     41.0,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "TargetType": "Point",
+    "Views": [],
+    "drawn": [
+     52.375,
+     17.375,
+     10.0,
+     79.5,
+     55.0,
+     10.175
+    ],
+    "label": "Target2",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face3"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "shape": "Vertex",
+    "type": "PMI::DatumTarget"
+   },
+   "Target3": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "C3",
+    "Number": 3,
+    "Plane": [
+     40.5,
+     78.0,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "TargetType": "Point",
+    "Views": [],
+    "drawn": [
+     27.375,
+     33.375,
+     10.0,
+     54.5,
+     92.0,
+     10.175
+    ],
+    "label": "Target3",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face3"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "shape": "Vertex",
+    "type": "PMI::DatumTarget"
+   },
+   "TargetArea": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "C4",
+    "Number": 4,
+    "Plane": [
+     -0.175,
+     9.5,
+     12.0,
+     0.5,
+     -0.5,
+     -0.5,
+     0.5
+    ],
+    "TargetType": "Area",
+    "Views": [],
+    "drawn": [
+     -0.175,
+     -4.5,
+     5.0,
+     -0.175,
+     20.0,
+     26.0
+    ],
+    "label": "TargetArea",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face1"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "shape": "Face",
+    "type": "PMI::DatumTarget"
+   },
+   "Upper": {
+    "AutoPlace": true,
+    "Characteristic": "Position",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "DatumSystem": "SystemAB",
+    "EquivalentText": "\u2316|\u23000.4|A|B\u24c2",
+    "Plane": [
+     21.5,
+     183.0,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.4,
+    "Views": [],
+    "drawn": [
+     10.269323,
+     8.0,
+     10.175,
+     59.645364,
+     190.0,
+     10.175
+    ],
+    "label": "Upper",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face7",
+         "Face8",
+         "Face9",
+         "Face11"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Width": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "[60.00]",
+    "Lower": 0.0,
+    "Nominal": 60.0,
+    "Plane": [
+     30.0,
+     120.5000001,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Width",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     0.0,
+     41.05,
+     10.175,
+     60.0,
+     127.5,
+     10.175
+    ],
+    "label": "Width",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face1",
+         "Face6"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   }
+  },
+  "check": [
+   [
+    "Lower",
+    "Warning",
+    "a position tolerance without datums locates a pattern only to itself"
+   ]
+  ]
+ },
+ "recomputed": {
+  "annotations": {
+   "AllOver": {
+    "AutoPlace": true,
+    "Characteristic": "ProfileOfSurface",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u2313|0.5",
+    "Plane": [
+     35.825,
+     9.5,
+     22.5,
+     0.5,
+     -0.5,
+     -0.5,
+     0.5
+    ],
+    "Value": 0.5,
+    "Views": [],
+    "drawn": [
+     35.825,
+     -6.535099,
+     5.0,
+     35.825,
+     20.0,
+     29.5
+    ],
+    "label": "AllOver",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "WholePart",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         ""
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Along": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "60.00",
+    "Lower": 0.0,
+    "Nominal": 60.0,
+    "Plane": [
+     30.0,
+     183.5000001,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "CurveLength",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     0.0,
+     1.05,
+     10.175,
+     60.0,
+     188.75,
+     10.175
+    ],
+    "label": "Along",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Edge7"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Between": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "44.00",
+    "Lower": 0.0,
+    "Nominal": 44.0,
+    "Plane": [
+     30.0,
+     141.5000001,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Distance",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     8.0,
+     9.05,
+     10.175,
+     52.0,
+     146.76159,
+     10.175
+    ],
+    "label": "Between",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face7"
+        ]
+       ]
+      ],
+      "size": true
+     },
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face8"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Bore": {
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "label": "Bore",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face10"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Hole"
+   },
+   "Corners": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "72.11",
+    "Lower": 0.0,
+    "Nominal": 72.111025509,
+    "Plane": [
+     -27.2905523,
+     105.9358284,
+     10.1750001,
+     0.0,
+     0.0,
+     0.2897841,
+     0.957092
+    ],
+    "Type": "Distance",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     -58.455423,
+     0.873653,
+     10.175,
+     59.417565,
+     127.683134,
+     10.175
+    ],
+    "label": "Corners",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Vertex1"
+        ]
+       ]
+      ],
+      "size": false
+     },
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Vertex7"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "DatumA": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "A",
+    "Letter": "A",
+    "Plane": [
+     3.25,
+     26.1666667,
+     -0.175,
+     0.0,
+     1.0,
+     0.0,
+     0.0
+    ],
+    "Targets": [],
+    "Views": [],
+    "drawn": [
+     -3.75,
+     17.28837,
+     -0.175,
+     14.689149,
+     33.166667,
+     -0.175
+    ],
+    "label": "DatumA",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face5"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "shape": "Face",
+    "type": "PMI::Datum"
+   },
+   "DatumB": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "B",
+    "Letter": "B",
+    "Plane": [
+     40.5,
+     27.0,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Targets": [],
+    "Views": [],
+    "drawn": [
+     29.060851,
+     18.121703,
+     10.175,
+     47.5,
+     34.0,
+     10.175
+    ],
+    "label": "DatumB",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face10"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "shape": "Edge",
+    "type": "PMI::Datum"
+   },
+   "DatumC": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "C",
+    "Letter": "C",
+    "Plane": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Targets": [
+     "Target1",
+     "Target2",
+     "Target3",
+     "TargetArea"
+    ],
+    "Views": [],
+    "drawn": null,
+    "label": "DatumC",
+    "references": [],
+    "shape": "Compound",
+    "type": "PMI::Datum"
+   },
+   "Depth": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u21a710.00",
+    "Lower": 0.0,
+    "Nominal": 10.0,
+    "Plane": [
+     40.5,
+     142.5,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Depth",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     29.360233,
+     20.0,
+     10.175,
+     52.003642,
+     146.0,
+     10.175
+    ],
+    "label": "Depth",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face10"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Diameter": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u230012.00 +0.021/+0",
+    "Lower": 0.0,
+    "Nominal": 12.0,
+    "Plane": [
+     40.5,
+     69.0,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Diameter",
+    "Upper": 0.021,
+    "Views": [],
+    "drawn": [
+     29.790747,
+     20.0,
+     10.175,
+     72.931788,
+     72.5,
+     10.175
+    ],
+    "label": "Diameter",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face10"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Flat": {
+    "AutoPlace": true,
+    "Characteristic": "Flatness",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u23e5|0.05",
+    "Plane": [
+     24.25,
+     183.6666667,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.05,
+    "Views": [],
+    "drawn": [
+     13.032328,
+     19.166667,
+     10.175,
+     42.505629,
+     190.666667,
+     10.175
+    ],
+    "label": "Flat",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face3"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "FourHoles": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "4X \u23006.00 \u00b10.1",
+    "Lower": -0.1,
+    "Nominal": 6.0,
+    "Plane": [
+     21.5,
+     57.0,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Diameter",
+    "Upper": 0.1,
+    "Views": [],
+    "drawn": [
+     10.790747,
+     8.0,
+     10.175,
+     48.443046,
+     60.511589,
+     10.175
+    ],
+    "label": "FourHoles",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face7",
+         "Face8",
+         "Face9",
+         "Face11"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "FourPositions": {
+    "AutoPlace": true,
+    "Characteristic": "Position",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "DatumSystem": "SystemAB",
+    "EquivalentText": "\u2316|\u23000.2|A|B\u24c2",
+    "Plane": [
+     21.5,
+     67.5,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.2,
+    "Views": [],
+    "drawn": [
+     10.650334,
+     8.0,
+     10.175,
+     59.422848,
+     74.5,
+     10.175
+    ],
+    "label": "FourPositions",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face7",
+         "Face8",
+         "Face9",
+         "Face11"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Front": {
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "label": "Front",
+    "references": [],
+    "type": "PMI::View"
+   },
+   "Lower": {
+    "AutoPlace": true,
+    "Characteristic": "Position",
+    "Composite": "Upper",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u2316|\u23000.1",
+    "Plane": [
+     21.5,
+     176.0,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.1,
+    "Views": [],
+    "drawn": [
+     21.5,
+     176.0,
+     10.175,
+     39.968874,
+     183.0,
+     10.175
+    ],
+    "label": "Lower",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face7",
+         "Face8",
+         "Face9",
+         "Face11"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Middle": {
+    "AutoPlace": true,
+    "Characteristic": "Position",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "DatumSystem": "SystemAB",
+    "EquivalentText": "\u2316|0.3|A|B\u24c2",
+    "Plane": [
+     40.5,
+     111.0,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.3,
+    "Views": [],
+    "drawn": [
+     29.454424,
+     20.0,
+     10.175,
+     75.319205,
+     118.0,
+     10.175
+    ],
+    "label": "Middle",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "CentrePlane",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face2",
+         "Face4"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Moved": {
+    "AngleSide": "Not set",
+    "AutoPlace": false,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "40.00",
+    "Lower": 0.0,
+    "Nominal": 40.0,
+    "Plane": [
+     -79.0000001,
+     20.0,
+     10.1750001,
+     0.0,
+     0.0,
+     0.7071068,
+     0.7071068
+    ],
+    "Type": "Distance",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     -84.26159,
+     -0.0,
+     10.175,
+     -1.05,
+     40.0,
+     10.175
+    ],
+    "label": "Moved",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face2"
+        ]
+       ]
+      ],
+      "size": false
+     },
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face4"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "OnFace": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "BREAK EDGES\n0.2 MAX",
+    "Plane": [
+     70.5,
+     100.5,
+     5.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Views": [
+     "Front"
+    ],
+    "drawn": [
+     59.498087,
+     20.0,
+     5.175,
+     98.444371,
+     109.611589,
+     5.175
+    ],
+    "label": "OnFace",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face6"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Note"
+   },
+   "OnNothing": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "GENERAL NOTE",
+    "Plane": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Views": [],
+    "drawn": [
+     0.347682,
+     -0.006954,
+     0.0,
+     30.396689,
+     3.511589,
+     0.0
+    ],
+    "label": "OnNothing",
+    "references": [],
+    "type": "PMI::Note"
+   },
+   "Position": {
+    "AttachedTo": "Diameter",
+    "AutoPlace": true,
+    "Characteristic": "Position",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "DatumSystem": "SystemAB",
+    "EquivalentText": "\u2316|\u23000.1|A|B\u24c2",
+    "Plane": [
+     40.5,
+     60.25,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.1,
+    "Views": [],
+    "drawn": [
+     40.5,
+     60.25,
+     10.175,
+     77.831788,
+     67.25,
+     10.175
+    ],
+    "label": "Position",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Axis",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face10"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Rim": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "R6.00",
+    "Lower": 0.0,
+    "Nominal": 6.0,
+    "Plane": [
+     46.5,
+     163.5,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Radius",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     35.316972,
+     20.0,
+     10.175,
+     56.689404,
+     167.0,
+     10.175
+    ],
+    "label": "Rim",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Edge13"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Square": {
+    "AngleSide": "Formed",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "90.00\u00b0",
+    "Lower": 0.0,
+    "Nominal": 90.0,
+    "Plane": [
+     14.1421356,
+     119.1421356,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Angle",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     0.0,
+     0.0,
+     10.175,
+     122.078533,
+     125.04963,
+     10.175
+    ],
+    "label": "Square",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face2"
+        ]
+       ]
+      ],
+      "size": false
+     },
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face1"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::Dimension"
+   },
+   "Straight": {
+    "AutoPlace": true,
+    "Characteristic": "Straightness",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "\u23e4|0.02",
+    "Plane": [
+     10.5,
+     184.5,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.02,
+    "Views": [],
+    "drawn": [
+     -0.717672,
+     20.0,
+     10.175,
+     28.609603,
+     191.5,
+     10.175
+    ],
+    "label": "Straight",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Edge2"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "SystemAB": {
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "label": "SystemAB",
+    "references": [],
+    "type": "PMI::DatumReferenceFrame"
+   },
+   "Target1": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "C1",
+    "Number": 1,
+    "Plane": [
+     15.5,
+     41.0,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "TargetType": "Point",
+    "Views": [],
+    "drawn": [
+     2.375,
+     17.375,
+     10.0,
+     29.5,
+     55.0,
+     10.175
+    ],
+    "label": "Target1",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face3"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "shape": "Vertex",
+    "type": "PMI::DatumTarget"
+   },
+   "Target2": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "C2",
+    "Number": 2,
+    "Plane": [
+     65.5,
+     41.0,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "TargetType": "Point",
+    "Views": [],
+    "drawn": [
+     52.375,
+     17.375,
+     10.0,
+     79.5,
+     55.0,
+     10.175
+    ],
+    "label": "Target2",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face3"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "shape": "Vertex",
+    "type": "PMI::DatumTarget"
+   },
+   "Target3": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "C3",
+    "Number": 3,
+    "Plane": [
+     40.5,
+     78.0,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "TargetType": "Point",
+    "Views": [],
+    "drawn": [
+     27.375,
+     33.375,
+     10.0,
+     54.5,
+     92.0,
+     10.175
+    ],
+    "label": "Target3",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face3"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "shape": "Vertex",
+    "type": "PMI::DatumTarget"
+   },
+   "TargetArea": {
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "C4",
+    "Number": 4,
+    "Plane": [
+     -0.175,
+     9.5,
+     12.0,
+     0.5,
+     -0.5,
+     -0.5,
+     0.5
+    ],
+    "TargetType": "Area",
+    "Views": [],
+    "drawn": [
+     -0.175,
+     -4.5,
+     5.0,
+     -0.175,
+     20.0,
+     26.0
+    ],
+    "label": "TargetArea",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face1"
+        ]
+       ]
+      ],
+      "size": false
+     }
+    ],
+    "shape": "Face",
+    "type": "PMI::DatumTarget"
+   },
+   "Upper": {
+    "AutoPlace": true,
+    "Characteristic": "Position",
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "DatumSystem": "SystemAB",
+    "EquivalentText": "\u2316|\u23000.4|A|B\u24c2",
+    "Plane": [
+     21.5,
+     183.0,
+     10.175,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Value": 0.4,
+    "Views": [],
+    "drawn": [
+     10.269323,
+     8.0,
+     10.175,
+     59.645364,
+     190.0,
+     10.175
+    ],
+    "label": "Upper",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face7",
+         "Face8",
+         "Face9",
+         "Face11"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::GeometricTolerance"
+   },
+   "Width": {
+    "AngleSide": "Not set",
+    "AutoPlace": true,
+    "Condition": "Ok",
+    "ConditionMessage": "",
+    "EquivalentText": "[60.00]",
+    "Lower": 0.0,
+    "Nominal": 60.0,
+    "Plane": [
+     30.0,
+     120.5000001,
+     10.1750001,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "Type": "Width",
+    "Upper": 0.0,
+    "Views": [],
+    "drawn": [
+     0.0,
+     41.05,
+     10.175,
+     60.0,
+     127.5,
+     10.175
+    ],
+    "label": "Width",
+    "references": [
+     {
+      "condition": "Ok",
+      "kind": "Integral",
+      "message": "",
+      "on": [
+       [
+        "Solid",
+        [
+         "Face1",
+         "Face6"
+        ]
+       ]
+      ],
+      "size": true
+     }
+    ],
+    "type": "PMI::Dimension"
+   }
+  },
+  "check": [
+   [
+    "Lower",
+    "Warning",
+    "a position tolerance without datums locates a pattern only to itself"
+   ]
+  ]
+ }
+}

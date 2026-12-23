@@ -14,8 +14,9 @@
 // commands that open none are enabled; every other button is shown, and
 // says why it is not.
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup,
-         untrack } from 'solid-js';
+         onMount, untrack } from 'solid-js';
 import { createStore, reconcile } from 'solid-js/store';
+import { Portal } from 'solid-js/web';
 import { isBrowserSafeCommand, onConnection, onPush, runTool, sendOp,
          stateCamera } from './control';
 import { isImageId } from './widgets/images';
@@ -742,7 +743,10 @@ function Face(props: { name: unknown; text: unknown; size: () => number;
 }
 
 /// A group's members, from the live member models. Fixed-positioned off
-/// the button, because the narrow row scrolls and would clip a child.
+/// the button, because the narrow row scrolls and would clip a child -- and
+/// drawn at the page's root, not in the bar: the bar's backdrop-filter makes
+/// it the box that position: fixed is measured from, so the menu stood off
+/// its button by the bar's own place (register 965).
 function GroupMenu(props: ButtonCtx & { id: string; size: () => number;
                                         anchor: () => HTMLElement;
                                         close: () => void }) {
@@ -751,10 +755,32 @@ function GroupMenu(props: ButtonCtx & { id: string; size: () => number;
     .map((r: unknown) => unref(r)).filter((x: string | null): x is string => !!x);
   let menu: HTMLDivElement | undefined;
 
-  const r = props.anchor().getBoundingClientRect();
-  const pos = props.narrow()
-    ? { left: `${Math.max(4, r.left)}px`, bottom: `${window.innerHeight - r.top + 4}px` }
-    : { left: `${Math.max(4, r.left)}px`, top: `${r.bottom + 4}px` };
+  // Under its button, or over it in the narrow layout, and on the other side
+  // where only that has the room; never past an edge of the page.
+  const EDGE = 4;
+  const [pos, setPos] = createSignal<Record<string, string>>({ visibility: 'hidden' });
+  const place = () => {
+    if (!menu) return;
+    const r = props.anchor().getBoundingClientRect();
+    const width = menu.offsetWidth;
+    // As high as its rows, up to the 60vh the style allows it
+    const height = Math.min(menu.scrollHeight + menu.offsetHeight - menu.clientHeight,
+                            window.innerHeight * 0.6);
+    const above = r.top - 2 * EDGE;
+    const below = window.innerHeight - r.bottom - 2 * EDGE;
+    const up = props.narrow() ? height <= above || above >= below
+                              : height > below && above > below;
+    const room = Math.max(0, up ? above : below);
+    const h = Math.min(height, room);
+    const left = Math.max(EDGE, Math.min(r.left, window.innerWidth - width - EDGE));
+    setPos({ left: `${left}px`,
+             top: `${up ? r.top - EDGE - h : r.bottom + EDGE}px`,
+             ...(height > room ? { 'max-height': `${room}px` } : {}) });
+  };
+  // Its rows may come, and their icons, after it is up
+  const grown = new ResizeObserver(() => place());
+  onMount(() => { place(); if (menu) grown.observe(menu); });
+  window.addEventListener('resize', place);
 
   const onDown = (e: PointerEvent) => {
     const t = e.target as Node;
@@ -766,10 +792,13 @@ function GroupMenu(props: ButtonCtx & { id: string; size: () => number;
   onCleanup(() => {
     document.removeEventListener('pointerdown', onDown, true);
     window.removeEventListener('keydown', onKey);
+    window.removeEventListener('resize', place);
+    grown.disconnect();
   });
 
   return (
-    <div class="fc-tb-menu" role="menu" ref={menu} style={pos}>
+    <Portal mount={document.getElementById('fc-ui') ?? document.body}>
+    <div class="fc-tb-menu" role="menu" ref={menu} style={pos()}>
       <For each={members()}>
         {(mid) => {
           const m = () => props.objs[mid]?.state;
@@ -805,5 +834,6 @@ function GroupMenu(props: ButtonCtx & { id: string; size: () => number;
         }}
       </For>
     </div>
+    </Portal>
   );
 }

@@ -222,7 +222,9 @@ void FileSet::save(Base::Writer &writer, const char *element, FileBlobManager *m
             }
             writer.Stream() << " hash=\"" << Base::Persistence::encodeAttribute(file.hash) << "\"";
             if (!file.original.empty()) {
-                writer.Stream() << " original=\"" << Base::Persistence::encodeAttribute(file.original) << "\"";
+                // Its name: the folder stays on this computer (register 987)
+                writer.Stream() << " original=\"" << Base::Persistence::encodeAttribute(
+                    file.original.substr(file.original.find_last_of("/\\") + 1)) << "\"";
             }
         }
         writer.Stream() << "/>\n";

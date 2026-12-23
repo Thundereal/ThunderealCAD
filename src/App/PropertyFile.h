@@ -115,8 +115,9 @@ public:
     std::string getExchangeTempFile() const;
     /** Path the content was originally read from.
      *
-     * Persisted with the document, so it survives a restore and stays this
-     * property's own -- blobs are shared by content, names are not.
+     * Its name is persisted with the document, so it survives a restore and
+     * stays this property's own -- blobs are shared by content, names are not.
+     * The folder is not (register 987): of a restored one this is a bare name.
      */
     std::string getOriginalFileName() const;
     /// Name this property stores its file under, i.e. the archive entry name.

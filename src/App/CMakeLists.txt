@@ -750,6 +750,8 @@ SET(Document_HPP_SRCS
     SaveBackupHook.h
     UnreadAtOpening.cpp
     UnreadAtOpening.h
+    NamesOnly.cpp
+    NamesOnly.h
     UnitsParams.h
     SandboxParams.h
     SandboxSettings.h

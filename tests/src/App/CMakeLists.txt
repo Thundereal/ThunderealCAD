@@ -14,6 +14,7 @@ target_sources(
         PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/Application.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/BlobNames.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/NamesOnly.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/BrandText.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/Branding.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/CacheSweep.cpp

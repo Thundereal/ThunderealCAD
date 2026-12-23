@@ -24,6 +24,7 @@
 #define APP_TRANSACTION_STORE_H
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <tuple>
@@ -587,6 +588,13 @@ public:
     /// Drop the secondary indexes: the embedded copy travels without them
     /// (a tenth of it), and the open of an adopted copy makes them again.
     virtual void dropIndexes() = 0;
+    /** Every row's name and script and every meta value that has a slash or a
+     * backslash in it, given to `change` and written as it says, where that is
+     * something else: what an embedded copy leaves out of them (register 987).
+     * How many were written.
+     */
+    virtual size_t
+    rewriteTexts(const std::function<std::string(const std::string&)>& change) = 0;
     /** The string ids entity `owner` uses (sec 27.50 item 4, 27.51 Q4), as
      * inclusive ranges: a version's manifest (the ids its save marked), a
      * value (the ids its capture listed). Dropped with the entity.

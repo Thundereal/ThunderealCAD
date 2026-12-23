@@ -27095,3 +27095,42 @@ one step and deleted in one, view properties logged):
 
 Of the 0.13 s: `opOwners` is 68 ms a row (92,000 ops besides the removes); the row's diff
 (`showRowDiff`, unchanged) reads every op of a single row chosen, 60 ms.
+
+### 39.10 No folder leaves with a document (register 987, 2026-12-24)
+
+A saved document said in which folder of its writer's computer it stood, and
+more of that kind: `meta.file`, the script a save came from (`save:<id>`,
+`save_trigger`), the path of a copy merged into it (`import:<n>`), the path in
+the row of every save, open and snapshot, a file named by a recompute's error
+(in the row's record and as `Error` in Document.xml), and `original` of every
+file attached. The rule: what leaves with a document holds a file's name at
+most. The running log may keep the path; the recovery reads it there.
+
+- *Written so* (`App/NamesOnly`): `withoutFolders(text)` takes the folder of
+  every path out of a text, of Unix and of Windows, also as JSON has it, and
+  leaves what is no path ("N/mm", an address). `original` and `Error` are
+  written that way, and the row of a version.
+- *The copy in the file* (`finishEmbed`): `file` empty, and the name and the
+  script of every row and every meta value rewritten (`rewriteTexts`), one
+  stored packed too. The copy is opened with `secure_delete`: a folder's is
+  brought up to date in place, and what a row said before stayed in the free
+  space of its page.
+- *Values stored before* keep their hash, by which rows, versions and other
+  copies of the document know them, and their length, by which a composite is
+  put together from them; the text loses the folder, padded with spaces
+  (`cleanOldValues`, before the first copy of an opened store leaves). The copy
+  says which save it is that left no folder (`names_only`), and is not looked
+  through again; one a program from before saved since is another save. A value
+  kept as a delta on one is made whole first. A value put into the log later
+  from a file not cleaned -- one opened, one merged -- is stored the same way,
+  under the hash of what was given. `readValue` reads both as a save writes
+  them now, so that old and new compare equal.
+- *Not touched*: a link to another file and a property that is a path
+  (`App::PropertyFile`, the environment image of a view) say what the user
+  chose.
+
+Merges between a cleaned copy and one that is not work in both directions
+(`TransactionLogTest.aLogSavedBeforeIsCleanedAndMergesBothWays`). Found on the
+way: a version or a branch opened from the file wrote its own name over the
+document's in the log they share, and a crash recovery then opened the document
+as `<file>@<branch>@v<num>`.

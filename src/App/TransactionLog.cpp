@@ -55,6 +55,7 @@
 #include "DocumentParams.h"
 #include "FileBlobManager.h"
 #include "FileHistory.h"
+#include "NamesOnly.h"
 #include "Property.h"
 #include "PropertyLinks.h"
 #include "PropertyPythonObject.h"
@@ -358,6 +359,8 @@ public:
     void removeStrings(const std::vector<long>& ids) override { inner().removeStrings(ids); }
     void clearStrings() override { inner().clearStrings(); }
     void dropIndexes() override { inner().dropIndexes(); }
+    size_t rewriteTexts(const std::function<std::string(const std::string&)>& change) override
+    { return inner().rewriteTexts(change); }
     void addStringRefs(const std::string& owner,
                        const std::vector<std::pair<long, long>>& ranges) override
     { inner().addStringRefs(owner, ranges); }
@@ -741,8 +744,18 @@ bool TransactionLogCore::closeLogin(const Actor& actor)
     return true;
 }
 
+/** Which save a copy is of. A copy says so of the one that left no folder in its
+ * values (register 987, meta `names_only`): a program from before knows nothing of
+ * it, and what it saves is another save, whose values are looked through again.
+ */
+static std::string saveMark(TransactionStore& copy)
+{
+    return copy.getMeta("save_id") + " " + copy.getMeta("version_counter");
+}
+
 void TransactionLogCore::openStore()
 {
+    _namesOnly = false;
     if (_readsOther) {
         _store = TransactionStore::openSQLiteReader(_path);
     }
@@ -1384,6 +1397,7 @@ bool TransactionLogCore::adoptEmbedded(const std::string& path, const std::strin
     // copy of a file takes that with it: the log writes to its own.
     Base::FileInfo(_path).setPermissions(Base::FileInfo::ReadWrite);
     openStore();
+    _namesOnly = _store->getMeta("names_only") == saveMark(*_store);
     // A folder's own copy (sec 38.9): what changes from here is what its
     // next save plays into it, so the record starts before anything else
     // is written -- the session opened below is the first of it.
@@ -1471,7 +1485,8 @@ void TransactionLogCore::postVersion(LogVersion v, LogTransaction t,
                                      std::vector<std::pair<long, long>> strings, bool marked)
 {
         std::string escaped;
-        for (char c : path) {
+        // Its name alone: the folder is nobody's business (register 987)
+        for (char c : path.substr(path.find_last_of("/\\") + 1)) {
             if (c == '"' || c == '\\')
                 escaped += '\\';
             escaped += c;
@@ -1799,6 +1814,7 @@ TransactionLog::Embedded TransactionLogCore::beginEmbed(int64_t branch, const st
     // the file carries them as a member of its own.
     syncStrings(true);
     flush();
+    cleanOldValues();
     // The save, by its id (sec 30.19 G1): the version it becomes and the
     // row its state is at, so a file that says only `Version` names a save
     // this history made. Before the copy is taken, which carries it.
@@ -1900,6 +1916,10 @@ TransactionLog::Embedded TransactionLogCore::embedFolder(const std::string& save
                 THROWM(Base::FileException, "cannot copy", previous.c_str())
             Base::FileInfo(target).setPermissions(Base::FileInfo::ReadWrite);
             copy = TransactionStore::openSQLiteCopy(target);
+            // One written before it left the folders out (register 987) may
+            // have them in the free space of its pages too
+            if (copy->getMeta("names_only") != saveMark(*copy))
+                THROWM(Base::RuntimeError, "the folder's history is from before names alone")
             // Another process may have saved the folder since: its copy is
             // then of a save this store did not record from.
             if (copy->getMeta("save_id") != was.saveId)
@@ -2069,6 +2089,97 @@ void TransactionLogCore::finishEmbed(TransactionStore& copyRef, TransactionLog::
     // version document saved as the file never sets it.
     if (branch)
         copy->setMeta("branch", std::to_string(branch));
+    // No folder of this computer leaves with it (register 987): where this
+    // document is, what script saved it, which file was merged, what a
+    // recompute said. The document's own path is for the recovery alone,
+    // which reads the live store
+    copy->setMeta("file", std::string());
+    copy->rewriteTexts(withoutFolders);
+    copy->setMeta("names_only", _namesOnly ? saveMark(*copy) : std::string());
+}
+
+namespace {
+
+/// zstd at level 3 for anything over 128 bytes; smaller stays raw.
+void compressInto(LogEntity& e, const std::string& bytes)
+{
+    e.size = bytes.size();
+    e.data = bytes;
+    e.enc = "raw";
+#ifdef FC_HAVE_ZSTD
+    if (bytes.size() > 128) {
+        std::string out(ZSTD_compressBound(bytes.size()), '\0');
+        size_t n = ZSTD_compress(out.data(), out.size(), bytes.data(), bytes.size(), 3);
+        if (!ZSTD_isError(n)) {
+            out.resize(n);
+            e.data = std::move(out);
+            e.enc = "zstd";
+        }
+    }
+#endif
+}
+
+} // namespace
+
+void TransactionLogCore::cleanOldValues()
+{
+    if (_namesOnly)
+        return;
+    // A save whose history cannot be written goes on without it: whatever is
+    // wrong with one old value, or with this, the history still goes with it
+    try {
+        size_t cleaned = 0, left = 0;
+        // All of them before the first is written: one made whole is stored
+        // another way from there, and would be in none of the lists
+        std::vector<std::string> values;
+        for (const char* enc : {"raw", "zstd", "delta"}) {
+            const auto stored = _store->entitiesStoredAs(enc);
+            values.insert(values.end(), stored.begin(), stored.end());
+        }
+        for (const auto& hash : values) {
+            const int cleanedNow = cleanOldValue(hash);
+            cleaned += cleanedNow > 0 ? 1 : 0;
+            left += cleanedNow < 0 ? 1 : 0;
+        }
+        _namesOnly = true;
+        if (left)
+            FC_WARN("transaction log of " << _history.path() << ": " << left
+                    << " stored value(s) cannot be read and are left as they are");
+        if (cleaned)
+            FC_LOG("transaction log: the folder taken out of " << cleaned << " stored values");
+    }
+    catch (const Base::Exception& e) {
+        FC_ERR("transaction log of " << _history.path()
+               << ": its old values keep the folders in them, " << e.what());
+    }
+}
+
+int TransactionLogCore::cleanOldValue(const std::string& hash)
+{
+    LogEntity e;
+    if (!_store->getEntity(hash, e)
+            || (e.kind != "prop" && e.kind != "xml" && e.kind != "skeleton"))
+        return 0;
+    std::string bytes;
+    if (!readBytes(hash, bytes))
+        return -1;
+    const std::string names = xmlWithoutFolders(bytes, true);
+    if (names == bytes)
+        return 0;
+    // What is kept as a delta on it, first: ended in the middle of this, the
+    // store has each value whole or on a base not yet changed
+    for (const auto& on : _store->basedOn(hash)) {
+        std::string whole;
+        if (!readBytes(on, whole))
+            return -1;
+        LogEntity full;
+        compressInto(full, whole);
+        _store->reencodeEntity(on, full.enc, std::string(), full.data);
+    }
+    LogEntity full;
+    compressInto(full, names);
+    _store->reencodeEntity(hash, full.enc, std::string(), full.data);
+    return 1;
 }
 
 size_t TransactionLogCore::trimCopy(TransactionStore& copy, const std::set<int64_t>& travel,
@@ -2881,6 +2992,9 @@ bool TransactionLog::adoptStore(const std::string& path, const std::string& fold
         return false;
     pickBranch();
     _adopted = true;
+    // The copy does not say where the document is (register 987); the
+    // recovery is to know
+    noteIdentity();
     return true;
 }
 
@@ -3302,25 +3416,6 @@ void TransactionLogCore::evictCache(uint64_t bytes, uint64_t values)
 
 namespace {
 
-/// zstd at level 3 for anything over 128 bytes; smaller stays raw.
-void compressInto(LogEntity& e, const std::string& bytes)
-{
-    e.size = bytes.size();
-    e.data = bytes;
-    e.enc = "raw";
-#ifdef FC_HAVE_ZSTD
-    if (bytes.size() > 128) {
-        std::string out(ZSTD_compressBound(bytes.size()), '\0');
-        size_t n = ZSTD_compress(out.data(), out.size(), bytes.data(), bytes.size(), 3);
-        if (!ZSTD_isError(n)) {
-            out.resize(n);
-            e.data = std::move(out);
-            e.enc = "zstd";
-        }
-    }
-#endif
-}
-
 #ifdef FC_HAVE_ZSTD
 /// The window has to cover the whole base for a match anywhere in it to
 /// be found (zstd's --patch-from sets it the same way).
@@ -3429,7 +3524,8 @@ std::string TransactionLogCore::putValue(const CapturedValue& value, const std::
         return e.hash;
     }
     e.refs.insert(e.refs.end(), blobRefs.begin(), blobRefs.end());
-    compressInto(e, value.fragment);
+    // (putBytes() says why)
+    compressInto(e, xmlWithoutFolders(value.fragment, true));
     _store->putEntity(e);
     if (tier == "cache") {
         // An eighth of a budget put since it was last looked at has it
@@ -3573,7 +3669,11 @@ std::string TransactionLogCore::putBytes(const std::string& bytes, const std::st
     e.hash = hashBytes(bytes);
     if (_store->hasEntity(e.hash))
         return e.hash;
-    compressInto(e, bytes);
+    // Under the hash of what was given, which is what a file on disk, a row
+    // and another copy of the document know it by, and without the folder a
+    // file saved before names (register 987): opened, its text comes here as
+    // it is, whenever cleanOldValues() was done
+    compressInto(e, xmlWithoutFolders(bytes, true));
     _store->putEntity(e);
     return e.hash;
 }
@@ -4079,10 +4179,13 @@ bool TransactionLogCore::readValue(const std::string& hash, CapturedValue& out)
         std::string composed;
         if (!composeEntry(out.fragment, composed))
             return false;
-        out.fragment = std::move(composed);
+        out.fragment = xmlWithoutFolders(composed);
         out.ok = true;
         return true;
     }
+    // As a save writes it now: one stored before is the same value
+    // (register 987)
+    out.fragment = xmlWithoutFolders(out.fragment);
     for (auto& r : e.refs) {
         if (r.role != "attach")
             continue;

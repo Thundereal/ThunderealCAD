@@ -321,7 +321,9 @@ std::string PropertyFileIncluded::originalAttribute() const
 {
     if (_OriginalName.empty())
         return {};
-    return std::string(" original=\"") + encodeAttribute(_OriginalName) + "\"";
+    // Its name: the folder it was in stays on this computer (register 987)
+    const std::string name = _OriginalName.substr(_OriginalName.find_last_of("/\\") + 1);
+    return std::string(" original=\"") + encodeAttribute(name) + "\"";
 }
 
 void PropertyFileIncluded::Save (Base::Writer &writer) const

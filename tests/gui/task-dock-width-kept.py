@@ -125,11 +125,17 @@ def session():
             "width": (hold or d).width(),
             "fresh": d.minimumSizeHint().width(),
             "stored": FreeCAD.ParamGet(OVERLAY).GetInt("Width", 0),
+            "window": mw().width(),
         }
 
     try:
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt(
             "AutoSaveTimeout", 0)
+        # One size for every session: the idle need is held to a quarter of the
+        # window and an overlay to a third, and a first start's window may be
+        # small (macOS: 640 px, 1120 at the second start)
+        mw().showNormal()
+        mw().resize(1500, 800)
         FreeCADGui.activateWorkbench("PartDesignWorkbench")
         settle(2)
         FreeCAD.newDocument("WidthKept")

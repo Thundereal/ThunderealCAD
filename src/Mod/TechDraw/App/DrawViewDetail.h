@@ -119,6 +119,7 @@ protected:
     void abortMaking() override;
     void captureGeometry() override;
     bool restoreStoredGeometry() override;
+    void dropDrawing() override;
 
     struct Output {
         TopoDS_Shape shape;

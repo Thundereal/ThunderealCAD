@@ -558,6 +558,15 @@ bool DrawViewDetail::restoreStoredGeometry()
     return true;
 }
 
+void DrawViewDetail::dropDrawing()
+{
+    m_detailShape = TopoDS_Shape();
+    m_scaledShape = TopoDS_Shape();
+    m_detailFrameValid = false;
+    m_scaledFrameValid = false;
+    DrawViewPart::dropDrawing();
+}
+
 void DrawViewDetail::abortMaking()
 {
     abortMakeDetail();

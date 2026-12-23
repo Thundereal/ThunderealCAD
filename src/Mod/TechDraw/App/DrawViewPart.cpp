@@ -642,6 +642,7 @@ void DrawViewPart::onHlrFinished(GeometryObjectPtr geometryObject)
     const GeometryObjectPtr before = m_geometryObject;
     const Base::Vector3d centreBefore = m_tableCentre;
     m_geometryObject = geometryObject;
+    m_drawingOfAnother = false;
     m_tableCentre = m_saveCentroid;
 
     //the projection ran in a worker and could only record indices; turning
@@ -846,6 +847,7 @@ bool DrawViewPart::restoreStoredGeometry()
     }
 
     m_geometryObject = go;
+    m_drawingOfAnother = false;
     m_saveCentroid = ProjectedGeometry.getCentroid();
     m_tableCentre = m_saveCentroid;
     // a drawing put back, with the references that belong to it: nothing
@@ -962,11 +964,20 @@ void DrawViewPart::onUndoRedoFinished()
     const bool lines = m_undoneLines;
     const bool vertices = m_undoneVertices;
     m_undoneProjection = m_undoneEdges = m_undoneLines = m_undoneVertices = false;
-    if (projection || !(edges || lines || vertices)) {
+    if (projection && ProjectedGeometry.isNothingDrawn()) {
+        // the state had no drawing, and why is the next recompute's to say:
+        // the failed view was left touched
+        installNothing();
+        touch();
+    }
+    else if (projection || !(edges || lines || vertices)) {
         // the stored projection put back brings its cosmetics in line with
         // the records (refreshStoredCosmetics)
         if (!installStored()) {
-            // nothing stored to put back: only a recompute can make it again
+            // nothing stored to put back: only a recompute can make it again.
+            // Until then what is drawn is of the state left, and should the
+            // making fail it is not what this view drew before (makingFailed)
+            m_drawingOfAnother = true;
             touch();
         }
     }
@@ -1000,6 +1011,26 @@ bool DrawViewPart::installStored()
     // drawn, with what is drawn on it, by the view's own reaction
     bumpGeometryRevision();
     return true;
+}
+
+void DrawViewPart::installNothing()
+{
+    abortMaking();
+    dropDrawing();
+    bumpGeometryRevision();
+}
+
+void DrawViewPart::dropDrawing()
+{
+    m_drawingOfAnother = false;
+    m_geometryObject.reset();
+    m_saveCentroid = Base::Vector3d();
+    m_tableCentre = m_saveCentroid;
+    m_renumbered.clear();
+    m_keysNow.clear();
+    m_hasFacesBefore = false;
+    m_measured.clear();
+    bbox = Base::BoundBox3d();
 }
 
 //! a projection installed or made here: whatever draws this view, its
@@ -1083,6 +1114,17 @@ void DrawViewPart::onDocumentRestored()
 //! nothing of its view (docs/TechDrawErrors.md 3.5).
 void DrawViewPart::makingFailed()
 {
+    // the state is known as one whose making failed, for an undo or a redo to
+    // it, and from it
+    if (Preferences::storeProjectedGeometry()) {
+        App::TransactionDerived derived(this);
+        ProjectedGeometry.setFailed();
+    }
+    if (m_drawingOfAnother) {
+        // an undo's or a redo's: the state it came to never drew this
+        dropDrawing();
+        bumpGeometryRevision();
+    }
     if (hasGeometry()) {
         return;
     }

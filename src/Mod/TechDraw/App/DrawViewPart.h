@@ -440,6 +440,11 @@ public:
     //! put a stored projection back into a geometry object.  False when there
     //! was nothing stored, or when it did not read back element for element
     virtual bool restoreStoredGeometry();
+    //! the state's making came to nothing (PropertyProjectedGeometry::
+    //! isNothingDrawn): the drawing is taken away, as before any was made
+    void installNothing();
+    //! what the view has drawn, and what the views made from it read, gone
+    virtual void dropDrawing();
 
     virtual void postHlrTasks();
     void makingFailed() override;
@@ -586,6 +591,9 @@ private:
     //! drawn (noteDrawing)
     bool m_drewSinceOpen = true;
     bool m_emptyAtOpen = false;
+    //! an undo or a redo put back a state with no drawing stored: what is
+    //! drawn is of the state it left, until a making ends
+    bool m_drawingOfAnother = false;
     //! drawingUnchecked()
     bool m_drawingUnchecked = false;
     bool m_geometryFromStore = false;

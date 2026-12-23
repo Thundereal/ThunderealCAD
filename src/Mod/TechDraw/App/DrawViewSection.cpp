@@ -1906,6 +1906,18 @@ bool DrawViewSection::restoreStoredGeometry()
     return true;
 }
 
+void DrawViewSection::dropDrawing()
+{
+    m_sectionTopoDSFaces = TopoDS_Compound();
+    m_tdSectionFaces.clear();
+    m_cutShapeRaw = Part::TopoShape();
+    m_cutShape = TopoDS_Shape();
+    m_preparedShape = Part::TopoShape();
+    m_cutFrameValid = false;
+    m_preparedFrameValid = false;
+    DrawViewPart::dropDrawing();
+}
+
 void DrawViewSection::onDocumentRestored()
 {
     // Not read here: the hatch lines are for whoever draws the cut face, and

@@ -1957,6 +1957,9 @@ public:
     void setErrorDescription(App::DocumentObject *, const char *);
     /// set the text of the error of a specified object
     void setErrorDescription(App::Property *, const char *);
+    /// The object is in error no longer: a result put back for it, by an
+    /// undo say, is of a state it had none in
+    void clearErrorDescription(App::DocumentObject *);
     /** @name Work a recompute left running
      * An object whose recompute returned with work still running -- a
      * TechDraw view's making on a thread -- whose failure, known later, is

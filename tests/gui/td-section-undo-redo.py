@@ -7,7 +7,9 @@ section shape, hence no need to lanuch async section").
 A box with a hole, a section across the hole, a second section of the same view, a dimension on
 an edge of the hole. The file is saved as an older one: the section line outside the part, no
 drawing stored, no names saved for the dimension. Opened, with drawings stored from there on,
-each step settled before the next:
+each step settled before the next (the fourth case, as the user had it on stage 28:
+the section on a view of its own, another section on the view the dimensions are on, its
+line outside the part too, and the preference "recompute on undo" on):
   1. the line moved into the part: no edge has the dimension's saved geometry, its reference is
      missing;
   2. its edit opened and OK pressed: the guess accepted;
@@ -140,15 +142,38 @@ def boxes():
     QtCore.QTimer.singleShot(200, boxes)
 
 
-TAGS = ("the two steps alone", "steps after them, as the user", "a recompute after the undo")
+TAGS = ("the two steps alone", "steps after them, as the user", "a recompute after the undo",
+        "another section made late")
 
 
 TDGEN = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
+DOCUMENT = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
+# GT_TD_WORKER: the recompute after the undo is the Recompute command's, which a worker
+# process makes and puts in here
+WORKER = os.environ.get("GT_TD_WORKER", "") == "1"
+
+
+def remake(doc):
+    if not WORKER:
+        doc.recompute()
+        settle(doc)
+        return
+    pool = FreeCAD.workerPool(doc)
+    before = pool.recomputeInfo()["Applied"]
+    FreeCADGui.runCommand("Std_Refresh")
+    pump(0.3)
+    end = time.time() + 120
+    while pool.recomputing() and time.time() < end:
+        pump(0.05)
+    settle(doc)
+    check("precondition: a worker made it", pool.recomputeInfo()["Applied"] == before + 1,
+          pool.recomputeInfo())
 
 
 def scenario(tail):
     tag = TAGS[tail]
     TDGEN.SetBool("StoreProjectedGeometry", False)     # a file with no drawing stored
+    DOCUMENT.SetBool("RecomputeOnUndo", tail == 3)
     doc = FreeCAD.newDocument("Redo%d" % tail)
     box = doc.addObject("Part::Box", "Box")
     hole = doc.addObject("Part::Cylinder", "Hole")
@@ -165,12 +190,19 @@ def scenario(tail):
     page.addView(view)
     view.Source = [body]
     view.Direction = V(0, 0, 1)
+    own = view
+    if tail == 3:
+        own = doc.addObject("TechDraw::DrawViewPart", "Own")
+        page.addView(own)
+        own.Source = [body]
+        own.Direction = V(0, 0, 1)
+        own.X = 60
     doc.recompute()
     settle(doc)
     for name, normal, x in (("Section", V(1, 0, 0), 200), ("Second", V(0, 1, 0), 100)):
         s = doc.addObject("TechDraw::DrawViewSection", name)
         page.addView(s)
-        s.BaseView = view
+        s.BaseView = own if name == "Section" else view
         s.Source = [body]
         s.SectionNormal = normal
         s.Direction = normal
@@ -196,6 +228,8 @@ def scenario(tail):
     # as the user's file: the line outside the part, the section empty; no names saved, so
     # only its geometry finds the dimension's edge
     section.SectionOrigin = OUTSIDE
+    if tail == 3:
+        doc.Second.SectionOrigin = V(5, -5, 5)
     doc.recompute()
     settle(doc)
     saved, path = (os.path.join(OUT, "%s%d.FCStd" % (w, tail)) for w in ("saved", "old"))
@@ -235,7 +269,7 @@ def scenario(tail):
     check("%s: its edit, OK: the guess accepted" % tag, press_ok(doc) and state(dim) == (False, []),
           state(dim))
     n = 2
-    if tail == 1:
+    if tail in (1, 3):
         FreeCADGui.Selection.clearSelection()
         FreeCADGui.Selection.addSelection(doc.Bad)
         FreeCADGui.runCommand("Std_Delete")
@@ -260,15 +294,16 @@ def scenario(tail):
           ends(section) == start and ends(section) != moved,
           "edges at the start %d, moved %d, now %d" % (len(start), len(moved), len(ends(section))))
     check("%s: ... the dimension as it was" % tag, state(dim) == before, (before, state(dim)))
-    if tail == 2:
+    if tail == 2 or WORKER:
         doc.View.touch()
-        doc.recompute()
-        settle(doc)
+        remake(doc)
     redos = list(doc.RedoNames)
     at = head(doc)
     FreeCADGui.runCommand("Std_Redo")
     waits = waiting(doc)
     now = (ends(section) == moved, state(dim))
+    check("%s: ... with one recompute at most" % tag,
+          len([r for r in rows(doc, at) if r[1] == "recompute"]) <= 1, rows(doc, at))
     settle(doc)
     note("INFO %s: rows of the redo %s" % (tag, rows(doc, at)))
     check("%s: the move redone: the section drawn at once, nothing being cut" % tag,
@@ -284,15 +319,23 @@ def scenario(tail):
     check("%s: 'Accept guessed reference' redone" % tag,
           len(doc.RedoNames) == done - 1 and state(dim) == (False, []),
           (redos, list(doc.RedoNames), doc.UndoRefusal, state(dim)))
+    for name in list(doc.RedoNames):
+        FreeCADGui.runCommand("Std_Redo")
+        settle(doc)
+        check("%s: '%s' redone" % (tag, name), name not in doc.RedoNames,
+              (list(doc.RedoNames), doc.UndoRefusal))
+    check("%s: every step is there to undo again" % tag, len(doc.UndoNames) == n,
+          list(doc.UndoNames))
 
 
 def run():
     boxes()
-    for tail in (0, 1, 2):
+    for tail in (0, 1, 2, 3):
         try:
             scenario(tail)
         except Exception:
             note("ABORT " + traceback.format_exc().replace("\n", " | "))
+    DOCUMENT.SetBool("RecomputeOnUndo", False)
     for name in list(FreeCAD.listDocuments()):
         FreeCAD.closeDocument(name)
     note("DONE")

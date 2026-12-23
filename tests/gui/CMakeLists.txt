@@ -6472,7 +6472,13 @@ fc_add_gui_test(GuiTdAreaDimension_tests_run
 # after it can be redone; the dimension takes no guess by itself (register 927)
 fc_add_gui_test(GuiTdSectionUndoRedo_tests_run
                 td-section-undo-redo.py
-                --timeout 300)
+                --timeout 400)
+# and with its recomputes made by a worker process
+fc_add_gui_test(GuiTdSectionUndoRedoWorker_tests_run
+                td-section-undo-redo.py
+                --timeout 600)
+set_property(TEST GuiTdSectionUndoRedoWorker_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_TD_WORKER=1")
 
 # An undo back to a section that had nothing drawn, its plane beside the part, shows
 # nothing at once, not the drawing of the state it left (register 927)

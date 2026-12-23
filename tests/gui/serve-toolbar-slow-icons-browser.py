@@ -65,9 +65,14 @@ def drive(url):
     """The browsers, off the GUI thread; the log is a file, as node buffers
     its output to a pipe"""
     try:
+        # Chrome's libraries where the system has not all of them, as in the
+        # other browser rows
+        env = dict(os.environ)
+        env["LD_LIBRARY_PATH"] = (os.path.join(REPO, ".conda", "freecad", "lib")
+                                  + os.pathsep + env.get("LD_LIBRARY_PATH", ""))
         with open(LOG, "w", encoding="utf-8") as log:
             proc = hiddenprocess.Popen(["node", DRIVER, url, READINGS], stdout=log,
-                                       stderr=subprocess.STDOUT, env=dict(os.environ))
+                                       stderr=subprocess.STDOUT, env=env)
             proc.wait()
         if proc.returncode != 0:
             state["error"] = "node exited %d" % proc.returncode

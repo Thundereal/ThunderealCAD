@@ -7895,11 +7895,11 @@ bool Document::saveToFile(const char* filename) const
                 }
             }
             if (!whole) {
-                // Places in the archive are kept in an int (zipios)
-                const bool large = zipwriter->written().size() > std::numeric_limits<int>::max();
                 const std::string what = "Not saved: "
-                    + (large ? std::string("it is larger than 2 GB, which one file cannot hold; "
-                                           "\"Save as Directory...\" in the File menu can")
+                    + (zipwriter->entryTooLarge()
+                             ? std::string("one of its files is larger than 4 GB, which a document "
+                                           "of one file cannot hold; \"Save as Directory...\" in "
+                                           "the File menu can")
                              : Base::whyNotWhole(error))
                     + (beside ? std::string(Base::FileInfo(nativePath).exists()
                                                 ? ". The file that was there is as it was"
@@ -7909,6 +7909,15 @@ bool Document::saveToFile(const char* filename) const
                                             "written straight over, and is cut off now: save the "
                                             "document under another name. File"));
                 THROWM(Base::FileException, what.c_str(), Base::FileInfo(nativePath));
+            }
+            // Said once for a file: what reads places as 32 bits with a sign
+            // does not get past 2 GB of it, and zip64 records are new
+            if ((zipwriter->zip64()
+                 || zipwriter->written().size() > std::numeric_limits<std::int32_t>::max())
+                && d->largeSaid != nativePath) {
+                d->largeSaid = nativePath;
+                FC_WARN("'" << Label.getValue() << "' is a file of more than 2 GB, or of more than "
+                        "65535 parts: an older version of the program may not open " << nativePath);
             }
             // from here on it is what the backup step puts in place
             tmpGuard.file.clear();

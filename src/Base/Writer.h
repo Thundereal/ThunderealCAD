@@ -597,6 +597,17 @@ public:
      * where that says nothing.
      */
     bool closeWhole(Base::ofstream& file, const FileInfo& where, int& error);
+    /// An entry of 4 GB or more was written, which no archive of this kind
+    /// holds; close() is false then
+    bool entryTooLarge() const
+    {
+        return ZipStream.entryTooLarge();
+    }
+    /// Past what a classic archive says, 4 GB or 65535 entries; after close()
+    bool zip64() const
+    {
+        return ZipStream.zip64();
+    }
     /// What the archive is written through: how much, and what went wrong
     const WatchedStreambuf& written() const
     {

@@ -52,7 +52,10 @@ public:
       been processed from the input buffer by the compressor. After
       closeStream() has been called this number is the total number of
       bytes written to the stream. */
-  uint32 getCount() const         { return _overflown_bytes ; } 
+  uint32 getCount() const         { return static_cast< uint32 >( _overflown_bytes ) ; } 
+
+  /** The same, however many they are. */
+  unsigned long long getCount64() const { return _overflown_bytes ; }
 
 protected:
   virtual int overflow( int c = EOF ) ;
@@ -75,7 +78,7 @@ protected: // FIXME: reconsider design?
   vector< char > _outvec ;
 
   uint32 _crc32 ;
-  uint32 _overflown_bytes ;
+  unsigned long long _overflown_bytes ;
 };
 
 

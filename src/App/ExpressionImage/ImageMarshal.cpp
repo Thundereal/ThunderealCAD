@@ -22,6 +22,7 @@ namespace FcxImage
 // members, docs/ExpressionSandbox.md sec 7.5), produced by
 // src/Tools/bindings/generateSandboxFacades.py at build time.
 #include "FcxFacades.inc"
+#include "FcxSources.inc"
 
 /* The hand-written proxy prelude the generated classes build on.
  * HostHandle carries _id/_ty in slots; declared members forward
@@ -1119,6 +1120,11 @@ bool encodeValue(PyObject* obj, json& out, std::string& err)
 PyObject* surfaceStamp()
 {
     return Py_BuildValue("(is)", FcxSurfaceVersion, FcxSurfaceHash);
+}
+
+PyObject* sourcesStamp()
+{
+    return PyUnicode_FromString(FcxSourcesHash);
 }
 
 }  // namespace FcxImage

@@ -68,6 +68,7 @@ namespace ExpressionSandbox
 // ---- annotations; docs/ExpressionSandbox.md sec 7.5) ----
 
 #include "FcxDispatch.inc"
+#include "FcxSources.inc"
 
 int surfaceVersion()
 {
@@ -77,6 +78,11 @@ int surfaceVersion()
 const char* surfaceHash()
 {
     return FcxSurfaceHash;
+}
+
+const char* sourcesHash()
+{
+    return FcxSourcesHash;
 }
 
 static bool carriesExpressions(const App::Document& doc)

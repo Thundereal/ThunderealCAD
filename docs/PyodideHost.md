@@ -679,6 +679,31 @@ console can call it.
 `FREECAD_PYODIDE_DIR` keeps bundling a whole distribution for dev
 trees.
 
+**A wheel of other sources is told (2026-12-23, register 932).** The
+guest evaluates with its own parser, units and math classes. The surface
+stamp covers its members only, so a wheel of older sources passed, and
+formulas gave its results in silence. Both builds now stamp the sources the
+guest is compiled from (`src/Tools/bindings/sandboxSourceStamp.py`: the
+files of `ImageSources.cmake` and what they include of `src/`, found by the
+script, line ends counted as one), and the host compares as the guest starts:
+
+| the guest | what happens |
+|---|---|
+| other members (surface stamp) | refused |
+| other sources, or none told | used; once a session "Formulas may give other results than this version's: ..." |
+
+A build given a finished wheel (`FREECAD_FCX_IMAGE_WHEEL` outside a guest
+tree) stops when its stamp is another one;
+`FREECAD_FCX_IMAGE_WHEEL_OTHER_SOURCES=ON` makes it a warning. A guest tree
+the build drives itself follows its sources and needs no check. The
+published 0.1.0 below has no stamp.
+
+**Formulas without the sandbox are told as well.** Where it is switched on
+(the default) and is not there or does not start, they run in the program's
+own process, with all its rights. The Report view says so once a session,
+with the reason; the padlock in the status bar opens, and a click on it
+offers the install.
+
 **The PyPI route is BUILT, 2026-09-19: `fcx-image` 0.1.0 is published**
 (https://pypi.org/project/fcx-image/0.1.0/), one file per ABI tag, and
 it closes the last gap in "a box can test the sandbox without building

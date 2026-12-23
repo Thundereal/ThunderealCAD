@@ -135,8 +135,18 @@ ExpressionSandbox::SandboxStatus ExpressionSandbox::sandboxStatus()
     status.imagePresent = Base::FileInfo(status.image).isFile()
             && Base::FileInfo(status.stdlib).isDir();
     status.runtime = ImageHost::instance().runtime();
+    status.refusal = ImageHost::instance().refusal();
 #endif
     return status;
+}
+
+void ExpressionSandbox::onSandboxRefused(std::function<void()> listener)
+{
+#ifdef FC_EXPR_IMAGE_HOST
+    ImageHost::instance().addRefusalListener(std::move(listener));
+#else
+    (void)listener;
+#endif
 }
 
 void ExpressionSandbox::resetSandbox()
@@ -176,8 +186,13 @@ namespace
 bool routeThis(const App::Expression* expr)
 {
 #ifdef FC_EXPR_IMAGE_HOST
-    return !inImageEvaluation && expr->getOwner()
-            && ExpressionSandbox::evaluationRouted();
+    if (inImageEvaluation || !expr->getOwner())
+        return false;
+    if (ExpressionSandbox::evaluationRouted())
+        return true;
+    if (SandboxParams::getEvaluate())
+        ExpressionSandbox::ImageHost::instance().tellNotConfined();
+    return false;
 #else
     (void)expr;
     return false;

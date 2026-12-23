@@ -460,6 +460,13 @@ SandboxIndicator::SandboxIndicator(QWidget *parent)
     setAutoRaise(true);
     connect(this, &QToolButton::clicked, this, &SandboxIndicator::toggleRouting);
     observer = std::make_unique<ParamObserver>(this);
+    // The padlock is not to stay shut over a sandbox that did not start
+    App::ExpressionSandbox::onSandboxRefused([self = QPointer<SandboxIndicator>(this)] {
+        QMetaObject::invokeMethod(qApp, [self] {
+            if (self)
+                self->updateState();
+        }, Qt::QueuedConnection);
+    });
     updateState();
 }
 
@@ -503,6 +510,11 @@ void SandboxIndicator::updateState()
         state = tr("<b>Expression Python runs in this process.</b><br/>"
                    "The sandbox image is missing, so it cannot be used:<br/>"
                    "%1").arg(QString::fromStdString(status.image).toHtmlEscaped());
+    }
+    else if (status.enabled && !status.refusal.empty()) {
+        state = tr("<b>Expression Python runs in this process.</b><br/>"
+                   "The sandbox is switched on but cannot be used: %1.")
+                        .arg(QString::fromStdString(status.refusal).toHtmlEscaped());
     }
     else {
         state = tr("<b>Expression Python runs in this process.</b><br/>"
@@ -568,10 +580,12 @@ static bool offerPyodideBootstrap(QWidget *parent)
 void SandboxIndicator::toggleRouting()
 {
     auto status = App::ExpressionSandbox::sandboxStatus();
-    if (status.hostBuilt && !status.imagePresent && status.runtime == "pyodide"
-            && !status.enabled) {
+    if (status.hostBuilt && !status.imagePresent && status.runtime == "pyodide") {
         if (!offerPyodideBootstrap(getMainWindow()))
             return;
+        // What was tried before the install found none
+        App::ExpressionSandbox::resetSandbox();
+        App::ExpressionSandbox::setEvaluationRouted(false);
         status = App::ExpressionSandbox::sandboxStatus();
     }
     if (!status.hostBuilt || !status.imagePresent) {

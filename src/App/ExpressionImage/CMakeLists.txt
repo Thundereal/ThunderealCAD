@@ -56,10 +56,13 @@ get_filename_component(FC_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../.. ABSOLUTE)
 # (src/App/PyodideHost/guest): see ImageSources.cmake.
 include(${CMAKE_CURRENT_SOURCE_DIR}/ImageSources.cmake)
 fcx_add_facades_command()
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+fcx_add_sources_stamp(${Python3_EXECUTABLE})
 
 add_executable(fcx_image
     ImageMain.cpp
     ${FCX_FACADES_INC}
+    ${FCX_SOURCES_INC}
     ${FCX_IMAGE_COMMON}
     ${FCX_CORE_SLICE}
     ${FCX_BASE_SLICE}

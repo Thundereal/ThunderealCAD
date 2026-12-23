@@ -37,6 +37,7 @@
  * accessors.
  */
 
+#include <functional>
 #include <string>
 
 #include <FCConfig.h>
@@ -85,15 +86,22 @@ struct SandboxStatus
     /// without a host).  "pyodide" is the one FreeCAD can bootstrap
     /// (freecad.pyodide.install_runtime) when the image is missing.
     std::string runtime;
+    /// Why the last start of the image gave no sandbox; empty when it is
+    /// there or was not tried yet.
+    std::string refusal;
 
     /// Expressions actually run confined.
     bool confined() const
     {
-        return hostBuilt && imagePresent && enabled;
+        return hostBuilt && imagePresent && enabled && refusal.empty();
     }
 };
 
 AppExport SandboxStatus sandboxStatus();
+
+/// Called, on whatever thread it happens, when the sandbox was asked for
+/// and could not be started. Never without a host.
+AppExport void onSandboxRefused(std::function<void()> listener);
 
 /// Drop the live sandbox instance; the next evaluation starts a fresh
 /// one (after a package install, so the guest boots with it).  A no-op

@@ -3981,6 +3981,25 @@ TEST_F(ExpressionImageEvalTest, programsSurfaceStampMatchesHost)
     EXPECT_EQ(std::strlen(App::ExpressionSandbox::surfaceHash()), 64u);
 }
 
+TEST_F(ExpressionImageEvalTest, programsSourcesStampMatchesHost)
+{
+    // The guest was compiled from the sources this program was: the same
+    // parser, units and math classes. A wheel that was not is one whose
+    // results may differ, which the program says as it starts
+    // (register 932); no test of this build is to run on one.
+    auto& host = ImageHost::instance();
+    auto res = host.eval("__import__('_fcx').sources()", {});
+    ASSERT_TRUE(res.ok) << res.excType << ": " << res.message;
+    Base::PyGILStateLocker lock;
+    PyObject* v = host.decodeResult(res);
+    ASSERT_NE(v, nullptr);
+    ASSERT_TRUE(PyUnicode_Check(v)) << reprOf(v);
+    EXPECT_STREQ(PyUnicode_AsUTF8(v), App::ExpressionSandbox::sourcesHash());
+    Py_DECREF(v);
+    EXPECT_EQ(std::strlen(App::ExpressionSandbox::sourcesHash()), 64u);
+    EXPECT_EQ(host.refusal(), "");
+}
+
 TEST_F(ExpressionImageEvalTest, programsSurfaceRecordedAtSave)
 {
     // Meta["ExpressionSurface"] is written as a document that carries an

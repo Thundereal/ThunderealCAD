@@ -480,6 +480,8 @@ public:
     static bool registerKind(const std::string& kind, Handler handler);
     /// The worker's loop (freecad.worker.serve()): returns its exit code
     static int serve();
+    /// Whether this process is a worker of another one's pool
+    static bool serving();
 
     /// FreeCAD.workerPool(doc): a handle on the pool of `doc`, new reference
     static ::_object* pyObject(Document& doc);

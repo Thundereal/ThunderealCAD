@@ -446,6 +446,7 @@ PyObject* surfaceVersionFunc(PyObject*, PyObject* args)
 #ifdef FC_EXPR_IMAGE_HOST
         d.setItem("version", Py::Long(ExpressionSandbox::surfaceVersion()));
         d.setItem("hash", Py::String(ExpressionSandbox::surfaceHash()));
+        d.setItem("sources", Py::String(ExpressionSandbox::sourcesHash()));
         if (PyObject_IsTrue(guest)) {
             auto& host = ExpressionSandbox::ImageHost::instance();
             auto res = host.eval("__import__('_fcx').surface()", {});
@@ -460,6 +461,9 @@ PyObject* surfaceVersionFunc(PyObject*, PyObject* args)
             Py::Tuple t(stamp, true);
             d.setItem("guest_version", t[0]);
             d.setItem("guest_hash", t[1]);
+            auto own = host.eval("getattr(__import__('_fcx'), 'sources', lambda: '')()", {});
+            Py::Object sources(host.decodeResult(own), true);
+            d.setItem("guest_sources", sources.isNull() ? Py::Object(Py::String("")) : sources);
         }
 #else
         d.setItem("version", Py::Long(0));

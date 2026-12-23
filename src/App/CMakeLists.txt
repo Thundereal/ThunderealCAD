@@ -247,6 +247,13 @@ if(BUILD_EXPR_IMAGE_HOST)
     set_source_files_properties(${FCX_DISPATCH_INC} PROPERTIES
         GENERATED TRUE HEADER_FILE_ONLY TRUE)
 
+    # The stamp of the sources the guest is compiled from, compared with
+    # the guest's own when it starts
+    set(FC_SRC ${CMAKE_SOURCE_DIR}/src)
+    include(${CMAKE_CURRENT_SOURCE_DIR}/ExpressionImage/ImageSources.cmake)
+    fcx_add_sources_stamp(${PYTHON_EXECUTABLE})
+    list(APPEND ExpressionImageHost_SRC ${FCX_SOURCES_INC})
+
     # THE runtime (docs/PyodideHost.md): pyodide on the bare V8 of
     # v8-embed, behind the same seam.  Its two JavaScript files -- the
     # Web-environment shim and the boot/call glue -- are compiled INTO the
@@ -325,11 +332,25 @@ if(BUILD_EXPR_IMAGE_HOST)
             endif()
             install(FILES ${_wheel} DESTINATION ${CMAKE_INSTALL_DATADIR}/Pyodide/wheels)
             get_filename_component(_fcx_wheel_name "${_wheel}" NAME)
+            # A guest that is shipped as it is must be of these sources:
+            # formulas may give other results in it than the program's
+            set(_fcx_wheel_check "")
+            set(_fcx_wheel_deps "")
+            if(_fcx_wheel_name MATCHES "^fcx_image-")
+                set(_fcx_check_mode --check)
+                if(FREECAD_FCX_IMAGE_WHEEL_OTHER_SOURCES)
+                    set(_fcx_check_mode --check-warn)
+                endif()
+                set(_fcx_wheel_check COMMAND ${PYTHON_EXECUTABLE} ${FCX_STAMP_TOOL}
+                                     ${_fcx_check_mode} ${_wheel} ${FCX_STAMP_SRCS})
+                set(_fcx_wheel_deps ${FCX_STAMP_TOOL} ${FCX_SOURCES_INC})
+            endif()
             add_custom_command(
                 OUTPUT ${_fcx_wheel_data}/${_fcx_wheel_name}
+                ${_fcx_wheel_check}
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different
                         ${_wheel} ${_fcx_wheel_data}/${_fcx_wheel_name}
-                DEPENDS ${_wheel}
+                DEPENDS ${_wheel} ${_fcx_wheel_deps}
                 COMMENT "Mirroring ${_fcx_wheel_name} into the build tree")
             string(REGEX REPLACE "-.*" "" _wheel_target "${_fcx_wheel_name}")
             add_custom_target(${_wheel_target}_wheel ALL DEPENDS ${_fcx_wheel_data}/${_fcx_wheel_name})

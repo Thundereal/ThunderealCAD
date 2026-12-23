@@ -33,8 +33,11 @@ the staged runtime."""
 import json
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
+import zipfile
 
 import FreeCAD
 
@@ -141,6 +144,90 @@ class SandboxPyodideTest(unittest.TestCase):
         self.assertEqual(lay["current"], "")
         with self.assertRaises(self.p.RuntimeUnsupported):
             self.p.install_runtime("0.0.1", source=self.scratch)
+
+    def _with_guest_of(self, changed):
+        """What the Report view says as formulas run with the guest whose
+        module has the texts of `changed` replaced; and whether they ran in
+        it."""
+        mirror = self._staged_runtime()
+        if not mirror:
+            self.skipTest("no pinned pyodide distribution on this box")
+        wheel = FreeCAD.ExpressionSandbox.imageInfo()["image"]
+        name = os.path.join(self.scratch, os.path.basename(wheel))
+        with zipfile.ZipFile(wheel) as old, zipfile.ZipFile(name, "w") as new:
+            for item in old.infolist():
+                data = old.read(item)
+                if item.filename.endswith(".so"):
+                    for was, now in changed.items():
+                        self.assertEqual(data.count(was.encode()), 1, was)
+                        data = data.replace(was.encode(), now.encode())
+                if not item.filename.endswith("RECORD"):
+                    new.writestr(item, data, zipfile.ZIP_DEFLATED)
+        self.prefs.set_bool("Evaluate", True)
+        return self._formulas_run({"PyodideDir": mirror, "PyodideWheel": name})
+
+    def _formulas_run(self, settings):
+        """In a process of its own: each thing is said once in a session."""
+        script = os.path.join(self.scratch, "formulas.py")
+        with open(script, "w", encoding="utf-8") as f:
+            f.write(
+                "import FreeCAD as App\n"
+                "p = App.ParamGet(%r)\n"
+                "p.SetBool('Evaluate', True)\n"
+                "for k, v in %r.items():\n"
+                "    p.SetString(k, v)\n"
+                "d = App.newDocument('Formulas')\n"
+                "o = d.addObject('App::FeaturePython', 'Owner')\n"
+                "for i in range(3):\n"
+                "    print('ANSWER', App.ExpressionSandbox.evaluate(o, '%%d + 1' %% i))\n"
+                "print('ROUTED', App.ExpressionSandbox.routed())\n" % (PARAMS, settings)
+            )
+        home = tempfile.mkdtemp(prefix="home-", dir=self.scratch)
+        env = dict(os.environ, FREECAD_USER_HOME=home)
+        for key in ("FCX_PYODIDE", "FCX_PYODIDE_WHEEL", "FCX_PYODIDE_USER"):
+            env.pop(key, None)
+        exe = os.path.join(FreeCAD.getHomePath(), "bin", "FreeCADCmd")
+        if sys.platform == "win32":
+            exe += ".exe"
+        if not os.path.isfile(exe):
+            self.skipTest("no FreeCADCmd beside this program")
+        run = subprocess.run(
+            [exe, script],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            env=env,
+            timeout=120,
+        )
+        said = run.stdout.decode("utf-8", "replace")
+        self.assertEqual(said.count("ANSWER"), 3, said)
+        return said, "ROUTED True" in said
+
+    def test_a_guest_of_these_sources_says_nothing(self):
+        said, routed = self._with_guest_of({})
+        self.assertTrue(routed, said)
+        self.assertNotIn("Formulas", said)
+
+    def test_a_guest_of_other_sources_is_told(self):
+        stamp = FreeCAD.ExpressionSandbox.surfaceVersion()["sources"]
+        said, routed = self._with_guest_of({stamp: "0" * 64})
+        self.assertTrue(routed, said)
+        self.assertEqual(said.count("Formulas may give other results"), 1, said)
+        self.assertNotIn("without the sandbox", said)
+
+    def test_a_guest_with_other_members_is_refused(self):
+        members = FreeCAD.ExpressionSandbox.surfaceVersion()["hash"]
+        said, routed = self._with_guest_of({members: "0" * 64})
+        self.assertFalse(routed, said)
+        self.assertEqual(said.count("Formulas run without the sandbox"), 1, said)
+        self.assertIn("belongs to another version", said)
+
+    def test_no_runtime_is_told(self):
+        nothing = os.path.join(self.scratch, "nothing")
+        said, routed = self._formulas_run({"PyodideDir": nothing})
+        self.assertFalse(routed, said)
+        self.assertEqual(said.count("Formulas run without the sandbox"), 1, said)
+        self.assertIn("not installed", said)
 
     def test_install_runtime_locally_then_a_package(self):
         source = os.environ.get("FCX_PYODIDE_CORE_TARBALL") or self._staged_runtime()

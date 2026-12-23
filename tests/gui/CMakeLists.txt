@@ -6729,6 +6729,11 @@ fc_add_gui_test(GuiTdNoUndrawnLineStyles_tests_run td-no-undrawn-line-styles.py 
 fc_add_gui_test(GuiTdPageItemMenu_tests_run td-page-item-menu.py --timeout 400)
 fc_add_gui_test(GuiTdPageItemMenuRenderer_tests_run td-page-item-menu.py --timeout 400)
 set_property(TEST GuiTdPageItemMenuRenderer_tests_run APPEND PROPERTY ENVIRONMENT "GT_RENDERER=1")
+# ... which begins with Insert Dimension where edges or vertices are picked, and
+# keeps the picks (956)
+fc_add_gui_test(GuiTdItemMenuDimension_tests_run td-page-item-menu-dimension.py --timeout 300)
+fc_add_gui_test(GuiTdItemMenuDimensionRenderer_tests_run td-page-item-menu-dimension.py --timeout 300)
+set_property(TEST GuiTdItemMenuDimensionRenderer_tests_run APPEND PROPERTY ENVIRONMENT "GT_RENDERER=1")
 
 # A page tool's right-click menu: all the smart Dimension tool can do without a keyboard --
 # each dimension by name, next, place, take back a pick, clear, exit; the menu key, a finger

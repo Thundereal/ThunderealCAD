@@ -100,7 +100,6 @@ private Q_SLOTS:
     void onKeptContextMenu(const QPoint& pos);
     void onTabChanged(int index);
     void onFilterChanged(const QString& text);
-    void onResolvePending();
     void onSnapshot();
     void onTransactionContextMenu(const QPoint& pos);
     void onVersionContextMenu(const QPoint& pos);
@@ -367,7 +366,6 @@ private:
     /// the log's file, a line of its own (cut short in the middle)
     QLabel* _path {nullptr};
     QLineEdit* _filter {nullptr};
-    QPushButton* _resolve {nullptr};
     QPushButton* _snapshot {nullptr};
     QComboBox* _branch {nullptr};
     QPushButton* _newBranch {nullptr};

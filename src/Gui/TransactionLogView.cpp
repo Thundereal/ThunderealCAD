@@ -897,9 +897,17 @@ public:
         update();
     }
 
+    /// Its tooltip is its text, whatever that is set to
+    void setTextIsToolTip(bool on)
+    {
+        _tip = on;
+    }
+
 protected:
     void paintEvent(QPaintEvent*) override
     {
+        if (_tip && toolTip() != text())
+            setToolTip(text());
         QPainter painter(this);
         const QRect room = contentsRect();
         painter.drawText(room, int(alignment()) | Qt::TextSingleLine,
@@ -908,6 +916,7 @@ protected:
 
 private:
     Qt::TextElideMode _mode = Qt::ElideRight;
+    bool _tip = false;
 };
 
 /// A combo whose least width is a few characters: given less than it asks
@@ -1154,13 +1163,20 @@ public:
         // what was found. The box is the section's title; the objects come
         // after it, "compare ... of these"
         auto rows = new TwoPartRow(this);
-        auto compare = new QWidget(this);
+        // Its controls side by side were the panel's least width, 566 px on
+        // a dock that is to stand beside the model (register 957). What has
+        // no room goes under the button at the end, as in the branch row; no
+        // line more, which the panes above would pay for
+        auto compareRow = new Gui::ControlRow(this);
+        compareRow->setObjectName(QStringLiteral("diffCompareRow"));
+        compareRow->setControlsShrink(true);
+        auto compare = new QWidget(compareRow);
         auto layout = new QHBoxLayout(compare);
         layout->setContentsMargins(0, 0, 0, 0);
         auto of = new QWidget(this);
         auto objects = new QHBoxLayout(of);
         objects->setContentsMargins(0, 0, 0, 0);
-        rows->addWidget(compare);
+        rows->addWidget(compareRow);
         rows->addWidget(of);
         objects->addWidget(new QLabel(QObject::tr("Of:"), of));
         _slots = new QHBoxLayout();
@@ -1188,6 +1204,8 @@ public:
         _pairText = new ElidedLabel(compare);
         _pairText->setObjectName(QStringLiteral("diffPairText"));
         _pairText->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+        // what is compared, not the mode's caption
+        _pairText->setProperty(Gui::ControlRow::AloneProperty, true);
         layout->addWidget(_pairText);
         _pair = new ShortCombo(compare);
         _pair->setObjectName(QStringLiteral("diffPair"));
@@ -1230,6 +1248,10 @@ public:
         _only = new QCheckBox(QObject::tr("Differences only"), compare);
         _only->setObjectName(QStringLiteral("diffOnly"));
         layout->addWidget(_only);
+        compareRow->setWidget(compare);
+        // Something is drawn over the model: seen to be so with the box
+        // itself out of sight
+        compareRow->tellWhenOn(_inView, QObject::tr("Compare in the 3D view is on"));
         // What it says -- what to do next, what a comparison found -- ends
         // the objects' line, taking what is left of it and asking for
         // nothing: one line high whether it says anything or not, cut short
@@ -1918,14 +1940,14 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     layout->setContentsMargins(2, 2, 2, 2);
     layout->setSpacing(2);
 
+    // "Resolve pending" stood here: since every commit's values are written
+    // with it (docs/TransactionLogJournal.md sec 25.4) it had nothing to do
+    // (register 957)
     auto bar = new QHBoxLayout();
     _filter = new QLineEdit(this);
     _filter->setPlaceholderText(tr("Filter by object, property, name or kind"));
     _filter->setClearButtonEnabled(true);
     bar->addWidget(_filter, 1);
-    _resolve = new QPushButton(tr("Resolve pending"), this);
-    _resolve->setToolTip(tr("Serialise the live value behind every pending 'after' reference"));
-    bar->addWidget(_resolve);
     _snapshot = new QPushButton(tr("Snapshot"), this);
     _snapshot->setToolTip(tr("Take an unnamed version of the document as it stands (sec 16.3)"));
     bar->addWidget(_snapshot);
@@ -2001,12 +2023,20 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     branchRow->setWidget(branchWidget);
     layout->addWidget(branchRow);
 
-    _status = new QLabel(this);
-    _status->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    // Wrapped: a long status line (a comparison's summary runs to 1330 px)
-    // was the dock's minimum width, and docked beside the timeline it made
-    // the main window ask for 3000 px on a 1920 screen
-    _status->setWordWrap(true);
+    // One line, cut short where the panel is narrow, in full in its tooltip:
+    // wrapped, it took up to four lines from the panes below (register 957).
+    // Its text is copied from its menu, as the path's below.
+    auto status = new ElidedLabel(this);
+    status->setObjectName(QStringLiteral("logStatus"));
+    status->setTextIsToolTip(true);
+    status->setContextMenuPolicy(Qt::ActionsContextMenu);
+    auto copyStatus = new QAction(tr("Copy text"), status);
+    copyStatus->setObjectName(QStringLiteral("copyLogStatus"));
+    connect(copyStatus, &QAction::triggered, status, [status]() {
+        QApplication::clipboard()->setText(status->text());
+    });
+    status->addAction(copyStatus);
+    _status = status;
     layout->addWidget(_status);
     // The log's file on a line of its own. In the wrapped status it set the
     // panel's minimum width: a wrapped label is as wide as its longest
@@ -2339,7 +2369,6 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
             this, &TransactionLogView::onKeptContextMenu);
     connect(_tabs, &QTabWidget::currentChanged, this, &TransactionLogView::onTabChanged);
     connect(_filter, &QLineEdit::textChanged, this, &TransactionLogView::onFilterChanged);
-    connect(_resolve, &QPushButton::clicked, this, &TransactionLogView::onResolvePending);
     connect(_snapshot, &QPushButton::clicked, this, &TransactionLogView::onSnapshot);
     connect(_branch, qOverload<int>(&QComboBox::activated), this,
             &TransactionLogView::onBranchChosen);
@@ -6071,22 +6100,6 @@ void TransactionLogView::createBranch(int64_t version, int64_t seq)
     refresh();
 }
 
-void TransactionLogView::onResolvePending()
-{
-    auto l = log();
-    if (!l)
-        return;
-    try {
-        l->resolvePending();
-    }
-    catch (Base::Exception& e) {
-        FC_ERR("transaction log view: " << e.what());
-    }
-    // Refs on the ops shown change from pending to resolved.
-    onTransactionSelected();
-    updateStatus();
-}
-
 void TransactionLogView::onSnapshot()
 {
     if (!_doc)
@@ -6574,7 +6587,6 @@ void TransactionLogView::updateStatus()
     }
     if (!_doc) {
         _status->setText(tr("No active document"));
-        _resolve->setEnabled(false);
         _snapshot->setEnabled(false);
         return;
     }
@@ -6586,7 +6598,6 @@ void TransactionLogView::updateStatus()
         else
             _status->setText(tr("%1: no log yet (made at the first commit)")
                                  .arg(QString::fromUtf8(_doc->getName())));
-        _resolve->setEnabled(false);
         _snapshot->setEnabled(false);
         return;
     }
@@ -6595,7 +6606,6 @@ void TransactionLogView::updateStatus()
                              .arg(QString::fromUtf8(_doc->getName()), _readError));
         return;
     }
-    _resolve->setEnabled(true);
     _snapshot->setEnabled(!pinned());
     size_t versions = 0;
     try {
@@ -6647,11 +6657,10 @@ void TransactionLogView::updateStatus()
                         .arg(QString::fromStdString(_doc->pendingSaveMerge()));
     else if (_doc->isFileChangedElsewhere())
         modeText += QStringLiteral(", ") + tr("saved by another process: merged at the next save");
-    _status->setText(tr("%1 [%6]: %2 transactions, %3 versions, %4 pending, session %5")
+    _status->setText(tr("%1 [%5]: %2 transactions, %3 versions, session %4")
                          .arg(QString::fromUtf8(_doc->getName()))
                          .arg(_lastSeq)
                          .arg(static_cast<qulonglong>(versions))
-                         .arg(static_cast<qulonglong>(l->pendingCount()))
                          .arg(static_cast<qlonglong>(l->session()))
                          .arg(modeText));
     const QString file = QString::fromStdString(l->path());

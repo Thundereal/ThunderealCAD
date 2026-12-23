@@ -35,7 +35,15 @@ namespace
 {
 //! set on a control the row hid for want of room (tests read it)
 const char* OverflowProperty = "controlRowOverflow";
+
+//! a label of the control after it
+bool isCaption(const QWidget* w)
+{
+    return qobject_cast<const QLabel*>(w) && !w->property(ControlRow::AloneProperty).toBool();
+}
 }  // namespace
+
+const char* ControlRow::AloneProperty = "controlRowAlone";
 
 ControlRow::ControlRow(QWidget* parent)
     : QWidget(parent)
@@ -71,8 +79,7 @@ void ControlRow::setWidget(QWidget* widget)
     more->setToolButtonStyle(Qt::ToolButtonTextOnly);
     more->setAutoRaise(true);
     more->setFocusPolicy(Qt::TabFocus);
-    more->setToolTip(QCoreApplication::translate(
-        "Gui::ControlRow", "The controls this row has no room for"));
+    markMore();
     more->hide();
     QObject::connect(more, &QToolButton::clicked, this, [this] { openPopup(); });
     inner->show();
@@ -85,6 +92,34 @@ void ControlRow::watch(QWidget* child)
     if (child->isHidden()) {
         ownerHidden.insert(child);
     }
+}
+
+void ControlRow::tellWhenOn(QAbstractButton* control, const QString& says)
+{
+    told = control;
+    toldText = says;
+    QObject::connect(control, &QAbstractButton::toggled, this, [this] { markMore(); });
+    markMore();
+}
+
+void ControlRow::markMore()
+{
+    if (!more) {
+        return;
+    }
+    const bool on = told && told->isChecked()
+        && std::find(overflowed.begin(), overflowed.end(), told.data()) != overflowed.end();
+    QString tip = QCoreApplication::translate("Gui::ControlRow",
+                                              "The controls this row has no room for");
+    if (on) {
+        tip = toldText + QLatin1Char('\n') + tip;
+    }
+    more->setToolTip(tip);
+    more->setAccessibleName(tip);
+    // Checkable only while it tells: a click on it opens the popup, and would
+    // toggle it too -- openPopup() and closePopup() set it right again
+    more->setCheckable(on);
+    more->setChecked(on);
 }
 
 int ControlRow::rowHeight() const
@@ -136,6 +171,9 @@ QSize ControlRow::sizeHint() const
     for (const auto& hidden : overflowed) {
         if (hidden) {
             w += hidden->sizeHint().width();
+            if (shrinks && inner->layout()) {
+                w += std::max(0, inner->layout()->spacing());
+            }
         }
     }
     return {w, rowHeight()};
@@ -236,10 +274,11 @@ void ControlRow::relayout()
     }
     overflowed.clear();
     lay->invalidate();
-    const int full = lay->sizeHint().width();
+    const int full = shrinks ? lay->minimumSize().width() : lay->sizeHint().width();
     const int room = width();
     if (full <= room) {
         more->hide();
+        markMore();
         busy = false;
         place();
         updateGeometry();
@@ -264,7 +303,7 @@ void ControlRow::relayout()
         }
     }
     // a label goes with the control after it
-    while (cut > 0 && cut < order.size() && qobject_cast<QLabel*>(order[cut - 1])) {
+    while (cut > 0 && cut < order.size() && isCaption(order[cut - 1])) {
         --cut;
     }
     for (size_t i = cut; i < order.size(); ++i) {
@@ -272,7 +311,22 @@ void ControlRow::relayout()
         order[i]->setVisible(false);
         overflowed.emplace_back(order[i]);
     }
+    // The layout keeps some room past its last control (macOS: 9 px): by its
+    // own reckoning, one more goes while what is left is wider than the row
+    while (shrinks && cut > 0) {
+        lay->invalidate();
+        if (lay->minimumSize().width() <= fits) {
+            break;
+        }
+        do {
+            --cut;
+            order[cut]->setProperty(OverflowProperty, true);
+            order[cut]->setVisible(false);
+            overflowed.insert(overflowed.begin(), order[cut]);
+        } while (cut > 0 && isCaption(order[cut - 1]));
+    }
     more->setVisible(!overflowed.empty());
+    markMore();
     busy = false;
     place();
     updateGeometry();
@@ -324,8 +378,7 @@ void ControlRow::openPopup()
     int r = 0;
     for (size_t i = 0; i < moved.size(); ++i) {
         QWidget* w = moved[i].widget;
-        if (qobject_cast<QLabel*>(w) && i + 1 < moved.size()
-            && !qobject_cast<QLabel*>(moved[i + 1].widget)) {
+        if (isCaption(w) && i + 1 < moved.size() && !isCaption(moved[i + 1].widget)) {
             grid->addWidget(w, r, 0);
             grid->addWidget(moved[i + 1].widget, r, 1);
             ++i;
@@ -341,6 +394,7 @@ void ControlRow::openPopup()
     }
     busy = false;
     popup->installEventFilter(this);
+    markMore();
     popup->adjustSize();
     // below the button, its right edge on the button's, kept on the screen
     QPoint at = more->mapToGlobal(QPoint(more->width() - popup->width(), more->height()));

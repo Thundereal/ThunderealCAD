@@ -469,7 +469,10 @@ QVariant TransactionOpsModel::data(const QModelIndex& index, int role) const
                     return _namer.value ? _namer.value(op.vbefore) : QString();
                 case ColAfter:
                     if (op.op == "set" && op.vafter.empty()) {
-                        return panelTr("pending");
+                        // Of a log written before every commit's values were
+                        // stored with it (sec 25.4), or for the moment until
+                        // the newest row's are
+                        return panelTr("not stored");
                     }
                     return _namer.value ? _namer.value(op.vafter) : QString();
                 case ColDerived:

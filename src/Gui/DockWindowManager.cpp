@@ -23,13 +23,17 @@
 
 #include "PreCompiled.h"
 #ifndef _PreComp_
+# include <algorithm>
 # include <array>
+# include <cstdlib>
 # include <QAction>
 # include <QApplication>
 # include <QDockWidget>
+# include <QLayout>
 # include <QMap>
 # include <QMouseEvent>
 # include <QPointer>
+# include <QTabBar>
 # include <QTimer>
 #endif
 
@@ -157,6 +161,13 @@ struct DockWindowManagerP
     QTimer _timer;
     DockWidgetEventFilter _dockWidgetEventFilter;
     QPointer<OverlayManager> overlayManager;
+    bool _layoutRestored = false;
+
+    // The docks that have been open in the main window, over the restarts
+    ParameterGrp::handle opened() const
+    {
+        return _hPref->GetGroup("Opened");
+    }
 };
 } // namespace Gui
 
@@ -303,7 +314,66 @@ QDockWidget* DockWindowManager::addDockWindow(const char* name, QWidget* widget,
     };
     connect(dw, &QDockWidget::topLevelChanged, cb);
     connect(dw, &QDockWidget::dockLocationChanged, cb);
+    connect(dw, &QDockWidget::visibilityChanged, this, [this, dw](bool visible) {
+        // once the main window's layout has placed it
+        if (visible && d->_layoutRestored)
+            QTimer::singleShot(0, dw, [this, dw]() { onDockShown(dw); });
+    });
     return dw;
+}
+
+void DockWindowManager::layoutRestored()
+{
+    d->_layoutRestored = true;
+    auto opened = d->opened();
+    for (auto dw : d->_dockedWindows) {
+        if (!dw->isHidden())
+            opened->SetBool(dw->objectName().toUtf8().constData(), true);
+    }
+}
+
+void DockWindowManager::onDockShown(QDockWidget* dw)
+{
+    // Qt gives a dock area what its docks ask only until a layout is restored
+    // or a size set in it (QDockAreaLayout::fallbackToSizeHints): a dock
+    // opened for the first time after that had its least height, the
+    // transaction panel three rows (942). Not in an overlay or a window of
+    // its own, nor behind another tab, which Qt keeps out of sight
+    MainWindow* mw = getMainWindow();
+    if (dw->parentWidget() != mw || dw->isFloating() || !dw->isVisible() || dw->x() < 0
+            || mw->isRestoringWindowState())
+        return;
+    auto opened = d->opened();
+    const QByteArray name = dw->objectName().toUtf8();
+    if (name.isEmpty() || opened->GetBool(name.constData(), false))
+        return;
+    opened->SetBool(name.constData(), true);
+
+    const Qt::DockWidgetArea area = mw->dockWidgetArea(dw);
+    if (area != Qt::TopDockWidgetArea && area != Qt::BottomDockWidgetArea)
+        return;   // a side dock's width is the task view's or the user's
+    if (mw->layout())
+        mw->layout()->activate();
+    // Never lower than it is, and the view keeps half of what they share
+    const int now = dw->height();
+    const int shared = now + (mw->centralWidget() ? mw->centralWidget()->height() : 0);
+    const int height = std::min(dw->sizeHint().height(), shared / 2);
+    if (height <= now)
+        return;
+    // The size asked of a dock that shares its place is the place's, its tab
+    // bar in it
+    int bar = 0;
+    const auto tabBars = mw->findChildren<QTabBar*>(QString(), Qt::FindDirectChildrenOnly);
+    for (auto tabs : tabBars) {
+        const QRect g = tabs->geometry();
+        if (tabs->isVisible() && g.left() <= dw->geometry().right()
+                && g.right() >= dw->geometry().left()
+                && !mw->tabifiedDockWidgets(dw).isEmpty()
+                && (std::abs(g.top() - dw->geometry().bottom()) <= 4
+                    || std::abs(dw->geometry().top() - g.bottom()) <= 4))
+            bar = g.height();
+    }
+    mw->resizeDocks({dw}, {height + bar}, Qt::Vertical);
 }
 
 /**

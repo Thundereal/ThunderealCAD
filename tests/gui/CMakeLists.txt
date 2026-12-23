@@ -4979,6 +4979,12 @@ fc_add_gui_test(GuiOverlayReleaseGoesWithItsPress_tests_run
                 overlay-release-goes-with-its-press.py
                 --timeout 180)
 
+# register 949: a finger's tap and a click sent by a program go where they are, not where
+# the mouse pointer rests, over a clear part of an overlaid panel or elsewhere
+fc_add_gui_test(GuiOverlayTapWithThePointerParked_tests_run
+                overlay-tap-with-the-pointer-parked.py
+                --timeout 180)
+
 # An overlaid panel is see-through but for what backs its items, and its
 # transparent mode keeps it so while it has the focus.
 fc_add_gui_test(GuiOverlaySeeThrough_tests_run

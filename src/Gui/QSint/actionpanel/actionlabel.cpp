@@ -127,7 +127,15 @@ QSize ActionLabel::minimumSizeHint() const
     s.remove(QLatin1Char('&'));
     if (s.isEmpty())
         return sizeHint();
-    return hintFor(s.left(1) + QChar(0x2026));
+    const QString least = s.left(1) + QChar(0x2026);
+    QSize hint = hintFor(least);
+    // A style may give a push button a least width of its own (macOS), which
+    // is not the label's: what is added around the whole text, as shownText()
+    // counts it, is enough around the short one
+    QFontMetrics fm = fontMetrics();
+    const int around = hintFor(s).width() - fm.size(Qt::TextShowMnemonic, s).width();
+    hint.setWidth(qMin(hint.width(), around + fm.size(Qt::TextShowMnemonic, least).width()));
+    return hint;
 }
 
 QString ActionLabel::shownText() const

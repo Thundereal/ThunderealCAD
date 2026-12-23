@@ -419,6 +419,15 @@ struct RunningItem {
     std::string doc;
 };
 RunningItem s_running;
+/// What was running before is running again at the end, should an item ever
+/// run the pump itself.
+struct RunningScope {
+    RunningItem before = s_running;
+    RunningScope(bool refines, const std::string &doc) { s_running = {refines, doc}; }
+    ~RunningScope() { s_running = std::move(before); }
+    RunningScope(const RunningScope &) = delete;
+    RunningScope &operator=(const RunningScope &) = delete;
+};
 bool s_landingScheduled = false;
 /// A look at what the pump is holding back is on its way.
 bool s_landingPollScheduled = false;
@@ -563,8 +572,7 @@ void pumpLandings()
             // deferred rebuild) inherit its sweep order -- the
             // downgrade ledger's horizon rides the whole chain.
             Render::MeshSourceRegistry::DescentGenScope scope(item.gen);
-            Base::StateLocker refines(s_running.refines, item.waits);
-            s_running.doc = item.doc;
+            RunningScope running(item.waits, item.doc);
             item.fn();
         }
         const double d = since(t0, now());
@@ -596,9 +604,7 @@ void pumpLandings()
         auto t0 = now();
         {
             Render::MeshSourceRegistry::DescentGenScope scope(item.gen);
-            Base::StateLocker refines(s_running.refines,
-                                      !item.descent && !item.first);
-            s_running.doc = item.doc;
+            RunningScope running(!item.descent && !item.first, item.doc);
             item.body();
         }
         const double d = since(t0, now());
@@ -654,6 +660,8 @@ void purgeLevelGuiWork(const void *tag)
         if (it->tag == tag) {
             const bool counted = it->descent;
             const uint64_t gen = it->gen;
+            if (pumpDebugOn())
+                Base::Console().Message("level work purged (%s)\n", it->doc.c_str());
             it = s_guiWork.erase(it);
             if (counted)
                 Render::MeshSourceRegistry::instance().noteDescentSettled(
@@ -1537,8 +1545,12 @@ void PartGui::registerMeshLevelSource(const TopoDS_Shape &shape,
                         {
                             std::lock_guard<std::mutex> lock(s_refineMutex);
                             auto it = s_refineTokens.find(primary);
-                            if (it == s_refineTokens.end() || it->second != token)
+                            if (it == s_refineTokens.end() || it->second != token) {
+                                if (pumpDebugOn())
+                                    Base::Console().Message(
+                                        "level climb withdrawn (%s)\n", st->doc.c_str());
                                 return;
+                            }
                             s_refineTokens.erase(it);
                         }
                         apply(st->shape);

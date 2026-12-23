@@ -8428,6 +8428,11 @@ void ViewProviderPartExt::updateVisual()
         ++meshLadder.visualFillSeq;
         const void *tsh = cachedShape.getShape().TShape().get();
         const unsigned seq = meshLadder.visualFillSeq;
+        // Each of these lines has its answer, "run" or "given up", for the
+        // object it names: tests/gui/hold-per-document.py (register 938)
+        if (levelDebugOn())
+            Base::Console().Message("level rebuild left for later: %s\n",
+                                    getFullName().c_str());
         queueLandingRebuild(
             faceset ? static_cast<const void *>(faceset)
                     : static_cast<const void *>(lineset),
@@ -8439,8 +8444,18 @@ void ViewProviderPartExt::updateVisual()
                 // shape's claim.
                 TopoDS_Shape live = cachedShape.getShape();
                 if (live.IsNull() || live.TShape().get() != tsh
-                    || meshLadder.visualFillSeq != seq)
+                    || meshLadder.visualFillSeq != seq) {
+                    if (levelDebugOn())
+                        Base::Console().Message(
+                            "level rebuild given up: %s (%s)\n", getFullName().c_str(),
+                            live.IsNull() ? "no shape"
+                                : live.TShape().get() != tsh ? "another shape"
+                                                             : "a newer rebuild");
                     return;
+                }
+                if (levelDebugOn())
+                    Base::Console().Message("level rebuild run: %s\n",
+                                            getFullName().c_str());
                 Base::StateLocker deferred(s_deferredVisualRun);
                 updateVisual();
             });

@@ -1111,6 +1111,12 @@ fc_add_gui_test(GuiServeToolbarBrowser_tests_run
                 serve-toolbar-browser.py
                 --timeout 600)
 
+# register 948: a tool bar's icon that comes late, or whose answer was lost, is
+# on its button all the same. The same needs, and skips without.
+fc_add_gui_test(GuiServeToolbarSlowIconsBrowser_tests_run
+                serve-toolbar-slow-icons-browser.py
+                --timeout 320)
+
 # A view in a tab closed of itself, not through its tab: the tab goes with
 # it, and nothing reads the view that is gone (a segmentation fault).
 fc_add_gui_test(GuiViewCloseDirect_tests_run view-close-direct.py --timeout 180)

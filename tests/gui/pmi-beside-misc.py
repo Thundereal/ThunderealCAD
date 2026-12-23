@@ -1,4 +1,4 @@
-"""A body's PMI group stands beside Misc in the tree, and nothing is listed twice.
+"""A body's PMI group stands beside Misc in the tree, and nothing in a body is listed twice.
 
 The user, 2026-12-23, their first dimension: "why put pmi group under misc group. it should
 along side misc group. in addition, while the three features appear under pmi group in the tree
@@ -11,6 +11,13 @@ run. Claims, read from the tree as it is shown, every item expanded:
   - the set's item is the body's own child, right below Misc's;
   - Misc's item has none of them, and still takes what is Misc's (a VarSet);
   - undo takes the annotation set out of the tree, redo puts it back in the same place.
+
+Before that, with no annotation at all, each member of a body's groups was there twice, in its
+group and in the body itself, since a group's link to it is no claim (2026-10-26):
+
+  - a sketch, a datum plane, a binder and a variable set have one item each, in their groups;
+  - put in a group of the user's own in a body with no automatic groups, a sketch is in it only,
+    at once; taken out of it, or that step undone, it is the body's own again.
 """
 
 import os
@@ -75,6 +82,64 @@ def ends(tree, label):
     return [p for p in tree if p[-1] == label]
 
 
+def groups():
+    """What the body's groups list is listed once"""
+    doc = App.newDocument("BodyGroups")
+    part = doc.addObject("PartDesign::Body", "Grouped")
+    part.setAutoAuxGroup(True)
+    part.newObject("PartDesign::AdditiveBox", "Box")
+    where = {"Sketch": "Sketches", "Plane": "Datums", "Binder": "Misc", "Values": "Misc"}
+    for kind, name in (("Sketcher::SketchObject", "Sketch"), ("PartDesign::Plane", "Plane"),
+                       ("Part::SubShapeBinder", "Binder"), ("App::VarSet", "Values")):
+        part.newObject(kind, name)
+    doc.recompute()
+    settle(1)
+    tree = tree_of(part)
+    for name, group in where.items():
+        check("%s is listed once, in %s" % (name, group), ends(tree, name) == [(group, name)],
+              ends(tree, name))
+    check("a feature is the body's own", ends(tree, "Box") == [("Box",)], ends(tree, "Box"))
+    check("... and all are still the body's", len(part.Group) == 8, [o.Name for o in part.Group])
+
+    part = doc.addObject("PartDesign::Body", "Plain")
+    part.newObject("PartDesign::AdditiveBox", "PlainBox")
+    sketch = part.newObject("Sketcher::SketchObject", "PlainSketch")
+    group = doc.addObject("PartDesign::AuxGroup", "Mine")
+    part.Group = [group] + part.Group
+    group._Body = part
+    doc.recompute()
+    settle(1)
+    tree = tree_of(part)
+    check("a user's group, empty: the sketch is the body's own",
+          ends(tree, "PlainSketch") == [("PlainSketch",)], ends(tree, "PlainSketch"))
+    # as a drop on it in the tree does, and a drag out of it
+    group.ViewObject.dropObject(sketch)
+    settle(1)
+    tree = tree_of(part)
+    check("put in it: in it only", ends(tree, "PlainSketch") == [("Mine", "PlainSketch")],
+          ends(tree, "PlainSketch"))
+    group.ViewObject.dragObject(sketch)
+    settle(1)
+    tree = tree_of(part)
+    check("taken out: the body's own again", ends(tree, "PlainSketch") == [("PlainSketch",)],
+          ends(tree, "PlainSketch"))
+    # so with a step undone, and by a script
+    doc.UndoMode = 1
+    doc.openTransaction("Group it")
+    group.Group = [sketch]
+    doc.commitTransaction()
+    settle(1)
+    tree = tree_of(part)
+    check("put in by a script: in it only", ends(tree, "PlainSketch") == [("Mine", "PlainSketch")],
+          ends(tree, "PlainSketch"))
+    doc.undo()
+    settle(1)
+    tree = tree_of(part)
+    check("... undone: the body's own", ends(tree, "PlainSketch") == [("PlainSketch",)],
+          ends(tree, "PlainSketch"))
+    App.closeDocument(doc.Name)
+
+
 def body():
     Gui.activateWorkbench("PartDesignWorkbench")
     doc = App.newDocument("PMIBesideMisc")
@@ -129,6 +194,7 @@ def body():
 def run():
     try:
         body()
+        groups()
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

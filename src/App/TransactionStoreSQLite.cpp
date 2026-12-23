@@ -376,6 +376,10 @@ public:
             exec("PRAGMA journal_mode=DELETE");
             exec("PRAGMA journal_mode=MEMORY");
             exec("PRAGMA synchronous=OFF");
+            // What a row said before rewriteTexts() is gone from its page too,
+            // not only from the row: a folder's copy is brought up to date
+            // save after save and seldom made anew (register 987)
+            exec("PRAGMA secure_delete=ON");
         }
         else {
             exec("PRAGMA journal_mode=WAL");
@@ -1809,6 +1813,65 @@ public:
             const std::string def = index;
             exec("DROP INDEX IF EXISTS " + def.substr(0, def.find(" ON ")));
         }
+    }
+
+    size_t rewriteTexts(const std::function<std::string(const std::string&)>& change) override
+    {
+        static const char* const columns[][3] = {
+            {"txn", "seq", "name"}, {"txn", "seq", "script"}, {"meta", "key", "value"}};
+        size_t written = 0;
+        begin();
+        try {
+            for (const auto& c : columns) {
+                const std::string table = c[0], key = c[1], column = c[2];
+                struct Changed
+                {
+                    std::string key, text;
+                    char tag;
+                };
+                std::vector<Changed> changed;
+                // A longer script is stored packed (bindScript)
+                const bool script = column == "script";
+                auto s = prepare(("SELECT " + key + "," + column + " FROM " + table + " WHERE instr("
+                                  + column + ",'/') OR instr(" + column + ",char(92))"
+                                  + (script ? " OR typeof(script)='blob'" : "")).c_str());
+                while (stepRow(s)) {
+                    char tag = 0;
+                    std::string was;
+                    try {
+                        was = script ? columnPayload(s, 1, tag) : text(s, 1);
+                    }
+                    catch (const Base::Exception& e) {
+                        // One damaged row does not keep the history out of the file
+                        FC_WARN("row " << text(s, 0) << " is left as it is: " << e.what());
+                        continue;
+                    }
+                    std::string is = change(was);
+                    if (is != was)
+                        changed.push_back({text(s, 0), std::move(is), tag});
+                }
+                sqlite3_reset(s);
+                for (auto& r : changed) {
+                    // The key as the text it was read as: SQLite takes it for the
+                    // number a row's is
+                    s = prepare(("UPDATE " + table + " SET " + column + "=? WHERE " + key
+                                 + "=?").c_str());
+                    if (script)
+                        bindPayload(s, 1, r.tag, std::move(r.text));
+                    else
+                        bindText(s, 1, r.text);
+                    bindText(s, 2, r.key);
+                    step(s);
+                }
+                written += changed.size();
+            }
+            commit();
+        }
+        catch (...) {
+            rollback();
+            throw;
+        }
+        return written;
     }
 
     void addStringRefs(const std::string& owner,
@@ -3782,6 +3845,14 @@ private:
             }
             payload = script;
         }
+        bindPayload(s, i, tag, std::move(payload));
+    }
+
+    /// The text of a script column as bindScript() stores it: `tag` 'J' for one
+    /// with its names as ids, 0 for the text as it is; packed where that is
+    /// shorter.
+    static void bindPayload(sqlite3_stmt* s, int i, char tag, std::string payload)
+    {
 #ifdef FC_HAVE_ZSTD
         if (payload.size() > 128) {
             std::string out(ZSTD_compressBound(payload.size()), '\0');
@@ -3794,7 +3865,7 @@ private:
         }
 #endif
         if (!tag) {
-            bindText(s, i, script);
+            bindText(s, i, payload);
             return;
         }
         std::string blob(1, tag);
@@ -3802,18 +3873,20 @@ private:
         sqlite3_bind_blob(s, i, blob.data(), static_cast<int>(blob.size()), SQLITE_TRANSIENT);
     }
 
-    /// A script column as the row's JSON (bindScript).
-    std::string columnScript(sqlite3_stmt* s, int col)
+    /// A script column's text as stored, unpacked, and whether it has its names
+    /// as ids: `tag` 'J', else 0 (bindPayload).
+    static std::string columnPayload(sqlite3_stmt* s, int col, char& tag)
     {
+        tag = 0;
         if (sqlite3_column_type(s, col) != SQLITE_BLOB)
             return text(s, col);
         const auto* b = static_cast<const char*>(sqlite3_column_blob(s, col));
         const int n = sqlite3_column_bytes(s, col);
         if (!b || n < 1)
             return {};
-        const char tag = b[0];
+        const char form = b[0];
         std::string payload(b + 1, static_cast<size_t>(n - 1));
-        if (tag == 'Z' || tag == 'z') {
+        if (form == 'Z' || form == 'z') {
 #ifdef FC_HAVE_ZSTD
             const unsigned long long size =
                 ZSTD_getFrameContentSize(payload.data(), payload.size());
@@ -3831,10 +3904,21 @@ private:
                    "Transaction log: a row's script is compressed and this build has no zstd");
 #endif
         }
-        if (tag == 'z')
+        if (form == 'z')
             return payload;
-        if (tag != 'J' && tag != 'Z')
+        if (form != 'J' && form != 'Z')
             THROWM(Base::RuntimeError, "Transaction log: a row's script of an unknown form");
+        tag = 'J';
+        return payload;
+    }
+
+    /// A script column as the row's JSON (bindScript).
+    std::string columnScript(sqlite3_stmt* s, int col)
+    {
+        char tag = 0;
+        std::string payload = columnPayload(s, col, tag);
+        if (!tag)
+            return payload;
         auto j = nlohmann::ordered_json::parse(payload, nullptr, false);
         if (j.is_discarded())
             THROWM(Base::RuntimeError, "Transaction log: a row's script cannot be read");

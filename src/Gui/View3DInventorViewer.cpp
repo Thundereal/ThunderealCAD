@@ -143,6 +143,7 @@
 #include <App/ComplexGeoDataPy.h>
 #include <App/Application.h>
 #include <App/Document.h>
+#include <App/FileBlobManager.h>
 #include <App/GeoFeatureGroupExtension.h>
 #include <Quarter/devices/InputDevice.h>
 #include <Quarter/eventhandlers/EventFilter.h>
@@ -6094,13 +6095,22 @@ static void syncEnvImageEmbed(View3DInventor *view)
         return;
     }
     // Keep the copy we already have when it is the same image, or when
-    // the source is gone — a restored document holds the copy but not
-    // the original path (the source name is runtime state, so after a
-    // restore it reads empty).
-    if (!data->isEmpty()
-            && (data->getOriginalFileName() == src
-                || !Base::FileInfo(src).exists()))
-        return;
+    // the source is gone. A restored document knows the name it was read
+    // from and not the folder (register 987): of a file so named, whether
+    // the copy is that file is asked of what is in them.
+    if (!data->isEmpty()) {
+        const std::string from = data->getOriginalFileName();
+        const Base::FileInfo source(src);
+        if (from == src || !source.exists())
+            return;
+        if (from == source.fileName()) {
+            const Base::FileInfo copy(data->getValue());
+            if (copy.exists() && copy.size() == source.size()
+                    && App::FileBlobManager::hashFile(data->getValue())
+                        == App::FileBlobManager::hashFile(src))
+                return;
+        }
+    }
     try {
         data->setValue(src);
     }

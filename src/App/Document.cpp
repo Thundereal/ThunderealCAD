@@ -99,6 +99,7 @@ recompute path. Also, it enables more complicated dependencies beyond trees.
 
 #include <App/DocumentPy.h>
 #include <Base/Console.h>
+#include "NamesOnly.h"
 #include "SaveTrigger.h"
 #include <Base/ConsoleContext.h>
 #include <Base/Exception.h>
@@ -5927,7 +5928,8 @@ void Document::writeObjects(const std::vector<App::DocumentObject*>& obj,
             writer.Stream() << "Invalid=\"1\" ";
             auto desc = getErrorDescription(*it);
             if(desc)
-                writer.Stream() << "Error=\"" << Property::encodeAttribute(desc) << "\" ";
+                writer.Stream() << "Error=\"" << Property::encodeAttribute(withoutFolders(desc))
+                                << "\" ";
         }
         // Upstream's attribute, so a freeze survives both ways
         if ((*it)->isFreezed())
@@ -11105,6 +11107,8 @@ int64_t Document::saveToLog(const char* name)
     std::string xml;
     if (!FileBlobManager::readArchiveMember(file, "Document.xml", xml))
         THROWM(Base::FileException, ("cannot read the document of '" + file + "'").c_str());
+    // As a save writes it now (register 987)
+    xml = xmlWithoutFolders(xml);
     std::string saveId;
     {
         std::istringstream in(documentString(xml, "Version"));
@@ -17836,7 +17840,6 @@ Document::ImportResult Document::_importState(const std::string& path, const std
     j["import"] = std::move(m);
     nlohmann::json keep;
     keep["file"] = file;
-    keep["path"] = canonical;
     keep["branch"] = std::string();
     if (result.independent)
         keep["independent"] = true;
@@ -18873,7 +18876,6 @@ Document::ImportResult Document::importFork(const std::string& path, const std::
     j["import"] = std::move(m);
     nlohmann::json keep;
     keep["file"] = fork.file;
-    keep["path"] = FileHistory::canonicalPath(path);
     keep["branch"] = result.from;
     if (gap)
         keep["state"] = state;

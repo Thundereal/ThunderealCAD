@@ -905,12 +905,24 @@ public:
         std::string pendingCopy;
     };
     FolderTrack _folderTrack;
+    /// No value in the store has a folder left to clean (cleanOldValues)
+    bool _namesOnly {false};
     void folderSaved(const std::string& folder, const std::string& saveId);
     void untrackFolder();
     /// The embedded copy `copy` cut to the versions `travel` (sec 37.4 P1):
     /// each branch trimmed at the oldest of them on it where the bound
     /// binds -- a version older on its chain left out (`evictedAt` their
     /// rows), or `snapshots` unnamed ones on it. Returns the rows left out.
+    /** The values stored before saves wrote names alone (register 987): the
+     * folder taken out of each one's text, once for a store, before a copy of it
+     * leaves in a file. Each stays under the hash it has, so that rows, versions
+     * and other copies of the document still name it, and as long as it is, for
+     * the entries put together from it; what is kept as a delta on one is made
+     * whole first.
+     */
+    void cleanOldValues();
+    /// One of them: 1 cleaned, 0 with nothing to clean, -1 not to be read
+    int cleanOldValue(const std::string& hash);
     size_t trimCopy(TransactionStore& copy, const std::set<int64_t>& travel,
                     const std::set<int64_t>& evictedAt, long snapshots);
     /// The documents of the file and their branches (sec 27.7).

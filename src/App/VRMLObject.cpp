@@ -58,7 +58,8 @@ void VRMLObject::onChanged(const App::Property* prop)
 {
     if (prop == &VrmlFile) {
         std::string orig = VrmlFile.getOriginalFileName();
-        if (!orig.empty()) {
+        // (a restored one says its name alone)
+        if (orig.find_first_of("/\\") != std::string::npos) {
             // store the path name of the VRML file
             Base::FileInfo fi(orig);
             this->vrmlPath = fi.dirPath();

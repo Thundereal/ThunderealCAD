@@ -38,7 +38,7 @@ namespace PMI
 {
 
 struct Primitive;
-class TolerancedFeature;
+class ElementReference;
 
 /** A size or location dimension, or a basic one (docs/GDandT.md sec 4.4).
  *
@@ -117,7 +117,9 @@ public:
     }
 
     App::DocumentObjectExecReturn* execute() override;
-    TolerancedFeature* calloutFeature() const override;
+    /// What it is on: one of a size, two of a distance or an angle
+    std::vector<const ElementReference*> references() const;
+    const ElementReference* calloutReference() const override;
     void layout(Drawing& d, double h) const override;
     std::u32string equivalentText() const override;
     void onChanged(const App::Property* prop) override;

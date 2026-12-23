@@ -293,7 +293,7 @@ bool insidePlanarFace(const TopoDS_Face& face, const gp_Pnt& centre, gp_Pnt& tar
 
 bool Callout::calloutTarget(gp_Pnt& target) const
 {
-    return targetPoint(calloutFeature(), target);
+    return targetPoint(calloutReference(), target);
 }
 
 TopoDS_Shape Callout::mark(double) const
@@ -301,12 +301,12 @@ TopoDS_Shape Callout::mark(double) const
     return {};
 }
 
-bool Callout::targetPoint(const TolerancedFeature* feature, gp_Pnt& target)
+bool Callout::targetPoint(const ElementReference* feature, gp_Pnt& target)
 {
     if (!feature) {
         return false;
     }
-    TopoDS_Shape shape = feature->Shape.getShape().getShape();
+    TopoDS_Shape shape = feature->shape();
     if (shape.IsNull()) {
         return false;
     }
@@ -341,7 +341,7 @@ bool Callout::targetPoint(const TolerancedFeature* feature, gp_Pnt& target)
     return true;
 }
 
-bool Callout::defaultPlane(const TolerancedFeature* feature, double h, gp_Ax3& plane,
+bool Callout::defaultPlane(const ElementReference* feature, double h, gp_Ax3& plane,
                            gp_Pnt& target)
 {
     if (!targetPoint(feature, target)) {
@@ -379,7 +379,7 @@ bool Callout::defaultPlane(const TolerancedFeature* feature, double h, gp_Ax3& p
             z.Reverse();
         }
         double far = -1e100;
-        const TopoDS_Shape shape = feature->Shape.getShape().getShape();
+        const TopoDS_Shape shape = feature->shape();
         for (TopExp_Explorer xp(shape, TopAbs_VERTEX); xp.More(); xp.Next()) {
             far = std::max(far, gp_Vec(BRep_Tool::Pnt(TopoDS::Vertex(xp.Current())).XYZ())
                                     .Dot(gp_Vec(z)));
@@ -392,7 +392,7 @@ bool Callout::defaultPlane(const TolerancedFeature* feature, double h, gp_Ax3& p
     else if (p.type == Primitive::Plane) {
         z = p.dir;
     }
-    else if (p.type == Primitive::Line && feature->getKind() != TolerancedFeature::Axis
+    else if (p.type == Primitive::Line && feature->getKind() != ElementReference::Axis
              && !faces.empty() && faces.front().type == Primitive::Line) {
         // A line element -- a straight edge -- is read side on, not along
         // itself: from the top, else the front, else the right, the leader
@@ -405,7 +405,7 @@ bool Callout::defaultPlane(const TolerancedFeature* feature, double h, gp_Ax3& p
         }
     }
     else if (p.type == Primitive::Line || p.type == Primitive::Cylinder
-             || p.type == Primitive::Circle || feature->getKind() == TolerancedFeature::Axis) {
+             || p.type == Primitive::Circle || feature->getKind() == ElementReference::Axis) {
         // An axis is looked at along itself, from its end toward the
         // reader, and the leader goes to that end -- not to its middle,
         // inside the part. A hole's or a pin's surface the same way: its
@@ -426,7 +426,7 @@ bool Callout::defaultPlane(const TolerancedFeature* feature, double h, gp_Ax3& p
             z.Reverse();
         }
         double far = -1e100;
-        const TopoDS_Shape shape = feature->Shape.getShape().getShape();
+        const TopoDS_Shape shape = feature->shape();
         for (TopExp_Explorer xp(shape, TopAbs_VERTEX); xp.More(); xp.Next()) {
             gp_Pnt v = BRep_Tool::Pnt(TopoDS::Vertex(xp.Current()));
             double d = gp_Vec(v.XYZ()).Dot(gp_Vec(z));
@@ -517,7 +517,7 @@ View* Callout::planeView() const
 
 bool Callout::autoPlane(double h, gp_Ax3& plane, gp_Pnt& target) const
 {
-    if (!defaultPlane(calloutFeature(), h, plane, target)) {
+    if (!defaultPlane(calloutReference(), h, plane, target)) {
         return false;
     }
     if (View* view = planeView()) {
@@ -614,8 +614,8 @@ std::vector<TopoDS_Shape> Callout::landingInputs() const
     };
     for (auto obj : getOutList()) {
         shapeOf(obj);
-        if (auto feat = freecad_cast<TolerancedFeature*>(obj)) {
-            for (auto part : feat->References.getValues()) {
+        if (auto feat = TolerancedFeature::referenceOf(obj)) {
+            for (auto part : feat->references().getValues()) {
                 shapeOf(part);
             }
         }

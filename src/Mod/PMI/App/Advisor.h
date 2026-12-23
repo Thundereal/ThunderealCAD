@@ -33,7 +33,7 @@
 namespace PMI
 {
 
-class TolerancedFeature;
+class ElementReference;
 
 /** The tolerancing advisor (docs/GDandT.md sec 8; upstream's sub-issue
  * 29782): what may be said of a feature, from what it is -- a plane, two
@@ -44,13 +44,13 @@ namespace Advisor
 {
 /// The characteristics (GeometricTolerance::CharacteristicValue) that apply
 /// to the feature, the most usual first
-PMIExport std::vector<int> characteristics(const TolerancedFeature* feature);
+PMIExport std::vector<int> characteristics(const ElementReference* feature);
 
 /// The zone shapes (GeometricTolerance::ZoneShapeValue) that apply
-PMIExport std::vector<int> zoneShapes(const TolerancedFeature* feature, int characteristic);
+PMIExport std::vector<int> zoneShapes(const ElementReference* feature, int characteristic);
 
 /// Whether a material condition (M, L) may be given
-PMIExport bool materialCondition(const TolerancedFeature* feature, int characteristic);
+PMIExport bool materialCondition(const ElementReference* feature, int characteristic);
 
 /// Whether the characteristic takes a datum reference frame: 1 needs one,
 /// 0 may have one, -1 takes none

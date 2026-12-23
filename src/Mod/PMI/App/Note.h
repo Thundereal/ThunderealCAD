@@ -48,7 +48,7 @@ public:
     App::PropertyLink Feature;
 
     App::DocumentObjectExecReturn* execute() override;
-    TolerancedFeature* calloutFeature() const override;
+    const ElementReference* calloutReference() const override;
     void layout(Drawing& d, double h) const override;
     std::u32string equivalentText() const override;
     LeaderStyle leaderStyle() const override

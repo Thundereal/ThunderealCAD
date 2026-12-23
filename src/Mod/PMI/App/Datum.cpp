@@ -75,14 +75,14 @@ Datum::Datum()
                       "The simulated datum: a plane, an axis or a point");
 }
 
-TolerancedFeature* Datum::calloutFeature() const
+const ElementReference* Datum::calloutReference() const
 {
-    return getFeature();
+    return getReference();
 }
 
-TolerancedFeature* Datum::getFeature() const
+const ElementReference* Datum::getReference() const
 {
-    return freecad_cast<TolerancedFeature*>(Feature.getValue());
+    return TolerancedFeature::referenceOf(Feature.getValue());
 }
 
 std::vector<DatumTarget*> Datum::getTargets() const
@@ -98,11 +98,11 @@ std::vector<DatumTarget*> Datum::getTargets() const
 
 const App::DocumentObject* Datum::solid() const
 {
-    if (auto s = AnnotationSet::solidOf(getFeature())) {
+    if (auto s = AnnotationSet::solidOf(getReference())) {
         return s;
     }
     for (auto t : getTargets()) {
-        auto feat = freecad_cast<TolerancedFeature*>(t->Feature.getValue());
+        auto feat = TolerancedFeature::referenceOf(t->Feature.getValue());
         if (auto s = AnnotationSet::solidOf(feat)) {
             return s;
         }
@@ -243,7 +243,7 @@ bool Datum::isLegalLetter(const std::string& letter, bool asme, std::string& why
 
 TopoDS_Shape Datum::simulated() const
 {
-    auto feat = getFeature();
+    auto feat = getReference();
     if (!feat) {
         return getTargets().empty() ? TopoDS_Shape() : fromTargets();
     }
@@ -253,14 +253,14 @@ TopoDS_Shape Datum::simulated() const
         case Primitive::Plane:
             // The plane a datum feature simulator touches: the feature's
             // own (or derived) planar shape stands for it
-            shape = feat->Shape.getShape().getShape();
+            shape = feat->shape();
             break;
         case Primitive::Cylinder:
         case Primitive::Cone:
         case Primitive::Circle:
         case Primitive::Line: {
-            const TopoDS_Shape fs = feat->Shape.getShape().getShape();
-            if (feat->getKind() == TolerancedFeature::Axis) {
+            const TopoDS_Shape fs = feat->shape();
+            if (feat->getKind() == ElementReference::Axis) {
                 shape = fs;
             }
             else {
@@ -298,7 +298,7 @@ void Datum::onDocumentRestored()
 
 App::DocumentObjectExecReturn* Datum::execute()
 {
-    auto feat = getFeature();
+    auto feat = getReference();
     if (!feat && !getTargets().empty()) {
         // Established by its targets alone: they are drawn, each with its
         // symbol; a datum feature symbol needs a feature to stand on
@@ -334,7 +334,7 @@ App::DocumentObjectExecReturn* Datum::execute()
         setState(Invalid, why);
     }
     else if (feat->getState() == Broken) {
-        setState(Broken, "its feature is broken: " + feat->ConditionMessage.getStrValue());
+        setState(Broken, "its feature is broken: " + feat->message());
     }
     else if (p.type == Primitive::None) {
         setState(Invalid, "a datum feature must be a plane, a cylinder, a cone or a sphere");
@@ -489,9 +489,9 @@ DatumTarget::DatumTarget()
                       "The target: a vertex, an edge or a face");
 }
 
-TolerancedFeature* DatumTarget::calloutFeature() const
+const ElementReference* DatumTarget::calloutReference() const
 {
-    return freecad_cast<TolerancedFeature*>(Feature.getValue());
+    return TolerancedFeature::referenceOf(Feature.getValue());
 }
 
 Datum* DatumTarget::getDatum() const
@@ -600,8 +600,8 @@ TopoDS_Shape DatumTarget::makeShape() const
             }
             break;
         case Area:
-            if (auto feat = calloutFeature()) {
-                return feat->Shape.getShape().getShape();
+            if (auto feat = calloutReference()) {
+                return feat->shape();
             }
             return {};
     }
@@ -633,9 +633,9 @@ App::DocumentObjectExecReturn* DatumTarget::execute()
             return App::DocumentObject::StdReturn;
         }
     }
-    auto feat = calloutFeature();
+    auto feat = calloutReference();
     if (feat && feat->getState() == Broken) {
-        setState(Broken, "its feature is broken: " + feat->ConditionMessage.getStrValue());
+        setState(Broken, "its feature is broken: " + feat->message());
     }
     else {
         setState(Ok);

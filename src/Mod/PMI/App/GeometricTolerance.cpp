@@ -130,14 +130,14 @@ GeometricTolerance::Category GeometricTolerance::category(CharacteristicValue c)
     }
 }
 
-TolerancedFeature* GeometricTolerance::calloutFeature() const
+const ElementReference* GeometricTolerance::calloutReference() const
 {
-    return getFeature();
+    return getReference();
 }
 
-TolerancedFeature* GeometricTolerance::getFeature() const
+const ElementReference* GeometricTolerance::getReference() const
 {
-    return freecad_cast<TolerancedFeature*>(Feature.getValue());
+    return TolerancedFeature::referenceOf(Feature.getValue());
 }
 
 DatumReferenceFrame* GeometricTolerance::getDatumSystem() const
@@ -250,9 +250,9 @@ App::DocumentObjectExecReturn* GeometricTolerance::execute()
             return App::DocumentObject::StdReturn;
         }
     }
-    auto feat = getFeature();
+    auto feat = getReference();
     if (feat && feat->getState() == Broken) {
-        setState(Broken, "its feature is broken: " + feat->ConditionMessage.getStrValue());
+        setState(Broken, "its feature is broken: " + feat->message());
     }
     else {
         setState(Ok);

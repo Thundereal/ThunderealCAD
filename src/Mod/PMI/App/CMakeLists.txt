@@ -62,6 +62,8 @@ set(PMI_SRCS
   Hole.h
   PreCompiled.cpp
   PreCompiled.h
+  ElementReference.cpp
+  ElementReference.h
   TolerancedFeature.cpp
   TolerancedFeature.h
 )

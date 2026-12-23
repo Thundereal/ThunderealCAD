@@ -136,6 +136,7 @@ def start():
         return
     if not d.toggleViewAction().isChecked():
         d.toggleViewAction().trigger()
+    d.raise_()  # behind the Report view's tab it stands off the screen at its least width
     mw().showNormal()
     mw().resize(1400, 900)
     settle(800)
@@ -271,8 +272,10 @@ def where_the_log_lives():
          "characters, %d px; the made temporary folder's leaf %r" % (
              path, len(path), len(run), fm.horizontalAdvance(run), leaf if laid else ""))
     m = minimum()
-    own = bar().minimumSizeHint().width()
-    check("the panel's minimum width is its diff bar's and margins', not where its log lives",
+    # what its rows need, the log's path line left out
+    own = max([w.minimumSizeHint().width() for w in panel().children()
+               if isinstance(w, QtWidgets.QWidget) and w.isVisible() and w is not line] or [0])
+    check("the panel's minimum width is its rows' and margins', not where its log lives",
           m <= own + 24, (m, own, fm.horizontalAdvance(run)))
     check("the log's path has a line of its own, in full in its tooltip",
           line is not None and bool(path) and line.text() == path

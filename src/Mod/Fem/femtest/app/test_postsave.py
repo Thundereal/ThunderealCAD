@@ -70,20 +70,37 @@ class TestPostSave(unittest.TestCase):
         """The folders VTK's files went through that are still there"""
         return [n for n in os.listdir(FreeCAD.getTempPath()) if n.startswith("vtk_")]
 
+    def removeUnlistable(self, folder):
+        os.chmod(folder, 0o700)
+        for name in os.listdir(folder):
+            path = os.path.join(folder, name)
+            if os.path.isdir(path):
+                self.removeUnlistable(path)
+        shutil.rmtree(folder)
+
     @contextlib.contextmanager
     def foldersMadeNowCannotBeListed(self):
         """A folder made meanwhile can be written in, not listed. The one the
         frames go through has a name of its own each time (register 955)."""
         if sys.platform != "win32":
+            there = set(self.leftOvers())
             had = os.umask(0o400)
             try:
                 yield
             finally:
                 os.umask(had)
+                # what could not be listed could not be removed either
+                for name in set(self.leftOvers()) - there:
+                    self.removeUnlistable(os.path.join(FreeCAD.getTempPath(), name))
             return
         # the right to list, denied to everyone (S-1-1-0), an owner may do so,
         # for the folders made in the temporary one: inherited, not its own
         temp = os.path.normpath(FreeCAD.getTempPath())
+        # Windows hands such an entry to the folders already there as well: not
+        # done to the account's own temporary folder, other programs' too
+        own = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Temp")
+        if os.path.normcase(os.path.realpath(temp)) == os.path.normcase(os.path.realpath(own)):
+            self.skipTest("the temporary folder is the account's own: set TMP to one for the test")
         everyone = "*S-1-1-0"
         subprocess.run(["icacls", temp, "/deny", everyone + ":(CI)(IO)(RD)"],
                        check=True, capture_output=True)

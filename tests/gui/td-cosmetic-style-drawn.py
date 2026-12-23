@@ -20,7 +20,7 @@ Claims, for each style:
   - a Format set on a cosmetic edge, and on a centre line, draws it; and
     formatGeometricEdge called again on an edge draws the new one.
 And:
-  - no style given: solid, as before;
+  - no style given: the line it has, a new one's dashed (618);
   - a line number given wins over the style, in a maker and in a Format;
   - Format read, its weight changed, set again: the pattern stays; its style
     changed, set again: the new style is drawn;
@@ -291,8 +291,8 @@ def run():
         edge = view.getCosmeticEdge(plain)
         edge.Format = {"weight": WEIGHT, "color": RED}
         shown(doc)
-        check("a line made with no style, its Format set with none, is solid",
-              pattern(picture(), along(-50, 10, 14))[0] == "solid", edge.Format)
+        check("a line made with no style, its Format set with none, keeps its line: dashed",
+              pattern(picture(), along(-50, 10, 14))[0] == "dashed", edge.Format)
         got = []
         for s in range(1, 6):
             view.getCosmeticEdge(plain).Format = fmt(s)

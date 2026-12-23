@@ -6255,7 +6255,7 @@ fc_add_gui_test(GuiTdExtensionWrongSelectionSaysSo_tests_run
 # in the view's geometry and on the page -- a recompute after it too
 fc_add_gui_test(GuiTdCosmeticEditUndoRedraws_tests_run td-cosmetic-edit-undo-redraws.py --timeout 300)
 # register 618: Circle Centerlines are drawn in the centre line style, a new cosmetic line
-# starts Continuous, Select Line Attributes opens on Continuous, and the stale
+# starts dashed, Select Line Attributes opens on that line, and the stale
 # Decorations/CenterLineStyle a user.cfg stores is dropped (GT_SEED_CFG)
 fc_add_gui_test(GuiTdCentreLineStyleDefault_tests_run
                 td-centre-line-style-default.py
@@ -6266,6 +6266,10 @@ set_property(TEST GuiTdCentreLineStyleDefault_tests_run APPEND PROPERTY ENVIRONM
 # a small hole's cross plain and whole, a mark through each hole on the bolt circle -- and the
 # centre line style, or the one chosen, for new bolt circles and a script's centre lines
 fc_add_gui_test(GuiTdCentreLinesFromTheMiddle_tests_run td-centre-lines-from-the-middle.py
+                --timeout 300)
+# register 618: every tool that adds a line starts with a dashed one, threads too, and takes
+# the style chosen in Select Line Attributes; lines already in a drawing keep theirs
+fc_add_gui_test(GuiTdToolLinesStartDashed_tests_run td-tool-lines-start-dashed.py
                 --timeout 300)
 # register 859: a line a script asks for in a style is drawn in it -- the six cosmetic makers,
 # a Format set on a cosmetic edge or a centre line, formatGeometricEdge again -- or by a line

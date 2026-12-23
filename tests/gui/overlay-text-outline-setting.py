@@ -2,12 +2,14 @@
 
 The style sheet of the overlay said whether it is drawn, and nothing else did.
 View/DockOverlayTextOutline, "Outline text in overlaid panels" on the User
-Interface page: 0 as the style sheet says, 1 always, 2 never. Read is the first
-row of the overlaid model tree over a middle grey, light text with no icon: a
-pixel clearly darker than that grey is the outline's. Claims:
-  - 0: outlined with the Dark theme's sheet, not with a sheet of the user's own
-    that has enableEffect 0;
-  - 2: not with the first, 1: with the second;
+Interface page: 0 as the style sheet says, 1 always, 2 never. The themes' own
+sheets say no, the user's choice of 2026-12-23. Read is the first row of the
+overlaid model tree over a middle grey, light text with no icon: a pixel
+clearly darker than that grey is the outline's. Claims:
+  - 0: no outline with the Dark theme, and none asked for by any sheet a theme
+    of the source tree names; one with a sheet of the user's own that has
+    enableEffect 1;
+  - 1: one with the Dark theme, 2: none with that sheet;
   - each takes effect at once, the panels open;
   - the setting is on the User Interface page, by its name and with its three
     items, written there it is stored, and the search finds it.
@@ -184,24 +186,33 @@ def run():
             sheet = f.read()
         own = os.path.join(OUT, "mine.qss")
         with open(own, "w", encoding="utf-8") as f:
-            f.write(sheet.replace("qproperty-enableEffect: 1", "qproperty-enableEffect: 0"))
-        outlined("as the sheet says, the theme's", True)
-        VIEW.SetInt("DockOverlayTextOutline", 2)
-        outlined("never, the theme's sheet", False)
-        VIEW.SetInt("DockOverlayTextOutline", 0)
-        outlined("as the sheet says again", True)
-        WINDOW.SetString("OverlayActiveStyleSheet", own)
-        outlined("as the sheet says, one of the user's own without", False)
+            f.write(sheet.replace("qproperty-enableEffect: 0", "qproperty-enableEffect: 1"))
+        check("the setting is at 'as the style sheet says'",
+              VIEW.GetInt("DockOverlayTextOutline", 0) == 0)
+        outlined("as the sheet says, the theme's", False)
         VIEW.SetInt("DockOverlayTextOutline", 1)
-        outlined("always, that sheet", True)
+        outlined("always, the theme's sheet", True)
         VIEW.SetInt("DockOverlayTextOutline", 0)
-        WINDOW.SetString("OverlayActiveStyleSheet", named)
-        settle(1)
+        outlined("as the sheet says again", False)
+        WINDOW.SetString("OverlayActiveStyleSheet", own)
+        outlined("as the sheet says, one of the user's own with it", True)
+        VIEW.SetInt("DockOverlayTextOutline", 2)
+        outlined("never, that sheet", False)
+        VIEW.SetInt("DockOverlayTextOutline", 0)
+        outlined("that sheet again", True)
         seen = page()
         check("the setting is on its page, with three items", len(seen.get("items", ())) == 3
               and seen.get("name") == ["Outline text in overlaid panels"] and seen["at"] == 0, seen)
         check("set there it is stored", VIEW.GetInt("DockOverlayTextOutline", 0) == 2)
         outlined("never, set on the page", False)
+        for name in ("Dark-Outline", "Light-Outline", "Darker_overlay", "Dark-Modern_overlay",
+                     "Light-Modern_overlay"):
+            path = os.path.join(FreeCAD.getResourceDir(), "Gui", "Stylesheets", "overlay",
+                                name + ".qss")
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+            check("%s, which a theme names, draws none" % name,
+                  "qproperty-enableEffect: 0" in text and "enableEffect: 1" not in text)
         rows = found("outline text")
         check("the search finds it", any(r.endswith("View/DockOverlayTextOutline") for r in rows),
               rows[:6])

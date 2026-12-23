@@ -394,7 +394,7 @@ static const App::ParamRegistry::Registrar _OverlayParamsRegistrar({
         .setRange(0, 255, 5, 0),
     App::ParamInfo("Gui", "OverlayParams", "User parameter:BaseApp/Preferences/View", "DockOverlayTextOutline", "DockOverlayTextOutline", App::ParamInfo::Int, 0)
         .setTitle("Outline text in overlaid panels")
-        .setDoc("Draw a dark or light edge around what is written in the panels laid over the 3D view, or leave it to the overlay style sheet in use. The texts read on any one coloured background without it. Turn it on where what is shown behind a panel has many colours, as a large model or a picture.")
+        .setDoc("Draw a thin edge around the letters in the panels that lie over the 3D view. Choose Always when the text there is hard to read over a busy model. 'As the style sheet says' leaves it to the overlay style sheet; the ones that come with a theme draw none.")
         .setOnChange()
         .setProxy("ComboBox")
         .setItems({{"As the style sheet says", "", nullptr}, {"Always", "", nullptr}, {"Never", "", nullptr}}, false, true),
@@ -867,7 +867,7 @@ void OverlayParams::removeDockOverlayAlpha() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *OverlayParams::docDockOverlayTextOutline() {
     return QT_TRANSLATE_NOOP("OverlayParams",
-"Draw a dark or light edge around what is written in the panels laid over the 3D view, or leave it to the overlay style sheet in use. The texts read on any one coloured background without it. Turn it on where what is shown behind a panel has many colours, as a large model or a picture.");
+"Draw a thin edge around the letters in the panels that lie over the 3D view. Choose Always when the text there is hard to read over a busy model. 'As the style sheet says' leaves it to the overlay style sheet; the ones that come with a theme draw none.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

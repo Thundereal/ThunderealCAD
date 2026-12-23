@@ -421,6 +421,37 @@ static void takeSheetRule(Body *body, SheetMetalExtension *sheet)
         body->AddSolidBody.setValue(true);
 }
 
+namespace {
+// The groups the body makes and fills by itself: not a user's group, and not
+// the Elements group, whose role is its own (getGroupType() UnknownGroup)
+bool isAutoAuxGroup(const AuxGroup *group)
+{
+    if (!group)
+        return false;
+    switch (group->getGroupType()) {
+    case AuxGroup::SketchGroup:
+    case AuxGroup::DatumGroup:
+    case AuxGroup::MiscGroup:
+    case AuxGroup::SurfaceGroup:
+        return true;
+    default:
+        return false;
+    }
+}
+
+// What a module registers with the body as "Annotation": PMI's set and all in
+// it. The set is a group of its own, beside the body's
+bool isAnnotation(const App::DocumentObject *obj)
+{
+    return obj && Part::BodyBase::typeKind(obj->getTypeId()) == "Annotation";
+}
+
+bool isAnnotationSet(const App::DocumentObject *obj)
+{
+    return isAnnotation(obj) && Part::BodyBase::needsSolidBody(obj->getTypeId());
+}
+}  // namespace
+
 void Body::insertObject(App::DocumentObject* feature, App::DocumentObject* target, bool after)
 {
     if (target && !Group.find(target->getNameInDocument())) {
@@ -447,6 +478,15 @@ void Body::insertObject(App::DocumentObject* feature, App::DocumentObject* targe
             insertInto = model.begin();
         } else {
             insertInto = model.end();
+            // An annotation set goes behind the body's own groups, not
+            // below its features
+            if (isAnnotationSet(feature)) {
+                auto last = std::find_if(model.rbegin(), model.rend(), [](auto obj) {
+                    return isAutoAuxGroup(freecad_cast<AuxGroup*>(obj));
+                });
+                if (last != model.rend())
+                    insertInto = last.base();
+            }
         }
     } else {
         std::vector<App::DocumentObject*>::iterator targetIt = std::find (model.begin(), model.end(), target);
@@ -1438,25 +1478,6 @@ Body::getSiblings(App::DocumentObject *obj, bool all, bool reversed) const
     return res;
 }
 
-namespace {
-// The groups the body makes and fills by itself: not a user's group, and not
-// the Elements group, whose role is its own (getGroupType() UnknownGroup)
-bool isAutoAuxGroup(const AuxGroup *group)
-{
-    if (!group)
-        return false;
-    switch (group->getGroupType()) {
-    case AuxGroup::SketchGroup:
-    case AuxGroup::DatumGroup:
-    case AuxGroup::MiscGroup:
-    case AuxGroup::SurfaceGroup:
-        return true;
-    default:
-        return false;
-    }
-}
-}  // namespace
-
 bool Body::hasAutoAuxGroup() const
 {
     for (auto obj : Group.getValues()) {
@@ -1515,6 +1536,15 @@ void Body::addAutoAuxGroups(bool surfacesOnly)
         {AuxGroup::SurfaceGroup, AuxGroup::SurfaceRole},
     };
     std::vector<AuxGroup*> made;
+    // The first groups of a body that has its annotation set: the set is
+    // moved behind them, as one made after them is
+    auto set = last < 0 ? std::find_if(model.begin(), model.end(), isAnnotationSet) : model.end();
+    App::DocumentObject *annotations = set == model.end() ? nullptr : *set;
+    if (annotations) {
+        if (set - model.begin() < pos)
+            --pos;
+        model.erase(set);
+    }
     for (const auto &[type, name] : kinds) {
         if (there.count(type)
                 || (type == AuxGroup::SurfaceGroup ? !surfaces : surfacesOnly))
@@ -1528,6 +1558,8 @@ void Body::addAutoAuxGroups(bool surfacesOnly)
     }
     if (made.empty())
         return;
+    if (annotations)
+        model.insert(model.begin() + pos, annotations);
     Group.setValues(model);
     for (auto group : made)
         group->_Body.setValue(this);
@@ -1642,6 +1674,8 @@ bool Body::isAuxGroupAllowed(const App::AuxGroup *group, const App::DocumentObje
             && !type.isDerivedFrom(PartDesign::Solid::getClassTypeId())
             && !type.isDerivedFrom(PartDesign::SolidBody::getClassTypeId())
             && !type.isDerivedFrom(App::AuxGroup::getClassTypeId())
+            // PMI's set is beside this group, and holds its annotations
+            && !isAnnotation(obj)
             // left to the solid bodies of the sheets using it
             && !type.isDerivedFrom(SheetMetalRule::getClassTypeId());
     case AuxGroup::OtherGroup:

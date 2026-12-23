@@ -41,6 +41,9 @@ class Body;
  * Misc then leaves to it; the body makes one when the first surface comes
  * (Body::setAutoAuxGroup). Made active in a view it offers the Surface tool
  * bars (Gui::ToolContext).
+ *
+ * PMI's annotation set ("Annotation") is a group of its own: Misc leaves it
+ * and what is in it alone, and the body keeps it behind these groups.
  */
 class PartDesignExport AuxGroup : public App::AuxGroup
 {
@@ -58,6 +61,8 @@ public:
     }
 
     virtual bool allowDuplicateLabel() const override;
+
+    void onDocumentRestored() override;
 
     /// The roles of a Body's groups
     static const char *SketchRole;

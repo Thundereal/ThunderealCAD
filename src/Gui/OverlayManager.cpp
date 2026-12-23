@@ -50,6 +50,7 @@
 #include <QStyleOptionGroupBox>
 #include <QPropertyAnimation>
 #include <QRegularExpression>
+#include <QTabBar>
 #include <QTableView>
 #include <QTextBlock>
 #include <QTextLayout>
@@ -2245,6 +2246,17 @@ namespace
 {
 /// the position a test set for the overlays' pointer (setTestPointer)
 std::optional<QPoint> testPointer;
+
+/// Where a mouse, wheel or context menu event is, in global coordinates. Its own
+/// place, not the pointer's: a finger's tap and a click sent by a program leave the
+/// pointer where it is, and it may rest over a clear part of a panel (949)
+QPoint placeOf(const QEvent* ev)
+{
+    if (ev->type() == QEvent::ContextMenu) {
+        return static_cast<const QContextMenuEvent*>(ev)->globalPos();
+    }
+    return static_cast<const QSinglePointEvent*>(ev)->globalPosition().toPoint();
+}
 }  // namespace
 
 QPoint OverlayManager::pointerPos()
@@ -2594,6 +2606,11 @@ bool OverlayManager::eventFilter(QObject *o, QEvent *ev)
         if (ev->type() != QEvent::Wheel) {
             if (qobject_cast<OverlayTitleBar*>(o))
                 return false;
+            // A tab is a button too: a finger's tap brings no hover first, which
+            // gives it a ground, and its text is clear between the letters
+            if (auto bar = qobject_cast<QTabBar*>(o);
+                bar && bar->tabAt(bar->mapFromGlobal(placeOf(ev))) >= 0)
+                return false;
         } else if (qobject_cast<QScrollBar*>(o))
             return false;
 
@@ -2637,7 +2654,7 @@ bool OverlayManager::eventFilter(QObject *o, QEvent *ev)
 
         OverlayTabWidget *activeTabWidget = nullptr;
         int hit = 0;
-        QPoint pos = pointerPos();
+        const QPoint pos = placeOf(ev);
         if (OverlayParams::getDockOverlayAutoMouseThrough()
                     && ev->type() != QEvent::Wheel
                     && pos == d->_lastPos)
@@ -2721,7 +2738,7 @@ bool OverlayManager::eventFilter(QObject *o, QEvent *ev)
             return false;
 
         if (!activeTabWidget)
-            activeTabWidget = findTabWidget(qApp->widgetAt(pointerPos()));
+            activeTabWidget = findTabWidget(qApp->widgetAt(pos));
         // Passed on wherever the panel under the pointer has painted nothing,
         // its transparent mode on or not: the reporter's rule is the
         // background, "pass through on full transparent background". The mode
@@ -2750,6 +2767,11 @@ bool OverlayManager::eventFilter(QObject *o, QEvent *ev)
         }
         ev->accept();
         d->interceptEvent(hitWidget, ev);
+        if (const QPoint pointer = pointerPos(); pointer != pos) {
+            FC_LOG("overlay: event " << int(ev->type()) << " at " << pos.x() << "," << pos.y()
+                   << " passed on through " << activeTabWidget->objectName().toUtf8().constData()
+                   << " while the pointer is at " << pointer.x() << "," << pointer.y());
+        }
         keepCursor = true;
         if (ev->type() != QEvent::Wheel && ev->type() != QEvent::ContextMenu)
             d->showThroughCursor(activeTabWidget, d->lastIntercept);

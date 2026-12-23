@@ -76,6 +76,7 @@
 #include "MainWindow.h"
 #include "OverlayManager.h"
 #include "ViewParams.h"
+#include "TaskView/TaskTextFit.h"
 #include "ui_DlgTreeWidget.h"
 
 FC_LOG_LEVEL_INIT("Gui", true, true, true);
@@ -2035,6 +2036,14 @@ bool ToolTip::checkToolTip(QWidget *w, QHelpEvent *helpEvent) {
 
     if (tooltip.isEmpty())
         return false;
+
+    // A text cut in a task panel: its hint starts with the whole of it, which
+    // this filter, asked before the panel's, took away from a check box with a
+    // hint of its own once any of these tips had been shown (register 996)
+    if (TaskView::TaskTextFit::showsCut(w)) {
+        hideText();
+        return false;
+    }
 
     // The image an Action puts in its tip to be the tip's icon is taken out of
     // the text and drawn beside it, larger. It is told from an image that is

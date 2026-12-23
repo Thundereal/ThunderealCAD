@@ -132,6 +132,29 @@ DragEnd dragEndOf(const QEvent *ev)
     }
 }
 
+/** What the view in \a cell shows, in the words of the cell's menu: the label
+ * of the page or the spreadsheet, "3D view" for a 3D view. The view's title for
+ * any other, without the mark of a changed document.
+ */
+QString shownIn(const ViewAreaCell *cell)
+{
+    MDIView *view = cell ? cell->childView() : nullptr;
+    if (!view)
+        return {};
+    if (qobject_cast<View3DInventor*>(view))
+        return ViewAreaCell::tr("3D view");
+    // Such a view carries its object's name as its own (showCellMenu())
+    if (auto doc = view->getGuiDocument()) {
+        const QByteArray name = view->objectName().toUtf8();
+        auto obj = name.isEmpty() ? nullptr : doc->getDocument()->getObject(name.constData());
+        if (obj)
+            return QString::fromUtf8(obj->Label.getValue());
+    }
+    QString title = view->windowTitle();
+    title.remove(QLatin1String("[*]"));
+    return title.trimmed();
+}
+
 } // namespace
 
 namespace Gui {
@@ -141,7 +164,8 @@ namespace Gui {
  * A small grip in the cell's top-left corner opening the cell
  * management + content menu. Subtle until hovered, so it does not
  * compete with the scene; it is the discoverable counterpart of the
- * invisible corner action zones.
+ * invisible corner action zones. While the cursor is on it, it is as wide as
+ * the name of what the cell shows takes, and says it (register 962).
  */
 class ViewAreaMenuButton : public QWidget
 {
@@ -156,7 +180,39 @@ public:
         // object name is what tests and stylesheets can find it by.
         setObjectName(QStringLiteral("ViewAreaMenuButton"));
         setCursor(Qt::ArrowCursor);
-        setToolTip(QObject::tr("View cell menu"));
+        setToolTip(QObject::tr("Click to choose what this view shows,\n"
+                               "or to split, maximize or close it."));
+    }
+
+    /// Its place at rest, and how wide it may be there while it says what the
+    /// cell shows: ViewAreaCell::placeChrome()
+    void place(const QRect &home, int room)
+    {
+        _home = home;
+        _room = room;
+        fit();
+    }
+    /// As wide as it has to be now. The cell shows something else, or it was
+    /// given another name
+    void fit()
+    {
+        _shown = _hover ? shownIn(_cell) : QString();
+        QRect at = _home;
+        if (!_shown.isEmpty()) {
+            const QFontMetrics fm(font());
+            const int margins = Size + 2 * Gap;
+            const int width = qMin(margins + fm.horizontalAdvance(_shown), _room);
+            if (width <= margins + fm.averageCharWidth()) {
+                _shown.clear();  // no room for a name
+            }
+            else {
+                _shown = fm.elidedText(_shown, Qt::ElideRight, width - margins);
+                at.setSize(QSize(width, qMax(_home.height(), fm.height() + 2)));
+            }
+        }
+        setProperty("shownLabel", _shown);
+        setGeometry(at);
+        update();
     }
 
 protected:
@@ -175,14 +231,15 @@ protected:
         // never guesses they are there never finds them. Reaching the
         // one piece of visible cell chrome shows both of them.
         _cell->showZoneHint(true);
-        update();
+        raise();
+        fit();
     }
     void leaveEvent(QEvent *ev) override
     {
         QWidget::leaveEvent(ev);
         _hover = false;
         _cell->showZoneHint(false);
-        update();
+        fit();
     }
     void paintEvent(QPaintEvent *) override
     {
@@ -199,15 +256,25 @@ protected:
         pen.setWidth(2);
         p.setPen(pen);
         const int m = 4;
+        const int top = (height() - Size) / 2;
         for (int i = 0; i < 3; ++i) {
-            int y = m + i * (Size - 2 * m) / 2;
+            int y = top + m + i * (Size - 2 * m) / 2;
             p.drawLine(m, y, Size - m, y);
+        }
+        if (!_shown.isEmpty()) {
+            p.drawText(QRect(Size + Gap, 0, width() - Size - Gap, height()),
+                       Qt::AlignVCenter | Qt::AlignLeft, _shown);
         }
     }
 
 private:
+    /// Between the three lines and the name, and after it
+    static constexpr int Gap = 4;
     ViewAreaCell *_cell;
     bool _hover = false;
+    QRect _home;
+    int _room = 0;
+    QString _shown;
 };
 
 /** The active cell's border, drawn as a widget rather than as paint on
@@ -869,6 +936,9 @@ void ViewAreaCell::hostView(MDIView *view)
                      getMainWindow(), &MainWindow::showMessage);
     QObject::connect(getMainWindow(), &MainWindow::windowStateChanged,
                      view, &MDIView::windowStateChanged);
+    // The title of a page or a spreadsheet follows its label
+    QObject::connect(view, &QWidget::windowTitleChanged,
+                     _menuButton, [button = _menuButton]() { button->fit(); });
     // Qt-level destruction of the child (e.g. the document is closing
     // and deleteSelf ran) collapses the cell.
     //
@@ -1026,7 +1096,14 @@ void ViewAreaCell::placeChrome()
     }
     _zoneTopRight->setGeometry(topRight);
     _zoneBottomLeft->setGeometry(bottomLeft);
-    _menuButton->setGeometry(menu);
+    // the room the menu button has to say what the cell shows: up to the zone in
+    // the other corner, or to what covers the cell beside it
+    int end = topRight.top() < menu.bottom() ? topRight.left() : width();
+    for (const QRect &r : covered) {
+        if (r.left() > menu.right() && r.top() <= menu.bottom() && r.bottom() >= menu.top())
+            end = qMin(end, r.left());
+    }
+    _menuButton->place(menu, end - menu.left());
     for (OverlayScrollBars *laid : overlaid) {
         auto a = qobject_cast<QAbstractScrollArea*>(laid->parent());
         if (!a)
@@ -1086,6 +1163,7 @@ MDIView *ViewAreaCell::releaseView()
                         getMainWindow(), &MainWindow::showMessage);
     QObject::disconnect(getMainWindow(), &MainWindow::windowStateChanged,
                         view, &MDIView::windowStateChanged);
+    QObject::disconnect(view, nullptr, _menuButton, nullptr);
     layout()->removeWidget(view);
     view->setParent(nullptr);
     return view;

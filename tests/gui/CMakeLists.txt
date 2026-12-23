@@ -4314,6 +4314,11 @@ fc_add_gui_test(GuiViewCellMenu_tests_run
                 view-cell-menu.py
                 --timeout 180)
 
+# The cell's menu button says what the cell shows while the cursor is on it (962).
+fc_add_gui_test(GuiViewButtonNamesTheView_tests_run
+                view-button-names-the-view.py
+                --timeout 180)
+
 # The 3D view is drawn while a recompute runs (entry 247 (a)).
 fc_add_gui_test(GuiViewDrawnDuringRecompute_tests_run
                 view-drawn-during-recompute.py

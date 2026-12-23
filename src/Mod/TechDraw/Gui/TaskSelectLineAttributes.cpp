@@ -150,8 +150,22 @@ void TaskSelectLineAttributes::setUiEdit()
 
 }
 
+namespace
+{
+bool lineStyleChosen = false;
+}
+
+bool TaskSelectLineAttributes::styleChosen()
+{
+    return lineStyleChosen;
+}
+
 bool TaskSelectLineAttributes::accept()
 {
+    // OK on a panel in which the style was left alone chose the width or the colour
+    if (activeAttributes->getLineNumber() != ui->cbLineStyle->currentIndex() + 1) {
+        lineStyleChosen = true;
+    }
     activeAttributes->setStyle(ui->cbLineStyle->currentIndex() + 1);
     activeAttributes->setLineNumber(ui->cbLineStyle->currentIndex() + 1);
 

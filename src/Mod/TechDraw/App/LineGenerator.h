@@ -43,9 +43,15 @@
 #include <string>
 #include <vector>
 
+#include <memory>
+#include <vector>
+
 #include <QPen>
 
 namespace TechDraw {
+
+class BaseGeom;
+using BaseGeomPtr = std::shared_ptr<BaseGeom>;
 
 class TechDrawExport LineGenerator {
 public:
@@ -65,6 +71,38 @@ public:
     //! "noline" is not (ASME's 11, "Other plane"). A list of styles leaves it
     //! out, as a line given it could not be seen, nor picked again
     bool isDrawn(size_t lineNumber);
+
+    /** Whether a pen draws a centre line's pattern: a long mark, a gap, a shorter
+     * mark -- a dash or a dot -- and a gap. A dashed or a dotted line is none.
+     */
+    static bool isCentrePattern(const QPen& pen);
+    /** The pattern of a centre line laid out from its middle (register 946).
+     *
+     * A pen's pattern begins at the line's end and stops where the line does: on a
+     * small hole the long dash left the circle uncrossed on one side. Here an open
+     * line of \a length (mm) begins and ends with the long mark and has one in its
+     * middle, the pattern stretched or squeezed to come out even; one so short that
+     * the long mark would be under 3 mm is drawn plain, as ISO 128 has it for small
+     * circles.
+     *
+     * \a marks: on a closed line, the places along it, in mm from where it starts,
+     * that are to have a long mark -- the holes of a bolt circle; the pattern is
+     * fitted between each two. None: one at its start.
+     *
+     * A pen with another pattern is left as it is.
+     */
+    static void layCentreLine(QPen& pen, double length, bool closed = false,
+                              std::vector<double> marks = {});
+    /** layCentreLine() for a view's line \a geom, a straight line, an arc or a circle.
+     *
+     * \a edges: the view's lines; a circle with its centre on \a geom gets a long
+     * mark there. \a start and \a increasing: the angle at which the path of a
+     * circle starts, and whether the angle grows along it (radians, in the view's
+     * coordinates, y down). The two ways a page is drawn both ask here.
+     */
+    static void layCentreLine(QPen& pen, const BaseGeomPtr& geom,
+                              const std::vector<BaseGeomPtr>& edges, double start,
+                              bool increasing);
 
     static int fromQtStyle(Qt::PenStyle style);
     static std::vector<std::string> getAvailableLineStandards();

@@ -39,10 +39,16 @@
 #ifndef _PreComp_
 #endif
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <locale>
 #include <mutex>
 #include <sstream>
+
+#include <BRepAdaptor_Curve.hxx>
+#include <GCPnts_AbscissaPoint.hxx>
+#include <Standard_Failure.hxx>
 
 #include <QVector>
 
@@ -51,6 +57,7 @@
 
 #include <Mod/TechDraw/App/Preferences.h>
 #include <Mod/TechDraw/App/DrawUtil.h>
+#include <Mod/TechDraw/App/Geometry.h>
 #include <Mod/TechDraw/App/LineNameEnum.h>
 
 #include "Preferences.h"
@@ -185,6 +192,180 @@ QPen LineGenerator::getLinePen(size_t lineNumber, double nominalLineWidth)
     return linePen;
 }
 
+
+bool LineGenerator::isCentrePattern(const QPen& pen)
+{
+    if (pen.style() != Qt::CustomDashLine) {
+        return false;
+    }
+    const QVector<qreal> p = pen.dashPattern();
+    return p.size() == 4 && p[0] > p[2];
+}
+
+void LineGenerator::layCentreLine(QPen& pen, double length, bool closed,
+                                  std::vector<double> marks)
+{
+    if (!isCentrePattern(pen) || pen.widthF() <= 0.0 || length <= 0.0) {
+        return;
+    }
+    const QVector<qreal> plain = pen.dashPattern();
+    const double period = plain[0] + plain[1] + plain[2] + plain[3];
+    // a pattern is counted in the pen's width
+    const double whole = length / pen.widthF();
+    // Squeezed further than this it is no pattern any more: a long mark under 3 mm,
+    // whatever the line's width, or a gap that the marks' round ends close
+    constexpr double LongMark = 3.0;
+    constexpr double Gap = 1.5;
+    const double least =
+        std::max(LongMark / (plain[0] * pen.widthF()), Gap / std::min(plain[1], plain[3]));
+
+    if (!closed) {
+        // a long mark, then an even number of periods, each ending in one
+        double half = std::max(1.0, std::round((whole - plain[0]) / (2.0 * period)));
+        auto fitOf = [&]() { return whole / (plain[0] + 2.0 * half * period); };
+        // rather fewer and longer marks than too short ones
+        while (half > 1.0 && fitOf() < least) {
+            half -= 1.0;
+        }
+        const double fit = fitOf();
+        if (fit < least) {
+            pen.setStyle(Qt::SolidLine);
+            return;
+        }
+        QVector<qreal> fitted;
+        for (const qreal part : plain) {
+            fitted.push_back(part * fit);
+        }
+        pen.setDashPattern(fitted);
+        pen.setDashOffset(0.0);
+        return;
+    }
+
+    for (double& mark : marks) {
+        mark = std::fmod(std::fmod(mark, length) + length, length) / pen.widthF();
+    }
+    std::sort(marks.begin(), marks.end());
+    // two circles about one point are one place
+    const double same = 0.5 * plain[0];
+    marks.erase(std::unique(marks.begin(), marks.end(),
+                            [same](double a, double b) { return b - a < same; }),
+                marks.end());
+    if (marks.size() > 1 && marks.front() + whole - marks.back() < same) {
+        marks.pop_back();
+    }
+    if (marks.empty()) {
+        marks.push_back(0.0);
+    }
+
+    // on, off, on, off: from the middle of the first place's long mark all round to
+    // it again. A mark that goes on from the one before is one with it.
+    QVector<qreal> laid;
+    auto on = [&laid](double part) {
+        if (laid.size() % 2 == 1) {
+            laid.back() += part;
+        }
+        else {
+            laid.push_back(part);
+        }
+    };
+    // the renderer counts a pattern's parts in a byte
+    constexpr int Most = 250;
+    for (size_t i = 0; i < marks.size(); ++i) {
+        const double next = i + 1 < marks.size() ? marks[i + 1] : marks.front() + whole;
+        const double way = next - marks[i];
+        double count = std::max(1.0, std::round(way / period));
+        while (count > 1.0 && way / (count * period) < least) {
+            count -= 1.0;
+        }
+        const double fit = way / (count * period);
+        if (fit < least) {
+            on(way);
+            continue;
+        }
+        if (laid.size() + 4.0 * count > Most) {
+            laid.clear();
+            break;
+        }
+        on(0.5 * plain[0] * fit);
+        for (int n = 0; n < static_cast<int>(count); ++n) {
+            laid.push_back(plain[1] * fit);
+            laid.push_back(plain[2] * fit);
+            laid.push_back(plain[3] * fit);
+            on((n + 1 < count ? 1.0 : 0.5) * plain[0] * fit);
+        }
+    }
+    double first = marks.front();
+    if (laid.isEmpty()) {
+        // too long to be written out: the plain pattern, even all round
+        const double fit = whole / (std::max(1.0, std::round(whole / period)) * period);
+        for (const qreal part : plain) {
+            laid.push_back(part * fit);
+        }
+        first -= 0.5 * laid[0];
+    }
+    else if (laid.size() == 1) {
+        pen.setStyle(Qt::SolidLine);
+        return;
+    }
+    else {
+        // the last part is on, as the first is: one mark, at the pattern's start
+        const double last = laid.back();
+        laid.pop_back();
+        laid[0] += last;
+        first -= last;
+    }
+    pen.setDashPattern(laid);
+    // the pattern starts at `first`; the line starts before it
+    pen.setDashOffset(std::fmod(whole - std::fmod(first + whole, whole), whole));
+}
+
+void LineGenerator::layCentreLine(QPen& pen, const BaseGeomPtr& geom,
+                                  const std::vector<BaseGeomPtr>& edges, double start,
+                                  bool increasing)
+{
+    if (!geom || !isCentrePattern(pen)) {
+        return;
+    }
+    if (geom->getGeomType() == CIRCLE) {
+        const auto circle = std::static_pointer_cast<Circle>(geom);
+        const double radius = circle->radius;
+        // a hole on the bolt circle: its centre as near to it as a thin line is wide
+        constexpr double OnLine = 0.1;
+        std::vector<double> marks;
+        for (const BaseGeomPtr& edge : edges) {
+            if (!edge || edge == geom || edge->getCosmetic()
+                || (edge->getGeomType() != CIRCLE && edge->getGeomType() != ARCOFCIRCLE)) {
+                continue;
+            }
+            const Base::Vector3d out =
+                std::static_pointer_cast<Circle>(edge)->center - circle->center;
+            if (std::fabs(std::hypot(out.x, out.y) - radius) > OnLine) {
+                continue;
+            }
+            const double angle = std::atan2(out.y, out.x) - start;
+            marks.push_back((increasing ? angle : -angle) * radius);
+        }
+        layCentreLine(pen, 2.0 * M_PI * radius, true, marks);
+        return;
+    }
+    double length = 0.0;
+    if (geom->getGeomType() == GENERIC) {
+        const auto& points = std::static_pointer_cast<Generic>(geom)->points;
+        for (size_t i = 1; i < points.size(); ++i) {
+            length += (points[i] - points[i - 1]).Length();
+        }
+    }
+    else if (geom->getGeomType() == ARCOFCIRCLE && !geom->getOCCEdge().IsNull()) {
+        try {
+            BRepAdaptor_Curve curve(geom->getOCCEdge());
+            length = GCPnts_AbscissaPoint::Length(curve);
+        }
+        catch (const Standard_Failure&) {
+            return;
+        }
+    }
+    layCentreLine(pen, length);
+}
 
 //! convert Qt line style to closest ISO line number
 int LineGenerator::fromQtStyle(Qt::PenStyle style)

@@ -164,6 +164,30 @@ void discretize(const TechDraw::BaseGeomPtr& geom, float deflection,
     }
 }
 
+// Where discretize() begins a circle, as an angle about its centre, and
+// whether the angle grows from there: a centre line's dashes are laid out
+// along the path as it is walked.
+void circlePathStart(const TechDraw::BaseGeomPtr& geom, double& start,
+                     bool& increasing)
+{
+    if (geom->getGeomType() != TechDraw::CIRCLE || geom->getOCCEdge().IsNull())
+        return;
+    const Base::Vector3d centre =
+        std::static_pointer_cast<TechDraw::Circle>(geom)->center;
+    try {
+        BRepAdaptor_Curve curve(geom->getOCCEdge());
+        const double first = curve.FirstParameter();
+        const gp_Pnt p = curve.Value(first);
+        const gp_Pnt q =
+            curve.Value(first + 0.01 * (curve.LastParameter() - first));
+        start = std::atan2(p.Y() - centre.y, p.X() - centre.x);
+        increasing = (p.X() - centre.x) * (q.Y() - centre.y)
+                - (p.Y() - centre.y) * (q.X() - centre.x) > 0.0;
+    }
+    catch (const Standard_Failure&) {
+    }
+}
+
 void emitPolyline(Page2D::Recorder& rec, const std::vector<Pt>& pts,
                   float ox, float oy)
 {
@@ -383,6 +407,13 @@ EdgeStroke resolveEdgeStroke(TechDraw::DrawViewPart* dvp,
                 .asValue<QColor>());
         pen = lineGen.getBestPen(format->getLineNumber(),
                                  (Qt::PenStyle)format->m_style, weight);
+        if (geom->getCosmetic() && TechDraw::LineGenerator::isCentrePattern(pen)) {
+            double start = 0.0;
+            bool increasing = true;
+            circlePathStart(geom, start, increasing);
+            TechDraw::LineGenerator::layCentreLine(pen, geom, dvp->getEdgeGeometry(), start,
+                                                   increasing);
+        }
         asked = Rez::guiX(weight);
         formatVisible = format->m_visible;
     }

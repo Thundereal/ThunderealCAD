@@ -121,7 +121,8 @@ def _text3d(dim):
     """Where a dimension's text stands as the 3D view lays it out, in its plane's
     coordinates. Not the middle of all it draws: from a hole its extension lines
     come from inside the part"""
-    if dim.Type in ("Width", "Distance"):
+    edge = _edge_of(dim)
+    if dim.Type in ("Width", "Distance") or edge and isinstance(edge.Curve, Part.Line):
         # Its line along the plane's x axis from side to side, the text on it
         h = dim.TextHeight.Value if dim.TextHeight.Value > 0 else 3.5
         return App.Vector(_centre3d(dim).x, h, 0)
@@ -532,9 +533,20 @@ def _across(view, subs, scale):
 ANGLES = ("Angle", "AngleBeside")
 
 
+# How the length of a curved edge is drawn: a Distance on it that MeasureAlongEdge
+ALONG = "Along"
+
+
 def _kind(d):
-    """How the dimension \a d is drawn: its Type, or AngleBeside"""
+    """How the dimension \a d is drawn: its Type, AngleBeside or ALONG"""
+    if d.Type == "Distance" and d.MeasureAlongEdge:
+        return ALONG
     return "AngleBeside" if d.Type == "Angle" and d.Supplement else d.Type
+
+
+def _type(kind):
+    """TechDraw's Type of a dimension drawn as \a kind"""
+    return "Distance" if kind == ALONG else kind.replace("Beside", "")
 
 
 def _dimension_lines(view, subs, kind, at, size, scale, reach=0.0):
@@ -746,6 +758,8 @@ def _place_dimension(view, subs, kind, wanted, size, boxes, segments, bounds, sc
                       2 * my - wanted[1] if kind == "DistanceX" else wanted[1]))
     elif kind == "DistanceY":
         sides.append((2 * mx - wanted[0], wanted[1]))
+    elif kind == ALONG:
+        sides.append((2 * mx - wanted[0], 2 * my - wanted[1]))
     else:
         sides.append((2 * mx - wanted[0], 2 * my - wanted[1]))
         # and close by, on either side, going out from there: its slant takes the
@@ -1113,6 +1127,11 @@ def _unknown(dim):
     """Why no view gets \a dim: its kind is one _dimension does not draw; or None"""
     if dim.Type in ("Diameter", "Radius", "Width"):
         return None
+    if dim.Type == "CurveLength":
+        edge = _edge_of(dim)
+        if edge is None:
+            return KIND
+        return CLOSED if edge.isClosed() else None
     if dim.Type not in ("Distance", "Angle", "AngularSize"):
         return KIND
     sides = _sides(dim)
@@ -1137,6 +1156,55 @@ def _sides(dim):
     if dim.Type in ("Width", "AngularSize"):
         return [[f] for f in (_faces_of(dim.Features[0]) if dim.Features else [])]
     return [_faces_of(f) for f in dim.Features]
+
+
+def _edge_of(dim):
+    """The one edge a length along an edge is of, in the document's coordinates; or
+    None: a file's may be of several, or along faces"""
+    if dim.Type != "CurveLength" or len(dim.Features) != 1:
+        return None
+    subs = [(obj, sub) for obj, names in dim.Features[0].References for sub in names]
+    if len(subs) != 1 or not subs[0][1].startswith("Edge"):
+        return None
+    try:
+        return _global(*subs[0])
+    except Exception:
+        return None
+
+
+def _length_plan(view, names, shape, dim, scale, extent, at):
+    """_dimension's for the length of an edge: where the view shows it whole and
+    true, a straight one's between its ends, a curved one's along it"""
+    edge = _edge_of(dim)
+
+    def places(e):
+        t0, t1 = e.FirstParameter, e.LastParameter
+        return [e.valueAt(t) for t in (t0, (t0 + t1) / 2, t1)]
+
+    for i, index in _visible(names):
+        e3 = shape.Edges[index - 1]
+        if abs(e3.Length - edge.Length) > 1e-6 * max(1.0, edge.Length) \
+                or any(edge.distToShape(Part.Vertex(p))[0] > 1e-6 for p in places(e3)):
+            continue
+        e2 = view.getEdgeByIndex(i)
+        if abs(e2.Length - dim.Nominal.Value) > 1e-4 * max(1.0, dim.Nominal.Value):
+            continue  # seen aslant
+        first, middle, last = places(e2)
+        if isinstance(edge.Curve, Part.Line):
+            found = []
+            for p in (first, last):
+                for n in range(len(view.getVertexNames())):
+                    if (view.getVertexByIndex(n).Point - p).Length < 1e-4:
+                        found.append(("Vertex%d" % n, None, p))
+                        break
+            return _distance_plan(dim, found, scale, extent, at) if len(found) == 2 else None
+        if at is None:
+            # Off its middle, to the side it bulges to
+            out = middle - (first + last) / 2
+            out = out.normalize() if out.Length > 1e-6 else App.Vector(0, 1, 0)
+            at = (middle.x * scale + 10 * out.x, middle.y * scale + 10 * out.y)
+        return ALONG, ["Edge%d" % i], at
+    return None
 
 
 def _axis_of(feat):
@@ -1193,6 +1261,8 @@ def _dimension(view, names, shape, dim, direction, scale, extent, at=None, offse
         # as the place it is cleared for (an aslant one is turned along it)
         out = e2.Curve.Radius * scale + 10.0
         return dim.Type, ["Edge%d" % i], (cx + out, cy)
+    if dim.Type == "CurveLength":
+        return _length_plan(view, names, shape, dim, scale, extent, at)
     sides = _sides(dim)
     if len(sides) != 2:
         return None
@@ -1331,6 +1401,7 @@ ANGLE = "the angle of a cone is not brought over yet"
 AXIS = "an angle to a hole or a pin is not brought over yet"
 POINT = "a distance to a point, an edge or a curved face is not brought over yet"
 KIND = "dimensions of its kind are not brought over yet"
+CLOSED = "the length of a closed edge is not brought over yet"
 NO_PAGE = "the view is on no page"
 DETAIL = "a detail view cannot take them yet"
 NOT_DRAWN = "it was made, and is not on the page"
@@ -1592,10 +1663,12 @@ def importAnnotations(view, every=False, replace=False):
                                                    kind == "AngleBeside").text(wanted, size))
         if d is not None:
             # Where the user has it; on what the view shows now
-            if d.Type != kind.replace("Beside", ""):
-                d.Type = kind.replace("Beside", "")
+            if d.Type != _type(kind):
+                d.Type = _type(kind)
             if _subs(d) != subs:
                 d.References2D = [(view, sub) for sub in subs]
+            if d.MeasureAlongEdge != (kind == ALONG):
+                d.MeasureAlongEdge = kind == ALONG
             updated.append(d)
             keepdims.add(d.Name)
             if replace:
@@ -1725,9 +1798,10 @@ def importAnnotations(view, every=False, replace=False):
             d.X, d.Y = x, y
             continue
         d = view.Document.addObject("TechDraw::DrawViewDimension", "Dimension")
-        d.Type = kind.replace("Beside", "")
+        d.Type = _type(kind)
         d.MeasureType = "Projected"
         d.References2D = [(view, sub) for sub in subs]
+        d.MeasureAlongEdge = kind == ALONG
         d.Source = dim
         d.Label = dim.Label
         d.X, d.Y = x, y

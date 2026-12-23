@@ -159,6 +159,14 @@ public:
     /// one of this type. Lengths in mm, angles in degrees.
     bool measure(double& value, std::string& why) const;
 
+    /// How many features the size it gives is of, "4X": the holes, the pins or
+    /// the balls of a diameter's or a radius's feature that have it; else 1
+    int count() const;
+    /// The one edge a CurveLength is of; null for faces, or for several
+    TopoDS_Shape edge() const;
+    /// Whether that edge is straight
+    bool isStraight() const;
+
     static const char* TypeEnums[];
     static const char* AngleSideEnums[];
     static const std::vector<std::string>& modifierNames();

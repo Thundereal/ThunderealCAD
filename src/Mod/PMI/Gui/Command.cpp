@@ -556,8 +556,9 @@ CmdPMIDimension::CmdPMIDimension()
     sAppModule = "PMI";
     sGroup = QT_TR_NOOP("PMI");
     sMenuText = QT_TR_NOOP("Dimension");
-    sToolTipText = QT_TR_NOOP("A dimension measured from the model: a hole's diameter, the width "
-                              "between two opposed faces, the distance between two features");
+    sToolTipText = QT_TR_NOOP("A dimension measured from the model: a hole's diameter, one "
+                              "diameter for several equal holes, an edge's length, the width "
+                              "between two opposed faces, the distance between two elements");
     sWhatsThis = "PMI_Dimension";
     sStatusTip = sToolTipText;
     sPixmap = "PMI_Dimension";
@@ -572,16 +573,13 @@ void CmdPMIDimension::activated(int)
         return;
     }
     const auto& a = picks[0].surface;
-    if (picks.size() == 1 && a.type == PMI::Primitive::Line) {
-        QMessageBox::information(Gui::getMainWindow(), QObject::tr("PMI"),
-                                 QObject::tr("Dimension: an edge's length is not a dimension "
-                                             "yet; pick two elements for the distance between "
-                                             "them"));
-        abortCommand();
-        return;
+    std::vector<PMI::Primitive> all;
+    for (auto& pick : picks) {
+        all.push_back(pick.surface);
     }
     if (picks.size() == 1) {
-        // The size its surface has: none for a plane or a point alone
+        // The size its surface has: none for a plane or a point alone. An
+        // edge that is no circle has its length
         const char* type = nullptr;
         switch (a.type) {
             case PMI::Primitive::Cylinder:
@@ -598,13 +596,17 @@ void CmdPMIDimension::activated(int)
                 type = "AngularSize";
                 break;
             default:
+                if (picks[0].face.rfind("Edge", 0) == 0) {
+                    type = "CurveLength";
+                }
                 break;
         }
         if (!type) {
             QMessageBox::information(Gui::getMainWindow(), QObject::tr("PMI"),
                                      QObject::tr("Dimension: one face has a size when it is a "
-                                                 "cylinder, a sphere, a cone or a fillet; pick "
-                                                 "two elements for the distance between them"));
+                                                 "cylinder, a sphere, a cone or a fillet, and "
+                                                 "an edge its length; pick two elements for the "
+                                                 "distance between them"));
             abortCommand();
             return;
         }
@@ -615,14 +617,30 @@ void CmdPMIDimension::activated(int)
     }
     else {
         const auto& b = picks[1].surface;
+        // Holes of one size, "4X" -- between two the distance is asked for --
+        // or one hole picked at more than one of its faces and rims
+        const int holes = PMI::Geom::equalHoles(all);
         // Two faces facing apart, a pattern of such pairs, a slot
-        std::vector<PMI::Primitive> all;
-        for (auto& pick : picks) {
-            all.push_back(pick.surface);
-        }
         double size = 0;
         bool width = PMI::Geom::width(all, size);
-        if (width) {
+        if (holes == 1 || holes > 2) {
+            makeFeature(this, picks, nullptr);
+            addToSet(this, "Dimension", "Dimension");
+            doCommand(Doc, "_obj.Type = 'Diameter'");
+            doCommand(Doc, "_obj.Features = [_feat]");
+        }
+        else if (!width && picks.size() > 2) {
+            // Never a distance between the first two, the rest dropped
+            QMessageBox::information(
+                Gui::getMainWindow(), QObject::tr("PMI"),
+                QObject::tr("Dimension: %1 elements are picked. More than two make one dimension "
+                            "when they are holes of the same diameter, or the faces of a slot; "
+                            "pick two elements for the distance between them")
+                    .arg(int(picks.size())));
+            abortCommand();
+            return;
+        }
+        else if (width) {
             makeFeature(this, picks, nullptr);
             addToSet(this, "Dimension", "Dimension");
             doCommand(Doc, "_obj.Type = 'Width'");

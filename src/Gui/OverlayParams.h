@@ -253,7 +253,7 @@ public:
     //@{
     /// Accessor for parameter DockOverlayTextOutline
     ///
-    /// Draw a dark or light edge around what is written in the panels laid over the 3D view, or leave it to the overlay style sheet in use. The texts read on any one coloured background without it. Turn it on where what is shown behind a panel has many colours, as a large model or a picture.
+    /// Draw a thin edge around the letters in the panels that lie over the 3D view. Choose Always when the text there is hard to read over a busy model. 'As the style sheet says' leaves it to the overlay style sheet; the ones that come with a theme draw none.
     static long getDockOverlayTextOutline();
     static const long & defaultDockOverlayTextOutline();
     static void removeDockOverlayTextOutline();

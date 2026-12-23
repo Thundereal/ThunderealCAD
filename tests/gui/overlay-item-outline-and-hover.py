@@ -54,6 +54,8 @@ from PySide import QtCore, QtGui, QtWidgets
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 VIEW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
+# the outline is what is read here, and the themes leave it off (register 923)
+VIEW.SetInt("DockOverlayTextOutline", 1)
 TREE = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/TreeView")
 DOC = "ItemLook"
 ALPHA = 180

@@ -17,7 +17,7 @@ Gui--OverlayTabWidget {
   qproperty-effectOffsetY: 0.0;
   qproperty-effectWidth: 2;
   qproperty-effectHeight: 2;
-  qproperty-enableEffect: 1;
+  qproperty-enableEffect: 0;
 }
 
 Gui--OverlayTabWidget::tab-bar:top,

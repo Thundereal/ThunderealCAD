@@ -7,8 +7,8 @@ grey of 108, 2.4 to 1.
 
 A Pad selected, its properties shown; the looks Dark, Light and Classic, docked
 and overlaid, overlaid over the look's own 3D background, a middle grey, black
-and white. The overlay's outline effect is off, by a copy of the look's own
-sheet: it would be read for the text. Claims, a row's ground being the colour most of it has:
+and white. The overlay's outline effect is off, by its setting: it would be
+read for the text. Claims, a row's ground being the colour most of it has:
   - Dark, docked and over its own background: a second row is 1.3 to 1 or more
     against a first, and lighter;
   - every look: a second row is not the colour of a first one;
@@ -147,35 +147,9 @@ def six(rgb):
 
 
 def outline(on):
-    """The look's own overlay sheet, or a copy of it with the outline off"""
-    window = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/MainWindow")
-    own = window.GetString("OverlayActiveStyleSheet")
-    if on:
-        window.SetString("OverlayActiveStyleSheet", outline.own)
-    else:
-        outline.own = own
-        path = own
-        if not os.path.isabs(path):
-            path = os.path.join(FreeCAD.getResourceDir(), "Gui", "Stylesheets", "overlay", own)
-        with open(path, encoding="utf-8") as f:
-            sheet = f.read()
-        plain = sheet.replace("qproperty-enableEffect: 1", "qproperty-enableEffect: 0")
-        copy = os.path.join(OUT, os.path.basename(own))
-        with open(copy, "w", encoding="utf-8") as f:
-            f.write(plain)
-        check("%s: a copy without the outline" % own, plain != sheet)
-        window.SetString("OverlayActiveStyleSheet", copy)
+    """The outline around the texts, by its setting: always, or never"""
+    VIEW.SetInt("DockOverlayTextOutline", 1 if on else 2)
     settle(1)
-    # an overlay takes its sheet in a turn of its own: later than that second
-    # on a slow machine
-    panel = overlay_of(editor())
-    end = time.monotonic() + 20
-    while panel and panel.property("enableEffect") != on and time.monotonic() < end:
-        settle(0.2)
-    if panel:
-        check("the overlay's outline is %s" % ("on" if on else "off"),
-              panel.property("enableEffect") == on)
-        settle(0.5)
 
 
 def look(name, theme, over, own, reads=READS):
@@ -270,10 +244,16 @@ def run():
                      2.9 if ground == "8c8c8c" else READS)
             outline(True)
             if theme == "Dark":
-                image = rows()[1]
+                # the overlay takes it in a turn of its own, late on a slow machine
+                end = time.monotonic() + 20
+                while True:
+                    image = rows()[1]
+                    sheets = sum((image.pixel(x, y) & 0xffffff) == 0x202020
+                                 for y in range(image.height()) for x in range(image.width()))
+                    if sheets > 100 or time.monotonic() > end:
+                        break
+                    settle(0.5)
                 image.save(os.path.join(OUT, "Dark-over_white-outlined.png"))
-                sheets = sum((image.pixel(x, y) & 0xffffff) == 0x202020
-                             for y in range(image.height()) for x in range(image.width()))
                 check("Dark, over white, outlined: the names are the light sheet's",
                       sheets > 100, sheets)
             for k, v in kept:

@@ -35,7 +35,7 @@ RenderInfo RenderInfo::ofViewer(const View3DInventorViewer &viewer)
     const std::vector<std::string> types = RenderParams::backendTypes();
     if (!info.engineOff && info.type != "Default"
             && std::find(types.begin(), types.end(), info.type) == types.end())
-        info.fellBack = "this version of the program has no '" + info.type + "'";
+        info.fellBack = info.type + " is not available on this computer";
 
     std::string reason;
     if (Render::Renderer *renderer = viewer.getExternalRenderer()) {

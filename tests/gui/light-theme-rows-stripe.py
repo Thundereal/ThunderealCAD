@@ -23,6 +23,7 @@ Pictures for the user: the tree and the property editor, and the
 transaction panel, `views.png` and `panel.png`, whichever build it runs on.
 """
 import os
+import sys
 import time
 import traceback
 from collections import Counter
@@ -30,6 +31,9 @@ from collections import Counter
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import per_point  # noqa: E402
 
 OUT = os.path.realpath(os.environ["GT_OUT"])
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -121,7 +125,7 @@ def shot(view):
     leaves out the ground its parents paint, and reads it as black"""
     top = view.window()
     at = view.viewport().mapTo(top, QtCore.QPoint(0, 0))
-    return top.grab(QtCore.QRect(at, view.viewport().size())).toImage()
+    return per_point(top.grab(QtCore.QRect(at, view.viewport().size())).toImage())
 
 
 def unplace(widget):

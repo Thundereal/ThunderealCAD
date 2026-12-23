@@ -25,6 +25,11 @@ picture that a widget grab lacks there.
 
     img = window_image()          # the main window, a QImage (RGB32)
     img = widget_image(view_gl)   # the part a widget covers, its coordinates
+    img = per_point(w.grab().toImage())   # one pixel for each point of w
+
+On a screen of 2x a picture has two pixels for each point, each way: read at a
+widget's coordinates it shows another place (register 935). per_point() makes
+the two the same.
 """
 
 import sys
@@ -35,6 +40,20 @@ from PySide import QtCore, QtGui
 def reads_screen():
     """Whether pictures come from the screen here (not on Windows)."""
     return sys.platform != "win32"
+
+
+def per_point(img):
+    """The picture with one pixel for each point, so that a widget's
+    coordinates are the picture's: on a screen of 2x every other pixel of
+    every other row, as it was drawn and not blended. The picture itself where
+    the screen has one pixel for a point."""
+    ratio = img.devicePixelRatio()
+    if ratio == 1.0:
+        return img
+    out = img.scaled(round(img.width() / ratio), round(img.height() / ratio),
+                     QtCore.Qt.IgnoreAspectRatio, QtCore.Qt.FastTransformation)
+    out.setDevicePixelRatio(1.0)
+    return out
 
 
 def window_image(window=None):

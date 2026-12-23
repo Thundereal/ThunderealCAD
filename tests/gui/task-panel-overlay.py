@@ -35,6 +35,9 @@ import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtTest
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import per_point  # noqa: E402
+
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "TaskOverlay"
@@ -210,7 +213,7 @@ def ground(name, key):
 
 
 def alpha(name, point):
-    return host_of(name).grab().toImage().pixelColor(point).alpha()
+    return per_point(host_of(name).grab().toImage()).pixelColor(point).alpha()
 
 
 def under(name, point):

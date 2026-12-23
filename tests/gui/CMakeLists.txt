@@ -4738,6 +4738,26 @@ set_property(TEST GuiUnitWeb_tests_run APPEND PROPERTY ENVIRONMENT
 fc_add_gui_test(GuiUnitSandbox_tests_run unit-module-suite.py --timeout 300)
 set_property(TEST GuiUnitSandbox_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_UT_WB=" "GT_UT_MOD=SandboxGui")
+# The sandbox's GUI modules that FreeCAD.__unit_test__ does not list: they
+# ran only when somebody named them (docs/Sandbox.md's gates).
+fc_add_gui_test(GuiUnitSandboxForms_tests_run unit-module-suite.py --timeout 300)
+set_property(TEST GuiUnitSandboxForms_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_UT_WB=" "GT_UT_MOD=SandboxForms")
+fc_add_gui_test(GuiUnitSandboxWidgets_tests_run unit-module-suite.py --timeout 300)
+set_property(TEST GuiUnitSandboxWidgets_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_UT_WB=" "GT_UT_MOD=SandboxWidgets")
+fc_add_gui_test(GuiUnitSandboxPanels_tests_run unit-module-suite.py --timeout 300)
+set_property(TEST GuiUnitSandboxPanels_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_UT_WB=" "GT_UT_MOD=SandboxPanels")
+fc_add_gui_test(GuiUnitSandboxSelection_tests_run unit-module-suite.py --timeout 300)
+set_property(TEST GuiUnitSandboxSelection_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_UT_WB=" "GT_UT_MOD=SandboxSelection")
+fc_add_gui_test(GuiUnitSandboxSessionDoc_tests_run unit-module-suite.py --timeout 300)
+set_property(TEST GuiUnitSandboxSessionDoc_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_UT_WB=" "GT_UT_MOD=SandboxSessionDoc")
+fc_add_gui_test(GuiUnitSandboxHostFiles_tests_run unit-module-suite.py --timeout 300)
+set_property(TEST GuiUnitSandboxHostFiles_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_UT_WB=" "GT_UT_MOD=SandboxHostFiles")
 fc_add_gui_test(GuiUnitMenu_tests_run unit-module-suite.py --timeout 300)
 set_property(TEST GuiUnitMenu_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_UT_WB=TestWorkbench" "GT_UT_MOD=Menu")

@@ -4488,6 +4488,11 @@ fc_add_gui_test(GuiThemeKeepsPanelsOpen_tests_run theme-keeps-panels-open.py --t
 fc_add_gui_test(GuiThemeLeavesNoDeadStrips_tests_run theme-leaves-no-dead-strips.py --timeout 180)
 # ... and Classic after Dark is what Classic is after a start (985)
 fc_add_gui_test(GuiClassicAfterDarkIsClassic_tests_run classic-after-dark-is-classic.py --timeout 180)
+# ... and the style and the sheet of a theme go on together, each once (983, 985)
+fc_add_gui_test(GuiThemeLaysItsSheetOnce_tests_run theme-lays-its-sheet-once.py --timeout 600)
+fc_add_gui_test(GuiThemeLaysItsSheetOnceFromDark_tests_run theme-lays-its-sheet-once.py --timeout 240)
+set_property(TEST GuiThemeLaysItsSheetOnceFromDark_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_START=dark" "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/theme-starts-in-dark.user.cfg")
 fc_add_gui_test(GuiTaskPanelWidthDocked_tests_run task-panel-content-width.py --timeout 240)
 set_property(TEST GuiTaskPanelWidthDocked_tests_run APPEND PROPERTY ENVIRONMENT "GT_KIND=docked")
 fc_add_gui_test(GuiTaskPanelWidthCombo_tests_run task-panel-content-width.py --timeout 240)

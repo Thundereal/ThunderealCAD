@@ -10,7 +10,9 @@ Claims, on a scene of 60 boxes, the requests broken by the test's browser:
     nothing says that parts are missing;
   - where they always break the viewer gives up after a few tries and says so
     in the page; loaded anew, with the network back, it draws the boxes;
-  - a part the server itself says it does not have is asked for once.
+  - a part the server itself says it does not have is asked for no more than
+    once for each scene message: with a new one the viewer tries again, on
+    purpose (a Linux box had two of them in the row's time, and 2 asks).
 
 Needs the built viewer (build/wasm/fcviewer.html; `cmake --build
 build/wasm`), node, a puppeteer-core install named by PUPPETEER_PATH, and
@@ -223,9 +225,10 @@ def verify():
               always.get("status"))
         check("loaded anew, with the network back, the boxes are drawn",
               reloaded.get("boxes", 0) > 0.98 * full, (reloaded.get("boxes"), full))
-        check("a part the server does not have is asked for once",
-              absent.get("asks") == 1 and absent.get("lost", 0) > 0,
-              (absent.get("asks"), absent.get("lost")))
+        check("a part the server does not have is asked for once, for each scene message",
+              1 <= absent.get("asks", 0) <= absent.get("scenes", 0) and absent.get("lost", 0) > 0,
+              "asks %s, scene messages %s, answers without it %s"
+              % (absent.get("asks"), absent.get("scenes"), absent.get("lost")))
     except Exception:
         note("ABORT verify:\n" + traceback.format_exc())
     finish()

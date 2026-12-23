@@ -78,10 +78,23 @@ async function open(url, mode) {
            '--use-angle=swiftshader', oneScene.windowArg(VIEWPORT)],
   });
   const page = (await browser.pages())[0] || await browser.newPage();
-  const state = {mode: mode, asked: {}, log: []};
+  const state = {mode: mode, asked: {}, scenes: 0, log: []};
   page.on('console', m => state.log.push(m.text().slice(0, 200)));
   await oneScene.setViewport(page, VIEWPORT);
   const cdp = await page.target().createCDPSession();
+  // The scene messages, pushed on the socket or fetched: after each the viewer
+  // asks once more for what the server did not have. Eight bytes of a version,
+  // then 'FCSD', the lowest byte first
+  cdp.on('Network.webSocketFrameReceived', e => {
+    if (e.response.opcode === 2 && Buffer.from(e.response.payloadData.slice(0, 16), 'base64')
+          .toString('latin1', 8, 12) === 'DSCF')
+      ++state.scenes;
+  });
+  cdp.on('Network.responseReceived', e => {
+    if (e.response.status === 200 && /\/scene\?/.test(e.response.url))
+      ++state.scenes;
+  });
+  await cdp.send('Network.enable');
   cdp.on('Fetch.requestPaused', async e => {
     const id = {requestId: e.requestId};
     try {
@@ -124,13 +137,15 @@ async function open(url, mode) {
         const now = out[mode] = await read(page);
         now.asks = most(state);
         now.parts = Object.keys(state.asked).length;
+        now.scenes = state.scenes;
         now.lost = state.log.filter(t => /unavailable/.test(t)).length;
         if (mode === 'always') {
           state.mode = 'whole';
           await page.reload({waitUntil: 'domcontentloaded'});
           out.reloaded = await until(page, 40000, drawn);
         }
-        now.log = state.log.slice(-12);
+        // the viewer's own lines apart from WebGL's, which come by the dozen
+        now.log = state.log.filter(t => !/webgl/i.test(t)).slice(-24);
       }
       finally { await browser.close(); }
       console.log(mode + ' ' + JSON.stringify(out[mode]));

@@ -2905,21 +2905,40 @@ Gui::StyleParameters::ParameterManager* Application::styleParameterManager()
     return d->styleParameterManager;
 }
 
+namespace {
+
+/// The style in effect before any theme touched it, by the name that makes
+/// another of it. Taken before it is wrapped in an ApplicationStyle, which has
+/// no name
+QString platformStyleName;
+
+/// Another of the platform's style, wrapped as the first one is; none where its
+/// name makes none
+QStyle* createPlatformStyle();
+
+} // anonymous namespace
+
 void Application::setStyle(const QString& name)
 {
-    // The style in effect before any theme touched it, so "System"
-    // can go back to it. Upstream returns nullptr there and leaves
-    // whatever style the previous theme set -- a one-way door once a
-    // pack has asked for "FreeCAD".
-    static const QString platformStyle = qApp->style()->objectName();
+    // "System" goes back to the platform's style. Upstream returns nullptr
+    // there and leaves whatever style the previous theme set -- a one-way
+    // door once a pack has asked for "FreeCAD". So did this, asking the style
+    // in effect for its name when that was the wrapper's, which has none:
+    // Classic after Dark kept Dark's controls till the next start (register
+    // 985, tests/gui/classic-after-dark-is-classic.py).
+    static bool platformInEffect = true;
+    const bool platform = name.compare(QStringLiteral("System"), Qt::CaseInsensitive) == 0;
+    if (platform && platformInEffect) {
+        return;
+    }
 
-    const auto createStyleFromName = [](const QString& name) -> QStyle* {
+    const auto createStyleFromName = [platform](const QString& name) -> QStyle* {
         if (name == QStringLiteral("FreeCAD")) {
             return new FreeCADStyle();
         }
 
-        if (name.compare(QStringLiteral("System"), Qt::CaseInsensitive) == 0) {
-            return QStyleFactory::create(platformStyle);
+        if (platform) {
+            return createPlatformStyle();
         }
 
         return QStyleFactory::create(name);
@@ -2936,6 +2955,7 @@ void Application::setStyle(const QString& name)
 
     if (auto* style = createStyleFromName(name)) {
         qApp->setStyle(style);
+        platformInEffect = platform;
 
         if (requiresEventFilter(style)) {
             qApp->installEventFilter(style);
@@ -4203,6 +4223,12 @@ private:
     static constexpr int menuBarItemVPadding = 4;
 };
 
+QStyle* createPlatformStyle()
+{
+    auto* style = QStyleFactory::create(platformStyleName);
+    return style ? new ApplicationStyle(style) : nullptr;
+}
+
 } // anonymous namespace
 
 void Application::runApplication(void)
@@ -4255,6 +4281,7 @@ void Application::runApplication(void)
     postAppSetup();
 
     // Before any widget exists, so nothing has to be re-polished afterwards.
+    platformStyleName = QApplication::style()->objectName();
     QApplication::setStyle(new ApplicationStyle(QApplication::style()));
 
     Application app(true);
@@ -4501,6 +4528,23 @@ void Application::applyColorScheme()
 #endif
 }
 
+namespace {
+
+/// Whether nothing of the palette was set by the program but its link colour,
+/// which setStyleSheet() sets
+bool onlyLinkColorSet(const QPalette& palette)
+{
+    QPalette link;
+    link.setColor(QPalette::Link, palette.color(QPalette::Link));
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    return palette.resolveMask() == link.resolveMask();
+#else
+    return palette.resolve() == link.resolve();
+#endif
+}
+
+} // anonymous namespace
+
 void Application::setStyleSheet(const QString& qssFile, bool tiledBackground)
 {
     Gui::MainWindow* mw = getMainWindow();
@@ -4602,6 +4646,14 @@ void Application::setStyleSheet(const QString& qssFile, bool tiledBackground)
     if (init) {
         init = false;
         mw->setProperty("fc_originalLinkCoor", qApp->palette().color(QPalette::Link));
+    }
+    else if (qssFile.isEmpty() && onlyLinkColorSet(qApp->palette())) {
+        // No theme's sheet: the platform's palette, as after a start, its link
+        // colour with it. Setting one colour of the palette for all, as below,
+        // drops the ones the platform has for some kinds of widgets, which
+        // only this brings back: macOS's labels, text fields and menus
+        // (register 985). A palette set by someone else is left alone
+        qApp->setPalette(QPalette());
     }
     else {
         QPalette newPal(qApp->palette());

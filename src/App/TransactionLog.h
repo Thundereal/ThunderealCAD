@@ -113,9 +113,15 @@ public:
     /// throws; a store failure is reported and skipped. \a unchanged, when
     /// given, says whether no row was written because nothing in the
     /// transaction changed anything (every write `same`), not for a failure.
+    /// \a unlogged, when given, gets with that what the transaction did
+    /// change that the log does not record, "<what>:<property>": a transient
+    /// value or one not saved, an alias, a transient property added. Not a
+    /// property never saved: a cache is no change to the document (sec
+    /// 27.17). Empty, the document is in the state it was in.
     int64_t onCommit(const Transaction& txn, const char* kind = "user",
                      const char* origin = "", int64_t inverts = 0,
-                     bool* unchanged = nullptr);
+                     bool* unchanged = nullptr,
+                     std::vector<std::string>* unlogged = nullptr);
 
     /// One object a recompute made up to date or failed on, for the
     /// recompute record, or one whose touched state it changed otherwise.

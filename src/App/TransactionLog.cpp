@@ -4458,7 +4458,8 @@ int64_t TransactionLog::recentRows(int64_t from, std::vector<TouchedRow>& rows)
 }
 
 int64_t TransactionLog::onCommit(const Transaction& txn, const char* kind, const char* origin,
-                                 int64_t inverts, bool* unchanged)
+                                 int64_t inverts, bool* unchanged,
+                                 std::vector<std::string>* unlogged)
 {
     if (unchanged)
         *unchanged = false;
@@ -4504,6 +4505,17 @@ int64_t TransactionLog::onCommit(const Transaction& txn, const char* kind, const
 
         std::vector<LogOp> ops;
         std::vector<ValueTask> tasks;
+        // What has no op because the log does not record it, compared only
+        // when no row comes of the transaction: the copy and the live value,
+        // none for a property added or removed.
+        struct Unlogged
+        {
+            const char* what;
+            std::string name;
+            const Property* copy;
+            const Property* live;
+        };
+        std::vector<Unlogged> skipped;
         // Ops whose after ref is pending, by property id, keyed to
         // (t.seq, idx), the seq filled in when numbered; moved into
         // _pending once the job is queued.
@@ -4695,8 +4707,12 @@ int64_t TransactionLog::onCommit(const Transaction& txn, const char* kind, const
                     // Nothing that is not saved is logged: a cache a module
                     // hangs on an object as a dynamic property (Part's
                     // shape cache) is not the document's (sec 30.18).
-                    if ((data.attr & Prop_Transient) || (data.attr & Prop_NoPersist))
+                    if ((data.attr & Prop_Transient) || (data.attr & Prop_NoPersist)) {
+                        // A transient one's name and type are saved, though
+                        if (!(data.attr & Prop_NoPersist))
+                            skipped.push_back({"added", data.name, nullptr, nullptr});
                         continue;
+                    }
                     // Dynamic property added: metadata, then its value pending.
                     auto a = emit("addprop", data.name, typeName);
                     const char* name = c.container->getPropertyName(prop);
@@ -4730,8 +4746,11 @@ int64_t TransactionLog::onCommit(const Transaction& txn, const char* kind, const
                     _recorded.erase(kv.first);
                     continue;
                 }
-                if (!logged(*c.container, *prop))
+                if (!logged(*c.container, *prop)) {
+                    skipped.push_back({prop->testStatus(Property::Legacy) ? "alias" : "unsaved",
+                                       name, data.property, prop});
                     continue;
+                }
 
                 bool derived = data.derived;
                 bool waiting = _pending.count(kv.first) != 0;
@@ -4772,6 +4791,12 @@ int64_t TransactionLog::onCommit(const Transaction& txn, const char* kind, const
             }
             if (unchanged)
                 *unchanged = true;
+            if (unlogged) {
+                for (const auto& s : skipped) {
+                    if (!s.copy || !sameForLog(_config, *s.copy, *s.live))
+                        unlogged->push_back(std::string(s.what) + ":" + s.name);
+                }
+            }
             return 0;
         }
         number(t);

@@ -97,6 +97,9 @@ public:
     void saveState();
     void loadState();
     void retranslate();
+    /// The main window has its saved layout: the docks open now have a size,
+    /// and one opened from here on for the first time is given its own
+    void layoutRestored();
 
     bool isOverlayActivated() const;
 
@@ -113,6 +116,7 @@ private Q_SLOTS:
 private:
     QDockWidget* findDockWidget(const QList<QDockWidget*>&, const QString&) const;
     void tabifyDockWidgets(DockWindowItems*);
+    void onDockShown(QDockWidget*);
     void setupOverlayManagement();
 
     DockWindowManager();

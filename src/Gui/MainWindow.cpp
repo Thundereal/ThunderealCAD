@@ -2936,6 +2936,7 @@ void MainWindow::loadWindowSettings()
     std::clog << "Toolbars restored" << std::endl;
 
     OverlayManager::instance()->restore();
+    DockWindowManager::instance()->layoutRestored();
 }
 
 bool MainWindow::isRestoringWindowState() const

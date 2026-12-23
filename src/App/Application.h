@@ -350,7 +350,9 @@ public:
     bool isStepDiscrete(int id) const;
     /** What view number \a view stands for, for good (register 649): set by
      * the Gui as it numbers a view -- "page:<id>", "sheet:<id>" or
-     * "object:<id>" for a view of an object, "3d" for a 3D view -- and
+     * "object:<id>" for a view of an object, "3d" for a 3D view,
+     * "view:start", "view:editor" or "view:web" for a tab of no document,
+     * "view" for any other -- and
      * written with each step the transaction log keeps (LogTransaction::view)
      * instead of the number, which means nothing once the session ends.
      */

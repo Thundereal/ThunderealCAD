@@ -184,6 +184,14 @@ bool isConsoleInput(QObject *receiver)
     return false;
 }
 
+/// The number of the view shown in \a view: a document's tab with no view in
+/// it yet, or no longer, is none of its views (activeSubView() gives the tab)
+int shownViewOf(MDIView *view)
+{
+    MDIView *shown = view ? view->activeSubView() : nullptr;
+    return shown && !qobject_cast<ViewArea*>(shown) ? shown->undoViewId() : 0;
+}
+
 /** The view the input to \a receiver went to (docs/MultiViewEdit.md sec
  * 12.9), MDIView::undoViewId(): the view it is in; a task panel's, the view
  * of its dialog; none for the Python console, the tree, the property view
@@ -194,7 +202,7 @@ int inputViewOf(QObject *receiver)
 {
     for (QObject *o = receiver; o; o = o->parent()) {
         if (auto view = qobject_cast<MDIView*>(o))
-            return view->activeSubView()->undoViewId();
+            return shownViewOf(view);
         if (o->inherits("Gui::PythonConsole"))
             return 0;
     }
@@ -210,7 +218,7 @@ int inputViewOf(QObject *receiver)
             return 0;
     }
     MDIView *view = getMainWindow() ? getMainWindow()->activeWindow() : nullptr;
-    return view ? view->activeSubView()->undoViewId() : 0;
+    return shownViewOf(view);
 }
 
 /** A mouse move's view, and only that (docs/MultiViewEdit.md sec 12.9,
@@ -228,7 +236,7 @@ public:
     {
         for (QObject *o = receiver; o; o = o->parent()) {
             if (auto view = qobject_cast<MDIView*>(o)) {
-                App::GetApplication().setInputView(view->activeSubView()->undoViewId());
+                App::GetApplication().setInputView(shownViewOf(view));
                 set = true;
                 return;
             }

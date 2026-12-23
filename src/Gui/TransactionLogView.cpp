@@ -284,6 +284,7 @@ QString logObjectText(App::Document* doc, long cid, const std::string& cname,
 /** A row's View cell from the view kept on it (register 649): the page's or
  * the spreadsheet's label while its object is in the document, said
  * deleted once it is not; "3D view"; "every view" for a step made in none;
+ * the kind of tab for one that shows no document ("Start page");
  * nothing where the row did not record it (a record, a row from before).
  */
 QString viewLabel(const QString& view, App::Document* doc)
@@ -297,6 +298,14 @@ QString viewLabel(const QString& view, App::Document* doc)
     }
     else if (view == QLatin1String("view")) {
         text = QObject::tr("another view");
+    }
+    else if (view.startsWith(QLatin1String("view:"))) {
+        // a tab of no document, by its kind (MDIView::undoViewId())
+        const QString tab = view.mid(5);
+        text = tab == QLatin1String("start")    ? QObject::tr("Start page")
+             : tab == QLatin1String("editor")   ? QObject::tr("a macro's editor")
+             : tab == QLatin1String("web")      ? QObject::tr("a web page")
+                                                : QObject::tr("another view");
     }
     else if (!view.isEmpty()) {
         const QString kind = view.section(QLatin1Char(':'), 0, 0);

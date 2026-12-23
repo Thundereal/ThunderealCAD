@@ -1383,6 +1383,7 @@ Document* Application::openDocumentPrivate(const char * FileName,
     if(!label)
         label = name.c_str();
     Document* newDoc = newDocument(name.c_str(),label,isMainDoc && createView);
+    newDoc->d->openedInGroup = getInputGroup();
 
     // Who the document is, not a change to it (docs/TransactionLogJournal.md sec
     // 27.9): outside any transaction, so it joins none that is open, which

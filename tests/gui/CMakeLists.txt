@@ -6331,6 +6331,11 @@ fc_add_gui_test(GuiTdCentreLineStyleDefault_tests_run
                 --timeout 180)
 set_property(TEST GuiTdCentreLineStyleDefault_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/td-centre-line-style-default.user.cfg")
+# register 946: a centre line's dashes laid out from its middle, by Qt and by the renderer --
+# a small hole's cross plain and whole, a mark through each hole on the bolt circle -- and the
+# centre line style, or the one chosen, for new bolt circles and a script's centre lines
+fc_add_gui_test(GuiTdCentreLinesFromTheMiddle_tests_run td-centre-lines-from-the-middle.py
+                --timeout 300)
 # register 859: a line a script asks for in a style is drawn in it -- the six cosmetic makers,
 # a Format set on a cosmetic edge or a centre line, formatGeometricEdge again -- or by a line
 # number given; older files' lines look as before

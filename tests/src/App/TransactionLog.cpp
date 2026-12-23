@@ -6816,6 +6816,152 @@ TEST_F(TransactionLogTest, anothersCommitThatChangesNothingMovesNoState)
     }
 }
 
+// Register 927: what a recompute after the undo, or a making on a thread that
+// ended after it, wrote is derived and nobody's work. A redo takes it back and
+// applies its own copies, the values its recompute derived with them, each
+// with a row; the redo after it finds nothing changed since.
+TEST_F(TransactionLogTest, aRedoTakesBackWhatWasDerivedSinceTheUndo)
+{
+    edit(doc(), "create", [&]() { make("A"); });
+    doc()->recompute();
+    auto a = featureOf(doc(), "A");
+    const long output = a->TypeOutput.getValue();
+    const auto derive = [&](long value) {   // as a view's making at its end
+        App::TransactionDerived derived(a);
+        a->TypeOutput.setValue(value);
+        doc()->commitImplicitTransaction();
+    };
+    edit(doc(), "one", [&]() { a->Integer.setValue(1); });
+    doc()->recompute();
+    derive(output + 1);
+    const long one = a->ExecCount.getValue();
+    edit(doc(), "two", [&]() { a->Integer.setValue(2); });
+    doc()->recompute();
+    derive(output + 2);
+    const long two = a->ExecCount.getValue();
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    ASSERT_EQ(a->TypeOutput.getValue(), output);
+
+    // twice: a step on the other
+    derive(output + 7);
+    derive(output + 8);
+    ASSERT_TRUE(doc()->stepNeedsLog(false)) << "precondition: another state";
+    const int64_t before = log().store().transactions().back().seq;
+    ASSERT_TRUE(doc()->redo()) << doc()->undoRefusal();
+    EXPECT_EQ(a->Integer.getValue(), 1);
+    EXPECT_EQ(a->ExecCount.getValue(), one);
+    EXPECT_EQ(a->TypeOutput.getValue(), output + 1);
+    EXPECT_FALSE(a->isTouched());
+    std::vector<std::string> kinds;
+    for (const auto& t : log().store().transactions(before)) {
+        if (t.seq > before)
+            kinds.push_back(t.kind);
+    }
+    // two taken back; the step and the two that ride on it, each with a row
+    EXPECT_EQ(kinds, (std::vector<std::string> {"undo", "undo", "redo", "redo", "redo"}));
+
+    derive(output + 9);
+    ASSERT_TRUE(doc()->redo()) << doc()->undoRefusal();
+    EXPECT_EQ(a->Integer.getValue(), 2);
+    EXPECT_EQ(a->ExecCount.getValue(), two);
+    EXPECT_EQ(a->TypeOutput.getValue(), output + 2);
+    EXPECT_EQ(doc()->getAvailableRedos(), 0);
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    EXPECT_EQ(a->Integer.getValue(), 4711);
+    EXPECT_EQ(a->TypeOutput.getValue(), output);
+}
+
+// Only that: a write of someone's among it, or another user's recompute, is
+// not taken back by a redo.
+TEST_F(TransactionLogTest, aRedoTakesBackNobodysWork)
+{
+    edit(doc(), "create", [&]() {
+        make("A");
+        make("B");
+    });
+    const App::Actor alice = actor(App::Actor::Verified, "alice@example.com", 41);
+    const App::Actor bob = actor(App::Actor::Invited, "bob", 42);
+    auto a = featureOf(doc(), "A");
+    auto b = featureOf(doc(), "B");
+    const auto step = [&]() {
+        App::ActorScope scope(alice);
+        edit(doc(), "hers", [&]() { a->Integer.setValue(a->Integer.getValue() + 1); });
+        EXPECT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    };
+    const auto redo = [&]() {
+        App::ActorScope scope(alice);
+        EXPECT_TRUE(doc()->redo()) << doc()->undoRefusal();
+    };
+    step();
+    {
+        App::ActorScope scope(bob);
+        App::TransactionDerived derived(b);
+        b->TypeOutput.setValue(5);
+        doc()->commitImplicitTransaction();
+    }
+    redo();
+    EXPECT_EQ(b->TypeOutput.getValue(), 5) << "his recompute's";
+    step();
+    {
+        App::ActorScope scope(alice);
+        b->Integer.setValue(6);
+        doc()->commitImplicitTransaction();
+        App::TransactionDerived derived(b);
+        b->TypeOutput.setValue(7);
+        doc()->commitImplicitTransaction();
+    }
+    redo();
+    EXPECT_EQ(b->Integer.getValue(), 6) << "a write by hand";
+}
+
+// A redo through the log is one recompute at its end, however many steps
+// ride on it, and an object that only stays in error brings on none.
+TEST_F(TransactionLogTest, aRedoIsOneRecompute)
+{
+    edit(doc(), "create", [&]() {
+        make("A");
+        make("B");
+        make("Bad");
+    });
+    auto a = featureOf(doc(), "A");
+    auto b = featureOf(doc(), "B");
+    auto bad = featureOf(doc(), "Bad");
+    bad->ExceptionType.setValue(2);
+    doc()->recompute();
+    doc()->commitImplicitTransaction();
+    ASSERT_TRUE(bad->isError());
+    edit(doc(), "step", [&]() { a->Integer.setValue(1); });
+    doc()->recompute();
+    for (int i = 0; i < 2; ++i) {
+        App::TransactionDerived derived(a);
+        a->TypeOutput.setValue(100 + i);
+        doc()->commitImplicitTransaction();
+    }
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    b->Integer.setValue(3);   // a real change: from the log
+    doc()->commitImplicitTransaction();
+    ASSERT_TRUE(doc()->stepNeedsLog(false));
+
+    const auto recomputes = [&]() {
+        int count = 0;
+        for (const auto& t : log().store().transactions())
+            count += t.kind == "recompute";
+        return count;
+    };
+    const bool param = App::DocumentParams::getRecomputeOnUndo();
+    App::DocumentParams::setRecomputeOnUndo(true);
+    const int before = recomputes();
+    EXPECT_TRUE(doc()->redo()) << doc()->undoRefusal();
+    EXPECT_EQ(recomputes(), before + 1);
+    EXPECT_FALSE(doc()->recomputeAfterUndo()) << "Bad is in error, and nothing it reads moved";
+    EXPECT_EQ(recomputes(), before + 1);
+    EXPECT_TRUE(bad->isError());
+    EXPECT_FALSE(a->isTouched());
+    App::DocumentParams::setRecomputeOnUndo(param);
+}
+
 // Sec 30.3 S.c, 30.10: each author has the steps it made. An undo takes
 // the actor's newest step though another's lie above it -- through the log
 // then, as a row of the actor's -- and a new step ends only its author's

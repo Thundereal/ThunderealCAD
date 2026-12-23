@@ -991,9 +991,15 @@ void TaskView::fitDock(int before)
     // the width the user's, eventFilter()), the main window's layout did, for
     // a least width the page had for a moment (register 713)
     const bool widenedSince = pageNeed > 0 && dockSeenWidth > 0 && now > dockSeenWidth + slack;
-    if (!dockUserWidth && (need >= now - slack || widenedSince)) {
+    // A page that needs more than the user's width, by however little, is
+    // what made the dock wider, not the layout's rounding: the few pixels of a
+    // panel just wider than the dock are given back too (register 945: a FEM
+    // result, 292 -> 300, and 300 kept)
+    const bool widenedByPage = pageNeed > 0 && dockSeenWidth > 0 && need > dockSeenWidth
+        && now > dockSeenWidth;
+    if (!dockUserWidth && (need >= now - slack || widenedSince || widenedByPage)) {
         const int user = dockSeenWidth > 0 ? dockSeenWidth : before;
-        if (user > 0 && user < std::max(need, now) - slack) {
+        if (user > 0 && (widenedByPage || user < std::max(need, now) - slack)) {
             dockUserWidth = user;
             dockWidenedTo = std::max(need, now);
         }

@@ -205,8 +205,8 @@ def width_to(widget, want, top=None):
 
 
 def branch_row(log):
-    box = next((b for b in log.findChildren(QtWidgets.QCheckBox) if b.text() == "Hide records"),
-               None)
+    box = next((b for b in log.findChildren(QtWidgets.QCheckBox)
+                if b.text() == "Hide records (grey rows)"), None)
     return row_of(box) if box is not None else (None, None)
 
 
@@ -277,7 +277,7 @@ def transaction_panel():
               (popup() is None, cls(fw) if fw else None, fw.objectName() if fw else None))
 
         # in step: changed while closed, shown so in the popup; acted on there
-        hide = next(w for w in order if label(w) == "Hide records")
+        hide = next(w for w in order if label(w) == "Hide records (grey rows)")
         logins = next(w for w in order if label(w) == "Logins")
         was = (hide.isChecked(), logins.isEnabled())
         hide.setChecked(not was[0])

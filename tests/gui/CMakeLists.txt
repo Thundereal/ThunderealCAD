@@ -5711,6 +5711,10 @@ fc_add_gui_test(GuiTxnPanelNarrow_tests_run txn-panel-narrow.py --timeout 240)
 # in front; a step made with the Start page in front says so, not "another view"
 fc_add_gui_test(GuiTxnViewOfOpenedFile_tests_run txn-view-of-opened-file.py --timeout 240)
 
+# register 960: a grey row of the transaction panel says what it is, on its Name and its
+# Kind and, selected, in the value pane; the box reads "Hide records (grey rows)"
+fc_add_gui_test(GuiTxnGreyRowsExplained_tests_run txn-grey-rows-explained.py --timeout 300)
+
 # register 649 item 9: a transaction row is one row across the graph pane and the list --
 # a click anywhere in the pane selects it, its highlight one colour across the two
 fc_add_gui_test(GuiTxnLogGraphRowWhole_tests_run txn-log-graph-row-whole.py --timeout 180)

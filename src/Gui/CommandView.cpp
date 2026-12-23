@@ -2985,7 +2985,7 @@ StdCmdViewSplitClose::StdCmdViewSplitClose()
   : Command("Std_ViewSplitClose")
 {
     sGroup      = "Standard-View";
-    sMenuText   = QT_TR_NOOP("Close split view");
+    sMenuText   = QT_TR_NOOP("Close view");
     sToolTipText= QT_TR_NOOP("Closes this view; the views beside it take its room.");
     sWhatsThis  = "Std_ViewSplitClose";
     sStatusTip  = sToolTipText;
@@ -3020,7 +3020,7 @@ StdCmdViewSplitMaximize::StdCmdViewSplitMaximize()
   : Command("Std_ViewSplitMaximize")
 {
     sGroup      = "Standard-View";
-    sMenuText   = QT_TR_NOOP("Maximize view cell");
+    sMenuText   = QT_TR_NOOP("Maximize view");
     sToolTipText= QT_TR_NOOP("Gives this view all the room. Use it again to bring the other views back.");
     sWhatsThis  = "Std_ViewSplitMaximize";
     sStatusTip  = sToolTipText;
@@ -3064,8 +3064,8 @@ public:
     {
         sGroup        = "Standard-View";
         sMenuText     = QT_TR_NOOP("Split view");
-        sToolTipText  = QT_TR_NOOP("Split the view area into cells, close or maximize a cell,\n"
-                                   "and choose what a cell shows");
+        sToolTipText  = QT_TR_NOOP("Split a view in two, close or maximize it, and choose\n"
+                                   "what it shows");
         sWhatsThis    = "Std_SplitView";
         sStatusTip    = sToolTipText;
         eType         = 0;
@@ -3100,8 +3100,8 @@ StdCmdViewCellShowObject::StdCmdViewCellShowObject()
   : Command("Std_ViewCellShowObject")
 {
     sGroup      = "Standard-View";
-    sMenuText   = QT_TR_NOOP("Show object in view cell");
-    sToolTipText= QT_TR_NOOP("Shows the selected object's view (e.g. a TechDraw page) in the active view area cell");
+    sMenuText   = QT_TR_NOOP("Show object in this view");
+    sToolTipText= QT_TR_NOOP("Shows the selected drawing page or spreadsheet in the active view");
     sWhatsThis  = "Std_ViewCellShowObject";
     sStatusTip  = sToolTipText;
     eType       = Alter3DView;

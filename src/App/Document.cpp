@@ -2289,14 +2289,27 @@ bool Document::_takeRun(bool undo, int skip)
             token = step->StateBefore;
         }
         if (token == wanted) {
+            std::set<long> made;   // whose derived values were taken back
             for (const auto& [id, something] : late) {
-                if (something && !_takeStep(true, id))
+                if (something && !_takeStep(true, id)) {
+                    // Of a cold one the log let a value go. The redo goes
+                    // through the log then, and what the ones above it had
+                    // made is not of the state it finds: made again
+                    for (long cid : made) {
+                        if (auto obj = getObjectByID(cid))
+                            obj->touch();
+                    }
                     break;
+                }
                 auto& map = something ? mRedoMap : mUndoMap;
                 auto& steps = something ? mRedoTransactions : mUndoTransactions;
                 auto found = map.find(id);
                 if (found != map.end()) {
                     Transaction* gone = found->second;
+                    for (auto obj : d->objectArray) {
+                        if (something && gone->hasObject(obj))
+                            made.insert(obj->getID());
+                    }
                     map.erase(found);
                     steps.remove(gone);
                     _deleteTransaction(gone);
@@ -2321,13 +2334,19 @@ bool Document::_takeIds(bool undo, const std::vector<int>& ids)
             std::set<long>* old;
             ~Restore() { ptr = old; }
         } restore {d->runNotRestored, std::exchange(d->runNotRestored, &notRestored)};
+        // Off again however the run ends: left on by a step that threw, it
+        // put off every later one's recompute for good
+        struct RunOver
+        {
+            bool& more;
+            ~RunOver() { more = false; }
+        } over {d->moreOfRun};
         while (taken < ids.size()) {
             d->moreOfRun = taken + 1 < ids.size();
             if (!_takeStep(undo, ids[taken]))
                 break;
             ++taken;
         }
-        d->moreOfRun = false;
     }
     // A step from the log left objects to recompute, and the run ended with
     // one that did not come to it

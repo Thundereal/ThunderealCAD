@@ -28,7 +28,7 @@ public:
       @param del_inbuf if true is specified inbuf will be deleted, when 
       the InflateInputStreambuf is destructed.
   */
-  explicit InflateInputStreambuf( streambuf *inbuf, int s_pos = -1, bool del_inbuf = false ) ;
+  explicit InflateInputStreambuf( streambuf *inbuf, std::streamoff s_pos = -1, bool del_inbuf = false ) ;
   virtual ~InflateInputStreambuf() ;
 
   /** Resets the zlib stream and purges input and output buffers.
@@ -36,7 +36,7 @@ public:
       @param stream_position a position to reset the inbuf to before reading. Specify
       -1 to read from the current position.
   */
-  bool reset( int stream_position = -1 ) ;
+  bool reset( std::streamoff stream_position = -1 ) ;
 protected:
   virtual int underflow() ;
 private:

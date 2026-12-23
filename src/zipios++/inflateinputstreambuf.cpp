@@ -15,7 +15,7 @@ namespace zipios {
 using std::cerr ;
 using std::endl ;
 
-InflateInputStreambuf::InflateInputStreambuf( streambuf *inbuf, int s_pos, bool del_inbuf ) 
+InflateInputStreambuf::InflateInputStreambuf( streambuf *inbuf, std::streamoff s_pos, bool del_inbuf ) 
   : FilterInputStreambuf( inbuf, del_inbuf ),
     _zs_initialized ( false            ),
     _invecsize      ( 1000             ),
@@ -114,7 +114,7 @@ int InflateInputStreambuf::underflow() {
 
 // This method is called in the constructor, so it must not
 // read anything from the input streambuf _inbuf (see notice in constructor)
-bool InflateInputStreambuf::reset( int stream_position ) {
+bool InflateInputStreambuf::reset( std::streamoff stream_position ) {
   if ( stream_position >= 0 ) { // reposition _inbuf
     _inbuf->pubseekpos( stream_position ) ;
   }

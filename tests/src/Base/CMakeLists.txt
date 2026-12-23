@@ -37,6 +37,7 @@ target_sources(
             ${CMAKE_CURRENT_SOURCE_DIR}/ViewProj.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/WriteWhole.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/Writer.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/ZipLarge.cpp
 )
 
 setup_qt_test(InventorBuilder)

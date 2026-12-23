@@ -161,6 +161,17 @@ void QGSPage::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event)
     QGraphicsScene::mouseDoubleClickEvent(event);
 }
 
+double QGSPage::pixelSize() const
+{
+    for (const QGraphicsView* view : views()) {
+        const double pixels = view->transform().m11();
+        if (pixels > 0.0) {
+            return 1.0 / pixels;
+        }
+    }
+    return m_pickScale;
+}
+
 void QGSPage::setPickScale(double scale)
 {
     if (!(scale > 0.0) || scale == m_pickScale) {

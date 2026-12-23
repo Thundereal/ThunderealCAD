@@ -905,6 +905,15 @@ void QGIView::drawBorder()
          m_label->hide();
          m_border->hide();
          m_lock->hide();
+        if (picksByContent()) {
+            // Qt asks what is picked at a point only of an item whose bounding
+            // rectangle the point is in, and that is the frame's: hidden from the
+            // start and never laid out, it is a dot, and the content was not
+            // picked at all (961)
+            prepareGeometryChange();
+            m_border->setRect(customChildrenBoundingRect().adjusted(-2, -2, 2, 2));
+            m_border->setPos(0., 0.);
+        }
         return;
     }
 
@@ -1065,9 +1074,10 @@ QPainterPath QGIView::shape() const
         stroker.setWidth(Rez::guiX(2.0));
         path.addPath(stroker.createStroke(frame));
     }
-    for (QGraphicsItem* item : {static_cast<QGraphicsItem*>(m_label),
-                                static_cast<QGraphicsItem*>(m_caption)}) {
-        if (item && item->isVisible()) {
+    // One with no text shows nothing: a rich annotation's label, never filled
+    for (QGraphicsTextItem* item : {static_cast<QGraphicsTextItem*>(m_label),
+                                    static_cast<QGraphicsTextItem*>(m_caption)}) {
+        if (item && item->isVisible() && !item->toPlainText().isEmpty()) {
             path.addRect(mapFromItem(item, item->boundingRect()).boundingRect());
         }
     }
@@ -1101,12 +1111,21 @@ bool QGIView::collidesWithPath(const QPainterPath& path, Qt::ItemSelectionMode m
     if (!passesClicks() || !picksByContent()) {
         return false;
     }
-    // a point asked as a pixel; a rubber band keeps to shape()
+    // A point is asked as one pixel of the screen, whatever that is on the
+    // page at this zoom (up to 1.42 of it across in a turned view); a rubber
+    // band is larger, and keeps to shape()
     const QRectF area = path.controlPointRect();
-    if (area.width() > 4.0 || area.height() > 4.0) {
+    const double most = 1.5 * pixelOnPage();
+    if (area.width() > most || area.height() > most) {
         return false;
     }
     return opaqueAt(area.center());
+}
+
+double QGIView::pixelOnPage() const
+{
+    auto page = dynamic_cast<QGSPage*>(scene());
+    return page ? page->pixelSize() : 1.0;
 }
 
 namespace {
@@ -1172,9 +1191,13 @@ bool QGIView::opaqueAt(const QPointF& point) const
         m_opaqueMask = mask;
     }
     // what is drawn within half a millimetre: thin lines and text are hard
-    // to hit on the pixel
+    // to hit on the pixel. Zoomed out, a pixel of the screen is more than
+    // that: no less than two then, or a line runs between two of them -- and Qt's
+    // scene looks a pixel off where it rounds the pointer's place on a screen
+    // scaled to 200%
     const QPointF at = m_opaqueMap.map(point);
-    const int reach = int(std::ceil(Rez::guiX(0.5) * m_opaqueScale));
+    const double around = std::max(Rez::guiX(0.5), 2.0 * pixelOnPage());
+    const int reach = int(std::ceil(around * m_opaqueScale));
     const int x0 = int(std::floor(at.x()));
     const int y0 = int(std::floor(at.y()));
     for (int y = std::max(0, y0 - reach); y <= std::min(m_opaqueMask.height() - 1, y0 + reach); ++y) {

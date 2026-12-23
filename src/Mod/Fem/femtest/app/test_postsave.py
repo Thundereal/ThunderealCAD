@@ -145,3 +145,29 @@ class TestPostSave(unittest.TestCase):
         doc = FreeCAD.openDocument(copy)
         FreeCAD.closeDocument(doc.Name)
         self.assertEqual(self.leftOvers(), before)
+
+    def testEntriesStayInTheirFolder(self):
+        """An entry of the result's zip that leads out of the folder it is
+        unpacked to is not written, and the result is kept as it is in the file
+        (register 968)"""
+        self.doc.saveAs(self.path)
+        made = os.path.join(self.dir, "Made.FCStd")
+        with zipfile.ZipFile(self.path) as saved, zipfile.ZipFile(made, "w") as out:
+            for name in saved.namelist():
+                data = saved.read(name)
+                if name.endswith(".zip"):
+                    packed = io.BytesIO(data)
+                    with zipfile.ZipFile(packed, "a") as inner:
+                        inner.writestr("/../fc-postsave-outside.txt", "outside")
+                    data = packed.getvalue()
+                out.writestr(name, data)
+        outside = os.path.join(FreeCAD.getTempPath(), "fc-postsave-outside.txt")
+        self.addCleanup(lambda: os.path.exists(outside) and os.remove(outside))
+        doc = FreeCAD.openDocument(made)
+        try:
+            self.assertFalse(os.path.exists(outside), "written beside its folder")
+            again = os.path.join(self.dir, "Again.FCStd")
+            doc.saveCopy(again)
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+        self.assertEqual(self.frames(again), 2, "the result is not kept")

@@ -59,6 +59,7 @@
 #include <Base/Tools.h>
 #include <Base/Writer.h>
 #include <Base/Exception.h>
+#include <Base/InnerName.h>
 #include <Base/FileInfo.h>
 #include <Base/Uuid.h>
 
@@ -2791,10 +2792,15 @@ std::string FileBlobManager::storedExtension(const std::string& path)
 std::string FileBlobManager::uniquePath(const std::string& name) const
 {
     const std::string dir = transientPath();
-    Base::FileInfo fi(dir + "/" + name);
+    // The name may be a file's, one opened: no path is taken from it
+    // (register 968)
+    std::string plain = name.substr(name.find_last_of("/\\") + 1);
+    if (!Base::isInnerName(plain))
+        plain = "file";
+    Base::FileInfo fi(dir + "/" + plain);
     while (fi.exists()) {
         Base::Uuid uuid;
-        fi.setFile(dir + "/" + name + "." + uuid.getValue());
+        fi.setFile(dir + "/" + plain + "." + uuid.getValue());
     }
     return fi.filePath();
 }

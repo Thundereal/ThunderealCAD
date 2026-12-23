@@ -28,22 +28,24 @@ class DocumentHandler(xml.sax.handler.ContentHandler):
         return
 
 
-def extractDocument(filename, outpath):
-    zfile = zipfile.ZipFile(filename)
-    files = zfile.namelist()
+def isInnerName(name):
+    """Whether an entry of an archive stays in the folder it is put into"""
+    parts = name.replace("\\", "/").split("/")
+    return bool(parts[0]) and ".." not in parts and ":" not in name
 
-    for i in files:
-        data = zfile.read(i)
-        dirs = i.split("/")
-        if len(dirs) > 1:
-            dirs.pop()
-            curpath = outpath
-            for j in dirs:
-                curpath = curpath + "/" + j
-                os.mkdir(curpath)
-        output = open(outpath + "/" + i, "wb")
-        output.write(data)
-        output.close()
+
+def extractDocument(filename, outpath):
+    """Extract files from project archive"""
+    with zipfile.ZipFile(filename) as zfile:
+        for name in zfile.namelist():
+            if name.endswith("/"):
+                continue
+            if not isInnerName(name):
+                raise ValueError("Not a file of this project: " + name)
+            path = os.path.join(outpath, *name.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as output:
+                output.write(zfile.read(name))
 
 
 def createDocument(filename, outpath):

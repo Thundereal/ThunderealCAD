@@ -152,6 +152,7 @@ recompute path. Also, it enables more complicated dependencies beyond trees.
 #include "PropertyPythonObject.h"
 #include "RecomputeHook.h"
 #include "SaveBackupHook.h"
+#include <Base/InnerName.h>
 #include "TransactionLog.h"
 #include "WorkerPool.h"
 
@@ -8824,7 +8825,9 @@ void Document::restore(Base::XMLReader &reader,
 
     for(auto &f : reader.getFilenames()) {
         FC_TRACE("document " << getName() << " file: " << f);
-        d->files.insert(f);
+        // one that is not in its folder is not the document's to take away
+        if (Base::isInnerName(f))
+            d->files.insert(f);
     }
 
     if (reader.testStatus(Base::XMLReader::ReaderStatus::PartialRestore)) {

@@ -249,6 +249,7 @@ SET(FreeCADBase_CPP_SRCS
     ExceptionFactory.cpp
     Factory.cpp
     FileInfo.cpp
+    InnerName.cpp
     FileTemplate.cpp
     FutureWatcherProgress.cpp
     GeometryPyCXX.cpp
@@ -331,6 +332,7 @@ SET(FreeCADBase_HPP_SRCS
     ExceptionFactory.h
     Factory.h
     FileInfo.h
+    InnerName.h
     FileTemplate.h
     FutureWatcherProgress.h
     GeometryPyCXX.h

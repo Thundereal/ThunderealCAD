@@ -442,6 +442,64 @@ TEST_F(SaveFailsTest, aLargeCopyIsWholeOrNone)
     EXPECT_EQ(text->getStrValue(), _text->getStrValue());
 }
 
+TEST_F(SaveFailsTest, whatRefusedSavesLeaveGoesWithTheNextGoodOne)
+{
+    // Another program holds the file: the new one is whole and stays beside
+    // it, named to the user, until the document is saved after all
+    // (register 943)
+    App::DocumentParams::setCreateBackupFiles(false);
+    const std::string file = path("part.FCStd");
+    fill(1000);
+    ASSERT_TRUE(_doc->saveAs(file.c_str()));
+    const auto before = all();
+    ASSERT_EQ(before.size(), 1U);
+    for (int n = 0; n < 3; ++n) {
+        fill(1000);
+        Base::FileInfo::setRetryFault([](const char* what) {
+            return std::string(what) == "rename" ? 2 : 0;
+        });
+        EXPECT_THROW(_doc->save(), Base::FileException);
+        Base::FileInfo::setRetryFault({});
+    }
+    auto now = all();
+    EXPECT_EQ(now.size(), 4U) << "the new file of each stays";
+    EXPECT_TRUE(now[file] == before.at(file)) << "and the old one is as it was";
+
+    // One of them was written since: it is not the program's any more
+    std::string changed;
+    for (const auto& it : now) {
+        if (it.first != file) {
+            changed = it.first;
+        }
+    }
+    std::ofstream(changed, std::ios::app) << "by another program";
+    // A copy saved elsewhere is not this document saved
+    ASSERT_TRUE(_doc->saveCopy(path("copy.FCStd").c_str()));
+    EXPECT_EQ(all().size(), 5U);
+    ASSERT_TRUE(_doc->save());
+    now = all();
+    EXPECT_EQ(now.size(), 3U);
+    EXPECT_EQ(now.count(file), 1U);
+    EXPECT_EQ(now.count(changed), 1U);
+    opens(file, _text->getValue());
+}
+
+TEST_F(SaveFailsTest, aRefusedSaveAsTakesItsLockFileAlong)
+{
+    const std::string file = path("part.FCStd");
+    const std::string other = path("other.FCStd");
+    fill(1000);
+    ASSERT_TRUE(_doc->saveAs(file.c_str()));
+    fill(1000000);
+    refused(65536, other, [&] { _doc->saveAs(other.c_str()); });
+    EXPECT_FALSE(std::filesystem::exists(path(".~other.FCStd.lock")));
+    EXPECT_TRUE(std::filesystem::exists(path(".~part.FCStd.lock"))) << "the document's own";
+    // one that was there is not this program's to take
+    std::ofstream(path(".~other.FCStd.lock")).close();
+    refused(65536, other, [&] { _doc->saveAs(other.c_str()); });
+    EXPECT_TRUE(std::filesystem::exists(path(".~other.FCStd.lock")));
+}
+
 TEST_F(SaveFailsTest, aFolderStaysAsItWas)
 {
     const std::string folder = path("part");

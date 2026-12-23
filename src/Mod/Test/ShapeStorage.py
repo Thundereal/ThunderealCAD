@@ -2012,6 +2012,129 @@ class BaseShapeCases(ShapeTestCase):
         reopened = self.openDocument(project)
         self.assertEqual(reopened.getObject("Binder").Support[0][1], ("Face3", bottom))
 
+    def lostOfTwo(self, name="project_dir"):
+        """One of two lost, saved: the document closed again, and where it is"""
+        doc = self.newDocument()
+        cut, () = self.model(doc, ())
+        ref = doc.addObject("App::FeaturePython", "Ref")
+        ref.addProperty("App::PropertyLinkSub", "Ref")
+        ref.Ref = (cut, ("Face3", self.bottomOf(cut)))
+        doc.recompute()
+        self.replaceBase(doc, cut, "NewBox")
+        self.assertEqual(ref.Ref[1][0], "?Face3")
+        return doc, cut, ref, self.directoryPath(name)
+
+    def closed(self, doc, project):
+        doc.saveAs(project)
+        FreeCAD.closeDocument(doc.Name)
+
+    def rewrite(self, project, change):
+        """A saved folder's XML changed, one file an object or all in one"""
+        changed = 0
+        for folder, _, names in os.walk(project):
+            for name in names:
+                if name.endswith(".xml") and os.path.basename(folder) != BLOB_DIR:
+                    path = os.path.join(folder, name)
+                    with open(path, encoding="utf-8", newline="") as f:
+                        text = f.read()
+                    new = change(text)
+                    if new != text:
+                        changed += 1
+                        with open(path, "w", encoding="utf-8", newline="") as f:
+                            f.write(new)
+        self.assertGreater(changed, 0)
+
+    def comesBack(self, project, back="Face3"):
+        """The model put back: found again at the next open"""
+        doc = self.openDocument(project)
+        self.assertEqual(doc.getObject("Ref").Ref[1][0], "?Face3")
+        doc.getObject("NewBox").Height = 20
+        doc.recompute()
+        doc.save()
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.openDocument(project)
+        self.assertEqual(doc.getObject("Ref").Ref[1][0], back)
+        FreeCAD.closeDocument(doc.Name)
+
+    def testAShapeKeptForAnotherElementIsNotAsked(self):
+        """What a build before 979 saved for a link of several: the shape kept for the
+        lost element is a later one, where its number is another face's. That face does
+        not have the name the reference has. The reference stays missing, and the report
+        says so (986). It opened on that face, with no word."""
+        doc, cut, ref, project = self.lostOfTwo()
+        for name in ("_BaseShape1", "_BaseShapeRefs"):
+            cut.setPropertyStatus(name, "-ReadOnly")
+        cut._BaseShape1 = cut.Shape
+        cut._BaseShapeRefs = {"Ref.Ref": "_BaseShape1"}
+        self.closed(doc, project)
+        said = []
+
+        class Report:
+            def __call__(self, _notifier, message, _level):
+                said.append(message)
+
+        report = Report()
+        FreeCAD.Console.AttachObserver(report)
+        try:
+            doc = self.openDocument(project)
+        finally:
+            FreeCAD.Console.DetachObserver(report)
+        ref = doc.getObject("Ref")
+        self.assertEqual(ref.Ref[1], ["?Face3", self.bottomOf(doc.getObject("Cut"))])
+        said = [m for m in said if "Ref.Ref" in m and "pick it again" in m]
+        self.assertEqual(len(said), 1, said)
+        self.assertIn("Face3", said[0])
+        self.makeAgain(doc)
+        self.assertEqual(ref.Ref[1][0], "?Face3")
+
+    def testAReferenceWithNoNameIsNotSearchedAsBefore(self):
+        """A lost reference the file has no name for, as one into a shape nobody named:
+        the feature does not search for it, so it stays missing with the model as it
+        was again, and nothing is said of a kept shape (986 changes none of it)."""
+        doc, _cut, _ref, project = self.lostOfTwo()
+        self.closed(doc, project)
+        self.rewrite(project, lambda text: re.sub(
+            r'(value="\?Face3"[^/>]*?) shadow="[^"]*"', r"\1", text))
+        said = []
+
+        class Report:
+            def __call__(self, _notifier, message, _level):
+                said.append(message)
+
+        report = Report()
+        FreeCAD.Console.AttachObserver(report)
+        try:
+            self.comesBack(project, "?Face3")
+        finally:
+            FreeCAD.Console.DetachObserver(report)
+        self.assertEqual([m for m in said if "pick it again" in m], [])
+
+    def testAKeptShapeOfAnOlderMapComesBackAsBefore(self):
+        """A kept shape whose names were made by an earlier map version spells them its
+        own way: not compared, and still asked (986)."""
+        doc, cut, _ref, project = self.lostOfTwo()
+        version = cut.getElementMapVersion("Shape")
+        self.closed(doc, project)
+        major, minor, rest = version.split(".", 2)
+
+        def older(text):
+            # the kept shape's alone, and its names spelled another way
+            def one(match):
+                body = match.group(0)
+                return re.sub(r'ElementMap="[^"]*"', lambda m: m.group(0).replace(
+                    version, "%s.%d.%s" % (major, int(minor) - 1, rest)), body, count=1)
+
+            return re.sub(r'<Property name="_BaseShape1".*?</Property>', one, text, flags=re.S)
+
+        self.rewrite(project, older)
+        self.comesBack(project)
+
+    def testAKeptShapeOfItsOwnComesBack(self):
+        """And one with its name in the shape kept for it, as every file since 979"""
+        doc, _cut, _ref, project = self.lostOfTwo()
+        self.closed(doc, project)
+        self.comesBack(project)
+
     def testAReferenceComesBackOnReload(self):
         """V3: a reference is asked about once per session.  Broken by a
         moved face and not repaired when the face comes back, it is repaired

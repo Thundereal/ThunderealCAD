@@ -252,6 +252,11 @@ private:
     void appendTransactions(int64_t fromSeq);
     /// The row's summary in words, the Name's tooltip (register 649 item 8)
     QString rowSummary(int64_t seq);
+    /** What a record -- a grey row, one that changed nothing -- is, in
+     * sentences a user can read (register 960): the Name's and the Kind's
+     * tooltip, and what the value pane begins with when it is selected.
+     */
+    QString recordText(int64_t seq) const;
     /// The rows' summaries made so far (rowSummary), let go of on a reload
     /// or a rename
     std::map<int64_t, QString> _summaries;

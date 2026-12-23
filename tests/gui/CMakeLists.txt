@@ -4472,6 +4472,8 @@ set_property(TEST GuiOverlayToggleAllFirstProfile_tests_run APPEND PROPERTY ENVI
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/task-panel-width-overlay.user.cfg")
 # ... and after a theme that docks what the theme before it overlaid (931)
 fc_add_gui_test(GuiOverlayF4AfterTheme_tests_run overlay-f4-after-theme.py --timeout 180)
+# ... and leaves none of Qt's grab strips for the separators behind (984)
+fc_add_gui_test(GuiThemeLeavesNoDeadStrips_tests_run theme-leaves-no-dead-strips.py --timeout 180)
 fc_add_gui_test(GuiTaskPanelWidthDocked_tests_run task-panel-content-width.py --timeout 240)
 set_property(TEST GuiTaskPanelWidthDocked_tests_run APPEND PROPERTY ENVIRONMENT "GT_KIND=docked")
 fc_add_gui_test(GuiTaskPanelWidthCombo_tests_run task-panel-content-width.py --timeout 240)

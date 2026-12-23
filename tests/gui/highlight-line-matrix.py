@@ -30,7 +30,14 @@ Each object's plain lines in a colour of their own. For each cell the
 selection and the pre-selection are set, the view drawn, and the pixels
 along the cell's place classed by the nearest of the palette; the cell
 holds where its expected colour wins at 90% of the places (the dash cell:
-the selection at some, the face at others).
+the selection at some, the face at others). The crossing is judged by its
+unblended pixels alone, those of one line's colour and no other's: with the
+lines half a pixel off the grid, as on a Mac's Legacy, a blend of two of
+them can be nearest to a third line's colour, and outvoted a crossing that
+was drawn right (register 906). Two controls show that the judge can say
+no: a crossing drawn the wrong way round, a line merely painted in the
+selection's colour and behind the other, first the upright one and then
+the level one, is read as the line in front.
 
 The crops of every cell are saved as cell-<n>.png in GT_OUT (cell-o<n>.png
 with the Origin shown), and the
@@ -63,6 +70,9 @@ RENDER = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/Render")
 V = FreeCAD.Vector
 STEPS = []
 S = {}
+
+# How far, summed over red, green and blue, a pixel of a line's own colour may be from it
+WHOLE = 30
 
 LINES = {"A": (0.6, 0.0, 0.0), "B": (0.2, 0.2, 0.2), "F": (0.6, 0.35, 0.0),
          "K": (0.5, 0.0, 0.5), "H": (0.0, 0.4, 0.4)}
@@ -258,9 +268,10 @@ def places(where):
     raise ValueError(where)
 
 
-def classify(img, pts, radius):
+def classify(img, pts, radius, whole=False):
     """Per place, the palette name that wins its neighbourhood: the most
-    pixels nearer to it than to the ground, the face and the rest"""
+    pixels nearer to it than to the ground, the face and the rest; with
+    \a whole only the pixels of that colour itself, none of a blend"""
     pal = palette()
     ground = [(255, 255, 255)]
     w, h = img.width(), img.height()
@@ -275,7 +286,7 @@ def classify(img, pts, radius):
                 rgb = (c.red(), c.green(), c.blue())
                 name, d = min(pal.items(), key=lambda kv: dist(rgb, kv[1])), None
                 d = dist(rgb, name[1])
-                if d < 120 and all(d < dist(rgb, g) for g in ground):
+                if d < (WHOLE if whole else 120) and all(d < dist(rgb, g) for g in ground):
                     votes[name[0]] = votes.get(name[0], 0) + 1
         out.append(max(votes, key=votes.get) if votes else "other")
     return out
@@ -351,7 +362,7 @@ def run_cells(tag=""):
         # the point's dot is 6 px: wider. Not the crossing: there the
         # arms of both lines outvote the pixels where they overlap
         radius = 3 if where == "vertex" else 1
-        got = classify(img, pts, radius)
+        got = classify(img, pts, radius, whole=where == "cross")
         # for the eye: the place, eight times
         xs = [p[0] for p in pts]
         ys = [p[1] for p in pts]
@@ -371,6 +382,26 @@ def run_cells(tag=""):
     FreeCADGui.Selection.clearSelection()
     with open(os.path.join(OUT, "cells.txt"), "a", encoding="utf-8") as f:
         f.write("\n".join(rows) + "\n")
+
+
+def run_controls():
+    """A crossing drawn the wrong way round is not read as right"""
+    doc = FreeCAD.getDocument(DOC)
+    painted = tuple(c / 255.0 for c in palette()["selection"])
+    F, K = doc.getObject("F"), doc.getObject("K")
+    for n, (behind, front, y) in enumerate(((K, F, -5), (F, K, 10)), 1):
+        F.Y1 = F.Y2 = y
+        doc.recompute()
+        behind.ViewObject.LineColor = painted
+        pump(0.8)
+        img = dump("control-%d" % n)
+        got = classify(img, places("cross"), 1, whole=True)
+        check("control %d: %s, in the selection's colour but behind, does not win" % (
+            n, behind.Name), got == ["line " + front.Name], got)
+        behind.ViewObject.LineColor = LINES[behind.Name]
+    F.Y1 = F.Y2 = -5
+    doc.recompute()
+    pump(0.5)
 
 
 def finish():
@@ -402,5 +433,5 @@ def advance():
 kind = os.environ.get("GT_RENDER_TYPE")
 if kind:
     RENDER.SetString("Type", kind)
-STEPS[:] = [start, engine_gate, run_cells, show_origin, lambda: run_cells("o")]
+STEPS[:] = [start, engine_gate, run_cells, run_controls, show_origin, lambda: run_cells("o")]
 QtCore.QTimer.singleShot(3000, advance)

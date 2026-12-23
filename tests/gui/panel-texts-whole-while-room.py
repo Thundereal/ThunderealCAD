@@ -39,7 +39,9 @@ And:
     then does not widen it;
   - "Select reference..." chosen in the Pad's direction box and in a Linear
     pattern's, whose button or box blinks between two texts while it waits:
-    the panel does not grow at each blink, docked, overlaid, and with the dock
+    the panel does not grow at each blink, and nothing in it changes its width
+    (register 982: fourteen of its names and boxes stood wide for a moment at
+    every blink), docked, overlaid, and with the dock
     dragged narrow, where it does not move at all; and it can be dragged
     narrower than its texts take whole, the pattern's form in a splitter too.
 Pictures of each, texts-<panel>-<phase>.png, go to notes.
@@ -463,9 +465,24 @@ def wait_for_pick(tag, dragged_narrow=False):
     box.setCurrentIndex(index)
     box.activated.emit(index)
     widths, blinked = [], set()
-    end_at = time.time() + 6
-    while time.time() < end_at:
-        settle(0.1)
+    # every name, number and box of the panel, at each turn of the event loop
+    # and not a tenth of a second later: a width that is back by then was seen
+    members = [w for w in task_area().widget().findChildren(QtWidgets.QWidget)
+               if w.isVisible() and w.property("fitMinWidth") is not None]
+    had, moved = {}, {}
+    begun = time.time()
+    while time.time() < begun + 6:
+        turned = time.time()
+        while time.time() < turned + 0.1:
+            QtWidgets.QApplication.processEvents()
+            for i, w in enumerate(members):
+                now = w.width()
+                # from the second blink on: they may take their place at the first
+                if time.time() > begun + 1.4 and had.get(i, now) != now:
+                    moved.setdefault("%s '%s'" % (type(w).__name__, says(w)), []).append(
+                        (had[i], now))
+                had[i] = now
+            time.sleep(0.005)
         blinked.add("Selecting" in [says(w) for w in
                                     task_area().widget().findChildren(QtWidgets.QWidget)
                                     if w.isVisible()])
@@ -476,6 +493,8 @@ def wait_for_pick(tag, dragged_narrow=False):
     # it may take its place once, at the first blink; not step by step
     check("%s: waiting for the pick, the panel does not grow at each blink" % tag,
           len(widths) <= 2, (before, widths))
+    check("%s: waiting for the pick, nothing in the panel changes its width at a blink" % tag,
+          not moved, (len(moved), {k: v[:4] for k, v in list(moved.items())[:4]}))
     if dragged_narrow:
         check("%s: waiting for the pick, the dock stays as dragged" % tag,
               all(abs(w[0] - before) <= 2 for w in widths), (before, widths))

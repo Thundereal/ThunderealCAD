@@ -147,6 +147,21 @@ def console_colours(py):
     return every, by_line
 
 
+def settle(seconds, limit=60):
+    """So long with nothing of weight done: a change of theme holds the program for
+    seconds, and what it leads to, the console's lines coloured again, comes at the
+    end of that"""
+    begun = time.monotonic()
+    end = begun + seconds
+    while time.monotonic() < end:
+        turn = time.monotonic()
+        QtWidgets.QApplication.processEvents()
+        now = time.monotonic()
+        if now - turn > 0.2 and now - begun < limit:
+            end = now + seconds
+        time.sleep(0.01)
+
+
 def apply(theme):
     def fn():
         if not check("%s applies" % theme, FreeCADGui.applyTheme(theme)):
@@ -157,6 +172,7 @@ def apply(theme):
 
 def look(theme):
     def fn():
+        settle(1.5)
         want = listed(theme)
         e, py = SEEN["editor"], SEEN["console"]
         e.grab().save(os.path.join(OUT, "%s-editor.png" % theme))
@@ -227,5 +243,5 @@ STEPS.append((1000, place_cursor))
 STEPS.append((500, console_lines))
 for name in ("Dark", "Light"):
     STEPS.append((1500, apply(name)))
-    STEPS.append((4000, look(name)))
+    STEPS.append((100, look(name)))
 advance()

@@ -69,13 +69,27 @@ const char* Dimension::AngleSideEnums[] = {"Not set", "Formed", "Supplement", nu
 PROPERTY_SOURCE(PMI::Dimension, PMI::Callout)
 
 Dimension::Dimension()
+    : Side(this)
+    , SecondSide(this)
 {
     ADD_PROPERTY_TYPE(Type, (0L), "PMI", App::Prop_None,
                       "A size (Diameter ... AngularSize, CurveLength, Depth) of one feature, or a "
                       "location (Distance, Angle) between two");
     Type.setEnums(TypeEnums);
-    ADD_PROPERTY_TYPE(Features, (nullptr), "PMI", App::Prop_None,
-                      "The toleranced features: one for a size, two for a location");
+    PMI_ADD_REFERENCE_SIDE(Side, "References", "ReferenceKind", "ReferenceShape",
+                           "SavedGeometry", "SavedNames", "ReferenceCondition",
+                           "ReferenceMessage",
+                           "The faces, edges or points of the part it measures: of a size the "
+                           "feature itself, of a distance or an angle the side it starts "
+                           "from. A missing one is kept and shown in red until picked again.");
+    PMI_ADD_REFERENCE_SIDE(SecondSide, "SecondReferences", "SecondKind", "SecondShape",
+                           "SecondSavedGeometry", "SecondSavedNames", "SecondCondition",
+                           "SecondMessage",
+                           "The other side of a distance or an angle: the faces, edges or "
+                           "points it measures to. Empty for a size.");
+    ADD_PROPERTY_TYPE(Features, (nullptr), "PMI",
+                      App::PropertyType(App::Prop_Hidden | App::Prop_NoPersist),
+                      "Older files only: the Feature objects it was on.");
     ADD_PROPERTY_TYPE(Nominal, (0.0), "PMI", App::Prop_ReadOnly,
                       "Measured from the features on every recompute; as given (read from a "
                       "file) where the model cannot be measured");
@@ -136,7 +150,10 @@ void Dimension::onChanged(const App::Property* prop)
         setUnits();
     }
     // Of other sides, or no angle any more: taken anew
-    if ((prop == &Type || prop == &Features) && !isRestoring() && AngleSide.getValue() != NotSet
+    const bool place = prop == &Features || prop == &Side.References || prop == &Side.Kind
+        || prop == &SecondSide.References || prop == &SecondSide.Kind;
+    if ((prop == &Type || (place && !resolvingReferences())) && !isRestoring()
+        && AngleSide.getValue() != NotSet
         && !(getDocument() && getDocument()->isPerformingTransaction())) {
         // and measured as a new one's
         AngleSide.setValue(NotSet);
@@ -148,7 +165,8 @@ void Dimension::onChanged(const App::Property* prop)
 void Dimension::onDocumentRestored()
 {
     // A file from before the side was kept: that of the value it has, before
-    // the model changes. Its features are restored before it
+    // the model changes
+    restoreReferences();
     bool touched = isTouched();
     try {
         takeSide();
@@ -224,8 +242,8 @@ void Dimension::takeSide()
 std::vector<const ElementReference*> Dimension::references() const
 {
     std::vector<const ElementReference*> res;
-    for (auto obj : Features.getValues()) {
-        if (auto f = TolerancedFeature::referenceOf(obj)) {
+    for (auto side : referenceSides()) {
+        if (auto f = side->get()) {
             res.push_back(f);
         }
     }
@@ -609,6 +627,7 @@ bool Dimension::isStraight() const
 
 App::DocumentObjectExecReturn* Dimension::execute()
 {
+    resolveReferences();
     setUnits();
     takeSide();
     double value = 0.0;
@@ -652,13 +671,9 @@ App::DocumentObjectExecReturn* Dimension::execute()
         }
     }
     updatePresentation();
-    for (auto f : references()) {
-        if (f->getState() == Broken) {
-            setState(Broken, "its feature is broken: " + f->message());
-            return App::DocumentObject::StdReturn;
-        }
+    if (!setStateOfReferences()) {
+        setState(Ok);
     }
-    setState(Ok);
     return App::DocumentObject::StdReturn;
 }
 

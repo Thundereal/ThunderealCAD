@@ -67,6 +67,7 @@
 #include <Mod/PMI/App/Api.h>
 #include <Mod/PMI/App/Check.h>
 #include <Mod/PMI/App/Datum.h>
+#include <Mod/PMI/App/ElementReference.h>
 #include <Mod/PMI/App/Geometry.h>
 #include <Mod/PMI/App/View.h>
 
@@ -227,20 +228,46 @@ std::string pyFaces(const std::vector<Pick>& picks, std::size_t from = 0, std::s
     return s + "]";
 }
 
-/// The set and a feature on the picked faces, made if need be, as the
-/// Python names _set and _feat
-void makeFeature(Gui::Command* cmd, const std::vector<Pick>& picks, const char* kind,
-                 std::size_t from = 0, std::size_t to = ~0u, const char* name = "_feat")
+/// The set of the picked solid, made if need be, as the Python name _set
+void makeSet(Gui::Command* cmd, const std::vector<Pick>& picks)
 {
     cmd->doCommand(Gui::Command::Doc, "import PMI");
     cmd->doCommand(Gui::Command::Doc, "_set = PMI.getSet(%s)", pyObject(picks[0].solid).c_str());
-    if (kind) {
-        cmd->doCommand(Gui::Command::Doc, "%s = PMI.feature(_set, %s, %s, '%s')", name,
-                       pyObject(picks[0].solid).c_str(), pyFaces(picks, from, to).c_str(), kind);
+}
+
+/// The kind an annotation already says of these very faces, if one does. One
+/// made on them with no kind asked takes it, and so is on the same place: a
+/// hole's diameter is stacked under the position frame of its axis
+std::string kindSaid(const std::vector<Pick>& picks, std::size_t from, std::size_t to)
+{
+    std::vector<std::string> faces;
+    for (std::size_t i = from; i < picks.size() && i < to; ++i) {
+        faces.push_back(picks[i].face);
     }
-    else {
-        cmd->doCommand(Gui::Command::Doc, "%s = PMI.feature(_set, %s, %s)", name,
-                       pyObject(picks[0].solid).c_str(), pyFaces(picks, from, to).c_str());
+    auto solid = picks[0].solid;
+    for (auto obj : solid->getDocument()->getObjects()) {
+        for (std::size_t side = 0; side < 2; ++side) {
+            auto ref = PMI::ElementReference::of(obj, side);
+            if (ref && ref->refersTo(solid, faces)) {
+                return ref->kindName();
+            }
+        }
+    }
+    return {};
+}
+
+/// _obj put on the picked faces, as \a kind if one is given: what it is on,
+/// or with \a second the other side of a distance or an angle
+void refer(Gui::Command* cmd, const std::vector<Pick>& picks, const char* kind,
+           std::size_t from = 0, std::size_t to = ~0u, bool second = false)
+{
+    const std::string said = kind ? std::string(kind) : kindSaid(picks, from, to);
+    cmd->doCommand(Gui::Command::Doc, "_obj.%s = [(%s, %s)]",
+                   second ? "SecondReferences" : "References",
+                   pyObject(picks[0].solid).c_str(), pyFaces(picks, from, to).c_str());
+    if (!said.empty()) {
+        cmd->doCommand(Gui::Command::Doc, "_obj.%s = '%s'", second ? "SecondKind" : "ReferenceKind",
+                       said.c_str());
     }
 }
 
@@ -320,11 +347,11 @@ void CmdPMIDatum::activated(int)
     }
     // A cylinder's datum is its axis
     const char* kind = picks[0].surface.type == PMI::Primitive::Cylinder ? "Axis" : nullptr;
-    makeFeature(this, picks, kind);
+    makeSet(this, picks);
     addToSet(this, "Datum", "Datum");
     doCommand(Doc, "_obj.Letter = PMI.nextDatumLetter(_set, %s)",
               pyObject(picks[0].solid).c_str());
-    doCommand(Doc, "_obj.Feature = _feat");
+    refer(this, picks, kind);
     finish(this);
 }
 
@@ -447,9 +474,9 @@ void CmdPMIDatumTarget::activated(int)
                              QObject::tr("Datum target: no point on the picked face"));
         return;
     }
-    makeFeature(this, {picks[0]}, nullptr);
+    makeSet(this, picks);
     addToSet(this, "DatumTarget", "DatumTarget");
-    doCommand(Doc, "_obj.Feature = _feat");
+    refer(this, picks, nullptr, 0, 1);
     Base::Vector3d p = at.getPosition();
     double q0, q1, q2, q3;
     at.getRotation().getValue(q0, q1, q2, q3);
@@ -513,7 +540,7 @@ void CmdPMIGeometricTolerance::activated(int)
     bool slot = picks.size() > 1 && PMI::Geom::width(all, width);
     bool holes = !slot && PMI::Geom::holes(all, hole);
     const char* kind = type == PMI::Primitive::Cylinder || holes ? "Axis" : nullptr;
-    makeFeature(this, picks, kind);
+    makeSet(this, picks);
     addToSet(this, "GeometricTolerance", "Tolerance");
     if (type == PMI::Primitive::Plane && picks.size() == 1) {
         doCommand(Doc, "_obj.Characteristic = 'Flatness'");
@@ -535,7 +562,7 @@ void CmdPMIGeometricTolerance::activated(int)
     else {
         doCommand(Doc, "_obj.Characteristic = 'ProfileOfSurface'");
     }
-    doCommand(Doc, "_obj.Feature = _feat");
+    refer(this, picks, kind);
     finish(this);
     // Then its frame is built in the panel
     doCommand(Gui, "Gui.ActiveDocument.setEdit(_obj)");
@@ -613,10 +640,10 @@ void CmdPMIDimension::activated(int)
             abortCommand();
             return;
         }
-        makeFeature(this, picks, nullptr);
+        makeSet(this, picks);
         addToSet(this, "Dimension", "Dimension");
         doCommand(Doc, "_obj.Type = '%s'", type);
-        doCommand(Doc, "_obj.Features = [_feat]");
+        refer(this, picks, nullptr);
     }
     else {
         const auto& b = picks[1].surface;
@@ -633,10 +660,10 @@ void CmdPMIDimension::activated(int)
         double size = 0;
         bool width = PMI::Geom::width(all, size);
         if (holes == 1 || holes > 2) {
-            makeFeature(this, picks, nullptr);
+            makeSet(this, picks);
             addToSet(this, "Dimension", "Dimension");
             doCommand(Doc, "_obj.Type = '%s'", arcs ? "Radius" : "Diameter");
-            doCommand(Doc, "_obj.Features = [_feat]");
+            refer(this, picks, nullptr);
         }
         else if (!width && picks.size() > 2) {
             // Never a distance between the first two, the rest dropped
@@ -651,21 +678,19 @@ void CmdPMIDimension::activated(int)
             return;
         }
         else if (width) {
-            makeFeature(this, picks, nullptr);
+            makeSet(this, picks);
             addToSet(this, "Dimension", "Dimension");
             doCommand(Doc, "_obj.Type = 'Width'");
-            doCommand(Doc, "_obj.Features = [_feat]");
+            refer(this, picks, nullptr);
         }
         else {
-            makeFeature(this, picks, a.type == PMI::Primitive::Cylinder ? "Axis" : nullptr, 0, 1,
-                        "_first");
-            makeFeature(this, picks, b.type == PMI::Primitive::Cylinder ? "Axis" : nullptr, 1, 2,
-                        "_second");
+            makeSet(this, picks);
             addToSet(this, "Dimension", "Dimension");
             bool parallel = a.dir.IsParallel(b.dir, 1e-9) || a.isAxial() || b.isAxial()
                 || a.type == PMI::Primitive::Point || b.type == PMI::Primitive::Point;
             doCommand(Doc, "_obj.Type = '%s'", parallel ? "Distance" : "Angle");
-            doCommand(Doc, "_obj.Features = [_first, _second]");
+            refer(this, picks, a.type == PMI::Primitive::Cylinder ? "Axis" : nullptr, 0, 1);
+            refer(this, picks, b.type == PMI::Primitive::Cylinder ? "Axis" : nullptr, 1, 2, true);
         }
     }
     finish(this);
@@ -700,10 +725,10 @@ void CmdPMINote::activated(int)
         abortCommand();
         return;
     }
-    makeFeature(this, picks, nullptr);
+    makeSet(this, picks);
     addToSet(this, "Note", "Note");
     doCommand(Doc, "_obj.Text = ['NOTE']");
-    doCommand(Doc, "_obj.Feature = _feat");
+    refer(this, picks, nullptr);
     finish(this);
 }
 

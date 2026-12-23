@@ -65,9 +65,18 @@ using namespace PMI;
 PROPERTY_SOURCE(PMI::Datum, PMI::Callout)
 
 Datum::Datum()
+    : Side(this)
 {
     ADD_PROPERTY_TYPE(Letter, ("A"), "PMI", App::Prop_None, "The datum's letter");
-    ADD_PROPERTY_TYPE(Feature, (nullptr), "PMI", App::Prop_None, "The datum feature");
+    PMI_ADD_REFERENCE_SIDE(Side, "References", "ReferenceKind", "ReferenceShape",
+                           "SavedGeometry", "SavedNames", "ReferenceCondition",
+                           "ReferenceMessage",
+                           "The datum feature: the faces of the part the datum is taken from. "
+                           "Empty for a datum given by its targets alone. A missing one is "
+                           "kept and shown in red until picked again.");
+    ADD_PROPERTY_TYPE(Feature, (nullptr), "PMI",
+                      App::PropertyType(App::Prop_Hidden | App::Prop_NoPersist),
+                      "Older files only: the Feature object it was on.");
     ADD_PROPERTY_TYPE(Targets, (), "PMI", App::Prop_None,
                       "The datum targets establishing it, if any");
     ADD_PROPERTY_TYPE(Shape, (TopoDS_Shape()), "PMI",
@@ -82,7 +91,7 @@ const ElementReference* Datum::calloutReference() const
 
 const ElementReference* Datum::getReference() const
 {
-    return TolerancedFeature::referenceOf(Feature.getValue());
+    return Side.get();
 }
 
 std::vector<DatumTarget*> Datum::getTargets() const
@@ -102,8 +111,7 @@ const App::DocumentObject* Datum::solid() const
         return s;
     }
     for (auto t : getTargets()) {
-        auto feat = TolerancedFeature::referenceOf(t->Feature.getValue());
-        if (auto s = AnnotationSet::solidOf(feat)) {
+        if (auto s = AnnotationSet::solidOf(t->calloutReference())) {
             return s;
         }
     }
@@ -283,7 +291,8 @@ TopoDS_Shape Datum::simulated() const
 void Datum::onDocumentRestored()
 {
     // Shape is not saved: made again, for a reader before the first
-    // recompute (its feature is restored before it, its Shape with it)
+    // recompute
+    restoreReferences();
     bool touched = isTouched();
     try {
         Shape.setValue(simulated());
@@ -298,6 +307,7 @@ void Datum::onDocumentRestored()
 
 App::DocumentObjectExecReturn* Datum::execute()
 {
+    resolveReferences();
     auto feat = getReference();
     if (!feat && !getTargets().empty()) {
         // Established by its targets alone: they are drawn, each with its
@@ -334,12 +344,12 @@ App::DocumentObjectExecReturn* Datum::execute()
         setState(Invalid, why);
     }
     else if (feat->getState() == Broken) {
-        setState(Broken, "its feature is broken: " + feat->message());
+        setStateOfReferences();
     }
     else if (p.type == Primitive::None) {
         setState(Invalid, "a datum feature must be a plane, a cylinder, a cone or a sphere");
     }
-    else {
+    else if (!setStateOfReferences()) {
         setState(Ok);
     }
     return App::DocumentObject::StdReturn;
@@ -465,6 +475,7 @@ const char* DatumTarget::TargetTypeEnums[] = {"Point",  "Line",          "Rectan
                                               "Area",   "CircularCurve", nullptr};
 
 DatumTarget::DatumTarget()
+    : Side(this)
 {
     ADD_PROPERTY_TYPE(Number, (1), "PMI", App::Prop_None, "The target's number: the 1 of A1");
     ADD_PROPERTY_TYPE(TargetType, (long(Point)), "PMI", App::Prop_None,
@@ -482,8 +493,15 @@ DatumTarget::DatumTarget()
     PMI::showExact(Width);
     ADD_PROPERTY_TYPE(Movable, (false), "PMI", App::Prop_None,
                       "A movable target: its simulator moves with the feature (ASME)");
-    ADD_PROPERTY_TYPE(Feature, (nullptr), "PMI", App::Prop_None,
-                      "The faces it lies on; an area target is these faces");
+    PMI_ADD_REFERENCE_SIDE(Side, "References", "ReferenceKind", "ReferenceShape",
+                           "SavedGeometry", "SavedNames", "ReferenceCondition",
+                           "ReferenceMessage",
+                           "The faces of the part the target lies on; an area target is "
+                           "these faces. A missing one is kept and shown in red until picked "
+                           "again.");
+    ADD_PROPERTY_TYPE(Feature, (nullptr), "PMI",
+                      App::PropertyType(App::Prop_Hidden | App::Prop_NoPersist),
+                      "Older files only: the Feature object it was on.");
     ADD_PROPERTY_TYPE(Shape, (TopoDS_Shape()), "PMI",
                       App::PropertyType(App::Prop_ReadOnly | App::Prop_Transient),
                       "The target: a vertex, an edge or a face");
@@ -491,7 +509,7 @@ DatumTarget::DatumTarget()
 
 const ElementReference* DatumTarget::calloutReference() const
 {
-    return TolerancedFeature::referenceOf(Feature.getValue());
+    return Side.get();
 }
 
 Datum* DatumTarget::getDatum() const
@@ -611,6 +629,7 @@ TopoDS_Shape DatumTarget::makeShape() const
 void DatumTarget::onDocumentRestored()
 {
     // Shape is not saved: made again, as Datum's
+    restoreReferences();
     bool touched = isTouched();
     try {
         Shape.setValue(makeShape());
@@ -625,6 +644,7 @@ void DatumTarget::onDocumentRestored()
 
 App::DocumentObjectExecReturn* DatumTarget::execute()
 {
+    resolveReferences();
     Shape.setValue(makeShape());
     updatePresentation();
     for (auto& issue : Check::object(this)) {
@@ -633,11 +653,7 @@ App::DocumentObjectExecReturn* DatumTarget::execute()
             return App::DocumentObject::StdReturn;
         }
     }
-    auto feat = calloutReference();
-    if (feat && feat->getState() == Broken) {
-        setState(Broken, "its feature is broken: " + feat->message());
-    }
-    else {
+    if (!setStateOfReferences()) {
         setState(Ok);
     }
     return App::DocumentObject::StdReturn;

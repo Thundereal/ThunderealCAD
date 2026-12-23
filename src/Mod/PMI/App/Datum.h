@@ -33,11 +33,11 @@
 #include <Mod/Part/App/PropertyTopoShape.h>
 
 #include "Callout.h"
+#include "ElementReference.h"
 
 namespace PMI
 {
 
-class ElementReference;
 class DatumTarget;
 
 /** A datum feature and the datum simulated from it (docs/GDandT.md
@@ -54,7 +54,14 @@ public:
     Datum();
 
     App::PropertyString Letter;
+    /// The datum feature
+    ReferenceSide Side;
+    /// Files from before the side only: the Feature object it was on
     App::PropertyLink Feature;
+    App::Property* legacyFeatureProperty() override
+    {
+        return &Feature;
+    }
     /// The targets establishing it, if any
     App::PropertyLinkList Targets;
     /// The simulated datum: a plane, an axis or a point
@@ -132,7 +139,13 @@ public:
     /// A movable target (ASME): its simulator moves with the feature
     App::PropertyBool Movable;
     /// The faces it lies on; an area target is these faces
+    ReferenceSide Side;
+    /// Files from before the side only: the Feature object it was on
     App::PropertyLink Feature;
+    App::Property* legacyFeatureProperty() override
+    {
+        return &Feature;
+    }
     /// The target: a vertex, an edge or a face
     Part::PropertyPartShape Shape;
 

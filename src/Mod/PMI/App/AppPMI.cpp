@@ -24,6 +24,7 @@
 
 #include "PreCompiled.h"
 
+#include <App/Application.h>
 #include <App/Document.h>
 #include <App/DocumentObjectPy.h>
 #include <algorithm>
@@ -353,9 +354,11 @@ private:
         if (!PyArg_ParseTuple(args.ptr(), "O|z", &pyfeat, &name)) {
             throw Py::Exception();
         }
-        auto feat = TolerancedFeature::referenceOf(toObject(pyfeat));
+        // What an annotation is on, its first side; or a Feature object
+        auto feat = ElementReference::of(toObject(pyfeat));
         if (!feat) {
-            throw Py::TypeError("a PMI::TolerancedFeature is expected");
+            throw Py::TypeError("an annotation with references, or a PMI::TolerancedFeature, "
+                                "is expected");
         }
         Py::Dict res;
         Py::List chars;
@@ -507,6 +510,25 @@ PyMOD_INIT_FUNC(PMI)
         Part::BodyBase::allowType(type, "Annotation");
     }
     Part::BodyBase::requireSolidBody(PMI::AnnotationSet::getClassTypeId());
+
+    // A file from before the references were the annotations' own: each
+    // annotation took over what its Feature objects held as it was restored,
+    // and the objects go. Before anything else is told that the read is
+    // over, the Gui's document included: what is open is the file as read,
+    // one object for each annotation, and not a document edited
+    App::GetApplication().signalFinishRestoreDocument.connect(
+        [](const App::Document& doc) {
+            if (doc.testStatus(App::Document::PartialDoc)) {
+                return;
+            }
+            try {
+                PMI::Api::dropUnusedFeatures(const_cast<App::Document&>(doc));
+            }
+            catch (const Base::Exception& e) {
+                e.ReportException();
+            }
+        },
+        fastsignals::at_front);
 
     Base::Console().Log("Loading PMI module... done\n");
     PyMOD_Return(mod);

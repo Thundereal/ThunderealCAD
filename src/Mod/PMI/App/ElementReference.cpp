@@ -48,6 +48,7 @@
 
 #include "Geometry.h"
 #include "ElementReference.h"
+#include "TolerancedFeature.h"
 
 FC_LOG_LEVEL_INIT("PMI", true, true)
 
@@ -587,6 +588,117 @@ void ElementReference::deriveFromSaved(bool kept)
     auto saved = getKind() == WholePart ? wholePart()
                                         : present(savedEach(_p.savedGeometry.getShape().getShape()));
     derive(saved, why, kept);
+}
+
+bool ElementReference::samePlace(const ElementReference* a, const ElementReference* b)
+{
+    if (a == b) {
+        return true;
+    }
+    if (!a || !b || a->getKind() != b->getKind()) {
+        return false;
+    }
+    auto elements = [](const ElementReference* r) {
+        std::set<std::pair<const App::DocumentObject*, std::string>> res;
+        const auto& objs = r->_p.references.getValues();
+        const auto subs = r->_p.references.getSubValues(false);
+        for (std::size_t i = 0; i < objs.size(); ++i) {
+            res.emplace(objs[i], i < subs.size() ? stripMissing(subs[i]) : std::string());
+        }
+        return res;
+    };
+    return elements(a) == elements(b);
+}
+
+const ElementReference* ElementReference::of(const App::DocumentObject* obj, std::size_t side)
+{
+    if (auto feature = TolerancedFeature::referenceOf(obj)) {
+        return side == 0 ? feature : nullptr;
+    }
+    auto annotation = freecad_cast<const Annotation*>(obj);
+    if (!annotation || side >= annotation->referenceSides().size()) {
+        return nullptr;
+    }
+    return annotation->referenceSides()[side]->get();
+}
+
+ReferenceSide::ReferenceSide(const App::DocumentObject* holder)
+    : reference(holder, {References, Kind, Shape, SavedGeometry, SavedNames, Condition, Message})
+{}
+
+const char* ReferenceSide::kindDocumentation()
+{
+    return "What is taken of the references. Integral: the faces themselves. Axis, "
+           "CentrePlane, CentrePoint, Apex: the exact line, plane or point they define. "
+           "Group: several faces as one. AllAround, Between: a part of an outline. "
+           "WholePart: the whole part, with no face named.";
+}
+
+void ReferenceSide::take(const App::PropertyLinkSubList& references,
+                         const App::PropertyEnumeration& kind,
+                         const Part::PropertyPartShape& savedGeometry,
+                         const App::PropertyStringList& savedNames,
+                         const App::PropertyEnumeration& condition,
+                         const App::PropertyString& message)
+{
+    if (!References.isSame(references)) {
+        References.Paste(references);
+    }
+    if (Kind.getValue() != kind.getValue()) {
+        Kind.setValue(kind.getValue());
+    }
+    if (!SavedGeometry.getShape().getShape().IsEqual(savedGeometry.getShape().getShape())) {
+        // Set, not pasted: a paste keeps the version the names of the other
+        // object's shape were saved with, and here they are named anew for
+        // this object. Saved with the old version, the next open took the
+        // names for out of date and asked for a recompute.
+        SavedGeometry.setValue(savedGeometry.getShape());
+    }
+    if (SavedNames.getValues() != savedNames.getValues()) {
+        SavedNames.setValues(savedNames.getValues());
+    }
+    if (Condition.getValue() != condition.getValue()) {
+        Condition.setValue(condition.getValue());
+    }
+    if (Message.getStrValue() != message.getStrValue()) {
+        Message.setValue(message.getStrValue());
+    }
+    reference.deriveFromSaved(false);
+}
+
+void ReferenceSide::clear()
+{
+    if (!References.getValues().empty()) {
+        References.setValues(std::vector<App::DocumentObject*>(), std::vector<std::string>());
+    }
+    if (Kind.getValue() != ElementReference::Integral) {
+        Kind.setValue(static_cast<long>(ElementReference::Integral));
+    }
+    resolve();
+}
+
+void ReferenceSide::resolve()
+{
+    if (active()) {
+        reference.resolve();
+        return;
+    }
+    // On nothing: nothing is missing, and nothing is left of what it was on
+    if (!SavedGeometry.getShape().isNull()) {
+        SavedGeometry.setValue(TopoDS_Shape());
+    }
+    if (!SavedNames.getValues().empty()) {
+        SavedNames.setValues(std::vector<std::string>());
+    }
+    if (Condition.getValue() != Annotation::Ok) {
+        Condition.setValue(static_cast<long>(Annotation::Ok));
+    }
+    if (!Message.getStrValue().empty()) {
+        Message.setValue("");
+    }
+    if (!Shape.getShape().isNull() || !reference.facePrimitives().empty()) {
+        reference.deriveFromSaved(false);
+    }
 }
 
 bool ElementReference::refersTo(const App::DocumentObject* part,

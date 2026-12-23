@@ -172,6 +172,10 @@ The heart of the model, because it is what survives edits.
 Every annotation on the same faces shares one PMI::TolerancedFeature; the tools look for an existing one
 before making another (STEP's uniqueness rule, [A7]).
 
+UPDATE 2026-12-23 (register 975, 10.30): what is said here of `References`, `Kind`, the
+condition and `SavedGeometry` holds, but they are the annotation's own properties now, one
+set for each side. The object is no longer made; it is read from older files only.
+
 ### 4.3 PMI::Datum and PMI::DatumReferenceFrame
 
 - `PMI::Datum`: `Letter` ('A'), `Feature` (a PMI::TolerancedFeature), `Targets` (optional:
@@ -2428,6 +2432,76 @@ outgrow its place; nothing tells the user a page is out of sync but running the 
   (940a993ee5) but not one of targets: written with its three points, it came back with none.
   Read now, its targets with it (OCCT 38eb209249; `test_a_datum_of_targets_no_frame_cites`).
   The NIST set reads the same, file for file: each of its target datums is cited.
+
+### 10.30 An annotation holds what it is on itself (2026-12-23, register 975)
+
+The user's report: a distance between two vertices made three objects in the tree, the
+dimension and a "Feature" entry for each vertex, and what the dimension was on could be seen
+and changed only on those entries. 4.2's one shared object for each place was the STEP
+model's shape aspect taken over as it stands; for the user it was an object to manage that
+says nothing. The annotation is what is on the part, so the annotation says where.
+
+**The properties.** Each annotation has `References` (the faces, edges or points, as 4.2 has
+them) and `ReferenceKind` (4.2's `Kind`; a Hole has a `Kind` of its own). A dimension has
+`SecondReferences` and `SecondKind` beside them: where a distance or an angle goes to. One
+side may hold several elements, as before: a width's two walls, four equal holes. Read only,
+not saved: `ReferenceShape` / `SecondShape`, the elements found or the axis, plane or point
+taken of them. Hidden, saved: `SavedGeometry`, `SavedNames`, `ReferenceCondition`,
+`ReferenceMessage` and the same with `Second`: what 4.2 and sec 7 keep to find a reference
+again and to say what became of it. In the code each side is a `PMI::ReferenceSide`, a
+member of its annotation that holds the properties and the `PMI::ElementReference` working
+on them (the class of step 1, unchanged); `PMI_ADD_REFERENCE_SIDE` adds them under the
+names given, and `Annotation::referenceSides()` lists them.
+
+**The recompute.** An annotation finds its references first thing in `execute()`
+(`resolveReferences()`), then does what it did. Its condition follows them where its own
+rules have nothing worse to say: missing is `Broken`, a kind its faces cannot give is
+`Invalid`, found again by history or by the same shape is `Remapped` -- the annotation
+itself is drawn amber then, which until now only the Feature entry said. Setting
+`Condition` to `Ok` by hand says that it is right, and the sides take it. What the
+annotation writes of its sides while it resolves is no edit: a file's graphic stays, an
+angle keeps its side (`resolvingReferences()`).
+
+**On the same place.** Annotations on one feature were those linking one object. Now: the
+same elements and the same kind (`ElementReference::samePlace`). The stack of 6.4 and a
+composite frame's segments go by it. The set's check lists a side that is missing, found
+again otherwise or unsuitable under its annotation.
+
+**Older files.** `PMI::TolerancedFeature` stays as a class, read only: no command and no
+import makes one. Each annotation keeps its old link, `Feature` or `Features`, hidden and
+never saved. Restored from a file that has it, the annotation is as the linked objects
+are -- references, kind, saved geometry and names, condition -- and when the read is over
+it takes them over for good and empties the link (`Annotation::adoptLegacyFeatures()`).
+Not before: a link set while a document is read searches for an element that is missing,
+and under the annotation's name the part answered from a shape it had kept for another
+link, so a lost reference came back on the face that has its number now; set after the
+read it is taken as it stands, the missing one still marked. Then the Feature objects
+nothing but a set lists are removed (both in `Api::dropUnusedFeatures`, connected in front of
+everything else that hears the read end, the Gui's document included, so the document
+opens unmarked: it is converted again each time until it is saved; the user, 2026-12-23).
+Kept with the tests: three documents of the build before, one of each kind, beside a part
+that is no body, and with references found again and lost, each with what it said then
+(`PMITests/data/before-975-*`), and one saved by the installed stage 29.
+
+**Until the old interface goes (step 4).** `PMI.feature()` still makes a Feature object, and
+setting an annotation's `Feature` / `Features` in a session makes its sides follow those
+objects for as long as the link is set: they find the references, the annotation takes
+what they found at each recompute. That keeps what was written against the old interface
+working; a document saved so has the references in the annotation, and opens without the
+objects.
+
+**In the view.** The dashed axis, centre plane or point a Feature entry drew at all times
+is drawn by the annotation, with the outline of its faces, while it is selected or under
+the pointer (the user, 2026-12-23).
+
+**STEP.** The reader puts each annotation on its faces directly; the writer reads them from
+the annotation. What is written is as before: two annotations on one place are written
+with a shape aspect each unless the file read had them share one (10.26, `StepAspects`).
+Joining equal references on export is the next step.
+
+Still to come: STEP export joins equal references (step 3); Reattach in the panel and the
+menu, with the others on the same place (step 5); the old interface and its tests'
+lines go (step 4).
 
 ## 11. Decisions (made 2026-11-19)
 

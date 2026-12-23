@@ -32,21 +32,32 @@ using namespace PMI;
 PROPERTY_SOURCE(PMI::Note, PMI::Callout)
 
 Note::Note()
+    : Side(this)
 {
     ADD_PROPERTY_TYPE(Text, (), "PMI", App::Prop_None, "The note's lines");
     ADD_PROPERTY_TYPE(Flag, (0), "PMI", App::Prop_None, "A flag note's number; 0 for a plain note");
-    ADD_PROPERTY_TYPE(Feature, (nullptr), "PMI", App::Prop_None,
-                      "The toleranced feature it is about, if any");
+    PMI_ADD_REFERENCE_SIDE(Side, "References", "ReferenceKind", "ReferenceShape",
+                           "SavedGeometry", "SavedNames", "ReferenceCondition",
+                           "ReferenceMessage",
+                           "The faces, edges or points of the part the note is about; its leader "
+                           "points there. Empty for a note about the whole drawing. A missing "
+                           "one is kept and shown in red until picked again.");
+    ADD_PROPERTY_TYPE(Feature, (nullptr), "PMI",
+                      App::PropertyType(App::Prop_Hidden | App::Prop_NoPersist),
+                      "Older files only: the Feature object it was on.");
 }
 
 const ElementReference* Note::calloutReference() const
 {
-    return TolerancedFeature::referenceOf(Feature.getValue());
+    return Side.get();
 }
 
 App::DocumentObjectExecReturn* Note::execute()
 {
+    resolveReferences();
     updatePresentation();
-    setState(Ok);
+    if (!setStateOfReferences()) {
+        setState(Ok);
+    }
     return App::DocumentObject::StdReturn;
 }

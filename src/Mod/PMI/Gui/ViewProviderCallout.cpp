@@ -453,7 +453,32 @@ PROPERTY_SOURCE(PMIGui::ViewProviderCallout, Gui::ViewProviderDocumentObject)
 namespace
 {
 App::PropertyFloatConstraint::Constraints lineWidthRange = {0.5, 10.0, 0.5};
+
+/// What is taken of a reference's faces, as construction geometry: its
+/// axis, its centre point, its centre plane as the outline; null where it is
+/// the faces themselves, which the part draws
+TopoDS_Shape constructionOf(const PMI::ElementReference& ref)
+{
+    bool derived = ref.getKind() == PMI::ElementReference::Axis
+        || ref.getKind() == PMI::ElementReference::CentrePlane
+        || ref.getKind() == PMI::ElementReference::CentrePoint
+        || ref.getKind() == PMI::ElementReference::Apex;
+    if (!derived) {
+        return TopoDS_Shape();
+    }
+    TopoDS_Shape shape = ref.shape();
+    if (!shape.IsNull() && shape.ShapeType() == TopAbs_FACE) {
+        BRep_Builder builder;
+        TopoDS_Compound comp;
+        builder.MakeCompound(comp);
+        for (TopExp_Explorer xp(shape, TopAbs_EDGE); xp.More(); xp.Next()) {
+            builder.Add(comp, xp.Current());
+        }
+        shape = comp;
+    }
+    return shape;
 }
+}  // namespace
 
 ViewProviderCallout::ViewProviderCallout()
 {
@@ -484,8 +509,12 @@ void ViewProviderCallout::attach(App::DocumentObject* obj)
     // Its faces, outlined while it is picked: shown through the model
     _cross = new SoSwitch;
     _cross->addChild(_outline.root());
+    // and what is taken of them, as construction geometry
+    _cross->addChild(_derived.root());
     _cross->whichChild = SO_SWITCH_NONE;
     _outline.setLineWidth(3.0f);
+    _derived.setColor(0.2f, 0.5f, 0.25f);
+    _derived.setDashed(true);
     top->addChild(_cross);
     addDisplayMaskMode(top, "Callout");
     refresh();
@@ -502,12 +531,17 @@ void ViewProviderCallout::showFaces(bool show)
     if (!show) {
         _cross->whichChild = SO_SWITCH_NONE;
         _outline.setOutline(TopoDS_Shape(), 1.0);
+        _derived.set(TopoDS_Shape());
         return;
     }
-    // The faces themselves, also for a derived axis or plane
+    // The faces themselves, also for a derived axis or plane; and that axis
+    // or plane, dashed: shown while the callout is picked, not at all times
+    // (the user, 2026-12-23)
     BRep_Builder builder;
     TopoDS_Compound comp;
     builder.MakeCompound(comp);
+    TopoDS_Compound taken;
+    builder.MakeCompound(taken);
     Bnd_Box box;
     for (auto feat : PMI::Api::referencesOf(callout)) {
         TopoDS_Shape faces = feat->savedGeometry();
@@ -518,7 +552,12 @@ void ViewProviderCallout::showFaces(bool show)
             builder.Add(comp, faces);
             BRepBndLib::Add(faces, box);
         }
+        TopoDS_Shape construction = constructionOf(*feat);
+        if (!construction.IsNull()) {
+            builder.Add(taken, construction);
+        }
     }
+    _derived.set(taken);
     double deflection = box.IsVoid() ? 0.1 : std::max(1e-3, 0.002 * std::sqrt(box.SquareExtent()));
     Base::Color c = selectionColor();
     _outline.setColor(c.r, c.g, c.b);
@@ -754,27 +793,7 @@ void ViewProviderFeature::refresh()
         return;
     }
     // The faces are the part's, drawn by it; what is derived is drawn here
-    const PMI::ElementReference& ref = feat->reference();
-    bool derived = ref.getKind() == PMI::ElementReference::Axis
-        || ref.getKind() == PMI::ElementReference::CentrePlane
-        || ref.getKind() == PMI::ElementReference::CentrePoint
-        || ref.getKind() == PMI::ElementReference::Apex;
-    if (!derived) {
-        _drawing.set(TopoDS_Shape());
-        return;
-    }
-    TopoDS_Shape shape = ref.shape();
-    // A centre plane drawn as its outline
-    if (!shape.IsNull() && shape.ShapeType() == TopAbs_FACE) {
-        BRep_Builder builder;
-        TopoDS_Compound comp;
-        builder.MakeCompound(comp);
-        for (TopExp_Explorer xp(shape, TopAbs_EDGE); xp.More(); xp.Next()) {
-            builder.Add(comp, xp.Current());
-        }
-        shape = comp;
-    }
-    _drawing.set(shape);
+    _drawing.set(constructionOf(feat->reference()));
 }
 
 void ViewProviderFeature::updateData(const App::Property* prop)

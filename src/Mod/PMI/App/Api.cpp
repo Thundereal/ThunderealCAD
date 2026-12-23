@@ -38,6 +38,7 @@
 
 #include <App/Document.h>
 #include <App/GeoFeatureGroupExtension.h>
+#include <App/WriteScope.h>
 #include <App/GroupExtension.h>
 #include <App/ElementNamingUtils.h>
 #include <Mod/Part/App/BodyBase.h>
@@ -220,8 +221,12 @@ AnnotationSet* Api::getSet(App::DocumentObject* part, bool create)
     return set;
 }
 
-TolerancedFeature* Api::feature(AnnotationSet* set, App::DocumentObject* solid,
-                                const std::vector<std::string>& faces, const char* kind)
+namespace
+{
+/// Whether \a kind is one and \a solid has \a faces: throws if not. True
+/// if it is the whole part
+bool checkPlace(App::DocumentObject* solid, const std::vector<std::string>& faces,
+                const char* kind)
 {
     // A kind that is none would be taken for the first, and made again each
     // time; a face the solid has not is a feature broken from the start
@@ -255,6 +260,70 @@ TolerancedFeature* Api::feature(AnnotationSet* set, App::DocumentObject* solid,
     if (whole && !faces.empty()) {
         THROWM(Base::ValueError, "PMI: a feature that is the whole part names no element");
     }
+    return whole;
+}
+}  // namespace
+
+bool Api::refer(ReferenceSide& side, App::DocumentObject* solid,
+                const std::vector<std::string>& faces, const char* kind)
+{
+    const bool whole = checkPlace(solid, faces, kind);
+    if (!solid || (faces.empty() && !whole)) {
+        return false;
+    }
+    if (whole) {
+        side.References.setValues({solid}, {std::string()});
+    }
+    else {
+        std::vector<App::DocumentObject*> objs(faces.size(), solid);
+        side.References.setValues(objs, faces);
+    }
+    side.Kind.setValue(kind ? kind : ElementReference::KindEnums[0]);
+    return true;
+}
+
+int Api::dropUnusedFeatures(App::Document& doc)
+{
+    // The document's own housekeeping: no step to undo, and nothing to
+    // compute again -- an annotation, a set that listed a Feature object and
+    // what the set is in are as they were before
+    std::set<App::DocumentObject*> touched;
+    for (auto obj : doc.getObjects()) {
+        if (obj->isTouched()) {
+            touched.insert(obj);
+        }
+    }
+    App::WriteScope bookkeeping(App::WriteCause::Bookkeeping);
+    // Each annotation takes over what its objects hold, as they hold it
+    for (auto obj : doc.getObjectsOfType(Annotation::getClassTypeId())) {
+        static_cast<Annotation*>(obj)->adoptLegacyFeatures();
+    }
+    std::vector<std::string> names;
+    for (auto obj : doc.getObjectsOfType(TolerancedFeature::getClassTypeId())) {
+        bool used = false;
+        for (auto in : obj->getInList()) {
+            // A set, a group lists it; anything else is on it
+            used = used || !in->hasExtension(App::GroupExtension::getExtensionClassTypeId());
+        }
+        if (!used && obj->getNameInDocument()) {
+            names.emplace_back(obj->getNameInDocument());
+        }
+    }
+    for (auto& name : names) {
+        doc.removeObject(name.c_str());
+    }
+    for (auto obj : doc.getObjects()) {
+        if (obj->isTouched() && !touched.count(obj)) {
+            obj->purgeTouched();
+        }
+    }
+    return static_cast<int>(names.size());
+}
+
+TolerancedFeature* Api::feature(AnnotationSet* set, App::DocumentObject* solid,
+                                const std::vector<std::string>& faces, const char* kind)
+{
+    const bool whole = checkPlace(solid, faces, kind);
     if (!set || !solid || (faces.empty() && !whole)) {
         return nullptr;
     }
@@ -367,7 +436,8 @@ Callout* Api::stackUnder(const Callout* callout)
     Callout* under = nullptr;
     for (auto obj : set->Group.getValues()) {
         auto c = freecad_cast<Callout*>(obj);
-        if (!c || c == callout || ownLines(c) || c->calloutReference() != feature) {
+        if (!c || c == callout || ownLines(c)
+            || !ElementReference::samePlace(c->calloutReference(), feature)) {
             continue;
         }
         under = c;

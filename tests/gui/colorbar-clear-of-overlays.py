@@ -36,11 +36,15 @@ Claims, on a FEM result pipeline coloured by a field:
   - with the panel closed, the bar is back where it was.
 """
 import os
+import sys
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import per_point  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -173,7 +177,7 @@ def bar_box(view, img=None):
     with a tall run of saturated colour, red near its top and blue near its
     bottom, and that run's rows. (left, right, top, bottom), or None. A run
     is smooth: a jump of more than STEP from the row above starts another"""
-    img = img or mw().grab().toImage()
+    img = img or per_point(mw().grab().toImage())
     cols, tops, bottoms = [], [], []
     top, bottom = view.top() + 10, view.bottom() - 10
     for x in range(view.left(), view.right()):
@@ -243,7 +247,7 @@ def labels_ink(view, box, img):
 def at_edge(what, view, edge=None, where="the view's right edge"):
     """Claim the bar's labels end at the view's right edge -- or at \\a edge,
     a panel's -- whole"""
-    img = mw().grab().toImage()
+    img = per_point(mw().grab().toImage())
     box = bar_box(view, img)
     if box is None:
         img.save(os.path.join(OUT, "no-bar-%d.png" % len(os.listdir(OUT))))
@@ -392,7 +396,7 @@ def the_panel_open():
                  bool(FreeCADGui.Control.activeDialog()) and panel is not None,
                  "panel from x %s, view %d..%d" % (panel, view.left(), view.right())):
         return
-    img = mw().grab().toImage()
+    img = per_point(mw().grab().toImage())
     box = bar_box(view, img)
     if box is None:
         img.save(os.path.join(OUT, "panel-open.png"))

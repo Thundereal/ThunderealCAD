@@ -15,6 +15,7 @@ target_sources(
             ${CMAKE_CURRENT_SOURCE_DIR}/FileRetry.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/Handle.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/InnerName.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/LargeFile.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/ListDirectory.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/Matrix.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/ParameterClearIndex.cpp

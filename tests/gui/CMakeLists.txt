@@ -4467,6 +4467,9 @@ fc_add_gui_test(GuiTaskBoxFitsFreshWidth_tests_run task-box-fits-fresh-width.py 
 # overlay it goes into, nor over a restart; one the user dragged is, both ways.
 # Seven sessions, one after another
 fc_add_gui_test(GuiTaskDockWidthKept_tests_run task-dock-width-kept.py --timeout 900)
+# A panel a few pixels wider than the dock gives those pixels back when it is
+# closed (register 945)
+fc_add_gui_test(GuiTaskDockSmallWidening_tests_run task-dock-small-widening.py --timeout 300)
 # A dock opened for the first time is as high as it asks to be, in a new profile
 # and in one with a saved layout; a height the user dragged stays (register 942).
 # Nine sessions, one after another

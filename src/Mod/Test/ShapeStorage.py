@@ -2119,10 +2119,10 @@ class BaseShapeCases(ShapeTestCase):
                             f.write(new)
         self.assertGreater(changed, 0)
 
-    def comesBack(self, project, back="Face3"):
+    def comesBack(self, project, back="Face3", lost="Face3"):
         """The model put back: found again at the next open"""
         doc = self.openDocument(project)
-        self.assertEqual(doc.getObject("Ref").Ref[1][0], "?Face3")
+        self.assertEqual(doc.getObject("Ref").Ref[1][0], "?" + lost)
         doc.getObject("NewBox").Height = 20
         doc.recompute()
         doc.save()
@@ -2209,6 +2209,47 @@ class BaseShapeCases(ShapeTestCase):
         doc, _cut, _ref, project = self.lostOfTwo()
         self.closed(doc, project)
         self.comesBack(project)
+
+    def testAKeptShapeOfItsOwnWithHashedNamesComesBack(self):
+        """The same where the names are hashed, as a body's are: the name the reference
+        has and the one in the shape kept for it are compared as they are written, and
+        are the same there too (986)."""
+        import PartDesign  # noqa: F401, the body's types
+
+        def body(name, box, height):
+            made = doc.addObject("PartDesign::Body", name)
+            solid = made.newObject("PartDesign::AdditiveBox", box)
+            solid.Length, solid.Width, solid.Height = 20, 20, height
+            return made
+
+        def flat(cut, z):
+            return [n for n in ("Face%d" % (i + 1) for i in range(len(cut.Shape.Faces)))
+                    if abs(cut.Shape.getElement(n).BoundBox.ZMin - z) < 1e-6
+                    and abs(cut.Shape.getElement(n).BoundBox.ZMax - z) < 1e-6][0]
+
+        doc = self.newDocument()
+        cyl = doc.addObject("Part::Cylinder", "Cylinder")
+        cyl.Radius = 3
+        cyl.Height = 40
+        cyl.Placement = self.placement(10, 10, -10)
+        cut = doc.addObject("Part::Cut", "Cut")
+        cut.Base = body("Body", "Box", 20)
+        cut.Tool = cyl
+        doc.recompute()
+        top = flat(cut, 20)
+        ref = doc.addObject("App::FeaturePython", "Ref")
+        ref.addProperty("App::PropertyLinkSub", "Ref")
+        ref.Ref = (cut, (top, flat(cut, 0)))
+        doc.recompute()
+        cut.Base = body("NewBody", "NewBox", 25)
+        doc.recompute()
+        self.assertEqual(ref.Ref[1][0], "?" + top)
+        project = self.directoryPath()
+        self.closed(doc, project)
+        shadow = re.search(r'value="\?%s" shadow="([^"]*)"' % top, self.documentXml(project))
+        self.assertIsNotNone(shadow)
+        self.assertIn("#", shadow.group(1), "the name is not a hashed one")
+        self.comesBack(project, top, top)
 
     def testAReferenceComesBackOnReload(self):
         """V3: a reference is asked about once per session.  Broken by a

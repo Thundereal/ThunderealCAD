@@ -399,7 +399,8 @@ public:
                                                        double atol = 1e-10,
                                                        const App::PropertyLinkBase *referrer = nullptr,
                                                        const App::DocumentObject *obj = nullptr,
-                                                       const char *subname = nullptr) const override;
+                                                       const char *subname = nullptr,
+                                                       const char *oldName = nullptr) const override;
 
     /** The shape another branch had, kept for a reference a merge took
      * from that branch (docs/TransactionLogJournal.md sec 31.22).
@@ -583,6 +584,11 @@ private:
     friend class ForeignBaseShapes;
     /// One retained generation of a shape property, see PartFeature.cpp
     struct ShapeVersion;
+    /// Whether a generation read from a file has, at the number a missing
+    /// reference had, an element that does not have its name for it (986)
+    bool keptForAnother(const ShapeVersion &version,
+                        const std::string &element,
+                        const char *oldName) const;
     /// The retained generations, newest first (of every registered property)
     std::vector<ShapeVersion> _shapeVersions;
     std::vector<std::pair<std::string, PropertyPartShape*>> _elementCachePrefixMap;

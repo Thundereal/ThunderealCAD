@@ -319,9 +319,11 @@ GeoFeature::searchElementCache(const std::string &element,
                                double atol,
                                const PropertyLinkBase *referrer,
                                const DocumentObject *obj,
-                               const char *subname) const
+                               const char *subname,
+                               const char *oldName) const
 {
     static std::vector<std::string> none;
+    (void)oldName;
     (void)element;
     (void)options;
     (void)tol;

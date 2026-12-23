@@ -925,8 +925,19 @@ bool PropertyLinkBase::_updateElementReference(DocumentObject *feature,
             // element: what evidence kept by this document is filed under.
             std::string oldSub(subname, strlen(subname) - strlen(element));
             oldSub += oldElement;
+            // The name it has for it, where it is missing and has one: evidence
+            // kept for another element is told by it (986)
+            std::string oldName;
+            if (missing && !reverse && !unnamed && !shadow.first.empty()) {
+                const std::string named = Data::newElementName(shadow.first.c_str());
+                const char *mapped = Data::findElementName(named.c_str());
+                mapped = mapped ? Data::isMappedElement(mapped) : nullptr;
+                if (mapped)
+                    oldName = mapped;
+            }
             const auto &names = geo->searchElementCache(oldElement,
-                    Data::SearchOption::CheckGeometry, 1e-7, 1e-10, this, obj, oldSub.c_str());
+                    Data::SearchOption::CheckGeometry, 1e-7, 1e-10, this, obj, oldSub.c_str(),
+                    oldName.empty() ? nullptr : oldName.c_str());
             if(names.size()) {
                 missing = false;
                 std::string newsub(subname, strlen(subname) - strlen(element));

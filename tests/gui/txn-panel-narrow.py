@@ -20,7 +20,8 @@ A document with steps, the panel docked at the right of a wide window. Claims:
      from the status with it: every commit's values are stored with it since the log's phase 7,
      so it had nothing to do (the user, asked: "yes to both");
   6. the status is one line at every width -- it wrapped into four, and the panes paid -- cut
-     short, all of it in its tooltip and to be copied from its menu.
+     short, all of it in its tooltip and to be copied from its menu. The log's file, which
+     had a line of its own below it, ends the tooltip.
 Pictures narrow-<width>.png of the panel, its own drawing, go to notes.
 """
 import os
@@ -137,7 +138,7 @@ def narrow(dock, log):
                         status.height()))
         check("2. docked %s: no line more" % what, bar.height() <= two, (bar.height(), two))
         check("6. docked %s: the status is one line, all of it in its tooltip" % what,
-              status.height() == one and status.toolTip() == status.text(),
+              status.height() == one and status.toolTip().split("\n")[0] == status.text(),
               (status.height(), one, status.toolTip()))
         check("3. docked %s: what has no room is under the button, and only then" % what,
               bool(out) == more(compare).isVisible(), (out, more(compare).isVisible()))
@@ -148,6 +149,11 @@ def narrow(dock, log):
     copy = [a for a in status.actions() if a.objectName() == "copyLogStatus"]
     check("6. its text is copied from its menu", len(copy) == 1 and copy[0].isEnabled(),
           [a.text() for a in status.actions()])
+    check("6. the log's file has no line of its own, and ends the tooltip",
+          status.toolTip().endswith("log.db")
+          and not [w.text() for w in log.findChildren(QtWidgets.QLabel) if "log.db" in w.text()],
+          status.toolTip())
+    check("6. one version is '1 version'", ", 1 version," in status.text(), status.text())
     in_the_popup(dock, log, compare, controls)
     told(log, compare)
     got = wide(dock, 700)
@@ -231,6 +237,7 @@ def run():
         doc.addObject("Part::Box", "Box")
         doc.recompute()
         doc.commitTransaction()
+        doc.snapshotTransactionLog()
         dock, log = panel()
         if not check("the transaction panel is there", log is not None):
             return

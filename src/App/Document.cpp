@@ -1862,18 +1862,27 @@ bool Document::recomputeAfterUndo(bool always)
         const auto above = obj->getInListRecursive();
         left.insert(above.begin(), above.end());
     }
-    // With those above them, which a recompute would bring them along for
+    // With those above them, which a recompute would bring them along for.
+    // One of those the undo itself wrote is left too, marked: to make it
+    // would make the waiting one it reads
     std::set<DocumentObject*> waitsApart = waits;
     for (auto obj : waits) {
         const auto above = obj->getInListRecursive();
         waitsApart.insert(above.begin(), above.end());
     }
-    // They wait on, also for an undo's recompute asked once more
+    // They wait on, also for an undo's recompute asked once more. By id: the
+    // recompute below may delete one of them
+    std::vector<long> waitIds;
+    for (auto obj : waitsApart) {
+        if (obj->getDocument() == this)
+            waitIds.push_back(obj->getID());
+    }
     auto stillWaiting = [&]() {
         d->undoFoundWaiting.clear();
-        for (auto obj : waitsApart) {
-            if (obj->getDocument() == this && (obj->isTouched() || obj->mustRecompute()))
-                d->undoFoundWaiting.insert(obj->getID());
+        for (long id : waitIds) {
+            auto obj = getObjectByID(id);
+            if (obj && (obj->isTouched() || obj->mustRecompute()))
+                d->undoFoundWaiting.insert(id);
         }
     };
     std::set<DocumentObject*> due;

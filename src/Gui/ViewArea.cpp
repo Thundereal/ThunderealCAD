@@ -31,6 +31,7 @@
 # include <QCloseEvent>
 # include <QElapsedTimer>
 # include <QContextMenuEvent>
+# include <QHelpEvent>
 # include <QKeyEvent>
 # include <QLabel>
 # include <QPixmap>
@@ -43,6 +44,7 @@
 # include <QAbstractScrollArea>
 # include <QScrollBar>
 # include <QSplitter>
+# include <QToolTip>
 # include <QVBoxLayout>
 #endif
 
@@ -55,6 +57,7 @@
 #include "ViewAreaCanvas.h"
 
 #include "Application.h"
+#include "Command.h"
 #include "Document.h"
 #include "InputHint.h"
 #include "InputHintWidget.h"
@@ -130,6 +133,35 @@ DragEnd dragEndOf(const QEvent *ev)
     default:
         return DragEnd::Nothing;
     }
+}
+
+/// The keys that run a command now, the user's own where they changed them, or
+/// nothing
+QString keysOf(const char *command)
+{
+    auto cmd = Application::Instance->commandManager().getCommandByName(command);
+    return cmd ? QKeySequence(cmd->getShortcut()).toString(QKeySequence::NativeText) : QString();
+}
+
+/** \a tip, and below it what does the same by a key: the name of each command
+ * that has one, and the key in force (register 964). Asked as the tip is shown.
+ */
+void showTipWithKeys(QWidget *widget, const QHelpEvent *ev,
+                     const std::vector<const char*> &commands)
+{
+    QStringList keys;
+    for (const char *name : commands) {
+        const QString key = keysOf(name);
+        if (key.isEmpty())
+            continue;
+        auto cmd = Application::Instance->commandManager().getCommandByName(name);
+        keys.append(QCoreApplication::translate(cmd->className(), cmd->getMenuText())
+                    + QStringLiteral(": ") + key);
+    }
+    QString tip = widget->toolTip();
+    if (!keys.isEmpty())
+        tip += QStringLiteral("\n\n") + keys.join(QLatin1Char('\n'));
+    QToolTip::showText(ev->globalPos(), tip, widget);
 }
 
 /** What the view in \a cell shows, in the words of the cell's menu: the label
@@ -216,6 +248,16 @@ public:
     }
 
 protected:
+    bool event(QEvent *ev) override
+    {
+        if (ev->type() == QEvent::ToolTip) {
+            showTipWithKeys(this, static_cast<QHelpEvent*>(ev),
+                            {"Std_ViewSplitRight", "Std_ViewSplitLeft", "Std_ViewSplitDown",
+                             "Std_ViewSplitUp", "Std_ViewSplitMaximize", "Std_ViewSplitClose"});
+            return true;
+        }
+        return QWidget::event(ev);
+    }
     void mousePressEvent(QMouseEvent *ev) override
     {
         if (ev->button() != Qt::LeftButton)
@@ -520,6 +562,15 @@ public:
     }
 
 protected:
+    bool event(QEvent *ev) override
+    {
+        auto own = qobject_cast<ViewAreaSplitter*>(splitter());
+        if (ev->type() == QEvent::ToolTip && !(own && own->panelPair)) {
+            showTipWithKeys(this, static_cast<QHelpEvent*>(ev), {"Std_ViewSplitClose"});
+            return true;
+        }
+        return QSplitterHandle::event(ev);
+    }
     // A drag of the border is shown, not carried out: frames over every
     // cell it changes, at the sizes they will have, and the border moves
     // when the button is released (docs/SplitViews.md sec 5.4). Qt's own
@@ -1274,6 +1325,16 @@ void ViewAreaCell::showCellMenu(const QPoint &globalPos)
             || area->maximizedCell() == this);
     QAction *close = menu.addAction(tr("Close view"));
     close->setEnabled(area->cellCount() > 1);
+    // The key of each, told beside it as in any menu; "Split horizontal" is the
+    // split with the new view on the right, "vertical" the one with it below
+    for (auto [action, command] : {std::pair {splitH, "Std_ViewSplitRight"},
+                                   std::pair {splitV, "Std_ViewSplitDown"},
+                                   std::pair {maximize, "Std_ViewSplitMaximize"},
+                                   std::pair {close, "Std_ViewSplitClose"}}) {
+        const QString keys = keysOf(command);
+        if (!keys.isEmpty())
+            action->setText(action->text() + QLatin1Char('\t') + keys);
+    }
 
     QAction *picked = menu.exec(globalPos);
     if (!picked || !self)
@@ -1389,6 +1450,21 @@ ViewAreaZone::ViewAreaZone(ViewAreaCell *cell, Corner corner)
                   "Drag into the view beside it to add a view there, or all the way across\n"
                   "to close that view, or the whole row or column there.\n"
                   "Esc cancels while dragging."));
+}
+
+bool ViewAreaZone::event(QEvent *ev)
+{
+    if (ev->type() == QEvent::ToolTip) {
+        // the two splits this corner makes (armSplit()), and the close
+        if (_corner == TopRight)
+            showTipWithKeys(this, static_cast<QHelpEvent*>(ev),
+                            {"Std_ViewSplitRight", "Std_ViewSplitUp", "Std_ViewSplitClose"});
+        else
+            showTipWithKeys(this, static_cast<QHelpEvent*>(ev),
+                            {"Std_ViewSplitLeft", "Std_ViewSplitDown", "Std_ViewSplitClose"});
+        return true;
+    }
+    return QWidget::event(ev);
 }
 
 void ViewAreaZone::mousePressEvent(QMouseEvent *ev)

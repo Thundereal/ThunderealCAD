@@ -39,6 +39,7 @@
 # include <QFont>
 # include <QFontMetrics>
 # include <QImageReader>
+# include <QMdiSubWindow>
 # include <QMessageBox>
 # include <QPainter>
 # include <QPointer>
@@ -2833,15 +2834,32 @@ bool StdCmdViewCreate::isActive()
 }
 
 //===========================================================================
-// Std_ViewSplitRight / Std_ViewSplitDown / Std_ViewSplitClose
+// Std_ViewSplitRight / Left / Down / Up, Std_ViewSplitClose
 //
 // Blender-style split view areas (docs/SplitViews.md). Splitting a view
 // that still lives in a plain MDI tab first wraps it into a ViewArea.
 //===========================================================================
 
-static void splitActiveView(Qt::Orientation orientation)
+/// The view the split commands work on: any view of a document that has a tab of
+/// its own or a cell -- a drawing page and a spreadsheet as well as a 3D view, as
+/// for a cell's handles (ViewArea::cloneChildFor() has what the new cell shows)
+static MDIView *viewToSplit()
 {
-    auto view = qobject_cast<View3DInventor*>(getMainWindow()->activeWindow());
+    auto view = getMainWindow()->activeWindow();
+    if (!view || !view->getGuiDocument())
+        return nullptr;
+    const bool here = ViewArea::areaOf(view) || qobject_cast<QMdiSubWindow*>(view->parentWidget());
+    return here ? view : nullptr;
+}
+
+static bool canSplitActiveView()
+{
+    return viewToSplit() != nullptr;
+}
+
+static void splitActiveView(Qt::Orientation orientation, bool newFirst)
+{
+    auto view = viewToSplit();
     if (!view)
         return;
     ViewArea *area = ViewArea::areaOf(view);
@@ -2850,7 +2868,7 @@ static void splitActiveView(Qt::Orientation orientation)
     if (!area)
         return;
     if (auto cell = area->cellOf(view))
-        area->splitCell(cell, orientation);
+        area->splitCell(cell, orientation, nullptr, -1, newFirst);
 }
 
 DEF_STD_CMD_A(StdCmdViewSplitRight)
@@ -2860,21 +2878,51 @@ StdCmdViewSplitRight::StdCmdViewSplitRight()
 {
     sGroup      = "Standard-View";
     sMenuText   = QT_TR_NOOP("Split view right");
-    sToolTipText= QT_TR_NOOP("Splits the active view area side by side, with the new view on the right");
+    sToolTipText= QT_TR_NOOP("Splits this view in two, with the new view on the right.\n"
+                             "You can also drag the handle in the view's\n"
+                             "top right corner to the left.");
     sWhatsThis  = "Std_ViewSplitRight";
-    sStatusTip  = sToolTipText;
+    sStatusTip  = QT_TR_NOOP("Splits this view in two, with the new view on the right");
+    sAccel      = "V, Right";
     eType       = Alter3DView;
 }
 
 void StdCmdViewSplitRight::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
-    splitActiveView(Qt::Horizontal);
+    splitActiveView(Qt::Horizontal, false);
 }
 
 bool StdCmdViewSplitRight::isActive()
 {
-    return qobject_cast<View3DInventor*>(getMainWindow()->activeWindow()) != nullptr;
+    return canSplitActiveView();
+}
+
+DEF_STD_CMD_A(StdCmdViewSplitLeft)
+
+StdCmdViewSplitLeft::StdCmdViewSplitLeft()
+  : Command("Std_ViewSplitLeft")
+{
+    sGroup      = "Standard-View";
+    sMenuText   = QT_TR_NOOP("Split view left");
+    sToolTipText= QT_TR_NOOP("Splits this view in two, with the new view on the left.\n"
+                             "You can also drag the handle in the view's\n"
+                             "bottom left corner to the right.");
+    sWhatsThis  = "Std_ViewSplitLeft";
+    sStatusTip  = QT_TR_NOOP("Splits this view in two, with the new view on the left");
+    sAccel      = "V, Left";
+    eType       = Alter3DView;
+}
+
+void StdCmdViewSplitLeft::activated(int iMsg)
+{
+    Q_UNUSED(iMsg);
+    splitActiveView(Qt::Horizontal, true);
+}
+
+bool StdCmdViewSplitLeft::isActive()
+{
+    return canSplitActiveView();
 }
 
 DEF_STD_CMD_A(StdCmdViewSplitDown)
@@ -2884,21 +2932,51 @@ StdCmdViewSplitDown::StdCmdViewSplitDown()
 {
     sGroup      = "Standard-View";
     sMenuText   = QT_TR_NOOP("Split view down");
-    sToolTipText= QT_TR_NOOP("Splits the active view area top and bottom, with the new view below");
+    sToolTipText= QT_TR_NOOP("Splits this view in two, with the new view below.\n"
+                             "You can also drag the handle in the view's\n"
+                             "bottom left corner up.");
     sWhatsThis  = "Std_ViewSplitDown";
-    sStatusTip  = sToolTipText;
+    sStatusTip  = QT_TR_NOOP("Splits this view in two, with the new view below");
+    sAccel      = "V, Down";
     eType       = Alter3DView;
 }
 
 void StdCmdViewSplitDown::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
-    splitActiveView(Qt::Vertical);
+    splitActiveView(Qt::Vertical, false);
 }
 
 bool StdCmdViewSplitDown::isActive()
 {
-    return qobject_cast<View3DInventor*>(getMainWindow()->activeWindow()) != nullptr;
+    return canSplitActiveView();
+}
+
+DEF_STD_CMD_A(StdCmdViewSplitUp)
+
+StdCmdViewSplitUp::StdCmdViewSplitUp()
+  : Command("Std_ViewSplitUp")
+{
+    sGroup      = "Standard-View";
+    sMenuText   = QT_TR_NOOP("Split view up");
+    sToolTipText= QT_TR_NOOP("Splits this view in two, with the new view above.\n"
+                             "You can also drag the handle in the view's\n"
+                             "top right corner down.");
+    sWhatsThis  = "Std_ViewSplitUp";
+    sStatusTip  = QT_TR_NOOP("Splits this view in two, with the new view above");
+    sAccel      = "V, Up";
+    eType       = Alter3DView;
+}
+
+void StdCmdViewSplitUp::activated(int iMsg)
+{
+    Q_UNUSED(iMsg);
+    splitActiveView(Qt::Vertical, true);
+}
+
+bool StdCmdViewSplitUp::isActive()
+{
+    return canSplitActiveView();
 }
 
 DEF_STD_CMD_A(StdCmdViewSplitClose)
@@ -2908,9 +2986,10 @@ StdCmdViewSplitClose::StdCmdViewSplitClose()
 {
     sGroup      = "Standard-View";
     sMenuText   = QT_TR_NOOP("Close split view");
-    sToolTipText= QT_TR_NOOP("Closes the active view area cell, its space goes to the neighbors");
+    sToolTipText= QT_TR_NOOP("Closes this view; the views beside it take its room.");
     sWhatsThis  = "Std_ViewSplitClose";
     sStatusTip  = sToolTipText;
+    sAccel      = "V, X";
     eType       = Alter3DView;
 }
 
@@ -2942,9 +3021,10 @@ StdCmdViewSplitMaximize::StdCmdViewSplitMaximize()
 {
     sGroup      = "Standard-View";
     sMenuText   = QT_TR_NOOP("Maximize view cell");
-    sToolTipText= QT_TR_NOOP("Temporarily gives the active view area cell the whole window; invoke again to restore the layout");
+    sToolTipText= QT_TR_NOOP("Gives this view all the room. Use it again to bring the other views back.");
     sWhatsThis  = "Std_ViewSplitMaximize";
     sStatusTip  = sToolTipText;
+    sAccel      = "V, M";
     eType       = Alter3DView;
 }
 
@@ -2992,7 +3072,9 @@ public:
         bCanLog       = false;
 
         addCommand("Std_ViewSplitRight");
+        addCommand("Std_ViewSplitLeft");
         addCommand("Std_ViewSplitDown");
+        addCommand("Std_ViewSplitUp");
         addCommand("Std_ViewSplitClose");
         addCommand("Std_ViewSplitMaximize");
         addCommand();
@@ -5791,6 +5873,8 @@ void CreateViewStdCommands()
 
     rcCmdMgr.addCommand(new StdCmdViewCreate());
     rcCmdMgr.addCommand(new StdCmdViewSplitRight());
+    rcCmdMgr.addCommand(new StdCmdViewSplitLeft());
+    rcCmdMgr.addCommand(new StdCmdViewSplitUp());
     rcCmdMgr.addCommand(new StdCmdViewSplitDown());
     rcCmdMgr.addCommand(new StdCmdViewSplitClose());
     rcCmdMgr.addCommand(new StdCmdViewSplitMaximize());

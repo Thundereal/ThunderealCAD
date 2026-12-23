@@ -236,6 +236,7 @@ public:
     void cancelDrag();
 
 protected:
+    bool event(QEvent *) override;
     void mousePressEvent(QMouseEvent *) override;
     void mouseMoveEvent(QMouseEvent *) override;
     void mouseReleaseEvent(QMouseEvent *) override;

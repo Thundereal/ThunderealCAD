@@ -195,8 +195,8 @@ Rules:
   dragged right it is on the left, dragged up at the bottom. The view that
   was there keeps its camera and its content, and the new one is the same
   copy of it whichever side it is on. The split commands
-  (`Std_ViewSplitRight`, `Std_ViewSplitDown`) still put it right and
-  below. A saved layout keeps the order of its cells, so a view split off
+  (`Std_ViewSplitRight`, `Std_ViewSplitLeft`, `Std_ViewSplitDown`,
+  `Std_ViewSplitUp`) name the side (register 964, at the end). A saved layout keeps the order of its cells, so a view split off
   to the left or top comes back there. Drag outward into the sibling
   cell arms a join. Nothing happens to the layout while the button is down:
   the drag is shown as frames over the cells it changes, and carried out at
@@ -2042,3 +2042,43 @@ neighbouring column: "Close the column", as past a single neighbour.
   neighbour; they are unchanged.
 
 Test: `view-drag-stays-with-neighbour.py`.
+
+## The menu button names the view; tips; keys (registers 962 to 964)
+
+The user (2026-12-23), looking for which page a view shows: "only when mouse
+over the menu button, the button expand with the page label"; "also add some
+tooltip to the handle when mouse over for instructions"; "make those two
+handles into commands so user can assign shortcuts. add tooltips to the
+command. suggest default shortcuts for the two handles actions."
+
+- The menu button (`ViewAreaMenuButton`): under the cursor it is as wide as
+  the name of what the cell shows takes, and says it, in the words of its own
+  menu -- the object's label, "3D view". `placeChrome()` gives it its place at
+  rest and the room it has there: up to the zone in the other corner or to what
+  covers the cell beside it; a longer name is cut short. It follows a rename
+  (the view's title changes with the label). The whole of it is the button.
+- The zones and the splitter handles have tool tips that say what each drag
+  does, the closes of 419, 429 and 439 among them. The border between a cell
+  and its panel cell has its own: it closes nothing.
+- The commands, on whatever view is active -- a page and a spreadsheet as well
+  as a 3D view, the new cell showing what sec 22 gives it:
+
+  | Keys | Command | The handle that does the same |
+  |---|---|---|
+  | V, Right | `Std_ViewSplitRight` | top right corner, to the left |
+  | V, Left | `Std_ViewSplitLeft` | bottom left corner, to the right |
+  | V, Down | `Std_ViewSplitDown` | bottom left corner, up |
+  | V, Up | `Std_ViewSplitUp` | top right corner, down |
+  | V, X | `Std_ViewSplitClose` | |
+  | V, M | `Std_ViewSplitMaximize` | |
+
+- The tool tips of the zones, the borders and the button, and the cell's menu,
+  tell the keys in force, asked of the command as they are shown, so a user's
+  own are told.
+- Not in a spreadsheet: a letter typed there starts a cell's text
+  (`SheetTableView` claims it before the shortcut map), so no V sequence
+  reaches a command, these or the older ones. The menu, the handles and keys
+  of the user's own with Ctrl or Alt work.
+
+Tests: `view-button-names-the-view.py`, `view-handles-say-what-they-do.py`,
+`view-split-keys.py`.

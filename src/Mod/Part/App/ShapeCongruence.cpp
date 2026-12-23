@@ -107,27 +107,32 @@ void vertexPoints(const TopoDS_Shape& shape, std::vector<gp_Pnt>& points)
         points.push_back(BRep_Tool::Pnt(TopoDS::Vertex(map(i))));
 }
 
-//! The midpoint of every edge, again in index order. A vertex cloud alone
-//! cannot tell two shapes apart that share their corners and differ in what
-//! runs between them.
-void edgeMidPoints(const TopoDS_Shape& shape, std::vector<gp_Pnt>& points)
+//! Two points of every edge, again in index order: its middle and a quarter of
+//! the way along its curve. A vertex cloud alone cannot tell two shapes apart
+//! that share their corners and differ in what runs between them, nor the middle
+//! alone two whose curves run opposite ways between the same corners (978).
+void edgePoints(const TopoDS_Shape& shape, std::vector<gp_Pnt>& points)
 {
     TopTools_IndexedMapOfShape map;
     TopExp::MapShapes(shape, TopAbs_EDGE, map);
     points.clear();
-    points.reserve(map.Extent());
+    points.reserve(2 * map.Extent());
     for (int i = 1; i <= map.Extent(); ++i) {
         const TopoDS_Edge& edge = TopoDS::Edge(map(i));
         try {
             BRepAdaptor_Curve curve(edge);
             const double first = curve.FirstParameter();
             const double last = curve.LastParameter();
-            points.push_back(curve.Value(0.5 * (first + last)));
+            const gp_Pnt middle = curve.Value(0.5 * (first + last));
+            const gp_Pnt quarter = curve.Value(0.75 * first + 0.25 * last);
+            points.push_back(middle);
+            points.push_back(quarter);
         }
         catch (const Standard_Failure&) {
             // A degenerate edge has no curve to sample. Its vertices are
-            // already in the other list, so a placeholder keeps the indices
+            // already in the other list, so two placeholders keep the indices
             // lined up without claiming anything.
+            points.emplace_back(0., 0., 0.);
             points.emplace_back(0., 0., 0.);
         }
     }
@@ -412,8 +417,8 @@ bool recoverShapeMotion(const TopoDS_Shape& from, const TopoDS_Shape& to, gp_Trs
 
         std::vector<gp_Pnt> fromEdges;
         std::vector<gp_Pnt> toEdges;
-        edgeMidPoints(from, fromEdges);
-        edgeMidPoints(to, toEdges);
+        edgePoints(from, fromEdges);
+        edgePoints(to, toEdges);
         if (!agrees(fromEdges, toEdges, candidate, tolerance))
             continue;
 

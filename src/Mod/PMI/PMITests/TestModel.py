@@ -122,6 +122,62 @@ class TestModel(Base):
         self.recompute()
         self.assertEqual(len(body.SolidBodies), 1)
 
+    def autoGroups(self, body=None):
+        """The body's automatic groups by role, made if it has none"""
+        body = body or self.body
+        body.setAutoAuxGroup(True)
+        return {o.Role: o for o in body.Group if o.TypeId == "PartDesign::AuxGroup" and o.Role}
+
+    def test_the_bodys_misc_group_leaves_the_set_alone(self):
+        # The user, 2026-12-23: a dimension on two vertices of a box put the
+        # PMI group under Misc, and listed its members there a second time
+        misc = self.autoGroups()["Misc"]
+        self.assertEqual(misc.Group, [])
+        feat = self.feature(TOP)
+        note = self.add("Note", "Note", Feature=feat)
+        values = self.body.newObject("App::VarSet", "Values")
+        self.recompute()
+        self.assertIn(note, self.set.Group)
+        self.assertEqual(misc.Group, [values])
+        # A set made in a body that has the groups
+        body = self.doc.addObject("PartDesign::Body", "Second")
+        misc = self.autoGroups(body)["Misc"]
+        body.newObject("PartDesign::AdditiveBox", "SecondBox")
+        made = PMI.getSet(body)
+        self.recompute()
+        self.assertEqual(misc.Group, [])
+        # ... comes right behind them, before the box
+        groups = [o for o in body.Group if o.TypeId == "PartDesign::AuxGroup" and o.Role]
+        at = [body.Group.index(o) for o in groups]
+        self.assertEqual(body.Group.index(made), max(at) + 1, [o.Name for o in body.Group])
+        self.assertEqual(body.Tip.Name, "SecondBox")
+
+    def test_the_groups_made_later_come_before_the_set(self):
+        self.recompute()
+        groups = self.autoGroups()
+        self.recompute()
+        at = [self.body.Group.index(o) for o in groups.values()]
+        self.assertEqual(self.body.Group.index(self.set), max(at) + 1,
+                         [o.Name for o in self.body.Group])
+        self.assertEqual(self.body.Tip, self.hole)
+
+    def test_a_file_with_the_set_listed_in_misc_is_put_right(self):
+        # As files before 973 have it: Misc saved with the set and its members
+        misc = self.autoGroups()["Misc"]
+        feat = self.feature(TOP)
+        values = self.body.newObject("App::VarSet", "Values")
+        self.recompute()
+        misc.Group = [self.set, feat, values]
+        folder = tempfile.mkdtemp(prefix="fc-pmi-misc-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = os.path.join(folder, "misc.FCStd")
+        self.doc.saveAs(path)
+        App.closeDocument(self.doc.Name)
+        self.doc = App.openDocument(path)
+        misc = self.doc.getObject("Misc")
+        self.assertEqual([o.Name for o in misc.Group], ["Values"])
+        self.assertEqual([o.Name for o in self.doc.getObject("PMI").Group], ["Feature"])
+
     def test_set_beside_a_shape_that_is_no_body(self):
         box = self.doc.addObject("Part::Box", "Plain")
         self.doc.recompute()

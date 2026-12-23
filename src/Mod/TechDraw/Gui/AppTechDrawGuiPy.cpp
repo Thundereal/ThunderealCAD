@@ -296,6 +296,19 @@ private:
         if (pages.empty())
             return Py::None();
 
+        if (printer.empty() && PagePrinter::isPdfName(output)) {
+            // a PDF needs no printer, and making a QPrinter asks the print
+            // system for its printers: a minute where it gives no answer (988)
+            try {
+                PagePrinter::printAllPdf(output, pages.front()->getDocument(), pages);
+            }
+            catch (Base::Exception& e) {
+                e.setPyException();
+                throw Py::Exception();
+            }
+            return Py::None();
+        }
+
         QPrinter qprinter(QPrinter::HighResolution);
         qprinter.setFullPage(true);
         if (!printer.empty())

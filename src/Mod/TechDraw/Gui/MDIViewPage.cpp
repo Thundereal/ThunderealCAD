@@ -41,6 +41,7 @@
 #include <QTimer>
 #include <fastsignals/signal.h>
 #include <cmath>
+#include <memory>
 #endif
 
 #include <App/Application.h>
@@ -387,6 +388,10 @@ void MDIViewPage::print()
     }
     m_pagePrinter->getPaperAttributes();
 
+    // The printers are asked for as a QPrinter and its dialog are made, a
+    // wait of a minute where the print server gives no answer: not without
+    // a sign (register 988)
+    auto wait = std::make_unique<Gui::WaitCursor>();
     QPrinter printer(QPrinter::HighResolution);
     printer.setFullPage(true);
     if (m_pagePrinter->getPaperSize() == QPageSize::Custom) {
@@ -398,6 +403,8 @@ void MDIViewPage::print()
     printer.setPageOrientation(m_pagePrinter->getOrientation());
 
     QPrintDialog dlg(&printer, this);
+    // the dialog asks again as it is shown: the sign goes when it is there
+    QTimer::singleShot(0, &dlg, [&wait] { wait.reset(); });
     if (dlg.exec() == QDialog::Accepted) {
         print(&printer);
     }
@@ -412,6 +419,8 @@ void MDIViewPage::printPreview()
     }
     m_pagePrinter->getPaperAttributes();
 
+    // as in print(): the printers are asked for here
+    auto wait = std::make_unique<Gui::WaitCursor>();
     QPrinter printer(QPrinter::HighResolution);
     printer.setFullPage(true);
     if (m_pagePrinter->getPaperSize() == QPageSize::Custom) {
@@ -424,6 +433,7 @@ void MDIViewPage::printPreview()
 
     QPrintPreviewDialog dlg(&printer, this);
     connect(&dlg, &QPrintPreviewDialog::paintRequested, this, qOverload<QPrinter*>(&MDIViewPage::print));
+    QTimer::singleShot(0, &dlg, [&wait] { wait.reset(); });
     dlg.exec();
 }
 
@@ -659,6 +669,8 @@ void MDIViewPage::printAll()
 /// prints all the pages in the active document
 void MDIViewPage::printAllPages()
 {
+    // as in print(): the printers are asked for here
+    auto wait = std::make_unique<Gui::WaitCursor>();
     QPrinter printer(QPrinter::HighResolution);
     printer.setFullPage(true);
     // the dialog opens on landscape, as most drawing sheets are; each page
@@ -666,6 +678,7 @@ void MDIViewPage::printAllPages()
     printer.setPageOrientation(QPageLayout::Landscape);
 
     QPrintDialog dlg(&printer, Gui::getMainWindow());
+    QTimer::singleShot(0, &dlg, [&wait] { wait.reset(); });
     if (dlg.exec() == QDialog::Accepted) {
         App::Document* doc = App::GetApplication().getActiveDocument();
         if (!doc) {
@@ -702,12 +715,15 @@ void MDIViewPage::printPages(const std::vector<App::DocumentObject*>& pages)
 {
     if (pages.empty())
         return;
+    // as in print(): the printers are asked for here
+    auto wait = std::make_unique<Gui::WaitCursor>();
     QPrinter printer(QPrinter::HighResolution);
     printer.setFullPage(true);
     // landscape, as in printAllPages()
     printer.setPageOrientation(QPageLayout::Landscape);
 
     QPrintDialog dlg(&printer, Gui::getMainWindow());
+    QTimer::singleShot(0, &dlg, [&wait] { wait.reset(); });
     if (dlg.exec() != QDialog::Accepted)
         return;
     App::Document* doc = pages.front()->getDocument();

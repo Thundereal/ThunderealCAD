@@ -81,7 +81,17 @@ public:
     static void printAllPdf(QPrinter* printer,
                             App::Document* doc,
                             const std::vector<App::DocumentObject*>& pages = {});
-    static void printBannerPage(QPrinter* printer, QPainter& painter,
+    /// The same to \a file with no printer. A PDF needs none, and a QPrinter
+    /// asks the print system for its printers as it is made: a wait of a
+    /// minute, the window frozen, where the print server gives no answer
+    /// (register 988)
+    static void printAllPdf(const std::string& file,
+                            App::Document* doc,
+                            const std::vector<App::DocumentObject*>& pages = {});
+    /// Whether a print to \a file makes a PDF, by the rule QPrinter has for
+    /// the name of its output file
+    static bool isPdfName(const std::string& file);
+    static void printBannerPage(int resolution, QPainter& painter,
                                 QPageLayout& pageLayout,
                                 App::Document* doc,
                                 std::vector<App::DocumentObject*>& docObjs);
@@ -121,6 +131,12 @@ public:
     double getPageHeight() const { return m_pageheight; }
 
 private:
+    static void allPagesToPdf(const std::string& file,
+                              int resolution,
+                              QPageLayout pageLayout,
+                              App::Document* doc,
+                              const std::vector<App::DocumentObject*>& pages);
+
     std::string m_objectName;
     std::string m_documentName;
     QPointer<QGSPage> m_scene;

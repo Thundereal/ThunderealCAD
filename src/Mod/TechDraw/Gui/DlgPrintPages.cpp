@@ -31,8 +31,11 @@
 #include <QPrintDialog>
 #include <QPrinter>
 #include <QPushButton>
+#include <QTimer>
 #include <QTreeWidget>
 #include <QVBoxLayout>
+
+#include <memory>
 #endif
 
 #include <App/Application.h>
@@ -341,12 +344,6 @@ void DlgPrintPages::run(QWidget* parent)
     // The banner page names the first page's document
     App::Document* doc = pages.front()->getDocument();
 
-    QPrinter printer(QPrinter::HighResolution);
-    printer.setFullPage(true);
-    // landscape to start with, as most drawing sheets are; each page is still
-    // printed in its own template's orientation
-    printer.setPageOrientation(QPageLayout::Landscape);
-
     if (dlg.action() == Action::ExportPdf) {
         QStringList filter;
         filter << QObject::tr("PDF (*.pdf)");
@@ -356,11 +353,11 @@ void DlgPrintPages::run(QWidget* parent)
         if (fn.isEmpty()) {
             return;
         }
-        printer.setOutputFormat(QPrinter::PdfFormat);
-        printer.setOutputFileName(fn);
+        // no QPrinter for a PDF: making one asks the print system for its
+        // printers, a minute where it gives no answer (register 988)
         try {
             Gui::WaitCursor wc;
-            PagePrinter::printAllPdf(&printer, doc, pages);
+            PagePrinter::printAllPdf(fn.toStdString(), doc, pages);
         }
         catch (const Base::Exception& e) {
             PagePrinter::sayItFailed(e);
@@ -368,7 +365,17 @@ void DlgPrintPages::run(QWidget* parent)
         return;
     }
 
+    // the printers are asked for as these two are made: not without a sign
+    auto wait = std::make_unique<Gui::WaitCursor>();
+    QPrinter printer(QPrinter::HighResolution);
+    printer.setFullPage(true);
+    // landscape to start with, as most drawing sheets are; each page is still
+    // printed in its own template's orientation
+    printer.setPageOrientation(QPageLayout::Landscape);
+
     QPrintDialog printDialog(&printer, parent);
+    // the dialog asks again as it is shown: the sign goes when it is there
+    QTimer::singleShot(0, &printDialog, [&wait] { wait.reset(); });
     if (printDialog.exec() != QDialog::Accepted) {
         return;
     }

@@ -148,29 +148,54 @@ std::optional<Target> targetOf(QGraphicsItem* item)
     return std::nullopt;
 }
 
-std::optional<Target> targetAt(QGVPage* page, const QPointF& scenePos)
+/// What is under the pointer
+struct Hit
+{
+    Target item;                  ///< what the menu is of
+    std::optional<Target> pick;   ///< the edge or the vertex there, any vertex
+};
+
+/// The edge or the vertex \a item is, as a click on it selects it
+std::optional<Target> pickOf(QGraphicsItem* item)
+{
+    std::string sub;
+    if (auto edge = dynamic_cast<QGIEdge*>(item)) {
+        sub = DrawUtil::makeGeomName("Edge", edge->getProjIndex());
+    }
+    else if (auto vertex = dynamic_cast<QGIVertex*>(item)) {
+        sub = DrawUtil::makeGeomName("Vertex", vertex->getProjIndex());
+    }
+    auto view = sub.empty() ? nullptr : dynamic_cast<QGIView*>(item->parentItem());
+    auto part = view ? dynamic_cast<DrawViewPart*>(view->getViewObject()) : nullptr;
+    if (!part || part->isRemoving()) {
+        return std::nullopt;
+    }
+    return targetOf(part, sub);
+}
+
+std::optional<Hit> targetAt(QGVPage* page, const QPointF& scenePos)
 {
     if (!page->scene()) {
         return std::nullopt;
     }
     const QList<QGraphicsItem*> under = page->items(page->mapFromScene(scenePos));
-    if (auto target = targetOf(PagePick::pick(under, scenePos))) {
-        return target;
+    QGraphicsItem* picked = PagePick::pick(under, scenePos);
+    if (auto target = targetOf(picked)) {
+        return Hit {*target, pickOf(picked)};
     }
     // a view's frame, a picture, the paper between a view's lines
     for (auto item : under) {
         if (item->isVisible()) {
             if (auto target = targetOf(item)) {
-                return target;
+                return Hit {*target, std::nullopt};
             }
         }
     }
     return std::nullopt;
 }
 
-/// The items the entries work on: every one selected of the kind of \a hit
-/// where it is one of them; else it alone, selected now
-std::vector<Target> takeSelection(const Target& hit)
+/// Everything selected, once each
+std::vector<Target> selectedItems()
 {
     std::vector<Target> selected;
     for (auto& sel : Gui::Selection().getSelectionEx("*", App::DocumentObject::getClassTypeId(),
@@ -191,10 +216,58 @@ std::vector<Target> takeSelection(const Target& hit)
             }
         }
     }
-    if (std::find(selected.begin(), selected.end(), hit) == selected.end()) {
-        Gui::Selection().clearSelection();
-        Gui::Selection().addSelection(hit.doc.c_str(), hit.name.c_str(),
-                                      hit.sub.empty() ? nullptr : hit.sub.c_str());
+    return selected;
+}
+
+/// \a items selected, and nothing else
+void selectOnly(const std::vector<Target>& items)
+{
+    Gui::Selection().clearSelection();
+    for (auto& item : items) {
+        Gui::Selection().addSelection(item.doc.c_str(), item.name.c_str(),
+                                      item.sub.empty() ? nullptr : item.sub.c_str());
+    }
+}
+
+/// Whether \a target is an edge or a vertex of a view: what a dimension takes
+bool isPick(const Target& target)
+{
+    if (target.sub.empty() || !target.part()) {
+        return false;
+    }
+    const std::string type = DrawUtil::getGeomTypeFromName(target.sub);
+    return type == "Edge" || type == "Vertex";
+}
+
+/** The items the entries work on: every one selected of the kind of \a hit
+ * where it is one of them; else it alone, selected now.
+ *
+ * A point the part has gives the menu of its view, and so does the paper
+ * between a view's lines. Edges and vertices picked for a dimension stay
+ * picked there (register 956): the menu begins with it.
+ */
+std::vector<Target> takeSelection(const Hit& under)
+{
+    const Target& hit = under.item;
+    const std::vector<Target> selected = selectedItems();
+    auto isSelected = [&selected](const Target& target) {
+        return std::find(selected.begin(), selected.end(), target) != selected.end();
+    };
+    if (under.pick && !(*under.pick == hit)) {
+        // one of the part's own points
+        if (!isSelected(*under.pick)) {
+            selectOnly({*under.pick});
+        }
+        return {hit};
+    }
+    if (!isSelected(hit)) {
+        const bool ofItsPicks = !under.pick && kindOf(hit) == Kind::View
+            && std::any_of(selected.begin(), selected.end(), [&hit](const Target& target) {
+                   return target.doc == hit.doc && target.name == hit.name && isPick(target);
+               });
+        if (!ofItsPicks) {
+            selectOnly({hit});
+        }
         return {hit};
     }
     const Kind kind = kindOf(hit);
@@ -314,6 +387,7 @@ public:
 
     void build()
     {
+        dimension();
         switch (kindOf(m_items.front())) {
             case Kind::Dimension:
                 decimals();
@@ -364,6 +438,38 @@ private:
             Gui::Application::Instance->commandManager().runCommandByName(run.c_str());
         });
         return action;
+    }
+
+    /// The dimension that fits the edges and vertices picked in a view of this
+    /// page. The tool takes them itself, and offers the others that fit
+    void dimension()
+    {
+        const std::vector<Target> selected = selectedItems();
+        const bool any =
+            std::any_of(selected.begin(), selected.end(), [this](const Target& target) {
+                if (!isPick(target)) {
+                    return false;
+                }
+                auto page = target.part()->findParentPage();
+                return page && targetOf(page) == m_page;
+            });
+        if (any && command("TechDraw_Dimension")) {
+            m_menu->addSeparator();
+        }
+    }
+
+    /// \a action works on \a items and on nothing else that is selected, as the
+    /// picks a menu keeps: its command takes the selection, so they are that first
+    void onItems(QAction* action, const std::vector<Target>& items, const char* name)
+    {
+        action->disconnect();
+        const Target page = m_page;
+        const std::string run = name;
+        QObject::connect(action, &QAction::triggered, action, [items, page, run]() {
+            OnPage booked(page);
+            selectOnly(items);
+            Gui::Application::Instance->commandManager().runCommandByName(run.c_str());
+        });
     }
 
     void decimals()
@@ -427,6 +533,7 @@ private:
             return;
         }
         if (QAction* action = command("TechDraw_ExtensionLockUnlockView", tr("Lock Position"))) {
+            onItems(action, m_items, "TechDraw_ExtensionLockUnlockView");
             // a tick, which some styles show round an icon if there is one
             action->setIcon(QIcon());
             action->setCheckable(true);
@@ -541,17 +648,7 @@ private:
         // The key deletes what is selected, all of it; an edge of the part
         // among it is its view to the key. So the selection is made these
         // items first.
-        action->disconnect();
-        const Target page = m_page;
-        QObject::connect(action, &QAction::triggered, action, [items, page]() {
-            OnPage booked(page);
-            Gui::Selection().clearSelection();
-            for (auto& item : items) {
-                Gui::Selection().addSelection(item.doc.c_str(), item.name.c_str(),
-                                              item.sub.empty() ? nullptr : item.sub.c_str());
-            }
-            Gui::Application::Instance->commandManager().runCommandByName("Std_Delete");
-        });
+        onItems(action, items, "Std_Delete");
     }
 
     /// \a change made on the look of each of \a lines, in one step

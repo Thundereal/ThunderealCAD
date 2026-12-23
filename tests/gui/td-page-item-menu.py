@@ -337,7 +337,7 @@ def lines(doc, a, cosmetic):
     select()
     menu = right_click("P1", *middle(a, top))
     check("an edge of the part: its menu, no Delete",
-          entries(menu) == ["LineStyle", "HideLine", "Page"], entries(menu))
+          entries(menu) == ["TechDraw_Dimension", "LineStyle", "HideLine", "Page"], entries(menu))
     style = entry(menu, "LineStyle")
     acts = style.menu().actions() if style else []
     check("... Style: a list of the standard's lines", len(acts) > 5
@@ -366,7 +366,7 @@ def lines(doc, a, cosmetic):
     got = entries(right_click("P1", *middle(a, line)))
     close_menus()
     check("a cosmetic line: its menu, with Delete",
-          got == ["LineStyle", "HideLine", DELETE, "Page"], got)
+          got == ["TechDraw_Dimension", "LineStyle", "HideLine", DELETE, "Page"], got)
     n = len(names())
     select((a, "Edge%d" % line), (a, "Edge%d" % top))
     step("Delete on it, an edge of the part selected too: the line alone goes", doc,

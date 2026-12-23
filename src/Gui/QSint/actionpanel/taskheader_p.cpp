@@ -41,7 +41,10 @@ TaskHeader::TaskHeader(const QIcon &icon, const QString &title, bool expandable,
     connect(myTitle, &ActionLabel::clicked, this, &TaskHeader::fold);
 
     QHBoxLayout *hbl = new QHBoxLayout();
-    hbl->setContentsMargins(2, 2, 2, 2);
+    // none above and below the title: where a style sheet gives it no border,
+    // Qt keeps a frame's width free there itself, and what was left of the
+    // header cut the lower part of its g, p and y (register 976)
+    hbl->setContentsMargins(2, 0, 2, 0);
     setLayout(hbl);
 
     hbl->addWidget(myTitle);

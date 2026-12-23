@@ -23,6 +23,7 @@
 
 #include <Python.h>
 #include <algorithm>
+#include <memory>
 #include <vtkCompositeDataSet.h>
 #include <vtkMultiBlockDataSet.h>
 #include <vtkMultiPieceDataSet.h>
@@ -405,11 +406,14 @@ void add_to_zip(const Base::FileInfo& path, std::size_t zip_path_idx, zipios::Zi
     Base::copyWhole(file, zip, path);
 }
 
-/// The folder a data set of several files is written to, gone afterwards
+/// A temporary folder for a data set of several files, of a name of its own:
+/// another program of ours, a recompute worker for one, may do the same at
+/// that moment (register 955). Gone afterwards, however that ends.
 struct DataFolder
 {
-    Base::FileInfo folder {App::Application::getTempPath() + "vtk_datadir"};
-    DataFolder()
+    Base::FileInfo folder;
+    explicit DataFolder(const char* name)
+        : folder(App::Application::getTempFileName(name))
     {
         folder.createDirectories();
     }
@@ -509,7 +513,7 @@ void PropertyPostDataObject::save(std::ostream& s, Base::Writer& writer) const
     // Several files, which VTK writes to a folder: a vtm file and a subfolder
     // with the data. Its writers do not read the null pointer above with the
     // data appended.
-    DataFolder data;
+    DataFolder data("vtk_datadir");
     auto xmlWriter = vtkSmartPointer<vtkXMLMultiBlockDataWriter>::New();
     const std::string vtm = data.folder.filePath() + "/datafile.vtm";
     xmlWriter->SetInputDataObject(m_dataObject);
@@ -558,7 +562,8 @@ void PropertyPostDataObject::restore(std::istream& reader, const std::string& ex
 {
     // create a temporary file and copy the content from the zip stream
     Base::FileInfo fi(App::Application::getTempFileName());
-    Base::FileInfo fo;
+    // what is unpacked of several files; gone at the end, after the reader
+    std::unique_ptr<DataFolder> unpacked;
 
     // read in the ASCII file and write back to the file stream
     Base::ofstream file(fi, std::ios::out | std::ios::binary);
@@ -598,13 +603,13 @@ void PropertyPostDataObject::restore(std::istream& reader, const std::string& ex
 
             // first unzip the file into a datafolder
             zipios::ZipInputStream ZipReader(fi.filePath());
-            fo = Base::FileInfo(App::Application::getTempPath() + "vtk_extract_datadir");
-            fo.createDirectories();
+            unpacked = std::make_unique<DataFolder>("vtk_extract_datadir");
+            const std::string folder = unpacked->folder.filePath();
 
             try {
                 zipios::ConstEntryPointer entry = ZipReader.getNextEntry();
                 while (entry->isValid()) {
-                    Base::FileInfo entry_path(fo.filePath() + entry->getName());
+                    Base::FileInfo entry_path(folder + entry->getName());
                     if (entry->isDirectory()) {
                         // seems not to be called
                         entry_path.createDirectories();
@@ -631,7 +636,7 @@ void PropertyPostDataObject::restore(std::istream& reader, const std::string& ex
             // create the reader, and change the file for it to read. Also delete zip file, not
             // needed anymore
             fi.deleteFile();
-            fi = Base::FileInfo(fo.filePath() + "/datafile.vtm");
+            fi = Base::FileInfo(folder + "/datafile.vtm");
             xmlReader = vtkSmartPointer<vtkXMLMultiBlockDataReader>::New();
         }
 
@@ -678,7 +683,4 @@ void PropertyPostDataObject::restore(std::istream& reader, const std::string& ex
 
     // delete the temp file
     fi.deleteFile();
-    if (extension == "zip") {
-        fo.deleteDirectoryRecursive();
-    }
 }

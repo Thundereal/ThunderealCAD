@@ -8,6 +8,7 @@ could not be listed was taken for an empty one: the document was saved without
 the result, and nothing said so (register 862).
 """
 
+import contextlib
 import io
 import os
 import shutil
@@ -54,10 +55,10 @@ class TestPostSave(unittest.TestCase):
         self.pipeline = self.doc.addObject("Fem::FemPostPipeline", "Pipeline")
         self.pipeline.read(files, [1.0, 2.0], FreeCAD.Units.TimeSpan, "Time")
 
-    def frames(self):
+    def frames(self, path=None):
         """How many frames' files the saved document has"""
         count = 0
-        with zipfile.ZipFile(self.path) as saved:
+        with zipfile.ZipFile(path or self.path) as saved:
             for name in saved.namelist():
                 data = saved.read(name)
                 if data[:2] == b"PK":
@@ -65,15 +66,32 @@ class TestPostSave(unittest.TestCase):
                         count += len([n for n in inner.namelist() if n.endswith(".vtp")])
         return count
 
-    def setListable(self, folder, listable):
-        """Lets the folder be listed, or only be written in"""
+    def leftOvers(self):
+        """The folders VTK's files went through that are still there"""
+        return [n for n in os.listdir(FreeCAD.getTempPath()) if n.startswith("vtk_")]
+
+    @contextlib.contextmanager
+    def foldersMadeNowCannotBeListed(self):
+        """A folder made meanwhile can be written in, not listed. The one the
+        frames go through has a name of its own each time (register 955)."""
         if sys.platform != "win32":
-            os.chmod(folder, 0o700 if listable else 0o300)
+            had = os.umask(0o400)
+            try:
+                yield
+            finally:
+                os.umask(had)
             return
-        # the right to list it, denied to everyone (S-1-1-0): an owner may do so
+        # the right to list, denied to everyone (S-1-1-0), an owner may do so,
+        # for the folders made in the temporary one: inherited, not its own
+        temp = os.path.normpath(FreeCAD.getTempPath())
         everyone = "*S-1-1-0"
-        what = ["/remove:d", everyone] if listable else ["/deny", everyone + ":(RD)"]
-        subprocess.run(["icacls", folder] + what, check=True, capture_output=True)
+        subprocess.run(["icacls", temp, "/deny", everyone + ":(CI)(IO)(RD)"],
+                       check=True, capture_output=True)
+        try:
+            yield
+        finally:
+            subprocess.run(["icacls", temp, "/remove:d", everyone], check=True,
+                           capture_output=True)
 
     def testTheFramesAreSaved(self):
         self.doc.saveAs(self.path)
@@ -82,20 +100,48 @@ class TestPostSave(unittest.TestCase):
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root may list every folder")
     def testAFolderThatCannotBeListedIsNotAnEmptyResult(self):
         self.doc.saveAs(self.path)
-        # The folder VTK writes to, there already: written in, not listed
-        folder = os.path.join(FreeCAD.getTempPath(), "vtk_datadir")
-        self.assertFalse(os.path.exists(folder), "left by another run")
-        os.makedirs(folder)
-
-        def remove():
-            self.setListable(folder, True)
-            shutil.rmtree(folder)
-
-        self.addCleanup(remove)
-        self.setListable(folder, False)
-        with self.assertRaises(PermissionError):
-            os.listdir(folder)
         self.pipeline.Label = "Renamed"
-        with self.assertRaises(Exception):
-            self.doc.save()
+        with self.foldersMadeNowCannotBeListed():
+            probe = os.path.join(FreeCAD.getTempPath(), "fc-postsave-probe")
+            os.mkdir(probe)
+            with self.assertRaises(PermissionError):
+                os.listdir(probe)
+            os.rmdir(probe)
+            with self.assertRaisesRegex(Exception, "listed"):
+                self.doc.save()
         self.assertEqual(self.frames(), 2, "the document saved before has the result no more")
+
+    def testTwoProgramsAtOnceEachHaveTheirOwnFolder(self):
+        """Another program's files, in the folder of one name for all, went into
+        this one's document, and its folder was removed under it"""
+        temp = FreeCAD.getTempPath()
+        others = []
+        for name in ("vtk_datadir", "vtk_extract_datadir"):
+            folder = os.path.join(temp, name)
+            os.makedirs(folder, exist_ok=True)
+            self.addCleanup(shutil.rmtree, folder, True)
+            others.append(os.path.join(folder, "another.vtp"))
+            with open(others[-1], "w", encoding="utf-8") as f:
+                f.write(FRAME.format(3))
+        self.doc.saveAs(self.path)
+        self.assertEqual(self.frames(), 2, "the other program's file is in the document")
+        copy = os.path.join(self.dir, "Copy.FCStd")
+        shutil.copyfile(self.path, copy)
+        doc = FreeCAD.openDocument(copy)
+        try:
+            again = os.path.join(self.dir, "Again.FCStd")
+            doc.saveCopy(again)
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+        self.assertEqual(self.frames(again), 2, "not what was saved was read")
+        for path in others:
+            self.assertTrue(os.path.exists(path), "the other program's file is gone: " + path)
+
+    def testNothingIsLeftBehind(self):
+        before = self.leftOvers()
+        self.doc.saveAs(self.path)
+        copy = os.path.join(self.dir, "Copy.FCStd")
+        shutil.copyfile(self.path, copy)
+        doc = FreeCAD.openDocument(copy)
+        FreeCAD.closeDocument(doc.Name)
+        self.assertEqual(self.leftOvers(), before)

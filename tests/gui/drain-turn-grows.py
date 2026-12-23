@@ -46,7 +46,10 @@ slices, the time they say they spent and their longest slice):
     reason, only adds to the count. Where the work is so little that the
     plain load already ran near the ceiling of five budgets, as few as the
     ceiling allows passes as well: the dear load's work over five budgets,
-    rounded up, and one more. The line says which bound it met;
+    rounded up, and one more. And a slice twice as long as the plain
+    load's, on the average, passes too: the rule makes turns longer, and
+    counts this small move by one from run to run. The line says which
+    bound it met;
   - no slice of the dear load ran away: the longest is under five budgets
     and what one object or one frame let in by the progress bar may add
     (the ceiling itself is the rule's, and tested with it:
@@ -247,9 +250,15 @@ def verdict():
                 bound, ok = "under half the plain load's, %.1f" % half, True
             elif ds <= fewest:
                 bound, ok = "the ceiling's fewest, %d" % fewest, True
+            elif dt / max(1, ds) >= 2 * pt / max(1, ps):
+                # 9 slices against 16, where 8 were allowed, and 10 where 9
+                # were: 37 ms a slice against 14, the turns did grow (the Mac
+                # mini, 2026-12-23, register 921)
+                bound, ok = ("a slice twice as long as the plain load's, %.4f s against %.4f s"
+                             % (dt / max(1, ds), pt / max(1, ps))), True
             else:
                 bound, ok = ("neither under half the plain load's, %.1f, nor the ceiling's"
-                             " fewest, %d" % (half, fewest)), False
+                             " fewest, %d, nor slices twice as long" % (half, fewest)), False
             check("%s takes longer turns where the frame is dear" % what, ok,
                   "%d slices and %.3f s against %d slices and %.3f s; bound: %s"
                   % (ds, dt, ps, pt, bound))

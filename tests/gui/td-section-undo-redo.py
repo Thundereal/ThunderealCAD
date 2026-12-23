@@ -9,7 +9,8 @@ an edge of the hole. The file is saved as an older one: the section line outside
 drawing stored, no names saved for the dimension. Opened, with drawings stored from there on,
 each step settled before the next (the fourth case, as the user had it on stage 28:
 the section on a view of its own, another section on the view the dimensions are on, its
-line outside the part too, and the preference "recompute on undo" on):
+line outside the part too, and the preference "recompute on undo" on; the fifth: a write by a
+script after the undo, on another object, so that the redo is taken from the log):
   1. the line moved into the part: no edge has the dimension's saved geometry, its reference is
      missing;
   2. its edit opened and OK pressed: the guess accepted;
@@ -143,7 +144,7 @@ def boxes():
 
 
 TAGS = ("the two steps alone", "steps after them, as the user", "a recompute after the undo",
-        "another section made late")
+        "another section made late", "a write by a script after the undo")
 
 
 TDGEN = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
@@ -297,6 +298,15 @@ def scenario(tail):
     if tail == 2 or WORKER:
         doc.View.touch()
         remake(doc)
+    if tail == 4:
+        # no step of the user's, and none of what the steps wrote: it stays, and the redo goes
+        # through the log over it, which holds no derived values but those remembered
+        doc.Template.Label2 = "a script was here"
+        settle(doc)
+        by_hand = [dict(o)["prop"] for r in rows(doc, at) if r[1] == "implicit"
+                   for o in doc.getTransactionOps(r[0]) if not dict(o).get("derived")]
+        check("%s: precondition: a write that is nobody's step and not derived" % tag,
+              by_hand == ["Label2"], by_hand)
     redos = list(doc.RedoNames)
     at = head(doc)
     FreeCADGui.runCommand("Std_Redo")
@@ -306,11 +316,16 @@ def scenario(tail):
           len([r for r in rows(doc, at) if r[1] == "recompute"]) <= 1, rows(doc, at))
     settle(doc)
     note("INFO %s: rows of the redo %s" % (tag, rows(doc, at)))
-    check("%s: the move redone: the section drawn at once, nothing being cut" % tag,
-          now[0] and waits == [], (now, waits))
+    if tail == 4:
+        # derived values, the drawing among them, are made again there
+        check("%s: the script's write stays" % tag, doc.Template.Label2 == "a script was here")
+    else:
+        check("%s: the move redone: the section drawn at once, nothing being cut" % tag,
+              now[0] and waits == [], (now, waits))
     check("%s: ... and the reference missing at once" % tag, now[1] == (True, [edge]), now[1])
-    check("%s: ... nor cut later: no step written outside the user's" % tag,
-          not [r for r in rows(doc, at) if r[1] == "implicit"], rows(doc, at))
+    if tail != 4:
+        check("%s: ... nor cut later: no step written outside the user's" % tag,
+              not [r for r in rows(doc, at) if r[1] == "implicit"], rows(doc, at))
     check("%s: ... the reference still missing, not taken without asking" % tag,
           state(dim) == (True, [edge]), state(dim))
     done = len(doc.RedoNames)
@@ -330,7 +345,7 @@ def scenario(tail):
 
 def run():
     boxes()
-    for tail in (0, 1, 2, 3):
+    for tail in (0, 1, 2, 3, 4):
         try:
             scenario(tail)
         except Exception:

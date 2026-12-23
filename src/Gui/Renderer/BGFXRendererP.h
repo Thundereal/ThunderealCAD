@@ -2006,6 +2006,14 @@ public:
             return RendererType::OpenGL;
         return want;
     }
+    /// Whether a renderer of this type would run on the OpenGL of this
+    /// computer, found not to do. Only such a one: the flag used to stand
+    /// for every type, so that on a Mac OpenGL picked once kept Metal from
+    /// coming back until the program was restarted (register 951).
+    bool refusesGL(RendererType::Enum want) const
+    {
+        return glUnsupported && effectiveType(want) == RendererType::OpenGL;
+    }
     /// prepare()'s way off Vulkan: say why, once, take the device down
     /// if it came up, and bring OpenGL up in its place. \a unavailable:
     /// Vulkan did not come up, rather than could not share.
@@ -2084,7 +2092,7 @@ public:
     bool prepareAdopted(const Render::AdoptedDevice &dev,
                         RendererType::Enum type)
     {
-        if (glUnsupported)
+        if (refusesGL(type))
             return false;
         warnTypeLocked(type);
         QElapsedTimer _warmClock;
@@ -2143,7 +2151,7 @@ public:
     bool prepare(QOpenGLWidget *widget, RendererType::Enum type)
     {
         // A device this build's shaders cannot run on, already reported.
-        if (glUnsupported)
+        if (refusesGL(type))
             return false;
         type = effectiveType(type);
         warnTypeLocked(type);

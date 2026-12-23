@@ -442,7 +442,7 @@ def run():
                  % (t_scan, said[-3:]))
 
         # d -- a commit with a filter text and Hide records on
-        hide = box(log, "Hide records")
+        hide = box(log, "Hide records (grey rows)")
         hide.setChecked(True)
         pump(0.5)
         inserted = []

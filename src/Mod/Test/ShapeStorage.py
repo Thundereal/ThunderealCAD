@@ -1251,9 +1251,7 @@ class ShapeCongruenceCases(ShapeTestCase):
         def between(middle):
             wire = Part.Wire([Part.makeLine((-5, 1, 2), (0, 0, 0)), middle.toShape(),
                               Part.makeLine((9, 0, 0), (12, 4, 0))])
-            edges = wire.Edges
-            for edge in edges:
-                edge.Orientation = "Forward"
+            edges = [e if e.Orientation == "Forward" else e.reversed() for e in wire.Edges]
             return Part.makeCompound([edges[0], edges[2], edges[1]])
 
         part = Part.makeCylinder(3, 7, FreeCAD.Vector(), FreeCAD.Vector(0, 0, 1), 200)
@@ -1277,6 +1275,10 @@ class ShapeCongruenceCases(ShapeTestCase):
         def sides(shape):
             return ([shape.Orientation], [f.Orientation for f in shape.Faces],
                     [e.Orientation for e in shape.Edges])
+
+        # these are for the geometry to tell apart: nothing else does
+        for case in ("Planes", "Curve", "Side"):
+            self.assertEqual(sides(cases[case]["One"]), sides(cases[case]["Other"]), case)
 
         for case, shapes in cases.items():
             with self.subTest(case):

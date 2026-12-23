@@ -345,10 +345,22 @@ struct ImageHost::Private: public ParameterGrp::ObserverType
                 ? "it did not start, see the lines before"
                 : "it is not installed; a click on the padlock in the status bar offers it";
         }
-        else if (!guestFits(where.image)) {
-            live = false;
-            why = "its part " + where.image + " belongs to another version of the program; "
-                  "installing the program again brings the one that fits";
+        else {
+            switch (guestFits(where.image)) {
+                case Fit::Yes:
+                    break;
+                case Fit::NoAnswer:
+                    // a cut round trip has dropped the guest already
+                    live = false;
+                    why = "it did not start, see the lines before";
+                    break;
+                case Fit::Other:
+                    live = false;
+                    why = "its part " + where.image
+                        + " belongs to another version of the program; "
+                          "installing the program again brings the one that fits";
+                    break;
+            }
         }
         if (!live)
             teardown();
@@ -368,13 +380,23 @@ struct ImageHost::Private: public ParameterGrp::ObserverType
         return live;
     }
 
-    /** Whether the guest is of this program: false when its members are
+    enum class Fit
+    {
+        Yes,
+        Other,
+        NoAnswer
+    };
+
+    /** Whether the guest is of this program: Other when its members are
      * others than the dispatch table's, and nothing it asks for can be
      * relied on. One that has the members but was compiled from other
      * sources is used, and said once: its parser, units and math classes
-     * are its own. A guest too old to tell counts as such.
+     * are its own. A guest too old to tell counts as Other. NoAnswer is a
+     * guest that did not say: the round trip failed, or was cut for its
+     * time or its memory -- a sandbox that did not start, which says
+     * nothing of the version its part belongs to.
      */
-    bool guestFits(const std::string& image)
+    Fit guestFits(const std::string& image)
     {
         json req;
         req["op"] = FcxWire::OpEval;
@@ -382,14 +404,28 @@ struct ImageHost::Private: public ParameterGrp::ObserverType
                      "getattr(__import__('_fcx'), 'sources', lambda: '')())";
         json reply;
         std::string answer;
-        if (roundTrip(json::to_cbor(req), reply) && reply.value("ok", false)) {
+        if (!roundTrip(json::to_cbor(req), reply)) {
+            FC_ERR("expression sandbox: the guest gave no answer when asked for its version");
+            return Fit::NoAnswer;
+        }
+        if (reply.value("ok", false)) {
             auto val = reply.find("val");
             if (val != reply.end() && val->is_string())
                 answer = val->get<std::string>();
         }
+        else {
+            // the host's own cut of the trip (budgetError, memoryError), as
+            // against what a guest too old to tell raises
+            const std::string exc = reply.value("exc", "");
+            if (exc == "TimeoutError" || exc == "MemoryError") {
+                FC_ERR("the guest gave no answer when asked for its version: "
+                       << reply.value("msg", exc));
+                return Fit::NoAnswer;
+            }
+        }
         const auto space = answer.find(' ');
         if (answer.substr(0, space) != surfaceHash())
-            return false;
+            return Fit::Other;
         if (answer.substr(space + 1) != sourcesHash() && toldOtherSources != image) {
             toldOtherSources = image;
             if (!WorkerPool::serving()) {
@@ -398,7 +434,7 @@ struct ImageHost::Private: public ParameterGrp::ObserverType
                         << image << "). Installing the program again brings the one that fits.");
             }
         }
-        return true;
+        return Fit::Yes;
     }
 
     /** The guest's FreeCAD.GuiUp is the host's (user ruling 2026-09-06,

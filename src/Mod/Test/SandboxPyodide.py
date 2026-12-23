@@ -175,7 +175,7 @@ class SandboxPyodideTest(unittest.TestCase):
                 "p = App.ParamGet(%r)\n"
                 "p.SetBool('Evaluate', True)\n"
                 "for k, v in %r.items():\n"
-                "    p.SetString(k, v)\n"
+                "    p.SetInt(k, v) if isinstance(v, int) else p.SetString(k, v)\n"
                 "d = App.newDocument('Formulas')\n"
                 "o = d.addObject('App::FeaturePython', 'Owner')\n"
                 "for i in range(3):\n"
@@ -221,6 +221,21 @@ class SandboxPyodideTest(unittest.TestCase):
         self.assertFalse(routed, said)
         self.assertEqual(said.count("Formulas run without the sandbox"), 1, said)
         self.assertIn("belongs to another version", said)
+
+    def test_a_guest_that_gives_no_answer_did_not_start(self):
+        # with a millisecond for it, the guest's answer to which version it
+        # is does not come: that is a sandbox that did not start, and no
+        # part of another version of the program
+        mirror = self._staged_runtime()
+        if not mirror:
+            self.skipTest("no pinned pyodide distribution on this box")
+        said, routed = self._formulas_run({"PyodideDir": mirror, "BudgetMs": 1, "GraceMs": 1})
+        self.assertFalse(routed, said)
+        self.assertEqual(said.count("Formulas run without the sandbox"), 1, said)
+        self.assertIn("it did not start, see the lines before", said)
+        self.assertNotIn("belongs to another version", said)
+        before = said[: said.index("Formulas run without the sandbox")]
+        self.assertIn("gave no answer", before)
 
     def test_no_runtime_is_told(self):
         nothing = os.path.join(self.scratch, "nothing")

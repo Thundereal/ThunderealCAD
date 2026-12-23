@@ -89,6 +89,8 @@ private:
 
 protected:
     void save(std::ostream& s, Base::Writer& writer) const;
+    /// What the user calls the object this belongs to
+    std::string ownerLabel() const;
     void restore(std::istream& s, const std::string& extension);
 
     void createDataObjectByExternalType(vtkSmartPointer<vtkDataObject> ex);

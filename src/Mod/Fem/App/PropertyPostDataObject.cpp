@@ -22,6 +22,7 @@
 
 
 #include <Python.h>
+#include <algorithm>
 #include <vtkCompositeDataSet.h>
 #include <vtkMultiBlockDataSet.h>
 #include <vtkMultiPieceDataSet.h>
@@ -32,7 +33,7 @@
 #include <vtkUnstructuredGrid.h>
 #include <vtkTable.h>
 #include <vtkXMLTableWriter.h>
-#include <vtkXMLDataSetWriter.h>
+#include <vtkXMLDataObjectWriter.h>
 #include <vtkXMLMultiBlockDataWriter.h>
 #include <vtkXMLTableReader.h>
 #include <vtkXMLMultiBlockDataReader.h>
@@ -361,31 +362,80 @@ void PropertyPostDataObject::Restore(Base::XMLReader& reader)
     }
 }
 
-/// False when a folder in it could not be listed: what it holds is not in the zip
-bool add_to_zip(Base::FileInfo path, int zip_path_idx, zipios::ZipOutputStream& ZipWriter)
+namespace
 {
-    bool all = true;
+
+/// A file VTK wrote ends with this. Its writers say nothing of a full disk:
+/// Write() returns 1 whatever was written (register 940).
+bool isWhole(const Base::FileInfo& path)
+{
+    const std::string last = "</VTKFile>";
+    Base::ifstream file(path, std::ios::in | std::ios::binary);
+    if (!file.seekg(0, std::ios::end)) {
+        return false;
+    }
+    const std::streamoff size = file.tellg();
+    std::string end(static_cast<std::size_t>(std::min<std::streamoff>(size, 32)), ' ');
+    file.seekg(size - static_cast<std::streamoff>(end.size()));
+    file.read(end.data(), static_cast<std::streamsize>(end.size()));
+    return file && end.find(last) != std::string::npos;
+}
+
+void add_to_zip(const Base::FileInfo& path, std::size_t zip_path_idx, zipios::ZipOutputStream& zip)
+{
     if (path.isDir()) {
         std::vector<Base::FileInfo> files;
-        all = path.listDirectory(files);
+        if (!path.listDirectory(files)) {
+            THROWM(Base::FileException, "A folder of results could not be listed", path);
+        }
         for (const auto& file : files) {
-            all = add_to_zip(file, zip_path_idx, ZipWriter) && all;
+            add_to_zip(file, zip_path_idx, zip);
         }
+        return;
     }
-    else {
-        ZipWriter.putNextEntry(path.filePath().substr(zip_path_idx));
-        Base::ifstream file(path, std::ios::in | std::ios::binary);
-        if (file) {
-            std::streambuf* buf = file.rdbuf();
-            ZipWriter << buf;
-        }
+    if (!isWhole(path)) {
+        THROWM(
+            Base::FileException,
+            "Results are not written whole, the disk of the temporary files may be full",
+            path
+        );
     }
-    return all;
+    zip.putNextEntry(path.filePath().substr(zip_path_idx));
+    Base::ifstream file(path, std::ios::in | std::ios::binary);
+    Base::copyWhole(file, zip, path);
 }
+
+/// The folder a data set of several files is written to, gone afterwards
+struct DataFolder
+{
+    Base::FileInfo folder {App::Application::getTempPath() + "vtk_datadir"};
+    DataFolder()
+    {
+        folder.createDirectories();
+    }
+    ~DataFolder()
+    {
+        try {
+            folder.deleteDirectoryRecursive();
+        }
+        catch (...) {
+        }
+    }
+    DataFolder(const DataFolder&) = delete;
+    DataFolder& operator=(const DataFolder&) = delete;
+};
+
+}  // namespace
 
 void PropertyPostDataObject::SaveDocFile(Base::Writer& writer) const
 {
     save(writer.Stream(), writer);
+}
+
+std::string PropertyPostDataObject::ownerLabel() const
+{
+    auto obj = freecad_cast<App::DocumentObject*>(getContainer());
+    return obj ? obj->Label.getStrValue() : std::string(getName() ? getName() : "");
 }
 
 void PropertyPostDataObject::save(std::ostream& s, Base::Writer& writer) const
@@ -396,106 +446,106 @@ void PropertyPostDataObject::save(std::ostream& s, Base::Writer& writer) const
         return;
     }
 
-    // create a temporary file and copy the content to the zip stream
-    // once the tmp. filename is known use always the same because otherwise
-    // we may run into some problems on the Linux platform
-    static Base::FileInfo fi = Base::FileInfo(App::Application::getTempFileName());
-
-    Base::FileInfo datafolder;
-    vtkSmartPointer<vtkXMLWriter> xmlWriter;
-    if (m_dataObject->IsA("vtkMultiBlockDataSet")) {
-
-        // create a tmp directory to write in
-        datafolder = Base::FileInfo(App::Application::getTempPath() + "vtk_datadir");
-        datafolder.createDirectories();
-        auto datafile = Base::FileInfo(datafolder.filePath() + "/datafile.vtm");
-
-        // create the data: vtm file and subfolder with the subsequent data files
-        xmlWriter = vtkSmartPointer<vtkXMLMultiBlockDataWriter>::New();
-        xmlWriter->SetInputDataObject(m_dataObject);
-        xmlWriter->SetFileName(datafile.filePath().c_str());
-    }
-    else if (m_dataObject->IsA("vtkTable")) {
-        xmlWriter = vtkSmartPointer<vtkXMLTableWriter>::New();
-        xmlWriter->SetInputDataObject(m_dataObject);
-        xmlWriter->SetFileName(fi.filePath().c_str());
-    }
-    else {
-        xmlWriter = vtkSmartPointer<vtkXMLDataSetWriter>::New();
-        xmlWriter->SetInputDataObject(m_dataObject);
-        xmlWriter->SetFileName(fi.filePath().c_str());
-
-        // Looks like an invalid data object that causes a crash with vtk9
-        vtkUnstructuredGrid* dataGrid = vtkUnstructuredGrid::SafeDownCast(m_dataObject);
-        if (dataGrid && (dataGrid->GetPiece() < 0 || dataGrid->GetNumberOfPoints() <= 0)) {
-            // Nothing is wrong: an empty result (a filter before its first
-            // recompute, a re-solve under way) is written as none. std::cerr
-            // is a red error in the GUI's report view, and an edit's undo
-            // step writes this property too (register 767); a log line, as
-            // FemPostPipeline says of an empty result mesh.
-            Base::Console().log(
-                "PropertyPostDataObject::SaveDocFile: ignore empty vtkUnstructuredGrid\n"
-            );
-            return;
-        }
-    }
-    if (writer.isPreferBinary()) {
-        xmlWriter->SetDataModeToBinary();
-    }
-    else {
-        xmlWriter->SetDataModeToAscii();
+    // Not asked for its piece: a grid that did not come from a reader or a
+    // filter is none of one (-1), points or not, and was left out of the file
+    // without a word (register 940)
+    vtkUnstructuredGrid* dataGrid = vtkUnstructuredGrid::SafeDownCast(m_dataObject);
+    if (dataGrid && dataGrid->GetNumberOfPoints() <= 0) {
+        // Nothing is wrong: an empty result (a filter before its first
+        // recompute, a re-solve under way) is written as none. std::cerr
+        // is a red error in the GUI's report view, and an edit's undo
+        // step writes this property too (register 767); a log line, as
+        // FemPostPipeline says of an empty result mesh.
+        Base::Console().log(
+            "PropertyPostDataObject::SaveDocFile: ignore empty vtkUnstructuredGrid\n"
+        );
+        return;
     }
 
-    if (xmlWriter->Write() != 1) {
-        // Note: Do NOT throw an exception here because if the tmp. file could
-        // not be created we should not abort.
-        // We only print an error message but continue writing the next files to the
-        // stream...
-        App::PropertyContainer* father = this->getContainer();
-        if (father && father->isDerivedFrom<App::DocumentObject>()) {
-            App::DocumentObject* obj = static_cast<App::DocumentObject*>(father);
-            Base::Console().error(
-                "Dataset of '%s' cannot be written to vtk file '%s'\n",
-                obj->Label.getValue(),
-                fi.filePath().c_str()
-            );
+    auto setMode = [&](vtkXMLWriter* xmlWriter) {
+        if (writer.isPreferBinary()) {
+            xmlWriter->SetDataModeToBinary();
         }
         else {
-            Base::Console().error("Cannot save vtk file '%s'\n", fi.filePath().c_str());
+            xmlWriter->SetDataModeToAscii();
         }
+    };
 
-        std::stringstream ss;
-        ss << "Cannot save vtk file '" << fi.filePath() << "'";
-        writer.addError(ss.str());
-    }
-    else if (m_dataObject->IsA("vtkMultiBlockDataSet")) {
-        // ZIP file we store all data in
-        zipios::ZipOutputStream ZipWriter(fi.filePath());
-        ZipWriter.putNextEntry("dummy");  // need to add a dummy first, as the read stream preloads
-                                          // the first entry, and we cannot get the file name...
-        if (!add_to_zip(datafolder, datafolder.filePath().length(), ZipWriter)) {
-            // Not a document without the result, and nothing said: an error
-            // of the save's, as a file that cannot be written is above
-            auto* obj = freecad_cast<App::DocumentObject*>(this->getContainer());
-            const std::string error = std::string("The result data of '")
-                + (obj ? obj->Label.getValue() : getName()) + "' cannot be saved: the folder '"
-                + datafolder.filePath() + "' cannot be listed";
-            Base::Console().error("%s\n", error.c_str());
-            writer.addError(error);
+    // Written in memory, not to a temporary file: where that cannot be
+    // written the writer of an unstructured grid or of poly data reads a null
+    // pointer (VTK 9.6, DeletePositionArrays), and the others take a part for
+    // the whole (register 940)
+    if (!m_dataObject->IsA("vtkMultiBlockDataSet")) {
+        vtkSmartPointer<vtkXMLWriter> xmlWriter;
+        if (m_dataObject->IsA("vtkTable")) {
+            xmlWriter = vtkSmartPointer<vtkXMLTableWriter>::New();
         }
-        ZipWriter.close();
-        datafolder.deleteDirectoryRecursive();
+        else {
+            // The type's own: vtkXMLDataSetWriter, which picks it, does not
+            // hand on what it wrote to a string
+            xmlWriter.TakeReference(
+                vtkXMLDataObjectWriter::NewWriter(m_dataObject->GetDataObjectType())
+            );
+            if (!xmlWriter) {
+                writer.addError("No writer for the result data of '" + ownerLabel() + "'");
+                return;
+            }
+        }
+        xmlWriter->SetInputDataObject(m_dataObject);
+        setMode(xmlWriter);
+        xmlWriter->WriteToOutputStringOn();
+        const bool written = xmlWriter->Write() == 1;
+        const std::string data = xmlWriter->GetOutputString();
+        if (!written || data.empty()) {
+            // The save fails with it, once every file is through
+            const std::string what = "Cannot write the result data of '" + ownerLabel() + "'";
+            Base::Console().error("%s\n", what.c_str());
+            writer.addError(what);
+        }
+        s.write(data.data(), static_cast<std::streamsize>(data.size()));
+        return;
     }
 
-    Base::ifstream file(fi, std::ios::in | std::ios::binary);
-    if (file) {
-        std::streambuf* buf = file.rdbuf();
-        s << buf;
+    // Several files, which VTK writes to a folder: a vtm file and a subfolder
+    // with the data. Its writers do not read the null pointer above with the
+    // data appended.
+    DataFolder data;
+    auto xmlWriter = vtkSmartPointer<vtkXMLMultiBlockDataWriter>::New();
+    const std::string vtm = data.folder.filePath() + "/datafile.vtm";
+    xmlWriter->SetInputDataObject(m_dataObject);
+    xmlWriter->SetFileName(vtm.c_str());
+    xmlWriter->SetDataModeToAppended();
+    xmlWriter->EncodeAppendedDataOn();
+    if (xmlWriter->Write() != 1) {
+        THROWM(
+            Base::FileException,
+            "Results are not written whole, the disk of the temporary files may be full",
+            data.folder
+        );
     }
 
+    // The zip file all of it is stored in
+    Base::FileInfo fi(App::Application::getTempFileName(), true);
+    Base::ofstream file(fi, std::ios::out | std::ios::binary);
+    Base::WatchedStreambuf watch(file.rdbuf());
+    std::ostream watched(&watch);
+    {
+        zipios::ZipOutputStream zip(watched);
+        zip.putNextEntry("dummy");  // need to add a dummy first, as the read stream preloads
+                                    // the first entry, and we cannot get the file name...
+        add_to_zip(data.folder, data.folder.filePath().length(), zip);
+        zip.close();
+    }
     file.close();
-    // remove temp file
-    fi.deleteFile();
+    if (watch.failed() || !file) {
+        THROWM(
+            Base::FileException,
+            "Results are not written whole, the disk of the temporary files may be full",
+            fi
+        );
+    }
+    Base::ifstream from(fi, std::ios::in | std::ios::binary);
+    Base::copyWhole(from, s, fi);
 }
 
 void PropertyPostDataObject::RestoreDocFile(Base::Reader& reader)

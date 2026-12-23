@@ -200,6 +200,9 @@ void TaskCosmeticLine::createCosmeticLine(void)
 
     m_tag = m_partFeat->addCosmeticEdge(p0, p1);
     m_ce = m_partFeat->getCosmeticEdge(m_tag);
+    // in the style, width and colour set in Select Line Attributes, as every tool
+    // that adds a line, and as 26.3 (618)
+    m_ce->m_format = LineFormat::getCurrentLineFormat();
 
     Gui::Command::updateActive();
     Gui::Command::commitCommand();

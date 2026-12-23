@@ -1706,7 +1706,7 @@ public:
     /// line -- Hidden -- and had no place in the preferences. A value an
     /// older version saved is dropped at start and never saved again.
     /// Centre lines take Centre line style (LineStyleCenter); new
-    /// cosmetic lines start Continuous.
+    /// cosmetic lines start dashed, by a constant.
     static long getCenterLineStyle();
     static const long & defaultCenterLineStyle();
     static void removeCenterLineStyle();

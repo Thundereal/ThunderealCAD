@@ -1834,6 +1834,21 @@ bool Document::recomputeAfterUndo(bool always)
             || testStatus(Recomputing) || isPerformingTransaction())
         return false;
     const std::map<long, bool> wrote = std::exchange(d->undoWrote, {});
+    const std::set<long> waiting = std::exchange(d->undoFoundWaiting, {});
+    // What waited before the undo, nothing it reads written by it, goes on
+    // waiting, marked as it was: a recompute the user put off as the file was
+    // opened is not the undo's, and its row stood in the way of the redo
+    // (register 980)
+    std::set<DocumentObject*> waits;
+    for (long id : waiting) {
+        auto obj = getObjectByID(id);
+        if (!obj || wrote.count(id))
+            continue;
+        const auto reads = obj->getOutListRecursive();
+        if (std::none_of(reads.begin(), reads.end(),
+                         [&](DocumentObject* dep) { return wrote.count(dep->getID()); }))
+            waits.insert(obj);
+    }
     // An object left in error is touched, for the next recompute to say
     // whether it still is (register 636). Where the undo wrote nothing it
     // reads it would only fail on just this again: it calls for no recompute
@@ -1850,27 +1865,56 @@ bool Document::recomputeAfterUndo(bool always)
             continue;
         const auto reads = obj->getOutListRecursive();
         if (std::any_of(reads.begin(), reads.end(), [&](DocumentObject* dep) {
-                return wrote.count(dep->getID()) || (dep->isTouched() && !dep->isError());
+                return wrote.count(dep->getID())
+                    || (dep->isTouched() && !dep->isError() && !waits.count(dep));
             }))
             continue;
         left.insert(obj);
         const auto above = obj->getInListRecursive();
         left.insert(above.begin(), above.end());
     }
-    std::vector<DocumentObject*> rest;
-    bool due = false;
-    for (auto obj : d->objectArray) {
-        if (left.count(obj))
-            continue;
-        rest.push_back(obj);
-        due = due || obj->isTouched() || obj->mustRecompute();
+    // With those above them, which a recompute would bring them along for
+    std::set<DocumentObject*> waitsApart = waits;
+    for (auto obj : waits) {
+        const auto above = obj->getInListRecursive();
+        waitsApart.insert(above.begin(), above.end());
     }
-    if (!due)
+    // They wait on, also for an undo's recompute asked once more
+    auto stillWaiting = [&]() {
+        d->undoFoundWaiting.clear();
+        for (auto obj : waitsApart) {
+            if (obj->getDocument() == this && (obj->isTouched() || obj->mustRecompute()))
+                d->undoFoundWaiting.insert(obj->getID());
+        }
+    };
+    std::set<DocumentObject*> due;
+    for (auto obj : d->objectArray) {
+        if (!left.count(obj) && !waitsApart.count(obj)
+                && (obj->isTouched() || obj->mustRecompute()))
+            due.insert(obj);
+    }
+    if (due.empty()) {
+        stillWaiting();
         return false;
-    if (left.empty())
+    }
+    if (left.empty() && waits.empty()) {
         recompute();
-    else
-        recompute(rest);
+        return true;
+    }
+    // With what reads it, but nothing that would bring one of those left
+    // along: a recompute of some objects makes all they read
+    std::set<DocumentObject*> apart = left;
+    apart.insert(waitsApart.begin(), waitsApart.end());
+    std::vector<DocumentObject*> some(due.begin(), due.end());
+    std::set<DocumentObject*> seen = due;
+    for (auto obj : due) {
+        for (auto above : obj->getInListRecursive()) {
+            if (above->getDocument() == this && !apart.count(above) && seen.insert(above).second)
+                some.push_back(above);
+        }
+    }
+    recompute(some);
+    stillWaiting();
     return true;
 }
 
@@ -2249,6 +2293,13 @@ bool Document::_takeRun(bool undo, int skip)
     // Ids, not steps: a commit on the way -- a write some observer makes --
     // can turn a step into a cold one of the same id.
     std::vector<int> ids;
+    if (d->undoWrote.empty()) {
+        d->undoFoundWaiting.clear();
+        for (auto obj : d->objectArray) {
+            if (obj->isTouched() || obj->mustRecompute())
+                d->undoFoundWaiting.insert(obj->getID());
+        }
+    }
     const auto run = _myRun(undo, skip);
     for (auto step : run)
         ids.push_back(step->getID());
@@ -20229,6 +20280,8 @@ int Document::recompute(const std::vector<App::DocumentObject*> &objs, bool forc
 
     d->skippedObjs.clear();
     d->undoWrote.clear();   // seen to from here on
+    if (objs.empty())
+        d->undoFoundWaiting.clear();   // all of it is made now
 
     FC_TIME_INIT(t);
 

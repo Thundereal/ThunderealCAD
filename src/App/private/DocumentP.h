@@ -256,6 +256,9 @@ struct DocumentP
     /// with whether more of it than its derived values
     /// (Transaction::wroteByHand): Document::recomputeAfterUndo()
     std::map<long, bool> undoWrote;
+    /// The objects that waited for a recompute as the first of them was
+    /// taken: not theirs to make (register 980)
+    std::set<long> undoFoundWaiting;
     /// A redo is being taken: for what a refusal says, and for the touched
     /// state it leaves (StepTouched)
     bool takingRedo {false};

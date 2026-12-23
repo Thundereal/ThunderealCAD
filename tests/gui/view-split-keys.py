@@ -291,8 +291,12 @@ def told():
         res["button"] = tip_of(cells()[0][0])
         return res
 
+    def written(key):
+        """The key as this system writes it: signs on macOS"""
+        return QtGui.QKeySequence(key).toString(QtGui.QKeySequence.NativeText)
+
     def holds(tip, *pairs):
-        return all(f"{name}: {key}" in tip.split("\n") for name, key in pairs)
+        return all(f"{name}: {written(key)}" in tip.split("\n") for name, key in pairs)
 
     seen = tips()
     check("told: the top right corner's tip has its keys",
@@ -308,8 +312,9 @@ def told():
                 ("Maximize view", "V, M")), seen["button"])
     entries = menu_of(cells()[0][0])
     check("told: the cell's menu has them beside the entries",
-          {"Split horizontal\tV, Right", "Split vertical\tV, Down", "Maximize view\tV, M",
-           "Close view\tV, X"} <= set(entries), entries)
+          {f"{name}\t{written(key)}" for name, key in (
+              ("Split horizontal", "V, Right"), ("Split vertical", "V, Down"),
+              ("Maximize view", "V, M"), ("Close view", "V, X"))} <= set(entries), entries)
     SHORTCUT.SetString("Std_ViewSplitRight", "Ctrl+Alt+J")
     settle()
     seen = tips()
@@ -317,7 +322,7 @@ def told():
           holds(seen["top"], ("Split view right", "Ctrl+Alt+J"), ("Split view up", "V, Up")),
           seen["top"])
     entries = menu_of(cells()[0][0])
-    check("told: ... in the menu too", "Split horizontal\tCtrl+Alt+J" in entries, entries)
+    check("told: ... in the menu too", "Split horizontal\t" + written("Ctrl+Alt+J") in entries, entries)
     SHORTCUT.RemString("Std_ViewSplitRight")
     settle()
     for name, where, how in (("Right", "on the right", "top right corner to the left"),

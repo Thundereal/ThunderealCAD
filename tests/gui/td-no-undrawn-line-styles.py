@@ -115,9 +115,14 @@ def menu_numbers(mdi, x, y):
     mdi.showMenuAt(x, y)
     settle(0.4)
     menu = QtWidgets.QApplication.activePopupWidget()
-    style = next((a.menu() for a in menu.actions()
-                  if a.menu() and a.menu().objectName() == "LineStyle"), None) if menu else None
-    got = [(a.data(), a.text().split("\t")[0]) for a in style.actions()] if style else []
+    # read as it is fetched: PySide 6.11.1 on macOS deletes a submenu's
+    # wrapper at the next menu() call
+    got = []
+    for a in menu.actions() if menu else []:
+        below = a.menu()
+        if below and below.objectName() == "LineStyle":
+            got = [(b.data(), b.text().split("\t")[0]) for b in below.actions()]
+            break
     if menu:
         menu.close()
     settle(0.2)

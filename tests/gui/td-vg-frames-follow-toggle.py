@@ -217,8 +217,10 @@ def make():
         # colour, however wide the side panels are (register 771)
         short = 900 - v.viewport().width()
         if short > 0:
+            wide = mw().width() + short
             mw().showNormal()
-            mw().resize(mw().width() + short, mw().height())
+            settle(1.0)  # macOS takes its time to un-maximize, and its size then
+            mw().resize(max(mw().width(), wide), max(mw().height(), 700))
             settle(1.0)
         r = v.scene().itemsBoundingRect()
         v.fitInView(r, QtCore.Qt.KeepAspectRatio)

@@ -272,9 +272,14 @@ def nothing_picked(doc, view):
     start()
     menu = right_click("P1", *PAPER)
     check("nothing picked: the tool's menu", entries(menu) == [EXIT, PAGE], entries(menu))
-    page = [a.menu() for a in (menu.actions() if menu else []) if a.menu()]
-    check("... the page's menu below", len(page) == 1 and len(entries(page[0])) == 6,
-          entries(page[0]) if page else None)
+    # each read as it is fetched: PySide 6.11.1 on macOS deletes a submenu's
+    # wrapper at the next menu() call
+    page = []
+    for a in menu.actions() if menu else []:
+        below = a.menu()
+        if below:
+            page.append(entries(below))
+    check("... the page's menu below", len(page) == 1 and len(page[0]) == 6, page)
     close_menus()
     menu = right_click("P1", *FACE)
     check("on a view: the tool's menu, not the view's", entries(menu) == [EXIT, PAGE],
@@ -297,7 +302,10 @@ def circle_menu(doc, view, circle):
     check("... each dimension by name, the one shown ticked",
           got == [("Diameter", True), ("Radius", False), ("Extent", False)], got)
     check("... Next shows its key", text_of(menu, NEXT).endswith("\tM"), text_of(menu, NEXT))
-    check("... Exit shows its key", text_of(menu, EXIT).endswith("\tEsc"), text_of(menu, EXIT))
+    # as the system writes it: a sign of its own on macOS
+    esc = QtGui.QKeySequence(Qt.Key_Escape).toString(QtGui.QKeySequence.NativeText)
+    check("... Exit shows its key", text_of(menu, EXIT).endswith("\t" + esc),
+          (text_of(menu, EXIT), esc))
     if menu is not None:
         menu.grab().save(os.path.join(OUT, "menu.png"))
         mw().grab().save(os.path.join(OUT, "window.png"))

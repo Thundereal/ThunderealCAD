@@ -272,7 +272,8 @@ def esc_rows(kind, doc, gdoc, prop, box, edge):
     reset_notice()
     idx = arm("%s, list" % kind, combo)
     combo.showPopup()
-    settle(0.5)
+    # the entry is put back at the blink's next turn, half a second at most
+    settle(0.9)
     view = combo.view()
     items = []
     end = time.time() + 1.2

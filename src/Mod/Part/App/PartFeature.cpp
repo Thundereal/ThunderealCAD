@@ -205,6 +205,29 @@ static std::string referrerKey(const App::Property *prop, const App::Document *d
     return key;
 }
 
+/** The key of one element of a referring link, the element's number after the
+ * link's own. A link of several, a fillet's edges, loses one and keeps the
+ * others, and each was last resolved against a generation of its own: held as
+ * one, the healthy ones took the lost one with them to a newer generation,
+ * where its number is another element's -- and that is what it became when the
+ * document was opened again (979).
+ *
+ * A key that names one element is written as the link's alone, as it always was.
+ * Read, both are asked for, whatever the link names now: one of two taken out
+ * of it since, the other is still held by its own.
+ */
+static std::string elementKey(const std::string &key, const char *element)
+{
+    return key + '|' + element;
+}
+
+/// Whether \a key is of one element of the link \a link is the key of
+static bool isElementKey(const std::string &key, const std::string &link)
+{
+    return key.size() > link.size() && key[link.size()] == '|'
+        && key.compare(0, link.size(), link) == 0;
+}
+
 /// The features with a released referrer, per document, until its recompute ends
 static std::map<const App::Document*, std::set<Feature*>> _pendingRelease;
 
@@ -1817,24 +1840,31 @@ void Feature::onBeforeChange(const App::Property *prop) {
             }
             if (!version.shape.isNull()) {
                 std::vector<App::DocumentObject *> objs;
-                std::vector<std::string> subs;
+                // By key: the links of a sub-list are each a link, and one
+                // referrer (referrerKey())
+                std::map<std::string, std::vector<std::string>> referred;
                 for(auto link : App::PropertyLinkBase::getElementReferences(this)) {
                     if(!link->getContainer())
                         continue;
+                    const auto key = referrerKey(link, getDocument());
+                    if (key.empty())
+                        continue;
                     objs.clear();
-                    subs.clear();
+                    std::vector<std::string> subs;
                     link->getLinks(objs, true, &subs, false);
-                    for(auto &sub : subs) {
+                    auto &all = referred[key];
+                    all.insert(all.end(), subs.begin(), subs.end());
+                }
+                for (const auto &v : referred) {
+                    for (const auto &sub : v.second) {
                         auto element = Data::findElementName(sub.c_str());
                         if(!element || !element[0]
                                     || Data::hasMissingElement(element))
                             continue;
                         if (shapePropertyOfElement(element) != propShape)
                             continue;
-                        auto key = referrerKey(link, getDocument());
-                        if (!key.empty())
-                            version.referrers.insert(std::move(key));
-                        break;
+                        version.referrers.insert(
+                                v.second.size() > 1 ? elementKey(v.first, element) : v.first);
                     }
                 }
                 // A referrer holds one generation: the newest it resolved
@@ -2076,7 +2106,11 @@ void Feature::reconcileShapeVersions(bool materialize)
             auto element = Data::findElementName(sub.c_str());
             if(!element || !element[0] || !Data::hasMissingElement(element))
                 continue;
-            missing[shapePropertyOfElement(element + Data::missingPrefix().size())].insert(key);
+            element += Data::missingPrefix().size();
+            auto &keys = missing[shapePropertyOfElement(element)];
+            // Both, however many elements the link names now (elementKey())
+            keys.insert(elementKey(key, element));
+            keys.insert(key);
         }
     }
 
@@ -2278,12 +2312,25 @@ Feature::searchElementCache(const std::string &element,
     // against: the element's number is a position in that one alone
     std::string key;
     if (referrer && getDocument()) {
-        key = referrerKey(referrer, getDocument());
+        const std::string link = referrerKey(referrer, getDocument());
+        const std::string one = elementKey(link, element.c_str());
         bool held = false;
-        for (const auto &version : _shapeVersions)
-            held = held || (version.prop == propShape && version.referrers.count(key));
-        if (!held)
-            key.clear();
+        bool others = false;
+        for (const auto &version : _shapeVersions) {
+            if (version.prop != propShape)
+                continue;
+            if (version.referrers.count(one))
+                key = one;
+            held = held || version.referrers.count(link);
+            for (const auto &k : version.referrers)
+                others = others || isElementKey(k, link);
+        }
+        if (key.empty() && held)
+            key = link;
+        // Other elements of the link are held, this one is not: its number is
+        // no element of theirs
+        else if (key.empty() && others && !link.empty())
+            return none;
     }
     for (const auto &version : _shapeVersions) {
         if (version.prop != propShape)

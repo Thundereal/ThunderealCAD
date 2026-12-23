@@ -286,6 +286,16 @@ void ViewProviderAuxGroup::updateData(const App::Property *prop)
         }
     }
     inherited::updateData(prop);
+
+    // What the group lists its owner does not show as well: the owner's
+    // children in the tree change with it, by a drop, a drag, an undo or a
+    // script, and _GroupTouched does not renew them (register 973)
+    auto group = getAuxGroup();
+    if (!group || prop != &group->Group || group->isOwning() || !doc
+            || doc->testStatus(App::Document::Restoring))
+        return;
+    if (auto vp = Base::freecad_dynamic_cast<ViewProviderDocumentObject>(getOwnerViewProvider()))
+        vp->signalChangedChildren(*vp);
 }
 
 bool ViewProviderAuxGroup::canDelete(App::DocumentObject* obj) const

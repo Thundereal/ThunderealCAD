@@ -583,6 +583,41 @@ bool Dimension::measure(double& value, std::string& why) const
     return false;
 }
 
+int Dimension::count() const
+{
+    double size = 0.0;
+    std::string why;
+    const auto type = getType();
+    const bool across = type == Diameter || type == SphericalDiameter;
+    if ((!across && type != Radius && type != SphericalRadius) || !measure(size, why)) {
+        return 1;
+    }
+    auto feat = Features.getSize() ? freecad_cast<TolerancedFeature*>(Features.getValues().front())
+                                   : nullptr;
+    return feat ? std::max(1, Geom::repeated(feat->facePrimitives(), across ? size / 2 : size)) : 1;
+}
+
+TopoDS_Shape Dimension::edge() const
+{
+    auto feat = getType() == CurveLength && Features.getSize() == 1
+        ? freecad_cast<TolerancedFeature*>(Features.getValues().front())
+        : nullptr;
+    if (!feat) {
+        return TopoDS_Shape();
+    }
+    auto members = Geom::members(feat->Shape.getShape().getShape());
+    return members.size() == 1 && !members.front().IsNull()
+            && members.front().ShapeType() == TopAbs_EDGE
+        ? members.front()
+        : TopoDS_Shape();
+}
+
+bool Dimension::isStraight() const
+{
+    TopoDS_Shape e = edge();
+    return !e.IsNull() && Geom::ofEdge(e).type == Primitive::Line;
+}
+
 App::DocumentObjectExecReturn* Dimension::execute()
 {
     setUnits();
@@ -710,6 +745,21 @@ bool Dimension::linear(gp_Vec& dir, gp_Pnt& p1, gp_Pnt& p2, TopoDS_Shape& s1,
         p2 = b.loc;
         s1 = feats[0]->Shape.getShape().getShape();
         s2 = feats[1]->Shape.getShape().getShape();
+    }
+    else if (getType() == CurveLength && isStraight()) {
+        // A straight edge's length, from end to end
+        std::vector<TopoDS_Shape> ends;
+        for (TopExp_Explorer xp(edge(), TopAbs_VERTEX); xp.More(); xp.Next()) {
+            ends.push_back(xp.Current());
+        }
+        if (ends.size() != 2) {
+            return false;
+        }
+        s1 = ends[0];
+        s2 = ends[1];
+        p1 = BRep_Tool::Pnt(TopoDS::Vertex(s1));
+        p2 = BRep_Tool::Pnt(TopoDS::Vertex(s2));
+        dir = gp_Vec(p1, p2);
     }
     else {
         return false;

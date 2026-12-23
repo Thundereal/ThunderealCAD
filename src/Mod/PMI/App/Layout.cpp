@@ -60,6 +60,7 @@ const char32_t DiameterSign = 0x2300;
 const char32_t PlusMinus = 0x00B1;
 const char32_t Degree = 0x00B0;
 const char32_t DepthSign = 0x21A7;
+const char32_t ArcSign = 0x2312;
 
 /// The characteristics' code points, for the equivalent text
 char32_t symbolOf(int c)
@@ -512,6 +513,13 @@ std::u32string DatumTarget::equivalentText() const
 
 namespace
 {
+/// The size of several features, "4X " before it and outside its box
+std::u32string repeatText(const Dimension& dim)
+{
+    const int n = dim.count();
+    return n > 1 ? Callout::number(n, 0) + U"X " : std::u32string();
+}
+
 std::u32string dimensionText(const Dimension& dim)
 {
     std::u32string s;
@@ -531,6 +539,12 @@ std::u32string dimensionText(const Dimension& dim)
             break;
         case Dimension::Depth:
             s += DepthSign;
+            break;
+        case Dimension::CurveLength:
+            // Along a curve, not between its ends (ISO 129-1)
+            if (!dim.edge().IsNull() && !dim.isStraight()) {
+                s += ArcSign;
+            }
             break;
         default:
             break;
@@ -580,8 +594,13 @@ std::u32string dimensionText(const Dimension& dim)
 double Dimension::label(Drawing& d, double h, double x0, double y0) const
 {
     std::u32string s = dimensionText(*this);
-    // Drawn with its modifiers' circles: the text up to them, then each
     double x = x0;
+    std::u32string times = repeatText(*this);
+    if (!times.empty()) {
+        x += d.text(times, h, x, y0) + (Basic.getValue() ? 0.3 * h : 0.0);
+    }
+    const double box = x;
+    // Drawn with its modifiers' circles: the text up to them, then each
     std::u32string plain;
     for (char32_t c : s) {
         if (c >= 0x24B6 && c <= 0x24CF) {
@@ -596,7 +615,7 @@ double Dimension::label(Drawing& d, double h, double x0, double y0) const
     x += d.text(plain, h, x, y0);
     if (Basic.getValue()) {
         // A basic (theoretically exact) dimension is boxed
-        d.rect(x0 - 0.3 * h, y0 - 0.5 * h, x - x0 + 0.6 * h, 2 * h);
+        d.rect(box - 0.3 * h, y0 - 0.5 * h, x - box + 0.6 * h, 2 * h);
     }
     return x - x0;
 }
@@ -670,9 +689,9 @@ std::u32string Dimension::equivalentText() const
 {
     std::u32string s = dimensionText(*this);
     if (Basic.getValue()) {
-        return U"[" + s + U"]";
+        s = U"[" + s + U"]";
     }
-    return s;
+    return repeatText(*this) + s;
 }
 
 // ---- Note: its lines ----

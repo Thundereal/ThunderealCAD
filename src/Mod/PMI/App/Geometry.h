@@ -132,6 +132,15 @@ PMIExport bool width(const std::vector<Primitive>& faces, double& width);
 /// a hole, or a pattern of them. \a hole the first of the smallest radius
 PMIExport bool holes(const std::vector<Primitive>& faces, std::size_t& hole);
 
+/// How many holes, pins or balls of \a radius are in \a faces ("4X"): its
+/// cylinders and circles by axis, its spheres by centre -- a hole in halves is
+/// one, and so is one there with its rim
+PMIExport int repeated(const std::vector<Primitive>& faces, double radius);
+
+/// repeated() where \a faces are holes of one size and nothing else: every one
+/// a cylinder or a circle of the same radius; 0 where they are not
+PMIExport int equalHoles(const std::vector<Primitive>& faces);
+
 /// An edge along the line (loc, dir) spanning \a extent's bounding box;
 /// null if the extent is empty
 PMIExport TopoDS_Shape axisEdge(const gp_Pnt& loc, const gp_Dir& dir, const TopoDS_Shape& extent);

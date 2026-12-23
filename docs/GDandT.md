@@ -197,6 +197,14 @@ before making another (STEP's uniqueness rule, [A7]).
   (`Distance`, `Angle`). `Basic` (a bool) makes it a TED: exact, in a box, no tolerance;
   `Reference` one given for information, in brackets.
 - `Features`: one PMI::TolerancedFeature for a size, two for a location.
+- One size of several holes, pins or balls says how many, "4X", counted by their axes or
+  centres (`Geom::repeated`), before the value and outside a basic one's box. A `CurveLength` of
+  one straight edge is drawn as a distance between its ends; of a curved one it has a leader and
+  the arc sign (register 972). On a drawing the first is a linked distance, the second one with
+  `MeasureAlongEdge`.
+- The Dimension command makes, of one pick, the size of its surface or the length of its edge;
+  of holes of one diameter, three or more, or one hole's faces and rims, that diameter; of two
+  other picks their width, distance or angle. More than two that are none of these it refuses.
 - `Nominal`: **measured from the geometry** at recompute -- a dimension cannot disagree with
   the model. (A `Driver`, an expression to the parameter that makes it, with a check that the
   two agree, was planned and is not built.) Given as its `Limits`, the limits stay when the

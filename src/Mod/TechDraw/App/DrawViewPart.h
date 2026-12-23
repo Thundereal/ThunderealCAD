@@ -448,6 +448,10 @@ public:
 
     virtual void postHlrTasks();
     void makingFailed() override;
+    //! whether another value of prop is another drawing, with elements that
+    //! may be numbered otherwise: what the view looks at and from where. Not
+    //! the scale, nor what only shows or hides
+    virtual bool changesTheDrawing(const App::Property& prop) const;
     void makingCancelled();
     std::vector<App::DocumentObject*> madeAtItsEnd() const override;
     void facesEndedWithout();
@@ -455,6 +459,12 @@ public:
     //! nothing since: what a format kept by number alone is put on at its
     //! first drawing cannot be checked (CosmeticExtension::syncGeomFormatNames)
     bool drewNothingSinceOpen() const { return m_emptyAtOpen && !m_drewSinceOpen; }
+    //! The document is a copy a worker opened to recompute, and the view was
+    //! touched as it was taken: the job makes it, and tells what that
+    //! changed. Made as the copy opens, a dimension it leaves without its
+    //! edge was marked before anything was recorded, and only the error went
+    //! back, not the mark (register 971)
+    bool leftToTheJob() const;
     //! What this process's makings came to, for the tests
     //! (TechDraw._makingCounts(), docs/TechDrawStoredGeometry.md sec 12):
     //! the projections begun; the makings a later one superseded that still

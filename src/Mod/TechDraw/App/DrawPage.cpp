@@ -367,6 +367,9 @@ void DrawPage::updateAllViews(bool reuseStored)
             if (reuseStored && part->canReuseStoredGeometry()) {
                 continue;
             }
+            if (reuseStored && part->leftToTheJob()) {
+                continue;
+            }
             const uint64_t before = part->makingsBegun();
             // Keep Updated back on, or Redraw Page: drawn whether or not
             // anything is touched.  A held page's recompute ran the view

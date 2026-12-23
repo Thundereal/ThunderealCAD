@@ -161,6 +161,7 @@ public:
     void captureGeometry() override;
     bool restoreStoredGeometry() override;
     void dropDrawing() override;
+    bool changesTheDrawing(const App::Property& prop) const override;
     virtual void postSectionCutTasks();
     bool waitingForCut(void) const { return m_waitingForCut; }
     bool waitingForResult() const override;

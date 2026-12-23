@@ -1906,6 +1906,12 @@ bool DrawViewSection::restoreStoredGeometry()
     return true;
 }
 
+bool DrawViewSection::changesTheDrawing(const App::Property& prop) const
+{
+    return &prop == &SectionOrigin || &prop == &SectionNormal || &prop == &BaseView
+        || DrawViewPart::changesTheDrawing(prop);
+}
+
 void DrawViewSection::dropDrawing()
 {
     m_sectionTopoDSFaces = TopoDS_Compound();

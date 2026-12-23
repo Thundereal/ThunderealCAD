@@ -121,6 +121,7 @@ protected:
     bool restoreStoredGeometry() override;
     void dropDrawing() override;
     bool changesTheDrawing(const App::Property& prop) const override;
+    std::vector<App::DocumentObject*> drawingInputs() const override;
 
     struct Output {
         TopoDS_Shape shape;

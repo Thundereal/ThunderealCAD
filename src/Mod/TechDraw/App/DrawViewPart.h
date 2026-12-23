@@ -452,6 +452,20 @@ public:
     //! may be numbered otherwise: what the view looks at and from where. Not
     //! the scale, nor what only shows or hides
     virtual bool changesTheDrawing(const App::Property& prop) const;
+    //! the objects whose shapes the drawing is made of: the sources, and for
+    //! a view made from another what that one is made of
+    virtual std::vector<App::DocumentObject*> drawingInputs() const;
+    //! Before a recompute: the view has nothing drawn since its file was
+    //! opened and nothing stored, so the shapes it would be drawn of are
+    //! kept, as the file has them, until its first drawing
+    //! (inputsChangedSinceOpen())
+    void keepInputsOfOpen();
+    //! whether the first drawing is of other shapes than the file's: its
+    //! numbers have nothing to be checked against then, as with a view
+    //! value changed first of all. Compared in order, each vertex's point
+    //! and each edge's middle: shapes made again as they were are the same
+    //! (register 971)
+    bool inputsChangedSinceOpen() const;
     void makingCancelled();
     std::vector<App::DocumentObject*> madeAtItsEnd() const override;
     void facesEndedWithout();
@@ -491,7 +505,9 @@ public:
         }
         if (drew) {
             m_drewSinceOpen = true;
-            m_drawingUnchecked = m_emptyAtOpen;
+            m_drawingUnchecked = m_emptyAtOpen || inputsChangedSinceOpen();
+            m_inputsOfOpen.clear();
+            m_inputsKept = false;
         }
         else {
             m_emptyAtOpen = true;
@@ -607,6 +623,9 @@ private:
     //! drawingUnchecked()
     bool m_drawingUnchecked = false;
     bool m_geometryFromStore = false;
+    //! keepInputsOfOpen()
+    std::vector<TopoDS_Shape> m_inputsOfOpen;
+    bool m_inputsKept = false;
 
     //! the keys (geometryKey()) of one kind of element of a table, by number
     //! ("" for a cosmetic one), and the number of each key that only one

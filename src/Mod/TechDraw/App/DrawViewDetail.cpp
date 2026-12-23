@@ -564,6 +564,18 @@ bool DrawViewDetail::changesTheDrawing(const App::Property& prop) const
         || DrawViewPart::changesTheDrawing(prop);
 }
 
+std::vector<App::DocumentObject*> DrawViewDetail::drawingInputs() const
+{
+    // a detail is of its base view's shape
+    std::vector<App::DocumentObject*> inputs = DrawViewPart::drawingInputs();
+    auto base = dynamic_cast<DrawViewPart*>(BaseView.getValue());
+    if (base && base != this) {
+        const auto more = base->drawingInputs();
+        inputs.insert(inputs.end(), more.begin(), more.end());
+    }
+    return inputs;
+}
+
 void DrawViewDetail::dropDrawing()
 {
     m_detailShape = TopoDS_Shape();

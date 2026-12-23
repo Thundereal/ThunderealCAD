@@ -113,6 +113,7 @@ void _createThreadLines(std::vector<std::string> SubNames, TechDraw::DrawViewPar
                         float factor);
 void _setLineAttributes(TechDraw::CosmeticEdge* cosEdge);
 void _setLineAttributes(TechDraw::CenterLine* cosEdge);
+void _setCentreLineStyle(TechDraw::CosmeticEdge* cosEdge);
 void _setLineAttributes(TechDraw::CosmeticEdge* cosEdge, int style, float weight, App::Color color);
 void _setLineAttributes(TechDraw::CenterLine* cosEdge, int style, float weight, App::Color color);
 float _getAngle(Base::Vector3d center, Base::Vector3d point);
@@ -222,6 +223,7 @@ void execHoleCircle(Gui::Command* cmd)
     std::string bigCircleTag = objFeat->addCosmeticEdge(bigCircle);
     TechDraw::CosmeticEdge* ceCircle = objFeat->getCosmeticEdge(bigCircleTag);
     _setLineAttributes(ceCircle);
+    _setCentreLineStyle(ceCircle);
 
     // make the center lines for the individual bolt holes
     constexpr double ExtendFactor{1.1};
@@ -241,6 +243,7 @@ void execHoleCircle(Gui::Command* cmd)
         std::string oneLineTag = objFeat->addCosmeticEdge(startPt, endPt);
         TechDraw::CosmeticEdge* ceLine = objFeat->getCosmeticEdge(oneLineTag);
         _setLineAttributes(ceLine);
+        _setCentreLineStyle(ceLine);
     }
     cmd->getSelection().clearSelection();
     objFeat->refreshCEGeoms();
@@ -328,10 +331,8 @@ void execCircleCenterLines(Gui::Command* cmd)
                 _setLineAttributes(horiz);
                 TechDraw::CosmeticEdge* vert = objFeat->getCosmeticEdge(line2tag);
                 _setLineAttributes(vert);
-                // centre lines, in the centre line style, as 26.3 makes them
-                // (618): the active attributes gave them their default style
-                horiz->m_format.setLineNumber(Preferences::CenterLineStyle());
-                vert->m_format.setLineNumber(Preferences::CenterLineStyle());
+                _setCentreLineStyle(horiz);
+                _setCentreLineStyle(vert);
             }
         }
     }
@@ -2304,6 +2305,17 @@ void _setLineAttributes(TechDraw::CosmeticEdge* cosEdge)
     cosEdge->m_format.setWidth(_getActiveLineAttributes().getWidth());
     cosEdge->m_format.setColor(_getActiveLineAttributes().getColor());
     cosEdge->m_format.setLineNumber(_getActiveLineAttributes().getLineNumber());
+}
+
+void _setCentreLineStyle(TechDraw::CosmeticEdge* cosEdge)
+{
+    // A circle's centre lines, and a bolt circle's, are in the centre line style
+    // (618; 26.3 draws the bolt circle in the line attributes in use, dashed at
+    // first) until the user has chosen a style in Select Line Attributes: that
+    // choice is for these commands too (946)
+    if (!TaskSelectLineAttributes::styleChosen()) {
+        cosEdge->m_format.setLineNumber(Preferences::CenterLineStyle());
+    }
 }
 
 void _setLineAttributes(TechDraw::CenterLine* cosEdge)

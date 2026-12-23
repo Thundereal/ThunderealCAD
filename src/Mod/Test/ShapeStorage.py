@@ -1810,6 +1810,208 @@ class BaseShapeCases(ShapeTestCase):
         self.assertEqual(self.support(reopened.getObject("Plane")), "?Face3")
         self.assertEqual(self.versions(reopened.getObject("Cut")), ["_BaseShape1"])
 
+    def makeAgain(self, doc):
+        for obj in doc.Objects:
+            obj.touch()
+        doc.recompute()
+
+    def bottomOf(self, cut):
+        return [n for n in ("Face%d" % (i + 1) for i in range(len(cut.Shape.Faces)))
+                if abs(cut.Shape.getElement(n).BoundBox.ZMax) < 1e-6][0]
+
+    def testOneLostOfSeveralStaysLostAfterReload(self):
+        """A link of several elements, one of them lost: the others are found at
+        every change and moved on to its shape, and took the lost one with them. Its
+        number was another face's there, and the document opened again with the
+        reference on that face, no word said (979). Each element of a link is held
+        on the generation it was last found in."""
+        doc = self.newDocument()
+        cut, () = self.model(doc, ())
+        binder = doc.addObject("Part::SubShapeBinder", "Binder")
+        # the top, which a higher box takes away, and the bottom, which stays
+        bottom = self.bottomOf(cut)
+        binder.Support = [(cut, ("Face3", bottom))]
+        doc.recompute()
+        volume = cut.Shape.Volume
+        self.replaceBase(doc, cut, "NewBox")
+        # one lost of two
+        self.assertEqual(binder.Support[0][1], ("?Face3", bottom))
+        # made again as it is: the face with the lost one's number stays where it is
+        for _ in range(2):
+            self.makeAgain(doc)
+            self.assertEqual(binder.Support[0][1], ("?Face3", bottom))
+        project = self.directoryPath()
+        doc.saveAs(project)
+        FreeCAD.closeDocument(doc.Name)
+
+        reopened = self.openDocument(project)
+        binder = reopened.getObject("Binder")
+        self.assertEqual(binder.Support[0][1], ("?Face3", bottom))
+        self.makeAgain(reopened)
+        self.assertEqual(binder.Support[0][1], ("?Face3", bottom))
+        cut = reopened.getObject("Cut")
+        self.assertEqual(self.refs(cut), {"Binder.Support|Face3": "_BaseShape1"})
+        self.assertAlmostEqual(cut._BaseShape1.Volume, volume, 6)
+        # and found again when it is there again
+        reopened.getObject("NewBox").Height = 20
+        reopened.recompute()
+        reopened.save()
+        FreeCAD.closeDocument(reopened.Name)
+        reopened = self.openDocument(project)
+        self.assertEqual(reopened.getObject("Binder").Support[0][1], ("Face3", bottom))
+
+    def testAFilletsLostEdgeStaysLostAfterReload(self):
+        """The same of a fillet of three edges (979): the one lost is said missing after
+        a reload and a recompute, never another edge; the other two are where they were."""
+        doc = self.newDocument()
+        cut, () = self.model(doc, ())
+        places = {"front": (10, 0, 0), "back": (10, 20, 0), "top": (10, 0, 20)}
+
+        def at(place):
+            point = FreeCAD.Vector(*place)
+            return [i + 1 for i, e in enumerate(cut.Shape.Edges)
+                    if (e.CenterOfMass - point).Length < 1e-6][0]
+
+        fillet = doc.addObject("Part::Fillet", "Fillet")
+        fillet.Base = cut
+        fillet.Edges = [(at(places[n]), 1.0, 1.0) for n in ("front", "back", "top")]
+        doc.recompute()
+        self.assertTrue(fillet.isValid())
+        self.assertEqual(len(fillet.EdgeLinks[1]), 3)
+
+        def look(doc):
+            links = doc.getObject("Fillet").EdgeLinks
+            for name, sub in zip(("front", "back"), links[1]):
+                self.assertFalse(sub.startswith("?"), links)
+                where = links[0].Shape.getElement(sub).CenterOfMass
+                self.assertLess((where - FreeCAD.Vector(*places[name])).Length, 1e-6, links)
+            self.assertTrue(links[1][2].startswith("?Edge"), links)
+
+        self.replaceBase(doc, cut, "NewBox")
+        look(doc)
+        for _ in range(2):
+            self.makeAgain(doc)
+            look(doc)
+        project = self.directoryPath()
+        doc.saveAs(project)
+        FreeCAD.closeDocument(doc.Name)
+        reopened = self.openDocument(project)
+        look(reopened)
+        for obj in reopened.Objects:
+            obj.touch()
+        reopened.recompute()
+        look(reopened)
+        self.assertFalse(reopened.getObject("Fillet").isValid())
+
+    def testTheHealthyOneTakenOutLeavesTheLostOneLost(self):
+        """One of two lost, and the healthy one taken out of the link: the lost one is
+        alone in it then, and still held on the shape it was last found in (979)."""
+        doc = self.newDocument()
+        cut, () = self.model(doc, ())
+        ref = doc.addObject("App::FeaturePython", "Ref")
+        ref.addProperty("App::PropertyLinkSub", "Ref")
+        ref.Ref = (cut, ("Face3", self.bottomOf(cut)))
+        doc.recompute()
+        volume = cut.Shape.Volume
+        self.replaceBase(doc, cut, "NewBox")
+        for step in ("in memory", "opened"):
+            with self.subTest(step):
+                if step == "opened":
+                    project = self.directoryPath()
+                    doc.saveAs(project)
+                    FreeCAD.closeDocument(doc.Name)
+                    doc = self.openDocument(project)
+                    cut, ref = doc.getObject("Cut"), doc.getObject("Ref")
+                    ref.Ref = (cut, (ref.Ref[1][0], self.bottomOf(cut)))
+                    self.makeAgain(doc)
+                self.assertTrue(ref.Ref[1][0].startswith("?"), ref.Ref)
+                ref.Ref = (cut, (ref.Ref[1][0],))
+                for _ in range(2):
+                    self.makeAgain(doc)
+                    self.assertEqual(ref.Ref[1], ["?Face3"])
+                self.assertAlmostEqual(cut._BaseShape1.Volume, volume, 6)
+        project = self.directoryPath("again_dir")
+        doc.saveAs(project)
+        FreeCAD.closeDocument(doc.Name)
+        reopened = self.openDocument(project)
+        self.assertEqual(reopened.getObject("Ref").Ref[1], ["?Face3"])
+
+    def testTwoLinksOfAListAreHeldApart(self):
+        """A binder that reaches one feature by two ways has two links under one name;
+        one is lost, the other healthy (979)."""
+        doc = self.newDocument()
+        cut, () = self.model(doc, ())
+        group = doc.addObject("App::Part", "Group")
+        group.addObject(cut)
+        doc.recompute()
+        bottom = self.bottomOf(cut)
+        binder = doc.addObject("Part::SubShapeBinder", "Binder")
+        binder.Support = [(cut, ("Face3",)), (group, ("Cut." + bottom,))]
+        doc.recompute()
+
+        def held(doc):
+            return sorted(s.split(".")[-1] for _, subs in doc.getObject("Binder").Support
+                          for s in subs)
+
+        self.assertEqual(held(doc), sorted(["Face3", bottom]))
+        self.replaceBase(doc, cut, "NewBox")
+        self.assertEqual(held(doc), sorted(["?Face3", bottom]))
+        for _ in range(2):
+            self.makeAgain(doc)
+        project = self.directoryPath()
+        doc.saveAs(project)
+        FreeCAD.closeDocument(doc.Name)
+        reopened = self.openDocument(project)
+        self.assertEqual(held(reopened), sorted(["?Face3", bottom]))
+
+    def testAFileThatHoldsAShapeForTheWholeLink(self):
+        """A file from before 979 says which shape it keeps by the link alone, for one
+        of several elements lost at the last change: read as it was then."""
+        doc = self.newDocument()
+        cut, () = self.model(doc, ())
+        binder = doc.addObject("Part::SubShapeBinder", "Binder")
+        # the top, which a higher box takes away, and the bottom, which stays
+        bottom = self.bottomOf(cut)
+        binder.Support = [(cut, ("Face3", bottom))]
+        doc.recompute()
+        self.replaceBase(doc, cut, "NewBox")
+        project = self.directoryPath()
+        doc.saveAs(project)
+        FreeCAD.closeDocument(doc.Name)
+        # one file an object, or all in one (documentXml())
+        changed = 0
+        for folder, _, names in os.walk(project):
+            for name in names:
+                if not name.endswith(".xml"):
+                    continue
+                path = os.path.join(folder, name)
+                with open(path, encoding="utf-8", newline="") as f:
+                    text = f.read()
+                old = text.replace('key="Binder.Support|Face3"', 'key="Binder.Support"')
+                if old != text:
+                    changed += 1
+                    with open(path, "w", encoding="utf-8", newline="") as f:
+                        f.write(old)
+        self.assertEqual(changed, 1)
+        for _ in range(2):
+            reopened = self.openDocument(project)
+            self.assertEqual(reopened.getObject("Binder").Support[0][1], ("?Face3", bottom))
+            self.assertEqual(self.versions(reopened.getObject("Cut")), ["_BaseShape1"])
+            for obj in reopened.Objects:
+                obj.touch()
+            reopened.recompute()
+            self.assertEqual(reopened.getObject("Binder").Support[0][1], ("?Face3", bottom))
+            reopened.save()
+            FreeCAD.closeDocument(reopened.Name)
+        # and the evidence is still the right one: the face there again, it is found
+        reopened = self.openDocument(project)
+        reopened.getObject("NewBox").Height = 20
+        reopened.recompute()
+        reopened.save()
+        FreeCAD.closeDocument(reopened.Name)
+        reopened = self.openDocument(project)
+        self.assertEqual(reopened.getObject("Binder").Support[0][1], ("Face3", bottom))
+
     def testAReferenceComesBackOnReload(self):
         """V3: a reference is asked about once per session.  Broken by a
         moved face and not repaired when the face comes back, it is repaired

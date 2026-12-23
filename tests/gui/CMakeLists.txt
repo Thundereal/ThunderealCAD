@@ -6853,6 +6853,17 @@ fc_add_gui_test(GuiTdLineListSelectedReadsDark_tests_run td-line-list-selected-r
 set_property(TEST GuiTdLineListSelectedReadsDark_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_THEME=Dark")
 
+# A task panel's title whole in every look, its g, p and y too (976)
+fc_add_gui_test(GuiTaskTitleDescendersClassic_tests_run task-title-descenders.py --timeout 200)
+set_property(TEST GuiTaskTitleDescendersClassic_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_THEME=Classic")
+fc_add_gui_test(GuiTaskTitleDescendersLight_tests_run task-title-descenders.py --timeout 200)
+set_property(TEST GuiTaskTitleDescendersLight_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_THEME=Light")
+fc_add_gui_test(GuiTaskTitleDescendersDark_tests_run task-title-descenders.py --timeout 200)
+set_property(TEST GuiTaskTitleDescendersDark_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_THEME=Dark")
+
 # A corner handle or a border closes a whole row or column: a neighbour's
 # past its minimum, a view's own dragged across it, and from the border's
 # menu (register 439)

@@ -22,9 +22,11 @@
 
 #include "PreCompiled.h"
 #ifndef _PreComp_
+# include <algorithm>
 # include <boost/algorithm/string/predicate.hpp>
 #endif
 #include <Inventor/SoRenderManager.h>
+#include <Base/Console.h>
 #include "Application.h"
 #include "Document.h"
 #include "Renderer/Renderer.h"
@@ -7330,8 +7332,9 @@ std::string RenderParams::engineType()
     const std::string &type = getType();
     if (type == legacyType())
         return std::string();
-    if (!type.empty() && type != "Default") {
-        for (const auto &t : Render::RendererFactory::types()) {
+    const bool named = !type.empty() && type != "Default";
+    if (named) {
+        for (const auto &t : backendTypes()) {
             if (t == type) {
                 Render::RendererFactory::setDefaultChoice(std::string());
                 return type;
@@ -7339,6 +7342,17 @@ std::string RenderParams::engineType()
         }
     }
     const std::string preferred = preferredType();
+    // A name of another build's, or another system's: said once, as every
+    // view asks here
+    static std::string said;
+    if (named && said != type) {
+        said = type;
+        Base::Console().Warning("The renderer type '%s' of the settings is not available here; "
+                                "the default is used, %s\n",
+                                type.c_str(),
+                                preferred == "Default" ? "without the render engine"
+                                                       : preferred.c_str());
+    }
     if (preferred == "Default") {
         Render::RendererFactory::setDefaultChoice(std::string());
         return std::string();
@@ -7369,7 +7383,15 @@ int RenderParams::renderCache()
 
 std::vector<std::string> RenderParams::backendTypes()
 {
-    return Render::RendererFactory::types();
+    std::vector<std::string> types = Render::RendererFactory::types();
+#ifdef FC_OS_MACOSX
+    // The engine cannot run on the OpenGL of macOS: Apple stops at 2.1 for
+    // the profile the views need. Picked, it only turned the engine off, so
+    // it is not offered beside Metal (register 951).
+    if (std::find(types.begin(), types.end(), "bgfx - Metal") != types.end())
+        types.erase(std::remove(types.begin(), types.end(), "bgfx - OpenGL"), types.end());
+#endif
+    return types;
 }
 
 std::string RenderParams::preferredType()

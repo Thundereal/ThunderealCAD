@@ -55,6 +55,15 @@ TEST(MemoryBudget, slabTimingDoesNotBiasTheExpansion)
     EXPECT_NEAR(budget.expansion(), 2.0f, 0.1f);
 }
 
+/// What an exact mesh is held back by when memory runs short. macOS said 0,
+/// "not known", and none ever was (register 911).
+TEST(MemoryBudget, theDesktopKnowsWhatMemoryIsAvailable)
+{
+    const size_t available = Render::MemoryBudget::availableMemory();
+    EXPECT_GT(available, size_t(16) << 20);
+    EXPECT_LT(available, Render::MemoryBudget::systemMemory());
+}
+
 TEST(MemoryBudget, evictionReanchorsInsteadOfMeasuringAcrossIt)
 {
     // Eviction frees payloads without the wasm heap shrinking, so a

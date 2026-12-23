@@ -207,16 +207,25 @@ def widths_part(gdoc):
         check("the check box '%s': below Qt's minimum" % text,
               c is not None and 0 < c.minimumWidth() < c.minimumSizeHint().width(), widths(c))
     r = visible(name="filletRadius")
-    # At most the 80 its .ui gives it: fitTaskWidgets() only ever lowers a
-    # minimum, to about ten letters and the arrows -- under 80 with Linux's
-    # DejaVu Sans, 96 with the Mac's system font, where the 80 stays. Either
-    # way well below Qt's own minimum (171 on the Mac). That the fit lowers
-    # at all is held by the Pad length box below, which has no .ui minimum.
-    check("the default radius box: at most its old 80, and below Qt's minimum",
-          r is not None and 0 < r.minimumWidth() <= 80
-          and r.minimumWidth() < r.minimumSizeHint().width(), widths(r))
+    # fitTaskWidgets() lowers a minimum to about ten letters and the arrows,
+    # 80 here by the .ui; since register 953 the panel gives a number field its
+    # whole value, "1.00 mm" and the arrows, 102 on Windows. Either way well
+    # below Qt's own minimum (188 there, 171 on the Mac).
+    check("the default radius box: no more than its whole value, below Qt's minimum",
+          whole_value(r) and r.minimumWidth() < r.minimumSizeHint().width() - 40, widths(r))
     m = panel_min("PartDesignGui::TaskFilletParameters")
     check("the fillet's parameters narrower than the 273 px before", m is not None and m < 230, m)
+
+
+def whole_value(box):
+    """Whether a number field's least width is that of its value, its arrows and
+    its frame, and not much more"""
+    if box is None:
+        return False
+    edit = box.findChild(QtWidgets.QLineEdit)
+    text = edit.fontMetrics().horizontalAdvance(edit.text())
+    letters = 10 * box.fontMetrics().averageCharWidth()
+    return text < box.minimumWidth() <= max(text, letters) + 70
 
 
 def sticky_part(gdoc):
@@ -363,13 +372,14 @@ def other_panels(doc, gdoc, body, box):
             check("Pad's length box below Qt's 144", length is not None
                   and length.minimumWidth() < 144, widths(length))
             # The fit itself: the box has no minimum of its own, so a width
-            # here is fitTaskWidgets()'s -- recorded as fitMinWidth, above
-            # nothing and below Qt's minimum, on every font. Without the fit
-            # the minimum is 0 and the claim above would still hold.
+            # here is fitTaskWidgets()'s -- recorded as fitMinWidth, below Qt's
+            # minimum on every font -- or, since register 953, that of its
+            # whole value where this takes more. Without the fit the minimum is
+            # 0 and the claim above would still hold.
             fitted = length.property("fitMinWidth") if length is not None else None
-            check("Pad's length box has the width fitTaskWidgets() gave it",
-                  length is not None and fitted is not None
-                  and 0 < int(fitted) == length.minimumWidth() < length.minimumSizeHint().width(),
+            check("Pad's length box has fitTaskWidgets()'s width, or its whole value's",
+                  fitted is not None and 0 < int(fitted) and whole_value(length)
+                  and length.minimumWidth() < length.minimumSizeHint().width(),
                   (fitted, widths(length)))
         gdoc.resetEdit()
         pump(40)

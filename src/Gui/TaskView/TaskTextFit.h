@@ -30,6 +30,7 @@
 
 #include <FCGlobal.h>
 
+class QAbstractSpinBox;
 class QEvent;
 class QHelpEvent;
 class QScrollArea;
@@ -58,6 +59,11 @@ namespace TaskView
  *
  * A text that is cut all the same ends in "...", and its tool tip starts with
  * the whole of it.
+ *
+ * A number field among them has one least width, that of its whole value with
+ * the unit: half a number reads as another one (register 953). The names give
+ * way before it, and one that has less room all the same shows its first
+ * figures. A combo box is as a name: the text it shows whole, or few letters.
  */
 class TaskTextFit: public QObject
 {
@@ -107,6 +113,10 @@ private:
     /// Looks the page over again, and measures it if something moved
     void check();
     void watch(QWidget* widget);
+    /// Looks again when the field's value is another one
+    void watchNumber(QAbstractSpinBox* box);
+    /// The first figures in sight where not all of them are, while nobody types
+    static void showHead(const QAbstractSpinBox* box);
     /// The page's texts at their whole width, or at their few letters
     void give(bool whole);
     /// Whichever of the two the room allows

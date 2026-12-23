@@ -25,14 +25,20 @@
 #ifndef _PreComp_
 # include <QAbstractButton>
 # include <QAbstractScrollArea>
+# include <QAbstractSpinBox>
 # include <QCheckBox>
+# include <QComboBox>
 # include <QHelpEvent>
 # include <QLabel>
 # include <QLayout>
+# include <QLineEdit>
 # include <QPushButton>
 # include <QRadioButton>
 # include <QScrollArea>
 # include <QStyleOptionButton>
+# include <QStyleOptionComboBox>
+# include <QStyleOptionFrame>
+# include <QStyleOptionSpinBox>
 # include <QStylePainter>
 # include <QTimer>
 # include <QToolTip>
@@ -54,6 +60,8 @@ namespace
 
 /// fitTaskWidgets()'s few letters
 constexpr const char* FewKey = "fitMinWidth";
+/// The least width a number field has from here, that of its value
+constexpr const char* NumberKey = "taskNumberWidth";
 /// ElideLabel keeps this much free on either side of its text
 constexpr int ElideLabelPadding = 4;
 
@@ -161,6 +169,84 @@ void askAgain(QLayout* layout)
     layout->invalidate();
 }
 
+/// The edit a number field shows its value in
+QLineEdit* editOf(const QAbstractSpinBox* box)
+{
+    return box->findChild<QLineEdit*>(QString(), Qt::FindDirectChildrenOnly);
+}
+
+/** What a number field needs beside its value: the frame and the arrows, the
+ * line edit's own margins, the cursor, and what stands in the edit at its
+ * right end (the mark of an expression, ExpressionBinding).
+ */
+int aroundNumber(const QAbstractSpinBox* box, const QLineEdit* edit)
+{
+    // Asked at a width of its own, as a button's: the field may be narrower
+    // than its frame and its arrows now
+    constexpr int wide = 1000;
+    QStyleOptionSpinBox opt;
+    opt.initFrom(box);
+    opt.rect = QRect(0, 0, wide, std::max(box->height(), 1));
+    opt.subControls = QStyle::SC_SpinBoxFrame | QStyle::SC_SpinBoxEditField;
+    opt.buttonSymbols = box->buttonSymbols();
+    if (opt.buttonSymbols != QAbstractSpinBox::NoButtons) {
+        opt.subControls |= QStyle::SC_SpinBoxUp | QStyle::SC_SpinBoxDown;
+    }
+    opt.frame = box->hasFrame();
+    const QStyle* style = box->style();
+    const int inBox =
+        style->subControlRect(QStyle::CC_SpinBox, &opt, QStyle::SC_SpinBoxEditField, box).width();
+    QStyleOptionFrame frame;
+    frame.initFrom(edit);
+    frame.rect = QRect(0, 0, wide, std::max(edit->height(), 1));
+    frame.lineWidth = edit->hasFrame()
+        ? edit->style()->pixelMetric(QStyle::PM_DefaultFrameWidth, &frame, edit)
+        : 0;
+    frame.midLineWidth = 0;
+    frame.state |= QStyle::State_Sunken;
+    const int inEdit =
+        edit->style()->subElementRect(QStyle::SE_LineEditContents, &frame, edit).width();
+    const QMargins margins = edit->textMargins();
+    // QLineEdit keeps 2 px free on either side of its text, and room for the
+    // cursor behind it
+    constexpr int own = 2 * 2;
+    int around = (wide - inBox) + (wide - inEdit) + margins.left() + margins.right() + own
+        + std::max(edit->style()->pixelMetric(QStyle::PM_TextCursorWidth, &frame, edit), 1) + 1;
+    for (auto mark : edit->findChildren<QLabel*>(QString(), Qt::FindDirectChildrenOnly)) {
+        if (mark->isVisibleTo(edit)) {
+            around += mark->width();
+        }
+    }
+    return around;
+}
+
+/** The width a combo box needs to show `text` px of text: as its size hint has
+ * it, or by the place the style leaves the text, whichever is more. A style
+ * sheet's size has no room for its arrow in it (Dark: 13 px short).
+ */
+int widthOfChoice(const QComboBox* box, int text)
+{
+    constexpr int wide = 1000;
+    QStyleOptionComboBox opt;
+    opt.initFrom(box);
+    opt.editable = box->isEditable();
+    opt.frame = box->hasFrame();
+    opt.currentText = box->currentText();
+    opt.iconSize = box->iconSize();
+    opt.currentIcon = box->itemIcon(box->currentIndex());
+    if (!opt.currentIcon.isNull()) {
+        text += opt.iconSize.width() + 4;
+    }
+    const QStyle* style = box->style();
+    const QSize shown(text, box->height());
+    const int hint = style->sizeFromContents(QStyle::CT_ComboBox, &opt, shown, box).width();
+    opt.rect = QRect(0, 0, wide, std::max(box->height(), 1));
+    const int place =
+        style->subControlRect(QStyle::CC_ComboBox, &opt, QStyle::SC_ComboBoxEditField, box).width();
+    // the label is drawn a pixel in from either side of its place
+    return std::max(hint, text + (wide - place) + 2);
+}
+
 /// The room the widget has for its text and the text's own width
 struct Room
 {
@@ -181,6 +267,18 @@ Room textRoom(const QWidget* widget)
             has -= 2 * ElideLabelPadding;
         }
         return {has, fm.horizontalAdvance(text)};
+    }
+    if (auto box = qobject_cast<const QComboBox*>(widget)) {
+        const int takes = fm.horizontalAdvance(box->currentText());
+        return {box->width() - (widthOfChoice(box, takes) - takes), takes};
+    }
+    if (auto box = qobject_cast<const QAbstractSpinBox*>(widget)) {
+        const QLineEdit* edit = editOf(box);
+        if (!edit || edit->text().isEmpty()) {
+            return {};
+        }
+        return {box->width() - aroundNumber(box, edit),
+                QFontMetrics(edit->font()).horizontalAdvance(edit->text())};
     }
     auto button = qobject_cast<const QAbstractButton*>(widget);
     if (!isTextButton(button) || button->text().isEmpty()) {
@@ -216,6 +314,9 @@ int TaskTextFit::wholeTextWidth(const QWidget* widget)
     if (auto label = qobject_cast<const QLabel*>(widget)) {
         return std::max(room.takes + label->width() - room.has,
                         label->minimumSizeHint().width());
+    }
+    if (qobject_cast<const QAbstractSpinBox*>(widget) || qobject_cast<const QComboBox*>(widget)) {
+        return room.takes + widget->width() - room.has;
     }
     auto button = qobject_cast<const QAbstractButton*>(widget);
     QStyleOptionButton opt = optionOf(button);
@@ -365,6 +466,38 @@ void TaskTextFit::watch(QWidget* widget)
     }
 }
 
+void TaskTextFit::watchNumber(QAbstractSpinBox* box)
+{
+    constexpr const char* watchedKey = "taskNumberWatched";
+    QLineEdit* edit = editOf(box);
+    if (!edit || box->property(watchedKey).isValid()) {
+        return;
+    }
+    box->setProperty(watchedKey, true);
+    // Not at each key: the panel would move under the hand that types. What is
+    // typed counts when it is finished, what the program writes at once
+    connect(box, &QAbstractSpinBox::editingFinished, timer, qOverload<>(&QTimer::start));
+    connect(edit, &QLineEdit::textChanged, timer, [this, edit]() {
+        if (!edit->hasFocus()) {
+            timer->start();
+        }
+    });
+}
+
+void TaskTextFit::showHead(const QAbstractSpinBox* box)
+{
+    // A line edit narrower than its text shows the end the cursor is at, the
+    // last one: ".04 mm" of 44.04, which reads as a value (register 953)
+    QLineEdit* edit = editOf(box);
+    if (!edit || edit->hasFocus() || edit->cursorPosition() == 0) {
+        return;
+    }
+    const Room room = textRoom(box);
+    if (room.takes > room.has) {
+        edit->setCursorPosition(0);
+    }
+}
+
 void TaskTextFit::check()
 {
     if (busy || !area) {
@@ -382,6 +515,30 @@ void TaskTextFit::check()
             continue;
         }
         Text text {w, few.toInt(), std::max(whole, few.toInt())};
+        if (auto box = qobject_cast<QAbstractSpinBox*>(w)) {
+            // A number has no short form: the panel's least width counts it
+            // whole, and the names beside it give way first (register 953).
+            // It does not shrink again, or a value dragged across 9.99 moved
+            // the panel back and forth
+            int width = text.whole;
+            for (const Text& old : texts) {
+                if (old.widget == w) {
+                    width = std::max(width, old.whole);
+                }
+            }
+            const int now = w->minimumWidth();
+            if (now != width && (now == few.toInt() || w->property(NumberKey).toInt() == now)) {
+                w->setMinimumWidth(width);
+                w->setProperty(NumberKey, width);
+            }
+            text.few = text.whole = width;
+            watchNumber(box);
+            showHead(box);
+        }
+        else if (auto box = qobject_cast<QComboBox*>(w)) {
+            connect(box, &QComboBox::currentTextChanged, timer, qOverload<>(&QTimer::start),
+                    Qt::UniqueConnection);
+        }
         for (const Text& old : texts) {
             // its text changed while it had the old one's width
             if (old.widget == w && old.whole != text.whole && w->minimumWidth() == old.whole) {
@@ -432,6 +589,9 @@ bool TaskTextFit::eventFilter(QObject* watched, QEvent* event)
             if (area && watched == area->viewport() && !busy) {
                 giveForRoom();
             }
+            else if (qobject_cast<QAbstractSpinBox*>(watched) && !busy) {
+                timer->start();  // its edit has the new size after this event
+            }
             break;
         case QEvent::Paint:
             if (auto widget = qobject_cast<QWidget*>(watched)) {
@@ -452,8 +612,9 @@ bool TaskTextFit::eventFilter(QObject* watched, QEvent* event)
 bool TaskTextFit::paintCut(QWidget* widget)
 {
     if (!widget->property(FewKey).isValid() || qobject_cast<ElideCheckBox*>(widget)
-        || qobject_cast<ElideLabel*>(widget)) {
-        return false;  // the last two do it themselves
+        || qobject_cast<ElideLabel*>(widget) || qobject_cast<QAbstractSpinBox*>(widget)
+        || qobject_cast<QComboBox*>(widget)) {
+        return false;  // the first two do it themselves; a number: showHead()
     }
     const Room room = textRoom(widget);
     if (room.takes <= room.has) {
@@ -501,8 +662,12 @@ bool TaskTextFit::showWholeTip(QWidget* widget, QHelpEvent* event)
         return false;
     }
     auto label = qobject_cast<QLabel*>(widget);
-    const QString whole =
-        label ? labelText(label) : plainText(static_cast<QAbstractButton*>(widget)->text());
+    auto number = qobject_cast<QAbstractSpinBox*>(widget);
+    auto choice = qobject_cast<QComboBox*>(widget);
+    const QString whole = label ? labelText(label)
+        : number                ? number->text()
+        : choice                ? choice->currentText()
+                                : plainText(static_cast<QAbstractButton*>(widget)->text());
     QString tip = widget->toolTip();
     if (tip.isEmpty()) {
         tip = whole;

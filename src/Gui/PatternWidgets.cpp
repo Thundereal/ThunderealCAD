@@ -303,15 +303,33 @@ PatternDirectionWidget::propertiesOf(const App::PropertyContainer& obj, Kind kin
     return props;
 }
 
+/** The margins of a form with nothing of its own around it. Not none: in the
+ * macOS style a combo's box is larger than what a layout counts of it, which
+ * is the part drawn. In a first row at the very top its box was cut by what
+ * stands out above, 30 px for the 32 it needs, and a check box in the last row
+ * stood out below the form, which cut it (register 935). As much is left free
+ * as \a field stands out; in most styles that is nothing.
+ */
+static void setMarginsClearOf(QFormLayout* form, QWidget* field)
+{
+    field->resize(field->sizeHint());
+    const QRect counted = QWidgetItem(field).geometry();
+    const QRect box = field->geometry();
+    form->setContentsMargins(0,
+                             std::max(0, counted.top() - box.top()),
+                             0,
+                             std::max(0, box.bottom() - counted.bottom()));
+}
+
 PatternDirectionWidget::PatternDirectionWidget(Kind kind, QWidget* parent)
     : QWidget(parent)
     , kind(kind)
 {
     form = new QFormLayout(this);
-    form->setContentsMargins(0, 0, 0, 0);
 
     labelReference = new QLabel(this);
     comboReference = new QComboBox(this);
+    setMarginsClearOf(form, comboReference);
     form->addRow(labelReference, comboReference);
     refLinks.setCombo(*comboReference);
 
@@ -932,9 +950,9 @@ PatternParametersWidget::PatternParametersWidget(Kind kind, QWidget* parent)
     , kind(kind)
 {
     form = new QFormLayout(this);
-    form->setContentsMargins(0, 0, 0, 0);
 
     comboReference = new QComboBox(this);
+    setMarginsClearOf(form, comboReference);
     refLinks.setCombo(*comboReference);
     connect(comboReference, qOverload<int>(&QComboBox::activated), this, [this](int) {
         if (!blockUpdate) {

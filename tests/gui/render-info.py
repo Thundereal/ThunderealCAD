@@ -19,10 +19,14 @@ Claims:
     activated by asking;
   - every other backend this build has, picked and applied: the dict and the
     page have it within a moment, the dialog still open, and all of them name
-    their adapter;
+    their adapter; and Default picked after it has its own backend back;
   - Legacy applied: no backend, no fallback; the page says the engine is off;
   - a stored name this build has not: the backend is as on Default, and
-    fellBack and the page name what is missing.
+    fellBack and the page name what is missing; the report view says it once;
+  - macOS (register 951): the page offers no OpenGL, which cannot run the
+    engine there; one that is stored is such a name, with Default for the
+    page's choice, not an empty one. (OpenGL picked there turned the engine
+    off, for Default and Metal too, until the program was restarted.)
 
 Windows has Direct3D 12 and Vulkan too with FC_BGFX_D3D12=1 and
 FC_BGFX_VULKAN=1; FC_BGFX_D3D11=0 with the latter makes Vulkan the default,
@@ -34,6 +38,7 @@ Run through scripts/gui-test.cmd (Windows, hidden desktop) or
 scripts/gui-test.sh (xvfb).
 """
 import os
+import sys
 import traceback
 
 import FreeCAD
@@ -222,6 +227,10 @@ def picked(page, default):
         check("%s applied: the page has it, the dialog still open" % other,
               dialog() is not None and agrees(page, info), page.text())
         page.picture("picked-" + other.split(" - ")[-1].replace(" ", ""))
+        page.apply("Default")
+        until(lambda: view().getRenderInfo()["backend"] == default["backend"], 20)
+        info = view().getRenderInfo()
+        check("Default again after %s: its own backend is back" % other, info == default, info)
 
 
 def legacy(page):
@@ -236,7 +245,16 @@ def legacy(page):
     page.picture("legacy")
 
 
+said = []
+
+
+def heard(_notifier, msg, _level):
+    if "is not available here" in msg:
+        said.append(msg.strip())
+
+
 def unknown(page, default):
+    FreeCAD.Console.AttachObserver(heard)
     RP.SetString("Type", "no such backend")
     until(lambda: view().getRenderInfo()["backend"] is not None
           and agrees(page, view().getRenderInfo()), 20)
@@ -245,7 +263,33 @@ def unknown(page, default):
           info["type"] == "no such backend" and info["backend"] == default["backend"]
           and "no such backend" in str(info["fellBack"]), info)
     check("a name this build has not: the page says so", agrees(page, info), page.text())
+    check("a name this build has not: the report view says so once, with two views open",
+          len(said) == 1 and "no such backend" in said[0], said)
     page.picture("unknown")
+    RP.RemString("Type")
+
+
+def mac_opengl(page, default):
+    """The page `page` closed, one of its own with OpenGL stored"""
+    if sys.platform != "darwin":
+        page.close()
+        return
+    check("macOS: the page offers no OpenGL", "bgfx - OpenGL" not in page.types(), page.types())
+    page.close()
+    del said[:]
+    RP.SetString("Type", "bgfx - OpenGL")
+    until(lambda: view().getRenderInfo()["backend"] is not None, 20)
+    info = view().getRenderInfo()
+    check("macOS, OpenGL stored: the backend of Default, and the reason",
+          info["backend"] == default["backend"] and "bgfx - OpenGL" in str(info["fellBack"]), info)
+    check("macOS, OpenGL stored: said once", len(said) == 1 and "bgfx - OpenGL" in said[0], said)
+    page = Page()
+    until(lambda: agrees(page, info), 5)
+    check("macOS, OpenGL stored: the page has Default for its choice, not an empty one",
+          page.type.currentIndex() == 0 and page.type.currentText(), page.type.currentText())
+    check("macOS, OpenGL stored: the page says why", agrees(page, info), page.text())
+    page.picture("opengl-stored")
+    page.close()
     RP.RemString("Type")
 
 
@@ -282,7 +326,7 @@ def run():
         picked(page, default)
         legacy(page)
         unknown(page, default)
-        page.close()
+        mac_opengl(page, default)
         spreadsheet()
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

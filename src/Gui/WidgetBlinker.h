@@ -47,6 +47,10 @@ class GuiExport WidgetBlinker: public QObject
     Q_OBJECT
 
 public:
+    /// The property a widget has while it blinks: its text is one of two that
+    /// come and go
+    static constexpr const char* BlinksKey = "widgetBlinks";
+
     explicit WidgetBlinker(QObject* parent = nullptr);
     ~WidgetBlinker() override;
 

@@ -4742,6 +4742,9 @@ fc_add_gui_test(GuiPMITechDrawOnGroups_tests_run pmi-techdraw-on-groups.py --tim
 # dimension, showing the 3D one's number, the frames off its arc (882).
 fc_add_gui_test(GuiPMITechDrawAngle_tests_run pmi-techdraw-angle.py --timeout 240)
 
+# The line of an imported diameter or radius is level, in every dimension style (990).
+fc_add_gui_test(GuiPMITechDrawSizesLevel_tests_run pmi-techdraw-sizes-level.py --timeout 240)
+
 # Imported marks make way for the dimensions, balloons and notes the user has
 # on the page already, which never move (877).
 fc_add_gui_test(GuiPMITechDrawRoomForOwnItems_tests_run pmi-techdraw-room-for-own-items.py --timeout 240)

@@ -239,7 +239,7 @@ private:
  * Exposed for its own sake: this is the whole of what makes sharing a moved
  * part sound, and it is what the tests are pointed at. The correspondence is
  * by sub-shape index, the motion is built from three spread vertices and then
- * checked against every vertex and every edge midpoint, and a reflection is
+ * checked against every vertex and two points of every edge, and a reflection is
  * rejected on the determinant rather than being allowed to pass as a rotation.
  * Two shapes are not one moved where a face looks to the other side or an edge
  * runs the other way.

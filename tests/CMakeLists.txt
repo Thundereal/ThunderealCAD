@@ -206,6 +206,13 @@ endif()
 add_test(NAME WasmViewerSource_tests_run
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/scripts/wasm_viewer_source_test.py)
+# No tracked document carries its history, which holds the folder it was saved
+# in, and none of ours a full path in its own text (register 1001). Reads the
+# source tree; runs no program
+add_test(NAME DocumentsHoldNoHistory_tests_run
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/scripts/documents_hold_no_history_test.py
+                 ${CMAKE_SOURCE_DIR})
 # The guard's profile check, tested on a folder of the build tree: the run
 # that writes it must fail (WILL_FAIL), the one that does not must pass.
 add_executable(ProfileGuardSelfTest_tests_run ${CMAKE_CURRENT_SOURCE_DIR}/src/ProfileGuardSelfTest.cpp)

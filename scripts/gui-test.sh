@@ -232,6 +232,13 @@ if [ -n "${GT_ADDONS:-}" ] && [ ! -d "$GT_ADDONS" ]; then
     exit 2
 fi
 SCRIPT=$(cd "$(dirname "$SCRIPT")" && pwd)/$(basename "$SCRIPT")
+# As many open files as macOS gives a program started from the Finder. A shell's
+# limit can be a million, and each child process a run starts then closes a
+# million numbers before it begins: 0.15 s of the first OK that hands work to a
+# worker (register 941), which no user has.
+if [ "$(uname -s)" = Darwin ]; then
+    ulimit -Sn 256
+fi
 # The platform: xcb under xvfb (or in --window), and the window system's own
 # on macOS -- except for a script with a line `# gui-test: offscreen-only`,
 # one that moves the pointer or asks who has the focus and so holds only on

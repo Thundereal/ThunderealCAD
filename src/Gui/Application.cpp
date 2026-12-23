@@ -2912,25 +2912,44 @@ namespace {
 /// no name
 QString platformStyleName;
 
+/// The style put on last and what it was asked for by. A style is gone once
+/// another is set, by whomever, and then no name is in effect
+struct
+{
+    QString name;
+    QPointer<QStyle> style;
+} styleInEffect;
+
 /// Another of the platform's style, wrapped as the first one is; none where its
 /// name makes none
 QStyle* createPlatformStyle();
+
+/// Whether setStyle() with this name has something to do. No name is none asked
+/// for: the style stays
+bool isAnotherStyle(const QString& name)
+{
+    return !name.isEmpty()
+        && !(styleInEffect.style
+             && name.compare(styleInEffect.name, Qt::CaseInsensitive) == 0);
+}
 
 } // anonymous namespace
 
 void Application::setStyle(const QString& name)
 {
+    // All widgets are polished again for a new style, seconds where a theme's
+    // sheet is on: not for the one that is there already
+    if (!isAnotherStyle(name)) {
+        return;
+    }
+
     // "System" goes back to the platform's style. Upstream returns nullptr
     // there and leaves whatever style the previous theme set -- a one-way
     // door once a pack has asked for "FreeCAD". So did this, asking the style
     // in effect for its name when that was the wrapper's, which has none:
     // Classic after Dark kept Dark's controls till the next start (register
     // 985, tests/gui/classic-after-dark-is-classic.py).
-    static bool platformInEffect = true;
     const bool platform = name.compare(QStringLiteral("System"), Qt::CaseInsensitive) == 0;
-    if (platform && platformInEffect) {
-        return;
-    }
 
     const auto createStyleFromName = [platform](const QString& name) -> QStyle* {
         if (name == QStringLiteral("FreeCAD")) {
@@ -2949,17 +2968,23 @@ void Application::setStyle(const QString& name)
         return qobject_cast<FreeCADStyle*>(style) != nullptr;
     };
 
+    // Kept for a name that makes no style too, so it is not tried each time
+    styleInEffect.name = name;
+
+    auto* style = createStyleFromName(name);
+    if (!style) {
+        return;
+    }
+
     if (auto* current = qApp->style(); current && requiresEventFilter(current)) {
         qApp->removeEventFilter(current);
     }
 
-    if (auto* style = createStyleFromName(name)) {
-        qApp->setStyle(style);
-        platformInEffect = platform;
+    qApp->setStyle(style);
+    styleInEffect.style = style;
 
-        if (requiresEventFilter(style)) {
-            qApp->installEventFilter(style);
-        }
+    if (requiresEventFilter(style)) {
+        qApp->installEventFilter(style);
     }
 }
 
@@ -4003,19 +4028,10 @@ void postMainWindowSetup(MainWindow &mw)
         mw.loadWindowSettings();
     }
 
-    // The Qt widget style the theme asks for. Applied before the
-    // stylesheet, which paints over whichever style it was written for;
-    // an empty or unknown name leaves the platform style alone.
-    {
-        static ParamHandlers qtStyleHandlers;
-        auto applyQtStyle = [](ParameterGrp::handle grp) {
-            Application::Instance->setStyle(
-                QString::fromUtf8(grp->GetASCII("QtStyle").c_str()));
-        };
-        qtStyleHandlers.addDelayedHandler("BaseApp/Preferences/MainWindow",
-                                          "QtStyle", applyQtStyle);
-        applyQtStyle(hGrp);
-    }
+    // The Qt widget style the theme asks for, before any stylesheet, which
+    // paints over whichever style it was written for. From here on
+    // setStyleSheet() sees to both
+    Application::Instance->setStyle(QString::fromUtf8(hGrp->GetASCII("QtStyle").c_str()));
 
     std::string style = hGrp->GetASCII("StyleSheet");
     if (style.empty()) {
@@ -4282,7 +4298,9 @@ void Application::runApplication(void)
 
     // Before any widget exists, so nothing has to be re-polished afterwards.
     platformStyleName = QApplication::style()->objectName();
-    QApplication::setStyle(new ApplicationStyle(QApplication::style()));
+    styleInEffect.name = QStringLiteral("System");
+    styleInEffect.style = new ApplicationStyle(QApplication::style());
+    QApplication::setStyle(styleInEffect.style);
 
     Application app(true);
     MainWindow mw;
@@ -4562,6 +4580,10 @@ void Application::setStyleSheet(const QString& qssFile, bool tiledBackground)
     auto hGrp = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/MainWindow");
     QString iconSet = QString::fromUtf8(hGrp->GetASCII("IconSet").c_str());
 
+    // The Qt widget style the theme asks for; an empty or unknown name leaves
+    // the one in effect alone. After the start it changes here only, see below.
+    const QString qtStyle = QString::fromUtf8(hGrp->GetASCII("QtStyle").c_str());
+
     // Styles every theme shares (defaults.qss): our own widgets' bits
     // that should not depend on which sheet is active, preincluded
     // ahead of the theme sheet exactly as upstream does -- and served
@@ -4608,11 +4630,12 @@ void Application::setStyleSheet(const QString& qssFile, bool tiledBackground)
     // again and the tree remake the icon of every item, seconds with a
     // document open. Compared: the sheet as it would be set (so a file
     // edited on disk, an accent colour or a theme variable still count),
-    // the icon set, the background, and the palette as the last apply left
-    // it (so a desktop that changed its scheme counts too).
+    // the icon set, the background, the widget style, and the palette as the
+    // last apply left it (so a desktop that changed its scheme counts too).
     if (d->appliedStyle.valid && (themeSheetRead || qssFile.isEmpty())
         && d->appliedStyle.file == qssFile && d->appliedStyle.tiled == tiledBackground
         && d->appliedStyle.iconSet == iconSet && d->appliedStyle.sheet == styleSheet
+        && !isAnotherStyle(qtStyle)
         && d->appliedStyle.palette == qApp->palette()) {
         return;
     }
@@ -4666,6 +4689,21 @@ void Application::setStyleSheet(const QString& qssFile, bool tiledBackground)
     if (!iconSet.isEmpty())
         getMainWindow()->setOverrideExtraIcons(iconSet);
 
+    // Qt polishes every widget for a new style and again for a new sheet, and
+    // it is a theme's sheet that takes the time, seconds of it: each picture
+    // named in it is read for each widget. So the style changes while no
+    // theme's sheet is on, the old one off already and the new one still to
+    // come. The two had a handler and a timer each, and whichever came first
+    // decided whether a theme's sheet was laid once or twice, on the way to
+    // Classic for nothing (registers 983, 985).
+    const bool styleChanges = isAnotherStyle(qtStyle);
+    if (styleChanges) {
+        if (qApp->styleSheet() != defaultStyleSheet) {
+            qApp->setStyleSheet(defaultStyleSheet);
+        }
+        setStyle(qtStyle);
+    }
+
     if (!qssFile.isEmpty()) {
         if (themeSheetRead) {
             mdi->setBackground(QBrush(Qt::NoBrush));
@@ -4697,14 +4735,17 @@ void Application::setStyleSheet(const QString& qssFile, bool tiledBackground)
         }
     }
     else {
-        if (tiledBackground) {
+        // on already where the style changed; else laid again even if it is the
+        // same, for the palette may be another
+        if (!styleChanges) {
             qApp->setStyleSheet(defaultStyleSheet);
+        }
+        if (tiledBackground) {
             ActionStyleEvent e(ActionStyleEvent::Restore);
             qApp->sendEvent(getMainWindow(), &e);
             mdi->setBackground(QPixmap(QStringLiteral("images:background.png")));
         }
         else {
-            qApp->setStyleSheet(defaultStyleSheet);
             ActionStyleEvent e(ActionStyleEvent::Restore);
             qApp->sendEvent(getMainWindow(), &e);
             mdi->setBackground(QBrush(QColor(160,160,160)));

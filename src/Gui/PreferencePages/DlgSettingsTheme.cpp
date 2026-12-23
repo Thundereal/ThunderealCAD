@@ -581,6 +581,7 @@ void DlgSettingsTheme::attachObserver()
 
     auto handler = handlers.addDelayedHandler("BaseApp/Preferences/MainWindow",
                                               {"StyleSheet",
+                                               "QtStyle",
                                                "TiledBackground",
                                                "IconSet",
                                                "ColorScheme",

@@ -32,18 +32,8 @@
 #ifdef __EMSCRIPTEN__
 #include <emscripten/em_asm.h>
 #include <emscripten/heap.h>
-#elif defined(_WIN32)
-// windows.h defines min/max as macros unless told not to, which turns every
-// std::min/std::max below into a syntax error (C2589).
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#elif defined(__APPLE__)
-#include <sys/sysctl.h>
-#include <sys/types.h>
 #else
-#include <unistd.h>
+#include <Base/SystemMemory.h>
 #endif
 
 using namespace Render;
@@ -173,24 +163,8 @@ size_t MemoryBudget::systemMemory()
     // could ever be allocated and not a promise that it can be — which
     // is what kCeilingShare is for.
     return size_t(emscripten_get_heap_max());
-#elif defined(_WIN32)
-    MEMORYSTATUSEX status;
-    status.dwLength = sizeof(status);
-    if (GlobalMemoryStatusEx(&status))
-        return size_t(status.ullTotalPhys);
-    return 0;
-#elif defined(__APPLE__)
-    int64_t bytes = 0;
-    size_t len = sizeof(bytes);
-    if (sysctlbyname("hw.memsize", &bytes, &len, nullptr, 0) == 0 && bytes > 0)
-        return size_t(bytes);
-    return 0;
 #else
-    const long pages = sysconf(_SC_PHYS_PAGES);
-    const long pageSize = sysconf(_SC_PAGE_SIZE);
-    if (pages > 0 && pageSize > 0)
-        return size_t(pages) * size_t(pageSize);
-    return 0;
+    return Base::totalMemory();
 #endif
 }
 
@@ -200,32 +174,8 @@ size_t MemoryBudget::availableMemory()
     // The wasm heap has no meaningful "available" beyond its growth
     // cap; the tier estimates through observe() instead.
     return 0;
-#elif defined(_WIN32)
-    MEMORYSTATUSEX status;
-    status.dwLength = sizeof(status);
-    if (GlobalMemoryStatusEx(&status))
-        return size_t(status.ullAvailPhys);
-    return 0;
-#elif defined(__APPLE__)
-    // No cheap MemAvailable equivalent worth a Mach call here yet.
-    return 0;
 #else
-    // MemAvailable is the kernel's own estimate of what can be
-    // allocated without swapping — the number an "am I about to hurt
-    // this machine" check wants, which free pages alone are not.
-    if (std::FILE *f = std::fopen("/proc/meminfo", "r")) {
-        char line[128];
-        size_t kb = 0;
-        while (std::fgets(line, sizeof(line), f)) {
-            if (std::sscanf(line, "MemAvailable: %zu kB", &kb) == 1)
-                break;
-            kb = 0;
-        }
-        std::fclose(f);
-        if (kb)
-            return kb * 1024;
-    }
-    return 0;
+    return Base::availableMemory();
 #endif
 }
 

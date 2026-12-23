@@ -247,6 +247,8 @@ def run():
               cdim is not None and cdim.MeasureType == "Projected" and expect is not None
               and abs(value(cdim) - expect) < 1e-3,
               (cos, cdim and cdim.MeasureType, cdim and value(cdim), said))
+        check("... and it is no error (972)", cdim is not None and "Invalid" not in cdim.State,
+              cdim and (cdim.State, cdim.getStatusString()))
         # saved and opened again: still live
         path = os.path.join(OUT, "along-edge.FCStd")
         name = dim.Name if dim else ""

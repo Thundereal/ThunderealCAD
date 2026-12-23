@@ -4762,6 +4762,8 @@ fc_add_gui_test(GuiAnimationTimelineLargeDocument_tests_run
 # tolerance, datums and dimensions, the callouts are drawn, PartDesign
 # offers the PMI tool bar while the set is active, undo takes one away.
 fc_add_gui_test(GuiPMIWorkbench_tests_run pmi-workbench.py --timeout 300)
+# One edge, several equal holes, picks that are no dimension: PMI_Dimension (972)
+fc_add_gui_test(GuiPMIDimensionPicks_tests_run pmi-dimension-picks.py --timeout 200)
 
 # The 3D model's PMI on a TechDraw page (docs/GDandT.md sec 9, P4): Import
 # Model Annotations makes linked callouts, drawn on the page, in its SVG and

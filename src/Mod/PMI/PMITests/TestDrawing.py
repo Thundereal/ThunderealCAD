@@ -1144,6 +1144,72 @@ class TestMarksOnTheirOwnFace(unittest.TestCase):
                               "SphericalRadius": TechDrawPMI.KIND, "Depth": TechDrawPMI.KIND,
                               "CurveLength": TechDrawPMI.KIND})
 
+    def edge(self, *points):
+        for i, e in enumerate(self.solid.Shape.Edges):
+            if all(e.distToShape(Part.Vertex(p))[0] < 1e-6 for p in points):
+                return "Edge%d" % (i + 1)
+        self.fail("no edge at %s" % (points,))
+
+    def test_the_length_of_an_edge(self):
+        """A straight edge's length comes over between its ends, a curved one's along
+        it, each following the model; not where the view shows the edge aslant or on
+        end, and a closed one's is told of (register 972)"""
+        corner = Part.makeCylinder(10, 10, V(50, 30, 0))
+        square = Part.makeBox(10, 10, 10, V(50, 30, 0))
+        self.part(Part.makeBox(60, 40, 10).cut(square).fuse(corner).removeSplitter()
+                  .cut(Part.makeCylinder(4, 10, V(20, 20, 0))))
+        on_arc = [V(50 + 10 * math.cos(a), 30 + 10 * math.sin(a), 10)
+                  for a in (0, math.pi / 4, math.pi / 2)]
+        for name, points in (("Front", (V(1, 0, 10), V(59, 0, 10))), ("Arc", on_arc),
+                             ("Rim", (V(24, 20, 10), V(16, 20, 10))),
+                             ("Up", (V(0, 0, 1), V(0, 0, 9)))):
+            feat = self.add("TolerancedFeature", "Feature",
+                            References=[(self.solid, [self.edge(*points)])])
+            self.add("Dimension", name, Type="CurveLength", Features=[feat])
+        self.doc.getObject("Front").Upper = 0.2
+        self.doc.getObject("Front").Lower = -0.2
+        self.doc.recompute()
+        view = self.look()
+        result = TechDrawPMI.importAnnotations(view, every=True)
+        got = {o.Source.Name: o for o in result[0]}
+        self.assertEqual(sorted(got), ["Arc", "Front"])
+        self.assertEqual({o.Name: why for o, why in result.left},
+                         {"Rim": TechDrawPMI.CLOSED, "Up": TechDrawPMI.NOT_TRUE})
+        self.doc.recompute()
+        front, arc = got["Front"], got["Arc"]
+        self.assertEqual((front.Type, front.MeasureAlongEdge), ("DistanceX", False))
+        self.assertAlmostEqual(front.getRawValue(), 60, places=4)
+        self.assertAlmostEqual(front.OverTolerance.Value, 0.2)
+        self.assertEqual((arc.Type, arc.MeasureAlongEdge), ("Distance", True))
+        self.assertAlmostEqual(arc.getRawValue(), 5 * math.pi, places=4)
+        self.assertTrue(arc.FormatSpec.startswith("\u25e0"), arc.FormatSpec)
+        for d in (front, arc):
+            self.assertNotIn("Invalid", d.State, d.Label)
+        # Again: the same two, as they are
+        subs = [TechDrawPMI._subs(d) for d in (front, arc)]
+        made, updated, removed = TechDrawPMI.importAnnotations(view, every=True)
+        self.assertEqual((made, removed), ([], []))
+        self.assertEqual(sorted(o.Name for o in updated), sorted((front.Name, arc.Name)))
+        self.assertEqual([TechDrawPMI._subs(d) for d in (front, arc)], subs)
+
+    def test_one_diameter_for_several_holes(self):
+        shape = Part.makeBox(60, 40, 10)
+        spots = ((10, 10), (50, 10), (10, 30), (50, 30))
+        for x, y in spots:
+            shape = shape.cut(Part.makeCylinder(3, 10, V(x, y, 0)))
+        self.part(shape)
+        feat = self.add("TolerancedFeature", "Feature", References=[
+            (self.solid, [face_at(self.solid.Shape, V(x + 3, y, 5)) for x, y in spots])])
+        self.add("Dimension", "Holes", Type="Diameter", Features=[feat], Fit="H7")
+        self.doc.recompute()
+        view = self.look()
+        made = TechDrawPMI.importAnnotations(view, every=True)[0]
+        self.assertEqual(len(made), 1)
+        self.doc.recompute()
+        self.assertTrue(made[0].FormatSpec.startswith("4X "), made[0].FormatSpec)
+        self.assertTrue(made[0].FormatSpec.endswith(" H7"), made[0].FormatSpec)
+        self.assertAlmostEqual(made[0].getRawValue(), 6, places=4)
+
     def test_one_dimension_outside_another(self):
         """Beside one that is there it stands further out, its extension lines past
         the ends of the other's line, and touches neither its line nor its text"""

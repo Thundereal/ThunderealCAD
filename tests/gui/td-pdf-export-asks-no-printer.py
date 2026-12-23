@@ -17,7 +17,16 @@ anything of the program has printed. Claims:
     ask, with the wait cursor up while they do, and without it once their
     dialog is there.
 A QPrinter made by the row itself is the control: where that asks nobody
-(Windows has no such server) the claims above say nothing, and the row says so.
+(Windows has no such server) the claims above say nothing, and the row says so,
+in a line of its own for each reason: the row's server did not come up, or the
+printer made here asks none.
+
+That the wait cursor is gone once the dialog is there needs no print server,
+and is looked at elsewhere too. Print preview's dialog is Qt's own everywhere.
+Print's is the system's on Windows, with a loop of its own that the timer
+which takes the cursor away has to fire in: the row finds that dialog's window,
+looks at the cursor while it is up, and closes it. The print panel of macOS
+the row cannot close, and says so.
 
 Run through scripts/gui-test.cmd (Windows, hidden desktop) or
 scripts/gui-test.sh (xvfb).
@@ -81,10 +90,11 @@ def plain_python():
 
 
 def start_server():
-    """The print server of this row, named to the program; False without one"""
+    """The print server of this row, named to the program: why there is none,
+    or nothing"""
     py = plain_python()
     if not py:
-        return False
+        return "no Python beside the program to run it"
     script = os.path.join(OUT, "server.py")
     with open(script, "w", encoding="utf-8") as f:
         f.write(SERVER)
@@ -99,9 +109,9 @@ def start_server():
         for line in lines():
             if line[0] == "port":
                 os.environ["CUPS_SERVER"] = "127.0.0.1:%s" % line[1]
-                return True
+                return ""
         time.sleep(0.05)
-    return False
+    return "it named no port within 20 s"
 
 
 def lines():
@@ -191,8 +201,9 @@ def with_dialog(command):
     def close():
         box = QtWidgets.QApplication.activeModalWidget()
         if box is not None:
-            seen["dialog"] = type(box).__name__
-            seen["over"] = cursor()
+            if seen["dialog"] is None:
+                seen["dialog"] = type(box).__name__
+                seen["over"] = cursor()
             box.reject()
 
     timer = QtCore.QTimer()
@@ -203,8 +214,9 @@ def with_dialog(command):
     while seen["dialog"] is None and time.monotonic() < end:
         QtWidgets.QApplication.processEvents()
         time.sleep(0.01)
-    timer.stop()
+    # a box that came behind the first one is closed too
     settle(0.5)
+    timer.stop()
     state["sampling"] = False
     sampler.join(5)
     # what was seen while somebody was held, the first and last moments left out
@@ -213,11 +225,100 @@ def with_dialog(command):
     return (len(held), during), seen["over"], seen["dialog"]
 
 
+def system_dialogs():
+    """The windows of the system's own dialogs in this process (Windows)"""
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32")
+    each_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user32.EnumWindows.argtypes = [each_type, wintypes.LPARAM]
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    found = []
+
+    def each(window, _):
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(window, ctypes.byref(owner))
+        if owner.value == os.getpid() and user32.IsWindowVisible(window):
+            name = ctypes.create_unicode_buffer(64)
+            user32.GetClassNameW(window, name, 64)
+            if name.value == "#32770":
+                found.append(window)
+        return True
+
+    user32.EnumWindows(each_type(each), 0)
+    return found
+
+
+def close_system_dialogs():
+    """Cancel, then close, then No, to each of them; how many stay"""
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32")
+    user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    command, shut, cancel, no = 0x0111, 0x0010, 2, 7
+    for message, which in ((command, cancel), (shut, 0), (command, no)):
+        for window in system_dialogs():
+            user32.PostMessageW(window, message, which, 0)
+        end = time.monotonic() + 5
+        while time.monotonic() < end and system_dialogs():
+            time.sleep(0.05)
+        if not system_dialogs():
+            break
+    return len(system_dialogs())
+
+
+def watch_system_dialog(seen):
+    """Runs beside the program, which is inside the system's dialog and its
+    loop: waits for the dialog, looks at the cursor while it is up, closes it"""
+    end = time.monotonic() + 30
+    while time.monotonic() < end and not system_dialogs():
+        time.sleep(0.05)
+    if not system_dialogs():
+        return
+    seen["dialog"] = True
+    # the timer that takes the cursor away has had its turn by now
+    time.sleep(0.5)
+    end = time.monotonic() + 1.0
+    while time.monotonic() < end:
+        seen["over"].append(cursor())
+        time.sleep(0.02)
+    seen["left"] = close_system_dialogs()
+    if seen["left"]:
+        # the program stays inside the dialog: nobody else can say it
+        note("FAIL Print: the row could not close the system's dialog, the row ends by its timeout")
+
+
+def with_system_dialog(command):
+    """The command whose dialog is the system's own (Windows): whether the
+    dialog came, and the cursors seen over it"""
+    action = None
+    for a in FreeCADGui.getMainWindow().findChildren(QtGui.QAction):
+        if a.objectName() == command:
+            action = a
+            break
+    if action is None or not action.isEnabled():
+        return None
+    seen = {"dialog": False, "over": [], "left": 0}
+    watcher = threading.Thread(target=watch_system_dialog, args=(seen,), daemon=True)
+    watcher.start()
+    QtCore.QMetaObject.invokeMethod(action, "trigger", QtCore.Qt.QueuedConnection)
+    while watcher.is_alive():
+        QtWidgets.QApplication.processEvents()
+        time.sleep(0.01)
+    settle(0.5)
+    return seen
+
+
 def run():
     try:
         import TechDrawGui
 
-        served = start_server()
+        no_server = start_server()
+        served = not no_server
         page = make()
 
         one = os.path.join(OUT, "one.pdf")
@@ -245,13 +346,56 @@ def run():
         settle(0.3)
         control = len(asked()) - before
         del printer
-        if not served or control == 0:
-            note("SKIP a printer made here asks no server of this row: the claims say nothing")
+        if not served:
+            note(
+                "SKIP the print server of this row did not come up (%s): "
+                "the claims of who asks say nothing" % no_server
+            )
+        elif control == 0:
+            note(
+                "SKIP a printer made here asks no server of this row, the print system "
+                "here takes none by name: the claims of who asks say nothing"
+            )
         else:
             note("INFO the control: a printer made here asks the row's server, %d times" % control)
             check("a page exported as PDF asks no printer", one_asked == 0, "%d asked" % one_asked)
             check("all pages to PDF ask no printer", all_asked == 0, "%d asked" % all_asked)
-        if served and control and sys.platform.startswith("linux"):
+        linux = sys.platform.startswith("linux")
+        if not (linux and served and control):
+            note(
+                "SKIP the wait cursor while the printers are asked for: looked at only on "
+                "Linux with the row's print server, which tells when they are asked for"
+            )
+        if not linux:
+            # that it is gone over the dialog needs no print server
+            seen, over, dialog = with_dialog("Std_PrintPreview")
+            if seen is None:
+                check("Print preview: its entry is there", False, dialog)
+            else:
+                check("Print preview: its dialog came", dialog not in (None, "no dialog"), dialog)
+                check("Print preview: no wait cursor over its dialog", over is None, over)
+            if sys.platform == "win32":
+                seen = with_system_dialog("Std_Print")
+                if seen is None:
+                    check("Print: its entry is there", False)
+                elif not seen["dialog"]:
+                    note(
+                        "SKIP Print: no dialog of the system came within 30 s "
+                        "(a box without a printer?): nothing looked at"
+                    )
+                else:
+                    cursors = seen["over"]
+                    check(
+                        "Print: no wait cursor over its dialog, the system's own",
+                        len(cursors) > 0 and all(c is None for c in cursors),
+                        "%d looks, the cursors %s" % (len(cursors), sorted(set(map(str, cursors)))),
+                    )
+            else:
+                note(
+                    "SKIP Print: no wait cursor over its dialog: the row cannot close "
+                    "the print panel of this system"
+                )
+        if linux and served and control:
             for command, name in (("Std_Print", "Print"), ("Std_PrintPreview", "Print preview")):
                 seen, over, dialog = with_dialog(command)
                 if seen is None:

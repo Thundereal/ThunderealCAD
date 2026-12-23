@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """New centre lines are drawn in the centre line style, new cosmetic lines start
-Continuous, and the stale setting behind both is gone.
+dashed, and the stale setting behind both is gone.
 
 Register 618 (opwin, stage 17): new centre lines were drawn as hidden lines.
 Two settings: Decorations/LineStyleCenter, the Centre line style of the
 preferences, and Decorations/CenterLineStyle, 2, which no preference shows: a
 pen style (dashed) every new line format started with, which the line standard
 reads as Hidden. Circle Centerlines took the second; every new cosmetic line
-did too, and Select Line Attributes opened on Hidden. 26.3 starts a line
-Continuous and gives Circle Centerlines the centre line style.
+did too, and Select Line Attributes opened on Hidden. 26.3 gives Circle
+Centerlines the centre line style and starts the other tools' lines dashed; 618
+had made those solid as well, and the user wants them dashed (2026-12-23).
 
 The run starts from a user.cfg that stores CenterLineStyle 2, as an older
 version could have (GT_SEED_CFG). A cylinder seen from the top. Claims:
@@ -16,10 +17,10 @@ version could have (GT_SEED_CFG). A cylinder seen from the top. Claims:
     after a save of the settings;
   - Circle Centerlines on the circle: both lines in the centre line style
     (LineStyleCenter + 1);
-  - a cosmetic line made from Python with no style: Continuous (line 1);
+  - a cosmetic line made from Python with no style: dashed (line 2);
   - saved and opened again, each of those lines keeps its line (a cosmetic
     line's line was not saved before);
-  - Select Line Attributes opens on Continuous.
+  - Select Line Attributes opens on the same line.
 """
 import os
 import re
@@ -152,7 +153,7 @@ def run():
         doc.recompute()
         settle(1)
         num = line_numbers(view).get(tag)
-        check("a cosmetic line made with no style: Continuous (line 1)", num == 1, num)
+        check("a cosmetic line made with no style: dashed (line 2)", num == 2, num)
 
         # saved and opened again: each line keeps its line (618: a cosmetic
         # line's was not saved, and came back as a new line's default)
@@ -171,8 +172,8 @@ def run():
         FreeCADGui.runCommand("TechDraw_ExtensionSelectLineAttributes", 0)
         settle(1.5)
         got = line_dialog_style()
-        check("Select Line Attributes opens on Continuous (line 1)",
-              got is not None and got[0] == 1, got)
+        check("Select Line Attributes opens on the same (line 2)",
+              got is not None and got[0] == 2, got)
         FreeCADGui.Control.closeDialog()
         settle(0.5)
     except Exception:

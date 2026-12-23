@@ -202,8 +202,11 @@ before making another (STEP's uniqueness rule, [A7]).
   one straight edge is drawn as a distance between its ends; of a curved one it has a leader and
   the arc sign (register 972). On a drawing the first is a linked distance, the second one with
   `MeasureAlongEdge`.
-- The Dimension command makes, of one pick, the size of its surface or the length of its edge;
-  of holes of one diameter, three or more, or one hole's faces and rims, that diameter; of two
+- The Dimension command makes, of one pick, the size of its surface or the length of its edge,
+  a circle's its diameter and an arc's of one its radius (the user, 2026-12-23: "radius"; its
+  length by setting `Type`);
+  of holes of one diameter, three or more, or one hole's faces and rims, that diameter, of arcs
+  of one radius, three or more, that radius; of two
   other picks their width, distance or angle. More than two that are none of these it refuses.
 - `Nominal`: **measured from the geometry** at recompute -- a dimension cannot disagree with
   the model. (A `Driver`, an expression to the parameter that makes it, with a check that the

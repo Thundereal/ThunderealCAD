@@ -557,8 +557,9 @@ CmdPMIDimension::CmdPMIDimension()
     sGroup = QT_TR_NOOP("PMI");
     sMenuText = QT_TR_NOOP("Dimension");
     sToolTipText = QT_TR_NOOP("A dimension measured from the model: a hole's diameter, one "
-                              "diameter for several equal holes, an edge's length, the width "
-                              "between two opposed faces, the distance between two elements");
+                              "diameter for several equal holes, an arc's radius, an edge's "
+                              "length, the width between two opposed faces, the distance "
+                              "between two elements");
     sWhatsThis = "PMI_Dimension";
     sStatusTip = sToolTipText;
     sPixmap = "PMI_Dimension";
@@ -579,12 +580,14 @@ void CmdPMIDimension::activated(int)
     }
     if (picks.size() == 1) {
         // The size its surface has: none for a plane or a point alone. An
-        // edge that is no circle has its length
+        // edge that is no circle has its length, an arc of one its radius
         const char* type = nullptr;
         switch (a.type) {
             case PMI::Primitive::Cylinder:
-            case PMI::Primitive::Circle:
                 type = "Diameter";
+                break;
+            case PMI::Primitive::Circle:
+                type = a.open ? "Radius" : "Diameter";
                 break;
             case PMI::Primitive::Sphere:
                 type = "SphericalDiameter";
@@ -620,13 +623,19 @@ void CmdPMIDimension::activated(int)
         // Holes of one size, "4X" -- between two the distance is asked for --
         // or one hole picked at more than one of its faces and rims
         const int holes = PMI::Geom::equalHoles(all);
+        // Arcs, each of a circle of its own: rounded corners, "4X R5". Two of
+        // one circle are its rim in halves, a diameter
+        const bool arcs = holes == int(all.size())
+            && std::all_of(all.begin(), all.end(), [](const PMI::Primitive& p) {
+                   return p.open;
+               });
         // Two faces facing apart, a pattern of such pairs, a slot
         double size = 0;
         bool width = PMI::Geom::width(all, size);
         if (holes == 1 || holes > 2) {
             makeFeature(this, picks, nullptr);
             addToSet(this, "Dimension", "Dimension");
-            doCommand(Doc, "_obj.Type = 'Diameter'");
+            doCommand(Doc, "_obj.Type = '%s'", arcs ? "Radius" : "Diameter");
             doCommand(Doc, "_obj.Features = [_feat]");
         }
         else if (!width && picks.size() > 2) {
@@ -634,8 +643,9 @@ void CmdPMIDimension::activated(int)
             QMessageBox::information(
                 Gui::getMainWindow(), QObject::tr("PMI"),
                 QObject::tr("Dimension: %1 elements are picked. More than two make one dimension "
-                            "when they are holes of the same diameter, or the faces of a slot; "
-                            "pick two elements for the distance between them")
+                            "when they are holes of the same diameter, arcs of the same radius, "
+                            "or the faces of a slot; pick two elements for the distance "
+                            "between them")
                     .arg(int(picks.size())));
             abortCommand();
             return;

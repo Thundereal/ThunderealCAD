@@ -297,15 +297,15 @@ def told():
     seen = tips()
     check("told: the top right corner's tip has its keys",
           holds(seen["top"], ("Split view right", "V, Right"), ("Split view up", "V, Up"),
-                ("Close split view", "V, X")), seen["top"])
+                ("Close view", "V, X")), seen["top"])
     check("told: ... the bottom left corner's",
           holds(seen["bottom"], ("Split view left", "V, Left"), ("Split view down", "V, Down"),
-                ("Close split view", "V, X")), seen["bottom"])
-    check("told: ... the border's", holds(seen["border"], ("Close split view", "V, X")),
+                ("Close view", "V, X")), seen["bottom"])
+    check("told: ... the border's", holds(seen["border"], ("Close view", "V, X")),
           seen["border"])
     check("told: ... the button's",
           holds(seen["button"], ("Split view right", "V, Right"),
-                ("Maximize view cell", "V, M")), seen["button"])
+                ("Maximize view", "V, M")), seen["button"])
     entries = menu_of(cells()[0][0])
     check("told: the cell's menu has them beside the entries",
           {"Split horizontal\tV, Right", "Split vertical\tV, Down", "Maximize view\tV, M",

@@ -37,7 +37,7 @@
 namespace PMI
 {
 
-class TolerancedFeature;
+class ElementReference;
 class DatumTarget;
 
 /** A datum feature and the datum simulated from it (docs/GDandT.md
@@ -61,7 +61,7 @@ public:
     Part::PropertyPartShape Shape;
 
     App::DocumentObjectExecReturn* execute() override;
-    TolerancedFeature* calloutFeature() const override;
+    const ElementReference* calloutReference() const override;
     void layout(Drawing& d, double h) const override;
     std::u32string equivalentText() const override;
     LeaderStyle leaderStyle() const override
@@ -69,7 +69,7 @@ public:
         return TriangleLeader;
     }
 
-    TolerancedFeature* getFeature() const;
+    const ElementReference* getReference() const;
     std::vector<DatumTarget*> getTargets() const;
     /// The solid it is of: its feature's, else its first target's
     const App::DocumentObject* solid() const;
@@ -137,7 +137,7 @@ public:
     Part::PropertyPartShape Shape;
 
     App::DocumentObjectExecReturn* execute() override;
-    TolerancedFeature* calloutFeature() const override;
+    const ElementReference* calloutReference() const override;
     bool calloutTarget(gp_Pnt& target) const override;
     bool autoPlane(double h, gp_Ax3& plane, gp_Pnt& target) const override;
     void layout(Drawing& d, double h) const override;

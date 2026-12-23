@@ -36,6 +36,7 @@
 namespace PMI
 {
 
+class ElementReference;
 class TolerancedFeature;
 
 /** A part's PMI: its annotations and its settings (docs/GDandT.md sec 4.1).
@@ -110,7 +111,7 @@ public:
 
     /// The object a reference of \a feature's names: the solid an
     /// annotation is on, whose datum letters are its own
-    static const App::DocumentObject* solidOf(const TolerancedFeature* feature);
+    static const App::DocumentObject* solidOf(const ElementReference* feature);
 
     /// The toleranced features in the set
     std::vector<TolerancedFeature*> features() const;

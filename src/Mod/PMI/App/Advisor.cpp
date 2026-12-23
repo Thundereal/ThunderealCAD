@@ -49,16 +49,16 @@ enum Shape
     Vertex,
 };
 
-Shape shapeOf(const TolerancedFeature* f)
+Shape shapeOf(const ElementReference* f)
 {
     if (!f) {
         return Other;
     }
     const auto& faces = f->facePrimitives();
-    if (f->getKind() == TolerancedFeature::Axis) {
+    if (f->getKind() == ElementReference::Axis) {
         return Axial;
     }
-    if (f->getKind() == TolerancedFeature::CentrePlane) {
+    if (f->getKind() == ElementReference::CentrePlane) {
         return Width;
     }
     if (faces.empty()) {
@@ -67,7 +67,7 @@ Shape shapeOf(const TolerancedFeature* f)
     // A width, a pattern of them, a slot; else what stands for it: a
     // counterbored hole's hole
     double width = 0;
-    if (f->IsSize.getValue() && Geom::width(faces, width)) {
+    if (f->isSize() && Geom::width(faces, width)) {
         return Width;
     }
     switch (f->primitive().type) {
@@ -91,7 +91,7 @@ Shape shapeOf(const TolerancedFeature* f)
 }
 }  // namespace
 
-std::vector<int> Advisor::characteristics(const TolerancedFeature* f)
+std::vector<int> Advisor::characteristics(const ElementReference* f)
 {
     switch (shapeOf(f)) {
         case PlaneFace:
@@ -123,7 +123,7 @@ std::vector<int> Advisor::characteristics(const TolerancedFeature* f)
     }
 }
 
-std::vector<int> Advisor::zoneShapes(const TolerancedFeature* f, int c)
+std::vector<int> Advisor::zoneShapes(const ElementReference* f, int c)
 {
     std::vector<int> res {GT::NoZoneShape};
     Shape s = shapeOf(f);
@@ -140,9 +140,9 @@ std::vector<int> Advisor::zoneShapes(const TolerancedFeature* f, int c)
     return res;
 }
 
-bool Advisor::materialCondition(const TolerancedFeature* f, int c)
+bool Advisor::materialCondition(const ElementReference* f, int c)
 {
-    if (!f || !f->IsSize.getValue()) {
+    if (!f || !f->isSize()) {
         return false;
     }
     auto cat = GT::category(static_cast<GT::CharacteristicValue>(c));

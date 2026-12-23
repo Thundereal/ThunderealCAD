@@ -225,7 +225,7 @@ void TaskGeometricTolerance::fill()
         return;
     }
     Base::StateLocker guard(_filling);
-    auto feat = gt->getFeature();
+    auto feat = gt->getReference();
     _chars = PMI::Advisor::characteristics(feat);
     if (std::find(_chars.begin(), _chars.end(), gt->Characteristic.getValue()) == _chars.end()) {
         // What it is stays offered, even if the advisor would not
@@ -257,7 +257,7 @@ void TaskGeometricTolerance::fill()
         auto solid = PMI::AnnotationSet::solidOf(feat);
         for (auto obj : set->Group.getValues()) {
             if (auto d = freecad_cast<PMI::Datum*>(obj)) {
-                if (!solid || PMI::AnnotationSet::solidOf(d->getFeature()) == solid) {
+                if (!solid || PMI::AnnotationSet::solidOf(d->getReference()) == solid) {
                     letters << QString::fromUtf8(d->Letter.getValue());
                 }
             }
@@ -287,7 +287,7 @@ void TaskGeometricTolerance::offer()
         return;
     }
     Base::StateLocker guard(_filling);
-    auto feat = gt->getFeature();
+    auto feat = gt->getReference();
     int c = gt->Characteristic.getValue();
     _zones = PMI::Advisor::zoneShapes(feat, c);
     _zone->clear();

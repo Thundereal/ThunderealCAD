@@ -77,6 +77,8 @@ module is -- which lives outside PartDesign and still works inside a Body [B4]:
   requireSolidBody`, as sheet metal already gets one), annotations travel with the Body (copy,
   link into an assembly, export), each solid is a part with its own datum letters, and the tree
   can show each solid's annotations under it, as it shows its elements.
+  With the body's automatic groups on (Sketches, Datums, Misc) the set comes right behind them;
+  Misc takes neither the set nor what is in it (register 973).
 - **Editing an annotation rebuilds nothing downstream.** A member of a Body that changes makes
   the Body recompute; measured, that set the Body's shape again and rebuilt everything depending
   on the Body (a refine stood in for a drawing). `Body::execute` now keeps its shape when the

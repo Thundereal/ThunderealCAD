@@ -3166,15 +3166,27 @@ void Document::_commitTransaction(bool notify)
             TransactionMeasure::onCommit(*this, *d->activeUndoTransaction);
         const bool implicit = d->activeUndoTransaction->Implicit;
         bool snapshotDue = false;
+        // Whether it leaves the document in the state it was in, as far as
+        // the log can tell: without one, only a transaction with nothing in it
+        bool sameState = d->activeUndoTransaction->isEmpty();
         if (auto log = d->closing ? nullptr : getTransactionLog()) {
             const std::string& kind = d->activeUndoTransaction->LogKind;
             bool unchanged = false;
+            std::vector<std::string> unlogged;
             d->activeUndoTransaction->LogSeq =
                 log->onCommit(*d->activeUndoTransaction,
                               !kind.empty() ? kind.c_str() : implicit ? "implicit" : "user",
                               d->activeUndoTransaction->Origin.c_str(),
-                              d->activeUndoTransaction->Inverts, &unchanged);
+                              d->activeUndoTransaction->Inverts, &unchanged, &unlogged);
             d->activeUndoTransaction->Unchanged = unchanged;
+            sameState = sameState || (unchanged && unlogged.empty());
+            if (!unlogged.empty() && FC_LOG_INSTANCE.isEnabled(FC_LOGLEVEL_LOG)) {
+                std::ostringstream ss;
+                for (const auto& what : unlogged)
+                    ss << ' ' << what;
+                FC_LOG("commit of '" << d->activeUndoTransaction->Name
+                       << "' changed what the transaction log does not record:" << ss.str());
+            }
             // What waited on the row: a recompute record (sec 27.59).
             auto after = std::move(d->activeUndoTransaction->AfterLogRow);
             for (auto& write : after)
@@ -3196,9 +3208,12 @@ void Document::_commitTransaction(bool notify)
                 snapshotDue = true;
         }
         // The state it was made in and the one it leaves (sec 30.10): a
-        // new one, unless it changed nothing.
+        // new one, unless it changed nothing. Nor is it one when every write
+        // put back the value that was there: a recompute that came to what it
+        // had, after an undo, sent the redo through the log, which had lost
+        // the values of the step's own recompute (register 927).
         d->activeUndoTransaction->StateBefore = d->stateToken;
-        if (!d->activeUndoTransaction->isEmpty())
+        if (!sameState)
             d->stateToken = ++d->stateCounter;
         d->activeUndoTransaction->StateAfter = d->stateToken;
         // A step with nothing in it is no step: nothing to take back, and

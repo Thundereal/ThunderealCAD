@@ -6694,6 +6694,8 @@ set_property(TEST GuiTdPageItemMenuRenderer_tests_run APPEND PROPERTY ENVIRONMEN
 fc_add_gui_test(GuiTdItemMenuDimension_tests_run td-page-item-menu-dimension.py --timeout 300)
 fc_add_gui_test(GuiTdItemMenuDimensionRenderer_tests_run td-page-item-menu-dimension.py --timeout 300)
 set_property(TEST GuiTdItemMenuDimensionRenderer_tests_run APPEND PROPERTY ENVIRONMENT "GT_RENDERER=1")
+# A finger held on something selected keeps the whole selection for the menu; a tap selects (969).
+fc_add_gui_test(GuiTdFingerHeldKeepsSelection_tests_run td-finger-held-keeps-selection.py --timeout 180)
 
 # A page tool's right-click menu: all the smart Dimension tool can do without a keyboard --
 # each dimension by name, next, place, take back a pick, clear, exit; the menu key, a finger

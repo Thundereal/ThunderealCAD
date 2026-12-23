@@ -146,9 +146,9 @@ Params = [
             ('Down', 'Below'),
         ],
         hint="Hold Alt while opening to invert tab/split for that one view."),
-        doc="Which way a cell is divided when a view opens in a split"),
+        doc="Which way the current view is divided for one that opens beside it"),
 
-    ParamInt('MinimumCellSize', 200, title="Minimum view cell size",
+    ParamInt('MinimumCellSize', 200, title="Minimum size of a split view",
         proxy=ParamSpinBox(0, 2000, 10),
         doc="The least width and height, in pixels, of a view in a split view area. "
             "A split that would leave a view smaller than this is not made: a "

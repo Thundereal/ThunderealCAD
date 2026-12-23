@@ -6480,6 +6480,11 @@ fc_add_gui_test(GuiTdSectionUndoRedoWorker_tests_run
 set_property(TEST GuiTdSectionUndoRedoWorker_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_TD_WORKER=1")
 
+# A dimension whose edge a moved section line takes away is marked missing, whether this
+# program, a worker or a program that has just opened the file makes the section (971)
+fc_add_gui_test(GuiTdDimensionMovedSection_tests_run
+                td-dimension-moved-section.py
+                --timeout 300)
 # An undo back to a section that had nothing drawn, its plane beside the part, shows
 # nothing at once, not the drawing of the state it left (register 927)
 fc_add_gui_test(GuiTdSectionNothingDrawn_tests_run

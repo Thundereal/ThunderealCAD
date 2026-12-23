@@ -807,6 +807,10 @@ fc_add_gui_test(GuiPartDesignExtensionsToolbar_tests_run pd-extensions-toolbar.p
 fc_add_gui_test(GuiPMIBodyWithoutSolidBody_tests_run pmi-body-without-solid-body.py
                 --timeout 200)
 
+# 2026-12-23: a body's PMI group beside Misc in the tree, not under it, and none of its members
+# listed there a second time (973)
+fc_add_gui_test(GuiPMIBesideMisc_tests_run pmi-beside-misc.py --timeout 200)
+
 # 2026-11-26: a right click on a toolbar in the custom title bar brings the
 # toolbar's own menu (the workbench selector's, or the window's toolbar menu),
 # not the area's list; title bar grips and docked toolbars still drag after

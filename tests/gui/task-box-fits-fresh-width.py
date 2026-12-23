@@ -147,17 +147,39 @@ def title_of(area, text):
 
 
 def ink(img, bg):
-    """Columns -> (top, bottom) rows where img differs from bg"""
+    """Columns -> (top, bottom) rows where img differs from bg, seen on white or
+    on black: a grab may have a transparent ground, and a pixel's colour alone
+    is black there, the text's too"""
+    def seen(c):
+        a = c.alpha()
+        over = [v * a // 255 for v in (c.red(), c.green(), c.blue())]
+        return over, [v + 255 - a for v in over]
+
     cols = {}
     for x in range(img.width()):
         for y in range(img.height()):
-            a = QtGui.QColor(img.pixel(x, y))
-            b = QtGui.QColor(bg.pixel(x, y))
-            if (abs(a.red() - b.red()) + abs(a.green() - b.green())
-                    + abs(a.blue() - b.blue())) > 90:
+            a, b = seen(img.pixelColor(x, y)), seen(bg.pixelColor(x, y))
+            if max(sum(abs(v - w) for v, w in zip(p, q)) for p, q in zip(a, b)) > 90:
                 top, bot = cols.get(x, (y, y))
                 cols[x] = (min(top, y), max(bot, y))
     return cols
+
+
+def ink_on_transparent():
+    """A label with no ground of its own is grabbed on a transparent one, as
+    some themes have the titles: its text is ink there, dark or light (935)"""
+    for name in ("black", "white"):
+        shots = []
+        for text in ("Title", ""):
+            img = QtGui.QImage(60, 20, QtGui.QImage.Format_ARGB32_Premultiplied)
+            img.fill(QtCore.Qt.transparent)
+            p = QtGui.QPainter(img)
+            p.setPen(QtGui.QColor(name))
+            p.drawText(img.rect(), QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter, text)
+            p.end()
+            shots.append(img)
+        cols = ink(*shots)
+        check("%s text on a transparent ground is seen" % name, len(cols) > 5, len(cols))
 
 
 def ends_in_ellipsis(tag, lab, text):
@@ -467,6 +489,7 @@ def run():
             return
         idle = d.width()
         fits("idle, nothing selected (Create Objects)")
+        ink_on_transparent()
         elided_title("Create Objects")
         wide = typed_line()
         after = combo_dock().width()

@@ -51,6 +51,7 @@
 # include <QScreen>
 # include <QSignalMapper>
 # include <QStatusBar>
+# include <QStyle>
 # include <QThread>
 # include <QTimer>
 # include <QToolBar>
@@ -3731,6 +3732,33 @@ QStringList loadIconSet(QString content, bool asFileName)
 }
 } // anonymous namespace
 
+namespace
+{
+
+/// Takes away the strips Qt leaves over the docks when their separators get wide.
+///
+/// Where the style's separator is one pixel wide, macOS's, QMainWindow lays an
+/// unseen widget of five over each to grab it by, and moves them with the docks.
+/// In a style with a wider one it does neither, nor takes them away: after a
+/// change to the Dark or Light theme, which choose FreeCAD's own style, they
+/// stayed where the separators had been until the next start, and a click there
+/// went nowhere, from the top to the bottom of the 3D view (register 984). Only
+/// hidden: Qt keeps them, and shows them again where its separator is thin again.
+void hideStaleSeparatorStrips(QMainWindow* mw)
+{
+    if (mw->style()->pixelMetric(QStyle::PM_DockWidgetSeparatorExtent, nullptr, mw) <= 1) {
+        return;
+    }
+    const auto strips = mw->findChildren<QWidget*>(
+        QStringLiteral("qt_qmainwindow_extended_splitter"),
+        Qt::FindDirectChildrenOnly);
+    for (auto strip : strips) {
+        strip->hide();
+    }
+}
+
+}  // namespace
+
 void MainWindow::changeEvent(QEvent *e)
 {
     if (e->type() == QEvent::LanguageChange) {
@@ -3768,6 +3796,7 @@ void MainWindow::changeEvent(QEvent *e)
         // being left (docs/HandsOnQueue.md entry 85). They are in force now.
         OverlayManager::instance()->refresh(nullptr, true);
         TipLabel::refreshIcons();
+        hideStaleSeparatorStrips(this);
     }
     else if (e->type() == QEvent::ActivationChange) {
         if (isActiveWindow() && !d->_keepActiveView) {

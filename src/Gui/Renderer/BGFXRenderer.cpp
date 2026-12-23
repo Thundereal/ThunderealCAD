@@ -678,7 +678,7 @@ bool BGFXRenderer::frameComplete() const
 
 bool BGFXRenderer::unavailable() const
 {
-    return _BGFXLib.glUnsupported;
+    return _BGFXLib.refusesGL(pimpl->type);
 }
 
 uint64_t BGFXRenderer::renderedFrames() const
@@ -1472,7 +1472,7 @@ std::string BGFXRenderer::runningType() const
     // A publish-only renderer draws nothing: its type is a label.
     if (pimpl->publishOnly)
         return pimpl->typeName;
-    if (_BGFXLib.glUnsupported || !_BGFXLib.deviceUp())
+    if (_BGFXLib.refusesGL(pimpl->type) || !_BGFXLib.deviceUp())
         return std::string();
     // The process has one device, whichever view asked for it.
     for (const auto &v : _BGFXLib.typeMap) {
@@ -1487,7 +1487,7 @@ std::string BGFXRenderer::fallbackReason() const
 {
     if (pimpl->publishOnly)
         return std::string();
-    if (_BGFXLib.glUnsupported)
+    if (_BGFXLib.refusesGL(pimpl->type))
         return _BGFXLib.glWhy;
     if (!_BGFXLib.deviceUp() || _BGFXLib.currentType == pimpl->type)
         return std::string();

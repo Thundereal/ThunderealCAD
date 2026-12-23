@@ -47,6 +47,7 @@
 #include "App/StringHasher.h"
 #include "App/PropertyFile.h"
 #include "App/PropertyHistory.h"
+#include "App/SaveTrigger.h"
 #include "App/TransactionLog.h"
 #include "App/TransactionValue.h"
 #include "App/Transactions.h"
@@ -9504,4 +9505,407 @@ TEST_F(TransactionLogTest, opOwnersAndPagesAgreeWithTheRowsOps)
         EXPECT_FALSE(store->findOp(seq, "obj", 5, "NoSuchProperty", label));
     }
     Base::FileInfo(path).deleteFile();
+}
+
+namespace {
+
+/// Where a saved document -- a file, or a folder -- holds one of `words`: its
+/// members, what its history's tables have in text, and every value stored
+/// there, unpacked.
+std::vector<std::string> placesHolding(const std::string& saved, const std::string& tmp,
+                                       const std::vector<std::string>& words)
+{
+    namespace fs = std::filesystem;
+    std::vector<std::string> out;
+    auto look = [&](const std::string& where, const std::string& bytes) {
+        for (const auto& w : words) {
+            if (bytes.find(w) != std::string::npos)
+                out.push_back(where + ": " + w);
+        }
+    };
+    auto utf8 = [](const fs::path& p) {
+        const auto text = p.u8string();  // of char8_t since C++20
+        return std::string(text.begin(), text.end());
+    };
+    std::map<std::string, std::string> members;
+    if (fs::is_directory(fs::u8path(saved))) {
+        for (const auto& e : fs::recursive_directory_iterator(fs::u8path(saved))) {
+            if (!e.is_regular_file())
+                continue;
+            Base::ifstream in(Base::FileInfo(utf8(e.path())),
+                              std::ios::in | std::ios::binary);
+            members[utf8(e.path().filename())].assign(std::istreambuf_iterator<char>(in),
+                                                           std::istreambuf_iterator<char>());
+        }
+    }
+    else {
+        zipios::ZipFile zip(saved);
+        for (const auto& e : zip.entries()) {
+            std::unique_ptr<std::istream> in(zip.getInputStream(e));
+            members[e->getName()].assign(std::istreambuf_iterator<char>(*in),
+                                         std::istreambuf_iterator<char>());
+        }
+    }
+    bool history = false;
+    for (const auto& m : members) {
+        look(m.first, m.second);
+        if (m.second.compare(0, 15, "SQLite format 3") != 0)
+            continue;
+        history = true;
+        const std::string db = tmp + "places.db";
+        {
+            Base::ofstream copy(Base::FileInfo(db), std::ios::out | std::ios::binary);
+            copy.write(m.second.data(), static_cast<std::streamsize>(m.second.size()));
+        }
+        sqlite3* open = nullptr;
+        EXPECT_EQ(sqlite3_open(db.c_str(), &open), SQLITE_OK);
+        auto each = [&](const std::string& sql, const std::function<void(sqlite3_stmt*)>& row) {
+            sqlite3_stmt* s = nullptr;
+            EXPECT_EQ(sqlite3_prepare_v2(open, sql.c_str(), -1, &s, nullptr), SQLITE_OK) << sql;
+            while (s && sqlite3_step(s) == SQLITE_ROW)
+                row(s);
+            sqlite3_finalize(s);
+        };
+        std::vector<std::string> tables;
+        each("SELECT name FROM sqlite_master WHERE type='table'", [&](sqlite3_stmt* s) {
+            tables.emplace_back(reinterpret_cast<const char*>(sqlite3_column_text(s, 0)));
+        });
+        for (const auto& t : tables) {
+            each("SELECT * FROM " + t, [&](sqlite3_stmt* s) {
+                for (int c = 0; c < sqlite3_column_count(s); ++c) {
+                    if (const void* data = sqlite3_column_blob(s, c))
+                        look("history " + t + "." + sqlite3_column_name(s, c),
+                             std::string(static_cast<const char*>(data),
+                                         static_cast<size_t>(sqlite3_column_bytes(s, c))));
+                }
+            });
+        }
+        sqlite3_close(open);
+        Base::FileInfo(db).deleteFile();
+    }
+    EXPECT_TRUE(history) << saved;
+    return out;
+}
+
+/// The same of every value `log` has stored
+std::vector<std::string> valuesHolding(App::TransactionLog& log,
+                                       const std::vector<std::string>& words)
+{
+    std::vector<std::string> out;
+    for (const char* enc : {"raw", "zstd", "delta"}) {
+        for (const auto& hash : log.store().entitiesStoredAs(enc)) {
+            std::string bytes;
+            EXPECT_TRUE(log.readBytes(hash, bytes)) << hash;
+            for (const auto& w : words) {
+                if (bytes.find(w) != std::string::npos)
+                    out.push_back(hash + ": " + w);
+            }
+        }
+    }
+    return out;
+}
+
+std::string joined(const std::vector<std::string>& list)
+{
+    std::string out;
+    for (const auto& s : list)
+        out += s + "\n";
+    return out;
+}
+
+} // namespace
+
+TEST_F(TransactionLogTest, aVersionOpenedLeavesTheLogItsDocumentsName)
+{
+    // Found with register 987: a version opened, by the user or for a merge,
+    // wrote its own name over the document's in the log both write to, and
+    // the recovery after a crash opened the document under that one.
+    edit(doc(), "create", [&]() { make("Obj")->Integer.setValue(1); });
+    const int64_t first = doc()->snapshotToLog();
+    edit(doc(), "two", [&]() { featureOf(doc(), "Obj")->Integer.setValue(2); });
+    const std::string path = tmp() + "txnlog-names.FCStd";
+    ASSERT_TRUE(doc()->saveAs(path.c_str()));
+    const std::string label = doc()->Label.getValue();
+    ASSERT_EQ(log().store().getMeta("file"), path);
+    App::Document* version = doc()->openVersion(first, false);
+    ASSERT_TRUE(version);
+    ASSERT_NE(version, doc());
+    version->getTransactionLog()->flush();
+    log().flush();
+    EXPECT_EQ(log().store().getMeta("file"), path);
+    EXPECT_EQ(log().store().getMeta("label"), label);
+    App::GetApplication().closeDocument(version->getName());
+}
+
+TEST_F(TransactionLogTest, noFolderLeavesWithADocument)
+{
+    // Register 987: a saved document said in what folder it was, which script
+    // saved it, where the files attached to it and the copies merged into it
+    // had been, and what a failed recompute said of a file. Saved as a file and
+    // as a folder, no byte of it names one of those folders.
+    namespace fs = std::filesystem;
+    App::DocumentParams::setTransactionLog(2);   // embedded
+    const std::vector<std::string> words {"zz saving", "zz-attached", "zz-merged", "zz-failed",
+                                          "zz-script"};
+    std::map<std::string, std::string> dir;
+    for (const auto& w : words) {
+        dir[w] = tmp() + w + "/";
+        fs::create_directories(fs::u8path(dir[w]));
+    }
+    const std::string note = dir["zz-attached"] + "note.txt";
+    {
+        Base::ofstream f(Base::FileInfo(note), std::ios::out | std::ios::binary);
+        f << "attached\n";
+    }
+    edit(doc(), "create", [&]() { make("Obj")->Integer.setValue(1); });
+    for (const bool folder : {false, true}) {
+        SCOPED_TRACE(folder ? "a folder" : "a file");
+        const std::string path = dir["zz saving"] + (folder ? "ours.d" : "ours.FCStd");
+        const std::string theirs = dir["zz-merged"] + (folder ? "copy2.FCStd" : "copy.FCStd");
+        if (folder)
+            fs::create_directories(fs::u8path(path));
+        const App::SaveTrigger script("python:" + dir["zz-script"] + "save.py:20");
+        ASSERT_TRUE(doc()->saveAs(path.c_str()));
+        ASSERT_TRUE(doc()->saveCopy(theirs.c_str()));
+        {
+            auto other = App::GetApplication().openDocument(theirs.c_str());
+            ASSERT_TRUE(other);
+            other->setUndoMode(1);
+            edit(other, "theirs", [&]() {
+                featureOf(other, "Obj")->Integer.setValue(folder ? 9 : 5);
+            });
+            ASSERT_TRUE(other->save());
+            App::GetApplication().closeDocument(other->getName());
+            App::GetApplication().setActiveDocument(doc());
+        }
+        const auto result = doc()->importFork(theirs);
+        ASSERT_EQ(result.rows, 1) << result.reason;
+        ASSERT_GT(doc()->mergeBranch(result.branch).seq, 0);
+        EXPECT_EQ(featureOf(doc(), "Obj")->Integer.getValue(), folder ? 9 : 5);
+        const std::string holder = folder ? "Holder2" : "Holder";
+        edit(doc(), "attach", [&]() {
+            auto obj = doc()->addObject("App::DocumentObjectFileIncluded", holder.c_str());
+            dynamic_cast<App::PropertyFileIncluded*>(obj->getPropertyByName("File"))
+                ->setValue(note.c_str());
+        });
+        edit(doc(), "fails", [&]() {
+            auto obj = doc()->addObject("App::FeaturePython", folder ? "Fails2" : "Fails");
+            Base::PyGILStateLocker lock;
+            Base::Interpreter().runString(("class TxnLogFails:\n"
+                                           "    def execute(self, obj):\n"
+                                           "        raise RuntimeError('cannot read "
+                                           // long: such a row's record is stored packed
+                                           + dir["zz-failed"] + "data.csv' + ' again' * 40)\n").c_str());
+            dynamic_cast<App::PropertyPythonObject*>(obj->getPropertyByName("Proxy"))
+                ->setValue(Base::Interpreter().runStringObject("TxnLogFails()"));
+        });
+        doc()->recompute();
+        ASSERT_TRUE(doc()->save());
+        EXPECT_EQ(joined(placesHolding(path, tmp(), words)), "");
+        // Again and again: a folder's history is brought up to date in place,
+        // and what a row said before must not stay in the file's free space
+        for (int i = 0; i < 12; ++i) {
+            edit(doc(), ("read " + dir["zz-failed"] + "more " + std::to_string(i)).c_str(), [&]() {
+                featureOf(doc(), "Obj")->String.setValue(std::string(20 * i, 'a' + i).c_str());
+                doc()->getObject(folder ? "Fails2" : "Fails")->touch();
+            });
+            doc()->recompute();
+            ASSERT_TRUE(doc()->save());
+            EXPECT_EQ(joined(placesHolding(path, tmp(), words)), "") << "save " << i;
+        }
+
+        // The running program still knows, for the recovery and for whoever asks
+        EXPECT_EQ(log().store().getMeta("file"), std::string(doc()->FileName.getValue()));
+        EXPECT_EQ(dynamic_cast<App::PropertyFileIncluded*>(
+                      doc()->getObject(holder.c_str())->getPropertyByName("File"))
+                      ->getOriginalFileName(), note);
+
+        // Opened, what is stored in its history, unpacked: nor there
+        const std::string again = tmp() + (folder ? "again.d" : "again.FCStd");
+        fs::copy(fs::u8path(path), fs::u8path(again), fs::copy_options::recursive);
+        auto opened = App::GetApplication().openDocument(again.c_str());
+        ASSERT_TRUE(opened);
+        opened->getTransactionLog()->flush();
+        EXPECT_EQ(opened->getTransactionLog()->store().getMeta("file"), again)
+            << "what a recovery opens the document as";
+        EXPECT_EQ(joined(valuesHolding(*opened->getTransactionLog(), words)), "");
+        bool failed = false;
+        for (const auto& row : opened->getTransactionLog()->store().transactions()) {
+            failed = failed || row.script.find("cannot read data.csv again") != std::string::npos;
+            for (const auto& w : words)
+                EXPECT_EQ(row.script.find(w), std::string::npos) << row.seq << ": " << row.script;
+        }
+        EXPECT_TRUE(failed) << "no row records the failed recompute";
+        auto file = dynamic_cast<App::PropertyFileIncluded*>(
+            opened->getObject(holder.c_str())->getPropertyByName("File"));
+        EXPECT_EQ(file->getOriginalFileName(), "note.txt");
+        Base::FileInfo held(file->getValue());
+        EXPECT_TRUE(held.exists());
+        EXPECT_TRUE(opened->getObject(folder ? "Fails2" : "Fails")->isError());
+        App::GetApplication().closeDocument(opened->getName());
+        App::GetApplication().setActiveDocument(doc());
+    }
+}
+
+TEST_F(TransactionLogTest, whatAnOlderProgramSavedIsCleanedAgain)
+{
+    // Register 987: a document saved without folders, then used and saved by a
+    // program from before, has some again. That program leaves the mark of the
+    // save before it as it was; the values are looked through all the same.
+    App::DocumentParams::setTransactionLog(2);   // embedded
+    const std::string note = tmp() + "note.txt";
+    {
+        Base::ofstream f(Base::FileInfo(note), std::ios::out | std::ios::binary);
+        f << "attached\n";
+    }
+    edit(doc(), "attach", [&]() {
+        auto obj = doc()->addObject("App::DocumentObjectFileIncluded", "Holder");
+        dynamic_cast<App::PropertyFileIncluded*>(obj->getPropertyByName("File"))
+            ->setValue(note.c_str());
+    });
+    const std::string path = tmp() + "txnlog-older.d";
+    std::filesystem::create_directories(std::filesystem::u8path(path));
+    ASSERT_TRUE(doc()->saveAs(path.c_str()));
+    ASSERT_EQ(joined(placesHolding(path, tmp(), {"zz-older"})), "");
+    App::GetApplication().closeDocument(doc()->getName());
+    int written = 0;
+    {
+        auto store = App::TransactionStore::openSQLite(path + "/History.db");
+        for (const char* enc : {"raw", "zstd"}) {
+            for (const auto& hash : store->entitiesStoredAs(enc)) {
+                App::LogEntity e;
+                ASSERT_TRUE(store->getEntity(hash, e));
+                const std::string name = "original=\"note.txt\"";
+                const size_t at = e.enc == "raw" ? e.data.find(name) : std::string::npos;
+                if (at == std::string::npos)
+                    continue;
+                e.data.replace(at, name.size(), "original=\"/zz-older/note.txt\"");
+                store->reencodeEntity(hash, "raw", "", e.data);
+                ++written;
+            }
+        }
+        // ... under a number of its own, the save's name as `Version` has it
+        store->setMeta("version_counter",
+                       std::to_string(std::stoll(store->getMeta("version_counter")) + 1));
+    }
+    ASSERT_GT(written, 0);
+    ASSERT_NE(joined(placesHolding(path, tmp(), {"zz-older"})), "");
+    auto opened = App::GetApplication().openDocument(path.c_str());
+    ASSERT_TRUE(opened);
+    ASSERT_GT(opened->getTransactionLog()->store().transactions().size(), 1U) << "its history";
+    opened->setUndoMode(1);
+    edit(opened, "later", [&]() { opened->addObject("App::FeatureTest", "Later"); });
+    ASSERT_TRUE(opened->save());
+    EXPECT_EQ(joined(placesHolding(path, tmp(), {"zz-older"})), "");
+    App::GetApplication().closeDocument(opened->getName());
+}
+
+TEST_F(TransactionLogTest, aLogSavedBeforeIsCleanedAndMergesBothWays)
+{
+    // Register 987: the values a log stored before keep their hash, by which
+    // rows, versions and other copies know them, and lose the folder in their
+    // text, once, before a copy leaves in a file -- also what is kept as a
+    // delta on one, and what is put into a log cleaned already.
+    App::DocumentParams::setTransactionLog(2);   // embedded
+    edit(doc(), "create", [&]() { make("Obj")->Integer.setValue(1); });
+    const std::string ours = tmp() + "txnlog-old-ours.FCStd";
+    const std::string theirs = tmp() + "txnlog-old-theirs.FCStd";
+    ASSERT_TRUE(doc()->saveAs(ours.c_str()));
+
+    const std::string rest(400, 'x');
+    const std::string old = "<FileIncluded hash=\"ab\" name=\"n.txt\" original=\"/home/zz-old/n.txt\"/>"
+        + rest;
+    const std::string on = old + " and more";
+    std::string patch;
+    ASSERT_TRUE(App::TransactionLog::deltaEncode(on, old, patch));
+    auto put = [&](const std::string& text, const char* enc, const std::string& base,
+                   const std::string& data) {
+        App::LogEntity e;
+        e.hash = App::hashBytes(text);
+        e.kind = "prop";
+        e.enc = enc;
+        e.base = base;
+        e.size = text.size();
+        e.data = data;
+        log().store().putEntity(e);
+        if (!base.empty())
+            log().store().addRef(e.hash, App::LogRef {base, "base", ""});
+        return e.hash;
+    };
+    const std::string oldHash = put(old, "raw", "", old);
+    const std::string onHash = put(on, "delta", oldHash, patch);
+    // Short ones: stored as they are, whole or not
+    const std::string little = "<FileIncluded original=\"/zz-old/m.txt\"/>";
+    ASSERT_TRUE(App::TransactionLog::deltaEncode(little + "1", little, patch));
+    const std::string littleHash = put(little, "raw", "", little);
+    const std::string onLittleHash = put(little + "1", "delta", littleHash, patch);
+    // As a log from before is opened: not known to be clean
+    log().closeStore();
+    ASSERT_TRUE(log().reopenStore());
+    std::string bytes;
+    ASSERT_TRUE(log().readBytes(onHash, bytes));
+    ASSERT_EQ(bytes, on);
+    App::CapturedValue value;
+    ASSERT_TRUE(log().readValue(oldHash, value));
+    EXPECT_EQ(value.fragment.find("/home"), std::string::npos) << "read as a save writes it now";
+
+    // A copy that is not cleaned, by a hand of its own, and one row in it
+    log().flush();
+    edit(doc(), "ours", [&]() { featureOf(doc(), "Obj")->String.setValue("ours"); });
+    ASSERT_TRUE(doc()->saveCopy(theirs.c_str()));
+    ASSERT_TRUE(log().readBytes(oldHash, bytes));
+    EXPECT_EQ(bytes.size(), old.size());
+    EXPECT_EQ(bytes.find("zz-old"), std::string::npos);
+    EXPECT_NE(bytes.find("original=\"n.txt\""), std::string::npos);
+    ASSERT_TRUE(log().readBytes(onHash, bytes));
+    EXPECT_EQ(bytes.size(), on.size());
+    EXPECT_EQ(bytes.substr(bytes.size() - 9), " and more");
+    EXPECT_EQ(bytes.find("zz-old"), std::string::npos);
+    for (const auto& hash : {littleHash, onLittleHash}) {
+        ASSERT_TRUE(log().readBytes(hash, bytes));
+        EXPECT_EQ(bytes.find("zz-old"), std::string::npos) << bytes;
+    }
+
+    // Theirs as an old program left it: the folder in the values it has
+    {
+        auto other = App::GetApplication().openDocument(theirs.c_str());
+        ASSERT_TRUE(other);
+        other->setUndoMode(1);
+        auto& other_log = *other->getTransactionLog();
+        other_log.flush();
+        other_log.store().reencodeEntity(oldHash, "raw", "", old);
+        edit(other, "theirs", [&]() { featureOf(other, "Obj")->Integer.setValue(5); });
+        // Theirs merged here, a store not cleaned into one that is ...
+        ASSERT_TRUE(doc()->save());
+        ASSERT_TRUE(other->save());
+        App::GetApplication().closeDocument(other->getName());
+        App::GetApplication().setActiveDocument(doc());
+    }
+    const auto in = doc()->importFork(theirs);
+    ASSERT_EQ(in.rows, 1) << in.reason;
+    ASSERT_GT(doc()->mergeBranch(in.branch).seq, 0);
+    EXPECT_EQ(featureOf(doc(), "Obj")->Integer.getValue(), 5);
+    EXPECT_EQ(std::string(featureOf(doc(), "Obj")->String.getValue()), "ours");
+    ASSERT_TRUE(doc()->save());
+    EXPECT_EQ(joined(valuesHolding(log(), {"zz-old"})), "");
+
+    // ... and ours there
+    edit(doc(), "ours again", [&]() { featureOf(doc(), "Obj")->String.setValue("again"); });
+    ASSERT_TRUE(doc()->save());
+    {
+        auto other = App::GetApplication().openDocument(theirs.c_str());
+        ASSERT_TRUE(other);
+        other->setUndoMode(1);
+        const auto back = other->importFork(ours);
+        ASSERT_FALSE(back.branch.empty()) << back.reason;
+        ASSERT_GT(other->mergeBranch(back.branch).seq, 0);
+        EXPECT_EQ(std::string(featureOf(other, "Obj")->String.getValue()), "again");
+        EXPECT_EQ(featureOf(other, "Obj")->Integer.getValue(), 5);
+        ASSERT_TRUE(other->save());
+        EXPECT_EQ(joined(valuesHolding(*other->getTransactionLog(), {"zz-old"})), "");
+        App::GetApplication().closeDocument(other->getName());
+        App::GetApplication().setActiveDocument(doc());
+    }
+    for (const auto& path : {ours, theirs})
+        EXPECT_EQ(joined(placesHolding(path, tmp(), {"zz-old"})), "") << path;
 }

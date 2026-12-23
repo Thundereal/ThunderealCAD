@@ -1233,12 +1233,31 @@ class ShapeCongruenceCases(ShapeTestCase):
         runs, are two shapes: the top and the bottom of a box, one face held both
         ways, a path and the path run backwards, a shell inside out. They were one
         file, and after the next open one of the two was the other -- a PMI tolerance
-        on a bottom face stood on its other side (978)."""
+        on a bottom face stood on its other side (978). Turned by how they are held, or
+        by their geometry: the shapes held alike, a curve between them run backwards."""
         box = Part.makeBox(4, 3, 2)
         top, bottom = (max(box.Faces, key=lambda f, s=s: s * f.CenterOfMass.z) for s in (1, -1))
         points = [FreeCAD.Vector(*p) for p in ((0, 0, 0), (5, 0, 0), (5, 3, 0), (7, 4, 1))]
         path = Part.makePolygon(points)
         shell = Part.makeShell([f for f in box.Faces if f.CenterOfMass.z < 1.9])
+        # turned by the geometry, the shapes held alike: a plane that looks down, the
+        # curve between two others run backwards, a surface mirrored
+        curve = Part.BSplineCurve()
+        curve.interpolate([FreeCAD.Vector(*p)
+                           for p in ((0, 0, 0), (3, 2, 0), (6, -1, 1), (9, 0, 0))])
+        back = curve.copy()
+        back.reverse()
+
+        def between(middle):
+            wire = Part.Wire([Part.makeLine((-5, 1, 2), (0, 0, 0)), middle.toShape(),
+                              Part.makeLine((9, 0, 0), (12, 4, 0))])
+            edges = wire.Edges
+            for edge in edges:
+                edge.Orientation = "Forward"
+            return Part.makeCompound([edges[0], edges[2], edges[1]])
+
+        part = Part.makeCylinder(3, 7, FreeCAD.Vector(), FreeCAD.Vector(0, 0, 1), 200)
+        side = [f for f in part.Faces if f.Surface.TypeId == "Part::GeomCylinder"][0]
         cases = {
             "Opposite": {"One": top, "Other": bottom},
             "FaceBothWays": {"One": top, "Other": top.reversed()},
@@ -1248,6 +1267,11 @@ class ShapeCongruenceCases(ShapeTestCase):
             "Edges": {"One": Part.makeCompound(path.Edges),
                       "Other": Part.makeCompound([e.reversed() for e in path.Edges])},
             "Shell": {"One": shell, "Other": shell.reversed()},
+            "Planes": {"One": Part.makePlane(4, 3, FreeCAD.Vector(1, 2, 0)),
+                       "Other": Part.makePlane(4, 3, FreeCAD.Vector(1, 2, 0),
+                                               FreeCAD.Vector(0, 0, -1))},
+            "Curve": {"One": between(curve), "Other": between(back)},
+            "Side": {"One": side, "Other": side.mirror(FreeCAD.Vector(), FreeCAD.Vector(0, 1, 0))},
         }
 
         def sides(shape):
@@ -1273,6 +1297,9 @@ class ShapeCongruenceCases(ShapeTestCase):
                         self.assertLess((self.centre(a) - self.centre(b)).Length, 1e-8, name)
                     for a, b in zip(now.Edges, shape.Edges):
                         self.assertLess((self.centre(a) - self.centre(b)).Length, 1e-8, name)
+                        p, q = a.FirstParameter, b.FirstParameter
+                        self.assertLess((a.valueAt(p) - b.valueAt(q)).Length, 1e-8, name)
+                        self.assertLess((a.tangentAt(p) - b.tangentAt(q)).Length, 1e-8, name)
 
     def testPlacementIsNotUsedToCarryTheMotion(self):
         """The motion goes into the geometry, never into the placement.

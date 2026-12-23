@@ -188,6 +188,9 @@ void TaskCosmeticCircle::createCosmeticCircle(void)
     // invert them here
     m_tag = m_partFeat->addCosmeticEdge(bg->inverted());
     m_ce = m_partFeat->getCosmeticEdge(m_tag);
+    // in the style, width and colour set in Select Line Attributes, as every tool
+    // that adds a line, and as 26.3 (618)
+    m_ce->m_format = LineFormat::getCurrentLineFormat();
 
     Gui::Command::commitCommand();
 }

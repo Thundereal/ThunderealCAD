@@ -168,6 +168,9 @@ public:
     {
         return m_pickScale;
     }
+    /// The same as the view's zoom has it now: pickScale() follows it once the
+    /// zoom has settled or the pointer moves
+    double pixelSize() const;
     /// A new zoom: every pick band made again for it. Each band is a
     /// geometry change of its item (the band is in its shape and its
     /// bounding rectangle, where Qt looks for what is under the pointer).

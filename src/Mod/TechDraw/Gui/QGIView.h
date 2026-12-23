@@ -358,6 +358,8 @@ private:
 
     /// Whether the content is drawn at a point of the view (contains())
     bool opaqueAt(const QPointF& point) const;
+    /// How much of the page a pixel of the screen covers (QGSPage::pixelSize)
+    double pixelOnPage() const;
     /// What of the content is drawn, painted once and kept until the view
     /// draws again (dropOpaqueMask()), and the map from the view's
     /// coordinates to its pixels

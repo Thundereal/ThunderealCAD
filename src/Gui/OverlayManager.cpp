@@ -832,6 +832,16 @@ public:
             _dockWidgetNameMap.clear();
             for (auto &o : _overlayInfos)
                 o->restore();
+            // A dock the new layout puts in no panel -- Classic after a light
+            // or dark theme -- is in none any more: still counted as in one,
+            // it was passed over by every F4 after (register 931). After the
+            // restore, which asks which docks were in a panel.
+            for (auto it = _overlayMap.begin(); it != _overlayMap.end();) {
+                if (it->second->tabWidget->dockWidgetIndex(it->first) < 0)
+                    it = _overlayMap.erase(it);
+                else
+                    ++it;
+            }
             refresh();
         });
 

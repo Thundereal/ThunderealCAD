@@ -47,6 +47,7 @@
 #include "ExpressionLibrary.h"
 #include "ExpressionParser.h"
 #include "ExpressionSecurityRuntime.h"
+#include "WorkerPool.h"
 
 using json = nlohmann::json;
 
@@ -190,6 +191,12 @@ struct ImageHost::Private: public ParameterGrp::ObserverType
     /// run when that call ends
     bool bootPending = false;
     std::vector<std::function<void(int)>> bootListeners;
+    std::vector<std::function<void()>> refusalListeners;
+    /// ImageHost::refusal(): of the last start, gone with its reset
+    std::string refusal;
+    bool toldNotConfined = false;
+    /// The guest whose sources were said to be others, by its file
+    std::string toldOtherSources;
     /// stand-ins that died since the last request (FcxWire "pd")
     std::vector<uint64_t> proxyDrops;
     /// library modules gone stale since the last request (FcxWire "ld")
@@ -280,6 +287,7 @@ struct ImageHost::Private: public ParameterGrp::ObserverType
             rt->teardown();
         rt.reset();
         live = false;
+        refusal.clear();
         // the drops queued for this guest name nothing in the next one
         proxyDrops.clear();
         libraryDrops.clear();
@@ -331,9 +339,25 @@ struct ImageHost::Private: public ParameterGrp::ObserverType
         live = rt->initialize(where, [this](const uint8_t* d, std::size_t n) {
             return bridge(d, n);
         });
+        std::string why;
+        if (!live) {
+            why = Base::FileInfo(where.image).isFile() && Base::FileInfo(where.stdlib).isDir()
+                ? "it did not start, see the lines before"
+                : "it is not installed; a click on the padlock in the status bar offers it";
+        }
+        else if (!guestFits(where.image)) {
+            live = false;
+            why = "its part " + where.image + " belongs to another version of the program; "
+                  "installing the program again brings the one that fits";
+        }
         if (!live)
             teardown();
-        else {
+        if (!why.empty()) {
+            refusal = why;
+            for (const auto& listener : refusalListeners)
+                listener();
+        }
+        if (live) {
             ++boots;
             bootPending = true;
             // a fresh guest has been handed no file-dialog path yet
@@ -342,6 +366,39 @@ struct ImageHost::Private: public ParameterGrp::ObserverType
             tellGuiUp();
         }
         return live;
+    }
+
+    /** Whether the guest is of this program: false when its members are
+     * others than the dispatch table's, and nothing it asks for can be
+     * relied on. One that has the members but was compiled from other
+     * sources is used, and said once: its parser, units and math classes
+     * are its own. A guest too old to tell counts as such.
+     */
+    bool guestFits(const std::string& image)
+    {
+        json req;
+        req["op"] = FcxWire::OpEval;
+        req["src"] = "'%s %s' % (__import__('_fcx').surface()[1], "
+                     "getattr(__import__('_fcx'), 'sources', lambda: '')())";
+        json reply;
+        std::string answer;
+        if (roundTrip(json::to_cbor(req), reply) && reply.value("ok", false)) {
+            auto val = reply.find("val");
+            if (val != reply.end() && val->is_string())
+                answer = val->get<std::string>();
+        }
+        const auto space = answer.find(' ');
+        if (answer.substr(0, space) != surfaceHash())
+            return false;
+        if (answer.substr(space + 1) != sourcesHash() && toldOtherSources != image) {
+            toldOtherSources = image;
+            if (!WorkerPool::serving()) {
+                FC_WARN("Formulas may give other results than this version's: the sandbox that "
+                        "evaluates them belongs to another version of the program ("
+                        << image << "). Installing the program again brings the one that fits.");
+            }
+        }
+        return true;
     }
 
     /** The guest's FreeCAD.GuiUp is the host's (user ruling 2026-09-06,
@@ -628,6 +685,31 @@ bool ImageHost::available()
 {
     HostLock guard(d->mutex);
     return d->initialize();
+}
+
+std::string ImageHost::refusal() const
+{
+    HostLock guard(d->mutex);
+    return d->refusal;
+}
+
+void ImageHost::tellNotConfined()
+{
+    HostLock guard(d->mutex);
+    if (d->toldNotConfined || d->refusal.empty())
+        return;
+    d->toldNotConfined = true;
+    if (!WorkerPool::serving()) {
+        FC_WARN("Formulas run without the sandbox, and can reach anything the program can, "
+                "your files too: " << d->refusal
+                << ". Until it runs, open only documents you trust.");
+    }
+}
+
+void ImageHost::addRefusalListener(std::function<void()> listener)
+{
+    HostLock guard(d->mutex);
+    d->refusalListeners.push_back(std::move(listener));
 }
 
 ImageHost::Location ImageHost::location()

@@ -3028,6 +3028,12 @@ fc_add_gui_test(GuiEditRecomputeByWorker_tests_run
                 edit-recompute-by-worker.py
                 --timeout 180)
 
+# The status bar's padlock opens when the sandbox is switched on and does not
+# start, the Report view says once that formulas run without it, and a click
+# offers the install where there is no runtime (register 932).
+fc_add_gui_test(GuiSandboxIndicatorNotConfined_tests_run
+                sandbox-indicator-not-confined.py)
+
 # The status bar's worker button flips the workers' master switch
 # (Preferences/Workers: Enabled): off, Refresh recomputes here and the pool
 # lets its workers and copy go; a running job finishes first.

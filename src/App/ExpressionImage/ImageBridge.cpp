@@ -386,6 +386,11 @@ static PyObject *fcx_surface(PyObject *, PyObject *)
     return FcxImage::surfaceStamp();
 }
 
+static PyObject *fcx_sources(PyObject *, PyObject *)
+{
+    return FcxImage::sourcesStamp();
+}
+
 static PyMethodDef FcxMethods[] = {
     {"op", fcx_op, METH_VARARGS, "One image->host bridge op."},
     {"track", fcx_track, METH_VARARGS,
@@ -394,6 +399,8 @@ static PyMethodDef FcxMethods[] = {
      "Queue a handle release to ride the next request or reply."},
     {"surface", fcx_surface, METH_NOARGS,
      "(version, sha256) of the annotated surface this guest was generated from."},
+    {"sources", fcx_sources, METH_NOARGS,
+     "The sha256 over the sources this guest was compiled from."},
     {nullptr, nullptr, 0, nullptr},
 };
 

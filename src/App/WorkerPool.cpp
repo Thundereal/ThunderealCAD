@@ -5510,6 +5510,12 @@ private:
 
 }  // namespace
 
+bool WorkerPool::serving()
+{
+    static const bool worker = !qEnvironmentVariableIsEmpty(ServerVariable);
+    return worker;
+}
+
 int WorkerPool::serve()
 {
     Application::ensureCoreApplication();

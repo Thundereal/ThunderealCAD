@@ -61,6 +61,8 @@ PyObject* preludeFunction(const char* name);
 /// FcxFacades.inc's copy of the stamp, which the host compares with its
 /// own (docs/Sandbox.md 7.17 (b)).  A new reference.
 PyObject* surfaceStamp();
+/// The sha256 over the sources this guest was compiled from (FcxSources.inc).
+PyObject* sourcesStamp();
 
 }  // namespace FcxImage
 

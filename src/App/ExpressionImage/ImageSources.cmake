@@ -62,6 +62,37 @@ set(FCX_IMAGE_COMMON
     ${FC_SRC}/App/ExpressionImage/ImageStubs.cpp
 )
 
+# The stamp of all of the above and of what it includes of src/: the guest
+# and the host each compile their own in and the host compares them when the
+# guest starts (src/Tools/bindings/sandboxSourceStamp.py). The entry file is
+# always the pyodide guest's, so every build of one checkout has one stamp.
+# Sets FCX_SOURCES_INC, to be added to the target's sources. The files come
+# from the #include lines, and the depfile has the build follow them: one
+# that joins the image joins the stamp by itself.
+set(FCX_STAMP_TOOL ${FC_SRC}/Tools/bindings/sandboxSourceStamp.py)
+set(FCX_STAMP_SRCS
+    ${FC_SRC}/App/ExpressionImage/ImageModule.cpp
+    ${FCX_IMAGE_COMMON}
+    ${FCX_CORE_SLICE}
+    ${FCX_BASE_SLICE}
+    ${FCX_PYCXX_SRCS}
+)
+if(POLICY CMP0116)
+    cmake_policy(SET CMP0116 NEW)
+endif()
+function(fcx_add_sources_stamp python)
+    set(out ${CMAKE_CURRENT_BINARY_DIR}/FcxSources.inc)
+    set(FCX_SOURCES_INC ${out} PARENT_SCOPE)
+    add_custom_command(
+        OUTPUT ${out}
+        COMMAND ${python} ${FCX_STAMP_TOOL} --out ${out} --depfile ${out}.d ${FCX_STAMP_SRCS}
+        DEPENDS ${FCX_STAMP_TOOL} ${FCX_STAMP_SRCS}
+        DEPFILE ${out}.d
+        COMMENT "Stamping the sources of the sandbox's guest (FcxSources.inc)"
+    )
+    set_source_files_properties(${out} PROPERTIES GENERATED TRUE HEADER_FILE_ONLY TRUE)
+endfunction()
+
 # Include directories every guest needs beyond its Python headers.
 # FREECAD_GENERATED_DIR is a host build tree's src/ with the generated
 # *Py.h/cpp; BOOST_INCLUDE_DIR is header-only use.

@@ -244,6 +244,7 @@ macro(InitializeFreeCADBuildOptions)
         set(_guest_default "${CMAKE_SOURCE_DIR}/build/pyodide-guest")
     endif()
     set(FREECAD_PYODIDE_GUEST_BUILD "${_guest_default}" CACHE PATH "A configured build tree of src/App/PyodideHost/guest: built on every build and its fcx_image wheel staged under the data dir as Pyodide/wheels/ (empty: none). A FREECAD_FCX_IMAGE_WHEEL in a guest tree's dist/ has that tree built the same way; any other FREECAD_FCX_IMAGE_WHEEL is shipped as it is, and this is not used; see docs/PyodideHost.md")
+    option(FREECAD_FCX_IMAGE_WHEEL_OTHER_SOURCES "Ship a FREECAD_FCX_IMAGE_WHEEL that was built from other sources than this program, with a warning instead of an error: formulas may give other results in it" OFF)
     set(FREECAD_PYODIDE_GUEST_JOBS "4" CACHE STRING "Parallel jobs for building FREECAD_PYODIDE_GUEST_BUILD (empty: that build tool's default)")
     # The pyodide packages the mirror of FREECAD_PYODIDE_DIR carries beside
     # the runtime, with what they depend on, as its pyodide-lock.json names

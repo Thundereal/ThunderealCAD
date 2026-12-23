@@ -85,6 +85,20 @@ public:
     /// available and the image instantiated successfully.
     bool available();
 
+    /** Why the last start gave no sandbox, for the user; empty when it
+     * is there or has not been asked for yet. Never starts it.
+     */
+    std::string refusal() const;
+
+    /** Says once per session in the Report view that formulas run in this
+     * process, with all its rights, though the sandbox is switched on.
+     * A worker process leaves it to the program.
+     */
+    void tellNotConfined();
+
+    /// Called, on whatever thread it happens, when a start was refused.
+    void addRefusalListener(std::function<void()> listener);
+
     /// Explicit configuration (tests, headless flags).  Defaults come
     /// from the parameter group BaseApp/Preferences/Expression/Sandbox
     /// (ImagePath, StdlibPath), then FCX_IMAGE / FCX_STDLIB, then the

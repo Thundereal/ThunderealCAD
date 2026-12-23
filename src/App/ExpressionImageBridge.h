@@ -121,6 +121,13 @@ AppExport const char* facadeKeyFor(PyTypeObject* type);
 AppExport int surfaceVersion();
 AppExport const char* surfaceHash();
 
+/** The sha256 over the sources the guest is compiled from, as they were in
+ * this program's build (src/Tools/bindings/sandboxSourceStamp.py). A guest
+ * with another one has another parser, other units or other math classes,
+ * and may give other results (ImageHost::available()).
+ */
+AppExport const char* sourcesHash();
+
 /** Record the surface version on a document that carries expressions
  * as it is saved (Meta["ExpressionSurface"]), and log it once when a
  * document written against a lower version opens.  Never refuses: the

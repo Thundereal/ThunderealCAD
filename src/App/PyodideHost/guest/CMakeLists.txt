@@ -51,6 +51,8 @@ endforeach()
 get_filename_component(FC_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../../.. ABSOLUTE)
 include(${FC_SRC}/App/ExpressionImage/ImageSources.cmake)
 fcx_add_facades_command()
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+fcx_add_sources_stamp(${Python3_EXECUTABLE})
 
 # An executable target, not add_library(MODULE): CMake's Emscripten
 # platform archives a MODULE with emar, and an archive is not a side
@@ -59,6 +61,7 @@ fcx_add_facades_command()
 add_executable(_fcx_image
     ${FC_SRC}/App/ExpressionImage/ImageModule.cpp
     ${FCX_FACADES_INC}
+    ${FCX_SOURCES_INC}
     ${FCX_IMAGE_COMMON}
     ${FCX_CORE_SLICE}
     ${FCX_BASE_SLICE}

@@ -59,10 +59,19 @@ const char* GeometricTolerance::UnitBasisEnums[] = {"None",      "Length", "Squa
 PROPERTY_SOURCE(PMI::GeometricTolerance, PMI::Callout)
 
 GeometricTolerance::GeometricTolerance()
+    : Side(this)
 {
     ADD_PROPERTY_TYPE(Characteristic, (1L), "PMI", App::Prop_None, "What is toleranced");
     Characteristic.setEnums(CharacteristicEnums);
-    ADD_PROPERTY_TYPE(Feature, (nullptr), "PMI", App::Prop_None, "The toleranced feature");
+    PMI_ADD_REFERENCE_SIDE(Side, "References", "ReferenceKind", "ReferenceShape",
+                           "SavedGeometry", "SavedNames", "ReferenceCondition",
+                           "ReferenceMessage",
+                           "The toleranced feature: the faces or edges of the part the tolerance "
+                           "applies to. A missing one is kept and shown in red until picked "
+                           "again.");
+    ADD_PROPERTY_TYPE(Feature, (nullptr), "PMI",
+                      App::PropertyType(App::Prop_Hidden | App::Prop_NoPersist),
+                      "Older files only: the Feature object it was on.");
     ADD_PROPERTY_TYPE(ZoneShape, (0L), "PMI", App::Prop_None,
                       "The zone's shape: between two surfaces or lines (None), within a "
                       "cylinder or circle (Diameter), within a sphere (SphericalDiameter)");
@@ -137,7 +146,7 @@ const ElementReference* GeometricTolerance::calloutReference() const
 
 const ElementReference* GeometricTolerance::getReference() const
 {
-    return TolerancedFeature::referenceOf(Feature.getValue());
+    return Side.get();
 }
 
 DatumReferenceFrame* GeometricTolerance::getDatumSystem() const
@@ -241,6 +250,7 @@ void GeometricTolerance::onChanged(const App::Property* prop)
 
 App::DocumentObjectExecReturn* GeometricTolerance::execute()
 {
+    resolveReferences();
     // Its own rules; the set's (datum letters defined, ...) are PMI.check's
     updatePresentation();
     auto issues = Check::object(this);
@@ -250,11 +260,7 @@ App::DocumentObjectExecReturn* GeometricTolerance::execute()
             return App::DocumentObject::StdReturn;
         }
     }
-    auto feat = getReference();
-    if (feat && feat->getState() == Broken) {
-        setState(Broken, "its feature is broken: " + feat->message());
-    }
-    else {
+    if (!setStateOfReferences()) {
         setState(Ok);
     }
     return App::DocumentObject::StdReturn;

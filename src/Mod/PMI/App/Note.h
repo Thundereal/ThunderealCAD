@@ -29,6 +29,7 @@
 #include <App/PropertyStandard.h>
 
 #include "Callout.h"
+#include "ElementReference.h"
 
 namespace PMI
 {
@@ -44,8 +45,14 @@ public:
     App::PropertyStringList Text;
     /// A flag note's number; 0 for a plain note
     App::PropertyInteger Flag;
-    /// What it is about, if anything: a toleranced feature
+    /// What it is about, if anything
+    ReferenceSide Side;
+    /// Files from before the side only: the Feature object it was on
     App::PropertyLink Feature;
+    App::Property* legacyFeatureProperty() override
+    {
+        return &Feature;
+    }
 
     App::DocumentObjectExecReturn* execute() override;
     const ElementReference* calloutReference() const override;
@@ -53,7 +60,7 @@ public:
     std::u32string equivalentText() const override;
     LeaderStyle leaderStyle() const override
     {
-        return Feature.getValue() ? ArrowLeader : NoLeader;
+        return Side.active() ? ArrowLeader : NoLeader;
     }
 };
 

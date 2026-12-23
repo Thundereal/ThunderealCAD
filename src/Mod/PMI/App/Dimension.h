@@ -33,12 +33,12 @@
 #include <App/PropertyUnits.h>
 
 #include "Callout.h"
+#include "ElementReference.h"
 
 namespace PMI
 {
 
 struct Primitive;
-class ElementReference;
 
 /** A size or location dimension, or a basic one (docs/GDandT.md sec 4.4).
  *
@@ -54,8 +54,16 @@ public:
     Dimension();
 
     App::PropertyEnumeration Type;
-    /// One toleranced feature for a size, two for a location
+    /// What it measures: of a size the feature itself, of a distance or an
+    /// angle where it starts from, with SecondSide where it goes to
+    ReferenceSide Side;
+    ReferenceSide SecondSide;
+    /// Files from before the sides only: the Feature objects it was on
     App::PropertyLinkList Features;
+    App::Property* legacyFeatureProperty() override
+    {
+        return &Features;
+    }
     App::PropertyQuantity Nominal;
     App::PropertyQuantity Upper;
     App::PropertyQuantity Lower;

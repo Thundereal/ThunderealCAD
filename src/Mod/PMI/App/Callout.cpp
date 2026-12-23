@@ -124,7 +124,7 @@ Callout::Callout()
 
 bool Callout::isEdit(const App::Property* prop) const
 {
-    if (!prop || prop->getContainer() != this) {
+    if (!prop || prop->getContainer() != this || resolvingReferences()) {
         return false;
     }
     if (prop == &Plane || prop == &TextHeight || prop == &AttachedTo) {
@@ -151,7 +151,8 @@ void Callout::onChanged(const App::Property* prop)
     _landing.valid = false;
     // Edited: the callouts after it in its set take their slots by where it
     // lands, and do not depend on it -- so they are told (autoSlot)
-    if (!_placing && !isRestoring() && prop && prop->getContainer() == this
+    if (!_placing && !resolvingReferences() && !isRestoring() && prop
+        && prop->getContainer() == this
         && !(prop->getType() & (App::Prop_ReadOnly | App::Prop_Output)) && getDocument()
         && !getDocument()->testStatus(App::Document::Restoring)
         && !getDocument()->testStatus(App::Document::Recomputing)) {
@@ -614,6 +615,7 @@ std::vector<TopoDS_Shape> Callout::landingInputs() const
     };
     for (auto obj : getOutList()) {
         shapeOf(obj);
+        // A Feature object of a file from before the sides: its parts
         if (auto feat = TolerancedFeature::referenceOf(obj)) {
             for (auto part : feat->references().getValues()) {
                 shapeOf(part);

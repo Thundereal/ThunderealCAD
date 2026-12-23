@@ -407,10 +407,9 @@ private:
     /// pattern of features: a composite group shape aspect of a composite shape aspect a
     /// hole): kept on it by their elements, for the export to group them so again. Read once
     /// the supplemental geometry is objects of its own (aspectsAll)
-    void aspects(App::DocumentObject* annotation, const TDF_Label& l,
-                 std::vector<App::DocumentObject*> sides)
+    void aspects(App::DocumentObject* annotation, const TDF_Label& l)
     {
-        _aspects.push_back({annotation, l, std::move(sides)});
+        _aspects.push_back({annotation, l});
     }
 
     void aspectsAll()
@@ -437,9 +436,7 @@ private:
             for (std::size_t side = 0; side < 2; ++side) {
                 TCollection_AsciiString structure;
                 std::string named;
-                auto tf = side < pending.sides.size()
-                    ? TolerancedFeature::referenceOf(pending.sides[side])
-                    : nullptr;
+                auto tf = ElementReference::of(pending.annotation, side);
                 if (tf && XCAFDoc_DimTolTool::GetAspectStructure(pending.label, side == 1,
                                                                  structure)) {
                     std::vector<Part::Feature*> objects;
@@ -532,53 +529,29 @@ private:
         return Api::getSet(obj, true);
     }
 
-    TolerancedFeature* feature(const Faces& f, bool axis)
+    /// Put \a side of an annotation on the faces \a f: on their axis if \a axis and they
+    /// have one
+    void refer(ReferenceSide& side, const Faces& f, bool axis)
     {
         if (f.whole) {
-            return Api::feature(set(partOf(f.object)), partOf(f.object), {}, "WholePart");
+            Api::refer(side, partOf(f.object), {}, "WholePart");
+            return;
         }
         bool axial = f.type == Primitive::Cylinder || f.type == Primitive::Cone
             || f.type == Primitive::Circle;
         const char* kind = axis && axial ? "Axis" : nullptr;
         if (f.beside.empty()) {
-            return Api::feature(set(partOf(f.object)), f.object, f.names, kind);
+            Api::refer(side, f.object, f.names, kind);
+            return;
         }
-        // The solid's elements and those beside it: one feature of them all, the solid's
-        // first (AnnotationSet::solidOf)
+        // The solid's elements and those beside it: on them all, the solid's first
+        // (AnnotationSet::solidOf)
         std::vector<App::PropertyLinkSubList::SubSet> want {{f.object, f.names}};
         for (auto& [obj, names] : f.beside) {
             want.emplace_back(obj, names);
         }
-        auto key = [](const std::vector<App::PropertyLinkSubList::SubSet>& refs) {
-            std::set<std::pair<App::DocumentObject*, std::string>> out;
-            for (auto& [obj, subs] : refs) {
-                for (auto& sub : subs) {
-                    out.emplace(obj, Data::oldElementName(sub.c_str()));
-                }
-            }
-            return out;
-        };
-        auto aset = set(partOf(f.object));
-        if (!aset) {
-            return nullptr;
-        }
-        const auto wanted = key(want);
-        for (auto feat : aset->features()) {
-            auto refs = feat->References.getSubListValues();
-            if (!refs.empty() && refs.front().first == f.object && key(refs) == wanted
-                && (!kind || std::string(feat->reference().kindName()) == kind)) {
-                return feat;
-            }
-        }
-        // Made as any other is, then given those beside it too
-        auto feat = static_cast<TolerancedFeature*>(_info.doc->addObject(
-            TolerancedFeature::getClassTypeId().getName(), "Feature"));
-        aset->addObject(feat);
-        feat->References.setSubListValues(want);
-        if (kind) {
-            feat->Kind.setValue(kind);
-        }
-        return feat;
+        side.References.setSubListValues(want);
+        side.Kind.setValue(kind ? kind : ElementReference::KindEnums[0]);
     }
 
     /// The part an object's PMI is of: its own, or -- supplemental geometry
@@ -759,10 +732,10 @@ private:
         _byLetter.emplace(lettered(f.object, letter), d);
         _anyOf.emplace(letter, d);
         d->Letter.setValue(letter);
-        d->Feature.setValue(feature(f, true));
+        refer(d->Side, f, true);
         // How its feature groups its shapes (NIST STC-09's datum E: a hole's faces and a hole
         // occurrence), and its name
-        aspects(d, l, {d->Feature.getValue()});
+        aspects(d, l);
         place(d, f.object, obj->HasPlane(), obj->GetPlane(), obj->HasPointText(),
               obj->GetPointTextAttach());
         graphic(d, f.object, obj);
@@ -931,7 +904,7 @@ private:
             t->Width.setValue(obj->GetDatumTargetWidth());
         }
         if (onFaces) {
-            t->Feature.setValue(feature(f, false));
+            refer(t->Side, f, false);
         }
         place(t, owner, obj->HasPlane(), obj->GetPlane(), obj->HasPointText(),
               obj->GetPointTextAttach());
@@ -1049,7 +1022,6 @@ private:
                                               + why);
                     continue;
                 }
-                TolerancedFeature* feat = feature(f, false);
                 auto s = set(partOf(f.object));
                 auto hole = static_cast<Hole*>(_info.doc->addObject("PMI::Hole", "Hole"));
                 s->addObject(hole);
@@ -1070,7 +1042,7 @@ private:
                 hole->Axes.setValue(placementOf(def.Axes));
                 // In the set's coordinates, as a callout's plane is
                 hole->Position.setValue(f.object->Placement.getValue() * placementOf(position));
-                hole->Feature.setValue(feat);
+                refer(hole->Side, f, false);
                 keepUUID(hole, o);
                 keepUUID(hole, d, "StepDefinitionUUID");
                 ++_report.holes;
@@ -1532,7 +1504,13 @@ private:
         for (auto& [t, feat] : curves) {
             mine.insert(feat);
         }
-        auto features = _info.doc->getObjectsOfType(TolerancedFeature::getClassTypeId());
+        // What every annotation is on, each side
+        std::vector<App::PropertyLinkSubList*> features;
+        for (auto o : _info.doc->getObjectsOfType(Annotation::getClassTypeId())) {
+            for (auto side : static_cast<Annotation*>(o)->referenceSides()) {
+                features.push_back(&side->References);
+            }
+        }
         for (auto o : _info.doc->getObjectsOfType(Part::Feature::getClassTypeId())) {
             auto feat = static_cast<Part::Feature*>(o);
             if (mine.count(feat)) {
@@ -1573,9 +1551,8 @@ private:
                 return {};
             };
             Part::TopoShape old(s);
-            for (auto f : features) {
-                auto tf = static_cast<TolerancedFeature*>(f);
-                auto refs = tf->References.getSubListValues();
+            for (auto references : features) {
+                auto refs = references->getSubListValues();
                 bool changed = false;
                 std::vector<App::PropertyLinkSubList::SubSet> out;
                 for (auto& [obj, subs] : refs) {
@@ -1619,7 +1596,7 @@ private:
                     }
                 }
                 if (changed) {
-                    tf->References.setSubListValues(out);
+                    references->setSubListValues(out);
                 }
             }
             if (left.IsNull()) {
@@ -2046,8 +2023,8 @@ private:
         auto gt = add<GT>(f.object, "PMI::GeometricTolerance", "Tolerance");
         made(k.str(), l, gt);
         gt->Characteristic.setValue(ch);
-        gt->Feature.setValue(feature(f, axis));
-        aspects(gt, l, {gt->Feature.getValue()});
+        refer(gt->Side, f, axis);
+        aspects(gt, l);
         gt->ZoneShape.setValue(zone);
         gt->Value.setValue(obj->GetValue());
         switch (obj->GetMaterialRequirementModifier()) {
@@ -2394,12 +2371,11 @@ private:
             return c.type == Primitive::Circle && p.type == Primitive::Plane
                 && c.dir.IsParallel(p.dir, 1e-9);
         };
-        std::vector<App::DocumentObject*> feats {feature(f1, location && !rims(f1, f2))};
+        refer(dim->Side, f1, location && !rims(f1, f2));
         if (location) {
-            feats.push_back(feature(f2, !rims(f2, f1)));
+            refer(dim->SecondSide, f2, !rims(f2, f1));
         }
-        dim->Features.setValues(feats);
-        aspects(dim, l, feats);
+        aspects(dim, l);
         double value = obj->GetValue();
         // The file's, until the model is measured: kept where it cannot be
         // (a curve length along faces, a width of what is not two planes)
@@ -2619,7 +2595,7 @@ private:
             n->Text.setValues(lines);
         }
         if (onFaces) {
-            n->Feature.setValue(feature(f, false));
+            refer(n->Side, f, false);
         }
         place(n, owner, p.obj->HasPlane(), p.obj->GetPlane(), p.obj->HasTextPoint(),
               p.obj->GetPointTextAttach());
@@ -2866,7 +2842,6 @@ public:
     {
         App::DocumentObject* annotation;
         TDF_Label label;
-        std::vector<App::DocumentObject*> sides;
     };
     std::vector<PendingAspects> _aspects;
     /// Each element of an object by its TShape, its index; 0 if there twice

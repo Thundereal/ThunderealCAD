@@ -32,6 +32,7 @@ using namespace PMI;
 PROPERTY_SOURCE(PMI::Hole, PMI::Annotation)
 
 Hole::Hole()
+    : Side(this)
 {
     ADD_PROPERTY_TYPE(Kind, ("basic_round_hole"), "Hole", App::Prop_None,
                       "The STEP type of its definition");
@@ -64,5 +65,21 @@ Hole::Hole()
                       "This occurrence's name in the file");
     ADD_PROPERTY_TYPE(Position, (Base::Placement()), "Hole", App::Prop_None,
                       "Where this occurrence is, in its part's coordinates");
-    ADD_PROPERTY_TYPE(Feature, (nullptr), "Hole", App::Prop_None, "Its faces");
+    PMI_ADD_REFERENCE_SIDE(Side, "References", "ReferenceKind", "ReferenceShape",
+                           "SavedGeometry", "SavedNames", "ReferenceCondition",
+                           "ReferenceMessage",
+                           "The faces of the part the hole is made of. A missing one is kept until "
+                           "picked again.");
+    ADD_PROPERTY_TYPE(Feature, (nullptr), "Hole",
+                      App::PropertyType(App::Prop_Hidden | App::Prop_NoPersist),
+                      "Older files only: the Feature object it was on.");
+}
+
+App::DocumentObjectExecReturn* Hole::execute()
+{
+    resolveReferences();
+    if (!setStateOfReferences()) {
+        setState(Ok);
+    }
+    return App::DocumentObject::StdReturn;
 }

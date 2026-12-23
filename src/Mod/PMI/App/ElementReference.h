@@ -154,6 +154,15 @@ public:
 
     /// Whether it is on exactly these elements of \a part
     bool refersTo(const App::DocumentObject* part, const std::vector<std::string>& subs) const;
+    /// Whether two are on the same place: the same elements, the same taken
+    /// of them. What annotations on one feature are told by (a tolerance
+    /// stacked under its hole's diameter, the segments of a composite frame);
+    /// two that are none are the same
+    static bool samePlace(const ElementReference* a, const ElementReference* b);
+    /// What \a obj is on, its side \a side: an annotation's, or a Feature
+    /// object's of a file from before they were the annotation's own; null
+    /// if it is on nothing
+    static const ElementReference* of(const App::DocumentObject* obj, std::size_t side = 0);
 
 private:
     /// The faces of the part a WholePart reference is, as the part is now
@@ -172,6 +181,95 @@ private:
     Primitive _primitive;
     bool _size = false;
 };
+
+/** One side of an annotation: the properties it refers with, and the
+ * reference that works on them. A member of its annotation, which adds the
+ * properties under its own names (PMI_ADD_REFERENCE_SIDE): one of most, two
+ * of a distance or an angle.
+ */
+struct PMIExport ReferenceSide
+{
+    explicit ReferenceSide(const App::DocumentObject* holder);
+    ReferenceSide(const ReferenceSide&) = delete;
+    ReferenceSide& operator=(const ReferenceSide&) = delete;
+
+    App::PropertyLinkSubList References;
+    App::PropertyEnumeration Kind;
+    /// The elements found, or the derived axis / plane / point
+    Part::PropertyPartShape Shape;
+    Part::PropertyPartShape SavedGeometry;
+    App::PropertyStringList SavedNames;
+    /// Whether they were found: an Annotation::StateValue
+    App::PropertyEnumeration Condition;
+    App::PropertyString Message;
+
+    ElementReference reference;
+
+    /// Whether it refers to anything
+    bool active() const
+    {
+        return !References.getValues().empty();
+    }
+    /// Its reference, null if it refers to nothing
+    const ElementReference* get() const
+    {
+        return active() ? &reference : nullptr;
+    }
+    /// What \a other holds taken over: the references, the kind, what was
+    /// saved of them and their state; everything derived made again of it
+    void take(const App::PropertyLinkSubList& references, const App::PropertyEnumeration& kind,
+              const Part::PropertyPartShape& savedGeometry,
+              const App::PropertyStringList& savedNames,
+              const App::PropertyEnumeration& condition, const App::PropertyString& message);
+    /// On nothing
+    void clear();
+    /// Found again, or with nothing referred to nothing left of it
+    void resolve();
+
+    static const char* kindDocumentation();
+};
+
+/** Adds the properties of the ReferenceSide \a _side_ of an annotation
+ * under the names given, in its constructor, and makes it one of its sides.
+ */
+// NOLINTBEGIN(cppcoreguidelines-macro-usage)
+#define PMI_ADD_REFERENCE_SIDE(_side_, _references_, _kind_, _shape_, _geometry_, _names_,        \
+                               _condition_, _message_, _doc_)                                     \
+    do {                                                                                          \
+        _ADD_PROPERTY_TYPE(_references_, _side_.References, (nullptr), "PMI", App::Prop_None,     \
+                           _doc_);                                                                \
+        /* Refers, as the set's Part does: claims nothing */                                      \
+        this->_side_.References.setReferOnly(true);                                               \
+        _ADD_PROPERTY_TYPE(_kind_, _side_.Kind, (0L), "PMI", App::Prop_None,                      \
+                           PMI::ReferenceSide::kindDocumentation());                              \
+        this->_side_.Kind.setEnums(PMI::ElementReference::KindEnums);                             \
+        /* The shape and the condition are not outputs: what depends on the annotation is */      \
+        /* recomputed when one of them changes (docs/InputProperties.md sec 2) */                 \
+        _ADD_PROPERTY_TYPE(_shape_, _side_.Shape, (TopoDS_Shape()), "PMI",                        \
+                           App::PropertyType(App::Prop_ReadOnly | App::Prop_Transient),           \
+                           "What the references are on the part now: the faces, edges or "        \
+                           "points found, or the axis, plane or point taken of them. Read only.");\
+        _ADD_PROPERTY_TYPE(_geometry_, _side_.SavedGeometry, (TopoDS_Shape()), "PMI",             \
+                           App::PropertyType(App::Prop_Output | App::Prop_ReadOnly                \
+                                             | App::Prop_Hidden),                                 \
+                           "The references as last found: what a missing one is drawn with "      \
+                           "and found again by.");                                                \
+        _ADD_PROPERTY_TYPE(_names_, _side_.SavedNames, (), "PMI",                                 \
+                           App::PropertyType(App::Prop_Output | App::Prop_ReadOnly                \
+                                             | App::Prop_Hidden),                                 \
+                           "The history names of the references as last found.");                 \
+        _ADD_PROPERTY_TYPE(_condition_, _side_.Condition, (0L), "PMI",                            \
+                           App::PropertyType(App::Prop_ReadOnly | App::Prop_Hidden),              \
+                           "Whether the references were found: Ok, Remapped (found again by "     \
+                           "history or exact shape), Broken (missing) or Invalid.");              \
+        this->_side_.Condition.setEnums(PMI::Annotation::StateEnums);                             \
+        _ADD_PROPERTY_TYPE(_message_, _side_.Message, (""), "PMI",                                \
+                           App::PropertyType(App::Prop_Output | App::Prop_ReadOnly                \
+                                             | App::Prop_Hidden),                                 \
+                           "What is missing or was found again of the references.");              \
+        this->addReferenceSide(&this->_side_);                                                    \
+    } while (0)
+// NOLINTEND(cppcoreguidelines-macro-usage)
 
 }  // namespace PMI
 

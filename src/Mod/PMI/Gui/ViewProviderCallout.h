@@ -136,14 +136,20 @@ private:
     SoSeparator* _turning = nullptr;
     std::vector<std::unique_ptr<ShapeLines>> _uprights;
     ShapeLines _outline;
+    /// What is taken of its faces -- an axis, a centre plane, a point --
+    /// dashed, beside the outline and while it is shown
+    ShapeLines _derived;
     SoGroup* _body = nullptr;
     SoSwitch* _cross = nullptr;
     bool _lit = false;
 };
 
-/** A toleranced feature: nothing for the faces themselves, the derived
- * axis, centre plane or point drawn dashed as construction geometry
- * (upstream's PMI_ConstructionGeometry)
+/** A toleranced feature as an object of its own, which files from before
+ * the annotations held what they are on have: nothing for the faces
+ * themselves, the derived axis, centre plane or point drawn dashed as
+ * construction geometry (upstream's PMI_ConstructionGeometry). An
+ * annotation draws its own while it is picked (ViewProviderCallout::
+ * showFaces).
  */
 class PMIGuiExport ViewProviderFeature: public Gui::ViewProviderDocumentObject
 {

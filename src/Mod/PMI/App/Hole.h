@@ -31,6 +31,7 @@
 #include <App/PropertyUnits.h>
 
 #include "Annotation.h"
+#include "ElementReference.h"
 
 namespace PMI
 {
@@ -76,7 +77,20 @@ public:
     /// Where this occurrence of it is, in its part's coordinates
     App::PropertyPlacement Position;
     /// Its faces
+    ReferenceSide Side;
+    /// Files from before the side only: the Feature object it was on
     App::PropertyLink Feature;
+    App::Property* legacyFeatureProperty() override
+    {
+        return &Feature;
+    }
+
+    const ElementReference* getReference() const
+    {
+        return Side.get();
+    }
+
+    App::DocumentObjectExecReturn* execute() override;
 };
 
 }  // namespace PMI

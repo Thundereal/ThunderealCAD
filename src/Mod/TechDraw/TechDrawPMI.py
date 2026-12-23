@@ -979,11 +979,23 @@ def _global(obj, sub=""):
     return shape
 
 
-def _faces_of(feat, kind="Face"):
-    """A toleranced feature's faces, or its elements of another \a kind, in the
-    document's coordinates"""
+def _refs(obj):
+    """What an annotation is on, one for each side that is on something: its
+    References, as [(object, [element, ...]), ...], and after them a distance's or
+    an angle's SecondReferences"""
     found = []
-    for obj, subs in feat.References:
+    for name in ("References", "SecondReferences"):
+        refs = getattr(obj, name, None)
+        if refs:
+            found.append(refs)
+    return found
+
+
+def _faces_of(refs, kind="Face"):
+    """The faces one side of an annotation is on (_refs), or its elements of
+    another \a kind, in the document's coordinates"""
+    found = []
+    for obj, subs in refs:
         for sub in subs:
             if sub.startswith(kind):
                 try:
@@ -994,9 +1006,9 @@ def _faces_of(feat, kind="Face"):
 
 
 def _feature_faces(callout):
-    """Its feature's faces, in the document's coordinates"""
-    feat = getattr(callout, "Feature", None)
-    return _faces_of(feat) if feat is not None else []
+    """The faces it is on, in the document's coordinates"""
+    refs = _refs(callout)
+    return _faces_of(refs[0]) if refs else []
 
 
 def _on(faces, edge):
@@ -1242,7 +1254,7 @@ def _unknown(dim):
         return ANGLE
     if dim.Type == "Distance" and len(sides) == 2:
         # A hole's or a pin's rim stands for it as its face does
-        axes = [_axis_of(f) for f in dim.Features]
+        axes = [_axis_of(refs) for refs in _refs(dim)]
         if all(axis or any(isinstance(f.Surface, Part.Plane) for f in side)
                for axis, side in zip(axes, sides)):
             return None
@@ -1253,17 +1265,19 @@ def _unknown(dim):
 
 def _sides(dim):
     """The faces of each of the two things \a dim is between"""
+    refs = _refs(dim)
     if dim.Type in ("Width", "AngularSize"):
-        return [[f] for f in (_faces_of(dim.Features[0]) if dim.Features else [])]
-    return [_faces_of(f) for f in dim.Features]
+        return [[f] for f in (_faces_of(refs[0]) if refs else [])]
+    return [_faces_of(side) for side in refs]
 
 
 def _edge_of(dim):
     """The one edge a length along an edge is of, in the document's coordinates; or
     None: a file's may be of several, or along faces"""
-    if dim.Type != "CurveLength" or len(dim.Features) != 1:
+    refs = _refs(dim)
+    if dim.Type != "CurveLength" or len(refs) != 1:
         return None
-    subs = [(obj, sub) for obj, names in dim.Features[0].References for sub in names]
+    subs = [(obj, sub) for obj, names in refs[0] for sub in names]
     if len(subs) != 1 or not subs[0][1].startswith("Edge"):
         return None
     try:
@@ -1307,10 +1321,10 @@ def _length_plan(view, names, shape, dim, scale, extent, at):
     return None
 
 
-def _axis_of(feat):
-    """The axis of the hole or the pin a toleranced feature is, or of its rim: (a
-    point, its direction) in the document's coordinates, or None"""
-    for obj, subs in feat.References:
+def _axis_of(refs):
+    """The axis of the hole or the pin one side of an annotation is on (_refs), or
+    of its rim: (a point, its direction) in the document's coordinates, or None"""
+    for obj, subs in refs:
         for sub in subs:
             try:
                 e = _global(obj, sub)
@@ -1322,12 +1336,12 @@ def _axis_of(feat):
     return None
 
 
-def _hold(view, names, shape, feat, faces, direction, offset):
+def _hold(view, names, shape, refs, faces, direction, offset):
     """What a distance holds on to in the view for one of its two sides: (the
     view's element, its line's direction or None, a point of it) -- the line of a
     plane seen edge-on, or, looking along a hole's or a pin's axis, the view's
     own point at its centre; or None"""
-    axis = _axis_of(feat)
+    axis = _axis_of(refs)
     if axis is None:
         found = _edge_on(view, names, shape, faces, direction)
         if found is None:
@@ -1351,8 +1365,8 @@ def _dimension(view, names, shape, dim, direction, scale, extent, at=None, offse
     radius's beside its circle all the same, its line level), or None when the view does
     not show it true"""
     if dim.Type in ("Diameter", "Radius"):
-        faces = [f for feat in dim.Features for f in _faces_of(feat)]
-        edges = [e for feat in dim.Features for e in _faces_of(feat, "Edge")]
+        faces = [f for refs in _refs(dim) for f in _faces_of(refs)]
+        edges = [e for refs in _refs(dim) for e in _faces_of(refs, "Edge")]
         found = _end_on(view, names, shape, faces, direction, edges)
         if found is None:
             return None
@@ -1377,8 +1391,8 @@ def _dimension(view, names, shape, dim, direction, scale, extent, at=None, offse
     if len(sides) != 2:
         return None
     if dim.Type == "Distance":
-        found = [_hold(view, names, shape, feat, side, direction, offset)
-                 for feat, side in zip(dim.Features, sides)]
+        found = [_hold(view, names, shape, refs, side, direction, offset)
+                 for refs, side in zip(_refs(dim), sides)]
         if None in found:
             return None
         return _distance_plan(dim, found, scale, extent, at)

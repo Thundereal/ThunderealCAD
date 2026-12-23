@@ -163,7 +163,7 @@ void checkTolerance(const GT* gt, const AnnotationSet* set, std::vector<Issue>& 
         else if (upper->getCharacteristic() != c || (c != GT::Position && cat != GT::Profile)) {
             error("a composite frame is of position or profile, the same in every segment");
         }
-        else if (upper->getReference() != feat) {
+        else if (!ElementReference::samePlace(upper->getReference(), feat)) {
             error("the segments of a composite frame tolerance the same feature");
         }
     }
@@ -322,6 +322,19 @@ std::vector<Issue> Check::set(const AnnotationSet* set)
     for (auto obj : set->Group.getValues()) {
         auto issues = object(obj);
         out.insert(out.end(), issues.begin(), issues.end());
+        // What it is on, each side: missing, found again otherwise, or not
+        // what its kind needs. Not where it follows Feature objects, which
+        // say so themselves; a tolerance says that its feature is missing
+        // in its own rules
+        auto anno = freecad_cast<Annotation*>(obj);
+        if (anno && anno->legacyFeatures().empty()) {
+            for (auto side : anno->referenceSides()) {
+                auto ref = side->get();
+                if (ref && !(ref->getState() == Annotation::Broken && obj->isDerivedFrom<GT>())) {
+                    checkFeature(obj, ref, out);
+                }
+            }
+        }
         if (auto datum = freecad_cast<Datum*>(obj)) {
             const std::string letter = datum->Letter.getStrValue();
             Solid solid = datum->solid();

@@ -938,7 +938,7 @@ private:
                 continue;
             }
             guard(hole, [&]() {
-                auto feat = TolerancedFeature::referenceOf(hole->Feature.getValue());
+                auto feat = hole->getReference();
                 NCollection_Sequence<TDF_Label> faces;
                 std::string why;
                 if (!feat || !labels(feat, ex, faces, why)) {
@@ -1118,7 +1118,7 @@ private:
 
     void datum(Datum* d, Exported& ex)
     {
-        auto feature = TolerancedFeature::referenceOf(d->Feature.getValue());
+        auto feature = d->getReference();
         if (!feature && !d->Targets.getValues().empty()) {
             // Established by its targets alone: they carry its letter
             return;
@@ -1180,7 +1180,7 @@ private:
         }
         NCollection_Sequence<TDF_Label> shapes;
         std::string why;
-        auto feature = TolerancedFeature::referenceOf(t->Feature.getValue());
+        auto feature = t->calloutReference();
         if (type == XCAFDimTolObjects_DatumTargetType_Area || feature) {
             if (!labels(feature, ex, shapes, why)) {
                 return skip(t, why);
@@ -1303,7 +1303,7 @@ private:
         if (!characteristic(gt->Characteristic.getValue(), type)) {
             return skip(gt, "it has no characteristic");
         }
-        auto feature = TolerancedFeature::referenceOf(gt->Feature.getValue());
+        auto feature = gt->getReference();
         NCollection_Sequence<TDF_Label> shapes;
         std::vector<std::string> names;
         std::string why;
@@ -1616,7 +1616,7 @@ private:
     {
         NCollection_Sequence<TDF_Label> shapes;
         std::string why;
-        auto feature = TolerancedFeature::referenceOf(n->Feature.getValue());
+        auto feature = n->calloutReference();
         if (feature && !labels(feature, ex, shapes, why)) {
             return skip(n, why);
         }

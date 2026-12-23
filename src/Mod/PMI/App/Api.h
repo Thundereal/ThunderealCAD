@@ -32,6 +32,7 @@
 
 namespace App
 {
+class Document;
 class DocumentObject;
 }
 
@@ -41,6 +42,7 @@ namespace PMI
 class AnnotationSet;
 class Callout;
 class ElementReference;
+struct ReferenceSide;
 class TolerancedFeature;
 
 /** What the commands do, App side: headless, scriptable, tested
@@ -69,6 +71,22 @@ PMIExport AnnotationSet* getSet(App::DocumentObject* part, bool create = true);
 PMIExport TolerancedFeature* feature(AnnotationSet* set, App::DocumentObject* solid,
                                      const std::vector<std::string>& faces,
                                      const char* kind = nullptr);
+
+/** Put \a side of an annotation on \a faces of \a solid, as \a kind
+ * ("WholePart" names no face). Throws for a kind that is none and for an
+ * element the solid has not, as feature() does. False, and nothing done,
+ * with no solid or nothing to be on.
+ */
+PMIExport bool refer(ReferenceSide& side, App::DocumentObject* solid,
+                     const std::vector<std::string>& faces, const char* kind = nullptr);
+
+/** What is left of a file from before the references were the annotations'
+ * own, when the read of \a doc is over: each annotation takes over what its
+ * Feature objects (PMI::TolerancedFeature) hold and lets go of them, and the
+ * objects nothing but a set lists go. Nothing is left touched by it, and it is
+ * no step to undo. How many objects went.
+ */
+PMIExport int dropUnusedFeatures(App::Document& doc);
 
 /// The set's datum reference frame with exactly these compartments, made if
 /// there is none: one per distinct frame (CAx-IF sec 6.9.8)

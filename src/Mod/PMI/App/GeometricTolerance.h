@@ -30,12 +30,12 @@
 #include <App/PropertyUnits.h>
 
 #include "Callout.h"
+#include "ElementReference.h"
 
 namespace PMI
 {
 
 class DatumReferenceFrame;
-class ElementReference;
 
 /** A feature control frame (docs/GDandT.md sec 4.5). Upstream's
  * PMI_GeometricTolerance. The enumerations follow OCCT's
@@ -49,7 +49,14 @@ public:
     GeometricTolerance();
 
     App::PropertyEnumeration Characteristic;
+    /// The toleranced feature
+    ReferenceSide Side;
+    /// Files from before the side only: the Feature object it was on
     App::PropertyLink Feature;
+    App::Property* legacyFeatureProperty() override
+    {
+        return &Feature;
+    }
     App::PropertyEnumeration ZoneShape;
     App::PropertyLength Value;
     App::PropertyEnumeration MaterialCondition;

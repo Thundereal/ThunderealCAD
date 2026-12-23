@@ -1192,6 +1192,43 @@ class TestMarksOnTheirOwnFace(unittest.TestCase):
         self.assertEqual(sorted(o.Name for o in updated), sorted((front.Name, arc.Name)))
         self.assertEqual([TechDrawPMI._subs(d) for d in (front, arc)], subs)
 
+    def test_the_size_of_a_picked_edge(self):
+        """An arc's radius and a rim's diameter come over from the edge itself, one on
+        the far side too, to the circle the view shows there; not where it shows the
+        edge from beside (register 972)"""
+        box = Part.makeBox(60, 40, 10)
+        box = box.makeFillet(5, [e for e in box.Edges if abs(e.tangentAt(0).z) > 0.9])
+        self.part(box.cut(Part.makeCylinder(4, 10, V(30, 20, 0))))
+        middle = V(55 + 5 * math.cos(math.pi / 4), 35 + 5 * math.sin(math.pi / 4), 0)
+        other = V(5 - 5 * math.cos(math.pi / 4), 5 - 5 * math.sin(math.pi / 4), 0)
+        for name, kind, points in (
+                ("Arc", "Radius", (middle + V(0, 0, 10), V(60, 35, 10))),
+                ("Under", "Radius", (other, V(0, 5, 0))),
+                ("Rim", "Diameter", (V(34, 20, 10), V(26, 20, 10)))):
+            feat = self.add("TolerancedFeature", "Feature",
+                            References=[(self.solid, [self.edge(*points)])])
+            self.add("Dimension", name, Type=kind, Features=[feat])
+        self.doc.recompute()
+        view = self.look()
+        result = TechDrawPMI.importAnnotations(view, every=True)
+        self.assertEqual({o.Name: why for o, why in result.left}, {})
+        got = {o.Source.Name: o for o in result[0]}
+        self.assertEqual(sorted(got), ["Arc", "Rim", "Under"])
+        self.doc.recompute()
+        for name, kind, size, centre in (("Arc", "Radius", 5, V(25, 15, 0)),
+                                         ("Under", "Radius", 5, V(-25, -15, 0)),
+                                         ("Rim", "Diameter", 8, V(0, 0, 0))):
+            d = got[name]
+            self.assertEqual(d.Type, kind)
+            self.assertAlmostEqual(d.getRawValue(), size, places=4)
+            self.assertNotIn("Invalid", d.State, name)
+            shown = view.getEdgeByIndex(int(TechDrawPMI._subs(d)[0][4:]))
+            self.assertLess((shown.Curve.Center - centre).Length, 1e-4, name)
+        beside = self.look(V(0, -1, 0), at=(140, 40))
+        result = TechDrawPMI.importAnnotations(beside, every=True)
+        self.assertEqual({o.Name: why for o, why in result.left},
+                         {n: TechDrawPMI.NOT_TRUE for n in ("Arc", "Rim", "Under")})
+
     def test_one_diameter_for_several_holes(self):
         shape = Part.makeBox(60, 40, 10)
         spots = ((10, 10), (50, 10), (10, 30), (50, 30))

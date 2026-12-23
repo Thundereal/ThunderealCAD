@@ -219,9 +219,11 @@ def run():
         check("the Body has an annotation set and a solid body",
               pmi is not None and pmi in body.Group and len(solids) == 1,
               (pmi and pmi.Name, [s.Name for s in solids]))
-        refs = flat.Feature.References if flat else None
-        check("its feature refers to the solid body",
-              refs and refs[0][0] == solids[0], refs)
+        refs = flat.References if flat else None
+        check("it refers to the solid body itself, with no Feature object made",
+              refs and refs[0][0] == solids[0]
+              and not [o.Name for o in doc.Objects if o.TypeId == "PMI::TolerancedFeature"],
+              (refs, [o.Name for o in doc.Objects if o.TypeId == "PMI::TolerancedFeature"]))
         check("drawn by PMIGui's view provider",
               flat.ViewObject.TypeId == "PMIGui::ViewProviderCallout", flat.ViewObject.TypeId)
 
@@ -247,7 +249,7 @@ def run():
         pos = newest(doc, "PMI::GeometricTolerance")
         check("one on the hole is a position of its axis in a diameter zone",
               pos != flat and pos.Characteristic == "Position" and pos.ZoneShape == "Diameter"
-              and pos.Feature.Kind == "Axis", (pos.Characteristic, pos.Feature.Kind))
+              and pos.ReferenceKind == "Axis", (pos.Characteristic, pos.ReferenceKind))
         p = panel()
         chars = p.findChild(QtWidgets.QComboBox, "characteristic")
         offered_chars = [chars.itemText(i) for i in range(chars.count())]
@@ -301,7 +303,7 @@ def run():
         Gui.runCommand("PMI_Dimension")
         pump(20)
         across = newest(doc, "PMI::Dimension")
-        refs = across.Features[0].References if across.Features else []
+        refs = across.References
         check("on two edges, the distance between them, 20, on the solid's edges",
               across.Type == "Distance" and abs(across.Nominal.Value - 20) < 1e-6
               and refs and refs[0][1][0].startswith("Edge"), (across.Type, across.Nominal, refs))

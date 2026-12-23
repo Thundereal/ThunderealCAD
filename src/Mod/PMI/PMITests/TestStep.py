@@ -39,6 +39,19 @@ def objects(doc, kind):
     return [o for o in doc.Objects if o.TypeId == "PMI::" + kind]
 
 
+def sides(doc):
+    """What the annotations of \a doc are on: the references of each, its second
+    side's too"""
+    found = []
+    for o in doc.Objects:
+        if not o.TypeId.startswith("PMI::") or o.TypeId == "PMI::TolerancedFeature":
+            continue
+        for name in ("References", "SecondReferences"):
+            if name in o.PropertiesList and getattr(o, name):
+                found.append(getattr(o, name))
+    return found
+
+
 # The NIST set's tolerances per unit: (file, characteristic, basis, size, second side), in mm
 PER_UNIT = (
     ("nist_ctc_03_asme1_ap242-e2.stp", "Flatness", "Rectangle", 6.35, 6.35),
@@ -406,7 +419,7 @@ class TestStepImport(Base):
         # SET_REPRESENTATION_ITEM: read by the OCCT fork (sec 5.3, item 6)
         faces = {}
         for d in objects(self.doc, "Datum"):
-            faces[d.Letter] = sum(len(subs) for _, subs in d.Feature.References)
+            faces[d.Letter] = sum(len(subs) for _, subs in d.References)
         self.assertEqual(faces, {"A": 1, "B": 2, "C": 2})
 
     def test_beside_the_part_on_its_faces(self):
@@ -417,8 +430,8 @@ class TestStepImport(Base):
         counts = {k: len(getattr(part.Shape, k + "es" if k == "Vertex" else k + "s"))
                   for k in ("Face", "Edge", "Vertex")}
         edges = []
-        for feat in objects(self.doc, "TolerancedFeature"):
-            for obj, subs in feat.References:
+        for refs in sides(self.doc):
+            for obj, subs in refs:
                 self.assertEqual(obj, part)
                 for s in subs:
                     kind = s.rstrip("0123456789")
@@ -1059,7 +1072,7 @@ class TestNistSet(Base):
         doc = self.read(os.path.join(nist, "nist_ctc_04_asme1_ap242-e1.stp"))
         self.assertEqual(texts(doc), [("A",), ("B",), ("C",), ("\u2334",)])
         # On what the file says they are of: a datum's faces
-        self.assertTrue(all(n.Feature for n in objects(doc, "Note") if n.Text))
+        self.assertTrue(all(n.References for n in objects(doc, "Note") if n.Text))
         again = self.write_and_read(doc)
         self.assertEqual(texts(again), texts(doc))
         with open(self.written, errors="replace") as f:
@@ -1257,7 +1270,7 @@ class TestNistSet(Base):
                 self.assertEqual([d.Label for d in dims if d.ImportedGraphic.isNull()], [])
                 self.assertEqual(len(objects(doc, "Note")), notes)
                 of_all = [t for t in objects(doc, "GeometricTolerance")
-                          if t.Feature.Kind == "WholePart"]
+                          if t.ReferenceKind == "WholePart"]
                 self.assertEqual([(t.Characteristic, t.ImportedGraphicName, t.Condition,
                                    t.ImportedGraphic.isNull()) for t in of_all],
                                  [("ProfileOfSurface", general, "Ok", False)] * whole)
@@ -1399,12 +1412,12 @@ class TestNistSet(Base):
         self.assertEqual(kinds["ProfileOfSurface"], 10, kinds)
         for g in gts:
             self.assertEqual(g.Condition, "Ok", (g.Label, g.ConditionMessage))
-            subs = [s for r in g.Feature.References for s in r[1]]
+            subs = [s for r in g.References for s in r[1]]
             self.assertTrue(subs and all(s.startswith("Face") for s in subs), (g.Label, subs))
         letters = sorted(d.Letter for d in objects(doc, "Datum"))
         self.assertEqual(letters, ["A", "B", "C", "D", "E"])
         for d in objects(doc, "Datum"):
-            self.assertTrue(d.Feature and d.Feature.References, d.Letter)
+            self.assertTrue(d.References, d.Letter)
         holes = [d for d in objects(doc, "Dimension")
                  if d.Type == "Diameter" and abs(d.Nominal.Value - 6.35) < 1e-6]
         self.assertGreaterEqual(len(holes), 2)
@@ -1480,8 +1493,8 @@ class TestNistSet(Base):
                            for x in (solid.Faces if sub.startswith("Face") else solid.Edges))
 
             for o in objects(doc, "Dimension") + objects(doc, "GeometricTolerance"):
-                feats = o.Features if hasattr(o, "Features") else [o.Feature]
-                refs = [(r[0], sub) for f in feats if f for r in f.References for sub in r[1]]
+                refs = [(r[0], sub) for name in ("References", "SecondReferences")
+                        for r in getattr(o, name, []) for sub in r[1]]
                 # surfaces beside the solid, on a PMI on the solid (FTC-10's extracted
                 # surfaces, beside the solid's faces they copy), are not curves
                 solid = [on_solid(obj, sub) for obj, sub in refs]
@@ -1537,8 +1550,8 @@ class TestNistSet(Base):
         self.assertEqual(len(read), want)
         self.assertEqual(len({h[1] for h in read}), defs)
         for h in objects(doc, "Hole"):
-            self.assertTrue(h.Feature and h.Feature.References, h.Label)
-            self.assertEqual(h.Feature.Condition, "Ok", h.Label)
+            self.assertTrue(h.References, h.Label)
+            self.assertEqual(h.ReferenceCondition, "Ok", h.Label)
         again = self.write_and_read(doc)
         self.assertEqual(occurrences(self.written), (want, defs))
         self.assertEqual(holes(again), read)
@@ -2261,10 +2274,10 @@ class TestNistSet(Base):
                     self.assertEqual(t.Condition, "Ok", (t.Label, t.ConditionMessage))
                     # On a face of the part, its centre on it; an area is
                     # its faces, of no centre
-                    self.assertTrue(t.Feature, t.Label)
+                    self.assertTrue(t.References, t.Label)
                     if t.TargetType == "Area":
                         continue
-                    face = t.Feature.Shape
+                    face = t.ReferenceShape
                     d = face.distToShape(Part.Vertex(t.Target.Base))[0]
                     self.assertLess(d, 1e-3, t.Label)
 
@@ -2441,7 +2454,7 @@ class TestStepExport(Base):
                                         ("Distance", 40.0, 0.0, 0.0)])
         notes = objects(back, "Note")
         self.assertEqual([n.Label for n in notes], ["BREAK EDGES"])
-        self.assertTrue(notes[0].Feature)
+        self.assertTrue(notes[0].References)
         bad = [o.Name for o in back.Objects if getattr(o, "Condition", "Ok") != "Ok"]
         self.assertEqual(bad, [])
 
@@ -2488,12 +2501,12 @@ class TestStepExport(Base):
         for t, other in zip(read[0].Targets, reversed(read[0].Targets)):
             # The bottom face: its plane holds the other line too, which
             # the front's and the back's do not (20 off)
-            self.assertTrue(t.Feature, t.Label)
-            self.assertEqual(len(t.Feature.Shape.Faces), 1, t.Label)
-            face = t.Feature.Shape.Faces[0]
+            self.assertTrue(t.References, t.Label)
+            self.assertEqual(len(t.ReferenceShape.Faces), 1, t.Label)
+            face = t.ReferenceShape.Faces[0]
             normal = face.normalAt(*face.Surface.parameter(t.Target.Base))
             off = abs((other.Target.Base - t.Target.Base).dot(normal))
-            self.assertLess(off, 1e-6, (t.Label, t.Feature.References))
+            self.assertLess(off, 1e-6, (t.Label, t.References))
 
     def test_a_datum_of_targets_no_frame_cites(self):
         """A datum established by its targets that no frame cites comes back
@@ -2755,7 +2768,7 @@ class TestStepExport(Base):
         shapes = re.findall(r"#(\d+)=PRODUCT_DEFINITION_SHAPE\(", text)
         on = re.findall(r"GEOMETRIC_TOLERANCE\('[^']*','[^']*',#\d+,#(\d+)\)", text)
         self.assertEqual(len([t for t in on if t in shapes]), 1, (on, shapes))
-        back = [t for t in objects(doc, "GeometricTolerance") if t.Feature.Kind == "WholePart"]
+        back = [t for t in objects(doc, "GeometricTolerance") if t.ReferenceKind == "WholePart"]
         self.assertEqual([(t.Characteristic, t.Value) for t in back],
                          [("ProfileOfSurface", 0.5)])
         self.assertEqual(list(back[0].DatumSystem.Compartments), ["A", "B", "C(M)"])

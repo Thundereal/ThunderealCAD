@@ -19,7 +19,16 @@ set(PMI_TestScripts
     PMITests/TestModel.py
     PMITests/TestStep.py
     PMITests/TestDrawing.py
+    PMITests/TestReferences.py
     PMITests/data/nist_ctc_01_asme1_ap242-e1.stp
+    PMITests/data/before-975.py
+    PMITests/data/before-975-kinds.FCStd
+    PMITests/data/before-975-kinds.json
+    PMITests/data/before-975-beside.FCStd
+    PMITests/data/before-975-beside.json
+    PMITests/data/before-975-edited.FCStd
+    PMITests/data/before-975-edited.json
+    PMITests/data/pmi-stage-29.FCStd
 )
 
 set(PMI_Fonts
@@ -47,5 +56,15 @@ install(FILES ${PMI_Fonts} DESTINATION ${CMAKE_INSTALL_DATADIR}/Mod/PMI/Resource
 
 install(FILES ${PMI_Scripts} DESTINATION Mod/PMI)
 install(FILES PMITests/__init__.py PMITests/TestModel.py PMITests/TestStep.py PMITests/TestDrawing.py
+              PMITests/TestReferences.py
         DESTINATION Mod/PMI/PMITests)
-install(FILES PMITests/data/nist_ctc_01_asme1_ap242-e1.stp DESTINATION Mod/PMI/PMITests/data)
+install(FILES PMITests/data/nist_ctc_01_asme1_ap242-e1.stp
+              PMITests/data/before-975.py
+              PMITests/data/before-975-kinds.FCStd
+              PMITests/data/before-975-kinds.json
+              PMITests/data/before-975-beside.FCStd
+              PMITests/data/before-975-beside.json
+              PMITests/data/before-975-edited.FCStd
+              PMITests/data/before-975-edited.json
+              PMITests/data/pmi-stage-29.FCStd
+        DESTINATION Mod/PMI/PMITests/data)

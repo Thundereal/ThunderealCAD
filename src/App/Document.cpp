@@ -982,13 +982,13 @@ std::string stepNamed(TransactionLog& log, int64_t row)
 
 /// What changed a value since, for a refusal, and what to do about it. A write
 /// with no step open -- a script's, a recompute's -- is not one the user can
-/// name: it rides on the step before it and is undone with that.
+/// name or undo by itself, and after an undo there may be no step under it.
 std::string changedBy(TransactionLog& log, int64_t row)
 {
     for (const auto& t : log.store().transactions(row, 1)) {
         if (t.seq == row && (t.kind == "implicit" || t.name.rfind("<implicit", 0) == 0))
             return "a change that is no step of its own (a script's or a recompute's): "
-                   "undo the step before it first;";
+                   "put the value back, or go on past this step;";
     }
     return stepNamed(log, row) + ": undo that first;";
 }

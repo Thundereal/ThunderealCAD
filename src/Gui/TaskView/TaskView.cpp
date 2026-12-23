@@ -1760,6 +1760,19 @@ bool TaskView::eventFilter(QObject *o, QEvent *ev)
     // window handles itself. The dock's width changed between the press and
     // the release is the user's (register 501)
     if (watchedMainWindow && o == getMainWindow()) {
+        // A small window takes a dock below its idle need, and large again it
+        // gave none of it back: the next dialog did, at its close, and the 3D
+        // view was narrower after it than before (register 954: 232 px, then
+        // 291). A dragged dock is the user's, and a page's need is met as the
+        // page changes
+        if (ev->type() == QEvent::Resize && !dockDragged && !resizeFitPending) {
+            resizeFitPending = true;
+            QTimer::singleShot(100, this, [this]() {
+                resizeFitPending = false;
+                if (!dockDragged && contentWidth() == 0)
+                    fitDock(0);
+            });
+        }
         if (ev->type() == QEvent::MouseButtonPress
                 || ev->type() == QEvent::MouseButtonRelease) {
             QDockWidget *dock = nullptr;

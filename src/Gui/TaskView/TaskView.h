@@ -464,6 +464,9 @@ protected:
     /// with none; a drag of the dock's edge changes it by the release
     int dockPressWidth = -1;
     bool watchedMainWindow = false;
+    /// eventFilter(): the main window's size changed, and the idle need is
+    /// asked for again shortly
+    bool resizeFitPending = false;
     /// fitDock(): the widest the watchers' command boxes have needed this
     /// session (idleCommandWidth()), which a dock the user never dragged
     /// follows with no dialog shown -- never narrowing it again on a

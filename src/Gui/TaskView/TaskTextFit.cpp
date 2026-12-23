@@ -28,6 +28,7 @@
 # include <QAbstractSpinBox>
 # include <QCheckBox>
 # include <QComboBox>
+# include <QCoreApplication>
 # include <QHelpEvent>
 # include <QLabel>
 # include <QLayout>
@@ -50,6 +51,7 @@
 #include <Base/Tools.h>
 #include <Gui/ElideCheckBox.h>
 #include <Gui/ElideLabel.h>
+#include <Gui/WidgetBlinker.h>
 
 #include "TaskTextFit.h"
 
@@ -211,6 +213,21 @@ int widthOfChoice(const QComboBox* box, int text)
         style->subControlRect(QStyle::CC_ComboBox, &opt, QStyle::SC_ComboBoxEditField, box).width();
     // the label is drawn a pixel in from either side of its place
     return std::max(hint, text + (wide - place) + 2);
+}
+
+/** The layouts asked for in the panel, done now. Measured with every text
+ * whole, its forms are made as wide at once and are narrow again only in the
+ * next turn of the event loop: every name and box in a narrow panel stood
+ * wide for a moment (register 982). In rounds: one asks for another above it.
+ */
+void layOutNow(QWidget* panel)
+{
+    for (int round = 0; round < 3; ++round) {
+        for (auto w : panel->findChildren<QWidget*>()) {
+            QCoreApplication::sendPostedEvents(w, QEvent::LayoutRequest);
+        }
+        QCoreApplication::sendPostedEvents(panel, QEvent::LayoutRequest);
+    }
 }
 
 /// The room the widget has for its text and the text's own width
@@ -483,6 +500,16 @@ void TaskTextFit::check()
             continue;
         }
         Text text {w, few.toInt(), std::max(whole, few.toInt())};
+        if (w->property(WidgetBlinker::BlinksKey).toBool()) {
+            // Of the two texts it blinks between while it waits for a pick the
+            // longer one: measured by the one it shows, the whole panel was
+            // measured again at each blink (register 982)
+            for (const Text& old : texts) {
+                if (old.widget == w) {
+                    text.whole = std::max(text.whole, old.whole);
+                }
+            }
+        }
         if (auto box = qobject_cast<QAbstractSpinBox*>(w)) {
             // A number has no short form: the panel's least width counts it
             // whole, and the names beside it give way first (register 953).
@@ -536,6 +563,7 @@ void TaskTextFit::check()
     if (area->viewport()->width() < wholeNow) {
         give(false);
         need();
+        layOutNow(panel);
     }
     measured = state();
     FC_LOG("task texts: least " << least << " whole " << wholeNow << " most " << wholeMost

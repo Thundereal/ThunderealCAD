@@ -217,6 +217,7 @@ void WidgetBlinker::add(QWidget* widget, const QString& altText,
     auto& info = widgets[widget];
     if (added) {
         info.minWidth = widget->minimumWidth();
+        widget->setProperty(BlinksKey, true);
     }
     info.widget = widget;
     if (!added && info.index >= 0 && info.index != index) {
@@ -276,6 +277,7 @@ void WidgetBlinker::remove(QWidget* widget)
         // the width held while it blinked let go: its own, or the one
         // fitTaskWidgets() gave it meanwhile
         if (auto w = it->second.widget.data()) {
+            w->setProperty(BlinksKey, QVariant());
             QVariant fitted = w->property("fitMinWidth");
             w->setMinimumWidth(fitted.isValid() ? fitted.toInt() : it->second.minWidth);
         }

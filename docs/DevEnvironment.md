@@ -402,16 +402,16 @@ afterwards, whose `"url"` should say `prefix.dev`.
 
 **The realthunder channel: relay the files by hand.** prefix.dev mirrors
 conda-forge only; it does not carry this fork's packages, and nothing else does.
-Fetch them from a host with reachability (this box uses the Linode in
+Fetch them from a host with reachability (this box uses a relay host from
 `~/.ssh/config`) and install them locally. `-k` is needed only because that host
 has a stale CA bundle -- **a `curl: (60)` there is certificate verification, not a
 block**.
 
 ```sh
 # what the channel has, and the sha256 to check against
-ssh linode "curl -sSk https://conda.anaconda.org/realthunder/linux-64/repodata.json -o /tmp/rt64.json"
-ssh linode "cd /tmp && curl -sSk -O https://conda.anaconda.org/realthunder/linux-64/<pkg>.conda && sha256sum <pkg>.conda"
-scp linode:/tmp/<pkg>.conda ~/works/sw/dl/
+ssh relay-host "curl -sSk https://conda.anaconda.org/realthunder/linux-64/repodata.json -o /tmp/rt64.json"
+ssh relay-host "cd /tmp && curl -sSk -O https://conda.anaconda.org/realthunder/linux-64/<pkg>.conda && sha256sum <pkg>.conda"
+scp relay-host:/tmp/<pkg>.conda ~/works/sw/dl/
 ```
 
 Then install **without a solve**. A plain `conda install` would consult the dead
@@ -1467,7 +1467,7 @@ installed with no `occt` either. The two boxes answer it differently:
 | | what supplies it | 2D booleans via libarea |
 |---|---|---|
 | Linux | the fork built from source into the conda prefix, OR the realthunder `ifcopenshell` package (below) | yes, both ways |
-| Windows (`D:\Zheng.Lei\sw`) | conda-forge `ifcopenshell`, installed without `occt` | no |
+| one Windows box | conda-forge `ifcopenshell`, installed without `occt` | no |
 | Windows (`D:\works\sw`) | the fork's own win-64 package, off a GitHub release | yes |
 
 **The realthunder channel now publishes it, and that is the cheap route on Linux
@@ -2717,17 +2717,17 @@ the cached packages. The order matters: `@EXPLICIT` resolves nothing, so the
 dependencies have to be there before it runs.
 
 The route that works is to fetch the file somewhere with reachability and install it
-locally. Any host will do; this one uses the Linode in `~/.ssh/config`. Note that
+locally. Any host will do; this one uses a relay host from `~/.ssh/config`. Note that
 the `.ssh` directory in the Windows profile is a **symlink into WSL**, so Git Bash
 cannot read it -- go through `wsl.exe -e sh -c '...'`:
 
 ```sh
 # list what the channel has, and pick the newest build
-ssh linode "curl -sSk https://conda.anaconda.org/realthunder/win-64/repodata.json -o /tmp/rt.json"
+ssh relay-host "curl -sSk https://conda.anaconda.org/realthunder/win-64/repodata.json -o /tmp/rt.json"
 # fetch it, and read its sha256 out of that repodata to check against
-ssh linode "cd /tmp && curl -sSk -O https://conda.anaconda.org/realthunder/win-64/<pkg>.conda && sha256sum <pkg>.conda"
+ssh relay-host "cd /tmp && curl -sSk -O https://conda.anaconda.org/realthunder/win-64/<pkg>.conda && sha256sum <pkg>.conda"
 # into the sibling dl/ directory, named the way WSL sees it
-scp linode:/tmp/<pkg>.conda "$(wslpath -a ../dl)/"
+scp relay-host:/tmp/<pkg>.conda "$(wslpath -a ../dl)/"
 ```
 
 `-k` is needed only because that host is an old Ubuntu with a stale CA bundle.
@@ -3477,7 +3477,7 @@ near-identical images of one scene, not evidence of a fallback.
 
 #### The second box (`D:\works\sw`): an older driver, and the two things that must match it
 
-Everything above was measured on `D:\Zheng.Lei\sw`. The other Windows box builds
+Everything above was measured on one Windows box. The other Windows box builds
 Cycles too, as of 2026-09-08, and needed no source changes -- but **two versions
 that section pins have to be chosen against the driver, not copied**, and
 getting either wrong fails in a way that does not name the cause.
@@ -3671,8 +3671,8 @@ git clone --branch rt-0.6.10 https://github.com/realthunder/pivy.git ..\pivy
 
 **Why from source and not the channel's `pivy-rt`** (asked and checked
 2026-09-12). Not for want of reach: `conda.anaconda.org` is still refused
-here -- 443 times out at 25 s while `github.com` answers 200 -- but the Linode
-relay in the [libarea section](#packages-from-the-realthunder-channel) works
+here -- 443 times out at 25 s while `github.com` answers 200 -- but the relay
+host in the [libarea section](#packages-from-the-realthunder-channel) works
 from this box and the channel answers 200 through it. `realthunder/win-64`
 does carry `pivy-rt`. **The published variants are what rule it out:**
 

@@ -358,7 +358,7 @@ Surveyed 2026-08-06 for exposing a share publicly:
 - **ngrok** — 1 GB/month, 3 endpoints, and a browser interstitial our viewer page would hit
   on every load.
 - **Tailscale Funnel** — HTTPS only on 443/8443/10000; aimed at internal-first.
-- **Self-hosted on the existing linode** — `frp`, `chisel`, or Caddy. We already own the
+- **Self-hosted on a relay host** -- `frp`, `chisel`, or Caddy. We already own the
   box, and nothing third-party sees even the triangles (§4 on what the wire actually
   carries — the parametric model never crosses it either way). Replacing the hand-written
   `scripts/scene-proxy.py` with Caddy would also bring real TLS (so `wss://` and a secure
@@ -506,7 +506,7 @@ Document object, not a name) is what puts `?doc=` on the map.
    enable/disable/forget and a 3-state access; roster Ban adds a banned grant keyed on
    verified identity when present. All probe-verified end-to-end (admission, refusal,
    view-only by identity, 403 before bytes, easing, re-judge kick).
-5. **Front door** (§4) — Caddy + oauth2-proxy on the linode, replacing
+5. **Front door** (sec 4) -- Caddy + oauth2-proxy on a relay host, replacing
    `scripts/scene-proxy.py`. **DONE** (2026-08-07), but as the *other* door: with no
    domain available, Caddy/Access are out and the cloudflared **quick tunnel** is the
    front door — which is also the normal-user story (one static binary, no account,
@@ -516,7 +516,8 @@ Document object, not a name) is what puts `?doc=` on the map.
    files itself from the same gated origin (extension allowlist, `no-store`, §5.1),
    and one tunnel genuinely carries page, stream and blobs. Verified end-to-end
    through `trycloudflare.com`: 403 before bytes without the token, page + wasm with
-   it, `wss://` upgrade, scene bytes flowing. The linode proxy is legacy fallback.
+   it, `wss://` upgrade, scene bytes flowing. The relay host's proxy is legacy
+   fallback.
    The Caddy/Access variants stay in `share-edge.sh` for the day a domain exists.
 6. **Front-door chooser in the Share dialog** — **DONE** (2026-08-07). The dialog offers
    named door presets (`SceneShare/Doors`, seeded once with *LAN*, *Quick tunnel* and

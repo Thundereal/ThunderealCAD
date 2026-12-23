@@ -18,6 +18,10 @@ this drives (scripts/toolbar-drive.js):
     tool's on-view parameters arrive), and a member chosen from the
     drop-down runs and moves the group's default the desktop's way, which
     comes back through the stream as the face's new command;
+  - a group's menu opens at its button, on top and whole inside the page: the
+    first group's and the one furthest right, with the card where it stands,
+    at the page's right edge and in the narrow layout (register 965: it was
+    off by its bar's own place, partly outside the page);
   - the launcher's switch unsubscribes -- a later change on the desktop
     pushes nothing -- and remembers the choice; on again brings a fresh
     snapshot.
@@ -419,6 +423,21 @@ def verify():
         on = out.get("on") or {}
         check("switching on again brings a fresh snapshot",
               on.get("ok") and (on.get("bars") or 0) > 0 and on.get("stored") == "1", on)
+        for where, m in sorted((out.get("menus") or {"none": {}}).items()):
+            width, height = m.get("page") or (0, 0)
+            got = m.get("got") or []
+            if not check("menus, %s: two groups were opened, and shut" % where,
+                         len(got) == 2 and all(g["menu"] and g["rows"] for g in got)
+                         and not m.get("left"), m):
+                continue
+            for which, g in zip(("the first group", "the one furthest right"), got):
+                b, r = g["button"], g["menu"]
+                gap = max(r["t"] - b["b"], b["t"] - r["b"])
+                check("menus, %s: %s's opens at its button" % (where, which),
+                      -1 <= gap <= 12 and r["l"] <= b["r"] and r["r"] >= b["l"], (b, r))
+                check("menus, %s: %s's is whole inside the page and on top" % (where, which),
+                      r["l"] >= 0 and r["t"] >= 0 and r["r"] <= width and r["b"] <= height
+                      and g["onTop"], (r, (width, height), g["onTop"]))
     except Exception:
         note("ABORT verify:\n" + traceback.format_exc())
     finish()

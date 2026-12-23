@@ -466,7 +466,7 @@ void PagePrinter::printAll(QPrinter* printer, App::Document* doc,
         // loop.
         if (firstTime) {
             firstTime = false;
-            printBannerPage(printer, painter, pageLayout, doc, docObjs);
+            printBannerPage(printer->resolution(), painter, pageLayout, doc, docObjs);
         }
 
         printer->newPage();
@@ -483,20 +483,47 @@ void PagePrinter::printAllPdf(QPrinter* printer, App::Document* doc,
                               const std::vector<App::DocumentObject*>& pages)
 {
 //    Base::Console().Message("PP::printAllPdf()\n");
-    double dpmm = printer->resolution() / 25.4;
+    allPagesToPdf(printer->outputFileName().toStdString(), printer->resolution(),
+                  printer->pageLayout(), doc, pages);
+}
 
-    writePdf(printer->outputFileName().toStdString(),
+void PagePrinter::printAllPdf(const std::string& file, App::Document* doc,
+                              const std::vector<App::DocumentObject*>& pages)
+{
+    // what a full-page PDF QPrinter at HighResolution has where there is no
+    // printer: 1200 dpi, and a layout over the whole sheet whose margins of
+    // 10 mm only say where the list of pages starts; each page then sets it
+    // to its own sheet
+    QPageLayout whole(QPageSize(QPageSize::A4), QPageLayout::Portrait,
+                      QMarginsF(10.0, 10.0, 10.0, 10.0), QPageLayout::Millimeter);
+    whole.setMode(QPageLayout::FullPageMode);
+    allPagesToPdf(file, 1200, whole, doc, pages);
+}
+
+bool PagePrinter::isPdfName(const std::string& file)
+{
+    return QFileInfo(QString::fromStdString(file))
+               .suffix()
+               .compare(QLatin1String("pdf"), Qt::CaseInsensitive)
+        == 0;
+}
+
+void PagePrinter::allPagesToPdf(const std::string& file, int resolution, QPageLayout pageLayout,
+                                App::Document* doc,
+                                const std::vector<App::DocumentObject*>& pages)
+{
+    double dpmm = resolution / 25.4;
+
+    writePdf(file,
         [&](QPdfWriter& pdfWriter) {
             // setPdfVersion sets the printed PDF Version to comply with PDF/A-1b, more details under: https://www.kdab.com/creating-pdfa-documents-qt/
             // but this is not working as of Qt 5.12
             //printer->setPdfVersion(QPagedPaintDevice::PdfVersion_A1b);
             //pdfWriter.setPdfVersion(QPagedPaintDevice::PdfVersion_A1b);
             pdfWriter.setTitle(QString::fromUtf8(doc->getName()));
-            pdfWriter.setResolution(printer->resolution());
+            pdfWriter.setResolution(resolution);
         },
         [&](QPdfWriter& pdfWriter, QPainter& painter) {
-            QPageLayout pageLayout = printer->pageLayout();
-
             bool firstTime = true;
             std::vector<App::DocumentObject*> docObjs = !pages.empty()
                 ? pages : doc->getObjectsOfType(TechDraw::DrawPage::getClassTypeId());
@@ -523,7 +550,7 @@ void PagePrinter::printAllPdf(QPrinter* printer, App::Document* doc,
                 // see the note about this in printAll()
                 if (firstTime) {
                     firstTime = false;
-                    printBannerPage(printer, painter, pageLayout, doc, docObjs);
+                    printBannerPage(resolution, painter, pageLayout, doc, docObjs);
                 }
                 pdfWriter.newPage();
 
@@ -535,14 +562,14 @@ void PagePrinter::printAllPdf(QPrinter* printer, App::Document* doc,
 }
 
 //static
-void PagePrinter::printBannerPage(QPrinter* printer, QPainter& painter, QPageLayout& pageLayout,
+void PagePrinter::printBannerPage(int resolution, QPainter& painter, QPageLayout& pageLayout,
                                   App::Document* doc, std::vector<App::DocumentObject*>& docObjs)
 {
     QFont savePainterFont = painter.font();
     QFont painterFont;
     painterFont.setFamily(Preferences::labelFontQString());
     int fontSizeMM = Preferences::labelFontSizeMM();
-    double dpmm = printer->resolution() / 25.4;
+    double dpmm = resolution / 25.4;
     int fontSizePx = fontSizeMM * dpmm;
     painterFont.setPixelSize(fontSizePx);
     painter.setFont(painterFont);

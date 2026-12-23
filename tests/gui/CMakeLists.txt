@@ -5357,6 +5357,14 @@ fc_add_gui_test(GuiTDExportRefusedSaysSo_tests_run
                 td-export-refused-says-so.py
                 --timeout 240)
 
+# All pages to one PDF ask no printer: a QPrinter made for the file asked the
+# print system for its printers, a minute with the window frozen where the
+# print server gives no answer. Print and Print preview, which need one, show
+# the wait cursor while they ask (register 988)
+fc_add_gui_test(GuiTdPdfExportAsksNoPrinter_tests_run
+                td-pdf-export-asks-no-printer.py
+                --timeout 300)
+
 # File > Revert reads the document in again, and the program is still there.
 fc_add_gui_test(GuiRevertDocument_tests_run
                 revert-document.py

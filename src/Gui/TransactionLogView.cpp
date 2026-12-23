@@ -2472,6 +2472,9 @@ void TransactionLogView::attach(App::Document* doc)
         [this](const App::Document&, const std::vector<App::DocumentObject*>&) {
             scheduleRefresh();
         }));
+    // A save's row, and its version, come with no step (register 966)
+    _connections.emplace_back(_doc->signalVersionTaken.connect(
+        [this](const App::Document&) { scheduleRefresh(); }));
     _connections.emplace_back(_doc->signalUndo.connect(
         [this](const App::Document&) { scheduleRefresh(); }));
     // The rows name objects by their labels (register 649): named again when

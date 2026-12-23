@@ -2040,13 +2040,27 @@ void QGVPage::mousePressEvent(QMouseEvent* event)
         event->accept();
         return;
     }
-    steeredPress(event, false);
     armHold(event);
+    if (m_holdTimer && m_holdTimer->isActive()) {
+        m_heldPress.reset(static_cast<QMouseEvent*>(event->clone()));
+        event->accept();
+        return;
+    }
+    steeredPress(event, false);
+}
+
+void QGVPage::giveHeldPress()
+{
+    if (m_heldPress) {
+        std::unique_ptr<QMouseEvent> press = std::move(m_heldPress);
+        steeredPress(press.get(), false);
+    }
 }
 
 void QGVPage::armHold(QMouseEvent* press)
 {
     dropHold();
+    m_heldPress.reset();
     m_holdTaken = false;
     // the mouse has its right button; a panel that takes the page's clicks
     // says it wants no menu (TaskLeaderLine)
@@ -2073,8 +2087,6 @@ void QGVPage::dropHold()
 
 void QGVPage::holdDone()
 {
-    // the press began a click or a drag of what is under it: ended here,
-    // nothing moved
     QMouseEvent release(QEvent::MouseButtonRelease, QPointF(m_holdAt),
                         QPointF(viewport()->mapToGlobal(m_holdAt)), Qt::LeftButton, Qt::NoButton,
                         Qt::NoModifier);
@@ -2085,7 +2097,14 @@ void QGVPage::holdDone()
         m_toolGestureNavigates = false;
         m_navStyle->handleMouseReleaseEvent(&release);
     }
+    else if (PageItemMenu::hasItemAt(this, mapToScene(m_holdAt))) {
+        // no item has had the press, as none takes a right one: the menu
+        // works on what is selected, or selects what it is of
+        m_heldPress.reset();
+        m_navStyle->handleMouseReleaseEvent(&release);
+    }
     else {
+        // the empty paper: a click on it, which clears the selection
         mouseReleaseEvent(&release);
     }
     m_holdTaken = true;
@@ -2192,6 +2211,7 @@ void QGVPage::mouseMoveEvent(QMouseEvent* event)
     if (m_holdTimer && m_holdTimer->isActive()
         && (event->pos() - m_holdAt).manhattanLength() >= QApplication::startDragDistance()) {
         dropHold();
+        giveHeldPress();
     }
     // the pick band at this zoom first (602)
     syncPickScale();
@@ -2224,6 +2244,10 @@ void QGVPage::mouseReleaseEvent(QMouseEvent* event)
         m_holdTaken = false;
         event->accept();
         return;
+    }
+    if (event->button() == Qt::LeftButton) {
+        // a tap: the press first
+        giveHeldPress();
     }
     // the pick band at this zoom first (602)
     syncPickScale();

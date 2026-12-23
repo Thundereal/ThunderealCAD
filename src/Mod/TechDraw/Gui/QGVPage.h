@@ -346,6 +346,12 @@ private:
     void armHold(QMouseEvent* press);
     void dropHold();
     void holdDone();
+    //! A finger's press is a mouse's to the items, and selects what it is on
+    //! at once: held back while the finger may still be held, given to them
+    //! when it lifts (a tap) or moves (a drag), and never when it was held,
+    //! so that what is selected stays so for the menu (register 969)
+    void giveHeldPress();
+    std::unique_ptr<QMouseEvent> m_heldPress;
     QTimer* m_holdTimer = nullptr;
     QPoint m_holdAt;
     //! the menu is open: the finger's own release is not the page's

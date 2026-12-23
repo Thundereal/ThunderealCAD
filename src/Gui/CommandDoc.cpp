@@ -1491,7 +1491,8 @@ void StdCmdDuplicateSelection::activated(int iMsg)
     if(sel.empty())
         return;
 
-    Base::FileInfo fi(App::Application::getTempFileName());
+    // gone at the end, however that comes
+    Base::FileInfo fi(App::Application::getTempFileName(), true);
     {
         auto all = App::Document::getDependencyList(sel);
         if (all.size() > sel.size()) {
@@ -1526,7 +1527,6 @@ void StdCmdDuplicateSelection::activated(int iMsg)
             doc->commitTransaction();
         }
     }
-    fi.deleteFile();
 }
 
 bool StdCmdDuplicateSelection::isActive()

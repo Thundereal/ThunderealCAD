@@ -21,6 +21,7 @@
 #include "App/Document.h"
 #include "App/DocumentObject.h"
 #include "App/DocumentParams.h"
+#include "App/Link.h"
 #include "App/PropertyStandard.h"
 #include "App/SaveBackupHook.h"
 #include "Base/Exception.h"
@@ -374,6 +375,71 @@ TEST_F(SaveFailsTest, anotherNameLeavesNoPartOfAFile)
     ASSERT_TRUE(_doc->save());
     opens(file, _text->getValue());
     EXPECT_FALSE(Base::FileInfo(other).exists());
+}
+
+TEST_F(SaveFailsTest, objectsBroughtInFromAnotherDocumentAreWholeOrNone)
+{
+    // They go through a temporary file: a part of one was brought in for all
+    // of them (register 967)
+    fill(1000000);
+    ASSERT_TRUE(_doc->saveAs(path("part.FCStd").c_str()));
+    const std::string name = App::GetApplication().getUniqueDocumentName("brings");
+    App::Document* other = App::GetApplication().newDocument(name.c_str(), "testUser");
+    ASSERT_TRUE(other->saveAs(path("other.FCStd").c_str()));
+    auto link = dynamic_cast<App::Link*>(other->addObject("App::Link", "Link"));
+    ASSERT_NE(link, nullptr);
+    App::DocumentObject* holder = _doc->getObject("Holder");
+    link->LinkedObject.setValue(holder);
+    ASSERT_EQ(other->countObjects(), 1);
+
+    std::string what;
+    {
+        Room room(65536);
+        try {
+            other->importLinks({link});
+        }
+        catch (const Base::Exception& e) {
+            what = e.what();
+        }
+    }
+    EXPECT_NE(what.find("not written whole"), std::string::npos) << "said: " << what;
+    EXPECT_EQ(other->countObjects(), 1) << "a part was brought in";
+    EXPECT_EQ(link->LinkedObject.getValue(), holder);
+
+    // with room it is
+    EXPECT_NO_THROW(other->importLinks({link}));
+    EXPECT_EQ(other->countObjects(), 2);
+    auto brought = other->getObject("Holder");
+    ASSERT_NE(brought, nullptr);
+    auto text = dynamic_cast<App::PropertyString*>(brought->getPropertyByName("Text"));
+    ASSERT_NE(text, nullptr);
+    EXPECT_EQ(text->getStrValue(), _text->getStrValue());
+    App::GetApplication().closeDocument(name.c_str());
+}
+
+TEST_F(SaveFailsTest, aLargeCopyIsWholeOrNone)
+{
+    // over 10 MB a copy goes through a temporary file too
+    fill(12000000);
+    App::DocumentObject* holder = _doc->getObject("Holder");
+    const int count = _doc->countObjects();
+    std::string what;
+    {
+        Room room(65536);
+        try {
+            _doc->copyObject({holder}, false);
+        }
+        catch (const Base::Exception& e) {
+            what = e.what();
+        }
+    }
+    EXPECT_NE(what.find("not written whole"), std::string::npos) << "said: " << what;
+    EXPECT_EQ(_doc->countObjects(), count) << "a part was brought in";
+    const auto copies = _doc->copyObject({holder}, false);
+    ASSERT_EQ(copies.size(), 1U);
+    auto text = dynamic_cast<App::PropertyString*>(copies.front()->getPropertyByName("Text"));
+    ASSERT_NE(text, nullptr);
+    EXPECT_EQ(text->getStrValue(), _text->getStrValue());
 }
 
 TEST_F(SaveFailsTest, aFolderStaysAsItWas)

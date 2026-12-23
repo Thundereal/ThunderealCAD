@@ -5086,6 +5086,18 @@ void Document::exportObjects(const std::vector<App::DocumentObject*>& obj, std::
     for (auto& v : others) {
         v.first->d->hashers.clear();
     }
+
+    // Mostly read back at once: a copy, a paste, links brought in. A part of
+    // it, `out` a file on a full disk, brought in a part of the objects, or an
+    // empty one (register 967).
+    if (!writer.close() || !out.flush()) {
+        const std::string what =
+            "The objects are not written whole: " + Base::whyNotWhole(writer.written().error());
+        THROWM(Base::FileException, what.c_str());
+    }
+    if (writer.hasErrors()) {
+        THROWM(Base::FileException, "The objects are not written whole");
+    }
 }
 
 #define FC_ATTR_DEPENDENCIES "Dependencies"

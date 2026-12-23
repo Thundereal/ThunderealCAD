@@ -302,6 +302,56 @@ const HELPERS = () => {
       return {ok, bars: window.__fcBars().length, stored};
     });
 
+    // 8. Where a group's menu opens (register 965): the first group's and the
+    // one furthest right, with the card where it stands, pushed to the page's
+    // right edge, and in the narrow layout, whose menu stands over its button.
+    const menus = () => page.evaluate(async () => {
+      const box = r => ({l: r.left, t: r.top, r: r.right, b: r.bottom});
+      const all = Array.from(document.querySelectorAll('.fc-tb-item')).filter(it => {
+        const c = it.querySelector('.fc-tb-caret');
+        const r = c && c.getBoundingClientRect();
+        return r && r.width > 0 && r.right <= window.innerWidth && r.left >= 0;
+      });
+      all.sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+      const got = [];
+      for (const item of all.length > 1 ? [all[0], all[all.length - 1]] : all) {
+        item.querySelector('.fc-tb-caret').click();
+        await new Promise(r => setTimeout(r, 700));
+        const m = document.querySelector('.fc-tb-menu');
+        got.push({button: box(item.getBoundingClientRect()),
+                  menu: m && box(m.getBoundingClientRect()),
+                  // what a press in the menu's middle meets
+                  onTop: !!m && (() => {
+                    const r = m.getBoundingClientRect();
+                    const e = document.elementFromPoint((r.left + r.right) / 2,
+                                                        (r.top + r.bottom) / 2);
+                    return !!e && m.contains(e);
+                  })(),
+                  rows: m ? m.querySelectorAll('.fc-tb-menu-item').length : 0});
+        item.querySelector('.fc-tb-caret').click();
+        await new Promise(r => setTimeout(r, 200));
+      }
+      return {page: [window.innerWidth, window.innerHeight], got,
+              left: !!document.querySelector('.fc-tb-menu')};
+    });
+    out.menus = {stands: await menus()};
+    const grip = await page.evaluate(() => {
+      const r = document.querySelector('.fc-tbcard-dots').getBoundingClientRect();
+      return [r.left + r.width / 2, r.top + r.height / 2];
+    });
+    await page.mouse.move(grip[0], grip[1]);
+    await page.mouse.down();
+    await page.mouse.move(grip[0] + 600, grip[1] + 40, {steps: 5});
+    await page.mouse.move(grip[0] + 1200, grip[1] + 80, {steps: 5});
+    await page.mouse.up();
+    await sleep(700);
+    out.menus.right = await menus();
+    await page.setViewport({width: 420, height: 800});
+    await sleep(1500);
+    out.menus.narrow = await menus();
+    await page.setViewport({width: 1280, height: 900});
+    await sleep(700);
+
     await page.evaluate(() => window.fcviewerResetEdit && window.fcviewerResetEdit());
     await sleep(1500);
   }

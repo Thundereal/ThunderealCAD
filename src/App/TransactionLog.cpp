@@ -2183,6 +2183,10 @@ bool TransactionLog::readRecoveryMeta(const std::string& oldDir, RecoverInfo& in
 
 void TransactionLog::noteIdentity()
 {
+    // A version or a branch opened from the file writes to the file's own log:
+    // a crash recovery after it named the document `<file>@<branch>@v<num>`
+    if (_doc.testStatus(Document::VersionDoc))
+        return;
     std::string label = _doc.Label.getValue();
     std::string file = _doc.FileName.getValue();
     post([this, label, file]() {

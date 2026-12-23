@@ -22,6 +22,11 @@ And a file whose section was drawn, its drawing not stored: opened and recompute
 dimension is valid, no edge being another; the line moved after that, the two drawings compared
 and the edges' numbers the same in both, it stays on its edge, valid; the line moved first of all,
 with nothing to compare, it is missing as above.
+
+And the part changed first of all, the view's own values as they were (971, the second road): the
+hole made wider, here or by a worker, the first drawing is of another part than the file's, with
+nothing to compare: missing. The part only made again, the same shape of new faces and edges: the
+drawing is the file's, and the dimension valid.
 """
 import os
 import re
@@ -201,6 +206,33 @@ def case(tag, path, edge, stored, worker, first, compared=False):
     FreeCAD.closeDocument(doc.Name)
 
 
+def part_first(tag, path, edge, worker, wider):
+    TDGEN.SetBool("StoreProjectedGeometry", False)
+    doc = FreeCAD.openDocument(path)
+    section, dim = doc.Section, doc.Inner
+    doc.openTransaction("Change the part")
+    if wider:
+        doc.Hole.Radius = 3
+    else:
+        for o in (doc.Box, doc.Hole, doc.Body):
+            o.touch()
+    doc.commitTransaction()
+    if worker:
+        check("%s: precondition: a worker made it" % tag, by_worker(doc))
+    else:
+        doc.recompute()
+        settle(doc)
+    check("%s: the section is drawn" % tag, len(ends(section)) > 0 and "Invalid" not in section.State,
+          (len(ends(section)), section.State))
+    if wider:
+        check("%s: the dimension is in error, its edge marked missing" % tag,
+              state(dim) == (True, [edge]), (state(dim), dim.getStatusString()))
+    else:
+        check("%s: the same part: valid on its edge" % tag, state(dim) == (False, []),
+              (state(dim), dim.getStatusString()))
+    FreeCAD.closeDocument(doc.Name)
+
+
 def as_it_is(tag, path):
     TDGEN.SetBool("StoreProjectedGeometry", False)
     doc = FreeCAD.openDocument(path)
@@ -229,6 +261,10 @@ def run():
         as_it_is("drawn, opened", path)
         case("drawn, moved after a recompute", path, edge, False, False, True, True)
         case("drawn, the line moved first of all", path, edge, False, False, False)
+        part_first("drawn, the part changed first of all", path, edge, False, True)
+        part_first("drawn, the part changed first of all, by a worker", path, edge, True, True)
+        part_first("drawn, the part made again as it is", path, edge, False, False)
+        part_first("drawn, the part made again as it is, by a worker", path, edge, True, False)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

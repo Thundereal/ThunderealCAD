@@ -231,6 +231,9 @@ void ViewProviderAuxGroup::dragObject(App::DocumentObject *obj) {
         auto children = group->Group.getValues();
         children.erase(std::remove(children.begin(), children.end(), obj), children.end());
         group->Group.setValues(children);
+        // the owner's children in the tree have it again, as dropObject() tells
+        if (auto ownerGroup = group->getOwnerGroup())
+            ownerGroup->_GroupTouched.touch();
     }
 }
 

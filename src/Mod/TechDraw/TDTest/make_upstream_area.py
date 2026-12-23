@@ -3,6 +3,9 @@
 #   UPFIX_OUT=<where to save the .FCStd> UPFIX_TEMPLATE=<an A4 template .svg>
 #   FreeCADCmd -c "exec(open('make_upstream_area.py').read())"
 # It is not a test and is not run by the suite.
+# The document keeps UPFIX_TEMPLATE as it is given: run it in the folder that
+# holds the template and give the bare file name (TestTemplate.svg), so that
+# no folder of the box that made it is in the document (register 1001).
 import os
 import FreeCAD
 import Part

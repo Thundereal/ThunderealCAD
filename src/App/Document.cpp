@@ -1411,7 +1411,19 @@ void Document::_applyRevert(ColdRevert& revert)
             if (!container)
                 return;
             Property* prop = container->getPropertyByName(o->prop.c_str());
-            auto it = o->vbefore.empty() || (revert.selective && o->derived)
+            // What the object remembers no recompute makes again: put back
+            // here too, but for one somebody has set by hand since
+            auto remembered = [&]() {
+                auto obj = prop ? Base::freecad_dynamic_cast<DocumentObject>(container) : nullptr;
+                if (!obj || !obj->remembersIn(*prop))
+                    return false;
+                auto log = getTransactionLog();
+                LogOp later;
+                return !log
+                    || !log->store().lastOpOn(o->ckind, o->cid, o->prop, o->txn, log->head(), later)
+                    || later.derived;
+            };
+            auto it = o->vbefore.empty() || (revert.selective && o->derived && !remembered())
                 ? values.end() : values.find(o->vbefore);
             if (it == values.end()) {
                 // A derived value gone from the cache (sec 24.1), or a set

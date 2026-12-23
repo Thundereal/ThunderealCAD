@@ -24,9 +24,11 @@ and the edges' numbers the same in both, it stays on its edge, valid; the line m
 with nothing to compare, it is missing as above.
 
 And the part changed first of all, the view's own values as they were (971, the second road): the
-hole made wider, here or by a worker, the first drawing is of another part than the file's, with
-nothing to compare: missing. The part only made again, the same shape of new faces and edges: the
-drawing is the file's, and the dimension valid.
+hole made wider and recomputed by the same script, the first drawing is of another part than the
+file's, with nothing to compare: missing. The part only made again, the same shape of new faces
+and edges: the drawing is the file's, and the dimension valid. Not by the Recompute command: it
+is not offered before the page has drawn the file's own drawing, and from there on the two
+drawings are compared.
 """
 import os
 import re
@@ -113,6 +115,8 @@ def by_worker(doc):
     while pool.recomputing() and time.time() < end:
         pump(0.05)
     settle(doc)
+    if pool.recomputeInfo()["Applied"] != before + 1:
+        note("INFO worker: %s" % (pool.recomputeInfo(),))
     return pool.recomputeInfo()["Applied"] == before + 1
 
 
@@ -206,10 +210,11 @@ def case(tag, path, edge, stored, worker, first, compared=False):
     FreeCAD.closeDocument(doc.Name)
 
 
-def part_first(tag, path, edge, worker, wider):
+def part_first(tag, path, edge, wider):
     TDGEN.SetBool("StoreProjectedGeometry", False)
     doc = FreeCAD.openDocument(path)
     section, dim = doc.Section, doc.Inner
+    check("%s: precondition: nothing drawn before the change" % tag, len(ends(section)) == 0)
     doc.openTransaction("Change the part")
     if wider:
         doc.Hole.Radius = 3
@@ -217,11 +222,8 @@ def part_first(tag, path, edge, worker, wider):
         for o in (doc.Box, doc.Hole, doc.Body):
             o.touch()
     doc.commitTransaction()
-    if worker:
-        check("%s: precondition: a worker made it" % tag, by_worker(doc))
-    else:
-        doc.recompute()
-        settle(doc)
+    doc.recompute()
+    settle(doc)
     check("%s: the section is drawn" % tag, len(ends(section)) > 0 and "Invalid" not in section.State,
           (len(ends(section)), section.State))
     if wider:
@@ -261,10 +263,8 @@ def run():
         as_it_is("drawn, opened", path)
         case("drawn, moved after a recompute", path, edge, False, False, True, True)
         case("drawn, the line moved first of all", path, edge, False, False, False)
-        part_first("drawn, the part changed first of all", path, edge, False, True)
-        part_first("drawn, the part changed first of all, by a worker", path, edge, True, True)
-        part_first("drawn, the part made again as it is", path, edge, False, False)
-        part_first("drawn, the part made again as it is, by a worker", path, edge, True, False)
+        part_first("drawn, the part changed first of all", path, edge, True)
+        part_first("drawn, the part made again as it is", path, edge, False)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

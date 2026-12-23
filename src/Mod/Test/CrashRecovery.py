@@ -98,8 +98,25 @@ if os.environ.get("CR_REPLACE"):
     made[obj_name(count - 1)][0] = hashlib.sha1(data).hexdigest()
 with open(os.path.join(where, "made.json"), "w") as f:
     json.dump({"made": made, "dir": doc.TransientDir, "replaced": replaced}, f)
-# what is committed on its way to the disk, and no more: a crash
-import time
+# A crash with every commit on the disk: a session killed before the last ones
+# are written comes back as it was before them, which is another matter
+# (register 929: 5 ms after a commit on an idle box, over 100 with a busy disk)
+import pathlib, sqlite3, time
+last = "replace" if replaced else "attach %d" % (count - 1)
+log = pathlib.Path(doc.TransientDir, "history", "log.db").as_uri() + "?mode=ro"
+end = time.monotonic() + 120
+while time.monotonic() < end:
+    db = sqlite3.connect(log, uri=True)
+    try:
+        if db.execute("SELECT 1 FROM txn WHERE name = ?", (last,)).fetchone():
+            break
+    except sqlite3.OperationalError:
+        pass    # being written
+    finally:
+        db.close()
+    time.sleep(0.05)
+else:
+    print("NOT WRITTEN in 120 s: " + last)
 time.sleep(2)
 os._exit(0)
 """
@@ -196,6 +213,7 @@ class CrashRecovery(unittest.TestCase):
         with open(os.path.join(where, "made.json")) as f:
             made = json.load(f)
         self.assertTrue(os.path.exists(os.path.join(made["dir"], "history", "log.db")), self.said)
+        self.assertNotIn("NOT WRITTEN", self.said)
         self.replaced = made["replaced"]
         return made["dir"], made["made"]
 
@@ -308,6 +326,11 @@ class CrashRecovery(unittest.TestCase):
     def testAnAttachedFileOnlyAnUndoNeedsIsSaidMissing(self):
         # 1.2 MB each: a segment of the blob store takes one of them
         crashed, made = self.session(4, 1200000, CR_REPLACE="1")
+        # Uncut first: with the file the last commit gave, or what is cut below
+        # is the file the document has, not one an undo needs
+        temp = os.path.join(self.dir, "uncut")
+        got = self.recover(self.copyOf(crashed, temp), temp)
+        self.assertEqual(got.get("found"), made, got.get("error"))
         temp = os.path.join(self.dir, "undo")
         old = self.copyOf(crashed, temp)
         blobs = os.path.join(old, "blobs")

@@ -1194,7 +1194,7 @@ void DlgSettingsUI::retranslateUi()
     SplitDirection->setItemText(2, QObject::tr("Below"));
     hintSplitDirection->setText(QObject::tr("Hold Alt while opening to invert tab/split for that one view."));
     MinimumCellSize->setToolTip(Gui::wrapDocToolTip(QApplication::translate("OpenViewParams", Gui::OpenViewParams::docMinimumCellSize())));
-    labelMinimumCellSize->setText(QObject::tr("Minimum view cell size"));
+    labelMinimumCellSize->setText(QObject::tr("Minimum size of a split view"));
     labelMinimumCellSize->setToolTip(MinimumCellSize->toolTip());
     groupTreeview->setTitle(QObject::tr("Tree view"));
     ItemBackgroundPadding->setToolTip(Gui::wrapDocToolTip(QApplication::translate("TreeParams", Gui::TreeParams::docItemBackgroundPadding())));

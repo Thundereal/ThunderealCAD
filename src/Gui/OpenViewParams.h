@@ -110,7 +110,7 @@ public:
     //@{
     /// Accessor for parameter SplitDirection
     ///
-    /// Which way a cell is divided when a view opens in a split
+    /// Which way the current view is divided for one that opens beside it
     static std::string getSplitDirection();
     static const std::string & defaultSplitDirection();
     static void removeSplitDirection();

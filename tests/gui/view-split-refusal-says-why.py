@@ -178,7 +178,7 @@ def run():
         OPEN_VIEW.SetInt("MinimumCellSize", least)
         settle()
         words = ("The view is too small to split: each part would be under %d x %d "
-                 "(Minimum view cell size, in the preferences)." % (least, least))
+                 "(Minimum size of a split view, in the preferences)." % (least, least))
         n = len(HEARD)
         for command in ("Std_ViewSplitRight", "Std_ViewSplitRight", "Std_ViewSplitDown"):
             activate_3d()

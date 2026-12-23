@@ -2418,7 +2418,7 @@ void ViewArea::reportRefusedSplit(const ViewAreaCell *cell, bool inReport) const
     // refused in an edit says why (register 405; this, register 413).
     const int least = static_cast<int>(OpenViewParams::getMinimumCellSize());
     const QString text = QObject::tr("The view is too small to split: each part would be under "
-                                     "%1 x %1 (Minimum view cell size, in the preferences).")
+                                     "%1 x %1 (Minimum size of a split view, in the preferences).")
                              .arg(least);
     if (inReport)
         Base::Console().Warning("%s\n", text.toUtf8().constData());

@@ -141,11 +141,11 @@ static const App::ParamRegistry::Registrar _OpenViewParamsRegistrar({
         .setItems({{"Their own tab", "", "Tab"}, {"A split beside the current view", "", "Split"}, {"A floating window", "", "Floating"}}, true, true),
     App::ParamInfo("Gui", "OpenViewParams", "User parameter:BaseApp/Preferences/View/OpenView", "SplitDirection", "SplitDirection", App::ParamInfo::String, "Auto")
         .setTitle("New splits go")
-        .setDoc("Which way a cell is divided when a view opens in a split")
+        .setDoc("Which way the current view is divided for one that opens beside it")
         .setProxy("ComboBox")
         .setItems({{"Along the longer side", "", "Auto"}, {"To the right", "", "Right"}, {"Below", "", "Down"}}, true, true),
     App::ParamInfo("Gui", "OpenViewParams", "User parameter:BaseApp/Preferences/View/OpenView", "MinimumCellSize", "MinimumCellSize", App::ParamInfo::Int, 200)
-        .setTitle("Minimum view cell size")
+        .setTitle("Minimum size of a split view")
         .setDoc("The least width and height, in pixels, of a view in a split view area. A split that would leave a view smaller than this is not made: a drag shows the forbidden cursor and says why in the status bar, a menu command also in the report view, and a view opening by itself goes to a tab instead. A view dragged on past it, by a corner handle or a border, closes. 0 for no limit.")
         .setProxy("SpinBox")
         .setRange(0, 2000, 10, 0),
@@ -257,7 +257,7 @@ void OpenViewParams::removeUtilityTarget() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *OpenViewParams::docSplitDirection() {
     return QT_TRANSLATE_NOOP("OpenViewParams",
-"Which way a cell is divided when a view opens in a split");
+"Which way the current view is divided for one that opens beside it");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

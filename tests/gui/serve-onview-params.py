@@ -190,8 +190,15 @@ class Client(threading.Thread):
         # Escape ends the tool, and leaving the edit ends the session.
         mark = len(ws.pushes)
         ws.op('{"id":6,"op":"resetEdit"}')
-        ws.drain(0.7)
-        self.after_reset = params_of(ws.next_push("onview", 3.0, since=mark))
+        # What the client is left with: the last set stated, not the first.
+        # One from the focus step above can come after the mark, on a busy
+        # box, and it still has the boxes.
+        for _ in range(12):
+            ws.drain(0.5)
+            stated = [p for p in ws.pushes[mark:] if b'"cmd":"onview"' in p]
+            self.after_reset = params_of(stated[-1]) if stated else None
+            if self.after_reset == []:
+                break
         # Every unsolicited frame, for the failure message: "no boxes"
         # and "no push at all" look identical from the assertions alone.
         self.all_pushes = [p[:200] for p in ws.pushes]
@@ -314,8 +321,8 @@ def verify():
               stale.get("ok") is False, stale)
 
         check("leaving the edit takes the boxes away",
-              client.after_reset == [] or client.after_reset is None,
-              client.after_reset)
+              client.after_reset == [],
+              "nothing stated" if client.after_reset is None else client.after_reset)
     except Exception:
         note("ABORT verify:\n" + traceback.format_exc())
     finish()

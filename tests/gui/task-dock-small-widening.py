@@ -16,7 +16,11 @@ dock, claims:
 and the 3 and 8 px again in a dock the user dragged. And:
   - a dock the user drags 6 px wider while such a panel is open, 5 or 40 px
     wider than the dock was, has the user's width: it stays after the close,
-    and is the one the next panel's widening goes back to.
+    and is the one the next panel's widening goes back to;
+  - the window made small and large again, which leaves a never dragged dock
+    narrower than its idle page needs, has the dock at that need again before
+    a panel comes, not after it (register 954: 232 px, then 291 kept after a
+    FEM panel on macOS). One the user dragged is not widened by the window.
 
 Run through scripts/gui-test.cmd (Windows, hidden desktop) or
 scripts/gui-test.sh (xvfb).
@@ -133,6 +137,32 @@ def dragged_while_open(gain):
     check("%s: the next panel's widening goes back to it" % name, seen[1] == user, (user, seen))
 
 
+def window_small_and_large(tag, dragged):
+    w = mw()
+    w.showNormal()
+    w.resize(1400, 800)
+    settle(1.5)
+    own = combo_dock().width()
+    w.resize(640, 800)
+    settle(1.5)
+    small, narrow = combo_dock().width(), w.width()
+    w.resize(1400, 800)
+    settle(1.5)
+    again = combo_dock().width()
+    note("INFO %s, window 1400, %d, 1400: the dock %d, %d, %d" % (tag, narrow, own, small, again))
+    if dragged:
+        check("%s: the window large again widens it no further than it was" % tag, again <= own,
+              (own, small, again))
+        return
+    check("%s: precondition, the small window took the dock below its need" % tag, small < own - 8,
+          (own, small))
+    check("%s: the window large again, the dock is at its need" % tag, again == own,
+          (own, small, again))
+    seen = shown(own + 100)
+    check("%s: a panel opened and closed leaves it as it was before" % tag, seen[1] == again,
+          (again, seen))
+
+
 def gains(tag, gs):
     own = combo_dock().width()
     # what the dock and the task box add around a form
@@ -163,8 +193,10 @@ def run():
         d = combo_dock()
         if not check("the Combo View is docked", d is not None and d.parentWidget() is mw()):
             return
+        window_small_and_large("never dragged", False)
         gains("never dragged", (1, 3, 8, 9, 40))
         drag_edge(35)
+        window_small_and_large("dragged", True)
         gains("dragged", (3, 8))
         dragged_while_open(5)
         dragged_while_open(40)

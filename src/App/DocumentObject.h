@@ -463,6 +463,19 @@ public:
         return true;
     }
 
+    /** Whether \a prop, written by this object's recompute, is something it
+     * remembers from the recomputes before -- the element a reference was
+     * made on, the mark that it is missing -- and could not make again from
+     * what it reads now. An undo or a redo taken from the log leaves a
+     * derived value to the recompute after it; one of these it puts back
+     * (register 927). False by default: a recompute's results.
+     */
+    virtual bool remembersIn(const Property& prop) const
+    {
+        (void)prop;
+        return false;
+    }
+
     /** Recompute only this feature
      *
      * @param recursive: set to true to recompute any dependent objects as well

@@ -143,6 +143,12 @@ enum DimensionType {
 
 
     short mustExecute() const override;
+    /// Where its references' elements were, and which are missing
+    bool remembersIn(const App::Property& prop) const override
+    {
+        return &prop == &MissingReferences || &prop == &SavedGeometry || &prop == &SavedNames
+            || &prop == &SavedGeometryCentres;
+    }
     /// A view it measures is still projecting: made at its end
     /// (DrawViewPart::postHlrTasks, postFaceExtractionTasks; register 297)
     bool waitsForInputs() const override;

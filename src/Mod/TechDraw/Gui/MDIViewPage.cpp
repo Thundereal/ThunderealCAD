@@ -225,13 +225,17 @@ bool MDIViewPage::onMsg(const char *pMsg, const char **ppReturn)
         // the user's own: a refused step is said and may be gone past
         // (docs/TransactionLogJournal.md sec 33.11), as MDIView::onMsg's
         doc->undo(1, true);
-        Gui::Command::updateActive();
+        // What the step left to be made, a view of a state with no drawing
+        // stored say, whatever RecomputeOnUndo is: a page always did. No more
+        // than that: a recompute of all made each view in error again, and
+        // those above it, after every step (register 927)
+        doc->getDocument()->recomputeAfterUndo(true);
         fixSceneDependencies();    // check QGraphicsScene item parenting
         return true;
     }
     else if (strcmp("Redo", pMsg) == 0) {
         doc->redo(1, true);
-        Gui::Command::updateActive();
+        doc->getDocument()->recomputeAfterUndo(true);
         return true;
     }
     else if (strcmp("ZoomIn", pMsg) == 0) {

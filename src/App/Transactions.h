@@ -200,6 +200,14 @@ public:
     /// Whether absorb() would take this one in: no object came or went and
     /// no freeze changed.
     bool absorbable() const;
+    /// Whether it holds only values a recompute derived: no object came or
+    /// went, no freeze changed and nothing in it was written by hand. The
+    /// document's own late work, of which nothing is lost taken back
+    /// (register 927).
+    bool derivedOnly() const;
+    /// Whether it wrote \a obj itself, not only what a recompute derived for
+    /// it: made or removed it, froze it, or set a value of it
+    bool wroteByHand(const TransactionalObject* obj) const;
     /** Take `later`'s changes in, as though made in this one: what it
      * changed that this did not, with the value before `later`; where both
      * changed a property, this one's before stays. `later` keeps nothing it

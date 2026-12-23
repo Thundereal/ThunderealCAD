@@ -2118,9 +2118,11 @@ public:
     /** After a run of undos or redos, taken once it is all taken: with
      * DocumentParams RecomputeOnUndo on, the document recomputed when it
      * has objects to recompute (docs/MultiViewEdit.md sec 12.10). Returns
-     * whether it was.
+     * whether it was. With \a always, whatever the preference: a drawing
+     * page's own undo. An object that only stays in error, nothing it reads
+     * written by the undo, calls for none and is not made again in one.
      */
-    bool recomputeAfterUndo();
+    bool recomputeAfterUndo(bool always = false);
     /// Why the last undo() or redo() was refused, empty when it was not.
     const std::string& undoRefusal() const;
     /// returns true if the document is in an Transaction phase, e.g. currently performing a redo/undo or rollback,

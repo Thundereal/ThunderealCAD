@@ -247,6 +247,18 @@ struct DocumentP
     /// for a derived value the log no longer has. A step taken after it
     /// sets the touched state its own rows record, which would clear them.
     std::set<long>* runNotRestored {nullptr};
+    /// While _takeIds takes a run through the log: more steps of it follow,
+    /// and one left objects to recompute. One recompute at the run's end
+    /// makes them, not one for each step (register 927).
+    bool moreOfRun {false};
+    bool recomputeDue {false};
+    /// The objects the undos and redos wrote since the last recompute, each
+    /// with whether more of it than its derived values
+    /// (Transaction::wroteByHand): Document::recomputeAfterUndo()
+    std::map<long, bool> undoWrote;
+    /// A redo is being taken: for what a refusal says, and for the touched
+    /// state it leaves (StepTouched)
+    bool takingRedo {false};
     /// The step a run of a group ends at, 0 for the whole group: the fine
     /// undo or redo of a part of it (docs/MultiViewEdit.md sec 12.11)
     int runStopAt {0};

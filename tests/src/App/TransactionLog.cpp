@@ -6817,6 +6817,10 @@ TEST_F(TransactionLogTest, aRedoTakesBackWhatWasDerivedSinceTheUndo)
     EXPECT_EQ(kinds, (std::vector<std::string> {"undo", "undo", "redo", "redo", "redo"}));
 
     derive(output + 9);
+    a->String.setValue("elsewhere");   // by hand, and put back: no change
+    a->String.setValue("4711");
+    doc()->commitImplicitTransaction();
+    derive(output + 10);
     ASSERT_TRUE(doc()->redo()) << doc()->undoRefusal();
     EXPECT_EQ(a->Integer.getValue(), 2);
     EXPECT_EQ(a->ExecCount.getValue(), two);
@@ -6871,6 +6875,176 @@ TEST_F(TransactionLogTest, aRedoTakesBackNobodysWork)
     EXPECT_EQ(b->Integer.getValue(), 6) << "a write by hand";
 }
 
+// A write since the undo by anyone, a script's of one value too, is never taken
+// back: the redo goes over it where it can, and says what is in the way where
+// it cannot. Also where the write is to a value a recompute derived just
+// before it, in the same step.
+TEST_F(TransactionLogTest, aRedoNeverTakesBackAWriteByHand)
+{
+    edit(doc(), "create", [&]() {
+        make("A");
+        make("B");
+    });
+    auto a = featureOf(doc(), "A");
+    auto b = featureOf(doc(), "B");
+    const auto derive = [&](App::FeatureTest* obj, long value) {
+        App::TransactionDerived derived(obj);
+        obj->TypeOutput.setValue(value);
+    };
+    const auto undone = [&](const char* name) {
+        edit(doc(), name, [&]() { a->Integer.setValue(a->Integer.getValue() + 1); });
+        ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    };
+    // between two late steps, and in one with a late value
+    undone("one");
+    derive(b, 1);
+    doc()->commitImplicitTransaction();
+    b->Integer.setValue(2);
+    doc()->commitImplicitTransaction();
+    derive(b, 3);
+    b->Float.setValue(4.0);
+    doc()->commitImplicitTransaction();
+    ASSERT_TRUE(doc()->redo()) << doc()->undoRefusal();
+    EXPECT_EQ(a->Integer.getValue(), 4712);
+    EXPECT_EQ(b->Integer.getValue(), 2);
+    EXPECT_EQ(b->Float.getValue(), 4.0);
+    EXPECT_EQ(b->TypeOutput.getValue(), 3);
+
+    // the value a recompute derived, set by hand after it
+    undone("two");
+    derive(b, 5);
+    b->TypeOutput.setValue(6);
+    doc()->commitImplicitTransaction();
+    ASSERT_TRUE(doc()->redo()) << doc()->undoRefusal();
+    EXPECT_EQ(b->TypeOutput.getValue(), 6) << "set by hand last";
+
+    // the step's own value: refused, said in words, and nothing moved
+    undone("three");
+    const long before = a->Integer.getValue();
+    a->Integer.setValue(before + 50);
+    doc()->commitImplicitTransaction();
+    derive(b, 7);
+    doc()->commitImplicitTransaction();
+    EXPECT_FALSE(doc()->redo());
+    EXPECT_NE(doc()->undoRefusal().find("Integer"), std::string::npos) << doc()->undoRefusal();
+    EXPECT_NE(doc()->undoRefusal().find("no step of its own"), std::string::npos)
+        << doc()->undoRefusal();
+    EXPECT_EQ(doc()->undoRefusal().find("<implicit"), std::string::npos) << doc()->undoRefusal();
+    EXPECT_EQ(a->Integer.getValue(), before + 50);
+    EXPECT_EQ(b->TypeOutput.getValue(), 7);
+}
+
+// Undo and redo, over and over with late derived values between, end in the
+// same two states, the log replaying to the document each time; and after a
+// save and a reopen the steps rebuilt from the log do the same.
+TEST_F(TransactionLogTest, redoAfterRedoEndsInTheSameState)
+{
+    edit(doc(), "create", [&]() { make("A"); });
+    doc()->recompute();
+    edit(doc(), "step", [&]() { featureOf(doc(), "A")->Integer.setValue(2); });
+    doc()->recompute();
+    const auto derive = [](App::Document* in, long value) {
+        auto a = featureOf(in, "A");
+        App::TransactionDerived derived(a);
+        a->TypeOutput.setValue(value);
+        in->commitImplicitTransaction();
+    };
+    derive(doc(), 10);
+    const auto stateOf = [](App::Document* in) {
+        auto a = featureOf(in, "A");
+        return std::vector<long> {a->Integer.getValue(), a->ExecCount.getValue(),
+                                  a->TypeOutput.getValue(), a->isTouched()};
+    };
+    const auto done = stateOf(doc());
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    const auto undone = stateOf(doc());
+    ASSERT_NE(done, undone);
+    // Every value the log says the document has is the one it has: each row
+    // starts where the last one of the property ended
+    const auto adds = [](App::TransactionLog& log) {
+        log.resolvePending();
+        log.flush();
+        std::map<std::pair<long, std::string>, std::string> at;
+        for (const auto& t : log.store().transactions()) {
+            for (const auto& o : log.store().ops(t.seq)) {
+                if (o.op != "set" || o.ckind != "obj" || o.vafter.empty())
+                    continue;
+                auto& value = at[{o.cid, o.prop}];
+                if (!value.empty() && !o.vbefore.empty())
+                    EXPECT_EQ(value, o.vbefore) << "row " << t.seq << " " << t.kind << " " << o.prop;
+                value = o.vafter;
+            }
+        }
+    };
+    const auto around = [&](App::Document* in, long value) {
+        derive(in, value);
+        derive(in, value + 1);
+        ASSERT_TRUE(in->redo()) << in->undoRefusal();
+        EXPECT_EQ(stateOf(in), done) << value;
+        ASSERT_TRUE(in->undo()) << in->undoRefusal();
+        EXPECT_EQ(stateOf(in), undone) << value;
+    };
+    for (long i = 0; i < 3; ++i)
+        around(doc(), 100 + 10 * i);
+    adds(log());
+
+    // A crash with late values on top: the steps rebuilt from the rows are the
+    // ones the session had, the redo not ended by them nor led by those that
+    // were taken back
+    derive(doc(), 200);
+    log().flush();
+    const auto undoNames = doc()->getAvailableUndoNames();
+    const auto redoNames = doc()->getAvailableRedoNames();
+    ASSERT_EQ(redoNames, (std::vector<std::string> {"step"}));
+    const std::string crashed = tmp() + "txnlog-redo-crashed";
+    for (const char* sub : {"history", "blobs"}) {
+        const std::string from = doc()->TransientDir.getStrValue() + "/" + sub;
+        Base::FileInfo(crashed + "/" + sub).createDirectories();
+        if (!Base::FileInfo(from).isDir())
+            continue;
+        for (const auto& file : Base::FileInfo(from).getDirectoryContent()) {
+            if (file.isFile())
+                file.copyTo((crashed + "/" + sub + "/" + file.fileName()).c_str());
+        }
+    }
+    auto recovered = App::GetApplication().recoverDocument(crashed.c_str(), false);
+    ASSERT_TRUE(recovered);
+    EXPECT_EQ(recovered->getAvailableUndoNames(), undoNames);
+    EXPECT_EQ(recovered->getAvailableRedoNames(), redoNames);
+    ASSERT_TRUE(recovered->redo()) << recovered->undoRefusal();
+    EXPECT_EQ(featureOf(recovered, "A")->Integer.getValue(), 2);
+    EXPECT_EQ(featureOf(recovered, "A")->TypeOutput.getValue(), 10);
+    ASSERT_TRUE(recovered->undo()) << recovered->undoRefusal();
+    EXPECT_EQ(featureOf(recovered, "A")->Integer.getValue(), 4711);
+    around(recovered, 300);
+    adds(*recovered->getTransactionLog());
+    App::GetApplication().closeDocument(recovered->getName());
+
+    // Saved and opened again: the rows go on where they ended
+    const std::string path = tmp() + "redo.FCStd";
+    ASSERT_TRUE(doc()->saveAs(path.c_str()));
+    const auto saved = stateOf(doc());
+    closeAndRenew();
+    auto again = App::GetApplication().openDocument(path.c_str());
+    ASSERT_TRUE(again);
+    again->setUndoMode(1);
+    EXPECT_EQ(stateOf(again), saved);
+    edit(again, "after", [&]() { featureOf(again, "A")->Integer.setValue(3); });
+    again->recompute();
+    derive(again, 400);
+    const auto after = stateOf(again);
+    for (long i = 0; i < 2; ++i) {
+        ASSERT_TRUE(again->undo()) << again->undoRefusal();
+        EXPECT_EQ(featureOf(again, "A")->Integer.getValue(), 4711);
+        derive(again, 500 + i);
+        ASSERT_TRUE(again->redo()) << again->undoRefusal();
+        EXPECT_EQ(stateOf(again), after) << i;
+    }
+    ASSERT_TRUE(again->getTransactionLog());
+    adds(*again->getTransactionLog());
+    App::GetApplication().closeDocument(again->getName());
+}
+
 // A redo through the log is one recompute at its end, however many steps
 // ride on it, and an object that only stays in error brings on none.
 TEST_F(TransactionLogTest, aRedoIsOneRecompute)
@@ -6914,6 +7088,26 @@ TEST_F(TransactionLogTest, aRedoIsOneRecompute)
     EXPECT_EQ(recomputes(), before + 1);
     EXPECT_TRUE(bad->isError());
     EXPECT_FALSE(a->isTouched());
+
+    // Nor is it made again in one that others call for; the undo of its own
+    // cause, or of what it reads, is what tries it again
+    const long tried = bad->ExecCount.getValue();
+    a->touch();
+    EXPECT_TRUE(doc()->recomputeAfterUndo(true));
+    EXPECT_FALSE(a->isTouched());
+    EXPECT_EQ(bad->ExecCount.getValue(), tried);
+    EXPECT_TRUE(bad->isError());
+    App::DocumentParams::setRecomputeOnUndo(false);
+    edit(doc(), "cured", [&]() { bad->ExceptionType.setValue(0); });
+    doc()->recompute();
+    ASSERT_FALSE(bad->isError());
+    edit(doc(), "broken", [&]() { bad->ExceptionType.setValue(2); });
+    doc()->recompute();
+    ASSERT_TRUE(bad->isError());
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    EXPECT_FALSE(doc()->recomputeAfterUndo()) << "the preference is off";
+    EXPECT_TRUE(doc()->recomputeAfterUndo(true)) << "asked for, and Bad was written";
+    EXPECT_FALSE(bad->isError());
     App::DocumentParams::setRecomputeOnUndo(param);
 }
 

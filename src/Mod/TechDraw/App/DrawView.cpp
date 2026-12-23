@@ -147,6 +147,8 @@ App::DocumentObjectExecReturn* DrawView::recompute()
     // what the last run's workers had to say is the last run's; a worker's
     // result put in for this recompute brings its own (sec 101)
     if (LateWarnings.getSize()) {
+        // the recompute's, though before the document says it runs
+        App::TransactionDerived derived(this);
         LateWarnings.setValues(std::vector<std::string>());
     }
     m_heldError.clear();

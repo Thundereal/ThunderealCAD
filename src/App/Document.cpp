@@ -835,8 +835,11 @@ struct StepTouched
     std::map<long, TouchedState> after;    ///< the same, as the step leaves it
     bool active {false};
 
-    /// Before the step is applied.
-    void begin(Document& doc, TransactionLog& log, const Transaction& step)
+    /// Before the step is applied. For a redo, `redo`, a recompute's record is
+    /// passed over: it is of one since the undo, which the state the redo
+    /// goes to never knew. Taken back, it left touched, to be made again, what
+    /// was touched with no row of it and is made since (register 927).
+    void begin(Document& doc, TransactionLog& log, const Transaction& step, bool redo)
     {
         std::vector<TransactionLog::TouchedRow> rows;
         if (step.LogSeq <= 0 || !log.rowsBackTo(step.LogSeq, rows))
@@ -845,7 +848,8 @@ struct StepTouched
         for (const auto& r : rows) {   // newest first
             for (auto it = r.ops.rbegin(); it != r.ops.rend(); ++it)
                 fold.back(*it);
-            fold.record(r.script, true);
+            if (!redo || r.kind != "recompute")
+                fold.record(r.script, true);
         }
         for (const auto& o : rows.back().ops)
             named.insert(o.cid);
@@ -974,6 +978,19 @@ std::string stepNamed(TransactionLog& log, int64_t row)
     return "a later step";
 }
 
+/// What changed a value since, for a refusal, and what to do about it. A write
+/// with no step open -- a script's, a recompute's -- is not one the user can
+/// name: it rides on the step before it and is undone with that.
+std::string changedBy(TransactionLog& log, int64_t row)
+{
+    for (const auto& t : log.store().transactions(row, 1)) {
+        if (t.seq == row && (t.kind == "implicit" || t.name.rfind("<implicit", 0) == 0))
+            return "a change that is no step of its own (a script's or a recompute's): "
+                   "undo the step before it first;";
+    }
+    return stepNamed(log, row) + ": undo that first;";
+}
+
 std::string checkSelective(TransactionLog& log, int64_t seq, const std::vector<LogOp>& ops,
                            const std::set<int64_t>* together = nullptr,
                            std::set<PropKey>* conflicted = nullptr,
@@ -1030,8 +1047,7 @@ std::string checkSelective(TransactionLog& log, int64_t seq, const std::vector<L
                                                 : std::string("+");
         if (now != kv.second) {
             why << " " << propertyNamed(doc, std::get<1>(kv.first), std::get<2>(kv.first))
-                << " was changed since, by " << stepNamed(log, later.txn)
-                << ": undo that first;";
+                << " was changed since, by " << changedBy(log, later.txn);
             if (conflicted)
                 conflicted->insert(kv.first);
             if (inTheWay)
@@ -1176,7 +1192,7 @@ std::string Document::linksMadeSince(TransactionLog& log, int64_t seq, ColdRever
                 revert.inTheWay[row].emplace("obj", in->getID(), prop->getName());
                 why << " " << propertyNamed(this, in->getID(), prop->getName()) << " refers to "
                     << obj->Label.getValue() << ", which this step made, and was changed since, by "
-                    << stepNamed(log, row) << ": undo that first;";
+                    << changedBy(log, row);
             }
         }
     }
@@ -1293,8 +1309,8 @@ bool Document::_prepareRevert(int64_t seq, const std::string& name, ColdRevert& 
             FC_LOG("Cannot revert '" << name << "' of " << getName() << " from the log:"
                    << why.str());
         else
-            FC_ERR("Cannot undo '" << name << "' of " << getName() << " from the log:"
-                   << why.str());
+            FC_ERR((d->takingRedo ? "Cannot redo '" : "Cannot undo '") << name << "' of "
+                   << getName() << " from the log:" << why.str());
         return false;
     }
     return true;
@@ -1709,7 +1725,7 @@ bool Document::undoLogged(const std::vector<int64_t>& seqs, UndoConflicts confli
                 revert.inTheWay[row].emplace("obj", std::get<0>(r), std::get<1>(r));
                 broken << " " << propertyNamed(this, std::get<0>(r), std::get<1>(r))
                        << " would no longer find " << std::get<2>(r) << ", as set since by "
-                       << stepNamed(*log, row) << ": undo that first;";
+                       << changedBy(*log, row);
             }
         }
         if (!broken.str().empty()) {
@@ -1789,18 +1805,50 @@ const std::string& Document::undoRefusal() const
     return d->undoRefusal;
 }
 
-bool Document::recomputeAfterUndo()
+bool Document::recomputeAfterUndo(bool always)
 {
-    if (!DocumentParams::getRecomputeOnUndo() || Transaction::isApplying()
+    if ((!always && !DocumentParams::getRecomputeOnUndo()) || Transaction::isApplying()
             || testStatus(Recomputing) || isPerformingTransaction())
         return false;
+    const std::map<long, bool> wrote = std::exchange(d->undoWrote, {});
+    // An object left in error is touched, for the next recompute to say
+    // whether it still is (register 636). Where the undo wrote nothing it
+    // reads it would only fail on just this again: it calls for no recompute
+    // and is left out of one others call for, with what is above it, which is
+    // not made while it stands -- a drawing's page and the view that failed
+    // on it (register 927). What was derived for the object itself is its
+    // result put back, no reason to try it again
+    std::set<DocumentObject*> left;
     for (auto obj : d->objectArray) {
-        if (obj->isTouched() || obj->mustRecompute()) {
-            recompute();
-            return true;
-        }
+        if (!obj->isError())
+            continue;
+        auto own = wrote.find(obj->getID());
+        if (own != wrote.end() && own->second)
+            continue;
+        const auto reads = obj->getOutListRecursive();
+        if (std::any_of(reads.begin(), reads.end(), [&](DocumentObject* dep) {
+                return wrote.count(dep->getID()) || (dep->isTouched() && !dep->isError());
+            }))
+            continue;
+        left.insert(obj);
+        const auto above = obj->getInListRecursive();
+        left.insert(above.begin(), above.end());
     }
-    return false;
+    std::vector<DocumentObject*> rest;
+    bool due = false;
+    for (auto obj : d->objectArray) {
+        if (left.count(obj))
+            continue;
+        rest.push_back(obj);
+        due = due || obj->isTouched() || obj->mustRecompute();
+    }
+    if (!due)
+        return false;
+    if (left.empty())
+        recompute();
+    else
+        recompute(rest);
+    return true;
 }
 
 bool Document::_revertStep(bool undo, Transaction* step)
@@ -1871,7 +1919,7 @@ bool Document::_revertStep(bool undo, Transaction* step)
             revert.inTheWay[row].emplace("obj", std::get<0>(r), std::get<1>(r));
             broken << " " << propertyNamed(this, std::get<0>(r), std::get<1>(r))
                    << " would no longer find " << std::get<2>(r) << ", as set since by "
-                   << stepNamed(*log, row) << ": undo that first;";
+                   << changedBy(*log, row);
         }
     }
     if (!broken.str().empty()) {
@@ -1907,12 +1955,20 @@ bool Document::_revertStep(bool undo, Transaction* step)
     bool finishedTouched = false;
     for (auto obj : TransactionGuard::finishObjects(*this))
         finishedTouched = finishedTouched || obj->isTouched();
-    if (!revert.touched.empty() || finishedTouched) {
+    for (auto obj : d->objectArray) {
+        if (inverse->hasObject(obj))   // through the log: no derived value
+            d->undoWrote[obj->getID()] = true;
+    }
+    if (!revert.touched.empty() || finishedTouched || d->recomputeDue) {
         if (Transaction::isApplying())
             FC_WARN((undo ? "undo" : "redo") << " of '" << step->Name << "' in " << getName()
                     << " left objects to recompute");
-        else
+        else if (d->moreOfRun)
+            d->recomputeDue = true;   // by the run's last step
+        else {
+            d->recomputeDue = false;
             recompute();
+        }
     }
     inverse->StateBefore = d->stateToken;
     d->stateToken = ++d->stateCounter;
@@ -2087,7 +2143,7 @@ bool Document::_takeStep(bool undo, int id)
         return false;
     StepTouched touched;   // sec 27.63
     if (auto log = getTransactionLog())
-        touched.begin(*this, *log, *step);
+        touched.begin(*this, *log, *step, d->takingRedo);
 
     TransactionGuard guard(undo ? TransactionGuard::Undo : TransactionGuard::Redo);
 
@@ -2143,6 +2199,12 @@ bool Document::_takeStep(bool undo, int id)
     // opened: an open implicit transaction is committed by whatever
     // invocation ends.
     d->activeUndoTransaction->Implicit = step->Implicit;
+    for (auto obj : d->objectArray) {
+        if (d->activeUndoTransaction->hasObject(obj)) {
+            bool& byHand = d->undoWrote[obj->getID()];
+            byHand = byHand || d->activeUndoTransaction->wroteByHand(obj);
+        }
+    }
 
     toMap[d->activeUndoTransaction->getID()] = d->activeUndoTransaction;
     to.push_back(d->activeUndoTransaction);
@@ -2164,8 +2226,73 @@ bool Document::_takeRun(bool undo, int skip)
     // Ids, not steps: a commit on the way -- a write some observer makes --
     // can turn a step into a cold one of the same id.
     std::vector<int> ids;
-    for (auto step : _myRun(undo, skip))
+    const auto run = _myRun(undo, skip);
+    for (auto step : run)
         ids.push_back(step->getID());
+    // What this user's undo left to a recompute, and what a making on a
+    // thread wrote after it, stands between the document and the state the
+    // redo is made for: steps of derived values only, nobody's work. They
+    // are taken back first, each a row of the log, and are gone. The redo
+    // then applies its own copies, with every value its recompute derived
+    // -- through the log it had none of those, and wrote no row for them,
+    // so the undo of them stood as a change made since, and the redo after
+    // it was refused (register 927). A step of anyone's, or another user's
+    // recompute, stays: the redo is taken from the log over it
+    // (docs/TransactionLogJournal.md sec 30.10).
+    if (!undo && !run.empty() && !_atState(run.front())) {
+        const int64_t wanted = run.front()->StateAfter;
+        const auto actor = ActorScope::current();
+        // What they wrote is put back as it was: nothing for an object left
+        // in error to be tried again for (recomputeAfterUndo)
+        const auto wrote = d->undoWrote;
+        // Of a cold step, one from before the document was opened say, its
+        // row tells
+        auto derivedOnly = [this](const Transaction& step) {
+            if (!step.Cold)
+                return step.derivedOnly();
+            auto log = getTransactionLog();
+            if (!log || step.LogSeq <= 0)
+                return false;
+            const auto ops = log->store().ops(step.LogSeq);
+            return !ops.empty() && std::all_of(ops.begin(), ops.end(), [](const LogOp& o) {
+                return o.op == "set" && o.derived;
+            });
+        };
+        std::vector<std::pair<int, bool>> late;   // whether there is something to take back
+        int64_t token = d->stateToken;
+        for (auto it = mUndoTransactions.rbegin();
+             it != mUndoTransactions.rend() && token != wanted; ++it) {
+            const Transaction* step = *it;
+            if (!step->Implicit || step->StateAfter != token)
+                break;
+            if (step->StateBefore == token) {
+                // It changed nothing, no matter whose or what: it goes, or
+                // it would be a step of a state that is no more
+                late.emplace_back(step->getID(), false);
+                continue;
+            }
+            if (!derivedOnly(*step) || !sameUser(step->Author.get(), actor.get()))
+                break;
+            late.emplace_back(step->getID(), true);
+            token = step->StateBefore;
+        }
+        if (token == wanted) {
+            for (const auto& [id, something] : late) {
+                if (something && !_takeStep(true, id))
+                    break;
+                auto& map = something ? mRedoMap : mUndoMap;
+                auto& steps = something ? mRedoTransactions : mUndoTransactions;
+                auto found = map.find(id);
+                if (found != map.end()) {
+                    Transaction* gone = found->second;
+                    map.erase(found);
+                    steps.remove(gone);
+                    _deleteTransaction(gone);
+                }
+            }
+            d->undoWrote = wrote;
+        }
+    }
     return _takeIds(undo, ids);
 }
 
@@ -2182,9 +2309,21 @@ bool Document::_takeIds(bool undo, const std::vector<int>& ids)
             std::set<long>* old;
             ~Restore() { ptr = old; }
         } restore {d->runNotRestored, std::exchange(d->runNotRestored, &notRestored)};
-        while (taken < ids.size() && _takeStep(undo, ids[taken]))
+        while (taken < ids.size()) {
+            d->moreOfRun = taken + 1 < ids.size();
+            if (!_takeStep(undo, ids[taken]))
+                break;
             ++taken;
+        }
+        d->moreOfRun = false;
     }
+    // A step from the log left objects to recompute, and the run ended with
+    // one that did not come to it
+    auto recomputeLeft = [&]() {
+        if (std::exchange(d->recomputeDue, false) && !Transaction::isApplying()) {
+            recompute();
+        }
+    };
     // Touched again once the run is taken: a step under the one that
     // touched them set the state its rows record (StepTouched), and does
     // so after a guard still open has touched what it wrote
@@ -2199,12 +2338,14 @@ bool Document::_takeIds(bool undo, const std::vector<int>& ids)
         });
     };
     if (taken == ids.size()) {
+        recomputeLeft();
         touchNotRestored();
         return true;
     }
     if (!undo) {
         // The user's step is redone; an implicit one refused under it
         // stays where it is, to be asked for again or ended by a new step.
+        recomputeLeft();
         touchNotRestored();
         return taken > 0;
     }
@@ -2213,6 +2354,7 @@ bool Document::_takeIds(bool undo, const std::vector<int>& ids)
     const std::string why = d->undoRefusal;
     while (taken > 0 && _takeStep(false, ids[taken - 1]))
         --taken;
+    recomputeLeft();
     d->undoRefusal = why;
     return false;
 }
@@ -2305,6 +2447,7 @@ bool Document::undoSkipping(int skip)
 bool Document::redoSkipping(int skip)
 {
     OperationScope scope;   // sec 27.38
+    Base::StateLocker redoing(d->takingRedo);
     if (!d->iUndoMode)
         return false;
     d->undoRefusal.clear();
@@ -2315,6 +2458,7 @@ bool Document::redoSkipping(int skip)
 bool Document::redo(int id)
 {
     OperationScope scope;   // sec 27.38
+    Base::StateLocker redoing(d->takingRedo);
     if (d->iUndoMode) {
         d->undoRefusal.clear();
         d->undoInTheWay.clear();
@@ -10029,13 +10173,29 @@ void Document::_rebuildUndoFromLog(int64_t after)
             found == authors.end() ? nullptr : found->second;
         if (t.kind == "undo" && moved(undo, redo, t, author))
             continue;
-        if (t.kind == "redo" && moved(redo, undo, t, author))
-            continue;
+        if (t.kind == "redo") {
+            // Implicit steps on top of the one it takes were late ones, taken
+            // back for it and gone (_takeRun)
+            auto named = std::find_if(redo.begin(), redo.end(),
+                                      [&](const Step& s) { return s.seq == t.inverts; });
+            if (named != redo.end()) {
+                redo.erase(std::remove_if(std::next(named), redo.end(),
+                                          [&](const Step& s) {
+                                              return s.implicit
+                                                  && sameUser(s.author.get(), author.get());
+                                          }),
+                           redo.end());
+            }
+            if (moved(redo, undo, t, author))
+                continue;
+        }
         if (store.ops(t.seq).empty())
             continue;   // a record: save, snapshot, recompute, login
         const int64_t before = state;
         state = ++d->stateCounter;
         undo.push_back({t.seq, t.name, t.kind == "implicit", author, before, state, t.group});
+        if (t.kind == "implicit")
+            continue;   // ends no one's redo (_openTransaction)
         redo.erase(std::remove_if(redo.begin(), redo.end(),
                                   [&](const Step& s) {
                                       return sameUser(s.author.get(), author.get());
@@ -19804,6 +19964,7 @@ int Document::recompute(const std::vector<App::DocumentObject*> &objs, bool forc
     const auto logAddedBefore = d->recomputeLogAdded;
 
     d->skippedObjs.clear();
+    d->undoWrote.clear();   // seen to from here on
 
     FC_TIME_INIT(t);
 

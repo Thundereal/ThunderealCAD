@@ -505,7 +505,19 @@ ViewAreaCell *cellOfSlot(QWidget *slot)
 class ViewAreaSplitterHandle : public QSplitterHandle
 {
 public:
-    using QSplitterHandle::QSplitterHandle;
+    ViewAreaSplitterHandle(Qt::Orientation orientation, QSplitter *parent)
+        : QSplitterHandle(orientation, parent)
+    {
+        auto own = qobject_cast<ViewAreaSplitter*>(parent);
+        // what each drag does: mouseMoveEvent(), contextMenuEvent()
+        setToolTip(own && own->panelPair
+            ? QObject::tr("Drag to resize the task panel.\n"
+                          "Esc cancels while dragging.")
+            : QObject::tr("Drag to resize the views. Drag all the way across a view, or across a\n"
+                          "whole row or column, to close it.\n"
+                          "Right-click to close the view, row or column on either side.\n"
+                          "Esc cancels while dragging."));
+    }
 
 protected:
     // A drag of the border is shown, not carried out: frames over every
@@ -1371,6 +1383,12 @@ ViewAreaZone::ViewAreaZone(ViewAreaCell *cell, Corner corner)
 {
     setCursor(Qt::CrossCursor);
     setMouseTracking(true);
+    // what each drag does: mouseMoveEvent(). Shown after the usual delay and
+    // taken away by the press, as every tool tip is
+    setToolTip(tr("Drag into this view to split it, or all the way across to close it.\n"
+                  "Drag into the view beside it to add a view there, or all the way across\n"
+                  "to close that view, or the whole row or column there.\n"
+                  "Esc cancels while dragging."));
 }
 
 void ViewAreaZone::mousePressEvent(QMouseEvent *ev)

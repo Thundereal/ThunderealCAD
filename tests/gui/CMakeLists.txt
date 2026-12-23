@@ -4319,6 +4319,11 @@ fc_add_gui_test(GuiViewButtonNamesTheView_tests_run
                 view-button-names-the-view.py
                 --timeout 180)
 
+# The corner handles and the borders of the cells have tool tips (963).
+fc_add_gui_test(GuiViewHandlesSayWhatTheyDo_tests_run
+                view-handles-say-what-they-do.py
+                --timeout 180)
+
 # The 3D view is drawn while a recompute runs (entry 247 (a)).
 fc_add_gui_test(GuiViewDrawnDuringRecompute_tests_run
                 view-drawn-during-recompute.py

@@ -233,12 +233,17 @@ public:
         if (!_shown.isEmpty()) {
             const QFontMetrics fm(font());
             const int margins = Size + 2 * Gap;
-            const int width = qMin(margins + fm.horizontalAdvance(_shown), _room);
+            // A pixel more than the name is said to take: letters of broken
+            // widths are summed up rounded, and the name would not fit
+            const int whole = margins + fm.horizontalAdvance(_shown) + 1;
+            const int width = qMin(whole, _room);
             if (width <= margins + fm.averageCharWidth()) {
                 _shown.clear();  // no room for a name
             }
             else {
-                _shown = fm.elidedText(_shown, Qt::ElideRight, width - margins);
+                // "..." only where there is no room for all of it
+                if (width < whole)
+                    _shown = fm.elidedText(_shown, Qt::ElideRight, width - margins);
                 at.setSize(QSize(width, qMax(_home.height(), fm.height() + 2)));
             }
         }

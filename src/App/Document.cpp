@@ -20592,6 +20592,14 @@ void Document::setErrorDescription(App::DocumentObject *Obj, const char *msg)
         d->addRecomputeLog(msg, Obj);
 }
 
+void Document::clearErrorDescription(App::DocumentObject* obj)
+{
+    if (obj && obj->getDocument() == this && obj->isError()) {
+        d->clearRecomputeLog(obj);
+        obj->setStatus(ObjectStatus::Error, false);
+    }
+}
+
 void Document::addLateWork(App::DocumentObject* obj)
 {
     if (obj && obj->getDocument() == this) {

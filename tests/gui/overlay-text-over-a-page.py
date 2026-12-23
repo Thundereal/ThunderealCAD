@@ -46,7 +46,7 @@ import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from window_picture import window_image  # noqa: E402
+from window_picture import per_point, window_image  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -270,26 +270,34 @@ def front(dock):
 
 def read(image, w, rect, inks=None):
     """grounds and ink under rect of w, in the window's grab: the grounds are
-    the colours covering a sixth of it at least -- a see-through ground shows
-    what lies under it, and the page's black frame through a tab made a
-    second ground beside the white's -- and the ink is the darkest or the
+    the colours covering a sixth of it at least, and of its top and bottom
+    lines or its sides -- a see-through ground shows what lies under it, and
+    the page's black frame through a tab made a second ground beside the
+    white's; a bold text on a screen of 2x covers a sixth in one colour too,
+    but does not run out at the edges -- and the ink is the darkest or the
     lightest colour (past the 1% tail, 3 pixels at least), whichever lies
     farther from every ground. Returns the ground the ink contrasts least
     with, and the ink. With inks -- the colours the text is given -- the ink
     is the one of them that contrasts least with a ground."""
     top_left = w.mapTo(mw(), rect.topLeft())
-    seen = {}
+    seen, level, upright = {}, {}, {}   # all of it, its top and bottom lines, its sides
     for y in range(top_left.y(), top_left.y() + rect.height()):
         for x in range(top_left.x(), top_left.x() + rect.width()):
             if 0 <= x < image.width() and 0 <= y < image.height():
                 v = image.pixel(x, y)
                 rgb = ((v >> 16) & 255, (v >> 8) & 255, v & 255)
                 seen[rgb] = seen.get(rgb, 0) + 1
+                if y in (top_left.y(), top_left.y() + rect.height() - 1):
+                    level[rgb] = level.get(rgb, 0) + 1
+                if x in (top_left.x(), top_left.x() + rect.width() - 1):
+                    upright[rgb] = upright.get(rgb, 0) + 1
     if not seen:
         return None, None
     total = sum(seen.values())
     ground = max(seen, key=seen.get)
-    grounds = [c for c, n in seen.items() if n * 6 >= total] or [ground]
+    grounds = [c for c, n in seen.items() if n * 6 >= total
+               and any(edge.get(c, 0) * 6 >= sum(edge.values())
+                       for edge in (level, upright))] or [ground]
     if inks:
         return min(((g, i) for g in grounds for i in inks), key=lambda p: contrast(*p))
     # the ends of the luminance order, past the 1% tail (3 pixels at least):
@@ -311,9 +319,9 @@ def judge(tag, root, found=None):
         # what is shown over the 3D view: the screen under Xvfb (a widget
         # grab has no GL picture there), the window's own grab on Windows,
         # where the screen is the user's or black (window_picture.py)
-        image = window_image()
+        image = per_point(window_image())
     else:
-        image = mw().grab().toImage().convertToFormat(QtGui.QImage.Format_RGB32)
+        image = per_point(mw().grab().toImage()).convertToFormat(QtGui.QImage.Format_RGB32)
     image.save(os.path.join(OUT, "%s-%s.png" % (THEME.lower(), tag)))
     low = []
     read_ = 0

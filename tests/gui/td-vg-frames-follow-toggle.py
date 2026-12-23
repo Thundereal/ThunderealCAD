@@ -35,6 +35,7 @@ Said, not claimed: the dots after a PDF export (which turns frames off for
 its run and back), and after one started with a feed pending.
 """
 import os
+import sys
 import tempfile
 import time
 import traceback
@@ -44,6 +45,9 @@ import FreeCADGui
 import Part
 import shiboken6
 from PySide import QtCore, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import per_point  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -135,7 +139,7 @@ def count(views):
     """red (dot) and blue (mark) pixels about each view's place, in the
     page's window as it is shown"""
     v = page_view()
-    img = v.viewport().grab().toImage()
+    img = per_point(v.viewport().grab().toImage())
     state["grabs"] = state.get("grabs", 0) + 1
     img.save(os.path.join(OUT, "page-%02d.png" % state["grabs"]))
     out = {}

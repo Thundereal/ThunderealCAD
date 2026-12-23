@@ -25,11 +25,15 @@ overlays' opacity, across the row's width.
 Runs with QT_QPA_PLATFORM=offscreen; the pointer is not moved.
 """
 import os
+import sys
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from window_picture import per_point  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -193,7 +197,7 @@ def selection_rows():
     front(tab, view)
     check("123: its overlay is see-through", eye(tab, True))
     settle(800)
-    image = tab.grab().toImage().convertToFormat(QtGui.QImage.Format_ARGB32)
+    image = per_point(tab.grab().toImage()).convertToFormat(QtGui.QImage.Format_ARGB32)
     image.save(os.path.join(OUT, "selection.png"))
     alpha = VIEW.GetInt("DockOverlayAlpha", 180)
     first = rgb_of(VIEW.GetUnsigned("BackgroundColor", 0x3C3C3CFF))
@@ -256,7 +260,7 @@ def spreadsheet():
     front(tab, tree)
     eye(tab, True)
     settle(1000)
-    image = tab.grab().toImage().convertToFormat(QtGui.QImage.Format_ARGB32)
+    image = per_point(tab.grab().toImage()).convertToFormat(QtGui.QImage.Format_ARGB32)
     image.save(os.path.join(OUT, "tree-over-sheet.png"))
     clear = 0
     for y in range(0, image.height(), 4):

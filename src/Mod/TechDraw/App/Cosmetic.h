@@ -93,6 +93,9 @@ public:
     static double getDefEdgeWidth();
     static App::Color getDefEdgeColor();
     static int getDefEdgeStyle();
+    /// The attributes the tools that add a line give it: a new line's until the
+    /// user has set others in Select Line Attributes (26.3's name for it).
+    static LineFormat& getCurrentLineFormat();
 
     void dump(const char* title);
     std::string toString() const;

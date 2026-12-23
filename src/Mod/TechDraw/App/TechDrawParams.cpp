@@ -5472,7 +5472,7 @@ const char *TechDrawParams::docCenterLineStyle() {
 "line -- Hidden -- and had no place in the preferences. A value an\n"
 "older version saved is dropped at start and never saved again.\n"
 "Centre lines take Centre line style (LineStyleCenter); new\n"
-"cosmetic lines start Continuous.");
+"cosmetic lines start dashed, by a constant.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

@@ -128,14 +128,22 @@ App::Color LineFormat::getDefEdgeColor()
     return Preferences::normalColor();
 }
 
-//! A new line's pen style: solid, so that its line number (fromQtStyle) is
-//! 1, Continuous, as 26.3 starts one. It was Decorations/CenterLineStyle,
-//! 2 (dashed), which the line standard reads as Hidden: every new cosmetic
-//! line, Circle Centerlines among them, came out hidden, and Select Line
-//! Attributes opened on Hidden (618). That setting is retired.
+LineFormat& LineFormat::getCurrentLineFormat()
+{
+    static LineFormat current;
+    return current;
+}
+
+//! A new line's pen style: dashed, line 2 of the standards (fromQtStyle), as
+//! 26.3 starts the lines of its extension tools, and as they were here before
+//! 618 made them solid by the way (the user, 2026-12-23, threads included).
+//! Select Line Attributes opens on it, and the style chosen there is taken by
+//! every tool from then on. A constant: Decorations/CenterLineStyle, which it
+//! was read from, had no widget and is retired (618). A circle's centre lines
+//! have a style of their own, Preferences::CenterLineStyle().
 int LineFormat::getDefEdgeStyle()
 {
-    return static_cast<int>(Qt::SolidLine);
+    return static_cast<int>(Qt::DashLine);
 }
 
 //******************************************

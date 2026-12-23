@@ -673,7 +673,7 @@ Params = [
               "line -- Hidden -- and had no place in the preferences. A value an\n"
               "older version saved is dropped at start and never saved again.\n"
               "Centre lines take Centre line style (LineStyleCenter); new\n"
-              "cosmetic lines start Continuous."),
+              "cosmetic lines start dashed, by a constant."),
     ParamInt('HiddenLine', 0, subpath='General',
         title = "Hidden edge pen style",
         doc = "Pen style of an edge marked hidden: 0 solid, 1 dashed, 2 dotted, 3\n"

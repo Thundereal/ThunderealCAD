@@ -15,7 +15,20 @@ import FreeCAD
 import Fem
 
 try:
-    import vtk
+    # the two parts of VTK this needs: all of it takes some 600 MB of address
+    # space, and the suite runs under a limit (scripts/pytest-split.sh)
+    from vtkmodules import vtkCommonCore, vtkCommonDataModel
+
+    class vtk:
+        VTK_VERTEX = vtkCommonDataModel.VTK_VERTEX
+        vtkPoints = vtkCommonCore.vtkPoints
+        vtkDoubleArray = vtkCommonCore.vtkDoubleArray
+        vtkCellArray = vtkCommonDataModel.vtkCellArray
+        vtkUnstructuredGrid = vtkCommonDataModel.vtkUnstructuredGrid
+        vtkPolyData = vtkCommonDataModel.vtkPolyData
+        vtkTable = vtkCommonDataModel.vtkTable
+        vtkMultiBlockDataSet = vtkCommonDataModel.vtkMultiBlockDataSet
+
 except ImportError:
     vtk = None
 

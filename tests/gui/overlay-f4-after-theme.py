@@ -13,6 +13,7 @@ Claims, for Light and for Dark, each followed by Classic:
   - F4 again docks them all, and once more overlays them all.
 """
 import os
+import time
 import traceback
 
 import FreeCAD
@@ -40,6 +41,20 @@ def settle(ms=2000):
     loop.exec_()
 
 
+def settled():
+    """Until the panels have been laid out: a theme applied holds the program for
+    seconds, lays the panels out in the turns after it, and between the two every
+    one of them is hidden for a moment"""
+    last, since, end = None, 0.0, time.monotonic() + 60
+    while time.monotonic() < end:
+        settle(100)
+        now = docks()
+        if now != last or not (now[0] or now[1]):
+            last, since = now, time.monotonic()
+        elif time.monotonic() - since > 1.5:
+            break
+
+
 def docks():
     """The names of the panels that are open: laid over the view, and docked"""
     over, docked = set(), set()
@@ -59,24 +74,24 @@ def scenario():
     settle()
     for theme in ("Light", "Dark"):
         FreeCADGui.applyTheme(theme)
-        settle()
+        settled()
         over, docked = docks()
         check(f"{theme}: lays the tree, the properties and the Combo View over the view",
               NAMED <= over, (sorted(over), sorted(docked)))
         FreeCADGui.applyTheme("Classic")
-        settle()
+        settled()
         over, docked = docks()
         check(f"{theme}, then Classic: every panel is docked", not over and NAMED <= docked,
               (sorted(over), sorted(docked)))
-        for time, want in (("F4", True), ("F4 again", False), ("F4 once more", True)):
+        for press, want in (("F4", True), ("F4 again", False), ("F4 once more", True)):
             FreeCADGui.runCommand("Std_DockOverlayAll")
-            settle()
+            settled()
             over, docked = docks()
             if want:
-                check(f"{theme}, then Classic, {time}: every open panel is laid over the view",
+                check(f"{theme}, then Classic, {press}: every open panel is laid over the view",
                       NAMED <= over and not docked, (sorted(over), sorted(docked)))
             else:
-                check(f"{theme}, then Classic, {time}: every panel is docked",
+                check(f"{theme}, then Classic, {press}: every panel is docked",
                       not over and NAMED <= docked, (sorted(over), sorted(docked)))
 
 

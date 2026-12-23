@@ -32,7 +32,11 @@ observer told of the first view provider a slice makes sleeps there for
 0.3 s, as an add-on's might work there, and the bar's next step, for the
 next object of the same slice, runs events. The slice is allowed to go on
 that long by its budget (ProgressiveLoadBudgetMS 1000 for this run, put
-back at the end). Nothing is assumed of the machine's speed.
+back at the end). Events run at the end of the open can bring a slice in there,
+before the row looks, and one of 1000 ms made every view provider in that one
+turn (register 905, a loaded Windows box, 1 open of 5). So the drain is held for
+a second and a half after the load (View/TestDrainHoldMS), and until the open
+has returned the budget is 1 ms, should it take longer than that.
 
 What is asserted:
   - every close came from inside a slice (the document was restoring when
@@ -75,9 +79,15 @@ BY_COMMAND = 1
 # The slice budget for this run (the header): well past the bar's fifth of a second
 RENDER = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/Render")
 BUDGET_MS = 1000
+# And until an open has returned, and how long the drain waits after the load: no slice comes
+# in before the row looks, and one that did would make a few view providers, not all
+OPEN_BUDGET_MS = 1
+VIEW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
+HOLD_MS = 1500
 
 state = {"done": False, "cycle": -1, "armed": False, "inside": 0, "closed": 0, "left": 0,
          "reopen": False, "old": [], "gone": 0, "slept": False,
+         "opening": False, "made": [0, 0],
          "boxes": []}
 
 WATCH = QtCore.QTimer()
@@ -99,6 +109,7 @@ class SlowView:
     """Slow at the first view provider that a slice makes (the header)"""
 
     def slotCreatedObject(self, _view):
+        state["made"][0 if state["opening"] else 1] += 1
         if state["armed"] and not state["slept"]:
             state["slept"] = True
             time.sleep(SLOW)
@@ -192,7 +203,12 @@ def next_cycle():
             return
         # The last cycle is the close-and-reopen
         state["reopen"] = state["cycle"] == CLOSES
+        state["made"] = [0, 0]
+        state["opening"] = True
+        RENDER.SetInt("ProgressiveLoadBudgetMS", OPEN_BUDGET_MS)
         FreeCAD.openDocument(PATH)
+        RENDER.SetInt("ProgressiveLoadBudgetMS", BUDGET_MS)
+        state["opening"] = False
         # From here on a restoring document is a slice on the stack
         state["slept"] = False
         state["armed"] = True
@@ -208,8 +224,9 @@ def unseen(cycle):
     if not state["armed"] or state["cycle"] != cycle or state["done"]:
         return
     state["armed"] = False
-    note("INFO cycle %d: the timer was never inside a slice (an observer slept in it: %s)"
-         % (cycle, state["slept"]))
+    note("INFO cycle %d: the timer was never inside a slice (an observer slept in it: %s; "
+         "view providers made inside the open %d, after it %d, of %d)"
+         % (cycle, state["slept"], state["made"][0], state["made"][1], COUNT))
     next_cycle()
 
 
@@ -269,6 +286,7 @@ def finish():
         pass  # not added: the document could not be made
     for name in list(FreeCAD.listDocuments().keys()):
         FreeCAD.closeDocument(name)
+    VIEW.RemInt("TestDrainHoldMS")
     if "budget" in state:
         if state["budget"] is None:
             RENDER.RemInt("ProgressiveLoadBudgetMS")
@@ -288,6 +306,7 @@ def build():
         state["budget"] = (RENDER.GetInt("ProgressiveLoadBudgetMS")
                            if "ProgressiveLoadBudgetMS" in RENDER.GetInts() else None)
         RENDER.SetInt("ProgressiveLoadBudgetMS", BUDGET_MS)
+        VIEW.SetInt("TestDrainHoldMS", HOLD_MS)
         note("INFO ProgressiveLoad %s, ProgressiveLoadBudgetMS %d for this run (was %s)"
              % (RENDER.GetBool("ProgressiveLoad", True), RENDER.GetInt("ProgressiveLoadBudgetMS"),
                 "unset" if state["budget"] is None else state["budget"]))

@@ -6654,6 +6654,123 @@ using Names = std::vector<std::string>;
 
 }  // namespace
 
+// Register 927: a commit that changed nothing -- every write put back the
+// value that was there, so the log has no row for it -- leaves the document in
+// the state it was in: the step after it applies its own copies, what its
+// recompute derived among them. It went through the log, which had that lost.
+TEST_F(TransactionLogTest, aCommitThatChangesNothingIsTheSameState)
+{
+    edit(doc(), "create", [&]() { make("A"); });
+    doc()->recompute();
+    auto a = featureOf(doc(), "A");
+    edit(doc(), "step", [&]() { a->Integer.setValue(2); });
+    doc()->recompute();   // derived values in a step of their own on top
+    const long execs = a->ExecCount.getValue();
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    ASSERT_NE(a->ExecCount.getValue(), execs);
+    ASSERT_FALSE(doc()->stepNeedsLog(false));
+
+    const std::size_t rows = log().store().transactions().size();
+    const long other = a->TypeOutput.getValue();
+    a->TypeOutput.setValue(other + 1);
+    a->TypeOutput.setValue(other);
+    doc()->commitImplicitTransaction();
+    ASSERT_EQ(log().store().transactions().size(), rows) << "precondition: no row";
+
+    EXPECT_FALSE(doc()->stepNeedsLog(false));
+    ASSERT_TRUE(doc()->redo()) << doc()->undoRefusal();
+    EXPECT_EQ(a->Integer.getValue(), 2);
+    EXPECT_EQ(a->ExecCount.getValue(), execs) << "the derived value comes back with the step";
+    EXPECT_FALSE(doc()->stepNeedsLog(true));
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    EXPECT_EQ(a->Integer.getValue(), 4711);
+}
+
+// The other side of it: a commit of something the log does not record, a
+// transient value here, has no row either, and does move the state. Put back it
+// does not, and a cache never saved is no change to the document at all (sec
+// 27.17).
+TEST_F(TransactionLogTest, aChangeTheLogDoesNotRecordIsAnotherState)
+{
+    edit(doc(), "create", [&]() { make("A"); });
+    auto a = featureOf(doc(), "A");
+    // A step undone, `write` made with no row, and whether its redo then
+    // finds another state
+    auto moves = [&](const char* what, const std::function<void()>& write) {
+        edit(doc(), what, [&]() { a->Integer.setValue(a->Integer.getValue() + 1); });
+        EXPECT_TRUE(doc()->undo()) << what << ": " << doc()->undoRefusal();
+        EXPECT_FALSE(doc()->stepNeedsLog(false)) << what;
+        const std::size_t rows = log().store().transactions().size();
+        write();
+        doc()->commitImplicitTransaction();
+        EXPECT_EQ(log().store().transactions().size(), rows) << what << ": precondition, no row";
+        return doc()->stepNeedsLog(false);
+    };
+    EXPECT_FALSE(moves("nothing", []() {}));
+    EXPECT_TRUE(moves("a transient value", [&]() {
+        a->TypeTransient.setValue(a->TypeTransient.getValue() + 1);
+    }));
+    EXPECT_FALSE(moves("a transient value put back", [&]() {
+        const long now = a->TypeTransient.getValue();
+        a->TypeTransient.setValue(now + 1);
+        a->TypeTransient.setValue(now);
+    }));
+    EXPECT_FALSE(moves("a cache added beside a value put back", [&]() {
+        const long now = a->TypeOutput.getValue();
+        a->TypeOutput.setValue(now + 1);
+        a->addDynamicProperty("App::PropertyInteger", "Cache", "", "", App::Prop_NoPersist);
+        a->TypeOutput.setValue(now);
+    }));
+    // its name and type are saved
+    EXPECT_TRUE(moves("a transient property added", [&]() {
+        a->addDynamicProperty("App::PropertyInteger", "Passing", "", "", App::Prop_Transient);
+    }));
+}
+
+// With two users: a commit of his that changed nothing moves nothing for her.
+TEST_F(TransactionLogTest, anothersCommitThatChangesNothingMovesNoState)
+{
+    edit(doc(), "create", [&]() {
+        make("A");
+        make("B");
+    });
+    const App::Actor alice = actor(App::Actor::Verified, "alice@example.com", 41);
+    const App::Actor bob = actor(App::Actor::Invited, "bob", 42);
+    auto a = featureOf(doc(), "A");
+    auto b = featureOf(doc(), "B");
+    {
+        App::ActorScope scope(alice);
+        edit(doc(), "hers", [&]() { a->Integer.setValue(2); });
+        ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+        ASSERT_FALSE(doc()->stepNeedsLog(false));
+    }
+    {
+        App::ActorScope scope(bob);
+        edit(doc(), "his", [&]() {
+            b->Integer.setValue(3);
+            b->Integer.setValue(4711);
+        });
+    }
+    {
+        App::ActorScope scope(alice);
+        EXPECT_FALSE(doc()->stepNeedsLog(false));
+        ASSERT_TRUE(doc()->redo()) << doc()->undoRefusal();
+        EXPECT_EQ(a->Integer.getValue(), 2);
+    }
+    // and one that changed something does
+    {
+        App::ActorScope scope(bob);
+        edit(doc(), "his too", [&]() { b->Integer.setValue(3); });
+    }
+    {
+        App::ActorScope scope(alice);
+        EXPECT_TRUE(doc()->stepNeedsLog(true));
+        ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+        EXPECT_EQ(a->Integer.getValue(), 4711);
+        EXPECT_EQ(b->Integer.getValue(), 3);
+    }
+}
+
 // Sec 30.3 S.c, 30.10: each author has the steps it made. An undo takes
 // the actor's newest step though another's lie above it -- through the log
 // then, as a row of the actor's -- and a new step ends only its author's

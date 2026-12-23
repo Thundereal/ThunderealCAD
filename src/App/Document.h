@@ -312,6 +312,10 @@ public:
     /// sec 32.11, 32.27): a value kept or let go, an object kept or no longer.
     /// No row says so, so nothing else does
     fastsignals::signal<void (const App::Document&)> signalLogKeptChanged;
+    /// signal after the log took a version of the document: a save, a
+    /// snapshot, one of its own (register 966). Its row comes with no commit,
+    /// so signalCommitTransaction does not tell of it
+    fastsignals::signal<void (const App::Document&)> signalVersionTaken;
     /// signal when a save stopped at the merge of what another process saved
     /// into the file (docs/TransactionLogJournal.md sec 29.8): the branch it came as,
     /// whose conflicts are for the user to pick

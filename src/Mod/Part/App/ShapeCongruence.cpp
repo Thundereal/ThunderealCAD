@@ -321,11 +321,37 @@ bool surfacesAgree(const TopoDS_Shape& from, const TopoDS_Shape& to, const gp_Tr
 
 }  // namespace
 
+namespace
+{
+/// Whether each face of one looks to the side its counterpart does, each edge runs the
+/// way its counterpart does, and the shapes themselves are held alike. Points, lengths
+/// and areas do not tell: the top and the bottom of a box are one face moved, but for
+/// this, and a wire is the same wire run backwards.
+bool sameSides(const TopoDS_Shape& a, const TopoDS_Shape& b)
+{
+    if (a.Orientation() != b.Orientation())
+        return false;
+    for (TopAbs_ShapeEnum type : {TopAbs_FACE, TopAbs_EDGE}) {
+        TopExp_Explorer ia(a, type);
+        TopExp_Explorer ib(b, type);
+        for (; ia.More() && ib.More(); ia.Next(), ib.Next()) {
+            if (ia.Current().Orientation() != ib.Current().Orientation())
+                return false;
+        }
+        if (ia.More() != ib.More())
+            return false;
+    }
+    return true;
+}
+}  // namespace
+
 bool recoverShapeMotion(const TopoDS_Shape& from, const TopoDS_Shape& to, gp_Trsf& motion)
 {
     if (from.IsNull() || to.IsNull())
         return false;
     if (from.ShapeType() != to.ShapeType())
+        return false;
+    if (!sameSides(from, to))
         return false;
 
     std::vector<gp_Pnt> fromPoints;

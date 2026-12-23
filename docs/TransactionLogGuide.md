@@ -85,11 +85,13 @@ and, inside its brackets, a few states worth knowing:
 
 From top to bottom:
 
-1. **Filter, "Resolve pending", "Snapshot"** -- section 4.
+1. **Filter, "Snapshot"** -- section 4.
 2. **The branch bar** -- the branch the document is on, and the buttons that
    make, rename, delete and merge branches -- sections 9 and 10.
 3. **The status line** -- the document, whether the log is written into the
-   file (`embedded`) or kept for the session, the branch, and counts.
+   file (`embedded`) or kept for the session, the branch, and counts. One
+   line: cut short in a narrow panel, all of it in its tooltip, and **Copy
+   text** in its menu.
 4. **Three tabs:** *Transactions* (what was done), *Versions* (the document
    at a moment), *Kept* (shapes kept in the file).
 5. **The detail** of what is selected in the tab: a row's operations, or a
@@ -127,7 +129,6 @@ selected, the list's scroll and the tab shown are kept across a flip.
 | Control | What it does |
 |---|---|
 | **Filter** | Shows only the rows that mention the text: a row's name or its kind, or any object the row changed -- by its label or its internal name, also one its Objects column has no room for. |
-| **Resolve pending** | A value a recompute wrote is not serialised until something needs it; its "After" reads `pending`. This writes them all now. You rarely need it. |
 | **Snapshot** | Takes an unnamed version of the document as it stands (section 7). |
 | **Branch:** (list) | The branch the document is on. Choosing another switches the document to it, in place. |
 | **Branch...** | A new branch from where you are, switched to. |
@@ -140,7 +141,7 @@ selected, the list's scroll and the tab shown are kept across a flip.
 | **Logins** | Show the rows that record a connection to a shared session. |
 | **Selected objects** | Show only the rows that changed an object you have selected, in the tree or the 3D view. While it is on, the list follows the selection: select another object and its rows show. |
 
-When the panel is too narrow for the branch bar, the controls that do not fit go under a **>>** button at its end: click it -- or Tab to it and press Space -- to use them, and Escape to close it.
+When the panel is too narrow for one of its bars, the controls that do not fit go under a **>>** button at the bar's end: click it -- or Tab to it and press Space -- to use them, and Escape to close it. They come back when the panel is wider. So the panel can stand narrow beside the model.
 
 ![The branch bar narrower than its controls, its >> button open](images/transaction-log/02-bars-overflow.png)
 
@@ -194,7 +195,7 @@ thousands of objects shows its list at once, a line each.
 |---|---|
 | Op | `set`, or an object or a property made or removed. |
 | Property, Type | Which property, and its type. |
-| Before, After | The two values, as short references. |
+| Before, After | The two values, as short references. `not stored`: an older log did not keep that value. |
 | Derived | `yes`: a recompute wrote it (a shape), you did not. `yes, kept`: section 8. `followed`: moved along with something else. |
 
 **Select an operation** and the value pane shows the value after, then the
@@ -263,7 +264,9 @@ Here the bracket was made taller: what was added is the slab on top, and
 the status says how much.
 
 The comparison is one line when the panel is wide (docked at the bottom)
-and two when it is narrow (docked at a side). It has:
+and two when it is narrow (docked at a side), never more: narrower still, what
+does not fit is under the **>>** button (section 4). While a comparison is on
+and its box is there too, the button is drawn pressed. It has:
 
 | Control | What it does |
 |---|---|

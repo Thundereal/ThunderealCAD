@@ -21,6 +21,7 @@
 #include <QPointer>
 #include <QWidget>
 
+class QAbstractButton;
 class QFrame;
 class QToolButton;
 
@@ -45,6 +46,9 @@ namespace Gui
  * out by their own layout, the row as high as they are. A control its owner
  * hides stays hidden, in the row and out of the popup.
  *
+ * A label with the dynamic property AloneProperty, set before setWidget(), is
+ * none of the control after it: it is shown or hidden by itself.
+ *
  *   auto row = new ControlRow(parent);
  *   auto inner = new QWidget(row);
  *   auto bar = new QHBoxLayout(inner);   // the controls, as before
@@ -56,7 +60,20 @@ public:
     explicit ControlRow(QWidget* parent);
     ~ControlRow() override;
 
+    static const char* AloneProperty;
+
     void setWidget(QWidget* inner);
+    /// Judge what fits by the least width of each control, not by the width it
+    /// asks for: for controls that can be drawn narrower. Before setWidget().
+    void setControlsShrink(bool on)
+    {
+        shrinks = on;
+    }
+    /** Have the button tell that `control` is on while it is hidden: it is
+     * drawn pressed, and its tooltip begins with `says`. For a control whose
+     * being on has to be seen (a comparison drawn over the model).
+     */
+    void tellWhenOn(QAbstractButton* control, const QString& says);
     QWidget* widget() const
     {
         return inner;
@@ -77,6 +94,7 @@ private:
     void place();
     void openPopup();
     void closePopup();
+    void markMore();
 
     QWidget* inner = nullptr;
     QToolButton* more = nullptr;
@@ -95,6 +113,9 @@ private:
         int index;
     };
     std::vector<Moved> moved;
+    QPointer<QAbstractButton> told;
+    QString toldText;
+    bool shrinks = false;
     bool busy = false;
     bool pending = false;
     bool focusWasIn = false;

@@ -297,6 +297,9 @@ struct DocumentP
     /// The file that branch was pulled from: a save to another, or with it
     /// gone, merges the branch without reading it again (sec 38.21 F7).
     std::string pullFile;
+    /// The new files, whole, of saves that could not put them in their place:
+    /// each as it was left there, for the user until the document is saved
+    std::vector<DiskStamp> refusedSaves;
     /// The file that a save said of that an older version may not open it
     std::string largeSaid;
     /// importFork() of the file as another process left it: the name it

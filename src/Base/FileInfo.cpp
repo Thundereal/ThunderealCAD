@@ -571,9 +571,11 @@ bool FileInfo::isDir() const
         // is a file (which doesn't need to be true for any cases)
 #if defined(FC_OS_WIN32)
         std::wstring wstr = toStdWString();
-        struct _stat st;
+        // 64 bits for the size as well: with 32 the call fails for a file
+        // over 2 GB, and it has no date (register 981)
+        struct _stat64 st;
 
-        if (_wstat(wstr.c_str(), &st) != 0) {
+        if (_wstat64(wstr.c_str(), &st) != 0) {
             return false;
         }
         return ((st.st_mode & _S_IFDIR) != 0);
@@ -626,8 +628,10 @@ TimeInfo FileInfo::lastModified() const
 
 #if defined(FC_OS_WIN32)
         std::wstring wstr = toStdWString();
-        struct _stat st;
-        if (_wstat(wstr.c_str(), &st) == 0) {
+        // 64 bits for the size as well: with 32 the call fails for a file
+        // over 2 GB, and it has no date (register 981)
+        struct _stat64 st;
+        if (_wstat64(wstr.c_str(), &st) == 0) {
             ti.setTime_t(st.st_mtime);
         }
 
@@ -650,8 +654,10 @@ TimeInfo FileInfo::lastRead() const
 
 #if defined(FC_OS_WIN32)
         std::wstring wstr = toStdWString();
-        struct _stat st;
-        if (_wstat(wstr.c_str(), &st) == 0) {
+        // 64 bits for the size as well: with 32 the call fails for a file
+        // over 2 GB, and it has no date (register 981)
+        struct _stat64 st;
+        if (_wstat64(wstr.c_str(), &st) == 0) {
             ti.setTime_t(st.st_atime);
         }
 

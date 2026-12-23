@@ -92,6 +92,10 @@ public:
      */
     static bool raiseFormFloors(QWidget* panel);
 
+    /// Whether the widget is a text of such a panel and is cut now: its tool
+    /// tip is this class's to show, the whole text first
+    static bool showsCut(const QWidget* widget);
+
 Q_SIGNALS:
     /// leastWidth() or wholeWidth() changed
     void changed();

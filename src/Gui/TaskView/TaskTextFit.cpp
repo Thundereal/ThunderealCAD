@@ -644,13 +644,18 @@ bool TaskTextFit::paintCut(QWidget* widget)
     return true;
 }
 
-bool TaskTextFit::showWholeTip(QWidget* widget, QHelpEvent* event)
+bool TaskTextFit::showsCut(const QWidget* widget)
 {
-    if (!widget->property(FewKey).isValid()) {
+    if (!widget || !widget->property(FewKey).isValid()) {
         return false;
     }
     const Room room = textRoom(widget);
-    if (room.takes <= room.has) {
+    return room.takes > room.has;
+}
+
+bool TaskTextFit::showWholeTip(QWidget* widget, QHelpEvent* event)
+{
+    if (!showsCut(widget)) {
         return false;
     }
     auto label = qobject_cast<QLabel*>(widget);

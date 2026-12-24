@@ -1085,8 +1085,8 @@ void StdCmdRevert::activated(int iMsg)
             Gui::getMainWindow(),
             qApp->translate("Std_Revert", "Revert document"),
             qApp->translate("Std_Revert",
-                            "The file is another document by now, not a save of %1: there is "
-                            "nothing to go back to. %1 is as it was, with its changes. Save it "
+                            "The file is now a different document, not a save of %1, so there is "
+                            "nothing to go back to. %1 stays as it is, with your changes. Save it "
                             "under another name.")
                 .arg(QString::fromUtf8(doc->Label.getValue())));
         return;

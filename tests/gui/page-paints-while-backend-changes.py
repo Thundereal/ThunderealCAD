@@ -10,7 +10,9 @@ be up still when it was gone, crashed the program at the switch after.
 Each case is a program of its own, two pages and a 3D view of one document in
 sight. A page is painted at once after the pick, so in the gap every time.
 Claims, for a switch between the default backend and another, and for a Vulkan
-picked by name after the default fell back from it (Windows and Linux):
+picked by name after the default fell back from it (Windows and Linux). Where
+the default is OpenGL off Windows there is no other backend but Vulkan, whose
+case is the second one: the first says so and claims nothing more.
   - twice there and back: the 3D view is on the backend picked, the log has no
     refused start, and both pages show all their lines;
   - a PDF exported in the gap has its page, and the backend comes up after;
@@ -135,10 +137,16 @@ def session():
     try:
         make()
         see("start")
+        default = views()[0].getRenderInfo()["backend"]
         other = os.environ.get("GT_PAGE_OTHER") or next(
-            t for t in ("bgfx - OpenGL", "bgfx - Direct3D11")
-            if t != views()[0].getRenderInfo()["backend"])
+            t for t in ("bgfx - OpenGL", "bgfx - Direct3D11") if t != default)
         seen["other"] = other
+        if other == "bgfx - Direct3D11" and sys.platform != "win32":
+            # the default fell back to OpenGL, and Vulkan is the other case's
+            seen["none"] = ("the default backend here is %s, and the one beside it, "
+                            "Direct3D11, only Windows has; the vulkan case changes "
+                            "between the two of here" % default)
+            return
         for turn in (1, 2):
             pick(other)
             wait(2)
@@ -231,6 +239,9 @@ def parent():
         if not check("%s: set up, two pages drawn by the renderer beside a 3D view" % case,
                      len(start["ink"]) == 2 and all(n > 50 for n in start["ink"])
                      and all(start["drawn"]), start):
+            return
+        if seen.get("none"):
+            note("SKIP %s: %s" % (case, seen["none"]))
             return
         for s in steps[1:]:
             note("INFO %s: %s" % (case, s))

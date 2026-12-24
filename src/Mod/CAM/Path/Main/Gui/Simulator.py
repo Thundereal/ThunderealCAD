@@ -335,6 +335,9 @@ class PathSimulation:
                     da = da % (2 * math.pi)
                 else:
                     da = -((-da) % (2 * math.pi))
+                if math.hypot(cmd.x - self.curpos.Base.x, cmd.y - self.curpos.Base.y) < 1e-3:
+                    # a whole circle; the position comes back in single precision
+                    da = 2 * math.pi if cmd.Name in ("G3", "G03") else -2 * math.pi
                 r = math.sqrt((cmd.i or 0) ** 2 + (cmd.j or 0) ** 2)
                 n = Path.Geom.ceil(math.sqrt(r / self.resolution * da * da))
                 da = da / n

@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 #include <algorithm>
+#include <cmath>
 #include <numbers>
 
 
@@ -609,6 +610,9 @@ void cStock::ApplyCircularTool(Point3D& p1, Point3D& p2, Point3D& cent, cSimTool
         ang += 2 * pi;
     }
     ang = fabs(ang);
+    if (std::hypot(p2.x - p1.x, p2.y - p1.y) < 1e-3F) {
+        ang = 2 * pi;  // it ends where it starts: a whole circle
+    }
 
     // apply path
     Point3D cupCirc;

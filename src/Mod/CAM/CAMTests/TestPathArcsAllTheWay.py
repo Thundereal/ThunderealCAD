@@ -16,13 +16,16 @@ import FreeCAD
 import Part
 import Path
 import Path.Dressup.Boundary as Boundary
+import Path.Base.Language as PathLanguage
 import Path.Dressup.Gui.AxisMap as AxisMap
+import Path.Dressup.Gui.LeadInOut as LeadInOut
 import Path.Dressup.Gui.ZCorrect as ZCorrect
 import Path.Dressup.Tags as Tags
 import Path.Main.Job as PathJob
 import Path.Op.Custom as Custom
 import Path.Op.Deburr as Deburr
 import Path.Post.Utils as PostUtils
+import PathSimulator
 from CAMTests.PathTestUtils import PathTestBase
 from FreeCAD import Vector
 from Path.Post.scripts import dxf_post, svg_post
@@ -324,3 +327,69 @@ class TestPathArcsAllTheWay(PathTestBase):
             self.assertAlmostEqual(degrees, total, delta=0.1)
 
         self.each(check)
+
+    def test_length(self):
+        for start, name, degrees in self.ARCS + [(0, "G3", 1e-4), (0, "G2", 359.9999)]:
+            with self.subTest(start=start, name=name, degrees=degrees):
+                begin, way = at(start), -1 if name == "G2" else 1
+                end = begin if degrees == 360 else at(start + way * degrees)
+                offset = CENTER - begin
+                cmd = Path.Command(name, {"X": end.x, "Y": end.y, "I": offset.x, "J": offset.y})
+                move = PathLanguage.Maneuver.InstructionFromCommand(cmd, begin)
+                self.assertAlmostEqual(degrees, math.degrees(move.arcAngle()), delta=1e-6)
+                self.assertAlmostEqual(
+                    math.radians(degrees) * RADIUS, move.pathLength(), delta=1e-6
+                )
+
+    def test_lead_in_that_follows(self):
+        """Comes down along the way it cuts, also along a circle"""
+
+        def check(op, begin, degrees):
+            if degrees in (90, -90):
+                return  # shorter than the way down
+            for prop, value in (("Side", "Outside"), ("Direction", "CW" if degrees < 0 else "CCW")):
+                op.addProperty("App::PropertyString", prop)
+                setattr(op, prop, value)
+            for style in ("ArcZFollow", "LineZFollow"):
+                obj = self.doc.addObject("Path::FeaturePython", "LeadIn")
+                LeadInOut.ObjectDressup(obj, op)
+                obj.Proxy.setup(obj)
+                obj.StyleIn = obj.StyleOut = style
+                self.doc.recompute()
+                self.assertTrue(obj.isValid())
+                points = self.cut(obj.Path)
+                self.assertGreater(abs(turned(points)), abs(degrees))
+                self.assertEqual(degrees > 0, turned(points) > 0)
+                for p in points:
+                    away = math.hypot(p.x - CENTER.x, p.y - CENTER.y)
+                    if abs(degrees) == 360:
+                        self.assertAlmostEqual(RADIUS, away, delta=0.01)
+
+        self.each(check)
+
+    def test_simulator(self):
+        """What the simulator takes away round a circle, and round a part of one"""
+        stock = Part.makeBox(60, 60, 10)
+        for name, way in (("G2", -1), ("G3", 1)):
+            for start, degrees in ((90, 360), (0, 360), (48, 264), (0, 90)):
+                with self.subTest(name=name, start=start, degrees=degrees):
+                    sim = PathSimulator.PathSim()
+                    sim.BeginSimulation(stock=stock, resolution=0.25)
+                    sim.SetToolShape(Part.makeCylinder(2, 20), 0.05)
+                    begin = at(start)
+                    end = begin if degrees == 360 else at(start + way * degrees)
+                    offset = CENTER - begin
+                    sim.ApplyCommand(
+                        FreeCAD.Placement(begin, FreeCAD.Rotation()),
+                        Path.Command(
+                            name, {"X": end.x, "Y": end.y, "Z": 5, "I": offset.x, "J": offset.y}
+                        ),
+                    )
+                    points = [p.Vector for mesh in sim.GetResultMesh() for p in mesh.Points]
+                    cut = [
+                        p for p in points if 4.9 < p.z < 5.1 and 0.5 < p.x < 59 and 0.5 < p.y < 59
+                    ]
+                    seen = {
+                        round(math.degrees(math.atan2(p.y - 30, p.x - 30)) / 10) % 36 for p in cut
+                    }
+                    self.assertAlmostEqual(degrees / 10, len(seen), delta=3)

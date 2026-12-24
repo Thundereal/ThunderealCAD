@@ -191,21 +191,13 @@ class MoveArc(Instruction):
 
     def arcAngle(self):
         """arcAngle() ... return the angle of the arc opening"""
-        begin = self.xyBegin()
-        end = self.xyEnd()
-        center = self.xyCenter()
-        s0 = Path.Geom.getAngle(begin - center)
-        s1 = Path.Geom.getAngle(end - center)
+        a = self.xyBegin() - self.xyCenter()
+        b = self.xyEnd() - self.xyCenter()
+        if Path.Geom.pointsCoincide(a, b):
+            return 2 * math.pi  # a whole circle, as Path.Geom.edgeForCmd() has it
 
-        if self.isCW():
-            while s0 < s1:
-                s0 = s0 + 2 * math.pi
-            return s0 - s1
-
-        # CCW
-        while s1 < s0:
-            s1 = s1 + 2 * math.pi
-        return s1 - s0
+        angle = math.atan2(a.x * b.y - a.y * b.x, a.dot(b))
+        return (-angle if self.isCW() else angle) % (2 * math.pi)
 
     def arcRadius(self):
         """arcRadius() ... return the radius"""

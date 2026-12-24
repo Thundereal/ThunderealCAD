@@ -412,6 +412,11 @@ bool DocumentObject::mustRecompute() const
     return mustExecute() > 0;
 }
 
+bool DocumentObject::isDueForRecompute() const
+{
+    return !isFreezed() && (isTouched() || mustRecompute());
+}
+
 namespace {
 
 // The objects a recursive query is currently inside, innermost last. A stack

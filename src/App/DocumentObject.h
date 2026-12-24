@@ -218,6 +218,14 @@ public:
     }
     /// Test if this document object must be recomputed
     bool mustRecompute() const;
+    /** Whether a recompute of the document takes this object up: it must be
+     * recomputed, or it is only touched -- moved, say, its placement being no
+     * reason to recompute it -- and is passed for those reading it to be
+     * looked at. A frozen one is not. The one rule for the recompute here
+     * (Document::recompute) and for what is handed to a worker
+     * (WorkerRecompute.cpp, reachOf(), docs/WorkerProcess.md sec 118)
+     */
+    bool isDueForRecompute() const;
     /** Whether what it is made from is still being made outside the
      * document's recompute -- on a thread, say -- by work that makes it when
      * it ends. The recompute passes over it and leaves it touched: made now,

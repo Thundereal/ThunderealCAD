@@ -7257,6 +7257,68 @@ class TransactionBranchCases(unittest.TestCase):
         other = self.track(FreeCAD.newDocument("TmpAsItIs", hidden=True, temp=True, clear=False))
         self.assertGreater(other.addObject("Part::Box", "A").ID, 10)
 
+    def testAnEmptiedDocumentKeepsNoSteps(self):
+        # Register 1074: emptied, a document kept its undo and redo steps,
+        # which named the objects just destroyed: the next undo took one of
+        # them out of the document, and crashed. The steps go with the
+        # objects. The count is asked first: on the old program the test
+        # fails there, and does not get to the undo that crashed.
+        for temp in (True, False):
+            with self.subTest(temporary=temp):
+                doc = self.track(FreeCAD.newDocument("StepsGo", hidden=True, temp=temp))
+                doc.UndoMode = 1
+                for name in ("First", "Second"):
+                    doc.openTransaction(name)
+                    for i in range(4):
+                        doc.addObject("App::FeaturePython", "F")
+                    doc.commitTransaction()
+                doc.undo()
+                self.assertEqual((doc.UndoCount, doc.RedoCount), (1, 1))
+                if temp:
+                    again = FreeCAD.newDocument("StepsGo", hidden=True, temp=True)
+                    self.assertEqual(again.Name, doc.Name)
+                else:
+                    doc.clearDocument()
+                self.assertEqual(doc.Objects, [])
+                self.assertEqual((doc.UndoCount, doc.RedoCount), (0, 0))
+                doc.undo()
+                doc.redo()
+                self.assertEqual(doc.Objects, [])
+                # and it goes on as any other
+                doc.UndoMode = 1
+                doc.openTransaction("After")
+                doc.addObject("App::FeaturePython", "G")
+                doc.commitTransaction()
+                self.assertEqual(doc.UndoNames, ["After"])
+                doc.undo()
+                self.assertEqual(doc.Objects, [])
+                doc.redo()
+                self.assertEqual(len(doc.Objects), 1)
+
+    def testAStepOpenAsADocumentIsEmptiedStaysOpenElsewhere(self):
+        # Register 1074: the hidden document of a copy is emptied in the
+        # middle of a step of the user's, which it takes part in by then.
+        # Its part is dropped; the step itself stays open in the user's
+        # document, and is one step there.
+        doc = self.track(FreeCAD.newDocument("TheUsers"))
+        doc.UndoMode = 1
+        hidden = self.track(FreeCAD.newDocument("ItsHidden", hidden=True, temp=True))
+        hidden.UndoMode = 1
+        FreeCAD.setActiveTransaction("The user's step")
+        doc.addObject("App::FeaturePython", "A")
+        hidden.addObject("App::FeaturePython", "Copy")
+        self.assertTrue(hidden.HasPendingTransaction)
+        FreeCAD.newDocument("ItsHidden", hidden=True, temp=True)
+        self.assertEqual(hidden.Objects, [])
+        self.assertFalse(hidden.HasPendingTransaction)
+        self.assertTrue(doc.HasPendingTransaction)
+        doc.addObject("App::FeaturePython", "B")
+        FreeCAD.closeActiveTransaction()
+        self.assertEqual(doc.UndoNames, ["The user's step"])
+        self.assertEqual(hidden.UndoCount, 0)
+        doc.undo()
+        self.assertEqual(doc.Objects, [])
+
     def testAnImplicitStepGoesWithTheUsersStepItFollowed(self):
         # Sec 33.4: a write with no transaction open and a recompute are
         # recorded, and are no undo steps of their own. One undo takes the

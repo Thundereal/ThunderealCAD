@@ -175,6 +175,52 @@ class TestSubShapeBinder(unittest.TestCase):
         self.assertAlmostEqual(box.Shape.BoundBox.XLength, 25)
         # tearDown closes the document
 
+    def testTheCopysDocumentRecordsNoSteps(self):
+        """The hidden document a binder keeps its copy in takes no part in the
+        user's steps. It recorded them, was emptied for the next copy, and an
+        undo of the user's went into it for objects that were gone (register
+        1074)."""
+        self.Doc.UndoMode = 1
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.addProperty("App::PropertyLength", "A")
+        box.A = 20
+        box.setExpression("Length", "A")
+        box.setPropertyStatus("A", "CopyOnChange")
+        self.Doc.recompute()
+        binder = self.Doc.addObject("PartDesign::SubShapeBinder", "Binder")
+        binder.Support = [(box, "")]
+        binder.BindCopyOnChange = "Enabled"
+        self.Doc.recompute()
+
+        def step(name, obj, prop, value):
+            self.Doc.openTransaction(name)
+            setattr(obj, prop, value)
+            self.Doc.recompute()
+            self.Doc.commitTransaction()
+
+        # a copy, a new copy as the support changes, and the copy changed
+        step("Binder A", binder, "A", 30)
+        step("Box width", box, "Width", 17)
+        step("Binder A again", binder, "A", 40)
+        hidden = FreeCAD.getDocument("_tmp_binder_%s_%s" % (self.Doc.Name, binder.Name))
+        self.assertTrue(hidden.Objects)
+        self.assertEqual((hidden.UndoMode, hidden.UndoCount, hidden.RedoCount), (0, 0, 0))
+        for turn in range(3):
+            for length, width in ((30, 17), (30, 10), (20, 10)):
+                self.Doc.undo()
+                self.Doc.recompute()
+                bound = binder.Shape.BoundBox
+                self.assertAlmostEqual(bound.XLength, length)
+                self.assertAlmostEqual(bound.YLength, width)
+            for length, width in ((30, 10), (30, 17), (40, 17)):
+                self.Doc.redo()
+                self.Doc.recompute()
+                bound = binder.Shape.BoundBox
+                self.assertAlmostEqual(bound.XLength, length)
+                self.assertAlmostEqual(bound.YLength, width)
+            self.assertEqual((hidden.UndoCount, hidden.RedoCount), (0, 0))
+
     def testCopyOnChangeComputedComesBack(self):
         """A computed copy-on-change property -- ReadOnly and Output -- reads
         what the binder's copy computed, not the support's value (upstream

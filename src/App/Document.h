@@ -1305,6 +1305,14 @@ public:
      * touched -- its save id the one this document read or wrote -- is not.
      */
     bool isFileChangedElsewhere() const;
+    /** The file on disk was changed so, and is another document by now, not
+     * a later save of this one (docs/TransactionLogJournal.md sec 29.8,
+     * register 1059): a save here is refused, nothing of it is merged. It is
+     * this one when it has its id, a row of its history, a save id of its
+     * log, or an object of it and the date it was made; and when it has no
+     * id to tell by. Read once for each change of the file.
+     */
+    bool isFileAnotherDocument() const;
     /// What the last save of this document pulled; `pulled` false when it
     /// found the file as it had left it.
     const SavePull& lastSavePull() const;
@@ -2500,6 +2508,8 @@ protected:
     /// Sec 29.8: the file moved under this document: bring it in and merge
     /// it, before the save writes. Throws when the merge conflicts.
     void _pullFromDisk(const std::string& file);
+    /// The document at `file` is not this one, whoever saved it last
+    bool _isAnotherDocument(const std::string& file) const;
     /// Sec 26: refuse a branch operation in the middle of something else;
     /// an implicit transaction is committed first.
     void _checkBranchable(const char* what);

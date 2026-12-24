@@ -103,6 +103,8 @@ struct FileFacts
     std::string version;        ///< "<num> <save id>"
     std::string lastModified;
     std::string lastModifiedBy;
+    std::string uid;
+    std::string created;
     std::string historyDb;
     /// A folder's history, a file beside Document.xml (sec 38.9).
     std::string historyFile;
@@ -176,6 +178,11 @@ bool readFacts(const std::string& xml, FileFacts& facts)
         const size_t end = xml.find("</Property>", at);
         return attributeAfter(xml, at + 1, end, "value");
     };
+    // This fork's files say it at the root, all files as the property
+    facts.uid = attributeAfter(xml, doc, xml.find('>', doc), "Uid");
+    if (facts.uid.empty())
+        facts.uid = value("Uid");
+    facts.created = value("CreationDate");
     facts.label = value("Label");
     facts.version = value("Version");
     facts.lastModified = value("LastModifiedDate");
@@ -194,9 +201,9 @@ bool readFacts(const std::string& xml, FileFacts& facts)
     return true;
 }
 
-} // namespace
-
-bool FileHistory::savedAs(const std::string& path, Saved& saved, std::string* reason)
+/// The Document.xml of the document at `path`, a file or a folder; false,
+/// with `reason` set, when there is none
+bool readDocumentXml(const std::string& path, std::string& docXml, std::string* reason)
 {
     auto fail = [reason](const std::string& why) {
         if (reason)
@@ -206,7 +213,6 @@ bool FileHistory::savedAs(const std::string& path, Saved& saved, std::string* re
     Base::FileInfo fi(path);
     if (!fi.exists())
         return fail("no such file");
-    std::string docXml;
     if (fi.isDir()) {
         // A document saved as a folder (sec 29.8): its Document.xml is a
         // file there.
@@ -231,9 +237,57 @@ bool FileHistory::savedAs(const std::string& path, Saved& saved, std::string* re
             return fail(std::string("cannot read the archive: ") + e.what());
         }
     }
+    return true;
+}
+
+} // namespace
+
+std::set<std::string> FileHistory::objectUidsOf(const std::string& xml)
+{
+    std::set<std::string> uids;
+    const std::string tag = "<Object ";
+    const std::string key = " uid=\"";
+    for (auto at = xml.find(tag); at != std::string::npos; at = xml.find(tag, at + 1)) {
+        const auto end = xml.find('>', at);
+        const auto uid = xml.find(key, at);
+        if (end == std::string::npos || uid == std::string::npos || uid > end)
+            continue;
+        const auto from = uid + key.size();
+        const auto to = xml.find('"', from);
+        if (to != std::string::npos && to > from)
+            uids.insert(xml.substr(from, to - from));
+    }
+    return uids;
+}
+
+bool FileHistory::identityOf(const std::string& path, Identity& identity)
+{
+    std::string docXml;
     FileFacts facts;
-    if (!readFacts(docXml, facts))
-        return fail("Document.xml cannot be read");
+    if (!readDocumentXml(path, docXml, nullptr) || !readFacts(docXml, facts))
+        return false;
+    // Cut off, as while another process writes it: what is missing would
+    // read as not in it
+    if (docXml.find("</FCDocument>") == std::string::npos
+            && docXml.find("</Document>") == std::string::npos)
+        return false;
+    identity.uid = facts.uid;
+    identity.created = facts.created;
+    identity.objects = objectUidsOf(docXml);
+    return true;
+}
+
+bool FileHistory::savedAs(const std::string& path, Saved& saved, std::string* reason)
+{
+    std::string docXml;
+    if (!readDocumentXml(path, docXml, reason))
+        return false;
+    FileFacts facts;
+    if (!readFacts(docXml, facts)) {
+        if (reason)
+            *reason = "Document.xml cannot be read";
+        return false;
+    }
     saved = Saved();
     std::istringstream version(facts.version);
     version >> saved.version >> saved.saveId;

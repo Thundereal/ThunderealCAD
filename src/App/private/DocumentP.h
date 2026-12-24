@@ -360,6 +360,10 @@ struct DocumentP
     mutable DiskStamp touchedStamp;
     /// A stamp seen and found to be another's write: not read again.
     mutable DiskStamp movedStamp;
+    /// The stamp whose file was looked at for which document it is, and
+    /// whether that is another than this
+    mutable DiskStamp askedStamp;
+    mutable bool askedAnother {false};
     /// The file this process marks itself as having open.
     std::string openMarker;
     Document::SavePull lastPull;

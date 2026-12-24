@@ -7255,6 +7255,215 @@ TEST_F(TransactionLogTest, anUndoLeavesWaitingWhatItsStepsRecomputeMade)
     EXPECT_FALSE(above->mustRecompute());
 }
 
+// Register 1027: a recompute INSIDE a step of the user's -- a command's set,
+// recompute, commit; the tree's "Recompute object" -- writes into that step.
+// What it writes while the document recomputes is the recompute's, in whatever
+// step it is recorded: the undo puts the objects back waiting and its own
+// recompute leaves them so. Made again, with a write that is no result (here
+// an expression's), their row stood in the way of the redo.
+TEST_F(TransactionLogTest, aRecomputeInsideAUsersStepIsUndoneToWaiting)
+{
+    edit(doc(), "create", [&]() {
+        for (const char* name : {"A", "Src", "Waits", "Above"})
+            make(name);
+    });
+    auto a = featureOf(doc(), "A");
+    auto src = featureOf(doc(), "Src");
+    auto waits = featureOf(doc(), "Waits");
+    auto above = featureOf(doc(), "Above");
+    edit(doc(), "link", [&]() {
+        waits->setExpression(
+            App::ObjectIdentifier::parse(waits, "Integer"),
+            std::shared_ptr<App::Expression>(App::Expression::parse(waits, "Src.Integer + 1")));
+        above->Link.setValue(waits);
+    });
+    doc()->recompute();
+    doc()->commitImplicitTransaction();
+    // put off, as a recompute declined when the file was opened, with a
+    // change in it that is not made yet
+    edit(doc(), "not made", [&]() { src->Integer.setValue(10); });
+    waits->touch();
+    doc()->clearUndos();
+    const long was = waits->Integer.getValue();
+    const long wasA = a->Integer.getValue();
+    ASSERT_TRUE(src->isTouched());
+
+    // set, recompute, commit
+    edit(doc(), "one", [&]() {
+        a->Integer.setValue(1);
+        doc()->recompute();
+    });
+    doc()->commitImplicitTransaction();
+    ASSERT_EQ(waits->Integer.getValue(), 11);
+    ASSERT_FALSE(waits->isTouched());
+    ASSERT_EQ(doc()->getAvailableUndos(), 1) << "the recompute's writes are in the user's step";
+
+    for (int round = 1; round <= 2; ++round) {
+        SCOPED_TRACE(round);
+        ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+        EXPECT_EQ(a->Integer.getValue(), wasA);
+        EXPECT_EQ(waits->Integer.getValue(), was) << "the expression's write is taken back";
+        EXPECT_TRUE(waits->isTouched()) << "its mark is back";
+        EXPECT_TRUE(src->isTouched()) << "its mark is back";
+        const long made = waits->ExecCount.getValue();
+        const long aboveMade = above->ExecCount.getValue();
+        const std::size_t rows = log().store().transactions().size();
+        doc()->recomputeAfterUndo(true);
+        EXPECT_EQ(waits->ExecCount.getValue(), made) << "not made again";
+        EXPECT_EQ(above->ExecCount.getValue(), aboveMade) << "not made of what waits";
+        EXPECT_EQ(waits->Integer.getValue(), was);
+        EXPECT_TRUE(waits->isTouched()) << "still marked, for the tree to show";
+        EXPECT_TRUE(src->isTouched());
+        EXPECT_EQ(log().store().transactions().size(), rows) << "no row of the undo's own";
+
+        ASSERT_TRUE(doc()->redo()) << doc()->undoRefusal();
+        const std::size_t redone = log().store().transactions().size();
+        doc()->recomputeAfterUndo(true);
+        EXPECT_EQ(a->Integer.getValue(), 1);
+        EXPECT_EQ(waits->Integer.getValue(), 11) << "the recompute's value is put back";
+        EXPECT_FALSE(waits->isTouched()) << "made by the step's recompute, put back";
+        EXPECT_EQ(log().store().transactions().size(), redone) << "nothing made a second time";
+    }
+
+    // nothing is put off for good
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    doc()->recomputeAfterUndo(true);
+    const long made = waits->ExecCount.getValue();
+    doc()->recompute();
+    EXPECT_GT(waits->ExecCount.getValue(), made);
+    EXPECT_EQ(waits->Integer.getValue(), 11);
+    EXPECT_FALSE(waits->isTouched());
+}
+
+// The same, told per write and not per step: of two objects that waited, both
+// written by the step's recompute, the one the user wrote too in that step is
+// the user's -- made in the state gone back to, as a section whose line was
+// moved back -- and the other is left waiting. The redo goes for both.
+TEST_F(TransactionLogTest, aUsersWriteBesideTheRecomputesIsStillTheUsers)
+{
+    edit(doc(), "create", [&]() {
+        for (const char* name : {"A", "Both", "Only"})
+            make(name);
+    });
+    auto a = featureOf(doc(), "A");
+    auto both = featureOf(doc(), "Both");
+    auto only = featureOf(doc(), "Only");
+    edit(doc(), "link", [&]() {
+        both->setExpression(
+            App::ObjectIdentifier::parse(both, "Integer"),
+            std::shared_ptr<App::Expression>(App::Expression::parse(both, "A.Integer + 1")));
+        only->setExpression(
+            App::ObjectIdentifier::parse(only, "Integer"),
+            std::shared_ptr<App::Expression>(App::Expression::parse(only, "A.Integer + 2")));
+    });
+    doc()->recompute();
+    doc()->commitImplicitTransaction();
+    both->touch();
+    only->touch();
+    doc()->clearUndos();
+    const long wasBoth = both->Integer.getValue();
+    const long wasOnly = only->Integer.getValue();
+    const double wasFloat = both->Float.getValue();
+
+    edit(doc(), "one", [&]() {
+        a->Integer.setValue(1);
+        both->Float.setValue(2.5);
+        doc()->recompute();
+    });
+    doc()->commitImplicitTransaction();
+    ASSERT_EQ(both->Integer.getValue(), 2);
+    ASSERT_EQ(only->Integer.getValue(), 3);
+    ASSERT_EQ(doc()->getAvailableUndos(), 1);
+
+    for (int round = 1; round <= 2; ++round) {
+        SCOPED_TRACE(round);
+        ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+        EXPECT_EQ(both->Integer.getValue(), wasBoth);
+        EXPECT_EQ(only->Integer.getValue(), wasOnly);
+        EXPECT_EQ(both->Float.getValue(), wasFloat);
+        EXPECT_TRUE(only->isTouched()) << "its mark is back";
+        const long madeBoth = both->ExecCount.getValue();
+        const long madeOnly = only->ExecCount.getValue();
+        doc()->recomputeAfterUndo(true);
+        EXPECT_GT(both->ExecCount.getValue(), madeBoth) << "the user's: made where it is back at";
+        EXPECT_FALSE(both->isTouched());
+        EXPECT_EQ(only->ExecCount.getValue(), madeOnly) << "the recompute's alone: left waiting";
+        EXPECT_TRUE(only->isTouched());
+        EXPECT_EQ(both->Integer.getValue(), wasBoth);
+        EXPECT_EQ(only->Integer.getValue(), wasOnly);
+
+        ASSERT_TRUE(doc()->redo()) << doc()->undoRefusal();
+        doc()->recomputeAfterUndo(true);
+        EXPECT_EQ(a->Integer.getValue(), 1);
+        EXPECT_EQ(both->Float.getValue(), 2.5);
+        EXPECT_EQ(both->Integer.getValue(), 2);
+        EXPECT_EQ(only->Integer.getValue(), 3);
+        EXPECT_FALSE(only->isTouched());
+    }
+}
+
+// And a write an execute() makes on ANOTHER object: made while the document
+// recomputes, it rides as the recompute's. The undo takes it back and leaves
+// the writer waiting; the redo puts it back. What the user sets in the step is
+// an object of its own here: one the user wrote is the user's (the test above).
+TEST_F(TransactionLogTest, anExecutesWriteOnAnotherObjectRidesAsTheRecomputes)
+{
+    {
+        Base::PyGILStateLocker lock;
+        Base::Interpreter().runString("class TxnLogWritesAnother:\n"
+                                      "    def execute(self, obj):\n"
+                                      "        d = obj.Document\n"
+                                      "        d.getObject('Target').Integer = "
+                                      "d.getObject('A').Integer + 5\n");
+    }
+    doc()->openTransaction("create");
+    auto a = make("A");
+    auto b = make("B");
+    auto target = make("Target");
+    auto writer = doc()->addObject("App::FeaturePython", "Writer");
+    ASSERT_TRUE(a && b && target && writer);
+    {
+        Base::PyGILStateLocker lock;
+        auto proxy = dynamic_cast<App::PropertyPythonObject*>(writer->getPropertyByName("Proxy"));
+        ASSERT_TRUE(proxy);
+        proxy->setValue(Base::Interpreter().runStringObject("TxnLogWritesAnother()"));
+    }
+    doc()->commitTransaction();
+    doc()->recompute();
+    doc()->commitImplicitTransaction();
+    edit(doc(), "not made", [&]() { a->Integer.setValue(10); });
+    writer->touch();
+    doc()->clearUndos();
+    const long was = target->Integer.getValue();
+
+    edit(doc(), "one", [&]() {
+        b->Integer.setValue(1);
+        doc()->recompute();
+    });
+    doc()->commitImplicitTransaction();
+    ASSERT_EQ(target->Integer.getValue(), 15);
+    ASSERT_FALSE(writer->isTouched());
+    ASSERT_EQ(doc()->getAvailableUndos(), 1);
+
+    for (int round = 1; round <= 2; ++round) {
+        SCOPED_TRACE(round);
+        ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+        EXPECT_EQ(target->Integer.getValue(), was) << "the execute's write is taken back";
+        EXPECT_TRUE(writer->isTouched()) << "its mark is back";
+        const std::size_t rows = log().store().transactions().size();
+        doc()->recomputeAfterUndo(true);
+        EXPECT_EQ(target->Integer.getValue(), was) << "the writer is not made again";
+        EXPECT_TRUE(writer->isTouched());
+        EXPECT_EQ(log().store().transactions().size(), rows) << "no row of the undo's own";
+
+        ASSERT_TRUE(doc()->redo()) << doc()->undoRefusal();
+        doc()->recomputeAfterUndo(true);
+        EXPECT_EQ(b->Integer.getValue(), 1);
+        EXPECT_EQ(target->Integer.getValue(), 15) << "put back by the redo";
+        EXPECT_FALSE(writer->isTouched());
+    }
+}
+
 // A redo through the log is one recompute at its end, however many steps
 // ride on it, and an object that only stays in error brings on none.
 TEST_F(TransactionLogTest, aRedoIsOneRecompute)

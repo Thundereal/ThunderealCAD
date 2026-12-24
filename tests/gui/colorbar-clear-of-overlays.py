@@ -117,6 +117,25 @@ def view_rect():
     return None
 
 
+def view_at_rest(limit_ms=12000):
+    """The view's rectangle once it and the bar in it stand where they stood
+    half a second before. A window may still be taking its size when the
+    first frame is drawn: on a Mac the bar was first measured in a view that
+    was not at its size yet, and "where it was first" was a place it never
+    had again (942)"""
+    had, waited = None, 0
+    while waited < limit_ms:
+        view = view_rect()
+        now = (view, bar_box(view) if view is not None else None)
+        if now[1] is not None and now == had:
+            break
+        had = now
+        settle(500)
+        waited += 500
+    note("INFO the view at rest after %d ms: %s, bar %s" % (waited, now[0], now[1]))
+    return now[0]
+
+
 def right_panel_left(view):
     """Where the task panel laid over the view's right side begins, in the
     main window: its boxes and its buttons, which is what covers the view --
@@ -297,7 +316,7 @@ def a_coloured_result():
     FreeCADGui.SendMsgToActiveView("ViewFit")
     settle(1500)
     STATE.update(doc=doc, pipeline=pipeline)
-    view = view_rect()
+    view = view_at_rest()
     if not check("a result coloured by a field, in a 3D view", view is not None):
         return
     STATE["view"] = view

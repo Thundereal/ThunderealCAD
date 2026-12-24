@@ -18,7 +18,11 @@ Claims, for the transaction panel in the bottom dock area:
     user's height;
   - opened in an area the user dragged higher than the panel asks for: that
     height stays, the two as tabs and side by side; side by side in a lower
-    area, the area is as high as the panel asks;
+    area, the area is as high as the panel asks. Where the panel beside the
+    other dock is not 1.6 times as wide as high its panes are stacked and it
+    asks for more than the dragged height (a 1280 px screen): then the area
+    is as high as it asks or half of what it shares with the view, and never
+    lower than the user's height;
   - a low window: the 3D view keeps at least half of what the two share, or
     the panel has its least height;
   - one opened in an overlay, not docked, leaves the dock areas alone.
@@ -115,6 +119,7 @@ def session():
             "open": d.isVisible(),
             "docked": d.parentWidget() is mw(),
             "height": d.height(),
+            "width": d.width(),
             "asks": d.sizeHint().height(),
             "least": d.minimumSizeHint().height(),
             "area": low.height() if low else 0,
@@ -222,11 +227,18 @@ def parent():
         return seen if ok else None
 
     def asked(what, s):
-        check("%s: precondition, docked, there is room for what it asks" % what,
-              s["open"] and s["docked"] and s["asks"] > s["least"] + 20
-              and 2 * s["asks"] <= s["centre"] + s["height"], s)
-        check("%s: as high as it asks to be" % what, abs(s["height"] - s["asks"]) <= 4,
-              (s["height"], s["asks"], s["least"]))
+        # What it asks, or half of what it shares with the view where it asks
+        # for more: the view keeps half, as in a low window. A Mac's window is
+        # 950 px high at most on a screen of 1080, and the panel asks 793
+        # there: no window has room for that twice
+        half = (s["centre"] + s["height"]) // 2
+        want = min(s["asks"], half)
+        note("INFO %s: asks %d, half of what it shares with the view %d" % (
+            what, s["asks"], half))
+        check("%s: precondition, docked, more to have than its least height" % what,
+              s["open"] and s["docked"] and want > s["least"] + 20, s)
+        check("%s: as high as it asks to be, or half where it asks for more" % what,
+              abs(s["height"] - want) <= 4, (s["height"], want, s["asks"], s["least"]))
 
     def new_profile():
         a = run("new", 1, "see=start,open,see=open,drag=300,see=dragged,close,open,see=again")
@@ -276,11 +288,26 @@ def parent():
             check("%s: precondition, closed, then the two seen side by side" % case,
                   not a["start"]["open"] and s["docked"] and s["others"], (a["start"], s))
             if steps:
-                check("%s: precondition, higher than the panel asks" % case,
-                      area > s["asks"] + 10, (area, s["asks"]))
-                check("%s: the user's height stays, for both" % case,
-                      abs(s["height"] - area) <= 4 and abs(s["others"][0] - area) <= 4,
-                      (area, s["height"], s["others"]))
+                # The panel has its panes stacked where it is not 1.6 times as
+                # wide as high, and asks for more than twice as much as with
+                # them side by side. Half the bottom area of a 1280 px screen
+                # is such a place at 430 (744 asked there, 793 on a Mac, 358
+                # side by side on a wide screen): the case claims by what the
+                # panel asks as it stands
+                half = (s["centre"] + s["height"]) // 2
+                note("INFO %s: the panel, %dx%d, asks %d; the area was dragged to %d, half %d" % (
+                    case, s["width"], s["height"], s["asks"], area, half))
+                if area > s["asks"] + 10:
+                    check("%s: higher than the panel asks, the user's height stays, for both"
+                          % case,
+                          abs(s["height"] - area) <= 4 and abs(s["others"][0] - area) <= 4,
+                          (area, s["height"], s["others"]))
+                else:
+                    want = max(area, min(s["asks"], half))
+                    check("%s: the panel asks for more: that or half, never lower than the "
+                          "user's height, for both" % case,
+                          abs(s["height"] - want) <= 4 and abs(s["others"][0] - want) <= 4,
+                          (area, want, s["height"], s["others"]))
             else:
                 asked(case, s)
 

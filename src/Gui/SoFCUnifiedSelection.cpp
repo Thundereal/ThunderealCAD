@@ -1175,8 +1175,18 @@ SoFCUnifiedSelection::Private::getPickedInfoOnTop(std::vector<PickedInfo> &ret,
             }
         }
         const auto & paths = this->manager.getSelectionPaths();
+        // A path Coin has cut ends at the container of what is selected, and
+        // the ray applied to it picks every child of the container as on
+        // top, hidden lines and all (register 1047). Never given the ray:
+        // not in the moment before its entry's sensor restores it, and not
+        // once it is found broken.
+        std::vector<const SoPath*> cut;
+        if (!paths.empty())
+            this->manager.hasCutSelectionPath(cut);
         for (auto it=paths.lower_bound(1); it!=paths.end(); ++it) {
             if (!it->second || !it->second->getLength())
+                continue;
+            if (std::find(cut.begin(), cut.end(), it->second.get()) != cut.end())
                 continue;
             tmpPath.append(it->second);
             SoFCSwitch::pushSwitchPath(&tmpPath);

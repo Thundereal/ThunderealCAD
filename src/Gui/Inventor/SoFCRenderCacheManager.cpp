@@ -314,7 +314,28 @@ public:
       adjustment = -1;
 
     if (path) {
-      tmpPath.append(path);
+      // The full copy refresh() restores a cut path by. Not
+      // tmpPath.append(path): onto an empty path that is Coin's assignment
+      // (SoPath::operator=), which takes over the source's auditing with its
+      // nodes, and a path that audits is cut by Coin where a node leaves its
+      // parent -- this copy together with the path it is the copy of. So
+      // refresh() never saw a path cut, and a path cut at a container was
+      // drawn and picked as the whole container on top (register 1047: every
+      // part of an assembly see-through after the first click in a joint's
+      // panel, and the hidden edges of all of them picked through their
+      // faces). Copied node by node: an SoTempPath does not audit, and stays
+      // so as long as no other path is assigned to it. Nor does it hold a
+      // reference to its nodes (the assigned copy did, taking that over from
+      // its source as well), and a node of the copy may be destroyed while
+      // the copy names it -- a view closed with something selected takes its
+      // scene apart before its entries go -- so the nodes are held beside
+      // it: they are compared in refresh() and walked on detach.
+      auto full = static_cast<SoFullPath*>(path);
+      tmpPath.setHead(full->getHead());
+      for (int i=1, c=full->getLength(); i<c; ++i)
+        tmpPath.append(full->getIndex(i));
+      for (int i=0, c=tmpPath.getLength(); i<c; ++i)
+        tmpNodes.emplace_back(tmpPath.getNode(i));
       int idx = 0;
       if (path->getLength() > 1
           && path->getHead()->isOfType(SoFCUnifiedSelection::getClassTypeId()))
@@ -336,14 +357,17 @@ public:
         pcSwitch->childNotify.enableNotify(TRUE);
       }
     }
-    if (!path)
+    if (!path) {
       tmpPath.truncate(0);
+      tmpNodes.clear();
+    }
   }
 
   void refresh(SoFCRenderer * renderer) {
     if (!attachedPath)
       return;
-    SoPath *path = attachedPath;
+    // the whole path, as the copy is: with what a node kit hides
+    auto path = static_cast<SoFullPath*>(attachedPath.get());
     // Coin truncates an SoPath at the point where a node leaves its parent, so
     // any structural change under us (a PartDesign tip swap re-parenting the
     // body's children, a display mode rebuild) leaves the path a prefix of what
@@ -387,7 +411,16 @@ public:
     }
   }
 
+  /// Whether the attached path no longer reaches the node it was resolved
+  /// for: cut by Coin and not (yet) restored by refresh()
+  bool isCut() const {
+    return attachedPath
+        && static_cast<SoFullPath*>(attachedPath.get())->getLength() < tmpPath.getLength();
+  }
+
   SoTempPath tmpPath;
+  // the nodes of tmpPath, kept alive: an SoTempPath holds no reference
+  std::vector<CoinPtr<SoNode>> tmpNodes;
   CoinPtr<SoPath> attachedPath;
   std::unordered_map<std::string, ElementEntry> elements;
   RenderCachePtr cache;
@@ -1198,6 +1231,18 @@ SoFCRenderCacheManager::isOnTop(const std::string & key, bool altonly) const
     }
   }
   return false;
+}
+
+bool
+SoFCRenderCacheManager::hasCutSelectionPath(std::vector<const SoPath*> & cut) const
+{
+  for (auto & v : PRIVATE(this)->selcaches) {
+    for (auto & entry : v.second) {
+      if (entry.second.ontop && entry.second.isCut())
+        cut.push_back(entry.second.attachedPath.get());
+    }
+  }
+  return !cut.empty();
 }
 
 bool

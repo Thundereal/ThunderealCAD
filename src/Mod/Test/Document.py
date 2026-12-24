@@ -14073,6 +14073,109 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertEqual(doc.Box.Length.Value, 10)
         self.assertIsNone(doc.getObject("Cyl"))
 
+    def _refusedCompares(self, doc):
+        # Every two rows of the branch the document is on, compared
+        rows = [t["seq"] for t in doc.getTransactionLog()]
+        refused = []
+        for i, a in enumerate(rows):
+            for b in rows[i + 1:]:
+                try:
+                    doc.compareTransactionStates(a, b)
+                except ValueError as e:
+                    refused.append((a, b, str(e)))
+        return rows, refused
+
+    def testAnOpenMovedByAFastForwardIsNoJump(self):
+        # Register 1012: a fast-forward writes the records of ours that
+        # changed nothing again, after theirs' rows. The open's record is one:
+        # its parent was the save's row, is one of theirs now, and the file
+        # was taken for one that is not its history's. A second copy, made
+        # before the open, could not be merged.
+        import shutil
+
+        doc = self.track(FreeCAD.newDocument("MovedOurs"))
+        doc.UndoMode = 1
+        doc.openTransaction("create")
+        doc.addObject("App::FeatureTest", "Obj")
+        doc.commitTransaction()
+        path = os.path.join(self.dir, "moved-ours.FCStd")
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        copies = []
+        for name, prop, value in (("one", "Integer", 21), ("two", "Float", 2.5)):
+            copy = os.path.join(self.dir, "moved-%s.FCStd" % name)
+            shutil.copyfile(path, copy)
+            fork = self.track(FreeCAD.openDocument(copy))
+            fork.UndoMode = 1
+            fork.openTransaction(name)
+            setattr(fork.Obj, prop, value)
+            fork.commitTransaction()
+            fork.save()
+            FreeCAD.closeDocument(fork.Name)
+            copies.append(copy)
+        # Opened, saved unchanged and opened again: the second save says it is
+        # at the first open's record, which moves too.
+        doc = self.track(FreeCAD.openDocument(path))
+        doc.save()
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(path))
+        doc.UndoMode = 1
+        opened = [t["seq"] for t in doc.getTransactionLog() if t["kind"] == "restore"]
+        self.assertEqual(len(opened), 2)
+        res = doc.importTransactionFork(copies[0])
+        merged = doc.mergeTransactionBranch(res["branch"])
+        self.assertGreater(merged.get("forwarded", 0), 0, merged)
+        # The case: the open's record has another number now.
+        moved = [t["seq"] for t in doc.getTransactionLog() if t["kind"] == "restore"]
+        self.assertEqual((len(moved), set(opened) & set(moved)), (2, set()))
+        self.assertEqual(self._refusedCompares(doc)[1], [])
+        res = doc.importTransactionFork(copies[1])
+        merged = doc.mergeTransactionBranch(res["branch"])
+        self.assertEqual((merged["unresolved"], merged["failed"]), ([], []))
+        self.assertEqual((doc.Obj.Integer, doc.Obj.Float), (21, 2.5))
+        # And after a save and an open.
+        doc.save()
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(path))
+        self.assertEqual(self._refusedCompares(doc)[1], [])
+
+    def testAnOpenOfAFileItsHistoryWentPastIsAJump(self):
+        # What the case above, and the one of an open put off
+        # (TransactionLogTest.anOpenPutOffBehindAStepIsNoJump), must not let
+        # through: a save to the history
+        # only leaves the file's document where it was (sec 27.28), so the
+        # open after it is of an older state than the rows add up to.
+        for name, after in (("Past", False), ("PastWrites", True)):
+            doc = self.track(FreeCAD.newDocument(name))
+            doc.UndoMode = 1
+            doc.openTransaction("create")
+            doc.addObject("App::FeatureTest", "Obj")
+            doc.Obj.Integer = 1
+            doc.commitTransaction()
+            path = os.path.join(self.dir, name + ".FCStd")
+            doc.saveAs(path)
+            doc.openTransaction("not in the file")
+            doc.Obj.Integer = 2
+            doc.commitTransaction()
+            doc.saveToLog()
+            FreeCAD.closeDocument(doc.Name)
+            doc = self.track(FreeCAD.openDocument(path))
+            self.assertEqual(doc.Obj.Integer, 1)
+            if after:
+                # Another save and open do not make it one of its history's.
+                doc.save()
+                FreeCAD.closeDocument(doc.Name)
+                doc = self.track(FreeCAD.openDocument(path))
+            doc.UndoMode = 1
+            doc.openTransaction("on")
+            doc.Obj.Float = 4.5
+            doc.commitTransaction()
+            rows = doc.getTransactionLog()
+            opened = [t["seq"] for t in rows if t["kind"] == "restore"][0]
+            before = [t["seq"] for t in rows if t["name"] == "not in the file"][0]
+            with self.assertRaisesRegex(ValueError, "row %d opened a file" % opened):
+                doc.compareTransactionStates(before, rows[-1]["seq"])
+
     def testASentFileIsKeptInTheLogUntilItIsMerged(self):
         # Sec 30.28, 30.29: a file someone sent to be merged is a row of the
         # log and one blob it holds -- unread, saved with the history, and

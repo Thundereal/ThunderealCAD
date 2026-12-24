@@ -4330,6 +4330,62 @@ public:
         return path.toUtf8().constData();
     }
 
+    /// The file `l` names by the way it has from the folder of `ownerFile`,
+    /// said from the folder of `to` in the link's own mode (register 1069):
+    /// what the link had where it names no file by a path, or its owner's own
+    static std::string pathFromElsewhere(const PropertyXLink* l, const char* ownerFile,
+                                         const char* to)
+    {
+        const std::string& path = l->filePath;
+        if (path.empty() || l->_selfFile || !ownerFile || !*ownerFile || !to || !*to)
+            return path;
+        try {
+            QString full;
+            getDocPathFrom(path.c_str(), ownerFile, l->getPathResolveMode(), &full);
+            if (full.isEmpty() || full.startsWith(QStringLiteral("https://")))
+                return path;
+            full = QDir::cleanPath(full);
+            return getDocPathFrom(full.toUtf8().constData(), to, l->getPathResolveMode());
+        }
+        catch (const Base::Exception&) {
+            return path;
+        }
+    }
+
+    /// linksFollowOwnerFile()
+    static LinkWays followOwnerFile(const App::Document& doc, const std::string& was)
+    {
+        LinkWays changed;
+        std::set<PropertyXLink*> seen;
+        for (auto& v : _DocInfoMap) {
+            for (auto link : v.second->links) {
+                if (!seen.insert(link).second)
+                    continue;
+                auto owner = Base::freecad_dynamic_cast<DocumentObject>(link->getContainer());
+                if (!owner || owner->getDocument() != &doc)
+                    continue;
+                const std::string now = pathFromElsewhere(link, was.c_str(), doc.getFileName());
+                if (now == link->filePath)
+                    continue;
+                changed.emplace_back(link, link->filePath);
+                link->filePath = now;
+            }
+        }
+        return changed;
+    }
+
+    static void waysAsBefore(const LinkWays& ways)
+    {
+        // One that is gone since is in no list
+        std::set<PropertyXLink*> there;
+        for (auto& v : _DocInfoMap)
+            there.insert(v.second->links.begin(), v.second->links.end());
+        for (auto& v : ways) {
+            if (there.count(v.first))
+                v.first->filePath = v.second;
+        }
+    }
+
     static bool takesLibraryForm(const PropertyXLink* l)
     {
         // Absolute and Canonical are a user's choice of an absolute path
@@ -5638,6 +5694,19 @@ std::string PropertyXLink::getFilePath(PathResolveMode mode) const
     return DocInfo::getDocPath(filename.c_str(),owner->getDocument(),mode);
 }
 
+LinkWays App::linksFollowOwnerFile(Document& doc, const std::string& was)
+{
+    const char* file = doc.getFileName();
+    if (was.empty() || !file || !*file || was == file)
+        return {};
+    return DocInfo::followOwnerFile(doc, was);
+}
+
+void App::linksAsBefore(const LinkWays& ways)
+{
+    DocInfo::waysAsBefore(ways);
+}
+
 std::string App::linkPathSavedIn(const std::string &file, const std::string &ownerFile,
                                  const std::string &mode)
 {
@@ -5781,8 +5850,17 @@ void PropertyXLink::Save (Base::Writer &writer) const {
                     FC_WARN("PropertyXLink export without saving the document");
             }
         }
+        // ... which is not what the log keeps of the link meanwhile
+        const char* copy = _path.empty() && !exporting && !capturingDocument()
+            ? CopyPaths::fileOf(ownerDoc) : nullptr;
         if(!_path.empty())
             path = _path.c_str();
+        // A copy of the document written elsewhere (register 1069): the way
+        // from where the copy is, to the file the link names from here
+        else if (copy) {
+            _path = DocInfo::pathFromElsewhere(this, ownerDoc->getFileName(), copy);
+            path = _path.c_str();
+        }
         // A link set or pasted while its owner had no file holds the full
         // path (docs/LibraryPaths.md 3.8): the owner has one now, and the old
         // path is written in the link's mode.

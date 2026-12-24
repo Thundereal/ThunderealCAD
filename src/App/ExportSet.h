@@ -115,6 +115,45 @@ private:
     ExportSetPaths* _outer;
 };
 
+class PropertyXLink;
+
+/// A link of a document and the way to its file it had
+using LinkWays = std::vector<std::pair<PropertyXLink*, std::string>>;
+
+/** The file of `doc` is another one from now, `was` before (Save As, register
+ * 1069): each link of `doc` says the file it names -- found or not, by the way
+ * it had from the folder of `was` -- from the folder the document is in now, in
+ * the link's own path mode. A full path stays one. A file that happens to lie
+ * at the old way from the new folder is not looked at. Returns the links
+ * changed with the way each had, for linksAsBefore().
+ */
+AppExport LinkWays linksFollowOwnerFile(Document& doc, const std::string& was);
+
+/// The links of linksFollowOwnerFile() say their files as they did
+AppExport void linksAsBefore(const LinkWays& ways);
+
+/** While a copy of a document is written to another file (saveCopy, register
+ * 1069): a link of the copy says its file from the folder of the copy. The
+ * document, and what its next save writes, are as they were. Not while a set
+ * is exported, which says its own (ExportSetPaths).
+ */
+class AppExport CopyPaths
+{
+public:
+    CopyPaths(const Document* doc, std::string file);
+    ~CopyPaths();
+    CopyPaths(const CopyPaths&) = delete;
+    CopyPaths& operator=(const CopyPaths&) = delete;
+
+    /// The file the copy of `owner` is written to now; null where none is
+    static const char* fileOf(const Document* owner);
+
+private:
+    const Document* _doc;
+    std::string _file;
+    CopyPaths* _outer;
+};
+
 }  // namespace App
 
 #endif  // APP_EXPORTSET_H

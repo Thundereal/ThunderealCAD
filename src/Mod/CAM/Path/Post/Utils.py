@@ -25,6 +25,7 @@ These are common functions and classes for creating custom post processors.
 """
 
 from Path.Base.MachineState import MachineState
+from Path.Post.DrillCycleExpander import DrillCycleExpander
 from Path.Main.Gui.Editor import CodeEditor
 from Path.Geom import CmdMoveDrill
 
@@ -396,6 +397,45 @@ def shortArcsAsLines(path, places, inch=False):
         machine.addCommand(command)
 
     return Path.Path(results) if changed else path
+
+
+def chipBreakingAsMoves(path):
+    """Replace G73, drilling with chip breaking, by the moves it is made of.
+
+    For the scripts that write out G81, G82 and G83, their controls having no
+    drill cycles: G73 went out as it was. Other commands stay as they are.
+    """
+    if not any(command.Name == "G73" for command in path.Commands):
+        return path
+
+    results = []
+    machine = MachineState()
+    expander = DrillCycleExpander(machine)
+    for command in path.Commands:
+        if command.Name == "G73":
+            results.extend(expander.expand_command(command))
+        else:
+            results.append(command)
+            machine.addCommand(command)
+    return Path.Path(results)
+
+
+def warnOfDwellWithoutTime(objects, script):
+    """Say so where a script writes a dwell and leaves its time out"""
+    for obj in objects:
+        path = getattr(obj, "Path", None)
+        for command in path.Commands if path else []:
+            if command.Name in ("G4", "G04", "G82") and command.Parameters.get("P"):
+                FreeCAD.Console.PrintWarning(
+                    translate(
+                        "CAM_Post",
+                        "%s writes %s without its time, %g s: the word its control "
+                        "wants is not known. Put it into the program by hand.",
+                    )
+                    % (script, command.Name, command.Parameters["P"])
+                    + "\n"
+                )
+                return
 
 
 def isRepeated(command, param, location):

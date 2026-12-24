@@ -526,9 +526,10 @@ def parse(pathobj):
         if OUTPUT_COMMENTS and OUTPUT_PATH:
             out += linenumber() + "(Path: " + pathobj.Label + ")\n"
 
-        for c in PostUtils.shortArcsAsLines(
-            PathUtils.getPathWithPlacement(pathobj), PRECISION, UNITS == "G20"
-        ).Commands:
+        path = PathUtils.getPathWithPlacement(pathobj)
+        if TRANSLATE_DRILL_CYCLES:
+            path = PostUtils.chipBreakingAsMoves(path)
+        for c in PostUtils.shortArcsAsLines(path, PRECISION, UNITS == "G20").Commands:
             outlist = []
             command = c.Name
             outlist.append(command)

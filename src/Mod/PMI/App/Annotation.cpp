@@ -230,6 +230,12 @@ void Annotation::restoreReferences()
 
 void Annotation::onDocumentRestored()
 {
+    // How a STEP file grouped its shapes (StepImport) is no property a user reads: hidden
+    // where it is made, and here in a document saved while it was shown. As it is read, the
+    // document is not changed by it
+    if (auto aspects = getPropertyByName("StepAspects")) {
+        aspects->setStatus(App::Property::Hidden, true);
+    }
     restoreReferences();
     _restored = false;
     App::DocumentObject::onDocumentRestored();

@@ -1823,6 +1823,16 @@ protected:
 
     void _onBreakLink(App::DocumentObject *obj);
 
+    /// Whether there is a link to another file to save: one that is found, or
+    /// one kept though its file was not (register 1072)
+    bool hasXLinks() const;
+    /** Whether what the property holds names the document `name`, or the one
+     * labelled `label`. A link to a file that was not found when the property
+     * was read is kept, and saved again, as long as it does (register 1072):
+     * what reads the file finds it when the file is back.
+     */
+    virtual bool namesDocument(const std::string &name, const std::string &label) const;
+
 protected:
     std::map<App::DocumentObject*,bool> _Deps;
     std::map<std::string, std::unique_ptr<PropertyXLink> > _XLinks;
@@ -1837,6 +1847,10 @@ private:
         bool hidden=false;
     };
     std::unique_ptr<std::vector<RestoreInfo> > _XLinkRestores;
+    /// The links whose file was not found when the property was read
+    std::vector<RestoreInfo> _XLinksLost;
+    /// Those of them a save writes: found since, or still named
+    std::vector<const RestoreInfo*> lostToSave() const;
 };
 
 } // namespace App

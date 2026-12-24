@@ -7875,8 +7875,48 @@ void PropertyXLinkContainer::afterRestore() {
     _Deps.clear();
     for(auto &info : *_XLinkRestores) {
         auto obj = info.xlink->getValue();
-        if(!obj)
+        if(!obj) {
+            // Its file was not found: kept as a plain link keeps its, and
+            // saved again while what is held names the document (register
+            // 1072). Dropped here, the next save wrote no link, and what read
+            // the file did not find it when it was back.
+            // Those kept before stay: a value put back into a live property
+            // (a step of the log) is a copy's, which has none of them.
+            const char *file = info.xlink->getFilePath();
+            const char *name = info.xlink->getObjectName();
+            bool kept = !file || !*file || !name || !*name;
+            for(auto &had : _XLinksLost) {
+                if(kept)
+                    break;
+                kept = had.xlink && boost::equals(had.xlink->getFilePath(), file)
+                    && boost::equals(had.xlink->getObjectName(), name);
+            }
+            if(kept)
+                continue;
+            if(info.docName.empty()) {
+                // A document is named once, at the first link into it: the
+                // others into the same file are into that document
+                auto named = [&](const RestoreInfo &other) {
+                    if(other.docName.empty() || !other.xlink
+                            || !boost::equals(other.xlink->getFilePath(), file))
+                        return false;
+                    info.docName = other.docName;
+                    info.docLabel = other.docLabel;
+                    return true;
+                };
+                bool found = false;
+                for(auto &other : _XLinksLost) {
+                    if((found = named(other)))
+                        break;
+                }
+                for(auto &other : *_XLinkRestores) {
+                    if(found || (found = named(other)))
+                        break;
+                }
+            }
+            _XLinksLost.push_back(std::move(info));
             continue;
+        }
         if(!info.docName.empty()) {
             if(info.docName != obj->getDocument()->getName())
                 _DocMap[info.docName] = obj->getDocument()->getName();
@@ -7923,7 +7963,41 @@ void PropertyXLinkContainer::breakLink(App::DocumentObject *obj, bool clear) {
             key->_removeBackLink(owner);
     }
     _XLinks.clear();
+    _XLinksLost.clear();
     _Deps.clear();
+}
+
+bool PropertyXLinkContainer::namesDocument(const std::string &, const std::string &) const {
+    return true;
+}
+
+std::vector<const PropertyXLinkContainer::RestoreInfo*> PropertyXLinkContainer::lostToSave() const {
+    std::vector<const RestoreInfo*> res;
+    for(auto &info : _XLinksLost) {
+        if(!info.xlink)
+            continue;
+        // While what the property holds names the document, by the names the
+        // file had for it: nothing resolved that text here, so it stands as
+        // it was read, also where the file was opened since under another
+        // name
+        if(!namesDocument(info.docName, info.docLabel))
+            continue;
+        // Found since under those names and held among the found: said there
+        if(auto obj = info.xlink->getValue()) {
+            auto doc = obj->getDocument();
+            if(doc && _XLinks.count(obj->getFullName())
+                   && (info.docName.empty()
+                       || (info.docName == doc->getName()
+                           && info.docLabel == doc->Label.getValue())))
+                continue;
+        }
+        res.push_back(&info);
+    }
+    return res;
+}
+
+bool PropertyXLinkContainer::hasXLinks() const {
+    return !_XLinks.empty() || !lostToSave().empty();
 }
 
 int PropertyXLinkContainer::checkRestore(std::string *msg) const {
@@ -7939,9 +8013,16 @@ int PropertyXLinkContainer::checkRestore(std::string *msg) const {
 
 void PropertyXLinkContainer::Save (Base::Writer &writer) const {
 
-    writer.Stream() << writer.ind() << "<XLinks count=\"" << _XLinks.size();
+    // The links kept though their file was not found (register 1072), behind
+    // the others
+    const auto lost = lostToSave();
+
+    writer.Stream() << writer.ind() << "<XLinks count=\"" << _XLinks.size() + lost.size();
 
     std::map<App::Document*,int> docSet;
+    // A document that is not here, by the name and the label the file had
+    // for it
+    std::vector<std::pair<const RestoreInfo*,int> > lostDocs;
     auto owner = Base::freecad_dynamic_cast<App::DocumentObject>(getContainer());
     if(owner && !owner->isExporting()) {
         // Document name and label can change on restore, we shall record the
@@ -7954,9 +8035,15 @@ void PropertyXLinkContainer::Save (Base::Writer &writer) const {
             if(obj && obj->getDocument())
                 docSet.insert(std::make_pair(obj->getDocument(),i));
         }
+        std::set<std::string> said;
+        for(auto info : lost) {
+            ++i;
+            if(!info->docName.empty() && said.insert(info->docName).second)
+                lostDocs.emplace_back(info,i);
+        }
 
-        if(!docSet.empty())
-            writer.Stream() << "\" docs=\"" << docSet.size();
+        if(!docSet.empty() || !lostDocs.empty())
+            writer.Stream() << "\" docs=\"" << docSet.size() + lostDocs.size();
     }
 
     std::ostringstream ss;
@@ -7965,6 +8052,13 @@ void PropertyXLinkContainer::Save (Base::Writer &writer) const {
     for(auto &v : _XLinks) {
         ++i;
         if(v.second->getScope() == LinkScope::Hidden) {
+            ss << i << ' ';
+            ++hidden;
+        }
+    }
+    for(auto info : lost) {
+        ++i;
+        if(info->xlink->getScope() == LinkScope::Hidden) {
             ss << i << ' ';
             ++hidden;
         }
@@ -7981,9 +8075,17 @@ void PropertyXLinkContainer::Save (Base::Writer &writer) const {
             << "\" label=\"" << encodeAttribute(v.first->Label.getValue())
             << "\" index=\"" << v.second << "\"/>\n";
     }
+    for(auto &v : lostDocs) {
+        writer.Stream() << writer.ind() << "<DocMap "
+            << "name=\"" << encodeAttribute(v.first->docName)
+            << "\" label=\"" << encodeAttribute(v.first->docLabel)
+            << "\" index=\"" << v.second << "\"/>\n";
+    }
 
     for(auto &v : _XLinks)
         v.second->Save(writer);
+    for(auto info : lost)
+        info->xlink->Save(writer);
     writer.decInd();
 
     writer.Stream() << writer.ind() << "</XLinks>\n";
@@ -8111,6 +8213,18 @@ void PropertyXLinkContainer::updateDeps(std::map<DocumentObject*,bool> &&newDeps
     }
     _Deps = std::move(newDeps);
 
+    // One kept while its file was not found (register 1072): with the file
+    // there since, and nothing naming its document any more, it is a link
+    // nothing reads. One still lost stays, named or not: an undo may bring
+    // back what names it, and only a save asks.
+    for(auto it=_XLinksLost.begin();it!=_XLinksLost.end();) {
+        if(it->xlink && it->xlink->getValue()
+                && !namesDocument(it->docName, it->docLabel))
+            it = _XLinksLost.erase(it);
+        else
+            ++it;
+    }
+
     _LinkRestored = testFlag(LinkRestoring);
 
     if(!_LinkRestored && !testFlag(LinkDetached)) {
@@ -8137,6 +8251,9 @@ void PropertyXLinkContainer::clearDeps() {
 #endif
     _Deps.clear();
     _XLinks.clear();
+    // Those kept while their file was not found stay (register 1072): a sheet
+    // clears before a value is put into it -- an undo, a step of the log --
+    // and that value's text may name them. A save asks whether it does.
     _LinkRestored = false;
 }
 

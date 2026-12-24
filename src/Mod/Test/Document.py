@@ -17136,6 +17136,33 @@ class SaveAsKeepsLinksCases(unittest.TestCase):
         doc = FreeCAD.openDocument(path)
         self.whole(doc, was)
 
+    stored = LinkBeforeFirstSaveCases.stored
+    links = LinkBeforeFirstSaveCases.links
+    said = LinkBeforeFirstSaveCases.said
+
+    def testACopyLeavesTheDocumentsHistoryItsWays(self):
+        # The snapshot of a save is taken from what is written, and a copy's
+        # links are written from where the copy is: the document's own
+        # history said them from the copy's folder from its next save on
+        self.both(self.copyLeaves)
+
+    def copyLeaves(self, folder):
+        doc, path = self.linked(folder)
+        before = self.written(path)
+        self.assertEqual(len(before), 3, before)
+        copy = self.elsewhere(folder, "Copy")
+        doc.saveCopy(copy, True)
+        now = self.written(copy)
+        self.assertEqual(len(now), 3, now)
+        self.assertFalse(now & before)
+        for value in (2.0, 3.0):
+            doc.Reads.Float = value
+            doc.recompute()
+            doc.save()
+            self.assertEqual(self.written(path), before)
+            self.assertLessEqual(before, self.said(path))
+            self.assertFalse(self.said(path) & now)
+
     def testALinkThatWasLostStaysLostByTheSamePlace(self):
         doc, path = self.linked()
         was = self.names(doc)

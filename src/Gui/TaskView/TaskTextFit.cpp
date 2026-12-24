@@ -514,15 +514,30 @@ void TaskTextFit::check()
             // A number has no short form: the panel's least width counts it
             // whole, and the names beside it give way first (register 953).
             // It does not shrink again, or a value dragged across 9.99 moved
-            // the panel back and forth
-            int width = text.whole;
+            // the panel back and forth.
+            //
+            // One that is not shown is not measured, and keeps what it has.
+            // Never laid out, a field has the size Qt gives a widget before
+            // its first layout, 640x480, and what stands around its number
+            // is asked of the style for a field that high. A style may make
+            // a field's arrows as wide as its height asks, up to a quarter
+            // of its width (measured on Windows 10: 16 px in a field 18
+            // high, 250 in one 480 high); one whose arrows keep their width
+            // says the same at any height. The Pad's three direction
+            // fields, hidden with their group, were held at 279 px each for
+            // good, and the dock went from 246 to 408 as soon as a direction
+            // was asked for (register 1073). Shown, it is measured as it is
+            // laid out
+            const bool shown = w->isVisible();
+            int width = shown ? text.whole : few.toInt();
             for (const Text& old : texts) {
                 if (old.widget == w) {
                     width = std::max(width, old.whole);
                 }
             }
             const int now = w->minimumWidth();
-            if (now != width && (now == few.toInt() || w->property(NumberKey).toInt() == now)) {
+            if (shown && now != width
+                && (now == few.toInt() || w->property(NumberKey).toInt() == now)) {
                 w->setMinimumWidth(width);
                 w->setProperty(NumberKey, width);
             }

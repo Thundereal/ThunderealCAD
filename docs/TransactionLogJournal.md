@@ -14353,6 +14353,27 @@ restore half was not run against it.
 the hash another one each run. The results are right. Which property
 names the file was not looked for.
 
+**Later (2026-12-24, register 1012): the open's record need not follow the
+save's row.** The rule above asked for the save at the record's own parent, and
+two kinds of open have another one, so every comparison, switch by rows and
+merge across them was refused, in the file for good:
+- *put off* (27.62): the record of an older format's open waits for a step that
+  is open when the reading ends -- in the GUI the views' first writes open one --
+  and follows that step's row. The file had no history, so no save names it;
+- *moved*: a fast-forward writes ours' records again after theirs' rows
+  (30.4 P1). The save it is of may be at a record that was moved too, whose
+  number is gone.
+
+`openRecordJumps` now takes the save by the version's number, which is never
+given twice, with its row on the chain anywhere before the record, or gone. And
+an open with no row of an earlier session before it, back to the first row, is
+the chain's start: only an open that goes on from a history can have jumped. A
+history saved on past its document (27.28) stays a jump: its next open has a
+number no save wrote down. Nothing is written differently, so files saved before
+are read right too. Tests: `TransactionLogTest.anOpenPutOffBehindAStepIsNoJump`,
+`testAnOpenMovedByAFastForwardIsNoJump`,
+`testAnOpenOfAFileItsHistoryWentPastIsAJump`.
+
 ### 30.26 The Share dialogs: what a client may send, a name invited, the door's header (user, 2026-10-05)
 
 **Ruled (user):** a control for the settings 30.23 left to a preference

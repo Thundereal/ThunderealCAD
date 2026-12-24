@@ -519,6 +519,13 @@ short DocumentObject::mustExecute() const
     return 0;
 }
 
+void DocumentObject::moveRevision()
+{
+    if(++_revision == 0)
+        ++_revision;
+    FC_TRACE("revision " << _revision << " " << getFullName() << ", what it shows");
+}
+
 bool DocumentObject::skipRecompute()
 {
     bool res = true;

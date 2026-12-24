@@ -999,6 +999,19 @@ public:
     /// Return a revision number that will change if the object changes.
     virtual int getRevision() const { return _revision; }
 
+    /** What the object gives its readers changed, and no input property of
+     * it was written
+     *
+     * The revision is what a reader's link property goes by to say whether
+     * the reader has to run (PropertyLink::isTouched()). It moves with each
+     * write of an input property, which covers every object whose result is
+     * a property of its own. A link's is not: it shows its target's, and the
+     * recompute calls this for it when what it shows was made anew
+     * (LinkBaseExtension::showsAnew()). Unlike touch() it neither marks the
+     * object nor asks for its recompute.
+     */
+    void moveRevision();
+
     /** @name Input (independent) properties
      *
      * An input property is one the owning object's execute() never writes. It

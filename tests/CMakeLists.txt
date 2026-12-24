@@ -390,6 +390,15 @@ add_test(NAME TestsGuiRowsKeepLockKeys_tests_run
                  ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_rows_lock_keys_test.py
                  ${CMAKE_CTEST_COMMAND} ${CMAKE_BINARY_DIR} ${_fc_gui_rows_expected})
 set_tests_properties(TestsGuiRowsKeepLockKeys_tests_run PROPERTIES SKIP_RETURN_CODE 77)
+# The file of the GUI rows has a second reader, scripts/gui-test-suite.py: on
+# Windows, where cmake registers none of them, and for
+# scripts/gui-test-registered.py. It reads as many rows as the file registers,
+# each with a script that is there, and where this tree has the rows, the ones
+# cmake made of it (register 1058). Runs nothing
+add_test(NAME TestsGuiSuiteReadsRows_tests_run
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_suite_reads_rows_test.py
+                 ${CMAKE_CTEST_COMMAND} ${CMAKE_BINARY_DIR} ${_fc_gui_rows_expected})
 
 if(FC_TESTS_CARRY_DLL_PATH)
     # Last, so that every add_test() in the tree above has run.

@@ -501,6 +501,15 @@ def wait_for_pick(tag, dragged_narrow=False):
     members = [w for w in task_area().widget().findChildren(QtWidgets.QWidget)
                if w.isVisible() and w.property("fitMinWidth") is not None]
     had, moved = {}, {}
+    # the box itself, each time one of these changes: what it shows, its width,
+    # the least width it is held at, and what Qt would have for it. A width
+    # that moves says by these who moved it (the macOS run: 130 and 163 by
+    # turns in a panel that stood still)
+    held = []
+
+    def box_now():
+        return (says(box), box.width(), box.minimumWidth(), box.sizeHint().width(),
+                box.minimumSizeHint().width())
     begun = time.time()
     while time.time() < begun + 6:
         turned = time.time()
@@ -513,6 +522,8 @@ def wait_for_pick(tag, dragged_narrow=False):
                     moved.setdefault("%s '%s'" % (type(w).__name__, says(w)), []).append(
                         (had[i], now))
                 had[i] = now
+            if not held or held[-1] != box_now():
+                held.append(box_now())
             time.sleep(0.005)
         blinked.add("Selecting" in [says(w) for w in
                                     task_area().widget().findChildren(QtWidgets.QWidget)
@@ -522,8 +533,11 @@ def wait_for_pick(tag, dragged_narrow=False):
             widths.append(now)
     check("%s: precondition, it waits and blinks" % tag, blinked == {True, False}, blinked)
     # it may take its place once, at the first blink; not step by step
-    check("%s: waiting for the pick, the panel does not grow at each blink" % tag,
-          len(widths) <= 2, (before, widths))
+    if not check("%s: waiting for the pick, the panel does not grow at each blink" % tag,
+                 len(widths) <= 2, (before, widths)):
+        note("INFO %s: the box, few letters %s, in a viewport of %d: "
+             "(shows, width, least, hint, least hint) %s"
+             % (tag, box.property("fitMinWidth"), task_area().viewport().width(), held[:16]))
     check("%s: waiting for the pick, nothing in the panel changes its width at a blink" % tag,
           not moved, (len(moved), {k: v[:4] for k, v in list(moved.items())[:4]}))
     if dragged_narrow:
@@ -623,7 +637,13 @@ def picks_dragged(features, linear):
         # the pattern's form is in a splitter: its least width was the whole one
         check("%s, docked: it can be dragged narrower than its texts take whole" % name,
               d.width() <= whole[name] - 30, (whole[name], d.width()))
-        wait_for_pick("%s, docked, dragged narrow" % name, True)
+        # what the panel measured at each blink goes to the log beside
+        # ("task texts: least ... whole ... room ... given ...")
+        FreeCAD.setLogLevel("TaskView", "Log")
+        try:
+            wait_for_pick("%s, docked, dragged narrow" % name, True)
+        finally:
+            FreeCAD.setLogLevel("TaskView", "Default")
         end()
 
 

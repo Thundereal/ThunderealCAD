@@ -27168,7 +27168,7 @@ way: a version or a branch opened from the file wrote its own name over the
 document's in the log they share, and a crash recovery then opened the document
 as `<file>@<branch>@v<num>`.
 
-### 39.11 A recompute inside a step, and instances a step through the log makes anew (register 1027, 2026-12-25)
+### 39.14 A recompute inside a step, and instances a step through the log makes anew (register 1027, 2026-12-25)
 
 A recompute that runs inside a step of the user's is undone to waiting as a
 recompute's own row is: what it wrote is told per write (`byRecompute`, beside

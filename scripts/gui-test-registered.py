@@ -268,6 +268,8 @@ def run_one(args, name, script, timeout, pairs, base_env):
     env.update(pairs)
     # the column holds the GUI lock: the run must not wait for it
     env["GT_LOCK_HELD"] = "1"
+    # <out>/<name> is this test's alone: the launcher empties it first
+    env["GT_OWN_OUT"] = "1"
     # ctest's own limit for the test (tests/gui/CMakeLists.txt): the
     # launcher's and a minute, no less than 600
     ceiling = max(600, timeout + 60)

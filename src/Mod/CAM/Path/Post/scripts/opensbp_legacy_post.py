@@ -59,6 +59,8 @@ Arguments for opensbp:
     --inches            ... convert output to inches
     --no-header         ... suppress header output
     --no-show-editor    ... don't show editor, just save result
+
+Arcs are cut at the speed of the move before them: their own is not written.
 """
 
 now = datetime.datetime.now()
@@ -98,6 +100,7 @@ GetValue = getMetricValue
 
 
 def export(objectslist, filename, argstring):
+    PostUtils.warnOfDwellLeftOut(objectslist, "opensbp_legacy")
     global OUTPUT_COMMENTS
     global OUTPUT_HEADER
     global SHOW_EDITOR

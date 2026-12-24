@@ -359,7 +359,7 @@ def linenumberify(GCodeString):
 
 
 def export(objectslist, filename, argstring):
-    PostUtils.warnOfDwellWithoutTime(objectslist, "philips_legacy")
+    PostUtils.warnOfDwellLeftOut(objectslist, "philips_legacy")
     processArguments(argstring)
     global UNITS
     global linenr

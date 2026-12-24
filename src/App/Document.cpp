@@ -1835,11 +1835,15 @@ bool Document::recomputeAfterUndo(bool always)
             || testStatus(Recomputing) || isPerformingTransaction())
         return false;
     const std::map<long, bool> wrote = std::exchange(d->undoWrote, {});
+    const std::set<long> outside = std::exchange(d->undoWroteOutside, {});
     const std::set<long> waiting = std::exchange(d->undoFoundWaiting, {});
     // What waited before the undo, nothing it reads written by it, goes on
     // waiting, marked as it was: a recompute the user put off as the file was
     // opened is not the undo's, and its row stood in the way of the redo
-    // (register 980)
+    // (register 980). A recompute's values put back are no write to count: a
+    // redo of the tree's "Recompute object" puts the part back as that
+    // recompute made it, and what reads the part and was not made then is
+    // not made now (register 1027)
     std::set<DocumentObject*> waits;
     for (long id : waiting) {
         auto obj = getObjectByID(id);
@@ -1847,16 +1851,19 @@ bool Document::recomputeAfterUndo(bool always)
             continue;
         const auto reads = obj->getOutListRecursive();
         if (std::none_of(reads.begin(), reads.end(),
-                         [&](DocumentObject* dep) { return wrote.count(dep->getID()); }))
+                         [&](DocumentObject* dep) { return outside.count(dep->getID()); }))
             waits.insert(obj);
     }
     // And what the full recompute after a step had made of them, in the
     // step's own recompute row: the undo took that row back with the step,
     // so they are as before the step whatever they read, their mark with
     // them. Made again here, with writes that are no results, their row
-    // stood in the way of the redo all the same. Not what a step of the
-    // user's own wrote: that was marked by the step, and the state gone
-    // back to calls for it (a section whose line was moved back)
+    // stood in the way of the redo all the same. The same for a recompute
+    // inside a step of the user's -- a command's set, recompute, commit; the
+    // tree's "Recompute object" -- whose writes are in that step (register
+    // 1027). Not what a step of the user's own wrote: that was marked by the
+    // step, and the state gone back to calls for it (a section whose line
+    // was moved back)
     const std::set<long> byStep = std::exchange(d->undoWroteByStep, {});
     for (long id : std::exchange(d->undoPutBackWaiting, {})) {
         auto obj = getObjectByID(id);
@@ -2046,8 +2053,10 @@ bool Document::_revertStep(bool undo, Transaction* step)
     for (auto obj : TransactionGuard::finishObjects(*this))
         finishedTouched = finishedTouched || obj->isTouched();
     for (auto obj : d->objectArray) {
-        if (inverse->hasObject(obj))   // through the log: no derived value
+        if (inverse->hasObject(obj)) {   // through the log: no derived value
             d->undoWrote[obj->getID()] = true;
+            d->undoWroteOutside.insert(obj->getID());
+        }
     }
     if (!revert.touched.empty() || finishedTouched || d->recomputeDue) {
         if (Transaction::isApplying())
@@ -2267,18 +2276,8 @@ bool Document::_takeStep(bool undo, int id)
     try {
         auto touch = cold.touched;
         addResultsNotKept(*this, *d->activeUndoTransaction, touch);
-        if (touched.active) {
+        if (touched.active)
             touched.leave(*this, *d->activeUndoTransaction, touch);
-            if (undo && step->Implicit) {
-                // A recompute taken back: what it had made of the objects
-                // that waited before it is as it was then, their mark with
-                // it (recomputeAfterUndo)
-                for (const auto& kv : touched.after) {
-                    if (kv.second.bits != 0)
-                        d->undoPutBackWaiting.insert(kv.first);
-                }
-            }
-        }
         else {
             // No rows to fold: what the step wrote is touched by the guard,
             // and these with it
@@ -2299,13 +2298,27 @@ bool Document::_takeStep(bool undo, int id)
     // opened: an open implicit transaction is committed by whatever
     // invocation ends.
     d->activeUndoTransaction->Implicit = step->Implicit;
+    if (undo && touched.active
+            && (step->Implicit || d->activeUndoTransaction->holdsRecomputes())) {
+        // A recompute taken back, a row of its own or one inside a step of
+        // the user's: what it had made of the objects that waited before it
+        // is as it was then, their mark with it (recomputeAfterUndo)
+        for (const auto& kv : touched.after) {
+            if (kv.second.bits != 0)
+                d->undoPutBackWaiting.insert(kv.first);
+        }
+    }
     for (auto obj : d->objectArray) {
         if (d->activeUndoTransaction->hasObject(obj)) {
             bool& byHand = d->undoWrote[obj->getID()];
-            const bool wrote = d->activeUndoTransaction->wroteByHand(obj);
-            byHand = byHand || wrote;
-            if (wrote && !step->Implicit)
-                d->undoWroteByStep.insert(obj->getID());
+            byHand = byHand || d->activeUndoTransaction->wroteByHand(obj);
+            // What a recompute inside the step wrote is the recompute's,
+            // a result or not: told per write (register 1027)
+            if (d->activeUndoTransaction->wroteOutsideRecompute(obj)) {
+                d->undoWroteOutside.insert(obj->getID());
+                if (!step->Implicit)
+                    d->undoWroteByStep.insert(obj->getID());
+            }
         }
     }
 
@@ -2332,6 +2345,7 @@ bool Document::_takeRun(bool undo, int skip)
     if (d->undoWrote.empty()) {
         d->undoPutBackWaiting.clear();
         d->undoWroteByStep.clear();
+        d->undoWroteOutside.clear();
         d->undoFoundWaiting.clear();
         for (auto obj : d->objectArray) {
             if (obj->isTouched() || obj->mustRecompute())
@@ -2357,6 +2371,7 @@ bool Document::_takeRun(bool undo, int skip)
         // What they wrote is put back as it was: nothing for an object left
         // in error to be tried again for (recomputeAfterUndo)
         const auto wrote = d->undoWrote;
+        const auto wroteOutside = d->undoWroteOutside;
         // Of a cold step, one from before the document was opened say, its
         // row tells
         auto derivedOnly = [this](const Transaction& step) {
@@ -2416,6 +2431,7 @@ bool Document::_takeRun(bool undo, int skip)
                 }
             }
             d->undoWrote = wrote;
+            d->undoWroteOutside = wroteOutside;
         }
     }
     return _takeIds(undo, ids);
@@ -20325,6 +20341,7 @@ int Document::recompute(const std::vector<App::DocumentObject*> &objs, bool forc
 
     d->skippedObjs.clear();
     d->undoWrote.clear();   // seen to from here on
+    d->undoWroteOutside.clear();
     if (objs.empty()) {
         d->undoFoundWaiting.clear();   // all of it is made now
         d->undoPutBackWaiting.clear();
@@ -20956,6 +20973,10 @@ int Document::_recomputeFeature(DocumentObject* Feat)
         }
     }
 
+    // What it writes is a recompute's, also where the object is recomputed
+    // alone and its document says no Recomputing: an expression's value is
+    // set before the object's own recompute begins (register 1027)
+    TransactionRecomputing recomputing;
     try {
         returnCode = Feat->ExpressionEngine.execute(PropertyExpressionEngine::ExecuteNonOutput);
         if (returnCode == DocumentObject::StdReturn) {

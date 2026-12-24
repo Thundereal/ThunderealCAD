@@ -27279,11 +27279,26 @@ there is no place to say. The document then saved, 39.10 looked at an attached
 file's source and at a failed object's message, not at a link, and the history
 said the folder; a set of files moved, or sent, was not found from such a step.
 
-- `xmlWithoutFolders` takes the document's file and says `<XLink file="...">` by
-  its place where it is in that folder or below. One outside keeps its path, and
-  so does one with `resolve="Absolute"` or `"Canonical"`, the user's choice. A
-  stored value stays as long as it was, spaces behind the attribute, and under
-  the hash it is known by; read, it is the text a save writes now.
+- `xmlWithoutFolders` takes the document's file and says `<XLink file="...">`
+  word for word as the document's save writes it, in the folder, below, beside
+  or above it, in the link's path mode: by `linkPathSavedIn()`, which is the
+  links' own rule (`DocInfo::getDocPathFrom`), so the two cannot part. One with
+  `resolve="Absolute"` or `"Canonical"` keeps its path, the user's choice, and
+  so does a file there is no way to (another drive on Windows). A stored value
+  stays as long as it was, spaces behind the attribute, and under the hash it is
+  known by; read, it is the text a save writes now. The way is reckoned from
+  the document's file as the document spells it (`fileOfLinks`), as a link's
+  save does; the history knows its file by what it physically is, another
+  spelling where a folder on the way is a link (`/var`, `/private/var`).
+- A way longer than the path -- from a deep folder to a file near the root, on
+  Unix to another volume -- has no room in a stored value. That one keeps the
+  path and is looked at again at each save; read, it is the way.
+- Built first for a file in the folder or below only: one beside it kept the
+  full path, while the document said `../`. Found by asking what a link to
+  another disk says, and measured (2026-12-25).
+- Saved elsewhere, a document writes the ways its links have, from the old
+  folder, and its history says the same. That such a document does not find its
+  links from the new folder is not of this register.
 - The log knows the values stored with a full path (`_fullLinks`) and looks at
   those again at each save, so nothing else is read for it. A log whose values
   were cleaned before links were looked at is gone through once more: the mark in
@@ -27297,3 +27312,5 @@ lists, a binder, expressions and sheets. A `PropertyFile`, a path or a text is i
 the document word for word too.
 
 Tests: `Document.LinkBeforeFirstSaveCases`, `NamesOnly.aLinkSaysItsFilesPlaceFromTheDocument`.
+The history and the document of one save are compared, not either with what a
+way looks like.

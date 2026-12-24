@@ -14,6 +14,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <Base/Exception.h>
 #include <Base/Persistence.h>
 
 #include "FileHistory.h"
@@ -209,6 +210,17 @@ std::string decoded(const std::string& text)
     return out;
 }
 
+/// What follows `key` in `rest`, up to the quote that ends it
+std::string saidBy(const std::string& rest, const char* key)
+{
+    const size_t at = rest.find(key);
+    if (at == std::string::npos)
+        return {};
+    const size_t from = at + std::strlen(key);
+    const size_t end = rest.find('"', from);
+    return end == std::string::npos ? std::string() : rest.substr(from, end - from);
+}
+
 /// The links of `xml` as App::xmlWithoutFolders() says them
 std::string linksByPlace(const std::string& xml, bool sameLength, const std::string& file)
 {
@@ -223,12 +235,24 @@ std::string linksByPlace(const std::string& xml, bool sameLength, const std::str
         at = end + 1;
         const std::string was = xml.substr(from, end - from);
         const std::string rest = xml.substr(at, close - at);
-        std::string is = was, place;
-        if (rest.find(" resolve=\"Absolute\"") == std::string::npos
-                && rest.find(" resolve=\"Canonical\"") == std::string::npos
-                && isFull(was) && placeInFolder(decoded(was), file, place)) {
-            is = Base::Persistence::encodeAttribute(place);
-            if (is.size() > was.size())
+        std::string is = was;
+        // Absolute and Canonical are the user's choice of a full path, which
+        // a save leaves too
+        const std::string mode = saidBy(rest, " resolve=\"");
+        const std::string full = decoded(was);
+        if (!file.empty() && mode != "Absolute" && mode != "Canonical" && isFull(was)
+                && QDir::isAbsolutePath(QString::fromUtf8(full.c_str()))) {
+            try {
+                // Word for word what the document's save writes
+                const std::string way = App::linkPathSavedIn(full, file, mode);
+                if (!way.empty() && !QDir::isAbsolutePath(QString::fromUtf8(way.c_str())))
+                    is = Base::Persistence::encodeAttribute(way);
+            }
+            catch (const Base::Exception&) {
+            }
+            // A way longer than the path has no room in a value that is to
+            // stay as long as it was
+            if (sameLength && is.size() > was.size())
                 is = was;
         }
         // The spaces of one that went before go where they need not stay

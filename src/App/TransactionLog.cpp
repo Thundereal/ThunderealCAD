@@ -2196,6 +2196,24 @@ void compressInto(LogEntity& e, const std::string& bytes)
 
 } // namespace
 
+namespace
+{
+/// The file a link's way is said from: the document's, spelt as the document
+/// has it, which is what a link's save reckons from (linkPathSavedIn()). The
+/// history knows its file by what it physically is, another spelling where a
+/// folder on the way is a link (/var, /private/var)
+std::string fileOfLinks(const FileHistory& history)
+{
+    if (const Document* doc = history.home()) {
+        std::string file = doc->FileName.getStrValue();
+        FileHistory::splitVersion(file);
+        if (!file.empty())
+            return file;
+    }
+    return history.path();
+}
+}  // namespace
+
 void TransactionLogCore::cleanOldValues()
 {
     if (_namesOnly)
@@ -2238,7 +2256,7 @@ int TransactionLogCore::cleanOldValue(const std::string& hash)
     std::string bytes;
     if (!readBytes(hash, bytes))
         return -1;
-    const std::string names = xmlWithoutFolders(bytes, true, _history.path());
+    const std::string names = xmlWithoutFolders(bytes, true, fileOfLinks(_history));
     if (hasFullLink(names))
         _fullLinks.insert(hash);
     else
@@ -4371,13 +4389,13 @@ bool TransactionLogCore::readValue(const std::string& hash, CapturedValue& out)
         std::string composed;
         if (!composeEntry(out.fragment, composed))
             return false;
-        out.fragment = xmlWithoutFolders(composed, false, _history.path());
+        out.fragment = xmlWithoutFolders(composed, false, fileOfLinks(_history));
         out.ok = true;
         return true;
     }
     // As a save writes it now: one stored before is the same value
     // (register 987)
-    out.fragment = xmlWithoutFolders(out.fragment, false, _history.path());
+    out.fragment = xmlWithoutFolders(out.fragment, false, fileOfLinks(_history));
     for (auto& r : e.refs) {
         if (r.role != "attach")
             continue;

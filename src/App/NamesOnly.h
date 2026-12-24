@@ -36,16 +36,27 @@ AppExport std::string withoutFolders(const std::string& text);
  * reader of pictures knows in its place.
  *
  * With the document's own `file` given, the file of a link, <XLink file="...">,
- * is said by its place from the folder of `file` where it is in that folder or
- * below, as the link says it when it is saved (register 1023): one made before
- * the document had a file holds the full path. One that is outside keeps it, and
- * so does a link that is to say the full path always (resolve="Absolute").
+ * is said by its way from the folder of `file`, word for word as the link is
+ * written when the document is saved (register 1023, linkPathSavedIn()):
+ * one made before the document had a file holds the full path. A link that is to
+ * say the full path always (resolve="Absolute", "Canonical") keeps it, and so
+ * does a file there is no way to, on another drive. With `sameLength`, a way
+ * longer than the path keeps the path too: there is no room for it.
  */
 AppExport std::string xmlWithoutFolders(const std::string& xml, bool sameLength = false,
                                         const std::string& file = std::string());
 
 /// Whether a link in the saved XML `xml` names its file by a full path
 AppExport bool hasFullLink(const std::string& xml);
+
+/** How a link to `file`, a full path, is written by a document whose file is
+ * `ownerFile`, in the path mode called `mode` (none: Dynamic). It is what a
+ * link made while its owner had no file writes at the first save, and so what
+ * the history says of it. Defined with the links (PropertyLinks.cpp), where
+ * the one rule for it is.
+ */
+AppExport std::string linkPathSavedIn(const std::string& file, const std::string& ownerFile,
+                                      const std::string& mode = std::string());
 
 /** `path`, a file of a set of linked documents, as the document `file` of the
  * set says it when it is saved: by its place from the folder of `file`, where

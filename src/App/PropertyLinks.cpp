@@ -40,6 +40,7 @@
 
 #include "PropertyLinks.h"
 #include "ExportSet.h"
+#include "NamesOnly.h"
 #include "Application.h"
 #include "TransactionValue.h"
 #include "FileHistory.h"
@@ -4227,6 +4228,16 @@ public:
                                   PropertyXLink::PathResolveMode mode,
                                   QString *fullPath = nullptr)
     {
+        return getDocPathFrom(filename, pDoc->getFileName(), mode, fullPath);
+    }
+
+    /// getDocPath() of a document whose file is `docPath`, saved or not: the
+    /// one place that says how a link's file is written
+    static std::string getDocPathFrom(const char *filename,
+                                      const char *docPath,
+                                      PropertyXLink::PathResolveMode mode,
+                                      QString *fullPath = nullptr)
+    {
         bool absolute;
         // The path could be an URI, in that case
         // TODO: build a far much more resilient approach to test for an URI
@@ -4250,7 +4261,6 @@ public:
                 return QFileInfo(path).canonicalFilePath().toUtf8().constData();
         }
 
-        const char *docPath = pDoc->getFileName();
         if(!docPath || *docPath==0) {
             // An owner not saved yet keeps the full path; its Save writes it
             // in the link's mode (PropertyXLink::Save).
@@ -5626,6 +5636,19 @@ std::string PropertyXLink::getFilePath(PathResolveMode mode) const
         THROWM(Base::RuntimeError, "No owner document")
 
     return DocInfo::getDocPath(filename.c_str(),owner->getDocument(),mode);
+}
+
+std::string App::linkPathSavedIn(const std::string &file, const std::string &ownerFile,
+                                 const std::string &mode)
+{
+    auto resolve = PropertyXLink::PathResolveMode::Dynamic;
+    if (!mode.empty()) {
+        for (const auto &v : PropertyXLink::getPathResolveModeDocs()) {
+            if (boost::iequals(mode, v.second.name))
+                resolve = v.first;
+        }
+    }
+    return DocInfo::getDocPathFrom(file.c_str(), ownerFile.c_str(), resolve);
 }
 
 PropertyXLink::PathResolveMode PropertyXLink::getPathResolveMode() const

@@ -27385,3 +27385,32 @@ meanwhile, a step of the log gone back to meanwhile, the file opened by hand
 before the save, what reads the file taken out (two objects of it); a plain link, a list of sub links and
 a binder stand beside as the measure. `SaveAsKeepsLinksCases`' lost link reads
 through its expression again.
+
+### 39.16 A recovered document has its links (register 1082, 2026-12-25)
+
+A recovery starts from the newest version the store has on the session's
+branch: it is written out as a project and read into the new document, and the
+rows after it are run. The document was given its file's name after that
+read. A link says its file by the way from the folder of its document, so each
+plain link to another file was read in a document that had no file,
+`PropertyXLink` raised "Owner document not saved", and the link was left
+empty: `file=""`, no object. The report view had one restore error per link
+and the recovery was said to be whole. A link last set by a row after that
+version came back with the row, read by then in a document with a name; that
+is why a test without a plain link did not show it.
+
+Found by the kills of register 1069 step two, which look at a recovered
+document's links; it is older than that work and has nothing of a Save As in
+it: a session that opens a document with three links to other files, makes a
+step and ends is enough.
+
+`Document::recoverFromLog()` gives the document the file's name before the
+version is read. The other roads into a new document were looked at: a version
+or a branch opened as a document is given its name before it is read
+(`_restoreAsVersion`), and has a test here; the worker's copy is opened from a
+folder of the worker's own and is not settled by this.
+
+Tests: `Document.RecoveredLinksCases`, both forms: a session ended with a step
+made, recovered, finds every file, reads through them, and a step from before
+finds them too; a version opened as a document, of an open file and of a
+closed one.

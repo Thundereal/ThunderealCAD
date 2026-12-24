@@ -7733,6 +7733,160 @@ TEST_F(TransactionLogTest, aRedoGoesOverARecomputeThatEndedInAnError)
     EXPECT_FALSE(bad->isError());
 }
 
+// Transaction::absorb() joins a later step into an earlier one: a run of
+// implicit steps where there is no log, quick commits where there is one.
+// Where both wrote a property the earlier entry stays, for its value before
+// -- and what it said of the write stayed with it: a recompute's value
+// written over by hand in the later step was still "a recompute's" in the
+// joined one, where within one transaction the later write takes the note
+// off. Nothing acts on that today: with no log an undo's inverse has no notes
+// and a redo's late steps are not looked for, and quick commits join on the
+// one property both wrote by hand. So the claim is on the transaction itself:
+// what a joined entry says holds of the two writes together.
+TEST_F(TransactionLogTest, aJoinedStepSaysOfAWriteWhatBothStepsSaid)
+{
+    edit(doc(), "create", [&]() {
+        make("Obj");
+        make("Other");
+    });
+    auto obj = featureOf(doc(), "Obj");
+    auto other = featureOf(doc(), "Other");
+    ASSERT_TRUE(obj && other);
+    const App::TransactionalObject* which = nullptr;
+    int64_t prop = 0;
+
+    {
+        SCOPED_TRACE("a recompute's write, then one by hand");
+        App::Transaction earlier, later;
+        {
+            App::TransactionRecomputing recomputing;
+            earlier.addObjectChange(obj, &obj->Integer);
+        }
+        later.addObjectChange(obj, &obj->Integer);
+        ASSERT_TRUE(earlier.recomputesOnly());
+        ASSERT_FALSE(earlier.wroteOutsideRecompute(obj));
+        ASSERT_FALSE(later.recomputesOnly());
+        ASSERT_TRUE(earlier.absorb(later));
+        EXPECT_FALSE(earlier.recomputesOnly()) << "a write by hand is in it";
+        EXPECT_TRUE(earlier.wroteOutsideRecompute(obj));
+        EXPECT_FALSE(earlier.holdsRecomputes());
+    }
+    {
+        SCOPED_TRACE("a result, then a write by hand");
+        App::Transaction earlier, later;
+        {
+            App::TransactionDerived derived(obj);
+            earlier.addObjectChange(obj, &obj->Float);
+        }
+        later.addObjectChange(obj, &obj->Float);
+        ASSERT_TRUE(earlier.derivedOnly());
+        ASSERT_FALSE(earlier.handWrite(which, prop));
+        ASSERT_TRUE(earlier.absorb(later));
+        EXPECT_FALSE(earlier.derivedOnly());
+        EXPECT_FALSE(earlier.recomputesOnly());
+        EXPECT_TRUE(earlier.handWrite(which, prop)) << "the one write by hand";
+        EXPECT_EQ(which, obj);
+    }
+    {
+        SCOPED_TRACE("a recompute's in both: a recompute's");
+        App::Transaction earlier, later;
+        {
+            App::TransactionRecomputing recomputing;
+            earlier.addObjectChange(obj, &obj->Integer);
+            later.addObjectChange(obj, &obj->Integer);
+        }
+        ASSERT_TRUE(earlier.absorb(later));
+        EXPECT_TRUE(earlier.recomputesOnly());
+        EXPECT_FALSE(earlier.wroteOutsideRecompute(obj));
+    }
+    {
+        SCOPED_TRACE("followed another value, then a result: nobody's decision");
+        App::Transaction earlier, later;
+        {
+            App::TransactionFollowing following;
+            earlier.addObjectChange(obj, &obj->Float);
+        }
+        {
+            App::TransactionDerived derived(obj);
+            later.addObjectChange(obj, &obj->Float);
+        }
+        ASSERT_TRUE(earlier.absorb(later));
+        EXPECT_FALSE(earlier.handWrite(which, prop));
+        EXPECT_EQ(which, nullptr) << "no write by hand in it";
+        EXPECT_FALSE(earlier.derivedOnly()) << "kept as a value set by hand is";
+    }
+    {
+        SCOPED_TRACE("a result, then followed: nobody's decision");
+        App::Transaction earlier, later;
+        {
+            App::TransactionDerived derived(obj);
+            earlier.addObjectChange(obj, &obj->Float);
+        }
+        {
+            App::TransactionFollowing following;
+            later.addObjectChange(obj, &obj->Float);
+        }
+        ASSERT_TRUE(earlier.absorb(later));
+        EXPECT_FALSE(earlier.handWrite(which, prop));
+        EXPECT_EQ(which, nullptr) << "no write by hand in it";
+        EXPECT_FALSE(earlier.derivedOnly()) << "the later write was no result";
+    }
+    {
+        SCOPED_TRACE("what only the later step wrote comes over with what it said");
+        App::Transaction earlier, later;
+        {
+            App::TransactionRecomputing recomputing;
+            earlier.addObjectChange(obj, &obj->Integer);
+        }
+        later.addObjectChange(other, &other->Integer);
+        ASSERT_TRUE(earlier.absorb(later));
+        EXPECT_FALSE(earlier.recomputesOnly());
+        EXPECT_FALSE(earlier.wroteOutsideRecompute(obj));
+        EXPECT_TRUE(earlier.wroteOutsideRecompute(other));
+    }
+}
+
+// The other side of the join, a guard, green before and after: a value that
+// followed another in the user's step and is a recompute's result in the
+// step between is nobody's decision in both, and stays so joined. Counted as
+// written by hand, the step would hold two such writes and the third quick
+// commit would no longer fold into it (sec 37.4 P4: a drag).
+TEST_F(TransactionLogTest, aRunWithAFollowedValueAndAResultBetweenStillFolds)
+{
+    const long window = App::DocumentParams::getTransactionLogCoalesceSeconds();
+    App::DocumentParams::setTransactionLogCoalesceSeconds(60);
+    edit(doc(), "create", [&]() { make("Obj"); });
+    auto obj = featureOf(doc(), "Obj");
+    doc()->recompute();
+    doc()->commitImplicitTransaction();
+    const int undos = doc()->getAvailableUndos();
+    const long was = obj->Integer.getValue();
+    const double followedWas = obj->Float.getValue();
+
+    for (int i = 1; i <= 5; ++i) {
+        SCOPED_TRACE(i);
+        doc()->openTransaction("Drag");
+        obj->Integer.setValue(i);
+        {
+            App::TransactionFollowing following;
+            obj->Float.setValue(i * 1.5);
+        }
+        doc()->commitTransaction();
+        {
+            // as a recompute's own step after the commit: a result
+            App::TransactionDerived derived(obj);
+            obj->Float.setValue(i * 1.5 + 0.25);
+            doc()->commitImplicitTransaction();
+        }
+        EXPECT_EQ(doc()->getAvailableUndos(), undos + 1);
+    }
+    EXPECT_EQ(obj->Integer.getValue(), 5);
+    EXPECT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    EXPECT_EQ(obj->Integer.getValue(), was);
+    EXPECT_DOUBLE_EQ(obj->Float.getValue(), followedWas);
+    App::DocumentParams::setTransactionLogCoalesceSeconds(window);
+}
+
 // A redo through the log is one recompute at its end, however many steps
 // ride on it, and an object that only stays in error brings on none.
 TEST_F(TransactionLogTest, aRedoIsOneRecompute)

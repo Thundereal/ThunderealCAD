@@ -299,7 +299,9 @@ def parse(pathobj):
         if not hasattr(pathobj, "Path"):
             return out
 
-        for c in PathUtils.getPathWithPlacement(pathobj).Commands:
+        for c in PostUtils.shortArcsAsLines(
+            PathUtils.getPathWithPlacement(pathobj), PRECISION, UNITS == "G20"
+        ).Commands:
 
             outstring = []
             command = c.Name

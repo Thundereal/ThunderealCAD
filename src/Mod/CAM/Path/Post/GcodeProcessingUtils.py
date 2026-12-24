@@ -183,6 +183,12 @@ def suppress_redundant_axes_words(gcode: List[str]) -> List[str]:
                     # If we can't parse the value, skip updating feed rate
                     pass
 
+        # A whole circle ends where it starts. It keeps its X and Y: an arc
+        # without an axis is an error to some controls
+        circle = any(word[0] in "IJ" for word in words if word) and not any(
+            new_pos[axis] != current_pos[axis] for axis in "XY"
+        )
+
         # Second pass: filter out redundant words
         for word in words:
             axis = word[0] if word else ""
@@ -190,7 +196,7 @@ def suppress_redundant_axes_words(gcode: List[str]) -> List[str]:
                 try:
                     value = float(word[1:])
                     # Only include the axis if it differs from current position
-                    if current_pos[axis] != value:
+                    if current_pos[axis] != value or (circle and axis in "XY"):
                         filtered_words.append(word)
                 except (ValueError, IndexError):
                     # If we can't parse the value, keep the word

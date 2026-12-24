@@ -407,7 +407,9 @@ def export(objectslist, filename, argstring):
     for obj in objectslist:
         if hasattr(obj, "Comment"):
             gcode += linenumberify("(" + obj.Comment + ")")
-        for c in PathUtils.getPathWithPlacement(obj).Commands:
+        for c in PostUtils.shortArcsAsLines(
+            PathUtils.getPathWithPlacement(obj), AXIS_DECIMALS, UNITS == "G20"
+        ).Commands:
             outstring = []
             command = c.Name
             if command != "G0":

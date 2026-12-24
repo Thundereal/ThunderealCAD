@@ -1121,6 +1121,19 @@ class PostProcessor:
                 if item.path:
                     item.path = PostUtils.splitArcs(item.path)
 
+    def _expand_short_arcs(self, postables):
+        """Write an arc as a line if its end would be written as its start.
+
+        That is a whole circle to a machine. The last thing before the words are
+        rounded; not upstream.
+        """
+        places = self.values["AXIS_PRECISION"]
+        inch = self.values["OUTPUT_UNITS"] == OutputUnits.IMPERIAL
+        for section_name, sublist in postables:
+            for item in sublist:
+                if item.path:
+                    item.path = PostUtils.shortArcsAsLines(item.path, places, inch)
+
     def _expand_spindle_wait(self, postables):
         """Inject G4 dwell after spindle start commands (M3/M4).
 
@@ -2060,6 +2073,7 @@ class PostProcessor:
         self._expand_trailing_lines(postables)
         self._expand_tool_change(postables)
         self._expand_rotary_move(postables)
+        self._expand_short_arcs(postables)
 
         # must be last
         self._expand_bcnc_postamble(postables)
@@ -2632,6 +2646,12 @@ class PostProcessor:
             ["X", "Y", "Z", "A", "B", "C", "F", "I", "J", "K", "R", "Q", "P", "S", "T"],
         )
 
+        # A whole circle keeps its X and Y: an arc without an axis is an error to
+        # some controls
+        circle = command_name in Constants.GCODE_MOVE_ARC and not any(
+            params[axis] != self.machine_state.previous[axis] for axis in "XY" if axis in params
+        )
+
         for parameter in parameter_order:
             if parameter in params:
                 # Check if we should suppress duplicate parameters
@@ -2640,6 +2660,7 @@ class PostProcessor:
                     # Suppress parameters that haven't changed
                     if (
                         parameter in self.machine_state.Tracked
+                        and not (circle and parameter in "XY")
                         and self.machine_state.previous[parameter] == current_value
                     ):
                         continue  # Skip this parameter

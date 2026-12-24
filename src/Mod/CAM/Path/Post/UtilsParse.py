@@ -706,6 +706,9 @@ def parse_a_path(values: Values, gcode: Gcode, pathobj) -> None:
     # Apply arc splitting if requested
     if values["SPLIT_ARCS"]:
         path_to_process = PostUtils.splitArcs(path_to_process)
+    path_to_process = PostUtils.shortArcsAsLines(
+        path_to_process, values["AXIS_PRECISION"], values["UNITS"] == "G20"
+    )
 
     for c in path_to_process.Commands:
         command = c.Name
@@ -731,6 +734,14 @@ def parse_a_path(values: Values, gcode: Gcode, pathobj) -> None:
         # if modal: suppress the command if it is the same as the last one
         if values["MODAL"] and command == lastcommand:
             command_line.pop(0)
+
+        if command in Path.Geom.CmdMoveArc and not any(
+            current_location[axis] != c.Parameters.get(axis, current_location[axis])
+            for axis in "XY"
+        ):
+            # a whole circle keeps its X and Y: an arc without an axis is an
+            # error to some controls
+            current_location.update({"X": 123456789.0, "Y": 123456789.0})
 
         # Now add the remaining parameters in order
         for parameter in values["PARAMETER_ORDER"]:

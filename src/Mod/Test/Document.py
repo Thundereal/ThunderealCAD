@@ -12342,17 +12342,18 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertEqual(doc.previewTransactionMerge(res["branch"])["changes"], [])
         self.assertEqual(doc.importTransactionFork(copy)["rows"], 0)
 
-    def assemblyCopies(self, log, rows=False):
+    def assemblyCopies(self, log, rows=False, sub=""):
         # Sec 35.2 item 6: `Asm` links the box of `Part`, in our folder; a
         # copy of both in theirs, its box made longer, and its `Asm` linking
         # a new `Bolt` too, which only their folder has. Made with the log
         # mode given; ours is left with the log on. With `rows`, each file is
-        # made in a transaction, so a history holds a row of it.
+        # made in a transaction, so a history holds a row of it. `sub`: the
+        # folder below the top's that `Part` is in.
         import shutil
 
         ours = os.path.join(self.dir, "ours")
         theirs = os.path.join(self.dir, "theirs")
-        os.makedirs(ours)
+        os.makedirs(os.path.join(ours, sub))
         self.param.SetInt("TransactionLog", log)
         part = FreeCAD.newDocument("AsmPart")
         if rows:
@@ -12362,7 +12363,7 @@ class TransactionBranchCases(unittest.TestCase):
         part.recompute()
         if rows:
             part.commitTransaction()
-        part.saveAs(os.path.join(ours, "Part.FCStd"))
+        part.saveAs(os.path.join(ours, sub, "Part.FCStd"))
         asm = FreeCAD.newDocument("Asm")
         if rows:
             asm.UndoMode = 1
@@ -12375,7 +12376,7 @@ class TransactionBranchCases(unittest.TestCase):
         FreeCAD.closeDocument(asm.Name)
         FreeCAD.closeDocument(part.Name)
         shutil.copytree(ours, theirs)
-        part = FreeCAD.openDocument(os.path.join(theirs, "Part.FCStd"))
+        part = FreeCAD.openDocument(os.path.join(theirs, sub, "Part.FCStd"))
         part.Box.Length = 25
         part.recompute()
         part.save()
@@ -13065,6 +13066,153 @@ class TransactionBranchCases(unittest.TestCase):
                 FreeCAD.closeDocument(name)
         doc.deleteTransactionBranch(branch)
         self.assertNotIn(bolt["held"], [f["seq"] for f in doc.getTransactionSentFiles()])
+
+    def closeAll(self):
+        for name in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(name)
+
+    def pendingSet(self):
+        # A set imported, not merged, every file of ours saved and closed.
+        # The folder our Part is in has a name of the kind that is taken for
+        # the start of a path.
+        sub = os.path.join("C++", "small parts")
+        ours, theirs = self.assemblyCopies(2, rows=True, sub=sub)
+        doc = self.openedSet(os.path.join(ours, "Asm.FCStd"))
+        doc.importLinkedSet(os.path.join(theirs, "Asm.FCStd"))
+        for d in list(FreeCAD.listDocuments().values()):
+            if d.FileName and os.path.isfile(d.FileName) and "@" not in d.FileName:
+                d.save()
+        self.closeAll()
+        return ours, theirs, sub
+
+    def mergePending(self, top):
+        doc = self.openedSet(top)
+        for d in FreeCAD.listDocuments().values():
+            d.UndoMode = 1
+        pending = doc.getLinkedSetImports()
+        self.assertEqual(len(pending), 1)
+        files = {os.path.basename(f["theirs"]): f for f in pending[0]["files"]}
+        m = doc.mergeLinkedSet(pending[0]["files"], set=pending[0]["set"])
+        return doc, files, m
+
+    def testASetPendingIsMergedInAnotherSessionAndPlace(self):
+        # Register 987: the record of a set imported and not merged says
+        # which files of ours it is of, and where to write theirs. In a saved
+        # document it says the place from our top's folder: closed, the whole
+        # folder moved, opened and merged, it is our Part that is merged, and
+        # their Bolt written beside our top -- where both are now.
+        ours, _theirs, sub = self.pendingSet()
+        moved = os.path.join(self.dir, "moved here")
+        os.rename(ours, moved)
+        doc, files, m = self.mergePending(os.path.join(moved, "Asm.FCStd"))
+        same = lambda a, b: self.assertEqual(os.path.realpath(a), os.path.realpath(b))
+        same(files["Part.FCStd"]["our_file"], os.path.join(moved, sub, "Part.FCStd"))
+        same(files["Bolt.FCStd"]["write_to"], os.path.join(moved, "Bolt.FCStd"))
+        # Two of theirs may share a name: each is known by its place there
+        self.assertEqual(files["Part.FCStd"]["theirs"], os.path.join(sub, "Part.FCStd").replace("\\", "/"))
+        self.assertFalse(m["refused"], m)
+        self.assertEqual([f["error"] for f in m["files"]], [""] * 3)
+        self.assertTrue(os.path.isfile(os.path.join(moved, "Bolt.FCStd")))
+        self.assertFalse(os.path.exists(ours))
+        self.assertEqual(doc.L.LinkedObject.Length.Value, 25)
+        self.assertEqual(doc.L2.LinkedObject.Name, "Cyl")
+        self.assertEqual(doc.getLinkedSetImports(), [])
+
+    def testASetPendingFindsAFileOfOursMovedSince(self):
+        # Our Part saved under another folder since the import: not where the
+        # record says, it is the one file of that name our top links that has
+        # the set's branch. With two that could be it, none is taken for it.
+        ours, _theirs, sub = self.pendingSet()
+        top = os.path.join(ours, "Asm.FCStd")
+        doc = self.openedSet(top)
+        part = doc.L.LinkedObject.Document
+        os.makedirs(os.path.join(ours, "new"))
+        part.saveAs(os.path.join(ours, "new", "Part.FCStd"))
+        doc.save()
+        self.closeAll()
+        shutil.rmtree(os.path.join(ours, sub))
+        shutil.copyfile(top, top + ".one")
+        os.makedirs(os.path.join(ours, "other"))
+        shutil.copyfile(
+            os.path.join(ours, "new", "Part.FCStd"), os.path.join(ours, "other", "Part.FCStd")
+        )
+        doc = self.openedSet(top)
+        two = FreeCAD.openDocument(os.path.join(ours, "other", "Part.FCStd"))
+        doc.addObject("App::Link", "Other").LinkedObject = two.Box
+        doc.save()
+        self.closeAll()
+
+        doc, files, m = self.mergePending(top)
+        self.assertEqual(files["Part.FCStd"]["our_file"], "Part.FCStd")
+        self.assertIn("several files", files["Part.FCStd"]["error"])
+        self.assertTrue(m["refused"], m)
+        said = {os.path.basename(f["theirs"]): f["error"] for f in m["files"]}
+        self.assertIn("several files", said["Part.FCStd"])
+        self.assertEqual(doc.L.LinkedObject.Length.Value, 10)
+        self.assertEqual(doc.Other.LinkedObject.Length.Value, 10)
+        self.assertFalse(os.path.exists(os.path.join(ours, "Bolt.FCStd")))
+        self.closeAll()
+
+        shutil.copyfile(top + ".one", top)
+        doc, files, m = self.mergePending(top)
+        self.assertEqual(
+            os.path.realpath(files["Part.FCStd"]["our_file"]),
+            os.path.realpath(os.path.join(ours, "new", "Part.FCStd")),
+        )
+        self.assertFalse(m["refused"], m)
+        self.assertEqual(doc.L.LinkedObject.Length.Value, 25)
+
+    def testWhatLooksLikeAPathIsKept(self):
+        # Register 987: only what says where a file is on this computer loses
+        # its folder. A text of the user's that looks like a path comes back
+        # whole, saved, opened and undone, and a branch named like one is the
+        # same branch to a second import of the copy.
+        texts = ["/usr/share/x y", "C:\\Users\\me\\a b.txt", "see /home/me/other work/b.csv"]
+        doc = self.track(FreeCAD.newDocument("LikeAPath"))
+        doc.UndoMode = 1
+        obj = doc.addObject("App::FeaturePython", "Obj")
+        obj.addProperty("App::PropertyString", "Text")
+        # (named apart: steps of one name in a row are one step)
+        for i, text in enumerate(texts):
+            doc.openTransaction("text %d" % i)
+            obj.Text = text
+            doc.commitTransaction()
+        path = os.path.join(self.dir, "like-a-path.FCStd")
+        copy = os.path.join(self.dir, "like-a-path-copy.FCStd")
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(path))
+        doc.UndoMode = 1
+        self.assertEqual(doc.Obj.Text, texts[2])
+        rows = [t["seq"] for t in doc.getTransactionLog() if t["name"].startswith("text ")]
+        self.assertEqual(len(rows), 3)
+        for back, text in ((max(rows), texts[1]), (sorted(rows)[1], texts[0])):
+            self.assertTrue(doc.undoTransactionFromLog(back))
+            self.assertEqual(doc.Obj.Text, text)
+
+        doc.save()
+        shutil.copyfile(path, copy)
+        name = "/try/of mine/one"
+        fork = self.track(FreeCAD.openDocument(copy))
+        fork.UndoMode = 1
+        fork.createTransactionBranch(name)
+        for turn in ("first", "second"):
+            fork.openTransaction(turn)
+            fork.Obj.Text = "/theirs/" + turn + " one"
+            fork.commitTransaction()
+            fork.save()
+            FreeCAD.closeDocument(fork.Name)
+            res = doc.importTransactionFork(copy)
+            self.assertEqual((res["from"], res["stopped_at"], res["rows"]), (name, 0, 1), res)
+            self.assertEqual(res["extended"], turn == "second", res)
+            doc.save()
+            FreeCAD.closeDocument(doc.Name)
+            doc = self.track(FreeCAD.openDocument(path))
+            fork = self.track(FreeCAD.openDocument(copy))
+            fork.UndoMode = 1
+        merged = doc.mergeTransactionBranch(res["branch"])
+        self.assertGreater(merged["seq"], 0)
+        self.assertEqual(doc.Obj.Text, "/theirs/second one")
 
     def testASetIsMergedAsOneStep(self):
         # Sec 35 L6: the set's merge with the actions importLinkedSet gives

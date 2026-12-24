@@ -480,7 +480,8 @@ void saidMadeHere(const App::Document& doc, const std::string& why)
     Base::Console().warning("%s\n", text.toUtf8().constData());
 }
 
-bool handOver(App::Document& doc, bool force = false, bool warnErrors = false)
+bool handOver(App::Document& doc, bool force = false, bool warnErrors = false,
+              const std::vector<App::DocumentObject*>& objs = {})
 {
     static fastsignals::scoped_connection conn =
         App::WorkerRecompute::signalChanged.connect(&onChanged);
@@ -501,7 +502,7 @@ bool handOver(App::Document& doc, bool force = false, bool warnErrors = false)
         return false;
     }
     std::string why;
-    if (!App::WorkerRecompute::start(doc, {}, &why, force)) {
+    if (!App::WorkerRecompute::start(doc, objs, &why, force)) {
         FC_LOG(doc.getName() << ": not recomputed by a worker: " << why);
         saidMadeHere(doc, why);
         return false;
@@ -565,6 +566,51 @@ bool Gui::editRecomputeIsLong(const App::Document& doc)
 bool Gui::recomputeEditByWorkers(App::Document& doc)
 {
     return App::WorkerParams::getRecomputeEdits() && handOver(doc);
+}
+
+bool Gui::pastedMayCrash(const std::vector<App::DocumentObject*>& originals)
+{
+    for (auto obj : originals) {
+        if (!obj || !obj->isAttachedToDocument()) {
+            continue;
+        }
+        if (App::WorkerRecompute::crashed(*obj)
+            || App::WorkerRecompute::risky(*obj->getDocument(), {obj})) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool Gui::pastedAreForWorkers(const App::Document& doc,
+                              const std::vector<App::DocumentObject*>& originals)
+{
+    App::WorkerRecompute::trackTimes();
+    if (!App::WorkerParams::getRecomputeEdits() || App::WorkerRecompute::running(doc)
+        || !App::WorkerPool::supported() || doc.testStatus(App::Document::Recomputing)) {
+        return false;
+    }
+    // One whose original crashed a worker goes to a worker, however short:
+    // it may crash as its original did (docs/WorkerProcess.md sec 34)
+    if (pastedMayCrash(originals)) {
+        FC_LOG(doc.getName() << ": what was pasted is a copy of one that crashed a worker");
+        return true;
+    }
+    double expected = 0;
+    for (auto obj : originals) {
+        if (obj && obj->isAttachedToDocument()) {
+            expected += App::WorkerRecompute::tookSeconds(*obj);
+        }
+    }
+    FC_LOG(doc.getName() << ": what was pasted is expected to take " << expected << " s");
+    return expected >= App::WorkerParams::getRecomputeEditSeconds();
+}
+
+bool Gui::recomputeTheseByWorkers(App::Document& doc,
+                                  const std::vector<App::DocumentObject*>& objs)
+{
+    return !objs.empty() && App::WorkerParams::getRecomputeEdits()
+        && handOver(doc, false, false, objs);
 }
 
 bool Gui::makeEditedFirst(App::DocumentObject& edited)

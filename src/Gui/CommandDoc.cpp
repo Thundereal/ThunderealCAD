@@ -1538,9 +1538,12 @@ void StdCmdDuplicateSelection::activated(int iMsg)
             MergeDocuments mimeView(doc);
             const auto made = mimeView.importObjects(str);
             str.close();
-            // what it made is made, inside its step (register 1003)
-            makePasted(doc, made);
+            // what it made is made, inside its step, or by a worker after it
+            // (register 1003)
+            const bool later = makePasted(doc, made, sel);
             doc->commitTransaction();
+            if (later)
+                handPastedOver(doc, made, sel);
         }
     }
 }

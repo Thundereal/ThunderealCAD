@@ -3464,10 +3464,11 @@ void MainWindow::insertFromMimeData (const QMimeData * mimeData)
             Base::ByteArrayIStreambuf buf;
         };
         std::vector<App::DocumentObject*> newObj;
+        std::vector<App::DocumentObject*> origins;
         try {
             // Asked before the "Paste" step opens (sec 36.4, 37.9)
             if (!pasteAsked(doc, [&res]() { return std::make_unique<Bytes>(res); }, "Paste",
-                            newObj))
+                            newObj, &origins))
                 return;
         }
         catch (const Base::AbortException&) {
@@ -3481,9 +3482,12 @@ void MainWindow::insertFromMimeData (const QMimeData * mimeData)
             return;
         }
         groupPasted(doc, newObj, before);
-        // made inside the step of the paste (register 1003)
-        makePasted(doc, newObj);
+        // made inside the step of the paste, or by a worker after it as an
+        // edit's long recompute is (register 1003)
+        const bool later = makePasted(doc, newObj, origins);
         doc->commitTransaction();
+        if (later)
+            handPastedOver(doc, newObj, origins);
     }
     else {
         QByteArray res = mimeData->data(format);
@@ -3493,6 +3497,7 @@ void MainWindow::insertFromMimeData (const QMimeData * mimeData)
             before.insert(o->getID());
         const Base::FileInfo fi((const char*)res);
         std::vector<App::DocumentObject*> newObj;
+        std::vector<App::DocumentObject*> origins;
         try {
             // Asked before the "Paste" step opens (sec 36.4, 37.9)
             if (!pasteAsked(doc,
@@ -3500,7 +3505,7 @@ void MainWindow::insertFromMimeData (const QMimeData * mimeData)
                                 return std::make_unique<Base::ifstream>(
                                     fi, std::ios::in | std::ios::binary);
                             },
-                            "Paste", newObj))
+                            "Paste", newObj, &origins))
                 return;
         }
         catch (const Base::AbortException&) {
@@ -3513,9 +3518,12 @@ void MainWindow::insertFromMimeData (const QMimeData * mimeData)
             return;
         }
         groupPasted(doc, newObj, before);
-        // made inside the step of the paste (register 1003)
-        makePasted(doc, newObj);
+        // made inside the step of the paste, or by a worker after it as an
+        // edit's long recompute is (register 1003)
+        const bool later = makePasted(doc, newObj, origins);
         doc->commitTransaction();
+        if (later)
+            handPastedOver(doc, newObj, origins);
     }
 }
 

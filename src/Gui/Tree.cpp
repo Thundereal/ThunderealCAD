@@ -3957,6 +3957,9 @@ void TreeWidget::dropEvent(QDropEvent *event)
     if (++_DropID == 0)
         _DropID = 1;
     bool touched = false;
+    // copies dropped that are a worker's to make, and what they are copies
+    // of: handed over once the drop's step is committed (register 1003)
+    std::vector<App::DocumentObject*> copiedForWorkers, copiedFrom;
 
     QTreeWidgetItem* targetItem = nullptr;
     if (_SelUpMenus.size()) {
@@ -4648,8 +4651,15 @@ void TreeWidget::dropEvent(QDropEvent *event)
                         droppedObjs.push_back(res);
                     }
                     // A copy dropped is made, placed, inside the drop's step
-                    // (register 1003)
-                    makePasted(thisDoc, copied);
+                    // (register 1003), or by a worker after it
+                    if (!copied.empty()) {
+                        const auto origins = App::Document::getDependencyList({obj});
+                        if (makePasted(thisDoc, copied, origins)) {
+                            copiedForWorkers.insert(copiedForWorkers.end(), copied.begin(),
+                                                    copied.end());
+                            copiedFrom.insert(copiedFrom.end(), origins.begin(), origins.end());
+                        }
+                    }
                     manager->addLine(MacroManager::App,ss.str().c_str());
                 }
             }
@@ -4679,6 +4689,9 @@ void TreeWidget::dropEvent(QDropEvent *event)
             return;
         }
     }
+
+    if (!copiedForWorkers.empty())
+        handPastedOver(thisDoc, copiedForWorkers, copiedFrom);
 
     if(touched && TreeParams::getSyncView()) {
         auto gdoc = Application::Instance->getDocument(thisDoc);

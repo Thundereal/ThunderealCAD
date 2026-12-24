@@ -34,6 +34,7 @@
 # include <QVBoxLayout>
 #endif
 
+#include <algorithm>
 #include <set>
 
 #include <App/Application.h>
@@ -46,6 +47,7 @@
 #include "MainWindow.h"
 #include "MergeDocuments.h"
 #include "WaitCursor.h"
+#include "WorkerRecomputeGui.h"
 
 using namespace Gui;
 
@@ -174,12 +176,12 @@ bool Gui::askPaste(App::Document* doc, const std::vector<App::DocumentObject*>& 
     return true;
 }
 
-void Gui::makePasted(App::Document* doc, const std::vector<App::DocumentObject*>& pasted)
+namespace
 {
-    if (!doc || pasted.empty())
-        return;
+void makePastedHere(App::Document* doc, const std::vector<App::DocumentObject*>& pasted)
+{
     try {
-        WaitCursor wait;
+        Gui::WaitCursor wait;
         doc->recomputeAlone(pasted);
     }
     catch (Base::Exception& e) {
@@ -190,11 +192,54 @@ void Gui::makePasted(App::Document* doc, const std::vector<App::DocumentObject*>
         Base::Console().Error("Recompute of what was pasted: %s\n", e.what());
     }
 }
+}  // namespace
+
+bool Gui::makePasted(App::Document* doc, const std::vector<App::DocumentObject*>& pasted,
+                     const std::vector<App::DocumentObject*>& originals)
+{
+    if (!doc || pasted.empty())
+        return false;
+    // A document that skips recomputes makes nothing, here or in a worker
+    if (doc->testStatus(App::Document::SkipRecompute))
+        return false;
+    // Nor is there anything to hand over where nothing pasted waits: an
+    // object with no shape to name comes whole, as its original was
+    if (std::none_of(pasted.begin(), pasted.end(), [](const App::DocumentObject* obj) {
+            return obj && (obj->isTouched() || obj->mustRecompute());
+        }))
+        return false;
+    if (pastedAreForWorkers(*doc, originals))
+        return true;
+    makePastedHere(doc, pasted);
+    return false;
+}
+
+void Gui::handPastedOver(App::Document* doc, const std::vector<App::DocumentObject*>& pasted,
+                         const std::vector<App::DocumentObject*>& originals)
+{
+    if (!doc)
+        return;
+    std::vector<App::DocumentObject*> there;
+    for (auto obj : pasted) {
+        if (obj && obj->isAttachedToDocument() && obj->getDocument() == doc)
+            there.push_back(obj);
+    }
+    if (there.empty() || recomputeTheseByWorkers(*doc, there))
+        return;
+    if (pastedMayCrash(originals)) {
+        Base::Console().Warning("%s: what was pasted is a copy of an object that crashed a "
+                                "worker, and no worker took it: it is not made here, and "
+                                "stays marked\n", doc->Label.getValue());
+        return;
+    }
+    makePastedHere(doc, there);
+}
 
 bool Gui::pasteAsked(App::Document* doc,
                      const std::function<std::unique_ptr<std::istream>()>& open,
                      const char* transaction,
-                     std::vector<App::DocumentObject*>& imported)
+                     std::vector<App::DocumentObject*>& imported,
+                     std::vector<App::DocumentObject*>* originals)
 {
     // Answered before the step opens (37.7 item 13): a served client's
     // undo meanwhile has no step to close, and a client's write is a step
@@ -205,6 +250,17 @@ bool Gui::pasteAsked(App::Document* doc,
     std::vector<std::string> uids;
     if (auto in = open())
         uids = MergeDocuments::scanUids(*in, from);
+    if (originals) {
+        // What the stream was copied from, where its document is open
+        for (auto source : App::GetApplication().getDocuments()) {
+            if (source->TransientDir.getStrValue() != from)
+                continue;
+            for (const auto& uid : uids) {
+                if (auto obj = source->getObjectByUid(uid))
+                    originals->push_back(obj);
+            }
+        }
+    }
     bool clash = false;
     if (from != doc->TransientDir.getStrValue()) {
         for (const auto& uid : uids)

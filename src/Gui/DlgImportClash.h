@@ -68,12 +68,15 @@ GuiExport bool askPaste(App::Document* doc, const std::vector<App::DocumentObjec
  * askPaste() asks of that. Then `transaction` is opened in `doc` and the
  * stream imported with the answers, into `imported`. False when cancelled,
  * with nothing imported and no transaction opened; an import that throws
- * leaves the transaction open for the caller to abort.
+ * leaves the transaction open for the caller to abort. `originals`, if
+ * given, takes the objects the stream was copied from, where their document
+ * is open: for makePasted().
  */
 GuiExport bool pasteAsked(App::Document* doc,
                           const std::function<std::unique_ptr<std::istream>()>& open,
                           const char* transaction,
-                          std::vector<App::DocumentObject*>& imported);
+                          std::vector<App::DocumentObject*>& imported,
+                          std::vector<App::DocumentObject*>* originals = nullptr);
 
 /** A paste makes what it pasted, inside its own step (register 1003).
  *
@@ -89,8 +92,25 @@ GuiExport bool pasteAsked(App::Document* doc,
  * before the paste waits after it. By the rules of any recompute -- nothing
  * for a document that skips recomputes; one that fails or is stopped leaves
  * the paste standing, its objects marked as they were.
+ *
+ * And not around the workers, which are there for a recompute that is long
+ * and for one that may crash: where what was copied (`originals`) took long
+ * when last made, or crashed a worker, nothing is made here and true is
+ * returned (Gui::pastedAreForWorkers). The caller then commits its step and
+ * calls handPastedOver(), as the end of an edit does: the worker's result
+ * goes into the step of the paste all the same.
  */
-GuiExport void makePasted(App::Document* doc, const std::vector<App::DocumentObject*>& pasted);
+GuiExport bool makePasted(App::Document* doc, const std::vector<App::DocumentObject*>& pasted,
+                          const std::vector<App::DocumentObject*>& originals = {});
+/** What makePasted() left for the workers, handed to them, the step of the
+ * paste committed: `pasted` and what uses them, nothing that waited beside.
+ * Not taken by them, it is made here, unless one of `originals` crashed a
+ * worker: then the pasted objects stay marked, and the next recompute of
+ * the document is theirs.
+ */
+GuiExport void handPastedOver(App::Document* doc,
+                              const std::vector<App::DocumentObject*>& pasted,
+                              const std::vector<App::DocumentObject*>& originals = {});
 
 /// What the user command brings is asked about (sec 36.4), for its scope.
 class GuiExport ImportClashAsk: public App::Document::ImportClashScope

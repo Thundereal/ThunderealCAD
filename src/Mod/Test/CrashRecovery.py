@@ -62,13 +62,30 @@ STEPS = ("blobs", "log", "taken", "restored", "replayed", "rebuilt", "durable", 
 FAILING = STEPS[:-1]
 
 MAKE = r"""
-import FreeCAD, hashlib, json, os, random
+import FreeCAD, hashlib, json, os, pathlib, random, sqlite3, time
 where, count, size = os.environ["CR_WHERE"], int(os.environ["CR_COUNT"]), int(os.environ["CR_SIZE"])
 FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt("TransactionLog", 2)
 doc = FreeCAD.newDocument("Session")
 doc.UndoMode = 1
 made = {}
 rand = random.Random(857)
+# A crash with every commit on the disk: a session killed before the last ones
+# are written comes back as it was before them, which is another matter
+# (register 929: 5 ms after a commit on an idle box, over 100 with a busy disk)
+def written(name):
+    log = pathlib.Path(doc.TransientDir, "history", "log.db").as_uri() + "?mode=ro"
+    end = time.monotonic() + 120
+    while time.monotonic() < end:
+        db = sqlite3.connect(log, uri=True)
+        try:
+            if db.execute("SELECT 1 FROM txn WHERE name = ?", (name,)).fetchone():
+                return
+        except sqlite3.OperationalError:
+            pass    # being written
+        finally:
+            db.close()
+        time.sleep(0.05)
+    print("NOT WRITTEN in 120 s: " + name)
 def attach(i):
     path = os.path.join(where, "attached%d.bin" % i)
     data = rand.randbytes(size)
@@ -83,6 +100,10 @@ def attach(i):
     doc.commitTransaction()
     os.remove(path)
     made[obj.Name] = [hashlib.sha1(data).hexdigest(), obj.Note]
+    if os.environ.get("CR_REPLACE"):
+        # Each on the disk before the next: what waits is written in one go,
+        # into one segment (register 1062)
+        written("attach %d" % i)
 def obj_name(i):
     return "Holder%d" % i
 for i in range(count // 2):
@@ -104,25 +125,7 @@ if os.environ.get("CR_REPLACE"):
     made[obj_name(count - 1)][0] = hashlib.sha1(data).hexdigest()
 with open(os.path.join(where, "made.json"), "w") as f:
     json.dump({"made": made, "dir": doc.TransientDir, "replaced": replaced}, f)
-# A crash with every commit on the disk: a session killed before the last ones
-# are written comes back as it was before them, which is another matter
-# (register 929: 5 ms after a commit on an idle box, over 100 with a busy disk)
-import pathlib, sqlite3, time
-last = "replace" if replaced else "attach %d" % (count - 1)
-log = pathlib.Path(doc.TransientDir, "history", "log.db").as_uri() + "?mode=ro"
-end = time.monotonic() + 120
-while time.monotonic() < end:
-    db = sqlite3.connect(log, uri=True)
-    try:
-        if db.execute("SELECT 1 FROM txn WHERE name = ?", (last,)).fetchone():
-            break
-    except sqlite3.OperationalError:
-        pass    # being written
-    finally:
-        db.close()
-    time.sleep(0.05)
-else:
-    print("NOT WRITTEN in 120 s: " + last)
+written("replace" if replaced else "attach %d" % (count - 1))
 time.sleep(2)
 os._exit(0)
 """
@@ -350,6 +353,10 @@ class CrashRecovery(unittest.TestCase):
                 data = f.read()
             # in a segment under its hash, or a file of its own
             if self.replaced.encode() in data or hashlib.sha1(data).hexdigest() == self.replaced:
+                # Of nothing the document has: cut with it, that is lost too,
+                # and by the test
+                self.assertEqual([n for n in made if made[n][0].encode() in data], [],
+                                 "the case did not arise: more than the replaced file in " + name)
                 os.chmod(path, 0o600)
                 os.truncate(path, 1000)
                 cut.append(name)

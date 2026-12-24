@@ -808,12 +808,51 @@ App::DocumentObjectExecReturn *Refine::execute()
 
     try {
         TopoShape myShape = source->Shape.getShape();
-        this->Shape.setValue(myShape.removeSplitter());
+        if (myShape.isNull()) {
+            throw Standard_Failure("Cannot remove splitter from empty shape");
+        }
+        // The result names its elements by the source's. It was the bare
+        // shape of TopoShape::removeSplitter(), no element of it named: the
+        // history of everything after a Part::Refine ended there, and a
+        // feature after it named its own result by the refine's numbers
+        // (register 1044). makERefine() joins the faces by the same code
+        // and keeps what each was. A shape without a shell has no faces to
+        // join and is handed on as it is, as before.
+        TopoShape result(0, getDocument()->getStringHasher());
+        if (myShape.hasSubShape(TopAbs_SHELL)) {
+            result.makERefine(myShape, nullptr, false);
+        }
+        else {
+            result = myShape;
+        }
+        this->Shape.setValue(result);
         return Part::Feature::execute();
     }
     catch (Standard_Failure& e) {
         return new App::DocumentObjectExecReturn(e.GetMessageString());
     }
+}
+
+void Refine::onDocumentRestored()
+{
+    // A file written before a refine named its result has the shape with no
+    // names. They come when it is made again, and with them every name made
+    // after it changes: what refers to an element of a cut of this refine
+    // is then found again by where the element is, which holds only while
+    // nothing else has changed. So the document is told it wants a
+    // recompute before anything is changed, as for a primitive of such a
+    // file (Primitive::onDocumentRestored()). Not where nothing is made of
+    // the refine -- no name after it changes -- nor where its source has no
+    // names to hand on: made again it would have none either, and ask at
+    // every opening.
+    const TopoShape& shape = Shape.getShape();
+    auto source = Source.getValue<Part::Feature*>();
+    if (!shape.isNull() && shape.getElementMapSize() == 0 && getDocument()
+            && !getInList().empty()
+            && source && source->Shape.getShape().getElementMapSize() != 0) {
+        getDocument()->addRecomputeObject(this);
+    }
+    Part::Feature::onDocumentRestored();
 }
 
 // ----------------------------------------------------------------------------

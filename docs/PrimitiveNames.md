@@ -312,6 +312,78 @@ started.
   by more. `PrimitiveNamesBodyTest` +5 (before, 2 of the 5: another
   document's names and a pad's profile face were right already).
 
+- **A history that ends is no leave to guess (register 1044).** The first
+  comparison of 4451 lookups on a Part document, judged by geometry, left
+  306 answered wholly by other elements: asked for the plate's `Left` face
+  by the name it had before a `Part::Refine`, the lookup answered with the
+  `Left` face of the box that cut a slot into the plate afterwards, and
+  with its mirrored copy. Three things, one on another.
+
+  `Part::Refine` handed on the bare kernel shape
+  (`TopoShape::removeSplitter()`): no element of its result had a name, the
+  next feature named its own result by the refine's numbers
+  (`Face29;:M;CUT;...`), and the history of everything after a refine
+  ended at the refine. It now names its result as a boolean with *Refine*
+  on does (`makERefine()`, the same joining code); a shape without a shell
+  is handed on as it is, as before.
+
+  Where a history ends, `getRelatedElements()` compared the last entries of
+  two histories by the name alone and not by the object the name is a name
+  in (an old `TODO` asked whether that was right). Every box has a `Left`.
+  An entry is now compared whole, name and object. Every entry carries its
+  object but the asked name itself, and that one is compared here only
+  where it has no history: a primitive's role asked for alone, `Left`,
+  which tells no object. There the name is all there is, and it answers
+  where the elements that came of such a role are one object's; where two
+  objects' elements did -- the plate's left face and the slot's wall, both
+  answered before, and a caller took the first -- nothing answers.
+
+  And asked of a shape with no names at all, the lookup answered `Left`,
+  which is no element of anything: such a shape hands any name back as if
+  it were a number. Only an element of the shape answers now.
+
+  *Measured*, by geometry. The Part document as saved before (the refine
+  without names), 4451 lookups: answered by none 1103 -> 1525, by one
+  2210 -> 2094, by several 1138 -> 832; the 306 lookups answered by other
+  objects' elements (1092 answers) and the 116 answered by no element are
+  the 422 more that nothing answers; no answer that was the asked element
+  is lost, and none that is not is left. The documents with links, 2255
+  lookups: no answer changes. A large document, 15206 lookups: 252 answers
+  that were another element are gone from lookups with several, 57 lookups
+  answered by one are answered by none (50 were another element, 7 the
+  asked one: a pad and a pocket on one sketch, whose histories meet in the
+  sketch's face through different features -- related, not what came of
+  the asked element), and 144 lookups have more answers than before, 108
+  of them other elements: with the nearer wrong match gone the next looser
+  rank of related elements answers. That, and the Part document made anew
+  with the refine named (4677 lookups, 71 answers that are not the asked
+  element: asked for the right half of a face a hole split, the left half
+  answers), is the lookup's old rule of answering with what shares an
+  ancestor where nothing came of the asked element itself. It is register
+  1048, which lands with this.
+
+  **An older file.** Opened, a refine without names and something made of
+  it asks the document for its recompute, one question for the whole
+  document, as a primitive without names does (sec 5); a refine nothing is
+  made of asks nothing, nor one whose source has no names to hand on.
+  Answered no, everything is as it was saved, and the first recompute of
+  the refine by the user's own change makes the names. Recomputed as it
+  is, the names after the refine change and each reference is found again
+  by where its element is: a refine with a chamfer and a thickness on it, a
+  cut, a fillet, a sketch with its support and two external edges, a
+  binder, a second cut and a fillet on that -- 8 of 8 references
+  `auto change element reference`, each on the element it was on. With the
+  geometry changed before that recompute a reference whose element moved
+  is lost, as sec 5 says of the box.
+
+  Not mended here: an element made of several keeps the history of the
+  first only (register 1025). Other features that hand on no names --
+  `Part::Scale`, `Surface::ExtendCurve`, `Surface::CurveOnSurface`, Draft's
+  `Shape2DView` and `Fillet`, the BIM objects built on a wire, and the
+  Python `Shape.removeSplitter()` -- are register 1049.
+  `RefineNamesTest` 3, `RefineFromOlderFileTest` 3,
+  `RelatedElementsNoGuessTest` 6 (`parttests/ElementNameTest.py`).
+
 ## 7. Checks
 
 Python `parttests.PrimitiveNamesTest`, 12, and `PrimitiveNamesBodyTest`, 12: every kind's roles and

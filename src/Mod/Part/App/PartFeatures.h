@@ -183,6 +183,11 @@ public:
         return "PartGui::ViewProviderRefine";
     }
     //@}
+
+protected:
+    /// A refine out of an older file, its shape without names, is asked to
+    /// be made again where something is made of it (register 1044)
+    void onDocumentRestored() override;
 };
 
 class Reverse : public Part::Feature

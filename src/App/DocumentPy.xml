@@ -1144,6 +1144,14 @@ next save brings what is in it in and merges it first. One stat while the
 file is as it was left.</UserDocu>
       </Documentation>
     </Methode>
+    <Methode Name="isFileAnotherDocument">
+      <Documentation>
+        <UserDocu>isFileAnotherDocument() -> bool
+The file on disk was replaced by another document since this document last
+read or wrote it, not by a later save of this one. save() is refused then and
+merges nothing: save this document under another name.</UserDocu>
+      </Documentation>
+    </Methode>
     <Methode Name="getLastSavePull">
       <Documentation>
         <UserDocu>getLastSavePull() -> dict

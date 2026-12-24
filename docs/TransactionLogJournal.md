@@ -12282,8 +12282,34 @@ so they are no longer moved along.
   does not show its "Saving document failed" box in that case; the report
   view has the reason.
 
+**Another document in the file's place** (register 1059, 2026-12-25). The
+file may be no later save of this document at all, but another one that
+was put there under its name. It came as an independent branch, and the
+save merged it or asked to pick a side for each conflict: advice that mixes
+two documents. Such a save is refused now, whether it pulls or not, and says
+to save under another name; nothing is pulled and no branch is made
+(`Document::isFileAnotherDocument()`, also in Python; the panel's notices
+say it too).
+- **It is this document** when it has its `Uid`, or a save id this log
+  knows, or a row this history has, on any branch, or an object of this
+  document and its `CreationDate`. The last is for a document saved by a
+  process that had to give it a new `Uid`, the folder of its own being
+  taken. An object alone does not tell: pasted into another document it
+  keeps its UID.
+- **It cannot be told** where the file has no `Uid`: it is taken for this
+  document, as before. And one without history or object UIDs -- written by
+  another program -- and under a new `Uid` is taken for another: refused,
+  with nothing lost.
+- Asked only when the file moved, and once for each time it did.
+- **File > Revert** (`restore()` with no file named) is refused the same
+  way: the document became the other one and went on in this one's history,
+  and the next save wrote the two together.
+- **Merge from file** in the panel is as it was: there the user names the
+  file, and an unrelated one comes as an independent branch (30.22).
+
 **The preference.** `TransactionLogPullOnSave`, default on. Off, a save
-takes no lock, looks at nothing and writes over the file as before.
+merges nothing and writes over the file, unless that is another document
+by now.
 
 **What a save with nobody else costs.** Measured with
 `~/.cache/lv-merge/probe29/savetime.py`: 60 boxes, a small edit before each

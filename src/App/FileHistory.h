@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <memory>
+#include <set>
 #include <string>
 #include <map>
 #include <unordered_map>
@@ -378,6 +379,19 @@ public:
     /// Read them from the file at `path`; false, with `reason` set, when it
     /// is no document archive.
     static bool savedAs(const std::string& path, Saved& saved, std::string* reason = nullptr);
+    /// What a file says of which document it is, whoever saved it last
+    struct Identity
+    {
+        std::string uid;                ///< the document's `Uid`; an old file may have none
+        std::string created;            ///< its `CreationDate`
+        std::set<std::string> objects;  ///< its objects' UIDs (sec 36)
+    };
+    /// Read it from the document at `path`; false when that is none, or is
+    /// not whole
+    static bool identityOf(const std::string& path, Identity& identity);
+    /// The UIDs of a Document.xml's objects: `uid` on each `<Object>` entry of
+    /// its `Objects` (sec 36 U1)
+    static std::set<std::string> objectUidsOf(const std::string& xml);
     /// The parts of a name `parseName` reads.
     struct NameParts
     {

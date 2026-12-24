@@ -7297,9 +7297,19 @@ bool Document::save ()
         }
         // Another process's save of the folder cut short is finished or thrown
         // away first: the look below is at what the folder is (sec 38).
-        if (pulling && Base::FileInfo(file).isDir())
+        if (Base::FileInfo(file).isDir() && (pulling || isFileChangedElsewhere()))
             FolderSave::recover(file);
         d->lastPull = SavePull();
+        // Not a later save of this document but another one, put there under
+        // its name: there is nothing in it to merge, and a save over it would
+        // lose it, whether this save pulls or not (register 1059)
+        if (isFileAnotherDocument()) {
+            const std::string text = "Not saved: what is there by now is another document, not a "
+                "later save of '" + std::string(Label.getValue()) + "'. It is as it was, and '"
+                + Label.getValue() + "' is still open with its changes: save it under another "
+                "name. File";
+            THROWM(Base::FileException, text.c_str(), Base::FileInfo(file));
+        }
         // A pull left to merge is that file's: a save to another, or to it
         // gone since, has no other save to take in, and lets the merge go
         // (sec 38.21 F7). The branch stays in the log, to merge by hand; a
@@ -7366,6 +7376,7 @@ void Document::_noteDiskState(const std::string& file)
         d->diskStamp = DiskStamp::of(file);
     d->touchedStamp = DiskStamp();
     d->movedStamp = DiskStamp();
+    d->askedStamp = DiskStamp();
     // The save id is the file's only when the file carries the history: a
     // save that leaves it out writes whatever `Version` was there before.
     d->diskSaveId.clear();
@@ -7392,6 +7403,33 @@ void Document::_noteDiskState(const std::string& file)
     }
 }
 
+namespace {
+
+/// The document at `file`, a file or a folder, copied whole into the folder
+/// `dir`, made for it: the copy's path, empty when it could not be
+std::string copyOfDocument(const std::string& file, const std::string& dir)
+{
+    Base::FileInfo fi(file);
+    const std::string copy = dir + "/" + fi.fileName();
+    Base::FileInfo(dir).createDirectories();
+    if (!fi.isDir())
+        return fi.copyTo(copy.c_str()) ? copy : std::string();
+    const QString from = QString::fromStdString(file);
+    const QString to = QString::fromStdString(copy);
+    QDirIterator it(from, QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot,
+                    QDirIterator::Subdirectories);
+    const QDir source(from);
+    while (it.hasNext()) {
+        const QString path = it.next();
+        const QString target = to + QLatin1Char('/') + source.relativeFilePath(path);
+        if (!QDir().mkpath(QFileInfo(target).absolutePath()) || !QFile::copy(path, target))
+            return {};
+    }
+    return copy;
+}
+
+}   // namespace
+
 bool Document::isFileChangedElsewhere() const
 {
     const std::string file = FileName.getStrValue();
@@ -7413,6 +7451,82 @@ bool Document::isFileChangedElsewhere() const
         }
     }
     d->movedStamp = now;
+    return true;
+}
+
+bool Document::isFileAnotherDocument() const
+{
+    if (!isFileChangedElsewhere())
+        return false;
+    const std::string file = FileName.getStrValue();
+    const DiskStamp now = DiskStamp::of(file);
+    if (d->askedStamp.valid() && now.sameAs(d->askedStamp))
+        return d->askedAnother;
+    FileHistory::Identity whole;
+    if (!FileHistory::identityOf(file, whole))
+        return false;   // no document, or not whole yet: asked again
+    d->askedAnother = _isAnotherDocument(file);
+    d->askedStamp = now;
+    return d->askedAnother;
+}
+
+bool Document::_isAnotherDocument(const std::string& file) const
+{
+    FileHistory::Identity theirs;
+    // One with no id cannot be told: taken for this one, as ever
+    if (!FileHistory::identityOf(file, theirs) || theirs.uid.empty())
+        return false;
+    if (theirs.uid == Uid.getValueStr() || theirs.uid == d->fileUid
+            || (d->history && theirs.uid == d->history->fileUid()))
+        return false;
+    // Its id is another. So is that of this document saved by a process that
+    // opened it while the folder of its id was taken (onChanged() of Uid):
+    // it has the objects of this one, and the date it was made. The date
+    // with them, as an object pasted into another document keeps its UID.
+    if (!theirs.created.empty() && theirs.created == CreationDate.getValue()) {
+        for (const auto& uid : theirs.objects) {
+            if (d->objectUidMap.count(uid) || (d->history && d->history->objectIdOfUid(uid)))
+                return false;
+        }
+    }
+    TransactionLog* log = getTransactionLog();
+    if (!log)
+        return true;
+    log->flush();
+    auto& store = log->store();
+    FileHistory::Saved saved;
+    int64_t version = 0;
+    int64_t seq = 0;
+    if (FileHistory::savedAs(file, saved) && !saved.saveId.empty()
+            && TransactionLog::savedAt(store, saved.saveId, version, seq))
+        return false;
+    if (!saved.history)
+        return true;
+    // A row both histories have, on any branch. Read from a copy: a history
+    // read from this document's own file is this document's.
+    const std::string dir = TransientDir.getStrValue() + "/asked";
+    struct Cleanup
+    {
+        const std::string& dir;
+        ~Cleanup() { Base::FileInfo(dir).deleteDirectoryRecursive(); }
+    } cleanup {dir};
+    try {
+        const std::string copy = copyOfDocument(file, dir);
+        auto history = copy.empty() ? nullptr : FileHistory::openFile(copy);
+        if (!history)
+            return true;
+        auto& core = TransactionLogCore::of(*d->history);
+        auto& other = TransactionLogCore::of(*history).store();
+        for (const auto& b : other.branches()) {
+            int64_t ours = 0;
+            if (b.head && core.forkBase(other, b.head, ours))
+                return false;
+        }
+    }
+    catch (const Base::Exception& e) {
+        FC_WARN("'" << Label.getValue() << "': the history in " << file << " cannot be read ("
+                << e.what() << ")");
+    }
     return true;
 }
 
@@ -7447,22 +7561,8 @@ void Document::_pullFromDisk(const std::string& file)
     Base::FileInfo fi(file);
     const std::string dir =
         TransientDir.getStrValue() + "/pull/" + std::to_string(++pulls);
-    const std::string copy = dir + "/" + fi.fileName();
-    Base::FileInfo(dir).createDirectories();
-    auto copyFolder = [](const QString& from, const QString& to) {
-        QDirIterator it(from, QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot,
-                        QDirIterator::Subdirectories);
-        const QDir source(from);
-        while (it.hasNext()) {
-            const QString path = it.next();
-            const QString target = to + QLatin1Char('/') + source.relativeFilePath(path);
-            if (!QDir().mkpath(QFileInfo(target).absolutePath()) || !QFile::copy(path, target))
-                return false;
-        }
-        return true;
-    };
-    if (fi.isDir() ? !copyFolder(QString::fromStdString(file), QString::fromStdString(copy))
-                   : !fi.copyTo(copy.c_str()))
+    const std::string copy = copyOfDocument(file, dir);
+    if (copy.empty())
         THROWM(Base::FileException, ("cannot copy '" + file + "' to bring in what another "
                                      "process saved; nothing was written").c_str(), fi);
     struct Cleanup
@@ -8679,8 +8779,17 @@ void Document::restore (const char *filename,
     // The load's own writes, not those of the command that asked for it.
     UserEditSuspend loading;
 
-    if(!filename)
+    if (!filename) {
         filename = FileName.getValue();
+        // Revert: there is no saved state of this document to go back to.
+        // Read in, the other one went on in this one's history (register 1059)
+        if (isFileAnotherDocument()) {
+            const std::string text = "Not reverted: what is there by now is another document, not "
+                "a save of '" + std::string(Label.getValue()) + "'. '" + Label.getValue()
+                + "' is as it was, with its changes: save it under another name. File";
+            THROWM(Base::FileException, text.c_str(), Base::FileInfo(filename));
+        }
+    }
     Base::FileInfo fi(filename);
     const bool folder = fi.isDir();
     // A folder whose last save was cut short (docs/TransactionLogJournal.md sec

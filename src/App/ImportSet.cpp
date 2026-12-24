@@ -220,26 +220,6 @@ struct Theirs
     std::set<std::string> objects;   ///< its objects' UIDs (sec 36 U1)
 };
 
-/// The UIDs of a Document.xml's objects: `uid` on each `<Object>` entry of
-/// its `Objects` (sec 36 U1)
-std::set<std::string> objectUidsOf(const std::string& xml)
-{
-    std::set<std::string> uids;
-    const std::string tag = "<Object ";
-    const std::string key = " uid=\"";
-    for (auto at = xml.find(tag); at != std::string::npos; at = xml.find(tag, at + 1)) {
-        const auto end = xml.find('>', at);
-        const auto uid = xml.find(key, at);
-        if (end == std::string::npos || uid == std::string::npos || uid > end)
-            continue;
-        const auto from = uid + key.size();
-        const auto to = xml.find('"', from);
-        if (to != std::string::npos && to > from)
-            uids.insert(xml.substr(from, to - from));
-    }
-    return uids;
-}
-
 /// Our documents `top`'s links reach, by their file: the document of the
 /// file itself, not a version's or a branch's, which an import goes to.
 std::map<std::string, Document*> oursOf(Document& top)
@@ -431,7 +411,7 @@ SetImportPlan App::planSetImport(Document& ourTop, const std::string& theirTop)
             THROWM(Base::FileException, "cannot read the document", file.c_str());
         Theirs t;
         t.uid = uidOf(xml);
-        t.objects = objectUidsOf(xml);
+        t.objects = FileHistory::objectUidsOf(xml);
         std::set<std::string> linked;
         for (const auto& attrs : xlinksOf(xml)) {
             const std::string target = targetOf(attrs, file);

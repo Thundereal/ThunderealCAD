@@ -16496,6 +16496,7 @@ class TransactionTwoProcessCases(unittest.TestCase):
                 self.putThere(stranger, path)
                 before = self.content(path)
                 self.assertTrue(doc.isFileChangedElsewhere())
+                self.assertTrue(doc.isFileAnotherDocument())
                 rows = len(doc.getTransactionLog())
                 branches = [b["name"] for b in doc.getTransactionBranches()]
                 for turn in range(2):
@@ -16518,6 +16519,7 @@ class TransactionTwoProcessCases(unittest.TestCase):
                 if folder:
                     os.makedirs(there)
                 doc.saveAs(there)
+                self.assertFalse(doc.isFileAnotherDocument())
                 self.assertEqual(self.content(path), before)
                 self.edit(doc, "ours again", lambda d: setattr(d.Box, "Width", 30))
                 doc.save()
@@ -16571,6 +16573,7 @@ class TransactionTwoProcessCases(unittest.TestCase):
                                 data = renamed(data)
                             z.writestr(i.filename, data)
                 self.assertTrue(doc.isFileChangedElsewhere())
+                self.assertFalse(doc.isFileAnotherDocument())
                 self.edit(doc, "ours", lambda d: setattr(d.Box, "Length", 20))
                 doc.save()
                 self.assertTrue(doc.getLastSavePull()["merged"], doc.getLastSavePull())
@@ -16612,6 +16615,7 @@ class TransactionTwoProcessCases(unittest.TestCase):
         other.saveAs(there)
         FreeCAD.closeDocument(other.Name)
         self.putThere(there, path)
+        self.assertTrue(doc.isFileAnotherDocument())
         with self.assertRaises(Exception) as caught:
             doc.save()
         self.assertIn("another document", str(caught.exception))

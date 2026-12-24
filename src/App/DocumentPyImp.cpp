@@ -321,7 +321,13 @@ PyObject*  DocumentPy::restore(PyObject * args)
         // File > Revert: read as an open is, its end said -- the migration
         // question above all (report 289)
         GetApplication().restoreDocument(*getDocumentPtr());
-    } catch (...) {
+    }
+    catch (const Base::Exception& e) {
+        // the reason with it: a revert to another document is refused
+        PyErr_Format(PyExc_IOError, "Reading from file '%s' failed: %s", filename, e.what());
+        return nullptr;
+    }
+    catch (...) {
         PyErr_Format(PyExc_IOError, "Reading from file '%s' failed", filename);
         return nullptr;
     }
@@ -2710,6 +2716,15 @@ PyObject* DocumentPy::isFileChangedElsewhere(PyObject *args)
         return nullptr;
     PY_TRY {
         return Py::new_reference_to(Py::Boolean(getDocumentPtr()->isFileChangedElsewhere()));
+    } PY_CATCH;
+}
+
+PyObject* DocumentPy::isFileAnotherDocument(PyObject *args)
+{
+    if (!PyArg_ParseTuple(args, ""))
+        return nullptr;
+    PY_TRY {
+        return Py::new_reference_to(Py::Boolean(getDocumentPtr()->isFileAnotherDocument()));
     } PY_CATCH;
 }
 

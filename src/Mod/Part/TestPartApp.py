@@ -42,7 +42,7 @@ from parttests.TestLinkArray import (
 )
 from parttests.PrimitiveNamesTest import PrimitiveNamesTest, PrimitiveNamesBodyTest
 from parttests.ElementAppearanceTest import ElementAppearanceMadeTest, ElementAppearanceMergeTest, ElementAppearanceNamesTest, ElementAppearanceLinkTest, ElementAppearanceLinkMergeTest, ElementAppearanceFileTest
-from parttests.ElementNameTest import ElementNameTest, LoftCapNameTest
+from parttests.ElementNameTest import ElementNameTest, LoftCapNameTest, HashedIndexHistoryTest
 from parttests.ShapeListTest import ShapeListTest
 from parttests.CurveOnSurfaceTest import CurveOnSurfaceTest
 from parttests.GeometrySaveTest import GeometrySaveTest

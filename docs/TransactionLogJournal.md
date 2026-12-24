@@ -27244,3 +27244,30 @@ Now (`Document::keepHistory`, called by `embedHistory`):
 Tests: `Document.HistoryKeptBySaveCases`. They hold the process to files of 64 KB
 for the save; where the system has no such limit, `FC_TXNLOG_COPY_FAILS` makes the
 copy fail.
+
+### 39.12 A link made before its document has a file (register 1023, 2026-12-24)
+
+A link to another file is saved by its place from the document's folder. Caught
+by the log in a document that has no file yet, its value holds the full path:
+there is no place to say. The document then saved, 39.10 looked at an attached
+file's source and at a failed object's message, not at a link, and the history
+said the folder; a set of files moved, or sent, was not found from such a step.
+
+- `xmlWithoutFolders` takes the document's file and says `<XLink file="...">` by
+  its place where it is in that folder or below. One outside keeps its path, and
+  so does one with `resolve="Absolute"` or `"Canonical"`, the user's choice. A
+  stored value stays as long as it was, spaces behind the attribute, and under
+  the hash it is known by; read, it is the text a save writes now.
+- The log knows the values stored with a full path (`_fullLinks`) and looks at
+  those again at each save, so nothing else is read for it. A log whose values
+  were cleaned before links were looked at is gone through once more: the mark in
+  `names_only` has a word for it.
+- A first save that is refused leaves the document with no file again. What the
+  save changed is put back (`placesTakenBack`).
+
+Looked through what else is caught before the first save: only a link's file
+depends on when it is. That one element is in plain links, sub links, their
+lists, a binder, expressions and sheets. A `PropertyFile`, a path or a text is in
+the document word for word too.
+
+Tests: `Document.LinkBeforeFirstSaveCases`, `NamesOnly.aLinkSaysItsFilesPlaceFromTheDocument`.

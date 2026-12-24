@@ -7180,6 +7180,8 @@ bool Document::saveAs(const char* _file)
                 this->Label.setValue(hadLabel);
                 this->Uid.touch();
                 d->fileSchema = hadSchema;
+                if (d->transactionLog)
+                    d->transactionLog->placesTakenBack();
                 // The lock file beside a file that is not there; one that
                 // was, or one another save of this process has, stays
                 if (!hadLock && !there.valid() && !SaveLock::heldHere(file))

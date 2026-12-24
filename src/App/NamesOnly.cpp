@@ -14,6 +14,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include <Base/Persistence.h>
+
 #include "FileHistory.h"
 #include "NamesOnly.h"
 
@@ -153,6 +155,100 @@ bool isFull(const std::string& path)
                 && path[1] == ':' && isSeparator(path[2])));
 }
 
+/// The place of `path`, a full one, from the folder of `file`: false where it is
+/// neither in that folder nor below it
+bool placeInFolder(const std::string& path, const std::string& file, std::string& place)
+{
+    const QString full = QString::fromUtf8(path.c_str());
+    if (file.empty() || !QDir::isAbsolutePath(full))
+        return false;
+    // Spelt as the file is, and both by what they are: one of the two
+    // may go through a link (/var, /private/var)
+    const std::string canonical = App::FileHistory::canonicalPath(path);
+    const std::string home = App::FileHistory::canonicalPath(file);
+    const std::pair<QString, QString> spelt[] = {
+        {full, QString::fromUtf8(file.c_str())},
+        {QString::fromUtf8(canonical.c_str()), QString::fromUtf8(home.c_str())}};
+    for (const auto& [to, from] : spelt) {
+        const QDir folder = QFileInfo(from).absoluteDir();
+        const QString rel = QDir::cleanPath(folder.relativeFilePath(to));
+        if (!QDir::isAbsolutePath(rel) && rel != QStringLiteral("..")
+                && !rel.startsWith(QStringLiteral("../"))) {
+            place = rel.toUtf8().constData();
+            return true;
+        }
+    }
+    return false;
+}
+
+const std::string linkStart("<XLink file=\"");
+
+/// What an attribute says; empty where it says a character by its number
+std::string decoded(const std::string& text)
+{
+    static const std::pair<const char*, char> names[] = {
+        {"&amp;", '&'}, {"&lt;", '<'}, {"&gt;", '>'}, {"&quot;", '"'}, {"&apos;", '\''}};
+    std::string out;
+    for (size_t i = 0; i < text.size();) {
+        if (text[i] != '&') {
+            out += text[i++];
+            continue;
+        }
+        bool known = false;
+        for (const auto& n : names) {
+            if (text.compare(i, std::strlen(n.first), n.first) == 0) {
+                out += n.second;
+                i += std::strlen(n.first);
+                known = true;
+                break;
+            }
+        }
+        if (!known)
+            return {};
+    }
+    return out;
+}
+
+/// The links of `xml` as App::xmlWithoutFolders() says them
+std::string linksByPlace(const std::string& xml, bool sameLength, const std::string& file)
+{
+    std::string out;
+    size_t done = 0;
+    for (size_t at = 0; (at = xml.find(linkStart, at)) != std::string::npos;) {
+        const size_t from = at + linkStart.size();
+        const size_t end = xml.find('"', from);
+        const size_t close = xml.find('>', from);
+        if (end == std::string::npos || close == std::string::npos)
+            break;
+        at = end + 1;
+        const std::string was = xml.substr(from, end - from);
+        const std::string rest = xml.substr(at, close - at);
+        std::string is = was, place;
+        if (rest.find(" resolve=\"Absolute\"") == std::string::npos
+                && rest.find(" resolve=\"Canonical\"") == std::string::npos
+                && isFull(was) && placeInFolder(decoded(was), file, place)) {
+            is = Base::Persistence::encodeAttribute(place);
+            if (is.size() > was.size())
+                is = was;
+        }
+        // The spaces of one that went before go where they need not stay
+        size_t next = at;
+        while (!sameLength && next + 1 < xml.size() && xml[next] == ' ' && xml[next + 1] == ' ')
+            ++next;
+        if (is == was && next == at)
+            continue;
+        out.append(xml, done, from - done);
+        out += is + '"';
+        if (sameLength)
+            out.append(was.size() - is.size(), ' ');
+        done = next;
+    }
+    if (done == 0)
+        return xml;
+    out.append(xml, done, std::string::npos);
+    return out;
+}
+
 /// The strings of `j`, what the member `key` of a record says, as
 /// rowWithoutFolders() says them
 void cleanJson(nlohmann::ordered_json& j, const std::string& key, const std::string& file)
@@ -188,22 +284,9 @@ std::string App::placeFrom(const std::string& path, const std::string& file)
     const QString full = QString::fromUtf8(path.c_str());
     if (!QDir::isAbsolutePath(full))
         return nameOf(path);   // a full path of Windows, on Unix
-    if (!file.empty()) {
-        // Spelt as the file is, and both by what they are: one of the two
-        // may go through a link (/var, /private/var)
-        const std::string canonical = FileHistory::canonicalPath(path);
-        const std::string home = FileHistory::canonicalPath(file);
-        const std::pair<QString, QString> spelt[] = {
-            {full, QString::fromUtf8(file.c_str())},
-            {QString::fromUtf8(canonical.c_str()), QString::fromUtf8(home.c_str())}};
-        for (const auto& [to, from] : spelt) {
-            const QDir folder = QFileInfo(from).absoluteDir();
-            const QString place = QDir::cleanPath(folder.relativeFilePath(to));
-            if (!QDir::isAbsolutePath(place) && place != QStringLiteral("..")
-                    && !place.startsWith(QStringLiteral("../")))
-                return place.toUtf8().constData();
-        }
-    }
+    std::string place;
+    if (placeInFolder(path, file, place))
+        return place;
     const QFileInfo info(full);
     if (info.exists() || info.absoluteDir().exists())
         return path;
@@ -250,10 +333,24 @@ std::string App::withoutFolders(const std::string& text)
     return out;
 }
 
-std::string App::xmlWithoutFolders(const std::string& xml, bool sameLength)
+bool App::hasFullLink(const std::string& xml)
 {
-    if (xml.compare(0, 8, "\x89PNG\r\n\x1a\n") == 0)
-        return pictureWithoutPlace(xml);
+    for (size_t at = 0; (at = xml.find(linkStart, at)) != std::string::npos;) {
+        at += linkStart.size();
+        if (isFull(xml.substr(at, 3)))
+            return true;
+    }
+    return false;
+}
+
+std::string App::xmlWithoutFolders(const std::string& given, bool sameLength,
+                                   const std::string& file)
+{
+    if (given.compare(0, 8, "\x89PNG\r\n\x1a\n") == 0)
+        return pictureWithoutPlace(given);
+    const bool links = given.find(linkStart) != std::string::npos;
+    const std::string placed = links ? linksByPlace(given, sameLength, file) : std::string();
+    const std::string& xml = links ? placed : given;
     static const struct {
         const char* start;
         bool path;

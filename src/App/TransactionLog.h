@@ -282,6 +282,30 @@ public:
      * the last version's number and the id.
      */
     std::string noteSave(const std::string& trigger = std::string());
+    /// The history of the document's file could not be brought in at its open
+    /// (register 1008): there it is still, and this log does not have it.
+    bool notAdopted() const;
+    /// Whether there is a store to write to
+    bool isOpen() const;
+    /** The file of a store copied to `to`, sharing its content where the file
+     * system does that, so that it takes no room (register 1008). False, and
+     * nothing at `to`, where it cannot be done.
+     */
+    static bool copyStore(const std::string& from, const std::string& to);
+    /** Why something of a log failed, in words for the user: `what` the store
+     * said, without its statement, or which disk is full, of the folders `dirs`
+     * the one that has the least room.
+     */
+    static std::string plainReason(const std::string& what, const std::vector<std::string>& dirs);
+    /** The user is told that the history of `name` could not be read in when it
+     * was opened, and what becomes of it (register 1008). `what` stood in the
+     * way; `dir` is the folder the log is kept in, and where the disk of it has
+     * less than `need` bytes, that is the reason given.
+     */
+    static void sayNotRead(const std::string& name, const std::string& what,
+                           const std::string& dir, uint64_t need);
+    /// A store's file taken away with what SQLite has beside it.
+    static void deleteStore(const std::string& path);
     /** The save `saveId` names, as this store recorded it (sec 30.19 G1):
      * the version number it became and the row its state is at, and in
      * `trigger`, when asked, who asked for it (docs/HandsOnQueue.md entry
@@ -823,6 +847,9 @@ public:
      * the file's blob store by then; the log takes a handle on each.
      */
     bool adoptEmbedded(const std::string& path, const std::string& folder = std::string());
+    /// The copy could not be brought in, for no room or the like: it is where
+    /// it was, and what this log holds does not have it (register 1008)
+    bool _notAdopted {false};
     /// Sec 16.6, 26.2 item 7: every branch of the copy just adopted closed,
     /// its `main` renamed, a new `main` made current; returns its id.
     int64_t closeAdopted();

@@ -2478,6 +2478,16 @@ size_t FileBlobManager::inPlaceCount() const
     return count;
 }
 
+FileBlobHandle FileBlobManager::blobInPlace(const std::string& path)
+{
+    const std::string file = FileHistory::canonicalPath(path);
+    const std::string hash = hashFile(file.c_str());
+    if (hash.empty()) {
+        return {};
+    }
+    return adoptInPlace(file, hash, static_cast<uint64_t>(Base::FileInfo(file).size()));
+}
+
 void FileBlobManager::copyIn(const std::string& path)
 {
     // An in-place blob's path is canonical (restoreFromDirectory()).
@@ -3103,7 +3113,11 @@ std::string FileBlobManager::writeNewFile(const std::string& bytes, const char* 
         if (!bytes.empty()) {
             to.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
         }
+        // The last of it leaves the buffer here: a file cut off for no room
+        // would be taken for the content it is named by (register 1008)
+        to.close();
         if (!to) {
+            Base::FileInfo(dst).deleteFile();
             std::stringstream str;
             str << "FileBlobManager: cannot write " << dst;
             THROWM(Base::FileSystemError, str.str())

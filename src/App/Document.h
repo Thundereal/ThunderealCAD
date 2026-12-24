@@ -2609,6 +2609,17 @@ protected:
     /// writer of a save to a folder, whose stage gets the folder's own copy
     /// of the history (sec 38.9).
     void embedHistory(bool archive, Base::FileWriter* folder = nullptr);
+    /** The save goes on with the history the document has had since its last
+     * good save or its open, the new copy of it not to be had (register
+     * 1008): the one in its own folder stays there as it is, any other goes
+     * into the archive or folder being written again. Throws where that
+     * cannot be done either: the save is then refused, never a document
+     * written without the history it had. `why` the new copy was not to be
+     * had, for what is said then.
+     */
+    void keepHistory(Base::FileWriter* folder, const std::string& why);
+    /// The user is told that this document has no log while it is open
+    void sayLogNotOpen(const std::string& why) const;
     /// saveToLog() of a document saved as a folder (sec 38.13): `xml` its
     /// Document.xml, the History element at [hFrom, hTo).
     void _saveFolderHistory(const std::string& file, std::string xml, const std::string& saveId,

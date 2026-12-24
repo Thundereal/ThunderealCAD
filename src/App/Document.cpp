@@ -3914,6 +3914,18 @@ void Document::onBeforeChange(const Property* prop)
     signalBeforeChange(*this, *prop);
 }
 
+namespace
+{
+/// TransactionLog::sayNotRead(), once for an open
+void sayHistoryNotRead(DocumentP& d, const Document& doc, const std::string& what, uint64_t need)
+{
+    if (d.saidNotRead)
+        return;
+    d.saidNotRead = true;
+    TransactionLog::sayNotRead(doc.Label.getStrValue(), what, doc.TransientDir.getStrValue(), need);
+}
+}  // namespace
+
 void Document::setTransientDir(const std::string& dir)
 {
     // Where the document's files live is no change of it: a pinned version
@@ -8070,6 +8082,45 @@ bool Document::saveToFile(const char* filename) const
         }
     } tmpGuard;
 
+    // A folder's history is a file of that folder: a save refused, and one of
+    // a copy elsewhere, leave the document with the one it had (register 1008).
+    struct HistoryGuard
+    {
+        Document* doc;
+        std::unique_ptr<Property> history;
+        std::string version;
+        bool own;
+        const int thrown {std::uncaught_exceptions()};
+        ~HistoryGuard()
+        {
+            if (!history || (own && std::uncaught_exceptions() == thrown)) {
+                return;
+            }
+            try {
+                Base::FlagToggler<> quiet(doc->d->bookkeeping, false);
+                if (auto now = doc->getPropertyByName("History")) {
+                    now->Paste(*history);
+                }
+                auto now = Base::freecad_dynamic_cast<PropertyString>(
+                    doc->getPropertyByName("Version"));
+                if (now) {
+                    now->setValue(version);
+                }
+            }
+            catch (...) {
+            }
+        }
+    } historyGuard {const_cast<Document*>(this), nullptr, std::string(),
+                    FileHistory::samePath(FileName.getStrValue(), nativePath)};
+    if (!archive) {
+        auto history = Base::freecad_dynamic_cast<PropertyHistory>(getPropertyByName("History"));
+        auto version = Base::freecad_dynamic_cast<PropertyString>(getPropertyByName("Version"));
+        if (history && !history->isEmpty() && version) {
+            historyGuard.history.reset(history->Copy());
+            historyGuard.version = version->getValue();
+        }
+    }
+
     std::vector<std::string> fileNames;
     std::vector<std::string> removals;
 
@@ -8124,7 +8175,7 @@ bool Document::saveToFile(const char* filename) const
             // The history, brought up to date in the stage beside the
             // writer's entries (sec 38.9); one left from an earlier save
             // that carried it goes when this one carries none.
-            if (Base::FileInfo(stage + "/" + historyFileName()).exists())
+            if (d->historyStays || Base::FileInfo(stage + "/" + historyFileName()).exists())
                 fileNames.push_back(historyFileName());
             else if (Base::FileInfo(nativePath + "/" + historyFileName()).exists())
                 removals.push_back(historyFileName());
@@ -8679,7 +8730,11 @@ void Document::restore (const char *filename,
         // objects is tapped too: whether that leaves the document partial
         // is known only once its objects are read, and one that read them
         // all is the file, editable, its history to continue (sec 35 L3).
-        if (d->checkingOut || !getTransactionLog() || d->joinedHistory)
+        if (d->checkingOut)
+            return;
+        d->logSaidLater = true;
+        d->saidNotRead = false;
+        if (!getTransactionLog() || d->joinedHistory)
             return;
         reader.beginTap([this](const char* p, std::size_t n) { d->restoreDocXml.append(p, n); });
         d->restoreTapped = true;
@@ -9169,10 +9224,43 @@ void Document::restore(Base::XMLReader &reader,
                 log->onRestore(FileName.getValue(), entries, blobs, reader.DocumentSchema);
             if (version) {
                 noteVersionTaken();
+                if (d->historyGap) {
+                    d->historyGap = false;
+                    try {
+                        log->store().commentVersion(
+                            version,
+                            "The document as saved when its history could not be written. The "
+                            "steps of that session are not recorded.");
+                    }
+                    catch (const Base::Exception& e) {
+                        FC_WARN("the version of " << getName() << " as found has no comment: "
+                                                  << e.what());
+                    }
+                }
                 // The folder as found, which its first save keeps from.
                 d->folderRead.version = version;
             }
         }
+    }
+    else if (!d->transactionLog && DocumentParams::getTransactionLog() != 0 && !d->checkingOut
+             && !d->joinedHistory && !d->noLog && !testStatus(TempDoc)
+             && !testStatus(Document::PartialDoc)) {
+        // No log could be opened, which getTransactionLog() has said. One that
+        // opens later has not the history the file has, which stays the
+        // file's (register 1008).
+        auto history = Base::freecad_dynamic_cast<PropertyHistory>(getPropertyByName("History"));
+        d->historyNotRead = history && !history->getEntries().empty()
+            && (history->getFile().empty() || Base::FileInfo(history->databasePath()).exists());
+    }
+    d->logSaidLater = false;
+    if (!d->logNotOpen.empty() || (d->historyNotRead && !d->transactionLog)) {
+        if (d->historyNotRead)
+            sayHistoryNotRead(*d, *this,
+                              d->logNotOpen.empty() ? "no log can be opened for it" : d->logNotOpen,
+                              0);
+        else
+            sayLogNotOpen(d->logNotOpen);
+        d->logNotOpen.clear();
     }
     // Undo reaches back to here and no further, whatever branch the
     // document is later switched to (docs/TransactionLogJournal.md sec 26.4).
@@ -9227,6 +9315,20 @@ void Document::embedHistory(bool archive, Base::FileWriter* folder)
     TransactionLog* log = archive && !d->savingWithoutHistory ? getTransactionLog() : nullptr;
     if (log && DocumentParams::getTransactionLog() != 2 && !isPinned())
         log = nullptr;
+    // The history the document has, and none to be had that goes on from it:
+    // its log cannot be opened, or could not take it in when the document was
+    // opened (register 1008). It is not emptied for that, nor replaced.
+    d->historyStays = false;
+    if (archive && !d->savingWithoutHistory && history
+        && (!history->isEmpty() || d->historyNotRead) && !d->noLog
+        && !testStatus(TempDoc) && DocumentParams::getTransactionLog() != 0
+        && (DocumentParams::getTransactionLog() == 2 || isPinned())
+        && (!log || d->historyNotRead)) {
+        d->folderSaveId.clear();
+        keepHistory(folder, log ? "it could not be read in when the document was opened"
+                                : "the transaction log of the document cannot be opened");
+        return;
+    }
     // What changed is recorded for a folder's next save with its history
     // (sec 38.9), and for nothing else.
     d->folderSaveId.clear();
@@ -9278,6 +9380,15 @@ void Document::embedHistory(bool archive, Base::FileWriter* folder)
             }
         }
         return;
+    }
+    if (d->historyDamaged) {
+        // The open said so, which may be hours ago
+        d->historyDamaged = false;
+        Base::Console().userWarning(
+            Label.getValue(),
+            "The history in the file of '%s' is damaged and cannot be read. This save puts a new "
+            "one in its place, which starts where the document was opened.\n",
+            Label.getValue());
     }
     try {
         // A folder keeps its copy as a file of its own beside Document.xml,
@@ -9347,9 +9458,34 @@ void Document::embedHistory(bool archive, Base::FileWriter* folder)
         LogBranch current;
         if (log->store().getBranch(log->branch(), current))
             branch->setValue(current.name);
+        d->saidHistoryNotSaved = false;
     }
     catch (Base::Exception& e) {
         FC_ERR("embedding the history of " << getName() << " failed: " << e.what());
+        // Where the document is written to
+        const std::string place = folder ? folder->getDirName()
+                                         : Base::FileInfo(FileName.getValue()).dirPath();
+        d->folderSaveId.clear();
+        if (history && !history->isEmpty()) {
+            // The one the document has goes with it as it is, or the save is
+            // refused (register 1008)
+            std::string why = tooDeep(TransientDir.getStrValue(), embedTail);
+            if (why.empty()) {
+                why = TransactionLog::plainReason(e.what(), {TransientDir.getStrValue(), place});
+            }
+            keepHistory(folder, why);
+            if (!d->saidHistoryNotSaved) {
+                d->saidHistoryNotSaved = true;
+                Base::Console().userWarning(
+                    Label.getValue(),
+                    "'%s' was saved, but what was done since its last save could not be added to "
+                    "its history: %s. The document itself is saved, with the history it had "
+                    "before; the next save that can write it brings the history up to date.\n",
+                    Label.getValue(),
+                    why.c_str());
+            }
+            return;
+        }
         // The save goes on and is a save: the model is in the file. What is
         // not is its history, which a line in the log alone left the user to
         // find out when it was gone (a temp folder too deep for Windows:
@@ -9358,7 +9494,7 @@ void Document::embedHistory(bool archive, Base::FileWriter* folder)
             d->saidHistoryNotSaved = true;
             std::string why = tooDeep(TransientDir.getStrValue(), embedTail);
             if (why.empty()) {
-                why = e.what();
+                why = TransactionLog::plainReason(e.what(), {TransientDir.getStrValue(), place});
             }
             Base::Console().userWarning(
                 Label.getValue(),
@@ -9371,6 +9507,161 @@ void Document::embedHistory(bool archive, Base::FileWriter* folder)
     }
 }
 
+namespace {
+
+/// The content `hash` out of the blobs of the document's file `file`, one file
+/// or a folder; false where it is not there or does not read as that.
+bool blobOfFile(const std::string& file, const std::string& hash, std::string& bytes)
+{
+    if (file.empty() || hash.empty() || !Base::FileInfo(file).exists())
+        return false;
+    for (const auto& member : FileBlobManager::archiveBlobIndex(file)) {
+        if (member.second.hash == hash) {
+            return FileBlobManager::readArchiveMember(
+                       file, std::string(FileBlobManager::archivePrefix()) + member.first, bytes)
+                && FileBlobManager::hashBytes(bytes) == hash;
+        }
+    }
+    return false;
+}
+
+/// `bytes` as the file `path`, in the place of what may be there; false, and
+/// no file, where it is not whole.
+bool writeWhole(const std::string& path, const std::string& bytes)
+{
+    Base::FileInfo(path).deleteFile();
+    {
+        Base::ofstream out(Base::FileInfo(path),
+                           std::ios::out | std::ios::binary | std::ios::trunc);
+        out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        out.close();
+        if (out)
+            return true;
+    }
+    Base::FileInfo(path).deleteFile();
+    return false;
+}
+
+}  // namespace
+
+void Document::keepHistory(Base::FileWriter* folder, const std::string& why)
+{
+    auto history = Base::freecad_dynamic_cast<PropertyHistory>(getPropertyByName("History"));
+    auto version = Base::freecad_dynamic_cast<PropertyString>(getPropertyByName("Version"));
+    auto refuse = [&](const std::string& what) {
+        const std::string text = "Not saved: the history of the document cannot be written ("
+            + why + "), and the one it has cannot be kept: " + what
+            + ". What was there is as it was, and the document is still open with its changes. "
+              "Make room on the disk and save it again. File";
+        THROWM(Base::FileException, text.c_str(), Base::FileInfo(FileName.getValue()));
+    };
+    auto& manager = getFileBlobManager();
+    const std::string own = FileName.getStrValue();
+    const std::vector<PropertyHistory::Entry> entries = history->getEntries();
+
+    // The blobs its versions name, as they were; one that was not read out of
+    // the document's file at its open is read now
+    std::vector<FileBlobHandle> blobs;
+    std::vector<std::string> exts;
+    for (size_t i = 1; i < entries.size(); ++i) {
+        auto blob = manager.find(entries[i].hash);
+        std::string bytes;
+        if (!blob && blobOfFile(own, entries[i].hash, bytes)) {
+            const std::string& ext = entries[i].ext;
+            try {
+                blob = manager.adoptBytes(bytes, ext.empty() ? nullptr : ext.c_str() + 1);
+            }
+            catch (const Base::Exception& e) {
+                refuse(e.what());
+            }
+        }
+        if (!blob)
+            continue;   // nor had the document it before
+        blobs.push_back(blob);
+        exts.push_back(entries[i].ext);
+    }
+
+    const bool fileForm = !history->getFile().empty();
+    const std::string at = fileForm ? history->databasePath() : std::string();
+    // A blob: whole where the store has it, or read again out of the file
+    FileBlobHandle db = history->getDatabase();
+    std::string bytes;
+    if (!fileForm) {
+        const std::string hash = entries.empty() ? std::string() : entries.front().hash;
+        bool whole = false;
+        if (db && db->inPack())
+            whole = db->read(bytes) && FileBlobManager::hashBytes(bytes) == hash;
+        else if (db)
+            whole = FileBlobManager::hashFile(db->path().c_str()) == hash;
+        if (!whole) {
+            if (!blobOfFile(own, hash, bytes))
+                refuse("it is gone or damaged");
+            if (!folder) {
+                try {
+                    if (!db)
+                        db = manager.adoptBytes(bytes, "db");
+                    else if (db->inPack() || !writeWhole(db->path(), bytes))
+                        refuse("there is no room for it either");
+                }
+                catch (const Base::FileSystemError& e) {
+                    refuse(e.what());
+                }
+            }
+        }
+    }
+
+    if (folder && !folder->getStageDir().empty()) {
+        const std::string name = historyFileName();
+        const std::string there = folder->getDirName() + "/" + name;
+        const std::string staged = folder->getStageDir() + "/" + name;
+        TransactionLog::deleteStore(staged);
+        if (fileForm && FileHistory::samePath(at, there)) {
+            // Its own: nothing is written, so nothing can fail for room
+            if (!Base::FileInfo(there).exists())
+                refuse("the file '" + there + "' is not there any more");
+            d->historyStays = true;
+        }
+        else if (!(bytes.empty() ? TransactionLog::copyStore(fileForm ? at : db->path(), staged)
+                                 : writeWhole(staged, bytes))) {
+            refuse("it cannot be copied into the folder");
+        }
+        history->setFile(name, folder->getDirName(), blobs, exts);
+    }
+    else {
+        if (fileForm)
+            db = manager.blobInPlace(at);
+        if (!db)
+            refuse("the file '" + at + "' cannot be read");
+        history->setValue(db, blobs, exts);
+    }
+    // A save of its own (sec 30.19 G2): the history does not end at it, and an
+    // open that finds the ids differ keeps the history closed and goes on from
+    // the file. The number stays that of the history that goes with it. The
+    // log records the save where it can, so that this document knows it again.
+    if (version) {
+        std::string number, id;
+        std::istringstream(version->getValue()) >> number;
+        TransactionLog* log = d->historyNotRead ? nullptr : getTransactionLog();
+        if (log) {
+            try {
+                std::istringstream noted(log->noteSave(SaveTrigger::current()));
+                std::string last;
+                noted >> last >> id;
+            }
+            catch (const Base::Exception& e) {
+                FC_LOG("the save of " << getName() << " is not noted in its log: " << e.what());
+                id.clear();
+            }
+        }
+        if (id.empty())
+            id = Base::Uuid::createUuid();
+        // ... and says that this is why, for the open to tell it from a file
+        // edited where there is no log
+        version->setValue((number.empty() ? std::string("0") : number) + " " + id + " kept");
+    }
+    FC_WARN("the history of " << getName() << " is kept as it was: " << why);
+}
+
 bool Document::adoptEmbeddedHistory()
 {
     // The guard of sec 16.4 (as planned in sec 21): the file carries a
@@ -9380,42 +9671,126 @@ bool Document::adoptEmbeddedHistory()
     // FreeCAD that knows nothing of the log restamps the date.
     auto history = Base::freecad_dynamic_cast<PropertyHistory>(getPropertyByName("History"));
     auto version = Base::freecad_dynamic_cast<PropertyString>(getPropertyByName("Version"));
-    if (!history || history->isEmpty() || !version)
+    if (!history || !version || history->getEntries().empty() || d->noLog || testStatus(TempDoc)
+        || DocumentParams::getTransactionLog() == 0)
         return false;
+    auto sayDamaged = [this](const std::string& what) {
+        FC_ERR("the embedded history of " << getName() << " is damaged: " << what);
+        Base::Console().userWarning(
+            Label.getValue(),
+            "The history of '%s' is damaged and cannot be read: %s. The document itself is open. "
+            "Saving it puts a new history that starts now in the place of the damaged one: keep a "
+            "copy of the file if you need it.\n",
+            Label.getValue(),
+            TransactionLog::plainReason(what, {TransientDir.getStrValue()}).c_str());
+    };
+    const std::string hash = history->getEntries().front().hash;
+    if (history->isEmpty()) {
+        // Named and not there. Where the file has it whole, it did not come
+        // out of it, for no room: kept (register 1008). Where it has not, it
+        // is damaged.
+        std::string bytes;
+        if (blobOfFile(FileName.getStrValue(), hash, bytes)) {
+            d->historyNotRead = true;
+            FC_ERR("the embedded history of " << getName() << " could not be read out of its file");
+            sayHistoryNotRead(*d, *this, "it could not be copied out of the file", bytes.size());
+        }
+        else {
+            d->historyDamaged = true;
+            sayDamaged("the file does not have it whole");
+        }
+        return false;
+    }
+    if (!history->getFile().empty() && !Base::FileInfo(history->databasePath()).exists()) {
+        FC_ERR("embedded history of " << getName() << ": " << history->databasePath()
+               << " is not there");
+        return false;
+    }
     TransactionLog* log = getTransactionLog();
-    if (!log)
+    if (!log) {
+        // Said by getTransactionLog(). One that opens later has not this
+        // history, which stays the file's (register 1008).
+        d->historyNotRead = true;
         return false;
+    }
     history->setStatus(Property::NoModify, true);
     version->setStatus(Property::NoModify, true);
     if (auto branch = getPropertyByName("Branch"))
         branch->setStatus(Property::NoModify, true);
-    std::string saveId;
+    std::string saveId, mark;
     {
         std::istringstream in(version->getValue());
         int64_t num = 0;
-        in >> num >> saveId;
+        in >> num >> saveId >> mark;
     }
     const std::string path = history->databasePath();
     // A folder's own copy (sec 38.9): its next save brings it up to date.
     const std::string folder = history->getFile().empty()
         ? std::string() : FileHistory::canonicalPath(FileName.getValue());
+    // As the file has it: of one that came out of it in part, for no room, no
+    // more can be said than that
+    auto whole = [&]() {
+        return hash.empty() || FileBlobManager::hashFile(path.c_str()) == hash;
+    };
     try {
         auto copy = TransactionStore::openSQLite(path, true);
         const std::string id = copy->getMeta("save_id");
         const std::string date = copy->getMeta("save_date");
         copy.reset();
+        if (id.empty() && !whole())
+            THROWM(Base::RuntimeError, "it could not be copied whole out of the file");
         if (id.empty() || id != saveId || date != LastModifiedDate.getValue()) {
             // Sec 16.6, 26.2 item 7: the file was edited elsewhere. The
             // history is kept, closed, and a new `main` starts from the
             // file as found, numbered on.
-            FC_WARN("the embedded history of " << getName()
-                    << " is not the file's (edited elsewhere?): kept as closed branches");
-            return log->adoptClosed(path, folder);
+            // Or saved by this program where the history could not be written
+            // (keepHistory()): the same, for the steps between are in no row
+            // and the rows after them do not follow from those before.
+            const bool gap = mark == "kept" && id != saveId;
+            if (gap)
+                FC_WARN("the last save of " << getName() << " could not add to its history: the"
+                        " steps of that session are not in it, and it goes on from the document"
+                        " as saved");
+            else
+                FC_WARN("the embedded history of " << getName()
+                        << " is not the file's (edited elsewhere?): kept as closed branches");
+            if (log->adoptClosed(path, folder)) {
+                d->historyGap = gap;
+                return true;
+            }
         }
-        return log->adoptStore(path, folder);
+        else if (log->adoptStore(path, folder)) {
+            return true;
+        }
+        d->historyNotRead = log->notAdopted();
+        d->saidNotRead = d->historyNotRead;   // by the log
     }
     catch (Base::Exception& e) {
         FC_ERR("embedded history of " << getName() << ": " << e.what());
+        // Kept by every save while this document is open (register 1008): it
+        // is in the file, whatever stood in the way of reading it here. Not
+        // one that is damaged: nothing is ever read of it again, and the
+        // document would have no history from here on.
+        const std::string what = e.what();
+        const bool damaged = !log->notAdopted()
+            && (what.find("malformed") != std::string::npos
+                || what.find("not a database") != std::string::npos)
+            && whole();
+        d->historyNotRead = !damaged;
+        d->historyDamaged = damaged;
+        if (damaged) {
+            sayDamaged(what);
+        }
+        else if (!log->notAdopted()) {
+            // The file is whole, so what stood in the way is where it is read
+            // to; what came out of it takes no more than it does
+            sayHistoryNotRead(*d, *this, what, whole() ? 1024 * 1024 : 16 * 1024 * 1024);
+        }
+        if (!log->isOpen()) {
+            // No room for a log of any kind: asked for again at the next step
+            d->transactionLog.reset();
+            d->history->logCore().reset();
+        }
     }
     return false;
 }
@@ -11031,6 +11406,8 @@ void Document::_saveFolderHistory(const std::string& file, std::string xml,
         Base::FileInfo(fi.dirPath()).createDirectories();
         Base::ofstream out(fi, std::ios::out | std::ios::binary | std::ios::trunc);
         out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        // A short file is known by its last bytes leaving the buffer
+        out.close();
         if (!out)
             THROWM(Base::FileException, "cannot write", fi);
     };
@@ -11084,6 +11461,10 @@ int64_t Document::saveToLog(const char* name)
             && PropertyXLink::getPinsTo(file).empty())
         THROWM(Base::RuntimeError,
                "the file does not carry its history: saving to the history alone would lose it");
+    if (d->historyNotRead || log->notAdopted())
+        THROWM(Base::RuntimeError,
+               "the history of the file could not be opened with it, and saving the one there is "
+               "now would lose it");
 
     // From the read of the file to its rewrite under the save lock, as a
     // save is (sec 38.21 F5): another process's save in between would be
@@ -19682,18 +20063,26 @@ TransactionLog* Document::getTransactionLog() const
             FC_ERR("cannot open the transaction log of " << getName() << ": " << e.what());
             std::string why = tooDeep(TransientDir.getStrValue(), logTail);
             if (why.empty()) {
-                why = e.what();
+                why = TransactionLog::plainReason(e.what(), {TransientDir.getStrValue()});
             }
-            Base::Console().userWarning(
-                Label.getValue(),
-                "'%s' keeps no history while it is open: its transaction log cannot be opened: "
-                "%s. The document works and saves as before, without its history.\n",
-                Label.getValue(),
-                why.c_str());
+            if (d->logSaidLater)
+                d->logNotOpen = why;
+            else
+                sayLogNotOpen(why);
             return nullptr;
         }
     }
     return d->transactionLog.get();
+}
+
+void Document::sayLogNotOpen(const std::string& why) const
+{
+    Base::Console().userWarning(
+        Label.getValue(),
+        "'%s' keeps no history while it is open: its transaction log cannot be opened: "
+        "%s. The document works and saves as before.\n",
+        Label.getValue(),
+        why.c_str());
 }
 
 FileBlobManager& Document::getFileBlobManager() const

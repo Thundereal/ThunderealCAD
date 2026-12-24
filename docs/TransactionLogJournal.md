@@ -27167,3 +27167,56 @@ Merges between a cleaned copy and one that is not work in both directions
 way: a version or a branch opened from the file wrote its own name over the
 document's in the log they share, and a crash recovery then opened the document
 as `<file>@<branch>@v<num>`.
+
+### 39.11 A save does not lose the history a document has (register 1008, 2026-12-24)
+
+A save writes a new copy of the history: for one file through the temporary
+folder, for a folder beside it. Where that copy could not be written the save
+went on without it and said so once. Measured with the program before
+(7832c56df6) on a volume filled up: one file kept the copy it had, by chance --
+the property still named it -- and a folder lost its `History.db`. A document
+opened where its history could not be copied to the temporary folder lost it to
+its next save in both forms, room or no room by then.
+
+Now (`Document::keepHistory`, called by `embedHistory`):
+
+- *The copy cannot be written.* The history the document has goes with the
+  save as it is. In its own folder `History.db` stays where it is: nothing is
+  written, so nothing can fail. Into one file its blob goes in again, or
+  the folder's file read where it is. Into another folder it is copied, sharing
+  its content where the file system does that. The user is told once, and again
+  after a good save in between.
+- *That cannot be done either.* The save is refused with both reasons; the file
+  or folder is as it was, the document open with its changes.
+- *The next good save* writes the log whole, as any first save does, the steps
+  since included.
+- *What the file says.* The save takes an id of its own in `Version`, as a copy
+  without history does (sec 30.19 G2), so the history is never taken for one
+  that ends at the file: it was told by the date alone, which has seconds, and a
+  second save in the same second passed. A third word, `kept`, says that this is
+  why, and an open tells it from a file edited where there is no log: the version
+  of the file as found carries the comment that its steps were not recorded. The
+  branch is closed all the same and the document goes on from the file as found
+  (sec 16.6): the steps between are in no row, and merges and comparisons read a
+  chain of rows as whole. The log notes the save where it can.
+- *Not read in at the open* (`historyNotRead`): no room for the copy, for the log,
+  or for the blob to come out of the file. The log starts anew, and every save
+  of that session keeps the file's history, taken out of the file again where
+  the store has it not or in part; "Save to history" is refused. What is done in
+  the session is not in it, which the open says; adding it later, with room
+  again, would be a merge of two logs and is not done. A history that is damaged
+  itself (SQLite finds it malformed, or the file does not have what it names)
+  is not kept: the open says that the next save puts a new one in its place, and
+  that save says it again.
+- *A log whose store could not be opened* stayed, with none, and its thread
+  wrote to it: the program ended there (a folder, 17.5 MB left for a history of
+  16.4). It is let go, and asked for again at the next step.
+- *A folder's history belongs to that folder.* A save refused, and a copy saved
+  elsewhere, leave the `History` property as it was, not naming a file of a stage
+  thrown away or of the copy.
+- A part of a copy is taken away again, which gives back the room; and a blob
+  written to the store is closed before it is taken for whole.
+
+Tests: `Document.HistoryKeptBySaveCases`. They hold the process to files of 64 KB
+for the save; where the system has no such limit, `FC_TXNLOG_COPY_FAILS` makes the
+copy fail.

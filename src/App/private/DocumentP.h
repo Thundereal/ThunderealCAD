@@ -281,7 +281,28 @@ struct DocumentP
     /// getTransactionLog(), onChanged(Uid)). Each was a line in the log only;
     /// the first a save that reported success with its history gone.
     bool saidHistoryNotSaved {false};
+    /// The history in the document's file could not be brought in at its open,
+    /// for no room or the like (register 1008): the file has it still, the log
+    /// here has not, and a save keeps the one the file has.
+    bool historyNotRead {false};
+    /// The history in the document's file is damaged: a save puts a new one in
+    /// its place, and says so once more before the first that does.
+    bool historyDamaged {false};
+    /// The file was last saved where its history could not be written, and has
+    /// the one from before (`Version` says so): what the history says of the
+    /// file as found.
+    bool historyGap {false};
+    /// The save being written leaves the folder's history file where it is
+    /// (Document::keepHistory()).
+    bool historyStays {false};
     bool saidLogNotOpen {false};
+    /// While a file is read a log that cannot open is not said yet: the
+    /// document has no label then, and what becomes of the history the file
+    /// has is known only once it is read. Why it could not, till then.
+    bool logSaidLater {false};
+    /// Said of the history that could not be read in, once an open
+    bool saidNotRead {false};
+    std::string logNotOpen;
     bool saidNoTransientDir {false};
     /// The schema the file at FileName holds, as read or last written; 0
     /// while there is no such file. A plain save that would raise a file

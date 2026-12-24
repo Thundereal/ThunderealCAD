@@ -1286,7 +1286,10 @@ Feature::getRelatedElements(App::DocumentObject *obj, const char *name, bool sam
     auto source = getElementSource(owner,shape,mapped.name,sameType?element_type:0);
     for(auto &src : source) {
         auto srcIndex = shape.getIndexedName(src.second);
-        if(srcIndex) {
+        // An element of this shape: a shape without names hands any name
+        // back as if it were a number, and "Left" was the answer then, which
+        // is no element of anything (register 1044).
+        if(srcIndex && shape.hasSubShape(srcIndex.toString().c_str())) {
             ret.push_back(Data::MappedElement(src.second,srcIndex));
             shape.cacheRelatedElements(mapped.name,sameType,ret);
             return ret;
@@ -1328,6 +1331,8 @@ Feature::getRelatedElements(App::DocumentObject *obj, const char *name, bool sam
 
     std::map<int,QVector<Data::MappedElement> > retMap;
     std::vector<Data::MappedName> between;
+    // the objects whose elements answered for a name that tells none
+    std::set<long> roleObjects;
 
     for(auto each : types) {
         const char *shapetype = TopoShape::shapeName(each).c_str();
@@ -1362,23 +1367,41 @@ Feature::getRelatedElements(App::DocumentObject *obj, const char *name, bool sam
             }
             int idx = (int)source.size()-1;
             for(auto rit=src.rbegin();idx>=0&&rit!=src.rend();++rit,--idx) {
-                // TODO: shall we ignore source tag when comparing? It could cause
-                // matching unrelated element, but it does help dealing with feature
-                // reording in PartDesign::Body.
-#if 0
-                if(*rit != source[idx])
-#else
-                if(rit->second != source[idx].second)
-#endif
+                // An entry is a name and the object it is a name in, and it
+                // is compared whole. By the name alone, an element whose
+                // history ended at a step that hands on no names -- a shape
+                // read from a file, a feature that sets a bare shape -- was
+                // answered by another object's element that began with the
+                // same name: the plate's "Left" face by the "Left" face of
+                // the box that cut a slot into the plate (register 1044).
+                // The names of one object's elements are told apart by
+                // nothing else than the object.
+                //
+                // Only the name asked for itself has no object, and it is
+                // compared here only where it has no history either: a
+                // primitive's role, "Left". It tells no object, so the
+                // name is all there is to compare, and what answers is
+                // looked at below.
+                if(rit->second != source[idx].second
+                        || (source[idx].first && rit->first != source[idx].first))
                 {
                     ++idx;
                     break;
                 }
             }
-            if(idx < (int)source.size())
+            if(idx < (int)source.size()) {
                 retMap[idx + (int)same.size()].push_back(related);
+                if(type == TopAbs_SHAPE && !src.empty())
+                    roleObjects.insert(src.back().first);
+            }
         }
     }
+    // A role that elements of two objects came of -- the plate's "Left" and
+    // the "Left" of the box that cut a slot into it -- does not tell which
+    // was meant, and to answer with both leaves the choice to the caller's
+    // taking the first. It answers where one object alone has it.
+    if(roleObjects.size() > 1)
+        retMap.clear();
     if(retMap.size())
         ret = retMap.begin()->second;
     shape.cacheRelatedElements(mapped.name,sameType,ret);

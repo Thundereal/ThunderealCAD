@@ -4428,6 +4428,15 @@ fc_add_gui_test(GuiPasteFollowsTheClipboard_tests_run
                 paste-follows-the-clipboard.py
                 --timeout 120)
 
+# register 1003: a paste makes what it pasted, inside its own step -- pasted
+# objects were left marked for a recompute, with no names of their elements,
+# and a document saved so asked at its next open to be recomputed "for
+# migration purpose". Std_Paste, duplicate, between two documents; what
+# waited before waits after; one undo step.
+fc_add_gui_test(GuiPasteMakesWhatItPasted_tests_run
+                paste-makes-what-it-pasted.py
+                --timeout 400)
+
 # A document closed from inside a slice of its own view provider drain: the
 # slice's progress sequence runs events, a timer among them closes the
 # document, and the close deleted the Gui document the slice is a member

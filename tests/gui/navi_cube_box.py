@@ -89,10 +89,16 @@ def in_view_clear_of_cube(view, points, margin=8):
     return True, "inside the %dx%d view, clear of the cube %s" % (w, h, box)
 
 
-def viewport_point(view, world):
-    """A world point's place in view's viewport widget, origin top left"""
+def viewport_point(view, world, ratio=None):
+    """A world point's place in view's viewport widget, origin top left.
+
+    ratio: the device pixel ratio, from a widget the caller holds. A test that
+    closes its document and opens another gives it: the view's own widget is
+    asked for through view.graphicsView(), whose wrapper stays known to PySide
+    as deleted, and the next view's widget at the same address is then that
+    one, to this and to every findChildren() after it."""
     x, y = view.getPointOnViewport(world)
-    r = _ratio(view)
+    r = ratio or _ratio(view)
     h = view.getSize()[1]
     return (int(round(x / r)), int(round((h - 1 - y) / r)))
 

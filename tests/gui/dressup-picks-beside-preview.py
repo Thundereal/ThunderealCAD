@@ -17,6 +17,7 @@ the edge out. Draft's neutral plane and pull direction take their clicks.
 """
 
 import os
+import sys
 import time
 import traceback
 
@@ -25,6 +26,9 @@ import FreeCADGui
 import Part
 from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtTest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from navi_cube_box import viewport_point  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -72,8 +76,10 @@ def port():
 
 
 def pixel(at):
-    x, y = view().getPointOnViewport(FreeCAD.Vector(*at))
-    return QtCore.QPoint(round(x), port().height() - 1 - round(y))
+    """The place of a point of the scene in the view's widget, in the widget's
+    own points: the view counts the screen's pixels, two a point at 2x"""
+    ratio = port().devicePixelRatioF()
+    return QtCore.QPoint(*viewport_point(view(), FreeCAD.Vector(*at), ratio))
 
 
 def window(p):

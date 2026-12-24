@@ -499,7 +499,11 @@ SetImportPlan App::planSetImport(Document& ourTop, const std::string& theirTop)
         for (const auto& [ourFile, doc] : ours) {
             try {
                 for (const auto& b : doc->forkBranches(file)) {
-                    if (!b.independent) {
+                    // A history both hold has a row both hold. `independent`
+                    // says it of the branch their file opens on only: another
+                    // of theirs with no row of ours is not marked, and
+                    // answered to every file of ours (register 1011).
+                    if (b.base != 0) {
                         hits.push_back(ourFile);
                         break;
                     }

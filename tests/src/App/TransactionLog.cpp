@@ -1156,6 +1156,75 @@ TEST_F(TransactionLogTest, historyInitialisedFromFile)
     removeAtEnd(copy);
 }
 
+// Register 1012: the record of an older format's open is put off while a step
+// is open -- in the GUI the views' first writes open one -- and then follows
+// that step's row. The file had no history, so no save vouches for the open,
+// and it was taken for a file that is not its history's: no two states with
+// the open between them could be compared, after any number of saves.
+TEST_F(TransactionLogTest, anOpenPutOffBehindAStepIsNoJump)
+{
+    const std::string path = tmp() + "txnlog-putoff.FCStd";
+    const std::string next = tmp() + "txnlog-putoff-next.FCStd";
+    App::DocumentParams::setTransactionLog(0);
+    auto& app = App::GetApplication();
+    App::Document* old = app.newDocument("putOffOld", "testUser");
+    old->addObject("App::FeatureTest", "Obj");
+    old->SaveSchemaVersion.setValue(4);
+    ASSERT_TRUE(old->saveAs(path.c_str()));
+    app.closeDocument(old->getName());
+    App::DocumentParams::setTransactionLog(2);
+
+    auto integer = [](App::Document* doc) -> App::PropertyInteger& {
+        return static_cast<App::FeatureTest*>(doc->getObject("Obj"))->Integer;
+    };
+    fastsignals::scoped_connection writes =
+        app.signalFinishRestoreDocument.connect([&](const App::Document& read) {
+            auto doc = const_cast<App::Document*>(&read);
+            doc->setUndoMode(1);
+            doc->openTransaction("while it opens");
+            integer(doc).setValue(7);
+        });
+    App::Document* opened = app.openDocument(path.c_str(), false);
+    writes.disconnect();
+    ASSERT_TRUE(opened);
+    opened->commitTransaction();
+    opened->openTransaction("edit");
+    integer(opened).setValue(9);
+    opened->commitTransaction();
+
+    // The case: the open's record follows the step's.
+    opened->getTransactionLog()->flush();
+    const auto rows = opened->getTransactionLog()->store().transactions();
+    ASSERT_EQ(rows.size(), 3u);
+    EXPECT_EQ(rows[0].kind, "user");
+    ASSERT_EQ(rows[1].kind, "restore");
+    EXPECT_EQ(rows[1].parent, rows[0].seq);
+
+    auto compared = [&](App::Document* doc) {
+        std::string found = "nothing";
+        try {
+            for (const auto& c : doc->compareStates(rows[0].seq, rows[2].seq)) {
+                if (c.prop == "Integer")
+                    found = "Integer";
+            }
+        }
+        catch (Base::Exception& e) {
+            found = e.what();
+        }
+        return found;
+    };
+    EXPECT_EQ(compared(opened), "Integer");
+    // Nor once the file has a history, and the open is an old one of it.
+    for (int k = 0; k < 2; ++k) {
+        ASSERT_TRUE(opened->saveAs(next.c_str()));
+        app.closeDocument(opened->getName());
+        opened = app.openDocument(next.c_str(), false);
+        ASSERT_TRUE(opened);
+        EXPECT_EQ(compared(opened), "Integer") << "open " << k;
+    }
+    app.closeDocument(opened->getName());
+}
+
 TEST_F(TransactionLogTest, snapshotAndCadence)
 {
     doc()->openTransaction("create");

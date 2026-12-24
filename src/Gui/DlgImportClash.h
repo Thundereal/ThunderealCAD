@@ -75,6 +75,23 @@ GuiExport bool pasteAsked(App::Document* doc,
                           const char* transaction,
                           std::vector<App::DocumentObject*>& imported);
 
+/** A paste makes what it pasted, inside its own step (register 1003).
+ *
+ * A copy is written with no names of its elements and no version of them,
+ * and a shape read with no version is taken for one an older program saved:
+ * its object is marked for the recompute that names it again. Left so, the
+ * pasted objects had no names until the user's next recompute, and a
+ * document saved before that asked at its next open to be recomputed "for
+ * migration purpose" -- of a box pasted the same day.
+ *
+ * `pasted` and what they need among themselves are recomputed, with the
+ * step of the paste still open: one undo step. Nothing else: what waited
+ * before the paste waits after it. By the rules of any recompute -- nothing
+ * for a document that skips recomputes; one that fails or is stopped leaves
+ * the paste standing, its objects marked as they were.
+ */
+GuiExport void makePasted(App::Document* doc, const std::vector<App::DocumentObject*>& pasted);
+
 /// What the user command brings is asked about (sec 36.4), for its scope.
 class GuiExport ImportClashAsk: public App::Document::ImportClashScope
 {

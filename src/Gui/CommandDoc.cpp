@@ -1522,8 +1522,10 @@ void StdCmdDuplicateSelection::activated(int iMsg)
             // restore objects from file and add to active document
             Base::ifstream str(fi, std::ios::in | std::ios::binary);
             MergeDocuments mimeView(doc);
-            mimeView.importObjects(str);
+            const auto made = mimeView.importObjects(str);
             str.close();
+            // what it made is made, inside its step (register 1003)
+            makePasted(doc, made);
             doc->commitTransaction();
         }
     }

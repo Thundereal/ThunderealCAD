@@ -2140,6 +2140,14 @@ QString refoundTip(const RefoundReference &found)
     return refoundTip(found.was, found.byPlace);
 }
 
+QString refoundTipOnce(const QStringList &was)
+{
+    return QObject::tr("Was %1: found again by name when this panel opened as this one "
+                       "element, which is listed once. OK keeps it, Cancel leaves the "
+                       "references as they were.")
+            .arg(was.join(QStringLiteral(", ")));
+}
+
 QString refoundTip(const std::string &was, bool byPlace)
 {
     if (byPlace)
@@ -2344,8 +2352,14 @@ bool populateGeometryReferences(QTreeWidget *treeWidget, App::PropertyLinkSub &p
     const auto &baseShape = Part::Feature::getTopoShape(base);
     const auto &subs = prop.getShadowSubs();
     std::set<std::string> subSet;
-    for(auto &sub : subs) 
+    for(auto &sub : subs) {
         subSet.insert(sub.first.empty()?sub.second:sub.first);
+        // and by its index, one that is there: what is found for a missing
+        // one may be an element another reference holds
+        if (!sub.first.empty() && !sub.second.empty()
+                && !Data::hasMissingElement(sub.second.c_str()))
+            subSet.insert(sub.second);
+    }
     bool touched = false;
     std::vector<std::string> refs;
     std::string tmp;
@@ -2419,19 +2433,36 @@ bool populateGeometryReferences(QTreeWidget *treeWidget, App::PropertyLinkSub &p
         // (register 1048).
         bool related = false;
         std::vector<std::pair<std::string, std::string>> candidates;
+        std::vector<std::string> held;
         for(auto &element : Part::Feature::getRelatedElements(base,ref.c_str(),true,true,&related)) {
             tmp.clear();
             element.name.appendToBuffer(tmp);
             indexedName.clear();
             element.index.appendToStringBuffer(indexedName);
-            if (subSet.count(tmp) || subSet.count(indexedName))
+            if (subSet.count(tmp) || subSet.count(indexedName)) {
+                held.push_back(indexedName);
                 continue;
+            }
             candidates.emplace_back(tmp, indexedName);
         }
         int several = 0;
         if (related && candidates.size() > 1) {
             several = static_cast<int>(candidates.size());
             candidates.clear();
+        }
+        // What came of it is listed already, held by another reference:
+        // both halves of an edge that is whole again name the whole. The
+        // element stays listed once and this reference goes -- left missing
+        // it kept the feature in error over an element it has -- and the
+        // panel is told, as of one it took (register 1048).
+        if (candidates.empty() && !related && !held.empty()) {
+            FC_WARN("element reference in " << prop.getFullName() << ": " << ref << " -> "
+                    << held.front() << ", which is listed");
+            if (refound)
+                refound->push_back({base, was, held.front(), false, false, 0, true});
+            refs.pop_back();
+            touched = true;
+            continue;
         }
         for(auto &candidate : candidates) {
             if (!subSet.insert(candidate.first).second || !subSet.insert(candidate.second).second)

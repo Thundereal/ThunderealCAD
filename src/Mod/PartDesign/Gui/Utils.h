@@ -145,6 +145,11 @@ struct RefoundReference
     /// reference as it is listed, still missing; the panel says there are
     /// several.
     int several = 0;
+    /// Not put in: what came of the lost element is listed already, held by
+    /// another reference -- the second half of an edge that is whole again.
+    /// The reference is taken out, 'now' is the element that stays, listed
+    /// once, and its mark names every reference it was.
+    bool once = false;
 };
 /// The colour such a reference is marked in where it is listed
 QColor refoundColor();
@@ -154,6 +159,8 @@ QColor refoundColor(const RefoundReference &found);
 QString refoundTip(const std::string &was, bool byPlace = false);
 /// The same, for one of them, of whatever kind it is
 QString refoundTip(const RefoundReference &found);
+/// The tip of one element that several references became (RefoundReference::once)
+QString refoundTipOnce(const QStringList &was);
 /// What a panel's line says of those it found, empty for none
 QString refoundNote(const std::vector<RefoundReference> &found);
 /// Each of those it found as the line says it ("Edge8 is now Edge10")

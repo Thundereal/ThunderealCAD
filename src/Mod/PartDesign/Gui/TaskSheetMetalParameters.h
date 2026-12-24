@@ -174,6 +174,9 @@ private:
         /// Nothing taken: so many could be meant; 'now' is the reference
         /// as it is listed, still missing
         int several = 0;
+        /// Not put in: what came of it is listed already, by another
+        /// reference; this one is taken out, 'now' is the edge that stays
+        bool once = false;
     };
     std::vector<Refound> refound;
     /// Those still listed, as the line says each (fillList())

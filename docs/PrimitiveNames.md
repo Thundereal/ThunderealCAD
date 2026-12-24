@@ -426,6 +426,14 @@ started.
   the last two. The fillet dialog of Part looked up what a missing edge
   had become and used none of it; that lookup is gone.
 
+  Two references may be answered by one element: both halves of an edge
+  that is whole again name the whole, the element they came of. A panel
+  with a list -- a dress-up's, the sheet metal one -- lists it once: the
+  second reference is taken out, not left missing over an element the
+  feature has, and the row's mark names every reference it was
+  (`GuiPanelWholeTakenOnce`). The same where the element is held by a
+  reference that was never missing.
+
   The price: a reference that a recompute used to move to a related
   element is now missing and says so, until the user picks. It is the rule
   of 13 December -- a recompute never guesses -- kept where the lookup

@@ -67,6 +67,7 @@ from parttests.FilletCornerTest import FilletCornerTest
 from parttests.OffsetFixLevelTest import OffsetFixLevelTest
 from parttests.FilletFixLevelTest import FilletFixLevelTest
 from parttests.ShapeCacheUnlistedTest import ShapeCacheUnlistedTest
+from parttests.LinkInItselfTest import LinkInItselfTest
 from parttests.MeshServiceTest import MeshServiceTest
 from parttests.ExportKeepsFileTest import ExportKeepsFileTest
 

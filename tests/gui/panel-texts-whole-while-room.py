@@ -43,7 +43,10 @@ And:
     (register 982: fourteen of its names and boxes stood wide for a moment at
     every blink), docked, overlaid, and with the dock
     dragged narrow, where it does not move at all; and it can be dragged
-    narrower than its texts take whole, the pattern's form in a splitter too.
+    narrower than its texts take whole, the pattern's form in a splitter too;
+  - the Pad's direction fields, hidden until a direction is asked for: not
+    shown, a number field holds no more than its few letters' width; shown,
+    what its number takes; hidden and shown again, the same (register 1073).
 Pictures of each, texts-<panel>-<phase>.png, go to notes.
 
 Run through scripts/gui-test.cmd (Windows, hidden desktop) or
@@ -529,6 +532,71 @@ def wait_for_pick(tag, dragged_narrow=False):
     picture("waiting-%s" % tag.replace(" ", "-").replace(",", ""))
 
 
+def choose(box, text):
+    index = box.findText(text)
+    box.setCurrentIndex(index)
+    box.activated.emit(index)
+    settle(1.5)
+
+
+def hidden_numbers(f):
+    """The Pad's direction fields, hidden with their group until a direction
+    is asked for: not shown, a number field holds no more than its few
+    letters' width; shown, it is measured as it is laid out; hidden and
+    shown again it is as wide as before (register 1073: never laid out, a
+    field is 640x480, and a style that sizes a field's arrows by its height
+    had 250 px of arrows for it -- 279 px held by each of three fields that
+    nobody saw, and the dock went from 246 to 408 when they were shown)"""
+    show_tasks()
+    edit(f)
+    panel = task_area().widget()
+    fields = [w for w in panel.findChildren(QtWidgets.QAbstractSpinBox)
+              if w.property("fitMinWidth") is not None]
+    unseen = [w for w in fields if not w.isVisible()]
+    seen = [w for w in fields if w.isVisible()]
+    note("INFO the Pad's number fields not shown: %s" % [
+        (w.objectName(), "%dx%d" % (w.width(), w.height()), w.minimumWidth(),
+         w.property("fitMinWidth")) for w in unseen])
+    if not check("the Pad: precondition, number fields shown and not shown", seen and unseen,
+                 (len(seen), len(unseen))):
+        end()
+        return
+    check("the Pad: a number field not shown holds no more than its few letters' width",
+          all(w.minimumWidth() <= w.property("fitMinWidth") for w in unseen),
+          [(w.objectName(), w.minimumWidth(), w.property("fitMinWidth")) for w in unseen
+           if w.minimumWidth() > w.property("fitMinWidth")])
+    select = "Select reference..."
+    box = next((w for w in panel.findChildren(QtWidgets.QComboBox)
+                if w.isVisible() and w.findText(select) >= 0), None)
+    if not check("the Pad: its direction box is shown", box is not None):
+        end()
+        return
+    home = box.currentText()
+    most = max(w.minimumWidth() for w in seen)
+    widths = []
+    for turn in (1, 2):
+        choose(box, select)
+        now = [w for w in unseen if w.isVisible()]
+        if not check("the Pad, a direction asked for (%d): its fields are shown" % turn, now,
+                     len(now)):
+            break
+        widths.append([w.minimumWidth() for w in now])
+        note("INFO the Pad, a direction asked for (%d): %s; the widest of the others holds %d"
+             % (turn, [(w.objectName(), w.text(), w.width(), w.minimumWidth()) for w in now],
+                most))
+        # a direction's "0.00" takes no more than a length with its unit
+        check("the Pad, a direction asked for (%d): a field shown holds what its number takes"
+              % turn, all(w.minimumWidth() <= most + 8 for w in now),
+              [(w.objectName(), w.minimumWidth()) for w in now])
+        choose(box, home)
+        check("the Pad, the direction as it was (%d): its fields are not shown" % turn,
+              not any(w.isVisible() for w in now))
+    if len(widths) == 2:
+        check("the Pad: hidden and shown again, the fields hold what they held",
+              widths[0] == widths[1], widths)
+    end()
+
+
 whole = {}   # as wide as each panel is with every text whole, nothing dragged
 
 
@@ -664,6 +732,7 @@ def run():
         linear = pattern(doc)
         if not check("the Combo View is docked", not overlaid()):
             return
+        hidden_numbers(features["Pad"])
         undragged(features, "docked")
         longer(features["Pad"], "docked")
         modes(features, "docked")

@@ -1896,6 +1896,16 @@ class GroundedJoint:
     def loads(self, state):
         return None
 
+    def redrawJointPlacements(self, joint):
+        """The padlock is drawn where its part was when it was last placed. The
+        assembly calls this when a placement has changed without a solve -- an
+        undo, a write by a script -- as it does a joint's (register 1033)"""
+        if not App.GuiUp or not joint.ObjectToGround:
+            return
+        proxy = getattr(joint.ViewObject, "Proxy", None)
+        if hasattr(proxy, "set_lock_position") and hasattr(proxy, "transform"):
+            proxy.set_lock_position(joint.ObjectToGround)
+
     def onChanged(self, joint, prop):
         """Do something when a property has changed"""
         if prop == "ObjectToGround":

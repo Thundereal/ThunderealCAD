@@ -150,10 +150,23 @@ public:
                            "For testing: how many times an assembly has said its solve status\n"
                            "changed -- what its solver messages panel shows -- since the program\n"
                            "started.");
+        add_varargs_method("_frameRedraws",
+                           &Module::frameRedraws,
+                           "_frameRedraws() -> int\n\n"
+                           "For testing: how many joints have been told to draw their frames\n"
+                           "again since the program started.");
         initialize("This module is the Assembly module.");  // register with Python
     }
 
 private:
+    Py::Object frameRedraws(const Py::Tuple& args)
+    {
+        if (!PyArg_ParseTuple(args.ptr(), "")) {
+            throw Py::Exception();
+        }
+        return Py::Long(AssemblyObject::frameRedraws());
+    }
+
     Py::Object solverUpdates(const Py::Tuple& args)
     {
         if (!PyArg_ParseTuple(args.ptr(), "")) {

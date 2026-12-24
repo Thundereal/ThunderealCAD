@@ -197,6 +197,46 @@ void ViewProviderAssembly::attach(App::DocumentObject* obj)
         connectCollisionMarkers = assembly->signalCollisionMarkers.connect([this] {
             showCollisionMarkers();
         });
+        connectFramesStale = assembly->signalFramesStale.connect([this] {
+            scheduleFrameRedraw();
+        });
+        // (a placement changed before this view was there)
+        if (assembly->framesAreStale()) {
+            scheduleFrameRedraw();
+        }
+    }
+}
+
+void ViewProviderAssembly::scheduleFrameRedraw()
+{
+    // Once for all the placements that change in one go -- an undo puts
+    // every part back, a recompute moves many -- and not during a drag, which
+    // draws the frames of what it moves at each step and all of them at its
+    // end (endMove()).
+    if (frameRedrawPending || partMoving) {
+        return;
+    }
+    frameRedrawPending = true;
+    // (by the object, looked up when the timer fires: the provider may be
+    // gone by then, and it is no QObject to give the timer as its context)
+    App::DocumentObjectT self(getObject());
+    QTimer::singleShot(0, Gui::getMainWindow(), [self]() {
+        auto vp = dynamic_cast<ViewProviderAssembly*>(
+            Gui::Application::Instance->getViewProvider(self.getObject()));
+        if (vp) {
+            vp->redrawStaleFrames();
+        }
+    });
+}
+
+void ViewProviderAssembly::redrawStaleFrames()
+{
+    frameRedrawPending = false;
+    if (partMoving) {
+        return;
+    }
+    if (auto* assembly = getObject<AssemblyObject>()) {
+        assembly->redrawStaleFrames();
     }
 }
 
@@ -779,6 +819,10 @@ void ViewProviderAssembly::unsetEdit(int mode)
         canStartDragging = false;
         partMoving = false;
         docsToMove.clear();
+        // (a drag the edit's end cut short has not drawn the frames again)
+        if (auto* assembly = getObject<AssemblyObject>(); assembly && assembly->framesAreStale()) {
+            scheduleFrameRedraw();
+        }
 
         unsetDragger();
         detachSelection();
@@ -1881,6 +1925,11 @@ void ViewProviderAssembly::endMove()
     }
     assemblyPart->endCollisionWatch();
     clearDragCollisions();
+
+    // Every joint's frames where the drag left the parts: the steps drew
+    // those of the visible joints only, and a placement that changed under
+    // the drag (an undo) was left to here (scheduleFrameRedraw())
+    assemblyPart->redrawAllFrames();
 
     if (moveInCommand) {
         getDocument()->commitCommand();

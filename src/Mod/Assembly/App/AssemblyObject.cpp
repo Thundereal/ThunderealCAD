@@ -53,6 +53,7 @@
 #include <App/GeoFeatureGroupExtension.h>
 #include <App/ElementNamingUtils.h>
 #include <App/Link.h>
+#include <App/PropertyGeo.h>
 #include <App/PropertyPythonObject.h>
 #include <App/RecomputeHook.h>
 #include <Base/Console.h>
@@ -291,6 +292,12 @@ PROPERTY_SOURCE(Assembly::AssemblyObject, App::Part)
 namespace
 {
 long solverUpdateCount = 0;
+long frameRedrawCount = 0;
+}
+
+long AssemblyObject::frameRedraws()
+{
+    return frameRedrawCount;
 }
 
 long AssemblyObject::solverUpdates()
@@ -770,6 +777,8 @@ int AssemblyObject::solve(bool enableRedo)
     }
 
     std::vector<App::DocumentObject*> joints = getJoints();
+    // (the frames of all of them are drawn again at the end, below)
+    std::vector<App::DocumentObject*> framed = joints;
     if (!solveLeavingOut.empty()) {
         // The second pass of a solve whose conflict took in a malformed
         // joint (below)
@@ -876,7 +885,20 @@ int AssemblyObject::solve(bool enableRedo)
     setNewPlacements();
     updateRigidPlacementCache();
 
-    redrawJointPlacements(joints);
+    // Every joint's frames, not only those of the joints the solve took in:
+    // a joint that is not connected to the ground is left out of the solve,
+    // and its frames hang at parts all the same -- the axes of the FIRST
+    // joint of an assembly, made between two parts neither of which is
+    // grounded, stayed in the air where the one part had stood before the
+    // joint's panel moved it (register 1033). Each joint once: where a
+    // placement changed before the solve, the rest of the joint group is
+    // drawn with them and not a second time by the assembly's view.
+    if (framesStale) {
+        framesStale = false;
+        const auto members = getJointGroupMembers();
+        framed.insert(framed.end(), members.begin(), members.end());
+    }
+    redrawJointPlacements(framed);
 
     reportViolatedLimits(joints);
 
@@ -3900,6 +3922,8 @@ void AssemblyObject::setNewPlacements(
     const std::vector<Solver::BodyPose>& poses
 )
 {
+    // (not a change the frames go stale by: the caller draws them again)
+    Base::StateLocker placing(placingParts);
     // The copies that follow the components, found once per assembly: a scan
     // of the assembly's children for each part moved made a drag step of a
     // chain of 200 parts spend 0.3 s here, five times the solve.
@@ -3998,11 +4022,29 @@ void AssemblyObject::redrawJointPlacements(std::vector<App::DocumentObject*> joi
     }
 }
 
+void AssemblyObject::redrawStaleFrames()
+{
+    if (framesStale) {
+        redrawAllFrames();
+    }
+}
+
+void AssemblyObject::redrawAllFrames()
+{
+    framesStale = false;
+    // Every member of the joint group: a joint the solve leaves out (not
+    // connected to the ground, one side not given yet, suppressed) and the
+    // padlock of a grounded joint hang at their parts as the others do. A
+    // sub-assembly's joints are its own to draw.
+    redrawJointPlacements(getJointGroupMembers());
+}
+
 void AssemblyObject::redrawJointPlacement(App::DocumentObject* joint)
 {
     if (!joint) {
         return;
     }
+    ++frameRedrawCount;
     // A C++ joint's view draws its markers in C++: told by a signal, not a
     // Python call per joint each solve and drag step
     if (auto typed = freecad_cast<Joint*>(joint)) {
@@ -5075,6 +5117,35 @@ void AssemblyObject::onSettingDocument()
     };
     connConnectivityNew = doc->signalNewObject.connect(drop);
     connConnectivityDeleted = doc->signalDeletedObject.connect(drop);
+    // A joint's frames are not under its parts in the scene: they are drawn
+    // where the parts were when the joint was last told to (a solve, a drag).
+    // A placement that changes in any other way -- an undo, a redo, a
+    // transaction rolled back, a joint's panel moving the parts before its
+    // solve, a script -- left them where the parts had been (register 1033).
+    // Said here, at each such change; drawn once for all of them, by the
+    // solve that follows or by the assembly's view at its next turn. Of the
+    // application, not of the document: a part behind a link moves with a
+    // placement in the document it is linked from.
+    connFramesStale = App::GetApplication().signalChangedObject.connect(
+        [this](const App::DocumentObject& obj, const App::Property& prop) {
+            if (solveInProgress || placingParts
+                || !(prop.isDerivedFrom<App::PropertyPlacement>()
+                     || prop.isDerivedFrom<App::PropertyPlacementList>())) {
+                return;
+            }
+            // a joint's own placements are its frames in its parts: its view
+            // draws by them itself
+            if (obj.isDerivedFrom<Joint>() || obj.getPropertyByName("JointType")) {
+                return;
+            }
+            if (obj.getDocument() != getDocument()
+                && !obj.isInInListRecursive(const_cast<AssemblyObject*>(this))) {
+                return;
+            }
+            framesStale = true;
+            signalFramesStale();
+        }
+    );
     // The stale flag (docs/AssemblyDynamics.md sec 8.4): a change while
     // frames are kept is looked at after the recompute that follows it
     // A study's own results and their flags are not the mechanism

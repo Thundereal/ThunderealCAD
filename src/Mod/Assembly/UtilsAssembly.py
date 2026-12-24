@@ -1176,10 +1176,13 @@ def setPickableState(obj, state: bool):
 
 
 def setJointsPickableState(doc, state: bool):
-    """Make all joints in document selectable (True) or unselectable (False) in 3D view"""
+    """Make the symbols of all joints and grounded parts in document selectable (True) or
+    unselectable (False) in 3D view"""
+    # Those whose view provider can: asked for one type by name, this passed
+    # over the padlock of a grounded part and, once joints had a type of their
+    # own, over them (register 1029)
     for obj in doc.Objects:
-        if obj.TypeId == "App::FeaturePython" and hasattr(obj, "JointType"):
-            setPickableState(obj, state)
+        setPickableState(obj, state)
 
 
 def applyOffsetToPlacement(plc, offset):

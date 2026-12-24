@@ -2371,6 +2371,9 @@ protected:
     /// @return 0 if succeeded, 1 if failed, -1 if aborted by user.
     int _recomputeFeature(DocumentObject* Feat);
     void _clearRedos();
+    /// Destroy all undo and redo steps, one still open with them, which is
+    /// not committed: it goes on in the other documents it is open in
+    void _dropSteps();
     /// Sec 30.10: the redo steps of whoever acts, which a new step of
     /// theirs ends; every one when the log is off.
     void _clearMyRedos();

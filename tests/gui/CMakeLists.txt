@@ -4799,6 +4799,11 @@ fc_add_gui_test(GuiLinkGroupDragOut_tests_run
                 link-group-drag-out.py
                 --timeout 120)
 
+# A link in a part that links to that part is refused, and a file with one opens.
+fc_add_gui_test(GuiLinkInItself_tests_run
+                link-in-itself.py
+                --timeout 120)
+
 # A hidden object a link does not show is not meshed at an open.
 fc_add_gui_test(GuiLinkHiddenChildUnbuilt_tests_run
                 link-hidden-child-unbuilt.py

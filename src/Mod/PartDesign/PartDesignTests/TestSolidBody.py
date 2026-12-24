@@ -31,6 +31,7 @@ the way a build without SolidBody groups a solid, under its last feature.
 
 import os
 import re
+import shutil
 import tempfile
 import unittest
 import zipfile
@@ -1253,14 +1254,35 @@ class TestSolidBody(unittest.TestCase):
     def testGroupsThatGoRoundAreNoBody(self):
         # A link set on an object outside any body asks which body it is in,
         # up the groups that own it -- once a solid body exists, which is
-        # when that is watched. Two parts each in the other are taken, not
+        # when that is watched. Two parts each in the other were taken, not
         # refused (issue 0002567), and the walk went round them for ever:
-        # Document.py's testGroupAndGeoFeatureGroup hung in a full run.
+        # Document.py's testGroupAndGeoFeatureGroup hung in a full run. They
+        # are refused now (1080); a file from before may have them.
         self.twoSolids()
         part1 = self.Doc.addObject("App::Part", "RingPart1")
         part2 = self.Doc.addObject("App::Part", "RingPart2")
         part1.addObject(part2)
-        part2.Group = part2.Group + [part1]
+        with self.assertRaises(Exception):
+            part2.Group = part2.Group + [part1]
+        folder = tempfile.mkdtemp(prefix="Ring")
+        self.addCleanup(shutil.rmtree, folder, True)
+        part2.addObject(self.Doc.addObject("App::FeatureTest", "Filler"))
+        self.Doc.saveCopy(folder, False)
+        name = os.path.join(folder, "RingPart2.xml")
+        with open(name, encoding="utf-8") as f:
+            text = f.read()
+        # in Group, and in what the part exports, which goes along with it
+        self.assertIn('<Link value="Filler"/>', text)
+        with open(name, "w", encoding="utf-8") as f:
+            f.write(text.replace('<Link value="Filler"/>', '<Link value="RingPart1"/>'))
+        body = self.Body.Name
+        App.closeDocument(self.Doc.Name)
+        self.Doc = App.openDocument(folder)
+        self.addCleanup(App.closeDocument, self.Doc.Name)
+        self.Body = self.Doc.getObject(body)
+        part1, part2 = self.Doc.RingPart1, self.Doc.RingPart2
+        self.assertIn(part1, part2.Group)
+        self.assertIn(part2, part1.Group)
         loose = self.Doc.addObject("App::FeatureTest", "Loose")
         part2.addObject(loose)
         target = self.Doc.addObject("App::FeatureTest", "Target")

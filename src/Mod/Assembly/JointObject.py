@@ -2039,6 +2039,13 @@ class ViewProviderGroundedJoint:
 
         return arc
 
+    def setPickableState(self, state: bool):
+        """Set the padlock selectable or unselectable in 3D view"""
+        if hasattr(self, "pick"):  # none where nothing is grounded
+            self.pick.style.setValue(
+                coin.SoPickStyle.SHAPE_ON_TOP if state else coin.SoPickStyle.UNPICKABLE
+            )
+
     def set_lock_position(self, groundedObj):
         bBox = groundedObj.ViewObject.getBoundingBox()
         if bBox.isValid():

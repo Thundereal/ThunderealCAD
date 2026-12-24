@@ -465,6 +465,12 @@ void SubShapeBinder::update(SubShapeBinder::UpdateOption options) {
                 tmpName += getNameInDocument();
                 auto tmpDoc = App::GetApplication().newDocument(
                                 tmpName.c_str(), 0, false, true);
+                // It takes no part in the user's steps: the copy is made of
+                // the support and this binder's properties whenever it is
+                // wanted, and there is nothing in it to go back to. Undo is
+                // on again each time the document comes emptied, the Gui
+                // seeing a new one (register 1074)
+                tmpDoc->setUndoMode(0);
                 auto objs = tmpDoc->copyObject({obj},true,true);
                 if(objs.size()) {
                     for(auto it=objs.rbegin(); it!=objs.rend(); ++it)

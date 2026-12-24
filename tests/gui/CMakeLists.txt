@@ -685,6 +685,11 @@ fc_add_gui_test(GuiDressUpRefoundEdge_tests_run dressup-refound-edge.py
 # several.
 fc_add_gui_test(GuiDressUpRelatedEdge_tests_run dressup-related-edge.py
                 --timeout 200)
+# Two references answered by one element -- both halves of an edge that is
+# whole again -- list it once: the second is not left missing over an
+# element the panel has (register 1048). A fillet's panel, a flange's.
+fc_add_gui_test(GuiPanelWholeTakenOnce_tests_run panel-whole-taken-once.py
+                --timeout 200)
 # The sketcher's Fix external geometry writes a reference without showing
 # which element it took: so only the one that came of the lost geometry;
 # of several, or of what is only related, nothing is changed, and it says

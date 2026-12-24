@@ -674,3 +674,18 @@ class RelatedElementsCertainTest(unittest.TestCase):
         self.assertNotIn(";:M", self.holed.Shape.getElementMappedName(there))
         self.assertEqual(self.asked(self.holed, asked), ([there], False))
         self.assertEqual(_related(self.holed, asked), [there])
+
+    def testBothHalvesAreAnsweredByTheWholeOnceTheCutIsGone(self):
+        import FreeCAD
+
+        # The hole moved off the plate: the rear face is whole again, and it
+        # is what each half came of. Both are answered by it, as certain: two
+        # references, one element -- a list of references takes it once
+        # (the row GuiPanelWholeTakenOnce).
+        self.doc.getObject("HoleTool").Placement.Base = FreeCAD.Vector(43, 200, -5)
+        self.doc.recompute()
+        whole = _face_at(self.holed, 60, 60, 5)
+        self.assertIsNotNone(whole)
+        for half in (self.left, self.right):
+            self.assertEqual(self.asked(self.holed, half), ([whole], False))
+            self.assertEqual(_related(self.holed, half), [whole])

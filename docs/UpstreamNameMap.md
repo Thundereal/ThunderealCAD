@@ -113,6 +113,53 @@ across a recompute, a reload and a recompute after it). Upstream's half in
 Part's `Fillet`/`Chamfer` was for code that read that index on purpose;
 the fork's features resolve their edges another way and have no such code.
 
+**The number of a name built on an id reads back in hex (2026-12-24).** An
+indexing table keeps two kinds of string with a number beside them. An
+element's own, `Face` and 12, is `Face12`: decimal. A name built on another
+name's id, `#1a:c;:H6,F` -- the twelfth side of a prism one step later -- is
+kept as `#1a:` and 12, and `c` is how `StringID::toString()` writes that
+number and `fromString()` reads it: hex. `StringID::dataToText()` and
+`dataToBytes()` wrote both in decimal, so the second kind read back
+`#1a:12;:H6,F`, the name of the eighteenth. Nothing stored is made from that
+text -- an element map saves the names as they were hashed, a table row of
+this kind saves its flags and the ids it refers to, and a content id is taken
+over the id referred to and the `:` alone (`docs/StringTableContentIds.md`) --
+so files, ids and names are the same before and after (measured: two
+documents made before the change, opened, recomputed and saved by a build
+without it and by one with it, came out equal in every entry but the
+program's version, the time and the transaction log). What read it is every
+walk back through an element's history: `ComplexGeoData::getElementHistory()`
+and `traceElement()` through `MappedName::dehashElementName()`,
+`TopoShape::decodeElementComboName()`, `ShapeDiff`'s speller and Python's
+`StringID.Data`. From the tenth element of a string on, the step before was
+named wrongly: with fewer than sixteen it named nothing, with sixteen or more
+the tenth read as the sixteenth, the eleventh as the seventeenth and so on.
+So `Part.getRelatedElements()` answered a lost reference with nothing or with
+another element (a Part document of 46 objects: of 2153 lookups of one
+feature's elements in a later one, 175 answered by another element and 599
+by none; 0 and 303 after), and what else follows a history -- the colour a
+face takes from the face it was, the faces a feature says it made -- read
+the same wrong step. Upstream 26.3 reads
+the same way (measured on its release build: a prism of 20 sides and a cut,
+11 of 21 faces' histories name another face or none). In this fork since
+`ff97747bb7` (2023), reached by every new document since indexed names
+became the default (`f789d25080`); a document that does not index names has
+no such string and was never touched.
+
+The number is now made text in one place, `StringID::indexText()`, that both
+functions use: hex where the string is an id and its `:`, decimal otherwise.
+Tests: `StringHasherTest.anElementIndexReadsBackInDecimal`,
+`aNameBuiltOnAnIndexedIdReadsBackAsWritten`,
+`aNameBuiltOnAnIdNotHeldReadsBackAsWritten`,
+`aNameBuiltOnAnIndexedIdReadsBackFromAFile`; Part's `HashedIndexHistoryTest`
+(a prism of 20 sides, three cuts) and PartDesign's `TestNameIndexReadBack` (a
+sketch of 20 edges padded, pocketed, filleted), each side found by the name
+it had before and each side's history naming the side it was.
+
+A reference that was already moved to another element by the old reading is
+not put back by this: it names that element now, validly, and nothing beside
+it says what it named before. One that was left missing can be found again.
+
 ## 2. The method map
 
 `makEXxx` -> `makeElementXxx`, mechanically, over 34 names. Measured

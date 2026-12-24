@@ -587,8 +587,8 @@ std::string StringID::dataToText(int index) const {
         return _data.toBase64().constData();
 
     std::string res(_data.constData());
-    if (index) 
-        res += std::to_string(index);
+    if (index)
+        res += indexText(index).constData();
     if (_postfix.size())
         res += _postfix.constData();
     return res;

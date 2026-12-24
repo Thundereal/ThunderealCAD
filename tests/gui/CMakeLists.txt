@@ -3662,13 +3662,21 @@ set_property(TEST GuiReadbackShareCapturePaints_memobj_tests_run APPEND PROPERTY
              ENVIRONMENT "FC_BGFX_READBACK_SHARE=memobj")
 # Vulkan is the Linux default and steps down to OpenGL where it cannot
 # share its frame or does not come up; a backend named in the
-# preferences is obeyed. One row per case (the script's docstring).
-foreach(_vkcase default novulkan named named-gl)
-    string(REPLACE "-" "" _vkname "${_vkcase}")
-    fc_add_gui_test(GuiVulkanDefault_${_vkname}_tests_run vulkan-default.py --timeout 300)
-    set_property(TEST GuiVulkanDefault_${_vkname}_tests_run APPEND PROPERTY
-                 ENVIRONMENT "GT_VK_CASE=${_vkcase}")
-endforeach()
+# preferences is obeyed. One row per case (the script's docstring), each
+# written out: scripts/gui-test-suite.py reads this file by itself and follows
+# no loop (register 1058).
+fc_add_gui_test(GuiVulkanDefault_default_tests_run vulkan-default.py --timeout 300)
+set_property(TEST GuiVulkanDefault_default_tests_run APPEND PROPERTY
+             ENVIRONMENT "GT_VK_CASE=default")
+fc_add_gui_test(GuiVulkanDefault_novulkan_tests_run vulkan-default.py --timeout 300)
+set_property(TEST GuiVulkanDefault_novulkan_tests_run APPEND PROPERTY
+             ENVIRONMENT "GT_VK_CASE=novulkan")
+fc_add_gui_test(GuiVulkanDefault_named_tests_run vulkan-default.py --timeout 300)
+set_property(TEST GuiVulkanDefault_named_tests_run APPEND PROPERTY
+             ENVIRONMENT "GT_VK_CASE=named")
+fc_add_gui_test(GuiVulkanDefault_namedgl_tests_run vulkan-default.py --timeout 300)
+set_property(TEST GuiVulkanDefault_namedgl_tests_run APPEND PROPERTY
+             ENVIRONMENT "GT_VK_CASE=named-gl")
 # The named cases start from a profile that names the backend, as a user's
 # saved choice reaches the start (GT_SEED_CFG).
 set_property(TEST GuiVulkanDefault_named_tests_run APPEND PROPERTY ENVIRONMENT

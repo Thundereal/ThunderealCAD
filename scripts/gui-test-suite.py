@@ -92,7 +92,8 @@ def registered(cmake):
     """(name, script, timeout) of each fc_add_gui_test, in the file's order"""
     text = cmake_text(cmake)
     tests = []
-    for m in re.finditer(r"fc_add_gui_test\(\s*(\S+)\s+(\S+)([^)]*)\)", text):
+    # the script stops at the bracket: a row without options has nothing between
+    for m in re.finditer(r"fc_add_gui_test\(\s*(\S+)\s+([^\s)]+)([^)]*)\)", text):
         name, script, rest = m.groups()
         if name == "name":  # the function's own definition
             continue

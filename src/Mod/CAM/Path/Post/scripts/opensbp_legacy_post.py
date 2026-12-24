@@ -355,7 +355,9 @@ def parse(pathobj):
             return output
         if OUTPUT_COMMENTS:
             output += linenumber() + "'(Path: " + pathobj.Label + ")\n"
-        for c in PathUtils.getPathWithPlacement(pathobj).Commands:
+        for c in PostUtils.shortArcsAsLines(
+            PathUtils.getPathWithPlacement(pathobj), 4, GetValue is getImperialValue
+        ).Commands:
             command = c.Name
             if command in scommands:
                 output += scommands[command](c)

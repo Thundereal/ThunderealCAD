@@ -502,7 +502,9 @@ def parse(pathobj):
                         "Tool Controller Vertical Rapid Values are unset" + "\n"
                     )
 
-        commands = PathUtils.getPathWithPlacement(pathobj).Commands
+        commands = PostUtils.shortArcsAsLines(
+            PathUtils.getPathWithPlacement(pathobj), PRECISION, UNITS == "G20"
+        ).Commands
         for index, c in enumerate(commands):
 
             outstring = []

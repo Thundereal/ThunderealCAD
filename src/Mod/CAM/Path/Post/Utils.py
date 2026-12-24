@@ -32,6 +32,8 @@ from PySide import QtGui
 
 import FreeCAD
 import Path
+import Path.Geom
+import math
 import os
 import re
 
@@ -350,6 +352,50 @@ def splitArcs(path, deflection=None):
         machine.addCommand(command)
 
     return Path.Path(results)
+
+
+def shortArcsAsLines(path, places, inch=False):
+    """Replace the arcs that writing would make whole circles by lines.
+
+    Rounded to the places a post writes, a short arc can end where it starts, and
+    G2 or G3 to the point where the tool is means a whole circle to a machine.
+
+    Args:
+        path: Path.Path object to process
+        places: the decimal places an axis is written with
+        inch: whether they are places of an inch
+
+    Returns:
+        Path.Path object, the same one if there is no such arc. A command that is
+        a whole circle stays, and so does all but a short way of one.
+    """
+    if not any(command.Name in Path.Geom.CmdMoveArc for command in path.Commands):
+        return path
+
+    # two numbers nearer than this can be written alike, in X and in Y
+    step = 10.0 ** -int(places) * (25.4 if inch else 1)
+    results = []
+    changed = False
+    machine = MachineState()
+    for command in path.Commands:
+        if command.Name in Path.Geom.CmdMoveArc:
+            start = machine.getPosition()
+            end = Path.Geom.commandEndPoint(command, start)
+            if abs(end.x - start.x) < step and abs(end.y - start.y) < step:
+                edge = Path.Geom.edgeForCmd(command, start)
+                middle = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2)
+                if math.hypot(middle.x - start.x, middle.y - start.y) < 1.5 * step:
+                    params = {k: v for k, v in command.Parameters.items() if k not in "IJKR"}
+                    line = Path.Command("G1", params)
+                    line.Annotations = command.Annotations
+                    results.append(line)
+                    machine.addCommand(command)
+                    changed = True
+                    continue
+        results.append(command)
+        machine.addCommand(command)
+
+    return Path.Path(results) if changed else path
 
 
 def cannedCycleTerminator(path):

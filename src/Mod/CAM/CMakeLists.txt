@@ -644,6 +644,7 @@ SET(Tests_SRCS
     CAMTests/TestPostGCodes.py
     CAMTests/TestPostMCodes.py
     CAMTests/TestSnapmakerPost.py
+    CAMTests/TestPostShortArcs.py
     CAMTests/TestPostToolProcessing.py
     CAMTests/TestRmlLegacyPost.py
     CAMTests/TestSVGPost.py

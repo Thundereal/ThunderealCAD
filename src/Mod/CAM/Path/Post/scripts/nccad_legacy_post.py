@@ -92,7 +92,9 @@ def export(objectslist, filename, argstring):
     gcode = HEADER
 
     for obj in objectslist:
-        for command in PathUtils.getPathWithPlacement(obj).Commands:
+        for command in PostUtils.shortArcsAsLines(
+            PathUtils.getPathWithPlacement(obj), 5, False
+        ).Commands:
             # Manipulate tool change commands
             if "M6" == command.Name:
                 gcode += TOOL_CHANGE.replace("TOOL", str(int(command.Parameters["T"])))

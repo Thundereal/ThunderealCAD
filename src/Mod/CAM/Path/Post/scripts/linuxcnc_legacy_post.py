@@ -346,7 +346,7 @@ def parse(pathobj):
         # change here until we can figure out what it going on.
         #
         # for c in PathUtils.getPathWithPlacement(pathobj).Commands:
-        for c in pathobj.Path.Commands:
+        for c in PostUtils.shortArcsAsLines(pathobj.Path, PRECISION, UNITS == "G20").Commands:
             outstring = []
             command = c.Name
             outstring.append(command)

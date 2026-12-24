@@ -594,7 +594,9 @@ def parse(pathobj):
         # if OUTPUT_COMMENTS:
         #    out += linenumber() + "(" + pathobj.Label + ")\n"
 
-        for c in PathUtils.getPathWithPlacement(pathobj).Commands:
+        for c in PostUtils.shortArcsAsLines(
+            PathUtils.getPathWithPlacement(pathobj), PRECISION, UNITS == UNITS_US_IMP
+        ).Commands:
             commandlist = []  # list of elements in the command, code and params.
             command = c.Name.strip()  # command M or G code or comment string
             commandlist.append(command)
@@ -628,8 +630,10 @@ def parse(pathobj):
                     elif param in mandatoryParamInt:
                         commandlist.append(param + str(int(c.Parameters[param])))
                     elif param in mandatoryParamFloat:
+                        # not upstream, which left them in mm with --inches
+                        pos = Units.Quantity(c.Parameters[param], FreeCAD.Units.Length)
                         commandlist.append(
-                            param + format(float(c.Parameters[param]), precision_string)
+                            param + format(float(pos.getValueAs(UNIT_FORMAT)), precision_string)
                         )
                     else:
                         if (

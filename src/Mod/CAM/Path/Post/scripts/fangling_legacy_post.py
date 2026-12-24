@@ -370,7 +370,7 @@ def parse(pathobj):
                     )
 
         # print(pathobj.Path.Commands)
-        for c in pathobj.Path.Commands:
+        for c in PostUtils.shortArcsAsLines(pathobj.Path, PRECISION, UNITS == "G20").Commands:
 
             outstring = []
             command = c.Name

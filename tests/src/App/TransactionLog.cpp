@@ -7817,6 +7817,80 @@ TEST_F(TransactionLogTest, aRunWithAFollowedValueAndAResultBetweenStillFolds)
     App::DocumentParams::setTransactionLogCoalesceSeconds(window);
 }
 
+// 1027, a guard: four steps that each add an object -- made, two properties
+// set, put on the page's list -- and are made by a recompute; all four
+// undone and redone, three rounds, what waits made after each as the Gui
+// does. A real document crashed at the first undo of the second round once
+// the redo went through; that was a hidden document of a binder's and not
+// this (register 1074), and the plain case is held here: each object is
+// back by its name with its values, on the page's list, every round.
+TEST_F(TransactionLogTest, anAddedObjectLivesThroughRoundsOfUndoAndRedo)
+{
+    edit(doc(), "create", [&]() {
+        make("Page");
+        make("Waits");
+    });
+    auto page = featureOf(doc(), "Page");
+    auto waits = featureOf(doc(), "Waits");
+    edit(doc(), "link", [&]() {
+        waits->setExpression(
+            App::ObjectIdentifier::parse(waits, "Integer"),
+            std::shared_ptr<App::Expression>(App::Expression::parse(waits, "ConstraintInt + 1")));
+    });
+    doc()->recompute();
+    doc()->commitImplicitTransaction();
+    // one that waits with a change of its own, not made
+    edit(doc(), "not made", [&]() { waits->ConstraintInt.setValue(10); });
+    doc()->clearUndos();
+    ASSERT_TRUE(waits->isTouched());
+
+    const std::vector<std::string> names {"DimA", "DimB", "DimC", "DimD"};
+    for (const auto& name : names) {
+        edit(doc(), name.c_str(), [&]() {
+            auto dim = make(name.c_str());
+            dim->ConstraintInt.setValue(3);
+            dim->Float.setValue(2.5);
+            dim->setExpression(
+                App::ObjectIdentifier::parse(dim, "Integer"),
+                std::shared_ptr<App::Expression>(App::Expression::parse(dim, "ConstraintInt + 1")));
+            auto views = page->LinkList.getValues();
+            views.push_back(dim);
+            page->LinkList.setValues(views);
+        });
+        doc()->recompute({featureOf(doc(), name.c_str())});
+        doc()->commitImplicitTransaction();
+        ASSERT_EQ(featureOf(doc(), name.c_str())->Integer.getValue(), 4);
+    }
+    const auto all = doc()->getObjects().size();
+    ASSERT_EQ(page->LinkList.getValues().size(), 4U);
+
+    for (int round = 1; round <= 3; ++round) {
+        SCOPED_TRACE(round);
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            SCOPED_TRACE("undo " + names[names.size() - 1 - i]);
+            ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+            doc()->recomputeAfterUndo(true);
+            doc()->commitImplicitTransaction();
+            EXPECT_EQ(doc()->getObjects().size(), all - 1 - i);
+            EXPECT_EQ(page->LinkList.getValues().size(), names.size() - 1 - i);
+            EXPECT_EQ(featureOf(doc(), names[names.size() - 1 - i].c_str()), nullptr);
+        }
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            SCOPED_TRACE("redo " + names[i]);
+            ASSERT_TRUE(doc()->redo()) << doc()->undoRefusal();
+            doc()->recomputeAfterUndo(true);
+            doc()->commitImplicitTransaction();
+            auto dim = featureOf(doc(), names[i].c_str());
+            ASSERT_NE(dim, nullptr);
+            EXPECT_EQ(dim->Integer.getValue(), 4);
+            EXPECT_EQ(dim->Float.getValue(), 2.5);
+            ASSERT_EQ(page->LinkList.getValues().size(), i + 1);
+            EXPECT_EQ(page->LinkList.getValues().back(), dim);
+        }
+        EXPECT_EQ(doc()->getObjects().size(), all);
+    }
+}
+
 // A redo through the log is one recompute at its end, however many steps
 // ride on it, and an object that only stays in error brings on none.
 TEST_F(TransactionLogTest, aRedoIsOneRecompute)

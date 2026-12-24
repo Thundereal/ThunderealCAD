@@ -50,6 +50,8 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "TempoVisPerView"
 V = FreeCAD.Vector
 state = {"done": False, "shot": 0}
+# How often a picture is taken again until it has its viewport's size
+DUMP_TRIES = 20
 
 VIEW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
 FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetBool(
@@ -82,8 +84,20 @@ def pixel(view, pt, tag):
     settle(100)
     state["shot"] += 1
     path = os.path.join(OUT, "%02d-%s.png" % (state["shot"], tag))
-    view.saveRenderDump(path, "renderer")
-    img = QtGui.QImage(path)
+    # The point is the viewport's, so the picture has to have its size: a
+    # frame drawn while the windows were laid out again came 310 wide for
+    # a viewport of 370, and the point was read beside the pad (994)
+    for _ in range(DUMP_TRIES):
+        view.saveRenderDump(path, "renderer")
+        img = QtGui.QImage(path)
+        size = tuple(view.getSize())
+        if (img.width(), img.height()) == size:
+            break
+        settle(100)
+    else:
+        check("the picture %s has its window's size" % os.path.basename(path), False,
+              "picture %d x %d, viewport %d x %d after %d tries"
+              % (img.width(), img.height(), size[0], size[1], DUMP_TRIES))
     x, y = view.getPointOnViewport(pt)
     c = QtGui.QColor(img.pixel(int(x), int(img.height() - 1 - y)))
     return (c.red(), c.green(), c.blue())

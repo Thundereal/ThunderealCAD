@@ -50,8 +50,16 @@ tree, reads the verdicts and not the status.
       --runner D:/path/runx.cmd --addons D:/path/test-addons/Mod
       [--modes normal,clone] [--clone %APPDATA%/Thundereal] [--filter regex]
 
---runner is FC_RUNNER for gui-test.cmd: a .cmd that puts the run-time on PATH
-and runs the rest. The clone run gets --addons as its Mod; the normal run gets
+--runner is what FC_RUNNER is for gui-test.cmd: a .cmd that puts the run-time on
+PATH and runs the rest. It is run once, at the start, and every test gets the
+environment it makes: by itself it took 9 s of each test on opwin's box (Visual
+Studio's vcvars64 and conda activate, register 1046).
+
+A test whose program has written no log START_LIMIT seconds after its launch is
+ended and started once more, its first folder kept as <name>.not-started
+(register 1041).
+
+The clone run gets --addons as its Mod; the normal run gets
 none, as the suite always runs. The profile folder given to --clone is only
 read, once: its user.cfg and system.cfg are copied to <out>/profile at the
 start, and every clone run starts from that copy.
@@ -329,17 +337,75 @@ def read(path):
         return [line.rstrip("\r\n") for line in f]
 
 
+# Seconds. A program that starts at all has its log in a few, and the slowest whole
+# start measured, beside a build of sixteen jobs, took 26 (register 1046)
+START_LIMIT = 90
+
+
+def prepared_env(runner, out):
+    """The environment the runner gives what it runs, made once"""
+    said = os.path.join(os.path.abspath(out), "environment.json")
+    code = "import json, os, sys; json.dump(dict(os.environ), open(sys.argv[1], 'w'))"
+    why = ""
+    for _ in range(3):
+        try:
+            # call: a runner with a blank in its path, as gui-test.cmd calls it
+            subprocess.run(["cmd", "/c", "call", runner, sys.executable, "-I", "-c", code, said],
+                           check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           timeout=180)
+            with open(said, encoding="utf-8") as f:
+                env = json.load(f)
+            env.pop("FC_RUNNER", None)
+            return env
+        except (subprocess.SubprocessError, OSError, ValueError) as e:
+            why = str(e)
+    sys.exit("gui-test-suite: the runner made no environment: %s" % why)
+
+
+def launch(cmd, out, env, limit):
+    """The launcher's exit code, or "timeout", or "not started" for a program that has no
+    log after START_LIMIT; and the last of what the launcher printed"""
+    log = os.path.join(out, "FreeCAD.log")
+    printed = out + ".launcher.txt"
+    started = time.time()
+    begun = False
+    with open(printed, "wb") as to:
+        proc = subprocess.Popen(cmd, env=env, cwd=REPO, stdout=to, stderr=subprocess.STDOUT)
+        while True:
+            try:
+                rc = proc.wait(1)
+                break
+            except subprocess.TimeoutExpired:
+                took = time.time() - started
+                # not in the first seconds: a folder of an earlier run has its log until
+                # the launcher has replaced it
+                begun = begun or (took > 5 and os.path.exists(log))
+                if took <= limit and (begun or took <= START_LIMIT):
+                    continue
+                subprocess.run(["taskkill", "/t", "/f", "/pid", str(proc.pid)],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                proc.wait()
+                rc = "timeout" if begun else "not started"
+                break
+    with open(printed, "rb") as f:
+        tail = f.read().decode("utf-8", "replace")[-2000:]
+    try:
+        os.remove(printed)
+    except OSError:
+        pass  # held by something the launcher left: a file more in the output folder
+    return rc, tail
+
+
 def run_one(args, name, script, timeout, mode, desktop, test_env=()):
     out = os.path.join(args.out, mode, name)
     verdict_file = os.path.join(out, "suite-verdict.txt")
     if os.path.exists(verdict_file) and not args.again:
         return
-    env = dict(os.environ)
+    env = dict(args.env)
     env.update({
         "GT_CHECKS": "1",
         "FC_PYTHON": sys.executable,
         "GT_DESKTOP_NAME": desktop,
-        "FC_RUNNER": args.runner,
     })
     for key in ("GT_CLONE", "GT_ADDONS", "GT_SEED_CFG", "GT_EXPECT_OLD", "GT_NO_PROFILE",
                 "GT_SCREEN"):
@@ -355,16 +421,17 @@ def run_one(args, name, script, timeout, mode, desktop, test_env=()):
     env.update(dict(test_env))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     started = time.time()
-    try:
-        proc = subprocess.run(
-            ["cmd", "/c", os.path.join(REPO, "scripts", "gui-test.cmd"),
-             os.path.join(REPO, "tests", "gui", script), out, str(timeout)],
-            env=env, cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            timeout=timeout + 240)
-        rc = proc.returncode
-        tail = proc.stdout.decode("utf-8", "replace")[-2000:]
-    except subprocess.TimeoutExpired:
-        rc, tail = "timeout", ""
+    cmd = ["cmd", "/c", os.path.join(REPO, "scripts", "gui-test.cmd"),
+           os.path.join(REPO, "tests", "gui", script), out, str(timeout)]
+    rc, tail = launch(cmd, out, env, timeout + 240)
+    again = rc == "not started"
+    if again:
+        # a folder that cannot be moved is gui-test.cmd's to replace
+        try:
+            os.replace(out, "%s.not-started-%d" % (out, started))
+        except OSError:
+            pass
+        rc, tail = launch(cmd, out, env, timeout + 240)
     result = read(os.path.join(out, "result.txt"))
     fails = [l for l in result if l.startswith("FAIL") or l.startswith("ABORT")]
     verdict = {
@@ -379,6 +446,7 @@ def run_one(args, name, script, timeout, mode, desktop, test_env=()):
         # (scripts/wasm-viewer-source.py): counted apart from real failures
         "stale_viewer": any(l.startswith(STALE_VIEWER) for l in fails),
         "env": ["%s=%s" % kv for kv in test_env],
+        "started_twice": again,
     }
     os.makedirs(out, exist_ok=True)
     with open(verdict_file, "w", encoding="utf-8") as f:
@@ -581,7 +649,7 @@ def summarise(args, tests, modes):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", required=True)
-    ap.add_argument("--runner", required=True, help="FC_RUNNER for gui-test.cmd")
+    ap.add_argument("--runner", required=True, help="the .cmd that makes the run-time's environment")
     ap.add_argument("--modes", default="normal,clone")
     ap.add_argument("--clone", default=os.path.join(os.environ.get("APPDATA", ""), "Thundereal"))
     ap.add_argument("--addons", default="")
@@ -638,6 +706,7 @@ def main():
                 f.write("".join(r + "\n" for r in removed))
         args.clone = snap
     if not args.summary_only:
+        args.env = prepared_env(args.runner, args.out)
         work = [(t, m) for t in tests for m in modes]
         desktops = ["fcad-gui-suite-%d" % i for i in range(args.jobs)]
         free = list(desktops)
@@ -657,6 +726,9 @@ def main():
                     v = load(args, name, mode)
                     print("%4d/%d %-6s %-60s %s" % (
                         done[0], len(work), mode, name, said(v)), flush=True)
+                    if v and v.get("started_twice"):
+                        print("          started twice: no log %d s after the first launch"
+                              % START_LIMIT, flush=True)
                     if v and v.get("env"):
                         print("          with its registered environment: %s"
                               % " ".join(v["env"]), flush=True)

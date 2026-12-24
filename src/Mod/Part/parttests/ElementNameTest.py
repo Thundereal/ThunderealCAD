@@ -6,6 +6,7 @@
 # given an element name or a mapped name, so most of what is checked here is
 # that the split lands the right way round.
 
+import math
 import unittest
 
 import Part
@@ -247,3 +248,309 @@ class HashedIndexHistoryTest(unittest.TestCase):
                 if got != [now[place]]:
                     wrong.append("%s.%s: %s, not %s" % (earlier.Name, face, got, [now[place]]))
         self.assertEqual(wrong, [])
+
+
+def _face_at(obj, x, y, z):
+    """The face of obj whose centre is there, as "FaceN"; None where there is none"""
+    for i, face in enumerate(obj.Shape.Faces):
+        centre = face.CenterOfMass
+        if abs(centre.x - x) < 1e-6 and abs(centre.y - y) < 1e-6 and abs(centre.z - z) < 1e-6:
+            return "Face%d" % (i + 1)
+    return None
+
+
+def _related(obj, name):
+    return sorted(str(index) for _, index in Part.getRelatedElements(obj, name))
+
+
+class RefineNamesTest(unittest.TestCase):
+    """A Part::Refine names its faces and edges by what they were before.
+
+    It handed on a bare shape: no element of its result had a name, and every
+    feature after it named its own result by the refine's numbers, "Face29".
+    So nothing that was referred to before the refine could be followed
+    through it, and an element asked for by the name it had before was lost,
+    or answered by an element of another object (register 1044).
+    """
+
+    def setUp(self):
+        import FreeCAD
+
+        self.doc = FreeCAD.newDocument("RefineNamesTest")
+        # two boxes side by side: four of the fuse's faces lie in pairs in one plane
+        left = self.doc.addObject("Part::Box", "Left")
+        right = self.doc.addObject("Part::Box", "Right")
+        right.Placement.Base = FreeCAD.Vector(10, 0, 0)
+        self.fuse = self.doc.addObject("Part::Fuse", "Fuse")
+        self.fuse.Base, self.fuse.Tool, self.fuse.Refine = left, right, False
+        self.refine = self.doc.addObject("Part::Refine", "Refine")
+        self.refine.Source = self.fuse
+        tool = self.doc.addObject("Part::Cylinder", "Tool")
+        tool.Radius, tool.Height = 2, 30
+        tool.Placement.Base = FreeCAD.Vector(5, 5, -10)
+        self.cut = self.doc.addObject("Part::Cut", "Cut")
+        self.cut.Base, self.cut.Tool = self.refine, tool
+        self.doc.recompute()
+
+    def tearDown(self):
+        import FreeCAD
+
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def testTheRefineJoinsTheFaces(self):
+        for obj in (self.fuse, self.refine, self.cut):
+            self.assertTrue(obj.isValid(), obj.Name)
+        self.assertEqual(len(self.fuse.Shape.Faces), 10)
+        self.assertEqual(len(self.refine.Shape.Faces), 6)
+        self.assertAlmostEqual(self.refine.Shape.Volume, 2000.0, places=6)
+
+    def testEveryElementOfTheRefineHasAName(self):
+        shape = self.refine.Shape
+        unnamed = []
+        for kind, count in (("Face", len(shape.Faces)), ("Edge", len(shape.Edges))):
+            for i in range(1, count + 1):
+                element = "%s%d" % (kind, i)
+                name = shape.getElementMappedName(element)
+                if not name or name == element:
+                    unnamed.append(element)
+        self.assertEqual(unnamed, [])
+
+    def testAnEndFaceIsFoundByTheNameItHadBeforeTheRefine(self):
+        """The two end faces are joined with nothing: each is found in the
+        refine, and in the cut after it, by the name it had in the fuse."""
+        wrong = []
+        for x in (0, 20):
+            before = _face_at(self.fuse, x, 5, 5)
+            self.assertIsNotNone(before)
+            name = self.fuse.Shape.getElementMappedName(before)
+            for later in (self.refine, self.cut):
+                expected = [_face_at(later, x, 5, 5)]
+                got = _related(later, name)
+                if got != expected:
+                    wrong.append("x=%d in %s: %s, not %s" % (x, later.Name, got, expected))
+        self.assertEqual(wrong, [])
+
+
+class RelatedElementsNoGuessTest(unittest.TestCase):
+    """An element is not answered by another object's element of the same role.
+
+    Where a step hands on a shape without names, the history of everything
+    after it ends at that step. An element asked for by a name from before
+    the step was then answered by whatever in the shape had a name that
+    began the same way, whichever object it came from: the plate's "Left"
+    face by the "Left" face of the box that cut a slot into the plate. That
+    is a guess; nothing answers (register 1044).
+    """
+
+    def setUp(self):
+        import FreeCAD
+
+        V = FreeCAD.Vector
+        self.doc = FreeCAD.newDocument("RelatedElementsNoGuessTest")
+        plate = self.doc.addObject("Part::Box", "Plate")
+        plate.Length, plate.Width, plate.Height = 120, 60, 10
+        hole = self.doc.addObject("Part::Cylinder", "HoleTool")
+        hole.Radius, hole.Height = 4, 30
+        hole.Placement.Base = V(60, 15, -5)
+        self.holed = self.doc.addObject("Part::Cut", "Holed")
+        self.holed.Base, self.holed.Tool = plate, hole
+        self.doc.recompute()
+        # the same solid with no name in it, as a shape read from a file is
+        bare = Part.Shape()
+        bare.importBrepFromString(self.holed.Shape.exportBrepToString())
+        self.bare = self.doc.addObject("Part::Feature", "Bare")
+        self.bare.Shape = bare
+        slot = self.doc.addObject("Part::Box", "SlotTool")
+        slot.Length, slot.Width, slot.Height = 80, 6, 4
+        slot.Placement.Base = V(20, 40, 7)
+        self.slotted = self.doc.addObject("Part::Cut", "Slotted")
+        self.slotted.Base, self.slotted.Tool = self.bare, slot
+        # and the same cut made of the named solid
+        slot2 = self.doc.addObject("Part::Box", "SlotTool2")
+        slot2.Length, slot2.Width, slot2.Height = 80, 6, 4
+        slot2.Placement.Base = V(20, 40, 7)
+        self.named = self.doc.addObject("Part::Cut", "SlottedNamed")
+        self.named.Base, self.named.Tool = self.holed, slot2
+        self.doc.recompute()
+
+    def tearDown(self):
+        import FreeCAD
+
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def testTheShapesAreThere(self):
+        for obj in (self.holed, self.bare, self.slotted, self.named):
+            self.assertTrue(obj.isValid(), obj.Name)
+        self.assertEqual(self.bare.Shape.ElementMapSize, 0)
+        # the plate's left face, and the slot's wall that the tool's left face made
+        for obj in (self.slotted, self.named):
+            self.assertIsNotNone(_face_at(obj, 0, 30, 5), obj.Name)
+            self.assertIsNotNone(_face_at(obj, 20, 43, 8.5), obj.Name)
+
+    def testThePlatesFaceIsFoundWhereTheHistoryHolds(self):
+        name = self.holed.Shape.getElementMappedName(_face_at(self.holed, 0, 30, 5))
+        self.assertEqual(_related(self.named, name), [_face_at(self.named, 0, 30, 5)])
+
+    def testARoleOfOneObjectAnswers(self):
+        """A primitive's role is a name that tells no object (asked as a
+        reference holds it, a mapped name marked as one). The cut has one
+        face that came of a "Top", the plate's (the tool's top is above the
+        plate and left nothing): it answers."""
+        tops = [
+            "Face%d" % (i + 1)
+            for i, face in enumerate(self.named.Shape.Faces)
+            if all(abs(v.Z - 10) < 1e-6 for v in face.Vertexes)
+        ]
+        self.assertEqual(len(tops), 1)
+        self.assertEqual(_related(self.named, ";Top"), tops)
+
+    def testARoleOfTwoObjectsAnswersNone(self):
+        """The plate has a "Left" face and the slot's tool has one, and each
+        left a face in the cut. Asked for by the role alone, which of the two
+        is meant is not told, and nothing answers; before, both did, and a
+        caller took the first. The same for "Bottom": the plate's, and the
+        slot's floor."""
+        self.assertIsNotNone(_face_at(self.named, 0, 30, 5))
+        self.assertIsNotNone(_face_at(self.named, 20, 43, 8.5))
+        self.assertEqual(_related(self.named, ";Left"), [])
+        self.assertEqual(_related(self.named, ";Bottom"), [])
+
+    def testAnotherObjectsFaceDoesNotAnswerForThePlates(self):
+        """After the step without names every face of the plate is asked for
+        by the name it had: none of the slot tool's faces answers."""
+        tool_faces = set()
+        for i, face in enumerate(self.slotted.Shape.Faces):
+            centre = face.CenterOfMass
+            if 20 - 1e-6 <= centre.x <= 100 + 1e-6 and 40 - 1e-6 <= centre.y <= 46 + 1e-6:
+                if centre.z < 10 - 1e-6:
+                    tool_faces.add("Face%d" % (i + 1))
+        self.assertEqual(len(tool_faces), 5)
+        wrong = []
+        shape = self.holed.Shape
+        for i in range(1, len(shape.Faces) + 1):
+            name = shape.getElementMappedName("Face%d" % i)
+            got = _related(self.slotted, name)
+            if set(got) & tool_faces:
+                wrong.append("Face%d %s: %s" % (i, name, got))
+        self.assertEqual(wrong, [])
+
+    def testAShapeWithoutNamesAnswersWithNoElement(self):
+        """Asked of the shape that has no names, nothing answers: before,
+        the answer was "Left", which is no element of any shape."""
+        shape = self.holed.Shape
+        wrong = []
+        for i in range(1, len(shape.Faces) + 1):
+            name = shape.getElementMappedName("Face%d" % i)
+            got = _related(self.bare, name)
+            if got:
+                wrong.append("Face%d %s: %s" % (i, name, got))
+        self.assertEqual(wrong, [])
+
+
+class RefineFromOlderFileTest(unittest.TestCase):
+    """A Part::Refine read from a file of a build before it named its result.
+
+    Its shape has no names. Made again it has them, and with that every name
+    after it changes; what refers to an element after it is then found again
+    by where the element is, which holds only while nothing else changed. So
+    the document says at the opening that it wants a recompute -- one
+    question for the whole document, as for a primitive of a file from before
+    primitives had names. Only for a refine whose source has names to hand
+    on and that something is made of: one that nothing uses asks nothing.
+
+    Who answers No sees everything as before: no name in the refine, the
+    features after it as they were saved; the first recompute of the refine
+    by the user's own change makes the names. Who answers Yes has the names
+    made while every element is still where it was, and each reference
+    stands on the element it was on (register 1044).
+    """
+
+    def setUp(self):
+        import tempfile
+        import FreeCAD
+
+        V = FreeCAD.Vector
+        self.folder = tempfile.mkdtemp(prefix="RefineFromOlderFileTest")
+        doc = FreeCAD.newDocument("RefineFromOlderFileTest")
+        left = doc.addObject("Part::Box", "Left")
+        right = doc.addObject("Part::Box", "Right")
+        right.Placement.Base = V(10, 0, 0)
+        fuse = doc.addObject("Part::Fuse", "Fuse")
+        fuse.Base, fuse.Tool, fuse.Refine = left, right, False
+        refine = doc.addObject("Part::Refine", "Refine")
+        refine.Source = fuse
+        unused = doc.addObject("Part::Refine", "Unused")
+        unused.Source = fuse
+        tool = doc.addObject("Part::Cylinder", "Tool")
+        tool.Radius, tool.Height = 2, 30
+        tool.Placement.Base = V(5, 5, -10)
+        cut = doc.addObject("Part::Cut", "Cut")
+        cut.Base, cut.Tool = refine, tool
+        doc.recompute()
+        # the two refines as the older build left them: the same solid, no name
+        for obj in (refine, unused):
+            bare = Part.Shape()
+            bare.importBrepFromString(obj.Shape.exportBrepToString())
+            obj.Shape = bare
+            obj.purgeTouched()
+        cut.touch()
+        doc.recompute()
+        fillet = doc.addObject("Part::Fillet", "Fillet")
+        fillet.Base = cut
+        fillet.Edges = [(self.edgeAt(cut, 10, 0, 10), 1.0, 1.0)]
+        doc.recompute()
+        self.assertEqual(refine.Shape.ElementMapSize, 0)
+        self.assertTrue(fillet.isValid())
+        self.saved = self.state(doc)
+        path = self.folder + "/older.FCStd"
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        self.doc = FreeCAD.openDocument(path)
+
+    def tearDown(self):
+        import shutil
+        import FreeCAD
+
+        FreeCAD.closeDocument(self.doc.Name)
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    @staticmethod
+    def edgeAt(obj, x, y, z):
+        for i, edge in enumerate(obj.Shape.Edges):
+            centre = edge.CenterOfMass
+            if abs(centre.x - x) < 1e-6 and abs(centre.y - y) < 1e-6 and abs(centre.z - z) < 1e-6:
+                return i + 1
+        return None
+
+    @staticmethod
+    def state(doc):
+        """What the fillet is on, and every name of the cut"""
+        cut = doc.getObject("Cut").Shape
+        names = [cut.getElementMappedName("Face%d" % (i + 1)) for i in range(len(cut.Faces))]
+        names += [cut.getElementMappedName("Edge%d" % (i + 1)) for i in range(len(cut.Edges))]
+        return {"on": doc.getObject("Fillet").EdgeLinks[1], "names": names}
+
+    def testTheDocumentAsksAtTheOpening(self):
+        self.assertIn("MigrationPending", self.doc.getObject("Refine").State)
+        self.assertNotIn("MigrationPending", self.doc.getObject("Unused").State)
+
+    def testAnsweredNoAllIsAsItWasSaved(self):
+        self.assertEqual(self.doc.getObject("Refine").Shape.ElementMapSize, 0)
+        self.assertEqual(self.state(self.doc), self.saved)
+        for name in ("Refine", "Cut", "Fillet"):
+            self.assertTrue(self.doc.getObject(name).isValid(), name)
+
+    def testAnsweredYesTheNamesAreMadeAndTheReferenceStands(self):
+        self.doc.recompute()
+        refine, cut, fillet = (self.doc.getObject(n) for n in ("Refine", "Cut", "Fillet"))
+        self.assertGreater(refine.Shape.ElementMapSize, 0)
+        self.assertNotIn("MigrationPending", refine.State)
+        for obj in (refine, cut, fillet):
+            self.assertTrue(obj.isValid(), obj.Name)
+        self.assertNotEqual(self.state(self.doc)["names"], self.saved["names"])
+        on = fillet.EdgeLinks[1]
+        self.assertEqual(len(on), 1)
+        self.assertEqual(on[0], "Edge%d" % self.edgeAt(cut, 10, 0, 10))
+        # a fillet of radius 1 along the edge of length 20
+        taken = (1 - math.pi / 4) * 20
+        self.assertAlmostEqual(fillet.Shape.Volume, cut.Shape.Volume - taken, places=6)

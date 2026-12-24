@@ -39,9 +39,7 @@ Arcs are written as short straight lines. These have been compared with the
 path of the job, not tried on a machine: try yours in the air first.
 """
 
-import FreeCAD
-import Path
-import Path.Geom
+import math
 import Path.Post.Utils as PostUtils
 from builtins import open as pyopen
 
@@ -99,61 +97,56 @@ def mm2cord(mm):
 
 
 def feed(x=None, y=None, z=None, state=None):
-    c = []
-    if state is None:
-        state = {}
-
-    if x is not None:
-        x = float(x)
-        state["X"] = x
-    if y is not None:
-        y = float(y)
-        state["Y"] = y
-    if z is not None:
-        z = float(z)
-        state["Z"] = z
-
-    if x is not None and y is not None and z is not None:
-        # 3d motion
-        c.append("Z%d,%d,%d;" % (mm2cord(x), mm2cord(y), mm2cord(z)))
-    elif x is not None and y is not None:
-        # 2d in XY plane
-        c.append("PD%d,%d;" % (mm2cord(x), mm2cord(y)))
-    elif z is not None:
-        pass
-    return c
+    # an axis the command does not name stays where it is: a plunge is G1 Z
+    if x is None and y is None and z is None:
+        return []
+    for axis, value in zip("XYZ", (x, y, z)):
+        if value is not None:
+            state[axis] = float(value)
+    return ["Z%d,%d,%d;" % tuple(mm2cord(state[axis]) for axis in "XYZ")]
 
 
 def jog(x=None, y=None, z=None, state=None):
     c = []
-    if state is None:
-        state = {}
-    if x is not None and y is not None:
-        x, y = float(x), float(y)
-        c.append("PU%d,%d;" % (mm2cord(x), mm2cord(y)))
-        state["X"] = x
-        state["Y"] = y
+    if x is not None or y is not None:
+        for axis, value in zip("XY", (x, y)):
+            if value is not None:
+                state[axis] = float(value)
+        c.append("PU%d,%d;" % (mm2cord(state["X"]), mm2cord(state["Y"])))
     if z is not None:
-        z = float(z)
         c.append("PU;")
-        state["Z"] = z
+        state["Z"] = float(z)
 
     return c
 
 
 def arc(cmd, args, state):
     # no native support in RML/Modela, convert to linear line segments, each
-    # within half of the machine's step (1/40 mm) of the arc
-    start = FreeCAD.Vector(state["X"], state["Y"], state["Z"])
-    words = {k: float(args[k]) for k in ("X", "Y", "Z", "I", "J") if args[k]}
-    edge = Path.Geom.edgeForCmd(Path.Command(cmd, words), start)
-    points = edge.discretize(Deflection=0.0125)
-    if points[0].distanceToPoint(start) > points[-1].distanceToPoint(start):
-        points.reverse()
+    # within half of the machine's step (1/40 mm) of the arc. Not by
+    # Path.Geom.edgeForCmd(): the edge does not tell which way it is cut
+    x0, y0, z0 = state["X"], state["Y"], state["Z"]
+    x, y, z = (float(args[k]) if args[k] else state[k] for k in "XYZ")
+    i, j = (float(args[k] or 0) for k in "IJ")
+    radius = math.hypot(i, j)
+    if radius == 0:
+        return feed(x, y, z, state)
+    way = -1 if cmd == "G2" else 1
+    first = math.atan2(-j, -i)
+    turn = way * (math.atan2(y - y0 - j, x - x0 - i) - first) % (2 * math.pi)
+    if math.hypot(x - x0, y - y0) < 1e-6:
+        turn = 2 * math.pi  # ends where it starts: a full circle
+    step = 2 * math.acos(max(0.0, 1 - 0.0125 / radius))
+    count = max(1, math.ceil(turn / step))
     c = []
-    for p in points[1:]:
-        c += feed(p.x, p.y, p.z, state)
-    return c
+    for n in range(1, count):
+        angle = first + way * turn * n / count
+        c += feed(
+            x0 + i + radius * math.cos(angle),
+            y0 + j + radius * math.sin(angle),
+            z0 + (z - z0) * n / count,
+            state,
+        )
+    return c + feed(x, y, z, state)
 
 
 def speed(xy=None, z=None, state=None):
@@ -193,7 +186,7 @@ def convertgcode(cmd, args, state):
         # feedrate
         c += speed(xy=args["F"], state=state)
         # motion
-        if args["X"] and args["Y"]:
+        if args["I"] or args["J"]:
             c += arc(cmd, args, state)
         return c
     elif cmd == "G20":
@@ -243,6 +236,7 @@ def parse(inputstring):
     # treat the input line by line
     lines = inputstring.split("\n")
     for line in lines:
+        line = line.split(";")[0]  # what follows is a note on the command
         if not line:
             continue
         parsed = PostUtils.stringsplit(line)

@@ -287,6 +287,12 @@ public:
     bool notAdopted() const;
     /// That history is not the file's any more: this log is what the file has
     void goesOnAlone();
+    /** A copy of the document is being written to `file`, whose links it
+     * says from the folder of that file; none: it is written. What the log
+     * was given before is stored first, and what it is given until the copy
+     * is written is said as the document says it (register 1069).
+     */
+    void copyWrittenTo(const std::string& file);
     /** The document's save to a file it did not have is refused, and it has
      * none again: what beginEmbed() said of its links by their place from that
      * file is said as it was (register 1023).
@@ -972,6 +978,9 @@ public:
     /// `xml` as the document says its links: what is written into a copy
     /// of the document says them from the copy's folder
     std::string linksOfCopy(const std::string& xml) const;
+    /// The file a copy of the document is being written to, or none. Read
+    /// by the worker, changed while it is idle (TransactionLog::copyWrittenTo)
+    std::string _copyFile;
     void placesTakenBack();
     size_t trimCopy(TransactionStore& copy, const std::set<int64_t>& travel,
                     const std::set<int64_t>& evictedAt, long snapshots);

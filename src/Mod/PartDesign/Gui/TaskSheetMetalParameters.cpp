@@ -334,6 +334,7 @@ void TaskSheetMetalParameters::findAgain()
         }
         const std::string element = refLists[i].refs.element;
         bool touched = false;
+        std::vector<std::size_t> listed;
         for (std::size_t k = 0; k < subs.size(); ++k) {
             // by its name: one with none is not looked for
             const std::string& ref = shadows[k].first;
@@ -345,20 +346,37 @@ void TaskSheetMetalParameters::findAgain()
             // (register 1048)
             bool onlyRelated = false;
             std::vector<std::string> candidates;
+            std::string held;
             for (const auto& related :
                  Part::Feature::getRelatedElements(base, ref.c_str(), true, true, &onlyRelated)) {
                 std::string name;
                 related.index.appendToStringBuffer(name);
-                if (name.rfind(element, 0) == 0
-                    && std::find(subs.begin(), subs.end(), name) == subs.end()
-                    && std::find(candidates.begin(), candidates.end(), name)
-                           == candidates.end()) {
+                if (name.rfind(element, 0) != 0) {
+                    continue;
+                }
+                if (std::find(subs.begin(), subs.end(), name) != subs.end()) {
+                    if (held.empty()) {
+                        held = name;
+                    }
+                }
+                else if (std::find(candidates.begin(), candidates.end(), name)
+                         == candidates.end()) {
                     candidates.push_back(name);
                 }
             }
             std::string was = subs[k];
             if (was.rfind(Data::missingPrefix(), 0) == 0) {
                 was.erase(0, Data::missingPrefix().size());
+            }
+            // What came of it is listed already, held by another reference
+            // -- both halves of an edge that is whole again name the whole:
+            // the edge stays listed once, this reference goes, and the list
+            // says so
+            if (candidates.empty() && !onlyRelated && !held.empty()) {
+                refound.push_back({i, was, held, false, 0, true});
+                listed.push_back(k);
+                touched = true;
+                continue;
             }
             // one answer, or it is the user's to say: of several none is
             // taken, and the list says that there are several
@@ -372,6 +390,9 @@ void TaskSheetMetalParameters::findAgain()
             refound.push_back({i, was, candidates.front(), onlyRelated});
             subs[k] = candidates.front();
             touched = true;
+        }
+        for (auto k = listed.rbegin(); k != listed.rend(); ++k) {
+            subs.erase(subs.begin() + static_cast<std::ptrdiff_t>(*k));
         }
         if (touched) {
             if (!changed) {
@@ -901,10 +922,26 @@ void TaskSheetMetalParameters::fillList()
                                  QString::fromStdString(found.was));
                 break;
             }
-            item->setToolTip(tr("Was %1: found again by its name when this panel opened. "
-                                "It is lit in the view; OK keeps it, Cancel leaves the "
-                                "reference as it was.")
-                                 .arg(QString::fromStdString(found.was)));
+            // several references that became this one edge, listed once:
+            // all of them said
+            QStringList all;
+            bool once = false;
+            for (const Refound& other : refound) {
+                if (other.list == found.list && other.now == found.now && !other.related
+                    && !other.several) {
+                    all << QString::fromStdString(other.was);
+                    once = once || other.once;
+                }
+            }
+            item->setToolTip(
+                once ? tr("Was %1: found again by name when this panel opened as this one "
+                          "element, which is listed once. It is lit in the view; OK keeps "
+                          "it, Cancel leaves the references as they were.")
+                           .arg(all.join(QStringLiteral(", ")))
+                     : tr("Was %1: found again by its name when this panel opened. "
+                          "It is lit in the view; OK keeps it, Cancel leaves the "
+                          "reference as it was.")
+                           .arg(QString::fromStdString(found.was)));
             said << tr("%1 is now %2")
                         .arg(QString::fromStdString(found.was),
                              QString::fromStdString(found.now));

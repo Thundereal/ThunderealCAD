@@ -332,6 +332,22 @@ QString TaskDressUpParameters::withRefound(QTreeWidgetItem *row, const QString &
     if (!row)
         return tip;
     const bool missing = !getGeometryItemReference(row).isEmpty();
+    // several references that became this one element, listed once: all of
+    // them said
+    QStringList all;
+    bool once = false;
+    for (const auto &found : refound) {
+        if (missing || found.several || found.related || found.byPlace
+                || getGeometryItemText(row) != found.now.c_str())
+            continue;
+        all << QString::fromStdString(found.was);
+        once = once || found.once;
+    }
+    if (once) {
+        const QString was = PartDesignGui::refoundTipOnce(all);
+        return tip.isEmpty() || tip.startsWith(was) ? (tip.isEmpty() ? was : tip)
+                                                    : was + QStringLiteral("\n") + tip;
+    }
     for (const auto &found : refound) {
         if (getGeometryItemText(row) != found.now.c_str() || (found.several != 0) != missing)
             continue;

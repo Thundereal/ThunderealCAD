@@ -106,9 +106,13 @@ def run():
     )
     for name in posts:
         here = os.path.join(OUT, "in-" + name)
+        path = os.path.join(OUT, name + ".txt")
+        # what an earlier run of this row left would be taken for this one's
+        shutil.rmtree(here, ignore_errors=True)
+        if os.path.exists(path):
+            os.remove(path)
         os.makedirs(here)
         os.chdir(here)
-        path = os.path.join(OUT, name + ".txt")
         job.PostProcessor = name
         job.PostProcessorArgs = ARGUMENTS.get(name, "")
         job.PostProcessorOutputFile = path

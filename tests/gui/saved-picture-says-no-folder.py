@@ -17,6 +17,7 @@ history keeps, where the old preview is stored as well.
 """
 import ctypes
 import os
+import shutil
 import sqlite3
 import struct
 import time
@@ -125,6 +126,8 @@ def run():
     try:
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt("AutoSaveTimeout", 0)
         folder = os.path.join(OUT, FOLDER)
+        # what an earlier run of this row left would be taken for this one's
+        shutil.rmtree(folder, ignore_errors=True)
         os.makedirs(folder)
         doc = FreeCAD.newDocument("Picture")
         doc.SaveThumbnail = True

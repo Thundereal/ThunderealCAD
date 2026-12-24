@@ -89,6 +89,23 @@ private:
     const DocumentObject* _owner;
 };
 
+/** While one of these lives, what this thread writes is a recompute's: of one
+ * object recomputed alone (Document::recomputeFeature), which sets no
+ * Recomputing on its document. A transaction records such a write as made by a
+ * recompute, as it does every write made while a document recomputes
+ * (register 1027).
+ */
+class AppExport TransactionRecomputing
+{
+public:
+    TransactionRecomputing();
+    ~TransactionRecomputing();
+    TransactionRecomputing(const TransactionRecomputing&) = delete;
+    TransactionRecomputing& operator=(const TransactionRecomputing&) = delete;
+    /// Whether this thread is inside one
+    static bool active();
+};
+
 /** Represents a atomic transaction of the document
  */
 class AppExport Transaction : public Base::Persistence
@@ -208,6 +225,14 @@ public:
     /// Whether it wrote \a obj itself, not only what a recompute derived for
     /// it: made or removed it, froze it, or set a value of it
     bool wroteByHand(const TransactionalObject* obj) const;
+    /// The same, with a recompute's every write left out, a result or not
+    /// (an expression's value, what an execute() sets on another object):
+    /// whether somebody wrote \a obj, in a step with a recompute inside it
+    /// too (register 1027). Of a cold step no write is known to be a
+    /// recompute's but a derived one.
+    bool wroteOutsideRecompute(const TransactionalObject* obj) const;
+    /// Whether it holds a write a recompute made, of any kind
+    bool holdsRecomputes() const;
     /** Take `later`'s changes in, as though made in this one: what it
      * changed that this did not, with the value before `later`; where both
      * changed a property, this one's before stays. `later` keeps nothing it
@@ -339,6 +364,13 @@ protected:
         /// sec 31.25, 31.26). Never with `derived`; a write by hand later
         /// in the transaction takes it off again.
         bool followed = false;
+        /// The first write of this transaction was made while the document
+        /// recomputed, or one object of it alone: the recompute's, in a row
+        /// of its own or inside a step of the user's, a result (`derived`)
+        /// or not. Kept in memory only, for the undo to tell what the user
+        /// wrote from what the step's recompute did (register 1027); a
+        /// write outside a recompute later in the transaction takes it off.
+        bool byRecompute = false;
         /// Set by the transaction log when it hands `property` to its
         /// writer thread (docs/TransactionLogJournal.md sec 20.2, decision 4):
         /// the copy is then co-owned, and outlives this record until it

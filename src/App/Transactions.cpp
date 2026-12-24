@@ -98,6 +98,35 @@ bool TransactionDerived::active(const DocumentObject* obj)
                       != derivedOwners.end();
 }
 
+namespace {
+/// How deep this thread is in TransactionRecomputing
+thread_local int recomputingDepth = 0;
+
+/// Whether a write to `obj` now is one a recompute makes
+bool writtenByRecompute(const DocumentObject* obj)
+{
+    if (TransactionRecomputing::active() || obj->isRecomputing())
+        return true;
+    auto doc = obj->getDocument();
+    return doc && doc->testStatus(Document::Recomputing);
+}
+}
+
+TransactionRecomputing::TransactionRecomputing()
+{
+    ++recomputingDepth;
+}
+
+TransactionRecomputing::~TransactionRecomputing()
+{
+    --recomputingDepth;
+}
+
+bool TransactionRecomputing::active()
+{
+    return recomputingDepth > 0;
+}
+
 TYPESYSTEM_SOURCE(App::Transaction, Base::Persistence)
 
 //**************************************************************************
@@ -256,6 +285,35 @@ bool Transaction::wroteByHand(const TransactionalObject* obj) const
                        [](const auto& pd) { return !pd.second.derived; });
 }
 
+bool Transaction::wroteOutsideRecompute(const TransactionalObject* obj) const
+{
+    const auto& objects = _Objects.get<1>();
+    auto it = objects.find(obj);
+    if (it == objects.end())
+        return false;
+    const TransactionObject* to = it->second;
+    if (to->status != TransactionObject::Chn || to->_frozen >= 0)
+        return true;
+    return std::any_of(to->_PropChangeMap.begin(), to->_PropChangeMap.end(), [](const auto& pd) {
+        // Nor a dynamic output property, whose writes never mark its object:
+        // Part's shape cache, added whenever a shape is first asked for
+        if (!pd.second.name.empty() && (pd.second.attr & Prop_Output) != 0)
+            return false;
+        return !pd.second.derived && !pd.second.byRecompute;
+    });
+}
+
+bool Transaction::holdsRecomputes() const
+{
+    for (const auto& info : _Objects.get<0>()) {
+        for (const auto& pd : info.second->_PropChangeMap) {
+            if (pd.second.derived || pd.second.byRecompute)
+                return true;
+        }
+    }
+    return false;
+}
+
 bool Transaction::absorb(Transaction& later)
 {
     if (!later.absorbable())
@@ -341,6 +399,7 @@ void Transaction::inheritDerived(const Transaction& from)
             if (found != theirs.end()) {
                 kv.second.derived = found->second.derived;
                 kv.second.followed = found->second.followed;
+                kv.second.byRecompute = found->second.byRecompute;
             }
         }
     }
@@ -966,6 +1025,12 @@ void TransactionObject::setProperty(const Property* pcProp)
                 && !(doc && doc->testStatus(Document::Recomputing)))
             data.derived = false;
     }
+    if (data.byRecompute) {
+        // And for one a recompute wrote first, a result or not
+        auto obj = Base::freecad_dynamic_cast<DocumentObject>(pcProp->getContainer());
+        if (obj && !TransactionDerived::active(obj) && !writtenByRecompute(obj))
+            data.byRecompute = false;
+    }
     if(!data.property && data.name.empty()) {
         static_cast<DynamicProperty::PropData&>(data) = 
             pcProp->getContainer()->getDynamicPropertyData(pcProp);
@@ -1009,6 +1074,8 @@ void TransactionObject::setProperty(const Property* pcProp)
             // Sec 31.25: written because another value changed -- the
             // shape a reference names, the placement of a shape's object.
             data.followed = !data.derived && TransactionFollowing::active();
+            // Register 1027: a recompute's, whatever step records it
+            data.byRecompute = data.derived || writtenByRecompute(obj);
             // The touched state before this write, for the log (sec 27.58):
             // the object's as it was before the transaction first wrote to
             // it, so every op of the object in the row says the same. None
@@ -1041,6 +1108,11 @@ void TransactionObject::addOrRemoveProperty(const Property* pcProp, bool add)
         }
         return;
     }
+    // Register 1027: added or removed while a recompute runs, it is the
+    // recompute's, as a value first written then is
+    const bool first = !data.property && !data.propertyOrig;
+    auto owner = Base::freecad_dynamic_cast<DocumentObject>(pcProp->getContainer());
+    data.byRecompute = (first || data.byRecompute) && owner && writtenByRecompute(owner);
     if(data.property) {
         if (!data.shared)
             delete data.property;

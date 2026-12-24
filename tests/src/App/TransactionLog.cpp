@@ -9693,7 +9693,8 @@ TEST_F(TransactionLogTest, noFolderLeavesWithADocument)
             Base::PyGILStateLocker lock;
             Base::Interpreter().runString(("class TxnLogFails:\n"
                                            "    def execute(self, obj):\n"
-                                           "        raise RuntimeError('cannot read "
+                                           // raw: a folder of Windows has a \t in it
+                                           "        raise RuntimeError(r'cannot read "
                                            // long: such a row's record is stored packed
                                            + dir["zz-failed"] + "data.csv' + ' again' * 40)\n").c_str());
             dynamic_cast<App::PropertyPythonObject*>(obj->getPropertyByName("Proxy"))

@@ -52,6 +52,10 @@ Arguments for fablin:
     --comments,--no-comments         ... output comments (--comments)
     --line-numbers,--no-line-numbers ... prefix with line numbers (--no-lin-numbers)
     --show-editor, --no-show-editor  ... pop up editor before writing output(--show-editor)
+
+The feeds are written in mm per second, as the workbench has them, where most
+controls take mm per minute. Whether the control wants it so is not known: check
+the F words before the first run.
 """
 
 # These globals set common customization preferences
@@ -129,6 +133,7 @@ def processArguments(argstring):
 
 
 def export(objectslist, filename, argstring):
+    PostUtils.warnOfDwellWithoutTime(objectslist, "fablin_legacy")
     processArguments(argstring)
     global UNITS
     for obj in objectslist:

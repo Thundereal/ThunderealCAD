@@ -44,6 +44,10 @@ No programming experience required. This can make a generated g-code
 program more readable and since older machines have very
 limited memory it seems sensible to reduce the number of commands and
 parameters, like e.g. suppress the units in the header and at every hop.
+
+The feeds are written in mm per second, as the workbench has them, where most
+controls take mm per minute. Whether the control wants it so is not known: check
+the F words before the first run.
 """
 
 # ***************************************************************************
@@ -355,6 +359,7 @@ def linenumberify(GCodeString):
 
 
 def export(objectslist, filename, argstring):
+    PostUtils.warnOfDwellWithoutTime(objectslist, "philips_legacy")
     processArguments(argstring)
     global UNITS
     global linenr

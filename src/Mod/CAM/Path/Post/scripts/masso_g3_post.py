@@ -101,6 +101,16 @@ M2"""
         values["POSTPROCESSOR_FILE_NAME"] = __name__
         values["TOOL_BEFORE_CHANGE"] = True
 
+    def format_parameter(self, param_name, value):
+        """A dwell in milliseconds, of G4 and of the cycles. Not upstream.
+
+        docs.masso.com.au/supported-g-codes/g04-dwell: "P (required): Dwell time
+        in milliseconds"; the workbench has seconds.
+        """
+        if param_name == "P":
+            return str(round(value * 1000))
+        return super().format_parameter(param_name, value)
+
     @property
     def tooltip(self):
         tooltip: str = """

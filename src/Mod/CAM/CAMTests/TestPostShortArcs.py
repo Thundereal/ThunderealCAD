@@ -13,6 +13,7 @@ import math
 import os
 import re
 import tempfile
+import unittest.mock
 
 import FreeCAD
 import Path
@@ -225,8 +226,8 @@ class TestPostShortArcs(PathTestBase):
             legacy = name.endswith("_legacy")
             if legacy and not (self.has(name, "--inches") and self.has(name, "P")):
                 continue
-            if name == "dynapath_4060_legacy":
-                continue  # the word is L, and was right
+            if name in ("dynapath_4060_legacy", "masso_g3"):
+                continue  # the word is L; in milliseconds, below
             for inch in (False, True):
                 with self.subTest(name=name, inch=inch):
                     if legacy:
@@ -236,6 +237,70 @@ class TestPostShortArcs(PathTestBase):
                         text = self.current(name, path, units)
                     self.assertRegex(text, r"G4 [PS]2\.50*\b")
                     self.assertRegex(text, r"(G82 .*|G4 )[PS]1\.50*\b")
+
+    def test_no_drill_cycle_where_none_is_known(self):
+        """G73 is written out as G81 to G83 are, for controls without drill cycles:
+        "no canned cycles" (github.com/gnea/grbl/wiki), none in Marlin's index
+        (marlinfw.org/docs/gcode)"""
+        path = Path.Path(
+            [
+                command("G0", X=5, Y=6, Z=20),
+                command("G98"),
+                command("G73", X=25, Y=6, Z=-7, R=2, Q=4, F=3),
+                command("G80"),
+                command("G0", Z=30),
+            ]
+        )
+        for name in ("grbl_legacy", "estlcam_legacy", "marlin_legacy", "rrf_legacy"):
+            with self.subTest(name=name):
+                text = re.sub(r"\(.*?\)", "", self.legacy(name, path))
+                self.assertNotRegex(text, r"\bG(73|8[0-3])\b")
+                self.assertRegex(text, r"G0 X25\.000 Y6\.000")
+                feeds = re.findall(r"G1 .*?Z(-?[\d.]+)", text)
+                self.assertEqual([-2, -6, -7], [float(z) for z in feeds], text)
+                # down to R, between two feeds up a little, to R, out as G98 has it
+                rapids = [float(z) for z in re.findall(r"G0 .*?Z(-?[\d.]+)", text)]
+                last = len(rapids) - 1 - rapids[::-1].index(30)
+                self.assertEqual([2, -1.8, -5.8, 2, 20], rapids[last - 5 : last], text)
+                self.assertNotRegex(text, r"F0(\.0*)?\b")
+
+    def test_masso_waits_in_milliseconds(self):
+        path = Path.Path(
+            [
+                command("G0", X=5, Y=6),
+                command("G0", Z=20),
+                command("G4", P=2.5),
+                command("G98"),
+                command("G82", X=25, Y=6, Z=-7, R=2, P=1.5, F=3),
+                command("G80"),
+            ]
+        )
+        for units in (OutputUnits.METRIC, OutputUnits.IMPERIAL):
+            text = self.current("masso_g3", path, units)
+            self.assertRegex(text, r"G4 P2500\b")
+            self.assertRegex(text, r"G82 .*P1500\b")
+
+    def test_dwell_without_time_is_told(self):
+        """Where the word of the control is not known, the user is"""
+        said = []
+
+        for name in ("dynapath_legacy", "fablin_legacy", "philips_legacy"):
+            for seconds in (2.5, None):
+                with self.subTest(name=name, seconds=seconds):
+                    del said[:]
+                    with unittest.mock.patch.object(PostUtils, "FreeCAD") as app:
+                        app.Console.PrintWarning = said.append
+                        dwell = [command("G4", P=seconds)] if seconds else []
+                        self.legacy(name, Path.Path([command("G0", X=5)] + dwell))
+                    self.assertEqual(1 if seconds else 0, len(said))
+                    if said:
+                        self.assertIn("2.5 s", said[0])
+                        self.assertIn(name, said[0])
+
+    def test_estlcam_says_its_unit(self):
+        for args, unit in (("", "mm"), ("--inches", "in")):
+            text = self.legacy("estlcam_legacy", program(0.0003), args)
+            self.assertIn(f"(Units: {unit})", text)
 
     def test_philips_circle(self):
         text = self.legacy("philips_legacy", program(0.0003))

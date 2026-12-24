@@ -344,8 +344,24 @@ bool Transaction::absorb(Transaction& later)
         TransactionObject* to = here->second;
         TransactionObject* from = it->second;
         for (auto& pd : from->_PropChangeMap) {
-            if (to->_PropChangeMap.count(pd.first))
-                continue;   // the earlier before stays
+            auto held = to->_PropChangeMap.find(pd.first);
+            if (held != to->_PropChangeMap.end()) {
+                // The earlier before stays. What is said of the write holds
+                // of the two together only where it held of each, as within
+                // one transaction (setProperty): a recompute's value written
+                // over by hand in the later step is no recompute's, and the
+                // undo's recompute and a redo over the step count it
+                // (register 1027). Nobody's decision, a result or a value
+                // that followed another, stays so where both were
+                auto& mine = held->second;
+                const auto& theirs = pd.second;
+                const bool nobodys = (mine.derived || mine.followed)
+                    && (theirs.derived || theirs.followed);
+                mine.derived = mine.derived && theirs.derived;
+                mine.followed = nobodys && !mine.derived;
+                mine.byRecompute = mine.byRecompute && theirs.byRecompute;
+                continue;
+            }
             to->_PropChangeMap.emplace(pd.first, std::move(pd.second));
             // Given away: not the giver's to delete any more.
             pd.second.property = nullptr;

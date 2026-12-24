@@ -6714,6 +6714,12 @@ fc_add_gui_test(GuiTdDimensionMovedSection_tests_run
 fc_add_gui_test(GuiTdSectionNothingDrawn_tests_run
                 td-section-nothing-drawn.py
                 --timeout 240)
+# A recompute inside a step of the user's -- a command's set, recompute, commit; the tree's
+# "Recompute object" -- is undone to waiting where the file's recompute was put off, and
+# the redo goes (register 1027)
+fc_add_gui_test(GuiUndoRecomputeInAStepWaits_tests_run
+                undo-recompute-in-a-step-waits.py
+                --timeout 600)
 
 # The smart Dimension tool: picks by click, the preview following the mouse
 # and switching X / Y / aligned, a click on paper placing it as one step,

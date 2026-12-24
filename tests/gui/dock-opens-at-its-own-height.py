@@ -280,7 +280,11 @@ def parent():
               (a["dragged"], a["open"]))
 
     def beside():
-        for case, steps in (("beside", ""), ("beside-high", "drag=430,")):
+        # at 400 the panel beside the other dock is side by side on a 1280 px
+        # screen too (653 px wide there, 1.63 times the height): the user's
+        # height stays, claimed on every system
+        for case, steps in (("beside", ""), ("beside-high", "drag=430,"),
+                            ("beside-400", "drag=400,")):
             a = run(case, 1, "beside,%ssee=start,open,see=open" % steps)
             if not a:
                 continue

@@ -16696,6 +16696,166 @@ class SaveAsKeepsLinksCases(unittest.TestCase):
         self.assertEqual(doc.More.LinkedObject.Integer, 13)
 
 
+class RecoveredLinksCases(unittest.TestCase):
+    # A document recovered from the session a program left has its links to
+    # other files (register 1082): the version a recovery starts from was read
+    # into a document that had no file yet, a link says its file by the way
+    # from the document's folder, and every plain link to another file was
+    # left empty. A link last set by a step after that version came back with
+    # the step, which hid it.
+
+    setUp = SaveAsKeepsLinksCases.setUp
+    tearDown = SaveAsKeepsLinksCases.tearDown
+    closeAll = SaveAsKeepsLinksCases.closeAll
+    allow = SaveAsKeepsLinksCases.allow
+    part = SaveAsKeepsLinksCases.part
+    LINKS = SaveAsKeepsLinksCases.LINKS
+    linked = SaveAsKeepsLinksCases.linked
+    names = SaveAsKeepsLinksCases.names
+    both = SaveAsKeepsLinksCases.both
+    elsewhere = SaveAsKeepsLinksCases.elsewhere
+
+    def bytesOf(self, path):
+        """Every byte of the saved document at `path`"""
+        if not os.path.isdir(path):
+            with open(path, "rb") as f:
+                return f.read()
+        out = {}
+        for folder, _, files in os.walk(path):
+            for name in files:
+                with open(os.path.join(folder, name), "rb") as f:
+                    out[os.path.relpath(os.path.join(folder, name), path)] = f.read()
+        return out
+
+    def stepOf(self, doc, name, branch, look):
+        seq = {t["name"]: t["seq"] for t in doc.getTransactionLog()}
+        doc.createTransactionBranch(branch, seq=seq[name])
+        try:
+            look()
+        finally:
+            doc.switchTransactionBranch("main")
+
+    def ended(self, path, place, other):
+        """A session of another process that opens the document at `path`,
+        makes a step, and ends without closing: at once (`none`), or in a save
+        to `other` -- as the write starts, with the new file in its place, or
+        after it. The folder the session left"""
+        import subprocess
+
+        exe = consoleExe()
+        if not exe:
+            self.skipTest("no FreeCADCmd beside this build")
+        script = os.path.join(self.dir, "ended.py")
+        with open(script, "w") as f:
+            f.write(
+                "import os, FreeCAD\n"
+                "p = FreeCAD.ParamGet('User parameter:BaseApp/Preferences/Document')\n"
+                "p.SetInt('TransactionLog', 2)\n"
+                "doc = FreeCAD.openDocument(%r)\n"
+                "doc.UndoMode = 1\n"
+                "doc.openTransaction('more')\n"
+                "doc.Reads.Float = 5.0\n"
+                "doc.commitTransaction()\n"
+                "doc.getTransactionLog()\n"
+                "place = %r\n"
+                "def end():\n"
+                "    print('dir', doc.TransientDir, flush=True)\n"
+                "    os._exit(0)\n"
+                "class Ends:\n"
+                "    def slotStartSaveDocument(self, d, f):\n"
+                "        if place == 'start' and d.Name == doc.Name:\n"
+                "            end()\n"
+                "    def slotFinishSaveDocument(self, d, f):\n"
+                "        if place == 'finish' and d.Name == doc.Name:\n"
+                "            end()\n"
+                "ends = Ends()\n"
+                "if place != 'none':\n"
+                "    FreeCAD.addDocumentObserver(ends)\n"
+                "    doc.saveAs(%r)\n"
+                "end()\n" % (path, place, other)
+            )
+        out = subprocess.run([exe, script], capture_output=True, timeout=300)
+        text = out.stdout.decode("utf-8", "replace")
+        dirs = [line[4:].strip() for line in text.splitlines() if line.startswith("dir ")]
+        self.assertTrue(dirs, text + out.stderr.decode("utf-8", "replace"))
+        return dirs[-1]
+
+    def recovered(self, folder, place):
+        doc, path = self.linked(folder)
+        was = self.names(doc)
+        doc.openTransaction("turned")
+        doc.In.LinkedObject = doc.Beside.LinkedObject
+        doc.Kinds.XLink = doc.Under.LinkedObject
+        doc.recompute()
+        doc.commitTransaction()
+        turned = self.names(doc)
+        self.assertNotEqual(turned, was)
+        doc.save()
+        before = self.bytesOf(path)
+        other = self.elsewhere(folder)
+        self.closeAll()
+        left = self.ended(path, place, other)
+        self.assertEqual(self.bytesOf(path), before)
+        doc = FreeCAD.recoverDocument(left)
+        # The document of the file the session had it as: the one it was, or
+        # the one it was being saved to
+        file = os.path.realpath(doc.FileName)
+        if place == "none":
+            self.assertEqual(file, os.path.realpath(path))
+        elif place != "start":
+            self.assertEqual(file, os.path.realpath(other))
+        else:
+            self.assertIn(file, (os.path.realpath(path), os.path.realpath(other)))
+        # A recovery opens no file a link names: they are opened from where
+        # they are, and the links of the document find them
+        for name in ("a/In.FCStd", "a/sub/Under.FCStd", "c/Beside.FCStd"):
+            FreeCAD.openDocument(os.path.join(self.dir, *name.split("/")))
+        doc.recompute()
+        self.assertEqual(self.names(doc), turned)
+        self.assertEqual(doc.Reads.Float, 5.0)
+        self.allow(doc)
+        self.assertTrue(doc.Reads.isValid(), doc.Reads.getStatusString())
+        self.assertEqual(doc.Reads.Integer, 13)
+        # A step from before, and back
+        self.stepOf(doc, "links", "then " + place,
+                    lambda: self.assertEqual(self.names(doc), was))
+        self.assertEqual(self.names(doc), turned)
+
+    def testARecoveredDocumentHasItsLinks(self):
+        # The version a recovery starts from was read into a document that
+        # had no file yet, and a link says its file by the way from there:
+        # every link to another file was lost
+        self.both(lambda folder: self.recovered(folder, "none"))
+
+    def testAVersionOpenedAsADocumentHasItsLinks(self):
+        # The other road into a document that is new: a version of the file
+        # opened as a document is given the file's name before it is read
+        self.both(self.versionOpened)
+
+    def versionOpened(self, folder):
+        doc, path = self.linked(folder)
+        was = self.names(doc)
+        num = int(doc.Version.split()[0])
+        doc.openTransaction("turned")
+        doc.In.LinkedObject = doc.Beside.LinkedObject
+        doc.recompute()
+        doc.commitTransaction()
+        doc.save()
+        self.assertNotEqual(self.names(doc), was)
+        opened = doc.openTransactionVersion(num, False)
+        self.assertEqual(self.names(opened), was)
+        FreeCAD.closeDocument(opened.Name)
+        self.closeAll()
+        # ... and of a file no document has open
+        for name in ("a/In.FCStd", "a/sub/Under.FCStd", "c/Beside.FCStd"):
+            FreeCAD.openDocument(os.path.join(self.dir, *name.split("/")))
+        opened = FreeCAD.openFileVersion(path, num, False)
+        try:
+            self.assertEqual(self.names(opened), was)
+        finally:
+            FreeCAD.closeDocument(opened.Name)
+
+
 class LostFileKeptCases(unittest.TestCase):
     # A document opened while a file it reads is away, and saved then, keeps
     # what it has to that file: with the file back it reads it again (register

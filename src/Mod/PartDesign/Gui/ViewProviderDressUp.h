@@ -66,6 +66,9 @@ public:
     virtual QString getMenuName() const = 0;
 
     virtual void updateAddSubShapeIndicator();
+    /// The preview, and the made shape where that is shown instead, unless the
+    /// pick would come to nothing (TaskDressUpParameters::takesEditingPick)
+    bool isEditingPickSelectable(const std::string &subname) const override;
     /// A pick of the preview in the edit, for the base's edge a present
     /// reference names (TaskDressUpParameters::getPreviewTarget)
     bool redirectEditingPick(const std::string &subname, App::SubObjectT &target) const override;

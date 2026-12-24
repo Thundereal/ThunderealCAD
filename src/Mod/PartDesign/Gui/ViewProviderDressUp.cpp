@@ -33,6 +33,8 @@
 # include <TopExp.hxx>
 #endif
 
+#include <boost/algorithm/string/predicate.hpp>
+
 #include <App/DocumentObserver.h>
 #include <Gui/Application.h>
 #include <Gui/Control.h>
@@ -93,6 +95,19 @@ bool ViewProviderDressUp::setEdit(int ModNum) {
     } else {
         return inherited::setEdit(ModNum);
     }
+}
+
+bool ViewProviderDressUp::isEditingPickSelectable(const std::string &subname) const
+{
+    auto dlg = qobject_cast<TaskDlgDressUpParameters*>(Gui::Control().activeDialog());
+    if (!dlg || dlg->getDressUpView() != this || !dlg->getDressUpParameters())
+        return inherited::isEditingPickSelectable(subname);
+    const bool preview = inherited::isEditingPickSelectable(subname);
+    const std::string &prefix = PartDesign::FeatureAddSub::addsubElementPrefix();
+    if (!preview && boost::starts_with(subname, prefix))
+        return false;
+    return dlg->getDressUpParameters()->takesEditingPick(
+            subname.c_str() + (preview ? prefix.size() : 0), preview);
 }
 
 bool ViewProviderDressUp::redirectEditingPick(const std::string &subname,

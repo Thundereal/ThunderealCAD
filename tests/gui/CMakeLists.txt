@@ -7120,3 +7120,8 @@ fc_add_gui_test(GuiClimbReusesResidentMesh_tests_run climb-reuses-resident-mesh.
 # the user without a file (register 1020)
 fc_add_gui_test(GuiCamPostsWriteTheirFile_tests_run cam-posts-write-their-file.py
                 --timeout 300)
+
+# A reference picked by the mouse in a dress-up's panel, past its preview and
+# with the preview off (register 1042)
+fc_add_gui_test(GuiDressUpPicksBesidePreview_tests_run dressup-picks-beside-preview.py
+                --timeout 400)

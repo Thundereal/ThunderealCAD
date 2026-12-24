@@ -592,6 +592,19 @@ void TaskDressUpParameters::clearButtons(const selectionModes notThis)
         DressUpView->highlightReferences(false);
 }
 
+/// The plain name ("Face2") of an element of the base from a history. By its
+/// shape: a primitive's faces are named "Right", "Top", which nothing takes for
+/// a mapped name without its prefix
+static std::string baseElement(App::DocumentObject *base, const Data::MappedName &name)
+{
+    std::string res;
+    if (auto indexed = Part::Feature::getTopoShape(base).getIndexedName(name))
+        indexed.appendToStringBuffer(res);
+    else
+        name.appendToBufferWithPrefix(res);
+    return res;
+}
+
 void TaskDressUpParameters::onSelectionChanged(const Gui::SelectionChanges& msg)
 {
     auto DressUpView = getDressUpView();
@@ -660,7 +673,8 @@ void TaskDressUpParameters::onSelectionChanged(const Gui::SelectionChanges& msg)
                 showMessage("Ambiguous selection");
                 return;
             }
-            element = hist.element.appendToBufferWithPrefix(tmp);
+            tmp = baseElement(base, hist.element);
+            element = tmp.c_str();
         }
         if(element) {
             std::vector<App::SubObjectT> sels;
@@ -1054,6 +1068,13 @@ bool TaskDressUpParameters::getPreviewTarget(const char *element, App::SubObject
     return true;
 }
 
+bool TaskDressUpParameters::takesEditingPick(const char *element, bool preview)
+{
+    if (preview)
+        return selectionMode == none || getPreviewItem(element);
+    return selectionMode == refToggle;
+}
+
 QTreeWidgetItem *TaskDressUpParameters::getPreviewItem(const char *element)
 {
     auto DressUpView = getDressUpView();
@@ -1119,7 +1140,6 @@ QTreeWidgetItem *TaskDressUpParameters::getPreviewItem(const char *element)
     // Else by the history of the feature's own face the preview shows: back
     // to the base element it was made on (a chamfer's edge, a draft's face)
     const Part::TopoShape shape = pcDressUp->Shape.getShape();
-    std::string tmp;
     for (const auto &face : faces) {
         for (int i = 1, c = shape.countSubShapes(TopAbs_FACE); i <= c; ++i) {
             if (!face.IsPartner(shape.getSubShape(TopAbs_FACE, i)))
@@ -1128,10 +1148,9 @@ QTreeWidgetItem *TaskDressUpParameters::getPreviewItem(const char *element)
             for (auto &hist : pcDressUp->getElementHistory(pcDressUp, name.c_str())) {
                 if (hist.obj != base)
                     continue;
-                tmp.clear();
-                App::SubObjectT sel(base, hist.element.appendToBufferWithPrefix(tmp));
                 auto items = treeWidget->findItems(
-                        QString::fromUtf8(sel.getOldElementName().c_str()), Qt::MatchExactly);
+                        QString::fromUtf8(baseElement(base, hist.element).c_str()),
+                        Qt::MatchExactly);
                 for (auto item : items) {
                     if (!item->parent() && isBaseItem(item))
                         take(item);

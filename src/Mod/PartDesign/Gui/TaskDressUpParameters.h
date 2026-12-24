@@ -96,6 +96,12 @@ public:
      * which has none.
      */
     bool getPreviewTarget(const char *element, App::SubObjectT &target);
+    /** Whether a pick of the edited feature is for the panel. While it picks
+     * references, an element of the preview no reference made is not: it is
+     * passed over for the base behind it. Its made shape is then only, and
+     * traced back to the base (onSelectionChanged()).
+     */
+    bool takesEditingPick(const char *element, bool preview);
 
 protected Q_SLOTS:
     void onButtonRefAdd(const bool checked);

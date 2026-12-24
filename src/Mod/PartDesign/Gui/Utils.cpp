@@ -2113,6 +2113,33 @@ QColor refoundColor()
     return QColor(0xb0, 0x70, 0x00);
 }
 
+QColor refoundColor(const RefoundReference &found)
+{
+    return found.several ? QColor(Qt::red) : refoundColor();
+}
+
+QString refoundTip(const RefoundReference &found)
+{
+    if (found.several && found.related)
+        return QObject::tr("%1 is gone, and %n elements are related to it: each came of the "
+                           "same element as it did, and none is it for certain. None is "
+                           "taken: pick the one that is meant.",
+                           nullptr, found.several)
+                .arg(QString::fromStdString(found.was));
+    if (found.several)
+        return QObject::tr("%1 is gone, and %n elements came of it where one is wanted. None "
+                           "is taken: pick the one that is meant.",
+                           nullptr, found.several)
+                .arg(QString::fromStdString(found.was));
+    if (found.related)
+        return QObject::tr("Was %1, which is gone. This is related to it, not the same "
+                           "element: it came of the same element as %1 did, as the other half "
+                           "of a face that was split. Taken when this panel opened, for you "
+                           "to check. OK keeps it, Cancel leaves the reference as it was.")
+                .arg(QString::fromStdString(found.was));
+    return refoundTip(found.was, found.byPlace);
+}
+
 QString refoundTip(const std::string &was, bool byPlace)
 {
     if (byPlace)
@@ -2127,12 +2154,28 @@ QString refoundTip(const std::string &was, bool byPlace)
 }
 
 static void sayRefound(const std::vector<RefoundReference> &found, QStringList &said,
-                       QStringList &moved)
+                       QStringList &moved, QStringList *several = nullptr)
 {
     // each as "Edge8 is now Edge10", one that became several as
-    // "Edge13 is now Edge13, Edge17"
+    // "Edge13 is now Edge13, Edge17"; one that is only related as
+    // "Face4 in place of Face8 (related, not the same element)"
     std::vector<std::string> done;
     for (const auto &first : found) {
+        if (first.several) {
+            // nothing taken, nothing guessed: said apart
+            if (several)
+                *several << (first.related
+                        ? QObject::tr("%1 (%n related elements)", nullptr, first.several)
+                        : QObject::tr("%1 (%n elements came of it)", nullptr, first.several))
+                                .arg(QString::fromStdString(first.was));
+            continue;
+        }
+        if (first.related) {
+            said << QObject::tr("%1 in place of %2 (related, not the same element)")
+                            .arg(QString::fromStdString(first.now),
+                                 QString::fromStdString(first.was));
+            continue;
+        }
         if (first.byPlace) {
             moved << QObject::tr("%1 in place of %2").arg(QString::fromStdString(first.now),
                                                           QString::fromStdString(first.was));
@@ -2143,7 +2186,8 @@ static void sayRefound(const std::vector<RefoundReference> &found, QStringList &
         done.push_back(first.was);
         QStringList now;
         for (const auto &other : found) {
-            if (!other.byPlace && other.object == first.object && other.was == first.was)
+            if (!other.byPlace && !other.related && !other.several
+                    && other.object == first.object && other.was == first.was)
                 now << QString::fromStdString(other.now);
         }
         said << QObject::tr("%1 is now %2").arg(QString::fromStdString(first.was),
@@ -2198,8 +2242,8 @@ QString errorHeader(const char *error)
 
 QString refoundNote(const std::vector<RefoundReference> &found)
 {
-    QStringList said, moved;
-    sayRefound(found, said, moved);
+    QStringList said, moved, several;
+    sayRefound(found, said, moved, &several);
     QStringList notes;
     if (!said.isEmpty())
         notes << QObject::tr("Found again by name: %1.").arg(said.join(QStringLiteral("; ")));
@@ -2207,10 +2251,14 @@ QString refoundNote(const std::vector<RefoundReference> &found)
         notes << QObject::tr("A name had become another element's; the element the reference "
                              "was on is taken, found where it was: %1.")
                          .arg(moved.join(QStringLiteral("; ")));
-    if (notes.isEmpty())
-        return QString();
-    notes << QObject::tr("Selected in the view and marked here: check, "
-                         "then OK keeps it, Cancel leaves the reference as it was.");
+    if (!notes.isEmpty())
+        notes << QObject::tr("Selected in the view and marked here: check, "
+                             "then OK keeps it, Cancel leaves the reference as it was.");
+    // what was not taken, for being several: the reference stays missing
+    if (!several.isEmpty())
+        notes << QObject::tr("Not found for certain, several could be meant: %1. "
+                             "Nothing is taken; pick again.")
+                         .arg(several.join(QStringLiteral("; ")));
     return notes.join(QStringLiteral(" "));
 }
 
@@ -2231,7 +2279,8 @@ void selectRefound(const std::vector<RefoundReference> &found, bool add)
                 ? std::string() : path.substr(0, dot + 1);
     }
     for (const auto &ref : found) {
-        if (!ref.object || !ref.object->isAttachedToDocument())
+        // one not taken has nothing to show
+        if (!ref.object || !ref.object->isAttachedToDocument() || ref.several)
             continue;
         App::SubObjectT objT(ref.object, ref.now.c_str());
         if (parentVp) {
@@ -2249,13 +2298,22 @@ void selectRefound(const std::vector<RefoundReference> &found, bool add)
 }
 
 std::vector<std::string> refoundAnswers(App::DocumentObject *obj, const std::string &mapped,
-                                        const std::set<std::string> &used, bool single)
+                                        const std::set<std::string> &used, bool single,
+                                        bool *related, int *several)
 {
     std::vector<std::string> answers;
+    if (related)
+        *related = false;
+    if (several)
+        *several = 0;
     if (!obj || mapped.empty())
         return answers;
     std::string name, index;
-    for (auto &element : Part::Feature::getRelatedElements(obj, mapped.c_str())) {
+    // The related ones are asked for only where the panel can say what
+    // they are (register 1048)
+    bool loose = false;
+    for (auto &element : Part::Feature::getRelatedElements(obj, mapped.c_str(), true, true,
+                                                           related ? &loose : nullptr)) {
         name.clear();
         element.name.appendToBuffer(name);
         index.clear();
@@ -2265,8 +2323,16 @@ std::vector<std::string> refoundAnswers(App::DocumentObject *obj, const std::str
             continue;
         answers.push_back(index);
     }
-    if (single && answers.size() != 1)
+    // One that is only related is a guess the user is shown; of several,
+    // which one is not the panel's to say. Nor which of several that came
+    // of it, where the reference holds one.
+    if ((loose || single) && answers.size() != 1) {
+        if (several)
+            *several = static_cast<int>(answers.size());
         answers.clear();
+    }
+    if (related)
+        *related = loose;
     return answers;
 }
 
@@ -2346,27 +2412,43 @@ bool populateGeometryReferences(QTreeWidget *treeWidget, App::PropertyLinkSub &p
         std::string was = refs.back();
         if (boost::starts_with(was, Data::missingPrefix()))
             was.erase(0, Data::missingPrefix().size());
-        for(auto &element : Part::Feature::getRelatedElements(base,ref.c_str())) {
+        // What came of the element, all of it. Where nothing did, one that
+        // is only related to it -- the other half of a face that was
+        // split -- is taken too, here under the user's eyes and marked as
+        // what it is; of several such none is, and the row says so
+        // (register 1048).
+        bool related = false;
+        std::vector<std::pair<std::string, std::string>> candidates;
+        for(auto &element : Part::Feature::getRelatedElements(base,ref.c_str(),true,true,&related)) {
             tmp.clear();
             element.name.appendToBuffer(tmp);
-            if (!subSet.insert(tmp).second)
-                continue;
             indexedName.clear();
             element.index.appendToStringBuffer(indexedName);
-            if (!subSet.insert(indexedName).second)
+            if (subSet.count(tmp) || subSet.count(indexedName))
                 continue;
-            FC_WARN("guess element reference in " << prop.getFullName() << ": " << ref << " -> " << element.name);
+            candidates.emplace_back(tmp, indexedName);
+        }
+        int several = 0;
+        if (related && candidates.size() > 1) {
+            several = static_cast<int>(candidates.size());
+            candidates.clear();
+        }
+        for(auto &candidate : candidates) {
+            if (!subSet.insert(candidate.first).second || !subSet.insert(candidate.second).second)
+                continue;
+            FC_WARN("guess element reference in " << prop.getFullName() << ": " << ref << " -> "
+                    << candidate.first << (related ? " (related, not the same element)" : ""));
             auto item = new QTreeWidgetItem(treeWidget);
-            item->setText(0, QString::fromStdString(indexedName));
-            setGeometryItemText(item, indexedName);
+            item->setText(0, QString::fromStdString(candidate.second));
+            setGeometryItemText(item, candidate.second);
             if (refound)
-                refound->push_back({base, was, indexedName, false});
+                refound->push_back({base, was, candidate.second, false, related});
             if(!popped) {
                 refs.pop_back();
                 touched = true;
                 popped = true;
             }
-            refs.push_back(indexedName);
+            refs.push_back(candidate.second);
         }
         if(!popped) {
             std::string missingSub = refs.back();
@@ -2378,6 +2460,12 @@ bool populateGeometryReferences(QTreeWidget *treeWidget, App::PropertyLinkSub &p
             setGeometryItemText(item, refs.back());
             setGeometryItemReference(item, Data::newElementName(ref.c_str()));
             item->setForeground(0, Qt::red);
+            if (several) {
+                RefoundReference none {base, was, refs.back(), false, related, several};
+                item->setToolTip(0, refoundTip(none));
+                if (refound)
+                    refound->push_back(none);
+            }
             refs.back() = ref; // use new style name for future guessing
         }
     }

@@ -167,6 +167,13 @@ private:
     {
         int list;
         std::string was, now;
+        /// Not what came of the element the reference was on: one that is
+        /// only related to it (Part::Feature::getRelatedElements()), and
+        /// marked as that
+        bool related = false;
+        /// Nothing taken: so many could be meant; 'now' is the reference
+        /// as it is listed, still missing
+        int several = 0;
     };
     std::vector<Refound> refound;
     /// Those still listed, as the line says each (fillList())

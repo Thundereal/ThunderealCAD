@@ -573,18 +573,25 @@ public:
     std::array<Info,TopAbs_SHAPE+1> infos;
 
     std::map<ShapeRelationKey,QVector<Data::MappedElement> > relations;
+    /// the relations whose elements only share an ancestor with the one asked for
+    std::set<ShapeRelationKey> looseRelations;
 
     Cache(const TopoDS_Shape &s)
         :shape(s.Located(TopLoc_Location()))
     {}
 
-    void insertRelation(const ShapeRelationKey &key, const QVector<Data::MappedElement> &value)
+    void insertRelation(const ShapeRelationKey &key, const QVector<Data::MappedElement> &value,
+                        bool loose = false)
     {
         auto res = relations.insert(std::make_pair(key, value));
         if (res.second)
             res.first->first.name.compact();
         else
             res.first->second = value;
+        if (loose)
+            looseRelations.insert(res.first->first);
+        else
+            looseRelations.erase(res.first->first);
     }
 
     bool isTouched(const TopoDS_Shape &s)
@@ -1287,6 +1294,7 @@ bool TopoShape::canMapElement(const TopoShape &other) const {
     INIT_SHAPE_CACHE();
     other.INIT_SHAPE_CACHE();
     _Cache->relations.clear();
+    _Cache->looseRelations.clear();
     return true;
 }
 
@@ -7155,15 +7163,17 @@ void TopoShape::reTagElementMap(long tag, App::StringHasherRef hasher, const cha
 
 void TopoShape::cacheRelatedElements(const Data::MappedName &name,
                                      bool sameType,
-                                     const QVector<Data::MappedElement> & names) const
+                                     const QVector<Data::MappedElement> & names,
+                                     bool related) const
 {
     INIT_SHAPE_CACHE();
-    _Cache->insertRelation(ShapeRelationKey(name,sameType), names);
+    _Cache->insertRelation(ShapeRelationKey(name,sameType), names, related);
 }
 
 bool TopoShape::getRelatedElementsCached(const Data::MappedName &name,
                                          bool sameType,
-                                         QVector<Data::MappedElement> &names) const
+                                         QVector<Data::MappedElement> &names,
+                                         bool *related) const
 {
     if(!_Cache)
         return false;
@@ -7171,6 +7181,8 @@ bool TopoShape::getRelatedElementsCached(const Data::MappedName &name,
     if(it == _Cache->relations.end())
         return false;
     names = it->second;
+    if(related)
+        *related = _Cache->looseRelations.count(it->first) != 0;
     return true;
 }
 

@@ -51,6 +51,12 @@ REFOUND = QtGui.QColor(0xB0, 0x70, 0x00)
 
 # An element's kind, for "one of the faces"
 KINDS = {"Face": "faces", "Edge": "edges", "Vertex": "vertices"}
+# and for "not the same face"
+KIND = {"Face": "face", "Edge": "edge", "Vertex": "vertex"}
+
+# At the end of an element's FoundOnEdit: what was found is only related to
+# what the target was (Part::Element::relatedMark())
+RELATED = "~"
 
 
 def quoted(label):
@@ -83,6 +89,15 @@ def guessNote(element):
     sub = target[1][0] if target[1] else ""
     old = element.FoundOnEdit.rpartition(".")[2]
     kind = re.match(r"[A-Za-z]*", sub.rpartition(".")[2]).group(0)
+    if old.endswith(RELATED):
+        # not what the old one became: another element that came of the same
+        # one as it did (Part::Element::relatedMark())
+        return translate(
+            "PartElements",
+            "Guessed when this edit opened: %s is related to the old %s, which is gone, and "
+            "is not the same %s: both came of one. Check it carefully: OK keeps it, Cancel "
+            "leaves it missing.",
+        ) % (referenceText(target[0], sub), old[: -len(RELATED)], KIND.get(kind, "element"))
     return translate(
         "PartElements",
         "Guessed when this edit opened: %s, one of the %s the old %s became. Check it "
@@ -90,13 +105,21 @@ def guessNote(element):
     ) % (referenceText(target[0], sub), KINDS.get(kind, "elements"), old)
 
 
-def missingNote(element):
+def missingNote(element, several=0):
     """One line for an element whose reference is missing and nothing was
-    guessed, or None"""
+    guessed, or None. With several: so many elements are related to what the
+    target was, none of them it for certain, and none was taken"""
     for prop in ("Target", "Vertex"):
         link = getattr(element, prop, None)
         if link is None or link[0] is None or not link[1] or "?" not in link[1][0]:
             continue
+        if several and prop == "Target":
+            return translate(
+                "PartElements",
+                "%s: %s %s is missing, and %d elements are related to it, none of them it "
+                "for certain: none is taken. Pick it again with Replace, or Cancel to leave "
+                "it as it was.",
+            ) % (quoted(element.Label), prop, referenceText(link[0], link[1][0]), several)
         return translate(
             "PartElements",
             "%s: %s %s is missing. Pick it again with Replace, or Cancel to leave it as it was.",
@@ -196,6 +219,9 @@ class ElementsTaskPanel:
         self.form = self.makeForm()
         # Element name -> what its target was, for the ones found again
         self.refound = {}
+        # Element name -> how many elements are related to what its target
+        # was, where none was taken for being several
+        self.several = {}
         if transaction:
             self.findAgain()
         self.refresh()
@@ -290,12 +316,17 @@ class ElementsTaskPanel:
             target = element.Target
             if target is None or target[0] is None or not target[1]:
                 continue
-            found = Part.findElementAgain(element)
+            # What the old element became, the first of it; where it became
+            # nothing, the one element that is only related to it, marked as
+            # that; of several such none (register 1048)
+            found, related, several = Part.findElementAgain(element, True)
             if not found:
+                if several:
+                    self.several[element.Name] = several
                 continue
             was = target[1][0].replace("?", "")
             element.Target = (target[0], [found])
-            element.FoundOnEdit = was
+            element.FoundOnEdit = was + (RELATED if related else "")
             self.refound[element.Name] = was
             App.Console.PrintWarning("%s: %s\n" % (quoted(element.Label), guessNote(element)))
         if self.refound:
@@ -349,7 +380,7 @@ class ElementsTaskPanel:
             note
             for e in elements
             if e not in guessed and not e.Detach and self._broken(e)
-            for note in [missingNote(e)]
+            for note in [missingNote(e, self.several.get(e.Name, 0))]
             if note
         ]
         parts = []
@@ -437,6 +468,7 @@ class ElementsTaskPanel:
         target, sub = picks[0]
         element.Target = (target, [sub])  # clears FoundOnEdit
         self.refound.pop(element.Name, None)
+        self.several.pop(element.Name, None)
         element.Detach = False
         self.doc.recompute()
         Gui.Selection.clearSelection()

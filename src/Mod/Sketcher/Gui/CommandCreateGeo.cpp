@@ -42,6 +42,7 @@
 #include <Gui/CommandT.h>
 #include <Gui/Document.h>
 #include <Gui/MainWindow.h>
+#include <Gui/Notifications.h>
 #include <Gui/SelectionFilter.h>
 #include <Gui/View3DInventor.h>
 #include <Gui/View3DInventorViewer.h>
@@ -1451,13 +1452,26 @@ void CmdSketcherFixExternal::activated(int iMsg)
         return;
 
     openCommand("Fix external geometry");
+    std::vector<std::string> left;
     try {
-        sketch->fixExternalGeometry(sels);
+        left = sketch->fixExternalGeometry(sels);
         tryAutoRecomputeIfNotSolve(sketch);
     } catch(Base::Exception &e) {
         e.ReportException();
     }
     commitCommand();
+    if (!left.empty()) {
+        // not changed, and said: what the geometry became is not one
+        // element for certain (SketchObject::fixExternalGeometry())
+        Gui::TranslatedUserWarning(
+            sketch,
+            QObject::tr("Reference not fixed"),
+            QObject::tr("%n external geometry reference(s) left as they are: what the missing "
+                        "geometry became is not one element for certain. Remove the external "
+                        "geometry and pick it again.",
+                        nullptr,
+                        static_cast<int>(left.size())));
+    }
 }
 
 bool CmdSketcherFixExternal::isActive()

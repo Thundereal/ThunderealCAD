@@ -747,7 +747,12 @@ class AsmElement(AsmBase):
         if utils.getElement(shape, subs[1]):
             return
 
-        for mapped, element in Part.getRelatedElements(linked, subname):
+        # What came of the element, and only where that is one: this runs
+        # in a recompute too (AutoFixElement), and took the first of
+        # whatever was related to it
+        related = Part.getRelatedElements(linked, subname)
+        if len(related) == 1:
+            mapped, element = related[0]
             logger.msg('{} reference change {} {} -> {}',
                     self.Object.FullName, linked.FullName,
                     subs[0], subs[2], element)

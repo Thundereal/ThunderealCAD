@@ -384,6 +384,75 @@ started.
   `RefineNamesTest` 3, `RefineFromOlderFileTest` 3,
   `RelatedElementsNoGuessTest` 6 (`parttests/ElementNameTest.py`).
 
+- **Related is not the same (register 1048).** What the lookup answers
+  with is of two kinds, and it told no caller which. What *came of* the
+  asked element -- it holds one of the element's own names in its history:
+  the face itself under a later name, both halves of a face that was cut
+  in two -- is that element, for certain. What only *shares an ancestor*
+  with it -- matched by the end of its history: the left half of a split
+  face for the right half that a later feature took away, a pocket's face
+  for a pad's on the same sketch -- is another element, related to it. A
+  role asked alone is the exception: it is that end, and what came of it
+  in the one object is what came of the element.
+
+  Certain the other way round too: what the asked element itself came of,
+  where that is an element of the shape again -- the top of a box asked
+  for by the name it had while a hole cut it, once the hole no longer
+  reaches it. And a step that only names an element anew is no step,
+  either way: a body's `Top;:H2dc,F` is the `Top` of the box 2dc, so the
+  face a chamfer elsewhere made of that `Top` came of the asked one,
+  though the body's own name of it stands nowhere in its history. The
+  role is compared with its object there, as every entry is since 1044.
+
+  `Feature::getRelatedElements()` now answers with the certain ones alone.
+  A caller that can show the user what it found passes `related` and is
+  given the related ones where nothing certain answers, and told so; the
+  shape's cache of lookups keeps the kind with the answer. So the careless
+  caller is the safe one. Python the same:
+  `Part.getRelatedElements(obj, name)` is the certain ones,
+  `related=True` gives `(elements, isRelated)`.
+
+  Who asks, and what each does with it:
+
+  | caller | takes |
+  |---|---|
+  | attachment (`AttachEngine`), a `Part::Element`'s repair, an assembly joint following its element, a PMI reference (`ElementReference::resolve()`), face colours carried to a new shape, Assembly3's element fix | certain only; where the caller wants one element, only where one answers |
+  | the sketcher's *Fix external geometry* | the one certain element; of several, or of related ones, nothing is changed and the command says how many references it left |
+  | PartDesign's panels and dress-ups, the sheet metal panel | every certain element, as before; where none, the ONE related element, marked `related, not the same element` in the row, the panel's line and the feature's error, and OK is the user's yes; of several related ones none: the row stays missing and says that there are several |
+  | Part's elements panel | the first of several certain ones with its mark, as ruled 2026-12-13; one related element with the mark `~`; of several related ones none |
+
+  These act by themselves or on a click that shows nothing, and those act
+  under the user's eyes: that is the line between the first two rows and
+  the last two. The fillet dialog of Part looked up what a missing edge
+  had become and used none of it; that lookup is gone.
+
+  The price: a reference that a recompute used to move to a related
+  element is now missing and says so, until the user picks. It is the rule
+  of 13 December -- a recompute never guesses -- kept where the lookup
+  itself guessed.
+
+  *Measured*, by geometry, against the lookup as 1044 left it. The Part
+  document, 4677 lookups: 36 change, 69 answers that were another element
+  are gone, none that was the asked element; the 2 left that geometry does
+  not confirm hold the asked name in their history (a face a refine joined
+  with others, cut again later). The documents with links, 2255 lookups:
+  no answer changes. A large document, 15206 lookups: 219 change, 215 of
+  them to no answer. 12817 answers that were another element are gone, 40
+  of them the single answer of their lookup; and 119 answers that were
+  the asked element, in 114 lookups, 29 of them the single answer. Those
+  are elements whose names do not tell it: after a pattern or a mirror,
+  which makes the faces of the feature it repeats anew under other names;
+  a face joined with others, which keeps the history of the first alone
+  (register 1025); through a binder and a boolean in another body. So of
+  the 69 lookups the old rule answered with one element, it was right in
+  29. Of that document's own 583 references 4 are missing before and
+  after, and no object's state changes.
+  `RelatedElementsCertainTest` 5 (`parttests/ElementNameTest.py`), PMI
+  `TestRepair.test_the_other_half_does_not_answer_for_a_half_that_is_gone`,
+  the rows `GuiDressUpRelatedEdge`, `GuiSketchFixExternalCertain`,
+  `GuiSheetMetalRelatedEdge` and the related cases of
+  `GuiPartElementsRefound`.
+
 ## 7. Checks
 
 Python `parttests.PrimitiveNamesTest`, 12, and `PrimitiveNamesBodyTest`, 12: every kind's roles and

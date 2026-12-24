@@ -1243,16 +1243,32 @@ Feature::getElementFromSource(App::DocumentObject *obj,
 }
 
 QVector<Data::MappedElement>
-Feature::getRelatedElements(App::DocumentObject *obj, const char *name, bool sameType, bool withCache)
+Feature::getRelatedElements(App::DocumentObject *obj, const char *name, bool sameType,
+                            bool withCache, bool *related)
 {
+    if(related)
+        *related = false;
     auto owner = obj;
     auto shape = getTopoShape(obj,0,false,0,&owner); 
     QVector<Data::MappedElement> ret;
     Data::MappedElement mapped = shape.getElementName(name);
     if (!mapped.name)
         return ret;
-    if(withCache && shape.getRelatedElementsCached(mapped.name,sameType,ret))
+    // Elements that only share an ancestor with the one asked for are no
+    // answer unless the caller asked for them, and it is told then
+    // (register 1048).
+    bool loose = false;
+    auto answer = [&]() {
+        if(loose) {
+            if(related)
+                *related = true;
+            else
+                ret.clear();
+        }
         return ret;
+    };
+    if(withCache && shape.getRelatedElementsCached(mapped.name,sameType,ret,&loose))
+        return answer();
 #if 0
     auto ret = shape.getRelatedElements(name,sameType); 
     if(ret.size()) {
@@ -1283,7 +1299,10 @@ Feature::getRelatedElements(App::DocumentObject *obj, const char *name, bool sam
         types = {TopAbs_FACE, TopAbs_EDGE, TopAbs_VERTEX};
     }
 
-    auto source = getElementSource(owner,shape,mapped.name,sameType?element_type:0);
+    // the names the asked element had between two entries of its history
+    std::vector<Data::MappedName> sourceBetween;
+    auto source = getElementSource(owner,shape,mapped.name,sameType?element_type:0,
+                                   &sourceBetween);
     for(auto &src : source) {
         auto srcIndex = shape.getIndexedName(src.second);
         // An element of this shape: a shape without names hands any name
@@ -1308,27 +1327,59 @@ Feature::getRelatedElements(App::DocumentObject *obj, const char *name, bool sam
     // stands between two entries. Nothing answered then for a reference made
     // on the hole or on the solid at that time, and the wall was found by
     // geometry or lost (register 1000). A name with no tag in it -- a
-    // primitive's role, the same text in every primitive -- is none of these.
-    std::vector<Data::MappedName> same;
-    if(type != TopAbs_SHAPE) {
-        TopoShape named(shape);
-        if(!named.Hasher && owner)
-            named.Hasher = owner->getDocument()->getStringHasher();
-        same.push_back(mapped.name);
+    // primitive's role, the same text in every primitive -- is none of these
+    // by itself. Reached through such a step it is the element all the same,
+    // and the step tells whose: 'Top;:H2dc,F' is the 'Top' of object 2dc. It
+    // is kept with that object, and an element whose history holds the role
+    // as a name in that very object came of the element: a body's face that
+    // a chamfer elsewhere cut is named from the box's 'Top', not from the
+    // body's name of it (register 1048).
+    //
+    // The other way round the same holds: an element of today's shape that
+    // is, by such steps, a name the asked element's history holds is what
+    // the asked element came of -- the top of a box asked for by the name it
+    // had while a hole cut it, when the hole no longer reaches it.
+    TopoShape named(shape);
+    if(!named.Hasher && owner)
+        named.Hasher = owner->getDocument()->getStringHasher();
+    auto sameNames = [&named](const Data::MappedName &start, char kind,
+                              std::vector<Data::MappedName> &names,
+                              Data::MappedName &role, long &roleTag) {
+        names.push_back(start);
         for(;;) {
-            if(!renamesElement(same.back()))
+            if(!renamesElement(names.back()))
                 break;
             Data::MappedName original;
             std::vector<Data::MappedName> history;
-            if(!named.getElementHistory(same.back(),&original,&history))
+            if(!named.getElementHistory(names.back(),&original,&history))
                 break;
-            const Data::MappedName &before = history.empty() ? original : history.front();
-            if(before.findTagInElementName() < 0 || named.elementType(before) != element_type)
+            const Data::MappedName before = history.empty() ? original : history.front();
+            if(before.findTagInElementName() < 0) {
+                long tag = 0;
+                names.back().findTagInElementName(&tag,nullptr,nullptr,nullptr,true,false);
+                const std::string plain = before.toString();
+                if(tag && history.empty() && !plain.empty()
+                        && plain.find_first_of(";#") == std::string::npos)
+                {
+                    role = before;
+                    roleTag = std::abs(tag);
+                }
                 break;
-            same.push_back(before);
+            }
+            if(named.elementType(before) != kind)
+                break;
+            names.push_back(before);
         }
-    }
+    };
+    std::vector<Data::MappedName> same;
+    Data::MappedName role;
+    long roleTag = 0;
+    if(type != TopAbs_SHAPE)
+        sameNames(mapped.name,element_type,same,role,roleTag);
 
+    // The ranks of the element itself: its names, then its role, then what
+    // it came of. What is only related comes after these.
+    const int certain = (int)same.size() + 2;
     std::map<int,QVector<Data::MappedElement> > retMap;
     std::vector<Data::MappedName> between;
     // the objects whose elements answered for a name that tells none
@@ -1351,18 +1402,42 @@ Feature::getRelatedElements(App::DocumentObject *obj, const char *name, bool sam
             // of these.
             between.clear();
             auto src = getElementSource(owner,shape,related.name,traced,&between);
-            size_t level = 0;
-            for(;level<same.size();++level) {
+            int rank = -1;
+            for(size_t level=0;rank<0&&level<same.size();++level) {
                 const auto &known = same[level];
                 if(std::find(between.begin(),between.end(),known) != between.end()
                     || std::find_if(src.begin(),src.end(),
                             [&known](const std::pair<long,Data::MappedName> &v) {
                                 return v.second == known;
                             }) != src.end())
-                    break;
+                    rank = (int)level;
             }
-            if(level < same.size()) {
-                retMap[(int)level].push_back(related);
+            if(rank < 0 && roleTag
+                    && std::find_if(src.begin(),src.end(),
+                            [&role,roleTag](const std::pair<long,Data::MappedName> &v) {
+                                return std::abs(v.first) == roleTag && v.second == role;
+                            }) != src.end())
+                rank = (int)same.size();
+            if(rank < 0 && type != TopAbs_SHAPE) {
+                std::vector<Data::MappedName> own;
+                Data::MappedName ownRole;
+                long ownTag = 0;
+                sameNames(related.name,shapetype[0],own,ownRole,ownTag);
+                bool cameOf = false;
+                // the first entry is the asked name itself
+                for(size_t k=1;!cameOf&&k<source.size();++k) {
+                    const auto &entry = source[k];
+                    cameOf = std::find(own.begin(),own.end(),entry.second) != own.end()
+                        || (ownTag && std::abs(entry.first) == ownTag
+                                && entry.second == ownRole);
+                }
+                for(size_t k=0;!cameOf&&k<sourceBetween.size();++k)
+                    cameOf = std::find(own.begin(),own.end(),sourceBetween[k]) != own.end();
+                if(cameOf)
+                    rank = (int)same.size() + 1;
+            }
+            if(rank >= 0) {
+                retMap[rank].push_back(related);
                 continue;
             }
             int idx = (int)source.size()-1;
@@ -1390,7 +1465,7 @@ Feature::getRelatedElements(App::DocumentObject *obj, const char *name, bool sam
                 }
             }
             if(idx < (int)source.size()) {
-                retMap[idx + (int)same.size()].push_back(related);
+                retMap[idx + certain].push_back(related);
                 if(type == TopAbs_SHAPE && !src.empty())
                     roleObjects.insert(src.back().first);
             }
@@ -1402,10 +1477,18 @@ Feature::getRelatedElements(App::DocumentObject *obj, const char *name, bool sam
     // taking the first. It answers where one object alone has it.
     if(roleObjects.size() > 1)
         retMap.clear();
-    if(retMap.size())
+    if(retMap.size()) {
         ret = retMap.begin()->second;
-    shape.cacheRelatedElements(mapped.name,sameType,ret);
-    return ret;
+        // What holds one of the asked element's own names came of it. What
+        // was matched by the end of its history alone has an ancestor in
+        // common with it and is another element: the other half of a face
+        // that was split, a pocket's face for a pad's on the same sketch.
+        // A role is the exception: it is that end, and what came of it in
+        // the one object is what came of the element.
+        loose = type != TopAbs_SHAPE && retMap.begin()->first >= certain;
+    }
+    shape.cacheRelatedElements(mapped.name,sameType,ret,loose);
+    return answer();
 }
 
 TopoDS_Shape Feature::getShape(const App::DocumentObject *obj, const char *subname, 

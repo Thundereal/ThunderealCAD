@@ -385,19 +385,32 @@ bool populateRefElement(App::PropertyLinkSub *prop, QLabel *label, bool canTouch
             // one element it holds: taken where one answers (ruled
             // 2026-11-11; the first of several was taken before), and told
             // to the panel, which shows it
-            const auto answers = refoundAnswers(obj, sub.first, {}, true);
+            // What came of it; or, nothing having, the one element that is
+            // only related to it, marked as that (register 1048). Several
+            // of either are not taken, and the label says there are several.
+            bool related = false;
+            int several = 0;
+            const auto answers = refoundAnswers(obj, sub.first, {}, true, &related, &several);
+            std::string was = sub.second;
+            if (boost::starts_with(was, Data::missingPrefix()))
+                was.erase(0, Data::missingPrefix().size());
             if (!answers.empty()) {
-                FC_WARN("guess element reference: " << sub.first << " -> " << answers.front());
+                FC_WARN("guess element reference: " << sub.first << " -> " << answers.front()
+                        << (related ? " (related, not the same element)" : ""));
                 touched = true;
-                std::string was = sub.second;
-                if (boost::starts_with(was, Data::missingPrefix()))
-                    was.erase(0, Data::missingPrefix().size());
                 sub.second = answers.front();
                 prop->setValue(obj, {sub.second});
                 label->setProperty("refoundWas", QByteArray(was.c_str()));
                 label->setProperty("refoundNow", QByteArray(sub.second.c_str()));
+                label->setProperty("refoundRelated", related);
                 if (refound)
-                    *refound = RefoundReference {obj, was, sub.second};
+                    *refound = RefoundReference {obj, was, sub.second, false, related};
+            }
+            else if (several) {
+                RefoundReference none {obj, was, sub.second, false, related, several};
+                label->setToolTip(refoundTip(none));
+                if (refound)
+                    *refound = none;
             }
         }
         if(!touched)
@@ -411,7 +424,10 @@ bool populateRefElement(App::PropertyLinkSub *prop, QLabel *label, bool canTouch
         if (now == sub.second.c_str()) {
             fmt = QStringLiteral("<font color='%1'>%2</font>")
                     .arg(refoundColor().name(), QStringLiteral("%1:%2"));
-            label->setToolTip(refoundTip(label->property("refoundWas").toByteArray().constData()));
+            RefoundReference found {obj, label->property("refoundWas").toByteArray().constData(),
+                                    sub.second, false,
+                                    label->property("refoundRelated").toBool()};
+            label->setToolTip(refoundTip(found));
         }
         else {
             label->setProperty("refoundNow", QByteArray());

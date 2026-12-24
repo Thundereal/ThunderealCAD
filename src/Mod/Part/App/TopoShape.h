@@ -2709,13 +2709,17 @@ public:
 
     bool canMapElement(const TopoShape &other) const;
 
+    /// \a related: the names only share an ancestor with the element asked
+    /// for (Part::Feature::getRelatedElements())
     void cacheRelatedElements(const Data::MappedName & name,
                               bool sameType,
-                              const QVector<Data::MappedElement> & names) const;
+                              const QVector<Data::MappedElement> & names,
+                              bool related = false) const;
 
     bool getRelatedElementsCached(const Data::MappedName & name,
                                   bool sameType,
-                                  QVector<Data::MappedElement> &names) const;
+                                  QVector<Data::MappedElement> &names,
+                                  bool *related = nullptr) const;
 
     std::string getElementMapVersion() const override;
     bool checkElementMapVersion(const char * ver) const override;

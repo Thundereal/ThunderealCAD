@@ -342,23 +342,28 @@ def read(path):
 START_LIMIT = 90
 
 
-def prepared_env(runner, out):
-    """The environment the runner gives what it runs, made once"""
-    said = os.path.join(os.path.abspath(out), "environment.json")
-    code = "import json, os, sys; json.dump(dict(os.environ), open(sys.argv[1], 'w'))"
+def prepared_env(runner):
+    """The environment the runner gives what it runs, made once. It comes by the pipe
+    and is written to no file: a caller's environment may hold a token or a key"""
+    mark = "gui-test-suite environment:"
+    code = "import json, os, sys; print('\\n' + sys.argv[1] + json.dumps(dict(os.environ)))"
     why = ""
     for _ in range(3):
         try:
             # call: a runner with a blank in its path, as gui-test.cmd calls it
-            subprocess.run(["cmd", "/c", "call", runner, sys.executable, "-I", "-c", code, said],
-                           check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                           timeout=180)
-            with open(said, encoding="utf-8") as f:
-                env = json.load(f)
-            env.pop("FC_RUNNER", None)
-            return env
+            done = subprocess.run(["cmd", "/c", "call", runner, sys.executable, "-I", "-c", code,
+                                   mark],
+                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=180)
+            # json.dumps writes ASCII, whatever the console's code page
+            for line in done.stdout.decode("ascii", "replace").splitlines():
+                if line.startswith(mark):
+                    env = json.loads(line[len(mark):])
+                    env.pop("FC_RUNNER", None)
+                    return env
+            why = "exit %s and no environment printed" % done.returncode
+        # said by its kind alone: neither text may bring what was printed along
         except (subprocess.SubprocessError, OSError, ValueError) as e:
-            why = str(e)
+            why = type(e).__name__
     sys.exit("gui-test-suite: the runner made no environment: %s" % why)
 
 
@@ -706,7 +711,7 @@ def main():
                 f.write("".join(r + "\n" for r in removed))
         args.clone = snap
     if not args.summary_only:
-        args.env = prepared_env(args.runner, args.out)
+        args.env = prepared_env(args.runner)
         work = [(t, m) for t in tests for m in modes]
         desktops = ["fcad-gui-suite-%d" % i for i in range(args.jobs)]
         free = list(desktops)

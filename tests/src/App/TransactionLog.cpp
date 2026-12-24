@@ -7151,16 +7151,18 @@ TEST_F(TransactionLogTest, anUndoMakesNothingThatWaitedBefore)
 TEST_F(TransactionLogTest, anUndoLeavesWaitingWhatItsStepsRecomputeMade)
 {
     edit(doc(), "create", [&]() {
-        for (const char* name : {"A", "Reads", "Waits", "WaitsReads"})
+        for (const char* name : {"A", "Reads", "Waits", "WaitsReads", "Above"})
             make(name);
     });
     auto a = featureOf(doc(), "A");
     auto reads = featureOf(doc(), "Reads");
     auto waits = featureOf(doc(), "Waits");
     auto waitsReads = featureOf(doc(), "WaitsReads");
+    auto above = featureOf(doc(), "Above");   // reads one put off, not put off itself
     edit(doc(), "link", [&]() {
         reads->Link.setValue(a);
         waitsReads->Link.setValue(a);
+        above->Link.setValue(waits);
     });
     doc()->recompute();
     doc()->commitImplicitTransaction();
@@ -7169,6 +7171,8 @@ TEST_F(TransactionLogTest, anUndoLeavesWaitingWhatItsStepsRecomputeMade)
     waitsReads->touch();
     const long waited = waits->ExecCount.getValue();
     const long was = a->Integer.getValue();
+    ASSERT_FALSE(above->isTouched());
+    const bool aboveShown = above->mustRecompute();
 
     edit(doc(), "one", [&]() { a->Integer.setValue(1); });
     doc()->recompute();   // the full one: makes what waited too
@@ -7190,8 +7194,11 @@ TEST_F(TransactionLogTest, anUndoLeavesWaitingWhatItsStepsRecomputeMade)
     const long made = waits->ExecCount.getValue();
     const long madeReads = waitsReads->ExecCount.getValue();
     EXPECT_EQ(made, waited);
+    const long aboveMade = above->ExecCount.getValue();
     const std::size_t rows = log().store().transactions().size();
     doc()->recomputeAfterUndo(true);
+    EXPECT_EQ(above->ExecCount.getValue(), aboveMade) << "not made of what still waits";
+    EXPECT_EQ(above->mustRecompute(), aboveShown) << "shown as before the step";
     EXPECT_EQ(waits->ExecCount.getValue(), made) << "not made again";
     EXPECT_EQ(waitsReads->ExecCount.getValue(), madeReads) << "not made again";
     EXPECT_TRUE(waits->isTouched()) << "still marked, for the tree to show";
@@ -7209,6 +7216,44 @@ TEST_F(TransactionLogTest, anUndoLeavesWaitingWhatItsStepsRecomputeMade)
     doc()->recomputeAfterUndo(true);
     EXPECT_EQ(a->Integer.getValue(), 2);
     EXPECT_FALSE(doc()->isTouched());
+
+    // a second time round: the same marks, and no row of the undo's own
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    doc()->recomputeAfterUndo(true);
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    const std::size_t rowsAgain = log().store().transactions().size();
+    doc()->recomputeAfterUndo(true);
+    EXPECT_EQ(log().store().transactions().size(), rowsAgain);
+    EXPECT_TRUE(waits->isTouched());
+    EXPECT_TRUE(waitsReads->isTouched());
+    EXPECT_EQ(waits->ExecCount.getValue(), made);
+    EXPECT_EQ(waitsReads->ExecCount.getValue(), madeReads);
+    EXPECT_EQ(above->ExecCount.getValue(), aboveMade);
+    EXPECT_EQ(above->mustRecompute(), aboveShown);
+    EXPECT_FALSE(a->isTouched());
+
+    // saved so and opened again, they are still marked
+    const std::string path = tmp() + "txnlog-waits-on.FCStd";
+    ASSERT_TRUE(doc()->saveAs(path.c_str()));
+    const std::string copy = tmp() + "txnlog-waits-on-copy.FCStd";
+    ASSERT_TRUE(Base::FileInfo(path).copyTo(copy.c_str()));
+    App::Document* opened = App::GetApplication().openDocument(copy.c_str(), false);
+    ASSERT_TRUE(opened);
+    EXPECT_TRUE(featureOf(opened, "Waits")->isTouched());
+    EXPECT_TRUE(featureOf(opened, "WaitsReads")->isTouched());
+    EXPECT_FALSE(featureOf(opened, "A")->isTouched());
+    App::GetApplication().closeDocument(opened->getName());
+
+    // and the user's own recompute makes them, as any: nothing is put off
+    // for good
+    EXPECT_TRUE(waits->isTouched());
+    doc()->recompute();
+    EXPECT_GT(waits->ExecCount.getValue(), made);
+    EXPECT_GT(waitsReads->ExecCount.getValue(), madeReads);
+    EXPECT_GT(above->ExecCount.getValue(), aboveMade);
+    EXPECT_FALSE(waits->isTouched());
+    EXPECT_FALSE(waitsReads->isTouched());
+    EXPECT_FALSE(above->mustRecompute());
 }
 
 // A redo through the log is one recompute at its end, however many steps

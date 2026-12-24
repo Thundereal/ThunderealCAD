@@ -134,11 +134,26 @@ struct RefoundReference
     /// 'was' is the element the name finds now, 'now' the one it was on.
     /// Taken and shown the same way.
     bool byPlace = false;
+    /// Not the element the reference was on, which is gone, and nothing
+    /// that came of it: one that came of the same element as it did -- the
+    /// left half of a face for its right half (register 1048). A guess: it
+    /// is put in only here, in the panel, and its mark says what it is.
+    bool related = false;
+    /// Nothing taken: so many elements are related to the one the
+    /// reference was on and none is it for certain, or (not related) so
+    /// many came of it where the reference holds one. 'now' is the
+    /// reference as it is listed, still missing; the panel says there are
+    /// several.
+    int several = 0;
 };
 /// The colour such a reference is marked in where it is listed
 QColor refoundColor();
+/// The same, for one of them: one not taken (several) stays as missing is
+QColor refoundColor(const RefoundReference &found);
 /// What its row's, its cell's or its label's tip says
 QString refoundTip(const std::string &was, bool byPlace = false);
+/// The same, for one of them, of whatever kind it is
+QString refoundTip(const RefoundReference &found);
 /// What a panel's line says of those it found, empty for none
 QString refoundNote(const std::vector<RefoundReference> &found);
 /// Each of those it found as the line says it ("Edge8 is now Edge10")
@@ -176,9 +191,16 @@ void selectRefound(const std::vector<RefoundReference> &found, bool add = false)
  * mapped name: none of \a used. A list's reference takes them all -- an
  * edge a feature cut in two is its two halves; one that holds a single
  * element (\a single) takes the answer only where there is one.
+ *
+ * These are what came of the element the reference was on. Where nothing
+ * did, one element that is only related to it -- the other half of a face
+ * that was split -- is the answer, \a related told: a guess, for the panel
+ * to show as one. Several such are no answer. \a several tells how many
+ * there were where none is taken for being several, related or not.
  */
 std::vector<std::string> refoundAnswers(App::DocumentObject *obj, const std::string &mapped,
-                                        const std::set<std::string> &used, bool single);
+                                        const std::set<std::string> &used, bool single,
+                                        bool *related = nullptr, int *several = nullptr);
 
 /** Fill a panel's list with a property's references. Filled for the first
  * time (not refresh), a reference whose element the base has no more is

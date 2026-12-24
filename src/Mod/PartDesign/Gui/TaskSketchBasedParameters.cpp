@@ -898,23 +898,30 @@ void LinkSubWidget::refresh()
                 newSubs.push_back(subs[i]);
                 continue;
             }
+            bool related = false;
+            int several = 0;
             const auto answers = PartDesignGui::refoundAnswers(
-                    links[i], shadows[i].first, used[links[i]], singleElement);
-            if (answers.empty()) {
-                newLinks.push_back(links[i]);
-                newSubs.push_back(subs[i]);
-                continue;
-            }
+                    links[i], shadows[i].first, used[links[i]], singleElement,
+                    &related, &several);
             std::string was = subs[i];
             if (boost::starts_with(was, Data::missingPrefix()))
                 was.erase(0, Data::missingPrefix().size());
+            if (answers.empty()) {
+                newLinks.push_back(links[i]);
+                newSubs.push_back(subs[i]);
+                // several could be meant: none taken, and said
+                if (several)
+                    refound.push_back({links[i], was, subs[i], false, related, several});
+                continue;
+            }
             for (const auto &now : answers) {
                 FC_WARN("guess element reference in " << prop->getFullName()
-                        << ": " << subs[i] << " -> " << now);
+                        << ": " << subs[i] << " -> " << now
+                        << (related ? " (related, not the same element)" : ""));
                 used[links[i]].insert(now);
                 newLinks.push_back(links[i]);
                 newSubs.push_back(now);
-                refound.push_back({links[i], was, now});
+                refound.push_back({links[i], was, now, false, related});
             }
             touched = true;
         }
@@ -1001,8 +1008,8 @@ void LinkSubWidget::showRefound()
                 if (!item || rows[row].second[col] != found.now)
                     continue;
                 QSignalBlocker guard(table);
-                item->setForeground(PartDesignGui::refoundColor());
-                item->setToolTip(PartDesignGui::refoundTip(found.was));
+                item->setForeground(PartDesignGui::refoundColor(found));
+                item->setToolTip(PartDesignGui::refoundTip(found));
                 listed.push_back(found);
             }
         }
@@ -1507,17 +1514,25 @@ void LinkSubListWidget::refresh()
             auto link = prop->getValues()[i++];
             if (!link || !App::GeoFeature::hasMissingElement(shadow.second.c_str()))
                 continue;
-            const auto answers = PartDesignGui::refoundAnswers(link, shadow.first, used[link], false);
-            if (answers.empty())
-                continue;
+            bool related = false;
+            int several = 0;
+            const auto answers = PartDesignGui::refoundAnswers(link, shadow.first, used[link], false,
+                                                               &related, &several);
             std::string was = shadow.second;
             if (boost::starts_with(was, Data::missingPrefix()))
                 was.erase(0, Data::missingPrefix().size());
+            if (answers.empty()) {
+                // several could be meant: none taken, and said
+                if (several)
+                    refound.push_back({link, was, shadow.second, false, related, several});
+                continue;
+            }
             for (const auto &now : answers) {
                 FC_WARN("guess element reference in " << prop->getFullName()
-                        << ": " << shadow.second << " -> " << now);
+                        << ": " << shadow.second << " -> " << now
+                        << (related ? " (related, not the same element)" : ""));
                 used[link].insert(now);
-                refound.push_back({link, was, now});
+                refound.push_back({link, was, now, false, related});
             }
             answered[std::make_pair(link, shadow.second)] = answers;
         }
@@ -1587,16 +1602,20 @@ void LinkSubListWidget::showRefound()
         auto item = listWidget->item(i);
         const auto info = qvariant_cast<SubInfo>(item->data(Qt::UserRole));
         QStringList tips;
+        bool taken = false;
         for (const auto &found : refound) {
             if (info.objT.getObject() != found.object
                     || std::find(info.subs.begin(), info.subs.end(), found.now) == info.subs.end())
                 continue;
             listed.push_back(found);
+            taken = taken || !found.several;
             tips << QStringLiteral("%1: %2").arg(QString::fromStdString(found.now),
-                                                PartDesignGui::refoundTip(found.was));
+                                                PartDesignGui::refoundTip(found));
         }
         if (!tips.isEmpty()) {
-            item->setForeground(PartDesignGui::refoundColor());
+            // one of which nothing was taken stays as a missing one is
+            if (taken)
+                item->setForeground(PartDesignGui::refoundColor());
             item->setToolTip(tips.join(QStringLiteral("\n")));
         }
     }

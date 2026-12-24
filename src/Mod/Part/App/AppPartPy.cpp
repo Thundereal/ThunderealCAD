@@ -626,10 +626,14 @@ public:
             "path into it. Returns the Part::Element."
         );
         add_varargs_method("findElementAgain",&Module::findElementAgain,
-            "findElementAgain(element) -> str -- For a Part::Element whose target names\n"
-            "nothing now, the naming history's first answer: the subname to take, or ''.\n"
-            "For the Elements panel, where the user sees it and decides; a recompute\n"
-            "takes an answer only when it is the one answer."
+            "findElementAgain(element, detail=False) -> str -- For a Part::Element whose\n"
+            "target names nothing now, the naming history's first answer: the subname to\n"
+            "take, or ''. For the Elements panel, where the user sees it and decides; a\n"
+            "recompute takes an answer only when it is the one answer.\n"
+            "With detail=True the return is (subname, related, several). Where the old\n"
+            "element became nothing, an element that is only related to it (the other\n"
+            "half of a face that was split) is the answer and 'related' is True: show it\n"
+            "as that. Of several such none is given, and 'several' is how many there are."
         );
         add_varargs_method("historyAnswers",&Module::historyAnswers,
             "historyAnswers(obj, property) -> list of lists\n"
@@ -758,9 +762,15 @@ public:
             "           2: same as 1, but make sure 'subObj' is resolved if it is a link.\n"
             "* refine: refine the returned shape"
         );
-        add_varargs_method("getRelatedElements",&Module::getRelatedElements,
-            "getRelatedElements(obj,name,[sameType=True]):\n"
-            "Return a list of tuple(mapped_name, element_name) that are related to the input 'name'"
+        add_keyword_method("getRelatedElements",&Module::getRelatedElements,
+            "getRelatedElements(obj,name,sameType=True,withCache=True,related=False):\n"
+            "The elements of 'obj' that answer for the element name 'name' of an earlier state:\n"
+            "a list of tuple(mapped_name, element_name). Only what is that element for certain:\n"
+            "the element itself, what came of it, what it came of.\n"
+            "With related=True the return is (list, isRelated): where no such element is found,\n"
+            "the elements that only share an ancestor with it answer (the other half of a face\n"
+            "that was split) and isRelated is True. Such an answer is a guess: show it as one,\n"
+            "never take it silently."
         );
         add_varargs_method("getTransactionShape",&Module::getTransactionShape,
             "getTransactionShape(doc,ref,tag=0) -> Shape or None\n"
@@ -2090,14 +2100,20 @@ private:
     Py::Object findElementAgain(const Py::Tuple& args)
     {
         PyObject *pyObj;
-        if (!PyArg_ParseTuple(args.ptr(), "O!", &App::DocumentObjectPy::Type, &pyObj))
+        PyObject *detail = Py_False;
+        if (!PyArg_ParseTuple(args.ptr(), "O!|O", &App::DocumentObjectPy::Type, &pyObj, &detail))
             throw Py::Exception();
         PY_TRY {
             auto element = Base::freecad_dynamic_cast<Part::Element>(
                 static_cast<App::DocumentObjectPy*>(pyObj)->getDocumentObjectPtr());
             if (!element)
                 throw Py::TypeError("expects a Part::Element");
-            return Py::String(Part::Element::findByHistory(element->Target));
+            if (!PyObject_IsTrue(detail))
+                return Py::String(Part::Element::findByHistory(element->Target));
+            bool related = false;
+            int several = 0;
+            Py::String found(Part::Element::findByHistory(element->Target, &related, &several));
+            return Py::TupleN(found, Py::Boolean(related), Py::Long(several));
         } _PY_CATCH_OCC(throw Py::Exception())
     }
     Py::Object historyAnswers(const Py::Tuple& args)
@@ -2944,17 +2960,22 @@ private:
                 subObj?Py::Object(subObj->getPyObject(),true):Py::Object());
     }
 
-    Py::Object getRelatedElements(const Py::Tuple& args) {
+    Py::Object getRelatedElements(const Py::Tuple& args, const Py::Dict &kwds) {
         const char *name;
         PyObject *pyobj;
         PyObject *sameType=Py_True;
         PyObject *withCache=Py_True;
-        if (!PyArg_ParseTuple(args.ptr(), "O!s|OO", 
-                    &App::DocumentObjectPy::Type,&pyobj,&name,&sameType,&withCache))
+        PyObject *withRelated=Py_False;
+        static const std::array<const char *, 6> kwd_list {
+            "obj", "name", "sameType", "withCache", "related", nullptr};
+        if (!Base::Wrapped_ParseTupleAndKeywords(args.ptr(), kwds.ptr(), "O!s|OOO", kwd_list,
+                    &App::DocumentObjectPy::Type,&pyobj,&name,&sameType,&withCache,&withRelated))
             throw Py::Exception();
         auto obj = static_cast<App::DocumentObjectPy*>(pyobj)->getDocumentObjectPtr();
+        bool related = false;
         auto ret = Part::Feature::getRelatedElements(obj,name,
-                PyObject_IsTrue(sameType), PyObject_IsTrue(withCache));
+                PyObject_IsTrue(sameType), PyObject_IsTrue(withCache),
+                PyObject_IsTrue(withRelated) ? &related : nullptr);
         Py::List list;
         std::string tmp,tmp2;
         for(auto &v : ret) {
@@ -2964,6 +2985,8 @@ private:
             v.name.appendToBuffer(tmp2);
             list.append(Py::TupleN(Py::String(tmp2),Py::String(tmp)));
         }
+        if (PyObject_IsTrue(withRelated))
+            return Py::TupleN(list, Py::Boolean(related));
         return list;
     }
 

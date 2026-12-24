@@ -279,8 +279,9 @@ std::vector<PartDesignGui::RefoundReference> TaskDressUpParameters::listedRefoun
         for (const auto &found : refound) {
             for (int i = 0, count = treeWidget->topLevelItemCount(); i < count; ++i) {
                 auto row = treeWidget->topLevelItem(i);
+                // one of which nothing was taken is the missing row itself
                 if (getGeometryItemText(row) == found.now.c_str()
-                        && getGeometryItemReference(row).isEmpty()) {
+                        && getGeometryItemReference(row).isEmpty() == !found.several) {
                     listed.push_back(found);
                     break;
                 }
@@ -313,10 +314,13 @@ void TaskDressUpParameters::markRefound()
     for (const auto &found : refound) {
         for (int i = 0, count = treeWidget->topLevelItemCount(); i < count; ++i) {
             auto row = treeWidget->topLevelItem(i);
+            // one of which nothing was taken is the missing row itself: it
+            // stays as a missing one is listed, and its tip says why
             if (getGeometryItemText(row) != found.now.c_str()
-                    || !getGeometryItemReference(row).isEmpty())
+                    || getGeometryItemReference(row).isEmpty() == (found.several != 0))
                 continue;
-            row->setForeground(0, PartDesignGui::refoundColor());
+            if (!found.several)
+                row->setForeground(0, PartDesignGui::refoundColor());
             row->setToolTip(0, withRefound(row, row->toolTip(0)));
             break;
         }
@@ -325,12 +329,13 @@ void TaskDressUpParameters::markRefound()
 
 QString TaskDressUpParameters::withRefound(QTreeWidgetItem *row, const QString &tip) const
 {
-    if (!row || !getGeometryItemReference(row).isEmpty())
+    if (!row)
         return tip;
+    const bool missing = !getGeometryItemReference(row).isEmpty();
     for (const auto &found : refound) {
-        if (getGeometryItemText(row) != found.now.c_str())
+        if (getGeometryItemText(row) != found.now.c_str() || (found.several != 0) != missing)
             continue;
-        const QString was = PartDesignGui::refoundTip(found.was, found.byPlace);
+        const QString was = PartDesignGui::refoundTip(found);
         return tip.isEmpty() || tip.startsWith(was) ? (tip.isEmpty() ? was : tip)
                                                     : was + QStringLiteral("\n") + tip;
     }

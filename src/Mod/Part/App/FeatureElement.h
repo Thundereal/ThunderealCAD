@@ -170,16 +170,32 @@ public:
      * nothing now: the full subname to take, or empty. For the edit panel,
      * where the user sees it and decides; a recompute takes an answer only
      * when it is the one answer.
+     *
+     * The answers are what the element became. Where it became nothing, an
+     * element that is only related to it -- the other half of a face that
+     * was split -- is the answer, and \a related says so: the panel marks
+     * it as that. Of several such none is given, and \a several tells how
+     * many there are (register 1048).
      */
-    static std::string findByHistory(const App::PropertyLinkSub &prop);
+    static std::string findByHistory(const App::PropertyLinkSub &prop, bool *related = nullptr,
+                                     int *several = nullptr);
+    /// The mark at the end of FoundOnEdit for an element that is only
+    /// related to what Target was
+    static const char *relatedMark() { return "~"; }
     /** What the naming history traces a missing element to: the subname,
      * the path to the geometry in front, of each element of its best
      * answer. None when \a sub is not marked missing or \a shadow, the
      * reference's mapped name, is no mapped name. One answer is the element
      * followed (repair(), a Python joint's execute); several are a guess.
+     *
+     * Only what came of the element answers. With \a related, where
+     * nothing did, the elements only related to it do, and it is set
+     * (Part::Feature::getRelatedElements()): for a panel that shows them
+     * as what they are, never for a recompute.
      */
     static std::vector<std::string>
-    historyAnswers(App::DocumentObject *obj, const std::string &sub, const std::string &shadow);
+    historyAnswers(App::DocumentObject *obj, const std::string &sub, const std::string &shadow,
+                   bool *related = nullptr);
     /// The error for a reference neither its name nor its copy's geometry
     /// finds: which, that it is missing, and what to do
     static std::string missingTarget(const App::PropertyLinkSub &prop, const TopoShape &copy);

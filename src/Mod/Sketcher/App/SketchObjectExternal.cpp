@@ -3125,7 +3125,8 @@ void SketchObject::rebuildExternalGeometry(bool defining)
         THROWM(Base::RuntimeError, "Missing external geometry reference")
 }
 
-void SketchObject::fixExternalGeometry(const std::vector<int> &geoIds) {
+std::vector<std::string> SketchObject::fixExternalGeometry(const std::vector<int> &geoIds) {
+    std::vector<std::string> left;
     std::set<int> idSet(geoIds.begin(),geoIds.end());
     auto geos = ExternalGeo.getValues();
     auto objs = ExternalGeometry.getValues();
@@ -3143,18 +3144,35 @@ void SketchObject::fixExternalGeometry(const std::vector<int> &geoIds) {
         auto pos = ref.find('.');
         if(pos == std::string::npos) {
             FC_ERR("Invalid geometry reference " << ref);
+            left.push_back(ref);
             continue;
         }
         std::string objName = ref.substr(0,pos);
         auto obj = getDocument()->getObject(objName.c_str());
         if(!obj) {
             FC_ERR("Cannot find object in reference " << ref);
+            left.push_back(ref);
             continue;
         }
         
-        auto elements = Part::Feature::getRelatedElements(obj,ref.c_str()+pos+1);
+        // What is taken here is written without the user seeing which
+        // element it is: so only the one that is the missing element for
+        // certain. Where several came of it (an edge cut in two), or what
+        // answers is only related to it (the other part of an edge that
+        // was split, this part gone), which is meant is the user's to say:
+        // nothing is changed, and the command says so.
+        bool related = false;
+        auto elements = Part::Feature::getRelatedElements(obj,ref.c_str()+pos+1,true,true,&related);
         if(!elements.size()) {
             FC_ERR("No related reference found for " << ref);
+            left.push_back(ref);
+            continue;
+        }
+        if(related || elements.size() != 1) {
+            FC_WARN("Reference " << ref << " not changed: " << elements.size()
+                    << (related ? " related element(s), none of them the same for certain"
+                                : " elements came of it"));
+            left.push_back(ref);
             continue;
         }
 
@@ -3176,6 +3194,7 @@ void SketchObject::fixExternalGeometry(const std::vector<int> &geoIds) {
         ExternalGeometry.setValues(objs,subs);
         rebuildExternalGeometry();
     }
+    return left;
 }
 
 void SketchObject::updateGeometryRefs() {

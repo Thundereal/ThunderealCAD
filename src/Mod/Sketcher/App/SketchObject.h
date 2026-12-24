@@ -368,8 +368,14 @@ public:
     {
         return ExternalGeo.getSize();
     }
-    /// auto fix external geometry references
-    void fixExternalGeometry(const std::vector<int> &geoIds = {});
+    /** Put a missing external geometry on what its element became
+     *
+     * Only where that is one element and the same for certain (what came
+     * of it, Part::Feature::getRelatedElements()): the reference is
+     * changed without being shown, so no guess is taken (register 1048).
+     * @return the references left as they were, as they are written
+     */
+    std::vector<std::string> fixExternalGeometry(const std::vector<int> &geoIds = {});
 
     /// retrieves a vector containing both normal and external Geometry (including the sketch axes)
     std::vector<const Part::Geometry*> getCompleteGeometry() const;

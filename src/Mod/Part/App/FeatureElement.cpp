@@ -26,6 +26,8 @@
 #include <algorithm>
 #include <cstring>
 
+#include <boost/algorithm/string/predicate.hpp>
+
 #include <BRepBuilderAPI_MakeVertex.hxx>
 #include <BRep_Tool.hxx>
 #include <Geom_Conic.hxx>
@@ -346,11 +348,23 @@ App::DocumentObjectExecReturn *Element::execute()
     // (the user, 2026-12-13: the red stays, OK recomputes and clears it)
     if (!FoundOnEdit.getStrValue().empty()) {
         // "the old Face6": the element alone, without a path to it
-        const char *was = Data::findElementName(FoundOnEdit.getValue());
+        std::string found = FoundOnEdit.getStrValue();
+        const bool related = boost::ends_with(found, relatedMark());
+        if (related)
+            found.erase(found.size() - std::strlen(relatedMark()));
+        const char *was = Data::findElementName(found.c_str());
+        const std::string old = was && *was ? was : found;
+        // not what the old one became: another element that came of the
+        // same one as it did (register 1048)
+        if (related)
+            return new App::DocumentObjectExecReturn(
+                "Guessed when this edit opened: " + referenceText(Target)
+                + " is related to the old " + old + ", which is gone, and is not the same "
+                + kindOf(singleSubShape(shape.getShape())) + ": both came of one. Check it "
+                  "carefully: OK keeps it, Cancel leaves it missing.");
         return new App::DocumentObjectExecReturn(
             "Guessed when this edit opened: " + referenceText(Target) + ", one of the "
-            + kindOf(singleSubShape(shape.getShape()), true) + " the old "
-            + (was && *was ? was : FoundOnEdit.getValue())
+            + kindOf(singleSubShape(shape.getShape()), true) + " the old " + old
             + " became. Check it carefully: OK keeps it, Cancel leaves it missing.");
     }
     // The vertex is repaired as the target is: where its name names nothing
@@ -430,9 +444,12 @@ bool Element::updateVertexOffset(const TopoShape &geometry)
 }
 
 std::vector<std::string>
-Element::historyAnswers(App::DocumentObject *obj, const std::string &sub, const std::string &shadow)
+Element::historyAnswers(App::DocumentObject *obj, const std::string &sub, const std::string &shadow,
+                        bool *related)
 {
     std::vector<std::string> res;
+    if (related)
+        *related = false;
     if (!obj)
         return res;
     const char *element = Data::findElementName(sub.c_str());
@@ -446,22 +463,25 @@ Element::historyAnswers(App::DocumentObject *obj, const std::string &sub, const 
     auto geo = sobj ? sobj->getLinkedObject(true) : nullptr;
     if (!geo)
         return res;
-    for (const auto &related : Feature::getRelatedElements(geo, mapped)) {
+    for (const auto &element : Feature::getRelatedElements(geo, mapped, true, true, related)) {
         std::string found = prefix;
-        related.index.appendToStringBuffer(found);
+        element.index.appendToStringBuffer(found);
         res.push_back(std::move(found));
     }
     return res;
 }
 
 /// What the naming history says the missing element of \a prop became
-static std::vector<std::string> propertyHistoryAnswers(const App::PropertyLinkSub &prop)
+static std::vector<std::string> propertyHistoryAnswers(const App::PropertyLinkSub &prop,
+                                                       bool *related = nullptr)
 {
+    if (related)
+        *related = false;
     const auto &subs = prop.getSubValues();
     const auto &shadows = prop.getShadowSubs();
     if (subs.empty() || shadows.empty())
         return {};
-    return Element::historyAnswers(prop.getValue(), subs.front(), shadows.front().first);
+    return Element::historyAnswers(prop.getValue(), subs.front(), shadows.front().first, related);
 }
 
 bool Element::repair(App::PropertyLinkSub &prop, const TopoShape &copyShape, bool replaced)
@@ -516,9 +536,22 @@ bool Element::repair(App::PropertyLinkSub &prop, const TopoShape &copyShape, boo
     return true;
 }
 
-std::string Element::findByHistory(const App::PropertyLinkSub &prop)
+std::string Element::findByHistory(const App::PropertyLinkSub &prop, bool *related, int *several)
 {
-    const auto answers = propertyHistoryAnswers(prop);
+    if (several)
+        *several = 0;
+    bool loose = false;
+    const auto answers = propertyHistoryAnswers(prop, related ? &loose : nullptr);
+    if (related)
+        *related = loose;
+    // Of several elements the old one became, the first is offered: each
+    // is a part of it. Of several that are only related to it none is:
+    // each is another element, and which is meant is the user's to say.
+    if (loose && answers.size() > 1) {
+        if (several)
+            *several = static_cast<int>(answers.size());
+        return std::string();
+    }
     return answers.empty() ? std::string() : answers.front();
 }
 

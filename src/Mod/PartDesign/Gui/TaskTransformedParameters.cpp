@@ -514,32 +514,43 @@ void TaskTransformedParameters::setupBaseUI() {
         if(feat!=obj)
             feat = Base::freecad_dynamic_cast<PartDesign::Feature>(obj);
         std::vector<std::string> answers;
+        bool related = false;
+        int several = 0;
         if(feat && shadow.first.size()) {
             try {
                 feat->Shape.getShape().getSubShape(shadow.first.c_str());
             }catch(...) {
-                answers = PartDesignGui::refoundAnswers(obj, shadow.first, used[obj], false);
+                answers = PartDesignGui::refoundAnswers(obj, shadow.first, used[obj], false,
+                                                        &related, &several);
                 if(answers.empty())
                     sub = shadow.first; // use new style name for future guessing
             }
         }
-        if (answers.empty()) {
-            newValues.push_back(obj);
-            newSubs.push_back(sub);
-            continue;
-        }
         std::string was = shadow.second;
         if (boost::starts_with(was, Data::missingPrefix()))
             was.erase(0, Data::missingPrefix().size());
+        if (answers.empty()) {
+            newValues.push_back(obj);
+            newSubs.push_back(sub);
+            // several could be meant: none taken, and said
+            if (several)
+                refound.push_back({obj, was, shadow.second, false, related, several});
+            continue;
+        }
         for (const auto &now : answers) {
-            FC_WARN("guess element reference: " << shadow.first << " -> " << now);
+            FC_WARN("guess element reference: " << shadow.first << " -> " << now
+                    << (related ? " (related, not the same element)" : ""));
             used[obj].insert(now);
             newValues.push_back(obj);
             newSubs.push_back(now);
-            refound.push_back({obj, was, now});
+            refound.push_back({obj, was, now, false, related});
         }
         touched = true;
     }
+
+    // what could not be taken is said in the panel's line too
+    if(!touched && !refound.empty())
+        slotDiagnosis(QString());
 
     if(touched) {
         setupTransaction();
@@ -595,7 +606,11 @@ std::vector<PartDesignGui::RefoundReference> TaskTransformedParameters::listedRe
         const auto &subs = pcTransformed->OriginalSubs.getSubValues();
         for (const auto &found : refound) {
             for (std::size_t i = 0; i < objs.size() && i < subs.size(); ++i) {
-                if (objs[i] == found.object && subs[i] == found.now) {
+                // one of which nothing was taken: while it is still missing
+                if (objs[i] == found.object
+                        && (subs[i] == found.now
+                            || (found.several && Data::hasMissingElement(subs[i].c_str())
+                                && boost::ends_with(subs[i], found.was)))) {
                     listed.push_back(found);
                     break;
                 }

@@ -340,8 +340,13 @@ void TaskSheetMetalParameters::findAgain()
             if (ref.empty() || !shape.getSubShape(ref.c_str(), true).IsNull()) {
                 continue;
             }
+            // What came of the element; where nothing did, what is only
+            // related to it, which the list then marks as that
+            // (register 1048)
+            bool onlyRelated = false;
             std::vector<std::string> candidates;
-            for (const auto& related : Part::Feature::getRelatedElements(base, ref.c_str())) {
+            for (const auto& related :
+                 Part::Feature::getRelatedElements(base, ref.c_str(), true, true, &onlyRelated)) {
                 std::string name;
                 related.index.appendToStringBuffer(name);
                 if (name.rfind(element, 0) == 0
@@ -351,15 +356,20 @@ void TaskSheetMetalParameters::findAgain()
                     candidates.push_back(name);
                 }
             }
-            // one answer, or it is the user's to say
-            if (candidates.size() != 1) {
-                continue;
-            }
             std::string was = subs[k];
             if (was.rfind(Data::missingPrefix(), 0) == 0) {
                 was.erase(0, Data::missingPrefix().size());
             }
-            refound.push_back({i, was, candidates.front()});
+            // one answer, or it is the user's to say: of several none is
+            // taken, and the list says that there are several
+            if (candidates.size() != 1) {
+                if (!candidates.empty()) {
+                    refound.push_back(
+                        {i, was, subs[k], onlyRelated, static_cast<int>(candidates.size())});
+                }
+                continue;
+            }
+            refound.push_back({i, was, candidates.front(), onlyRelated});
             subs[k] = candidates.front();
             touched = true;
         }
@@ -372,6 +382,10 @@ void TaskSheetMetalParameters::findAgain()
         }
     }
     if (!changed) {
+        // what could not be taken is said all the same
+        if (!refound.empty()) {
+            fillList();
+        }
         return;
     }
     fillList();
@@ -379,6 +393,9 @@ void TaskSheetMetalParameters::findAgain()
     // and lit in the view, on the feature built on
     Gui::Selection().clearSelection();
     for (const Refound& found : refound) {
+        if (found.several) {
+            continue;
+        }
         auto list = references(found.list);
         App::DocumentObject* base = list ? list->getValue() : nullptr;
         if (base && base->getDocument()) {
@@ -843,7 +860,7 @@ void TaskSheetMetalParameters::fillList()
     }
     // those found again by name when the panel opened, while they are
     // listed: marked, each saying what it was, and all said in a line
-    QStringList said;
+    QStringList said, several;
     for (const Refound& found : refound) {
         QListWidget* widget = refLists[found.list].list;
         for (int row = 0; row < widget->count(); ++row) {
@@ -851,7 +868,39 @@ void TaskSheetMetalParameters::fillList()
             if (item->text().toStdString() != found.now) {
                 continue;
             }
+            if (found.several) {
+                // nothing taken: the reference stays missing, and says why
+                item->setToolTip(
+                    (found.related
+                         ? tr("%1 is gone, and %n elements are related to it: each came of the "
+                              "same element as it did, and none is it for certain. None is "
+                              "taken: pick the one that is meant.",
+                              nullptr,
+                              found.several)
+                         : tr("%1 is gone, and %n elements came of it. None is taken: pick "
+                              "the one that is meant.",
+                              nullptr,
+                              found.several))
+                        .arg(QString::fromStdString(found.was)));
+                several << (found.related
+                                ? tr("%1 (%n related elements)", nullptr, found.several)
+                                : tr("%1 (%n elements came of it)", nullptr, found.several))
+                               .arg(QString::fromStdString(found.was));
+                break;
+            }
             item->setForeground(QColor(0xb0, 0x70, 0x00));
+            if (found.related) {
+                item->setToolTip(tr("Was %1, which is gone. This is related to it, not the "
+                                    "same element: it came of the same element as %1 did, as "
+                                    "the other half of a face that was split. It is lit in "
+                                    "the view; OK keeps it, Cancel leaves the reference as "
+                                    "it was.")
+                                     .arg(QString::fromStdString(found.was)));
+                said << tr("%1 in place of %2 (related, not the same element)")
+                            .arg(QString::fromStdString(found.now),
+                                 QString::fromStdString(found.was));
+                break;
+            }
             item->setToolTip(tr("Was %1: found again by its name when this panel opened. "
                                 "It is lit in the view; OK keeps it, Cancel leaves the "
                                 "reference as it was.")
@@ -864,13 +913,19 @@ void TaskSheetMetalParameters::fillList()
     }
     refoundSaid = said;
     if (refoundNote) {
-        refoundNote->setVisible(!said.isEmpty());
-        refoundNote->setText(
-            said.isEmpty()
-                ? QString()
-                : tr("Found again by name: %1. Lit in the view and marked in the list: check, "
-                     "then OK keeps it, Cancel leaves the reference as it was.")
-                      .arg(said.join(QStringLiteral(", "))));
+        QStringList notes;
+        if (!said.isEmpty()) {
+            notes << tr("Found again by name: %1. Lit in the view and marked in the list: "
+                        "check, then OK keeps it, Cancel leaves the reference as it was.")
+                         .arg(said.join(QStringLiteral(", ")));
+        }
+        if (!several.isEmpty()) {
+            notes << tr("Not found for certain, several could be meant: %1. Nothing is "
+                        "taken; pick again.")
+                         .arg(several.join(QStringLiteral("; ")));
+        }
+        refoundNote->setVisible(!notes.isEmpty());
+        refoundNote->setText(notes.join(QStringLiteral(" ")));
     }
 }
 

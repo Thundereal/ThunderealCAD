@@ -301,8 +301,30 @@ public:
     static std::list<Data::HistoryItem> getElementHistory(App::DocumentObject *obj,
             const char *name, bool recursive=true, bool sameType=false);
 
+    /** The elements of an object that answer for an element name it has no more
+     *
+     * @param obj: the object asked
+     * @param name: an element name of an earlier state of it, or of what
+     *              it is made of
+     * @param sameType: only elements of the kind of the name
+     * @param withCache: remember the answer with the shape
+     * @param related: see below
+     *
+     * Without \a related, what answers is the element asked for, for
+     * certain: the element of that name, what came of it -- both halves of
+     * a face that was split -- or what it came of. Nothing else: a caller
+     * that moves a reference by itself, in a recompute, takes these and
+     * no guess (register 1048).
+     *
+     * With \a related, where none of those is found, the elements that
+     * only share an ancestor with the one asked for answer -- the left
+     * half of a face for its right half that is gone -- and \a related is
+     * set. Such an answer is a guess. It is for a caller that shows it to
+     * the user as one and leaves the yes to them.
+     */
     static QVector<Data::MappedElement>
-    getRelatedElements(App::DocumentObject *obj, const char *name, bool sameType=true, bool withCache=true);
+    getRelatedElements(App::DocumentObject *obj, const char *name, bool sameType=true,
+                       bool withCache=true, bool *related=nullptr);
 
     /** Obtain the element name from a feature based of the element name of its source feature
      *

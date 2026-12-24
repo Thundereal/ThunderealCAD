@@ -225,14 +225,58 @@ class SandboxPyodideTest(unittest.TestCase):
         self.assertEqual(said.count("Formulas run without the sandbox"), 1, said)
         self.assertIn("belongs to another version", said)
 
-    def test_a_guest_that_gives_no_answer_did_not_start(self):
-        # with a millisecond for it, the guest's answer to which version it
-        # is does not come: that is a sandbox that did not start, and no
-        # part of another version of the program
+    # What a guest that is held does when asked which version it is: the
+    # real module is loaded, and its answer waits. As the package of the
+    # module's name, which an import takes before the module beside it.
+    HELD = (
+        "import importlib.util, os, sys, time\n"
+        "_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\n"
+        "_so = [n for n in os.listdir(_dir) if n.startswith('_fcx_image.') and n.endswith('.so')]\n"
+        "_spec = importlib.util.spec_from_file_location('_fcx_image', os.path.join(_dir, _so[0]))\n"
+        "_real = importlib.util.module_from_spec(_spec)\n"
+        "_spec.loader.exec_module(_real)\n"
+        "sys.modules['_fcx_image'] = _real\n"
+        "_fcx = __import__('_fcx')\n"
+        "_surface = _fcx.surface\n"
+        "def _held():\n"
+        "    end = time.monotonic() + %d\n"
+        "    while time.monotonic() < end:\n"
+        "        pass\n"
+        "    return _surface()\n"
+        "_fcx.surface = _held\n"
+    )
+
+    def _with_guest_held(self, seconds):
+        """What the Report view says as formulas run with the guest that
+        waits so long before it says which version it is, given 300 ms and
+        300 more; and whether they ran in it."""
         mirror = self._staged_runtime()
         if not mirror:
             self.skipTest("no pinned pyodide distribution on this box")
-        said, routed = self._formulas_run({"PyodideDir": mirror, "BudgetMs": 1, "GraceMs": 1})
+        wheel = FreeCAD.ExpressionSandbox.imageInfo()["image"]
+        name = os.path.join(self.scratch, "held-%d" % seconds, os.path.basename(wheel))
+        os.makedirs(os.path.dirname(name))
+        with zipfile.ZipFile(wheel) as old, zipfile.ZipFile(name, "w") as new:
+            for item in old.infolist():
+                if not item.filename.endswith("RECORD"):
+                    new.writestr(item, old.read(item), zipfile.ZIP_DEFLATED)
+            new.writestr("_fcx_image/__init__.py", self.HELD % seconds)
+        return self._formulas_run(
+            {"PyodideDir": mirror, "PyodideWheel": name, "BudgetMs": 300, "GraceMs": 300}
+        )
+
+    def test_a_guest_that_gives_no_answer_did_not_start(self):
+        # A guest that is held before it says which version it is, far
+        # longer than the time it is given: that is a sandbox that did not
+        # start, and no part of another version of the program. The guest
+        # is MADE to wait: that it needs more than a millisecond by itself
+        # is nothing a fast box keeps to (register 1056).
+        # The same guest not held answers, and the formulas run in it: so
+        # it is the wait that the other one fails by
+        said, routed = self._with_guest_held(0)
+        self.assertTrue(routed, said)
+        self.assertNotIn("Formulas run without the sandbox", said)
+        said, routed = self._with_guest_held(60)
         self.assertFalse(routed, said)
         self.assertEqual(said.count("Formulas run without the sandbox"), 1, said)
         self.assertIn("it did not start, see the lines before", said)

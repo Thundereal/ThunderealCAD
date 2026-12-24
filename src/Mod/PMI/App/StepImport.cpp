@@ -462,7 +462,8 @@ private:
                                                   "StepAspects",
                                                   "How the STEP file groups the shapes of its "
                                                   "features, first and second: a pattern of "
-                                                  "features, a feature of several faces")
+                                                  "features, a feature of several faces",
+                                                  App::Prop_Hidden)
                     ->setValues(values);
             }
         }
@@ -1167,12 +1168,13 @@ private:
     }
 
     template<typename P>
-    static P* property(App::DocumentObject* obj, const char* name, const char* doc)
+    static P* property(App::DocumentObject* obj, const char* name, const char* doc,
+                       short attr = App::Prop_None)
     {
         auto prop = freecad_cast<P*>(obj->getPropertyByName(name));
         if (!prop) {
             prop = freecad_cast<P*>(
-                obj->addDynamicProperty(P::getClassTypeId().getName(), name, "PMI", doc));
+                obj->addDynamicProperty(P::getClassTypeId().getName(), name, "PMI", doc, attr));
         }
         return prop;
     }

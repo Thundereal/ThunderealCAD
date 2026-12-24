@@ -2495,13 +2495,68 @@ is drawn by the annotation, with the outline of its faces, while it is selected 
 the pointer (the user, 2026-12-23).
 
 **STEP.** The reader puts each annotation on its faces directly; the writer reads them from
-the annotation. What is written is as before: two annotations on one place are written
-with a shape aspect each unless the file read had them share one (10.26, `StepAspects`).
-Joining equal references on export is the next step.
+the annotation. What is on one place is written on one shape aspect: 10.31.
 
-Still to come: STEP export joins equal references (step 3); Reattach in the panel and the
-menu, with the others on the same place (step 5); the old interface and its tests'
-lines go (step 4).
+Still to come: Reattach in the panel and the menu, with the others on the same place
+(step 5); the old interface and its tests' lines go (step 4).
+
+### 10.31 Annotations on one place, one shape aspect in STEP (2026-12-24, register 975 step 3)
+
+In AP242 a tolerance and a size of one feature refer to ONE shape aspect of it; that is how
+a reader knows they are about the same thing. While an annotation pointed at a Feature
+object, two on one object were still written with a shape aspect each, and only what a
+file had shared was written shared. Now the place itself says it: the same elements, taken
+the same way (`ElementReference::samePlace`).
+
+**What NIST does** (counted on the 17 AP242 files of the February 2026 set, an annotation a
+tolerance or a size or location that has a value): 132 shape aspects carry two or more
+annotations. But the files are not of one mind: in 56 groups, different shape aspects of
+the very same faces carry an annotation each -- mostly a size and a position on two
+composites of the same holes (CTC-02, CTC-03, FTC-06, STC-08, STC-10). "Always one" would
+write those files differently from how they are. So (notes, 2026-12-24):
+
+1. **Read: as the file has it**, shared or apart. `StepAspects` keeps, for each side, the
+   file's text of the shape aspect and the entity's number, its identity; the export gives
+   it back and the writer puts on one shape aspect what has one text. A copy carries the
+   text, so it is with what it was copied from; a save and an undo keep it, being a
+   property.
+2. **Made here: one**, among those on the same place.
+3. **Made here on the place of something read**: it joins the file's shape aspect when the
+   file has exactly one there, a composite or a composite group; where the file keeps two
+   or more apart it joins neither and shares one with the others made here. Two of the
+   file's are never made one. (Where the file's one is a datum's feature itself or a centre
+   of symmetry, which the writer writes by what the file said, it is not joined either.)
+4. **Read, and put on other elements since**: its text no longer names its shapes -- every
+   one of them, and no other -- so it counts as made here, on its new place.
+
+`StepExport.cpp`: `setAspects` gives the writer the file's text as before and keeps each
+side of several shapes; `joinAspects`, once every set is written, sorts them by place and
+gives those made here the one text of rule 2 or 3 (a composite of no name, its identity a
+number no file's text has). One made here alone on its place is given none and is written
+exactly as before. A datum's own feature is left to the writer, which finds a PMI on a
+datum feature itself by its shapes.
+
+`StepAspects` is hidden: it is a text of the file's, not something to read or edit in the
+property view. It is made hidden by the import, and in a document saved while it was shown
+it is hidden as the document is read (`Annotation::onDocumentRestored`), which does not
+change the document. A script reads and sets it as before.
+
+**Not kept yet (register 1005).** A shape aspect of ONE face goes through another path of
+the writer, which makes a new one each time, and the kernel's reader says no text for it.
+NIST has 33 such that two or more annotations are on (CTC-05 1, FTC-07 3, FTC-08 12,
+FTC-09 3, FTC-10 2, FTC-11 4, STC-07 2, STC-10 6; 22 of them are also a member of another
+shape aspect, a datum's feature mostly); each is written once per annotation. The same for
+one all-around shape aspect two tolerances share (STC-08), and an all-around one loses its
+name and description. Annotations made here on one face are therefore not joined either.
+It needs the kernel; one design for all of it, later.
+
+**Tests.** `TestStep.TestStepSharedAspects`: made here on the same faces (two and three,
+another kind and other faces apart, one alone as before; read back and written again the
+same); one made here joining the one of CTC-01; a file that keeps two apart; a copy; one
+put elsewhere and its undo; the property hidden, in an older document too.
+`TestNistSet.test_every_ap242_file_round_trips` now compares each shape aspect of several
+faces WITH the number of annotations on it, for every file, and names what is not kept
+with its count (`NOT_SHARED_YET`), so that the day the kernel keeps it the test says so.
 
 ## 11. Decisions (made 2026-11-19)
 

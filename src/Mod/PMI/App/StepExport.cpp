@@ -303,6 +303,7 @@ public:
                 write(set, *ex);
             }
         }
+        joinAspects();
         for (auto& [v, ex] : _views) {
             guard(v, [&, v = v, ex = ex]() { view(v, *ex); });
         }
@@ -747,25 +748,153 @@ private:
         return true;
     }
 
+    /// One side of an annotation written, of several shapes: where it is, and what shape
+    /// aspect the file it was read from had it on
+    struct Side
+    {
+        TDF_Label label;
+        bool second;
+        /// The entries of its shapes' labels, each once, in their order
+        std::vector<std::string> entries;
+        /// The same sorted, after how they are taken (an axis, a centre plane): two of one
+        /// place are on the same shapes, taken the same way
+        std::string place;
+        /// How the file grouped these very shapes (its text of them, its identity before);
+        /// empty for one made here, and for one read whose shapes are others now
+        std::string theirs;
+    };
+
     /// How the file the annotation was read from grouped the shapes of one of its features
     /// (`StepAspects`: a pattern of features, a feature of several faces), by the labels they
-    /// are now: told the writer, which groups them so again when it names them all
+    /// are now: told the writer, which groups them so again when it names them all.
+    /// And with \a joins the side is kept, for what is on the same place to be written on
+    /// one shape aspect (joinAspects); a datum's feature is the writer's own matter
     void setAspects(App::DocumentObject* annotation, const TDF_Label& l, bool second,
                     const NCollection_Sequence<TDF_Label>& shapes,
-                    const std::vector<std::string>& names)
+                    const std::vector<std::string>& names, bool joins = true)
     {
+        Side side;
+        side.label = l;
+        side.second = second;
+        for (int i = 1; i <= shapes.Length(); ++i) {
+            TCollection_AsciiString e;
+            TDF_Tool::Entry(shapes.Value(i), e);
+            if (std::find(side.entries.begin(), side.entries.end(), e.ToCString())
+                == side.entries.end()) {
+                side.entries.emplace_back(e.ToCString());
+            }
+        }
+        bool whole = false;
+        const std::string structure = fileAspects(annotation, second, shapes, names, whole);
+        if (!structure.empty()) {
+            XCAFDoc_DimTolTool::SetAspectStructure(l, second, structure.c_str());
+        }
+        // One shape is one shape aspect of its own, shared with nothing yet (1005)
+        if (!joins || side.entries.size() < 2) {
+            return;
+        }
+        auto on = ElementReference::of(annotation, second ? 1 : 0);
+        std::vector<std::string> sorted = side.entries;
+        std::sort(sorted.begin(), sorted.end());
+        side.place = std::to_string(on ? int(on->getKind()) : -1);
+        for (auto& e : sorted) {
+            side.place += "," + e;
+        }
+        if (whole) {
+            side.theirs = structure;
+        }
+        _sides.push_back(side);
+    }
+
+    /// Annotations on the same shapes, taken the same way, on one shape aspect (STEP: a
+    /// tolerance and a size of one feature refer to one shape aspect of it). What was read
+    /// is written as its file had it, shared or apart, and is left alone here. One made
+    /// here -- or read and put on other shapes since -- joins the shape aspect the file has
+    /// on its place when the file has exactly one there; where the file has none, or keeps
+    /// two apart, those made here share one of their own, and one alone is written as ever.
+    /// Never are two of the file's made one. (The user's plan for 975, D2; notes
+    /// 2026-12-24.) The writer puts on one shape aspect what has one text, its identity
+    /// with it.
+    void joinAspects()
+    {
+        auto identity = [](const std::string& text) {
+            unsigned long n = 0;
+            for (std::size_t i = 1; i < text.size() && Step::isAsciiDigit(text[i]); ++i) {
+                n = n * 10 + static_cast<unsigned long>(text[i] - '0');
+            }
+            return n;
+        };
+        // An identity no file's text has
+        unsigned long next = 0;
+        std::map<std::string, std::vector<const Side*>> places;
+        for (auto& side : _sides) {
+            next = std::max(next, identity(side.theirs));
+            places[side.place].push_back(&side);
+        }
+        for (auto& [place, sides] : places) {
+            std::set<std::string> theirs;
+            std::vector<const Side*> mine;
+            for (auto side : sides) {
+                if (side->theirs.empty()) {
+                    mine.push_back(side);
+                }
+                else {
+                    theirs.insert(side->theirs);
+                }
+            }
+            if (mine.empty()) {
+                continue;
+            }
+            std::string text;
+            if (theirs.size() == 1) {
+                // The file's one, if it is a composite or a composite group. One that is a
+                // datum's feature itself, or a centre of symmetry, is written another way,
+                // by what the file said of it: not joined, as if the file had none
+                const std::string& only = *theirs.begin();
+                std::size_t at = only.find_first_not_of("0123456789", 1);
+                if (at != std::string::npos && (only[at] == 'C' || only[at] == 'G')) {
+                    text = only;
+                }
+            }
+            if (text.empty() && mine.size() > 1) {
+                text = "@" + std::to_string(++next) + "C{|}(";
+                for (auto& e : mine.front()->entries) {
+                    text += (text.back() == '(' ? "" : ",") + e;
+                }
+                text += ")";
+            }
+            if (text.empty()) {
+                continue;
+            }
+            for (auto side : mine) {
+                XCAFDoc_DimTolTool::SetAspectStructure(side->label, side->second, text.c_str());
+            }
+        }
+        _sides.clear();
+    }
+
+    /// The text of \a annotation's side as its file grouped it, its shapes named by the
+    /// entries of their labels as they are now; empty if it has none, or names a shape that
+    /// is not there. \a whole: it names every one of \a shapes, and no other of the part
+    std::string fileAspects(App::DocumentObject* annotation, bool second,
+                            const NCollection_Sequence<TDF_Label>& shapes,
+                            const std::vector<std::string>& names, bool& whole)
+    {
+        whole = false;
         auto prop =
             freecad_cast<App::PropertyStringList*>(annotation->getPropertyByName("StepAspects"));
         const std::size_t side = second ? 1 : 0;
         if (!prop || prop->getSize() <= int(side) || prop->getValues()[side].empty()) {
-            return;
+            return {};
         }
         // Each name of an element to its label's entry: a set of supplemental curves, all
         // its names to its one label
         std::map<std::string, std::string> entries;
+        std::set<std::string> every, named;
         for (int i = 1; i <= shapes.Length() && i <= int(names.size()); ++i) {
             TCollection_AsciiString e;
             TDF_Tool::Entry(shapes.Value(i), e);
+            every.insert(e.ToCString());
             const std::string& all = names[i - 1];
             for (std::size_t at = 0; at < all.size();) {
                 std::size_t end = std::min(all.find('+', at), all.size());
@@ -779,6 +908,7 @@ private:
             Step::renameAspects(prop->getValues()[side], [&](const std::string& name) {
                 auto it = entries.find(name);
                 if (it != entries.end()) {
+                    named.insert(it->second);
                     return std::vector<std::string> {it->second};
                 }
                 // Supplemental geometry the feature does not refer to (a centre of symmetry's
@@ -795,7 +925,8 @@ private:
                 TDF_Tool::Entry(supplemental->second, e);
                 return std::vector<std::string> {e.ToCString()};
             });
-        XCAFDoc_DimTolTool::SetAspectStructure(l, second, structure.c_str());
+        whole = !structure.empty() && int(names.size()) >= shapes.Length() && named == every;
+        return structure;
     }
 
     /// The callout's graphic, for STEP: in the part's coordinates, every
@@ -1138,7 +1269,7 @@ private:
         present(d, ex, obj);
         attr->SetObject(obj);
         _tool->SetDatum(shapes, l);
-        setAspects(d, l, false, shapes, names);
+        setAspects(d, l, false, shapes, names, false);
         ++_report.datums;
     }
 
@@ -1763,6 +1894,8 @@ private:
     std::map<const App::DocumentObject*, TDF_Label> _supplementalItems;
     /// The views of the sets written, each with its set's part
     std::vector<std::pair<View*, Exported*>> _views;
+    /// The sides of several shapes written, of every set: what joinAspects puts together
+    std::vector<Side> _sides;
     /// The label each callout was written as: what a view lists
     std::map<const App::DocumentObject*, TDF_Label> _labels;
     Step::WriteReport _report;

@@ -81,12 +81,21 @@ class TransactionDiffBar;
 class TransactionLogView : public Gui::DockWindow
 {
     Q_OBJECT
+    /// What the row or the version chosen gave the diff bar, a line a
+    /// value -- "id property before after", the two by their refs in the
+    /// log -- and the ops the store handed out for it (register 1019): a
+    /// row's are the sets it shows, not every op of the row. Made when
+    /// asked for.
+    Q_PROPERTY(QStringList diffValues READ diffValues)
+    Q_PROPERTY(qint64 diffOpsRead READ diffOpsRead)
 
 public:
     explicit TransactionLogView(Gui::Document* pcDocument, QWidget* parent = nullptr);
     ~TransactionLogView() override;
 
     const char* getName() const override { return "TransactionLogView"; }
+    QStringList diffValues() const;
+    qint64 diffOpsRead() const;
     void onUpdate() override;
 
 private Q_SLOTS:

@@ -12,6 +12,7 @@
 #include <iterator>
 #include <map>
 #include <set>
+#include <tuple>
 #include <vector>
 #include <sqlite3.h>
 #include <zipios++/zipfile.h>
@@ -9514,6 +9515,123 @@ TEST_F(TransactionLogTest, rowHeadsAndRangesAgreeWithTheFullRows)
         EXPECT_EQ(store->script(a1), "App.a = 1");
         EXPECT_EQ(store->script(a3), "");
         EXPECT_EQ(store->script(m6 + 100), "");
+    }
+    Base::FileInfo(path).deleteFile();
+}
+
+TEST_F(TransactionLogTest, objectSetsAreTheRowsOpsTheDiffKeeps)
+{
+    // Register 1019: the transaction panel compares what a row made of its
+    // objects' values -- the sets of an object's property with a value
+    // after. It read every op of the row and kept those; the store now
+    // hands out those alone. For every kind of row the answer is what was
+    // kept before: the same ops, whole, in idx order.
+    const std::string path = Base::FileInfo::getTempFileName("txnlog-objsets") + ".db";
+    {
+        auto store = App::TransactionStore::openSQLite(path);
+        // a value as the log names one, 40 hex digits (stored as 20 bytes),
+        // and one that is no hash (stored as text)
+        auto ref = [](int n) {
+            std::string hex(40, '0');
+            const std::string digits = std::to_string(n);
+            hex.replace(hex.size() - digits.size(), digits.size(), digits);
+            return hex;
+        };
+        std::vector<App::LogOp> ops;
+        auto op = [&](const char* what, const char* ckind, long cid, const char* prop,
+                      const std::string& before, const std::string& after) {
+            App::LogOp o;
+            o.op = what;
+            o.ckind = ckind;
+            o.cid = cid;
+            o.prop = prop;
+            o.ptype = "App::PropertyFloat";
+            o.vbefore = before;
+            o.vafter = after;
+            if (o.op == "create" || o.op == "remove") {
+                o.cname = "Box";
+                o.ctype = "Part::Box";
+            }
+            ops.push_back(o);
+            return &ops.back();
+        };
+        auto append = [&](const char* kind, const char* name) {
+            App::LogTransaction t;
+            t.kind = kind;
+            t.name = name;
+            const int64_t seq = store->append(t, ops);
+            ops.clear();
+            return seq;
+        };
+        std::vector<int64_t> rows;
+        // many sets, one property set twice, one recomputed, one that
+        // followed a shape, one with its touched state
+        for (int k = 0; k < 40; ++k)
+            op("set", "obj", 100 + k, "Placement", ref(k), ref(1000 + k));
+        op("set", "obj", 100, "Placement", ref(1000), ref(2000));
+        op("set", "obj", 100, "Shape", ref(1), ref(2))->derived = true;
+        op("set", "obj", 101, "Support", ref(3), ref(4))->followed = true;
+        op("set", "obj", 102, "Length", "10", "12")->touched = 3;
+        rows.push_back(append("user", "many sets"));
+        // mixed: made, deleted, a property added and taken away, the view's
+        // and the document's own, a set whose value after is not there yet
+        op("create", "obj", 9, "", "", "");
+        op("create", "view", 9, "", "", "");
+        op("set", "obj", 9, "Width", "", ref(5));
+        op("set", "view", 9, "LineWidth", "", ref(6));
+        op("set", "obj", 5, "Label", ref(7), "");
+        op("set", "view", 5, "ShapeColor", ref(8), "");
+        op("remove", "view", 5, "", "", "");
+        op("remove", "obj", 5, "", "", "");
+        op("addprop", "obj", 7, "Own", "", "");
+        op("set", "obj", 7, "Own", "", ref(9));
+        op("delprop", "obj", 7, "Old", ref(10), "");
+        op("set", "doc", 0, "Comment", ref(11), ref(12));
+        op("set", "obj", 7, "Height", ref(13), "");
+        op("set", "obj", 7, "Length", ref(14), ref(15));
+        rows.push_back(append("user", "mixed"));
+        // a delete: what each object was is kept, nothing after
+        for (int k = 0; k < 30; ++k) {
+            op("set", "obj", 200 + k, "Label", ref(k), "");
+            op("set", "view", 200 + k, "Visibility", ref(k), "");
+            op("remove", "view", 200 + k, "", "", "");
+            op("remove", "obj", 200 + k, "", "", "");
+        }
+        rows.push_back(append("user", "delete"));
+        // an implicit recompute's: only what was recomputed
+        op("set", "obj", 100, "Shape", ref(2), ref(16))->derived = true;
+        rows.push_back(append("implicit", "<implicit recompute>"));
+        // properties of the view alone
+        op("set", "view", 100, "ShapeColor", ref(17), ref(18));
+        op("set", "view", 101, "Visibility", ref(19), ref(20));
+        rows.push_back(append("user", "look"));
+        // a record, no op
+        rows.push_back(append("recompute", "recompute"));
+
+        using Fields = std::tuple<int64_t, int, std::string, std::string, long, std::string,
+                                  std::string, std::string, std::string, std::string,
+                                  std::string, std::string, bool, bool, int>;
+        auto fields = [](const App::LogOp& o) {
+            return Fields {o.txn, o.idx, o.op, o.ckind, o.cid, o.cname, o.ctype, o.prop,
+                           o.ptype, o.meta, o.vbefore, o.vafter, o.derived, o.followed,
+                           o.touched};
+        };
+        std::vector<size_t> counts;
+        for (int64_t seq : rows) {
+            std::vector<Fields> kept;
+            for (const auto& o : store->ops(seq)) {
+                if (o.ckind != "obj" || o.op != "set" || o.vafter.empty())
+                    continue;
+                kept.push_back(fields(o));
+            }
+            std::vector<Fields> asked;
+            for (const auto& o : store->objectSets(seq))
+                asked.push_back(fields(o));
+            EXPECT_EQ(asked, kept) << "row " << seq;
+            counts.push_back(asked.size());
+        }
+        EXPECT_EQ(counts, (std::vector<size_t> {44, 3, 0, 1, 0, 0}));
+        EXPECT_TRUE(store->objectSets(rows.back() + 100).empty());
     }
     Base::FileInfo(path).deleteFile();
 }

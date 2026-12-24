@@ -1206,6 +1206,20 @@ public:
         return out;
     }
 
+    std::vector<LogOp> objectSets(int64_t txn) override
+    {
+        // an empty value is stored as empty text (bindHash): its length 0
+        auto s = prepare("SELECT idx,op,ckind,cid,cname,ctype,prop,ptype,meta,vbefore,vafter,"
+                         "derived,touched FROM op WHERE txn=? AND op='set' AND ckind='obj'"
+                         " AND IFNULL(length(vafter),0)>0 ORDER BY idx");
+        sqlite3_bind_int64(s, 1, txn);
+        std::vector<LogOp> out;
+        while (stepRow(s))
+            out.push_back(readOp(s, txn));
+        sqlite3_reset(s);
+        return out;
+    }
+
     /// An op from a row of "SELECT idx,op,ckind,cid,cname,ctype,prop,ptype,
     /// meta,vbefore,vafter,derived,touched"
     LogOp readOp(sqlite3_stmt* s, int64_t txn)

@@ -879,6 +879,21 @@ class TestRepair(Base):
         self.assertNotIn("geometry", top.ConditionMessage)
         self.assertAlmostEqual(top.Shape.CenterOfMass.z, 10, 6)
 
+    def test_a_hole_elsewhere_leaves_a_holes_wall_alone(self):
+        """A second hole elsewhere: the first hole's wall is the same face, found by the
+        history of its name, and there is nothing to look at. It was told Remapped, 'by
+        geometry': the wall's later names did not lead back to the one referred to
+        (register 1000)"""
+        wall = self.feature(HOLE)
+        self.recompute()
+        second = self.doc.addObject("PartDesign::SubtractiveCylinder", "Second")
+        self.body.addObject(second)
+        second.Radius, second.Height = 2, 10
+        second.Placement = App.Placement(V(8, 10, 0), App.Rotation())
+        self.recompute()
+        self.assertEqual((wall.Condition, wall.ConditionMessage), ("Ok", ""))
+        self.assertAlmostEqual(wall.Shape.Area, 2 * 3.141592653589793 * 3 * 10, 6)
+
     def test_a_fillet_remaps_by_history(self):
         top = self.feature(TOP)
         self.recompute()

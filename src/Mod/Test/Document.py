@@ -22,6 +22,7 @@
 # ***************************************************************************/
 
 import FreeCAD, os, sys, unittest, tempfile
+import contextlib
 import shutil
 
 
@@ -15431,6 +15432,281 @@ class FolderSaveCases(unittest.TestCase):
         self.assertTrue(os.path.exists(victim))
         self.assertFalse(os.path.exists(stage))
         self.assertEqual(len(doc.Objects), 3)
+
+
+class HistoryKeptBySaveCases(unittest.TestCase):
+    # A save must not lose the history a document already has (register 1008).
+    # Where the new copy of it cannot be written -- no room in the temporary
+    # folder, or beside the document -- the save keeps the one the document
+    # had and says so, and the next one that can brings it up to date; where
+    # that one cannot be kept either, the save is refused.
+
+    def setUp(self):
+        self.param = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
+        self.mode = self.param.GetInt("TransactionLog", 2)
+        self.param.SetInt("TransactionLog", 2)
+        self.dir = tempfile.mkdtemp(prefix="fc-kept-")
+        self.docs = []
+
+    def tearDown(self):
+        for name in self.docs:
+            if name in FreeCAD.listDocuments():
+                FreeCAD.closeDocument(name)
+        self.param.SetInt("TransactionLog", self.mode)
+        shutil.rmtree(self.dir, True)
+
+    def track(self, doc):
+        self.docs.append(doc.Name)
+        doc.UndoMode = 1
+        return doc
+
+    def edit(self, doc, name, value):
+        doc.openTransaction(name)
+        doc.Obj.Integer = value
+        doc.commitTransaction()
+
+    def saved(self, name, folder):
+        path = os.path.join(self.dir, name if folder else name + ".FCStd")
+        if folder:
+            os.makedirs(path)
+        doc = self.track(FreeCAD.newDocument(name))
+        doc.openTransaction("create")
+        doc.addObject("App::FeatureTest", "Obj").Integer = 1
+        doc.commitTransaction()
+        doc.saveAs(path)
+        self.edit(doc, "two", 2)
+        doc.save()
+        return doc, path
+
+    def again(self, doc, path):
+        FreeCAD.closeDocument(doc.Name)
+        return self.track(FreeCAD.openDocument(path))
+
+    @contextlib.contextmanager
+    def noRoom(self, doc=None, size=64 * 1024):
+        # No file of this process grows past 64 KB: less than a copy of any
+        # history, more than all else these documents write. Where the system
+        # has no such limit (Windows) the copy is told to fail.
+        if doc:
+            doc.getTransactionLog()   # what is recorded so far is written
+        try:
+            import resource
+            import signal
+        except ImportError:
+            os.environ["FC_TXNLOG_COPY_FAILS"] = "1"
+            try:
+                yield
+            finally:
+                del os.environ["FC_TXNLOG_COPY_FAILS"]
+            return
+        handler = signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+        soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (size, hard))
+        try:
+            yield
+        finally:
+            resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
+            signal.signal(signal.SIGXFSZ, handler)
+
+    def history(self, path):
+        # The history a saved document has, its bytes; None where it has none
+        if os.path.isdir(path):
+            name = os.path.join(path, "History.db")
+            if not os.path.isfile(name):
+                return None
+            with open(name, "rb") as f:
+                return f.read()
+        import zipfile
+        import ArchiveMembers
+
+        with zipfile.ZipFile(path) as z:
+            if "blobs/History.db" not in z.namelist():
+                return None
+        return ArchiveMembers.readFile(path, "blobs/History.db")
+
+    def everything(self, path):
+        # A saved document as it is on the disk
+        out = {}
+        files = [path]
+        if os.path.isdir(path):
+            files = [os.path.join(at, n) for at, _, names in os.walk(path) for n in names]
+        for name in files:
+            with open(name, "rb") as f:
+                out[name] = f.read()
+        return out
+
+    def names(self, doc):
+        return [t["name"] for t in doc.getTransactionLog()]
+
+    def both(self, claim):
+        # In a file and as a folder
+        for folder in (False, True):
+            with self.subTest(form="folder" if folder else "file"):
+                claim(folder)
+
+    def testASaveKeepsTheHistoryItCannotAddTo(self):
+        self.both(self.keeps)
+
+    def keeps(self, folder):
+        doc, path = self.saved("Kept%d" % folder, folder)
+        before = self.history(path)
+        self.assertGreater(len(before), 64 * 1024)
+        doc = self.again(doc, path)
+        self.edit(doc, "three", 3)
+        with self.noRoom(doc):
+            doc.save()
+        # The document is saved, its history the one it had.
+        self.assertEqual(self.history(path), before)
+        doc = self.again(doc, path)
+        self.assertEqual(doc.Obj.Integer, 3)
+        names = self.names(doc)
+        for n in ("create", "two"):
+            self.assertIn(n, names)
+        self.assertNotIn("three", names)
+        # Which is not taken for what the document is: closed, and the
+        # document goes on from the file as found.
+        closed = [b["name"] for b in doc.getTransactionBranches() if b["closed"]]
+        self.assertEqual(len(closed), 1, closed)
+        # ... and says that it was saved so, not edited elsewhere.
+        found = doc.getTransactionVersions()[-1]
+        self.assertIn("could not be written", found["comment"], found)
+        # The next good save has all of it.
+        self.edit(doc, "four", 4)
+        doc.save()
+        doc = self.again(doc, path)
+        self.assertEqual(doc.Obj.Integer, 4)
+        names = self.names(doc)
+        for n in ("create", "two", "four"):
+            self.assertIn(n, names)
+
+    def testTheNextGoodSaveBringsTheHistoryUpToDate(self):
+        self.both(self.bringsUpToDate)
+
+    def bringsUpToDate(self, folder):
+        doc, path = self.saved("Next%d" % folder, folder)
+        self.edit(doc, "three", 3)
+        with self.noRoom(doc):
+            doc.save()
+        self.assertIsNotNone(self.history(path))
+        # Twice in a row changes nothing.
+        self.edit(doc, "four", 4)
+        with self.noRoom(doc):
+            doc.save()
+        self.assertIsNotNone(self.history(path))
+        self.edit(doc, "five", 5)
+        doc.save()
+        doc = self.again(doc, path)
+        self.assertEqual(doc.Obj.Integer, 5)
+        names = self.names(doc)
+        for n in ("create", "two", "three", "four", "five"):
+            self.assertIn(n, names)
+        self.assertEqual([b for b in doc.getTransactionBranches() if b["closed"]], [])
+
+    def testASaveThatCannotKeepTheHistoryIsRefused(self):
+        self.both(self.refuses)
+
+    def refuses(self, folder):
+        doc, path = self.saved("Refused%d" % folder, folder)
+        doc = self.again(doc, path)
+        # The one it has is gone too
+        os.remove(doc.getPropertyByName("History")["db"])
+        before = self.everything(path)
+        self.edit(doc, "three", 3)
+        with self.noRoom(doc):
+            with self.assertRaises(Exception) as caught:
+                doc.save()
+        self.assertIn("history", str(caught.exception))
+        self.assertEqual(self.everything(path), before)
+        # Nothing beside it, and the document is open with its change.
+        beside = [n for n in os.listdir(self.dir)
+                  if n.endswith(".save") or (n.startswith("Refused") and ".FCStd." in n
+                                             and not n.endswith(".FCBak"))]
+        self.assertEqual(beside, [])
+        self.assertEqual(doc.Obj.Integer, 3)
+        doc.save()
+        doc = self.again(doc, path)
+        self.assertEqual(doc.Obj.Integer, 3)
+        names = self.names(doc)
+        for n in ("create", "two", "three"):
+            self.assertIn(n, names)
+
+    def testASaveElsewhereTakesTheHistoryItHasAlong(self):
+        # To another file or folder, in either form: whole there, or refused
+        # and nothing made there that would be taken for the document.
+        self.both(self.takesAlong)
+
+    def takesAlong(self, folder):
+        for toFolder in (False, True):
+            with self.subTest(to="folder" if toFolder else "file"):
+                name = "From%d%d" % (folder, toFolder)
+                doc, path = self.saved(name, folder)
+                doc = self.again(doc, path)
+                before = self.history(path)
+                there = os.path.join(self.dir, name + "There" + ("" if toFolder else ".FCStd"))
+                if toFolder:
+                    os.makedirs(there)
+                self.edit(doc, "three", 3)
+                refused = False
+                with self.noRoom(doc):
+                    try:
+                        doc.saveAs(there)
+                    except Exception as e:
+                        self.assertIn("history", str(e))
+                        refused = True
+                self.assertFalse(refused and not toFolder, "it fits in a file")
+                self.assertEqual(self.history(path), before)
+                if refused:
+                    self.assertEqual(self.everything(there) if toFolder else {}, {})
+                    doc.saveAs(there)
+                else:
+                    self.assertEqual(self.history(there), before)
+                doc = self.again(doc, there)
+                self.assertEqual(doc.Obj.Integer, 3)
+                for n in ("create", "two"):
+                    self.assertIn(n, self.names(doc))
+
+    def testAHistoryThatCouldNotBeReadInStays(self):
+        # Opened where its history cannot be copied to the temporary folder,
+        # a document is worked in without it: a save, with room again, does
+        # not put the one that starts there in its place.
+        # Nor where there is no room for a log at all.
+        for size in (64, 16, 4):
+            with self.subTest(room="%d KB" % size):
+                self.both(lambda folder: self.staysUnread(folder, size))
+
+    def staysUnread(self, folder, size):
+        doc, path = self.saved("NotRead%d%d" % (folder, size), folder)
+        FreeCAD.closeDocument(doc.Name)
+        with self.noRoom(size=size * 1024):
+            doc = self.track(FreeCAD.openDocument(path))
+        self.edit(doc, "three", 3)
+        doc.save()
+        doc = self.again(doc, path)
+        self.assertEqual(doc.Obj.Integer, 3)
+        names = self.names(doc)
+        for n in ("create", "two"):
+            self.assertIn(n, names)
+        self.edit(doc, "four", 4)
+        doc.save()
+        doc = self.again(doc, path)
+        names = self.names(doc)
+        for n in ("create", "two", "four"):
+            self.assertIn(n, names)
+
+    def testADamagedHistoryIsNotKeptForever(self):
+        # What cannot be read ever again is replaced, which the open says and
+        # the save says once more: the document has a history from there on.
+        doc, path = self.saved("Damaged", True)
+        FreeCAD.closeDocument(doc.Name)
+        with open(os.path.join(path, "History.db"), "r+b") as f:
+            f.write(b"no database " * 1000)
+        doc = self.track(FreeCAD.openDocument(path))
+        self.assertEqual(doc.Obj.Integer, 2)
+        self.edit(doc, "three", 3)
+        doc.save()
+        doc = self.again(doc, path)
+        self.assertEqual(doc.Obj.Integer, 3)
+        self.assertIn("three", self.names(doc))
 
 
 class TransactionTwoProcessCases(unittest.TestCase):

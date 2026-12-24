@@ -7324,20 +7324,22 @@ bool Document::saveCopy(const char* _file, bool withHistory) const
             ~Guard() { flag = was; }
         } guard(d->savingWithoutHistory, !withHistory);
         App::LibraryPaths::settle(const_cast<Document&>(*this), true);
-        // Its links say their files from where the copy is (register 1069).
-        // The history is told what it is given while the copy is written,
-        // and it stores a value some time after it was given: so what it
-        // was given before goes in first, and what the copy gives it goes
-        // in before the copy is done, or the document's history
-        // would say a link from the copy's folder
-        struct Stored
+        // Its links say their files from where the copy is (register 1069)
+        CopyPaths copy(this, file);
+        // The history is told, and tells its worker nothing of this thread:
+        // it stores a value some time after it was given, so what it was
+        // given before goes in first, and what the copy gives it goes in
+        // before the copy is done, or the document's history would say a
+        // link from the copy's folder. The log is asked for again at the
+        // end: the write may make one, or let one go
+        struct Told
         {
-            TransactionLog* log;
-            void now() const
+            const Document& doc;
+            static void tell(TransactionLog* log, const std::string& file)
             {
                 try {
                     if (log)
-                        log->flush();
+                        log->copyWrittenTo(file);
                 }
                 catch (const Base::Exception& e) {
                     e.ReportException();
@@ -7345,13 +7347,12 @@ bool Document::saveCopy(const char* _file, bool withHistory) const
                 catch (...) {
                 }
             }
-            ~Stored() { now(); }
+            ~Told() { tell(doc.d->transactionLog.get(), std::string()); }
         };
-        {
-            Stored before {d->transactionLog.get()};
-        }
-        CopyPaths copy(this, file);
-        Stored stored {d->transactionLog.get()};
+        // (a set exported says the links its own way: no copy's folder)
+        const char* written = CopyPaths::fileOf(this);
+        Told::tell(getTransactionLog(), written ? std::string(written) : std::string());
+        Told told {*this};
         bool result = saveToFile(file.c_str());
         return result;
     }

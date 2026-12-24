@@ -55,8 +55,6 @@
 #include "Extension.h"
 #include "DocumentParams.h"
 #include "FileBlobManager.h"
-#include "ExportSet.h"
-#include "FileBlobManager.h"
 #include "FileHistory.h"
 #include "NamesOnly.h"
 #include "Property.h"
@@ -2304,16 +2302,15 @@ std::string TransactionLogCore::linksOfCopy(const std::string& xml) const
     // What is written into a copy says its links from the copy's folder, and
     // the snapshot of that save is taken from what is written: in the
     // document's history it is said as the document says it, which is the
-    // value it has there already. (What is put is put while the copy is
-    // written: Document::saveCopy() sees to it.)
-    const char* written = CopyPaths::fileOf(_history.home());
-    if (!written || xml.find(linkOfXml) == std::string::npos)
+    // value it has there already. The worker asks this, of its own log
+    // alone: which copy is being written is told to this log while it is
+    // idle (copyWrittenTo()), and nothing of another thread is read
+    if (_copyFile.empty() || xml.find(linkOfXml) == std::string::npos)
         return xml;
-    const std::string from(written);
     const std::string to = fileOfLinks(_history);
-    if (from.empty() || to.empty() || sameFolder(from, to))
+    if (to.empty() || sameFolder(_copyFile, to))
         return xml;
-    return xmlLinksMoved(xml, from, to);
+    return xmlLinksMoved(xml, _copyFile, to);
 }
 
 void TransactionLogCore::noteFullLink(const std::string& hash, const std::string& xml)
@@ -3028,6 +3025,15 @@ bool TransactionLog::notAdopted() const
 void TransactionLog::goesOnAlone()
 {
     _c._notAdopted = false;
+}
+
+void TransactionLog::copyWrittenTo(const std::string& file)
+{
+    // What was given before is stored first, and what the copy gave is
+    // stored before the copy is forgotten; and the worker, which reads this,
+    // is idle when it changes
+    flush();
+    _c._copyFile = file;
 }
 
 void TransactionLog::placesTakenBack()

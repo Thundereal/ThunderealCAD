@@ -27186,8 +27186,19 @@ Now (`Document::keepHistory`, called by `embedHistory`):
   the folder's file read where it is. Into another folder it is copied, sharing
   its content where the file system does that. The user is told once, and again
   after a good save in between.
+- *Where it is taken from.* What the store has; else the file the document was
+  opened from or last saved to (`historyPlace`), which under a new name is not
+  `FileName` any more. Where the temporary folder has no room for it, it is held
+  in memory (`FileBlobManager::holdBytes`, `putBack`), so a document can be saved
+  to another disk while that folder is full.
 - *That cannot be done either.* The save is refused with both reasons; the file
   or folder is as it was, the document open with its changes.
+- *It is nowhere any more.* The file it was in is gone, or was changed by another
+  program since. There is nothing a save could lose, so it goes on, with the
+  history the document has since it was opened, and says so. Only a save over the
+  changed file is refused, for what is there now is another's: "Save it under
+  another name". That the document has a history of its own from here holds once
+  the save is in (`historyAnew`); one that fails, and a copy, change nothing.
 - *The next good save* writes the log whole, as any first save does, the steps
   since included.
 - *What the file says.* The save takes an id of its own in `Version`, as a copy
@@ -27208,6 +27219,19 @@ Now (`Document::keepHistory`, called by `embedHistory`):
   itself (SQLite finds it malformed, or the file does not have what it names)
   is not kept: the open says that the next save puts a new one in its place, and
   that save says it again.
+- *A document opens, whatever its history is.* A part of the file that has no room
+  in the temporary folder is held in memory as it was read: the check above, that
+  what is written is whole, made a file whose history has more than 16 MB one that
+  did not open there. A history that would take more than 256 MB compressed in
+  memory (`FC_BLOB_HOLD_KB`) is left in the file and is one not read in. A
+  `History.db` cut off or empty ended the program at the open, and one with words
+  for numbers in its `meta` kept the document from opening: both are damaged ones
+  now, and any other error is said and the document opened.
+- *A Save As with no room.* The temporary folder takes the document's new name, for
+  which the log is closed. It could not be opened again there, and the next to
+  use it found no store: the program ended. It is opened again as soon as it
+  can be; the steps made without it are in no row, so the next one takes a
+  version.
 - *A log whose store could not be opened* stayed, with none, and its thread
   wrote to it: the program ended there (a folder, 17.5 MB left for a history of
   16.4). It is let go, and asked for again at the next step.

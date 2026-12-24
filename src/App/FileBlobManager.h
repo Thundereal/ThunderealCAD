@@ -121,6 +121,19 @@ public:
      */
     FileBlobHandle adoptBytes(const std::string& bytes, const char* extension = nullptr);
 
+    /** As adoptBytes(), the content compressed in memory whatever its size: for
+     * a save where there is no room for it in the transient directory. The
+     * store writes it at the next batch it can. Throws where too much is held
+     * so already.
+     */
+    FileBlobHandle holdBytes(const std::string& bytes, const char* extension = nullptr);
+
+    /** `bytes`, the content of `blob`, whose file is lost or not the document's
+     * to keep: a file of its own again, or held in memory where there is no
+     * room for one. False where that is too much, and `blob` as it was.
+     */
+    bool putBack(const FileBlobHandle& blob, const std::string& bytes);
+
     /// Existing blob for a content hash, or null. Never creates.
     FileBlobHandle find(const std::string& hash) const;
 
@@ -645,10 +658,16 @@ private:
                          const std::vector<std::shared_ptr<const BlobRawMember>>& added);
     /// Write what is in memory into segments. _writeMutex held.
     void flushLocked();
+    /// Whether `size` more of compressed content may be held in memory for
+    /// want of room on the disk
+    bool mayHold(std::size_t size) const;
+    /// Content for the next batch written; _mutex held
+    void noteUnflushed(const std::string& hash, std::shared_ptr<const BlobRawMember> member);
     /// adoptBytes() with the hash known, and the member when the caller has
     /// it compressed already -- the split on open copies it raw.
     FileBlobHandle adoptMember(const std::string& hash, const std::string& bytes,
-                               std::shared_ptr<BlobRawMember> member, const char* extension);
+                               std::shared_ptr<BlobRawMember> member, const char* extension,
+                               bool inMemory = false);
     /// Repack, delete and merge segments by what is live (sec 15.7-15.8).
     /// _writeMutex held.
     void maintain();

@@ -285,6 +285,8 @@ public:
     /// The history of the document's file could not be brought in at its open
     /// (register 1008): there it is still, and this log does not have it.
     bool notAdopted() const;
+    /// That history is not the file's any more: this log is what the file has
+    void goesOnAlone();
     /// Whether there is a store to write to
     bool isOpen() const;
     /** The file of a store copied to `to`, sharing its content where the file
@@ -948,6 +950,9 @@ public:
      * whole first.
      */
     void cleanOldValues();
+    /// Not where it was closed for its folder's new name and there was no room
+    /// to open it again (register 1008)
+    bool isOpen() const { return _store != nullptr; }
     /// One of them: 1 cleaned, 0 with nothing to clean, -1 not to be read
     int cleanOldValue(const std::string& hash);
     size_t trimCopy(TransactionStore& copy, const std::set<int64_t>& travel,

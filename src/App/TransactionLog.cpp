@@ -766,7 +766,18 @@ void TransactionLogCore::openStore()
         _path = dir + "/log.db";
         _store = TransactionStore::openSQLite(_path);
     }
-    readState();
+    try {
+        readState();
+    }
+    catch (const std::exception& e) {
+        // A number that is none: a store that is damaged
+        _store.reset();
+        THROWM(Base::RuntimeError, std::string("the transaction log is malformed: ") + e.what());
+    }
+    catch (...) {
+        _store.reset();   // open is open whole
+        throw;
+    }
 }
 
 void TransactionLogCore::refreshReader()
@@ -1402,6 +1413,14 @@ bool TransactionLogCore::adoptEmbedded(const std::string& path, const std::strin
     }
     if (!why.empty()) {
         FC_ERR("cannot adopt the embedded history of " << _history.path() << ": " << why);
+        if (why.find("malformed") != std::string::npos
+            || why.find("not a database") != std::string::npos) {
+            // Damaged, which no other open will get past either
+            _store.reset();
+            TransactionLog::deleteStore(_path);
+            openStore();
+            THROWM(Base::RuntimeError, why);
+        }
         // The file has it still, and every save keeps it there (registers 857,
         // 1008: Document::keepHistory())
         _notAdopted = true;
@@ -1490,6 +1509,8 @@ TransactionLogCore& TransactionLogCore::of(FileHistory& history)
     auto& core = history.logCore();
     if (!core)
         core = std::make_shared<TransactionLogCore>(history);
+    else if (!core->_store)
+        core->openStore();   // closed for a rename, and no room then to open it again
     return *core;
 }
 
@@ -1727,7 +1748,6 @@ TransactionLog::TransactionLog(Document& doc, const LogVersion* at)
     , _c(TransactionLogCore::of(_history))
     , _doc(doc)
 {
-    _c._cursors.insert(this);
     // A reader's store is another process's, and never written
     if (!_c._readsOther && _c._store->getMeta("document").empty())
         _c._store->setMeta("document", _doc.Uid.getValueStr());
@@ -1753,6 +1773,7 @@ TransactionLog::TransactionLog(Document& doc, const LogVersion* at)
         }
     }
     _config = CaptureConfig(doc);
+    _c._cursors.insert(this);   // last: one that throws has no destructor to take it out
 }
 
 void TransactionLog::pickBranch()
@@ -2914,6 +2935,11 @@ std::string TransactionLog::noteSave(const std::string& trigger)
 bool TransactionLog::notAdopted() const
 {
     return _c._notAdopted;
+}
+
+void TransactionLog::goesOnAlone()
+{
+    _c._notAdopted = false;
 }
 
 bool TransactionLog::isOpen() const

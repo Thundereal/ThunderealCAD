@@ -45,6 +45,7 @@
 #endif
 
 #include <cstdio>
+#include <cstdlib>
 #ifdef _WIN32
 # include <io.h>
 # include <windows.h>
@@ -2319,7 +2320,23 @@ bool FileBlobManager::restoreFromArchive(const std::string& source)
             ext.clear();
         }
         member->name = hash + (ext.empty() ? "" : "." + ext);
-        FileBlobHandle blob = adoptMember(hash, bytes, std::move(member), ext.c_str());
+        FileBlobHandle blob;
+        try {
+            blob = adoptMember(hash, bytes, member, ext.c_str());
+        }
+        catch (const Base::FileSystemError& e) {
+            // No room for a large one's file: held in memory as it was read,
+            // not a document that does not open for it (register 1008). A
+            // history past the bound is left where it is, and said to be; what
+            // else is in the file the document cannot be without.
+            if (entry.name == prefix + Document::historyFileName()
+                && !mayHold(member->data.size())) {
+                FC_ERR("The history in " << source << " is not read: " << e.what());
+                continue;
+            }
+            FC_WARN("Included file " << entry.name << " is held in memory: " << e.what());
+            blob = adoptMember(hash, bytes, member, ext.c_str(), true);
+        }
         nameRestored(blob, entry.name);
         hold(std::move(blob));
         ++served;
@@ -2488,6 +2505,44 @@ FileBlobHandle FileBlobManager::blobInPlace(const std::string& path)
     return adoptInPlace(file, hash, static_cast<uint64_t>(Base::FileInfo(file).size()));
 }
 
+bool FileBlobManager::putBack(const FileBlobHandle& blob, const std::string& bytes)
+{
+    const std::string ext = blob->extension();
+    std::string copy;
+    try {
+        copy = writeNewFile(bytes, ext.c_str());
+    }
+    catch (const Base::Exception& e) {
+        // No room: the folder it was in may be gone by the next save, so it is
+        // held in memory (register 1008)
+        auto member = encodeMember(bytes, blob->hash() + (ext.empty() ? "" : "." + ext),
+                                   deflates());
+        if (!mayHold(member->data.size())) {
+            FC_ERR("Included file " << blob->hash() << ": " << e.what());
+            return false;
+        }
+        FC_WARN("Included file " << blob->hash() << " is held in memory: " << e.what());
+        std::lock_guard<std::mutex> guard(_mutex);
+        blob->_ext = ext;
+        blob->_packed = true;
+        blob->_segment = 0;
+        noteUnflushed(blob->hash(), std::move(member));
+        blob->_materialized.store(false, std::memory_order_release);
+        // Its path is given up before it is said to be ours: release() deletes
+        // the file of what is, and this one may be another folder's
+        if (!blob->inPlace() && !blob->_path.empty())
+            Base::FileInfo(blob->_path).deleteFile();
+        blob->_path.clear();
+        blob->_inPlace.store(false, std::memory_order_release);
+        return true;
+    }
+    std::lock_guard<std::mutex> guard(_mutex);
+    blob->_path = copy;
+    blob->_inPlace.store(false, std::memory_order_release);
+    blob->_materialized.store(true, std::memory_order_release);
+    return true;
+}
+
 void FileBlobManager::copyIn(const std::string& path)
 {
     // An in-place blob's path is canonical (restoreFromDirectory()).
@@ -2507,17 +2562,7 @@ void FileBlobManager::copyIn(const std::string& path)
                    << " to keep it");
             continue;
         }
-        std::string copy;
-        try {
-            copy = writeNewFile(bytes, blob->extension().c_str());
-        }
-        catch (const Base::Exception& e) {
-            FC_ERR("Included file " << blob->hash() << ": " << e.what());
-            continue;
-        }
-        std::lock_guard<std::mutex> guard(_mutex);
-        blob->_path = copy;
-        blob->_inPlace.store(false, std::memory_order_release);
+        putBack(blob, bytes);
     }
 }
 
@@ -3027,13 +3072,36 @@ FileBlobHandle FileBlobManager::adoptBytes(const std::string& bytes, const char*
     return adoptMember(hashBytes(bytes), bytes, nullptr, extension);
 }
 
+FileBlobHandle FileBlobManager::holdBytes(const std::string& bytes, const char* extension)
+{
+    const std::string hash = hashBytes(bytes);
+    const std::string ext = plainExtension(extension);
+    auto member = encodeMember(bytes, hash + (ext.empty() ? "" : "." + ext), deflates());
+    if (!mayHold(member->data.size()))
+        THROWM(Base::FileSystemError, "there is no room for it in the temporary folder, and it is "
+                                      "too large to be held in memory")
+    return adoptMember(hash, bytes, std::move(member), extension, true);
+}
+
+bool FileBlobManager::mayHold(std::size_t size) const
+{
+    // Compressed, in all: an 8 GB machine has it to spare, and a history of
+    // more than this has gigabytes to go through
+    uint64_t cap = 256u * 1024u * 1024u;
+    if (const char* env = std::getenv("FC_BLOB_HOLD_KB"))
+        cap = std::strtoull(env, nullptr, 10) * 1024u;
+    std::lock_guard<std::mutex> guard(_mutex);
+    return _unflushedBytes + size <= cap;
+}
+
 FileBlobHandle FileBlobManager::adoptMember(const std::string& hash,
                                             const std::string& bytes,
                                             std::shared_ptr<BlobRawMember> member,
-                                            const char* extension)
+                                            const char* extension,
+                                            bool inMemory)
 {
     const std::string ext = plainExtension(extension);
-    const bool pack = packStore() && bytes.size() <= memberCap();
+    const bool pack = inMemory || (packStore() && bytes.size() <= memberCap());
 
     // What the store has already costs nothing: a live blob is shared, and
     // content still on disk or in memory from an earlier life is taken back
@@ -3086,7 +3154,7 @@ FileBlobHandle FileBlobManager::adoptMember(const std::string& hash,
         if (!blob) {
             blob = makePacked(hash, bytes.size(), ext, std::move(member), 0);
         }
-        full = _unflushedBytes >= segmentCap();
+        full = !inMemory && _unflushedBytes >= segmentCap();
     }
     if (full) {
         // A segment's worth gathered: that is a batch too.
@@ -3103,6 +3171,9 @@ FileBlobHandle FileBlobManager::adoptMember(const std::string& hash,
 std::string FileBlobManager::writeNewFile(const std::string& bytes, const char* extension) const
 {
     const std::string dst = newBlobPath(extension && *extension ? extension : nullptr);
+    // For the tests, where the system has no limit to set on a file's size
+    if (std::getenv("FC_BLOB_WRITE_FAILS"))
+        THROWM(Base::FileSystemError, "told to fail (FC_BLOB_WRITE_FAILS)")
     {
         Base::ofstream to(Base::FileInfo(dst), std::ios::out | std::ios::binary | std::ios::trunc);
         if (!to) {
@@ -3267,11 +3338,18 @@ FileBlobHandle FileBlobManager::makePacked(const std::string& hash,
     blob->_packed = true;
     blob->_segment = segment;
     blob->_materialized.store(false, std::memory_order_release);
-    if (segment == 0 && member && !_unflushed.count(hash)) {
+    if (segment == 0 && member)
+        noteUnflushed(hash, std::move(member));
+    return blob;
+}
+
+void FileBlobManager::noteUnflushed(const std::string& hash,
+                                    std::shared_ptr<const BlobRawMember> member)
+{
+    if (!_unflushed.count(hash)) {
         _unflushedBytes += member->data.size();
         _unflushed.emplace(hash, std::move(member));
     }
-    return blob;
 }
 
 int FileBlobManager::resolveSegment(int number) const

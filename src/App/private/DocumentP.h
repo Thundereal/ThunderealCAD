@@ -285,6 +285,14 @@ struct DocumentP
     /// for no room or the like (register 1008): the file has it still, the log
     /// here has not, and a save keeps the one the file has.
     bool historyNotRead {false};
+    /// The file the document was last read from or saved to, which has the
+    /// history `History` names, under whatever name the next save goes.
+    std::string historyPlace;
+    /// The save being written starts a history of its own, the one that was
+    /// not read in being nowhere any more: so for good once that save is in.
+    bool historyAnew {false};
+    /// What the save being written puts its file or folder in the place of
+    std::string saveTarget;
     /// The history in the document's file is damaged: a save puts a new one in
     /// its place, and says so once more before the first that does.
     bool historyDamaged {false};
@@ -296,6 +304,11 @@ struct DocumentP
     /// (Document::keepHistory()).
     bool historyStays {false};
     bool saidLogNotOpen {false};
+    /// The log was closed for the transient folder's new name and could not be
+    /// opened again there, for no room: asked for again at each step.
+    bool logAway {false};
+    /// The next step takes a version, whatever the cadence
+    bool versionDue {false};
     /// While a file is read a log that cannot open is not said yet: the
     /// document has no label then, and what becomes of the history the file
     /// has is known only once it is read. Why it could not, till then.

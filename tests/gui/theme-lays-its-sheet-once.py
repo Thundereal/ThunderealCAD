@@ -24,6 +24,8 @@ Claims:
   - a theme of the same style as the one before: its sheet is laid, its colours
     are there, and nothing is polished without a theme's sheet on the way;
   - a style by a name nobody knows leaves all as it is;
+  - a style sheet that is not there: the one before does not stay on, the
+    style does, and the Report view names the missing one, once;
   - two themes one right after the other end at the last one;
   - GT_START=dark (the profile says Dark): Dark's style and sheet are there from
     the start, and Classic's after it.
@@ -249,6 +251,15 @@ def run():
           style() == other and app_sheet() == looks["Light"], (style(), len(app_sheet())))
     seen = polishes(watch, lambda: MAIN.SetString("QtStyle", "a style nobody knows"))
     check("... and is not tried again", not seen, tell(seen))
+
+    seen = polishes(watch, lambda: MAIN.SetString("StyleSheet", "not-there.qss"))
+    check("a sheet that is not there: the one before is taken off, the style stays",
+          style() == other and app_sheet() == plain, (style(), len(app_sheet()), tell(seen)))
+    seen = polishes(watch, lambda: MAIN.SetString("StyleSheet", "not-there.qss"))
+    said = FreeCADGui.getMainWindow().findChild(QtWidgets.QTextEdit, "Report view").toPlainText()
+    check("... the Report view names it once", said.count("not-there.qss") == 1,
+          [line for line in said.split("\n") if "not-there" in line])
+    check("... and it is not tried again", not seen, tell(seen))
 
     # two right after one another, the second before the first is through
     for name, last in (("Classic", "Dark"), ("Dark", "Classic"), ("Classic", "Light")):

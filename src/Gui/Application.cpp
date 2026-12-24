@@ -4632,12 +4632,20 @@ void Application::setStyleSheet(const QString& qssFile, bool tiledBackground)
     // edited on disk, an accent colour or a theme variable still count),
     // the icon set, the background, the widget style, and the palette as the
     // last apply left it (so a desktop that changed its scheme counts too).
-    if (d->appliedStyle.valid && (themeSheetRead || qssFile.isEmpty())
+    if (d->appliedStyle.valid
         && d->appliedStyle.file == qssFile && d->appliedStyle.tiled == tiledBackground
         && d->appliedStyle.iconSet == iconSet && d->appliedStyle.sheet == styleSheet
         && !isAnotherStyle(qtStyle)
         && d->appliedStyle.palette == qApp->palette()) {
         return;
+    }
+
+    // Without its sheet a theme is drawn as Classic is, by the shared one and
+    // the theme's own style: the sheet of the theme before it would stay on
+    if (!themeSheetRead && !qssFile.isEmpty()) {
+        Base::Console().Warning(
+            "The style sheet '%s' cannot be read, the interface is drawn without it\n",
+            qssFile.toUtf8().constData());
     }
 
     // Polished again, a maximized sub window is shown normal and maximized
@@ -4670,7 +4678,7 @@ void Application::setStyleSheet(const QString& qssFile, bool tiledBackground)
         init = false;
         mw->setProperty("fc_originalLinkCoor", qApp->palette().color(QPalette::Link));
     }
-    else if (qssFile.isEmpty() && onlyLinkColorSet(qApp->palette())) {
+    else if (!themeSheetRead && onlyLinkColorSet(qApp->palette())) {
         // No theme's sheet: the platform's palette, as after a start, its link
         // colour with it. Setting one colour of the palette for all, as below,
         // drops the ones the platform has for some kinds of widgets, which
@@ -4704,33 +4712,31 @@ void Application::setStyleSheet(const QString& qssFile, bool tiledBackground)
         setStyle(qtStyle);
     }
 
-    if (!qssFile.isEmpty()) {
-        if (themeSheetRead) {
-            mdi->setBackground(QBrush(Qt::NoBrush));
+    if (themeSheetRead) {
+        mdi->setBackground(QBrush(Qt::NoBrush));
 
-            qApp->setStyleSheet(styleSheet);
+        qApp->setStyleSheet(styleSheet);
 
-            ActionStyleEvent e(ActionStyleEvent::Clear);
-            qApp->sendEvent(mw, &e);
+        ActionStyleEvent e(ActionStyleEvent::Clear);
+        qApp->sendEvent(mw, &e);
 
-            // This is a way to retrieve the link color of a .qss file when it's defined there.
-            // The color will then be set to the application's palette.
-            // Limitation: it doesn't work if the .qss file on purpose sets the same color as
-            // for normal text. In this case the default link color is used.
-            {
-                QLabel l1, l2;
-                l2.setProperty("haslink", QByteArray("true"));
+        // This is a way to retrieve the link color of a .qss file when it's defined there.
+        // The color will then be set to the application's palette.
+        // Limitation: it doesn't work if the .qss file on purpose sets the same color as
+        // for normal text. In this case the default link color is used.
+        {
+            QLabel l1, l2;
+            l2.setProperty("haslink", QByteArray("true"));
 
-                l1.show();
-                l2.show();
-                QColor text = l1.palette().color(QPalette::Text);
-                QColor link = l2.palette().color(QPalette::Text);
+            l1.show();
+            l2.show();
+            QColor text = l1.palette().color(QPalette::Text);
+            QColor link = l2.palette().color(QPalette::Text);
 
-                if (text != link) {
-                    QPalette newPal(qApp->palette());
-                    newPal.setColor(QPalette::Link, link);
-                    qApp->setPalette(newPal);
-                }
+            if (text != link) {
+                QPalette newPal(qApp->palette());
+                newPal.setColor(QPalette::Link, link);
+                qApp->setPalette(newPal);
             }
         }
     }
@@ -4763,7 +4769,7 @@ void Application::setStyleSheet(const QString& qssFile, bool tiledBackground)
         refreshInheritedPalettes();
     }
 
-    d->appliedStyle.valid = themeSheetRead || qssFile.isEmpty();
+    d->appliedStyle.valid = true;
     d->appliedStyle.file = qssFile;
     d->appliedStyle.tiled = tiledBackground;
     d->appliedStyle.iconSet = iconSet;

@@ -8733,6 +8733,90 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertEqual(found.Surface.TypeId, "Part::GeomCylinder")
         self.assertEqual(self.shapesKept(cut), [])
 
+    def testALostReferenceStaysOnItsShapeOverASecondMerge(self):
+        # 989: a link of two faces lost one in a merge -- theirs' wall of the
+        # hole, where ours has no hole -- and theirs' shape is kept for it
+        # (sec 31.22). A second merge writes the link again, the lost face
+        # still in it and a new one beside it that ours has not either: the
+        # shape of that branch is kept for the link, and the link was moved
+        # to it whole, the first lost face with it -- to a shape it was never
+        # in, where its number is some other face. The first shape, held by
+        # nobody, was let go of. The hole made again, the face was not found.
+        doc = self.cutToReferTo("MergeRefersTwice", drilled=True)
+        cut, ref = doc.Cut, doc.Ref
+        hole = [
+            "Face%d" % (i + 1)
+            for i, face in enumerate(cut.Shape.Faces)
+            if face.Surface.TypeId == "Part::GeomCylinder"
+        ][0]
+        # The back is a face the notch stays clear of
+        back = self.faceAt(cut, YMin=10)
+        doc.createTransactionBranch("side")
+        doc.switchTransactionBranch("side")
+        doc.openTransaction("refer")
+        ref.Many = [(cut, (hole, back))]
+        doc.commitTransaction()
+
+        doc.switchTransactionBranch("main")
+        doc.openTransaction("a notch for the hole")
+        doc.Notch.Placement.Base = FreeCAD.Vector(8, -2, 8)
+        cut.Tool = doc.Notch
+        doc.Cut2.Tool = doc.Cyl
+        doc.Cyl.Placement.Base = FreeCAD.Vector(5, 5, -40)
+        doc.recompute()
+        doc.commitTransaction()
+        result = doc.mergeTransactionBranch("side")
+        self.assertEqual(result["unresolved"], [])
+        mine = self.faceAt(cut, YMin=10)
+        self.assertEqual(ref.Many, [(cut, ("?" + hole, mine))])
+        self.assertEqual(len(self.shapesKept(cut)), 2, "the shape, and who it is kept for")
+
+        # The second branch: the notch made deeper, and a wall of it referred
+        # to beside the lost face; ours takes the box from under the notch.
+        doc.createTransactionBranch("side2")
+        doc.switchTransactionBranch("side2")
+        doc.openTransaction("deeper, and refer")
+        doc.Notch.Height = 6
+        doc.recompute()
+        wall = self.faceAt(cut, XMin=8, XMax=8)
+        self.assertIsNotNone(wall)
+        ref.Many = [(cut, (ref.Many[0][1][0], wall))]
+        doc.commitTransaction()
+        self.assertEqual(ref.Many[0][1][0], "?" + hole)
+
+        doc.switchTransactionBranch("main")
+        doc.openTransaction("the box from under the notch")
+        doc.Box.Placement.Base = FreeCAD.Vector(0, 0, -30)
+        doc.recompute()
+        doc.commitTransaction()
+        self.assertIsNone(self.faceAt(cut, XMin=8, XMax=8))
+        result = doc.mergeTransactionBranch("side2")
+        self.assertEqual(result["unresolved"], [])
+        subs = ref.Many[0][1]
+        self.assertEqual(subs[0], "?" + hole)
+        self.assertTrue(subs[1].startswith("?"), subs)
+        # Each lost face on the shape it was in: two shapes, and who they
+        # are kept for
+        self.assertEqual(len(self.shapesKept(cut)), 3)
+
+        doc.save()
+        path = doc.FileName
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(path))
+        cut, ref = doc.Cut, doc.Ref
+        self.assertEqual(ref.Many[0][1][0], "?" + hole)
+        self.assertEqual(len(self.shapesKept(cut)), 3)
+        doc.openTransaction("the hole again")
+        doc.Box.Placement.Base = FreeCAD.Vector(0, 0, 0)
+        doc.Cut2.Tool = doc.Notch
+        cut.Tool = doc.Cyl
+        doc.Cyl.Placement.Base = FreeCAD.Vector(5, 5, -10)
+        doc.recompute()
+        doc.commitTransaction()
+        first = ref.Many[0][1][0]
+        self.assertFalse(first.startswith("?"), ref.Many)
+        self.assertEqual(cut.getSubObject(first).Surface.TypeId, "Part::GeomCylinder")
+
     def cutReferredTo(self, name):
         # Sec 31.25: a reference and an attachment to the side of Cut2,
         # which one branch counts again by drilling (the cylinder) and the

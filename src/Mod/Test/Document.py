@@ -16360,9 +16360,43 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
                                       ctypes.c_size_t(len(value)))
             self.assertEqual(got, size)
             out.append(whole.raw[:size])
+        for (value,) in base.execute("SELECT data FROM entity WHERE enc = 'raw'"):
+            out.append(value if isinstance(value, bytes) else str(value).encode())
         base.close()
         os.remove(copy)
         return out
+
+    def links(self, xml):
+        import re
+
+        return set(m.decode() for m in re.findall(rb'<XLink file="([^"]*)"', xml)) - {""}
+
+    def said(self, path):
+        """What the values the saved history keeps say a link's file is"""
+        found = set()
+        # The values, not the pages they are in: what is packed there says a
+        # text in parts
+        for value in self.stored(path)[1:]:
+            found |= self.links(value)
+        return found
+
+    def written(self, path):
+        """What the saved document says a link's file is"""
+        import ArchiveMembers
+
+        if not os.path.isdir(path):
+            return self.links(ArchiveMembers.readFile(path, "Document.xml"))
+        # A folder has a file for each object
+        found = set()
+        for name in os.listdir(path):
+            if name.endswith(".xml") and name != "GuiDocument.xml":
+                with open(os.path.join(path, name), "rb") as f:
+                    found |= self.links(f.read())
+        return found
+
+    def box(self):
+        """Nothing of the history says where this computer has the test's files"""
+        return os.path.basename(self.dir)
 
     def saying(self, path, word):
         found = []
@@ -16392,8 +16426,10 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
         doc, path = self.steps(folder)
         doc.saveAs(path)
         self.assertEqual(self.saying(path, "zz folder of 1023"), [])
-        # One outside the document's folder keeps its path, in a value not cut.
-        self.assertNotEqual(self.saying(path, "zz-outside/Outside.FCStd"), [])
+        # One outside the document's folder is said from it too, as the
+        # document says it
+        self.assertEqual(self.saying(path, self.box()), [])
+        self.assertEqual(self.said(path), self.written(path))
         # The steps after, and the next saves
         self.edit(doc, "gone", lambda d: setattr(d.L, "LinkedObject", None))
         doc.save()
@@ -16472,6 +16508,138 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
         doc.switchTransactionBranch("main")
         doc.saveAs(path)
         self.assertEqual(self.saying(path, "zz folder of 1023"), [])
+
+    def around(self, folder):
+        """A document never saved with a link to a file in what will be its
+        folder, below it, beside it and above it"""
+        files = [self.part(self.FOLDER, "In.FCStd"), self.part(self.FOLDER, "sub", "Under.FCStd"),
+                 self.part("zz-outside", "Beside.FCStd"), self.part("Above.FCStd")]
+        doc = FreeCAD.newDocument("Before")
+        doc.UndoMode = 1
+
+        def make(some):
+            def change(d):
+                for obj in some:
+                    d.addObject("App::Link", obj.Document.Name).LinkedObject = obj
+            return change
+
+        self.edit(doc, "two", make(files[:2]))
+        self.edit(doc, "more", make(files[2:]))
+        path = os.path.join(self.home, "Asm" + ("" if folder else ".FCStd"))
+        if folder:
+            os.makedirs(path)
+        return doc, path
+
+    def testTheHistorySaysALinkAsTheDocumentDoes(self):
+        # Word for word, wherever the file is: the two are compared, and not
+        # either with what a way looks like
+        self.both(self.asTheDocument)
+
+    def asTheDocument(self, folder):
+        doc, path = self.around(folder)
+        doc.saveAs(path)
+        written = self.written(path)
+        self.assertEqual(len(written), 4, written)
+        self.assertEqual(self.said(path), written)
+        self.assertEqual(self.saying(path, self.box()), [])
+        # The steps after it, and the next save
+        self.edit(doc, "after", lambda d: setattr(
+            d.addObject("App::Link", "After"), "LinkedObject", d.Beside.LinkedObject))
+        doc.save()
+        self.assertEqual(self.said(path), self.written(path))
+        self.assertEqual(self.saying(path, self.box()), [])
+        # Gone back to, each finds its file
+        for _ in range(3):
+            doc.undo()
+        self.assertIsNone(doc.getObject("In"))
+        for _ in range(3):
+            doc.redo()
+        for name in ("In", "Under", "Beside", "Above"):
+            self.assertEqual(self.file(doc.getObject(name)),
+                             os.path.realpath(FreeCAD.getDocument(name).FileName))
+
+    def testALinkGivenUpBeforeTheFirstSaveLeavesNoPath(self):
+        self.both(self.givenUp)
+
+    def givenUp(self, folder):
+        beside = self.part("zz-outside", "Beside.FCStd")
+        other = self.part("zz-outside", "Other.FCStd")
+        doc = FreeCAD.newDocument("Before")
+        doc.UndoMode = 1
+        self.edit(doc, "made", lambda d: setattr(
+            d.addObject("App::Link", "L"), "LinkedObject", beside))
+        self.edit(doc, "gone", lambda d: d.removeObject("L"))
+        # ... and one taken back, with a step after it
+        self.edit(doc, "tried", lambda d: setattr(
+            d.addObject("App::Link", "M"), "LinkedObject", other))
+        doc.undo()
+        self.edit(doc, "else", lambda d: d.addObject("App::FeatureTest", "Plain"))
+        path = os.path.join(self.home, "Asm" + ("" if folder else ".FCStd"))
+        if folder:
+            os.makedirs(path)
+        doc.saveAs(path)
+        self.assertEqual(self.written(path), set())
+        self.assertEqual(self.saying(path, self.box()), [])
+        # What is left of them says the files as links made now are written
+        left = self.said(path)
+        self.assertIn(len(left), (1, 2), left)
+
+        def again(d):
+            d.addObject("App::Link", "L2").LinkedObject = beside
+            d.addObject("App::Link", "M2").LinkedObject = other
+
+        self.edit(doc, "again", again)
+        doc.save()
+        self.assertEqual(len(self.written(path)), 2)
+        self.assertLessEqual(left, self.written(path))
+        self.assertEqual(self.said(path), self.written(path))
+
+    def testSavedElsewhereTheHistorySaysWhatTheDocumentSays(self):
+        self.both(self.savedElsewhere)
+
+    def savedElsewhere(self, folder):
+        doc, path = self.around(folder)
+        doc.saveAs(path)
+        other = os.path.join(self.dir, "zz-outside", "deeper",
+                             "Asm2" + ("" if folder else ".FCStd"))
+        os.makedirs(other if folder else os.path.dirname(other))
+        try:
+            doc.saveAs(other)
+            written = self.written(other)
+            self.assertEqual(len(written), 4, written)
+            self.assertLessEqual(written, self.said(other))
+            self.assertEqual(self.saying(other, self.box()), [])
+        finally:
+            self.closeAll()
+            shutil.rmtree(os.path.join(self.dir, "zz-outside", "deeper"))
+
+    def testAWayLongerThanThePathHasNoRoomInAStoredValue(self):
+        # A stored value stays as long as it was (docs/TransactionLogJournal.md
+        # sec 39.10): from deep enough a folder the way to a file near the top
+        # is longer than its path, as it is to another volume, and the value
+        # keeps the path. The document says the way, and the step finds the file.
+        far = self.part("Far.FCStd")
+        full = far.Document.FileName
+        deep = os.path.join(self.home, *("d" * (len(self.dir) // 3 + 1)))
+        os.makedirs(deep)
+        doc = FreeCAD.newDocument("Before")
+        doc.UndoMode = 1
+        self.edit(doc, "far", lambda d: setattr(
+            d.addObject("App::Link", "L"), "LinkedObject", far))
+        path = os.path.join(deep, "Asm.FCStd")
+        doc.saveAs(path)
+        written = self.written(path)
+        self.assertEqual(len(written), 1, written)
+        way = written.pop()
+        self.assertFalse(os.path.isabs(way), way)
+        self.assertGreater(len(way), len(full))
+        self.assertEqual(self.said(path), {full})
+        doc.undo()
+        self.assertIsNone(doc.getObject("L"))
+        doc.redo()
+        self.assertEqual(self.file(doc.L), os.path.realpath(full))
+        doc.save()
+        self.assertEqual(self.written(path), {way})
 
 
 class TransactionTwoProcessCases(unittest.TestCase):

@@ -176,8 +176,9 @@ TEST(NamesOnly, aLinkSaysItsFilesPlaceFromTheDocument)
     const std::string outside = dir + "/c/Outside.FCStd";
     const std::string xml = "<XLinks count=\"4\">\n" + link(near, "") + link(below, "")
         + link(outside, "") + link(near, "\" resolve=\"Absolute") + "</XLinks>\n";
+    // Beside the folder as in it: the way the document writes (PropertyXLink)
     const std::string is = "<XLinks count=\"4\">\n" + link("Near.FCStd", "")
-        + link("it&apos;s/Below.FCStd", "") + link(outside, "")
+        + link("it&apos;s/Below.FCStd", "") + link("../c/Outside.FCStd", "")
         + link(near, "\" resolve=\"Absolute") + "</XLinks>\n";
     EXPECT_TRUE(App::hasFullLink(xml));
     EXPECT_FALSE(App::hasFullLink(link("Near.FCStd", "")));
@@ -196,4 +197,19 @@ TEST(NamesOnly, aLinkSaysItsFilesPlaceFromTheDocument)
     // Another element's file is a member of the document
     const std::string part = "<Part file=\"/x/y.brp\"/>";
     EXPECT_EQ(xmlWithoutFolders(part, false, own), part);
+    // A way longer than the path: a stored value has no room for it and keeps
+    // the path; read, it is the way
+    std::string deep = dir, way;
+    for (size_t i = 0; i < dir.size(); ++i) {
+        deep += "/d";
+        way += "../";
+    }
+    const std::string top = link(dir + "/Top.FCStd", "");
+    EXPECT_EQ(xmlWithoutFolders(top, true, deep + "/Asm.FCStd"), top);
+    EXPECT_TRUE(App::hasFullLink(xmlWithoutFolders(top, true, deep + "/Asm.FCStd")));
+    EXPECT_EQ(xmlWithoutFolders(top, false, deep + "/Asm.FCStd"), link(way + "Top.FCStd", ""));
+    // In the link's own mode
+    const std::string relative = link(outside, "\" resolve=\"Relative");
+    EXPECT_EQ(xmlWithoutFolders(relative, false, own),
+              link("../c/Outside.FCStd", "\" resolve=\"Relative"));
 }

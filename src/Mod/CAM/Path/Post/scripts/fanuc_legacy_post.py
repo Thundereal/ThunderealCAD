@@ -607,15 +607,11 @@ def parse(pathobj):
                 # Q is the peck depth of the threading operation
                 for param in ["P", "Q"]:
                     if param in c.Parameters:
-                        value = Units.Quantity(c.Parameters[param], FreeCAD.Units.Length)
-                        paramstring += (
-                            " "
-                            + param
-                            + format(
-                                float(value.getValueAs(UNIT_FORMAT)),
-                                precision_string,
-                            )
-                        )
+                        value = float(c.Parameters[param])
+                        if param == "Q":
+                            value = Units.Quantity(value, FreeCAD.Units.Length)
+                            value = float(value.getValueAs(UNIT_FORMAT))
+                        paramstring += " " + param + format(value, precision_string)
 
                 out += linenumber() + command + paramstring + "\n"
                 out += linenumber() + "G80\n"  # End tapping cycle
@@ -664,11 +660,15 @@ def parse(pathobj):
                         outstring.append(param + str(int(c.Parameters["D"])))
                     elif param == "S":
                         outstring.append(param + str(int(c.Parameters["S"])))
+                    elif param == "P":
+                        # a time in seconds, not a length to convert (not upstream)
+                        outstring.append(param + format(float(c.Parameters["P"]), precision_string))
                     else:
                         if (
                             (not OUTPUT_DOUBLES)
                             and (param in currLocation)
                             and currLocation[param] == c.Parameters[param]
+                            and param not in ("I", "J", "K")  # an arc's own, not upstream
                             and (
                                 command not in DRILL_OPERATION
                                 or (command in DRILL_OPERATION and param not in DRILL_PARAM_REQ)

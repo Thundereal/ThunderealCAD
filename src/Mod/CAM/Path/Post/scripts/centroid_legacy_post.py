@@ -258,7 +258,7 @@ def parse(pathobj):
     feed_precision_string = "." + str(FEED_PRECISION) + "f"
     # the order of parameters
     # centroid doesn't want K properties on XY plane  Arcs need work.
-    params = ["X", "Y", "Z", "A", "B", "I", "J", "F", "S", "T", "Q", "R", "L", "H"]
+    params = ["X", "Y", "Z", "A", "B", "I", "J", "F", "S", "T", "Q", "R", "L", "H", "P"]
 
     if hasattr(pathobj, "Group"):  # We have a compound or project.
         # if OUTPUT_COMMENTS:
@@ -310,6 +310,11 @@ def parse(pathobj):
                         )
                     elif param == "T":
                         commandlist.append(param + str(int(c.Parameters["T"])))
+                    elif param == "P":
+                        # the dwell of a cycle in seconds: it was left out (not upstream)
+                        commandlist.append(
+                            param + format(float(c.Parameters["P"]), axis_precision_string)
+                        )
                     else:
                         pos = Units.Quantity(c.Parameters[param], FreeCAD.Units.Length)
                         commandlist.append(

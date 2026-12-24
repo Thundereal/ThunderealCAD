@@ -425,11 +425,10 @@ def parse(pathobj):
                         continue
                     elif param in ["T", "H", "D", "S"]:
                         outstring.append(param + str(int(c.Parameters[param])))
-                    elif (
-                        not OUTPUT_DOUBLES
-                        and param in currLocation
-                        and currLocation[param] == c.Parameters[param]
-                    ):
+                    elif param == "P":
+                        # a time in seconds, not a length to convert (not upstream)
+                        outstring.append(param + format(float(c.Parameters["P"]), precision_string))
+                    elif not OUTPUT_DOUBLES and PostUtils.isRepeated(c, param, currLocation):
                         continue
                     else:
                         pos = Units.Quantity(c.Parameters[param], FreeCAD.Units.Length)

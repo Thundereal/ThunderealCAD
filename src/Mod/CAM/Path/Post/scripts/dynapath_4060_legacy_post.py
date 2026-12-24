@@ -536,11 +536,7 @@ def parse(pathobj):
                             "L" + format(c.Parameters[param], ".1f")
                         )  # Converts "P" to "L" for dynapath.
                     else:
-                        if (
-                            (not OUTPUT_DOUBLES)
-                            and (param in currLocation)
-                            and (currLocation[param] == c.Parameters[param])
-                        ):
+                        if (not OUTPUT_DOUBLES) and PostUtils.isRepeated(c, param, currLocation):
                             continue
                         else:
                             pos = Units.Quantity(c.Parameters[param], FreeCAD.Units.Length)

@@ -398,6 +398,20 @@ def shortArcsAsLines(path, places, inch=False):
     return Path.Path(results) if changed else path
 
 
+def isRepeated(command, param, location):
+    """Whether a word of a command may be left out, being the same as before.
+
+    Only where the tool is stays for the next command. The center of an arc and
+    the words of a cycle do not: left out, they are 0 or an error. And an arc
+    without X and Y, which a whole circle would be, is an error to some controls.
+    """
+    if param not in "XYZUVWABCF" or location.get(param) != command.Parameters[param]:
+        return False
+    if param in "XY" and command.Name in Path.Geom.CmdMoveArc:
+        return any(location.get(p) != command.Parameters.get(p, location.get(p)) for p in "XY")
+    return True
+
+
 def cannedCycleTerminator(path):
     """iterate through a Path object and insert G80 commands to terminate canned cycles at the correct time"""
 

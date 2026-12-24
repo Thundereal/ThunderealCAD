@@ -2580,6 +2580,10 @@ class PostProcessor:
                 decimals = 0
             return f"{value:.{decimals}f}"
 
+        def format_time_param(value):
+            """Format a time in seconds: not converted by the inch (not upstream)."""
+            return f"{value:.{self.values['AXIS_PRECISION']}f}"
+
         def format_int_param(value):
             """Format integer parameter."""
             return str(int(value))
@@ -2605,8 +2609,8 @@ class PostProcessor:
             # Feed and spindle
             "F": format_feed_param,
             "S": format_spindle_param,
-            # P parameter - use axis formatting to support decimal values (e.g., G4 P2.5)
-            "P": format_axis_param,
+            # P is the dwell of G4 and of the cycles, with decimals (e.g., G4 P2.5)
+            "P": format_time_param,
             # Integer parameters
             "D": format_int_param,
             "H": format_int_param,
@@ -2671,7 +2675,11 @@ class PostProcessor:
                 ):
                     continue  # no F for G0, or the F is 0.0 which should be skipped too
 
-                formatted_value = self.format_parameter(parameter, current_value)
+                if parameter == "P" and command_name in ("G5", "G05", "G64"):
+                    # a length there, as the common parser has it: formatted as one
+                    formatted_value = self.format_parameter("Q", current_value)
+                else:
+                    formatted_value = self.format_parameter(parameter, current_value)
                 command_line.append(f"{parameter}{formatted_value}")
 
         # Suppress commands where all parameters were removed by duplicate suppression

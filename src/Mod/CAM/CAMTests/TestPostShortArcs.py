@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""No post makes a whole circle of a short arc, or anything else of a circle
+"""No post makes a whole circle of a short arc, or anything else of a circle, and
+none leaves out a word that does not stay, or converts one that is no length
 
 G2 or G3 to the point where the tool is means a whole circle to a machine. An
 arc of 0.0003 mm written with 3 places is one: Deburr had such arcs at corners
-that are nearly straight, and every post wrote them so (register 1035).
+that are nearly straight, and every post wrote them so (register 1035). The rest
+was found by comparing the words of all posts (register 1037).
 """
 
 import importlib
@@ -99,11 +101,16 @@ class TestPostShortArcs(PathTestBase):
         self.assertGreater(len(names), 9)
         return names
 
-    def legacy(self, name, path, args=""):
-        script = importlib.import_module(f"Path.Post.scripts.{name}_post")
+    @staticmethod
+    def has(name, option):
         with open(os.path.join(SCRIPTS, f"{name}_post.py"), encoding="utf-8") as source:
-            if '"--no-show-editor"' in source.read():
-                args = "--no-show-editor " + args
+            return f'"{option}"' in source.read()
+
+    def legacy(self, name, path, args=""):
+        # its options stay from one run to the next
+        script = importlib.reload(importlib.import_module(f"Path.Post.scripts.{name}_post"))
+        if self.has(name, "--no-show-editor"):
+            args = "--no-show-editor " + args
         obj = self.doc.addObject("Path::Feature", "Op")
         obj.Path = path
         if name not in ("dynapath_legacy", "nccad_legacy"):
@@ -174,6 +181,70 @@ class TestPostShortArcs(PathTestBase):
                 UtilsParse.parse_a_path(values, gcode, obj)
                 self.assertIn("X", self.check("\n".join(gcode)))
 
+    def test_scripts_leaving_words_out(self):
+        """The center of an arc is its own, also if it is that of the arc before; a
+        circle keeps its X and Y, though not with fanuc, whose way that is"""
+        path = Path.Path(
+            [
+                command("G0", X=20, Y=12),
+                command("G1", Z=-1, F=7),
+                command("G3", X=24, Y=8, Z=-1, I=4, J=0, F=7),
+                command("G1", X=30, Y=8, Z=-1, F=7),
+                command("G3", X=34, Y=4, Z=-1, I=4, J=0, F=7),
+                command("G3", X=34, Y=4, Z=-1, I=4, J=0, F=7),
+            ]
+        )
+        names = [n for n in self.scripts(True) if self.has(n, "--axis-modal")]
+        self.assertIn("linuxcnc_legacy", names)
+        for name in names + ["fanuc_legacy", "uccnc_legacy"]:
+            if name == "dynapath_4060_legacy":
+                continue  # the centers are absolute
+            with self.subTest(name=name):
+                text = self.legacy(name, path, "--axis-modal" if name in names else "")
+                found = [line for line in text.splitlines() if re.search(r"I4\.0+ J0\.0+", line)]
+                self.assertEqual(3, len(found), text)
+                self.assertRegex(found[1], r"X34\.0+ Y4\.0+")
+                if name != "fanuc_legacy":
+                    self.assertRegex(found[2], r"X34\.0+ Y4\.0+")
+
+    def test_time_is_no_length(self):
+        """The dwell of G4 and G82 in seconds, by the inch too"""
+        path = Path.Path(
+            [
+                command("G0", X=5, Y=6),
+                command("G0", Z=20),
+                command("G4", P=2.5),
+                command("G98"),
+                command("G82", X=25, Y=6, Z=-7, R=2, P=1.5, F=3),
+                command("G80"),
+            ]
+        )
+        for name in self.scripts(False) + self.scripts(True):
+            if name in ("snapmaker_legacy", "opensbp", "opensbp_legacy"):
+                continue  # by the common parser; no such words
+            legacy = name.endswith("_legacy")
+            if legacy and not (self.has(name, "--inches") and self.has(name, "P")):
+                continue
+            if name == "dynapath_4060_legacy":
+                continue  # the word is L, and was right
+            for inch in (False, True):
+                with self.subTest(name=name, inch=inch):
+                    if legacy:
+                        text = self.legacy(name, path, "--inches" if inch else "")
+                    else:
+                        units = OutputUnits.IMPERIAL if inch else OutputUnits.METRIC
+                        text = self.current(name, path, units)
+                    self.assertRegex(text, r"G4 [PS]2\.50*\b")
+                    self.assertRegex(text, r"(G82 .*|G4 )[PS]1\.50*\b")
+
+    def test_philips_circle(self):
+        text = self.legacy("philips_legacy", program(0.0003))
+        self.assertIn("G3 X30.000 Z20.000", self.check(text, "Z"))
+
+    def test_centroid_dwell(self):
+        text = self.legacy("centroid_legacy", Path.Path([command("G4", P=2.5)]))
+        self.assertIn("G4 P2.5", text)
+
     def test_uccnc_center_in_inches(self):
         text = self.legacy("uccnc_legacy", program(0.0003), "--inches")
         self.assertIn("I-0.197", self.check(text))
@@ -208,3 +279,13 @@ class TestPostShortArcs(PathTestBase):
             self.assertEqual(name, names(360, 3, z=0, name=name))
         path = Path.Path([start, command("G2", X=0, Y=-5, I=-5, J=0)])
         self.assertIs(path, PostUtils.shortArcsAsLines(path, 3))
+
+    def test_uccnc_drilling(self):
+        """The feed in mm/min in every hole, not in mm/s from the second on"""
+        holes = [command("G81", X=x, Y=6, Z=-7, R=2, F=3) for x in (5, 15, 25)]
+        path = Path.Path(holes + [command("G73", X=35, Y=6, Z=-7, R=2, Q=1.25, F=3)])
+        text = self.legacy("uccnc_legacy", path)
+        found = [line for line in text.splitlines() if re.match("G81|G73", line)]
+        self.assertEqual(4, len(found))
+        for line in found:
+            self.assertIn("Z-7.000 R2.000 F180.000", line)

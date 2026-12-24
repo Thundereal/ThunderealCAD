@@ -28,6 +28,7 @@
 import FreeCAD
 import argparse
 import time
+import Path.Geom
 import Path.Post.Utils as PostUtils
 import PathScripts.PathUtils as PathUtils
 import math
@@ -432,8 +433,12 @@ def export(objectslist, filename, argstring):
                     for param in params:
                         # test   print("param: " + param + ",  command: " + command)
                         if param in c.Parameters:
-                            if (param in MODALPARAMS) and (
-                                modalParamsDict[str(param)] == c.Parameters[str(param)]
+                            # not upstream: an arc keeps its X and Y, a whole circle
+                            # had neither
+                            if (
+                                (param in MODALPARAMS)
+                                and (modalParamsDict[str(param)] == c.Parameters[str(param)])
+                                and not (param in "XY" and c.Name in Path.Geom.CmdMoveArc)
                             ):
                                 # do nothing or append white space
                                 outstring.append("  ")

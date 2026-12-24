@@ -186,11 +186,14 @@ class SandboxPyodideTest(unittest.TestCase):
         env = dict(os.environ, FREECAD_USER_HOME=home)
         for key in ("FCX_PYODIDE", "FCX_PYODIDE_WHEEL", "FCX_PYODIDE_USER"):
             env.pop(key, None)
-        exe = os.path.join(FreeCAD.getHomePath(), "bin", "FreeCADCmd")
-        if sys.platform == "win32":
-            exe += ".exe"
-        if not os.path.isfile(exe):
-            self.skipTest("no FreeCADCmd beside this program")
+        # named after the program; Windows has no link by FreeCAD's name beside it
+        end = ".exe" if sys.platform == "win32" else ""
+        for name in (FreeCAD.ConfigGet("ExeName"), "FreeCAD"):
+            exe = os.path.join(FreeCAD.getHomePath(), "bin", name + "Cmd" + end)
+            if os.path.isfile(exe):
+                break
+        else:
+            self.skipTest("no command program beside this one")
         run = subprocess.run(
             [exe, script],
             stdin=subprocess.DEVNULL,

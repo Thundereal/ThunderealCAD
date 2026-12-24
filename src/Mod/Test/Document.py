@@ -15736,7 +15736,9 @@ class HistoryKeptBySaveCases(unittest.TestCase):
 
     def forget(self, doc):
         # The copy of the history it was opened with is lost to it
-        os.remove(doc.getPropertyByName("History")["db"])
+        name = doc.getPropertyByName("History")["db"]
+        os.chmod(name, 0o600)   # read-only as it is, Windows does not delete it
+        os.remove(name)
 
     def place(self, name, folder):
         path = os.path.join(self.dir, name + ("" if folder else ".FCStd"))

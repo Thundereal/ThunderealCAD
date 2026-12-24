@@ -22098,6 +22098,11 @@ first:
 
 1. **A history both hold** (`forkBase`, 30.12): their file is a copy of
    ours that ran the log. Certain, and the base is a row.
+   A branch of theirs answers only with such a row (register 1011,
+   2026-12-24): one with none, beside the branch their file opens on, was
+   taken for a history of every file of ours, so a file with a second
+   branch, or one saved where there is no log, came unpaired, and a
+   stranger's was certain to be ours where ours is one file.
 2. **The save id a copy without history names** (`Version`, 30.19): a
    copy we wrote with `saveCopy(withHistory=False)`, or ours edited where
    the log was off. Certain, and the base is the state it left with.

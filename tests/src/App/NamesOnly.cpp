@@ -160,3 +160,40 @@ TEST(NamesOnly, aPreviewDoesNotSayWhereItsDocumentWas)
     const std::string wrong = sign + "\xff\xff\xff\xff" "tEXtThumb::URI";
     EXPECT_EQ(xmlWithoutFolders(wrong, true), wrong);
 }
+
+TEST(NamesOnly, aLinkSaysItsFilesPlaceFromTheDocument)
+{
+    // Register 1023: one made before the document had a file holds a full path
+    QTemporaryDir made;
+    ASSERT_TRUE(made.isValid());
+    const std::string dir = QDir::fromNativeSeparators(made.path()).toUtf8().constData();
+    const std::string own = dir + "/a & b/Asm.FCStd";
+    const auto link = [](const std::string& path, const std::string& more) {
+        return "<XLink file=\"" + path + "\" stamp=\"\" name=\"Obj" + more + "\"/>\n";
+    };
+    const std::string near = dir + "/a &amp; b/Near.FCStd";
+    const std::string below = dir + "/a &amp; b/it&apos;s/Below.FCStd";
+    const std::string outside = dir + "/c/Outside.FCStd";
+    const std::string xml = "<XLinks count=\"4\">\n" + link(near, "") + link(below, "")
+        + link(outside, "") + link(near, "\" resolve=\"Absolute") + "</XLinks>\n";
+    const std::string is = "<XLinks count=\"4\">\n" + link("Near.FCStd", "")
+        + link("it&apos;s/Below.FCStd", "") + link(outside, "")
+        + link(near, "\" resolve=\"Absolute") + "</XLinks>\n";
+    EXPECT_TRUE(App::hasFullLink(xml));
+    EXPECT_FALSE(App::hasFullLink(link("Near.FCStd", "")));
+    EXPECT_EQ(xmlWithoutFolders(xml, false, own), is);
+    EXPECT_EQ(xmlWithoutFolders(is, false, own), is);
+    // A document with no file has no place to say it from
+    EXPECT_EQ(xmlWithoutFolders(xml), xml);
+    EXPECT_EQ(xmlWithoutFolders(xml, true), xml);
+    // As long as it was, and read as one written now
+    const std::string same = xmlWithoutFolders(xml, true, own);
+    EXPECT_EQ(same.size(), xml.size());
+    EXPECT_EQ(same.find("</XLinks>"), xml.find("</XLinks>"));
+    EXPECT_EQ(xmlWithoutFolders(same, true, own), same);
+    EXPECT_EQ(xmlWithoutFolders(same, false, own), is);
+    EXPECT_EQ(xmlWithoutFolders(same), is);
+    // Another element's file is a member of the document
+    const std::string part = "<Part file=\"/x/y.brp\"/>";
+    EXPECT_EQ(xmlWithoutFolders(part, false, own), part);
+}

@@ -27328,3 +27328,26 @@ the document word for word too.
 Tests: `Document.LinkBeforeFirstSaveCases`, `NamesOnly.aLinkSaysItsFilesPlaceFromTheDocument`.
 The history and the document of one save are compared, not either with what a
 way looks like.
+
+### 39.11 A recompute inside a step, and instances a step through the log makes anew (register 1027, 2026-12-25)
+
+A recompute that runs inside a step of the user's is undone to waiting as a
+recompute's own row is: what it wrote is told per write (`byRecompute`, beside
+`derived` and `followed`), a redo goes over a row that holds only such writes
+whoever asked for the recompute, and a step joined from two says of a write
+what both said of it (`Transaction::absorb`).
+
+Not shown by any run, noted by reading while a crash was looked for that
+turned out to be another's (register 1074, a binder's hidden document): a step
+taken through the log -- `Document::_revertStep`, or a cold step -- makes an
+object the row removed anew, a new instance under the same id and name
+(`_applyRevert`), and the step that owned the old instance frees it when it is
+deleted. Hot steps still on a stack keep their entries by the old pointer: the
+implicit rows undone hot in the same run before it, whose inverses on the redo
+stack hold the changes of that object's properties. Taken hot afterwards, one
+of those would write into the freed object. No path was found that must take
+one hot -- the state it was made in is no longer the document's once a step
+has gone through the log -- but a run that shows a write into freed memory
+after such a mix starts here.
+`TransactionLogTest.anAddedObjectLivesThroughRoundsOfUndoAndRedo` holds the
+plain case, every step hot.

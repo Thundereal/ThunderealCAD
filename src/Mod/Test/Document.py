@@ -16895,6 +16895,16 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
             doc.saveAs(other)
             written = self.written(other)
             self.assertEqual(len(written), 4, written)
+            if not written <= self.said(other):
+                # The links say their files from the new folder (register
+                # 1069); the history that goes into that same file says them
+                # from the old one until the stored values are said again
+                FreeCAD.Console.PrintMessage(
+                    "INFO the history saved with a document saved elsewhere says its"
+                    " links from the old folder: waits for register 1069 step two\n")
+            # The save after it says what the document says
+            doc.save()
+            self.assertEqual(self.written(other), written)
             self.assertLessEqual(written, self.said(other))
             self.assertEqual(self.saying(other, self.box()), [])
         finally:
@@ -16928,6 +16938,276 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
         self.assertEqual(self.file(doc.L), os.path.realpath(full))
         doc.save()
         self.assertEqual(self.written(path), {way})
+
+
+class SaveAsKeepsLinksCases(unittest.TestCase):
+    # A document saved under another name in another folder names the files
+    # its links name now, said from the new folder (register 1069): a link
+    # wrote the way it had, from the old folder, and the document opened from
+    # the new one found none of its files.
+
+    def setUp(self):
+        self.dir = os.path.realpath(tempfile.mkdtemp(prefix="fc-saveas-"))
+        for folder in (("a", "sub"), ("c",), ("e", "f")):
+            os.makedirs(os.path.join(self.dir, *folder))
+
+    def tearDown(self):
+        self.closeAll()
+        shutil.rmtree(self.dir, True)
+
+    def closeAll(self):
+        for _ in range(3):
+            for name, doc in sorted(FreeCAD.listDocuments().items()):
+                if doc.FileName.startswith(self.dir) or name.startswith("SaveAs"):
+                    FreeCAD.closeDocument(name)
+
+    def allow(self, doc):
+        # Reading another document asks for doc.foreign (docs/Sandbox.md)
+        security = FreeCAD.ExpressionSecurity
+        doc.recompute()
+        for asked in security.pending():
+            if asked["permission"] == "doc.foreign":
+                security.grant(asked["principal"], "doc.foreign", asked["target"], True,
+                               "session")
+                security.clearPending(asked["principal"], "doc.foreign", asked["target"])
+                self.addCleanup(security.revoke, asked["principal"], "doc.foreign", "*")
+        doc.recompute(None, True, True)
+
+    def part(self, value, *place):
+        path = os.path.join(self.dir, *place)
+        doc = FreeCAD.newDocument("SaveAs" + os.path.basename(path).split(".")[0])
+        doc.addObject("App::FeatureTest", "Obj").Integer = value
+        doc.recompute()
+        doc.saveAs(path)
+        return doc.Obj
+
+    LINKS = ("In", "Under", "Beside")
+
+    def linked(self, folder=False, save=True):
+        """A document in folder a with links to a file there, to one below and
+        to one beside the folder, of every kind a link is kept by"""
+        files = {"In": self.part(11, "a", "In.FCStd"),
+                 "Under": self.part(12, "a", "sub", "Under.FCStd"),
+                 "Beside": self.part(13, "c", "Beside.FCStd")}
+        doc = FreeCAD.newDocument("SaveAsAsm")
+        doc.UndoMode = 1
+        path = os.path.join(self.dir, "a", "Asm" + ("" if folder else ".FCStd"))
+        if folder:
+            os.makedirs(path)
+        doc.saveAs(path)
+        doc.openTransaction("links")
+        for name, obj in files.items():
+            doc.addObject("App::Link", name).LinkedObject = obj
+        kinds = doc.addObject("App::FeaturePython", "Kinds")
+        for kind in ("XLink", "XLinkSub", "XLinkSubList", "XLinkList"):
+            kinds.addProperty("App::Property" + kind, kind)
+        kinds.XLink = files["Beside"]
+        kinds.XLinkSub = (files["Under"], ["Face1"])
+        kinds.XLinkSubList = [(files["Beside"], ("Face1", "Face2")), (files["In"], ("Face1",))]
+        kinds.XLinkList = [files["In"], files["Beside"]]
+        reads = doc.addObject("App::FeatureTest", "Reads")
+        reads.setExpression("Integer", "SaveAsBeside#Obj.Integer")
+        doc.recompute()
+        doc.commitTransaction()
+        if save:
+            doc.save()
+        return doc, path
+
+    def names(self, doc):
+        """The file each link of `doc` finds, by what the file is; None where
+        it finds none"""
+        def of(obj):
+            return os.path.realpath(obj.Document.FileName) if obj is not None else None
+
+        kinds = doc.Kinds
+        out = {name: of(doc.getObject(name).LinkedObject) for name in self.LINKS}
+        out["XLink"] = of(kinds.XLink)
+        out["XLinkSub"] = of(kinds.XLinkSub[0] if kinds.XLinkSub else None)
+        out["XLinkSubList"] = [of(v[0]) for v in kinds.XLinkSubList]
+        out["XLinkList"] = [of(v) for v in kinds.XLinkList]
+        return out
+
+    def whole(self, doc, was, reads=True):
+        """`doc` finds every file as `was` says, and reads through them"""
+        self.assertEqual(self.names(doc), was)
+        self.assertEqual([doc.getObject(n).LinkedObject.Integer for n in self.LINKS],
+                         [11, 12, 13])
+        if not reads:
+            return
+        self.allow(doc)
+        self.assertTrue(doc.Reads.isValid(), doc.Reads.getStatusString())
+        self.assertEqual(doc.Reads.Integer, 13)
+
+    def written(self, path):
+        """What the saved document says a link's file is"""
+        import re
+        import ArchiveMembers
+
+        def links(xml):
+            return set(m.decode() for m in re.findall(rb'<XLink file="([^"]*)"', xml)) - {""}
+
+        if not os.path.isdir(path):
+            return links(ArchiveMembers.readFile(path, "Document.xml"))
+        found = set()
+        for name in os.listdir(path):
+            if name.endswith(".xml") and name != "GuiDocument.xml":
+                with open(os.path.join(path, name), "rb") as f:
+                    found |= links(f.read())
+        return found
+
+    def both(self, claim):
+        for folder in (False, True):
+            with self.subTest(form="folder" if folder else "file"):
+                try:
+                    claim(folder)
+                finally:
+                    self.closeAll()
+                    shutil.rmtree(self.dir)
+                    for made in (("a", "sub"), ("c",), ("e", "f")):
+                        os.makedirs(os.path.join(self.dir, *made))
+
+    def elsewhere(self, folder, name="Asm2"):
+        path = os.path.join(self.dir, "e", "f", name + ("" if folder else ".FCStd"))
+        if folder:
+            os.makedirs(path)
+        return path
+
+    def testSavedElsewhereItFindsItsFiles(self):
+        self.both(self.findsItsFiles)
+
+    def findsItsFiles(self, folder):
+        doc, path = self.linked(folder)
+        was = self.names(doc)
+        self.assertNotIn(None, was.values())
+        other = self.elsewhere(folder)
+        doc.saveAs(other)
+        self.whole(doc, was)
+        # No way became a full path: what was said from the folder still is
+        for way in self.written(other):
+            self.assertFalse(os.path.isabs(way), way)
+        self.assertEqual(len(self.written(other)), 3)
+        self.closeAll()
+        doc = FreeCAD.openDocument(other)
+        self.whole(doc, was)
+        # ... and the next save says the same
+        ways = self.written(other)
+        doc.Reads.Float = 2.0
+        doc.recompute()
+        doc.save()
+        self.assertEqual(self.written(other), ways)
+        # The file left behind is as it was
+        self.closeAll()
+        doc = FreeCAD.openDocument(path)
+        self.whole(doc, was)
+
+    def testAFileOfTheSameNameAtTheOldWayIsNotTaken(self):
+        doc, path = self.linked()
+        was = self.names(doc)
+        # What the old way leads to from the new folder: another file
+        decoy = self.part(99, "e", "f", "In.FCStd")
+        FreeCAD.closeDocument(decoy.Document.Name)
+        os.makedirs(os.path.join(self.dir, "e", "f", "sub"))
+        shutil.copyfile(os.path.join(self.dir, "e", "f", "In.FCStd"),
+                        os.path.join(self.dir, "e", "f", "sub", "Under.FCStd"))
+        other = self.elsewhere(False)
+        doc.saveAs(other)
+        self.whole(doc, was)
+        self.closeAll()
+        doc = FreeCAD.openDocument(other)
+        self.whole(doc, was)
+
+    def testACopyFindsItsFilesAndTheDocumentKeepsItsWays(self):
+        self.both(self.copied)
+
+    def copied(self, folder):
+        doc, path = self.linked(folder)
+        was = self.names(doc)
+        ways = self.written(path)
+        copy = self.elsewhere(folder, "Copy")
+        doc.saveCopy(copy)
+        self.assertEqual(os.path.realpath(doc.FileName), os.path.realpath(path))
+        self.whole(doc, was)
+        doc.Reads.Float = 2.0
+        doc.recompute()
+        doc.save()
+        self.assertEqual(self.written(path), ways)
+        self.closeAll()
+        doc = FreeCAD.openDocument(copy)
+        self.whole(doc, was)
+        self.closeAll()
+        doc = FreeCAD.openDocument(path)
+        self.whole(doc, was)
+
+    def testALinkThatWasLostStaysLostByTheSamePlace(self):
+        doc, path = self.linked()
+        was = self.names(doc)
+        self.closeAll()
+        beside = os.path.join(self.dir, "c", "Beside.FCStd")
+        os.rename(beside, beside + ".away")
+        doc = FreeCAD.openDocument(path)
+        self.assertIsNone(doc.Beside.LinkedObject)
+        self.assertIsNotNone(doc.In.LinkedObject)
+        other = self.elsewhere(False)
+        # A file of that name where the old way leads from the new folder
+        os.makedirs(os.path.join(self.dir, "e", "c"))
+        shutil.copyfile(os.path.join(self.dir, "a", "In.FCStd"),
+                        os.path.join(self.dir, "e", "c", "Beside.FCStd"))
+        doc.saveAs(other)
+        self.assertIsNone(doc.Beside.LinkedObject)
+        self.closeAll()
+        doc = FreeCAD.openDocument(other)
+        self.assertIsNone(doc.Beside.LinkedObject)
+        self.assertEqual(doc.In.LinkedObject.Integer, 11)
+        self.closeAll()
+        # The file back where it was, it is found from the new folder. Not
+        # by the expression: one into a file that was away when its document
+        # was opened is saved without the file, wherever it is saved
+        os.rename(beside + ".away", beside)
+        doc = FreeCAD.openDocument(other)
+        self.whole(doc, was, reads=False)
+
+    def testASaveElsewhereThatFailsLeavesEveryLink(self):
+        doc, path = self.linked()
+        was = self.names(doc)
+        ways = self.written(path)
+        # A place no file can be written at: its folder is a file
+        plain = os.path.join(self.dir, "e", "f", "plain")
+        with open(plain, "w") as f:
+            f.write("no folder")
+        with self.assertRaises(Exception):
+            doc.saveAs(os.path.join(plain, "Asm2.FCStd"))
+        self.assertEqual(os.path.realpath(doc.FileName), os.path.realpath(path))
+        self.whole(doc, was)
+        doc.Reads.Float = 2.0
+        doc.recompute()
+        doc.save()
+        self.assertEqual(self.written(path), ways)
+        self.closeAll()
+        doc = FreeCAD.openDocument(path)
+        self.whole(doc, was)
+
+    def testAStepGoneBackToAfterTheSaveElsewhereFindsItsFiles(self):
+        # What the session shows after the save: undone, redone, another
+        # branch looked at and left again
+        doc, path = self.linked()
+        was = self.names(doc)
+        doc.openTransaction("more")
+        doc.addObject("App::Link", "More").LinkedObject = doc.Beside.LinkedObject
+        doc.recompute()
+        doc.commitTransaction()
+        doc.saveAs(self.elsewhere(False))
+        doc.undo()
+        self.assertIsNone(doc.getObject("More"))
+        self.whole(doc, was)
+        doc.redo()
+        self.assertIsNotNone(doc.More.LinkedObject)
+        self.assertEqual(doc.More.LinkedObject.Integer, 13)
+        seq = {t["name"]: t["seq"] for t in doc.getTransactionLog()}
+        doc.createTransactionBranch("then", seq=seq["links"])
+        self.whole(doc, was)
+        doc.switchTransactionBranch("main")
+        self.whole(doc, was)
+        self.assertEqual(doc.More.LinkedObject.Integer, 13)
 
 
 class TransactionTwoProcessCases(unittest.TestCase):

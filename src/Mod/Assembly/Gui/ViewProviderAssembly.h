@@ -137,6 +137,12 @@ public:
     bool setEdit(int ModNum) override;
     void unsetEdit(int ModNum) override;
     void setEditViewer(Gui::ViewerContext*, int ModNum) override;
+    /// A part is picked by the view, by a path from the assembly: "Box.Face6". What the view is
+    /// not to pick in an object in edit are elements of its own, which an assembly has none of
+    bool isEditingPickSelectable(const std::string& subname) const override
+    {
+        return subname.find('.') != std::string::npos;
+    }
     bool isInEditMode() const;
 
     /// Ask the view provider if it accepts object deletions while in edit

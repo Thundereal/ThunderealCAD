@@ -5458,6 +5458,11 @@ fc_add_gui_test(GuiViewProxyNotOne_tests_run
 fc_add_gui_test(GuiAssemblyPanelsLetGo_tests_run assembly-panels-let-go.py
                 --timeout 600)
 
+# The parts of an active assembly picked by the mouse in the view: hovered,
+# clicked, dragged, and given to a joint's panel (register 1021)
+fc_add_gui_test(GuiAssemblyPartsPicked_tests_run assembly-parts-picked.py
+                --timeout 240)
+
 # An undo or a redo in an assembly's edit shows the solve status it put
 # back: the solver messages panel is told once (register 314).
 fc_add_gui_test(GuiAssemblyUndoTellsSolverPanel_tests_run assembly-undo-tells-solver-panel.py

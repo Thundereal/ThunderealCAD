@@ -1506,6 +1506,9 @@ class ViewProviderJoint:
                 return
             # The C++ view provider's: the preview is made when first shown
             self.switch_JCS_preview = SoSwitchMarker(self.app_obj.ViewObject)
+            # It stands under the pointer, and is made after the panel had the
+            # joints let the pointer through: it took the click from the part
+            self.switch_JCS_preview.setPickableState(False)
             self.app_obj.ViewObject.RootNode.addChild(self.switch_JCS_preview)
         if visible:
             self.switch_JCS_preview.whichChild = coin.SO_SWITCH_ALL

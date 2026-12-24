@@ -544,22 +544,25 @@ class TestLinkReadersByWorker(LinkReadersBase):
         return info["Applied"] - before, info
 
     def testReadersFollowByAWorker(self):
-        """The linked object's shape changed. (Its placement alone is no row
-        here: a worker's recompute does not see that change for a reader of
-        the object itself either, which is not this register's.)"""
+        """The linked object's shape changed, or its placement alone, which a
+        worker's recompute passes for what reads it (register 1075)"""
         for chain in (1, 2):
-            where = "by a worker, %s" % ("a link to a link" if chain == 2 else "one link")
-            main, other, far, target = self.scene(1, chain)
-            readers = self.readers(main, target)
-            before = self.read(readers)
-            self.change(far, "shape")
-            applied, info = self.byWorker(main)
-            with self.subTest(where=where, claim="a worker made it"):
-                self.assertEqual(applied, 1, info)
-            self.assertFollow(where, readers, far, before)
-            with self.subTest(where=where, claim="nothing is left touched"):
-                self.assertEqual(touched(main), [])
-            self.tearDown()
+            for what in ("shape", "placement"):
+                where = "by a worker, %s, the %s" % (
+                    "a link to a link" if chain == 2 else "one link",
+                    what,
+                )
+                main, other, far, target = self.scene(1, chain)
+                readers = self.readers(main, target)
+                before = self.read(readers)
+                self.change(far, what)
+                applied, info = self.byWorker(main)
+                with self.subTest(where=where, claim="a worker made it"):
+                    self.assertEqual(applied, 1, info)
+                self.assertFollow(where, readers, far, before)
+                with self.subTest(where=where, claim="nothing is left touched"):
+                    self.assertEqual(touched(main), [])
+                self.tearDown()
 
 
 class TestLinkReadersAtRest(LinkReadersBase):

@@ -230,6 +230,38 @@ static bool isElementKey(const std::string &key, const std::string &link)
         && key.compare(0, link.size(), link) == 0;
 }
 
+/** Whether reference \a index of the \a count a link holds is into \a self:
+ * the object itself, one linked to it, or the one the reference's path ends
+ * at. A link of several objects names elements of each -- a list of faces of
+ * two features -- and an element lost in the other was counted as lost here:
+ * this feature kept a shape for it that nobody needed, under a number that
+ * here is some other element's (989). getLinks() gives one object for all
+ * the references of a link of one object, and one each for a list's. What
+ * cannot be told -- a path that is not followed now, a list with an object
+ * gone -- is counted, as every reference was before.
+ */
+static bool refersInto(const App::DocumentObject *self,
+                       const std::vector<App::DocumentObject *> &objs,
+                       const std::vector<std::string> &subs, std::size_t index)
+{
+    App::DocumentObject *obj = nullptr;
+    if (objs.size() == subs.size())
+        obj = objs[index];
+    else if (objs.size() == 1)
+        obj = objs[0];
+    if (!obj)
+        return true;
+    const std::string &sub = subs[index];
+    const char *element = Data::findElementName(sub.c_str());
+    if (element && element != sub.c_str()) {
+        const std::string path(sub.c_str(), element - sub.c_str());
+        obj = obj->getSubObject(path.c_str());
+        if (!obj)
+            return true;
+    }
+    return obj == self || obj->getLinkedObject(true) == self;
+}
+
 /// The features with a released referrer, per document, until its recompute ends
 static std::map<const App::Document*, std::set<Feature*>> _pendingRelease;
 
@@ -2131,8 +2163,11 @@ App::Property *Feature::retainElementEvidence(const App::PropertyLinkBase *refer
         std::vector<App::DocumentObject *> objs;
         std::vector<std::string> subs;
         link->getLinks(objs, true, &subs, false);
-        for (const auto &sub : subs) {
-            auto element = Data::findElementName(sub.c_str());
+        for (std::size_t i = 0; i < subs.size(); ++i) {
+            // of this feature: the link may name another's too
+            if (!refersInto(this, objs, subs, i))
+                continue;
+            auto element = Data::findElementName(subs[i].c_str());
             if (!element || !element[0] || !Data::hasMissingElement(element))
                 continue;
             element += Data::missingPrefix().size();
@@ -2248,8 +2283,12 @@ void Feature::reconcileShapeVersions(bool materialize)
         if (key.empty())
             continue;
         link->getLinks(objs, true, &subs, false);
-        for(auto &sub : subs) {
-            auto element = Data::findElementName(sub.c_str());
+        for (std::size_t i = 0; i < subs.size(); ++i) {
+            // An element lost in another feature the link names holds
+            // nothing here (989)
+            if (!refersInto(this, objs, subs, i))
+                continue;
+            auto element = Data::findElementName(subs[i].c_str());
             if(!element || !element[0] || !Data::hasMissingElement(element))
                 continue;
             element += Data::missingPrefix().size();

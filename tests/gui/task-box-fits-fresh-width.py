@@ -139,6 +139,34 @@ def fits(tag):
     check("%s: every title and entry shows its text whole" % tag, not cut, cut)
 
 
+def headers_least(tag):
+    """A box's header asks for its title, its fold button and 8 px inside
+    its frame: 2 at either end and 4 between the two. What a style has
+    between two widgets was between them before, about 10 px on a Mac: with
+    it the idle page's least width was 137 in a view of 132, a dock dragged
+    to 180, and the page scrolled across by 5 (942)"""
+    a = idle_area(combo_dock())
+    if not check("%s: the idle page is shown, for its headers" % tag, a is not None):
+        return
+    seen = []
+    for h in a.widget().findChildren(QtWidgets.QFrame):
+        if cls(h) != "QSint::TaskHeader" or not h.isVisible():
+            continue
+        title = next((c for c in h.children() if cls(c) == "QSint::ActionLabel"), None)
+        fold = next((c for c in h.children() if type(c) is QtWidgets.QLabel), None)
+        if title is None or fold is None:
+            continue
+        seen.append((title.text(), h.minimumSizeHint().width(),
+                     title.minimumSizeHint().width(), fold.width(), 2 * h.frameWidth(),
+                     h.layout().spacing()))
+    note("INFO %s: headers (title, least, the title's least, fold button, frame, spacing) %s"
+         % (tag, seen))
+    check("%s: a header that folds is shown" % tag, seen, len(seen))
+    check("%s: a header asks for its title, its fold button and 8 px" % tag,
+          all(least <= title + fold + frame + 8 for _, least, title, fold, frame, _ in seen),
+          [v for v in seen if v[1] > v[2] + v[3] + v[4] + 8])
+
+
 def title_of(area, text):
     for lab in labels(area):
         if lab.text() == text:
@@ -448,6 +476,7 @@ def dragged():
     a = idle_area(combo_dock())
     if not check("dragged: the idle page is shown", a is not None):
         return
+    headers_least("dragged")
     check("dragged: no horizontal scroll bar", not a.horizontalScrollBar().isVisible(),
           "range 0..%d" % a.horizontalScrollBar().maximum())
     short = [lab for lab in labels(a) if lab.width() < lab.sizeHint().width()]

@@ -77,6 +77,7 @@ and, inside its brackets, a few states worth knowing:
 |---|---|
 | `a pinned version: shown, not changed` | the document is a version a link is pinned to: the panel reads it, and changes nothing (section 7) |
 | `saved by another process: merged at the next save` | another FreeCAD saved this file since it was read here (section 13) |
+| `its file is another document: save under another name` | the file was replaced by a different document (section 13) |
 | `a save waits on the merge of BRANCH` | a save stopped at a conflict with what the other one saved (section 13) |
 
 ## 3. The panel at a glance
@@ -935,6 +936,15 @@ of BRANCH`.
 
 ![A save stopped at a conflict: the same length, changed in both](images/transaction-log/19-save-conflict.png)
 
+**If the file is another document by now** -- someone saved or copied a
+different one there under the same name -- there is nothing to merge, and
+Save does not write over it: `Not saved: what is there by now is another
+document, not a later save of 'part'`. The report view and the panel's
+status line say so before you save. Use **File > Save As...** to save yours
+under another name. **File > Revert** is refused too, as there is no saved
+state of yours to go back to; **File > Open** the other one from there once
+yours has its new name.
+
 **Save As to another file** while such a merge waits goes ahead, as the
 merge is not of that file. The report view says the branch `is left to
 merge by hand`; it stays in the log, and **Merge...** takes it in when you
@@ -954,7 +964,7 @@ history keeps it with each save: `doc.getTransactionSave()` (section 19).
 
 To turn the merging off, set `TransactionLogPullOnSave` to false (section
 18): a save then writes over what the other one saved, as FreeCAD always
-did. The lock is taken either way.
+did, but still not over a different document. The lock is taken either way.
 
 ## 14. A document saved as a folder
 
@@ -1158,7 +1168,7 @@ Everything the panel does is a method of the document.
 | Trim, Squash | `doc.trimTransactionBranch(name)`, `doc.squashTransactionVersions(first, last)` |
 | Save to History | `doc.saveToLog()` |
 | who asked for a save | `doc.getTransactionSave(saveId='')` |
-| another FreeCAD on the file | `doc.getFileOpeners()`, `doc.isFileChangedElsewhere()`, `doc.getLastSavePull()` |
+| another FreeCAD on the file | `doc.getFileOpeners()`, `doc.isFileChangedElsewhere()`, `doc.isFileAnotherDocument()`, `doc.getLastSavePull()` |
 | let go of the log's shapes now | `doc.evictTransactionCache(size=None, values=None)` |
 | Export with Linked Files | `doc.exportLinkedSet(folder, withHistory=False)` |
 | Import a Linked Set | `doc.planLinkedSetImport(path)`, `doc.importLinkedSet(path, pairs=None)`, `doc.mergeLinkedSet(...)`, `doc.getLinkedSetImports()` |

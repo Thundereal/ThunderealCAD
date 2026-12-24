@@ -373,7 +373,8 @@ private:
     /// Looks at the files of the open documents (sec 29.8): one written by
     /// another process is said once, and merged by the next save.
     QTimer _diskTimer;
-    std::set<std::string> _toldElsewhere;
+    /// and whether as another document
+    std::map<std::string, bool> _toldElsewhere;
     bool _fillingBranches {false};
 
     QLabel* _status {nullptr};

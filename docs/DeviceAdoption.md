@@ -1207,7 +1207,9 @@ allowed:
 GL_VENDOR containing NVIDIA and the Direct3D 11 adapter's vendor 0x10DE
 (`bgfx::getCaps()->vendorId`); anything else -- the default included --
 is the copy, with the one line naming both vendors, and the memory-object
-route is not tried either. On Intel's GL (UHD 770, 32.0.101.7079, GL and
+route is not tried either. That line is no error, nothing having failed: it is
+said at the renderer's log level, `FreeCAD.setLogLevel('Renderer', 'Log')`
+(register 1018). On Intel's GL (UHD 770, 32.0.101.7079, GL and
 Direct3D 11 both on that adapter) `wglDXOpenDeviceNV` did not refuse the
 device as the extension says a driver does: it faulted inside the driver
 (`igxelpicd64.dll`, reading 0) at the first import, every time. So no

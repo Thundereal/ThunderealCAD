@@ -3365,7 +3365,10 @@ bool BGFXView::interopImportD3D11(ReadbackSlot &slot, const bgfx::ExternalTextur
                           " on NVIDIA, and here GL is \"%s\" and Direct3D 11's adapter"
                           " vendor 0x%04x",
                           glVendor ? glVendor : "unknown", unsigned(d3dVendor));
-            return copyInstead(why);
+            // Which way was taken, and no fault: nothing was tried, so it
+            // is no line for the user
+            FC_RENDER_LOG("direct sharing: %s; the composite copies instead\n", why);
+            return false;
         }
     }
 

@@ -54,6 +54,10 @@ VIEW = "User parameter:BaseApp/Preferences/View"
 BACKEND = {"win32": "bgfx - Direct3D11", "darwin": "bgfx - Metal"}.get(sys.platform,
                                                                     "bgfx - Vulkan")
 NAMED = os.environ.get("FC_BGFX_READBACK_SHARE", "")
+
+# Where the pair is not the proven one the renderer says so in its narration,
+# which is silent unless asked for (register 1018)
+FreeCAD.setLogLevel("Renderer", "Log")
 CAPTURES = 20
 FRAMES = 20
 # Paints an exported frame may take on average (the claim's comment)

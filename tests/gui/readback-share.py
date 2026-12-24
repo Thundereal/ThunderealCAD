@@ -80,6 +80,10 @@ BACKEND = {"win32": "bgfx - Direct3D11", "darwin": "bgfx - Metal"}.get(sys.platf
 EXPECT = os.environ.get("GT_SHARE_EXPECT", "shared")
 NAMED = os.environ.get("FC_BGFX_READBACK_SHARE", "")
 
+# Where the pair is not the proven one the renderer says so in its narration,
+# which is silent unless asked for (register 1018)
+FreeCAD.setLogLevel("Renderer", "Log")
+
 FreeCAD.ParamGet(RENDER).SetString("Type", BACKEND)
 FreeCAD.ParamGet(VIEW).SetInt("RenderCache", 3)
 FreeCAD.ParamGet(VIEW).SetInt("AntiAliasing", 0)
@@ -334,6 +338,10 @@ def run():
               all(r == "copy" for r in routes) and len(fell) == 1
               and "both on NVIDIA" in fell[0],
               "%s; report routes %s; fall-back lines %s" % (unproven, sorted(set(routes)), fell))
+        # Nothing was tried and nothing failed: no error for the user (1018)
+        loud = [ln for ln in text.splitlines()
+                if "both on NVIDIA" in ln and re.match(r"(Err|Wrn|Msg)", ln)]
+        check("... as a log line, not as an error", not loud, loud[:1])
     elif EXPECT == "copy":
         if NAMED == "0":
             note("SKIP the copy is named (FC_BGFX_READBACK_SHARE=0): nothing falls back")

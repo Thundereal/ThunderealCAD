@@ -752,7 +752,8 @@ bool TransactionLogCore::closeLogin(const Actor& actor)
  */
 static std::string saveMark(TransactionStore& copy)
 {
-    return copy.getMeta("save_id") + " " + copy.getMeta("version_counter");
+    // The word is what the values were looked through for: links too since 1023
+    return copy.getMeta("save_id") + " " + copy.getMeta("version_counter") + " links";
 }
 
 void TransactionLogCore::openStore()
@@ -1871,7 +1872,14 @@ TransactionLog::Embedded TransactionLogCore::beginEmbed(int64_t branch, const st
     // the file carries them as a member of its own.
     syncStrings(true);
     flush();
+    _placed.clear();
     cleanOldValues();
+    for (const auto& hash : std::set<std::string>(_fullLinks)) {
+        if (_store->hasEntity(hash))
+            cleanOldValue(hash);
+        else
+            _fullLinks.erase(hash);
+    }
     // The save, by its id (sec 30.19 G1): the version it becomes and the
     // row its state is at, so a file that says only `Version` names a save
     // this history made. Before the copy is taken, which carries it.
@@ -2230,9 +2238,15 @@ int TransactionLogCore::cleanOldValue(const std::string& hash)
     std::string bytes;
     if (!readBytes(hash, bytes))
         return -1;
-    const std::string names = xmlWithoutFolders(bytes, true);
+    const std::string names = xmlWithoutFolders(bytes, true, _history.path());
+    if (hasFullLink(names))
+        _fullLinks.insert(hash);
+    else
+        _fullLinks.erase(hash);
     if (names == bytes)
         return 0;
+    if (hasFullLink(bytes))
+        _placed[hash] = bytes;
     // What is kept as a delta on it, first: ended in the middle of this, the
     // store has each value whole or on a base not yet changed
     for (const auto& on : _store->basedOn(hash)) {
@@ -2247,6 +2261,26 @@ int TransactionLogCore::cleanOldValue(const std::string& hash)
     compressInto(full, names);
     _store->reencodeEntity(hash, full.enc, std::string(), full.data);
     return 1;
+}
+
+void TransactionLogCore::noteFullLink(const std::string& hash, const std::string& xml)
+{
+    if (hasFullLink(xml))
+        _fullLinks.insert(hash);
+}
+
+void TransactionLogCore::placesTakenBack()
+{
+    flush();
+    for (const auto& value : _placed) {
+        if (!_store->hasEntity(value.first))
+            continue;
+        LogEntity full;
+        compressInto(full, value.second);
+        _store->reencodeEntity(value.first, full.enc, std::string(), full.data);
+        _fullLinks.insert(value.first);
+    }
+    _placed.clear();
 }
 
 size_t TransactionLogCore::trimCopy(TransactionStore& copy, const std::set<int64_t>& travel,
@@ -2941,6 +2975,12 @@ bool TransactionLog::notAdopted() const
 void TransactionLog::goesOnAlone()
 {
     _c._notAdopted = false;
+}
+
+void TransactionLog::placesTakenBack()
+{
+    if (_c._store && !_c._readsOther)
+        _c.placesTakenBack();
 }
 
 bool TransactionLog::isOpen() const
@@ -3676,6 +3716,7 @@ std::string TransactionLogCore::putValue(const CapturedValue& value, const std::
     e.refs.insert(e.refs.end(), blobRefs.begin(), blobRefs.end());
     // (putBytes() says why)
     compressInto(e, xmlWithoutFolders(value.fragment, true));
+    noteFullLink(e.hash, value.fragment);
     _store->putEntity(e);
     if (tier == "cache") {
         // An eighth of a budget put since it was last looked at has it
@@ -3824,6 +3865,7 @@ std::string TransactionLogCore::putBytes(const std::string& bytes, const std::st
     // file saved before names (register 987): opened, its text comes here as
     // it is, whenever cleanOldValues() was done
     compressInto(e, xmlWithoutFolders(bytes, true));
+    noteFullLink(e.hash, bytes);
     _store->putEntity(e);
     return e.hash;
 }
@@ -4329,13 +4371,13 @@ bool TransactionLogCore::readValue(const std::string& hash, CapturedValue& out)
         std::string composed;
         if (!composeEntry(out.fragment, composed))
             return false;
-        out.fragment = xmlWithoutFolders(composed);
+        out.fragment = xmlWithoutFolders(composed, false, _history.path());
         out.ok = true;
         return true;
     }
     // As a save writes it now: one stored before is the same value
     // (register 987)
-    out.fragment = xmlWithoutFolders(out.fragment);
+    out.fragment = xmlWithoutFolders(out.fragment, false, _history.path());
     for (auto& r : e.refs) {
         if (r.role != "attach")
             continue;

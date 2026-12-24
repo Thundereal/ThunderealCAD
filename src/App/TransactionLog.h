@@ -287,6 +287,11 @@ public:
     bool notAdopted() const;
     /// That history is not the file's any more: this log is what the file has
     void goesOnAlone();
+    /** The document's save to a file it did not have is refused, and it has
+     * none again: what beginEmbed() said of its links by their place from that
+     * file is said as it was (register 1023).
+     */
+    void placesTakenBack();
     /// Whether there is a store to write to
     bool isOpen() const;
     /** The file of a store copied to `to`, sharing its content where the file
@@ -955,6 +960,16 @@ public:
     bool isOpen() const { return _store != nullptr; }
     /// One of them: 1 cleaned, 0 with nothing to clean, -1 not to be read
     int cleanOldValue(const std::string& hash);
+    /** The values stored with a link that names its file by a full path
+     * (register 1023): made before the document had a file, or to one outside
+     * its folder. Looked at again at each save, which says those in the folder
+     * by their place. Written by the worker, read with its queue drained.
+     */
+    std::set<std::string> _fullLinks;
+    void noteFullLink(const std::string& hash, const std::string& xml);
+    /// What the save being made changed of them, as it was
+    std::map<std::string, std::string> _placed;
+    void placesTakenBack();
     size_t trimCopy(TransactionStore& copy, const std::set<int64_t>& travel,
                     const std::set<int64_t>& evictedAt, long snapshots);
     /// The documents of the file and their branches (sec 27.7).

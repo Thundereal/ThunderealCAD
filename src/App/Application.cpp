@@ -790,6 +790,12 @@ App::Document *Application::addPendingDocument(const char *FileName, const char 
 {
     assert(FileName && FileName[0]);
     assert(objName && objName[0]);
+    // A worker opens no file its copy links to: it was not open where the copy
+    // was made, or there would be none (WorkerPool::Private::copyDirectory),
+    // and what is made here must not come of a file not open there
+    // (register 1083)
+    if (WorkerPool::serving())
+        return nullptr;
     if(allowPartial && _allowPartial)
         return nullptr;
     if(!_isRestoring) {

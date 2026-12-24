@@ -145,13 +145,30 @@ public:
     CopyPaths(const CopyPaths&) = delete;
     CopyPaths& operator=(const CopyPaths&) = delete;
 
-    /// The file the copy of `owner` is written to now; null where none is
+    /// The file the copy of `owner` is written to now; null where none is,
+    /// or where its links are to say what the document's do (CopyWaysKept)
     static const char* fileOf(const Document* owner);
 
 private:
     const Document* _doc;
     std::string _file;
     CopyPaths* _outer;
+};
+
+/** While a copy of a document is written whose links say their files as the
+ * document's do, wherever the copy is: a worker's, which opens none of them,
+ * and what it says of one is read by the user (register 1083).
+ */
+class AppExport CopyWaysKept
+{
+public:
+    explicit CopyWaysKept(const Document* doc);
+    ~CopyWaysKept();
+    CopyWaysKept(const CopyWaysKept&) = delete;
+    CopyWaysKept& operator=(const CopyWaysKept&) = delete;
+
+private:
+    const Document* _outer;
 };
 
 }  // namespace App

@@ -166,6 +166,18 @@ ExportSetPaths::~ExportSetPaths()
 namespace
 {
 CopyPaths* _CopyPaths = nullptr;
+const Document* _CopyWaysKept = nullptr;
+}
+
+CopyWaysKept::CopyWaysKept(const Document* doc)
+    : _outer(_CopyWaysKept)
+{
+    _CopyWaysKept = doc;
+}
+
+CopyWaysKept::~CopyWaysKept()
+{
+    _CopyWaysKept = _outer;
 }
 
 CopyPaths::CopyPaths(const Document* doc, std::string file)
@@ -183,7 +195,7 @@ CopyPaths::~CopyPaths()
 
 const char* CopyPaths::fileOf(const Document* owner)
 {
-    if (!owner || ExportSetPaths::writingCopyOf(owner))
+    if (!owner || owner == _CopyWaysKept || ExportSetPaths::writingCopyOf(owner))
         return nullptr;
     for (auto scope = _CopyPaths; scope; scope = scope->_outer) {
         if (scope->_doc == owner)

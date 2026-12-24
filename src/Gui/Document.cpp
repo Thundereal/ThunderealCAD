@@ -7007,7 +7007,10 @@ void Document::groupedTransactions(bool undo, int iSteps,
         ids.push_back(id);
     }
     for(auto doc : App::GetApplication().getDocuments()) {
-        if(doc == getDocument())
+        // Nor a temporary document, a workspace of the program's or a
+        // script's: nothing of it is the user's to take back, and it is not
+        // shown, so there is no asking about it (register 1074)
+        if(doc == getDocument() || doc->testStatus(App::Document::TempDoc))
             continue;
         for(auto id : ids) {
             int steps = undo?doc->getAvailableUndos(id):doc->getAvailableRedos(id);

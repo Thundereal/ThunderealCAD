@@ -571,6 +571,7 @@ SET(Tests_SRCS
     CAMTests/TestOpenSBPPost.py
     CAMTests/TestPathAdaptive.py
     CAMTests/TestPathCommandAnnotations.py
+    CAMTests/TestPathArcsAllTheWay.py
     CAMTests/TestPathCore.py
     CAMTests/TestPathCustom.py
     CAMTests/TestPathDepthParams.py

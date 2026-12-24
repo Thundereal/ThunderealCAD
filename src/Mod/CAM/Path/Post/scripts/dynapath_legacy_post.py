@@ -200,7 +200,7 @@ def processArguments(argstring):
 
 
 def export(objectslist, filename, argstring):
-    PostUtils.warnOfDwellWithoutTime(objectslist, "dynapath_legacy")
+    PostUtils.warnOfDwellLeftOut(objectslist, "dynapath_legacy")
     if not processArguments(argstring):
         return None
     global UNITS

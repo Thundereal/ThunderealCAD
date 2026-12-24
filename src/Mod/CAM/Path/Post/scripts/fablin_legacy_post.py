@@ -133,7 +133,7 @@ def processArguments(argstring):
 
 
 def export(objectslist, filename, argstring):
-    PostUtils.warnOfDwellWithoutTime(objectslist, "fablin_legacy")
+    PostUtils.warnOfDwellLeftOut(objectslist, "fablin_legacy")
     processArguments(argstring)
     global UNITS
     for obj in objectslist:

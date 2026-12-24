@@ -284,7 +284,7 @@ class TestPostShortArcs(PathTestBase):
         """Where the word of the control is not known, the user is"""
         said = []
 
-        for name in ("dynapath_legacy", "fablin_legacy", "philips_legacy"):
+        for name in ("dynapath_legacy", "fablin_legacy", "philips_legacy", "opensbp_legacy"):
             for seconds in (2.5, None):
                 with self.subTest(name=name, seconds=seconds):
                     del said[:]

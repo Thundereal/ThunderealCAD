@@ -420,8 +420,8 @@ def chipBreakingAsMoves(path):
     return Path.Path(results)
 
 
-def warnOfDwellWithoutTime(objects, script):
-    """Say so where a script writes a dwell and leaves its time out"""
+def warnOfDwellLeftOut(objects, script):
+    """Say so where a script leaves out a dwell, or the time of it"""
     for obj in objects:
         path = getattr(obj, "Path", None)
         for command in path.Commands if path else []:
@@ -429,7 +429,7 @@ def warnOfDwellWithoutTime(objects, script):
                 FreeCAD.Console.PrintWarning(
                     translate(
                         "CAM_Post",
-                        "%s writes %s without its time, %g s: the word its control "
+                        "%s leaves out the time of %s, %g s: the word its control "
                         "wants is not known. Put it into the program by hand.",
                     )
                     % (script, command.Name, command.Parameters["P"])

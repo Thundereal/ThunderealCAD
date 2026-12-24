@@ -114,7 +114,11 @@ from PartDesignTests.TestInvoluteGear import TestInvoluteGear
 
 # element names (upstream's, 83ea7e4355 and after)
 from PartDesignTests.TestTopologicalNamingProblem import TestTopologicalNamingProblem
-from PartDesignTests.TestNameEncoding import TestNameEncoding, TestNameEncodingAcrossDocuments
+from PartDesignTests.TestNameEncoding import (
+    TestNameEncoding,
+    TestNameEncodingAcrossDocuments,
+    TestNameIndexReadBack,
+)
 from PartDesignTests.TestNameStability import TestNameStability
 from PartDesignTests.TestReferenceGuard import TestReferenceGuard
 from PartDesignTests.TestReferenceSearch import TestReferenceSearch

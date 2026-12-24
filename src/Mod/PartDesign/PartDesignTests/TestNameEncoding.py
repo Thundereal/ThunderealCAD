@@ -240,3 +240,109 @@ class TestNameEncodingAcrossDocuments(unittest.TestCase):
         self.assertEqual(
             self.elementMaps(binders), built, "names changed by a recompute after reload"
         )
+
+
+class TestNameIndexReadBack(unittest.TestCase):
+    """A body whose sketch has twenty edges, padded, pocketed and filleted,
+    in a document that indexes names: each side of the pad is found in the
+    later features by the name it had in an earlier one, and it alone.
+
+    The sides are one string and a number, the edge's number in the sketch.
+    Each later feature names a side by that name hashed again, and the number
+    of such a name was read back in decimal where the name spells it in hex:
+    the tenth side's history led to the sixteenth's name, the fifteenth's to
+    none (register 1024)."""
+
+    SIDES = 20
+
+    def setUp(self):
+        import math
+
+        self.maxDiff = None
+        self.doc = FreeCAD.newDocument("PartDesignTestNameIndexReadBack")
+        self.doc.Hasher.IndexedNames = True
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        plane = [f for f in body.Origin.OriginFeatures if f.Role == "XY_Plane"][0]
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = (plane, [""])
+        sketch.MapMode = "FlatFace"
+        step = 2 * math.pi / self.SIDES
+        corners = [
+            FreeCAD.Vector(20 * math.cos(step * i), 20 * math.sin(step * i), 0)
+            for i in range(self.SIDES)
+        ]
+        for i in range(self.SIDES):
+            sketch.addGeometry(Part.LineSegment(corners[i], corners[(i + 1) % self.SIDES]), False)
+        self.pad = body.newObject("PartDesign::Pad", "Pad")
+        self.pad.Profile = sketch
+        self.pad.Length = 10
+        # A hole through the middle and a fillet on its rim: no side is touched
+        hole = body.newObject("Sketcher::SketchObject", "HoleSketch")
+        hole.AttachmentSupport = (plane, [""])
+        hole.MapMode = "FlatFace"
+        hole.addGeometry(Part.Circle(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), 3), False)
+        self.pocket = body.newObject("PartDesign::Pocket", "Pocket")
+        self.pocket.Profile = hole
+        self.pocket.Type = "ThroughAll"
+        self.pocket.Midplane = True
+        self.doc.recompute()
+        rim = [
+            "Edge%d" % (i + 1)
+            for i, edge in enumerate(self.pocket.Shape.Edges)
+            if edge.Curve.TypeId == "Part::GeomCircle"
+            and abs(edge.Vertexes[0].Point.z - 10) < 1e-6
+        ]
+        self.fillet = body.newObject("PartDesign::Fillet", "Fillet")
+        self.fillet.Base = (self.pocket, rim)
+        self.fillet.Radius = 1
+        self.doc.recompute()
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    @staticmethod
+    def sides(feature):
+        """The faces that stand on the sketch's outline, by their place"""
+        found = {}
+        for i, face in enumerate(feature.Shape.Faces):
+            centre = face.CenterOfMass
+            if abs(centre.z - 5) < 1e-6 and face.Surface.TypeId == "Part::GeomPlane":
+                found[(round(centre.x, 5), round(centre.y, 5))] = "Face%d" % (i + 1)
+        return found
+
+    def testTheBodyHasItsSides(self):
+        for feature in (self.pad, self.pocket, self.fillet):
+            self.assertTrue(feature.isValid(), feature.Name)
+            self.assertEqual(len(self.sides(feature)), self.SIDES, feature.Name)
+        hole = self.pad.Shape.Volume - self.pocket.Shape.Volume
+        self.assertAlmostEqual(hole, 90 * 3.141592653589793, 6)
+        self.assertLess(self.fillet.Shape.Volume, self.pocket.Shape.Volume)
+
+    def testASideIsFoundByTheNameItHad(self):
+        wrong = []
+        steps = ((self.pad, self.pocket), (self.pad, self.fillet), (self.pocket, self.fillet))
+        for earlier, later in steps:
+            now = self.sides(later)
+            for place, face in sorted(self.sides(earlier).items()):
+                name = earlier.Shape.getElementMappedName(face)
+                got = sorted(index for _, index in Part.getRelatedElements(later, name))
+                if got != [now[place]]:
+                    asked = "%s.%s in %s" % (earlier.Name, face, later.Name)
+                    wrong.append("%s: %s, not %s" % (asked, got, [now[place]]))
+        self.assertEqual(wrong, [])
+
+    def testASidesHistoryNamesTheSideItWas(self):
+        """What a side's name says it was in the feature before is the name
+        that side has there."""
+        wrong = []
+        for earlier, later in ((self.pad, self.pocket), (self.pocket, self.fillet)):
+            was = self.sides(earlier)
+            for place, face in sorted(self.sides(later).items()):
+                history = Part.getElementHistory(later, face, True, False)
+                found = [name for obj, name, _between in history if obj == earlier]
+                expected = earlier.Shape.getElementMappedName(was[place])
+                if found[:1] != [expected]:
+                    asked = "%s.%s" % (later.Name, face)
+                    was = "%s of %s" % (found[:1], earlier.Name)
+                    wrong.append("%s: %s, not %s" % (asked, was, expected))
+        self.assertEqual(wrong, [])

@@ -22,6 +22,7 @@
 #include <array>
 #include <chrono>
 #include <iostream>
+#include <map>
 #include <string>
 #include <vector>
 #include <sstream>
@@ -1246,6 +1247,134 @@ TEST_F(StringHasherTest, indexedNamesLeaveAStringIdWhole)  // NOLINT
     // the first time and "#N" after, so a recompute renamed the element
     EXPECT_EQ(0, first.getIndex());
     EXPECT_EQ(first.toString(), again.toString());
+}
+
+namespace
+{
+/// The indexes of register 1024: below ten, where hex and decimal part, and
+/// where the decimal of one is the hex of another (16 and 0x10, 18 and 0x12)
+const std::array<int, 6> readBackIndexes {9, 10, 15, 16, 18, 255};
+
+/// "Face<index>" and a postfix: in a table that indexes names, the string
+/// "Face" and the number
+Data::MappedName faceName(int index)
+{
+    const std::string face = "Face" + std::to_string(index);
+    return Data::MappedName(Data::MappedName(face.c_str()), ";:M;FUS;:Hb:7,F");
+}
+
+std::string bytesOf(const App::StringIDRef& sid)
+{
+    QByteArray bytes;
+    sid.toBytes(bytes);
+    return {bytes.constData(), static_cast<std::size_t>(bytes.size())};
+}
+}  // namespace
+
+TEST_F(StringHasherTest, anElementIndexReadsBackInDecimal)  // NOLINT
+{
+    // Arrange
+    Hasher()->setIndexedNames(true);
+
+    for (int index : readBackIndexes) {
+        // Act
+        const Data::MappedName name = faceName(index);
+        QVector<App::StringIDRef> sids;
+        auto sid = Hasher()->getID(name, sids);
+
+        // Assert: "Face" + 12 is "Face12", the element's own number
+        ASSERT_TRUE(sid.deref().isIndexed()) << index;
+        EXPECT_EQ(index, sid.getIndex());
+        EXPECT_EQ(name.toString(), sid.dataToText()) << index;
+        EXPECT_EQ(name.toString(), bytesOf(sid)) << index;
+    }
+}
+
+TEST_F(StringHasherTest, aNameBuiltOnAnIndexedIdReadsBackAsWritten)  // NOLINT
+{
+    // Arrange: the name a later step gives an element -- the id of the name
+    // it had, with its number as that name spells it ("#1a:c", hex), and a
+    // postfix. The table keeps "#1a:" and the number beside it.
+    Hasher()->setIndexedNames(true);
+
+    for (int index : readBackIndexes) {
+        QVector<App::StringIDRef> sids;
+        auto first = Hasher()->getID(faceName(index), sids);
+        const Data::MappedName built(Data::MappedName(first.toString().c_str()), ";:Hc,F");
+        QVector<App::StringIDRef> held {first};
+
+        // Act
+        auto second = Hasher()->getID(built, held);
+
+        // Assert: read back it is the name that was hashed, by either
+        // function and by the way an element's history reads it. It was
+        // "#1a:12" for "#1a:c": the number in decimal, which is the name of
+        // the eighteenth (register 1024).
+        ASSERT_TRUE(second.deref().isPrefixIDIndex()) << index;
+        EXPECT_EQ(index, second.getIndex());
+        EXPECT_EQ(built.toString(), second.dataToText()) << index;
+        EXPECT_EQ(built.toString(), bytesOf(second)) << index;
+        const Data::MappedName hashed(second.toString().c_str());
+        EXPECT_EQ(built.toString(), hashed.dehashElementName(Hasher()).toString()) << index;
+    }
+}
+
+TEST_F(StringHasherTest, aNameBuiltOnAnIdNotHeldReadsBackAsWritten)  // NOLINT
+{
+    // Arrange: the same where the name comes without the string it is built
+    // on among those it holds. The number is still taken off, with no flag
+    // to say so.
+    Hasher()->setIndexedNames(true);
+
+    for (int index : readBackIndexes) {
+        QVector<App::StringIDRef> sids;
+        auto first = Hasher()->getID(faceName(index), sids);
+        const Data::MappedName built(Data::MappedName(first.toString().c_str()), ";:Hd,F");
+        QVector<App::StringIDRef> none;
+
+        // Act
+        auto second = Hasher()->getID(built, none);
+
+        // Assert
+        EXPECT_EQ(index, second.getIndex());
+        EXPECT_EQ(built.toString(), second.dataToText()) << index;
+        EXPECT_EQ(built.toString(), bytesOf(second)) << index;
+    }
+}
+
+TEST_F(StringHasherTest, aNameBuiltOnAnIndexedIdReadsBackFromAFile)  // NOLINT
+{
+    // Arrange: such names in a table that is saved and read again
+    Hasher()->setIndexedNames(true);
+    std::map<std::string, std::string> written;  // the hashed name, what it was made of
+    for (int index : readBackIndexes) {
+        QVector<App::StringIDRef> sids;
+        auto first = Hasher()->getID(faceName(index), sids);
+        const Data::MappedName built(Data::MappedName(first.toString().c_str()), ";:Hc,F");
+        QVector<App::StringIDRef> held {first};
+        auto second = Hasher()->getID(built, held);
+        second.mark();
+        // What the name is made of, down to its text: the ids are the
+        // table's and need not be the same in the one read back
+        written[second.toString()] = faceName(index).toString() + ";:Hc,F";
+    }
+
+    // Act
+    auto back = restoreHasher(saveHasher(*Hasher()));
+
+    // Assert: each name read back in the table that was read is built on a
+    // name that reads "Face<index>" there
+    ASSERT_FALSE(written.empty());
+    for (const auto& [hashed, text] : written) {
+        const Data::MappedName name(hashed.c_str());
+        const Data::MappedName once = name.dehashElementName(back);
+        ASSERT_NE(name.toString(), once.toString()) << hashed;
+        int len = 0;
+        ASSERT_GE(once.findTagInElementName(nullptr, &len), 0) << once.toString();
+        const Data::MappedName twice = Data::MappedName(once, 0, len).dehashElementName(back);
+        EXPECT_EQ(text, twice.toString() + once.toString(len)) << hashed;
+    }
+    back->clear();
 }
 
 TEST_F(StringHasherTest, Save)  // NOLINT

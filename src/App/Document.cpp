@@ -6686,6 +6686,26 @@ int Document::recomputeMigration(DocumentObject *obj)
     return obj->getDocument()->recompute({obj});
 }
 
+int Document::recomputeAlone(const std::vector<DocumentObject*> &objs, bool *hasError)
+{
+    std::set<DocumentObject*> only;
+    std::vector<DocumentObject*> mine;
+    for (auto obj : objs) {
+        if (obj && obj->isAttachedToDocument() && obj->getDocument() == this
+                && only.insert(obj).second)
+            mine.push_back(obj);
+    }
+    if (mine.empty() || testStatus(Document::Recomputing))
+        return 0;
+    struct Alone
+    {
+        const std::set<DocumentObject*>*& slot;
+        ~Alone() { slot = nullptr; }
+    } alone {d->recomputeAlone};
+    d->recomputeAlone = &only;
+    return recompute(mine, false, hasError);
+}
+
 int Document::spellNamesByContent()
 {
     // An old file keeps the ids it counted when opened; it spells digests
@@ -21176,6 +21196,16 @@ int Document::recompute(const std::vector<App::DocumentObject*> &objs, bool forc
                                                  : (objs.empty() ? d->objectArray : objs);
     auto topoSortedObjects = getDependencyList(sortInput,DepSort|options);
 #endif
+    if (d->recomputeAlone) {
+        // Only what was named (recomputeAlone()): what they depend on beside
+        // themselves stays as it is, waiting if it waited
+        topoSortedObjects.erase(
+            std::remove_if(topoSortedObjects.begin(), topoSortedObjects.end(),
+                           [this](DocumentObject* obj) {
+                               return !d->recomputeAlone->count(obj);
+                           }),
+            topoSortedObjects.end());
+    }
     for(auto obj : topoSortedObjects)
         obj->setStatus(ObjectStatus::PendingRecompute,true);
 

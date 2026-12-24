@@ -1952,6 +1952,13 @@ public:
      * MigrationPending); nothing otherwise. Returns the number recomputed.
      */
     static int recomputeMigration(App::DocumentObject *obj);
+    /** Recompute \a objs and nothing else: of what they depend on, only
+     * what is among them. A paste makes what it pasted so (register 1003):
+     * an object of the user's that waits, and that a pasted one refers to,
+     * is not made on the way, and waits after it as before. Otherwise as
+     * recompute(objs): nothing for a document that skips recomputes.
+     */
+    int recomputeAlone(const std::vector<App::DocumentObject*> &objs, bool *hasError=nullptr);
     /** Spell the names of a document that counts its string ids by the
      * strings' digests from here on (docs/StringTableContentIds.md sec 12):
      * its table switched, and every object whose shape names elements with

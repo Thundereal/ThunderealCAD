@@ -4615,6 +4615,7 @@ void TreeWidget::dropEvent(QDropEvent *event)
                         << (da==Qt::CopyAction?"copyObject(":"moveObject(")
                         << Command::getObjectCmd(obj) << ", True)";
                     App::DocumentObject *res = nullptr;
+                    std::vector<App::DocumentObject*> copied;
                     if(da == Qt::CopyAction) {
                         // Sec 36.4, 37.9: asked above, before the step;
                         // the macro says assign where nothing was
@@ -4623,7 +4624,7 @@ void TreeWidget::dropEvent(QDropEvent *event)
                             App::Document::ImportClashScope::Answered);
                         ask.answers = pasteTakes;
                         ask.copyLook = pasteLook;
-                        auto copied = thisDoc->copyObject({obj},true);
+                        copied = thisDoc->copyObject({obj},true);
                         if(copied.size())
                             res = copied.back();
                         bool assigned = false, other = false;
@@ -4646,6 +4647,9 @@ void TreeWidget::dropEvent(QDropEvent *event)
                             propPlacement->setValueIfChanged(Base::Placement(mat));
                         droppedObjs.push_back(res);
                     }
+                    // A copy dropped is made, placed, inside the drop's step
+                    // (register 1003)
+                    makePasted(thisDoc, copied);
                     manager->addLine(MacroManager::App,ss.str().c_str());
                 }
             }

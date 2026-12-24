@@ -405,7 +405,7 @@ def export(exportList,filename,tessellation=1,colors=None):
             except Exception:
                 pass
 
-    _export({(o,'') for o in exportList}, filename, colorMap, tessellation)
+    _export({(o,'') for o in exportList}, filename, colorMap)
 
 def _get_material(colmesh, mat, color, effects):
     if isinstance(color[0], tuple):
@@ -542,7 +542,9 @@ def _build_geom(colmesh, mesh, scale, obj, ind, dosegment):
     return geom, segments, matref
 
 def _export(exportSet, filename, colors):
-    if not checkCollada(): return
+    if not checkCollada():
+        # An error, which the window shows: a file name was chosen (1016)
+        raise ImportError(translate("Arch","pycollada not found, collada support is disabled."))
     instancing = _param.GetBool("ColladaExportInstances",True)
     scale = _param.GetFloat("ColladaScalingFactor",1.0)
     scale = scale * 0.001 # from millimeters (FreeCAD) to meters (Collada)

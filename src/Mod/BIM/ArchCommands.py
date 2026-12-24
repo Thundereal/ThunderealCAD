@@ -723,7 +723,7 @@ def removeCurves(shape, dae=False, tolerance=5):
     if dae:
         from importers import importDAE
 
-        t = importDAE.triangulate(shape.cleaned())
+        t = importDAE.triangulate(shape.cleaned(), False)
     else:
         t = shape.cleaned().tessellate(tolerance)
     m = Mesh.Mesh(t)

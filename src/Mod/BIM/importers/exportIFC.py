@@ -2398,7 +2398,7 @@ def getRepresentation(
                                     if usedae:
                                         from importers import importDAE
 
-                                        tris = importDAE.triangulate(fcsolid)
+                                        tris = importDAE.triangulate(fcsolid, False).Topology
                                     else:
                                         tris = fcsolid.tessellate(tessellation)
                                     for tri in tris[1]:

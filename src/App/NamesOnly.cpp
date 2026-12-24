@@ -7,6 +7,14 @@
 # include <cstring>
 #endif
 
+#include <boost/crc.hpp>
+
+#include <QDir>
+#include <QFileInfo>
+
+#include <nlohmann/json.hpp>
+
+#include "FileHistory.h"
 #include "NamesOnly.h"
 
 namespace
@@ -18,11 +26,11 @@ bool isSeparator(char c)
 }
 
 /// A character of a word: a path does not begin right behind one ("km/h",
-/// "and/or", "a/b"), a second slash of an address neither
+/// "and/or", "a/b", "C++/x"), a second slash of an address neither
 bool inWord(char c)
 {
     const auto u = static_cast<unsigned char>(c);
-    return std::isalnum(u) || u >= 0x80 || std::strchr("_.-~%)]/\\", c) != nullptr;
+    return std::isalnum(u) || u >= 0x80 || std::strchr("_.-~%)]+#/\\", c) != nullptr;
 }
 
 /// A character a file's name may start with
@@ -97,6 +105,38 @@ size_t lastName(const std::string& s, size_t name)
     return last;
 }
 
+/// A PNG as long as it was, its text `Thumb::URI` gone
+std::string pictureWithoutPlace(const std::string& png)
+{
+    static const std::string key("Thumb::URI\0", 11);
+    auto number = [&png](size_t at) {
+        size_t n = 0;
+        for (size_t i = at; i < at + 4; ++i)
+            n = n << 8 | static_cast<unsigned char>(png[i]);
+        return n;
+    };
+    std::string out = png;
+    // Each part: its length, its kind, what it holds, and a checksum of the two
+    for (size_t at = 8; at + 12 <= png.size();) {
+        const size_t size = number(at);
+        if (size > png.size() - at - 12)
+            break;
+        const std::string kind = png.substr(at + 4, 4);
+        if ((kind == "tEXt" || kind == "zTXt" || kind == "iTXt")
+                && png.compare(at + 8, key.size(), key) == 0) {
+            // Of a private kind, which a reader passes over
+            out.replace(at + 4, 4, "fcSp");
+            out.replace(at + 8, size, size, '\0');
+            boost::crc_32_type sum;
+            sum.process_bytes(out.data() + at + 4, size + 4);
+            for (int i = 0; i < 4; ++i)
+                out[at + 8 + size + i] = static_cast<char>(sum.checksum() >> (24 - 8 * i));
+        }
+        at += size + 12;
+    }
+    return out;
+}
+
 /// The value of an attribute that is one path
 std::string nameOf(const std::string& path)
 {
@@ -104,7 +144,88 @@ std::string nameOf(const std::string& path)
     return at == std::string::npos ? path : path.substr(at + 1);
 }
 
+/// Whether `path` is a full one, of Unix or of Windows, on either
+bool isFull(const std::string& path)
+{
+    return !path.empty()
+        && (path[0] == '/' || path[0] == '\\'
+            || (path.size() > 2 && std::isalpha(static_cast<unsigned char>(path[0]))
+                && path[1] == ':' && isSeparator(path[2])));
+}
+
+/// The strings of `j`, what the member `key` of a record says, as
+/// rowWithoutFolders() says them
+void cleanJson(nlohmann::ordered_json& j, const std::string& key, const std::string& file)
+{
+    if (j.is_object()) {
+        for (auto it = j.begin(); it != j.end(); ++it)
+            cleanJson(it.value(), it.key(), file);
+    }
+    else if (j.is_array()) {
+        for (auto& e : j)
+            cleanJson(e, key, file);
+    }
+    else if (j.is_string() && key != "branch") {
+        const auto was = j.get<std::string>();
+        if (key == "our_file" || key == "write_to" || key == "changed")
+            j = App::placeFrom(was, file);
+        else if (key == "relative") {
+            // A place in their folder; one outside goes by way of this computer's
+            if (isFull(was) || was.compare(0, 3, "../") == 0)
+                j = nameOf(was);
+        }
+        else
+            j = App::withoutFolders(was);
+    }
+}
+
 }  // namespace
+
+std::string App::placeFrom(const std::string& path, const std::string& file)
+{
+    if (!isFull(path))
+        return path;
+    const QString full = QString::fromUtf8(path.c_str());
+    if (!QDir::isAbsolutePath(full))
+        return nameOf(path);   // a full path of Windows, on Unix
+    if (!file.empty()) {
+        // Spelt as the file is, and both by what they are: one of the two
+        // may go through a link (/var, /private/var)
+        const std::string canonical = FileHistory::canonicalPath(path);
+        const std::string home = FileHistory::canonicalPath(file);
+        const std::pair<QString, QString> spelt[] = {
+            {full, QString::fromUtf8(file.c_str())},
+            {QString::fromUtf8(canonical.c_str()), QString::fromUtf8(home.c_str())}};
+        for (const auto& [to, from] : spelt) {
+            const QDir folder = QFileInfo(from).absoluteDir();
+            const QString place = QDir::cleanPath(folder.relativeFilePath(to));
+            if (!QDir::isAbsolutePath(place) && place != QStringLiteral("..")
+                    && !place.startsWith(QStringLiteral("../")))
+                return place.toUtf8().constData();
+        }
+    }
+    const QFileInfo info(full);
+    if (info.exists() || info.absoluteDir().exists())
+        return path;
+    return nameOf(path);
+}
+
+std::string App::rowWithoutFolders(const std::string& text, const std::string& file)
+{
+    const std::string plain = withoutFolders(text);
+    if (plain == text || text.empty() || text[0] != '{')
+        return plain;
+    auto j = nlohmann::ordered_json::parse(text, nullptr, false);
+    if (!j.is_object())
+        return plain;
+    cleanJson(j, std::string(), file);
+    try {
+        return j.dump();
+    }
+    catch (const std::exception&) {   // text that is no UTF-8
+        return plain;
+    }
+}
 
 std::string App::withoutFolders(const std::string& text)
 {
@@ -131,6 +252,8 @@ std::string App::withoutFolders(const std::string& text)
 
 std::string App::xmlWithoutFolders(const std::string& xml, bool sameLength)
 {
+    if (xml.compare(0, 8, "\x89PNG\r\n\x1a\n") == 0)
+        return pictureWithoutPlace(xml);
     static const struct {
         const char* start;
         bool path;

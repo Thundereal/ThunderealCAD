@@ -2093,8 +2093,12 @@ void TransactionLogCore::finishEmbed(TransactionStore& copyRef, TransactionLog::
     // document is, what script saved it, which file was merged, what a
     // recompute said. The document's own path is for the recovery alone,
     // which reads the live store
+    // (a folder's copy brought up to date has none: the store says where)
+    const std::string file = _store->getMeta("file");
     copy->setMeta("file", std::string());
-    copy->rewriteTexts(withoutFolders);
+    copy->rewriteTexts([&file](const std::string& text) {
+        return rowWithoutFolders(text, file);
+    });
     copy->setMeta("names_only", _namesOnly ? saveMark(*copy) : std::string());
 }
 

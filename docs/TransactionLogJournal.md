@@ -27128,6 +27128,39 @@ most. The running log may keep the path; the recovery reads it there.
 - *Not touched*: a link to another file and a property that is a path
   (`App::PropertyFile`, the environment image of a view) say what the user
   chose.
+- *Read back as data* (`rowWithoutFolders`, `placeFrom`): a row's text and a
+  meta value are not only shown. The record of a linked set imported (`set`,
+  sec 35 Q9) says which files of ours it is of (`our_file`, `changed`) and
+  where theirs is written (`write_to`); a bare name would leave a set that is
+  pending with nothing to merge into. In the file they are the place from the
+  folder the document is in, so a set moved as a whole still finds its files. A
+  file outside that folder keeps its full path, as a link to it does; one in a
+  folder that is not there any more keeps its name. On reading, a place where
+  no file is, is looked for by its name among the files the top's links reach
+  that have the branch the import made: one is taken, and the links of the set's
+  branches to its old place follow it; several are refused, each named. A branch keeps its name, whatever is in it. `theirs` and `top`, the
+  other side's files, are names: they are shown, and held in the log; one of
+  theirs is known by its place in their folder (`relative`), since two may share
+  a name.
+- *Every reader, looked through by the list* (2026-12-24). Of a row's script:
+  the touched states and recompute times (`TouchedFold::record`,
+  `WorkerRecompute`: object ids, property names, seconds); an open's version and
+  document hash (`Document.cpp`, whether a file is its history's); `imported`,
+  `renamed`, `minted` of a row replayed (names of objects); `merge.branch` of a
+  merge undone (kept); `request` of a file sent (size, sender); `import` (sender,
+  where it stopped); `set` (above); `trim`, `squash`, `pick`, `drop` and `error`,
+  which are shown only, by the history view, its search, a client's
+  (`SceneLog`) and `getTransactionLog()`. Of a row's name: the match of an undone
+  row with its step, both in one store. Of the meta table: ids, counters, dates
+  and numbers; `label`; `file` (the recovery, which reads the live store);
+  `save:<id>` (two numbers first); `import:<n>` (`file` a name without a folder
+  since it was made, `branch` kept, `names`, `ids`); `pins`, of which the number
+  is read -- the document that pins is told by its Uid now, not by its path.
+- *Pictures*: the preview in a document had its full path as `Thumb::URI`,
+  which is for a system's cache of previews. It is left out, of a picture read
+  from a file saved before too, and blanked in the previews the history keeps,
+  which stay as long as they were. A picture of the view saved as PNG has its name,
+  not its path, as its `Title`.
 
 Merges between a cleaned copy and one that is not work in both directions
 (`TransactionLogTest.aLogSavedBeforeIsCleanedAndMergesBothWays`). Found on the

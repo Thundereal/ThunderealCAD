@@ -152,7 +152,8 @@ void SoFCOffscreenRenderer::writeToImageFile(const char* filename, const char* c
             QImage img = image;
             // set keywords for PNG format
             if (file.hasExtension("PNG")) {
-                img.setText(QStringLiteral("Title"), QString::fromUtf8(filename));
+                // Its name: the folder stays on this computer (register 987)
+                img.setText(QStringLiteral("Title"), QString::fromUtf8(file.fileName().c_str()));
                 img.setText(QStringLiteral("Author"),
                             QString::fromStdString(App::Application::getExecutableName() + " ("
                                                    + App::programUrl() + ")"));

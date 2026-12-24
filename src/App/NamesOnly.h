@@ -30,8 +30,28 @@ AppExport std::string withoutFolders(const std::string& text);
  * source is in, original="...", and in a failed object's Error="...". With
  * `sameLength` the text is as long as it was, spaces for what went: a stored
  * value is cut and put together by where things are in it.
+ *
+ * One that is a document's preview picture (PNG), as the saved history keeps it
+ * too, loses where the document was (`Thumb::URI`): as long as it was, a part no
+ * reader of pictures knows in its place.
  */
 AppExport std::string xmlWithoutFolders(const std::string& xml, bool sameLength = false);
+
+/** `path`, a file of a set of linked documents, as the document `file` of the
+ * set says it when it is saved: by its place from the folder of `file`, where
+ * it is in that folder or below, so that a set moved finds its files again;
+ * whole where it is outside, as a link to it is saved; and its name alone if
+ * it was in a folder that is not there. One that is no full path is as it is.
+ */
+AppExport std::string placeFrom(const std::string& path, const std::string& file);
+
+/** What a row of the log or an entry of its meta table says, `text`, as the
+ * saved copy of the document `file` says it: withoutFolders(), but for what is
+ * read back as data. A branch keeps the name it has, whatever is in it, and
+ * the files of a linked set imported (`our_file`, `write_to`, `changed`) say
+ * their place (placeFrom()).
+ */
+AppExport std::string rowWithoutFolders(const std::string& text, const std::string& file);
 
 }  // namespace App
 

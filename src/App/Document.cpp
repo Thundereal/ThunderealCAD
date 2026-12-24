@@ -11393,13 +11393,19 @@ int64_t Document::pinLink(PropertyXLink& link, int64_t version)
     if (v.kind != "named")
         log.store().nameVersion(version, "pinned");
     std::string pins = log.store().getMeta("pins");
-    std::ostringstream entry;
-    entry << version << '\t' << owner->getDocument()->FileName.getStrValue() << '\t'
-          << owner->getDocument()->Uid.getValueStr();
-    if (pins.find(entry.str()) == std::string::npos) {
+    // Once for each document that pins it, known by its Uid: one saved says no
+    // folder of the document that does (register 987)
+    const std::string number = std::to_string(version) + '\t';
+    const std::string uid = '\t' + owner->getDocument()->Uid.getValueStr();
+    bool noted = false;
+    std::istringstream lines(pins);
+    for (std::string line; std::getline(lines, line);) {
+        noted = noted || (boost::starts_with(line, number) && boost::ends_with(line, uid));
+    }
+    if (!noted) {
         if (!pins.empty())
             pins += '\n';
-        pins += entry.str();
+        pins += number + owner->getDocument()->FileName.getStrValue() + uid;
         log.store().setMeta("pins", pins);
     }
     // The pin reaches the file with its next save: the file's own document

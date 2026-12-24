@@ -3886,7 +3886,6 @@ void Document::Save (Base::Writer &writer) const
             }
         }
     }
-    d->thumb.setFileName(d->_pcDocument->FileName.getValue());
     d->thumb.Save(writer);
 }
 

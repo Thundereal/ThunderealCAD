@@ -215,7 +215,7 @@ def read(filename):
     instancing = _param.GetBool("ColladaImportInstances",False)
     check_backface = _param.GetBool("ColladaCheckBackFace",True)
 
-    col = collada.Collada(filename, ignore=[collada.DaeUnsupportedError])
+    col = collada.Collada(filename, ignore=[collada.common.DaeUnsupportedError])
     # Read the unitmeter info from dae file and compute unit to convert to mm
     unitmeter = col.assetInfo.unitmeter or 1
     unit = unitmeter / 0.001
@@ -264,7 +264,9 @@ def read(filename):
 
             matrix = _get_matrix(geomnode.matrix)
             t,r,s,_ = matrix.getTransform()
-            if FreeCAD.Vector(s).isEqual(FreeCAD.Vector(1.0,1.0,1.0), 1e-7):
+            # (without instances the points come with the node's matrix applied)
+            if geommap is None \
+                    or FreeCAD.Vector(s).isEqual(FreeCAD.Vector(1.0,1.0,1.0), 1e-7):
                 s = None
             elif mesh:
                 mesh_scales[obj] = s
@@ -273,7 +275,8 @@ def read(filename):
             skip = 0
             unsupported = defaultdict(list)
             for bprim, prim in zip(bound_primtives, primitives):
-                if not isinstance(prim, collada.triangleset.TriangleSet):
+                if not isinstance(prim, (collada.triangleset.TriangleSet,
+                                         collada.triangleset.BoundTriangleSet)):
                     cnt = unsupported[prim.__class__.__name__.split('.')[-1]]
                     if not cnt:
                         cnt.append(1)
@@ -285,7 +288,8 @@ def read(filename):
                 triangle = []
                 for tri in prim:
                     for v in tri.vertices:
-                        v = [x * unit for x in v]
+                        # numpy's own numbers are no floats to addFacets()
+                        v = [float(x) * unit for x in v]
                         if s:
                             v[0] *= s[0]
                             v[1] *= s[1]
@@ -349,7 +353,6 @@ def read(filename):
                 obj.recompute(True)
                 continue
 
-            linked.add(obj)
             link = FreeCAD.ActiveDocument.addObject("App::Link","Link")
             if mesh:
                 obj.Visibility = False
@@ -358,6 +361,8 @@ def read(filename):
                 mat = None
             link.LinkedObject = obj
             link.Placement = FreeCAD.Placement(t,r)
+            # (none is a scale of one)
+            s = FreeCAD.Vector(s) if s else FreeCAD.Vector(1, 1, 1)
             mesh_scale = mesh_scales.get(obj, None)
             if mesh_scale:
                 s[0] /= mesh_scale[0]

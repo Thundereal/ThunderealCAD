@@ -27329,7 +27329,7 @@ Tests: `Document.LinkBeforeFirstSaveCases`, `NamesOnly.aLinkSaysItsFilesPlaceFro
 The history and the document of one save are compared, not either with what a
 way looks like.
 
-### 39.11 A recompute inside a step, and instances a step through the log makes anew (register 1027, 2026-12-25)
+### 39.14 A recompute inside a step, and instances a step through the log makes anew (register 1027, 2026-12-25)
 
 A recompute that runs inside a step of the user's is undone to waiting as a
 recompute's own row is: what it wrote is told per write (`byRecompute`, beside

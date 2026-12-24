@@ -4493,6 +4493,12 @@ fc_add_gui_test(GuiThemeLaysItsSheetOnce_tests_run theme-lays-its-sheet-once.py 
 fc_add_gui_test(GuiThemeLaysItsSheetOnceFromDark_tests_run theme-lays-its-sheet-once.py --timeout 240)
 set_property(TEST GuiThemeLaysItsSheetOnceFromDark_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_START=dark" "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/theme-starts-in-dark.user.cfg")
+if(UNIX AND NOT APPLE)
+    # Under xvfb the platform's style is Fusion, which the themes' style is made of:
+    # the row could not tell Classic's from theirs. Another one stands in for it
+    set_property(TEST GuiThemeLaysItsSheetOnce_tests_run GuiThemeLaysItsSheetOnceFromDark_tests_run
+                 APPEND PROPERTY ENVIRONMENT "QT_STYLE_OVERRIDE=Windows")
+endif()
 fc_add_gui_test(GuiTaskPanelWidthDocked_tests_run task-panel-content-width.py --timeout 240)
 set_property(TEST GuiTaskPanelWidthDocked_tests_run APPEND PROPERTY ENVIRONMENT "GT_KIND=docked")
 fc_add_gui_test(GuiTaskPanelWidthCombo_tests_run task-panel-content-width.py --timeout 240)

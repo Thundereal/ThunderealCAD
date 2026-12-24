@@ -16438,6 +16438,184 @@ class TransactionTwoProcessCases(unittest.TestCase):
         doc = self.track(FreeCAD.openDocument(path))
         self.assertEqual(doc.Box.Length.Value, 20)
 
+    # Register 1059: the file is a document of another making by now, put there
+    # under the name this one has. Nothing of it is this document's to merge.
+
+    def opened(self, name, folder, history=True):
+        # A document with a box, saved as a file or a folder and opened again
+        path = os.path.join(self.dir, name + ("" if folder else ".TStd"))
+        if folder:
+            os.makedirs(path)
+        self.param.SetInt("TransactionLog", 2 if history else 0)
+        try:
+            doc = self.track(FreeCAD.newDocument(name))
+            doc.UndoMode = 1
+            self.edit(doc, "create", lambda d: d.addObject("Part::Box", "Box"))
+            doc.saveAs(path)
+            FreeCAD.closeDocument(doc.Name)
+        finally:
+            self.param.SetInt("TransactionLog", 2)
+        return path
+
+    def putThere(self, source, path):
+        import shutil
+
+        if os.path.isdir(source):
+            shutil.rmtree(path)
+            shutil.copytree(source, path)
+        else:
+            shutil.copyfile(source, path)
+
+    def content(self, path):
+        # What a save would write: not the lock and the marker beside it
+        if not os.path.isdir(path):
+            with open(path, "rb") as f:
+                return f.read()
+        out = {}
+        for folder, _, names in os.walk(path):
+            for n in names:
+                with open(os.path.join(folder, n), "rb") as f:
+                    out[os.path.relpath(os.path.join(folder, n), path)] = f.read()
+        return out
+
+    def testAnotherDocumentInTheFilesPlaceIsNotMerged(self):
+        import itertools
+
+        pull = self.param.GetBool("TransactionLogPullOnSave", True)
+        self.addCleanup(self.param.SetBool, "TransactionLogPullOnSave", pull)
+        for n, (folder, pulling, history) in enumerate(
+            itertools.product((False, True), (True, False), (True, False))
+        ):
+            with self.subTest(folder=folder, pull=pulling, itsHistory=history):
+                self.param.SetBool("TransactionLogPullOnSave", pulling)
+                stranger = self.opened("Stranger%d" % n, folder, history)
+                path = self.opened("Mine%d" % n, folder)
+                doc = self.track(FreeCAD.openDocument(path))
+                doc.UndoMode = 1
+                self.edit(doc, "ours", lambda d: setattr(d.Box, "Length", 20))
+                self.putThere(stranger, path)
+                before = self.content(path)
+                self.assertTrue(doc.isFileChangedElsewhere())
+                rows = len(doc.getTransactionLog())
+                branches = [b["name"] for b in doc.getTransactionBranches()]
+                for turn in range(2):
+                    with self.assertRaises(Exception) as caught:
+                        doc.save()
+                    said = str(caught.exception)
+                    self.assertIn("another document", said)
+                    self.assertIn("under another name", said)
+                    self.assertNotIn("Pick a side", said)
+                    self.assertFalse(doc.getLastSavePull()["pulled"])
+                    self.assertEqual(doc.getLastSavePull()["pending"], "")
+                self.assertEqual(self.content(path), before)
+                self.assertEqual(len(doc.getTransactionLog()), rows)
+                self.assertEqual([b["name"] for b in doc.getTransactionBranches()], branches)
+                self.assertEqual(doc.Box.Length.Value, 20)
+                self.assertEqual([o.Name for o in doc.Objects], ["Box"])
+                # Under another name it is saved whole, and the file there is
+                # as it was
+                there = os.path.join(self.dir, "There%d%s" % (n, "" if folder else ".TStd"))
+                if folder:
+                    os.makedirs(there)
+                doc.saveAs(there)
+                self.assertEqual(self.content(path), before)
+                self.edit(doc, "ours again", lambda d: setattr(d.Box, "Width", 30))
+                doc.save()
+                FreeCAD.closeDocument(doc.Name)
+                doc = self.track(FreeCAD.openDocument(there))
+                self.assertEqual((doc.Box.Length.Value, doc.Box.Width.Value), (20, 30))
+                self.assertIn("create", [t["name"] for t in doc.getTransactionLog()])
+                FreeCAD.closeDocument(doc.Name)
+
+    def testTheSameDocumentUnderAnotherIdIsMerged(self):
+        # A document opened while the folder of its id is taken goes on under
+        # a new id, which its save writes: the id alone does not make it
+        # another. With a history the rows both have tell, without one the
+        # objects do, and the date it was made.
+        import uuid, zipfile
+
+        for history in (True, False):
+            with self.subTest(history=history):
+                name = "NewId%d" % history
+                # With a history as a folder: Python cannot read how the
+                # newer files are packed
+                if history:
+                    path = self.opened(name, True)
+                    doc = self.track(FreeCAD.openDocument(path))
+                    doc.UndoMode = 1
+                    self.other(path, "doc.Box.Width = 30")
+                else:
+                    doc, path = self.made(name, schema=4)
+                    self.other(path, "doc.Box.Width = 30", mode=1, schema=4)
+                new = str(uuid.uuid4())
+
+                def renamed(data, old=doc.Uid):
+                    text = data.decode("utf-8")
+                    self.assertIn(old, text)
+                    return text.replace(old, new).encode("utf-8")
+
+                if history:
+                    xml = os.path.join(path, "Document.xml")
+                    with open(xml, "rb") as f:
+                        data = f.read()
+                    with open(xml, "wb") as f:
+                        f.write(renamed(data))
+                else:
+                    with zipfile.ZipFile(path) as z:
+                        parts = [(i, z.read(i.filename)) for i in z.infolist()]
+                        comment = z.comment
+                    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+                        z.comment = comment
+                        for i, data in parts:
+                            if i.filename == "Document.xml":
+                                data = renamed(data)
+                            z.writestr(i.filename, data)
+                self.assertTrue(doc.isFileChangedElsewhere())
+                self.edit(doc, "ours", lambda d: setattr(d.Box, "Length", 20))
+                doc.save()
+                self.assertTrue(doc.getLastSavePull()["merged"], doc.getLastSavePull())
+                self.assertEqual((doc.Box.Length.Value, doc.Box.Width.Value), (20, 30))
+
+    def testAnotherDocumentInTheFilesPlaceIsNotRevertedTo(self):
+        # There is no saved state of this document to go back to. Read in, the
+        # other one went on in this one's history, and was saved with it.
+        for folder in (False, True):
+            with self.subTest(folder=folder):
+                stranger = self.opened("Elsewhere%d" % folder, folder)
+                path = self.opened("Reverted%d" % folder, folder)
+                doc = self.track(FreeCAD.openDocument(path))
+                doc.UndoMode = 1
+                # its own file, as it is, goes
+                self.edit(doc, "let go", lambda d: setattr(d.Box, "Length", 15))
+                doc.restore()
+                self.assertEqual(doc.Box.Length.Value, 10)
+                self.edit(doc, "ours", lambda d: setattr(d.Box, "Length", 20))
+                uid = doc.Uid
+                self.putThere(stranger, path)
+                with self.assertRaises(Exception) as caught:
+                    doc.restore()
+                self.assertIn("another document", str(caught.exception))
+                self.assertEqual((doc.Uid, doc.Box.Length.Value), (uid, 20))
+                self.assertEqual(doc.UndoNames[0], "ours")
+
+    def testAnObjectPastedIntoAnotherDocumentDoesNotMakeItThisOne(self):
+        # An object copied keeps its own id in the document it is pasted in
+        import time
+
+        path = self.opened("Giver", False)
+        doc = self.track(FreeCAD.openDocument(path))
+        doc.UndoMode = 1
+        time.sleep(1.1)  # the date a document is made has whole seconds
+        other = self.track(FreeCAD.newDocument("Other"))
+        other.copyObject(doc.Box, False)
+        there = os.path.join(self.dir, "Other.TStd")
+        other.saveAs(there)
+        FreeCAD.closeDocument(other.Name)
+        self.putThere(there, path)
+        with self.assertRaises(Exception) as caught:
+            doc.save()
+        self.assertIn("another document", str(caught.exception))
+
     def testASaveWithNobodyElsePullsNothing(self):
         doc, path = self.made("Alone")
         self.edit(doc, "ours", lambda d: setattr(d.Box, "Length", 20))

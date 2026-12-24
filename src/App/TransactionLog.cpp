@@ -278,6 +278,7 @@ public:
     std::vector<LogTransaction> transactions(int64_t from, int limit) override
     { return inner().transactions(from, limit); }
     std::vector<LogOp> ops(int64_t txn) override { return inner().ops(txn); }
+    std::vector<LogOp> objectSets(int64_t txn) override { return inner().objectSets(txn); }
     std::vector<int64_t> rowsWithOps(int64_t from) override { return inner().rowsWithOps(from); }
     std::vector<LogRowObject> rowObjects(int64_t from) override
     {

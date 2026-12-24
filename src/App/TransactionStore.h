@@ -486,6 +486,12 @@ public:
     /// Transactions with seq >= from, in order, at most `limit` (0: all).
     virtual std::vector<LogTransaction> transactions(int64_t from = 0, int limit = 0) = 0;
     virtual std::vector<LogOp> ops(int64_t txn) = 0;
+    /// Of the ops of `txn`, in order, the sets of an object's property that
+    /// have a value after: what the row made of its objects' values, which
+    /// the transaction panel compares (register 1019). One query where
+    /// ops() reads every op: a row that deleted 2000 objects has 96,000
+    /// ops, and not one of these.
+    virtual std::vector<LogOp> objectSets(int64_t txn) = 0;
     /// The transactions with seq >= from that have an op: the rest are
     /// records (sec 11). One query where ops() per row reads every op.
     virtual std::vector<int64_t> rowsWithOps(int64_t from) = 0;

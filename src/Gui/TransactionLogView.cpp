@@ -1933,14 +1933,37 @@ struct TransactionLogView::Whole
     QString label;
     std::vector<TransactionDiffBar::Value> values;
     QString note;
+    /// The ops the store handed out for it (register 1019)
+    qint64 opsRead {0};
 
     void clear()
     {
         label.clear();
         values.clear();
         note.clear();
+        opsRead = 0;
     }
 };
+
+QStringList TransactionLogView::diffValues() const
+{
+    QStringList out;
+    for (const auto& value : _whole->values) {
+        for (const auto& pair : value.pairs) {
+            out << QStringLiteral("%1 %2 %3 %4")
+                       .arg(value.cid)
+                       .arg(QString::fromStdString(value.prop),
+                            QString::fromStdString(pair.a),
+                            QString::fromStdString(pair.b));
+        }
+    }
+    return out;
+}
+
+qint64 TransactionLogView::diffOpsRead() const
+{
+    return _whole->opsRead;
+}
 
 TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* parent)
     : DockWindow(pcDocument, parent)
@@ -3824,9 +3847,11 @@ void TransactionLogView::showRowDiff(int64_t seq)
         int64_t parent = 0;
         for (const auto& t : l->store().transactions(seq, 1))
             parent = t.seq == seq ? t.parent : parent;
-        for (const auto& op : l->store().ops(seq)) {
-            if (op.ckind != "obj" || op.op != "set" || op.vafter.empty())
-                continue;
+        // Asked of the store, not picked out of every op of the row: a row
+        // that deleted 2000 objects has 96,000 ops and none of these, and
+        // read them all at each click on it (register 1019)
+        const auto sets = l->store().objectSets(seq);
+        for (const auto& op : sets) {
             if (!_doc->getObjectByID(op.cid))
                 absent.insert(op.cid);
             auto found = at.find({op.cid, op.prop});
@@ -3844,7 +3869,8 @@ void TransactionLogView::showRowDiff(int64_t seq)
         *_whole = Whole {tr("before against after"), std::move(values),
                   absent.empty() ? QString()
                                  : tr("%n object(s) of the row are not in the document", "",
-                                      static_cast<int>(absent.size()))};
+                                      static_cast<int>(absent.size())),
+                  static_cast<qint64>(sets.size())};
         showWhole();
     }
     catch (Base::Exception& e) {

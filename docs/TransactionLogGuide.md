@@ -77,7 +77,7 @@ and, inside its brackets, a few states worth knowing:
 |---|---|
 | `a pinned version: shown, not changed` | the document is a version a link is pinned to: the panel reads it, and changes nothing (section 7) |
 | `saved by another process: merged at the next save` | another FreeCAD saved this file since it was read here (section 13) |
-| `its file is another document: save under another name` | the file was replaced by a different document (section 13) |
+| `its file is now a different document: save under another name` | the file was replaced by a different document (section 13) |
 | `a save waits on the merge of BRANCH` | a save stopped at a conflict with what the other one saved (section 13) |
 
 ## 3. The panel at a glance
@@ -936,12 +936,14 @@ of BRANCH`.
 
 ![A save stopped at a conflict: the same length, changed in both](images/transaction-log/19-save-conflict.png)
 
-**If the file is another document by now** -- someone saved or copied a
-different one there under the same name -- there is nothing to merge, and
-Save does not write over it: `Not saved: what is there by now is another
-document, not a later save of 'part'`. The report view and the panel's
-status line say so before you save. Use **File > Save As...** to save yours
-under another name. **File > Revert** is refused too, as there is no saved
+**If the file has been replaced by a different document** -- someone saved or
+copied another one there under the same name -- there is nothing to merge,
+and Save does not write over it: `Not saved: the file there is now a
+different document, not a later save of 'part'`. Before you save, the report
+view and the status bar say `The file of part has been replaced by a
+different document: save part under another name`, and the panel's status
+line `its file is now a different document: save under another name`. Use
+**File > Save As...** to save yours under another name. **File > Revert** is refused too, as there is no saved
 state of yours to go back to; **File > Open** the other one from there once
 yours has its new name.
 

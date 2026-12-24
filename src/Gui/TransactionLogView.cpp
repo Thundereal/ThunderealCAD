@@ -5745,7 +5745,8 @@ void TransactionLogView::checkDisks()
             continue;
         _toldElsewhere[name] = another;
         const QString text =
-            (another ? tr("The file of %1 is another document by now: save %1 under another name")
+            (another ? tr("The file of %1 has been replaced by a different document: save %1 under "
+                          "another name")
                      : tr("%1 was saved by another process: its changes are merged in at "
                           "the next save here"))
                 .arg(QString::fromUtf8(doc->Label.getValue()));
@@ -6860,7 +6861,8 @@ void TransactionLogView::updateStatus()
                   + tr("a save waits on the merge of %1")
                         .arg(QString::fromStdString(_doc->pendingSaveMerge()));
     else if (_doc->isFileAnotherDocument())
-        modeText += QStringLiteral(", ") + tr("its file is another document: save under another name");
+        modeText += QStringLiteral(", ")
+                  + tr("its file is now a different document: save under another name");
     else if (_doc->isFileChangedElsewhere())
         modeText += QStringLiteral(", ") + tr("saved by another process: merged at the next save");
     _status->setText(tr("%1 [%5]: %2, %3, session %4")

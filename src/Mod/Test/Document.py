@@ -16503,7 +16503,7 @@ class TransactionTwoProcessCases(unittest.TestCase):
                     with self.assertRaises(Exception) as caught:
                         doc.save()
                     said = str(caught.exception)
-                    self.assertIn("another document", said)
+                    self.assertIn("different document", said)
                     self.assertIn("under another name", said)
                     self.assertNotIn("Pick a side", said)
                     self.assertFalse(doc.getLastSavePull()["pulled"])
@@ -16597,7 +16597,7 @@ class TransactionTwoProcessCases(unittest.TestCase):
                 self.putThere(stranger, path)
                 with self.assertRaises(Exception) as caught:
                     doc.restore()
-                self.assertIn("another document", str(caught.exception))
+                self.assertIn("different document", str(caught.exception))
                 self.assertEqual((doc.Uid, doc.Box.Length.Value), (uid, 20))
                 self.assertEqual(doc.UndoNames[0], "ours")
 
@@ -16618,7 +16618,7 @@ class TransactionTwoProcessCases(unittest.TestCase):
         self.assertTrue(doc.isFileAnotherDocument())
         with self.assertRaises(Exception) as caught:
             doc.save()
-        self.assertIn("another document", str(caught.exception))
+        self.assertIn("different document", str(caught.exception))
 
     def testASaveWithNobodyElsePullsNothing(self):
         doc, path = self.made("Alone")

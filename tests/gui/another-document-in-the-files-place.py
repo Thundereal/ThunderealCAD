@@ -130,15 +130,15 @@ def run():
         shutil.copyfile(later, path)
         said = bar_says("another process")
         check("precondition: a later save of this document is said as that",
-              "another process" in said and "another document" not in said, said)
+              "another process" in said and "different document" not in said, said)
         shutil.copyfile(stranger, path)
-        said = bar_says("another document")
-        check("the file another document by now, the status bar says so, and what to do",
-              "another document" in said and "under another name" in said, said)
+        said = bar_says("different document")
+        check("replaced by a different document, the status bar says so, and what to do",
+              "different document" in said and "under another name" in said, said)
         settle(300)
         text = labels(dock)
         check("and so does the log panel, with no word of a merge",
-              "another document" in text and "merged at the next save" not in text, text)
+              "different document" in text and "merged at the next save" not in text, text)
 
         edit(doc, "ours", lambda d: setattr(d.Thing, "Length", 20))
         before = content(path)
@@ -149,7 +149,7 @@ def run():
             note("INFO save raised %s" % e)
         settle(1500)
         check("Save says the reason and offers another name; Yes opens the file dialog",
-              len(BOXES) == 2 and "another document" in BOXES[0]
+              len(BOXES) == 2 and "different document" in BOXES[0]
               and "with a different name?" in BOXES[0] and "FileDialog" in BOXES[1], BOXES)
         check("... no side to pick, no merge waiting",
               not any("side" in b or "Merge" in b for b in BOXES)
@@ -161,7 +161,7 @@ def run():
         FreeCADGui.runCommand("Std_Revert")
         settle(1500)
         check("Revert says why it cannot, and asks nothing",
-              len(BOXES) == 1 and "another document" in BOXES[0]
+              len(BOXES) == 1 and "different document" in BOXES[0]
               and "Do you want" not in BOXES[0], BOXES)
         check("... the document is as it was",
               [o.TypeId for o in doc.Objects] == ["Part::Box"] and doc.Thing.Length.Value == 20,
@@ -172,7 +172,7 @@ def run():
         settle(4000)
         check("saved under another name: not modified, and the file there as it was",
               not gdoc.Modified and content(path) == before, gdoc.Modified)
-        check("... and the notice is gone", "another document" not in labels(dock), labels(dock))
+        check("... and the notice is gone", "different document" not in labels(dock), labels(dock))
     except Exception:
         note("ABORT run:\n" + traceback.format_exc())
     finally:

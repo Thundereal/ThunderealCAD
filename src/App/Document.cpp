@@ -7304,10 +7304,10 @@ bool Document::save ()
         // its name: there is nothing in it to merge, and a save over it would
         // lose it, whether this save pulls or not (register 1059)
         if (isFileAnotherDocument()) {
-            const std::string text = "Not saved: what is there by now is another document, not a "
-                "later save of '" + std::string(Label.getValue()) + "'. It is as it was, and '"
-                + Label.getValue() + "' is still open with its changes: save it under another "
-                "name. File";
+            const std::string label = Label.getValue();
+            const std::string text = "Not saved: the file there is now a different document, not a "
+                "later save of '" + label + "'. It was left as it is. '" + label
+                + "' is still open with your changes: save it under another name. File";
             THROWM(Base::FileException, text.c_str(), Base::FileInfo(file));
         }
         // A pull left to merge is that file's: a save to another, or to it
@@ -8784,9 +8784,10 @@ void Document::restore (const char *filename,
         // Revert: there is no saved state of this document to go back to.
         // Read in, the other one went on in this one's history (register 1059)
         if (isFileAnotherDocument()) {
-            const std::string text = "Not reverted: what is there by now is another document, not "
-                "a save of '" + std::string(Label.getValue()) + "'. '" + Label.getValue()
-                + "' is as it was, with its changes: save it under another name. File";
+            const std::string label = Label.getValue();
+            const std::string text = "Not reverted: the file there is now a different document, "
+                "not a save of '" + label + "'. '" + label
+                + "' stays as it is: save it under another name. File";
             THROWM(Base::FileException, text.c_str(), Base::FileInfo(filename));
         }
     }

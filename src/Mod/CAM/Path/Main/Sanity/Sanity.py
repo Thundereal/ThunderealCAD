@@ -150,7 +150,7 @@ class CAMSanity:
             "JobType": "",
             "squawkData": [],
         }
-        data["FileName"] = obj.Document.FileName
+        data["FileName"] = os.path.basename(obj.Document.FileName)
         data["LastModifiedDate"] = str(obj.Document.LastModifiedDate)
         data["Customer"] = obj.Document.Company
         lastmod = obj.Document.LastModifiedDate

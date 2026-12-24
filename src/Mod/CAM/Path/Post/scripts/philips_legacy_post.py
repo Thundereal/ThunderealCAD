@@ -27,6 +27,7 @@
 
 import FreeCAD
 import argparse
+import os
 import time
 import Path.Post.Utils as PostUtils
 import PathScripts.PathUtils as PathUtils
@@ -249,7 +250,7 @@ def mkHeader(selection):
     # this is within a function, because otherwise filename and time don't change when changing the FreeCAD project
     #  now = datetime.datetime.now()
     now = time.strftime("%Y-%m-%d %H:%M")
-    originfile = FreeCAD.ActiveDocument.FileName
+    originfile = os.path.basename(FreeCAD.ActiveDocument.FileName)
     headerNoNumber = "%PM\n"  # this line gets no linenumber
     # if hasattr(job, "Description"):
     #     description = job.Description

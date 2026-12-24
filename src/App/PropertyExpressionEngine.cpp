@@ -66,6 +66,26 @@ PropertyExpressionContainer::PropertyExpressionContainer() {
     _ExprContainers.insert(this);
 }
 
+bool PropertyExpressionContainer::namesDocument(const std::string &name,
+                                                const std::string &label) const
+{
+    // The file said neither: nothing to tell it by, so it is kept
+    if (name.empty() && label.empty())
+        return true;
+    // As an expression writes a document: by its name, or by its label quoted
+    const std::string byName = name + "#";
+    const std::string byLabel = "<<" + label + ">>#";
+    for (const auto &v : getExpressions()) {
+        if (!v.second)
+            continue;
+        const std::string text = v.second->toString();
+        if ((!name.empty() && text.find(byName) != std::string::npos)
+                || (!label.empty() && text.find(byLabel) != std::string::npos))
+            return true;
+    }
+    return false;
+}
+
 PropertyExpressionContainer::~PropertyExpressionContainer() {
     _ExprContainers.erase(this);
 }
@@ -494,7 +514,7 @@ void PropertyExpressionEngine::Save(Base::Writer &writer) const
     if(writer.getFileVersion()>1) 
         writer.Stream() << "\" cdata=\"1";
 
-    if(PropertyExpressionContainer::_XLinks.empty()) {
+    if(!PropertyExpressionContainer::hasXLinks()) {
         writer.Stream() << "\">\n";
         writer.incInd();
     } else {

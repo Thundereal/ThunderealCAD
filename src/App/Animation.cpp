@@ -830,12 +830,12 @@ void PropertyAnimationTracks::Save(Base::Writer& writer) const
 {
     writer.Stream() << writer.ind() << "<Tracks nextId=\"" << _nextId << "\" count=\""
                     << _tracks.size();
-    if (!_XLinks.empty()) {
+    if (hasXLinks()) {
         writer.Stream() << "\" xlink=\"1";
     }
     writer.Stream() << "\">\n";
     writer.incInd();
-    if (!_XLinks.empty()) {
+    if (hasXLinks()) {
         PropertyXLinkContainer::Save(writer);
     }
     for (auto& t : _tracks) {

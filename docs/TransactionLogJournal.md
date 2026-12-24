@@ -27378,9 +27378,9 @@ again from the new folder under the hashes they are known by, in the copy that
 goes into the new file first and in the live store once the save is in. A value
 means the file it names, not the text of the way.
 
-Beside it, register 1072: a document opened while a file an expression reads is
-away, then saved, loses the expression's link to it, wherever it is saved. The
-test of a lost link here looks at the links and not at the expression.
+Beside it, register 1072 (39.14): a document opened while a file an expression
+reads was away, then saved, lost the expression's link to it, wherever it was
+saved. The test of a lost link here looks at the expression too since.
 
 Tests: `Document.SaveAsKeepsLinksCases` (both forms where the form matters),
 `LinkWaysTest` for the five path modes, which Python cannot set.
@@ -27407,3 +27407,44 @@ has gone through the log -- but a run that shows a write into freed memory
 after such a mix starts here.
 `TransactionLogTest.anAddedObjectLivesThroughRoundsOfUndoAndRedo` holds the
 plain case, every step hot.
+
+### 39.14 An expression keeps the file that was not found (register 1072, 2026-12-25)
+
+An expression that reads another document keeps, beside its text, a link to the
+file: it is what opens the file with the document, and what tells the document
+there by the name the text has for it (`DocMap`). So do a sheet's cells and the
+tracks of an animation: one container (`PropertyXLinkContainer`). Read while the
+file was away, the container dropped that link; the next save wrote none; with
+the file back the expression said "Document ... not found" for good, and a
+second link of the same property, to a file that was there, was written without
+the lost one beside it. A plain link, a list of sub links and a binder keep the
+file they did not find: they are the link.
+
+- The container keeps a link whose file was not found (`_XLinksLost`), with the
+  name and the label the file had for its document. Where one property reads
+  two objects of the file, the document is named once in the file, at the first
+  link: the others take its names when they are read.
+- A save writes them behind the links that are found, with the document's names
+  as they were read, once for a document, as long as what the property holds
+  names that document (`namesDocument()`: by the text of the expressions, the
+  name before `#` or the label quoted). Nothing resolved that text in the
+  session, so it stands as it was read, also where the file was opened since
+  under another name. A file nothing reads any more gets no link.
+- They stay through a change of the property: an undo, or a step of the log put
+  back, brings a text that names them, and a sheet clears before it takes such
+  a value. One whose file is there since, and that nothing names, goes at the
+  next change. Breaking the links of the object clears them.
+- A Save As says them again with the others (39.13): they are links of the
+  document like any.
+- A copy of such a property never had links, found or not: it is the text. So
+  an undo, and a value of the log taken from a copy, bring the text back, and
+  the property has the kept links for it. Left: an object made anew from a
+  step of the log while the file is away has a new property and no kept link;
+  saved then, that link is not written.
+
+Tests: `Document.LostFileKeptCases`, both forms: saved once and twice while the
+file is away, another expression and cell changed meanwhile, a change undone
+meanwhile, a step of the log gone back to meanwhile, the file opened by hand
+before the save, what reads the file taken out (two objects of it); a plain link, a list of sub links and
+a binder stand beside as the measure. `SaveAsKeepsLinksCases`' lost link reads
+through its expression again.

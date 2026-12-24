@@ -52,6 +52,8 @@ public:
     ~PropertyExpressionContainer() override;
 
     virtual std::map<App::ObjectIdentifier, const App::Expression*> getExpressions() const = 0;
+    /// By the text of the expressions held (register 1072)
+    bool namesDocument(const std::string &name, const std::string &label) const override;
     virtual void setExpressions(std::map<App::ObjectIdentifier, App::ExpressionPtr> &&exprs) = 0;
 
     Property *copyBeforeChange(void) const override {

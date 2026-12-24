@@ -443,7 +443,7 @@ void PropertySheet::Save(Base::Writer& writer) const
 
     writer.Stream() << writer.ind() << "<Cells Count=\"" << count;
 
-    if(PropertyExpressionContainer::_XLinks.empty()) {
+    if(!PropertyExpressionContainer::hasXLinks()) {
         writer.Stream() << "\">\n";
         writer.incInd();
     } else {

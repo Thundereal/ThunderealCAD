@@ -337,6 +337,43 @@ fi
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 ISO="$OUT/.iso"
+# A row's own folder is emptied before the run, as gui-test.cmd does it: what
+# an earlier run left made a row fail (a folder it wanted to make) or pass (a
+# file it wanted to see written) for the wrong reason (register 1057). Only a
+# folder that is provably the row's: one right under Testing/gui of the build
+# tree, or one the caller says is this run's own (GT_OWN_OUT=1,
+# gui-test-registered.py) and this launcher ran in before -- never one named
+# by hand, where somebody may keep the pictures of many runs. Not when it is
+# itself a link, and a link in it goes as a link: rm -rf does not follow one.
+# The private folder stays for what is kept in it, below. After the run
+# everything stays, for a look.
+OWN_OUT=
+if [ ! -L "$OUT" ]; then
+    REAL_OUT=$(cd "$OUT" && pwd -P)
+    for tree in "${FC_BUILD:-}" "$BUILD"; do
+        [ -n "$tree" ] || continue
+        rows=$(cd "$tree/Testing/gui" 2> /dev/null && pwd -P) || continue
+        case "$rows" in */Testing/gui) ;; *) continue ;; esac
+        [ "$(dirname "$REAL_OUT")" = "$rows" ] && OWN_OUT=$REAL_OUT
+    done
+    if [ "${GT_OWN_OUT:-}" = 1 ] && [ -d "$ISO" ] && [ -f "$OUT/run.log" ]; then
+        OWN_OUT=$REAL_OUT
+    fi
+fi
+# not for a launcher the test itself starts
+unset GT_OWN_OUT
+case "$OWN_OUT" in
+    /?*/?*)
+        find "$OWN_OUT" -mindepth 1 -maxdepth 1 ! -name .iso -exec rm -rf {} +
+        # a link where the private folder or its cache belongs goes too: the
+        # lines below delete inside them
+        [ -L "$OWN_OUT/.iso" ] && rm -f "$OWN_OUT/.iso"
+        [ -L "$OWN_OUT/.iso/cache" ] && rm -f "$OWN_OUT/.iso/cache"
+        if [ -n "$(find "$OWN_OUT" -mindepth 1 -maxdepth 1 ! -name .iso | head -n 1)" ]; then
+            echo "GUI TEST FAILED: what an earlier run left cannot be removed: $OWN_OUT"
+            exit 2
+        fi ;;
+esac
 # Every run starts fresh: what an earlier run stored -- a theme, a
 # language, a window's geometry in Thundereal.conf, and in the application's
 # cache the documents' transient folders and what a run that died left to

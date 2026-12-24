@@ -170,6 +170,10 @@ if(NOT WIN32)
     # claim (register 409). POSIX: gui-test.cmd is the Windows launcher
     add_test(NAME GuiTestVerdict_tests_run
              COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_test_verdict_test.sh)
+    # ... and that it empties a row's own folder before the run, that one
+    # only, and follows no link out of it (register 1057), on the same stand-in
+    add_test(NAME GuiTestEmptiesItsFolder_tests_run
+             COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_test_empties_test.sh)
 endif()
 # The build tree's TechDraw templates, hatch patterns and symbols are the
 # source's after any build, not only after TechDraw's library relinks (600):

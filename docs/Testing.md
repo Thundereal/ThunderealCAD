@@ -75,7 +75,11 @@ chosen, a language stored -- failed the next clean run too (7 more), until
 `rm -rf Testing/gui/*/.iso`. Any second run did the same, home or not (the
 same 7 on 2026-10-20). Since then `scripts/gui-test.sh` removes the
 profile (`user.cfg` and the private config dir) at the start of each run
-and keeps only the cache. So a run with the freeze off is the gtest
+and keeps only the cache. Since 2026-12-24 it empties the row's whole
+folder, as `gui-test.cmd` does, but for Qt's shader cache: a file an earlier
+run left failed a row or passed it. Only a folder right under `Testing/gui`
+of the build, or one the caller names as the run's own (`GT_OWN_OUT=1`);
+a folder named by hand keeps what is in it. So a run with the freeze off is the gtest
 binaries' alone (`ctest -E '^(Gui|Render)'` with the home), and the
 driven tests run once, with no home, the freeze as it defaults.
 

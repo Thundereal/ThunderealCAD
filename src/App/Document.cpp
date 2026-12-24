@@ -10724,6 +10724,11 @@ bool Document::recoverFromLog(const std::string& oldDir)
             const std::string dir = _materialiseVersion(anchor.num, checkout.dir);
             tMaterialise = split();
             Base::FlagToggler<> guard(d->checkingOut);
+            // The file the document is, before anything of it is read: a
+            // link says its file by the way from there, and one read in a
+            // document without a file was left empty (register 1082)
+            if (!info.fileName.empty())
+                FileName.setValue(info.fileName);
             restore(dir.c_str(), false);
             CrashRecovery::step("restored");
             tRestore = split();

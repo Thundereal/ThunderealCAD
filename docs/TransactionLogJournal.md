@@ -27338,14 +27338,14 @@ again from the new folder under the hashes they are known by, in the copy that
 goes into the new file first and in the live store once the save is in. A value
 means the file it names, not the text of the way.
 
-Beside it, register 1072 (39.14): a document opened while a file an expression
+Beside it, register 1072 (39.15): a document opened while a file an expression
 reads was away, then saved, lost the expression's link to it, wherever it was
 saved. The test of a lost link here looks at the expression too since.
 
 Tests: `Document.SaveAsKeepsLinksCases` (both forms where the form matters),
 `LinkWaysTest` for the five path modes, which Python cannot set.
 
-### 39.14 An expression keeps the file that was not found (register 1072, 2026-12-25)
+### 39.15 An expression keeps the file that was not found (register 1072, 2026-12-25)
 
 An expression that reads another document keeps, beside its text, a link to the
 file: it is what opens the file with the document, and what tells the document
@@ -27377,7 +27377,7 @@ file they did not find: they are the link.
   an undo, and a value of the log taken from a copy, bring the text back, and
   the property has the kept links for it. Left: an object made anew from a
   step of the log while the file is away has a new property and no kept link;
-  saved then, that link is not written.
+  saved then, that link is not written (register 1081).
 
 Tests: `Document.LostFileKeptCases`, both forms: saved once and twice while the
 file is away, another expression and cell changed meanwhile, a change undone

@@ -222,6 +222,11 @@ public:
     /// document's own late work, of which nothing is lost taken back
     /// (register 927).
     bool derivedOnly() const;
+    /// The same, with what else a recompute wrote counted in -- an
+    /// expression's value, what an execute() set on another object: a
+    /// recompute's work and nobody's else (register 1027). As derivedOnly()
+    /// for a step that does not know (one rebuilt from the log).
+    bool recomputesOnly() const;
     /// Whether it wrote \a obj itself, not only what a recompute derived for
     /// it: made or removed it, froze it, or set a value of it
     bool wroteByHand(const TransactionalObject* obj) const;

@@ -643,7 +643,7 @@ struct TouchedFold
     /// A recompute record's entries: {"id", "b", "p", "a", "q"}, sec 27.58;
     /// an undo's, a redo's or a restore's the same (sec 27.63). Crossed
     /// after the row's ops: it is exact.
-    void record(const std::string& script, bool back)
+    void record(const std::string& script, bool back, const std::set<long>* only = nullptr)
     {
         if (script.empty() || script[0] != '{')
             return;
@@ -654,6 +654,8 @@ struct TouchedFold
             if (!e.is_object() || !e.contains("id") || !e["id"].is_number_integer())
                 continue;
             const long cid = e["id"].get<long>();
+            if (only && !only->count(cid))
+                continue;
             if (back && !e.contains("b"))
                 continue;   // made by the recompute, or recorded before sec 27.58
             const char* bits = back ? "b" : "a";
@@ -841,8 +843,13 @@ struct StepTouched
     /// Before the step is applied. For a redo, `redo`, a recompute's record is
     /// passed over: it is of one since the undo, which the state the redo
     /// goes to never knew. Taken back, it left touched, to be made again, what
-    /// was touched with no row of it and is made since (register 927).
-    void begin(Document& doc, TransactionLog& log, const Transaction& step, bool redo)
+    /// was touched with no row of it and is made since (register 927). Not
+    /// passed over for the objects in `redoWrites`, the ones the redo is about
+    /// to write, as it takes back a row made since the undo: they are as
+    /// before that row, marked if they were, and the redo's own row records
+    /// that it began there (register 1027).
+    void begin(Document& doc, TransactionLog& log, const Transaction& step, bool redo,
+               const std::set<long>* redoWrites = nullptr)
     {
         std::vector<TransactionLog::TouchedRow> rows;
         if (step.LogSeq <= 0 || !log.rowsBackTo(step.LogSeq, rows))
@@ -853,6 +860,8 @@ struct StepTouched
                 fold.back(*it);
             if (!redo || r.kind != "recompute")
                 fold.record(r.script, true);
+            else if (redoWrites && !redoWrites->empty())
+                fold.record(r.script, true, redoWrites);
         }
         for (const auto& o : rows.back().ops)
             named.insert(o.cid);
@@ -2242,7 +2251,7 @@ bool Document::_takeStep(bool undo, int id)
         return false;
     StepTouched touched;   // sec 27.63
     if (auto log = getTransactionLog())
-        touched.begin(*this, *log, *step, d->takingRedo);
+        touched.begin(*this, *log, *step, d->takingRedo, d->redoWrites);
 
     TransactionGuard guard(undo ? TransactionGuard::Undo : TransactionGuard::Redo);
 
@@ -2357,7 +2366,9 @@ bool Document::_takeRun(bool undo, int skip)
         ids.push_back(step->getID());
     // What this user's undo left to a recompute, and what a making on a
     // thread wrote after it, stands between the document and the state the
-    // redo is made for: steps of derived values only, nobody's work. They
+    // redo is made for: steps of derived values only, nobody's work -- and
+    // of what else a recompute wrote, an expression's value for an object
+    // the undo's recompute made (register 1027). They
     // are taken back first, each a row of the log, and are gone. The redo
     // then applies its own copies, with every value its recompute derived
     // -- through the log it had none of those, and wrote no row for them,
@@ -2376,7 +2387,7 @@ bool Document::_takeRun(bool undo, int skip)
         // row tells
         auto derivedOnly = [this](const Transaction& step) {
             if (!step.Cold)
-                return step.derivedOnly();
+                return step.recomputesOnly();
             auto log = getTransactionLog();
             if (!log || step.LogSeq <= 0)
                 return false;
@@ -2404,6 +2415,20 @@ bool Document::_takeRun(bool undo, int skip)
             token = step->StateBefore;
         }
         if (token == wanted) {
+            // What the steps to redo write: as before the rows taken back
+            // here, their mark with them (StepTouched::begin)
+            std::set<long> redoWrites;
+            for (auto obj : d->objectArray) {
+                if (std::any_of(run.begin(), run.end(),
+                                [&](const Transaction* step) { return step->hasObject(obj); }))
+                    redoWrites.insert(obj->getID());
+            }
+            struct LateFor
+            {
+                const std::set<long>*& slot;
+                ~LateFor() { slot = nullptr; }
+            } lateFor {d->redoWrites};
+            d->redoWrites = &redoWrites;
             std::set<long> made;   // whose derived values were taken back
             for (const auto& [id, something] : late) {
                 if (something && !_takeStep(true, id)) {

@@ -5419,6 +5419,11 @@ fc_add_gui_test(GuiAssemblyPanelsLetGo_tests_run assembly-panels-let-go.py
 fc_add_gui_test(GuiAssemblyPartsPicked_tests_run assembly-parts-picked.py
                 --timeout 240)
 
+# The exploded view's "Align to...": the dragger goes to the element's point
+# under the pointer; each move raised a TypeError (register 1017)
+fc_add_gui_test(GuiAssemblyExplodedAlign_tests_run assembly-exploded-align.py
+                --timeout 180)
+
 # An undo or a redo in an assembly's edit shows the solve status it put
 # back: the solver messages panel is told once (register 314).
 fc_add_gui_test(GuiAssemblyUndoTellsSolverPanel_tests_run assembly-undo-tells-solver-panel.py

@@ -16262,6 +16262,218 @@ class HistoryKeptBySaveCases(unittest.TestCase):
         self.assertIn("three", self.names(doc))
 
 
+class LinkBeforeFirstSaveCases(unittest.TestCase):
+    # A link to another file made before its document had one names that file by
+    # its full path. Saved, the link says its place from the document's folder,
+    # and so does what the history keeps of it (register 1023): no folder leaves
+    # with the document, and the step finds the file where the folder is by then.
+
+    FOLDER = "zz folder of 1023 & more"
+
+    def setUp(self):
+        self.param = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
+        self.mode = self.param.GetInt("TransactionLog", 2)
+        self.param.SetInt("TransactionLog", 2)
+        self.dir = tempfile.mkdtemp(prefix="fc-before-")
+        self.home = os.path.join(self.dir, self.FOLDER)
+        os.makedirs(os.path.join(self.home, "sub"))
+        os.makedirs(os.path.join(self.dir, "zz-outside"))
+
+    def tearDown(self):
+        self.closeAll()
+        self.param.SetInt("TransactionLog", self.mode)
+        shutil.rmtree(self.dir, True)
+
+    def closeAll(self):
+        # What links first
+        for _ in range(3):
+            for name, doc in sorted(FreeCAD.listDocuments().items()):
+                if doc.FileName.startswith(self.dir) or name.startswith("Before"):
+                    FreeCAD.closeDocument(name)
+
+    def edit(self, doc, name, change):
+        doc.openTransaction(name)
+        change(doc)
+        doc.recompute()
+        doc.commitTransaction()
+
+    def allow(self, doc):
+        # Reading another document asks for doc.foreign (docs/Sandbox.md)
+        security = FreeCAD.ExpressionSecurity
+        doc.recompute()
+        for asked in security.pending():
+            if asked["permission"] == "doc.foreign":
+                security.grant(asked["principal"], "doc.foreign", asked["target"], True,
+                               "session")
+                security.clearPending(asked["principal"], "doc.foreign", asked["target"])
+                self.addCleanup(security.revoke, asked["principal"], "doc.foreign", "*")
+        doc.recompute(None, True, True)
+
+    def part(self, *place):
+        path = os.path.join(self.dir, *place)
+        doc = FreeCAD.newDocument(os.path.basename(path).split(".")[0])
+        doc.addObject("App::FeatureTest", "Obj").Integer = len(path)
+        doc.recompute()
+        doc.saveAs(path)
+        return doc.Obj
+
+    def steps(self, folder):
+        """A document with a step for each link, saved after them"""
+        near = self.part(self.FOLDER, "Near.FCStd")
+        below = self.part(self.FOLDER, "sub", "Below.FCStd")
+        outside = self.part("zz-outside", "Outside.FCStd")
+        doc = FreeCAD.newDocument("Before")
+        doc.UndoMode = 1
+
+        def make(d):
+            d.addObject("App::Link", "L").LinkedObject = near
+            d.addObject("App::Link", "Always").LinkedObject = outside
+            d.addObject("App::FeatureTest", "Reads").setExpression("Integer", "Near#Obj.Integer")
+
+        self.edit(doc, "near", make)
+        self.edit(doc, "below", lambda d: setattr(d.L, "LinkedObject", below))
+        path = os.path.join(self.home, "Asm" + ("" if folder else ".FCStd"))
+        if folder:
+            os.makedirs(path)
+        return doc, path
+
+    def stored(self, path):
+        """The bytes of every value the saved history keeps, and of its pages"""
+        import ctypes
+        import sqlite3
+        import ArchiveMembers
+
+        if os.path.isdir(path):
+            with open(os.path.join(path, "History.db"), "rb") as f:
+                data = f.read()
+        else:
+            data = ArchiveMembers.readFile(path, "blobs/History.db")
+        copy = os.path.join(self.dir, "history.db")
+        with open(copy, "wb") as f:
+            f.write(data)
+        out = [data]
+        base = sqlite3.connect(copy)
+        lib = ArchiveMembers._library()
+        for size, value in base.execute("SELECT size, data FROM entity WHERE enc = 'zstd'"):
+            whole = ctypes.create_string_buffer(max(size, 1))
+            got = lib.ZSTD_decompress(whole, ctypes.c_size_t(size), value,
+                                      ctypes.c_size_t(len(value)))
+            self.assertEqual(got, size)
+            out.append(whole.raw[:size])
+        base.close()
+        os.remove(copy)
+        return out
+
+    def saying(self, path, word):
+        found = []
+        for value in self.stored(path):
+            at = value.find(word.encode())
+            if at >= 0:
+                found.append(value[max(0, at - 90):at + 60])
+        return found
+
+    def both(self, claim):
+        for folder in (False, True):
+            with self.subTest(form="folder" if folder else "file"):
+                try:
+                    claim(folder)
+                finally:
+                    self.closeAll()
+                    shutil.rmtree(self.home)
+                    os.makedirs(os.path.join(self.home, "sub"))
+
+    def file(self, link):
+        return os.path.realpath(link.LinkedObject.Document.FileName)
+
+    def testTheSavedHistorySaysTheFilesPlace(self):
+        self.both(self.saysThePlace)
+
+    def saysThePlace(self, folder):
+        doc, path = self.steps(folder)
+        doc.saveAs(path)
+        self.assertEqual(self.saying(path, "zz folder of 1023"), [])
+        # One outside the document's folder keeps its path, in a value not cut.
+        self.assertNotEqual(self.saying(path, "zz-outside/Outside.FCStd"), [])
+        # The steps after, and the next saves
+        self.edit(doc, "gone", lambda d: setattr(d.L, "LinkedObject", None))
+        doc.save()
+        self.assertEqual(self.saying(path, "zz folder of 1023"), [])
+        doc.undo()
+        doc.save()
+        self.assertEqual(self.saying(path, "zz folder of 1023"), [])
+
+    def testUndoAndRedoAcrossTheFirstSave(self):
+        self.both(self.undoneAndRedone)
+
+    def undoneAndRedone(self, folder):
+        doc, path = self.steps(folder)
+        doc.saveAs(path)
+        near = os.path.realpath(os.path.join(self.home, "Near.FCStd"))
+        below = os.path.realpath(os.path.join(self.home, "sub", "Below.FCStd"))
+        self.assertEqual(self.file(doc.L), below)
+        doc.undo()
+        self.assertEqual(self.file(doc.L), near)
+        doc.undo()
+        self.assertIsNone(doc.getObject("L"))
+        doc.redo()
+        self.assertEqual(self.file(doc.L), near)
+        doc.redo()
+        self.assertEqual(self.file(doc.L), below)
+
+    def testAStepIsGoneBackToWhereTheFolderIsByThen(self):
+        self.both(self.goneBackTo)
+
+    def goneBackTo(self, folder):
+        doc, path = self.steps(folder)
+        doc.saveAs(path)
+        self.closeAll()
+        moved = os.path.join(self.dir, "moved")
+        os.rename(self.home, moved)
+        try:
+            doc = FreeCAD.openDocument(os.path.join(moved, os.path.basename(path)))
+            doc.UndoMode = 1
+            self.assertEqual(self.file(doc.L),
+                             os.path.realpath(os.path.join(moved, "sub", "Below.FCStd")))
+            seq = {t["name"]: t["seq"] for t in doc.getTransactionLog()}
+            doc.createTransactionBranch("then", seq=seq["near"])
+            self.assertEqual(self.file(doc.L),
+                             os.path.realpath(os.path.join(moved, "Near.FCStd")))
+            self.assertEqual(doc.Reads.ExpressionEngine[0][1].split("#")[0], "Near")
+            # ... and reads that file there
+            self.allow(doc)
+            self.assertTrue(doc.Reads.isValid(), doc.Reads.getStatusString())
+            self.assertEqual(doc.Reads.Integer, doc.L.LinkedObject.Integer)
+            doc.switchTransactionBranch("main")
+            self.assertEqual(self.file(doc.L),
+                             os.path.realpath(os.path.join(moved, "sub", "Below.FCStd")))
+        finally:
+            self.closeAll()
+            os.rename(moved, self.home)
+
+    def testARefusedFirstSaveLeavesTheStepsAsTheyWere(self):
+        # The document has no file after it: a place from one says nothing.
+        doc, path = self.steps(False)
+        big = os.path.join(self.dir, "big.bin")
+        with open(big, "wb") as f:
+            f.write(os.urandom(24 * 1024 * 1024))
+        self.edit(doc, "file", lambda d: setattr(
+            d.addObject("App::DocumentObjectFileIncluded", "F"), "File", big))
+        # A file of the document that cannot be written, after its history was
+        held = doc.F.File
+        os.rename(held, held + ".away")
+        with self.assertRaises(Exception):
+            doc.saveAs(path)
+        os.rename(doc.F.File + ".away", doc.F.File)
+        self.assertEqual(doc.FileName, "")
+        near = os.path.realpath(os.path.join(self.home, "Near.FCStd"))
+        seq = {t["name"]: t["seq"] for t in doc.getTransactionLog()}
+        doc.createTransactionBranch("then", seq=seq["near"])
+        self.assertEqual(self.file(doc.L), near)
+        doc.switchTransactionBranch("main")
+        doc.saveAs(path)
+        self.assertEqual(self.saying(path, "zz folder of 1023"), [])
+
+
 class TransactionTwoProcessCases(unittest.TestCase):
     # Two processes on one file (docs/TransactionLogJournal.md sec 29.7, 29.8): a
     # save first brings in and merges what another process saved into the

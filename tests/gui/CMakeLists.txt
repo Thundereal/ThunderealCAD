@@ -6208,6 +6208,12 @@ fc_add_gui_test(GuiEscCancelsNothing_tests_run esc-cancels-nothing.py --timeout 
 # Ctrl+Z while a recompute runs stops it and undoes the change, once (567)
 fc_add_gui_test(GuiUndoStopsRecompute_tests_run undo-stops-recompute.py --timeout 300)
 
+# Undo and redo beside a binder whose copy is in a hidden document: that one records none of
+# the user's steps, and Undo does not go into it (register 1074). Freed memory overwritten
+fc_add_gui_test(GuiUndoWithACopyingBinder_tests_run undo-with-a-copying-binder.py --timeout 240)
+set_property(TEST GuiUndoWithACopyingBinder_tests_run APPEND PROPERTY ENVIRONMENT
+             "MALLOC_PERTURB_=165")
+
 # No Esc cancels a TechDraw view's making; Edit > Stop does, and the view
 # keeps its drawing from before, says so and is touched (563, 567)
 fc_add_gui_test(GuiTdMakingCancelRepaints_tests_run

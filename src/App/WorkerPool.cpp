@@ -113,6 +113,7 @@
 #include "DocumentObject.h"
 #include "DocumentObjectPy.h"
 #include "ExpressionEvaluator.h"
+#include "ExportSet.h"
 #include "ExpressionSecurityRuntime.h"
 #include "SandboxParams.h"
 #include "SandboxSettings.h"
@@ -2113,6 +2114,8 @@ bool WorkerPool::Private::takeCopy()
             // Named as the document, which an open names itself by
             file = where + "/" + doc.getName() + ".FCStd";
             try {
+                // Its links name their files as the document's do
+                CopyWaysKept ways(&doc);
                 if (!doc.saveCopy(file.c_str(), false)) {
                     file.clear();
                 }
@@ -5928,7 +5931,12 @@ int WorkerPool::serve()
                         }
                         // Nothing is undone here
                         doc->setUndoMode(0);
-                        doc->_restoreAsVersion(reader, file, std::string());
+                        // A file of its own, in the copy's folder and not
+                        // there: a link to another file says it by the way
+                        // from its document's, and in one with none is left
+                        // empty, its error with no name (register 1083)
+                        doc->_restoreAsVersion(reader, file,
+                                               file + "/" + doc->getName() + ".FCStd");
                         useLease(doc->getStringHasher());
                         held = num;
                     }

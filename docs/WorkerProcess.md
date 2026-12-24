@@ -7892,3 +7892,47 @@ Tests: `TestWorkerRecompute.testWhatReadsAMovedObjectIsMadeByTheWorker`,
 `testAMoveReachingWhatCrashedIsAWorkersFirst`;
 `AssemblyTests.TestWorkerCatchUp.testAPartPulledAwayComesBackByAWorkerAsHere`;
 `GuiEditRecomputeByWorker`.
+
+## 119. A worker opens no file the document links to (register 1083, 2026-12-25)
+
+A document that links to another open one has no workers: `copyDirectory()`
+refuses ("the document links to others, which a worker would not find"),
+and the client recomputes here. The rule counts open documents. A link
+whose file is not open -- closed by the user, or gone -- is broken here,
+and such a document does get a copy. What the worker made of the link hung
+on how the copy came to it:
+
+- the version read from this process's store, or from the project written
+  of it (sec 3, 21): the document made for it had no file, so a link could
+  not say its file from it, was left empty, and its error had no name in
+  it ("Link broken!"). One that names its file by the full path needs no
+  file of its document's: it did find it, and opened it, with the log on;
+- a copy saved, which is taken where the log is off or a transaction is
+  open: its links were written by the way from the copy's folder (register
+  1069), so they did find the file, and `openDocument()` opened it. What
+  reads the link was made of a file not open here, and put in with no
+  error, while the link said it links to nothing. With the file gone, the
+  error named it by a way from the worker's folder.
+
+Now:
+
+- in a worker, `Application::addPendingDocument()`, through which a link
+  asks for its file, opens nothing (`WorkerPool::serving()`). A script that
+  opens a document itself is not touched by it;
+- a copy saved for the workers keeps the links' ways as the document has
+  them (`CopyWaysKept`);
+- a copy read as a version has a file name of its own, in the worker's
+  folder, where no file is: its links keep object and file.
+
+So by a worker as here: the link in error, with object and file as the
+document names them; what reads it left on its shape, touched. With the
+file open again the document has no workers, and the recompute here makes
+all of it right.
+
+Test: `TestWorkerRecompute.testAWorkerOpensNoFileTheDocumentLinksTo`, the
+file beside the document and in a folder below, closed and gone, with the
+log on, off, and with a step open, twelve cases; and a link by full path,
+its file closed, in each of the three. Each by a worker and here.
+
+That a document with links to open files has no workers at all is left as
+it is (register 1084).

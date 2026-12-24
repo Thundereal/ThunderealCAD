@@ -28,6 +28,7 @@ import FreeCAD
 import Path.Post.Utils as PostUtils
 import PathScripts.PathUtils as PathUtils
 import datetime
+import os
 
 TOOLTIP = """
 This is a postprocessor file for the Path workbench. It is used to take
@@ -65,7 +66,7 @@ M10 O6.0 ; Stop spindle"""
 # gCode header with information about CAD-software, post-processor
 # and date/time
 if FreeCAD.ActiveDocument:
-    cam_file = FreeCAD.ActiveDocument.FileName
+    cam_file = os.path.basename(FreeCAD.ActiveDocument.FileName)
 else:
     cam_file = "<None>"
 

@@ -1019,7 +1019,8 @@ class PostProcessor:
             # Add project file if enabled
             if self.values["PROJECT_FILE_IN_HEADER"] and self._job:
                 if hasattr(self._job, "Document") and self._job.Document:
-                    project_file = self._job.Document.FileName
+                    # Its name: G-code leaves this computer, the folder does not
+                    project_file = os.path.basename(self._job.Document.FileName)
                     if project_file:
                         gcodeheader.add_project_file(project_file)
 

@@ -41,6 +41,7 @@ import Path.Base.Util as PathUtil
 import PathScripts.PathUtils as PathUtils
 import argparse
 import datetime
+import os
 
 # import shlex
 import Path.Post.Utils as PostUtils
@@ -434,7 +435,7 @@ def export(objectslist, filename, argstring):
             GCODE_PROCESSOR,
             __name__,
             VERSION,
-            FreeCAD.ActiveDocument.FileName,
+            os.path.basename(FreeCAD.ActiveDocument.FileName),
             str(now),
         ).splitlines(False):
             if line:

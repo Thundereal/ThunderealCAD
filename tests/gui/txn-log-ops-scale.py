@@ -23,6 +23,22 @@ its own, made in a step of its own. Claims:
   4. the make and the delete chosen together: one tree, still 2000 owners, each a node
      over both rows, in under 0.2 s;
   5. the earlier claims of the tree (txn-log-objects-and-views) hold on the same view.
+
+Register 1019: beside the tree the panel compares what the row chosen made of its
+objects' values -- the sets of an object's property with a value after. For that it
+read every op of the row and kept those: the delete's 96,000, of which it kept none,
+at every click on it. That reading was most of claim 1's time, which stood at its
+limit. The store now hands out the sets alone. Claims:
+  1. (more) the delete chosen: the store hands out no op for what is compared, and
+     nothing is compared (the panel's diffOpsRead and diffValues);
+  6. what is compared is what it was. For a row of many sets (2000 objects moved), a
+     row of mixed ops (made, deleted, set, a property added, the view's), a row of the
+     view's properties, a write outside a transaction and the recompute after it, and
+     the make of the 2000: the values the panel holds are those this row works out
+     from every op of the row, as the panel did -- the first value before and the
+     last after of each property -- and the ops handed out are those sets, no more.
+The times of the many sets and of the make chosen alone are reported, no claim: what
+they show grows with what they hold.
 """
 import os
 import time
@@ -110,11 +126,40 @@ def ops_read(ops):
 
 
 def row_of(rows, name):
+    """the place of the row called `name`, or with the seq `name`"""
     m = rows.model()
     for i in range(m.rowCount()):
-        if m.index(i, 4).data() == name:
+        if isinstance(name, int):
+            if str(m.index(i, 1).data()) == str(name):
+                return i
+        elif m.index(i, 4).data() == name:
             return i
     return -1
+
+
+def kept_before(doc, seq):
+    """what the panel kept of every op of row `seq` before the store was asked
+    for the sets alone: of each property of an object set to a value, the
+    first value before and the last after; and how many ops those are"""
+    values, at, count = [], {}, 0
+    for o in doc.getTransactionOps(seq):
+        if o["ckind"] != "obj" or o["op"] != "set" or not o["after"]:
+            continue
+        count += 1
+        key = (o["cid"], o["prop"])
+        if key not in at:
+            at[key] = len(values)
+            values.append([o["cid"], o["prop"], o["before"] or "-", o["after"]])
+        else:
+            values[at[key]][3] = o["after"]
+    return ["%d %s %s %s" % tuple(v) for v in values], count
+
+
+def compared(log):
+    """what the panel compares of the row chosen, and the ops the store
+    handed out for it; None where the panel does not say"""
+    values = log.property("diffValues")
+    return (None if values is None else list(values)), log.property("diffOpsRead")
 
 
 def choose(rows, ops, *names):
@@ -194,6 +239,48 @@ def run():
         doc.recompute()
         doc.commitTransaction()
         pump(0.5)
+        # 6. rows of other kinds, their objects still there
+        doc.openTransaction("Make marks")
+        marks = [doc.addObject("App::Placement", "Mark") for _ in range(BOXES)]
+        doc.commitTransaction()
+        pump(0.5)
+        doc.openTransaction("Move marks")
+        for k, mark in enumerate(marks):
+            mark.Placement.Base = FreeCAD.Vector(k + 1, 0, 0)
+        doc.commitTransaction()
+        marks = None
+        pump(0.5)
+        doc.openTransaction("Make kept")
+        kept = [doc.addObject("Part::Box", "Kept") for _ in range(3)]
+        doc.recompute()
+        doc.commitTransaction()
+        pump(0.5)
+        doc.openTransaction("Look")
+        kept[0].ViewObject.ShapeColor = (1.0, 0.0, 0.0)
+        kept[1].ViewObject.Visibility = False
+        doc.commitTransaction()
+        pump(0.5)
+        doc.openTransaction("Mixed")
+        doc.addObject("Part::Cylinder", "Cyl")
+        doc.removeObject(kept[2].Name)
+        kept[0].Height = 5
+        kept[1].addProperty("App::PropertyFloat", "Own", "Mine")
+        kept[1].Own = 2.5
+        kept[1].ViewObject.LineWidth = 4
+        doc.recompute()
+        doc.commitTransaction()
+        pump(0.5)
+        # a write with no transaction open, and the recompute after it
+        kept[0].Width = 17
+        pump(0.5)
+        doc.recompute()
+        pump(0.5)
+        kept = None
+        logged = doc.getTransactionLog()
+        seq_of = {}
+        for row in logged:
+            seq_of.setdefault(row["name"], row["seq"])
+        last = max(row["seq"] for row in logged if row["kind"] != "recompute")
 
         dock, log = panel()
         if not check("the transaction panel is there", log is not None):
@@ -207,7 +294,8 @@ def run():
         if not check("its rows and ops are there", None not in (rows, ops), (rows, ops)):
             return
         end = time.time() + 30
-        while time.time() < end and row_of(rows, "Many properties") < 0:
+        while time.time() < end and (row_of(rows, "Many properties") < 0
+                                     or row_of(rows, last) < 0):
             pump(0.2)
         m = ops.model()
         note("INFO the ops tree: %s over %s" % (ops.metaObject().className(),
@@ -239,6 +327,15 @@ def run():
         check("1. every one closed", not any(ops.isExpanded(ix) for ix in t))
         check("1. no op read", ops_read(ops) == 0, ops_read(ops))
         check("1. no node held beyond the owners", nodes == len(t), (nodes, len(t)))
+        values, handed = compared(log)
+        whole = len(doc.getTransactionOps(seq_of["Delete boxes"]))
+        note("INFO the delete chosen: of its %d ops the store handed out %s for what is "
+             "compared, %s values compared" % (whole, handed,
+                                               None if values is None else len(values)))
+        check("1. the delete chosen: the store hands out no op for what is compared",
+              handed == 0, "%s of %d" % (handed, whole))
+        check("1. and nothing is compared", values == [], None if values is None
+              else len(values))
 
         # 2. one owner opened
         if t:
@@ -305,6 +402,39 @@ def run():
                     seqs.add(v)
                 k += 1
             check("4. an owner's ops of both rows under it", len(seqs) == 2, sorted(seqs))
+
+        # 6. what is compared is what it was, and read as the sets alone
+        for what, name in (("many sets, 2000 objects moved", "Move marks"),
+                           ("mixed ops", "Mixed"),
+                           ("the view's properties", "Look"),
+                           ("a write outside a transaction", "<implicit>"),
+                           ("the recompute after it", "<implicit recompute>"),
+                           ("the make of the 2000", "Make boxes")):
+            seq = seq_of.get(name)
+            if not check("6. %s: its row is in the log and the list" % what,
+                         seq is not None and row_of(rows, seq) >= 0,
+                         (name, seq, sorted(seq_of))):
+                continue
+            want, sets = kept_before(doc, seq)
+            whole = len(doc.getTransactionOps(seq))
+            took = choose(rows, ops, seq)
+            values, handed = compared(log)
+            note("INFO %s (row %d, %r): chosen in %.3f s; of its %d ops %d are sets of an "
+                 "object to a value, %d values; the store handed out %s, %s compared"
+                 % (what, seq, name, took, whole, sets, len(want), handed,
+                    None if values is None else len(values)))
+            differ = None
+            if values is not None and values != want:
+                differ = next((k for k, pair in enumerate(zip(values, want))
+                               if pair[0] != pair[1]), min(len(values), len(want)))
+            check("6. %s: what is compared is what the row's ops say, %d values"
+                  % (what, len(want)), values == want,
+                  None if values is None else (len(values), differ,
+                                               values[differ:differ + 1] if differ is not None
+                                               else "", want[differ:differ + 1]
+                                               if differ is not None else ""))
+            check("6. %s: the store hands out those %d sets, not the row's %d ops"
+                  % (what, sets, whole), handed == sets, handed)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

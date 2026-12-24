@@ -313,6 +313,80 @@ TEST_F(SaveFailsTest, aNewFileThatCannotTakeItsNameLeavesTheOldAndItsBackup)
     }
 }
 
+namespace
+{
+/// What had the document's name when the new file was about to take it, whole
+std::string heldName;
+std::string heldThen;
+void lookAtTheName(const std::string&)
+{
+    std::ifstream in(heldName, std::ios::binary);
+    heldThen = in ? std::string {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()}
+                  : std::string("no file");
+}
+}  // namespace
+
+TEST_F(SaveFailsTest, theDocumentsNameIsNeverWithoutAFile)
+{
+    // Register 1022: the old file was moved to its backup's name before the new
+    // one took its own, and a program ended in between left no document there
+    namespace fs = std::filesystem;
+    const std::string file = path("part.FCStd");
+    heldName = file;
+    for (const bool dated : {true, false}) {
+        for (const long count : {1L, 3L}) {
+            SCOPED_TRACE((dated ? "dated, " : "numbered, ") + std::to_string(count));
+            App::DocumentParams::setUseFCBakExtension(dated);
+            App::DocumentParams::setCountBackupFiles(count);
+            for (const auto& it : all())
+                fs::remove(it.first);
+            fill(1000);
+            ASSERT_TRUE(_doc->saveAs(file.c_str()));
+            for (long n = 1; n <= count + 2; ++n) {
+                const auto was = all();
+                const auto time = fs::last_write_time(file);
+                fill(1000);
+                App::setSaveRenameHookForTest(&lookAtTheName);
+                EXPECT_TRUE(_doc->save());
+                App::setSaveRenameHookForTest(nullptr);
+                EXPECT_TRUE(heldThen == was.at(file)) << "the document's name had " << heldThen.size()
+                                                      << " bytes behind it, not the old file";
+                // As many backups as are to be kept, the last of them the old file
+                // with the time it had, a file of its own
+                const auto now = all();
+                EXPECT_EQ(now.size(), 1U + std::min(n, count));
+                int same = 0;
+                for (const auto& it : now) {
+                    if (it.first == file || it.second != was.at(file))
+                        continue;
+                    ++same;
+                    EXPECT_EQ(fs::last_write_time(it.first), time);
+                    EXPECT_EQ(fs::hard_link_count(it.first), 1U);
+                }
+                EXPECT_EQ(same, 1);
+                EXPECT_EQ(fs::hard_link_count(file), 1U);
+            }
+            opens(file, _text->getValue());
+            fs::remove(path("opened.FCStd"));
+        }
+    }
+}
+
+TEST_F(SaveFailsTest, aFileThatMayNotBeWrittenIsReplacedAndKept)
+{
+    // As before: the folder decides whether a name may be taken
+    namespace fs = std::filesystem;
+    const std::string file = path("part.FCStd");
+    fill(1000);
+    ASSERT_TRUE(_doc->saveAs(file.c_str()));
+    const auto was = all();
+    fs::permissions(file, fs::perms::owner_read, fs::perm_options::replace);
+    fill(1000);
+    EXPECT_TRUE(_doc->save());
+    EXPECT_EQ(all().size(), 2U);
+    opens(file, _text->getValue());
+}
+
 TEST_F(SaveFailsTest, aNewFileThatCannotTakeItsNameLeavesTheOldWithNoBackupKept)
 {
     App::DocumentParams::setCreateBackupFiles(false);

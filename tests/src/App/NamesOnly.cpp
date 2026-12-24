@@ -37,7 +37,10 @@ TEST(NamesOnly, windowsPathsToo)
     // as JSON has it
     EXPECT_EQ(withoutFolders(R"({"version":3,"path":"C:\\Users\\new\\ours.FCStd"})"),
               R"({"version":3,"path":"ours.FCStd"})");
-    EXPECT_EQ(withoutFolders(R"({"e":"say \"C:\\a\\b.txt\" now"})"), R"({"e":"say \"b.txt\" now"})");
+    // (named first: MSVC cannot take a raw string with \" in it as a macro's argument)
+    const std::string said = R"({"e":"say \"C:\\a\\b.txt\" now"})";
+    const std::string is = R"({"e":"say \"b.txt\" now"})";
+    EXPECT_EQ(withoutFolders(said), is);
 }
 
 TEST(NamesOnly, whatIsNoPathStays)

@@ -27,6 +27,7 @@ target_sources(
             ${CMAKE_CURRENT_SOURCE_DIR}/FileElsewhere.cpp
             ${ExpressionImageHost_TEST_SRC}
             ${CMAKE_CURRENT_SOURCE_DIR}/LibraryPaths.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/LinkWays.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/License.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/LocalSockets.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/Metadata.cpp

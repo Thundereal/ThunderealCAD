@@ -106,6 +106,7 @@
 #include <Base/Sequencer.h>
 #include <Base/Tools.h>
 #include <Mod/Part/App/PartFeature.h>
+#include <Mod/Part/App/PropertyTopoShape.h>
 #include <Mod/Part/App/WireJoiner.h>
 
 #include "Cosmetic.h"
@@ -1105,38 +1106,83 @@ std::vector<App::DocumentObject*> DrawViewPart::drawingInputs() const
 
 namespace
 {
-//! The views opened with nothing stored, by document: asked once, before the
-//! document's first recompute, to keep what they would be drawn of
+//! The views opened with nothing stored, by document: asked once to keep
+//! what they would be drawn of, before the first shape changes anywhere
+//! since -- a recompute of one feature (a task panel's), another document's
+//! recompute, a shape a script sets -- or the first recompute of a document,
+//! for a source whose shape is no property of its own (a link)
 std::mutex theUndrawnMutex;
 std::map<const App::Document*, std::vector<long>> theUndrawn;
+//! the documents in theUndrawn: read at every property change
+std::atomic<int> theUndrawnDocs {0};
 
-void keepInputsBefore(const App::Document& doc)
+void keepInputsOfUndrawn()
 {
-    std::vector<long> ids;
+    if (theUndrawnDocs.load(std::memory_order_relaxed) == 0) {
+        return;
+    }
+    std::map<const App::Document*, std::vector<long>> noted;
     {
         std::lock_guard<std::mutex> lock(theUndrawnMutex);
-        auto it = theUndrawn.find(&doc);
-        if (it == theUndrawn.end()) {
-            return;
+        for (auto it = theUndrawn.begin(); it != theUndrawn.end();) {
+            if (it->first->testStatus(App::Document::Restoring)) {
+                // still being read: its sources are not all there yet
+                ++it;
+                continue;
+            }
+            noted.insert(*it);
+            it = theUndrawn.erase(it);
         }
-        ids.swap(it->second);
-        theUndrawn.erase(it);
+        theUndrawnDocs.store(int(theUndrawn.size()), std::memory_order_relaxed);
     }
-    for (long id : ids) {
-        if (auto view = dynamic_cast<DrawViewPart*>(doc.getObjectByID(id))) {
-            view->keepInputsOfOpen();
+    for (const auto& entry : noted) {
+        for (long id : entry.second) {
+            if (auto view = dynamic_cast<DrawViewPart*>(entry.first->getObjectByID(id))) {
+                view->keepInputsOfOpen();
+            }
         }
     }
+}
+
+void keepInputsBeforeShape(const App::DocumentObject& obj, const App::Property& prop)
+{
+    if (theUndrawnDocs.load(std::memory_order_relaxed) == 0) {
+        return;
+    }
+    if (!prop.isDerivedFrom(Part::PropertyPartShape::getClassTypeId())) {
+        return;
+    }
+    auto doc = obj.getDocument();
+    if (!doc || doc->testStatus(App::Document::Restoring)) {
+        return;
+    }
+    keepInputsOfUndrawn();
+}
+
+void forgetUndrawn(const App::Document& doc)
+{
+    if (theUndrawnDocs.load(std::memory_order_relaxed) == 0) {
+        return;
+    }
+    // closed with nothing recomputed: its ids are not those of a document
+    // made later at the same address
+    std::lock_guard<std::mutex> lock(theUndrawnMutex);
+    theUndrawn.erase(&doc);
+    theUndrawnDocs.store(int(theUndrawn.size()), std::memory_order_relaxed);
 }
 
 void noteUndrawn(const App::Document* doc, long id)
 {
     static std::once_flag connected;
     std::call_once(connected, []() {
-        App::GetApplication().signalBeforeRecomputeDocument.connect(&keepInputsBefore);
+        App::GetApplication().signalBeforeChangeObject.connect(&keepInputsBeforeShape);
+        App::GetApplication().signalBeforeRecomputeDocument.connect(
+            [](const App::Document&) { keepInputsOfUndrawn(); });
+        App::GetApplication().signalDeleteDocument.connect(&forgetUndrawn);
     });
     std::lock_guard<std::mutex> lock(theUndrawnMutex);
     theUndrawn[doc].push_back(id);
+    theUndrawnDocs.store(int(theUndrawn.size()), std::memory_order_relaxed);
 }
 
 //! The same shape, made again or not: in order, each vertex's point and each

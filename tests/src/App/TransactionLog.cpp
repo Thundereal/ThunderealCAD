@@ -7465,6 +7465,204 @@ TEST_F(TransactionLogTest, anExecutesWriteOnAnotherObjectRidesAsTheRecomputes)
     }
 }
 
+// What the undo's own recompute makes of an object the user wrote stands
+// between the document and the redo: an implicit row, every write in it a
+// recompute's. With one that is no result -- an expression's, of a change the
+// object waited with -- the redo was refused, as it was over a row of results
+// before register 927. The row is taken back first, the same way.
+TEST_F(TransactionLogTest, aRedoGoesOverWhatTheUndosRecomputeWrote)
+{
+    edit(doc(), "create", [&]() { make("Own"); });
+    auto own = featureOf(doc(), "Own");
+    edit(doc(), "link", [&]() {
+        own->setExpression(
+            App::ObjectIdentifier::parse(own, "Integer"),
+            std::shared_ptr<App::Expression>(App::Expression::parse(own, "ConstraintInt + 1")));
+    });
+    doc()->recompute();
+    doc()->commitImplicitTransaction();
+    ASSERT_EQ(own->Integer.getValue(), 6);
+    // it waits with a change of its own, not made
+    edit(doc(), "not made", [&]() { own->ConstraintInt.setValue(10); });
+    doc()->clearUndos();
+    ASSERT_TRUE(own->isTouched());
+    ASSERT_EQ(own->Integer.getValue(), 6);
+
+    edit(doc(), "one", [&]() {
+        own->ConstraintInt.setValue(20);
+        doc()->recompute();
+    });
+    doc()->commitImplicitTransaction();
+    ASSERT_EQ(own->Integer.getValue(), 21);
+    ASSERT_EQ(doc()->getAvailableUndos(), 1);
+
+    for (int round = 1; round <= 2; ++round) {
+        SCOPED_TRACE(round);
+        ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+        EXPECT_EQ(own->ConstraintInt.getValue(), 10);
+        EXPECT_EQ(own->Integer.getValue(), 6) << "as it waited";
+        EXPECT_TRUE(own->isTouched()) << "its mark is back";
+        doc()->recomputeAfterUndo(true);
+        EXPECT_EQ(own->Integer.getValue(), 11) << "the user's own: made where it is back at";
+        EXPECT_FALSE(own->isTouched());
+
+        ASSERT_TRUE(doc()->redo()) << doc()->undoRefusal();
+        doc()->recomputeAfterUndo(true);
+        EXPECT_EQ(own->ConstraintInt.getValue(), 20);
+        EXPECT_EQ(own->Integer.getValue(), 21);
+        EXPECT_FALSE(own->isTouched());
+    }
+}
+
+// The same for a recompute the user asks for after the undo, with nothing
+// open: whoever asked for it, a row of a recompute's writes alone is nobody's
+// work, and the redo goes over it. The values are those the step recorded; an
+// undo again leads back, and what the recompute by hand had made is made anew.
+TEST_F(TransactionLogTest, aRedoGoesOverARecomputeByHand)
+{
+    edit(doc(), "create", [&]() {
+        make("Own");
+        make("Bad");
+    });
+    auto own = featureOf(doc(), "Own");
+    auto bad = featureOf(doc(), "Bad");
+    edit(doc(), "link", [&]() {
+        own->setExpression(
+            App::ObjectIdentifier::parse(own, "Integer"),
+            std::shared_ptr<App::Expression>(App::Expression::parse(own, "ConstraintInt + 1")));
+    });
+    doc()->recompute();
+    doc()->commitImplicitTransaction();
+    edit(doc(), "not made", [&]() { own->ConstraintInt.setValue(10); });
+    doc()->clearUndos();
+    edit(doc(), "one", [&]() {
+        own->ConstraintInt.setValue(20);
+        doc()->recompute();
+    });
+    doc()->commitImplicitTransaction();
+    ASSERT_EQ(own->Integer.getValue(), 21);
+    ASSERT_FALSE(bad->isError());
+
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    ASSERT_EQ(own->Integer.getValue(), 6);
+    doc()->recompute();   // by hand, nothing open
+    doc()->commitImplicitTransaction();
+    ASSERT_EQ(own->Integer.getValue(), 11);
+    ASSERT_FALSE(own->isTouched());
+
+    ASSERT_TRUE(doc()->redo()) << doc()->undoRefusal();
+    doc()->recomputeAfterUndo(true);
+    EXPECT_EQ(own->ConstraintInt.getValue(), 20);
+    EXPECT_EQ(own->Integer.getValue(), 21) << "as the step recorded it";
+    EXPECT_FALSE(own->isTouched());
+
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    EXPECT_EQ(own->ConstraintInt.getValue(), 10);
+    doc()->recomputeAfterUndo(true);
+    EXPECT_EQ(own->Integer.getValue(), 11) << "where the user was: made anew";
+    EXPECT_FALSE(own->isTouched());
+    ASSERT_TRUE(doc()->redo()) << doc()->undoRefusal();
+    EXPECT_EQ(own->Integer.getValue(), 21);
+}
+
+// Not over a row with a write by hand in it, a script's with nothing open
+// too: that one is somebody's. The redo is refused as before, saying what
+// stands in its way, and nothing of the recompute beside it is taken back.
+TEST_F(TransactionLogTest, aRedoIsRefusedOverAWriteByHandBesideARecomputes)
+{
+    edit(doc(), "create", [&]() {
+        make("Own");
+        make("Bad");
+    });
+    auto own = featureOf(doc(), "Own");
+    auto bad = featureOf(doc(), "Bad");
+    edit(doc(), "link", [&]() {
+        own->setExpression(
+            App::ObjectIdentifier::parse(own, "Integer"),
+            std::shared_ptr<App::Expression>(App::Expression::parse(own, "ConstraintInt + 1")));
+    });
+    doc()->recompute();
+    doc()->commitImplicitTransaction();
+    edit(doc(), "not made", [&]() { own->ConstraintInt.setValue(10); });
+    doc()->clearUndos();
+    edit(doc(), "one", [&]() {
+        own->ConstraintInt.setValue(20);
+        doc()->recompute();
+    });
+    doc()->commitImplicitTransaction();
+    ASSERT_EQ(own->Integer.getValue(), 21);
+    ASSERT_FALSE(bad->isError());
+
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    own->ConstraintInt.setValue(15);   // a script's, nothing open
+    doc()->recompute();
+    doc()->commitImplicitTransaction();
+    ASSERT_EQ(own->Integer.getValue(), 16);
+
+    EXPECT_FALSE(doc()->redo());
+    EXPECT_NE(doc()->undoRefusal().find("was changed since"), std::string::npos)
+        << doc()->undoRefusal();
+    EXPECT_NE(doc()->undoRefusal().find("Own."), std::string::npos) << doc()->undoRefusal();
+    EXPECT_EQ(own->ConstraintInt.getValue(), 15) << "nothing taken back";
+    EXPECT_EQ(own->Integer.getValue(), 16);
+    EXPECT_FALSE(own->isTouched());
+    EXPECT_EQ(doc()->getAvailableRedos(), 1) << "the step is still there to redo";
+}
+
+// And a recompute by hand that ended in an error in between: the redo goes
+// over its row all the same, and the object is as the redone state had it.
+TEST_F(TransactionLogTest, aRedoGoesOverARecomputeThatEndedInAnError)
+{
+    edit(doc(), "create", [&]() {
+        make("Own");
+        make("Bad");
+    });
+    auto own = featureOf(doc(), "Own");
+    auto bad = featureOf(doc(), "Bad");
+    edit(doc(), "link", [&]() {
+        own->setExpression(
+            App::ObjectIdentifier::parse(own, "Integer"),
+            std::shared_ptr<App::Expression>(App::Expression::parse(own, "ConstraintInt + 1")));
+    });
+    doc()->recompute();
+    doc()->commitImplicitTransaction();
+    // it waits, and would fail as it is: not made
+    edit(doc(), "not made", [&]() {
+        own->ConstraintInt.setValue(10);
+        bad->ExceptionType.setValue(2);
+    });
+    doc()->clearUndos();
+    ASSERT_FALSE(bad->isError());
+    edit(doc(), "one", [&]() {
+        own->ConstraintInt.setValue(20);
+        bad->ExceptionType.setValue(0);
+        doc()->recompute();
+    });
+    doc()->commitImplicitTransaction();
+    ASSERT_EQ(own->Integer.getValue(), 21);
+    ASSERT_FALSE(bad->isError());
+    ASSERT_FALSE(bad->isTouched());
+
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();
+    doc()->recompute();   // by hand: Bad fails where the undo put it
+    doc()->commitImplicitTransaction();
+    ASSERT_TRUE(bad->isError());
+    ASSERT_EQ(own->Integer.getValue(), 11);
+
+    ASSERT_TRUE(doc()->redo()) << doc()->undoRefusal();
+    doc()->recomputeAfterUndo(true);
+    EXPECT_EQ(own->Integer.getValue(), 21);
+    EXPECT_EQ(bad->ExceptionType.getValue(), 0);
+    EXPECT_FALSE(bad->isError()) << "as the redone state had it";
+    EXPECT_FALSE(bad->isTouched());
+    ASSERT_TRUE(doc()->undo()) << doc()->undoRefusal();   // and back, and again
+    doc()->recomputeAfterUndo(true);
+    ASSERT_TRUE(doc()->redo()) << doc()->undoRefusal();
+    doc()->recomputeAfterUndo(true);
+    EXPECT_EQ(own->Integer.getValue(), 21);
+    EXPECT_FALSE(bad->isError());
+}
+
 // A redo through the log is one recompute at its end, however many steps
 // ride on it, and an object that only stays in error brings on none.
 TEST_F(TransactionLogTest, aRedoIsOneRecompute)

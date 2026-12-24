@@ -492,15 +492,14 @@ def parse(pathobj):
                         outstring.append(param + str(int(c.Parameters["D"])))
                     elif param == "S":
                         outstring.append(param + str(int(c.Parameters["S"])))
+                    elif param == "P":
+                        # a time in seconds, not a length to convert (not upstream)
+                        outstring.append(param + format(float(c.Parameters["P"]), precision_string))
                     # For wire EDM we ignore values for Z
                     elif param == "Z":
                         continue
                     else:
-                        if (
-                            (not OUTPUT_DOUBLES)
-                            and (param in currLocation)
-                            and (currLocation[param] == c.Parameters[param])
-                        ):
+                        if (not OUTPUT_DOUBLES) and PostUtils.isRepeated(c, param, currLocation):
                             continue
                         else:
                             if RELATIVE_GCODE and (param != "I" and param != "J"):

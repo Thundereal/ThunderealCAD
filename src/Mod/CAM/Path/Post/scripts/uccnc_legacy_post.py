@@ -563,7 +563,7 @@ def parse(pathobj):
     currLocation = {}  # keep track for no doubles
 
     # Command which can not skip parameters
-    mandatoryCmd = ("G81", "G82", "G83")
+    mandatoryCmd = ("G73", "G81", "G82", "G83")
 
     # Int parameters which can not be skipped
     mandatoryParamInt = ("D", "H", "S", "T")
@@ -572,7 +572,7 @@ def parse(pathobj):
     mandatoryParamFloat = ("I", "J", "K")
 
     # The params list control the order of parameters
-    params = ("X", "Y", "Z", "A", "B", "C", "I", "J", "K", "R", "F", "S", "T", "H", "L", "Q")
+    params = ("X", "Y", "Z", "A", "B", "C", "I", "J", "K", "R", "F", "S", "T", "H", "L", "Q", "P")
     firstmove = Path.Command("G0", {"X": -1, "Y": -1, "Z": -1, "F": 0.0})
     currLocation.update(firstmove.Parameters)  # set First location Parameters
 
@@ -613,7 +613,9 @@ def parse(pathobj):
             for param in params:
                 if param in c.Parameters:
                     if param == "F" and (
-                        currLocation[param] != c.Parameters[param] or REPEAT_ARGUMENTS
+                        currLocation[param] != c.Parameters[param]
+                        or REPEAT_ARGUMENTS
+                        or c.Name in mandatoryCmd  # not upstream: it came as mm/s
                     ):
                         if c.Name not in ["G0", "G00"]:  # No F in G0
                             speed = Units.Quantity(c.Parameters["F"], FreeCAD.Units.Velocity)
@@ -627,6 +629,11 @@ def parse(pathobj):
                                 )
                         else:
                             continue
+                    elif param == "P":
+                        # a time in seconds, not a length to convert (not upstream)
+                        commandlist.append(
+                            param + format(float(c.Parameters["P"]), precision_string)
+                        )
                     elif param in mandatoryParamInt:
                         commandlist.append(param + str(int(c.Parameters[param])))
                     elif param in mandatoryParamFloat:
@@ -637,10 +644,8 @@ def parse(pathobj):
                         )
                     else:
                         if (
-                            (not REPEAT_ARGUMENTS and c.Name not in mandatoryCmd)
-                            and (param in currLocation)
-                            and (currLocation[param] == c.Parameters[param])
-                        ):
+                            not REPEAT_ARGUMENTS and c.Name not in mandatoryCmd
+                        ) and PostUtils.isRepeated(c, param, currLocation):
                             continue
                         else:
                             pos = Units.Quantity(c.Parameters[param], FreeCAD.Units.Length)

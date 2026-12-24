@@ -272,6 +272,13 @@ struct DocumentP
     /// is the undo's to make, what reads only a recompute's values put
     /// back is as it was recorded (register 1027)
     std::set<long> undoWroteOutside;
+    /// While a redo takes back a late row of a recompute's
+    /// (Document::_takeRun): the objects the steps about to be redone
+    /// write. The touched state the row's recompute record tells of them is
+    /// put back with the row, where a redo passes such a record over: the
+    /// redo sets their state anew, and its own row says from where, for the
+    /// undo that takes it back (register 1027).
+    const std::set<long>* redoWrites {nullptr};
     /// A redo is being taken: for what a refusal says, and for the touched
     /// state it leaves (StepTouched)
     bool takingRedo {false};

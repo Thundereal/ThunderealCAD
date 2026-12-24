@@ -87,6 +87,37 @@ target_compile_options(_fcx_image PRIVATE
     -fPIC -fwasm-exceptions -sSUPPORT_LONGJMP=wasm
     -fvisibility=hidden -flto
 )
+
+# The folders of this box stay out of the module. __FILE__, in every throw
+# site and assert, is the path the compiler was given, and the wheel is
+# published: what it held of the builder's folders, the account's name among
+# them, went out with it (register 997). Each folder is given the name of
+# what it is; a source of this tree reads src/Base/Unit.cpp. The wider folder
+# first: where two fit, the one named later is taken for the debug
+# information and the longer one for __FILE__. The wheel is read for what is
+# left before it counts as built (below).
+set(_fcx_maps "")
+function(fcx_map_out dir as)
+    if(NOT dir)
+        return()
+    endif()
+    get_filename_component(_given "${dir}" ABSOLUTE)
+    get_filename_component(_real "${dir}" REALPATH)
+    set(_maps ${_fcx_maps} "-ffile-prefix-map=${_given}=${as}")
+    if(NOT _real STREQUAL _given)
+        list(APPEND _maps "-ffile-prefix-map=${_real}=${as}")
+    endif()
+    set(_fcx_maps ${_maps} PARENT_SCOPE)
+endfunction()
+get_filename_component(_fcx_root ${FC_SRC}/.. ABSOLUTE)
+fcx_map_out("$ENV{EMSDK}" emsdk)
+fcx_map_out("${EMSCRIPTEN_ROOT_PATH}" emscripten)
+fcx_map_out("${_fcx_root}" .)
+fcx_map_out("${BOOST_INCLUDE_DIR}" include)
+fcx_map_out("${PYODIDE_PYTHON_INCLUDE}" python)
+fcx_map_out("${FREECAD_GENERATED_DIR}" generated)
+fcx_map_out("${CMAKE_CURRENT_BINARY_DIR}" build)
+target_compile_options(_fcx_image PRIVATE ${_fcx_maps})
 target_link_options(_fcx_image PRIVATE
     -fwasm-exceptions -sSUPPORT_LONGJMP=wasm
     -flto
@@ -100,7 +131,9 @@ target_link_options(_fcx_image PRIVATE
 
 # The wheel, rebuilt whenever the module is.
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
-set(FCX_WHEEL ${CMAKE_CURRENT_BINARY_DIR}/dist/fcx_image-${FCX_IMAGE_VERSION}-${PYODIDE_ABI}-${PYODIDE_ABI}-${PYODIDE_PLATFORM}.whl)
+set(_fcx_wheel_name fcx_image-${FCX_IMAGE_VERSION}-${PYODIDE_ABI}-${PYODIDE_ABI}-${PYODIDE_PLATFORM}.whl)
+set(FCX_WHEEL ${CMAKE_CURRENT_BINARY_DIR}/dist/${_fcx_wheel_name})
+set(FCX_WHEEL_UNCHECKED ${CMAKE_CURRENT_BINARY_DIR}/unchecked/${_fcx_wheel_name})
 add_custom_command(
     OUTPUT ${FCX_WHEEL}
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/make_wheel.py
@@ -117,11 +150,16 @@ add_custom_command(
             --classifier "License :: OSI Approved :: GNU Lesser General Public License v2 or later (LGPLv2+)"
             --classifier "Intended Audience :: Developers"
             --classifier "Topic :: Scientific/Engineering"
-            --out ${CMAKE_CURRENT_BINARY_DIR}/dist
+            --out ${CMAKE_CURRENT_BINARY_DIR}/unchecked
             $<TARGET_FILE:_fcx_image>
+    # dist/ only ever holds a wheel that was read, every entry of it, for
+    # paths of this box: one that holds any stops the build here
+    COMMAND Python3::Interpreter ${FCX_STAMP_TOOL} --paths ${FCX_WHEEL_UNCHECKED}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/dist
+    COMMAND ${CMAKE_COMMAND} -E copy ${FCX_WHEEL_UNCHECKED} ${FCX_WHEEL}
     DEPENDS _fcx_image ${CMAKE_CURRENT_SOURCE_DIR}/make_wheel.py
-            ${CMAKE_CURRENT_SOURCE_DIR}/README.md
-    COMMENT "Wrapping _fcx_image into a wheel"
+            ${CMAKE_CURRENT_SOURCE_DIR}/README.md ${FCX_STAMP_TOOL}
+    COMMENT "Wrapping _fcx_image into a wheel, and reading it for paths of this box"
     # The arguments as written: without it only the spaces are escaped, and
     # /bin/sh stops at the parenthesis of the licence classifier.
     VERBATIM)

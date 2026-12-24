@@ -201,6 +201,14 @@ if(BUILD_TECHDRAW)
     set_tests_properties(TdTemplateTextFits_tests_run PROPERTIES
                          ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 300)
 endif()
+# A finished guest wheel of the sandbox holds no path of the box that built
+# it: the check of sandboxSourceStamp.py on made wheels, and on the ones this
+# build has staged (997). Reads files, runs nothing of the program
+add_test(NAME GuestWheelNoBuildPath_tests_run
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/scripts/guest_wheel_no_build_path_test.py
+                 ${CMAKE_SOURCE_DIR}/src/Tools/bindings/sandboxSourceStamp.py
+                 ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_DATADIR}/Pyodide/wheels)
 # The browser GUI tests' stale-viewer check (scripts/wasm-viewer-source.py),
 # on a git tree of its own: builds nothing, runs no browser
 add_test(NAME WasmViewerSource_tests_run

@@ -27373,6 +27373,18 @@ What step one leaves, measured on it:
   then, lost in the file. Links no step in between changed are untouched. Undo
   and redo in the session hold: they keep the links, not the text.
 
+A copy and the document's own history, a defect of step one mended
+2026-12-25. The store takes a value some time after it was given: the snapshot of
+a save is put by the log's worker after the save returned. A copy's snapshot,
+taken from what was written with the copy's ways, was put when the copy was
+done, as if said from the document's folder, and the document's own history
+said links from the copy's folder from its next save on. `saveCopy()` has the
+log brought up to date before the copy is written and again before it is done,
+and what is put in between is said as the document says it first
+(`linksOfCopy`, which asks `CopyPaths`; the way by `linkPathMoved()`, the
+links' own rule): it is the value the history has already, under the hash it
+has. Test: `SaveAsKeepsLinksCases.testACopyLeavesTheDocumentsHistoryItsWays`.
+
 Step two, ruled 2026-12-25 and not built yet: the stored link values are said
 again from the new folder under the hashes they are known by, in the copy that
 goes into the new file first and in the live store once the save is in. A value

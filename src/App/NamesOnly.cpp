@@ -357,6 +357,47 @@ std::string App::withoutFolders(const std::string& text)
     return out;
 }
 
+std::string App::xmlLinksMoved(const std::string& xml, const std::string& from,
+                               const std::string& to)
+{
+    if (from.empty() || to.empty())
+        return xml;
+    std::string out;
+    size_t done = 0;
+    for (size_t at = 0; (at = xml.find(linkStart, at)) != std::string::npos;) {
+        const size_t begin = at + linkStart.size();
+        const size_t end = xml.find('"', begin);
+        const size_t close = xml.find('>', begin);
+        if (end == std::string::npos || close == std::string::npos)
+            break;
+        at = end + 1;
+        const std::string was = xml.substr(begin, end - begin);
+        const std::string mode = saidBy(xml.substr(at, close - at), " resolve=\"");
+        const std::string way = decoded(was);
+        // None: a pin or a live branch of the document's own file. A full
+        // path is the same from anywhere, and what 1023 says by its place
+        if (way.empty() || isFull(way) || way.find("://") != std::string::npos
+                || mode == "Absolute" || mode == "Canonical")
+            continue;
+        std::string is;
+        try {
+            is = Base::Persistence::encodeAttribute(App::linkPathMoved(way, from, to, mode));
+        }
+        catch (const Base::Exception&) {
+            continue;
+        }
+        if (is == was)
+            continue;
+        out.append(xml, done, begin - done);
+        out += is;
+        done = end;
+    }
+    if (done == 0)
+        return xml;
+    out.append(xml, done, std::string::npos);
+    return out;
+}
+
 bool App::hasFullLink(const std::string& xml)
 {
     for (size_t at = 0; (at = xml.find(linkStart, at)) != std::string::npos;) {

@@ -969,6 +969,9 @@ public:
     void noteFullLink(const std::string& hash, const std::string& xml);
     /// What the save being made changed of them, as it was
     std::map<std::string, std::string> _placed;
+    /// `xml` as the document says its links: what is written into a copy
+    /// of the document says them from the copy's folder
+    std::string linksOfCopy(const std::string& xml) const;
     void placesTakenBack();
     size_t trimCopy(TransactionStore& copy, const std::set<int64_t>& travel,
                     const std::set<int64_t>& evictedAt, long snapshots);

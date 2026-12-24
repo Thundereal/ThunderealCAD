@@ -29,6 +29,10 @@ file's, with nothing to compare: missing. The part only made again, the same sha
 and edges: the drawing is the file's, and the dimension valid. Not by the Recompute command: it
 is not offered before the page has drawn the file's own drawing, and from there on the two
 drawings are compared.
+
+The same where the part is made feature by feature, as a task panel makes it, with no recompute
+of the document before the drawing's; and where the part is in another file, open beside this
+one, changed and recomputed there first.
 """
 import os
 import re
@@ -120,16 +124,21 @@ def by_worker(doc):
     return pool.recomputeInfo()["Applied"] == before + 1
 
 
-def make(path, outside):
-    """The file, and the edge the dimension is on"""
+def make(path, outside, ext=None):
+    """The file, and the edge the dimension is on; with ext, the part in a file of its own"""
     TDGEN.SetBool("StoreProjectedGeometry", False)
     doc = FreeCAD.newDocument("Moved")
-    box = doc.addObject("Part::Box", "Box")
-    hole = doc.addObject("Part::Cylinder", "Hole")
+    src = FreeCAD.newDocument("Ext") if ext else doc
+    box = src.addObject("Part::Box", "Box")
+    hole = src.addObject("Part::Cylinder", "Hole")
     hole.Radius, hole.Height = 2, 30
     hole.Placement.Base = V(5, 5, -10)
-    body = doc.addObject("Part::Cut", "Body")
+    body = src.addObject("Part::Cut", "Body")
     body.Base, body.Tool = box, hole
+    if ext:
+        src.recompute()
+        src.saveAs(ext)
+        doc.saveAs(path + ".new.FCStd")
     page = doc.addObject("TechDraw::DrawPage", "Page")
     template = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
     template.Template = os.path.join(FreeCAD.getHomePath(), "Mod", "TechDraw", "TDTest",
@@ -137,14 +146,20 @@ def make(path, outside):
     page.Template = template
     view = doc.addObject("TechDraw::DrawViewPart", "View")
     page.addView(view)
-    view.Source = [body]
+    if ext:
+        view.XSource = [body]
+    else:
+        view.Source = [body]
     view.Direction = V(0, 0, 1)
     doc.recompute()
     settle(doc)
     section = doc.addObject("TechDraw::DrawViewSection", "Section")
     page.addView(section)
     section.BaseView = view
-    section.Source = [body]
+    if ext:
+        section.XSource = [body]
+    else:
+        section.Source = [body]
     section.SectionNormal = section.Direction = V(1, 0, 0)
     section.SectionOrigin = MADE
     section.Scale = 5.0
@@ -165,6 +180,9 @@ def make(path, outside):
     saved = path + ".new.FCStd"
     doc.saveAs(saved)
     FreeCAD.closeDocument(doc.Name)
+    if ext:
+        src.save()
+        FreeCAD.closeDocument(src.Name)
     with zipfile.ZipFile(saved) as src, zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as dst:
         for item in src.infolist():
             data = src.read(item.filename)
@@ -210,29 +228,44 @@ def case(tag, path, edge, stored, worker, first, compared=False):
     FreeCAD.closeDocument(doc.Name)
 
 
-def part_first(tag, path, edge, wider):
+def part_first(tag, path, edge, how, ext=None):
     TDGEN.SetBool("StoreProjectedGeometry", False)
+    src = FreeCAD.openDocument(ext) if ext else None
     doc = FreeCAD.openDocument(path)
+    src = src or doc
     section, dim = doc.Section, doc.Inner
     check("%s: precondition: nothing drawn before the change" % tag, len(ends(section)) == 0)
-    doc.openTransaction("Change the part")
-    if wider:
-        doc.Hole.Radius = 3
-    else:
-        for o in (doc.Box, doc.Hole, doc.Body):
+    if not ext:
+        doc.openTransaction("Change the part")
+    if how == "same":
+        for o in (src.Box, src.Hole, src.Body):
             o.touch()
-    doc.commitTransaction()
+    else:
+        src.Hole.Radius = 3
+    if how == "feature":
+        # as a task panel does: each feature made alone, no recompute of the document
+        src.Hole.recompute()
+        src.Body.recompute()
+        check("%s: precondition: the part is made, the view is not" % tag,
+              abs(src.Body.Shape.Volume - (1000 - 3.141592653589793 * 90)) < 0.01
+              and len(ends(section)) == 0, (src.Body.Shape.Volume, len(ends(section))))
+    if not ext:
+        doc.commitTransaction()
+    else:
+        src.recompute()
     doc.recompute()
     settle(doc)
     check("%s: the section is drawn" % tag, len(ends(section)) > 0 and "Invalid" not in section.State,
           (len(ends(section)), section.State))
-    if wider:
+    if how != "same":
         check("%s: the dimension is in error, its edge marked missing" % tag,
               state(dim) == (True, [edge]), (state(dim), dim.getStatusString()))
     else:
         check("%s: the same part: valid on its edge" % tag, state(dim) == (False, []),
               (state(dim), dim.getStatusString()))
     FreeCAD.closeDocument(doc.Name)
+    if ext:
+        FreeCAD.closeDocument(src.Name)
 
 
 def as_it_is(tag, path):
@@ -263,8 +296,13 @@ def run():
         as_it_is("drawn, opened", path)
         case("drawn, moved after a recompute", path, edge, False, False, True, True)
         case("drawn, the line moved first of all", path, edge, False, False, False)
-        part_first("drawn, the part changed first of all", path, edge, True)
-        part_first("drawn, the part made again as it is", path, edge, False)
+        part_first("drawn, the part changed first of all", path, edge, "wider")
+        part_first("drawn, the part made again as it is", path, edge, "same")
+        part_first("drawn, the part changed and made feature by feature", path, edge, "feature")
+        path, ext = os.path.join(OUT, "of-another.FCStd"), os.path.join(OUT, "part.FCStd")
+        edge = make(path, False, ext)
+        part_first("the part in another file, changed there first", path, edge, "wider", ext)
+        part_first("the part in another file, made again as it is", path, edge, "same", ext)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

@@ -17027,13 +17027,11 @@ class SaveAsKeepsLinksCases(unittest.TestCase):
         out["XLinkList"] = [of(v) for v in kinds.XLinkList]
         return out
 
-    def whole(self, doc, was, reads=True):
+    def whole(self, doc, was):
         """`doc` finds every file as `was` says, and reads through them"""
         self.assertEqual(self.names(doc), was)
         self.assertEqual([doc.getObject(n).LinkedObject.Integer for n in self.LINKS],
                          [11, 12, 13])
-        if not reads:
-            return
         self.allow(doc)
         self.assertTrue(doc.Reads.isValid(), doc.Reads.getStatusString())
         self.assertEqual(doc.Reads.Integer, 13)
@@ -17159,12 +17157,11 @@ class SaveAsKeepsLinksCases(unittest.TestCase):
         self.assertIsNone(doc.Beside.LinkedObject)
         self.assertEqual(doc.In.LinkedObject.Integer, 11)
         self.closeAll()
-        # The file back where it was, it is found from the new folder. Not
-        # by the expression: one into a file that was away when its document
-        # was opened is saved without the file, wherever it is saved
+        # The file back where it was, it is found from the new folder, by the
+        # expression too (register 1072)
         os.rename(beside + ".away", beside)
         doc = FreeCAD.openDocument(other)
-        self.whole(doc, was, reads=False)
+        self.whole(doc, was)
 
     def testASaveElsewhereThatFailsLeavesEveryLink(self):
         doc, path = self.linked()
@@ -17208,6 +17205,278 @@ class SaveAsKeepsLinksCases(unittest.TestCase):
         doc.switchTransactionBranch("main")
         self.whole(doc, was)
         self.assertEqual(doc.More.LinkedObject.Integer, 13)
+
+
+class LostFileKeptCases(unittest.TestCase):
+    # A document opened while a file it reads is away, and saved then, keeps
+    # what it has to that file: with the file back it reads it again (register
+    # 1072). An expression and a sheet's cell lost it for good: the link they
+    # keep beside their text was dropped when its file was not found, and the
+    # save wrote none. A plain link, a list of sub links and a binder kept it.
+
+    setUp = SaveAsKeepsLinksCases.setUp
+    tearDown = SaveAsKeepsLinksCases.tearDown
+    closeAll = SaveAsKeepsLinksCases.closeAll
+    allow = SaveAsKeepsLinksCases.allow
+
+    WHOLE = {"plain": 13, "expression": 13, "sum": 24, "cell": 13, "cell here": 11,
+             "list": [11, 13], "binder": 1000}
+
+    def part(self, name, value):
+        doc = FreeCAD.newDocument("SaveAs" + name)
+        doc.addObject("App::FeatureTest", "Obj").Integer = value
+        doc.addObject("Part::Box", "Box")
+        doc.recompute()
+        doc.saveAs(os.path.join(self.dir, "c", name + ".FCStd"))
+        return doc
+
+    def made(self, folder):
+        """A document that reads two files, each way a file is read by; the
+        file Away is the one that goes"""
+        away = self.part("Away", 13)
+        here = self.part("Here", 11)
+        doc = FreeCAD.newDocument("SaveAsAsm")
+        path = os.path.join(self.dir, "a", "Asm" + ("" if folder else ".FCStd"))
+        if folder:
+            os.makedirs(path)
+        doc.saveAs(path)
+        doc.addObject("App::Link", "Plain").LinkedObject = away.Obj
+        doc.addObject("App::FeatureTest", "Reads").setExpression(
+            "Integer", "SaveAsAway#Obj.Integer")
+        # Two objects of the file that goes, and one of the other
+        doc.addObject("App::FeatureTest", "Sum").setExpression(
+            "Integer", "SaveAsAway#Obj.Integer + SaveAsHere#Obj.Integer"
+                       " + SaveAsAway#Box.Placement.Base.x")
+        sheet = doc.addObject("Spreadsheet::Sheet", "Sheet")
+        sheet.set("A1", "=SaveAsAway#Obj.Integer")
+        sheet.set("A2", "=SaveAsHere#Obj.Integer")
+        kinds = doc.addObject("App::FeaturePython", "Kinds")
+        kinds.addProperty("App::PropertyXLinkSubList", "List")
+        kinds.List = [(away.Obj, ("Face1",)), (here.Obj, ("Face1",))]
+        doc.addObject("Part::SubShapeBinder", "Binder").Support = [(away.Box, "")]
+        self.assertEqual(self.state(doc), self.WHOLE)
+        doc.save()
+        return doc, path
+
+    def state(self, doc):
+        """What `doc` reads through each thing it has to the two files; the
+        word of what fails where one does"""
+        self.allow(doc)
+
+        def read(what):
+            try:
+                return what()
+            except Exception as e:
+                return "%s: %s" % (type(e).__name__, e)
+
+        def through(obj, what):
+            return read(what) if obj.isValid() else obj.getStatusString()
+
+        return {
+            "plain": read(lambda: doc.Plain.LinkedObject.Integer),
+            "expression": through(doc.Reads, lambda: doc.Reads.Integer),
+            "sum": through(doc.Sum, lambda: doc.Sum.Integer),
+            "cell": through(doc.Sheet, lambda: doc.Sheet.get("A1")),
+            "cell here": read(lambda: doc.Sheet.get("A2")),
+            "list": read(lambda: sorted(v[0].Integer for v in doc.Kinds.List)),
+            "binder": through(doc.Binder, lambda: round(doc.Binder.Shape.Volume)),
+        }
+
+    def links(self, path, name):
+        """The files object `name` of the saved document says it links to"""
+        import re
+        import ArchiveMembers
+
+        if os.path.isdir(path):
+            with open(os.path.join(path, name + ".xml"), "rb") as f:
+                xml = f.read()
+        else:
+            whole = ArchiveMembers.readFile(path, "Document.xml")
+            at = whole.index(b'<Object name="%s"' % name.encode(),
+                             whole.index(b"<ObjectData"))
+            xml = whole[at:whole.index(b"</Object>", at)]
+        return sorted(set(os.path.basename(m.decode())
+                          for m in re.findall(rb'<XLink file="([^"]+)"', xml)))
+
+    def count(self, path, name):
+        """How many links object `name` of the saved document has to files"""
+        if os.path.isdir(path):
+            with open(os.path.join(path, name + ".xml"), "rb") as f:
+                return f.read().count(b"<XLink file=")
+        import ArchiveMembers
+
+        whole = ArchiveMembers.readFile(path, "Document.xml")
+        at = whole.index(b'<Object name="%s"' % name.encode(), whole.index(b"<ObjectData"))
+        return whole[at:whole.index(b"</Object>", at)].count(b"<XLink file=")
+
+    def savedWhileAway(self, folder, change=None):
+        """The document saved while the file Away is away, opened with the
+        file back"""
+        doc, path = self.made(folder)
+        self.closeAll()
+        away = os.path.join(self.dir, "c", "Away.FCStd")
+        os.rename(away, away + ".away")
+        doc = FreeCAD.openDocument(path)
+        # What is there is read
+        self.allow(doc)
+        self.assertEqual(doc.Sheet.get("A2"), 11)
+        if change:
+            change(doc)
+        doc.Sum.Float = 2.0
+        doc.save()
+        self.closeAll()
+        os.rename(away + ".away", away)
+        return FreeCAD.openDocument(path), path
+
+    def both(self, claim):
+        for folder in (False, True):
+            with self.subTest(form="folder" if folder else "file"):
+                try:
+                    claim(folder)
+                finally:
+                    self.closeAll()
+                    shutil.rmtree(self.dir)
+                    for made in (("a", "sub"), ("c",), ("e", "f")):
+                        os.makedirs(os.path.join(self.dir, *made))
+
+    def testSavedWhileAFileIsAwayItKeepsWhatItReads(self):
+        def keeps(folder):
+            doc, path = self.savedWhileAway(folder)
+            self.assertEqual(self.state(doc), self.WHOLE)
+            for name in ("Reads", "Sum", "Sheet"):
+                self.assertIn("Away.FCStd", self.links(path, name), name)
+
+        self.both(keeps)
+
+    def testAnotherExpressionChangedMeanwhileItKeepsWhatItReads(self):
+        # The expressions of an object are one value, and so are a sheet's
+        # cells: one of them set while the file is away leaves the others'
+        def another(doc):
+            doc.Sum.setExpression("Float", "1 + 1")
+            doc.Sheet.set("A3", "=A2 + 1")
+            doc.recompute()
+
+        def keeps(folder):
+            doc, path = self.savedWhileAway(folder, another)
+            self.assertEqual(self.state(doc), self.WHOLE)
+            self.assertEqual(doc.Sheet.get("A3"), 12)
+
+        self.both(keeps)
+
+    def testAChangeUndoneMeanwhileItKeepsWhatItReads(self):
+        # An undo puts the value of before back: it names the file as before
+        def undone(doc):
+            doc.UndoMode = 1
+            doc.openTransaction("meanwhile")
+            doc.Sum.setExpression("Integer", "1 + 1")
+            doc.Reads.setExpression("Integer", None)
+            doc.Sheet.set("A1", "=7")
+            doc.Sheet.set("A3", "=A2 + 1")
+            doc.recompute()
+            doc.commitTransaction()
+            doc.undo()
+            doc.recompute()
+
+        def keeps(folder):
+            doc, path = self.savedWhileAway(folder, undone)
+            self.assertEqual(self.state(doc), self.WHOLE)
+            for name in ("Reads", "Sum", "Sheet"):
+                self.assertIn("Away.FCStd", self.links(path, name), name)
+
+        self.both(keeps)
+
+    def testAStepOfTheLogGoneBackToMeanwhileItKeepsWhatItReads(self):
+        # A step of the log put back names the file as the document did then
+        def back(doc):
+            doc.UndoMode = 1
+            doc.openTransaction("one")
+            doc.Sum.Float = 5.0
+            doc.commitTransaction()
+            doc.openTransaction("meanwhile")
+            doc.Sum.setExpression("Integer", "1 + 1")
+            doc.Reads.setExpression("Integer", None)
+            doc.Sheet.set("A1", "=7")
+            doc.recompute()
+            doc.commitTransaction()
+            seq = {t["name"]: t["seq"] for t in doc.getTransactionLog()}
+            doc.createTransactionBranch("then", seq=seq["one"])
+            self.assertEqual(doc.Sum.getExpression("Integer")[1].count("#"), 3)
+
+        def keeps(folder):
+            doc, path = self.savedWhileAway(folder, back)
+            self.assertEqual(self.state(doc), self.WHOLE)
+            for name in ("Reads", "Sum", "Sheet"):
+                self.assertIn("Away.FCStd", self.links(path, name), name)
+
+        self.both(keeps)
+
+    def testTheFileOpenedSinceItKeepsWhatItReads(self):
+        # The file is back and opened by hand before the save: it has another
+        # name in the session than the text of the expressions says
+        def keeps(folder):
+            doc, path = self.made(folder)
+            self.closeAll()
+            away = os.path.join(self.dir, "c", "Away.FCStd")
+            os.rename(away, away + ".away")
+            doc = FreeCAD.openDocument(path)
+            os.rename(away + ".away", away)
+            FreeCAD.openDocument(away)
+            self.allow(doc)
+            self.assertEqual(doc.Plain.LinkedObject.Integer, 13)
+            doc.Sum.Float = 2.0
+            doc.save()
+            self.closeAll()
+            doc = FreeCAD.openDocument(path)
+            self.assertEqual(self.state(doc), self.WHOLE)
+            # and saved again it says each file once
+            doc.Sum.Float = 3.0
+            doc.save()
+            self.assertEqual(self.links(path, "Sum"), ["Away.FCStd", "Here.FCStd"])
+            self.assertEqual(self.count(path, "Sum"), 3)
+            self.closeAll()
+            self.assertEqual(self.state(FreeCAD.openDocument(path)), self.WHOLE)
+
+        self.both(keeps)
+
+    def testWhatReadsTheFileTakenOutItIsNotKept(self):
+        # No link to a file nothing reads any more
+        def out(doc):
+            # A document opened is named by its file
+            here = [name for name, other in FreeCAD.listDocuments().items()
+                    if os.path.basename(other.FileName) == "Here.FCStd"]
+            doc.Reads.setExpression("Integer", None)
+            doc.Sum.setExpression("Integer", here[0] + "#Obj.Integer")
+            doc.Sheet.set("A1", "=7")
+            doc.recompute()
+
+        def gone(folder):
+            doc, path = self.savedWhileAway(folder, out)
+            self.assertEqual(self.links(path, "Reads"), [])
+            self.assertEqual(self.links(path, "Sum"), ["Here.FCStd"])
+            self.assertEqual(self.links(path, "Sheet"), ["Here.FCStd"])
+            self.allow(doc)
+            self.assertEqual(doc.Sum.Integer, 11)
+            self.assertEqual(doc.Sheet.get("A1"), 7)
+            self.assertEqual(doc.Plain.LinkedObject.Integer, 13)
+
+        self.both(gone)
+
+    def testSavedTwiceWhileAwayItKeepsWhatItReads(self):
+        def keeps(folder):
+            doc, path = self.made(folder)
+            self.closeAll()
+            away = os.path.join(self.dir, "c", "Away.FCStd")
+            os.rename(away, away + ".away")
+            for value in (2.0, 3.0):
+                doc = FreeCAD.openDocument(path)
+                doc.Sum.Float = value
+                doc.save()
+                self.closeAll()
+            os.rename(away + ".away", away)
+            doc = FreeCAD.openDocument(path)
+            self.assertEqual(self.state(doc), self.WHOLE)
+
+        self.both(keeps)
 
 
 class TransactionTwoProcessCases(unittest.TestCase):

@@ -2615,9 +2615,10 @@ protected:
      * into the archive or folder being written again. Throws where that
      * cannot be done either: the save is then refused, never a document
      * written without the history it had. `why` the new copy was not to be
-     * had, for what is said then.
+     * had, for what is said then. False where the history is nowhere any
+     * more and this save is over nothing that had it.
      */
-    void keepHistory(Base::FileWriter* folder, const std::string& why);
+    bool keepHistory(Base::FileWriter* folder, const std::string& why);
     /// The user is told that this document has no log while it is open
     void sayLogNotOpen(const std::string& why) const;
     /// saveToLog() of a document saved as a folder (sec 38.13): `xml` its

@@ -3554,6 +3554,24 @@ double WorkerRecompute::expectedSeconds(const Document& doc,
     return total;
 }
 
+double WorkerRecompute::tookSeconds(const DocumentObject& obj)
+{
+    const Document* doc = obj.getDocument();
+    if (!doc) {
+        return 0;
+    }
+    Times& slot = times()[doc];
+    if (!slot.read) {
+        readRecorded(*doc, slot);
+    }
+    auto t = slot.seconds.find(obj.getID());
+    if (t != slot.seconds.end()) {
+        return t->second;
+    }
+    auto r = slot.recorded.find(obj.getID());
+    return r != slot.recorded.end() ? r->second : 0;
+}
+
 namespace
 {
 /** The first object of `doc` with a Python object this process could not

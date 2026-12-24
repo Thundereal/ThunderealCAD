@@ -25,6 +25,8 @@
 
 #include <FCGlobal.h>
 
+#include <vector>
+
 namespace App
 {
 class Document;
@@ -76,6 +78,24 @@ GuiExport bool recomputeEditByWorkers(App::Document& doc);
  * here: true, `edited` left touched for the worker too (sec 34).
  */
 GuiExport bool makeEditedFirst(App::DocumentObject& edited);
+
+/** Whether what a paste brought is for the workers to make, as the
+ * recompute after an edit is (register 1003; docs/WorkerProcess.md sec 28,
+ * 34). A copy has no time of its own and no past: `originals`, what it was
+ * copied from, say both. True when one of them crashed a worker, or is
+ * reached by one that did -- the copy may crash as it did, however short --
+ * or when they took at least RecomputeEditSeconds together when last made.
+ * False with RecomputeEdits off, no workers, or a recompute of `doc` with
+ * the workers already: the caller makes the pasted objects itself.
+ */
+GuiExport bool pastedAreForWorkers(const App::Document& doc,
+                                   const std::vector<App::DocumentObject*>& originals);
+/// Whether one of `originals` crashed a worker, or is reached by one that did
+GuiExport bool pastedMayCrash(const std::vector<App::DocumentObject*>& originals);
+/// `objs` and what uses them handed over, as recomputeEditByWorkers() hands
+/// what is touched; false, nothing handed over
+GuiExport bool recomputeTheseByWorkers(App::Document& doc,
+                                       const std::vector<App::DocumentObject*>& objs);
 
 /// Whether a recompute is with the workers that a stop would reach
 GuiExport bool workerRecomputesToStop();

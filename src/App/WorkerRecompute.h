@@ -199,6 +199,12 @@ public:
     static double expectedSeconds(const Document& doc,
                                   const std::vector<DocumentObject*>& objs = {},
                                   long* unknown = nullptr);
+    /** What `obj` alone took when it was last made, in seconds, as
+     * expectedSeconds() counts one object; 0 when that is not known. A copy
+     * has no time of its own, and its original's is the best guess of it
+     * (register 1003).
+     */
+    static double tookSeconds(const DocumentObject& obj);
     /// Note from now what each object's recompute here takes, for
     /// expectedSeconds(); once is enough
     static void trackTimes();

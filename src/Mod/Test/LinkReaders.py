@@ -330,6 +330,136 @@ class TestLinkReaders(LinkReadersBase):
         self.assertFollow("the linked file changed on disk", again, far, before)
 
 
+class TestLinkReadersOfAVersion(LinkReadersBase):
+    """A link pinned to a version of a file, and a link to the editable
+    instance of a version, which follows its branch
+    (docs/TransactionLogJournal.md sec 16.5, 27)"""
+
+    def setUp(self):
+        super().setUp()
+        param = App.ParamGet("User parameter:BaseApp/Preferences/Document")
+        if "TransactionLog" in param.GetInts():
+            self.addCleanup(param.SetInt, "TransactionLog", param.GetInt("TransactionLog"))
+        else:
+            self.addCleanup(param.RemInt, "TransactionLog")
+        param.SetInt("TransactionLog", 2)  # the history kept in the file
+
+    def tearDown(self):
+        # the versions' documents as well
+        for name in list(App.listDocuments()):
+            App.closeDocument(name)
+
+    def files(self):
+        part = self.new("LinkReadersPart")
+        part.UndoMode = 1
+        part.openTransaction("create")
+        far = part.addObject("Part::Box", "Far")
+        part.commitTransaction()
+        part.recompute()
+        part.saveAs(self.path("LinkReadersPart.FCStd"))
+        main = self.new("LinkReadersMain")
+        main.UndoMode = 1
+        link = main.addObject("App::Link", "Third")
+        link.LinkedObject = far
+        link.LinkTransform = True
+        element = main.addObject("Part::Element", "Element")
+        element.Target = (link, ["Face6"])
+        offset = main.addObject("Part::Offset", "Offset")
+        offset.Source = link
+        offset.Value = 1
+        counter = main.addObject("App::FeaturePython", "Counter")
+        Counter(counter)
+        counter.Target = (link, ["Face6"])
+        main.recompute()
+        main.saveAs(self.path("LinkReadersMain.FCStd"))
+        self.main, self.runs = main, counter.Runs
+        return part, far, main, link
+
+    def higher(self, doc, height):
+        doc.openTransaction("higher")
+        doc.getObject("Far").Height = height
+        doc.commitTransaction()
+        doc.recompute()
+
+    def claim(self, where, height, ran):
+        """Every document recomputed: what the readers show, and whether
+        they ran for it"""
+        main = self.main
+        for doc in App.listDocuments().values():
+            if doc is not main:
+                doc.recompute()
+        main.recompute()
+        runs = main.Counter.Runs
+        more, self.runs = runs - self.runs, runs
+        with self.subTest(where=where):
+            self.assertEqual(
+                (
+                    round(main.Element.Shape.BoundBox.ZMax, 6),
+                    round(main.Offset.Shape.BoundBox.ZMax - 1, 6),
+                    more,
+                    touched(main),
+                ),
+                (height, height, 1 if ran else 0, []),
+            )
+
+    def testAPinnedVersion(self):
+        part, far, main, link = self.files()
+        first = int(part.Version.split()[0])
+        main.openTransaction("pin")
+        self.assertEqual(link.pinLink("LinkedObject"), first)
+        main.commitTransaction()
+        self.claim("a new pin, to the version on disk", 10.0, True)
+        self.higher(part, 30)
+        part.save()
+        second = int(part.Version.split()[0])
+        self.claim("pinned, the file goes on and is saved", 10.0, False)
+        main.openTransaction("pin")
+        link.pinLink("LinkedObject", second)
+        main.commitTransaction()
+        self.claim("a new pin, to the later version", 30.0, True)
+        self.higher(part, 40)
+        part.save()
+        self.claim("pinned to the later version, the file goes on", 30.0, False)
+        main.openTransaction("unpin")
+        link.unpinLink("LinkedObject")
+        main.commitTransaction()
+        self.claim("unpinned: the file as it is", 40.0, True)
+        self.higher(part, 45)
+        self.claim("not pinned, the file changed", 45.0, True)
+
+    def testALiveBranch(self):
+        part, far, main, link = self.files()
+        first = int(part.Version.split()[0])
+        self.higher(part, 30)
+        part.save()
+        side = part.openTransactionVersion(first, False)
+        main.openTransaction("to the branch")
+        link.LinkedObject = side.getObject("Far")
+        main.commitTransaction()
+        self.claim("linked to the editable instance of the first version", 10.0, True)
+        side.UndoMode = 1
+        self.higher(side, 50)
+        self.claim("the branch's object changed", 50.0, True)
+        side.saveVersionAsFile()
+        self.claim("the branch saved, nothing changed", 50.0, False)
+        self.higher(side, 55)
+        side.saveVersionAsFile()
+        self.claim("the branch changed and saved anew", 55.0, True)
+        # the readers' file closed while the branch goes on
+        main.save()
+        path = main.FileName
+        App.closeDocument(main.Name)
+        self.higher(side, 60)
+        # a file's stamp, by which the link knows it changed, counts seconds
+        time.sleep(1.1)
+        side.saveVersionAsFile()
+        for name in list(App.listDocuments()):
+            App.closeDocument(name)
+        self.main = main = App.openDocument(path)
+        self.runs = main.Counter.Runs
+        self.claim("opened again after the branch was saved anew", 60.0, True)
+
+
 class TestLinkReadersOnAPage(LinkReadersBase):
     """A page's view of the link, and a dimension on the view"""
 

@@ -362,6 +362,9 @@ void ControlRow::openPopup()
     popup = new QFrame(this, Qt::Popup);
     popup->setObjectName(QStringLiteral("ControlRowPopup"));
     popup->setFrameShape(QFrame::StyledPanel);
+    // The ground the themes' sheet gives a popup: a window of its own, it gets
+    // none from the panel, and stood on the system's, light under white text
+    popup->setProperty("class", QStringLiteral("popup"));
     auto grid = new QGridLayout(popup);
     grid->setContentsMargins(6, 6, 6, 6);
     grid->setSpacing(4);

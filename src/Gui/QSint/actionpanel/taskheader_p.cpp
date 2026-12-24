@@ -45,6 +45,12 @@ TaskHeader::TaskHeader(const QIcon &icon, const QString &title, bool expandable,
     // Qt keeps a frame's width free there itself, and what was left of the
     // header cut the lower part of its g, p and y (register 976)
     hbl->setContentsMargins(2, 0, 2, 0);
+    // 4 px between the title and the fold button, not what the style has
+    // between two widgets: about 10 on a Mac, where the idle page's least
+    // width then passed its view's by 5 with the dock dragged to 180, and the
+    // page was scrolled across (942). The title takes what room there is, so
+    // this shows only where the header is at its least width
+    hbl->setSpacing(4);
     setLayout(hbl);
 
     hbl->addWidget(myTitle);

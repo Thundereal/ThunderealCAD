@@ -272,6 +272,19 @@ bool Transaction::derivedOnly() const
     return true;
 }
 
+bool Transaction::recomputesOnly() const
+{
+    if (!absorbable())
+        return false;
+    for (const auto& info : _Objects.get<0>()) {
+        for (const auto& pd : info.second->_PropChangeMap) {
+            if (!pd.second.derived && !pd.second.byRecompute)
+                return false;
+        }
+    }
+    return true;
+}
+
 bool Transaction::wroteByHand(const TransactionalObject* obj) const
 {
     const auto& objects = _Objects.get<1>();

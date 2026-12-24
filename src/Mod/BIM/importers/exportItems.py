@@ -8,7 +8,9 @@ fork until Draft was taken from upstream (2026-08-20), and takes objects only
 since: both exporters raised for everything (register 913).
 """
 
-import Arch
+# Not Arch, which takes from importDAE and importDAE from here: whoever came
+# first found the other half made (register 1016)
+import ArchCommands
 import Draft
 from draftutils import groups
 
@@ -46,5 +48,5 @@ def expand(pairs):
                 add(child, "")
 
     whole = [parent for parent, sub in found if not sub]
-    kept = Arch.pruneIncluded(whole)
+    kept = ArchCommands.pruneIncluded(whole)
     return [(parent, sub) for parent, sub in found if sub or parent in kept]

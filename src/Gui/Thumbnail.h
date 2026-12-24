@@ -26,7 +26,6 @@
 
 #include <Base/Persistence.h>
 #include <QImage>
-#include <QUrl>
 
 class QImage;
 
@@ -46,7 +45,6 @@ public:
     }
 
     void setSize(int);
-    void setFileName(const char*);
     void setImageFile(const char*);
     void setUpdateOnSave(bool);
     const QImage &getImage() const;
@@ -69,7 +67,6 @@ public:
     //@}
 
 private:
-    QUrl uri;
     mutable QImage image;
     View3DInventorViewer* viewer{nullptr};
     int size{0};

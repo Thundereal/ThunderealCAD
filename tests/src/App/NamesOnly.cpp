@@ -4,8 +4,15 @@
 
 #include <gtest/gtest.h>
 
+#include <boost/crc.hpp>
+
+#include <QDir>
+#include <QTemporaryDir>
+
 #include "App/NamesOnly.h"
 
+using App::placeFrom;
+using App::rowWithoutFolders;
 using App::withoutFolders;
 using App::xmlWithoutFolders;
 
@@ -36,7 +43,7 @@ TEST(NamesOnly, windowsPathsToo)
 TEST(NamesOnly, whatIsNoPathStays)
 {
     for (const char* text : {"", "7850 kg/m^3 and N/mm", "and/or", "1/2 of 3 / 4", "see https://a.org/b/c.html",
-                             "/x alone", "Fillet: 4/5 edges", "a \\ b"}) {
+                             "/x alone", "C++/small parts/a.FCStd", "Fillet: 4/5 edges", "a \\ b"}) {
         EXPECT_EQ(withoutFolders(text), text);
     }
 }
@@ -61,4 +68,92 @@ TEST(NamesOnly, theAttributesOfTheSavedXml)
     // ... and the same value as one written now
     const std::string file = xml.substr(0, xml.find("<Object"));
     EXPECT_EQ(xmlWithoutFolders(xmlWithoutFolders(file, true)), xmlWithoutFolders(file));
+}
+
+TEST(NamesOnly, aFileOfASetSaysItsPlaceFromTheDocument)
+{
+    QTemporaryDir made;
+    ASSERT_TRUE(made.isValid());
+    const std::string dir = made.path().toUtf8().constData();
+    ASSERT_TRUE(QDir(made.path()).mkpath(QStringLiteral("ours/a b/C++")));
+    ASSERT_TRUE(QDir(made.path()).mkpath(QStringLiteral("library")));
+    const std::string file = dir + "/ours/Asm.FCStd";
+    EXPECT_EQ(placeFrom(dir + "/ours/Part.FCStd", file), "Part.FCStd");
+    EXPECT_EQ(placeFrom(dir + "/ours/a b/C++/Part.FCStd", file), "a b/C++/Part.FCStd");
+    // ... of a folder still to be made too
+    EXPECT_EQ(placeFrom(dir + "/ours/new/Bolt.FCStd", file), "new/Bolt.FCStd");
+    // Outside, as a link to it is saved: whole
+    EXPECT_EQ(placeFrom(dir + "/library/Bolt.FCStd", file), dir + "/library/Bolt.FCStd");
+    // ... but not one of a folder that is not there
+    EXPECT_EQ(placeFrom(dir + "/gone/secret/Bolt.FCStd", file), "Bolt.FCStd");
+    EXPECT_EQ(placeFrom(dir + "/gone/secret/Bolt.FCStd", ""), "Bolt.FCStd");
+    // One said so before is said so again
+    EXPECT_EQ(placeFrom("a b/C++/Part.FCStd", file), "a b/C++/Part.FCStd");
+    EXPECT_EQ(placeFrom("", file), "");
+#ifndef _WIN32
+    EXPECT_EQ(placeFrom("C:\\Users\\me\\Part.FCStd", file), "Part.FCStd");
+#endif
+}
+
+TEST(NamesOnly, whatIsReadBackFromARowStays)
+{
+    QTemporaryDir made;
+    ASSERT_TRUE(made.isValid());
+    const std::string dir = made.path().toUtf8().constData();
+    const std::string file = dir + "/Asm.FCStd";
+    const std::string row = R"({"set":{"id":"7","files":[{"theirs":"/home/you/set/Part.FCStd",)"
+        R"("relative":"C++/x/Part.FCStd","our_file":")" + dir + R"(/C++/x/Part.FCStd","branch":"/a/b/c",)"
+        R"("held":3,"write_to":""}],"changed":[")" + dir + R"(/C++/x/Part.FCStd"]}})";
+    const std::string is = R"({"set":{"id":"7","files":[{"theirs":"Part.FCStd",)"
+        R"("relative":"C++/x/Part.FCStd","our_file":"C++/x/Part.FCStd","branch":"/a/b/c",)"
+        R"("held":3,"write_to":""}],"changed":["C++/x/Part.FCStd"]}})";
+    EXPECT_EQ(rowWithoutFolders(row, file), is);
+    EXPECT_EQ(rowWithoutFolders(is, file), is);
+    EXPECT_EQ(rowWithoutFolders(R"({"theirs":"/home/you/lib/B.FCStd","relative":"../../home/you/lib/B.FCStd"})", file),
+              R"({"theirs":"B.FCStd","relative":"B.FCStd"})");
+    EXPECT_EQ(rowWithoutFolders("As found: /home/me/x.FCStd", file), "As found: x.FCStd");
+    // Cut short, it is no JSON: a text like another
+    EXPECT_EQ(rowWithoutFolders(R"({"path":"/home/me/x.FCStd)", file), R"({"path":"x.FCStd)");
+    EXPECT_EQ(rowWithoutFolders("{\"error\":\"cannot read /home/me/x.csv: \\u00e4\"}", file).find("/home"),
+              std::string::npos);
+}
+
+namespace
+{
+
+/// A part of a PNG: its length, its kind, what it holds, and the checksum
+std::string part(const std::string& kind, const std::string& holds)
+{
+    auto number = [](unsigned long n) {
+        std::string out;
+        for (int i = 3; i >= 0; --i)
+            out += static_cast<char>(n >> (8 * i));
+        return out;
+    };
+    boost::crc_32_type sum;
+    sum.process_bytes((kind + holds).data(), kind.size() + holds.size());
+    return number(holds.size()) + kind + holds + number(sum.checksum());
+}
+
+}  // namespace
+
+TEST(NamesOnly, aPreviewDoesNotSayWhereItsDocumentWas)
+{
+    // (that a reader of pictures takes it: tests/gui/saved-picture-says-no-folder.py)
+    const std::string sign = "\x89PNG\r\n\x1a\n";
+    const std::string head = part("IHDR", std::string(13, '\1'));
+    const std::string other = part("tEXt", std::string("Software\0me", 11));
+    const std::string end = part("IDAT", "Thumb::URI") + part("IEND", "");
+    for (const char* kind : {"tEXt", "zTXt", "iTXt"}) {
+        const std::string says = std::string("Thumb::URI\0", 11) + "file:///home/someone/a.FCStd";
+        const std::string png = sign + head + part(kind, says) + other + end;
+        const std::string is = sign + head + part("fcSp", std::string(says.size(), '\0')) + other + end;
+        EXPECT_EQ(xmlWithoutFolders(png, true), is) << kind;
+        EXPECT_EQ(xmlWithoutFolders(is, true), is) << kind;
+        // Cut short, or a length that is none: no part to look into
+        const std::string cut = png.substr(0, sign.size() + head.size() + 20);
+        EXPECT_EQ(xmlWithoutFolders(cut, true), cut) << kind;
+    }
+    const std::string wrong = sign + "\xff\xff\xff\xff" "tEXtThumb::URI";
+    EXPECT_EQ(xmlWithoutFolders(wrong, true), wrong);
 }

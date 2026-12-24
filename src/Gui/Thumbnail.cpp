@@ -25,6 +25,7 @@
 #ifndef _PreComp_
 # include <QApplication>
 # include <QBuffer>
+# include <QColorSpace>
 # include <QByteArray>
 # include <QDateTime>
 # include <QImage>
@@ -50,6 +51,27 @@ using namespace Gui;
 
 namespace {
 std::atomic<unsigned long long> renders{0};
+
+/// `img` without the text of `key`, which a QImage cannot let go of: the same
+/// picture, given the other texts again
+QImage withoutText(const QImage& img, const QString& key)
+{
+    const QStringList keys = img.textKeys();
+    if (!keys.contains(key))
+        return img;
+    // copy() of one made on the bytes takes no text along
+    QImage out = QImage(img.constBits(), img.width(), img.height(), img.bytesPerLine(),
+                        img.format()).copy();
+    out.setColorTable(img.colorTable());
+    out.setColorSpace(img.colorSpace());
+    out.setDotsPerMeterX(img.dotsPerMeterX());
+    out.setDotsPerMeterY(img.dotsPerMeterY());
+    for (const auto& k : keys) {
+        if (k != key)
+            out.setText(k, img.text(k));
+    }
+    return out;
+}
 }
 
 unsigned long long Thumbnail::renderCount()
@@ -71,11 +93,6 @@ void Thumbnail::setViewer(View3DInventorViewer* v)
 void Thumbnail::setSize(int s)
 {
     this->size = s;
-}
-
-void Thumbnail::setFileName(const char* fn)
-{
-    this->uri = QUrl::fromLocalFile(QString::fromUtf8(fn));
 }
 
 void Thumbnail::setImageFile(const char *fn)
@@ -160,13 +177,16 @@ void Thumbnail::SaveDocFile (Base::Writer &writer) const
     }
 
     if (!img.isNull()) {
-        // according to specification add some meta-information to the image
+        // according to specification add some meta-information to the image,
+        // but for where the document is: that is for a cache of previews, and in
+        // the document it told whoever got it the folder (register 987). One
+        // read from a file saved before says it still
+        img = withoutText(img, QStringLiteral("Thumb::URI"));
         qint64 mt = QDateTime::currentDateTime().toSecsSinceEpoch();
         QString mtime = QStringLiteral("%1").arg(mt);
         img.setText(QStringLiteral("Software"), qApp->applicationName());
         img.setText(QStringLiteral("Thumb::Mimetype"), QStringLiteral("application/x-extension-fcstd"));
         img.setText(QStringLiteral("Thumb::MTime"), mtime);
-        img.setText(QStringLiteral("Thumb::URI"), this->uri.toString());
 
         QByteArray ba;
         QBuffer buffer(&ba);

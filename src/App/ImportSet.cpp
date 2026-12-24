@@ -284,6 +284,72 @@ std::map<std::string, Document*> oursOf(Document& top)
     return ours;
 }
 
+/// \a said, a file of ours as a set's record of \a top says it, as a full
+/// path. A record of this session has the full path; a saved one the place
+/// from our top's folder (placeFrom()), found where the set is now, or, for a
+/// file that was not there any more, its name. One not found there is looked
+/// for among the files our top's links reach, by its name and by \a branch,
+/// the branch the import made in it; where several are that, \a why says so
+/// and the name stays.
+std::string ourFileOf(Document& top, const std::string& said, const std::string& branch,
+                      std::string& why)
+{
+    if (said.empty())
+        return said;
+    std::string full = said;
+    if (!QDir::isAbsolutePath(qs(said))) {
+        const std::string file = top.FileName.getStrValue();
+        if (file.empty())
+            return said;
+        const QDir folder = QFileInfo(qs(file)).absoluteDir();
+        full = ss(QDir::cleanPath(folder.absoluteFilePath(qs(said))));
+    }
+    if (QFileInfo::exists(qs(full)))
+        return full;
+    const QString name = QFileInfo(qs(full)).fileName();
+    std::set<std::string> found;
+    std::vector<Document*> queue {&top};
+    std::set<Document*> seen {&top};
+    for (std::size_t i = 0; i < queue.size(); ++i) {
+        Document* doc = queue[i];
+        const std::string file = doc->FileName.getStrValue();
+        if (!doc->testStatus(Document::VersionDoc) && !file.empty()
+                && QFileInfo(qs(file)).fileName() == name) {
+            bool has = branch.empty();
+            if (!has) {
+                auto history = FileHistory::openFile(file);
+                LogBranch b;
+                has = history && TransactionLogCore::of(*history).store().findBranch(branch, b);
+            }
+            if (has)
+                found.insert(keyOf(file));
+        }
+        auto outList = PropertyXLink::getDocumentOutList(doc);
+        for (auto linked : outList[doc]) {
+            if (linked && seen.insert(linked).second)
+                queue.push_back(linked);
+        }
+    }
+    if (found.size() == 1)
+        return *found.begin();
+    if (found.size() > 1) {
+        why = "'" + ss(name) + "' is not where it was, and several files of this set could be it:";
+        for (const auto& file : found)
+            why += " '" + file + "'";
+        return ss(name);
+    }
+    return full;
+}
+
+/// \a said, a place to write a file, as a set's record of \a top says it
+std::string placeToWrite(Document& top, const std::string& said)
+{
+    const std::string file = top.FileName.getStrValue();
+    if (said.empty() || file.empty() || QDir::isAbsolutePath(qs(said)))
+        return said;
+    return ss(QDir::cleanPath(QFileInfo(qs(file)).absoluteDir().absoluteFilePath(qs(said))));
+}
+
 /// The manifest beside their top, when our export wrote it: their path,
 /// relative to the folder -> the entry.
 std::map<std::string, nlohmann::json> manifestOf(const std::string& theirTop)
@@ -609,6 +675,29 @@ void gatherRelinks(Document* doc, const std::map<LinkKey, Target>& targets,
             return nullptr;
         return found;
     };
+    // A link to a branch of a file of ours that is not at its place any more,
+    // which nothing opened: the one file merged that has its name and that
+    // branch (ourFileOf()), or the merge would leave the link empty
+    auto movedFrom = [&](const PropertyXLink* link) -> const Target* {
+        FileHistory::NameParts parts;
+        if (!link->getLiveBranch().empty()) {
+            parts.file = link->getFilePath();
+            FileHistory::splitVersion(parts.file);
+            parts.branch = link->getLiveBranch();
+        }
+        else if (!FileHistory::parseName(link->getFilePath(), parts) || parts.branch.empty())
+            return nullptr;
+        const Target* found = nullptr;
+        for (const auto& [key, target] : targets) {
+            if (std::get<2>(key) != parts.branch
+                    || QFileInfo(qs(target.file)).fileName() != QFileInfo(qs(parts.file)).fileName())
+                continue;
+            if (found)
+                return nullptr;
+            found = &target;
+        }
+        return found;
+    };
     for (auto obj : doc->getObjects()) {
         std::vector<App::Property*> props;
         obj->getPropertyList(props);
@@ -626,8 +715,11 @@ void gatherRelinks(Document* doc, const std::map<LinkKey, Target>& targets,
             }
         }
         for (auto link : links) {
-            if (!link->getValue())
+            if (!link->getValue()) {
+                if (const Target* moved = plainly ? movedFrom(link) : nullptr)
+                    plain.emplace_back(link, moved->file);
                 continue;
+            }
             const Document* linked = link->getValue()->getDocument();
             if (linked == doc)
                 continue;
@@ -1084,9 +1176,11 @@ bool setMergeUndone(Document& top, const nlohmann::json& set)
     for (const auto& file : set.value("changed", nlohmann::json::array())) {
         if (!file.is_string())
             continue;
+        std::string why;
+        const std::string key = keyOf(ourFileOf(top, file.get<std::string>(), {}, why));
         for (auto doc : GetApplication().getDocuments()) {
             if (!doc->testStatus(Document::VersionDoc)
-                    && keyOf(doc->FileName.getStrValue()) == file.get<std::string>()
+                    && keyOf(doc->FileName.getStrValue()) == key
                     && stepUndone(*doc, step))
                 return true;
         }
@@ -1309,7 +1403,8 @@ SetMergeResult App::mergeSet(Document& ourTop, const std::vector<SetMergeFile>& 
             }
         }
         for (std::size_t i = 0; step && i < files.size(); ++i) {
-            if (files[i].ourFile.empty() || files[i].branch.empty())
+            if (files[i].ourFile.empty() || files[i].branch.empty()
+                    || !QDir::isAbsolutePath(qs(files[i].ourFile)))
                 continue;
             Document* ours = docOf(files[i].ourFile);
             if (ours && ours->rollBackSetDecision(step) < 0)
@@ -1335,6 +1430,14 @@ SetMergeResult App::mergeSet(Document& ourTop, const std::vector<SetMergeFile>& 
                 r.error = "'" + f.writeTo + "' is a file of their set";
             else if (!options.overwrite && QFileInfo::exists(qs(f.writeTo)))
                 r.error = "'" + f.writeTo + "' is there";
+        }
+        else if (!f.ourFile.empty() && !QDir::isAbsolutePath(qs(f.ourFile))
+                 && f.action != SetMergeAction::Drop) {
+            // A name alone is no file of ours, and is never one taken for it
+            // because it is the only one, or the first
+            std::string why;
+            ourFileOf(ourTop, f.ourFile, f.branch, why);
+            r.error = why.empty() ? "'" + f.ourFile + "' is not found" : why;
         }
         else if (f.action == SetMergeAction::Merge && declined.count(i)) {
             r.error = "Keep ours took its branch in, and the file was changed since: "
@@ -1611,6 +1714,10 @@ std::vector<PendingSet> App::pendingSets(Document& ourTop)
             SetImportedFile f;
             f.theirs = e.value("theirs", std::string());
             f.relative = e.value("relative", std::string());
+            // A saved record has the name alone, and two of theirs may share
+            // it: known by the place in their folder, as the dialog shows it
+            if (!QDir::isAbsolutePath(qs(f.theirs)) && !f.relative.empty())
+                f.theirs = f.relative;
             const std::string pairing = e.value("pairing", std::string());
             for (auto how : {SetPairing::History, SetPairing::SaveId, SetPairing::Manifest,
                              SetPairing::Objects, SetPairing::Uid, SetPairing::Path,
@@ -1618,11 +1725,14 @@ std::vector<PendingSet> App::pendingSets(Document& ourTop)
                 if (pairing == setPairingName(how))
                     f.pairing = how;
             }
-            f.ourFile = e.value("our_file", std::string());
             f.branch = e.value("branch", std::string());
             f.held = e.value("held", int64_t(0));
-            f.writeTo = e.value("write_to", std::string());
+            f.writeTo = placeToWrite(ourTop, e.value("write_to", std::string()));
             f.error = e.value("error", std::string());
+            std::string why;
+            f.ourFile = ourFileOf(ourTop, e.value("our_file", std::string()), f.branch, why);
+            if (!why.empty())
+                f.error = why;
             const std::string action = e.value("action", std::string());
             for (auto a : {SetMergeAction::Merge, SetMergeAction::TakeTheirs, SetMergeAction::KeepOurs,
                            SetMergeAction::Write, SetMergeAction::Drop}) {

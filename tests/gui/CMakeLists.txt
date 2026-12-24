@@ -4912,6 +4912,11 @@ fc_add_gui_test(GuiWorkbenchSwitchNoWidgetLeak_tests_run workbench-switch-no-wid
 fc_add_gui_test(GuiStartThumbnailsLeaveNoTemp_tests_run start-thumbnails-leave-no-temp.py
                 --timeout 300)
 
+# register 987: the preview picture in a saved document, and a picture of the
+# view, say no folder of this computer
+fc_add_gui_test(GuiSavedPictureSaysNoFolder_tests_run saved-picture-says-no-folder.py
+                --timeout 240)
+
 # register 473: the Start page shows a .TStd document's details and thumbnail
 # as it shows an .FCStd's
 fc_add_gui_test(GuiStartPageShowsTStdThumbnails_tests_run start-page-shows-tstd-thumbnails.py

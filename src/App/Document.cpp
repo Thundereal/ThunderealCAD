@@ -3758,6 +3758,20 @@ bool Document::isTransactionEmpty() const
 
 void Document::clearDocument()
 {
+    // The steps go with the objects they name (register 1074): left, the next
+    // undo took one of the destroyed objects out of the document. Before the
+    // objects, which a step going looks at. An open step is not committed:
+    // this may be a hidden document emptied in the middle of a step of the
+    // user's, which is open in the user's document and stays so.
+    if (d->activeUndoTransaction || !mUndoTransactions.empty() || !mRedoTransactions.empty()) {
+        if (isPerformingTransaction() || d->committing) {
+            THROWM(Base::RuntimeError,
+                   std::string("Document '") + getName()
+                       + "' cannot be emptied while an undo or redo is going on")
+        }
+        _dropSteps();
+    }
+
     d->activeObject = nullptr;
 
     if (!d->objectArray.empty()) {
@@ -3838,6 +3852,11 @@ void Document::clearUndos()
     else if (d->activeUndoTransaction)
         _commitTransaction(true);
 
+    _dropSteps();
+}
+
+void Document::_dropSteps()
+{
     mUndoMap.clear();
 
     // When cleaning up the undo stack we must delete the transactions from front
@@ -3854,6 +3873,10 @@ void Document::clearUndos()
     //    delete mUndoTransactions.back();
     //    mUndoTransactions.pop_back();
     //}
+
+    // The newest of them, so the last
+    if (d->activeUndoTransaction)
+        _deleteTransaction(std::exchange(d->activeUndoTransaction, nullptr));
 
     _clearRedos();
 }

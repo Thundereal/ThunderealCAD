@@ -21150,6 +21150,20 @@ temporary document has neither. So:
   it. Any other document keeps its counters through a
   `clearDocument()`.
 
+Added 2026-12-25 (register 1074), after a crash: undo and redo beside a
+binder with a copy, the hidden document's steps still naming the objects
+of the copy before.
+
+- **Emptied, a document has no steps**, a temporary one or not:
+  `clearDocument()` drops them before the objects go, one still open
+  uncommitted, as it may be the user's, open in the user's document.
+  While an undo or redo is going on a document with steps cannot be
+  emptied, and says so.
+- **A binder's hidden document records none** (undo off, each time it is
+  taken up). **The user's Undo and Redo pass every temporary document
+  by**, though a step of the same number is there, and do not ask about
+  it.
+
 ### 33.4 An implicit step is no undo step of its own
 
 **What there was** (24.1). Every transaction was an undo step, the

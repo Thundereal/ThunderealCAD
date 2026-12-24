@@ -20985,12 +20985,32 @@ int Document::_recomputeFeature(DocumentObject* Feat)
                 FC_LOG("Skip recomputing " << Feat->getFullName());
             } else {
                 Feat->_enforceRecompute = false;
+                // What reads through a link has to run as well (register
+                // 1070). A reader's link property goes by the revision of the
+                // object it names, and a link's own moves with its own input
+                // properties only: its placement, its scale, what it names.
+                // _LinkTouched used to move it at every execute, until it
+                // became an output so that a document of links opens clean;
+                // from then on a Boolean, an offset, a binder on a link
+                // stayed up to date on a shape the link no longer showed.
+                // Said here, for a link executed and for one whose values a
+                // worker made alike, and only when something the link names
+                // was made anew.
+                auto link = Feat->getExtensionByType<LinkBaseExtension>(true);
+                if (link && link->showsAnew())
+                    Feat->moveRevision();
                 {
                     // What it and its helpers warn of names it
                     // (docs/HandsOnQueue.md entry 164)
                     Base::ConsoleContext context(Feat->getFullName());
                     returnCode = Feat->recompute();
                 }
+                // A link whose values a worker made was not executed here,
+                // and its execute is what tells those that listen to it and
+                // not to its revision: a spreadsheet's cell that reads
+                // through the link, the link's view
+                if (link && RecomputeHook::isPutIn(*Feat))
+                    link->_LinkTouched.touch();
                 ran = true;
                 // An input property changed inside execute(). Property::hasSetValue()
                 // threw, but AtomicPropertyChange's destructor swallows exceptions,

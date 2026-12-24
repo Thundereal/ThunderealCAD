@@ -623,6 +623,15 @@ public:
 
     App::DocumentObjectExecReturn *extensionExecute(void) override;
     short extensionMustExecute(void) override;
+    /** Whether something the link names was made anew since the link was
+     * last recomputed
+     *
+     * A link's result is what it shows, no property of its own, so its
+     * revision does not move when its target is made anew; its readers go
+     * by that revision. The recompute asks this before it makes the link,
+     * and moves the revision for it (Document::_recomputeFeature()).
+     */
+    bool showsAnew() const;
     void extensionOnChanged(const Property* p) override;
     void onExtendedSetupObject () override;
     void onExtendedUnsetupObject () override;

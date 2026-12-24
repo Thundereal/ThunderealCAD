@@ -495,6 +495,31 @@ App::DocumentObjectExecReturn *LinkBaseExtension::extensionExecute() {
     return inherited::extensionExecute();
 }
 
+bool LinkBaseExtension::showsAnew() const
+{
+    // Asked where the link is about to be recomputed, and it is recomputed
+    // because of this very reading: one of its link properties -- the linked
+    // object and what is along its sub path, the elements, the children of a
+    // linked group -- reads as touched, by a revision that moved since the
+    // last recompute or by a write. The write has moved the link's revision
+    // already and is not told apart all the same: the copy a worker
+    // recomputes has a revision's reading handed over as the property's own
+    // mark. Nothing reads so after a restore, whose purge keeps the
+    // revisions as they are, and none of the notifications outside a
+    // recompute comes here.
+    std::vector<Property*> props;
+    getContainer()->getPropertyList(props);
+    for (auto prop : props) {
+        if (!prop->isDerivedFrom(PropertyLinkBase::getClassTypeId())
+                || (prop->getType() & Prop_Output)
+                || prop->testStatus(Property::Output))
+            continue;
+        if (prop->isTouched())
+            return true;
+    }
+    return false;
+}
+
 short LinkBaseExtension::extensionMustExecute() {
     auto link = getLink();
     if(!link)

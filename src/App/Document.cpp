@@ -1849,6 +1849,19 @@ bool Document::recomputeAfterUndo(bool always)
                          [&](DocumentObject* dep) { return wrote.count(dep->getID()); }))
             waits.insert(obj);
     }
+    // And what the full recompute after a step had made of them, in the
+    // step's own recompute row: the undo took that row back with the step,
+    // so they are as before the step whatever they read, their mark with
+    // them. Made again here, with writes that are no results, their row
+    // stood in the way of the redo all the same. Not what a step of the
+    // user's own wrote: that was marked by the step, and the state gone
+    // back to calls for it (a section whose line was moved back)
+    const std::set<long> byStep = std::exchange(d->undoWroteByStep, {});
+    for (long id : std::exchange(d->undoPutBackWaiting, {})) {
+        auto obj = getObjectByID(id);
+        if (obj && obj->isTouched() && !obj->isError() && !byStep.count(id))
+            waits.insert(obj);
+    }
     // An object left in error is touched, for the next recompute to say
     // whether it still is (register 636). Where the undo wrote nothing it
     // reads it would only fail on just this again: it calls for no recompute
@@ -2253,8 +2266,18 @@ bool Document::_takeStep(bool undo, int id)
     try {
         auto touch = cold.touched;
         addResultsNotKept(*this, *d->activeUndoTransaction, touch);
-        if (touched.active)
+        if (touched.active) {
             touched.leave(*this, *d->activeUndoTransaction, touch);
+            if (undo && step->Implicit) {
+                // A recompute taken back: what it had made of the objects
+                // that waited before it is as it was then, their mark with
+                // it (recomputeAfterUndo)
+                for (const auto& kv : touched.after) {
+                    if (kv.second.bits != 0)
+                        d->undoPutBackWaiting.insert(kv.first);
+                }
+            }
+        }
         else {
             // No rows to fold: what the step wrote is touched by the guard,
             // and these with it
@@ -2278,7 +2301,10 @@ bool Document::_takeStep(bool undo, int id)
     for (auto obj : d->objectArray) {
         if (d->activeUndoTransaction->hasObject(obj)) {
             bool& byHand = d->undoWrote[obj->getID()];
-            byHand = byHand || d->activeUndoTransaction->wroteByHand(obj);
+            const bool wrote = d->activeUndoTransaction->wroteByHand(obj);
+            byHand = byHand || wrote;
+            if (wrote && !step->Implicit)
+                d->undoWroteByStep.insert(obj->getID());
         }
     }
 
@@ -2303,6 +2329,8 @@ bool Document::_takeRun(bool undo, int skip)
     // can turn a step into a cold one of the same id.
     std::vector<int> ids;
     if (d->undoWrote.empty()) {
+        d->undoPutBackWaiting.clear();
+        d->undoWroteByStep.clear();
         d->undoFoundWaiting.clear();
         for (auto obj : d->objectArray) {
             if (obj->isTouched() || obj->mustRecompute())
@@ -20289,8 +20317,11 @@ int Document::recompute(const std::vector<App::DocumentObject*> &objs, bool forc
 
     d->skippedObjs.clear();
     d->undoWrote.clear();   // seen to from here on
-    if (objs.empty())
+    if (objs.empty()) {
         d->undoFoundWaiting.clear();   // all of it is made now
+        d->undoPutBackWaiting.clear();
+        d->undoWroteByStep.clear();
+    }
 
     FC_TIME_INIT(t);
 

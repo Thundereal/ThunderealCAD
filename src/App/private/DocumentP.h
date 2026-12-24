@@ -259,6 +259,13 @@ struct DocumentP
     /// The objects that waited for a recompute as the first of them was
     /// taken: not theirs to make (register 980)
     std::set<long> undoFoundWaiting;
+    /// The objects an undo left marked as it took back a recompute that had
+    /// made them: they waited before that recompute, and wait again
+    /// (register 980)
+    std::set<long> undoPutBackWaiting;
+    /// The objects a user's own step wrote more than results of, as the
+    /// undos took it back: those are the undo's to make
+    std::set<long> undoWroteByStep;
     /// A redo is being taken: for what a refusal says, and for the touched
     /// state it leaves (StepTouched)
     bool takingRedo {false};

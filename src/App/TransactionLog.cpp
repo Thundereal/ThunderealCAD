@@ -55,6 +55,8 @@
 #include "Extension.h"
 #include "DocumentParams.h"
 #include "FileBlobManager.h"
+#include "ExportSet.h"
+#include "FileBlobManager.h"
 #include "FileHistory.h"
 #include "NamesOnly.h"
 #include "Property.h"
@@ -2280,6 +2282,39 @@ int TransactionLogCore::cleanOldValue(const std::string& hash)
     return 1;
 }
 
+namespace
+{
+const std::string linkOfXml("<XLink file=\"");
+
+/// Whether the two files are in one folder: a link's way is the same from both
+bool sameFolder(const std::string& a, const std::string& b)
+{
+    const auto folder = [](const std::string& file) {
+        const std::string whole = FileHistory::canonicalPath(file);
+        const size_t at = whole.find_last_of("/\\");
+        return at == std::string::npos ? std::string() : whole.substr(0, at);
+    };
+    return folder(a) == folder(b);
+}
+}  // namespace
+
+std::string TransactionLogCore::linksOfCopy(const std::string& xml) const
+{
+    // What is written into a copy says its links from the copy's folder, and
+    // the snapshot of that save is taken from what is written: in the
+    // document's history it is said as the document says it, which is the
+    // value it has there already. (What is put is put while the copy is
+    // written: Document::saveCopy() sees to it.)
+    const char* written = CopyPaths::fileOf(_history.home());
+    if (!written || xml.find(linkOfXml) == std::string::npos)
+        return xml;
+    const std::string from(written);
+    const std::string to = fileOfLinks(_history);
+    if (from.empty() || to.empty() || sameFolder(from, to))
+        return xml;
+    return xmlLinksMoved(xml, from, to);
+}
+
 void TransactionLogCore::noteFullLink(const std::string& hash, const std::string& xml)
 {
     if (hasFullLink(xml))
@@ -3704,7 +3739,9 @@ std::string TransactionLogCore::putValue(const CapturedValue& value, const std::
         compressInto(ae, a.bytes);
         _store->putEntity(ae);
     }
-    std::string keyed = value.fragment;
+    // As the document says its links, whatever copy of it is being written
+    const std::string said = linksOfCopy(value.fragment);
+    std::string keyed = said;
     for (auto& r : e.refs) {
         keyed += '\0';
         keyed += r.name;
@@ -3732,8 +3769,8 @@ std::string TransactionLogCore::putValue(const CapturedValue& value, const std::
     }
     e.refs.insert(e.refs.end(), blobRefs.begin(), blobRefs.end());
     // (putBytes() says why)
-    compressInto(e, xmlWithoutFolders(value.fragment, true));
-    noteFullLink(e.hash, value.fragment);
+    compressInto(e, xmlWithoutFolders(said, true));
+    noteFullLink(e.hash, said);
     _store->putEntity(e);
     if (tier == "cache") {
         // An eighth of a budget put since it was last looked at has it
@@ -3874,15 +3911,17 @@ std::string TransactionLogCore::putBytes(const std::string& bytes, const std::st
     LogEntity e;
     e.kind = kind;
     e.tier = tier;
-    e.hash = hashBytes(bytes);
+    // As the document says its links, whatever copy of it is being written
+    const std::string said = kind == "prop" || kind == "xml" ? linksOfCopy(bytes) : bytes;
+    e.hash = hashBytes(said);
     if (_store->hasEntity(e.hash))
         return e.hash;
     // Under the hash of what was given, which is what a file on disk, a row
     // and another copy of the document know it by, and without the folder a
     // file saved before names (register 987): opened, its text comes here as
     // it is, whenever cleanOldValues() was done
-    compressInto(e, xmlWithoutFolders(bytes, true));
-    noteFullLink(e.hash, bytes);
+    compressInto(e, xmlWithoutFolders(said, true));
+    noteFullLink(e.hash, said);
     _store->putEntity(e);
     return e.hash;
 }

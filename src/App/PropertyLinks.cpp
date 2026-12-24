@@ -4339,13 +4339,22 @@ public:
         const std::string& path = l->filePath;
         if (path.empty() || l->_selfFile || !ownerFile || !*ownerFile || !to || !*to)
             return path;
+        return wayFromElsewhere(path, ownerFile, to, l->getPathResolveMode());
+    }
+
+    /// The way `path` from the folder of `ownerFile`, said from the folder of
+    /// `to` in `mode`: the one rule of pathFromElsewhere() and of what the
+    /// history says after a Save As (App::linkPathMoved())
+    static std::string wayFromElsewhere(const std::string& path, const char* ownerFile,
+                                        const char* to, PropertyXLink::PathResolveMode mode)
+    {
         try {
             QString full;
-            getDocPathFrom(path.c_str(), ownerFile, l->getPathResolveMode(), &full);
+            getDocPathFrom(path.c_str(), ownerFile, mode, &full);
             if (full.isEmpty() || full.startsWith(QStringLiteral("https://")))
                 return path;
             full = QDir::cleanPath(full);
-            return getDocPathFrom(full.toUtf8().constData(), to, l->getPathResolveMode());
+            return getDocPathFrom(full.toUtf8().constData(), to, mode);
         }
         catch (const Base::Exception&) {
             return path;
@@ -5718,6 +5727,21 @@ std::string App::linkPathSavedIn(const std::string &file, const std::string &own
         }
     }
     return DocInfo::getDocPathFrom(file.c_str(), ownerFile.c_str(), resolve);
+}
+
+std::string App::linkPathMoved(const std::string &way, const std::string &from,
+                               const std::string &to, const std::string &mode)
+{
+    if (way.empty() || from.empty() || to.empty())
+        return way;
+    auto resolve = PropertyXLink::PathResolveMode::Dynamic;
+    if (!mode.empty()) {
+        for (const auto &v : PropertyXLink::getPathResolveModeDocs()) {
+            if (boost::iequals(mode, v.second.name))
+                resolve = v.first;
+        }
+    }
+    return DocInfo::wayFromElsewhere(way, from.c_str(), to.c_str(), resolve);
 }
 
 PropertyXLink::PathResolveMode PropertyXLink::getPathResolveMode() const

@@ -7232,8 +7232,34 @@ bool Document::saveCopy(const char* _file, bool withHistory) const
             ~Guard() { flag = was; }
         } guard(d->savingWithoutHistory, !withHistory);
         App::LibraryPaths::settle(const_cast<Document&>(*this), true);
-        // Its links say their files from where the copy is (register 1069)
+        // Its links say their files from where the copy is (register 1069).
+        // The history is told what it is given while the copy is written,
+        // and it stores a value some time after it was given: so what it
+        // was given before goes in first, and what the copy gives it goes
+        // in before the copy is done, or the document's history
+        // would say a link from the copy's folder
+        struct Stored
+        {
+            TransactionLog* log;
+            void now() const
+            {
+                try {
+                    if (log)
+                        log->flush();
+                }
+                catch (const Base::Exception& e) {
+                    e.ReportException();
+                }
+                catch (...) {
+                }
+            }
+            ~Stored() { now(); }
+        };
+        {
+            Stored before {d->transactionLog.get()};
+        }
         CopyPaths copy(this, file);
+        Stored stored {d->transactionLog.get()};
         bool result = saveToFile(file.c_str());
         return result;
     }

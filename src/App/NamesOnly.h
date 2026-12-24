@@ -49,6 +49,15 @@ AppExport std::string xmlWithoutFolders(const std::string& xml, bool sameLength 
 /// Whether a link in the saved XML `xml` names its file by a full path
 AppExport bool hasFullLink(const std::string& xml);
 
+/** The saved XML `xml` of a document that was the file `from` and is the file
+ * `to` (register 1069): each link, <XLink file="...">, names the file
+ * it named by its way from the folder of `from`, by the way from the folder
+ * of `to`, in the link's own mode and by the links' one rule (linkPathMoved()).
+ * One that names no file, or names it by a full path, is left.
+ */
+AppExport std::string xmlLinksMoved(const std::string& xml, const std::string& from,
+                                    const std::string& to);
+
 /** How a link to `file`, a full path, is written by a document whose file is
  * `ownerFile`, in the path mode called `mode` (none: Dynamic). It is what a
  * link made while its owner had no file writes at the first save, and so what
@@ -57,6 +66,14 @@ AppExport bool hasFullLink(const std::string& xml);
  */
 AppExport std::string linkPathSavedIn(const std::string& file, const std::string& ownerFile,
                                       const std::string& mode = std::string());
+
+/** The way `way` a link has to its file from the folder of `from`, said from the
+ * folder of `to` in the path mode called `mode` (none: Dynamic): what a Save
+ * As of the document from `from` to `to` makes of the link (register 1069).
+ * Defined with the links (PropertyLinks.cpp), where the one rule for it is.
+ */
+AppExport std::string linkPathMoved(const std::string& way, const std::string& from,
+                                    const std::string& to, const std::string& mode = std::string());
 
 /** `path`, a file of a set of linked documents, as the document `file` of the
  * set says it when it is saved: by its place from the folder of `file`, where

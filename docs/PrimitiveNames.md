@@ -270,15 +270,58 @@ started.
   edge trimmed, a face and a vertex, only its kind answering, another
   primitive's same role not answering.
 
+- **A reference made on a hole was lost by the next feature** (fixed
+  2026-12-24, register 1000; seen as a tolerance on a hole's wall told
+  `Remapped ... (by geometry)` after a second hole elsewhere). A reference
+  made after a primitive holds the name its element has in the primitive's
+  result, the role with the primitive's id negated: `Lateral;:H-2e8,F`.
+  Every later feature names the wall from that name (`#f4cd6292;:H2e8,F`,
+  the hash being that name). `ComplexGeoData::getElementHistory()` hands
+  two steps of one object back as one -- the primitive's own shape and its
+  result, a pad's profile and its solid -- with the name between them
+  apart, and `getRelatedElements()` followed the entries alone: the wall's
+  history was its name of today and the role, which tells no kind and ends
+  the trace, and the name referred to was in neither. Nothing answered, and
+  a link then found the wall by its geometry or not at all. The same for a
+  pad's or a pocket's own faces and edges, named with the feature's id
+  negated.
+
+  Now an element answers for a name where its history holds that name, as
+  an entry or between two, and before all that is related more loosely.
+  Two rules keep this to what is the same element for certain. A name
+  between two entries counts only as far back as every step kept the
+  element: it named it anew and did nothing else, or modified it out of
+  that one element (`;:M;CUT`, `;:M2;FUS`). A step that generated it does
+  not -- a pad's top is `;:G0;XTR` of its profile's face, and answered for
+  that face until this rule was there -- nor one that made it of several
+  (`;:M#3ad;RFI`: a refine tells a flat face made of a hole's wall and
+  another face so). And the name asked for stands also for what it was
+  before each step that named it anew and did nothing else, so the solid's
+  `Lateral;:H-2e8,F;:H2e8,F` is the hole's `Lateral;:H-2e8,F`; a name with
+  no tag, a role, is the same text in every primitive and stands for
+  nothing here. What was answered before is answered as before where none
+  of this finds anything.
+
+  On a body of a box and 40 primitives, 9723 lookups of an earlier
+  feature's names in a later one: 447 that nothing answered are answered
+  by one element. On a large document, 15206 lookups: 365 answers
+  changed -- 227 that nothing answered are answered by one element and 3 by
+  several, each the asked element by its geometry; 135 answered by fewer,
+  what went being another element each time (211) and what stayed the
+  asked one (174, and one face a refine joined with its neighbours); none
+  by more. `PrimitiveNamesBodyTest` +5 (before, 2 of the 5: another
+  document's names and a pad's profile face were right already).
+
 ## 7. Checks
 
-Python `parttests.PrimitiveNamesTest`, 12, and `PrimitiveNamesBodyTest`, 7: every kind's roles and
+Python `parttests.PrimitiveNamesTest`, 12, and `PrimitiveNamesBodyTest`, 12: every kind's roles and
 that none is unnamed, alike or `Other`; each through the change that
 renumbers it; the names in a file and read back, with nothing asked to be
 made again; what is made from a primitive named by its roles; a reference
 following its face through a cylinder cut open; PartDesign's eight first
 in a body, and one after another feature; a role a later feature changed
-found again by what came of its element (sec 6).
+found again by what came of its element, and a hole's wall by the name it
+had in the hole after later features, by itself alone (sec 6).
 `parttests.ElementAppearanceTest`, +1: a box painted on a branch, left
 and come back to. The four tests that named a primitive's elements by
 number say the roles.

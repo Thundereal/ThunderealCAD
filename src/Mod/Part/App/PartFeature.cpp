@@ -880,9 +880,60 @@ App::DocumentObject *Feature::getSubObject(const char *subname,
     }
 }
 
+// Whether the last step of a name left the element what it was: it named the
+// element anew and did nothing else (';:H2e8,F'), or the element was modified
+// and came of that one element alone (';:M;CUT;:H2e7:7,F' a face a cut
+// trimmed, ';:M2;FUS;...' the second piece of one a fuse parted). Not so a
+// step that generated it -- a pad's top comes of its profile's face so, and
+// is another face -- nor one that made it of several (';:M#3ad;RFI;...': a
+// refine tells a flat face made of a hole's wall and another so), nor one of
+// any other kind, nor one with no tag: what is not known to keep the element
+// is taken not to.
+static bool keepsElement(const Data::MappedName &name)
+{
+    // The step is read as written, with nothing looked for inside it: one
+    // that holds a step of its own begins with neither mark below
+    long tag = 0;
+    int len = 0;
+    int pos = name.findTagInElementName(&tag,&len,nullptr,nullptr,true,false);
+    if(pos <= 0 || !tag || len <= 0 || len > pos)
+        return false;
+    if(len == pos)
+        return true;
+    if(!name.startsWith(Data::modPostfix(),len))
+        return false;
+    // after the mark the piece's rank, then the operation or the tag: any
+    // other source of the element stands before those
+    int i = len + (int)Data::modPostfix().size();
+    for(;i<pos;++i) {
+        char c = name[i];
+        if(c != '-' && (c < '0' || c > '9'))
+            break;
+    }
+    return i == pos || name[i] == ';';
+}
+
+// Whether that step named the element anew and did nothing else
+static bool renamesElement(const Data::MappedName &name)
+{
+    long tag = 0;
+    int len = 0;
+    int pos = name.findTagInElementName(&tag,&len,nullptr,nullptr,true,false);
+    return pos > 0 && len == pos && tag;
+}
+
+// `between` receives the names the element had between two entries of the
+// result. getElementHistory() hands several steps back as one where they are
+// of one object -- a primitive names its own elements with its tag negated
+// and its result with the tag itself, a pad likewise -- and the name between
+// them is no entry of the result. It is a name of the element all the same,
+// the one it has in that object's shape: 'Lateral;:H-2e8,F', a hole's wall.
+// Only as far back as every step kept the element (keepsElement()): the name
+// a pad's top was generated from is the profile's face, not the top.
 static std::vector<std::pair<long,Data::MappedName> > 
 getElementSource(App::DocumentObject *owner, 
-        TopoShape shape, const Data::MappedName & name, char type)
+        TopoShape shape, const Data::MappedName & name, char type,
+        std::vector<Data::MappedName> *between = nullptr)
 {
     std::set<std::pair<App::Document*, long>> tagSet;
     std::vector<std::pair<long,Data::MappedName> > ret;
@@ -899,6 +950,15 @@ getElementSource(App::DocumentObject *owner,
         long tag = shape.getElementHistory(ret.back().second,&original,&history);
         if(!tag) 
             break;
+        if(between) {
+            const Data::MappedName *last = &ret.back().second;
+            for(auto &hist : history) {
+                if(!keepsElement(*last) || (type && shape.elementType(hist)!=type))
+                    break;
+                between->push_back(hist);
+                last = &hist;
+            }
+        }
         auto obj = owner;
         App::Document *doc = nullptr;
         if(owner) {
@@ -1199,7 +1259,41 @@ Feature::getRelatedElements(App::DocumentObject *obj, const char *name, bool sam
         }
     }
 
+    // The names the element asked for had as the same element: the name
+    // itself, and what it was before each step that named it anew and did
+    // nothing else -- ';:H2e8,F' with no operation in it, how an element a
+    // feature left alone goes into its result. So a solid's face of a hole's
+    // wall, 'Lateral;:H-2e8,F;:H2e8,F', is the hole's 'Lateral;:H-2e8,F'.
+    //
+    // An element of today's shape may have come of that name without having
+    // it as an entry of its history (getElementSource()): the hole's wall
+    // after two more features is named from the hole's own name of it, which
+    // stands between two entries. Nothing answered then for a reference made
+    // on the hole or on the solid at that time, and the wall was found by
+    // geometry or lost (register 1000). A name with no tag in it -- a
+    // primitive's role, the same text in every primitive -- is none of these.
+    std::vector<Data::MappedName> same;
+    if(type != TopAbs_SHAPE) {
+        TopoShape named(shape);
+        if(!named.Hasher && owner)
+            named.Hasher = owner->getDocument()->getStringHasher();
+        same.push_back(mapped.name);
+        for(;;) {
+            if(!renamesElement(same.back()))
+                break;
+            Data::MappedName original;
+            std::vector<Data::MappedName> history;
+            if(!named.getElementHistory(same.back(),&original,&history))
+                break;
+            const Data::MappedName &before = history.empty() ? original : history.front();
+            if(before.findTagInElementName() < 0 || named.elementType(before) != element_type)
+                break;
+            same.push_back(before);
+        }
+    }
+
     std::map<int,QVector<Data::MappedElement> > retMap;
+    std::vector<Data::MappedName> between;
 
     for(auto each : types) {
         const char *shapetype = TopoShape::shapeName(each).c_str();
@@ -1211,7 +1305,27 @@ Feature::getRelatedElements(App::DocumentObject *obj, const char *name, bool sam
             related.name = shape.getMappedName(related.index);
             if (!related.name)
                 continue;
-            auto src = getElementSource(owner,shape,related.name,traced);
+            // An element whose history holds one of the asked element's own
+            // names came of that element, also where the name stands between
+            // two entries of the history: the first of them it holds tells
+            // how surely, and what is related more loosely comes after all
+            // of these.
+            between.clear();
+            auto src = getElementSource(owner,shape,related.name,traced,&between);
+            size_t level = 0;
+            for(;level<same.size();++level) {
+                const auto &known = same[level];
+                if(std::find(between.begin(),between.end(),known) != between.end()
+                    || std::find_if(src.begin(),src.end(),
+                            [&known](const std::pair<long,Data::MappedName> &v) {
+                                return v.second == known;
+                            }) != src.end())
+                    break;
+            }
+            if(level < same.size()) {
+                retMap[(int)level].push_back(related);
+                continue;
+            }
             int idx = (int)source.size()-1;
             for(auto rit=src.rbegin();idx>=0&&rit!=src.rend();++rit,--idx) {
                 // TODO: shall we ignore source tag when comparing? It could cause
@@ -1228,7 +1342,7 @@ Feature::getRelatedElements(App::DocumentObject *obj, const char *name, bool sam
                 }
             }
             if(idx < (int)source.size())
-                retMap[idx].push_back(related);
+                retMap[idx + (int)same.size()].push_back(related);
         }
     }
     if(retMap.size())

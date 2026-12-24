@@ -7108,3 +7108,8 @@ fc_add_gui_test(GuiTdPickSkipsSwitchedOffLabel_tests_run td-pick-skips-switched-
 # mesh, to a worker: some 4200 of one document's 18000 objects.
 fc_add_gui_test(GuiClimbReusesResidentMesh_tests_run climb-reuses-resident-mesh.py
                 --timeout 300)
+
+# A reference picked by the mouse in a dress-up's panel, past its preview and
+# with the preview off (register 1042)
+fc_add_gui_test(GuiDressUpPicksBesidePreview_tests_run dressup-picks-beside-preview.py
+                --timeout 400)

@@ -5522,6 +5522,11 @@ fc_add_gui_test(GuiOnTopSelectionAfterRegroup_tests_run on-top-selection-after-r
 set_property(TEST GuiOnTopSelectionAfterRegroup_tests_run APPEND PROPERTY ENVIRONMENT
              "MALLOC_PERTURB_=165")
 
+# The axes of a joint and the padlock stay on their parts when an undo, a redo
+# or Cancel puts back the parts a joint's panel moved (register 1033)
+fc_add_gui_test(GuiJointAxesFollowUndo_tests_run joint-axes-follow-undo.py
+                --timeout 300)
+
 # The exploded view's "Align to...": the dragger goes to the element's point
 # under the pointer; each move raised a TypeError (register 1017)
 fc_add_gui_test(GuiAssemblyExplodedAlign_tests_run assembly-exploded-align.py

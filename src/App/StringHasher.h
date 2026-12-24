@@ -293,6 +293,31 @@ public:
      */
     std::string dataToText(int index = 0) const;
 
+    /** The number a reference keeps beside this string, as text
+     *
+     * In the form the string's own text has it, which is one of two. An
+     * element's own number is decimal: "Face" and 12 are "Face12". The
+     * number of a name built on another string's id is what toString()
+     * writes and fromString() reads, hex: "#1a:" and 12 are "#1a:c". Written
+     * in decimal that name read back "#1a:12", the name of the eighteenth,
+     * and an element's history led to another element from the tenth on
+     * (register 1024).
+     *
+     * The one place the number is made text for dataToText() and
+     * dataToBytes(). Empty for no number.
+     */
+    QByteArray indexText(int index) const
+    {
+        if (index == 0) {
+            return {};
+        }
+        // By the text and not by the flag alone: getID() takes the number
+        // off such a name also where the name does not hold the string it is
+        // built on, and sets no flag then.
+        const bool onAnId = isPrefixIDIndex() || (_data.startsWith('#') && _data.endsWith(':'));
+        return QByteArray::number(index, onAnId ? 16 : 10);
+    }
+
     /** Get the content of this StringID as QByteArray
      * @param index: optional index.
      */
@@ -300,7 +325,7 @@ public:
     {
         QByteArray res(_data);
         if (index != 0) {
-            res += QByteArray::number(index);
+            res += indexText(index);
         }
         if (_postfix.size() != 0) {
             res += _postfix;

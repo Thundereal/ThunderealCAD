@@ -710,6 +710,10 @@ a source file by its whole path, or an account's folder, stops the build
 and is named by its entry. `sandboxSourceStamp.py --paths <wheel>` is that
 check for any finished wheel; `--check` on a wheel given to the program's
 build makes it too, and `--check-warn` says it as a warning.
+Two builds of the guest from the same sources do not give the same bytes
+(seen 2026-12-24: two wheels ten minutes apart, of one size and with other
+sha256); why was not looked for. What says that two wheels are of the same
+sources is the stamp, not the sha256.
 
 **Formulas without the sandbox are told as well.** Where it is switched on
 (the default) and is not there or does not start, they run in the program's

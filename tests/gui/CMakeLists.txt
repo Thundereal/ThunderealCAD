@@ -5463,6 +5463,11 @@ fc_add_gui_test(GuiAssemblyPanelsLetGo_tests_run assembly-panels-let-go.py
 fc_add_gui_test(GuiAssemblyPartsPicked_tests_run assembly-parts-picked.py
                 --timeout 240)
 
+# A joint's panel gets the part under a click, not the padlock of a grounded
+# part or the axes of a joint that lie on it (register 1029)
+fc_add_gui_test(GuiJointPanelClicksPassSymbols_tests_run joint-panel-clicks-pass-symbols.py
+                --timeout 240)
+
 # The exploded view's "Align to...": the dragger goes to the element's point
 # under the pointer; each move raised a TypeError (register 1017)
 fc_add_gui_test(GuiAssemblyExplodedAlign_tests_run assembly-exploded-align.py

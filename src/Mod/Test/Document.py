@@ -12566,6 +12566,124 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertTrue(asm["certain"])
         self.assertEqual((plan["shared"], plan["missing"]), ([], []))
 
+    def addBranch(self, path, name="variant"):
+        # One branch more in a file with a history, the file on `main` again
+        doc = FreeCAD.openDocument(path)
+        doc.UndoMode = 1
+        doc.createTransactionBranch(name)
+        doc.openTransaction("on " + name)
+        doc.addObject("App::FeatureTest", "Variant").Integer = 3
+        doc.commitTransaction()
+        doc.switchTransactionBranch("main")
+        doc.save()
+        for d in list(FreeCAD.listDocuments().values()):
+            FreeCAD.closeDocument(d.Name)
+
+    def testASetsFileWithABranchMoreIsPairedByItsHistory(self):
+        # Register 1011: a branch of theirs is asked for the row its history
+        # parts from ours', and one that has none was taken for a shared
+        # history unless it was the branch the file opens on. A second branch
+        # in a file then answered to every file of ours: theirs came
+        # unpaired, "two alike", and was to be written as a file of its own.
+        ours, theirs = self.assemblyCopies(2, rows=True)
+        for name in ("Part.FCStd", "Bolt.FCStd", "Asm.FCStd"):
+            self.addBranch(os.path.join(theirs, name))
+        doc = self.openedSet(os.path.join(ours, "Asm.FCStd"))
+        plan = doc.planLinkedSetImport(os.path.join(theirs, "Asm.FCStd"))
+        self.assertEqual(
+            self.pairs(plan),
+            {
+                "Asm.FCStd": ("Asm.FCStd", "history"),
+                "Part.FCStd": ("Part.FCStd", "history"),
+                "Bolt.FCStd": ("", "none"),
+            },
+        )
+        self.assertFalse([f["theirs"] for f in plan["files"] if f["ambiguous"]])
+
+        # And by default theirs is written nowhere ours was meant.
+        res = doc.importLinkedSet(os.path.join(theirs, "Asm.FCStd"))
+        for d in FreeCAD.listDocuments().values():
+            d.UndoMode = 1
+        got = {os.path.basename(f["theirs"]): f for f in res["files"]}
+        self.assertEqual(
+            {k: v["action"] for k, v in got.items()},
+            {"Part.FCStd": "merge", "Asm.FCStd": "merge", "Bolt.FCStd": "write"},
+        )
+        m = doc.mergeLinkedSet(res["files"])
+        self.assertFalse(m["refused"], m)
+        self.assertEqual([f["error"] for f in m["files"]], ["", "", ""])
+        self.assertEqual(sorted(n for n in os.listdir(ours) if n.endswith(".FCStd")),
+                         ["Asm.FCStd", "Bolt.FCStd", "Part.FCStd"])
+        box = doc.L.LinkedObject
+        self.assertEqual(box.Length.Value, 25)
+        self.assertEqual(
+            os.path.realpath(box.Document.FileName),
+            os.path.realpath(os.path.join(ours, "Part.FCStd")),
+        )
+
+    def testAStrangersFileWithABranchMorePairsWithNone(self):
+        # Register 1011, where ours is one file: the one false answer was no
+        # tie, and a stranger's file was "certain" to be ours.
+        self.param.SetInt("TransactionLog", 2)
+        ours = os.path.join(self.dir, "ours")
+        theirs = os.path.join(self.dir, "theirs")
+        os.makedirs(ours)
+        os.makedirs(theirs)
+        for folder, name in ((ours, "Mine"), (theirs, "Stranger")):
+            made = FreeCAD.newDocument(name)
+            made.UndoMode = 1
+            made.openTransaction("create")
+            made.addObject("App::FeatureTest", "Obj")
+            made.commitTransaction()
+            made.saveAs(os.path.join(folder, name + ".FCStd"))
+            FreeCAD.closeDocument(made.Name)
+        stranger = os.path.join(theirs, "Stranger.FCStd")
+        self.addBranch(stranger)
+        doc = self.openedSet(os.path.join(ours, "Mine.FCStd"))
+        offered = {b["name"]: b for b in doc.getTransactionForkBranches(stranger)}
+        self.assertEqual({b["base"] for b in offered.values()}, {0}, offered)
+        self.assertEqual(self.pairs(doc.planLinkedSetImport(stranger)),
+                         {"Stranger.FCStd": ("", "none")})
+
+    def testASetsFileEditedElsewhereIsPairedByItsClosedPart(self):
+        # Beside 1011: a file of theirs saved by a program that knows nothing
+        # of the log opens on a new `main` of its own, and its shared history
+        # is the closed part. That is a history both hold.
+        import re
+        import zipfile
+
+        import ArchiveMembers
+
+        ours, theirs = self.assemblyCopies(2, rows=True)
+        part = os.path.join(theirs, "Part.FCStd")
+        edited = part + ".edited"
+        changed = []
+        with zipfile.ZipFile(edited, "w", zipfile.ZIP_DEFLATED) as target:
+            for item, data in ArchiveMembers.members(part):
+                if item.filename == "Document.xml":
+                    data, n = re.subn(
+                        rb'(name="LastModifiedDate".*?<String value=")[^"]*',
+                        rb"\g<1>1999-01-01T00:00:00Z",
+                        data,
+                        count=1,
+                        flags=re.S,
+                    )
+                    changed.append(n)
+                target.writestr(item, data)
+        self.assertEqual(changed, [1])
+        os.replace(edited, part)
+        for branches in (0, 1):
+            if branches:
+                self.addBranch(part)
+            doc = self.openedSet(os.path.join(ours, "Asm.FCStd"))
+            mine = doc.L.LinkedObject.Document
+            offered = mine.getTransactionForkBranches(part)
+            self.assertTrue([b for b in offered if b["base"]], offered)
+            pairs = self.pairs(doc.planLinkedSetImport(os.path.join(theirs, "Asm.FCStd")))
+            self.assertEqual(pairs["Part.FCStd"], ("Part.FCStd", "history"), branches)
+            for d in list(FreeCAD.listDocuments().values()):
+                FreeCAD.closeDocument(d.Name)
+
     def testASetWithNoHistoryIsPairedByAGuess(self):
         # Sec 35.6 Q1 item 4: no log either side, the copies paired by the
         # Uid read from the files -- a guess, not certain.

@@ -21,6 +21,7 @@ import Path.Dressup.Gui.ZCorrect as ZCorrect
 import Path.Dressup.Tags as Tags
 import Path.Main.Job as PathJob
 import Path.Op.Custom as Custom
+import Path.Op.Deburr as Deburr
 import Path.Post.Utils as PostUtils
 from CAMTests.PathTestUtils import PathTestBase
 from FreeCAD import Vector
@@ -161,6 +162,66 @@ class TestPathArcsAllTheWay(PathTestBase):
                     with self.subTest(radius=radius, length=length, name=name):
                         edge = Path.Geom.edgeForCmd(cmd, begin)
                         self.assertAlmostEqual(length, edge.Length, delta=length / 100)
+
+    def test_edge_circle_with_an_end_not_quite_its_start(self):
+        """Computed, turned, converted or rounded, a circle's ends were never found
+        more than 1e-12 mm apart, on either side; the shortest arc was 5e-5"""
+        for gap in (0, 1e-12, -1e-12, 1e-9, -1e-9):
+            for name, way in (("G2", -1), ("G3", 1)):
+                with self.subTest(gap=gap, name=name):
+                    cmd = Path.Command(name, {"X": 12, "Y": gap, "I": -12, "J": 0})
+                    edge = Path.Geom.edgeForCmd(cmd, Vector(12, 0, 0))
+                    points = edge.discretize(20)
+                    self.assertAlmostEqual(way * 360, turned(points, Vector()), delta=0.01)
+
+    def test_arc_that_rounds_to_a_circle(self):
+        """An arc of 0.00005 mm written with 3 places ends where it starts, and that
+        is a whole circle to a machine. Deburr had them at nearly straight corners"""
+        corners = [Vector(0, 0, 0), Vector(90, 0, 0)]
+        corners += [Vector(90 - 10 * i, 50 - 3e-4 * i * i, 0) for i in range(9)]
+        corners += [Vector(0, 49.9, 0), Vector(0, 0, 0)]
+        part = Part.Face(Part.makePolygon(corners)).extrude(Vector(0, 0, 10))
+        self.doc.Box.Shape = part
+        self.doc.recompute()
+        model = self.job.Model.Group[0]
+        edges = [
+            f"Edge{i + 1}"
+            for i, e in enumerate(model.Shape.Edges)
+            if e.BoundBox.ZMin > 9.99 and e.BoundBox.ZLength < 1e-6
+        ]
+        op = Deburr.Create("Deburr", parentJob=self.job)
+        op.Base = [(model, edges)]
+        self.doc.recompute()
+        pos, arcs, moves = Vector(), 0, 0
+        for cmd in op.Path.Commands:
+            if cmd.Name not in Path.Geom.CmdMoveAll:
+                continue
+            end = Path.Geom.commandEndPoint(cmd, pos)
+            moves += 1
+            if cmd.Name in Path.Geom.CmdMoveArc:
+                arcs += 1
+                self.assertNotEqual(
+                    (round(pos.x, 3), round(pos.y, 3)), (round(end.x, 3), round(end.y, 3)), cmd
+                )
+            pos = end
+        self.assertGreater(arcs, 2)
+        self.assertGreater(moves, 15)
+
+    def test_cmds_for_short_edges(self):
+        """Up to 0.01 mm an arc is a line; longer, or a circle, it stays what it is"""
+        for radius in (0.02, 0.8, 100):
+            for length, name in ((1e-4, "G1"), (0.009, "G1"), (0.011, "G2"), (None, "G2")):
+                turn = 2 * math.pi if length is None else length / radius
+                circle = Part.Circle(Vector(), Vector(0, 0, -1), radius)
+                for flip in (False, True):
+                    with self.subTest(radius=radius, length=length, flip=flip):
+                        edge = Part.Edge(circle, 1, 1 + turn)
+                        cmds = Path.Geom.cmdsForEdge(edge, flip=flip)
+                        self.assertEqual(
+                            [name.replace("2", "3") if flip else name], [c.Name for c in cmds]
+                        )
+                        end = edge.valueAt(edge.FirstParameter if flip else edge.LastParameter)
+                        self.assertCoincide(end, Vector(cmds[0].x, cmds[0].y, cmds[0].z))
 
     def test_split_arcs(self):
         def check(op, begin, degrees):

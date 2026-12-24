@@ -251,6 +251,17 @@ public:
 
   const SbFCMap<int, Gui::CoinPtr<SoPath> > & getSelectionPaths() const;
 
+  /** The paths of getSelectionPaths() that are cut
+   *
+   * Coin cuts a path where a node leaves its parent, and an action applied
+   * to a cut path visits everything under the node it now ends at: the whole
+   * container of what was selected. A cut path is restored, or its entry
+   * marked broken, when its sensor runs (takeInvalidSelections()); until
+   * then, and for a broken one from then on, it must not be given a ray.
+   * Appends to \a cut; returns false if there is none.
+   */
+  bool hasCutSelectionPath(std::vector<const SoPath*> & cut) const;
+
   void getBoundingBox(SbBox3f & bbox) const;
 
   SbFCUniqueId getSceneNodeId() const;

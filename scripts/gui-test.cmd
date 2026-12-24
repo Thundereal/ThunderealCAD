@@ -34,7 +34,11 @@ rem   FC_BUILD    the build tree, build\win-relwithdebinfo-801 by default
 rem   FC_EXE      the program, %FC_BUILD%\bin\Thundereal.exe by default
 rem   FC_RUNNER   a .cmd called as `<runner> <program> <args>` that puts the
 rem               run-time on PATH (the conda env, OCCT, Coin) and runs the
-rem               rest; without it the caller's PATH must already have them
+rem               rest; without it the caller's PATH must already have them.
+rem               It runs for every test: one that sets up Visual Studio and
+rem               conda took 9 s each time (register 1046). For more than a
+rem               test or two start this from an environment made once
+rem               instead, as scripts\gui-test-suite.py does
 rem   GT_SEED_CFG a user.cfg the test starts from
 rem   GT_ADDONS   a Mod directory of addons, linked as the test's own Mod
 rem   GT_CLONE    a profile folder (%APPDATA%\Thundereal) to run on a COPY of:

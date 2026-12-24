@@ -1939,7 +1939,11 @@ driver minus xvfb and `timeout`:
 xvfb-run** (2026-12-02): `scripts/gui-test-registered.py --out <dir>
 [--build build/mac-relwithdebinfo-801] [--filter <regex>] [--again]
 [--list]`. It reads the registrations with `scripts/gui-test-suite.py`'s own
-`registered()` and `registered_env()` and runs each test as ctest would --
+`registered()` and `registered_env()` (a second reader of
+`tests/gui/CMakeLists.txt` beside cmake, which follows no `foreach()`: a row is
+written out, one `fc_add_gui_test()` each; `TestsGuiSuiteReadsRows_tests_run`
+holds what it reads to what cmake registers, register 1058) and runs each test
+as ctest would --
 `gui-test.sh <script> <dir>/<name> --timeout N`, FC_BUILD and the test's
 registered ENVIRONMENT (QT_SCALE_FACTOR=2, GT_KIND=sheet, a seed profile and
 the rest) -- strictly one at a time, in a home of its own, with the keys that

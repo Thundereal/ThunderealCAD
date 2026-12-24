@@ -40,11 +40,15 @@ Run through scripts/gui-test.sh (xvfb, isolated configuration, external
 timeout); registered in ctest by tests/gui/CMakeLists.txt.
 """
 import os
+import sys
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from navi_cube_box import viewport_point  # noqa: E402
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -100,8 +104,9 @@ def settle(seconds=0.0):
 def mouse(w, typ, world, button, buttons):
     from PySide import QtGui, QtWidgets
     view = FreeCADGui.getDocument(DOC).ActiveView
-    p = view.getPointOnViewport(FreeCAD.Vector(world[0], world[1], 0))
-    p = QtCore.QPointF(p[0], w.height() - 1 - p[1])
+    # in the widget's own points: the view counts the screen's pixels
+    p = QtCore.QPointF(*viewport_point(view, FreeCAD.Vector(world[0], world[1], 0),
+                                       w.devicePixelRatioF()))
     QtWidgets.QApplication.sendEvent(
         w, QtGui.QMouseEvent(typ, p, w.mapToGlobal(p), button, buttons,
                              QtCore.Qt.NoModifier))

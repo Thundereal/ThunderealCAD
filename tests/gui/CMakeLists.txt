@@ -7108,3 +7108,9 @@ fc_add_gui_test(GuiTdPickSkipsSwitchedOffLabel_tests_run td-pick-skips-switched-
 # mesh, to a worker: some 4200 of one document's 18000 objects.
 fc_add_gui_test(GuiClimbReusesResidentMesh_tests_run climb-reuses-resident-mesh.py
                 --timeout 300)
+
+# Each CAM post processor a job can choose writes the job's moves into its
+# file, posted by the program's own command, and nothing beside it: four left
+# the user without a file (register 1020)
+fc_add_gui_test(GuiCamPostsWriteTheirFile_tests_run cam-posts-write-their-file.py
+                --timeout 300)

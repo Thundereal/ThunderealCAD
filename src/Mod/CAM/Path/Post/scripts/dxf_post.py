@@ -29,6 +29,8 @@ import Path
 import PathScripts.PathUtils as PathUtils
 import datetime
 import importDXF
+import os
+import tempfile
 from builtins import open as pyopen
 
 TOOLTIP = """
@@ -81,7 +83,16 @@ def export(objectslist, filename, argstring):
                 grp.addObject(o)
             layers.append(grp)
 
-    dxfWrite(layers, filename)
+    if filename != "-":
+        dxfWrite(layers, filename)
+        return None
+
+    # "-" is no file: the text is wanted back, as from the other scripts
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "post.dxf")
+        dxfWrite(layers, path)
+        with pyopen(path, encoding="utf-8") as dxf:
+            return dxf.read()
 
 
 def dxfWrite(objlist, filename):

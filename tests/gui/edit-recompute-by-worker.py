@@ -9,8 +9,13 @@ the recompute by workers next). Claims:
     worker's process;
   - one undo takes back the edit and its result together;
   - an object that took no time: made here at once, by this process;
+  - a box moved, read by the slow one: moved fifty times with no edit ended,
+    as a drag writes its placement, it makes no job and nothing is made; its
+    place then typed into the editor, the reader is a worker's to make, and
+    the box not (register 1075; it was made here, the window waiting);
   - RecomputeEdits off: the slow one is made here.
 """
+
 import os
 import time
 import traceback
@@ -56,24 +61,29 @@ def find(model, parent, text):
     return None
 
 
-def editor():
+def editor(row):
     for view in FreeCADGui.getMainWindow().findChildren(QtWidgets.QTreeView):
-        if view.metaObject().className() == "Gui::PropertyEditor::PropertyEditor" \
-                and view.model() is not None and find(view.model(), QtCore.QModelIndex(),
-                                                      "Input") is not None:
+        if (
+            view.metaObject().className() == "Gui::PropertyEditor::PropertyEditor"
+            and view.model() is not None
+            and find(view.model(), QtCore.QModelIndex(), row) is not None
+        ):
             return view
     return None
 
 
-def typeInto(obj, value):
-    """Input typed into the property editor and Return pressed; the seconds
-    it took to come back"""
+def typeInto(obj, value, path=("Input",)):
+    """Input -- or the property at `path`, a row and one inside it -- typed
+    into the property editor and Return pressed; the seconds it took to come
+    back"""
     FreeCADGui.Selection.clearSelection()
     FreeCADGui.Selection.addSelection(obj)
     pump(0.5)
-    view = editor()
+    view = editor(path[0])
     model = view.model()
-    name = find(model, QtCore.QModelIndex(), "Input")
+    name = QtCore.QModelIndex()
+    for step in path:
+        name = find(model, name, step)
     index = model.index(name.row(), 1, name.parent())
     view.setCurrentIndex(index)
     # A click opens the editor and the edit's transaction
@@ -143,6 +153,43 @@ def run():
         check("the quick one made here at once",
               quick.Result == 8 and quick.MadeBy == os.getpid() and not pool.recomputing(),
               (quick.Result, quick.MadeBy, took))
+
+        box = doc.addObject("Part::Box", "Box")
+        reader = doc.addObject("App::FeaturePython", "Reader")
+        TestWorkerPool._Counted(reader)
+        reader.Sleep = 1.0
+        reader.addProperty("App::PropertyLink", "Target")
+        reader.Target = box
+        doc.recompute()
+        started = pool.recomputeInfo()["Started"]
+        for k in range(50):
+            box.Placement.Base = FreeCAD.Vector(0, 0, 0.1 * k)
+            pump(0.02)
+        pump(1.0)
+        check(
+            "moved fifty times, no edit ended: no job, nothing made",
+            pool.recomputeInfo()["Started"] == started
+            and not pool.recomputing()
+            and reader.MadeBy == os.getpid()
+            and "Touched" in box.State
+            and "Touched" not in reader.State,
+            (started, pool.recomputeInfo()["Started"], reader.MadeBy, box.State, reader.State),
+        )
+        took = typeInto(box, 7, ("Placement", "Position", "z"))
+        check("the editor took the box's place", box.Placement.Base.z == 7, box.Placement)
+        check("... came back at once", took < 0.5, took)
+        check("... one job for it", pool.recomputeInfo()["Started"] == started + 1)
+        end = time.time() + 60
+        while pool.recomputing() and time.time() < end:
+            pump(0.05)
+        info = pool.recomputeInfo()
+        check(
+            "what reads the box is made by the worker, the box is not",
+            reader.MadeBy not in (0, os.getpid())
+            and (info["Supplied"], info["Unused"]) == (1, 0)
+            and not [o.Name for o in doc.Objects if "Touched" in o.State],
+            (reader.MadeBy, info, [(o.Name, o.State) for o in doc.Objects]),
+        )
 
         WORKERS.SetBool("RecomputeEdits", False)
         took = typeInto(slow, 9)

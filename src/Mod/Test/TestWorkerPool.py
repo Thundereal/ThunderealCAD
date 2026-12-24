@@ -4987,6 +4987,227 @@ class TestWorkerRecompute(unittest.TestCase):
             App.removeDocumentObserver(seen)
         self.assertEqual(ran, [], "left for a recompute here")
 
+    def movedAndRead(self):
+        """Far, a box, and what reads it without asking for a recompute of
+        its own accord: none of them has a mustExecute() that looks at its
+        link. The readers by name, each a function of what it shows of
+        Far's place"""
+        import Part
+
+        far = self.doc.addObject("Part::Box", "Far")
+        zMax = lambda o: round(o.Shape.BoundBox.ZMax, 6)
+        reads = {}
+        element = self.doc.addObject("Part::Element", "Element")
+        element.Target = (far, ["Face6"])
+        reads["Element"] = lambda: zMax(element)
+        python = self.counted("Python")
+        python.addProperty("App::PropertyLinkSub", "Target")
+        python.Target = (far, ["Face6"])
+        reads["Python"] = lambda: python.MadeBy
+        link = self.doc.addObject("App::Link", "Link")
+        link.LinkedObject = far
+        link.LinkTransform = True
+        reads["Link"] = lambda: round(Part.getShape(link).BoundBox.ZMax, 6)
+        length = self.doc.addObject("Part::Box", "Length")
+        length.setExpression("Height", "Far.Placement.Base.z + 1 mm")
+        reads["Length"] = lambda: zMax(length)
+        place = self.doc.addObject("Part::Box", "Place")
+        place.setExpression("Placement.Base.z", "Far.Placement.Base.z + 5 mm")
+        reads["Place"] = lambda: zMax(place)
+        # one further on, read through one of these
+        after = self.doc.addObject("Part::Offset", "After")
+        after.Source = element
+        after.Value = 1
+        reads["After"] = lambda: zMax(after)
+        return far, reads
+
+    def testWhatReadsAMovedObjectIsMadeByTheWorker(self):
+        """An object only moved is touched and not to be recomputed itself;
+        what reads it is, by a worker as here. The worker was handed what
+        must be recomputed and what depends on that, so a reader that did
+        not ask for itself was left on the old place, touched, once another
+        one's recompute was put in, and with none asking there was nothing
+        to recompute at all (register 1075, docs/WorkerProcess.md sec 118)"""
+        far, reads = self.movedAndRead()
+        self.doc.recompute()
+        me = os.getpid()
+        shown = lambda: {name: read() for name, read in reads.items() if name != "Python"}
+        self.assertEqual(
+            shown(), {"Element": 10, "Link": 10, "Length": 1, "Place": 15, "After": 11}
+        )
+        # by a copy opened from a file, then by the same one moved along the
+        # log's rows, and the last by a recompute here, for the record
+        for z in (20, 40, 60):
+            far.Placement.Base = App.Vector(0, 0, z)
+            self.assertIn("Far", self.touched())
+            if z < 60:
+                info = self.byWorker()
+                self.assertEqual(
+                    (info["Applied"], info["Failed"], info["Unfit"]),
+                    (1 if z == 20 else 2, 0, 0),
+                    info,
+                )
+                self.assertEqual(info["ExecutedHere"], 0, info)
+                self.assertNotEqual(reads["Python"](), me, "made by the worker")
+                # the readers and no more: a box moved is not made for it
+                self.assertEqual((info["Supplied"], info["Unused"]), (len(reads), 0), info)
+            else:
+                self.doc.recompute()
+                self.assertEqual(reads["Python"](), me)
+            self.assertEqual(
+                shown(),
+                {
+                    "Element": z + 10,
+                    "Link": z + 10,
+                    "Length": z + 1,
+                    "Place": z + 15,
+                    "After": z + 11,
+                },
+                z,
+            )
+            self.assertEqual(self.touched(), [], z)
+
+    def testAMovedObjectsReadersAreMadeWithThoseThatAsk(self):
+        """The mixed case: an Offset asks for itself when what it reads
+        moved, an Element beside it does not. Both made, neither left"""
+        import Part  # noqa: F401
+
+        box = self.doc.addObject("Part::Box", "Box")
+        offset = self.doc.addObject("Part::Offset", "Offset")
+        offset.Source = box
+        offset.Value = 1
+        element = self.doc.addObject("Part::Element", "Element")
+        element.Target = (box, ["Face6"])
+        self.doc.recompute()
+        box.Placement.Base = App.Vector(0, 0, 20)
+        self.assertTrue(offset.MustExecute)
+        self.assertFalse(element.MustExecute)
+        info = self.byWorker()
+        self.assertEqual(info["Applied"], 1, info)
+        self.assertAlmostEqual(offset.Shape.BoundBox.ZMax, 31, 5)
+        self.assertAlmostEqual(element.Shape.BoundBox.ZMax, 30, 5)
+        self.assertEqual(self.touched(), [])
+
+    def testWhatMovesNothingIsNothingToRecompute(self):
+        """A name, a look, a frozen object moved: no recompute here comes of
+        them, and no job"""
+        far, reads = self.movedAndRead()
+        self.doc.recompute()
+
+        def nothing(why):
+            self.assertFalse(self.pool.recompute(), why)
+            self.assertEqual(self.pool.recomputeInfo()["Reason"], "nothing to recompute", why)
+
+        nothing("nothing changed")
+        far.Label = "Another name"
+        nothing("a name")
+        far.Visibility = not far.Visibility
+        nothing("a look")
+        far.Frozen = True
+        far.Placement.Base = App.Vector(0, 0, 20)
+        nothing("a frozen one moved")
+        self.doc.recompute()
+        self.assertEqual(reads["Element"](), 10)
+        far.Frozen = False
+        self.byWorker()
+        self.assertEqual(reads["Element"](), 30)
+
+    def testAMovesRecomputeTakesWhatWaitsAsHereAndNoMore(self):
+        """A document opened with its recompute put off, then one object
+        moved: the edit's recompute by a worker makes what a recompute here
+        makes, those that waited among them, and nothing else"""
+        import Part  # noqa: F401
+
+        box = self.doc.addObject("Part::Box", "Box")
+        self.doc.addObject("Part::Box", "Still")
+        for name, target in (
+            ("Reads", box),
+            ("Waits", None),
+            ("Above", "Waits"),
+            ("Idle", self.doc.Still),
+        ):
+            obj = self.counted(name)
+            obj.addProperty("App::PropertyLink", "Target")
+            obj.Target = self.doc.getObject(target) if isinstance(target, str) else target
+        self.doc.recompute()
+        self.doc.Waits.touch()
+        path = os.path.join(_temp.mkdtemp(prefix="fc-moved-"), "put-off.FCStd")
+        self.doc.saveCopy(path)
+        made = {}
+        for by in ("here", "worker"):
+            doc = App.openDocument(path)
+            try:
+                touched = [o.Name for o in doc.Objects if "Touched" in o.State]
+                self.assertEqual(touched, ["Waits"], by)
+                _executions.clear()
+                doc.Box.Placement.Base = App.Vector(0, 0, 20)
+                if by == "here":
+                    doc.recompute()
+                    made[by] = set(_executions)
+                else:
+                    pool = App.workerPool(doc)
+                    self.assertTrue(pool.recompute(), pool.recomputeInfo()["Reason"])
+                    self.assertTrue(pool.waitRecompute(120), pool.recomputeInfo())
+                    self.assertEqual(_executions, {}, "nothing made here")
+                    made[by] = {
+                        o.Name
+                        for o in doc.Objects
+                        if getattr(o, "MadeBy", 0) not in (0, os.getpid())
+                    }
+                self.assertEqual([o.Name for o in doc.Objects if "Touched" in o.State], [], by)
+            finally:
+                App.closeDocument(doc.Name)
+        self.assertEqual(made["here"], {"Reads", "Waits", "Above"})
+        self.assertEqual(made["worker"], made["here"])
+
+    def testWhatReadsAMovedObjectIsCountedInTheTimeExpected(self):
+        """The recompute of an edit is a worker's where it is expected to
+        take long: a move's is what reads the object moved"""
+        import Part  # noqa: F401
+
+        self.pool.expectedRecompute()  # noting from now
+        box = self.doc.addObject("Part::Box", "Box")
+        slow = self.counted("Slow", Sleep=0.3)
+        slow.addProperty("App::PropertyLink", "Target")
+        slow.Target = box
+        self.doc.recompute()
+        self.assertEqual(self.pool.expectedRecompute(), (0, 0))
+        box.Placement.Base = App.Vector(0, 0, 20)
+        seconds, unknown = self.pool.expectedRecompute()
+        self.assertEqual(unknown, 0)
+        self.assertGreaterEqual(seconds, 0.3)
+
+    def testAMoveReachingWhatCrashedIsAWorkersFirst(self):
+        """An object that crashed a worker and was tried again is a worker's
+        first in a recompute asked of this process (sec 37): in one a move
+        alone calls for too. Made here, a crash again would have taken this
+        process with it"""
+        import Part  # noqa: F401
+
+        box = self.doc.addObject("Part::Box", "Box")
+        crash = self.doc.addObject("App::FeaturePython", "Crash")
+        _Crashing(crash)
+        crash.addProperty("App::PropertyLink", "Target")
+        crash.Target = box
+        _executions.pop("crashed here", None)
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
+        self.assertEqual(self.pool.recomputeInfo()["Crashed"], ["Crash"])
+        crash.Crash = False
+        self.byWorker()
+        self.assertEqual(self.pool.recomputeInfo()["Risky"], ["Crash"])
+        self.assertEqual(self.touched(), [])
+        # moved, and it would crash again: a worker's to die of
+        handed = self.pool.recomputeInfo()["HandedOver"]
+        made = crash.MadeBy
+        box.Placement.Base = App.Vector(0, 0, 20)
+        self.doc.recompute()
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["HandedOver"], handed + 1, info)
+        self.assertNotEqual(crash.MadeBy, os.getpid(), "made here")
+        self.assertEqual(crash.MadeBy, made)
+        self.assertEqual(self.touched(), [])
+
     def testWhatTheSkipRuleWouldPassOverHereIsNotMadeByTheWorker(self):
         """A worker recomputes what the asking process would have, no more:
         an object only marked because what it depends on changed -- none of

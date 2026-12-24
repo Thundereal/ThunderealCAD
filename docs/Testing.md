@@ -289,6 +289,30 @@ cores): 150 s for the 358 s of `-t 0`, and the same 4388 tests, 53 skipped,
 6 expected failures. The longest modules set the time: `TestPartDesignApp`
 137 s, `Document` 68 s, `TestPartApp` 59 s.
 
+Measured again 2026-12-24 (register 1045; 6 cores, 12 threads, 31 GB, with
+OpenFOAM and every sample set there), at `--jobs 4`:
+
+| | wall | tests |
+|---|---|---|
+| `-t 0`, one process | 4914 s | 6656 |
+| by module, in the order of the list | 2721 s | 6688 |
+| the long ones first, the fluid module in two | 2563 s | 6685 |
+
+The same suite by name: the difference in number is that of the three trees.
+The long modules start first (`FIRST` in the script), and one is run in two
+(`PARTS`): `TestFluidWorkbench_part` has the tests of `FluidTests.TestOpenFoam`,
+`TestFluidWorkbench_rest` every other one, so nothing added is left out. It
+gained little, as OpenFOAM's 56 tests are the whole wall time: 1787 s alone on
+the box, 2562 s beside three others. The five longest of them are 1001 s. Then
+`TestAssemblyWorkbench` 1491 s, the rest of Fluid 1481 s, `TestPMIApp` 820 s,
+`TestPartDesignApp` 664 s, `TestWorkerPool` 579 s. All of it is 8450 s of work,
+so four at a time cannot be under 35 minutes on that box, however it is cut.
+
+What it needs of memory is about 2 GB, 2.5 at most but for one peak of
+10 GB: `AssemblyTests.TestConflictingSolve` left 26 documents open, each with
+workers of its own (the same peak in the GUI rows that run the assembly tests
+at the program). It closes each now.
+
 **Why it exists: `-t 0` under an address-space limit dies, and not on a
 test.** One process running everything reserves 16.8 GB of address space
 and uses 1.1 to 1.6 GB of it. What is reserved, at 15.2 GB:

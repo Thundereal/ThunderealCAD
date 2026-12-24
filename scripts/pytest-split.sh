@@ -17,6 +17,10 @@
 # takes two and a half minutes six at a time, no process past 8 GB of address
 # space. The totals are those of `-t 0`.
 #
+# The longest module sets the time, so the long ones start first (FIRST,
+# below), and one longer than all the others together at four a time is run in
+# two (PARTS, below): the tests of one of its files, and all the rest of it.
+#
 #   --build DIR    the build tree (default build/conda-relwithdebinfo-801)
 #   --jobs N       modules at a time (default 6)
 #   --out DIR      logs, profiles, summary.txt (default a new temporary
@@ -44,6 +48,13 @@ CAP=8000000
 TIMEOUT=1800
 ONE=
 MODULES=()
+# The modules known to be long, longest first (docs/Testing.md, "Python, split
+# by module"); the others follow in their order. Only the order hangs on it.
+FIRST="TestFluidWorkbench TestAssemblyWorkbench TestPMIApp TestPartDesignApp TestWorkerPool \
+Document TestPartApp TestCAMApp"
+# A module run in two, "module:file": <module>_part has the tests whose class
+# is defined in that file, <module>_rest every other one, whatever is added.
+PARTS="TestFluidWorkbench:FluidTests.TestOpenFoam"
 while [ $# -gt 0 ]; do
     case "$1" in
         --build) BUILD=$2; shift 2 ;;
@@ -171,7 +182,8 @@ if [ -n "$ONE" ]; then
     [ "$m" = TestAssemblyWorkbench ] && cap=0
     [ -z "$MAC" ] && [ "$cap" != 0 ] && limit="ulimit -v $cap;"
     start=$(date +%s)
-    in_pty "$OUT/$m.log" "$limit cd '$BUILD' && QT_QPA_PLATFORM=offscreen MALLOC_ARENA_MAX=8 \
+    in_pty "$OUT/$m.log" "$limit cd '$BUILD' && PYTHONPATH='$OUT/parts${PYTHONPATH:+:$PYTHONPATH}' \
+QT_QPA_PLATFORM=offscreen MALLOC_ARENA_MAX=8 \
 OPENBLAS_NUM_THREADS=1 FREECAD_USER_HOME='$OUT/home/$m' TMPDIR='$OUT/tmp/$m' \
 $RUN $LIMIT ./bin/FreeCADCmd -t $m"
     verdict=$(tr '\r' '\n' < "$OUT/$m.log" | grep -a '^Ran \|^OK\|^FAILED\|terminate called' | tr '\n' ' ')
@@ -230,13 +242,51 @@ else
     printf '%s\n' "${MODULES[@]}" > "$OUT/modules.txt"
 fi
 
+# In the order they start: the long ones first, a module in parts as its two
+mkdir -p "$OUT/parts"
+part() {  # part <name> <module> <file> <True for its tests, False for the rest>
+    # `-t` loads it as any module of tests; unittest asks load_tests()
+    cat > "$OUT/parts/$1.py" <<EOF
+import unittest
+
+
+def load_tests(loader, _tests, _pattern):
+    def each(suite):
+        for t in suite:
+            if isinstance(t, unittest.TestSuite):
+                yield from each(t)
+            else:
+                yield t
+
+    tests = list(each(loader.loadTestsFromName("$2")))
+    mine = [t for t in tests if (type(t).__module__ == "$3") == $4]
+    if not mine or len(mine) == len(tests):
+        raise RuntimeError("$2 has no tests of $3, or no others: see PARTS in pytest-split.sh")
+    return unittest.TestSuite(mine)
+EOF
+    echo "$1"
+}
+{
+    for m in $FIRST; do grep -Fx -- "$m" "$OUT/modules.txt"; done
+    grep -Fxv -f <(printf '%s\n' $FIRST) "$OUT/modules.txt"
+} | while read -r m; do
+    file=
+    for p in $PARTS; do [ "${p%%:*}" = "$m" ] && file=${p#*:}; done
+    if [ -n "$file" ]; then
+        part "${m}_part" "$m" "$file" True
+        part "${m}_rest" "$m" "$file" False
+    else
+        echo "$m"
+    fi
+done > "$OUT/order.txt"
+
 export RUN
 xargs -P "$JOBS" -n 1 "$0" --build "$BUILD" --out "$OUT" --cap "$CAP" --timeout "$TIMEOUT" --one \
-    < "$OUT/modules.txt"
+    < "$OUT/order.txt"
 
 sort "$OUT/summary.txt"
 total=$(awk '{for (i = 1; i <= NF; i++) if ($i == "Ran") n += $(i + 1)} END {print n + 0}' "$OUT/summary.txt")
-modules=$(grep -c . "$OUT/modules.txt")
+modules=$(grep -c . "$OUT/order.txt")
 ok=$(grep -c ' OK' "$OUT/summary.txt")
 echo "$total tests in $modules modules, $ok OK; logs in $OUT"
 touched=0

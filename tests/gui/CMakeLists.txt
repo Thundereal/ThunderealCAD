@@ -4957,6 +4957,10 @@ fc_add_gui_test(GuiStartThumbnailsLeaveNoTemp_tests_run start-thumbnails-leave-n
 fc_add_gui_test(GuiSavedPictureSaysNoFolder_tests_run saved-picture-says-no-folder.py
                 --timeout 240)
 
+# register 1009: nor by the other ways a picture is saved
+fc_add_gui_test(GuiPictureNamesNoFolder_tests_run picture-names-no-folder.py
+                --timeout 200)
+
 # register 473: the Start page shows a .TStd document's details and thumbnail
 # as it shows an .FCStd's
 fc_add_gui_test(GuiStartPageShowsTStdThumbnails_tests_run start-page-shows-tstd-thumbnails.py

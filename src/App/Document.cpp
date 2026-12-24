@@ -12474,10 +12474,32 @@ bool openRecordJumps(TransactionStore& store, const std::vector<LogVersion>& ver
             std::istringstream in(save.second);
             int64_t version = 0, seq = 0;
             in >> version >> seq;
-            if (version == num && seq == t.parent)
+            if (version != num)
+                continue;
+            // The open's record need not follow the save's row at once
+            // (register 1012). Put off while a step is open (afterRestore()),
+            // it follows that step's; written again by a fast-forward, the
+            // rows that one took -- and then the save may be at a record that
+            // was written again too, whose number is gone. The number of the
+            // version is what tells: one is never given twice, and an open
+            // of a file its history went on past (sec 27.28) has one no save
+            // wrote down.
+            if (seq == t.parent || (seq < t.parent && on.count(seq)))
+                return false;
+            const auto row = store.transactions(seq, 1);
+            if (row.empty() || row.front().seq != seq)
                 return false;
         }
     }
+    // A file with no history has no save to name it: its open starts the
+    // chain, or, put off, follows the steps made while it was read -- rows of
+    // the open's own session, back to the first (register 1012). An open that
+    // goes on from a history has rows of an earlier session before it.
+    if (t.session > 0 && !chain.empty() && chain.front().parent == 0
+            && std::all_of(chain.begin(), chain.end(), [&t](const LogTransaction& c) {
+                   return c.seq >= t.seq || c.session == t.session;
+               }))
+        return false;
     if (!before || docxml.empty() || docxml != before->docxml_hash)
         return true;
     for (const auto& c : chain) {

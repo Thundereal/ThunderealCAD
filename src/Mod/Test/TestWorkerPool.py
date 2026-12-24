@@ -10,16 +10,19 @@ worker does before its first job of one (module="TestWorkerPool").
 
 import importlib
 import os
+import re
 import shutil
 import sys
 import tempfile
 import threading
 import time
 import unittest
+import zipfile
 
 import FreeCAD as App
 from freecad import worker
 
+import ArchiveMembers
 from TempFolders import TempFolders
 
 # What the tests save goes into folders of this module's own, removed after
@@ -5207,6 +5210,149 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertNotEqual(crash.MadeBy, os.getpid(), "made here")
         self.assertEqual(crash.MadeBy, made)
         self.assertEqual(self.touched(), [])
+
+    @staticmethod
+    def linkByFullPath(path, file):
+        """The document at `path`, closed: its link to `file` made to name it
+        by its full path, as the property editor's "Absolute" has it. True
+        where there was one"""
+        parts = ArchiveMembers.members(path)
+        full = file.replace(os.sep, "/")
+        changed = 0
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+            for info, data in parts:
+                if info.filename == "Document.xml":
+                    text, changed = re.subn(
+                        r'(<XLink file=")[^"]*linked-parts\.FCStd("[^>]*? name="[^"]*")',
+                        lambda m: m.group(1) + full + m.group(2) + ' resolve="Absolute"',
+                        data.decode("utf-8"),
+                    )
+                    data = text.encode("utf-8")
+                z.writestr(info, data)
+        return changed > 0
+
+    def linkedFileNotOpen(self, below, mode, gone, byWorker, full=False):
+        """A document whose link's file is closed, or gone, and holds a box
+        higher than the document's readers were made on; `full`, the link
+        names it by its full path. What they show and say after a recompute
+        of them, and what they show once the file is open again and all is
+        recomputed"""
+        import Part  # noqa: F401
+
+        document = App.ParamGet("User parameter:BaseApp/Preferences/Document")
+        log = document.GetInt("TransactionLog", 2)
+        self.addCleanup(document.SetInt, "TransactionLog", log)
+        document.SetInt("TransactionLog", 0 if mode == "log off" else log)
+        folder = _temp.mkdtemp(prefix="fc-linked-")
+        there = os.path.join(folder, below, "linked-parts.FCStd")
+        os.makedirs(os.path.dirname(there), exist_ok=True)
+        opened = []
+        try:
+            parts = App.newDocument("LinkedParts")
+            opened.append(parts.Name)
+            far = parts.addObject("Part::Box", "Far")
+            parts.recompute()
+            parts.saveAs(there)
+            doc = App.newDocument("LinksAFile")
+            opened.append(doc.Name)
+            doc.UndoMode = 1
+            doc.saveAs(os.path.join(folder, "links-a-file.FCStd"))
+            link = doc.addObject("App::Link", "Link")
+            link.LinkedObject = far
+            link.LinkTransform = True
+            element = doc.addObject("Part::Element", "Element")
+            element.Target = (link, ["Face6"])
+            offset = doc.addObject("Part::Offset", "Offset")
+            offset.Source = link
+            offset.Value = 1
+            doc.recompute()
+            far.Height = 30
+            parts.recompute()
+            parts.save()
+            if full:
+                path = doc.FileName
+                doc.save()
+                App.closeDocument(doc.Name)
+                App.closeDocument(parts.Name)
+                self.assertTrue(self.linkByFullPath(path, there))
+                doc = App.openDocument(path)
+                opened.append(doc.Name)
+                doc.UndoMode = 1
+                element, offset = doc.Element, doc.Offset
+                parts = doc.Link.LinkedObject.Document
+                doc.purgeTouched()
+            App.closeDocument(parts.Name)
+            if gone:
+                os.rename(there, there + ".away")
+            if mode == "step open":
+                doc.openTransaction("a step")
+            element.touch()
+            offset.touch()
+            if byWorker:
+                pool = App.workerPool(doc)
+                self.assertTrue(pool.recompute(), pool.recomputeInfo()["Reason"])
+                self.assertTrue(pool.waitRecompute(120), pool.recomputeInfo())
+                self.assertEqual(pool.recomputeInfo()["Applied"], 1, pool.recomputeInfo())
+            else:
+                doc.recompute()
+            if mode == "step open":
+                doc.commitTransaction()
+            zMax = lambda o: round(o.Shape.BoundBox.ZMax, 6)
+            said = {o.Name: (sorted(o.State), o.getStatusString()) for o in doc.Objects}
+            closed = (zMax(element), zMax(offset), said)
+            if gone:
+                os.rename(there + ".away", there)
+            opened.append(App.openDocument(there).Name)
+            if byWorker:
+                self.assertFalse(pool.recompute(), "a file linked to and open is no worker's")
+            doc.recompute()
+            return closed, (zMax(element), zMax(offset), self.touchedIn(doc))
+        finally:
+            for name in opened:
+                if name in App.listDocuments():
+                    App.closeDocument(name)
+
+    @staticmethod
+    def touchedIn(doc):
+        return sorted(o.Name for o in doc.Objects if "Touched" in o.State)
+
+    def testAWorkerOpensNoFileTheDocumentLinksTo(self):
+        """A link whose file is not open here is broken here, whatever lies on
+        the disk: by a worker the readers show and say the same, the file
+        named as the document names it. A worker whose copy is a saved one --
+        the log off, or a step open -- opened the file itself, and what reads
+        the link was put in made of a file not open, with no error; and where
+        it was gone the error named it by a way from the worker's own folder.
+        Opened again, all is right (register 1083, docs/WorkerProcess.md sec
+        119)"""
+        for below in ("", "below"):
+            for mode in ("log on", "log off", "step open"):
+                for gone in (False, True):
+                    with self.subTest(below=bool(below), mode=mode, gone=gone):
+                        here = self.linkedFileNotOpen(below, mode, gone, False)
+                        there = self.linkedFileNotOpen(below, mode, gone, True)
+                        self.assertEqual(here[0][:2], (10, 11))
+                        self.assertIn(
+                            "File: " + ("below/" if below else "") + "linked-parts.FCStd",
+                            here[0][2]["Link"][1],
+                        )
+                        self.assertEqual(there[0], here[0])
+                        self.assertEqual(here[1], (30, 31, []))
+                        self.assertEqual(there[1], here[1])
+        for mode in ("log on", "log off", "step open"):
+            with self.subTest(way="by its full path", mode=mode):
+                here = self.linkedFileNotOpen("", mode, False, False, True)
+                there = self.linkedFileNotOpen("", mode, False, True, True)
+                self.assertEqual(here[0][:2], (10, 11))
+                # each run's own folder in it
+                said = [run[0][2].pop("Link") for run in (here, there)]
+                for state, text in said:
+                    self.assertEqual(state, ["Invalid", "Touched"])
+                    self.assertRegex(text, r"Object: Far\nFile: (/|[A-Z]:).*/linked-parts\.FCStd$")
+                    self.assertNotIn("Workers-", text)
+                self.assertEqual(there[0], here[0])
+                self.assertEqual(here[1], (30, 31, []))
+                self.assertEqual(there[1], here[1])
 
     def testWhatTheSkipRuleWouldPassOverHereIsNotMadeByTheWorker(self):
         """A worker recomputes what the asking process would have, no more:

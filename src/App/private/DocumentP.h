@@ -91,6 +91,9 @@ struct DocumentP
     std::unordered_map<std::string, bool> partialLoadObjects;
     std::vector<DocumentObjectT> pendingRemove;
     std::vector<App::DocumentObject*> skippedObjs;
+    /// The only objects the recompute under way makes, null for any other
+    /// (Document::recomputeAlone)
+    const std::set<App::DocumentObject*>* recomputeAlone = nullptr;
     long lastObjectId;
     /// The id readObjects restores the next object under, 0 for a new one.
     long restoringId = 0;

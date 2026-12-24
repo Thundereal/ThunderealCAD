@@ -3481,6 +3481,8 @@ void MainWindow::insertFromMimeData (const QMimeData * mimeData)
             return;
         }
         groupPasted(doc, newObj, before);
+        // made inside the step of the paste (register 1003)
+        makePasted(doc, newObj);
         doc->commitTransaction();
     }
     else {
@@ -3511,6 +3513,8 @@ void MainWindow::insertFromMimeData (const QMimeData * mimeData)
             return;
         }
         groupPasted(doc, newObj, before);
+        // made inside the step of the paste (register 1003)
+        makePasted(doc, newObj);
         doc->commitTransaction();
     }
 }

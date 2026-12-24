@@ -38,11 +38,14 @@
 
 #include <App/Application.h>
 #include <App/DocumentObject.h>
+#include <Base/Console.h>
+#include <Base/Exception.h>
 
 #include "DlgImportClash.h"
 #include "DlgObjectSelection.h"
 #include "MainWindow.h"
 #include "MergeDocuments.h"
+#include "WaitCursor.h"
 
 using namespace Gui;
 
@@ -169,6 +172,23 @@ bool Gui::askPaste(App::Document* doc, const std::vector<App::DocumentObject*>& 
             takes[obj->getNameInDocument()] = take;
     }
     return true;
+}
+
+void Gui::makePasted(App::Document* doc, const std::vector<App::DocumentObject*>& pasted)
+{
+    if (!doc || pasted.empty())
+        return;
+    try {
+        WaitCursor wait;
+        doc->recomputeAlone(pasted);
+    }
+    catch (Base::Exception& e) {
+        // the paste stands: what was not made is marked, as all of it was
+        e.ReportException();
+    }
+    catch (std::exception& e) {
+        Base::Console().Error("Recompute of what was pasted: %s\n", e.what());
+    }
 }
 
 bool Gui::pasteAsked(App::Document* doc,

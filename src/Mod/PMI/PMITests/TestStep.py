@@ -273,6 +273,102 @@ def gdt_counts(text):
             "number of geometric tolerances": tolerances, "number of views": views}
 
 
+def aspects_with_annotations(path):
+    """The shape aspects of a STEP file that annotations are on, each with how many: a
+    tolerance, or a size or location that has a value (one given none is read as a graphic
+    alone). Each is ((kind, name, description, faces of its own, its members), annotations);
+    the kinds are C a composite, G a composite group, D a datum feature, F a datum feature
+    that is a composite group, H a hole occurrence, S a centre of symmetry, W a size that is
+    its datum's feature (listed with none on it too), A one all around, P a plain one"""
+    with open(path, errors="replace") as f:
+        text = re.sub(r"\s+", " ", f.read())
+    text = text[text.index("DATA;"):]
+    ents = dict(re.findall(r"#(\d+) ?= ?([A-Z_(][^;]*?(?:'[^']*'[^;']*?)*);", text))
+    ref = lambda v: re.findall(r"#(\d+)", v)
+    kinds = {
+        "COMPOSITE_SHAPE_ASPECT": "C",
+        "COMPOSITE_GROUP_SHAPE_ASPECT": "G",
+        "DATUM_FEATURE": "D",
+        "BASIC_ROUND_HOLE_OCCURRENCE": "H",
+        "CENTRE_OF_SYMMETRY": "S",
+        "DIMENSIONAL_SIZE_WITH_DATUM_FEATURE": "W",
+        "ALL_AROUND_SHAPE_ASPECT": "A",
+        "SHAPE_ASPECT": "P",
+    }
+
+    def kind(v):
+        # a datum feature of several shapes is a complex one: a composite too
+        if v.startswith("("):
+            if "DATUM_FEATURE()" in v and "COMPOSITE_GROUP_SHAPE_ASPECT()" in v:
+                return "F"
+            for part, k in (
+                ("DATUM_FEATURE()", "D"),
+                ("COMPOSITE_GROUP_SHAPE_ASPECT()", "G"),
+                ("COMPOSITE_SHAPE_ASPECT()", "C"),
+            ):
+                if part in v:
+                    return k
+            return None
+        return kinds.get(re.match(r"[A-Z_]*", v).group(0))
+    members, faces = collections.defaultdict(list), collections.Counter()
+    users = collections.defaultdict(set)
+    for k, v in ents.items():
+        for r in ref(v):
+            users[r].add(k)
+        # a centre of symmetry's member what it is derived from
+        if re.match(r"SHAPE_ASPECT_(DERIVING_)?RELATIONSHIP ?\(", v):
+            members[ref(v)[-2]].append(ref(v)[-1])
+        elif re.match(r"(GEOMETRIC_ITEM_SPECIFIC|ITEM_IDENTIFIED_REPRESENTATION)_USAGE", v):
+            faces[ref(v)[0]] += len(ref(v)) - 2
+
+    def tree(k):
+        # a centre's own faces its axis, a size that is its own datum feature's its
+        own, subs = (faces[k] if kind(ents[k]) in ("S", "W", "A", "P") else 0), []
+        for m in members[k]:
+            # a plain member is its faces
+            if kind(ents.get(m, "")) not in (None, "P"):
+                subs.append(tree(m))
+            else:
+                own += faces[m]
+        s = re.findall(r"'([^']*)'", ents[k]) + ["", ""]
+        return (kind(ents[k]), s[0], s[1], own, tuple(sorted(subs)))
+
+    def annotation(u):
+        v = ents[u]
+        head = v if v.startswith("(") else v.split("(")[0]
+        if "TOLERANCE" in head:
+            return True
+        # a dimension given no value is read as a graphic alone
+        valued = (ents[c].startswith("DIMENSIONAL_CHARACTERISTIC_REP") for c in users[u])
+        return re.search(r"DIMENSIONAL_|ANGULAR_", head) is not None and any(valued)
+
+    found = []
+    for k, v in ents.items():
+        if not kind(v):
+            continue
+        on = sum(1 for u in users[k] if annotation(u))
+        if on or kind(v) == "W":
+            found.append((tree(k), on))
+    return found
+
+
+# What a NIST file has several annotations share that is not kept yet (1005): the plain
+# shape aspects of one face, and the all-around ones, that two or more annotations are on --
+# written with one each. By the file's name without its edition (FTC-08's tessellated one
+# is 'nist_ftc_08-tg', and has none); a file not listed has none.
+NOT_SHARED_YET = {
+    "nist_ctc_05": (1, 0),
+    "nist_ftc_07": (3, 0),
+    "nist_ftc_08": (12, 0),
+    "nist_ftc_09": (3, 0),
+    "nist_ftc_10": (2, 0),
+    "nist_ftc_11": (4, 0),
+    "nist_stc_07": (2, 0),
+    "nist_stc_08": (0, 1),
+    "nist_stc_10": (6, 0),
+}
+
+
 def edition(path):
     """A NIST file whatever its edition: nist_ctc_04_asme1_ap242-e1.stp is
     -e2 in a newer zip, ftc_08's -e1-tg -e4-tg (dwin, p9). The one named if it
@@ -677,78 +773,29 @@ class TestNistSet(Base):
                     self.assertNotIn("REPRESENTATION('semantic text'", f.read())
 
     def assertSameAspects(self, original, written):
-        """The composite shape aspects a tolerance or a dimension is on, as the
-        file has them: a pattern of features a composite group shape aspect
-        'pattern of features' of a composite shape aspect 'unified geometric
-        item' a hole, named as the annotation (NIST CTC-04's 'Position.2', 6
-        holes of 2 faces each), a datum's feature itself (FTC-07's sizes on
-        datum B's), a centre of symmetry of a hole and its axis (STC-07) --
-        kind, name, description and members, each leaf counted by its faces"""
-        def trees(path):
-            with open(path, errors="replace") as f:
-                text = re.sub(r"\s+", " ", f.read())
-            text = text[text.index("DATA;"):]
-            ents = dict(re.findall(r"#(\d+) ?= ?([A-Z_(][^;]*?(?:'[^']*'[^;']*?)*);", text))
-            ref = lambda v: re.findall(r"#(\d+)", v)
-            kinds = {
-                "COMPOSITE_SHAPE_ASPECT": "C",
-                "COMPOSITE_GROUP_SHAPE_ASPECT": "G",
-                "DATUM_FEATURE": "D",
-                "BASIC_ROUND_HOLE_OCCURRENCE": "H",
-                "CENTRE_OF_SYMMETRY": "S",
-                "DIMENSIONAL_SIZE_WITH_DATUM_FEATURE": "W",
-            }
-
-            def kind(v):
-                # a datum feature of several shapes is a complex one: a composite too
-                if v.startswith("("):
-                    if "DATUM_FEATURE()" in v and "COMPOSITE_GROUP_SHAPE_ASPECT()" in v:
-                        return "F"
-                    for part, k in (
-                        ("DATUM_FEATURE()", "D"),
-                        ("COMPOSITE_GROUP_SHAPE_ASPECT()", "G"),
-                        ("COMPOSITE_SHAPE_ASPECT()", "C"),
-                    ):
-                        if part in v:
-                            return k
-                    return None
-                return kinds.get(re.match(r"[A-Z_]*", v).group(0))
-            members, faces = collections.defaultdict(list), collections.Counter()
-            users = collections.defaultdict(set)
-            for k, v in ents.items():
-                for r in ref(v):
-                    users[r].add(k)
-                # a centre of symmetry's member what it is derived from
-                if re.match(r"SHAPE_ASPECT_(DERIVING_)?RELATIONSHIP ?\(", v):
-                    members[ref(v)[-2]].append(ref(v)[-1])
-                elif re.match(r"(GEOMETRIC_ITEM_SPECIFIC|ITEM_IDENTIFIED_REPRESENTATION)_USAGE", v):
-                    faces[ref(v)[0]] += len(ref(v)) - 2
-
-            def tree(k):
-                # a centre's own faces its axis, a size that is its own datum feature's its
-                own, subs = (faces[k] if kind(ents[k]) in ("S", "W") else 0), []
-                for m in members[k]:
-                    if kind(ents.get(m, "")):
-                        subs.append(tree(m))
-                    else:
-                        own += faces[m]
-                s = re.findall(r"'([^']*)'", ents[k]) + ["", ""]
-                return (kind(ents[k]), s[0], s[1], own, tuple(sorted(subs)))
-
-            def annotation(u):
-                v = ents[u]
-                head = v if v.startswith("(") else v.split("(")[0]
-                if "TOLERANCE" in head:
-                    return True
-                # a dimension given no value is read as a graphic alone
-                valued = (ents[c].startswith("DIMENSIONAL_CHARACTERISTIC_REP") for c in users[u])
-                return re.search(r"DIMENSIONAL_|ANGULAR_", head) is not None and any(valued)
-
-            return collections.Counter(
-                tree(k) for k, v in ents.items()
-                if kind(v) == "W" or kind(v) and any(annotation(u) for u in users[k]))
-
-        self.assertEqual(trees(written), trees(original))
+        """The shape aspects of several faces a tolerance or a dimension is on, as the
+        file has them, each with as many annotations on it as in the file: a pattern of
+        features a composite group shape aspect 'pattern of features' of a composite shape
+        aspect 'unified geometric item' a hole, named as the annotation (NIST CTC-04's
+        'Position.2', 6 holes of 2 faces each, a position and a size on it), a datum's
+        feature itself (FTC-07's sizes on datum B's), a centre of symmetry of a hole and its
+        axis (STC-07) -- kind, name, description and members, each leaf counted by its
+        faces. What the file keeps apart is apart, what it shares is shared.
+        Not kept yet, and named here with its count so that the day it is kept is seen
+        (1005): a plain shape aspect of ONE face, and one all around, that two or more
+        annotations are on in the file is written once for each of them"""
+        theirs, ours = aspects_with_annotations(original), aspects_with_annotations(written)
+        several = lambda found: collections.Counter(a for a in found if a[0][0] not in "AP")
+        shared = lambda found: tuple(sum(1 for tree, on in found if tree[0] == kind and on > 1)
+                                     for kind in "PA")
+        self.assertEqual(several(ours), several(theirs))
+        name = re.sub(r"_asme1_ap242-e\d+|\.stp$", "", os.path.basename(original))
+        self.assertEqual(shared(theirs), NOT_SHARED_YET.get(name, (0, 0)),
+                         name + ": the plain and the all-around shape aspects the file has"
+                         " two or more annotations on")
+        self.assertEqual(shared(ours), (0, 0),
+                         name + ": a plain or an all-around shape aspect is written shared"
+                         " now -- say so in NOT_SHARED_YET")
 
     def assertSameAssembly(self, original, written):
         """An assembly where the file has one and none where it has none: a
@@ -2884,6 +2931,245 @@ class TestStepShapes(Base):
         self.assertTrue(any(len(s.Solids) == 1 for s in shapes))
         self.assertEqual(sum(len(s.Edges) - 12 * len(s.Solids) for s in shapes), 3)
         self.assertTrue(any(abs(v.Point.z - 30) < 1e-6 for s in shapes for v in s.Vertexes))
+
+
+@needs_part_design
+class TestStepSharedAspects(Base):
+    """Annotations on the same faces, taken the same way, are written on one shape aspect
+    (docs/GDandT.md sec 10.31): those made here among themselves; one made here on the one
+    the file has there, if it has exactly one; what was read as the file had it, shared or
+    apart, a copy with what it was copied from"""
+
+    def several(self, path, faces=2):
+        """How many annotations are on each shape aspect of \a faces faces in the file
+        written, sorted"""
+        return sorted(on for tree, on in aspects_with_annotations(path)
+                      if tree[0] in "CG" and tree[3] == faces and not tree[4])
+
+    def body(self):
+        from PMITests.TestModel import BACK, FRONT, LEFT, RIGHT, face_at
+
+        doc = App.newDocument("PMIShared")
+        self.addCleanup(App.closeDocument, doc.Name)
+        body = doc.addObject("PartDesign::Body", "Body")
+        box = doc.addObject("PartDesign::AdditiveBox", "Box")
+        body.addObject(box)
+        box.Length, box.Width, box.Height = 40, 20, 10
+        pset = doc.addObject("PMI::AnnotationSet", "PMI")
+        body.addObject(pset)
+        doc.recompute()
+        solid = body.SolidBodies[0]
+        on = lambda *points: [(solid, [face_at(solid.Shape, p) for p in points])]
+
+        def add(kind, name, **props):
+            o = doc.addObject("PMI::" + kind, name)
+            pset.addObject(o)
+            for k, v in props.items():
+                setattr(o, k, v)
+            return o
+
+        return doc, body, add, on(LEFT, RIGHT), on(FRONT, BACK)
+
+    def write(self, doc, body, name="shared.step"):
+        doc.recompute()
+        self.assertEqual([o.Name + ": " + o.ConditionMessage for o in doc.Objects
+                          if getattr(o, "Condition", "Ok") != "Ok"], [])
+        folder = tempfile.mkdtemp(prefix="pmi-shared-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = os.path.join(folder, name)
+        Import.export([body], path)
+        return path
+
+    def test_made_here_on_the_same_faces_are_on_one(self):
+        """A width and a profile made here on the two sides of a box are written on one
+        shape aspect of the two faces; a flatness of the same two faces' centre plane is on
+        another, and a width of the two other sides on its own. Read back and written
+        again, the same"""
+        doc, body, add, sides, ends = self.body()
+        add("Dimension", "Width", Type="Width", References=sides)
+        add("GeometricTolerance", "Profile", Characteristic="ProfileOfSurface", Value=0.2,
+            References=sides)
+        add("GeometricTolerance", "Middle", Characteristic="Flatness", Value=0.1,
+            References=sides, ReferenceKind="CentrePlane")
+        add("Dimension", "Depth", Type="Width", References=ends)
+        path = self.write(doc, body)
+        self.assertEqual(self.several(path), [1, 1, 2])
+        again = self.read(path)
+        self.assertEqual(sorted(o.TypeId[5:] for o in again.Objects
+                                if o.TypeId in ("PMI::Dimension", "PMI::GeometricTolerance")),
+                         ["Dimension", "Dimension", "GeometricTolerance", "GeometricTolerance"])
+        self.write_and_read(again)
+        self.assertEqual(self.several(self.written), [1, 1, 2])
+
+    def test_three_made_here_are_on_one_and_one_alone_is_as_before(self):
+        """Three on the same faces share one; one alone on its faces is written as it was
+        before any sharing: a composite of no name"""
+        doc, body, add, sides, ends = self.body()
+        for name in ("One", "Two", "Three"):
+            add("GeometricTolerance", name, Characteristic="ProfileOfSurface", Value=0.2,
+                References=sides)
+        add("Dimension", "Depth", Type="Width", References=ends)
+        path = self.write(doc, body)
+        self.assertEqual(self.several(path), [1, 3])
+        self.assertEqual(sorted((tree[0], tree[1], tree[2], on)
+                                for tree, on in aspects_with_annotations(path)
+                                if tree[0] in "CG"),
+                         [("C", "", "", 1), ("C", "", "", 3)])
+
+    def ctc01(self):
+        """CTC-01 read, its set, and a tolerance of it the file has on a composite of two
+        faces, alone there"""
+        doc = self.read(CTC01)
+        pset = objects(doc, "AnnotationSet")[0]
+        tol = [t for t in objects(doc, "GeometricTolerance")
+               if len(t.References[0][1]) == 2 and t.StepAspects[0].startswith("@")
+               and "C{" in t.StepAspects[0][:12] and t in pset.Group][0]
+        return doc, pset, tol
+
+    def made_here(self, doc, pset, name, like):
+        o = doc.addObject("PMI::GeometricTolerance", name)
+        pset.addObject(o)
+        o.Characteristic, o.Value = "ProfileOfSurface", 0.3
+        o.References, o.ReferenceKind = like.References, like.ReferenceKind
+        return o
+
+    def on_gdt(self, path):
+        """How many annotations are on each of the file's composites described 'GDT' (the
+        three tolerances of CTC-01 on two faces each), and on those of no description
+        (made here), sorted"""
+        found = aspects_with_annotations(path)
+        return (sorted(on for tree, on in found if tree[0] == "C" and tree[2] == "GDT"),
+                sorted(on for tree, on in found if tree[0] == "C" and tree[2] == ""))
+
+    def test_one_made_here_joins_the_one_the_file_has(self):
+        """On the faces of a tolerance read, where the file has one shape aspect: one made
+        here on the same faces is written on that one, a second too"""
+        doc, pset, tol = self.ctc01()
+        self.write_and_read(doc)
+        self.assertEqual(self.on_gdt(self.written), ([1, 1, 1], []))
+        self.made_here(doc, pset, "Mine", tol)
+        self.write_and_read(doc)
+        self.assertEqual(self.on_gdt(self.written), ([1, 1, 2], []))
+        self.made_here(doc, pset, "Mine2", tol)
+        self.write_and_read(doc)
+        self.assertEqual(self.on_gdt(self.written), ([1, 1, 3], []))
+
+    def test_where_the_file_keeps_two_apart_one_made_here_joins_neither(self):
+        """A file with two shape aspects on the same faces, an annotation on each: they
+        stay apart, one made here on those faces is on its own, a second made here with
+        the first"""
+        doc, pset, tol = self.ctc01()
+        # as a file that keeps two apart is read: the same faces, another shape aspect
+        other = doc.copyObject(tol)
+        pset.addObject(other)
+        text = tol.StepAspects[0]
+        other.StepAspects = ["@99999" + text[text.index("C{"):], ""]
+        self.write_and_read(doc)
+        self.assertEqual(self.on_gdt(self.written), ([1, 1, 1, 1], []))
+        self.made_here(doc, pset, "Mine", tol)
+        self.write_and_read(doc)
+        self.assertEqual(self.on_gdt(self.written), ([1, 1, 1, 1], [1]))
+        self.made_here(doc, pset, "Mine2", tol)
+        self.write_and_read(doc)
+        self.assertEqual(self.on_gdt(self.written), ([1, 1, 1, 1], [2]))
+
+    def test_where_the_files_one_is_no_composite_those_made_here_share_their_own(self):
+        """The file's one shape aspect on the faces is a datum's feature itself, which is
+        written by what the file said of it: two made here on those faces are not put on
+        it, and share one of their own"""
+        doc, pset, tol = self.ctc01()
+        other = doc.copyObject(tol)
+        pset.addObject(other)
+        faces = other.References[0][1]
+        # as a tolerance read on a datum's feature, of faces no annotation of the file is on
+        free = [f for f in ("Face1", "Face2", "Face3", "Face4", "Face5", "Face6")
+                if not any(f in refs[1] for o in doc.Objects
+                           for refs in getattr(o, "References", []) if o is not other)][:2]
+        self.assertEqual(len(free), 2)
+        self.assertEqual(len(faces), 2)
+        other.References = [(other.References[0][0], free)]
+        other.StepAspects = ["@99999D{Simple Datum.9|}(%s+%s)" % tuple(free), ""]
+        self.made_here(doc, pset, "Mine", other)
+        self.made_here(doc, pset, "Mine2", other)
+        self.write_and_read(doc)
+        self.assertEqual(self.on_gdt(self.written), ([1, 1, 1], [1, 2]))
+
+    def test_a_copy_is_with_what_it_was_copied_from(self):
+        """A copy of a tolerance read is on the same faces and on the same shape aspect;
+        saved and opened again, still"""
+        doc, pset, tol = self.ctc01()
+        copy = doc.copyObject(tol)
+        pset.addObject(copy)
+        self.write_and_read(doc)
+        self.assertEqual(self.on_gdt(self.written), ([1, 1, 2], []))
+        folder = tempfile.mkdtemp(prefix="pmi-shared-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        doc.saveAs(os.path.join(folder, "copied.FCStd"))
+        # the file opened beside the document it was saved from
+        shutil.copy(os.path.join(folder, "copied.FCStd"), os.path.join(folder, "opened.FCStd"))
+        opened = App.openDocument(os.path.join(folder, "opened.FCStd"))
+        self.addCleanup(App.closeDocument, opened.Name)
+        self.assertIsNot(opened, doc)
+        self.write_and_read(opened)
+        self.assertEqual(self.on_gdt(self.written), ([1, 1, 2], []))
+
+    def test_one_read_and_put_elsewhere_leaves_its_group(self):
+        """A copy of a tolerance read, put on the faces of another tolerance of the file:
+        it leaves the shape aspect it was read on and is written on the one the file has
+        on its new faces; the change undone, it is back"""
+        doc, pset, tol = self.ctc01()
+        elsewhere = [t for t in objects(doc, "GeometricTolerance")
+                     if t is not tol and len(t.References[0][1]) == 2
+                     and "C{" in t.StepAspects[0][:12]
+                     and t.ReferenceKind == tol.ReferenceKind][0]
+        copy = doc.copyObject(tol)
+        pset.addObject(copy)
+        doc.recompute()
+        doc.UndoMode = 1
+        doc.openTransaction("Put elsewhere")
+        copy.References = elsewhere.References
+        doc.commitTransaction()
+        self.write_and_read(doc)
+        found = aspects_with_annotations(self.written)
+        faces = lambda t: sorted(t.References[0][1])
+        self.assertNotEqual(faces(elsewhere), faces(tol))
+        self.assertEqual(self.on_gdt(self.written), ([1, 1, 2], []))
+        self.assertEqual(sorted(copy.References[0][1]), faces(elsewhere))
+        doc.undo()
+        self.assertEqual(sorted(copy.References[0][1]), faces(tol))
+        self.write_and_read(doc)
+        self.assertEqual(self.on_gdt(self.written), ([1, 1, 2], []))
+        self.assertTrue(found)
+
+    def test_the_grouping_is_not_shown(self):
+        """How the file grouped an annotation's faces is kept on it and is no property a
+        user sees; a script reads and sets it. In a document saved while it was shown, it
+        is hidden as the document is opened, and nothing waits for that"""
+        doc, pset, tol = self.ctc01()
+        # hidden as a property made so, or as one hidden since: neither is listed
+        hidden = lambda o: bool({"Hidden", "PropHidden"} & set(o.getPropertyStatus("StepAspects")))
+        self.assertTrue(hidden(tol))
+        self.assertTrue(tol.StepAspects[0].startswith("@"))
+        # as a document of before: the property made shown
+        old = App.newDocument("PMIShownBefore")
+        name = old.Name
+        self.addCleanup(lambda: name in App.listDocuments() and App.closeDocument(name))
+        note = old.addObject("PMI::Note", "Note")
+        note.addProperty("App::PropertyStringList", "StepAspects", "PMI", "")
+        note.StepAspects = ["@7C{|}(Face1,Face2)", ""]
+        old.recompute()
+        self.assertFalse(hidden(note))
+        folder = tempfile.mkdtemp(prefix="pmi-shared-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        old.saveAs(os.path.join(folder, "shown.FCStd"))
+        App.closeDocument(name)
+        opened = App.openDocument(os.path.join(folder, "shown.FCStd"))
+        self.addCleanup(App.closeDocument, opened.Name)
+        note = opened.getObject("Note")
+        self.assertTrue(hidden(note))
+        self.assertEqual(list(note.StepAspects), ["@7C{|}(Face1,Face2)", ""])
+        self.assertEqual([o.Name for o in opened.Objects
+                          if "Touched" in o.State or "MigrationPending" in o.State], [])
 
 
 class TestStepRoundTrip(Base):

@@ -163,6 +163,50 @@ class ExportersWork(unittest.TestCase):
                 self.assertEqual(found[100, 110], {(1.0, 0.5, 0.0)})
                 self.assertNotEqual(found[0, 20], {(1.0, 0.5, 0.0)})
 
+    def testDaeOpened(self):
+        """One shape three times, as it is, moved and larger, and another: what
+        is exported comes back where it was, with links for the same shape and
+        without"""
+        importDAE = bim("importDAE")
+        try:
+            import collada  # noqa: F401
+        except ImportError as e:
+            self.skipTest(str(e))
+        cylinder = self.doc.addObject("Part::Cylinder", "Cylinder")
+        above = self.doc.addObject("App::Link", "Above")
+        above.LinkedObject = self.box
+        above.Placement.Base.z = 50
+        larger = self.doc.addObject("App::Link", "Larger")
+        larger.LinkedObject = self.box
+        larger.Placement.Base.y = 200
+        larger.Scale = 2
+        self.doc.recompute()
+        importDAE.export([self.box, cylinder, above, larger], self.path("a.dae"))
+        preferences = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Arch")
+        name = "ColladaImportInstances"
+        self.addCleanup(preferences.SetBool, name, preferences.GetBool(name, True))
+        for linked in (True, False):
+            with self.subTest(linked=linked):
+                preferences.SetBool(name, linked)
+                importDAE.open(self.path("a.dae"))
+                doc = App.ActiveDocument
+                found = sorted(
+                    tuple(round(v) for v in (b.XMin, b.YMin, b.ZMin, b.XLength))
+                    for b in map(self.bounds, doc.Objects))
+                App.closeDocument(doc.Name)
+                self.assertEqual(found, [(-2, -2, 0, 4), (0, 0, 50, 10), (0, 200, 0, 20),
+                                         (100, 0, 0, 10)])
+
+    @staticmethod
+    def bounds(obj):
+        """Of a mesh, or of a link to one, where it stands"""
+        whole, matrix = obj.getSubObject("", retType=1, matrix=App.Matrix())
+        whole, matrix = whole.getLinkedObject(recursive=True, matrix=matrix, transform=False)
+        mesh = whole.Mesh.copy()
+        mesh.Placement = App.Placement()
+        mesh.transform(matrix)
+        return mesh.BoundBox
+
     def testFacetsByDaeOptions(self):
         import Arch
 

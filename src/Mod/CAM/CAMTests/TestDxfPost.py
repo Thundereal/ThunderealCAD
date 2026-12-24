@@ -82,19 +82,14 @@ class TestDxfPost(PathTestUtils.PathTestBase):
 
     def test_empty_path(self):
         """Test Output Generation.
-        Empty path.  Only produces dxf file, with '-' as the file name.
+        Empty path.  Gives the text of the dxf file back, as the other posts do.
+        (Upstream's test wanted what it did: nothing back, and a file named "-"
+        in the current folder, so that posting left the user without one.)
         """
 
         self.profile_op.Path = Path.Path([])
         self.job.PostProcessorArgs = ()
 
         result = self.post.export()[0][1]
-        self.assertEqual(None, result)
-        with open("-", "r") as dxf:
-            lines = dxf.readlines()
-            self.assertEqual("999\n", lines[0])
-            # if "TABLE\n" != lines[3]:
-            #    print("info: Generated DXF file content:")
-            #    print(lines)
-        # Clean up after testing
-        os.remove("-")
+        self.assertTrue(result.startswith("999\n"), result[:40])
+        self.assertFalse(os.path.exists("-"))

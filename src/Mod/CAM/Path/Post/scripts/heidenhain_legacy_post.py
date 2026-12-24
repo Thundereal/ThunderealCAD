@@ -289,6 +289,14 @@ def processArguments(argstring):
 
 
 def export(objectslist, filename, argstring):
+    # It asks for Path.Op.ProfileEdges, which is gone, and past that it passes
+    # over an operation's moves: mended by its name alone it would write a
+    # program without them. For somebody with the machine (register 1020)
+    raise NotImplementedError(
+        "heidenhain_legacy cannot be used: it was not kept up with the CAM workbench "
+        "and would leave out moves. No file is written."
+    )
+
     if not processArguments(argstring):
         return None
     global UNITS

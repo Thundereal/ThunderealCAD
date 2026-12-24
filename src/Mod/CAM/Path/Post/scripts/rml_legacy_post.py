@@ -34,10 +34,14 @@ http://altlab.org/d/content/m/pangelo/ideas/rml_command_guide_en_v100.pdf
 The format has some overlap with HPGL:
 https://en.wikipedia.org/wiki/HPGL
 http://paulbourke.net/dataformats/hpgl/
+
+Arcs are written as short straight lines. These have been compared with the
+path of the job, not tried on a machine: try yours in the air first.
 """
 
 import FreeCAD
-import Part
+import Path
+import Path.Geom
 import Path.Post.Utils as PostUtils
 from builtins import open as pyopen
 
@@ -50,9 +54,12 @@ def export(objectslist, filename, argstring):
     for obj in objectslist:
         code += convertobject(obj)
 
-    gfile = pyopen(filename, "w")
-    gfile.write(code)
-    gfile.close()
+    if not filename == "-":
+        gfile = pyopen(filename, "w")
+        gfile.write(code)
+        gfile.close()
+
+    return code
 
 
 def convertobject(obj):
@@ -134,26 +141,18 @@ def jog(x=None, y=None, z=None, state=None):
     return c
 
 
-def xyarc(args, state):
-    # no native support in RML/Modela, convert to linear line segments
+def arc(cmd, args, state):
+    # no native support in RML/Modela, convert to linear line segments, each
+    # within half of the machine's step (1/40 mm) of the arc
+    start = FreeCAD.Vector(state["X"], state["Y"], state["Z"])
+    words = {k: float(args[k]) for k in ("X", "Y", "Z", "I", "J") if args[k]}
+    edge = Path.Geom.edgeForCmd(Path.Command(cmd, words), start)
+    points = edge.discretize(Deflection=0.0125)
+    if points[0].distanceToPoint(start) > points[-1].distanceToPoint(start):
+        points.reverse()
     c = []
-
-    lastPoint = FreeCAD.Vector(state["X"], state["Y"])
-    newPoint = FreeCAD.Vector(float(args["X"]), float(args["Y"]))
-    centerOffset = FreeCAD.Vector(float(args["I"]), float(args["J"]))
-    center = lastPoint + centerOffset
-    radius = (center - lastPoint).Length
-    xyNormal = FreeCAD.Vector(0, 0, 1)
-    circle = Part.Circle(center, xyNormal, radius)
-    p0 = circle.parameter(lastPoint)
-    p1 = circle.parameter(newPoint)
-    arc = Part.ArcOfCircle(circle, p0, p1)
-    steps = 64  # specify max error instead?
-    points = arc.discretize(steps)
-    # consider direction?
-    # print('p = Part.ArcOfCircle(Part.Circle(FreeCAD.Vector(%f, %f), FreeCAD.Vector(0, 0, 1), %f), %f, %f)' % (center.x, center.y, radius, p0, p1))
-    for p in points:
-        c += feed(p.x, p.y, state["Z"], state)
+    for p in points[1:]:
+        c += feed(p.x, p.y, p.z, state)
     return c
 
 
@@ -194,12 +193,8 @@ def convertgcode(cmd, args, state):
         # feedrate
         c += speed(xy=args["F"], state=state)
         # motion
-        if args["X"] and args["Y"] and args["Z"]:
-            # helical motion
-            pass
-        elif args["X"] and args["Y"]:
-            # arc in plane
-            c += xyarc(args, state)
+        if args["X"] and args["Y"]:
+            c += arc(cmd, args, state)
         return c
     elif cmd == "G20":
         # inches mode

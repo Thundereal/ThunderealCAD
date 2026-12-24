@@ -134,4 +134,4 @@ def export(objectslist, filename, argstring):
         gfile.write(gcode)
         gfile.close()
 
-    return filename
+    return gcode

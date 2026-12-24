@@ -15,6 +15,7 @@ joint F2 at another place, suppressed. Joints solve only in the recompute
   - F suppressed and the box moved away (nothing holds it);
   - F and F2 on: they conflict, the solve fails, nothing moves;
   - F2 suppressed: F alone holds the box, which moves back to it.
+Then the box alone pulled away, F holding it (register 1075).
 And, in this process, undo and redo of a switch that moves the box (F off,
 F2 on), the recompute inside the step or after it: they leave the box where
 the step left it and nothing to recompute -- unchanged by the fix.
@@ -94,6 +95,18 @@ class TestWorkerCatchUp(unittest.TestCase):
         worker = self.steps("CatchUpByWorker", self.byWorker)
         for (what, h), (_, w) in zip(here, worker):
             self.assertTrue(w.isSame(h, 1e-6), "%s: the box at %s by a worker, %s here" % (what, w, h))
+
+    def testAPartPulledAwayComesBackByAWorkerAsHere(self):
+        """The one change a part pulled from where its joint holds it: the
+        part is touched and need not be made, the assembly reading it solves
+        and puts it back. A worker was asked nothing (register 1075)"""
+        for by, recompute in (("here", lambda doc: doc.recompute()), ("worker", self.byWorker)):
+            doc, box, f, f2 = self.make("Pulled_" + by)
+            held = box.Placement
+            box.Placement = App.Placement(V(100, 0, 0), App.Rotation())
+            recompute(doc)
+            self.assertTrue(box.Placement.isSame(held, 1e-6), "%s: %s" % (by, box.Placement))
+            self.assertEqual([o.Name for o in doc.Objects if "Touched" in o.State], [], by)
 
     def testUndoAndRedoLeaveTheBoxAsTheStepLeftIt(self):
         for inside in (False, True):

@@ -452,66 +452,37 @@ def edgeForCmd(cmd, startPoint):
         center = startPoint + commandEndPoint(cmd, Vector(0, 0, 0), "I", "J", "K")
         A = xy(startPoint - center)
         B = xy(endPoint - center)
-        d = -B.x * A.y + B.y * A.x
-
-        if isRoughly(d, 0, 0.005):
-            # Path.Log.debug(
-            #    "Half circle arc at: (%.2f, %.2f, %.2f)" % (center.x, center.y, center.z)
-            # )
-            # we're dealing with half a circle here
-            angle = getAngle(A) + math.pi / 2
-            if cmd.Name in CmdMoveCW:
-                angle -= math.pi
-        else:
-            C = A + B
-            angle = getAngle(C)
-            # Path.Log.debug(
-            #    "Arc (%8f) at: (%.2f, %.2f, %.2f) -> angle=%f"
-            #    % (d, center.x, center.y, center.z, angle / math.pi)
-            # )
-
         R = A.Length
-        # Path.Log.debug(
-        #    "arc: p1=(%.2f, %.2f) p2=(%.2f, %.2f) -> center=(%.2f, %.2f)"
-        #    % (startPoint.x, startPoint.y, endPoint.x, endPoint.y, center.x, center.y)
-        # )
-        # Path.Log.debug("arc: A=(%.2f, %.2f) B=(%.2f, %.2f) -> d=%.2f" % (A.x, A.y, B.x, B.y, d))
-        # Path.Log.debug("arc: R=%.2f angle=%.2f" % (R, angle / math.pi))
-        if isRoughly(startPoint.z, endPoint.z):
-            midPoint = center + Vector(math.cos(angle), math.sin(angle), 0) * R
-            # Path.Log.debug(
-            #    "arc: (%.2f, %.2f) -> (%.2f, %.2f) -> (%.2f, %.2f)"
-            #    % (
-            #        startPoint.x,
-            #        startPoint.y,
-            #        midPoint.x,
-            #        midPoint.y,
-            #        endPoint.x,
-            #        endPoint.y,
-            #    )
-            # )
-            # Path.Log.debug("StartPoint:{}".format(startPoint))
-            # Path.Log.debug("MidPoint:{}".format(midPoint))
-            # Path.Log.debug("EndPoint:{}".format(endPoint))
 
-            if pointsCoincide(startPoint, endPoint, 0.001):
-                return Part.makeCircle(R, center, FreeCAD.Vector(0, 0, 1))
-            else:
-                return Part.Edge(Part.Arc(startPoint, midPoint, endPoint))
+        # The arc goes the way of the command: turn is how far, above 0 and up
+        # to a full circle, which is what a command means that ends above or
+        # below where it starts. (Not upstream, which took the middle of the
+        # shorter arc whatever the command.)
+        cw = cmd.Name in CmdMoveCW
+        way = -1 if cw else 1
+        turn = 0
+        if not pointsCoincide(A, B):
+            turn = way * math.atan2(A.x * B.y - A.y * B.x, A.dot(B)) % (2 * math.pi)
+        turn = turn or 2 * math.pi
+
+        if isRoughly(startPoint.z, endPoint.z):
+            if pointsCoincide(A, B):
+                circle = Part.Circle(center, Vector(0, 0, way), R)
+                circle.XAxis = A
+                return Part.Edge(circle)
+
+            if R * (1 - math.cos(turn / 2)) < Tolerance / 10:
+                # as flat as its chord: three points of it make no circle
+                return Part.Edge(Part.LineSegment(startPoint, endPoint))
+
+            angle = getAngle(A) + way * turn / 2
+            midPoint = center + Vector(math.cos(angle), math.sin(angle), 0) * R
+            return Part.Edge(Part.Arc(startPoint, midPoint, endPoint))
 
         # It's a Helix
-        # print('angle: A=%.2f B=%.2f' % (getAngle(A)/math.pi, getAngle(B)/math.pi))
-        if cmd.Name in CmdMoveCW:
-            cw = True
-        else:
-            cw = False
-        angle = diffAngle(getAngle(A), getAngle(B), "CW" if cw else "CCW")
         height = endPoint.z - startPoint.z
-        pitch = height * math.fabs(2 * math.pi / angle)
-        if angle > 0:
-            cw = not cw
-        # print("Helix: R=%.2f h=%.2f angle=%.2f pitch=%.2f" % (R, height, angle/math.pi, pitch))
-        helix = Part.makeHelix(pitch, height, R, 0, not cw)
+        pitch = height * 2 * math.pi / turn
+        helix = Part.makeHelix(pitch, height, R, 0, cw)
         helix.rotate(Vector(), Vector(0, 0, 1), 180 * getAngle(A) / math.pi)
         e = helix.Edges[0]
         helix.translate(startPoint - e.valueAt(e.FirstParameter))

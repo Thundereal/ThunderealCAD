@@ -140,8 +140,12 @@ class Svg(PostProcessor):
             )
             Path.Log.debug(f"End Point: ({format_coord(end_point.x)}, {format_coord(end_point.y)})")
 
-            # Check if the edge is vertical (should be skipped)
-            if start_point.x == end_point.x and start_point.y == end_point.y:
+            # Check if the edge is vertical (should be skipped), a circle is not
+            if (
+                not edge.isClosed()
+                and start_point.x == end_point.x
+                and start_point.y == end_point.y
+            ):
                 Path.Log.debug("Skipping vertical edge")
                 continue
 
@@ -165,32 +169,26 @@ class Svg(PostProcessor):
                 # Handle circular arc using 'A' command
                 radius = edge.Curve.Radius
                 center = edge.Curve.Center
-                start_angle = math.atan2(start_point.y - center.y, start_point.x - center.x)
-                end_angle = math.atan2(end_point.y - center.y, end_point.x - center.x)
-
-                # Calculate the angle difference and normalize to [-π, π]
-                angle_diff = (end_angle - start_angle) % (2 * math.pi)
-                if angle_diff > math.pi:
-                    angle_diff -= 2 * math.pi
-
-                Path.Log.debug(f"Angle difference: {angle_diff:.2f} radians")
-
-                # Determine the large_arc_flag and sweep_flag
-                large_arc_flag = 1 if abs(angle_diff) > (math.pi) else 0
-                sweep_flag = 0 if angle_diff > 0 else 1
-
-                start_x = format_coord(start_point.x - xmin)
-                start_y = format_coord(height - (start_point.y - ymin))
-                end_x = format_coord(end_point.x - xmin)
-                end_y = format_coord(height - (end_point.y - ymin))
-
-                path_data += f"A {format_coord(radius)} {format_coord(radius)} 0 {large_arc_flag} {sweep_flag} {end_x} {end_y} "
-                vertices_info.append(
-                    f"A {format_coord(radius)} {format_coord(radius)} 0 {large_arc_flag} {sweep_flag} {end_x} {end_y}"
+                # Which way round and how far tells the edge, not its two ends
+                points = edge.discretize(5)
+                if not Path.Geom.pointsCoincide(points[0], start_point):
+                    points.reverse()
+                first, second = points[0] - center, points[1] - center
+                turn = 4 * math.atan2(
+                    first.x * second.y - first.y * second.x,
+                    first.x * second.x + first.y * second.y,
                 )
-                Path.Log.debug(
-                    f"Circular arc with radius {format_coord(radius)} from ({start_x}, {start_y}) to ({end_x}, {end_y}) (large_arc_flag: {large_arc_flag}, sweep_flag: {sweep_flag})"
-                )
+                sweep_flag = 0 if turn > 0 else 1
+
+                # An arc of more than a half turn is written in two, which are
+                # never the longer way round: so is a circle, that has no ends
+                for point in [end_point] if abs(turn) <= math.pi else [points[2], end_point]:
+                    arc = (
+                        f"A {format_coord(radius)} {format_coord(radius)} 0 0 {sweep_flag} "
+                        f"{format_coord(point.x - xmin)} {format_coord(height - (point.y - ymin))}"
+                    )
+                    path_data += arc + " "
+                    vertices_info.append(arc)
                 Path.Log.debug(path_data)
             else:
                 # Discretize other types of edges into 100 segments

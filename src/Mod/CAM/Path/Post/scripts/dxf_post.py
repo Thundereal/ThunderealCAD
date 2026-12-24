@@ -114,9 +114,10 @@ def parse(pathobj):
             Path.Log.debug("non move")
             continue
 
-        # ignore pure vertical feed and rapid
+        # ignore pure vertical feed and rapid, not a circle: it ends where it starts
         if (
-            flatcommand.Parameters.get("X", curPoint.x) == curPoint.x
+            flatcommand.Name not in Path.Geom.CmdMoveArc
+            and flatcommand.Parameters.get("X", curPoint.x) == curPoint.x
             and flatcommand.Parameters.get("Y", curPoint.y) == curPoint.y
         ):
             Path.Log.debug("vertical")

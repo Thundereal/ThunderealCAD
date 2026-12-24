@@ -704,7 +704,7 @@ class PathData:
             e
             for e in edges
             if Path.Geom.isRoughly(e.Vertexes[0].Point.z, minZ)
-            and Path.Geom.isRoughly(e.Vertexes[1].Point.z, minZ)
+            and Path.Geom.isRoughly(e.Vertexes[-1].Point.z, minZ)  # a circle has one
         ]
         self.bottomEdges = Part.sortEdges(bottom)
         return [Part.Wire(se) for se in self.bottomEdges]

@@ -57,6 +57,7 @@ SET(Test_SRCS
     TreeEntries.py
     FeaturePythonChain.py
     ProxyKeptAsRead.py
+    LinkReaders.py
     ExportsKeepTheFile.py
     ExportersWork.py
     SandboxProgram.py

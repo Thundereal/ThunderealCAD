@@ -284,6 +284,60 @@ class TestElementJoint(JointTestBase):
         self.solve()
         self.assertCoincide(joint, a, b)
 
+    # ------------------------------------- a part behind a link (1070)
+
+    def linked(self, files, what):
+        """A joint between a grounded box and a link to the box Far, which is
+        in this file or in one of its own; Far changed -- its height, or its
+        placement, which the link takes along -- and the file or files
+        recomputed. The joint's side on the link is taken again: its frame
+        sits on the face the link shows now, and so does the element the
+        side is made of (the frame did before register 1070 was mended, the
+        joint reads it anew when it is made; the element did not)"""
+        home = self.doc
+        if files == 2:
+            home = App.newDocument("ElementJointFar")
+            self.addCleanup(App.closeDocument, home.Name)
+            App.setActiveDocument(self.doc.Name)
+        far = home.addObject("Part::Box", "Far")
+        home.recompute()
+        if files == 2:
+            home.saveAs(os.path.join(_temp.mkdtemp(), "ElementJointFar.FCStd"))
+        a = self.box("A", plc(40, 0, 0))
+        self.ground(a)
+        third = self.assembly.newObject("App::Link", "Third")
+        third.LinkedObject = far
+        third.LinkTransform = True
+        self.doc.recompute()
+        joint = self.assembly.makeJoint("Fixed", (a, "Face6"), (third, "Face6"))
+        self.doc.recompute()
+        self.assertVecClose(joint.Placement2.Base, App.Vector(5, 5, 10))
+        element = next(
+            o for o in self.doc.Objects if o.TypeId == "Part::Element" and o.Target[0] == third
+        )
+        if what == "shape":
+            far.Height = 30
+        else:
+            far.Placement = plc(0, 0, 20)
+        home.recompute()
+        self.doc.recompute()
+        self.assertVecClose(joint.Placement2.Base, App.Vector(5, 5, 30))
+        shown = Part.getShape(third, "Face6", needSubElement=True)
+        self.assertVecClose(element.Shape.BoundBox.Center, shown.BoundBox.Center)
+        self.assertEqual([o.Name for o in self.doc.Objects if "Touched" in o.State], [])
+
+    def testJointOnALinkFollowsItsShape(self):
+        self.linked(1, "shape")
+
+    def testJointOnALinkFollowsItsPlacement(self):
+        self.linked(1, "placement")
+
+    def testJointOnALinkToAnotherFileFollowsItsShape(self):
+        self.linked(2, "shape")
+
+    def testJointOnALinkToAnotherFileFollowsItsPlacement(self):
+        self.linked(2, "placement")
+
     def testElementBindingsAreNoComponents(self):
         # A joint's element bindings are children of the assembly and shapes,
         # but no parts: counted, each added six freedoms to the DoF

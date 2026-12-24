@@ -124,7 +124,7 @@ class TestConflictingSolve(_SolveStatusCase):
                 reopened = os.path.join(folder, "reopened.FCStd")
                 shutil.copyfile(path, reopened)
                 doc = App.openDocument(reopened)
-                self.addCleanup(App.closeDocument, doc.Name)
+                self.addCleanup(self.close, doc.Name)
                 asm = doc.getObject("Assembly")
                 box = doc.getObject("Box")
                 fixed = doc.getObjectsByLabel("Fixed")[0]
@@ -137,6 +137,9 @@ class TestConflictingSolve(_SolveStatusCase):
             s = self.status(asm)
             reached = (s[1] == 0 and bool(s[2])) or len(self.heard) > heard
             seen.append((i, reached, s[1], not box.Placement.isSame(before, 1e-9)))
+            # Each has workers of its own, about 400 MB: left open to the end,
+            # 26 of them took 10 GB (register 1045)
+            self.close(doc.Name)
         return seen
 
     def check(self, seen):

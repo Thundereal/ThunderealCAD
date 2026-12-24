@@ -45,9 +45,15 @@ class _SolveStatusCase(unittest.TestCase):
         workers.SetInt("Workers", 1)
         self.addCleanup(workers.RemInt, "Workers")
 
+    @staticmethod
+    def close(name):
+        """Closed, if it is not yet: a test may close its document early"""
+        if name in App.listDocuments():
+            App.closeDocument(name)
+
     def make(self, name):
         doc = App.newDocument(name)
-        self.addCleanup(App.closeDocument, doc.Name)
+        self.addCleanup(self.close, doc.Name)
         asm = doc.addObject("Assembly::AssemblyObject", "Assembly")
         joints = asm.newObject("Assembly::JointGroup", "Joints")
         box = asm.newObject("Part::Box", "Box")

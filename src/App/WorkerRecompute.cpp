@@ -812,6 +812,17 @@ WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
             }
         }
     }
+    // Of those marked, the ones that process only passes for what reads them:
+    // a copy opened from the file holds a box saved moved as one to be made,
+    // every property of it touched (sec 118)
+    std::set<std::string> passed;
+    if (auto p = inputs.find("passed"); p != inputs.end() && p->is_array()) {
+        for (auto& item : *p) {
+            if (item.is_string()) {
+                passed.insert(item.get<std::string>());
+            }
+        }
+    }
     json touchedProps = json::object();
     if (auto t = inputs.find("touchedProperties"); t != inputs.end() && t->is_object()) {
         touchedProps = *t;
@@ -885,7 +896,8 @@ WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
                             prop->setStatus(Property::StatusBits().set(Property::Touched), true);
                         }
                     }
-                    obj->setStatus(ObjectStatus::Enforce, true);
+                    obj->setStatus(ObjectStatus::Enforce,
+                                   passed.count(obj->getNameInDocument()) == 0);
                 }
             }
         }
@@ -3136,14 +3148,16 @@ fastsignals::signal<void(const Document&)> WorkerRecompute::signalChanged;
 namespace
 {
 
-/// What a recompute of `objs` -- none: of what is touched -- reaches: them,
-/// and everything depending on them
+/// What a recompute of `objs` -- none: of what is due, by the rule the
+/// recompute here goes by (DocumentObject::isDueForRecompute) -- reaches:
+/// them, and everything depending on them. An object only moved is due and
+/// not made, here or there, but passed for what reads it (register 1075)
 std::set<DocumentObject*> reachOf(const Document& doc, const std::vector<DocumentObject*>& objs)
 {
     std::set<DocumentObject*> seeds;
     if (objs.empty()) {
         for (auto obj : doc.getObjects()) {
-            if (obj->mustRecompute()) {
+            if (obj->isDueForRecompute()) {
                 seeds.insert(obj);
             }
         }
@@ -3651,6 +3665,7 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
                      std::shared_ptr<WorkerPool::JobId> slot) {
         std::vector<std::string> touchedHere;
         std::vector<std::string> forcedHere;
+        std::vector<std::string> passedHere;
         json touchedProps = json::object();
         json display = json::object();
         json numbers = json::object();
@@ -3674,9 +3689,15 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
                 }
                 numbers[obj->getNameInDocument()] = std::move(counts);
             }
-            if (obj->mustRecompute()) {
+            if (obj->isDueForRecompute()) {
                 touchedHere.emplace_back(obj->getNameInDocument());
-                if (obj->isRecomputeEnforced() || obj->isError()) {
+                const bool must = obj->mustRecompute();
+                if (!must) {
+                    // only touched, moved say: passed for what reads it, not
+                    // made there either
+                    passedHere.emplace_back(obj->getNameInDocument());
+                }
+                if (must && (obj->isRecomputeEnforced() || obj->isError())) {
                     forcedHere.emplace_back(obj->getNameInDocument());
                 }
                 else {
@@ -3718,6 +3739,7 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
                            {"run", s.run},
                            {"touched", touchedHere},
                            {"forced", forcedHere},
+                           {"passed", passedHere},
                            {"touchedProperties", touchedProps},
                            {"display", meshes ? display : json::object()},
                            {"tables", s.tables},

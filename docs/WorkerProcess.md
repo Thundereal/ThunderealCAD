@@ -7832,3 +7832,63 @@ GuiSaveTrigger, all pass but `GuiDrainClockStep` (not run: it needs a
 preloaded shim) and `GuiDrainClaimStaleness`, whose "killed" case races
 a helper told to die at once: it failed 4 of 6 runs on the tests alone,
 2 of 9 with (b), 4 of 10 with (a) and (b) -- the test's, not this.
+
+## 118. An object only moved is passed there as here (register 1075, 2026-12-25)
+
+A write to an object's `Placement` touches it and does not ask for it to be
+recomputed (`Prop_NoRecompute`). A recompute here takes such an object up
+all the same: it is not executed, but it is passed, and what reads it is
+marked and looked at by the skip rule (sec 111), whose links find its
+revision moved.
+
+What a worker is handed (`reachOf()`: the seeds, and all that depends on
+them) went by `mustRecompute()` alone, from sec 19 on. An object moved was
+no seed. So what reads it was handed over only if it asked for itself, its
+own `mustExecute()` looking at its link: a Boolean, an Offset, a Fillet, a
+sheet, a TechDraw view do; an element, a binder, an attached sketch, a
+link that takes its link's transform, a Python feature, an expression on
+the placement and an assembly pulled out of its joints do not. Three ends:
+
+- none asking: "nothing to recompute". A client then recomputes here, so
+  the window waited for it;
+- one asking: its job was made and put in, and the put-in, a recompute
+  here of what was handed over, passed the moved object on its way. The
+  others were left as they were, touched, the moved one clean, until the
+  next recompute, and nothing said so;
+- `expectedSeconds()`, `risky()` and the hand-over of sec 37 ask
+  `reachOf()` too. The recompute of a move was expected to take no time,
+  so it was made here; and one reaching an object that had crashed a
+  worker was not seen to, and that object was executed in this process.
+
+The rule is one function now, `DocumentObject::isDueForRecompute()`:
+touched, or to be recomputed, and not frozen. `Document::recompute()` takes
+an object up by it, and `reachOf()` has its seeds by it.
+
+A job says which of its objects are only passed (`passed`, beside `touched`
+and `forced`). A copy opened from the file restores an object saved touched
+as one to be recomputed, every property touched, and would make it for
+nothing: its properties are marked as they are here, and it is not marked
+to be made.
+
+**What waits.** A document opened with its recompute put off holds objects
+to be recomputed. The recompute at the end of an edit is one of the whole
+document, here and by a worker, and takes them along as it did; an undo's
+names its objects (register 980) and is not one of these. A worker makes
+the same set as a recompute here, tested.
+
+**When it is asked.** At the end of an edit (the property editor's, a
+PartDesign panel's, a sketch's), at Refresh, and for the recompute offered
+at an opening. Not as a placement is written: fifty writes start no job.
+On a real document of 686 objects, each of the 255 that can be moved alone
+moved in turn, the edit was long enough for a worker (0.5 s expected, the
+default) for 203 before and 204 after: in it nearly every move reaches
+something that asked for itself.
+
+Tests: `TestWorkerRecompute.testWhatReadsAMovedObjectIsMadeByTheWorker`,
+`testAMovedObjectsReadersAreMadeWithThoseThatAsk`,
+`testWhatMovesNothingIsNothingToRecompute`,
+`testAMovesRecomputeTakesWhatWaitsAsHereAndNoMore`,
+`testWhatReadsAMovedObjectIsCountedInTheTimeExpected`,
+`testAMoveReachingWhatCrashedIsAWorkersFirst`;
+`AssemblyTests.TestWorkerCatchUp.testAPartPulledAwayComesBackByAWorkerAsHere`;
+`GuiEditRecomputeByWorker`.

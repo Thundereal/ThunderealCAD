@@ -21105,9 +21105,10 @@ int Document::recompute(const std::vector<App::DocumentObject*> &objs, bool forc
                     continue;
                 }
                 // ask the object if it should be recomputed
+                const bool due = obj->isDueForRecompute();
                 bool doRecompute = false;
                 double took = 0;
-                if (obj->mustRecompute()) {
+                if (due && obj->mustRecompute()) {
                     doRecompute = true;
                     ++objectCount;
                     int res = 0;
@@ -21139,7 +21140,9 @@ int Document::recompute(const std::vector<App::DocumentObject*> &objs, bool forc
                         continue;
                     }
                 }
-                if(obj->isTouched() || doRecompute) {
+                // Taken up: made above, or only touched, its readers looked
+                // at for it. Asked again, too: execute() may have touched it
+                if (due || obj->isTouched()) {
                     noteDone(obj, took);
                     signalRecomputedObject(*obj);
                     GetApplication().signalRecomputedObject(*this, *obj);

@@ -286,6 +286,19 @@ class _Counted:
         return None
 
 
+class _CountedShape(_Counted):
+    """A _Counted of Part's with a shape, a box as long as its Input, made at
+    each execute(). A copy of it is pasted with a shape that has no names of
+    its elements yet, which is what makes the paste recompute it (register
+    1003): a copy of a _Counted comes whole and waits for nothing"""
+
+    def execute(self, obj):
+        super().execute(obj)
+        import Part
+
+        obj.Shape = Part.makeBox(max(obj.Input, 1), 1, 1)
+
+
 class _KeptShape:
     """A Part::FeaturePython whose execute() leaves its Shape alone, after
     sleeping Sleep seconds (docs/WorkerProcess.md sec 107)"""

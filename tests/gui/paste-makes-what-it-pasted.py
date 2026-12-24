@@ -282,10 +282,19 @@ def many():
     start = time.perf_counter()
     FreeCADGui.runCommand("Std_Paste")
     took = time.perf_counter() - start
+    # together they may be long enough for a worker: then they come later
+    pool = FreeCAD.workerPool(doc)
+    jobs = pool.recomputeInfo()["Started"]
+    end = time.perf_counter() + 180
+    while pool.recomputing() and time.perf_counter() < end:
+        settle(0.1)
+    whole = time.perf_counter() - start
     settle(1)
     new = doc.Objects[had:]
-    note("INFO 200 boxes pasted in %.2f s; %d added, %d of them wait, %d with names" % (
-        took, len(new), sum(1 for o in new if waits(o)), sum(1 for o in new if names(o) > 0)))
+    note("INFO 200 boxes pasted: back in %.2f s, %d job(s) for a worker, all there after "
+         "%.2f s; %d added, %d of them wait, %d with names" % (
+             took, jobs, whole, len(new), sum(1 for o in new if waits(o)),
+             sum(1 for o in new if names(o) > 0)))
     FreeCAD.closeDocument("Many")
 
 

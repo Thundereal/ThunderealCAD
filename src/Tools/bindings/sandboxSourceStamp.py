@@ -16,6 +16,11 @@ generated binding (FooPy.h, FooPy.cpp) stands for its XML and its generator.
 Vendored libraries are left out: they change by whole versions.
 
 Line ends count as one, so a checkout on Windows gives the same stamp.
+
+A finished wheel is also read for the paths of the box that built it
+(--paths, and as part of --check): the compiled module keeps the name of a
+source file wherever one throws or asserts, and a wheel is published. The
+guest's build maps those paths out (src/App/PyodideHost/guest).
 """
 
 import argparse
@@ -37,6 +42,18 @@ GENERATORS = [
 
 # Python 2 is what CXX/ includes for a version no guest has
 LEFT_OUT = ("src/3rdParty/", "src/CXX/Python2/")
+
+# What a path of the builder's box looks like in a wheel's entry: a source
+# file by its whole path, of a Unix box or of a Windows one, as __FILE__
+# gives it; and an account's folder, whatever stands in it. The names the
+# guest's build leaves are relative (src/Base/Unit.cpp).
+_SOURCE = rb"\.(?:c|cc|cpp|cxx|h|hh|hpp|hxx|inc|ipp|tcc)(?![A-Za-z0-9_])"
+BUILD_PATHS = (
+    re.compile(rb"(?<![A-Za-z0-9_.~:/\\-])/[\x21-\x7e]+/[\x21-\x7e]+" + _SOURCE),
+    re.compile(rb"(?<![A-Za-z0-9])[A-Za-z]:[\\/][\x21-\x7e]+" + _SOURCE),
+    re.compile(rb"/(?:home|Users)/[^/\x00-\x1f]+/"),
+    re.compile(rb"[A-Za-z]:\\Users\\[^\\\x00-\x1f]+\\"),
+)
 
 XML_INCLUDE = re.compile(r'\b(?:Father)?Include="([^"]+)"')
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^">]+)[">]')
@@ -146,6 +163,37 @@ def carries(wheel, wanted):
         return any(wanted.encode() in z.read(n) for n in z.namelist() if n.endswith(".so"))
 
 
+def build_paths(wheel):
+    """Each entry of the wheel that holds paths of the box it was built on,
+    with how many: every entry is read unpacked, the compiled ones too."""
+    found = {}
+    with zipfile.ZipFile(wheel) as z:
+        for name in z.namelist():
+            data = z.read(name)
+            paths = set()
+            for pattern in BUILD_PATHS:
+                # an account's folder inside a path already counted is that path
+                for m in pattern.finditer(data):
+                    if not any(m.group(0) in path for path in paths):
+                        paths.add(m.group(0))
+            if paths:
+                found[name] = len(paths)
+    return found
+
+
+def tell_build_paths(wheel, kind):
+    """Names the entries, not the paths: the line may be read by others."""
+    found = build_paths(wheel)
+    for name in sorted(found):
+        print(
+            "%s: the sandbox's guest %s holds paths of the box it was built on: %d in its "
+            "entry %s. The guest's own build (src/App/PyodideHost/guest) leaves none."
+            % (kind, wheel, found[name], name),
+            file=sys.stderr,
+        )
+    return len(found)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--list", action="store_true", help="print the files, one in a line")
@@ -153,8 +201,21 @@ def main():
     ap.add_argument("--depfile", help="write the files as dependencies of --out")
     ap.add_argument("--check", metavar="WHEEL", help="fail unless the wheel has this stamp")
     ap.add_argument("--check-warn", metavar="WHEEL", help="the same, but only say so")
-    ap.add_argument("sources", nargs="+", help="the files the image compiles")
+    ap.add_argument(
+        "--paths",
+        metavar="WHEEL",
+        help="fail if an entry of the wheel holds a path of the box it was built on; "
+        "--check and --check-warn look for that too",
+    )
+    ap.add_argument("sources", nargs="*", help="the files the image compiles")
     args = ap.parse_args()
+    if args.paths:
+        if tell_build_paths(args.paths, "error"):
+            return 1
+        if not args.sources:
+            return 0
+    if not args.sources:
+        ap.error("the files the image compiles are needed")
     root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), *[".."] * 3))
     files = collect(root, args.sources)
     if args.list:
@@ -173,6 +234,8 @@ def main():
             with open(args.depfile, "w", encoding="utf-8", newline="\n") as f:
                 f.write("%s: \\\n  %s\n" % (args.out.replace(" ", "\\ "), " \\\n  ".join(deps)))
     wheel = args.check or args.check_warn
+    if wheel and tell_build_paths(wheel, "error" if args.check else "warning") and args.check:
+        return 1
     if wheel and not carries(wheel, stamp(root, files)):
         print(
             "%s: the sandbox's guest %s was built from other sources than this program: "

@@ -698,6 +698,19 @@ tree) stops when its stamp is another one;
 the build drives itself follows its sources and needs no check. The
 published 0.1.0 below has no stamp.
 
+**A wheel holds no path of the box that built it (2026-12-24, register
+997).** The compiled module keeps the name of a source file wherever one
+throws or asserts: the path the compiler was given. The published 0.1.0
+went out with the builder's folders in those names. The guest's build now
+maps them out (`-ffile-prefix-map` for the checkout, the generated sources,
+the Boost and Python headers, emscripten and the build folder; a source of
+the tree reads `src/Base/Unit.cpp`), and reads the wheel it has wrapped,
+every entry of it unpacked, before the wheel reaches `dist/`: one that holds
+a source file by its whole path, or an account's folder, stops the build
+and is named by its entry. `sandboxSourceStamp.py --paths <wheel>` is that
+check for any finished wheel; `--check` on a wheel given to the program's
+build makes it too, and `--check-warn` says it as a warning.
+
 **Formulas without the sandbox are told as well.** Where it is switched on
 (the default) and is not there or does not start, they run in the program's
 own process, with all its rights. The Report view says so once a session,

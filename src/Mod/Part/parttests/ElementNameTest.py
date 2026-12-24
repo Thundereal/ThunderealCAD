@@ -554,3 +554,123 @@ class RefineFromOlderFileTest(unittest.TestCase):
         # a fillet of radius 1 along the edge of length 20
         taken = (1 - math.pi / 4) * 20
         self.assertAlmostEqual(fillet.Shape.Volume, cut.Shape.Volume - taken, places=6)
+
+
+class RelatedElementsCertainTest(unittest.TestCase):
+    """What came of an element answers for it; what is only related to it does not.
+
+    A hole on the plate's rear edge splits the rear face in two: both halves
+    came of the one face. Then the right half is cut away. Asked for the
+    right half, the lookup answered with the left one: the two have the face
+    they came of in common, and that was enough. The left half is not the
+    right half -- a reference that follows the answer by itself, in a
+    recompute, is on another face and nobody was asked. Nothing answers now.
+    A caller that shows a guess to the user as a guess asks for the related
+    elements too, and is told that this is what it got (register 1048).
+    """
+
+    def setUp(self):
+        import FreeCAD
+
+        V = FreeCAD.Vector
+        self.doc = FreeCAD.newDocument("RelatedElementsCertainTest")
+        plate = self.doc.addObject("Part::Box", "Plate")
+        plate.Length, plate.Width, plate.Height = 120, 60, 10
+        hole = self.doc.addObject("Part::Cylinder", "HoleTool")
+        hole.Radius, hole.Height = 4, 30
+        hole.Placement.Base = V(43, 60, -5)
+        self.holed = self.doc.addObject("Part::Cut", "Holed")
+        self.holed.Base, self.holed.Tool = plate, hole
+        trim = self.doc.addObject("Part::Box", "TrimTool")
+        trim.Length, trim.Width, trim.Height = 90, 20, 20
+        trim.Placement.Base = V(43, 50, -5)
+        self.trimmed = self.doc.addObject("Part::Cut", "Trimmed")
+        self.trimmed.Base, self.trimmed.Tool = self.holed, trim
+        self.doc.recompute()
+        # the two halves of the rear face, as the cut with the hole names them
+        self.left = self.holed.Shape.getElementMappedName(_face_at(self.holed, 19.5, 60, 5))
+        self.right = self.holed.Shape.getElementMappedName(_face_at(self.holed, 83.5, 60, 5))
+
+    def tearDown(self):
+        import FreeCAD
+
+        FreeCAD.closeDocument(self.doc.Name)
+
+    @staticmethod
+    def asked(obj, name):
+        """The answer with the related elements asked for: the elements, and
+        whether they are only related"""
+        elements, related = Part.getRelatedElements(obj, name, related=True)
+        return sorted(str(index) for _, index in elements), related
+
+    def testTheShapesAreThere(self):
+        self.assertTrue(self.holed.isValid())
+        self.assertTrue(self.trimmed.isValid())
+        # the left half is as it was, the right one is gone
+        self.assertIsNotNone(_face_at(self.trimmed, 19.5, 60, 5))
+        self.assertFalse(
+            [f for f in self.trimmed.Shape.Faces if f.CenterOfMass.x > 47 and f.CenterOfMass.y > 59]
+        )
+
+    def testAHalfThatStaysAnswersForItself(self):
+        there = _face_at(self.trimmed, 19.5, 60, 5)
+        self.assertEqual(_related(self.trimmed, self.left), [there])
+        self.assertEqual(self.asked(self.trimmed, self.left), ([there], False))
+
+    def testTheOtherHalfDoesNotAnswerForAHalfThatIsGone(self):
+        self.assertEqual(_related(self.trimmed, self.right), [])
+
+    def testAskedForTheOtherHalfIsToldAsRelated(self):
+        there = _face_at(self.trimmed, 19.5, 60, 5)
+        self.assertEqual(self.asked(self.trimmed, self.right), ([there], True))
+        # and what the shape remembers of an answer does not change the next
+        self.assertEqual(_related(self.trimmed, self.right), [])
+        self.assertEqual(self.asked(self.trimmed, self.right), ([there], True))
+
+    def testBothHalvesComeOfTheWholeFace(self):
+        halves = sorted([_face_at(self.holed, 19.5, 60, 5), _face_at(self.holed, 83.5, 60, 5)])
+        self.assertEqual(_related(self.holed, ";Rear"), halves)
+        self.assertEqual(self.asked(self.holed, ";Rear"), (halves, False))
+
+    def top(self, obj):
+        """The one face of obj that lies in the plate's upper side"""
+        tops = [
+            "Face%d" % (i + 1)
+            for i, face in enumerate(obj.Shape.Faces)
+            if all(abs(v.Point.z - 10) < 1e-6 for v in face.Vertexes)
+        ]
+        self.assertEqual(len(tops), 1, tops)
+        return tops[0]
+
+    def testAFaceNamedAnewIsItsRoleInThatObject(self):
+        # A compound names the plate's top anew and does nothing else to it.
+        # Then it takes the plate with the hole in it: that top is made of
+        # the plate's "Top", and the compound's old name of it stands nowhere
+        # in its history. It is the plate's "Top" all the same, and what came
+        # of that is certain.
+        both = self.doc.addObject("Part::Compound", "Both")
+        both.Links = [self.doc.getObject("Plate")]
+        self.doc.recompute()
+        asked = both.Shape.getElementMappedName(self.top(both))
+        self.assertTrue(asked.startswith("Top;:H"), asked)
+        both.Links = [self.holed]
+        self.doc.recompute()
+        there = self.top(both)
+        self.assertIn(";:M", both.Shape.getElementMappedName(there))
+        self.assertEqual(self.asked(both, asked), ([there], False))
+        self.assertEqual(_related(both, asked), [there])
+
+    def testTheFaceItCameOfAnswersOnceTheCutIsGone(self):
+        import FreeCAD
+
+        # Asked by the name the top had while the hole cut it. The hole is
+        # moved off the plate: the top is the plate's own again, the face
+        # the asked one came of.
+        asked = self.holed.Shape.getElementMappedName(self.top(self.holed))
+        self.assertIn(";:M", asked)
+        self.doc.getObject("HoleTool").Placement.Base = FreeCAD.Vector(43, 200, -5)
+        self.doc.recompute()
+        there = self.top(self.holed)
+        self.assertNotIn(";:M", self.holed.Shape.getElementMappedName(there))
+        self.assertEqual(self.asked(self.holed, asked), ([there], False))
+        self.assertEqual(_related(self.holed, asked), [there])

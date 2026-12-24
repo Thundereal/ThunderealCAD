@@ -28,6 +28,19 @@ guess, a "Reference guessed" header and the guess note only, in plain words
 cut away), "Reference missing" and one line ending "Pick it again with
 Replace, or Cancel to leave it as it was." A label is quoted and trimmed of
 spaces and a trailing " -".
+
+Register 1048: what the naming history answers with where NOTHING became
+the old element is only related to it -- the other half of a face that was
+split, this half cut away since. One such element is taken when the panel
+opens too, and said as what it is: "is related to the old Face, which is
+gone, and is not the same face". Of several such none is taken: the element
+stays missing, and the panel says how many are related to it.
+  - Related: the top in two by a slot, the element on the smaller half, the
+    smaller half cut away: on open the target is the other half, in error
+    as guessed and saying it is related; Cancel leaves it missing.
+  - Several related: the top in three strips by one pocket of two slots, the
+    element on the middle strip, the middle strip cut away: on open nothing
+    is taken, and the panel says that 2 elements are related to it.
 """
 
 import os
@@ -131,6 +144,68 @@ class Run:
             if item.data(0, QtCore.Qt.UserRole) == self.element.Name:
                 return item
         return None
+
+
+def topFace(shape, x0, x1):
+    """The face of shape at z 10 that spans x0 to x1, as "FaceN"; None where there is none"""
+    for i, face in enumerate(shape.Faces):
+        box = face.optimalBoundingBox(False)
+        if (abs(box.ZMin - 10) < 1e-6 and abs(box.ZMax - 10) < 1e-6
+                and abs(box.XMin - x0) < 1e-6 and abs(box.XMax - x1) < 1e-6):
+            return "Face%d" % (i + 1)
+    return None
+
+
+class RunRelated(Run):
+    """The top split, an element on one piece, and that piece cut away. With strips: the
+    top in three by one pocket of two slots and the element on the middle one; else in two
+    by a slot and the element on the smaller half"""
+
+    def __init__(self, name, strips=False):  # pylint: disable=super-init-not-called
+        self.doc = FreeCAD.newDocument(name)
+        self.doc.UndoMode = 1
+        doc = self.doc
+        self.part = doc.addObject("App::Part", "Part")
+        self.body = doc.addObject("PartDesign::Body", "Body")
+        self.part.addObject(self.body)
+        self.box = self.body.newObject("PartDesign::AdditiveBox", "Box")
+        doc.recompute()
+        gone = None
+        if strips:
+            sketch = self.body.newObject("Sketcher::SketchObject", "Slots")
+            sketch.MapMode = "Deactivated"
+            sketch.Placement = FreeCAD.Placement(FreeCAD.Vector(0, 0, 10), FreeCAD.Rotation())
+            for x0, x1 in ((3, 4), (6, 7)):
+                pts = [(x0, -1), (x1, -1), (x1, 11), (x0, 11)]
+                for i in range(4):
+                    a, b = pts[i], pts[(i + 1) % 4]
+                    sketch.addGeometry(Part.LineSegment(FreeCAD.Vector(a[0], a[1], 0),
+                                                        FreeCAD.Vector(b[0], b[1], 0)))
+            pocket = self.body.newObject("PartDesign::Pocket", "Pocket")
+            pocket.Profile = sketch
+            pocket.Length = 2
+            doc.recompute()
+            self.on = topFace(self.body.Shape, 4, 6)
+            gone = (4, 2)
+            self.left = [(0, 3), (7, 10)]
+        else:
+            slot = self.body.newObject("PartDesign::SubtractiveBox", "Slot")
+            slot.Placement.Base = FreeCAD.Vector(5, -1, 8)
+            slot.Length, slot.Width, slot.Height = 2, 12, 5
+            doc.recompute()
+            self.on = topFace(self.body.Shape, 7, 10)
+            gone = (7, 4)
+            self.left = [(0, 5)]
+        self.element = Part.makeElement(self.part, self.body, self.on or "Face1", "Top")
+        doc.recompute()
+        self.made = self.on is not None and not inError(self.element)
+        cut = self.body.newObject("PartDesign::SubtractiveBox", "Gone")
+        cut.Placement.Base = FreeCAD.Vector(gone[0], -1, 8)
+        cut.Length, cut.Width, cut.Height = gone[1], 12, 5
+        doc.recompute()
+        self.others = [topFace(self.body.Shape, x0, x1) for x0, x1 in self.left]
+        FreeCADGui.SendMsgToActiveView("ViewFit")
+        settle()
 
 
 def missingFirst(r, label):
@@ -253,6 +328,74 @@ def caseMissing():
     FreeCAD.closeDocument(r.doc.Name)
 
 
+def caseRelated():
+    r = RunRelated("ElementsRelated")
+    label = "Related"
+    e = r.element
+    check("%s: the element was made on the smaller half, and the other half is there" % label,
+          r.made and None not in r.others, (r.on, r.others, e.State))
+    was = missingFirst(r, label)
+    r.doc.clearUndos()
+    panel = r.open()
+    if not check("%s: the command opens the panel" % label, panel is not None):
+        return
+    sub = e.Target[1][0]
+    why = e.getStatusString()
+    check("%s: on open, the target is the other half, the one face related to the old" % label,
+          sub.rpartition(".")[2] == r.others[0] and e.FoundOnEdit.endswith("~"),
+          (was, sub, r.others, e.FoundOnEdit))
+    check("%s: the element stays in error, saying that it is related and not the same face"
+          % label,
+          inError(e) and why.startswith('Guessed when this edit opened: %s of "Body" is related '
+                                        'to the old %s, which is gone, and is not the same '
+                                        'face: both came of one.' % (r.others[0], r.on))
+          and "Check it carefully" in why, (e.State, why))
+    notice = panel.notice.text()
+    check("%s: the panel says \"Reference guessed\" and the same note" % label,
+          panel.notice.isVisible() and notice.startswith("<b>Reference guessed</b><br>")
+          and "is related to the old %s, which is gone" % r.on in notice
+          and "became" not in notice, notice)
+    item = r.row(panel)
+    check("%s: its row is amber" % label,
+          item is not None and item.foreground(1).color() == AMBER,
+          item.foreground(1).color().name() if item else None)
+    press(QtWidgets.QDialogButtonBox.Cancel)
+    why = e.getStatusString()
+    check("%s: Cancel leaves the target missing" % label,
+          e.Target[1][0] == was and inError(e) and "missing" in why, (was, e.Target, why))
+    FreeCAD.closeDocument(r.doc.Name)
+
+
+def caseSeveralRelated():
+    r = RunRelated("ElementsSeveralRelated", strips=True)
+    label = "Several related"
+    e = r.element
+    check("%s: the element was made on the middle strip, and the outer two are there" % label,
+          r.made and None not in r.others, (r.on, r.others, e.State))
+    was = missingFirst(r, label)
+    r.doc.clearUndos()
+    panel = r.open()
+    if not check("%s: the command opens the panel" % label, panel is not None):
+        return
+    check("%s: two faces are related to the old one and none is it for certain: nothing is "
+          "taken" % label,
+          e.Target[1][0] == was and not e.FoundOnEdit, (was, e.Target, e.FoundOnEdit))
+    notice = panel.notice.text()
+    check("%s: the panel says \"Reference missing\", and that 2 elements are related to it"
+          % label,
+          panel.notice.isVisible() and notice.startswith("<b>Reference missing</b><br>")
+          and "is missing, and 2 elements are related to it, none of them it for certain: "
+              "none is taken." in notice
+          and "Replace" in notice, notice)
+    why = e.getStatusString()
+    check("%s: the element keeps the recompute error" % label,
+          inError(e) and "is missing" in why and "Guessed" not in why, (e.State, why))
+    press(QtWidgets.QDialogButtonBox.Cancel)
+    check("%s: Cancel leaves it as it was" % label,
+          e.Target[1][0] == was and inError(e), (e.Target, e.State))
+    FreeCAD.closeDocument(r.doc.Name)
+
+
 def run():
     FreeCADGui.activateWorkbench("PartWorkbench")
     import PartElements.TaskElements as TE
@@ -266,6 +409,8 @@ def run():
     caseOk()
     caseCancel()
     caseMissing()
+    caseRelated()
+    caseSeveralRelated()
 
 
 def main():

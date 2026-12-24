@@ -49,6 +49,7 @@ from parttests.ElementNameTest import (
     RefineNamesTest,
     RefineFromOlderFileTest,
     RelatedElementsNoGuessTest,
+    RelatedElementsCertainTest,
 )
 from parttests.ShapeListTest import ShapeListTest
 from parttests.CurveOnSurfaceTest import CurveOnSurfaceTest

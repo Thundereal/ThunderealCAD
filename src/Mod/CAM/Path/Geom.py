@@ -367,7 +367,16 @@ def cmdsForEdge(edge, flip=False, approximation=False, hSpeed=0, vSpeed=0, tol=0
             line = Part.LineSegment(p1, p2)
             edge = line.toShape()
 
-        if isinstance(edge.Curve, (Part.Line, Part.LineSegment)):
+        # An arc of less than a post writes becomes a whole circle with the end
+        # rounded to the start: it is a line (not upstream)
+        short = (
+            isinstance(edge.Curve, Part.Circle)
+            and not edge.isClosed()
+            and p1.distanceToPoint(p2) < 0.01
+            and p1.distanceToPoint(p3) < 0.01
+        )
+
+        if short or isinstance(edge.Curve, (Part.Line, Part.LineSegment)):
             # convert straight line to G1
             if hSpeed > 0 and vSpeed > 0:
                 params.update({"F": speedBetweenPoints(p3, p1, hSpeed, vSpeed)})

@@ -8253,21 +8253,61 @@ public:
     }
 
 private:
+    /** The old file `fi` gets the name of a backup, `name`, and keeps its own
+     * until the new one takes it by one rename: moved away it left the
+     * document's name to no file in between, and a program ended there left a
+     * folder without the document (register 1022). Where the file system gives
+     * a file no second name it is moved, as before. False where neither can be
+     * done. `linked`, which of the two it was.
+     */
+    static bool keepAs(Base::FileInfo& fi, const std::string& name, bool& linked)
+    {
+        linked = false;
+        if (!fi.isDir()) {
+            std::error_code error;
+#ifdef FC_OS_WIN32
+            const std::filesystem::path from(fi.toStdWString());
+            const std::filesystem::path to(Base::FileInfo(name).toStdWString());
+            // One that may not be written cannot be replaced there, and the
+            // two names have that in common
+            const auto may = std::filesystem::status(from, error).permissions();
+            if (!error && (may & std::filesystem::perms::owner_write) == std::filesystem::perms::none)
+                error = std::make_error_code(std::errc::permission_denied);
+#else
+            const std::filesystem::path from(fi.filePath());
+            const std::filesystem::path to(name);
+#endif
+            if (!error)
+                std::filesystem::create_hard_link(from, to, error);
+            if (!error) {
+                linked = true;
+                return true;
+            }
+        }
+        return fi.renameFile(name.c_str());
+    }
+
     /** The file written, `sourcename`, takes the name `targetname`. Where it
      * cannot, what had that name has it again -- `kept` is where the backup
-     * step put it, empty where it did not move it -- and the save says that
-     * it failed (register 933).
+     * step put it, empty where it did not move it, and has only a second name
+     * of it where it is `linked` -- and the save says that it failed (register
+     * 933).
      */
     static void putInPlace(const std::string& sourcename, const std::string& targetname,
-                           const std::string& kept)
+                           const std::string& kept, bool linked = false)
     {
         if (saveRenameHook)
             saveRenameHook(sourcename);
         Base::FileInfo tmp(sourcename);
         if (tmp.renameFile(targetname.c_str()))
             return;
-        if (!kept.empty())
-            Base::FileInfo(kept).renameFile(targetname.c_str());
+        if (!kept.empty()) {
+            // A second name moved over the first does nothing, and stays
+            if (linked && Base::FileInfo(targetname).exists())
+                Base::FileInfo(kept).deleteFile();
+            else
+                Base::FileInfo(kept).renameFile(targetname.c_str());
+        }
         std::string what = "Not saved: the new file is written, but cannot take its name. ";
         if (Base::FileInfo(targetname).exists())
             what += "The file that was there is as it was. ";
@@ -8282,6 +8322,7 @@ private:
         // if saving the project data succeeded rename to the actual file name
         Base::FileInfo fi(targetname);
         std::string kept;    // where the old file is until the new one has its name
+        bool linked = false;  // it has that name too
         std::string pruned;  // the oldest backup, whose name it takes
         const std::string prunedAside = sourcename + ".old";
         if (fi.exists()) {
@@ -8341,7 +8382,7 @@ private:
                     fn = str.str();
                 }
 
-                if (fi.renameFile(fn.c_str()))
+                if (keepAs(fi, fn, linked))
                     kept = fn;
                 else
                     Base::Console().Warning("Cannot rename project file to backup file\n");
@@ -8355,7 +8396,7 @@ private:
         }
 
         try {
-            putInPlace(sourcename, targetname, kept);
+            putInPlace(sourcename, targetname, kept, linked);
         }
         catch (...) {
             if (!pruned.empty())
@@ -8394,6 +8435,7 @@ private:
         // Nothing is removed before the new file has its name (register 933)
         std::vector<Base::FileInfo> extra;  // the backups this save is one too many for
         std::string kept;                   // where the old file is
+        bool linked = false;                // ... and has its own name too
         if (fi.exists()) {
             if (numberOfFiles > 0) {
                 // replace . by - in format to avoid . between base name and extension
@@ -8468,7 +8510,7 @@ private:
                             }
                         }
                         else {
-                            if (!renameFileNoErase(fi, fn+"."+backupExtension)) {
+                            if (!keepAsNoErase(fi, fn+"."+backupExtension, linked)) {
                                 fn = fn + "-";
                             }
                             else {
@@ -8480,7 +8522,7 @@ private:
                         if (!done) {
                             while (ext < numberOfFiles + 10) {
                                 kept = fn + std::to_string(ext) + "." + backupExtension;
-                                if (renameFileNoErase(fi, kept))
+                                if (keepAsNoErase(fi, kept, linked))
                                     break;
                                 kept.clear();
                                 ext++;
@@ -8492,7 +8534,7 @@ private:
                         while (ext < numberOfFiles + 10) {
                             // linux just replace the file if exists, and then the existence is to be tested before rename
                             kept = fi.filePath() + std::to_string(ext);
-                            if (renameFileNoErase(fi, kept))
+                            if (keepAsNoErase(fi, kept, linked))
                                 break;
                             kept.clear();
                             ext++;
@@ -8520,7 +8562,7 @@ private:
             }
         }
 
-        putInPlace(sourcename, targetname, kept);
+        putInPlace(sourcename, targetname, kept, linked);
         for (const auto& file : extra) {
             // one another process pruned first is not an error
             if (!removeListed(file))
@@ -8559,6 +8601,12 @@ private:
     bool checkDigits (const std::string& cmpl) const {
         boost::regex e (R"(^[0-9]*$)");
         return checkValidString(cmpl,e);
+    }
+    /// keepAs(), and false where there is a file of that name
+    static bool keepAsNoErase(Base::FileInfo fi, const std::string& name, bool& linked)
+    {
+        linked = false;
+        return !Base::FileInfo(name).exists() && keepAs(fi, name, linked);
     }
     bool renameFileNoErase(Base::FileInfo fi, const std::string& newName) {
         // linux just replaces the file if it exists, so the existence is to be tested before rename

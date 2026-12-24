@@ -450,3 +450,139 @@ class PrimitiveNamesBodyTest(unittest.TestCase):
         self.assertEqual(len(tops), 1)
         self.assertEqual(self.related(cyl, "Top"), tops)
         self.assertEqual(self.related(cyl, "Lateral"), [])
+
+    # A reference made on a primitive's element after the primitive holds the
+    # name the element has in the primitive's result: its role with the
+    # primitive's tag negated, 'Lateral;:H-2e8,F' a hole's wall. Every
+    # feature after it names the wall anew, from that name. The history of
+    # such a later name was followed to the role alone, which tells no kind
+    # and ends the trace; the name between -- the very one referred to --
+    # was skipped, so no later name of the wall led back to the reference.
+    # A link then found the wall by geometry, or lost it (register 1000).
+
+    def hole(self, name, x, radius=3):
+        hole = self.body.newObject("PartDesign::SubtractiveCylinder", name)
+        hole.Radius, hole.Height = radius, 10
+        hole.Placement.Base = App.Vector(x, 10, 0)
+        self.doc.recompute()
+        self.assertNotIn("Invalid", hole.State)
+        return hole
+
+    def wallsAt(self, obj, x):
+        """The cylindrical faces of obj about the upright axis at x, 10"""
+        return sorted(
+            "Face%d" % (i + 1)
+            for i, f in enumerate(obj.Shape.Faces)
+            if f.Surface.TypeId == "Part::GeomCylinder"
+            and abs(f.Surface.Center.x - x) < 1e-7
+            and abs(f.Surface.Center.y - 10) < 1e-7
+        )
+
+    def wallName(self, obj, x):
+        walls = self.wallsAt(obj, x)
+        self.assertEqual(len(walls), 1)
+        return obj.Shape.getElementMappedName(walls[0])
+
+    def testAHolesWallIsFoundByItsNameAfterLaterFeatures(self):
+        self.box()
+        first = self.hole("First", 20)
+        was = self.wallName(first, 20)
+        self.assertEqual(was, "Lateral;:H-%x,F" % first.ID)
+        second = self.hole("Second", 8, 2)
+        self.assertEqual(self.related(second, was), self.wallsAt(second, 20))
+        third = self.hole("Third", 32, 2)
+        self.assertEqual(self.related(third, was), self.wallsAt(third, 20))
+        self.assertEqual(len(self.wallsAt(third, 20)), 1)
+
+    def testAHolesWallIsNotAnsweredByAnotherHoles(self):
+        """Two holes, each wall the role `Lateral` of its own cylinder: the
+        name of one is answered by that one alone, a name with a tag no
+        object has by none, and one with a hash no table has by none"""
+        self.box()
+        first = self.hole("First", 20)
+        wasFirst = self.wallName(first, 20)
+        second = self.hole("Second", 8, 2)
+        wasSecond = self.wallName(second, 8)
+        self.assertNotEqual(wasFirst, wasSecond)
+        third = self.hole("Third", 32, 2)
+        walls = {x: self.wallsAt(third, x) for x in (20, 8, 32)}
+        self.assertEqual(len(set(sum(walls.values(), []))), 3)
+        self.assertEqual(self.related(third, wasFirst), walls[20])
+        self.assertEqual(self.related(third, wasSecond), walls[8])
+        self.assertEqual(self.related(third, "Lateral;:H-7ffffff,F"), [])
+        self.assertEqual(self.related(third, "#7ffffff;:H%x,F" % first.ID), [])
+
+    def testAHolesWallCutInTwoIsAnsweredByBoth(self):
+        self.box()
+        first = self.hole("First", 20)
+        was = self.wallName(first, 20)
+        slot = self.body.newObject("PartDesign::SubtractiveBox", "Slot")
+        slot.Length, slot.Width, slot.Height = 40, 10, 2
+        slot.Placement.Base = App.Vector(0, 5, 4)
+        self.doc.recompute()
+        self.assertNotIn("Invalid", slot.State)
+        halves = self.wallsAt(slot, 20)
+        self.assertEqual(len(halves), 2)
+        self.assertEqual(self.related(slot, was), halves)
+
+    def testAPadsProfileFaceIsNotAnsweredByItsTop(self):
+        """A pad's top is generated from its profile's face, and its name is
+        made from that face's: the face at the bottom is answered by itself,
+        cut by a hole through the pad, and not by the top as well"""
+        import Part
+
+        sketch = self.body.newObject("Sketcher::SketchObject", "Profile")
+        sketch.MapMode = "Deactivated"
+        pts = [(0, 0), (40, 0), (40, 20), (0, 20)]
+        for i in range(4):
+            a, b = pts[i], pts[(i + 1) % 4]
+            sketch.addGeometry(
+                Part.LineSegment(App.Vector(a[0], a[1], 0), App.Vector(b[0], b[1], 0))
+            )
+        pad = self.body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Length = 10
+        self.doc.recompute()
+        self.assertNotIn("Invalid", pad.State)
+
+        def flat(obj, z):
+            return sorted(
+                "Face%d" % (i + 1)
+                for i, f in enumerate(obj.Shape.Faces)
+                if f.Surface.TypeId == "Part::GeomPlane"
+                and all(abs(v.Point.z - z) < 1e-7 for v in f.Vertexes)
+            )
+
+        self.assertEqual((len(flat(pad, 0)), len(flat(pad, 10))), (1, 1))
+        bottom = pad.Shape.getElementMappedName(flat(pad, 0)[0])
+        top = pad.Shape.getElementMappedName(flat(pad, 10)[0])
+        through = self.hole("Through", 20)
+        self.assertEqual((len(flat(through, 0)), len(flat(through, 10))), (1, 1))
+        self.assertEqual(self.related(through, bottom), flat(through, 0))
+        self.assertEqual(self.related(through, top), flat(through, 10))
+
+    def testANameOfAnotherDocumentIsAnsweredByNone(self):
+        """The same body made in another document has other tags and its own
+        table of hashes: this document's names of a wall, the plain one and
+        a hashed one, are no names there"""
+        self.box()
+        first = self.hole("First", 20)
+        was = self.wallName(first, 20)
+        second = self.hole("Second", 8, 2)
+        hashed = self.wallName(second, 20)
+        self.assertTrue(hashed.startswith("#"), hashed)
+        other = App.newDocument("PrimitiveNamesOther")
+        try:
+            body = other.addObject("PartDesign::Body", "Body")
+            box = body.newObject("PartDesign::AdditiveBox", "Box")
+            box.Length, box.Width, box.Height = 40, 20, 10
+            for name, x, radius in (("First", 20, 3), ("Second", 8, 2)):
+                hole = body.newObject("PartDesign::SubtractiveCylinder", name)
+                hole.Radius, hole.Height = radius, 10
+                hole.Placement.Base = App.Vector(x, 10, 0)
+            other.recompute()
+            self.assertEqual(len(self.wallsAt(hole, 20)), 1)
+            self.assertEqual(self.related(hole, was), [])
+            self.assertEqual(self.related(hole, hashed), [])
+        finally:
+            App.closeDocument(other.Name)

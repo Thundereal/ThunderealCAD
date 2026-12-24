@@ -14,11 +14,25 @@ rows: the time it took is said). Claims, each by a relation in one run:
      20,000, first of all -- is at most 1 KB a row plus 5 MB; the widget
      list took 2.4 KB a row, measured so. The model keeps 75 bytes a row
      (TransactionListModel_Tests_run says it exactly), the graph's lanes
-     some 40, the view a few dozen; a process's private bytes move by
-     several MB with the heap's own growth -- the first reload of 20,000
-     rows grows SQLite's page cache and Qt's arrays once -- which is the
-     bound's slack. Not a ratio of two reloads: a reload reuses the heap
-     another let go of, and the two deltas were noise;
+     some 40, the view a few dozen; the first reload of 20,000 rows grows
+     SQLite's page cache and Qt's arrays once, which is the bound's slack.
+     Not a ratio of two reloads: a reload reuses the heap another let go
+     of, and the two deltas were noise.
+     Each figure is read once it has stood still for two seconds. A
+     switch of the document holds some 30 MB for about a second and lets
+     them go, the same for 1,000 rows and for 20,000 (seen in what the
+     allocator has handed out, a reading every quarter second; what holds
+     them was not looked for). The row read after one second: before they
+     went, where the box was busy, and the rows more "added" 32 MB, red in
+     a round of four rows at a time (register 992).
+     What is measured is what the allocator has handed out and not got
+     back, where it tells (glibc): 4 to 7 MB for these rows, run after
+     run. The process's own figure is the pages the heap holds, which stay
+     when memory is given back: +0 to +32 MB for the same rows in seven
+     runs. Where only that figure is to be had, the row first measures how
+     far it moves as a list shown before is shown again, and claims the
+     bound only of what is beyond that; it says when that leaves nothing
+     to tell;
   b. a reload of the 20,000 rows takes at most 3 x a reload of the 1,000,
      plus 50 ms for the clock's grain, each timed from the switch, the
      fastest of three (a frame paced by the display can fall in any one);
@@ -41,7 +55,15 @@ rows: the time it took is said). Claims, each by a relation in one run:
      picked during it left out: a pick shows the row's ops and diff, the
      user's work, not the scan's -- and a row selected while the scan runs
      is still selected when its rows show; a scan longer than 0.25 s says
-     so on the status line and clears it after; the scan's time is said;
+     so on the status line and clears it after; the scan's time is said.
+     The scan is timed by its own start and end. The cue's timer has its
+     turn between two slices, and a timer of Qt's may be late by a
+     twentieth: a scan that ends in the stretch that is running at 0.25 s
+     rightly says nothing. So the cue is due only when the scan ran past
+     the timer's latest moment by more than the longest stretch this run
+     kept the timer waiting, the row's own pick included; nearer than
+     that, cue or none is right, and the row says which it saw (0.266 s
+     and 0.282 s with holds of 41 and 44 ms were two reds, 992);
   g. the branch switched with All branches off -- rows shown below the top
      and others gone -- is a reset, and the row selected, on both
      branches, is still selected;
@@ -120,6 +142,54 @@ def own_mb():
                     return int(line.split()[1]) / 1024.0
     import resource
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1048576.0
+
+
+def kept_mb():
+    """What the allocator has handed out and not got back, MB, over all its
+    arenas; None where it does not tell (glibc's malloc_info does)."""
+    try:
+        import re
+
+        libc = ctypes.CDLL(None)
+        text, size = ctypes.c_char_p(), ctypes.c_size_t()
+        libc.open_memstream.restype = ctypes.c_void_p
+        libc.malloc_info.argtypes = [ctypes.c_int, ctypes.c_void_p]
+        libc.fclose.argtypes = [ctypes.c_void_p]
+        libc.free.argtypes = [ctypes.c_void_p]
+        stream = libc.open_memstream(ctypes.byref(text), ctypes.byref(size))
+        libc.malloc_info(0, stream)
+        libc.fclose(stream)
+        told = ctypes.string_at(text, size.value).decode()
+        libc.free(text)
+        # the totals over all arenas stand behind the last one
+        told = told[told.rindex("</heap>"):]
+
+        def of(what):
+            found = re.search(what + r'[^>]* size="(\d+)"', told)
+            return int(found.group(1)) if found else 0
+
+        system = of('<system type="current"')
+        if not system:
+            return None
+        free = of('<total type="fast"') + of('<total type="rest"')
+        return (system - free + of('<total type="mmap"')) / 1048576.0
+    except Exception:
+        return None
+
+
+def settled(read, most=20.0):
+    """The figure once it has stood still for two seconds, and the most it
+    was on the way: a switch of the document holds memory for about one."""
+    last = top = read()
+    since = time.time()
+    end = since + most
+    while time.time() < end and time.time() - since < 2.0:
+        pump(0.25)
+        now = read()
+        top = max(top, now)
+        if abs(now - last) > 0.2:
+            last, since = now, time.time()
+    return last, top
 
 
 def panel():
@@ -319,31 +389,52 @@ def run():
         # first, before the reloads below stir the heap
         # the 1,000 shown, then the 20,000 at once: what the rows more add
         activate(empty, settle=0.5)
+        tells = kept_mb() is not None
         switch_timed(small, view, SMALL)
-        pump(1.0)
-        m_small = own_mb()
+        k_small, _ = settled(kept_mb) if tells else (None, None)
+        m_small, _ = settled(own_mb)
         switch_timed(big, view, BIG)
-        pump(1.0)
-        more = own_mb() - m_small
+        k_big, k_top = settled(kept_mb) if tells else (None, None)
+        more = settled(own_mb)[0] - m_small
+        kept = k_big - k_small if tells else None
         rows_more = view.model().rowCount() - SMALL
+        bound = rows_more * 1024.0 / 1048576.0 + 5.0
         note("INFO the 1,000 then the 20,000: +%.1f MB for %d rows more (%.0f bytes a row)"
-             % (more, rows_more, more * 1048576.0 / max(rows_more, 1)))
-        check("a. the 19,000 rows more add at most 1 KB a row, plus 5 MB",
-              more <= rows_more * 1024.0 / 1048576.0 + 5.0, round(more, 1))
+             " by the process's own figure" % (more, rows_more,
+                                               more * 1048576.0 / max(rows_more, 1)))
+        if kept is not None:
+            note("INFO the same by what the allocator has handed out: +%.1f MB (%.0f bytes a "
+                 "row); on the way there the switch held %.1f MB more for a moment"
+                 % (kept, kept * 1048576.0 / max(rows_more, 1), k_top - k_big))
+            check("a. the 19,000 rows more add at most 1 KB a row, plus 5 MB",
+                  kept <= bound, round(kept, 1))
         timing = {}
         memory = {}
         for doc, n in ((small, SMALL), (big, BIG)) * 3:
             activate(empty, settle=0.5)
-            m0 = own_mb()
+            m0 = settled(own_mb)[0]
             t = switch_timed(doc, view, n)
-            pump(1.0)
             timing.setdefault(n, []).append(t)
-            memory.setdefault(n, []).append(own_mb() - m0)
+            memory.setdefault(n, []).append(settled(own_mb)[0] - m0)
         read = view.model().property("rowsRead")
         shown = visible_rows(view)
         t_small = min((t for t in timing[SMALL] if t is not None), default=None)
         t_big = min((t for t in timing[BIG] if t is not None), default=None)
         d_small, d_big = memory[SMALL][-1], memory[BIG][-1]
+        if kept is None:
+            # the process's figure alone: how far it moves with nothing added,
+            # as the 1,000 shown before are shown again
+            moves = max(memory[SMALL])
+            if more <= bound:
+                check("a. the 19,000 rows more add at most 1 KB a row, plus 5 MB", True,
+                      round(more, 1))
+            elif more - moves <= bound:
+                note("INFO a. the process's own figure moved by %.1f MB as a list shown before "
+                     "was shown again: +%.1f MB for the rows more tells nothing here"
+                     % (moves, more))
+            else:
+                check("a. the 19,000 rows more add at most 1 KB a row, plus 5 MB, beyond what "
+                      "the figure moves by itself", False, (round(more, 1), round(moves, 1)))
         note("INFO reloads, s: the 1,000 %s, the 20,000 %s; MB added: the 1,000 %s, the "
              "20,000 %s; rows read when the 20,000 opened %s, %d in view"
              % ([round(x, 3) for x in timing[SMALL] if x is not None],
@@ -382,12 +473,23 @@ def run():
         mw = FreeCADGui.getMainWindow()
         bar = mw.statusBar()
         bar.messageChanged.connect(said.append)
+        # the scan by its own start and end, which the cue's timer goes by
+        own = {}
+        QtCore.QObject.connect(view.model(), QtCore.SIGNAL("scanStarted()"),
+                               lambda: own.setdefault("start", time.time()))
+        QtCore.QObject.connect(view.model(), QtCore.SIGNAL("scanFinished()"),
+                               lambda: own.setdefault("end", time.time()))
         ticks.start()
         t0 = time.time()
         flt.setText("Step 19")
         picked = None
+        # the longest stretch in which no timer had its turn while it scanned:
+        # one round of events, or the pick below
+        stretch, turn = 0.0, time.time()
         while time.time() - t0 < 30:
             QtWidgets.QApplication.processEvents()
+            if "end" not in own:
+                stretch, turn = max(stretch, time.time() - turn), time.time()
             if picked is None and view.model().property("scanning"):
                 # a row picked while the scan runs: one the text matches
                 for r in range(min(view.model().rowCount(), 400)):
@@ -399,6 +501,8 @@ def run():
                         ticks.pause()
                         view.setCurrentIndex(view.model().index(r, 1))
                         ticks.resume()
+                        if "end" not in own:
+                            stretch, turn = max(stretch, time.time() - turn), time.time()
                         break
             if not view.model().property("scanning") and time.time() - t0 > 0.05:
                 break
@@ -434,12 +538,25 @@ def run():
             check("f. a row selected while the scan ran is still selected", selected_seq(view)
                   == picked, (selected_seq(view), picked))
         cue = [m for m in said if "Step 19" in m]
-        if t_scan > 0.25:
-            check("f. a scan longer than a moment says so on the status line, and clears it",
-                  bool(cue) and said[-1] == "", said[-3:])
+        if "start" in own and "end" in own:
+            t_own = own["end"] - own["start"]
         else:
-            note("INFO the scan took %.3f s, no longer than a moment: no status cue due (%s)"
-                 % (t_scan, said[-3:]))
+            t_own = t_scan
+        # Qt's timers are coarse by default: a twentieth early or late
+        early, late = 0.25 * 0.95, 0.25 * 1.05
+        if t_own > late + stretch:
+            check("f. a scan longer than a moment says so on the status line, and clears it",
+                  bool(cue) and said[-1] == "", (round(t_own, 3), round(stretch, 3), said[-3:]))
+        elif t_own > early:
+            note("INFO the scan took %.3f s by its own start and end, past the moment by no "
+                 "more than this run kept a timer waiting (%.0f ms): it may have ended in "
+                 "the stretch running then, cue or none is right (%s)"
+                 % (t_own, stretch * 1000, said[-3:]))
+            if cue:
+                check("f. the cue shown for the scan is cleared after", said[-1] == "", said[-3:])
+        else:
+            check("f. a scan shorter than a moment says nothing on the status line", not cue,
+                  (round(t_own, 3), said[-3:]))
 
         # d -- a commit with a filter text and Hide records on
         hide = box(log, "Hide records (grey rows)")

@@ -22,10 +22,18 @@ The rows replay starting placements: the six measured on Linux that
 reached the converged path, and twenty more from a seeded draw of the same
 spread. A nudge reaches the case when the solve converged with conflicts:
 before the fix, a status 0 with conflicting joints named; after it, the
-warning. Every nudge must end at -1 with Box where it was, and at least one
-must reach the case, or the row says it tested nothing -- round-off differs
-between platforms, so the count is reported.
+warning. Every nudge must end at -1 with Box where it was. How many reach
+the case is reported and not claimed: it is round-off, of the platform and
+of all that is written on the way (a worker that no longer made the box
+again for nothing, its corners the same but for the last digits, met it 0
+times of the 26 where it had 3; register 1075).
+
+That the case is met is claimed where it is made on purpose: two distances,
+5 and 10, asked of the same two faces. The solver drops the second and
+converges on the first from wherever Box starts, so every solve names a
+conflict and has an answer to move Box by.
 """
+
 import random
 import unittest
 
@@ -148,7 +156,6 @@ class TestConflictingSolve(_SolveStatusCase):
               % (len(hits), len(seen), hits))
         wrong = [(i, status, moved) for i, _, status, moved in seen if status != -1 or moved]
         self.assertEqual(wrong, [], "(nudge, status, Box moved): failed and unmoved claimed")
-        self.assertTrue(hits, "no nudge reached the case")
 
     def testAConflictingSolveFailsAndMovesNothingHere(self):
         self.check(self.replay("ConflictHere", lambda doc: doc.recompute()))
@@ -171,6 +178,57 @@ class TestConflictingSolve(_SolveStatusCase):
               % (len(hits), len(seen), hits))
         wrong = [(i, status, moved) for i, _, status, moved in seen if status != -1 or moved]
         self.assertEqual(wrong, [], "(nudge, status, Box moved): failed and unmoved claimed")
+
+    def twoDistances(self, name, start, recompute):
+        """Two distances asked of the same two faces, Box at `start`. Whether
+        the solve met the case, its status, and whether Box moved"""
+        doc = App.newDocument(name)
+        try:
+            asm = doc.addObject("Assembly::AssemblyObject", "Assembly")
+            joints = asm.newObject("Assembly::JointGroup", "Joints")
+            box = asm.newObject("Part::Box", "Box")
+            box2 = asm.newObject("Part::Box", "Box2")
+            doc.recompute()
+            ground = joints.newObject("App::FeaturePython", "Ground")
+            JointObject.GroundedJoint(ground, box2)
+            faces = [[box2, ["Face6", "Vertex7"]], [box, ["Face6", "Vertex7"]]]
+            pair = []
+            for distance in (5, 10):
+                joint = joints.newObject("App::FeaturePython", "Distance%d" % distance)
+                JointObject.Joint(joint, JointObject.JointTypes.index("Distance"))
+                joint.Proxy.setJointConnectors(joint, faces)
+                joint.Distance = distance
+                joint.Suppressed = True
+                pair.append(joint)
+            box.Placement = start
+            doc.recompute()
+            before = box.Placement
+            heard = len(self.heard)
+            for joint in pair:
+                joint.Suppressed = False
+            recompute(doc)
+            s = self.status(asm)
+            met = len(self.heard) > heard or (s[1] == 0 and bool(s[2]))
+            return met, s[1], not box.Placement.isSame(before, 1e-9)
+        finally:
+            App.closeDocument(doc.Name)
+
+    def testASolveThatConvergesOnPartOfAConflictMovesNothing(self):
+        """The case made on purpose, here and by a worker: met every time,
+        failed every time, nothing moved"""
+        starts = (
+            App.Placement(V(10, 20, 30), App.Rotation(15, 25, 35)),
+            App.Placement(V(-40, 7, 12), App.Rotation(-60, 40, 5)),
+            App.Placement(V(3, -25, -31), App.Rotation(80, -35, 70)),
+        )
+        for how, recompute in (("here", lambda doc: doc.recompute()), ("worker", self.byWorker)):
+            for i, start in enumerate(starts):
+                with self.subTest(by=how, start=i):
+                    self.assertEqual(
+                        self.twoDistances("TwoDistances", start, recompute),
+                        (True, -1, False),
+                        "(the case met, status, Box moved)",
+                    )
 
     def redundantPair(self, name, recompute):
         """A second fixed joint the same as the first: redundant, not

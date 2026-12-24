@@ -1988,7 +1988,7 @@ class TaskAssemblyCreateView(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
             vertex_name = ""
         else:
             newPos = App.Vector(cursor_info["x"], cursor_info["y"], cursor_info["z"])
-            vertex_name = UtilsAssembly.findElementClosestVertex(self.assembly, ref, newPos)
+            vertex_name = UtilsAssembly.findElementClosestVertex(ref, newPos)
 
         ref = UtilsAssembly.addVertexToReference(ref, vertex_name)
 

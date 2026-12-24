@@ -5481,6 +5481,15 @@ fc_add_gui_test(GuiAssemblyPartsPicked_tests_run assembly-parts-picked.py
 fc_add_gui_test(GuiJointPanelClicksPassSymbols_tests_run joint-panel-clicks-pass-symbols.py
                 --timeout 240)
 
+# What is selected stays the only thing on top, drawn and picked, when the
+# children of its container change (register 1047). Freed memory is
+# overwritten for the run (glibc's MALLOC_PERTURB_): a node read after it was
+# destroyed fails the row, where it could pass on what the memory still holds.
+fc_add_gui_test(GuiOnTopSelectionAfterRegroup_tests_run on-top-selection-after-regroup.py
+                --timeout 300)
+set_property(TEST GuiOnTopSelectionAfterRegroup_tests_run APPEND PROPERTY ENVIRONMENT
+             "MALLOC_PERTURB_=165")
+
 # The exploded view's "Align to...": the dragger goes to the element's point
 # under the pointer; each move raised a TypeError (register 1017)
 fc_add_gui_test(GuiAssemblyExplodedAlign_tests_run assembly-exploded-align.py

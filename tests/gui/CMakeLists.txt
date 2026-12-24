@@ -261,6 +261,11 @@ fc_add_gui_test(GuiServeSheetMetal_tests_run serve-sheet-metal.py
 # (docs/SheetMetal.md sec 5.1, 8.1).
 fc_add_gui_test(GuiSheetMetalPanels_tests_run sheet-metal-panels.py
                 --timeout 120)
+# A flange whose edge is gone and only the other half of the edge it came
+# of is left: its panel takes that one, marked as related and not the same
+# element, and takes none where two are related (register 1048).
+fc_add_gui_test(GuiSheetMetalRelatedEdge_tests_run sheet-metal-related-edge.py
+                --timeout 200)
 # Sheet metal's rule panel: its card, the values the card gives and the ones
 # set by hand, reset, OK and Cancel (docs/SheetMetal.md sec 4.6, 8.1).
 fc_add_gui_test(GuiSheetMetalRulePanel_tests_run sheet-metal-rule-panel.py
@@ -672,6 +677,19 @@ fc_add_gui_test(GuiDressUpListSort_tests_run dressup-list-sort.py
 # and shown -- the row marked, the element selected, a line in the panel --
 # not taken silently; OK keeps it, Cancel leaves it missing.
 fc_add_gui_test(GuiDressUpRefoundEdge_tests_run dressup-refound-edge.py
+                --timeout 200)
+# Where nothing came of the lost element (register 1048): the one element
+# that is only related to it -- the other half of an edge that was split --
+# is taken in the panel and marked "related, not the same element"; of
+# several such none is taken, the row stays missing and says there are
+# several.
+fc_add_gui_test(GuiDressUpRelatedEdge_tests_run dressup-related-edge.py
+                --timeout 200)
+# The sketcher's Fix external geometry writes a reference without showing
+# which element it took: so only the one that came of the lost geometry;
+# of several, or of what is only related, nothing is changed, and it says
+# how many references it left (register 1048).
+fc_add_gui_test(GuiSketchFixExternalCertain_tests_run sketch-fix-external-certain.py
                 --timeout 200)
 # And one that was not missing: a reference whose name has become another
 # element's in a recompute, the element it was on still there (the guard of

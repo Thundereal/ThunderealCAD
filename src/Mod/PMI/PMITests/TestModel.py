@@ -942,6 +942,33 @@ class TestRepair(Base):
         self.assertNotIn("history", top.ConditionMessage)
         self.assertAlmostEqual(top.Shape.Area, area, 6)
 
+    def test_the_other_half_does_not_answer_for_a_half_that_is_gone(self):
+        # A slot cuts the top in two and the reference is made on the right
+        # half. Then a step takes that half away. The left half came of the
+        # same face, and is another face: the reference was moved onto it
+        # "by history" -- marked for the user to look at, but moved. A
+        # recompute never guesses (the user, 2026-12-13): it is missing, and
+        # drawn where it was (register 1048).
+        slot = self.doc.addObject("PartDesign::SubtractiveBox", "Slot")
+        self.body.addObject(slot)
+        slot.Length, slot.Width, slot.Height = 2, 22, 5
+        slot.Placement = App.Placement(V(30, -1, 8), App.Rotation())
+        self.recompute()
+        half = self.feature(V(36, 5, 10))
+        self.recompute()
+        self.assertEqual(half.Condition, "Ok", half.ConditionMessage)
+        area = half.Shape.Area
+        self.assertAlmostEqual(area, 8 * 20, 6)
+        step = self.doc.addObject("PartDesign::SubtractiveBox", "Step")
+        self.body.addObject(step)
+        step.Length, step.Width, step.Height = 10, 22, 3
+        step.Placement = App.Placement(V(32, -1, 9), App.Rotation())
+        self.doc.recompute()
+        self.assertEqual(half.Condition, "Broken", half.ConditionMessage)
+        self.assertIn("missing", half.ConditionMessage)
+        self.assertNotIn("history", half.ConditionMessage)
+        self.assertAlmostEqual(half.Shape.Area, area, 6)
+
     def test_a_smaller_face_on_the_same_plane_is_missing(self):
         # The lid made again, smaller: its top is on the same plane, but it is not
         # the face the reference was made on. Same surface is not the same face:

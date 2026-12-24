@@ -9727,8 +9727,10 @@ TEST_F(TransactionLogTest, noFolderLeavesWithADocument)
         auto opened = App::GetApplication().openDocument(again.c_str());
         ASSERT_TRUE(opened);
         opened->getTransactionLog()->flush();
-        EXPECT_EQ(opened->getTransactionLog()->store().getMeta("file"), again)
-            << "what a recovery opens the document as";
+        // (as paths: on Windows the document's is written with '/')
+        const std::string as = opened->getTransactionLog()->store().getMeta("file");
+        EXPECT_TRUE(fs::u8path(as) == fs::u8path(again))
+            << "what a recovery opens the document as: " << as << ", not " << again;
         EXPECT_EQ(joined(valuesHolding(*opened->getTransactionLog(), words)), "");
         bool failed = false;
         for (const auto& row : opened->getTransactionLog()->store().transactions()) {

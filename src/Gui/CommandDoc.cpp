@@ -1077,6 +1077,20 @@ StdCmdRevert::StdCmdRevert()
 void StdCmdRevert::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
+    App::Document* doc = App::GetApplication().getActiveDocument();
+    if (doc && doc->isFileAnotherDocument()) {
+        // Nothing to go back to: said before the question, as the answer
+        // would be refused (register 1059)
+        QMessageBox::warning(
+            Gui::getMainWindow(),
+            qApp->translate("Std_Revert", "Revert document"),
+            qApp->translate("Std_Revert",
+                            "The file is another document by now, not a save of %1: there is "
+                            "nothing to go back to. %1 is as it was, with its changes. Save it "
+                            "under another name.")
+                .arg(QString::fromUtf8(doc->Label.getValue())));
+        return;
+    }
     QMessageBox msgBox(Gui::getMainWindow());
     msgBox.setIcon(QMessageBox::Question);
     msgBox.setWindowTitle(qApp->translate("Std_Revert","Revert document"));

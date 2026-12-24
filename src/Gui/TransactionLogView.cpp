@@ -5732,14 +5732,23 @@ void TransactionLogView::checkDisks()
     for (App::Document* doc : App::GetApplication().getDocuments()) {
         const std::string name = doc->getName();
         if (!doc->isFileChangedElsewhere()) {
-            _toldElsewhere.erase(name);
+            // Saved, here or under another name: the notice goes
+            if (_toldElsewhere.erase(name) && doc == _doc)
+                updateStatus();
             continue;
         }
-        if (!_toldElsewhere.insert(name).second)
+        // Said again where the file, told of as a save of this document, is
+        // another one by now
+        const bool another = doc->isFileAnotherDocument();
+        auto told = _toldElsewhere.find(name);
+        if (told != _toldElsewhere.end() && told->second == another)
             continue;
-        const QString text = tr("%1 was saved by another process: its changes are merged in at "
-                                "the next save here")
-                                 .arg(QString::fromUtf8(doc->Label.getValue()));
+        _toldElsewhere[name] = another;
+        const QString text =
+            (another ? tr("The file of %1 is another document by now: save %1 under another name")
+                     : tr("%1 was saved by another process: its changes are merged in at "
+                          "the next save here"))
+                .arg(QString::fromUtf8(doc->Label.getValue()));
         Base::Console().Message("%s\n", text.toUtf8().constData());
         if (auto main = getMainWindow())
             main->showMessage(text, 10000);
@@ -6850,6 +6859,8 @@ void TransactionLogView::updateStatus()
         modeText += QStringLiteral(", ")
                   + tr("a save waits on the merge of %1")
                         .arg(QString::fromStdString(_doc->pendingSaveMerge()));
+    else if (_doc->isFileAnotherDocument())
+        modeText += QStringLiteral(", ") + tr("its file is another document: save under another name");
     else if (_doc->isFileChangedElsewhere())
         modeText += QStringLiteral(", ") + tr("saved by another process: merged at the next save");
     _status->setText(tr("%1 [%5]: %2, %3, session %4")

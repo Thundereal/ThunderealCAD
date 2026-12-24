@@ -4685,6 +4685,12 @@ fc_add_gui_test(GuiSaveMergesAnotherProcess_tests_run
                 save-merges-another-process.py
                 --timeout 180)
 
+# A wholly different document in the place of an open one's file: Save and Revert are
+# refused with that reason, nothing is merged, and the panel says so (register 1059)
+fc_add_gui_test(GuiAnotherDocumentInTheFilesPlace_tests_run
+                another-document-in-the-files-place.py
+                --timeout 180)
+
 # Every save names who asked for it (docs/HandsOnQueue.md entry 167).
 fc_add_gui_test(GuiSaveTrigger_tests_run
                 save-trigger.py

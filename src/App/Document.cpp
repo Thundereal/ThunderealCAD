@@ -100,6 +100,7 @@ recompute path. Also, it enables more complicated dependencies beyond trees.
 #include <App/DocumentPy.h>
 #include <Base/Console.h>
 #include "NamesOnly.h"
+#include "ExportSet.h"
 #include "SaveTrigger.h"
 #include <Base/ConsoleContext.h>
 #include <Base/Exception.h>
@@ -7257,6 +7258,25 @@ bool Document::saveAs(const char* _file)
     // of save() protects a file opened, not one asked for.
     d->fileSchema = 0;
 
+    // The links name their files from the folder the document is in now
+    // (register 1069). It is no step: what the log holds of them is stale
+    const auto stale = [this](const LinkWays& ways) {
+        if (!d->transactionLog)
+            return;
+        std::set<const PropertyContainer*> owners;
+        for (const auto& way : ways) {
+            const PropertyContainer* owner = way.first->getContainer();
+            if (!owner || !owners.insert(owner).second)
+                continue;
+            std::vector<Property*> props;
+            owner->getPropertyList(props);
+            for (const Property* prop : props)
+                d->transactionLog->forgetValue(*prop);
+        }
+    };
+    const LinkWays moved = linksFollowOwnerFile(*this, hadFile);
+    stale(moved);
+
     try {
         return save();
     }
@@ -7272,6 +7292,8 @@ bool Document::saveAs(const char* _file)
                 this->Label.setValue(hadLabel);
                 this->Uid.touch();
                 d->fileSchema = hadSchema;
+                linksAsBefore(moved);
+                stale(moved);
                 if (d->transactionLog)
                     d->transactionLog->placesTakenBack();
                 // The lock file beside a file that is not there; one that
@@ -7302,6 +7324,8 @@ bool Document::saveCopy(const char* _file, bool withHistory) const
             ~Guard() { flag = was; }
         } guard(d->savingWithoutHistory, !withHistory);
         App::LibraryPaths::settle(const_cast<Document&>(*this), true);
+        // Its links say their files from where the copy is (register 1069)
+        CopyPaths copy(this, file);
         bool result = saveToFile(file.c_str());
         return result;
     }

@@ -27310,9 +27310,9 @@ said the folder; a set of files moved, or sent, was not found from such a step.
 - Built first for a file in the folder or below only: one beside it kept the
   full path, while the document said `../`. Found by asking what a link to
   another disk says, and measured (2026-12-25).
-- Saved elsewhere, a document writes the ways its links have, from the old
-  folder, and its history says the same. That such a document does not find its
-  links from the new folder is not of this register.
+- Saved elsewhere, a document wrote the ways its links had, from the old
+  folder, and its history said the same. That such a document did not find its
+  links from the new folder is 39.13.
 - The log knows the values stored with a full path (`_fullLinks`) and looks at
   those again at each save, so nothing else is read for it. A log whose values
   were cleaned before links were looked at is gone through once more: the mark in
@@ -27328,6 +27328,62 @@ the document word for word too.
 Tests: `Document.LinkBeforeFirstSaveCases`, `NamesOnly.aLinkSaysItsFilesPlaceFromTheDocument`.
 The history and the document of one save are compared, not either with what a
 way looks like.
+
+### 39.13 A document saved elsewhere finds its files (register 1069, 2026-12-25)
+
+A link keeps the way to its file from the folder of its document. `saveAs()`
+gave the document another file and left each way as it was: the session went on
+finding the files, it had them open; the document opened again from the new
+folder found none of those the way did not lead to from there, or took a file
+of the same name that happened to lie at the old way. The released 26.3.0 does
+the same (measured on Windows by g1pro).
+
+Step one, the document:
+
+- `saveAs()` to another file says each link of the document again
+  (`linksFollowOwnerFile`): the file it names by its way from the old folder,
+  said from the new one in the link's own path mode, by the links' one rule
+  (`DocInfo::getDocPathFrom`, both ways). A relative way stays relative, a full
+  path (`Absolute`, `Canonical`) stays, a library link keeps its library beside
+  the way. No file is looked for at the new place: a file of the same name at
+  the old way from the new folder is not taken, and a link that was lost stays
+  lost by the same full place. Plain links, sub links, their lists and an
+  expression are in the tests; a link array, a binder and a sheet hold the same
+  one element (39.12). A pin or a live branch of the document's own file names
+  no file and is left; that, and a library link, are so by the code and in no
+  test yet.
+- It is no step. The log is told that what it holds of the owners is stale
+  (`forgetValue`), so the next snapshot takes the links as they are.
+- A Save As that fails with nothing written puts every way back
+  (`linksAsBefore`) with the file name and the label (register 933).
+- `saveCopy()` writes the copy's links from where the copy is (`CopyPaths`, read
+  by `PropertyXLink::Save`) and changes nothing in the open document: its next
+  save writes the ways it had. A set exported says its own as before
+  (`ExportSetPaths`), and so does what the log captures.
+
+What step one leaves, measured on it:
+
+- The history that goes into the file of the Save As itself says the links by
+  their old ways; the save after it says the new ones too. 39.12's rule, the
+  history says a link's file as the document of the same save does, does not
+  hold for that one file. `LinkBeforeFirstSaveCases` says so in an INFO line.
+- Rows older than the Save As say ways from the old folder and are read from
+  the new one. A look at an older step shows a link at a wrong file or none;
+  back at the head, a link whose last change is such a row is lost, and saved
+  then, lost in the file. Links no step in between changed are untouched. Undo
+  and redo in the session hold: they keep the links, not the text.
+
+Step two, ruled 2026-12-25 and not built yet: the stored link values are said
+again from the new folder under the hashes they are known by, in the copy that
+goes into the new file first and in the live store once the save is in. A value
+means the file it names, not the text of the way.
+
+Beside it, register 1072: a document opened while a file an expression reads is
+away, then saved, loses the expression's link to it, wherever it is saved. The
+test of a lost link here looks at the links and not at the expression.
+
+Tests: `Document.SaveAsKeepsLinksCases` (both forms where the form matters),
+`LinkWaysTest` for the five path modes, which Python cannot set.
 
 ### 39.14 A recompute inside a step, and instances a step through the log makes anew (register 1027, 2026-12-25)
 

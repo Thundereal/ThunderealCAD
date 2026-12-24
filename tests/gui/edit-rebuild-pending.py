@@ -116,6 +116,12 @@ import FreeCADGui
 import Part
 from PySide import QtCore, QtGui, QtWidgets
 
+# The row's clock. time.monotonic() ticks at 15.6 ms on Windows under Python
+# 3.12: the edit's gap and its bound came out one tick apart, and the
+# reference recapture as 0.000 s, so the claim was decided by where a tick
+# fell (994)
+clock = time.perf_counter
+
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 PATH = os.path.join(OUT, "pending.FCStd")
@@ -199,8 +205,8 @@ def check(name, cond, detail=""):
 
 
 def pump(seconds):
-    end = time.monotonic() + seconds
-    while time.monotonic() < end:
+    end = clock() + seconds
+    while clock() < end:
         QtWidgets.QApplication.processEvents()
         time.sleep(0.005)
 
@@ -235,14 +241,14 @@ def edit(obj, shape, watch=1.5, stop=None):
     assignment over the next \\a watch seconds (or until \\a stop says so),
     and the mesh calls made meanwhile."""
     before = calls()
-    t0 = time.monotonic()
+    t0 = clock()
     obj.Shape = shape
-    longest = time.monotonic() - t0
-    last = time.monotonic()
+    longest = clock() - t0
+    last = clock()
     end = last + watch
-    while time.monotonic() < end and not (stop and stop()):
+    while clock() < end and not (stop and stop()):
         QtWidgets.QApplication.processEvents()
-        now = time.monotonic()
+        now = clock()
         longest = max(longest, now - last)
         last = now
         time.sleep(0.005)
@@ -265,19 +271,19 @@ def edit_timed(obj, shape, widgets, watch=FRAME_WATCH):
     for x, c in zip(widgets, counts):
         x.installEventFilter(c)
     before = calls()
-    t0 = time.monotonic()
+    t0 = clock()
     obj.Shape = shape
-    assign = time.monotonic() - t0
+    assign = clock() - t0
     out = {"gap": assign, "assign": assign, "frame": 0.0, "painted": False,
            "frame_after": None, "landing_gap": None, "landed_after": None}
     if not pending(vp):
         out["landing_gap"], out["landed_after"] = out["gap"], 0.0
-    last = time.monotonic()
+    last = clock()
     end = last + watch
     while (out["landed_after"] is None and not out["painted"]
-           and time.monotonic() < end):
+           and clock() < end):
         QtWidgets.QApplication.processEvents()
-        now = time.monotonic()
+        now = clock()
         if widgets and all(c.n > 0 for c in counts):
             out["painted"], out["frame_after"] = True, now - t0
         if pending(vp):
@@ -301,12 +307,12 @@ def settle_painted(widgets, watch=FRAME_WATCH):
     for x, c in zip(widgets, counts):
         x.installEventFilter(c)
     longest = 0.0
-    last = time.monotonic()
+    last = clock()
     end = last + watch
     painted = False
-    while time.monotonic() < end and not painted:
+    while clock() < end and not painted:
         QtWidgets.QApplication.processEvents()
-        now = time.monotonic()
+        now = clock()
         longest = max(longest, now - last)
         last = now
         painted = bool(widgets) and all(c.n > 0 for c in counts)
@@ -319,11 +325,11 @@ def settle_painted(widgets, watch=FRAME_WATCH):
 def settle_gap(seconds):
     """The GUI thread's longest gap over the next \\a seconds."""
     longest = 0.0
-    last = time.monotonic()
+    last = clock()
     end = last + seconds
-    while time.monotonic() < end:
+    while clock() < end:
         QtWidgets.QApplication.processEvents()
-        now = time.monotonic()
+        now = clock()
         longest = max(longest, now - last)
         last = now
         time.sleep(0.005)
@@ -334,16 +340,16 @@ def land(obj, t0, limit=60.0):
     """Pump until the object's rebuild lands: (seconds from \\a t0, the
     longest gap of the turn it landed in)."""
     vp = obj.ViewObject
-    last = time.monotonic()
+    last = clock()
     end = last + limit
-    while pending(vp) and time.monotonic() < end:
+    while pending(vp) and clock() < end:
         QtWidgets.QApplication.processEvents()
-        now = time.monotonic()
+        now = clock()
         if not pending(vp):
             return now - t0, now - last
         last = now
         time.sleep(0.005)
-    return (None, None) if pending(vp) else (time.monotonic() - t0, 0.0)
+    return (None, None) if pending(vp) else (clock() - t0, 0.0)
 
 
 def need(obj, row, t0):
@@ -352,7 +358,7 @@ def need(obj, row, t0):
     if pending(obj.ViewObject):
         return True
     note("FAIL setup: %s -- %s was not pending %.3f s after its edit"
-         % (row, obj.Name, time.monotonic() - t0))
+         % (row, obj.Name, clock() - t0))
     return False
 
 
@@ -603,13 +609,13 @@ def run():
 
     # the slow edit
     FreeCADGui.Selection.clearSelection()
-    t_edit = time.monotonic()
+    t_edit = clock()
     timed = edit_timed(plate, shapes[0], widgets)
     made = timed["calls"]
     early = None
     if need(plate, "the picture before the wash delay", t_edit):
         early = colour(image(view, os.path.join(OUT, "early.png")), xy, flip)
-    pump(max(0.0, 0.45 - (time.monotonic() - t_edit)))
+    pump(max(0.0, 0.45 - (clock() - t_edit)))
     washed = None
     if need(plate, "the picture after the wash delay", t_edit):
         washed = [colour(image(v, os.path.join(OUT, "washed-%d.png" % k)), at(v, centre), flip)
@@ -687,7 +693,7 @@ def run():
         if pending(plate.ViewObject) or len(rearmed) >= 2:
             return
         rearmed.append(row)
-        t_edit = time.monotonic()
+        t_edit = clock()
         edit(plate, shapes[0].copy(), watch=0.05)
         pump(0.6)
         note("INFO %s: the plate had landed; given a fresh copy of its shape, pending %s"
@@ -701,11 +707,11 @@ def run():
             x.installEventFilter(painted)
         builds0 = FreeCADGui.visualBuildStats()["count"]
         longest = 0.0
-        last = time.monotonic()
+        last = clock()
         end = last + 1.0
-        while time.monotonic() < end:
+        while clock() < end:
             QtWidgets.QApplication.processEvents()
-            now = time.monotonic()
+            now = clock()
             longest = max(longest, now - last)
             last = now
             time.sleep(0.005)
@@ -860,7 +866,7 @@ def run():
 
     # undone while pending: the old picture is the right one again
     doc.openTransaction("edit")
-    t_edit = time.monotonic()
+    t_edit = clock()
     edit(plate, shapes[1], watch=0.05)
     doc.commitTransaction()
     if need(plate, "an undo while pending", t_edit):
@@ -878,7 +884,7 @@ def run():
     land(plate, t_edit)
 
     # superseded
-    t_edit = time.monotonic()
+    t_edit = clock()
     edit(plate, shapes[1], watch=0.1)
     if need(plate, "a second edit during the pending", t_edit):
         edit(plate, shapes[2], watch=0.1)
@@ -894,7 +900,7 @@ def run():
 
     # saved while pending: the thumbnail
     FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetBool("SaveThumbnail", True)
-    t_edit = time.monotonic()
+    t_edit = clock()
     edit(plate, shapes[3], watch=0.45)
     saving = need(plate, "the thumbnail of a save while pending", t_edit)
     path2 = os.path.join(OUT, "saved-pending.FCStd")
@@ -937,17 +943,17 @@ def run():
     # responsive meanwhile, and pictures the new shape unwashed
     land(plate, t_edit)
     old_only = at(view, FreeCAD.Vector(60.0, plate.Shape.BoundBox.Center.y + 5, 2))
-    t_edit = time.monotonic()
+    t_edit = clock()
     edit(plate, shapes[5], watch=0.45)
     if need(plate, "a picture saved while pending", t_edit):
         ticks = []
         beat = QtCore.QTimer()
-        beat.timeout.connect(lambda: ticks.append(time.monotonic()))
+        beat.timeout.connect(lambda: ticks.append(clock()))
         beat.start(50)
-        t_save = time.monotonic()
+        t_save = clock()
         path3 = os.path.join(OUT, "saved-picture.png")
         view.saveImage(path3, 0, 0, "#ffffff")
-        took = time.monotonic() - t_save
+        took = clock() - t_save
         beat.stop()
         pic = QtGui.QImage(path3)
         new_c = colour(pic, xy, flip_file)
@@ -975,7 +981,7 @@ def run():
     land(plate, t_edit)
     died0 = Part.meshServiceInfo().get("Died", 0)
     os.environ[CRASH] = str(len(shapes[6].Faces))
-    t_edit = time.monotonic()
+    t_edit = clock()
     try:
         # pending asked at once: the helper dies within a turn or two
         plate.Shape = shapes[6]
@@ -1022,7 +1028,7 @@ def run():
     blue0 = colour(image(view, os.path.join(OUT, "blue-resident.png")), xy, flip)
     plate.ViewObject.ShapeAppearance = FreeCAD.Material(DiffuseColor=RED)
     pump(0.5)
-    t_edit = time.monotonic()
+    t_edit = clock()
     # a copy: no mesh on it, so the edit claims one and goes pending; washed
     # by the time it returns
     edit(plate, shapes[3].copy(), watch=0.45)
@@ -1031,10 +1037,10 @@ def run():
         pump(0.2)
         blue = colour(image(view, os.path.join(OUT, "blue-pending.png")), xy, flip)
         nfaces = len(plate.Shape.Faces)
-        t_w = time.monotonic()
+        t_w = clock()
         # per face, and not one colour for all (which is the whole object's)
         plate.ViewObject.DiffuseColor = [GREEN if k % 2 else GREEN2 for k in range(nfaces)]
-        face_gap = max(time.monotonic() - t_w, settle_gap(0.3))
+        face_gap = max(clock() - t_w, settle_gap(0.3))
         still = pending(plate.ViewObject)
         green_early = colour(image(view, os.path.join(OUT, "green-pending.png")), xy, flip)
         landed_after, _ = land(plate, t_edit)
@@ -1063,7 +1069,7 @@ def run():
 
     # deleted while pending
     land(plate, t_edit)
-    t_edit = time.monotonic()
+    t_edit = clock()
     # a shape not meshed before: shapes[0]'s mesh is resident and would land at once
     edit(plate, shapes[4], watch=0.45)
     if need(plate, "deleting while pending", t_edit):
@@ -1088,7 +1094,7 @@ def run():
     link.Placement.Base = FreeCAD.Vector(0, -800, 0)
     idoc.recompute()
     pump(0.5)
-    land(pair, time.monotonic())
+    land(pair, clock())
     iview = FreeCADGui.getDocument(idoc.Name).activeView()
     iview.setAnimationEnabled(False)
     iview.viewTop()
@@ -1112,7 +1118,7 @@ def run():
     if roots <= 0:
         note("FAIL setup: an instanced compound's old picture -- it was not built instanced")
     else:
-        t_edit = time.monotonic()
+        t_edit = clock()
         edit(pair, compound(shapes[8]), watch=0.45)
         if need(pair, "an instanced compound's old picture kept while pending", t_edit):
             ip = colour(image(iview, os.path.join(OUT, "instanced-pending.png")), ixy, flip)

@@ -420,6 +420,9 @@ public:
      * content there, or copied in where it has none.
      */
     void settleInPlace(const std::string& folder);
+    /// The file `path` as a blob read where it is, for an archive to take in;
+    /// null where it cannot be read.
+    FileBlobHandle blobInPlace(const std::string& path);
     /// How many live blobs are read in place.
     size_t inPlaceCount() const;
     /// Every blob of the folder `folder` read in place and held as a

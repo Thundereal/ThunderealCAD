@@ -540,6 +540,13 @@ void Application::renameDocument(const char *OldName, const char *NewName)
     THROWM(Base::RuntimeError, "Renaming document internal name is no longer allowed!")
 }
 
+namespace
+{
+/// The document being made is for a file about to be read: what is asked of it
+/// before that is said once it is (DocumentP::logSaidLater).
+bool newForFile = false;
+}  // namespace
+
 Document* Application::newDocument(const char * Name, const char * UserName, bool createView,
                                    bool tempDoc, bool clearTemp)
 {
@@ -597,6 +604,7 @@ Document* Application::newDocument(const char * Name, const char * UserName, boo
     // create the FreeCAD document
     std::unique_ptr<Document> newDoc(new Document(name.c_str()));
     newDoc->setStatus(Document::TempDoc, tempDoc);
+    newDoc->d->logSaidLater = newForFile;
 
     auto oldActiveDoc = _pActiveDoc;
     auto doc = newDoc.release(); // now owned by the Application
@@ -1382,7 +1390,11 @@ Document* Application::openDocumentPrivate(const char * FileName,
     // to only contain valid ASCII characters but the user name will be kept.
     if(!label)
         label = name.c_str();
-    Document* newDoc = newDocument(name.c_str(),label,isMainDoc && createView);
+    Document* newDoc = nullptr;
+    {
+        Base::FlagToggler<> forFile(newForFile);
+        newDoc = newDocument(name.c_str(),label,isMainDoc && createView);
+    }
     newDoc->d->openedInGroup = getInputGroup();
 
     // Who the document is, not a change to it (docs/TransactionLogJournal.md sec

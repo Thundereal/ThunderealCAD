@@ -38,6 +38,7 @@
 #endif
 
 #include <Base/Console.h>
+#include <QStorageInfo>
 #include <Base/Exception.h>
 #include <Base/FileInfo.h>
 #include <Base/Interpreter.h>
@@ -1381,23 +1382,37 @@ bool TransactionLogCore::adoptEmbedded(const std::string& path, const std::strin
     Base::FileInfo(_path + "-shm").deleteFile();
     // 60 MB for a document of 18000 objects, at the end of its open
     const bool cloned = cloneFile(path, _path);
-    if (!cloned && !Base::FileInfo(path).copyTo(_path.c_str())) {
-        FC_ERR("cannot adopt the embedded history of " << _history.path());
-        // The file has it still; the next save over it would not (register 857)
-        Base::Console().userWarning(
-            _history.path(),
-            "The history of '%s' could not be opened: it could not be copied to '%s'. Is the "
-            "disk full? The document itself is open, and its history is still in the file; "
-            "saving over the file replaces it with one that starts now.\n",
-            _history.path().c_str(),
-            _path.c_str());
+    std::string why;
+    if (std::getenv("FC_TXNLOG_COPY_FAILS")) {
+        why = "told to fail (FC_TXNLOG_COPY_FAILS)";   // see beginEmbed()
+    }
+    else if (!cloned && !Base::FileInfo(path).copyTo(_path.c_str())) {
+        why = "it could not be copied to '" + _path + "'";
+    }
+    else {
+        // A blob of the file's store may not be written, and on Windows the
+        // copy of a file takes that with it: the log writes to its own.
+        Base::FileInfo(_path).setPermissions(Base::FileInfo::ReadWrite);
+        try {
+            openStore();
+        }
+        catch (const Base::Exception& e) {
+            // The copy is there and there is no room to work in it
+            why = e.what();
+        }
+    }
+    if (!why.empty()) {
+        FC_ERR("cannot adopt the embedded history of " << _history.path() << ": " << why);
+        // The file has it still, and every save keeps it there (registers 857,
+        // 1008: Document::keepHistory())
+        _notAdopted = true;
+        TransactionLog::sayNotRead(_history.path(), why, _history.directory(),
+                                   Base::FileInfo(path).size());
+        _store.reset();
+        TransactionLog::deleteStore(_path);
         openStore();
         return false;
     }
-    // A blob of the file's store may not be written, and on Windows the
-    // copy of a file takes that with it: the log writes to its own.
-    Base::FileInfo(_path).setPermissions(Base::FileInfo::ReadWrite);
-    openStore();
     _namesOnly = _store->getMeta("names_only") == saveMark(*_store);
     // A folder's own copy (sec 38.9): what changes from here is what its
     // next save plays into it, so the record starts before anything else
@@ -1802,10 +1817,30 @@ TransactionStore& TransactionLogCore::store()
     return *_reader;
 }
 
+namespace {
+
+/// A copy of the store being written, taken away again unless it became whole.
+/// Made before the store that writes it is opened, so closed after that is.
+struct PartOfCopy
+{
+    std::string path;
+    ~PartOfCopy()
+    {
+        if (!path.empty())
+            TransactionLog::deleteStore(path);
+    }
+};
+
+} // namespace
+
 TransactionLog::Embedded TransactionLogCore::beginEmbed(int64_t branch, const std::string& saveId,
                                                        const std::string& trigger)
 {
     flush();
+    // A copy that cannot be written, for the tests, where nothing else can
+    // make one fail (register 1008)
+    if (std::getenv("FC_TXNLOG_COPY_FAILS"))
+        THROWM(Base::RuntimeError, "told to fail (FC_TXNLOG_COPY_FAILS)");
     TransactionLog::Embedded out;
     out.saveId = saveId.empty() ? Base::Uuid::createUuid() : saveId;
     out.version = _nextVersion + 1;
@@ -1860,6 +1895,8 @@ TransactionLog::Embedded TransactionLogCore::embed(const std::string& saveDate, 
     Base::FileInfo(dir).createDirectories();
     out.path = dir + "/embed-" + out.saveId + ".db";
     Base::FileInfo(out.path).deleteFile();
+    // A part of a copy takes the room it is short of
+    PartOfCopy part {out.path};
     const double tState = split();
     _store->copyTo(out.path);
     auto copy = TransactionStore::openSQLite(out.path);
@@ -1871,6 +1908,7 @@ TransactionLog::Embedded TransactionLogCore::embed(const std::string& saveDate, 
     const double tRetain = split();
     copy->vacuum();
     copy.reset();
+    part.path.clear();
     const double tVacuum = split();
     out.seconds = tState + tCopy + tRetain + tVacuum;
     FC_LOG("embed: state and flush " << tState << "s, copy " << tCopy << "s, retention "
@@ -1895,6 +1933,8 @@ TransactionLog::Embedded TransactionLogCore::embedFolder(const std::string& save
     TransactionLog::Embedded out = beginEmbed(branch, saveId, trigger);
     out.path = target;
     Base::FileInfo(target).deleteFile();
+    // Nor is a part of one to be moved in with the stage
+    PartOfCopy part {target};
     const double tState = split();
     // What changed since the folder's last save, if that is what was
     // recorded, and the record starts again here either way: the copy
@@ -2004,6 +2044,7 @@ TransactionLog::Embedded TransactionLogCore::embedFolder(const std::string& save
     if (!out.updated || copy->freeShare() > 0.25)
         copy->vacuum();
     copy.reset();
+    part.path.clear();
     out.changes = changes.size();
     const double tVacuum = split();
     out.seconds = tState + tCopy + tRetain + tVacuum;
@@ -2869,6 +2910,84 @@ std::string TransactionLog::noteSave(const std::string& trigger)
     _c._store->setMeta("save:" + id, num + " " + std::to_string(_head)
                                          + (trigger.empty() ? std::string() : " " + trigger));
     return num + " " + id;
+}
+
+bool TransactionLog::notAdopted() const
+{
+    return _c._notAdopted;
+}
+
+bool TransactionLog::isOpen() const
+{
+    return _c._store != nullptr;
+}
+
+std::string TransactionLog::plainReason(const std::string& what,
+                                        const std::vector<std::string>& dirs)
+{
+    if (what.find("disk is full") != std::string::npos) {
+        std::string least;
+        qint64 room = -1;
+        for (const auto& dir : dirs) {
+            const QStorageInfo disk(QString::fromUtf8(dir.c_str()));
+            if (disk.isValid() && (room < 0 || disk.bytesAvailable() < room)) {
+                room = disk.bytesAvailable();
+                least = dir;
+            }
+        }
+        if (least.empty())
+            return "the disk is full";
+        // The first is the document's place among the temporary files
+        return (least == dirs.front() ? "the disk of the temporary folder is full ("
+                                      : "the disk is full (") + least + ")";
+    }
+    std::string why = what;
+    const std::string mine = "Transaction log: ";
+    if (why.compare(0, mine.size(), mine) == 0)
+        why.erase(0, mine.size());
+    for (const char* sql : {" in CREATE ", " in COMMIT", " in INSERT ", " in PRAGMA ", " in BEGIN",
+                            " in UPDATE ", " in DELETE ", " in SELECT ", " in VACUUM", " in DROP "}) {
+        const auto at = why.find(sql);
+        if (at != std::string::npos)
+            why.erase(at);
+    }
+    return why;
+}
+
+void TransactionLog::sayNotRead(const std::string& name, const std::string& what,
+                                const std::string& dir, uint64_t need)
+{
+    const QStorageInfo disk(QString::fromUtf8(dir.c_str()));
+    const bool full = disk.isValid() && disk.bytesAvailable() < static_cast<qint64>(need);
+    const std::string why = plainReason(full ? "disk is full" : what, {dir});
+    Base::Console().userWarning(
+        name,
+        "The history of '%s' could not be read: %s. The document is open, and its history stays "
+        "in it: saving keeps it as it is. The steps of this session are not added to it. To go on "
+        "with the history, close the document and open it again when that is mended.\n",
+        name.c_str(),
+        why.c_str());
+}
+
+void TransactionLog::deleteStore(const std::string& path)
+{
+    for (const char* tail : {"", "-journal", "-wal", "-shm"})
+        Base::FileInfo(path + tail).deleteFile();
+}
+
+bool TransactionLog::copyStore(const std::string& from, const std::string& to)
+{
+    deleteStore(to);
+    const Base::FileInfo source(from);
+    if (!source.exists())
+        return false;
+    if (cloneFile(from, to)
+        || (source.copyTo(to.c_str()) && Base::FileInfo(to).size() == source.size())) {
+        Base::FileInfo(to).setPermissions(Base::FileInfo::ReadWrite);
+        return true;
+    }
+    deleteStore(to);
+    return false;
 }
 
 bool TransactionLog::savedAt(TransactionStore& store, const std::string& saveId,

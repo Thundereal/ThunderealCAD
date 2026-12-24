@@ -2117,12 +2117,42 @@ App::Property *Feature::retainElementEvidence(const App::PropertyLinkBase *refer
             _shapeVersions.push_back(std::move(version));
         }
     }
+    // What the referrer names as missing now was missing before this value
+    // was written: the value kept here is asked only for a name that is not
+    // found, not for one marked already. Each such element stays on the
+    // generation the referrer was held on, under its own key (elementKey()):
+    // moved with the link to the shape kept here, one it was never in, its
+    // number is some other element's, and the generation it was lost from,
+    // held by nobody, was let go of (989)
+    std::set<std::string> lost;
+    for (auto link : App::PropertyLinkBase::getElementReferences(this)) {
+        if (!link->getContainer() || referrerKey(link, getDocument()) != key)
+            continue;
+        std::vector<App::DocumentObject *> objs;
+        std::vector<std::string> subs;
+        link->getLinks(objs, true, &subs, false);
+        for (const auto &sub : subs) {
+            auto element = Data::findElementName(sub.c_str());
+            if (!element || !element[0] || !Data::hasMissingElement(element))
+                continue;
+            element += Data::missingPrefix().size();
+            if (shapePropertyOfElement(element) == &Shape)
+                lost.insert(elementKey(key, element));
+        }
+    }
+    // One held under its own key already stays where it is
+    for (const auto &version : _shapeVersions) {
+        if (version.prop != &Shape)
+            continue;
+        for (auto it = lost.begin(); it != lost.end();)
+            it = version.referrers.count(*it) ? lost.erase(it) : std::next(it);
+    }
     // A referrer holds one generation
     for (auto &version : _shapeVersions) {
         if (version.materialized == prop)
             version.referrers.insert(key);
-        else if (version.prop == &Shape)
-            version.referrers.erase(key);
+        else if (version.prop == &Shape && version.referrers.erase(key))
+            version.referrers.insert(lost.begin(), lost.end());
     }
     writeShapeVersionRefs();
     // Found again by what is kept here, the reference needs it no longer:

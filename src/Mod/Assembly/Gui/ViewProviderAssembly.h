@@ -296,6 +296,13 @@ public:
     // size on screen however far the view is zoomed
     Gui::So3DAnnotation* markerGroup = nullptr;
     fastsignals::scoped_connection connectCollisionMarkers;
+    // The joints' frames drawn again where the parts are, once, at the next
+    // turn of the event loop after a placement changed without a solve
+    // (AssemblyObject::signalFramesStale, register 1033)
+    fastsignals::scoped_connection connectFramesStale;
+    bool frameRedrawPending = false;
+    void scheduleFrameRedraw();
+    void redrawStaleFrames();
     // In edit, an arrow the mouse is over highlights the faces where the two
     // met, and a click selects them: the arrows, picked alone; the faces of
     // the one hovered (its index, -1 for none), drawn over everything

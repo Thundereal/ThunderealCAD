@@ -617,6 +617,26 @@ public:
     /// (signalSolverUpdate) since the program started: for the tests
     static long solverUpdates();
 
+    /// The joints' frames may be drawn where their parts no longer are: a
+    /// placement has changed without a solve of this assembly -- an undo, a
+    /// redo, a transaction rolled back, a write by a panel or a script
+    /// (register 1033). Emitted at each such change; the assembly's view
+    /// answers with redrawStaleFrames(), once for all of them.
+    fastsignals::signal<void()> signalFramesStale;
+    bool framesAreStale() const
+    {
+        return framesStale;
+    }
+    /// Every joint of this assembly told to draw its frames, and every
+    /// grounded joint its padlock, where the parts are now -- if a placement
+    /// has changed since they last were
+    void redrawStaleFrames();
+    /// ... and in any case
+    void redrawAllFrames();
+    /// How many joints have been told to draw their frames again since the
+    /// program started: for the tests
+    static long frameRedraws();
+
 protected:
     void onSettingDocument() override;
     void onDocumentRestored() override;
@@ -765,6 +785,14 @@ private:
 
     // True while solve() is running; breaks the solve()/updateSolveStatus() cycle.
     bool solveInProgress {false};
+
+    // True while setNewPlacements() writes what the solver found: whoever
+    // calls it has the frames drawn again itself
+    bool placingParts {false};
+    // A placement has changed and the frames were not drawn again since
+    // (signalFramesStale)
+    bool framesStale {false};
+    fastsignals::scoped_connection connFramesStale;
 
     /// The members into the Solver* properties, SolverStatus last
     void storeSolverState();

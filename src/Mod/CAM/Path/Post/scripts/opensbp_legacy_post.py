@@ -288,6 +288,11 @@ def arc(command):
     txt += format(GetValue(command.Parameters["J"]), ".4f") + ","
     txt += "T" + ","
     txt += dirstring
+    # Not upstream: a helix went round without going down. The plunge is from
+    # where the tool is, down above 0, as opensbp_post.py writes it
+    plunge = CurrentState["Z"] - command.Parameters.get("Z", CurrentState["Z"])
+    if abs(plunge) > 1e-7:
+        txt += "," + format(GetValue(plunge), ".4f")
     txt += "\n"
     return txt
 

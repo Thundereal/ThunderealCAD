@@ -302,6 +302,25 @@ class TestPostShortArcs(PathTestBase):
             text = self.legacy("estlcam_legacy", program(0.0003), args)
             self.assertIn(f"(Units: {unit})", text)
 
+    def test_opensbp_helix_goes_down(self):
+        path = Path.Path(
+            [
+                command("G0", X=5, Y=0, Z=20),
+                command("G1", X=5, Y=0, Z=1, F=5),
+                command("G2", X=-5, Y=0, Z=-1, I=-5, J=0, F=5),
+                command("G2", X=5, Y=0, Z=-3, I=5, J=0, F=5),
+                command("G2", X=-5, Y=0, Z=-3, I=-5, J=0, F=5),
+                command("G3", X=5, Y=0, Z=0, I=5, J=0, F=5),
+            ]
+        )
+        for args, unit in (("", 1), ("--inches", 25.4)):
+            text = self.legacy("opensbp_legacy", path, args)
+            found = [line.split(",") for line in text.splitlines() if line.startswith("CG")]
+            self.assertEqual(["1", "1", "1", "-1"], [words[7] for words in found])
+            self.assertEqual([9, 9, 8, 9], [len(words) for words in found], text)
+            for words, plunge in ((found[0], 2), (found[1], 2), (found[3], -3)):
+                self.assertAlmostEqual(plunge / unit, float(words[8]), delta=1e-4)
+
     def test_philips_circle(self):
         text = self.legacy("philips_legacy", program(0.0003))
         self.assertIn("G3 X30.000 Z20.000", self.check(text, "Z"))

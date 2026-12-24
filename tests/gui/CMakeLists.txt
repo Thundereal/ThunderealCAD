@@ -4437,6 +4437,14 @@ fc_add_gui_test(GuiPasteMakesWhatItPasted_tests_run
                 paste-makes-what-it-pasted.py
                 --timeout 400)
 
+# register 1003: what a paste brought goes to a worker when it is long, or a
+# copy of one that crashed a worker, as an edit's recompute does: the window
+# does not wait for it and does not die of it. One undo step; an undo
+# meanwhile drops the job.
+fc_add_gui_test(GuiPasteByWorker_tests_run
+                paste-by-worker.py
+                --timeout 600)
+
 # A document closed from inside a slice of its own view provider drain: the
 # slice's progress sequence runs events, a timer among them closes the
 # document, and the close deleted the Gui document the slice is a member

@@ -609,6 +609,8 @@ public:
         if (self->master->highlightcache == self->cache) {
           self->master->highlightcache.reset();
           self->master->renderer->clearHighlight();
+          // Lit still, only drawn anew: at the next frame
+          self->master->litnow.stale = true;
         }
         // Not erased here: that destroys this sensor inside its own
         // callback, and SoDataSensor::trigger() goes on writing to it
@@ -742,6 +744,31 @@ public:
   bool obeysrules;
   RenderCachePtr highlightcache;
   CoinPtr<SoPath> highlightpath;
+
+  // What setHighlight() lit, to light it again once something under its path
+  // has changed. The caller does so for what the pointer is over in the view;
+  // for what is lit from the tree nobody did, and it went dark as soon as its
+  // scene changed -- a 3D annotation at once, by the outline of its faces.
+  // The path is a copy: the caller reuses its own.
+  struct Lit
+  {
+    CoinPtr<SoPath> path;
+    int length = 0;
+    SoNode * tail = nullptr;
+    std::unique_ptr<SoDetail> detail;
+    uint32_t color = 0;
+    bool ontop = false;
+    bool wholeontop = false;
+    bool stale = false;
+
+    void clear() { *this = Lit(); }
+    // A node taken out of the scene has cut the path short
+    bool stands() const {
+      return path && path->getLength() == length && path->getTail() == tail;
+    }
+  };
+  Lit litnow;
+  void setHighlight(const Lit & lit);
   // SoFCRenderCacheManager::setHighlights: the details or paths (copies)
   // and colours, taken again from each scene capture() builds.
   struct HighlightEntry
@@ -1208,6 +1235,7 @@ SoFCRenderCacheManager::releaseScene()
   self->highlightcache.reset();
   self->highlightpath.reset();
   self->highlightitems.clear();
+  self->litnow.clear();
   self->vcache.reset();
   self->verifyprebuilt.reset();
   // a later capture is a whole new one
@@ -1279,17 +1307,31 @@ SoFCRenderCacheManager::setHighlight(SoPath * path,
     return;
   PRIVATE(this)->highlightpath = path;
 
-  RenderCachePtr cache = PRIVATE(this)->pathCache(path, ontop);
+  SoFCRenderCacheManagerP::Lit lit;
+  lit.path = path->copy();
+  lit.length = lit.path->getLength();
+  lit.tail = lit.path->getTail();
+  if (detail)
+    lit.detail.reset(detail->copy());
+  lit.color = color;
+  lit.ontop = ontop;
+  lit.wholeontop = wholeontop;
+  PRIVATE(this)->litnow = std::move(lit);
+  PRIVATE(this)->setHighlight(PRIVATE(this)->litnow);
+}
 
-  int order = ontop ? 1 : 0;
-  PRIVATE(this)->highlightcache = cache;
-  PRIVATE(this)->renderer->setHighlight(
+void
+SoFCRenderCacheManagerP::setHighlight(const Lit & lit)
+{
+  RenderCachePtr cache = pathCache(lit.path, lit.ontop);
+  this->highlightcache = cache;
+  this->renderer->setHighlight(
         cache->buildHighlightCache(
-          PRIVATE(this)->sharedcache, order, detail, color,
+          this->sharedcache, lit.ontop ? 1 : 0, lit.detail.get(), lit.color,
           SoFCRenderCache::PreselectHighlight
           | SoFCRenderCache::CheckIndices
-          | (wholeontop ? SoFCRenderCache::WholeOnTop : 0)),
-        wholeontop);
+          | (lit.wholeontop ? SoFCRenderCache::WholeOnTop : 0)),
+        lit.wholeontop);
 }
 
 RenderCachePtr
@@ -1345,6 +1387,7 @@ void
 SoFCRenderCacheManager::clearHighlight()
 {
   PRIVATE(this)->highlightitems.clear();
+  PRIVATE(this)->litnow.clear();
   PRIVATE(this)->highlightpath.reset();
   PRIVATE(this)->highlightcache.reset();
   PRIVATE(this)->renderer->clearHighlight();
@@ -1357,6 +1400,7 @@ SoFCRenderCacheManager::setHighlights(const std::vector<HighlightItem> & items)
   self->highlightpath.reset();
   self->highlightcache.reset();
   self->highlightitems.clear();
+  self->litnow.clear();
   for (auto & item : items) {
     if (item.detail)
       self->highlightitems.push_back({std::unique_ptr<SoDetail>(item.detail->copy()),
@@ -2020,6 +2064,14 @@ SoFCRenderCacheManager::render(SoGLRenderAction * action)
     PRIVATE(this)->usershaders = {};
     PRIVATE(this)->stack.clear();
     PRIVATE(this)->selnodeid.clear();
+  }
+
+  if (PRIVATE(this)->litnow.stale) {
+    PRIVATE(this)->litnow.stale = false;
+    if (PRIVATE(this)->litnow.stands())
+      PRIVATE(this)->setHighlight(PRIVATE(this)->litnow);
+    else
+      PRIVATE(this)->litnow.clear();
   }
 
   PRIVATE(this)->renderer->render(action);

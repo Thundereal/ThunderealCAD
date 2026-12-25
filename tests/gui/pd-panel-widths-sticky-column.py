@@ -18,7 +18,7 @@ so for the panels after the fillet's. Claims:
   - the dock dragged narrow during the fillet's edit is narrower than before;
   - the fillet's '+' and '-' and 'Clear': no fixed width, each able to go
     below Qt's minimum; '+' and '-' no wider than 30 px still;
-  - the common check boxes can go below Qt's minimum, the default radius box is;
+  - the common check boxes, the default radius box: below Qt's minimum;
   - the fillet's, Pad's, Revolution's and Hole's panels narrower than before;
   - the fillet's list scrolled sideways as far as it goes: its Element
     column drawn where it was, rows and title alike; a click there selects
@@ -204,12 +204,8 @@ def widths_part(gdoc):
     for text in ("Show preview", "Transparent preview", "Refine shape", "Use All Edges",
                  "Toggle mode"):
         c = by_text(QtWidgets.QCheckBox, text)
-        # Its few letters, to which it goes where there is no room for more; it
-        # is whole where the narrow panel has it (register 1155)
-        few = c.property("fitMinWidth") if c is not None else None
-        check("the check box '%s': can go below Qt's minimum" % text,
-              c is not None and few is not None and 0 < few < c.minimumSizeHint().width()
-              and few <= c.minimumWidth(), (few, widths(c)))
+        check("the check box '%s': below Qt's minimum" % text,
+              c is not None and 0 < c.minimumWidth() < c.minimumSizeHint().width(), widths(c))
     r = visible(name="filletRadius")
     # fitTaskWidgets() lowers a minimum to about ten letters and the arrows,
     # 80 here by the .ui; since register 953 the panel gives a number field its

@@ -393,7 +393,50 @@ int TaskTextFit::need() const
     return panel->minimumSizeHint().width();
 }
 
-void TaskTextFit::give(bool whole)
+int TaskTextFit::stepOf(int room) const
+{
+    int step = -1;
+    for (const Text& text : texts) {
+        if (text.from <= room) {
+            step = std::max(step, text.from);
+        }
+    }
+    return step;
+}
+
+void TaskTextFit::measure()
+{
+    constexpr int None = -1;
+    give(None);
+    least = need();
+    // What each takes of the page by itself, then all of them in that order:
+    // the first of a column pays for it, the shorter ones are whole with it
+    std::vector<std::pair<int, std::size_t>> order;
+    for (std::size_t i = 0; i < texts.size(); ++i) {
+        Text& text = texts[i];
+        text.from = 0;
+        if (!text.widget || text.whole <= text.few || text.widget->minimumWidth() != text.few) {
+            continue;
+        }
+        text.widget->setMinimumWidth(text.whole);
+        order.emplace_back(need() - least, i);
+        text.widget->setMinimumWidth(text.few);
+    }
+    std::stable_sort(order.begin(), order.end(), [](const auto& a, const auto& b) {
+        return a.first < b.first;
+    });
+    wholeNow = least;
+    for (const auto& [cost, i] : order) {
+        texts[i].widget->setMinimumWidth(texts[i].whole);
+        if (cost > 0) {
+            wholeNow = std::max(wholeNow, need());
+        }
+        texts[i].from = wholeNow;
+    }
+    given = wholeNow;
+}
+
+void TaskTextFit::give(int room)
 {
     for (Text& text : texts) {
         if (!text.widget) {
@@ -405,12 +448,12 @@ void TaskTextFit::give(bool whole)
         if (now != text.few && now != text.whole) {
             continue;
         }
-        const int want = whole ? text.whole : text.few;
+        const int want = text.from <= room ? text.whole : text.few;
         if (now != want) {
             text.widget->setMinimumWidth(want);
         }
     }
-    given = whole;
+    given = stepOf(room);
 }
 
 void TaskTextFit::giveForRoom()
@@ -418,12 +461,12 @@ void TaskTextFit::giveForRoom()
     if (!area || texts.empty()) {
         return;
     }
-    const bool whole = area->viewport()->width() >= wholeNow;
-    if (whole == given) {
+    const int room = area->viewport()->width();
+    if (stepOf(room) == given) {
         return;
     }
     Base::StateLocker guard(busy);
-    give(whole);
+    give(room);
     need();
     measured = state();
 }
@@ -564,9 +607,13 @@ void TaskTextFit::check()
                     Qt::UniqueConnection);
         }
         for (const Text& old : texts) {
+            if (old.widget != w) {
+                continue;
+            }
+            text.from = old.from;
             // its text changed while it had the old one's width
-            if (old.widget == w && old.whole != text.whole && w->minimumWidth() == old.whole) {
-                w->setMinimumWidth(given ? text.whole : text.few);
+            if (old.whole != text.whole && w->minimumWidth() == old.whole) {
+                w->setMinimumWidth(text.whole);
             }
         }
         found.push_back(text);
@@ -582,15 +629,12 @@ void TaskTextFit::check()
     if (state() == measured) {
         return;
     }
-    give(false);
     const int leastWas = least;
     const int wholeWas = wholeMost;
-    least = need();
-    give(true);
-    wholeNow = need();
+    measure();
     wholeMost = std::max(wholeMost, wholeNow);
     if (area->viewport()->width() < wholeNow) {
-        give(false);
+        give(area->viewport()->width());
         need();
         layOutNow(panel);
     }

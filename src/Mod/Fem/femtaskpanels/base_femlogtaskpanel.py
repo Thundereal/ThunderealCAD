@@ -193,6 +193,10 @@ class _BaseLogTaskPanel(base_femtaskpanel._BaseTaskPanel, ABC):
                     self.tool.result_problem + "\n", QtGui.QColor(getOutputWinColor("Error"))
                 )
                 return
+            if self.tool.result_note:
+                self.write_log(
+                    self.tool.result_note + "\n", QtGui.QColor(getOutputWinColor("Warning"))
+                )
             self.write_log("Process finished\n", QtGui.QColor(getOutputWinColor("Text")))
 
     def process_started(self):

@@ -46,6 +46,8 @@ class ObjectTools(ABC):
         self.abandoned = False
         # what the last run's program left out though it ended well, in words
         self.result_problem = ""
+        # what it left out beside a result that is there, in words
+        self.result_note = ""
         self.analysis = obj.getParentGroup()
         self.fem_param = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Fem")
         self._create_working_directory()
@@ -96,6 +98,13 @@ class ObjectTools(ABC):
         """
         return []
 
+    def missing_outputs(self):
+        """
+        The names of the files that the program leaves beside its result and
+        that are not there. The result is taken without them
+        """
+        return []
+
     def programs(self):
         """
         The programs the tool starts, as femsolver.settings names them
@@ -132,6 +141,7 @@ class ObjectTools(ABC):
         if self.abandoned:
             return
         self.result_problem = ""
+        self.result_note = ""
         if status == QProcess.ExitStatus.NormalExit and code == 0:
             missing = self.missing_results()
             if missing:
@@ -141,4 +151,10 @@ class ObjectTools(ABC):
                 )
                 FreeCAD.Console.PrintError(self.result_problem + "\n")
                 return
+            missing = self.missing_outputs()
+            if missing:
+                self.result_note = "The solver left no {} in {}".format(
+                    ", no ".join(missing), self.obj.WorkingDirectory
+                )
+                FreeCAD.Console.PrintWarning(self.result_note + "\n")
             self.update_properties()

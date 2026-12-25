@@ -2760,6 +2760,53 @@ class TestStepExport(Base):
                 self.assertAlmostEqual(views["Top"].Height.Value, 60, places=9)
                 self.assertGreater(views["Turned"].Height.Value, 20)
 
+    def test_an_origin_beside_its_graphic(self):
+        """OCCT hands out the middle of a graphic as its place where the
+        plane's origin lies outside it. In a file this program wrote an origin
+        hardly beside the graphic is where the callout stood; farther off, and
+        in another program's file, the middle stays"""
+        dia = self.doc.Dia
+        at = dia.Plane
+        path, back = self.export(False)
+        with open(path) as f:
+            text = f.read()
+        drawn = dia.Presentation.copy()
+        drawn.transformShape(at.inverse().toMatrix())
+        box = drawn.BoundBox
+        side = min(box.XLength, box.YLength)
+        # The origin's point in the file: the one there
+        points = [m for m in re.finditer(r"CARTESIAN_POINT\('[^']*',\(([^,()]*),([^,()]*),([^,()]*)\)\)",
+                                         text)
+                  if (V(*(float(x) for x in m.groups())) - at.Base).Length < 1e-6]
+        self.assertTrue(points)
+
+        def read(x, system=None):
+            """Where Dia stands, its plane's origin x mm left of its graphic"""
+            p = at.multVec(V(box.XMin - x, 0, 0))
+            new = text
+            for m in reversed(points):
+                new = (new[:m.start()] + "CARTESIAN_POINT('',(%.12g,%.12g,%.12g))" % tuple(p)
+                       + new[m.end():])
+            if system:
+                new, n = re.subn(r"(FILE_NAME\((?:[^;]*?),)'[^']*'(,'[^']*'\);)",
+                                 r"\g<1>'%s'\g<2>" % system, new, count=1)
+                self.assertEqual(n, 1)
+            other = os.path.join(self.dir, "beside.step")
+            with open(other, "w") as f:
+                f.write(new)
+            doc = App.newDocument("PMIBeside")
+            self.addCleanup(App.closeDocument, doc.Name)
+            Import.insert(other, doc.Name)
+            got = next(d for d in objects(doc, "Dimension") if d.Type == "Diameter")
+            if (got.Plane.Base - p).Length < 1e-6:
+                return "where it stood"
+            c = got.ImportedGraphic.BoundBox.Center
+            return "the middle" if (got.Plane.Base - c).Length < 1e-3 else got.Plane.Base
+
+        self.assertEqual(read(0.09 * side), "where it stood")
+        self.assertEqual(read(0.11 * side), "the middle")
+        self.assertEqual(read(0.09 * side, "Another CAD"), "the middle")
+
     def test_placed_and_drawn_where_they_were(self):
         origs = {self.key(o): o for o in self.doc.Objects
                  if hasattr(o, "Plane") and o.TypeId != "PMI::View"}

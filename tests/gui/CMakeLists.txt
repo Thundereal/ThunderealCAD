@@ -7362,6 +7362,15 @@ fc_add_gui_test(GuiDressUpPicksBesidePreview_tests_run dressup-picks-beside-prev
 fc_add_gui_test(GuiEditDeletedAsItEnds_tests_run edit-deleted-as-it-ends.py
                 --timeout 300)
 
+# An edit that ends while it still starts -- its edit mode ends it, or starts
+# another -- and one whose end closes a document (register 1171). Freed memory
+# is overwritten for the run (glibc's MALLOC_PERTURB_), as what was read there
+# mostly still held
+fc_add_gui_test(GuiEditEndedAsItStarts_tests_run edit-ended-as-it-starts.py
+                --timeout 300)
+set_property(TEST GuiEditEndedAsItStarts_tests_run APPEND PROPERTY ENVIRONMENT
+             "MALLOC_PERTURB_=165")
+
 # The range of a property (a path's Start Index, a FEM filter's clip value) dies
 # with its object, and the undo's copy of the property outlives that (register
 # 1172). Freed memory is written over, for a read of it to be seen on Linux too

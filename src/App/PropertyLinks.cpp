@@ -4334,26 +4334,68 @@ public:
     /// said from the folder of `to` in the link's own mode (register 1069):
     /// what the link had where it names no file by a path, or its owner's own
     static std::string pathFromElsewhere(const PropertyXLink* l, const char* ownerFile,
-                                         const char* to)
+                                         const char* to, int apart = -1)
     {
         const std::string& path = l->filePath;
         if (path.empty() || l->_selfFile || !ownerFile || !*ownerFile || !to || !*to)
             return path;
-        return wayFromElsewhere(path, ownerFile, to, l->getPathResolveMode());
+        return wayFromElsewhere(path, ownerFile, to, l->getPathResolveMode(), apart);
+    }
+
+    /// Whether the files `ownerFile` and `to` are in one folder that is
+    /// spelled two ways -- through a link to it, by a short name (register
+    /// 1069). The disk is asked only where the two spellings differ
+    static bool spelledApart(const char* ownerFile, const char* to)
+    {
+        if (!ownerFile || !*ownerFile || !to || !*to)
+            return false;
+        const QString a =
+            QDir::cleanPath(QFileInfo(QString::fromUtf8(ownerFile)).absoluteDir().path());
+        const QString b = QDir::cleanPath(QFileInfo(QString::fromUtf8(to)).absoluteDir().path());
+        return a != b && FileHistory::samePath(a.toUtf8().constData(), b.toUtf8().constData());
     }
 
     /// The way `path` from the folder of `ownerFile`, said from the folder of
     /// `to` in `mode`: the one rule of pathFromElsewhere() and of what the
     /// history says after a Save As (App::linkPathMoved())
+    /// `apart` is spelledApart() of the two where the caller asked it once
+    /// for many links; below zero it is asked here
     static std::string wayFromElsewhere(const std::string& path, const char* ownerFile,
-                                        const char* to, PropertyXLink::PathResolveMode mode)
+                                        const char* to, PropertyXLink::PathResolveMode mode,
+                                        int apart = -1)
     {
         try {
+            // Into the folder it is in, spelled another way this time, the way
+            // stays what it is. It is made from the text of the two folders,
+            // and would go up to where the spellings part and down by the
+            // other one: the names of the folders in the document, and the
+            // file not found once the folder is copied to another computer.
+            // What does not climb out of the folder leads to the same place
+            // from either spelling, whether its file is there or not
+            const bool spelled = apart < 0 ? spelledApart(ownerFile, to) : apart != 0;
+            const QString way = QDir::cleanPath(QString::fromUtf8(path.c_str()));
+            const bool climbs = way == QStringLiteral("..")
+                || way.startsWith(QStringLiteral("../"));
+            if (spelled && !climbs)
+                return path;
             QString full;
             getDocPathFrom(path.c_str(), ownerFile, mode, &full);
             if (full.isEmpty() || full.startsWith(QStringLiteral("https://")))
                 return path;
             full = QDir::cleanPath(full);
+            if (spelled) {
+                // A way that climbs above the link its folder is reached by
+                // leads elsewhere from the other spelling: it stays where it
+                // leads to the same file, and where no file is there to tell
+                if (!QFileInfo::exists(full))
+                    return path;
+                QString there;
+                getDocPathFrom(path.c_str(), to, mode, &there);
+                if (!there.isEmpty()
+                    && FileHistory::samePath(full.toUtf8().constData(),
+                                             QDir::cleanPath(there).toUtf8().constData()))
+                    return path;
+            }
             return getDocPathFrom(full.toUtf8().constData(), to, mode);
         }
         catch (const Base::Exception&) {
@@ -4366,6 +4408,8 @@ public:
     {
         LinkWays changed;
         std::set<PropertyXLink*> seen;
+        // Asked of the disk once for the save, not for each link
+        const int apart = spelledApart(was.c_str(), doc.getFileName()) ? 1 : 0;
         for (auto& v : _DocInfoMap) {
             for (auto link : v.second->links) {
                 if (!seen.insert(link).second)
@@ -4373,7 +4417,8 @@ public:
                 auto owner = Base::freecad_dynamic_cast<DocumentObject>(link->getContainer());
                 if (!owner || owner->getDocument() != &doc)
                     continue;
-                const std::string now = pathFromElsewhere(link, was.c_str(), doc.getFileName());
+                const std::string now =
+                    pathFromElsewhere(link, was.c_str(), doc.getFileName(), apart);
                 if (now == link->filePath)
                     continue;
                 changed.emplace_back(link, link->filePath);

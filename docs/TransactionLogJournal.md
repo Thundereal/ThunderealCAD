@@ -27411,6 +27411,31 @@ and what is put in between is said as the document says it first
 links' own rule): it is the value the history has already, under the hash it
 has. Test: `SaveAsKeepsLinksCases.testACopyLeavesTheDocumentsHistoryItsWays`.
 
+The same folder by another spelling, a defect of step one mended 2026-12-25.
+The way from the new folder is made from the text of the two folders
+(`QDir::relativeFilePath`). A Save As into the folder the document is in, the
+folder given by another spelling of it -- through a link to it, or by a short
+name on Windows -- made `In.FCStd` into a way up to where the two spellings
+part and down by the other one: the names of the folders in the document, and
+the file not found once the folder was copied to another computer. Before 1069
+a Save As left the ways alone, so there it was worse than it had been.
+`DocInfo::wayFromElsewhere`, the one rule: where the two files are in one
+folder by `FileHistory::samePath`, a way that does not climb out of it (no
+`..` at its head) stays as it is, its file there or not: it leads to the same
+place from either spelling, and a file that is lost is found by it when it is
+back. A way that climbs may pass above the link the folder is reached by and
+lead elsewhere from the other spelling: it stays where it leads to the same
+file from there, or where no file is there to tell by, and is made again as
+before otherwise. The disk is asked only where the two spellings differ, and
+once for a Save As (`followOwnerFile`); a copy and `linkPathMoved()` ask it for
+each link (10,000 pairs of canonical paths: under 0.4 s on the Mac mini).
+Two different folders spelled apart
+still give a way round: register 1095, as does a link made to a file known by
+another spelling than its document's. Tests:
+`SaveAsOtherSpellingCases` (a link of its own making, a short name on Windows,
+or a skip that says so) and
+`LinkWaysTest.savedBesideByAnotherSpellingOfTheFolderAWayStays` for the modes.
+
 Step two, ruled 2026-12-25 and not built yet: the stored link values are said
 again from the new folder under the hashes they are known by, in the copy that
 goes into the new file first and in the live store once the save is in. A value

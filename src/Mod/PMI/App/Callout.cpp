@@ -58,6 +58,7 @@
 #include <Mod/Part/App/TopoShape.h>
 
 #include "AnnotationSet.h"
+#include "Api.h"
 #include "Callout.h"
 #include "Geometry.h"
 #include "Drawing.h"
@@ -702,13 +703,19 @@ bool Callout::way(gp_Dir& dir) const
 
 bool Callout::placedAnew(const gp_Dir* before)
 {
+    bool freed = false;
+    if (AttachedTo.getValue() && Api::ownLines(this)) {
+        // One put under another by an older version, in its plane
+        AttachedTo.setValue(nullptr);
+        freed = true;
+    }
     // Automatic it is already, and one under another has that one's plane
     if (AutoPlace.getValue() || attachedParent()) {
-        return false;
+        return freed;
     }
     gp_Dir now;
     if (fitsPlane() && (!before || !way(now) || now.IsParallel(*before, 1e-6))) {
-        return false;
+        return freed;
     }
     AutoPlace.setValue(true);
     return true;

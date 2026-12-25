@@ -99,6 +99,10 @@ PMIExport std::string nextDatumLetter(AnnotationSet* set, App::DocumentObject* s
 /// 6.4): the set's last one on the same feature, or null. A linear or an
 /// angular dimension, drawn with its own lines, is never in a stack.
 PMIExport Callout* stackUnder(const Callout* callout);
+/// Whether \a callout is a dimension drawn between lines of its own -- a
+/// width, the length of a straight edge, a distance, an angle: it stands by
+/// itself, in the plane that holds what it measures, and under no other
+PMIExport bool ownLines(const Callout* callout);
 
 /// The features a callout is about: a dimension's, or the one feature of a
 /// tolerance, a datum or a note

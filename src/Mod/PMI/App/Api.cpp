@@ -420,14 +420,26 @@ App::DocumentObject* Api::frame(AnnotationSet* set, const std::vector<std::strin
     return drf;
 }
 
+bool Api::ownLines(const Callout* callout)
+{
+    auto dim = freecad_cast<const Dimension*>(callout);
+    return dim
+        && (!dim->isSize() || dim->getType() == Dimension::Width
+            || (dim->getType() == Dimension::CurveLength && dim->isStraight()));
+}
+
 Callout* Api::stackUnder(const Callout* callout)
 {
-    // Its own lines, or its own point: a linear dimension, a datum target
-    auto ownLines = [](const Callout* c) {
+    // Its own lines, or its own point: a linear dimension, a datum target.
+    // A width and a straight edge's length are of one feature, as a
+    // diameter is, and drawn as a distance is: a second one on the same edge
+    // stood under the first, in its plane, also when it was put on an edge
+    // that plane does not hold (1142)
+    auto apart = [](const Callout* c) {
         auto dim = freecad_cast<const Dimension*>(c);
         return (dim && !dim->isSize()) || c->isDerivedFrom<DatumTarget>();
     };
-    if (!callout || ownLines(callout)) {
+    if (!callout || apart(callout) || ownLines(callout)) {
         return nullptr;
     }
     auto set = callout->getSet();
@@ -438,7 +450,7 @@ Callout* Api::stackUnder(const Callout* callout)
     Callout* under = nullptr;
     for (auto obj : set->Group.getValues()) {
         auto c = freecad_cast<Callout*>(obj);
-        if (!c || c == callout || ownLines(c)
+        if (!c || c == callout || apart(c)
             || !ElementReference::samePlace(c->calloutReference(), feature)) {
             continue;
         }

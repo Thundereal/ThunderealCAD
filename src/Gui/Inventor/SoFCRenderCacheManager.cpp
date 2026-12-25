@@ -1552,6 +1552,16 @@ SoFCRenderCacheManager::addSelection(const std::string & key,
 {
   if (!detailpath || !detailpath->getLength())
     return;
+  // A step to a node that is no child of the one before: Coin records it with
+  // the index -1, and to copy such a path by its indices reads past a list. It
+  // leads to nothing that is drawn, so nothing of it is put on top
+  auto full = static_cast<SoFullPath*>(detailpath);
+  for (int i = 1, c = full->getLength(); i < c; ++i) {
+    if (full->getIndex(i) < 0) {
+      FC_LOG("on top path broken at " << i << ": " << key);
+      return;
+    }
+  }
 
   bool update = false;
   PathPtr selpath;

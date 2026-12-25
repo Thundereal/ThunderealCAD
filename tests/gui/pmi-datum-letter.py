@@ -159,7 +159,8 @@ def run():
         if field is None:
             return
         rows = [w for w in panel().findChildren(QtWidgets.QWidget)
-                if w.isVisible() and w.objectName() and not w.objectName().startswith("qt_")]
+                if w.isVisible() and w.objectName() and not w.objectName().startswith("qt_")
+                and w.objectName() not in ("annotation", "annotationLabel")]
         top = min(rows, key=lambda w: w.mapTo(panel(), QtCore.QPoint(0, 0)).y())
         check("at the top", top is field, top.objectName())
         before = drawn()

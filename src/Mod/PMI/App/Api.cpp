@@ -562,6 +562,58 @@ int Api::show(View* view, const std::vector<Callout*>& callouts)
     return count;
 }
 
+int Api::hide(View* view, const std::vector<Callout*>& callouts)
+{
+    int count = 0;
+    for (auto callout : callouts) {
+        if (!callout || !view || !callout->inView(view)) {
+            continue;
+        }
+        auto views = callout->Views.getValues();
+        views.erase(std::remove(views.begin(), views.end(), view), views.end());
+        if (turnedBy(callout, [&]() { callout->Views.setValues(views); })) {
+            callout->AutoPlace.setValue(false);
+        }
+        ++count;
+    }
+    return count;
+}
+
+int Api::lookFrom(View* view, const Base::Placement& camera)
+{
+    if (!view) {
+        return 0;
+    }
+    std::vector<Callout*> members;
+    for (auto obj : view->members()) {
+        if (auto callout = freecad_cast<Callout*>(obj)) {
+            members.push_back(callout);
+        }
+    }
+    // Which stand by its plane: those that would turn without it
+    std::vector<Callout*> bound;
+    if (view->AnnotationPlane.getValue()) {
+        for (auto callout : members) {
+            if (turnedBy(callout, [&]() { view->AnnotationPlane.setValue(false); })) {
+                bound.push_back(callout);
+            }
+            view->AnnotationPlane.setValue(true);
+        }
+    }
+    const Base::Placement was = view->Camera.getValue();
+    view->Camera.setValue(camera);
+    if (!slanted(view)) {
+        return was.getRotation().isSame(camera.getRotation(), 1e-9) ? 0 : int(bound.size());
+    }
+    if (view->AnnotationPlane.getValue()) {
+        view->AnnotationPlane.setValue(false);
+        for (auto callout : bound) {
+            callout->AutoPlace.setValue(false);
+        }
+    }
+    return 0;
+}
+
 std::vector<Api::Applies> Api::query(const App::DocumentObject* solid, const std::string& face)
 {
     std::vector<Applies> out;

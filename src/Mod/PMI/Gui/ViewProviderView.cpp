@@ -28,12 +28,16 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <map>
 #include <memory>
 #include <set>
+#include <utility>
 #include <vector>
 
 #include <QAction>
+#include <QApplication>
 #include <QMenu>
+#include <QMouseEvent>
 #include <QPointer>
 
 #include <Inventor/nodes/SoCamera.h>
@@ -45,11 +49,14 @@
 #include <App/Document.h>
 #include <App/DocumentObserver.h>
 #include <App/GroupExtension.h>
+#include <Base/Tools.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
 #include <Gui/Document.h>
 #include <Gui/MainWindow.h>
+#include <Gui/Notifications.h>
+#include <Gui/Tree.h>
 #include <Gui/Selection/Selection.h>
 #include <Gui/View3DInventor.h>
 #include <Gui/View3DInventorViewer.h>
@@ -84,7 +91,34 @@ struct Active
     const PMI::View* view = nullptr;
     SoCamera* saved = nullptr;
     bool clipped = false;
+    /// The PMI views whose annotations show there, by name: itself and those
+    /// switched on beside it; and the annotations shown or hidden there by
+    /// their own eyes. Gone when it is let go
+    std::set<std::string> on;
+    std::map<std::string, bool> own;
 };
+
+/// An annotation in no PMI view, where one is active: out of sight with those
+/// of the other views, or left as the document has it
+constexpr bool HidesUnowned = true;
+
+/// Whether \a callout shows where \a a is active
+bool shownIn(const Active& a, const PMI::Callout* callout)
+{
+    auto own = a.own.find(callout->getNameInDocument());
+    if (own != a.own.end()) {
+        return own->second;
+    }
+    if (!HidesUnowned && callout->Views.getValues().empty()) {
+        return callout->Visibility.getValue();
+    }
+    for (auto view : callout->Views.getValues()) {
+        if (view && view->isAttachedToDocument() && a.on.count(view->getNameInDocument())) {
+            return true;
+        }
+    }
+    return false;
+}
 
 std::vector<Active>& actives()
 {
@@ -136,12 +170,15 @@ Gui::VisibilityEntry hide(const App::DocumentObject* obj)
     return entry;
 }
 
-/// What \a view hides in a view it is active in: every annotation it does
-/// not show, and when it lists Objects, each object at the top of the tree
-/// it does not list, and within a group holding one it lists, the rest of
-/// the group. What it lists and the groups holding them stay
-std::vector<Gui::VisibilityEntry> hidesOf(const PMI::View* view)
+/// What a 3D view a PMI view is active in shows of the annotations and hides:
+/// those of the views that are on there, whatever the document's Visibility
+/// of them, and none other but by its own eye. And when the active one
+/// lists Objects, it hides each object at the top of the tree it does not
+/// list, and within a group holding one it lists, the rest of the group.
+/// What it lists and the groups holding them stay
+std::vector<Gui::VisibilityEntry> layerOf(const Active& a)
 {
+    const PMI::View* view = a.view;
     std::vector<Gui::VisibilityEntry> hides;
     const std::vector<App::DocumentObject*> shown = view->Objects.getValues();
     std::set<App::DocumentObject*> keep(shown.begin(), shown.end());
@@ -154,8 +191,12 @@ std::vector<Gui::VisibilityEntry> hidesOf(const PMI::View* view)
     }
     for (auto obj : view->getDocument()->getObjects()) {
         if (auto callout = freecad_cast<PMI::Callout*>(obj)) {
-            if (!callout->inView(view)) {
+            if (!shownIn(a, callout)) {
                 hides.push_back(hide(obj));
+            }
+            else if (!callout->Visibility.getValue()) {
+                hides.push_back(hide(obj));
+                hides.back().visible = true;
             }
             continue;
         }
@@ -174,26 +215,24 @@ std::vector<Gui::VisibilityEntry> hidesOf(const PMI::View* view)
 
 void relayer(const Active& a)
 {
-    a.viewer->setVisibilityLayer(VisibilityOwner, hidesOf(a.view));
+    a.viewer->setVisibilityLayer(VisibilityOwner, layerOf(a));
 }
 
-/// Set the camera from \a view, and on the desktop its clipping. A
-/// browser's camera is its own: it is asked to turn it (a section is not
-/// streamed, so a browser's view does not clip)
-void apply(Active& a)
+/// Set the camera from \a view. A browser's is its own: it is asked to turn
+/// it (a section is not streamed, so a browser's view does not clip)
+void turn(Gui::ViewerContext* client, const Gui::View3DInventor* mdi, const PMI::View* view)
 {
-    const PMI::View* view = a.view;
-    if (!a.mdi) {
+    if (!mdi) {
         const Base::Placement& pla = view->Camera.getValue();
         double q0, q1, q2, q3;
         pla.getRotation().getValue(q0, q1, q2, q3);
         const Base::Vector3d o = pla.getPosition();
-        a.viewer->turnClientCamera(SbRotation(float(q0), float(q1), float(q2), float(q3)),
+        client->turnClientCamera(SbRotation(float(q0), float(q1), float(q2), float(q3)),
                                    SbVec3f(float(o.x), float(o.y), float(o.z)),
                                    float(view->Height.getValue()));
         return;
     }
-    auto viewer = a.mdi->getViewer();
+    auto viewer = mdi->getViewer();
     SoType want = view->Perspective.getValue() ? SoPerspectiveCamera::getClassTypeId()
                                                : SoOrthographicCamera::getClassTypeId();
     if (viewer->getSoRenderManager()->getCamera()->getTypeId() != want) {
@@ -223,6 +262,17 @@ void apply(Active& a)
             persp->heightAngle = float(2 * std::atan2(view->Height.getValue() / 2, dist));
         }
     }
+}
+
+/// The camera, and on the desktop the clipping, of the view active in \a a
+void apply(Active& a)
+{
+    const PMI::View* view = a.view;
+    turn(a.viewer, a.mdi, view);
+    if (!a.mdi) {
+        return;
+    }
+    auto viewer = a.mdi->getViewer();
     if (a.clipped) {
         viewer->toggleClippingPlane(0);
         a.clipped = false;
@@ -367,9 +417,13 @@ void ViewProviderView::activateIn(Gui::ViewerContext* viewer)
         }
     }
     a->view = view;
+    // Its annotations and no others, to begin with
+    a->on = {view->getNameInDocument()};
+    a->own.clear();
     // What it shows first: a view fitting everything fits what it shows
     relayer(*a);
     apply(*a);
+    redrawEyes(view->getDocument());
 }
 
 void ViewProviderView::deactivateIn(Gui::ViewerContext* viewer)
@@ -383,6 +437,7 @@ void ViewProviderView::deactivateIn(Gui::ViewerContext* viewer)
             if (a.saved) {
                 a.saved->unref();
             }
+            redrawEyes(a.doc);
             return;
         }
     }
@@ -468,6 +523,18 @@ void ViewProviderView::attach(App::DocumentObject* obj)
 {
     ViewProviderDocumentObject::attach(obj);
     addDisplayMaskMode(new SoSeparator, "View");
+    // The eyes are those of the 3D view in front where a PMI view is active:
+    // another one in front, drawn again. Once for all
+    static bool watching = false;
+    if (!watching) {
+        watching = true;
+        (void)Gui::Application::Instance->signalActivateView.connect([](const Gui::MDIView* mdi) {
+            auto gdoc = mdi ? mdi->getGuiDocument() : nullptr;
+            if (gdoc && !actives().empty()) {
+                ViewProviderView::redrawEyes(gdoc->getDocument());
+            }
+        });
+    }
     _connActivated = getDocument()->signalActivatedViewProvider.connect(
         [this](const Gui::ViewProviderDocumentObject* vp, const char* name) {
             if (!name || std::strcmp(name, PMIVIEWKEY) != 0) {
@@ -507,6 +574,344 @@ void ViewProviderView::beforeDelete()
 {
     letGo();
     ViewProviderDocumentObject::beforeDelete();
+}
+
+namespace
+{
+/// What is active in the 3D view \a doc is looked at through now
+Active* front(const App::Document* doc)
+{
+    return find(ViewProviderView::currentViewer(doc));
+}
+}  // namespace
+
+int ViewProviderView::seen(const App::DocumentObject* obj)
+{
+    if (!obj || !obj->isAttachedToDocument() || actives().empty()) {
+        return -1;
+    }
+    const Active* a = front(obj->getDocument());
+    if (!a) {
+        return -1;
+    }
+    if (auto callout = freecad_cast<PMI::Callout*>(obj)) {
+        return shownIn(*a, callout) ? 1 : 0;
+    }
+    return a->on.count(obj->getNameInDocument()) ? 1 : 0;
+}
+
+bool ViewProviderView::see(const App::DocumentObject* obj, bool on)
+{
+    Active* a = obj && obj->isAttachedToDocument() && !actives().empty()
+        ? front(obj->getDocument())
+        : nullptr;
+    if (!a) {
+        return false;
+    }
+    if (auto view = freecad_cast<PMI::View*>(obj)) {
+        if (on) {
+            a->on.insert(obj->getNameInDocument());
+        }
+        else {
+            a->on.erase(obj->getNameInDocument());
+        }
+        // Each of its annotations with it, one switched by its own eye too
+        for (auto member : view->members()) {
+            a->own.erase(member->getNameInDocument());
+        }
+    }
+    else {
+        a->own[obj->getNameInDocument()] = on;
+    }
+    relayer(*a);
+    redrawEyes(obj->getDocument());
+    return true;
+}
+
+void ViewProviderView::redrawEyes(const App::Document* doc)
+{
+    auto gdoc = doc ? Gui::Application::Instance->getDocument(doc) : nullptr;
+    if (!gdoc) {
+        return;
+    }
+    for (auto obj : doc->getObjects()) {
+        if (obj->isDerivedFrom<PMI::Callout>() || obj->isDerivedFrom<PMI::View>()) {
+            if (auto vp = gdoc->getViewProvider(obj)) {
+                vp->signalChangeIcon();
+            }
+        }
+    }
+}
+
+bool ViewProviderView::isShow() const
+{
+    const int seen = ViewProviderView::seen(getObject());
+    return seen < 0 ? ViewProviderDocumentObject::isShow() : seen > 0;
+}
+
+void ViewProviderView::show()
+{
+    // User2: called because Visibility changed, which is the document's
+    if (Visibility.testStatus(App::Property::User2) || !ViewProviderView::see(getObject(), true)) {
+        ViewProviderDocumentObject::show();
+    }
+}
+
+void ViewProviderView::hide()
+{
+    if (Visibility.testStatus(App::Property::User2) || !ViewProviderView::see(getObject(), false)) {
+        ViewProviderDocumentObject::hide();
+    }
+}
+
+bool ViewProviderView::iconMouseEvent(QMouseEvent* event, const QByteArray& tag)
+{
+    // The tree would set Visibility by itself
+    if (tag == Gui::treeVisibilityIconTag() && event->button() == Qt::LeftButton
+        && !(event->modifiers() & Qt::AltModifier) && ViewProviderView::seen(getObject()) >= 0) {
+        ViewProviderView::see(getObject(), !isShow());
+        return true;
+    }
+    return ViewProviderDocumentObject::iconMouseEvent(event, tag);
+}
+
+void ViewProviderView::onChanged(const App::Property* prop)
+{
+    ViewProviderDocumentObject::onChanged(prop);
+    if (prop != &Visibility) {
+        return;
+    }
+    const bool was = _on;
+    _on = Visibility.getValue();
+    auto obj = getObject();
+    if (was == _on || !obj || !obj->isAttachedToDocument() || isRestoring()
+        || obj->getDocument()->testStatus(App::Document::Restoring)
+        || obj->getDocument()->isPerformingTransaction()) {
+        return;
+    }
+    showMembers(_on);
+}
+
+void ViewProviderView::showMembers(bool on)
+{
+    auto view = freecad_cast<PMI::View*>(getObject());
+    if (!view) {
+        return;
+    }
+    for (auto obj : view->members()) {
+        auto callout = freecad_cast<PMI::Callout*>(obj);
+        auto vp = callout ? freecad_cast<Gui::ViewProviderDocumentObject*>(
+                                Gui::Application::Instance->getViewProvider(callout))
+                          : nullptr;
+        if (!vp) {
+            continue;
+        }
+        bool shown = on;
+        for (auto other : callout->Views.getValues()) {
+            auto owner = other == view ? nullptr
+                                       : freecad_cast<Gui::ViewProviderDocumentObject*>(
+                                             Gui::Application::Instance->getViewProvider(other));
+            shown = shown || (owner && owner->Visibility.getValue());
+        }
+        // Switched off, one that is kept by another view is left as it is,
+        // hidden by hand or not
+        if (on || !shown) {
+            if (vp->Visibility.getValue() != shown) {
+                vp->Visibility.setValue(shown);
+            }
+        }
+    }
+}
+
+void ViewProviderView::writeCamera(const std::string& var, const Gui::View3DInventor* mdi)
+{
+    SoCamera* cam = mdi->getViewer()->getSoRenderManager()->getCamera();
+    const SbRotation rot = cam->orientation.getValue();
+    float q0, q1, q2, q3;
+    rot.getValue(q0, q1, q2, q3);
+    SbVec3f z;
+    rot.multVec(SbVec3f(0, 0, 1), z);
+    const SbVec3f target = cam->position.getValue() - z * cam->focalDistance.getValue();
+    Gui::Command::doCommand(Gui::Command::Doc,
+                            "_followed = PMI.lookFrom(%s, App.Placement(App.Vector(%.9g, %.9g, "
+                            "%.9g), App.Rotation(%.9g, %.9g, %.9g, %.9g)))",
+                            var.c_str(), target[0], target[1], target[2], q0, q1, q2, q3);
+    const bool ortho = cam->isOfType(SoOrthographicCamera::getClassTypeId());
+    Gui::Command::doCommand(Gui::Command::Doc, "%s.Perspective = %s", var.c_str(),
+                            ortho ? "False" : "True");
+    double height = 0.0;
+    if (ortho) {
+        height = static_cast<SoOrthographicCamera*>(cam)->height.getValue();
+    }
+    else if (cam->isOfType(SoPerspectiveCamera::getClassTypeId())) {
+        // The height seen at the focal distance, as the view gives it back
+        height = 2.0 * cam->focalDistance.getValue()
+            * std::tan(static_cast<SoPerspectiveCamera*>(cam)->heightAngle.getValue() / 2.0);
+    }
+    Gui::Command::doCommand(Gui::Command::Doc, "%s.Height = %.9g", var.c_str(), height);
+}
+
+void ViewProviderView::saveCurrentCamera()
+{
+    auto view = freecad_cast<PMI::View*>(getObject());
+    auto mdi = view ? qobject_cast<Gui::View3DInventor*>(getDocument()->getActiveView()) : nullptr;
+    if (!mdi) {
+        return;
+    }
+    // Which stood by its plane before: they follow, or stay
+    std::map<App::DocumentObject*, Base::Rotation> stood;
+    for (auto obj : view->members()) {
+        if (auto callout = freecad_cast<PMI::Callout*>(obj)) {
+            stood[callout] = callout->Plane.getValue().getRotation();
+        }
+    }
+    const std::string name = view->getFullName(true);
+    Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Save current camera"));
+    Gui::Command::doCommand(Gui::Command::Doc, "import PMI");
+    writeCamera(name, mdi);
+    Gui::Command::updateActive();
+    Gui::Command::commitCommand();
+    int followed = 0;
+    for (auto& [obj, was] : stood) {
+        auto callout = freecad_cast<PMI::Callout*>(obj);
+        followed += callout && !callout->Plane.getValue().getRotation().isSame(was, 1e-6) ? 1 : 0;
+    }
+    const QString label = QString::fromUtf8(view->Label.getValue());
+    QString text = QObject::tr("%1 now looks at the part as the 3D view does.").arg(label);
+    if (followed) {
+        text += QLatin1Char(' ')
+            + QObject::tr("Annotations that lie in its plane turned with it: %1.").arg(followed);
+    }
+    text += QLatin1Char(' ')
+        + QObject::tr("A drawing made of it follows with Sync PMI Views, in TechDraw.");
+    Gui::TranslatedNotification(view->getDocument(), QObject::tr("PMI view"),
+                                text + QLatin1Char('\n'));
+}
+
+std::vector<App::DocumentObject*> ViewProviderView::claimChildren() const
+{
+    std::vector<App::DocumentObject*> res;
+    auto view = freecad_cast<PMI::View*>(getObject());
+    auto set = view ? view->getSet() : nullptr;
+    if (!set) {
+        return res;
+    }
+    // In the set's order
+    for (auto obj : set->Group.getValues()) {
+        auto callout = freecad_cast<PMI::Callout*>(obj);
+        if (callout && callout->inView(view)) {
+            res.push_back(callout);
+        }
+    }
+    return res;
+}
+
+bool ViewProviderView::canDropObject(App::DocumentObject* obj) const
+{
+    auto view = freecad_cast<PMI::View*>(getObject());
+    auto callout = freecad_cast<PMI::Callout*>(obj);
+    return view && callout && callout->getSet() && callout->getSet() == view->getSet()
+        && !callout->inView(view);
+}
+
+bool ViewProviderView::canDragAndDropObject(App::DocumentObject* obj) const
+{
+    (void)obj;
+    return false;
+}
+
+void ViewProviderView::dropObject(App::DocumentObject* obj)
+{
+    Gui::Command::doCommand(Gui::Command::Doc, "import PMI");
+    Gui::Command::doCommand(Gui::Command::Doc, "PMI.show(%s, [%s])",
+                            getObject()->getFullName(true).c_str(),
+                            obj->getFullName(true).c_str());
+}
+
+std::vector<PMI::View*> ViewProviderView::selectedUnder(const App::DocumentObject* callout)
+{
+    std::vector<PMI::View*> views;
+    if (!callout || !callout->getDocument()) {
+        return views;
+    }
+    for (auto& sel : Gui::TreeWidget::getSelection(callout->getDocument())) {
+        auto under = freecad_cast<ViewProviderView*>(sel.parentVp);
+        if (under && sel.vp->getObject() == callout) {
+            views.push_back(freecad_cast<PMI::View*>(under->getObject()));
+        }
+    }
+    return views;
+}
+
+void ViewProviderView::regroup(const PMI::AnnotationSet* set)
+{
+    if (!set || !set->isAttachedToDocument()
+        || set->getDocument()->testStatus(App::Document::Restoring)) {
+        return;  // a load tells the tree of every object at its end
+    }
+    // The views first: the set lists what none of them has
+    for (auto obj : set->Group.getValues()) {
+        auto vp = freecad_cast<ViewProviderView*>(
+            Gui::Application::Instance->getViewProvider(obj));
+        if (vp) {
+            vp->signalChangedChildren(*vp);
+        }
+    }
+    auto vp = freecad_cast<Gui::ViewProviderDocumentObject*>(
+        Gui::Application::Instance->getViewProvider(set));
+    if (vp) {
+        vp->signalChangedChildren(*vp);
+    }
+}
+
+void ViewProviderView::addRemoveFromView(QMenu* menu, const PMI::Callout* callout)
+{
+    // A line of the tree stands under a view or under the set: which, the
+    // tree's selection says. The desktop's tree: not for a browser's menu
+    if (!callout || !callout->getDocument() || Gui::ViewerContext::current()) {
+        return;
+    }
+    std::vector<std::pair<App::DocumentObjectT, App::DocumentObjectT>> out;
+    std::set<App::DocumentObject*> views;
+    bool among = false;
+    for (auto& sel : Gui::TreeWidget::getSelection(callout->getDocument())) {
+        auto under = freecad_cast<ViewProviderView*>(sel.parentVp);
+        auto one = freecad_cast<PMI::Callout*>(sel.vp->getObject());
+        if (!under || !one) {
+            continue;
+        }
+        among = among || one == callout;
+        views.insert(under->getObject());
+        out.emplace_back(App::DocumentObjectT(one), App::DocumentObjectT(under->getObject()));
+    }
+    if (!among) {
+        return;
+    }
+    // By the view's name: a line under another view is another matter, and
+    // Delete, beside it, deletes the annotation
+    const QString text = views.size() == 1
+        ? QObject::tr("Remove from \"%1\"")
+              .arg(QString::fromUtf8((*views.begin())->Label.getValue()))
+        : QObject::tr("Remove from their PMI views");
+    QAction* act = menu->addAction(text);
+    act->setObjectName(QStringLiteral("PMIRemoveFromView"));
+    act->setToolTip(QObject::tr("No longer shown in this PMI view. The annotation stays, and stays "
+                                "in the other views it is in."));
+    QObject::connect(act, &QAction::triggered, [out] {
+        Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Take out of PMI view"));
+        Gui::Command::doCommand(Gui::Command::Doc, "import PMI");
+        for (auto& [which, where] : out) {
+            auto one = which.getObject();
+            auto view = where.getObject();
+            if (one && view) {
+                Gui::Command::doCommand(Gui::Command::Doc, "PMI.hide(%s, [%s])",
+                                        view->getFullName(true).c_str(),
+                                        one->getFullName(true).c_str());
+            }
+        }
+        Gui::Command::updateActive();
+        Gui::Command::commitCommand();
+    });
 }
 
 void ViewProviderView::letGo()
@@ -580,9 +985,29 @@ void ViewProviderView::setupContextMenu(QMenu* menu, QObject* receiver, const ch
                 toggleIn(viewer);
             }
         });
+        // Only the camera, the same way it goes when made active: nothing
+        // else of the 3D view changes, and no eye
+        QAction* go = menu->addAction(QObject::tr("Go to saved camera"));
+        go->setObjectName(QStringLiteral("PMIGoToCamera"));
+        go->setToolTip(QObject::tr("Turn the 3D view to where this PMI view looks from, without "
+                                   "making it active"));
+        viewerOnly(go);
+        QObject::connect(go, &QAction::triggered, [this, viewer, life] {
+            auto view = freecad_cast<PMI::View*>(getObject());
+            if (view && !life.expired()) {
+                turn(viewer, mdiOf(viewer), view);
+            }
+        });
     }
     // A new 3D view is a window of the desktop's: not from a browser
     if (!Gui::ViewerContext::current()) {
+        QAction* save = menu->addAction(QObject::tr("Save current camera"));
+        save->setObjectName(QStringLiteral("PMISaveCamera"));
+        save->setToolTip(QObject::tr("From now on this PMI view looks at the part as the 3D view "
+                                     "does now"));
+        QObject::connect(save, &QAction::triggered, [this] {
+            saveCurrentCamera();
+        });
         QAction* act = menu->addAction(QObject::tr("Show in new 3D view"));
         QObject::connect(act, &QAction::triggered, [this] {
             showInNewView();
@@ -651,15 +1076,8 @@ void ViewProviderView::addViewsMenu(QMenu* menu, const PMI::Callout* callout)
                     continue;
                 }
                 const std::string name = c->getFullName(true);
-                if (in) {
-                    Gui::Command::doCommand(Gui::Command::Doc,
-                                            "%s.Views = [v for v in %s.Views if v != %s]",
-                                            name.c_str(), name.c_str(), to.c_str());
-                }
-                else {
-                    Gui::Command::doCommand(Gui::Command::Doc, "PMI.show(%s, [%s])", to.c_str(),
-                                            name.c_str());
-                }
+                Gui::Command::doCommand(Gui::Command::Doc, "PMI.%s(%s, [%s])",
+                                        in ? "hide" : "show", to.c_str(), name.c_str());
             }
             Gui::Command::updateActive();
             Gui::Command::commitCommand();

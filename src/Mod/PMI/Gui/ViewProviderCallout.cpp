@@ -78,6 +78,7 @@
 #include <Gui/Inventor/DistinctColor.h>
 #include <Gui/Inventor/So3DAnnotation.h>
 #include <Gui/MDIView.h>
+#include <Gui/Tree.h>
 #include <Gui/Utilities.h>
 #include <Gui/ViewParams.h>
 #include <Gui/ViewerContext.h>
@@ -91,6 +92,7 @@
 #include <Mod/PMI/App/GeometricTolerance.h>
 #include <Mod/PMI/App/Note.h>
 #include <Mod/PMI/App/TolerancedFeature.h>
+#include <Mod/PMI/App/View.h>
 
 #include <QAction>
 #include <QApplication>
@@ -457,8 +459,12 @@ private:
 };
 
 /** Cross-highlighting (docs/GDandT.md sec 6.5), one observer for every
- * callout: a callout selected or preselected outlines its faces. Worked out
- * once the selection settles, not per message.
+ * callout: a callout selected or preselected outlines its faces, a PMI view
+ * selected or preselected in the tree lights the callouts in it (1127). Worked
+ * out once the selection settles, not per message.
+ *
+ * What is lit here lets go at the message itself, though: the view may light
+ * the callout with the very next one, and goes by the colour it finds there.
  *
  * Not the other way: a face lights nothing but itself. Until register 1156
  * the callouts that apply to it lit with it, which made no sense to the user
@@ -485,12 +491,16 @@ private:
     void onSelectionChanged(const Gui::SelectionChanges& msg) override
     {
         switch (msg.Type) {
+            case Gui::SelectionChanges::ClrSelection:
+                unlight(ViewProviderCallout::Light::Selected);
+                break;
+            case Gui::SelectionChanges::RmvPreselect:
+                unlight(ViewProviderCallout::Light::Hovered);
+                break;
             case Gui::SelectionChanges::AddSelection:
             case Gui::SelectionChanges::RmvSelection:
             case Gui::SelectionChanges::SetSelection:
-            case Gui::SelectionChanges::ClrSelection:
             case Gui::SelectionChanges::SetPreselect:
-            case Gui::SelectionChanges::RmvPreselect:
                 break;
             default:
                 return;
@@ -501,9 +511,21 @@ private:
         }
     }
 
-    /// One pick: a callout outlines
+    /// Those lit as \a how in their own colour again
+    void unlight(ViewProviderCallout::Light how)
+    {
+        for (auto& o : _lit) {
+            auto obj = o.getObject();
+            auto vp = obj ? calloutView(obj) : nullptr;
+            if (vp && vp->lit() == how) {
+                vp->setLit(ViewProviderCallout::Light::None);
+            }
+        }
+    }
+
+    /// One pick: a callout outlines, a PMI view lights those in it
     void consider(App::DocumentObject* top, const char* sub,
-                  std::set<App::DocumentObject*>& outlined)
+                  std::set<App::DocumentObject*>& outlined, std::set<App::DocumentObject*>& lit)
     {
         if (!top || !top->isAttachedToDocument()) {
             return;
@@ -511,6 +533,13 @@ private:
         App::DocumentObject* leaf = sub && *sub ? top->getSubObject(sub) : top;
         if (auto callout = freecad_cast<PMI::Callout*>(leaf)) {
             outlined.insert(callout);
+            return;
+        }
+        if (auto view = freecad_cast<PMI::View*>(leaf)) {
+            // Picked in the tree: which annotations are in it (1127)
+            for (auto obj : view->members()) {
+                lit.insert(obj);
+            }
         }
     }
 
@@ -518,20 +547,40 @@ private:
     {
         _pending = false;
         using Light = ViewProviderCallout::Light;
-        std::set<App::DocumentObject*> outlined;
+        std::set<App::DocumentObject*> outlined, lit;
         for (auto& sel : Gui::Selection().getCompleteSelection(Gui::ResolveMode::NoResolve)) {
-            consider(sel.pObject, sel.SubName, outlined);
+            consider(sel.pObject, sel.SubName, outlined, lit);
         }
         // What the pointer is over: in the pre-selection's colour, the rest
         // in the selection's -- under the pointer wins, as on a shape
-        std::set<App::DocumentObject*> hoverOutlined;
+        std::set<App::DocumentObject*> hoverOutlined, hoverLit;
         const auto& pre = Gui::Selection().getPreselection();
         if (pre.pDocName && pre.pObjectName && *pre.pObjectName) {
             if (auto doc = App::GetApplication().getDocument(pre.pDocName)) {
-                consider(doc->getObject(pre.pObjectName), pre.pSubName, hoverOutlined);
+                consider(doc->getObject(pre.pObjectName), pre.pSubName, hoverOutlined, hoverLit);
             }
         }
         outlined.insert(hoverOutlined.begin(), hoverOutlined.end());
+        lit.insert(hoverLit.begin(), hoverLit.end());
+        // One that is itself picked, or under the pointer, the view lights
+        for (auto obj : outlined) {
+            lit.erase(obj);
+        }
+        for (auto& o : _lit) {
+            auto obj = o.getObject();
+            if (obj && !lit.count(obj)) {
+                if (auto vp = calloutView(obj)) {
+                    vp->setLit(Light::None);
+                }
+            }
+        }
+        _lit.clear();
+        for (auto obj : lit) {
+            if (auto vp = calloutView(obj)) {
+                vp->setLit(hoverLit.count(obj) ? Light::Hovered : Light::Selected);
+                _lit.emplace_back(obj);
+            }
+        }
         for (auto& o : _outlined) {
             auto obj = o.getObject();
             if (obj && !outlined.count(obj)) {
@@ -551,6 +600,7 @@ private:
 
     bool _pending = false;
     std::vector<App::DocumentObjectT> _outlined;
+    std::vector<App::DocumentObjectT> _lit;
 };
 
 }  // namespace
@@ -714,6 +764,14 @@ void ViewProviderCallout::colourOutline()
     _outline.setColor(c.r, c.g, c.b);
 }
 
+void ViewProviderCallout::setLit(Light how)
+{
+    if (_lit != how) {
+        _lit = how;
+        refresh();
+    }
+}
+
 void ViewProviderCallout::setHovered(bool on)
 {
     if (_hovered != on) {
@@ -749,6 +807,7 @@ void ViewProviderCallout::setupContextMenu(QMenu* menu, QObject* receiver, const
             }
         });
     }
+    ViewProviderView::addRemoveFromView(menu, freecad_cast<PMI::Callout*>(getObject()));
     ViewProviderView::addViewsMenu(menu, freecad_cast<PMI::Callout*>(getObject()));
     ViewProviderDocumentObject::setupContextMenu(menu, receiver, member);
 }
@@ -773,10 +832,11 @@ void ViewProviderCallout::refresh()
     Base::Color own = ownColor();
     colourOutline();
     // Lit by itself: under the pointer in its edit, where the view lights
-    // nothing. In the colour the view lights with, made distinct from its own
-    // where the two are close
-    if (_hovered) {
-        own = lightColor(Light::Hovered, &own);
+    // nothing, and by a PMI view it is in. In the colours the view lights
+    // with, each made distinct from its own where the two are close
+    const Light how = _hovered ? Light::Hovered : _lit;
+    if (how != Light::None) {
+        own = lightColor(how, &own);
     }
     _drawing.setColor(own.r, own.g, own.b);
     _drawing.setLineWidth(float(LineWidth.getValue()));
@@ -854,6 +914,7 @@ void ViewProviderCallout::updateData(const App::Property* prop)
     }
     else if (callout && prop == &callout->Views) {
         refilter();
+        ViewProviderView::regroup(callout->getSet());
     }
     ViewProviderDocumentObject::updateData(prop);
 }
@@ -864,6 +925,55 @@ void ViewProviderCallout::onChanged(const App::Property* prop)
         refresh();
     }
     ViewProviderDocumentObject::onChanged(prop);
+    if (prop == &Visibility) {
+        // Where a PMI view is active its layer says what shows
+        refilter();
+    }
+}
+
+bool ViewProviderCallout::isShow() const
+{
+    const int seen = ViewProviderView::seen(getObject());
+    return seen < 0 ? ViewProviderDocumentObject::isShow() : seen > 0;
+}
+
+void ViewProviderCallout::show()
+{
+    // User2: called because Visibility changed, which is the document's
+    if (Visibility.testStatus(App::Property::User2) || !ViewProviderView::see(getObject(), true)) {
+        ViewProviderDocumentObject::show();
+    }
+}
+
+void ViewProviderCallout::hide()
+{
+    if (Visibility.testStatus(App::Property::User2) || !ViewProviderView::see(getObject(), false)) {
+        ViewProviderDocumentObject::hide();
+    }
+}
+
+bool ViewProviderCallout::iconMouseEvent(QMouseEvent* event, const QByteArray& tag)
+{
+    // The tree would set Visibility by itself
+    if (tag == Gui::treeVisibilityIconTag() && event->button() == Qt::LeftButton
+        && !(event->modifiers() & Qt::AltModifier) && ViewProviderView::seen(getObject()) >= 0) {
+        ViewProviderView::see(getObject(), !isShow());
+        return true;
+    }
+    return ViewProviderDocumentObject::iconMouseEvent(event, tag);
+}
+
+void ViewProviderCallout::beforeDelete()
+{
+    // The views it stands under list it no more. None of their properties
+    // says so: told once it is gone
+    if (auto callout = freecad_cast<PMI::Callout*>(getObject())) {
+        App::DocumentObjectT set(callout->getSet());
+        QTimer::singleShot(0, qApp, [set]() {
+            ViewProviderView::regroup(freecad_cast<PMI::AnnotationSet*>(set.getObject()));
+        });
+    }
+    ViewProviderDocumentObject::beforeDelete();
 }
 
 const char* ViewProviderCallout::iconName(const App::DocumentObject* obj)
@@ -1328,6 +1438,61 @@ QIcon ViewProviderFeature::getIcon() const
 PROPERTY_SOURCE(PMIGui::ViewProviderAnnotationSet, Gui::ViewProviderDocumentObjectGroup)
 
 ViewProviderAnnotationSet::ViewProviderAnnotationSet() = default;
+
+namespace
+{
+/// Whether \a obj is an annotation of \a set that a PMI view of it shows
+bool inSomeView(const App::DocumentObject* obj, const App::DocumentObject* set)
+{
+    auto callout = freecad_cast<const PMI::Callout*>(obj);
+    if (!callout || callout->getSet() != set) {
+        return false;
+    }
+    for (auto view : callout->Views.getValues()) {
+        auto pmi = freecad_cast<PMI::View*>(view);
+        if (pmi && pmi->getSet() == set) {
+            return true;
+        }
+    }
+    return false;
+}
+}  // namespace
+
+std::vector<App::DocumentObject*> ViewProviderAnnotationSet::claimChildren() const
+{
+    auto children = ViewProviderDocumentObjectGroup::claimChildren();
+    auto set = getObject();
+    children.erase(std::remove_if(children.begin(), children.end(),
+                                  [set](const App::DocumentObject* obj) {
+                                      return inSomeView(obj, set);
+                                  }),
+                   children.end());
+    return children;
+}
+
+bool ViewProviderAnnotationSet::canDropObject(App::DocumentObject* obj) const
+{
+    return inSomeView(obj, getObject()) || ViewProviderDocumentObjectGroup::canDropObject(obj);
+}
+
+bool ViewProviderAnnotationSet::canDragAndDropObject(App::DocumentObject* obj) const
+{
+    return !inSomeView(obj, getObject())
+        && ViewProviderDocumentObjectGroup::canDragAndDropObject(obj);
+}
+
+void ViewProviderAnnotationSet::dropObject(App::DocumentObject* obj)
+{
+    if (!inSomeView(obj, getObject())) {
+        ViewProviderDocumentObjectGroup::dropObject(obj);
+        return;
+    }
+    Gui::Command::doCommand(Gui::Command::Doc, "import PMI");
+    for (auto view : ViewProviderView::selectedUnder(obj)) {
+        Gui::Command::doCommand(Gui::Command::Doc, "PMI.hide(%s, [%s])",
+                                view->getFullName(true).c_str(), obj->getFullName(true).c_str());
+    }
+}
 
 QIcon ViewProviderAnnotationSet::getIcon() const
 {

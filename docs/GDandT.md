@@ -2658,6 +2658,34 @@ the wrong number has the right one as it is opened.
 Tests: `PMITests.TestDrawing.TestImportModelAnnotations.test_a_part_in_a_moved_container`,
 `TDTest.DimensionInContainerTest`.
 
+### 10.35 The annotations under their PMI views, and a view's eye (register 1127)
+
+**The tree.** A PMI view claims the annotations in it, in the set's order; one in two views stands
+under both, one in none straight under the set (`ViewProviderView::claimChildren`,
+`ViewProviderAnnotationSet::claimChildren`). All stay members of the set. Dropped on a view one is
+put into it and leaves nothing (`PMI.show`); dropped on the set, or by "Remove from" in its line's
+menu, it is taken out of the view that line stood under (`PMI.hide`), and none turns by either. A
+drop is not a drag from the old place: a group lets go of what is dragged from it, and a Body
+refuses a drag from one of its members to another. Delete deletes the annotation.
+
+**The eye** and Space change what shows, never the camera. With no view active they are the
+document's `Visibility`: a view switched on shows each of its annotations, switched off it hides
+those that no other view with its eye on has, and never one in no view. With a view active in a 3D
+view they are that 3D view's alone, by its visibility layer: the active one's annotations show and
+no others, another view or annotation is switched on beside it, nothing of the document changes and
+letting go forgets it. The tree draws `isShow()` and calls `show()` and `hide()`, which the two
+providers answer for the 3D view in front; the set leaves the question to its members
+(`AnnotationSet::isElementVisible`), where a plain group answers for them. A change of `Visibility`
+itself, by a script or an undo, is the document's always. `ViewObject.isVisible()` in a script
+gives the 3D view's answer while a PMI view is active there.
+
+**The camera.** Only making a view active turns it, and "Go to saved camera" in the view's menu,
+which makes nothing active. "Save current camera" gives the view the 3D view's (`PMI.lookFrom`):
+annotations that stand by the view's plane follow a camera that looks straight at the part, and
+stay as they stand from a slant.
+
+Test: `tests/gui/pmi-views-tree.py`.
+
 ## 11. Decisions (made 2026-11-19)
 
 1. **Names**: the upstream proposal's (#29772, [A8]) where the concepts match --

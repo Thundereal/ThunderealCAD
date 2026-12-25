@@ -137,6 +137,13 @@ public:
     bool adoptLegacyFeatures();
 
 protected:
+    /// Whether what a user picked is a thing it can be on, else why not:
+    /// asked where a recompute takes it, but does not measure it (reattach())
+    virtual bool suits(std::string& why) const
+    {
+        (void)why;
+        return true;
+    }
     /// The way what it is on goes or faces, for the plane it is drawn in: a
     /// length's own line, else what it looks along. False where nothing says
     virtual bool way(gp_Dir& dir) const

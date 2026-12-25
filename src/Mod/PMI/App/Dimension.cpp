@@ -838,6 +838,23 @@ bool Dimension::along(gp_Vec& dir, gp_Pnt& p1, gp_Pnt& p2, TopoDS_Shape& s1,
     return !angular(w) && linear(dir, p1, p2, s1, s2);
 }
 
+bool Dimension::suits(std::string& why) const
+{
+    if (getType() != CurveLength) {
+        return true;
+    }
+    // On a point or a face its value stays as it was given, for a file's
+    // length along faces: picked, that would be the number of the edge before
+    auto refs = references();
+    TopoDS_Shape shape = refs.empty() || !refs.front() ? TopoDS_Shape() : refs.front()->shape();
+    if (!shape.IsNull() && !TopExp_Explorer(shape, TopAbs_FACE).More()
+        && TopExp_Explorer(shape, TopAbs_EDGE).More()) {
+        return true;
+    }
+    why = "a length is measured along an edge";
+    return false;
+}
+
 bool Dimension::way(gp_Dir& dir) const
 {
     Wedge w;

@@ -284,6 +284,9 @@ bool Annotation::reattach(std::size_t side, App::DocumentObject* part,
     const bool invalid = getState() == Invalid;
     gp_Dir before;
     const bool known = way(before);
+    // Held by an older version's Feature object: that is what it would be on
+    // again at the next recompute
+    adoptLegacyFeatures();
 
     for (long kind : kinds) {
         s.Kind.setValue(kind);
@@ -297,6 +300,9 @@ bool Annotation::reattach(std::size_t side, App::DocumentObject* part,
             s.SavedGeometry.setValue(TopoDS_Shape());
         }
         recomputeFeature();
+        if (s.Condition.getValue() == Ok && !suits(why)) {
+            continue;
+        }
         if (s.Condition.getValue() == Ok && (invalid || getState() != Invalid)) {
             if (placedAnew(known ? &before : nullptr)) {
                 recomputeFeature();

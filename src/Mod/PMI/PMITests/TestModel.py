@@ -15,7 +15,9 @@ import re
 import shutil
 import tempfile
 import unittest
+import zipfile
 
+import ArchiveMembers
 import FreeCAD as App
 import Part  # noqa: F401 -- the shapes' types
 import PMI
@@ -2184,6 +2186,177 @@ class TestView(Base):
         top.AnnotationPlane = False
         self.recompute()
         self.assertTrue(self.z(gt.Plane).isEqual(V(0, -1, 0), 1e-9), self.z(gt.Plane))
+
+    def turned(self, name, angle=30.0, holder=False):
+        """The part turned about z and moved, alone or in an App::Part that is
+        too; a PMI view looking square at its front. Where it stands, the view"""
+        self.body.Placement = App.Placement(V(100, 50, 5), App.Rotation(V(0, 0, 1), angle))
+        if holder:
+            part = self.doc.addObject("App::Part", "Holder")
+            part.addObject(self.body)
+            part.Placement = App.Placement(V(-20, 7, 3), App.Rotation(V(0, 0, 1), 15))
+        stands = self.body.getGlobalPlacement()
+        view = self.add("View", name)
+        view.Camera = App.Placement(
+            stands.multVec(V(20, 0, 5)),
+            stands.Rotation.multiply(App.Rotation(V(1, 0, 0), 90)))
+        return stands, view
+
+    def test_the_camera_is_the_documents(self):
+        # It is as the 3D view shows it and a STEP file has it; the
+        # annotations are the part's. A part that stands turned looked at
+        # square to its front: what is made in the view lies on its front
+        # (1131)
+        for holder in (False, True):
+            with self.subTest(holder=holder):
+                stands, view = self.turned("View%d" % holder, holder=holder)
+                note = self.add("Note", "Front", Text=["FRONT"], Feature=self.feature(FRONT),
+                                Views=[view])
+                width = self.add("Dimension", "Width", Type="Width",
+                                 Features=[self.feature(LEFT, RIGHT)], Views=[view])
+                other = self.add("Note", "Top", Text=["TOP"], Feature=self.feature(TOP))
+                self.doc.recompute()
+                # (a lone target is no datum: said to be invalid, and placed)
+                target = self.add("DatumTarget", "Target", TargetType="Point", Number=1,
+                                  Feature=self.feature(TOP), Views=[view],
+                                  Target=App.Placement(V(5, 5, 10), App.Rotation()))
+                self.doc.recompute()
+                for o in (note, width, target):
+                    self.assertTrue(self.z(o.Plane).isEqual(V(0, -1, 0), 1e-6), (o.Name, o.Plane))
+                    self.assertTrue(o.Plane.Rotation.multVec(V(1, 0, 0)).isEqual(
+                        V(1, 0, 0), 1e-6), (o.Name, o.Plane))
+                facing = PMI.facing(view)
+                self.assertIn(note, facing)
+                self.assertNotIn(other, facing)
+                # Square to the document's front the view looks at the part
+                # from a slant, and from there at what is on its top not at all
+                aside = self.add("View", "Aside%d" % holder, Standard="Front")
+                self.doc.recompute()
+                self.assertIn(note, PMI.facing(aside))
+                self.assertNotIn(other, PMI.facing(aside))
+
+    def test_a_recompute_turns_no_annotation(self):
+        # Placed by a view, it keeps its turn on the part when the part is
+        # turned afterwards; it takes the view's when something is done
+        stands, view = self.turned("Front")
+        note = self.add("Note", "Note", Text=["FRONT"], Feature=self.feature(FRONT),
+                        Views=[view])
+        width = self.add("Dimension", "Width", Type="Width",
+                         Features=[self.feature(LEFT, RIGHT)], Views=[view])
+        self.recompute()
+        stood = {o: o.Plane for o in (note, width)}
+        for angle in (60, 120):  # by 30 and by 90 more
+            self.body.Placement = App.Placement(V(100, 50, 5), App.Rotation(V(0, 0, 1), angle))
+            for o in self.doc.Objects:
+                o.touch()
+            self.recompute()
+            for o, was in stood.items():
+                self.assertTrue(o.Plane.isSame(was, 1e-6), (angle, o.Name, o.Plane, was))
+                self.assertTrue(o.AutoPlace, o.Name)
+        # It still goes where its face goes
+        self.box.Width = 25
+        self.recompute()
+        self.assertTrue(self.z(note.Plane).isEqual(V(0, -1, 0), 1e-6), note.Plane)
+        # The part stands at 120 now, the view looks as it did at 30: a
+        # camera set anew, though to the same side of the document
+        self.doc.UndoMode = 1
+        was = note.Plane
+        self.doc.openTransaction("Camera")
+        camera = view.Camera
+        view.Camera = App.Placement(camera.Base, camera.Rotation.multiply(
+            App.Rotation(V(0, 0, 1), 180)))
+        self.recompute()
+        self.doc.commitTransaction()
+        now = note.Plane
+        self.assertTrue(self.z(now).isEqual(V(-1, 0, 0), 1e-6), now)
+        self.assertTrue(now.Rotation.multVec(V(0, 1, 0)).isEqual(V(0, 0, -1), 1e-6), now)
+        # undone, camera, plane and all are as they were, and stay so
+        self.doc.undo()
+        self.assertTrue(note.Plane.isSame(was, 1e-9), (note.Plane, was))
+        note.touch()
+        self.recompute()
+        self.assertTrue(note.Plane.isSame(was, 1e-6), (note.Plane, was))
+        # Turned by hand, then Automatic chosen: the view's turn
+        note.Plane = App.Placement(V(5, 5, 20), App.Rotation())
+        self.assertFalse(note.AutoPlace)
+        note.AutoPlace = True
+        self.recompute()
+        self.assertTrue(self.z(note.Plane).isEqual(V(-1, 0, 0), 1e-6), note.Plane)
+        # Put on another face: the view's turn as well
+        self.assertTrue(self.z(width.Plane).isEqual(V(0, -1, 0), 1e-6), width.Plane)
+        lone = self.add("Note", "Lone", Text=["LONE"], Feature=self.feature(FRONT))
+        self.recompute()
+        self.assertTrue(self.z(lone.Plane).isEqual(V(0, -1, 0), 1e-6), lone.Plane)
+        lone.Views = [view]
+        self.recompute()
+        self.assertTrue(self.z(lone.Plane).isEqual(V(-1, 0, 0), 1e-6), lone.Plane)
+
+    def test_an_older_file_opens_as_it_stood(self):
+        # A file from before it was kept which camera placed an annotation:
+        # opened, recomputed and saved again nothing turns, and the opening
+        # alone changes nothing
+        stands, view = self.turned("Front")
+        note = self.add("Note", "Note", Text=["FRONT"], Feature=self.feature(FRONT),
+                        Views=[view])
+        self.recompute()
+        # as such a file has one on a turned part: the camera taken for the
+        # part's own
+        self.body.Placement = App.Placement(V(100, 50, 5), App.Rotation(V(0, 0, 1), 75))
+        self.recompute()
+        stood, name = note.Plane, note.Name
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        path, old = os.path.join(folder, "new.FCStd"), os.path.join(folder, "old.FCStd")
+        self.doc.saveAs(path)
+        # By the program's own reader: its members may be zstandard's
+        with zipfile.ZipFile(old, "w") as out:
+            for info, data in ArchiveMembers.members(path):
+                if info.filename == "Document.xml":
+                    text = data.decode("utf-8")
+                    text, n = re.subn(r'name="PlacedBy"', 'name="NoSuchProperty"', text)
+                    self.assertGreater(n, 0)
+                    data = text.encode("utf-8")
+                out.writestr(info.filename, data)
+        for file in (path, old):
+            App.closeDocument(self.doc.Name)
+            self.doc = App.openDocument(file)
+            note = self.doc.getObject(name)
+            self.assertEqual([o.Name for o in self.doc.Objects if "Touched" in o.State], [], file)
+            self.assertTrue(note.Plane.isSame(stood, 1e-9), (file, note.Plane, stood))
+            for o in self.doc.Objects:
+                o.touch()
+            self.doc.recompute()
+            self.assertTrue(note.Plane.isSame(stood, 1e-6), (file, note.Plane, stood))
+            self.doc.save()
+
+    def test_made_by_a_worker_it_takes_the_views_turn(self):
+        pool = App.workerPool(self.doc)
+        if not pool.info()["Available"]:
+            self.skipTest("no workers: " + pool.info()["Reason"])
+        self.doc.UndoMode = 1
+        stands, view = self.turned("Front")
+        self.recompute()
+        # What was made before there were steps, the workers' copy has from here
+        self.doc.openTransaction("Longer")
+        self.box.Length = 41
+        self.doc.commitTransaction()
+        self.assertTrue(pool.recompute(), pool.recomputeInfo()["Reason"])
+        self.assertTrue(pool.waitRecompute(120))
+        self.doc.openTransaction("Note")
+        note = self.add("Note", "Note", Text=["FRONT"], Feature=self.feature(FRONT),
+                        Views=[view])
+        self.doc.commitTransaction()
+        self.assertTrue(pool.recompute(), pool.recomputeInfo()["Reason"])
+        self.assertTrue(pool.waitRecompute(120))
+        self.assertEqual(pool.recomputeInfo()["Applied"], 2, pool.recomputeInfo())
+        self.assertTrue(self.z(note.Plane).isEqual(V(0, -1, 0), 1e-6), note.Plane)
+        self.doc.openTransaction("Turn")
+        self.body.Placement = App.Placement(V(100, 50, 5), App.Rotation(V(0, 0, 1), 75))
+        self.doc.commitTransaction()
+        note.touch()
+        self.assertTrue(pool.recompute(), pool.recomputeInfo()["Reason"])
+        self.assertTrue(pool.waitRecompute(120))
+        self.assertTrue(self.z(note.Plane).isEqual(V(0, -1, 0), 1e-6), note.Plane)
 
     def test_a_width_in_a_view(self):
         front = self.add("View", "Front", Standard="Front")

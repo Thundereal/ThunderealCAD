@@ -512,7 +512,8 @@ class TestImportModelAnnotations(unittest.TestCase):
         pset.addObject(cut)
         cut.Standard = "Top"
         cut.Clip = True
-        cut.ClipPlane = App.Placement(V(20, 10, 5), App.Rotation())  # the set's frame
+        # The document's, as the camera is: the Body is at (100, 50, 5)
+        cut.ClipPlane = App.Placement(V(120, 60, 10), App.Rotation())
         for name in ("Flatness", "Position", "HoleSize"):
             self.doc.getObject(name).Views = [cut]
         self.doc.recompute()
@@ -633,6 +634,52 @@ class TestImportModelAnnotations(unittest.TestCase):
         self.assertFalse(page.PMIOutOfSync)
         self.assertEqual(TechDrawPMI.markOutOfSync(self.doc), [])
 
+    def test_a_view_of_a_part_that_stands_turned(self):
+        """The camera and the clipping plane are the document's, as the 3D view
+        shows them: a part turned by 30 deg, looked at square to its front, is
+        drawn square to its front, with what is on it, and cut where the 3D
+        view cuts it (1131)"""
+        self.body.Placement = App.Placement(V(100, 50, 5), App.Rotation(V(0, 0, 1), 30))
+        stands = self.body.Placement
+        front = stands.Rotation.multVec(V(0, -1, 0))
+        pset = self.doc.getObject("PMI")
+
+        def add(kind, name, **props):
+            o = self.doc.addObject("PMI::" + kind, name)
+            pset.addObject(o)
+            for k, v in props.items():
+                setattr(o, k, v)
+            return o
+
+        solid = self.body.SolidBodies[0]
+        pview = add("View", "FrontView")
+        turn = stands.Rotation.multiply(App.Rotation(V(1, 0, 0), 90))
+        pview.Camera = App.Placement(stands.multVec(V(20, 0, 5)), turn)
+        feature = add("TolerancedFeature", "FrontFace",
+                      References=[(solid, [face_at(solid.Shape, V(5, 0, 5))])])
+        note = add("Note", "FrontNote", Text=["FRONT"], Feature=feature, Views=[pview])
+        self.doc.recompute()
+        self.assertTrue(note.Plane.Rotation.multVec(V(0, 0, 1)).isEqual(V(0, -1, 0), 1e-6),
+                        note.Plane)
+        page, views = TechDrawPMI.pageFromViews([pview])
+        self.assertEqual(len(views), 1)
+        self.assertTrue(V(views[0].Direction).normalize().isEqual(front, 1e-6),
+                        views[0].Direction)
+        self.assertEqual([o.Source.Name for o in page.Views if getattr(o, "Source", None) == note],
+                         [note.Name])
+        # Clipped 4 behind the front
+        pview.Clip = True
+        pview.ClipPlane = App.Placement(stands.multVec(V(20, 4, 5)), turn)
+        self.doc.recompute()
+        _page, views = TechDrawPMI.pageFromViews([pview])
+        sec = views[0]
+        self.assertTrue(sec.isDerivedFrom("TechDraw::DrawViewSection"), sec.TypeId)
+        self.assertTrue(V(sec.SectionNormal).normalize().isEqual(front, 1e-6), sec.SectionNormal)
+        kept = sec.getCutPieces().copy()
+        kept.transformShape(stands.inverse().toMatrix())
+        self.assertAlmostEqual(kept.BoundBox.YMin, 4.0, places=5)
+        self.assertAlmostEqual(kept.BoundBox.YMax, 20.0, places=5)
+
     def test_a_section_follows_its_cut(self):
         """A section from a clipped PMI view follows its clipping plane moved;
         a view whose kind its PMI view no longer is -- a plain one clipped
@@ -642,14 +689,14 @@ class TestImportModelAnnotations(unittest.TestCase):
         pset.addObject(cut)
         cut.Standard = "Top"
         cut.Clip = True
-        cut.ClipPlane = App.Placement(V(20, 10, 5), App.Rotation())
+        cut.ClipPlane = App.Placement(V(120, 60, 10), App.Rotation())
         plain = self.doc.addObject("PMI::View", "PlainView")
         pset.addObject(plain)
         plain.Standard = "Front"
         self.doc.recompute()
         page, views = TechDrawPMI.pageFromViews([cut, plain])
         sec, dp = views
-        cut.ClipPlane = App.Placement(V(20, 10, 3), App.Rotation())
+        cut.ClipPlane = App.Placement(V(120, 60, 8), App.Rotation())
         self.doc.recompute()
         self.assertEqual([p for _o, p, _v in TechDrawPMI.outOfSync(sec)], ["SectionOrigin"])
         self.assertEqual(TechDrawPMI.syncViews([sec]), ([sec], []))
@@ -658,7 +705,7 @@ class TestImportModelAnnotations(unittest.TestCase):
         self.assertAlmostEqual(box.ZMax, 8.0, places=6)
         cut.Clip = False
         plain.Clip = True
-        plain.ClipPlane = App.Placement(V(20, 10, 5), App.Rotation(V(1, 0, 0), -90))
+        plain.ClipPlane = App.Placement(V(120, 60, 10), App.Rotation(V(1, 0, 0), -90))
         self.doc.recompute()
         synced, left = TechDrawPMI.syncViews([page])
         self.assertEqual(synced, [])

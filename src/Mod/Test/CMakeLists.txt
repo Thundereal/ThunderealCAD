@@ -59,6 +59,7 @@ SET(Test_SRCS
     ProxyKeptAsRead.py
     LinkReaders.py
     KeptShapes.py
+    ReadersAcrossFiles.py
     ExportsKeepTheFile.py
     ExportersWork.py
     SandboxProgram.py

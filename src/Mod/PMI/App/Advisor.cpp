@@ -49,6 +49,28 @@ enum Shape
     Vertex,
 };
 
+Shape shapeOf(const Primitive& p)
+{
+    switch (p.type) {
+        case Primitive::Plane:
+            return PlaneFace;
+        case Primitive::Cylinder:
+            return Axial;
+        case Primitive::Sphere:
+            return Spherical;
+        case Primitive::Cone:
+            return Conical;
+        case Primitive::Line:
+            return StraightEdge;
+        case Primitive::Circle:
+            return CircularEdge;
+        case Primitive::Point:
+            return Vertex;
+        default:
+            return Other;
+    }
+}
+
 Shape shapeOf(const ElementReference* f)
 {
     if (!f) {
@@ -70,30 +92,40 @@ Shape shapeOf(const ElementReference* f)
     if (f->isSize() && Geom::width(faces, width)) {
         return Width;
     }
-    switch (f->primitive().type) {
-        case Primitive::Plane:
-            return PlaneFace;
-        case Primitive::Cylinder:
-            return Axial;
-        case Primitive::Sphere:
-            return Spherical;
-        case Primitive::Cone:
-            return Conical;
-        case Primitive::Line:
-            return StraightEdge;
-        case Primitive::Circle:
-            return CircularEdge;
-        case Primitive::Point:
-            return Vertex;
+    return shapeOf(f->primitive());
+}
+
+/// The faces, edges and points, each by itself
+std::vector<Shape> eachOf(const ElementReference* f)
+{
+    std::vector<Shape> res;
+    for (auto& p : f->facePrimitives()) {
+        res.push_back(shapeOf(p));
+    }
+    return res;
+}
+
+/// What it is: one thing -- a hole, a width, an axis -- or, of several that are
+/// nothing together, each: a side and a hole are not what the first of them is
+std::vector<Shape> shapesOf(const ElementReference* f)
+{
+    if (!f || f->facePrimitives().size() < 2 || f->isSize()) {
+        return {shapeOf(f)};
+    }
+    switch (f->getKind()) {
+        case ElementReference::Axis:
+        case ElementReference::CentrePlane:
+        case ElementReference::CentrePoint:
+        case ElementReference::Apex:
+            return {shapeOf(f)};
         default:
-            return Other;
+            return eachOf(f);
     }
 }
-}  // namespace
 
-std::vector<int> Advisor::characteristics(const ElementReference* f)
+std::vector<int> characteristicsOf(Shape s)
 {
-    switch (shapeOf(f)) {
+    switch (s) {
         case PlaneFace:
             return {GT::Flatness, GT::Parallelism, GT::Perpendicularity, GT::Angularity,
                     GT::ProfileOfSurface, GT::Position, GT::TotalRunout, GT::CircularRunout,
@@ -123,10 +155,9 @@ std::vector<int> Advisor::characteristics(const ElementReference* f)
     }
 }
 
-std::vector<int> Advisor::zoneShapes(const ElementReference* f, int c)
+std::vector<int> zoneShapesOf(Shape s, int c)
 {
     std::vector<int> res {GT::NoZoneShape};
-    Shape s = shapeOf(f);
     bool axial = s == Axial || s == CircularEdge;
     if ((c == GT::Position && (axial || s == Spherical))
         || (axial && (c == GT::Coaxiality || c == GT::Concentricity || c == GT::Straightness
@@ -138,6 +169,92 @@ std::vector<int> Advisor::zoneShapes(const ElementReference* f, int c)
         res.insert(res.begin(), GT::SphericalDiameterZone);
     }
     return res;
+}
+
+bool has(const std::vector<int>& in, int what)
+{
+    return std::find(in.begin(), in.end(), what) != in.end();
+}
+
+/// What \a of says of every one, in the order it says it of the first
+template<typename Of>
+std::vector<int> common(const std::vector<Shape>& shapes, Of of)
+{
+    std::vector<int> res = of(shapes.front());
+    for (Shape s : shapes) {
+        const std::vector<int> its = of(s);
+        res.erase(std::remove_if(res.begin(), res.end(), [&](int c) { return !has(its, c); }),
+                  res.end());
+    }
+    return res;
+}
+
+/// What it is, as a user would say it
+const char* nameOf(Shape s)
+{
+    switch (s) {
+        case PlaneFace:
+            return "a flat face";
+        case Width:
+            return "a width";
+        case Axial:
+            return "a hole or a cylinder";
+        case Spherical:
+            return "a sphere";
+        case Conical:
+            return "a cone";
+        case StraightEdge:
+            return "a straight edge";
+        case CircularEdge:
+            return "a round edge";
+        case Vertex:
+            return "a point";
+        default:
+            return "such a surface";
+    }
+}
+}  // namespace
+
+std::vector<int> Advisor::characteristics(const ElementReference* f)
+{
+    return common(shapesOf(f), characteristicsOf);
+}
+
+std::vector<int> Advisor::zoneShapes(const ElementReference* f, int c)
+{
+    return common(shapesOf(f), [c](Shape s) { return zoneShapesOf(s, c); });
+}
+
+bool Advisor::applies(const ElementReference* f, int c, int zone, int material, std::string& why)
+{
+    if (!f) {
+        why = "nothing to put it on";
+        return false;
+    }
+    // Of the whole, or of each by itself: the two sides of a width are
+    // straight each
+    std::vector<Shape> shapes = shapesOf(f);
+    if (shapes.size() == 1 && !has(characteristicsOf(shapes[0]), c)
+        && f->facePrimitives().size() > 1) {
+        shapes = eachOf(f);
+    }
+    for (Shape s : shapes) {
+        if (!has(characteristicsOf(s), c)) {
+            why = std::string(GT::CharacteristicEnums[c]) + " does not apply to " + nameOf(s);
+            return false;
+        }
+        if (zone != GT::NoZoneShape && !has(zoneShapesOf(s, c), zone)) {
+            why = std::string("its ")
+                + (zone == GT::DiameterZone ? "diameter" : "spherical diameter")
+                + " zone does not apply to " + nameOf(s);
+            return false;
+        }
+    }
+    if (material != GT::NoMaterial && !materialCondition(f, c)) {
+        why = "its material condition needs a hole, a cylinder or a width";
+        return false;
+    }
+    return true;
 }
 
 bool Advisor::materialCondition(const ElementReference* f, int c)

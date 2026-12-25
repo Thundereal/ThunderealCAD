@@ -1989,8 +1989,9 @@ bool OnViewValueSet::takeLabelWheel(QWheelEvent* event)
     double value = entry->label->value;
     if (GizmoContainer::isCoarseSnapEnabled()) {
         const double at = value / step;
-        const double near = 1e-6;
-        value = ((notches > 0 ? std::floor(at + near) : std::ceil(at - near)) + notches) * step;
+        const double slack = 1e-6;  // not `near`: a macro of windows.h
+        value =
+            ((notches > 0 ? std::floor(at + slack) : std::ceil(at - slack)) + notches) * step;
     }
     else {
         // "Snap to the step" off: as a drag then, a tenth of the step on from

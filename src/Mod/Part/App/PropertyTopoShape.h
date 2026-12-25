@@ -24,6 +24,7 @@
 #define PART_PROPERTYTOPOSHAPE_H
 
 #include <map>
+#include <functional>
 #include <vector>
 
 class BRepBuilderAPI_MakeShape;
@@ -530,6 +531,15 @@ public:
     /// Forget what is kept for obj: a sub-object's shape that depends on
     /// another object (a sheet metal feature's Flat, on its solid's settings)
     static void clearShapes(const App::DocumentObject *obj);
+
+    /** What shows an object and is not above it: an exploded view depends on
+     * its steps, not on the assembly it shows. Asked for each container told
+     * that something below it was written: the objects given are told as well,
+     * and what is above them
+     */
+    using Beside = std::function<void(const App::DocumentObject &told,
+                                      std::vector<const App::DocumentObject*> &beside)>;
+    static void addBeside(Beside beside);
 
 private:
     void slotChanged(const App::DocumentObject &, const App::Property &prop);

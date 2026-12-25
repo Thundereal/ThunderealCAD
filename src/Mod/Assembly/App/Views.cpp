@@ -913,6 +913,20 @@ void Assembly::registerExplodeTrack()
             }
         });
     (void)recomputed;
+    // The same where nothing is recomputed -- an undo, a part moved: what an
+    // assembly keeps of its shape is dropped as anything below it is written,
+    // and so is what its views do, which are not above its parts
+    Part::PropertyShapeCache::addBeside(
+        [](const App::DocumentObject& told, std::vector<const App::DocumentObject*>& beside) {
+            if (!told.isDerivedFrom<AssemblyObject>() || !told.getDocument()) {
+                return;
+            }
+            for (auto o : told.getDocument()->getObjectsOfType(ExplodedView::getClassTypeId())) {
+                if (static_cast<ExplodedView*>(o)->getAssembly() == &told) {
+                    beside.push_back(o);
+                }
+            }
+        });
 }
 
 

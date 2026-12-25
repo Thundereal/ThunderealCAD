@@ -2695,6 +2695,12 @@ bool isItsOwnPlacement(const char* name)
     return strcmp(name, "Placement") == 0 || strcmp(name, "LinkPlacement") == 0;
 }
 
+std::vector<Part::PropertyShapeCache::Beside>& besides()
+{
+    static std::vector<Part::PropertyShapeCache::Beside> list;
+    return list;
+}
+
 void dropKept(const App::DocumentObject& written, const App::Property& prop)
 {
     const char* name = prop.getName();
@@ -2716,7 +2722,10 @@ void dropKept(const App::DocumentObject& written, const App::Property& prop)
         ++keptShapeCounts.dropped;
         PropertyShapeCache::clearShapes(&written);
     }
-    if (written.getInList().empty()) {
+    const auto isGroup = [](const App::DocumentObject* obj) {
+        return obj->hasExtension(App::GroupExtension::getExtensionClassTypeId());
+    };
+    if (written.getInList().empty() && (besides().empty() || !isGroup(&written))) {
         return;
     }
 
@@ -2742,16 +2751,35 @@ void dropKept(const App::DocumentObject& written, const App::Property& prop)
     }
     todo.push_back(&written);
     bool any = false;
+    std::vector<const App::DocumentObject*> beside;
     while (!todo.empty()) {
         auto below = todo.back();
         todo.pop_back();
+        if (!besides().empty() && isGroup(below)) {
+            beside.clear();
+            for (auto& ask : besides()) {
+                ask(*below, beside);
+            }
+            for (auto obj : beside) {
+                if (!obj || onItsWayOut(obj) || !told.insert(obj).second) {
+                    continue;
+                }
+                any = true;
+                ++keptShapeCounts.visited;
+                if (PropertyShapeCache::get(obj, false)) {
+                    ++keptShapeCounts.dropped;
+                    PropertyShapeCache::clearShapes(obj);
+                }
+                todo.push_back(obj);
+            }
+        }
         for (auto obj : below->getInList()) {
             if (!obj || onItsWayOut(obj)) {
                 continue;
             }
             const bool keeps = PropertyShapeCache::get(obj, false) != nullptr;
             if (!keeps && !obj->hasExtension(App::LinkBaseExtension::getExtensionClassTypeId())
-                && !obj->hasExtension(App::GroupExtension::getExtensionClassTypeId())) {
+                && !isGroup(obj)) {
                 continue;  // reads it, shows nothing of it to those above
             }
             if (!told.insert(obj).second) {
@@ -2787,6 +2815,11 @@ void keptShapeCountsOf(long& walks, long& visited, long& dropped, long& skipped,
     skipped = keptShapeCounts.skipped;
 }
 }  // namespace Part
+
+void PropertyShapeCache::addBeside(Beside beside)
+{
+    besides().push_back(std::move(beside));
+}
 
 PropertyShapeCache *PropertyShapeCache::get(const App::DocumentObject *obj, bool create) {
     auto prop = Base::freecad_dynamic_cast<PropertyShapeCache>(

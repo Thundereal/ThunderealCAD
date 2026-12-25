@@ -124,9 +124,12 @@ def tree_item(obj):
             pump(20)
         found = tree.findItems(obj.Label, Qt.MatchExactly | Qt.MatchRecursive, 0)
         if found:
-            tree.scrollToItem(found[0])
+            # an annotation has a line under each PMI view it is in (1127): the
+            # selected one of them, as the hand goes to that
+            item = next((i for i in found if i.isSelected()), found[0])
+            tree.scrollToItem(item)
             pump(10)
-            return tree, tree.visualItemRect(found[0]).center()
+            return tree, tree.visualItemRect(item).center()
     return None, None
 
 

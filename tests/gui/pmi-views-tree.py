@@ -133,10 +133,14 @@ def tree():
 
 
 def items(obj):
-    """The tree's lines of an object, each with the text of the line above it"""
-    t = tree()
-    found = t.findItems(obj.Label, Qt.MatchExactly | Qt.MatchRecursive, 0)
-    return [(i.parent().text(0) if i.parent() else "", i) for i in found]
+    """The tree's lines of an object, each with the text of the line above it.
+    As the model's indexes: a tree item in Python goes with its line, and the
+    tree makes its lines anew"""
+    m = tree().model()
+    found = m.match(m.index(0, 0), Qt.DisplayRole, obj.Label, -1,
+                    Qt.MatchExactly | Qt.MatchRecursive)
+    return [(i.parent().data() if i.parent().isValid() else "", QtCore.QPersistentModelIndex(i))
+            for i in found]
 
 
 def under(obj):
@@ -155,7 +159,8 @@ def select(*lines):
     t = tree()
     t.clearSelection()
     for i in lines:
-        i.setSelected(True)
+        t.selectionModel().select(QtCore.QModelIndex(i), QtCore.QItemSelectionModel.Select
+                                  | QtCore.QItemSelectionModel.Rows)
     pump(10)
 
 
@@ -163,11 +168,11 @@ def drop(lines, target):
     """The lines dragged and let go on another, as the tree's own drag does"""
     t = tree()
     select(*lines)
-    t.scrollToItem(target)
+    t.scrollTo(QtCore.QModelIndex(target))
     pump(10)
     data = QtCore.QMimeData()
     data.setData("application/x-qabstractitemmodeldatalist", QtCore.QByteArray(b"x"))
-    at = QtCore.QPointF(t.visualItemRect(target).center())
+    at = QtCore.QPointF(t.visualRect(QtCore.QModelIndex(target)).center())
     action = Qt.MoveAction
     for kind in (QtGui.QDragEnterEvent, QtGui.QDragMoveEvent):
         e = kind(at.toPoint(), Qt.MoveAction | Qt.CopyAction, data, Qt.LeftButton, Qt.NoModifier)
@@ -177,16 +182,20 @@ def drop(lines, target):
     e = QtGui.QDropEvent(at, Qt.MoveAction | Qt.CopyAction, data, Qt.LeftButton, Qt.NoModifier)
     e.setDropAction(action)
     QtWidgets.QApplication.sendEvent(t.viewport(), e)
+    # Qt's own drag is over with this: the tree makes no line while one is on.
+    # By hand it never is, startDrag() of the tree starts a drag of its own
+    QtWidgets.QApplication.sendEvent(t.viewport(), QtGui.QDragLeaveEvent())
     settle(0.4)
 
 
 def menu_of(item, choose=None):
     """The right-click menu of a line: its entries' names; one chosen if asked"""
     t = tree()
-    t.scrollToItem(item)
+    t.scrollTo(QtCore.QModelIndex(item))
     select(item)
-    t.setCurrentItem(item, 0, QtCore.QItemSelectionModel.NoUpdate)
-    where = t.visualItemRect(item).center()
+    t.selectionModel().setCurrentIndex(QtCore.QModelIndex(item),
+                                       QtCore.QItemSelectionModel.NoUpdate)
+    where = t.visualRect(QtCore.QModelIndex(item)).center()
     got = []
 
     def look():
@@ -476,8 +485,8 @@ def run():
                                 "Note"),
                                ("a view's line", items(top)[0][1], "Tolerance")):
             full = drawn()[lit]
-            t.scrollToItem(obj)
-            at = t.visualItemRect(obj).center()
+            t.scrollTo(QtCore.QModelIndex(obj))
+            at = t.visualRect(QtCore.QModelIndex(obj)).center()
             for d in (4, 0):
                 QtWidgets.QApplication.sendEvent(t.viewport(), QtGui.QMouseEvent(
                     QtCore.QEvent.MouseMove, QtCore.QPointF(at.x() + d, at.y()),

@@ -14761,7 +14761,7 @@ class EntriesStayInTheirFolderCases(unittest.TestCase):
 
     def closeAll(self):
         for doc in list(FreeCAD.listDocuments().values()):
-            if doc.FileName.startswith(self.dir):
+            if doc.FileName and isUnder(doc.FileName, self.dir):
                 FreeCAD.closeDocument(doc.Name)
 
     def testAFolderDocumentReadsAndTakesAwayItsOwnFilesOnly(self):
@@ -16576,7 +16576,9 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
         # What links first
         for _ in range(3):
             for name, doc in sorted(FreeCAD.listDocuments().items()):
-                if doc.FileName.startswith(self.dir) or name.startswith("Before"):
+                # By the file: an opened document says it with slashes on Windows
+                mine = doc.FileName and isUnder(doc.FileName, self.dir)
+                if mine or name.startswith("Before"):
                     FreeCAD.closeDocument(name)
 
     def edit(self, doc, name, change):
@@ -16931,7 +16933,9 @@ class LinkBeforeFirstSaveCases(unittest.TestCase):
         way = written.pop()
         self.assertFalse(os.path.isabs(way), way)
         self.assertGreater(len(way), len(full))
-        self.assertEqual(self.said(path), {full})
+        # The path by the file: a link is written with slashes, whatever the
+        # name was given with
+        self.assertEqual({pathKey(way) for way in self.said(path)}, {pathKey(full)})
         doc.undo()
         self.assertIsNone(doc.getObject("L"))
         doc.redo()
@@ -16958,7 +16962,9 @@ class SaveAsKeepsLinksCases(unittest.TestCase):
     def closeAll(self):
         for _ in range(3):
             for name, doc in sorted(FreeCAD.listDocuments().items()):
-                if doc.FileName.startswith(self.dir) or name.startswith("SaveAs"):
+                # By the file: an opened document says it with slashes on Windows
+                mine = doc.FileName and isUnder(doc.FileName, self.dir)
+                if mine or name.startswith("SaveAs"):
                     FreeCAD.closeDocument(name)
 
     def allow(self, doc):

@@ -63,6 +63,14 @@ def height_of_mass(shape):
     return sum(s.Volume * s.CenterOfMass.z for s in solids) / sum(s.Volume for s in solids)
 
 
+def same_file(a, b):
+    """Whether two names are of one file: on Windows a document that was
+    opened says its file with slashes, one that was saved as it was given"""
+    return bool(a and b) and os.path.normcase(os.path.realpath(a)) == os.path.normcase(
+        os.path.realpath(b)
+    )
+
+
 def touched(doc):
     return sorted(o.Name for o in doc.Objects if "Touched" in o.State)
 
@@ -315,7 +323,7 @@ class TestLinkReaders(LinkReadersBase):
         main = App.openDocument(main_path)
         self.docs.append(main.Name)
         for name, doc in App.listDocuments().items():
-            if doc.FileName == far_path:
+            if same_file(doc.FileName, far_path):
                 self.docs.append(name)
                 far = doc.getObject("Far")
         main.recompute()
@@ -657,7 +665,7 @@ class TestLinkReadersAtRest(LinkReadersBase):
         main = App.openDocument(main_path)
         self.docs.append(main.Name)
         for name, doc in App.listDocuments().items():
-            if doc.FileName == far_path:
+            if same_file(doc.FileName, far_path):
                 self.docs.append(name)
                 other = doc
         self.assertEqual(touched(main), [])

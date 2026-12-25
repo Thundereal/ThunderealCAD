@@ -76,8 +76,10 @@ DressUp::DressUp()
     AddSubType.setStatus(App::Property::Hidden, true);
     AddSubType.setStatus(App::Property::ReadOnly, true);
 
+    // Never in a file, and a worker's recompute brings them back
+    // (docs/WorkerProcess.md sec 124)
     const auto failedType = static_cast<App::PropertyType>(
-        App::Prop_NoPersist | App::Prop_Output | App::Prop_Hidden | App::Prop_ReadOnly);
+        App::Prop_WorkerResult | App::Prop_Output | App::Prop_Hidden | App::Prop_ReadOnly);
     ADD_PROPERTY_TYPE(FailedEdges, (), "Base", failedType,
             "The edges whose dress-up failed in the last recompute, or whose reference is\n"
             "gone: the result holds the others'.");

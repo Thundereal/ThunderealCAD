@@ -7571,7 +7571,7 @@ Which flag, then:
 
 | flag | in a file | in a worker's put-in | for |
 |---|---|---|---|
-| `Prop_Transient` | its name, type and status; no value | no | a value made on demand |
+| `Prop_Transient` | its name, type and status; no value | what execute() wrote (since sec 124) | a value not worth its place in a file |
 | `Prop_NoPersist` | nothing | no | a value of this process only |
 | `Prop_Output` | yes | yes | a result of the design, kept |
 | `Prop_WorkerResult` | nothing | yes | what execute() leaves beside the design |
@@ -8213,8 +8213,48 @@ of `RecomputeHereTypes`. An annotation that crashes a worker is left in an
 error and not executed here. One in no annotation set, which nothing reads,
 is not executed in the worker: it is made here alone, untried.
 
+A trap for whoever writes the next class: what goes back is what an
+execute() CHANGED in the worker's copy. A property that is worked out as a
+file opens (`onDocumentRestored()`, a restore's migration) is new in the copy
+before the execute() runs, which then changes nothing: the old value stays
+here, until a recompute here or the next opening. An old file's Body never
+recomputed since it was opened shows it with its looks.
+
 Not taken: sending the drawing with `Prop_WorkerResult` (sec 114). The
 write that changes nothing and the plane taken for the user's would each
 have wanted a rule of their own, for objects that take a millisecond.
 
 Tests: `PMITests.TestModel.TestByAWorker`.
+
+## 124. What execute() shows and no save writes comes back (register 1137, 2026-12-25)
+
+A property marked `Prop_Transient` is not in a file because the file would
+hold it twice or for nothing, not because each process makes it for itself.
+Written by an execute() in a worker it was not sent, and here it stayed as
+the last recompute here had left it:
+
+- the `Shape` of Draft's array by links, transient so that a file does not
+  hold every copy: the base shortened from 10 to 9.5, the array drawn right,
+  its Shape the old one (register 1145). So was what read it here next: a
+  cut of the array whose tool was then changed was made of the old one, and
+  saved; Part's export of the array to STEP, BREP and IGES;
+- `ToolShape` of a PartDesign boolean, which its preview shows.
+
+`FailedEdges` and `FailedShape` of a fillet or a chamfer, which edges were left
+out, are in no file at all (`Prop_NoPersist`): empty after a worker, so that
+the panel had none to mark. They are what execute() leaves beside the design,
+and are `Prop_WorkerResult` now (sec 114).
+
+`goesBack()` in `WorkerRecompute.cpp`: what an execute() wrote goes back
+unless it is `Prop_NoPersist` (a cache, each process's own) or a name kept for
+upstream (`Property::Legacy`). `_GroupTouched` and `_LinkTouched` hold no value
+and stay: they are touched to tell that a member changed, which its own
+put-in tells. One that the execute() added itself and that is
+not saved is not sent: nothing here is told to add it.
+
+Found by opening the documents ten modules' tests leave twice, making the same
+edits in one by a worker and in the other here, and comparing every property.
+
+Tests: `TestWorkerRecompute.testWhatExecuteShowsAndNoSaveWritesComesBack`,
+`testTheEdgesAChamferFailedAtComeBack`, `testABooleansToolsComeBack`,
+`testAnArrayOfLinksHasItsNewShape`.

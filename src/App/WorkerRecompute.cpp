@@ -312,6 +312,27 @@ bool notSaved(const Property& prop)
         || prop.testStatus(Property::PropTransient) || prop.testStatus(Property::Legacy);
 }
 
+/** Written by an execute(), whether it is to go back: what a save writes,
+ * and what it leaves out though each process does not make it for itself
+ * (Prop_Transient, the status or the attribute): an array's shape, the edges
+ * a fillet failed at, a boolean's tools. Left out, the one here stayed as
+ * the last recompute here had made it (docs/WorkerProcess.md sec 124)
+ */
+bool goesBack(const Property& prop)
+{
+    if (!notSaved(prop)) {
+        return true;
+    }
+    if (prop.testStatus(Property::PropNoPersist) || prop.testStatus(Property::Legacy)) {
+        return false;
+    }
+    // No values: touched to tell that a member or a linked object changed,
+    // which the put-in of that one tells here
+    const char* name = prop.getName();
+    return !name || (std::strcmp(name, "_GroupTouched") != 0
+                     && std::strcmp(name, "_LinkTouched") != 0);
+}
+
 /// The start of a worker's recompute: then its string table's hash, the
 /// seconds it took, the strings its values name (a count plus one, then
 /// the rows; 0 for none sent, docs/WorkerProcess.md sec 15), the dynamic
@@ -513,8 +534,8 @@ public:
             [this](const DocumentObject& obj, const Property& prop) {
                 // Each value once, with the first object that wrote it: its
                 // value as the recompute leaves it is what goes back
-                if (!running.empty() && !entries[running.back()].here && !notSaved(prop)
-                    && seen.insert(&prop).second) {
+                if (!running.empty() && !entries[running.back()].here && goesBack(prop)
+                    && !addedUnsaved(obj, prop) && seen.insert(&prop).second) {
                     entries[running.back()].writes.emplace_back(
                         const_cast<DocumentObject*>(&obj), const_cast<Property*>(&prop));
                 }
@@ -568,6 +589,16 @@ public:
                     entries[running.back()].removed.push_back(std::move(key));
                 }
             }));
+    }
+
+    /// Whether `prop` was added in this recompute and is not saved: the other
+    /// process is not told to add it (addedKept()), so has none to write
+    bool addedUnsaved(const DocumentObject& obj, const Property& prop) const
+    {
+        return notSaved(prop) && prop.getName()
+            && std::any_of(added.begin(), added.end(), [&](const auto& a) {
+                   return a.first == &obj && a.second == prop.getName();
+               });
     }
 
     /// Why the other process cannot take it in by values, empty if it can

@@ -2137,6 +2137,33 @@ class TestView(Base):
         self.assertEqual(PMI.show(views["Top"], [note]), 0)
         self.assertEqual(note.Views, [])
 
+    def test_made_in_a_view_it_stands_outside_the_part(self):
+        # Up and to the right of its point where its face looks that way in
+        # the view, else away from the part on the other side (1126); two on
+        # neighbouring points there a slot apart, further out
+        solid = self.solid.Shape.Solids[0]
+        top = self.add("View", "Top", Standard="Top")
+        front = self.add("View", "Front", Standard="Front")
+        made = []
+        for view, points in ((top, (FRONT, BACK, LEFT, RIGHT)), (front, (BOTTOM, TOP, LEFT, RIGHT))):
+            for i, point in enumerate(points):
+                note = self.add("Note", "%s%d" % (view.Name, i), Text=["AN EDGE"],
+                                Feature=self.feature(point), Views=[view])
+                made.append((view, note))
+        self.recompute()
+        for view, note in made:
+            self.assertTrue(note.AutoPlace)
+            self.assertTrue(self.z(note.Plane).isEqual(self.z(view.Camera), 1e-9), note.Name)
+            inside = [v.Point for v in note.Presentation.childShapes()[1].Vertexes
+                      if solid.isInside(v.Point, 1e-6, False)]
+            self.assertEqual(inside, [], (note.Name, note.Plane))
+        # Two on the front face: the later one further down, off the part
+        first = self.doc.getObject("Top0")
+        again = self.add("Note", "Again", Text=["AN EDGE"],
+                         Feature=self.feature(FRONT), Views=[top])
+        self.recompute()
+        self.assertLess(again.Plane.Base.y, first.Plane.Base.y)
+
     def test_a_callout_in_a_view_takes_its_plane(self):
         top = self.add("View", "Top", Standard="Top")
         front = self.feature(FRONT)

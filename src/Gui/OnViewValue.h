@@ -33,6 +33,7 @@
 #include <QPointer>
 #include <QSize>
 #include <QString>
+#include <QTimer>
 
 #include <Inventor/SbVec2f.h>
 #include <Inventor/SbVec3f.h>
@@ -44,6 +45,7 @@
 
 class QKeyEvent;
 class QMenu;
+class QWheelEvent;
 class QWidget;
 class SoNodeSensor;
 class SbVec2s;
@@ -372,9 +374,15 @@ private:
     void onCamera();
     void onLabelClicked(EditableDatumLabel* label);
     void commit(int index, double value);
-    void endTyping(bool keep);
+    /// \a abort gives the label's undo step up: what was written in it went back
+    void endTyping(bool keep, bool abort = false);
     /// The keys of an open label's box, ahead of the label's own handling
     bool takeLabelKey(QKeyEvent* event);
+    /// The wheel over an open label's box: the value goes on by the step its
+    /// handle's drag snaps to
+    bool takeLabelWheel(QWheelEvent* event);
+    /// Whether a turn of the wheel at \a globalPos is the open box's
+    bool wheelIsBoxs(const QPoint& globalPos);
     /// Make the next or the previous value active, as Tab does
     void moveActive(bool back);
     /// What is typed in the open label, written to its box if it is a value
@@ -462,6 +470,17 @@ private:
     int dragPrevActive = -1;
     Gizmo* dragPrevHandle = nullptr;
     int typing = -1;
+    /// The value as its label was opened, which Escape gives back
+    double typingStart = 0.0;
+    /// Where the pointer was at the last turn of the wheel while a label was
+    /// open, and whether that turn was the box's (wheelIsBoxs())
+    std::optional<QPoint> wheelPos;
+    bool wheelOnBox = false;
+    /// The wheel's turn short of a notch: a track pad sends many small ones
+    int wheelRest = 0;
+    /// Writes what the wheel left in the label, once for the notches that
+    /// came meanwhile
+    QTimer wheelTimer;
     /// The handle being dragged, between its drag's start and end
     Gizmo* dragHandle = nullptr;
     /// The box the drag in progress changes, the last value of it that

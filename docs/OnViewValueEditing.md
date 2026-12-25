@@ -159,8 +159,23 @@ recompute (where today the fillet panel repositions its pools).
 ### 3.2 Typing
 
 - A click on a label opens it for typing (the box over its number, as the
-  patterns do). Enter commits and recomputes; Escape restores; emptying the
-  box means "no value of its own" where that makes sense (3.3).
+  patterns do). Enter commits, recomputes and closes the box, the value still
+  the active one (the user, 2026-12-25, register 1110; from 2026-10-15 to then
+  the box stayed open, as asked for at the time). It stays open only with what
+  was not taken as typed: text that is no value, or a value out of its range,
+  which the box then shows brought into it. Escape restores; emptying the box
+  means "no value of its own" where that makes sense (3.3).
+- THE WHEEL over the open box steps the value (1110): to the next multiple of
+  the step a drag of its handle snaps to -- the one the step label says (8.9)
+  -- and a tenth of it with the fine modifier held; kept in the value's range.
+  The model follows while the box is open, one write for the notches that come
+  while a recompute runs, and a track pad's small turns add up to a notch.
+  Escape puts back the value the box opened with. Beside the box the wheel is
+  the view's. The box goes with its handle as the value changes, so the wheel
+  stays the box's, or the view's, until the pointer is moved. A value with no handle in the view steps as its box in the panel.
+  The drag's settings hold for it: "Snap to the step" off, it goes on by a
+  tenth of the step from where it is; "Disable recompute while dragging" on,
+  the model waits for the box to close.
 - Tab and Shift+Tab move to the next and previous label of the feature,
   in a stable order (default first, then edges in the panel's order, then
   corners); Ctrl+Enter commits and leaves the edit (the label's existing
@@ -175,8 +190,8 @@ recompute (where today the fillet panel repositions its pools).
   opens with the current value selected). Only while a handle is active:
   otherwise Space keeps its own meaning -- today "Toggle visibility"
   (`StdCmdToggleVisibility`, `CommandView.cpp` 951) -- and Enter its own.
-  Once the label is open, Enter commits (as above) and Escape restores
-  and leaves the handle active.
+  Once the label is open, Enter commits and Escape restores (as above); both
+  close it and leave the handle active.
 - Each commit is one undo step.
 
 ### 3.3 The fillet
@@ -1047,7 +1062,8 @@ changes (`viewer-harness\probes-2026-10-19\drag3`):
   the keys; the set's filter on the box takes Enter, Tab and Escape as on
   the desktop. A closed label gives the keys back to the set. Seen: Tab,
   "5", Enter from the page -- the page's box read "5 mm", the radius 2 -> 5,
-  the box open after Enter with the value selected, as the desktop's.
+  the box open after Enter with the value selected, as the desktop's. (Since
+  1110 Enter closes it, here as on the desktop.)
 - 159 in the browser BUILT and seen (r147, `click1`): a mirror hands its
   left press and release to the sets shown in it ahead of the scene
   (`OnViewValueSet::viewerLeftButton`), which apply the desktop filter's

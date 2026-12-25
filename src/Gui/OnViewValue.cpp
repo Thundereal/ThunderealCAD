@@ -39,6 +39,7 @@
 #include <QSpinBox>
 #include <QStyle>
 #include <QTimer>
+#include <QWheelEvent>
 #include <QWidget>
 #include <QWidgetAction>
 #include <Inventor/nodes/SoCamera.h>
@@ -293,6 +294,9 @@ OnViewValueSet::OnViewValueSet(QObject* parent)
     : QObject(parent)
 {
     liveSets().push_back(this);
+    wheelTimer.setSingleShot(true);
+    wheelTimer.setInterval(40);
+    connect(&wheelTimer, &QTimer::timeout, this, &OnViewValueSet::writeTyped);
 }
 
 OnViewValueSet::~OnViewValueSet()
@@ -1765,7 +1769,10 @@ bool OnViewValueSet::startTyping(int index, QKeyEvent* first)
     typing = index;
     EditableDatumLabel* label = entry->label.get();
     const Base::Quantity value = quantityOf(entry->box);
-    // An open label is one undo step, however often Enter commits in it
+    typingStart = value.getValue();
+    wheelRest = 0;
+    wheelPos.reset();
+    // An open label is one undo step, however far the wheel turns in it
     Q_EMIT stepBegun();
     // This set's filter on the label's box, ahead of the label's own: Enter,
     // Tab and Escape are handled here (takeLabelKey)
@@ -1883,23 +1890,44 @@ bool OnViewValueSet::takeLabelKey(QKeyEvent* event)
         return false;
     }
     if (key == Qt::Key_Return || key == Qt::Key_Enter) {
-        // Committed, the label left open, its number selected for the next
-        // (the reporter, 10:07: "Press enter, commit change and trigger
-        // fillet partial recompute, but shall not dismiss the edit box")
-        writeTyped();
+        // Committed and closed, the value still the active one (the user,
+        // 2026-12-25: "I would expect the edit box to close"; it stayed open
+        // from 2026-10-15 on, as asked for then). Open it stays only with
+        // what was not taken as typed: no value, or one out of the range
         taken(key);
-        auto& label = entries[typing]->label;
-        if (label && entries[typing]->box) {
-            const Base::Quantity value = entries[typing]->box->value();
-            label->setSpinboxValue(value.getValue(), value.getUnit());
-            label->setFocusToSpinbox();
+        auto& entry = entries[typing];
+        if (!entry->label || !entry->label->hasValidInput()) {
+            return true;
         }
+        const bool typed = entry->label->isSet;
+        const double asked = entry->label->value;
+        writeTyped();
+        // the owner's answer to the write may have closed it
+        if (typing < 0 || typing >= count()) {
+            return true;
+        }
+        QuantitySpinBox* box = entries[typing]->box;
+        if (box && typed && (asked < box->minimum() || asked > box->maximum())) {
+            const Base::Quantity value = box->value();
+            entries[typing]->label->setSpinboxValue(value.getValue(), value.getUnit());
+            entries[typing]->label->isSet = false;
+            entries[typing]->label->setFocusToSpinbox();
+            return true;
+        }
+        endTyping(true);
         return true;
     }
     if (key == Qt::Key_Escape) {
-        // What was typed since the last Enter goes; what Enter committed stays
+        // What was typed goes, and what the wheel wrote goes back: the step
+        // is given up, as a drag's that is cancelled
         taken(key);
-        endTyping(false);
+        wheelTimer.stop();
+        QuantitySpinBox* box = entries[typing]->box;
+        const bool back = box && box->rawValue() != typingStart;
+        if (back) {
+            box->setValue(typingStart);
+        }
+        endTyping(false, back);
         return true;
     }
     if (key == Qt::Key_Tab || key == Qt::Key_Backtab) {
@@ -1914,8 +1942,76 @@ bool OnViewValueSet::takeLabelKey(QKeyEvent* event)
     return false;
 }
 
-void OnViewValueSet::endTyping(bool keep)
+bool OnViewValueSet::wheelIsBoxs(const QPoint& globalPos)
 {
+    // The box stands by its handle and goes with it as the value changes, and
+    // with the view as that zooms: a wheel that goes on with the pointer where
+    // it was goes on where it went, or the second notch over the box zoomed
+    if (!wheelPos || (globalPos - *wheelPos).manhattanLength() > 4) {
+        const auto& label = entries[typing]->label;
+        wheelOnBox = label && label->isBoxAt(globalPos);
+        wheelPos = globalPos;
+    }
+    return wheelOnBox;
+}
+
+bool OnViewValueSet::takeLabelWheel(QWheelEvent* event)
+{
+    if (typing < 0 || typing >= count()) {
+        return false;
+    }
+    auto& entry = entries[typing];
+    if (!entry->label || !entry->box) {
+        return false;
+    }
+    // Over the box the wheel is the box's, a part of a notch as well: the
+    // view behind it does not zoom
+    event->accept();
+    const QPoint turned = event->angleDelta();
+    wheelRest += turned.y() ? turned.y() : turned.x();
+    const int notches = wheelRest / QWheelEvent::DefaultDeltasPerStep;
+    if (!notches) {
+        return true;
+    }
+    wheelRest -= notches * QWheelEvent::DefaultDeltasPerStep;
+    // The step a drag of its handle snaps to, a tenth of it with the same key
+    // held; a value with no handle here steps as its box in the panel does
+    Gizmo* handle = stepHandle();
+    double step = handle ? handle->dragStep() : entry->box->singleStep();
+    if (event->modifiers() == GizmoContainer::getFineSnapModifier()) {
+        step /= 10.0;
+    }
+    if (!(step > 0.0)) {
+        return true;
+    }
+    // On to the multiples of the step, where a drag stops too: 10.3 goes to
+    // 11 and to 10. On one already within what the numbers leave of it
+    double value = entry->label->value;
+    if (GizmoContainer::isCoarseSnapEnabled()) {
+        const double at = value / step;
+        const double near = 1e-6;
+        value = ((notches > 0 ? std::floor(at + near) : std::ceil(at - near)) + notches) * step;
+    }
+    else {
+        // "Snap to the step" off: as a drag then, a tenth of the step on from
+        // where it is, and the key changes nothing
+        value += notches * (handle ? handle->dragStep() : entry->box->singleStep()) / 10.0;
+    }
+    value = std::clamp(value, entry->box->minimum(), entry->box->maximum());
+    entry->label->setSpinboxValue(value, entry->box->value().getUnit());
+    entry->label->isSet = true;
+    // Seen in the model while the box is open, but one write for the notches
+    // that come while a recompute runs. With "Disable recompute while
+    // dragging" it waits for Enter, Tab or the focus going elsewhere
+    if (!MiscParams::getDelayedGizmoUpdate() && !wheelTimer.isActive()) {
+        wheelTimer.start();
+    }
+    return true;
+}
+
+void OnViewValueSet::endTyping(bool keep, bool abort)
+{
+    wheelTimer.stop();
     for (const auto& connection : typingConnections) {
         disconnect(connection);
     }
@@ -1926,7 +2022,7 @@ void OnViewValueSet::endTyping(bool keep)
         return;
     }
     // the label's step ends, open since startTyping()
-    Q_EMIT stepEnded(false);
+    Q_EMIT stepEnded(abort);
     // A view with no widget keeps which entry has its keys itself: the
     // closed label's no longer, so the next key comes to this set again
     if (!keyWidget && liveView()) {
@@ -2304,6 +2400,15 @@ bool OnViewValueSet::eventFilter(QObject* watched, QEvent* event)
         }
         return QObject::eventFilter(watched, event);
     }
+    // The wheel over the open label's box, which lets the pointer through: the
+    // box's, not the view's
+    if (watched == keyWidget && typing >= 0 && typing < count()
+        && event->type() == QEvent::Wheel) {
+        auto wheel = static_cast<QWheelEvent*>(event);
+        if (wheelIsBoxs(wheel->globalPosition().toPoint()) && takeLabelWheel(wheel)) {
+            return true;
+        }
+    }
     if (watched == keyWidget && dragHandle) {
         // During a drag Esc or another mouse button cancels it, the value back
         // to where it began (entry 136); the key and the button are taken,
@@ -2442,6 +2547,17 @@ bool OnViewValueSet::eventFilter(QObject* watched, QEvent* event)
         QTimer::singleShot(0, this, [this]() {
             placeLabels();
         });
+    }
+    // Enter held down: it closed the label, and its repeats, which come to the
+    // view now, would open it again
+    if (watched == keyWidget
+        && (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)) {
+        auto ke = static_cast<QKeyEvent*>(event);
+        if (ke->isAutoRepeat() && (ke->key() == Qt::Key_Return || ke->key() == Qt::Key_Enter)
+            && std::find(takenKeys.begin(), takenKeys.end(), ke->key()) != takenKeys.end()) {
+            event->accept();
+            return true;
+        }
     }
     if (watched == keyWidget) {
         switch (event->type()) {

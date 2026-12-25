@@ -1083,6 +1083,37 @@ class TestExplodedViewAtSteps(PlacementAsserts, JointTestBase):
         # Nothing written
         self.assertPlc(self.b.Placement, plc(30, 0, 0))
 
+    def testDrawnAgainAfterAWorker(self):
+        """A part of the assembly recomputed by a worker: what draws the
+        exploded view depends on no part, is due as the assembly has moved
+        them, and is made in the same recompute as here (1147)"""
+        import Part
+
+        self.doc.UndoMode = 1
+        pool = App.workerPool(self.doc)
+        if not pool.info()["Available"]:
+            self.skipTest("no workers: " + pool.info()["Reason"])
+        view = self.twoSteps()
+        at = self.doc.addObject("Assembly::ExplodedViewAt", "At")
+        at.View = view
+        self.doc.recompute()
+        self.assertAlmostEqual(Part.getShape(at).Volume, 2000)
+        for length in (9.0, 8.0):
+            self.doc.openTransaction("Shorter")
+            self.doc.A.Length = length
+            self.doc.commitTransaction()
+            undo = self.doc.UndoCount
+            self.assertTrue(pool.recompute(), pool.recomputeInfo()["Reason"])
+            self.assertTrue(pool.waitRecompute(120))
+            self.assertEqual(pool.recomputeInfo()["Reason"], "")
+            self.assertEqual([o.Name for o in self.doc.Objects if "Touched" in o.State], [])
+            self.assertAlmostEqual(Part.getShape(at).Volume, 1000 + 100 * length)
+            self.assertEqual(self.doc.UndoCount, undo)
+        # In the change's own step
+        self.doc.undo()
+        self.assertAlmostEqual(self.doc.A.Length.Value, 9)
+        self.assertEqual([o.Name for o in self.doc.Objects if "Touched" in o.State], [])
+
     def testStepDrawings(self):
         """A page with a view of each step, captioned, at one scale; GUI
         only, as TechDraw projects in threads that need an event loop"""

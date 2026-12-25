@@ -7665,6 +7665,10 @@ bool Document::saveAs(const char* _file)
     const std::string lockFile = SaveLock::lockPath(file);
     const bool hadLock = Base::FileInfo(lockFile).exists();
     if (hadFile != file) {
+        // What the log holds of the links is said from the folder the
+        // document was in until this save is in (register 1069 step two)
+        if (d->transactionLog && !hadFile.empty())
+            d->transactionLog->linksSaidFrom(hadFile, file);
         Base::FlagToggler<> quiet(d->bookkeeping, false);
         this->FileName.setValue(file);
         this->Label.setValue(fi.fileNamePure());
@@ -7675,25 +7679,13 @@ bool Document::saveAs(const char* _file)
     d->fileSchema = 0;
 
     // The links name their files from the folder the document is in now
-    // (register 1069). It is no step: what the log holds of them is stale
-    const auto stale = [this](const LinkWays& ways) {
-        if (!d->transactionLog)
-            return;
-        std::set<const PropertyContainer*> owners;
-        for (const auto& way : ways) {
-            const PropertyContainer* owner = way.first->getContainer();
-            if (!owner || !owners.insert(owner).second)
-                continue;
-            std::vector<Property*> props;
-            owner->getPropertyList(props);
-            for (const Property* prop : props)
-                d->transactionLog->forgetValue(*prop);
-        }
-    };
+    // (register 1069). It is no step, and no change of a value: what the log
+    // holds of a link means the file it names, and is said from the new
+    // folder under the hash it has once the save is in (linksMoved())
     const LinkWays moved = linksFollowOwnerFile(*this, hadFile);
-    stale(moved);
 
     try {
+        // (save() says the log's values again once the file is in)
         return save();
     }
     catch (...) {
@@ -7709,13 +7701,23 @@ bool Document::saveAs(const char* _file)
                 this->Uid.touch();
                 d->fileSchema = hadSchema;
                 linksAsBefore(moved);
-                stale(moved);
-                if (d->transactionLog)
+                if (d->transactionLog) {
+                    d->transactionLog->linksStay();
                     d->transactionLog->placesTakenBack();
+                }
                 // The lock file beside a file that is not there; one that
                 // was, or one another save of this process has, stays
                 if (!hadLock && !there.valid() && !SaveLock::heldHere(file))
                     Base::FileInfo(lockFile).deleteFile();
+            }
+            catch (const Base::Exception& e) {
+                e.ReportException();
+            }
+        }
+        else if (d->transactionLog) {
+            // Something is written there, and the document is that file
+            try {
+                d->transactionLog->linksMoved();
             }
             catch (const Base::Exception& e) {
                 e.ReportException();
@@ -7880,6 +7882,11 @@ bool Document::save ()
             return false;
         d->fileSchema = getSaveSchemaVersion();
         _noteDiskState(file);
+        // The save into another folder is in: what the log holds of the
+        // links is said from there (register 1069 step two). Also what a
+        // save before this one could not say, with no room for it then
+        if (d->transactionLog)
+            d->transactionLog->linksMoved();
         // A pull merged and written is done with: its branch is closed, its
         // rows kept (sec 29.7 Q4). The next pull's rows start from this
         // save, so they never continue it.

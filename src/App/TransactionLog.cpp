@@ -270,6 +270,9 @@ public:
     void reencodeEntity(const std::string& hash, const std::string& enc,
                         const std::string& base, const std::string& data) override
     { inner().reencodeEntity(hash, enc, base, data); }
+    void resayEntity(const std::string& hash, const std::string& enc, const std::string& data,
+                     int64_t size) override
+    { inner().resayEntity(hash, enc, data, size); }
     std::vector<std::string> basedOn(const std::string& hash) override
     { return inner().basedOn(hash); }
     void addRef(const std::string& entity, const LogRef& ref) override
@@ -790,6 +793,9 @@ void TransactionLogCore::refreshReader()
 
 void TransactionLogCore::readState()
 {
+    // A Save As to another folder that was under way (register 1069 step
+    // two): a store left behind, or one opened again in its middle
+    _linksFile = _store->getMeta("links_file");
     _anchors.clear();
     _anchorsLoaded = false;
     _nextSeq = _store->lastSeq();
@@ -2101,6 +2107,11 @@ void TransactionLogCore::untrackFolder()
     _folderTrack = FolderTrack();
 }
 
+namespace
+{
+std::string fileOfLinks(const FileHistory& history);
+}  // namespace
+
 void TransactionLogCore::finishEmbed(TransactionStore& copyRef, TransactionLog::Embedded& out,
                                      const std::string& saveDate, int64_t branch,
                                      const std::string& trigger)
@@ -2167,6 +2178,22 @@ void TransactionLogCore::finishEmbed(TransactionStore& copyRef, TransactionLog::
     // (a folder's copy brought up to date has none: the store says where)
     const std::string file = _store->getMeta("file");
     copy->setMeta("file", std::string());
+    // The copy says its links from the folder of the file it goes into
+    // (register 1069 step two): the one the document is saved to, or a copy
+    // of it is written to. This store is said again once that save is in
+    copy->setMeta("links_file", std::string());
+    {
+        const std::string to = _copyFile.empty() ? fileOfLinks(_history) : _copyFile;
+        copy->beginBatch();
+        try {
+            sayLinksAgain(*copy, linksFile(), to);
+            copy->commitBatch();
+        }
+        catch (...) {
+            copy->rollbackBatch();
+            throw;
+        }
+    }
     copy->rewriteTexts([&file](const std::string& text) {
         return rowWithoutFolders(text, file);
     });
@@ -2256,7 +2283,8 @@ int TransactionLogCore::cleanOldValue(const std::string& hash)
     std::string bytes;
     if (!readBytes(hash, bytes))
         return -1;
-    const std::string names = xmlWithoutFolders(bytes, true, fileOfLinks(_history));
+    // From the folder the store says its links from (linksFile())
+    const std::string names = xmlWithoutFolders(bytes, true, linksFile());
     if (hasFullLink(names))
         _fullLinks.insert(hash);
     else
@@ -2307,7 +2335,7 @@ std::string TransactionLogCore::linksOfCopy(const std::string& xml) const
     // idle (copyWrittenTo()), and nothing of another thread is read
     if (_copyFile.empty() || xml.find(linkOfXml) == std::string::npos)
         return xml;
-    const std::string to = fileOfLinks(_history);
+    const std::string to = docFile();
     if (to.empty() || sameFolder(_copyFile, to))
         return xml;
     return xmlLinksMoved(xml, _copyFile, to);
@@ -2331,6 +2359,196 @@ void TransactionLogCore::placesTakenBack()
         _fullLinks.insert(value.first);
     }
     _placed.clear();
+}
+
+std::string TransactionLogCore::linksFile() const
+{
+    return _linksFile.empty() ? fileOfLinks(_history) : _linksFile;
+}
+
+std::string TransactionLogCore::docFile() const
+{
+    // For the worker, which reads no property of the document: the main
+    // thread may be setting the file's name just then. Told while the worker
+    // is idle (TransactionLog::noteIdentity()); a core no document tells
+    // has no worker either
+    return _docFileTold ? _docFile : fileOfLinks(_history);
+}
+
+std::string TransactionLogCore::linksForStore(const std::string& xml) const
+{
+    if (_linksFile.empty() || xml.find(linkOfXml) == std::string::npos)
+        return xml;
+    return xmlLinksMoved(xml, docFile(), _linksFile);
+}
+
+std::string TransactionLogCore::linksFromStore(const std::string& xml) const
+{
+    if (_linksFile.empty() || xml.find(linkOfXml) == std::string::npos)
+        return xml;
+    return xmlLinksMoved(xml, _linksFile, fileOfLinks(_history));
+}
+
+void TransactionLogCore::linksSaidFrom(const std::string& file, const std::string& to)
+{
+    // One Save As after another that was not said yet: the store says its
+    // links from where it did
+    if (file.empty() || !_linksFile.empty())
+        return;
+    // Into the same folder every way stays what it is: nothing to mark, and
+    // nothing to say again
+    if (!to.empty() && sameFolder(file, to))
+        return;
+    flush();
+    _linksFile = file;
+    // With no room where the store is, the save goes on without the note:
+    // this session knows, and the store is told again with the document's
+    // new name or not at all (identityNoted())
+    try {
+        _store->setMeta("links_file", file);
+    }
+    catch (const Base::Exception& e) {
+        FC_WARN("transaction log of " << _history.path()
+                << ": where its links are said from is not noted, " << e.what());
+    }
+}
+
+void TransactionLogCore::identityNoted(const std::string& label, const std::string& file)
+{
+    // The name of the file and where the links are said from, both or
+    // neither: a recovery takes the document for the file named, and says
+    // the links from there unless the store says another folder (register
+    // 1069 step two)
+    _store->beginBatch();
+    try {
+        if (!_linksFile.empty())
+            _store->setMeta("links_file", _linksFile);
+        _store->setMeta("label", label);
+        _store->setMeta("file", file);
+        _store->commitBatch();
+    }
+    catch (...) {
+        _store->rollbackBatch();
+        throw;
+    }
+}
+
+void TransactionLogCore::linksStay()
+{
+    if (_linksFile.empty())
+        return;
+    flush();
+    // The document is where the store says its links from, or it is not and
+    // the store goes on saying them from there
+    if (!sameFolder(_linksFile, fileOfLinks(_history)))
+        return;
+    _linksFile.clear();
+    // (not written: a recovery finds the document in the folder noted, and
+    // has nothing to say again)
+    try {
+        _store->setMeta("links_file", std::string());
+    }
+    catch (const Base::Exception& e) {
+        FC_WARN("transaction log of " << _history.path()
+                << ": where its links are said from stays noted, " << e.what());
+    }
+}
+
+void TransactionLogCore::linksMoved(const std::string& file, const std::string& named)
+{
+    if (_linksFile.empty())
+        return;
+    flush();
+    const std::string to = file.empty() ? fileOfLinks(_history) : file;
+    // The whole of it or nothing: ended in its middle, the store says its
+    // links from the old folder still, and says so. The name of the file
+    // goes with it: with no room for it when the name changed, the store
+    // names the old file still, and would say the links of another
+    _store->beginBatch();
+    try {
+        const size_t said = sayLinksAgain(*_store, _linksFile, to);
+        _store->setMeta("links_file", std::string());
+        if (!named.empty())
+            _store->setMeta("file", named);
+        _store->commitBatch();
+        if (said)
+            FC_LOG("transaction log: " << said << " stored value(s) say their links from the"
+                   " folder the document was saved to");
+    }
+    catch (const Base::Exception& e) {
+        // Said by the next save that is in, and known to this session
+        _store->rollbackBatch();
+        FC_ERR("transaction log of " << _history.path()
+               << ": its values say their links from the folder it was in, " << e.what());
+        return;
+    }
+    catch (...) {
+        _store->rollbackBatch();
+        throw;
+    }
+    _linksFile.clear();
+}
+
+size_t TransactionLogCore::sayLinksAgain(TransactionStore& store, const std::string& from,
+                                         const std::string& to)
+{
+    if (from.empty() || to.empty() || sameFolder(from, to))
+        return 0;
+    // All of them before the first is written: one made whole is stored
+    // another way from there
+    std::vector<std::string> values;
+    for (const char* enc : {"raw", "zstd", "delta"}) {
+        const auto stored = store.entitiesStoredAs(enc);
+        values.insert(values.end(), stored.begin(), stored.end());
+    }
+    size_t said = 0;
+    for (const auto& hash : values) {
+        LogEntity e;
+        if (!store.getEntity(hash, e) || (e.kind != "prop" && e.kind != "xml"))
+            continue;
+        // From this store: a copy has the value as this one does, and this
+        // one is not changed while a copy is
+        std::string bytes;
+        if (!readBytes(hash, bytes) || bytes.find(linkOfXml) == std::string::npos)
+            continue;
+        const std::string moved = xmlLinksMoved(bytes, from, to);
+        if (moved == bytes)
+            continue;
+        // What is kept as a delta on it, first: a delta is read by where
+        // things are in its base
+        for (const auto& on : store.basedOn(hash)) {
+            std::string whole;
+            if (!readBytes(on, whole))
+                THROWM(Base::RuntimeError, "a stored value cannot be read")
+            LogEntity full;
+            compressInto(full, whole);
+            store.reencodeEntity(on, full.enc, std::string(), full.data);
+        }
+        LogEntity full;
+        compressInto(full, moved);
+        store.resayEntity(hash, full.enc, full.data, static_cast<int64_t>(full.size));
+        ++said;
+    }
+    return said;
+}
+
+std::string TransactionLogCore::hashNotTaken(std::string hash, const std::string& xml,
+                                             const std::string& keyed)
+{
+    if (xml.find(linkOfXml) == std::string::npos)
+        return hash;
+    const std::string file = _linksFile.empty() ? docFile() : _linksFile;
+    const auto files = linkFilesOf(xmlWithoutFolders(xml, false, file));
+    for (int n = 0; n < 64 && _store->hasEntity(hash); ++n) {
+        std::string stored;
+        if (!readBytes(hash, stored)
+                || linkFilesOf(xmlWithoutFolders(stored, false, file)) == files)
+            break;
+        // The value there names other files: it was said again after a Save
+        // As, and this one has the text it had (register 1069 step two)
+        hash = hashBytes(keyed + '\0' + "said again " + std::to_string(n));
+    }
+    return hash;
 }
 
 size_t TransactionLogCore::trimCopy(TransactionStore& copy, const std::set<int64_t>& travel,
@@ -2449,11 +2667,20 @@ void TransactionLog::noteIdentity()
     // a crash recovery after it named the document `<file>@<branch>@v<num>`
     if (_doc.testStatus(Document::VersionDoc))
         return;
+    // Where the document is, for the log's worker (docFile()): told with the
+    // log up to date, so that what it was given before is stored as of the
+    // file it was given in, and the worker is idle when the word changes
+    try {
+        _c.flush();
+    }
+    catch (...) {
+    }
+    _c._docFile = fileOfLinks(_c._history);
+    _c._docFileTold = true;
     std::string label = _doc.Label.getValue();
     std::string file = _doc.FileName.getValue();
     post([this, label, file]() {
-        _c._store->setMeta("label", label);
-        _c._store->setMeta("file", file);
+        _c.identityNoted(label, file);
     });
 }
 
@@ -2536,6 +2763,11 @@ bool TransactionLog::recover(const std::string& oldDir, RecoverInfo& info)
     }
     info.label = _c._store->getMeta("label");
     info.fileName = _c._store->getMeta("file");
+    // Ended in a Save As to another folder: the document recovered is the
+    // one of the file the store names, and its links are said from there
+    // (register 1069 step two)
+    if (!info.fileName.empty())
+        _c.linksMoved(info.fileName);
     _c.openProcessSession();
     FC_LOG("transaction log of " << _doc.getName() << " recovered from " << oldDir << ": seq "
            << _c._nextSeq << ", versions " << _c._nextVersion);
@@ -3032,7 +3264,15 @@ void TransactionLog::copyWrittenTo(const std::string& file)
     // What was given before is stored first, and what the copy gave is
     // stored before the copy is forgotten; and the worker, which reads this,
     // is idle when it changes
-    flush();
+    try {
+        flush();
+    }
+    catch (...) {
+        // Set whatever comes of that: a copy that is written must not stay
+        // the folder every later value is taken to be said from
+        _c._copyFile = file;
+        throw;
+    }
     _c._copyFile = file;
 }
 
@@ -3040,6 +3280,26 @@ void TransactionLog::placesTakenBack()
 {
     if (_c._store && !_c._readsOther)
         _c.placesTakenBack();
+}
+
+void TransactionLog::linksSaidFrom(const std::string& file, const std::string& to)
+{
+    if (_c._store && !_c._readsOther)
+        _c.linksSaidFrom(file, to);
+}
+
+void TransactionLog::linksMoved()
+{
+    if (_c._store && !_c._readsOther)
+        _c.linksMoved(std::string(), _doc.testStatus(Document::VersionDoc)
+                                         ? std::string()
+                                         : std::string(_doc.FileName.getValue()));
+}
+
+void TransactionLog::linksStay()
+{
+    if (_c._store && !_c._readsOther)
+        _c.linksStay();
 }
 
 bool TransactionLog::isOpen() const
@@ -3767,6 +4027,9 @@ std::string TransactionLogCore::putValue(const CapturedValue& value, const std::
         blobRefs.push_back(LogRef {putBlob(blob), "blob", blob->extension()});
         putSources(blob);
     }
+    // Its links as the store says them (register 1069 step two)
+    const std::string fragment = linksForStore(said);
+    e.hash = hashNotTaken(e.hash, fragment, keyed);
     if (_store->hasEntity(e.hash)) {
         // Stored before, possibly as a part that named the files without
         // an edge to them.
@@ -3776,8 +4039,8 @@ std::string TransactionLogCore::putValue(const CapturedValue& value, const std::
     }
     e.refs.insert(e.refs.end(), blobRefs.begin(), blobRefs.end());
     // (putBytes() says why)
-    compressInto(e, xmlWithoutFolders(said, true));
-    noteFullLink(e.hash, said);
+    compressInto(e, xmlWithoutFolders(fragment, true));
+    noteFullLink(e.hash, fragment);
     _store->putEntity(e);
     if (tier == "cache") {
         // An eighth of a budget put since it was last looked at has it
@@ -3918,17 +4181,22 @@ std::string TransactionLogCore::putBytes(const std::string& bytes, const std::st
     LogEntity e;
     e.kind = kind;
     e.tier = tier;
+    const bool text = kind == "prop" || kind == "xml";
     // As the document says its links, whatever copy of it is being written
-    const std::string said = kind == "prop" || kind == "xml" ? linksOfCopy(bytes) : bytes;
+    const std::string said = text ? linksOfCopy(bytes) : bytes;
     e.hash = hashBytes(said);
+    // Its links as the store says them (register 1069 step two)
+    const std::string given = text ? linksForStore(said) : said;
+    if (text)
+        e.hash = hashNotTaken(e.hash, given, said);
     if (_store->hasEntity(e.hash))
         return e.hash;
     // Under the hash of what was given, which is what a file on disk, a row
     // and another copy of the document know it by, and without the folder a
     // file saved before names (register 987): opened, its text comes here as
     // it is, whenever cleanOldValues() was done
-    compressInto(e, xmlWithoutFolders(said, true));
-    noteFullLink(e.hash, said);
+    compressInto(e, xmlWithoutFolders(given, true));
+    noteFullLink(e.hash, given);
     _store->putEntity(e);
     return e.hash;
 }
@@ -4434,13 +4702,15 @@ bool TransactionLogCore::readValue(const std::string& hash, CapturedValue& out)
         std::string composed;
         if (!composeEntry(out.fragment, composed))
             return false;
-        out.fragment = xmlWithoutFolders(composed, false, fileOfLinks(_history));
+        out.fragment = xmlWithoutFolders(linksFromStore(composed), false,
+                                         fileOfLinks(_history));
         out.ok = true;
         return true;
     }
     // As a save writes it now: one stored before is the same value
     // (register 987)
-    out.fragment = xmlWithoutFolders(out.fragment, false, fileOfLinks(_history));
+    out.fragment = xmlWithoutFolders(linksFromStore(out.fragment), false,
+                                     fileOfLinks(_history));
     for (auto& r : e.refs) {
         if (r.role != "attach")
             continue;

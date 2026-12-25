@@ -895,9 +895,24 @@ public:
         }
     }
 
-    /// reencodeEntity() inside the caller's transaction.
+    void resayEntity(const std::string& hash, const std::string& enc, const std::string& data,
+                     int64_t size) override
+    {
+        begin();
+        try {
+            reencodeRow(hash, enc, std::string(), data, size);
+            commit();
+        }
+        catch (...) {
+            rollback();
+            throw;
+        }
+    }
+
+    /// reencodeEntity() inside the caller's transaction; as long as it was
+    /// where `resized` is below 0.
     void reencodeRow(const std::string& hash, const std::string& enc,
-                     const std::string& base, const std::string& data)
+                     const std::string& base, const std::string& data, int64_t resized = -1)
     {
         {
             // Delete and insert, not update (sec 27.54, F6): a row shrunk
@@ -912,7 +927,7 @@ public:
             }
             const std::string kind = text(s, 0);
             const std::string tier = text(s, 1);
-            const sqlite3_int64 size = sqlite3_column_int64(s, 2);
+            const sqlite3_int64 size = resized < 0 ? sqlite3_column_int64(s, 2) : resized;
             sqlite3_reset(s);
             s = prepare("DELETE FROM entity WHERE hash=?");
             bindHash(s, 1, hash);

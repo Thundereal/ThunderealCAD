@@ -298,6 +298,17 @@ public:
      * file is said as it was (register 1023).
      */
     void placesTakenBack();
+    /** The document is given another file, `to`, and `file` is the one it
+     * had: what the store holds of its links is said from the folder of
+     * `file` until linksMoved() (register 1069 step two). Before the
+     * document's file changes. Nothing where the two are in one folder.
+     */
+    void linksSaidFrom(const std::string& file, const std::string& to);
+    /// The save to the other file is in: the stored links are said from the
+    /// folder the document is in now, each value under the hash it has
+    void linksMoved();
+    /// That save was refused and the document is where it was
+    void linksStay();
     /// Whether there is a store to write to
     bool isOpen() const;
     /** The file of a store copied to `to`, sharing its content where the file
@@ -982,6 +993,49 @@ public:
     /// by the worker, changed while it is idle (TransactionLog::copyWrittenTo)
     std::string _copyFile;
     void placesTakenBack();
+    /** The file the store's links are said from, where that is not the
+     * document's (register 1069 step two): a Save As to another folder is
+     * under way. Every value of the store is said from one folder at any
+     * time, this one or the document's: what goes in while it is set is said
+     * from it (linksForStore), what is read is said from the document's
+     * (linksFromStore), the copy that goes into the new file is said from
+     * there (finishEmbed), and linksMoved() says the store itself again once
+     * the save is in. The store says it too (meta links_file), for a recovery.
+     */
+    std::string _linksFile;
+    void linksSaidFrom(const std::string& file, const std::string& to);
+    /// ... from the folder of `file`; none: of the document's file
+    void linksMoved(const std::string& file = std::string(),
+                    const std::string& named = std::string());
+    /// The document's label and file noted in the store, and with them where
+    /// the links are said from while a Save As into another folder is not in
+    void identityNoted(const std::string& label, const std::string& file);
+    void linksStay();
+    /// The file the store's links are said from
+    std::string linksFile() const;
+    /// The document's file as the log's worker knows it: the worker reads no
+    /// property of the document, whose file the main thread may be naming
+    /// just then. Told by TransactionLog::noteIdentity() while it is idle
+    std::string docFile() const;
+    std::string _docFile;
+    bool _docFileTold = false;
+    std::string linksForStore(const std::string& xml) const;
+    std::string linksFromStore(const std::string& xml) const;
+    /** The links of every value of `store` -- this one, or a copy of it -- that
+     * are said from the folder of `from`, said from the folder of `to`. A
+     * value keeps its hash: it means the files it names, not the text of the
+     * ways. What is kept as a delta on one is made whole first. The bytes are
+     * read from this store, which a copy is the same as. How many were said
+     * again.
+     */
+    size_t sayLinksAgain(TransactionStore& store, const std::string& from,
+                         const std::string& to);
+    /** The hash to store `xml` under, `hash` being that of what was given
+     * (`keyed`): another where the store has a value under `hash` that names
+     * other files. Said again after a Save As, a value's text is no more what
+     * its hash was made of, and a new value may have just that text.
+     */
+    std::string hashNotTaken(std::string hash, const std::string& xml, const std::string& keyed);
     size_t trimCopy(TransactionStore& copy, const std::set<int64_t>& travel,
                     const std::set<int64_t>& evictedAt, long snapshots);
     /// The documents of the file and their branches (sec 27.7).

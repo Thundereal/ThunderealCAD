@@ -49,6 +49,9 @@
 #include <BRepBndLib.hxx>
 #include <TopTools_IndexedMapOfShape.hxx>
 
+#include <Inventor/SoPickedPoint.h>
+#include <Inventor/actions/SoGetMatrixAction.h>
+#include <Inventor/actions/SoSearchAction.h>
 #include <Inventor/nodes/SoCoordinate3.h>
 #include <Inventor/nodes/SoDrawStyle.h>
 #include <Inventor/nodes/SoIndexedFaceSet.h>
@@ -74,6 +77,8 @@
 #include <Gui/Document.h>
 #include <Gui/Inventor/So3DAnnotation.h>
 #include <Gui/MDIView.h>
+#include <Gui/Utilities.h>
+#include <Gui/ViewerContext.h>
 #include <Gui/Selection/Selection.h>
 #include <Mod/Part/App/BodyBase.h>
 #include <Mod/PMI/App/AnnotationSet.h>
@@ -836,6 +841,39 @@ bool ViewProviderCallout::setEdit(int ModNum)
     return true;
 }
 
+void ViewProviderCallout::redraw(App::DocumentObject* obj)
+{
+    auto callout = freecad_cast<PMI::Callout*>(obj);
+    if (!callout || !callout->getDocument()) {
+        return;
+    }
+    // Itself first; then those stacked under it, directly or under one of
+    // those, each after the one it is under
+    callout->recomputeFeature();
+    auto depth = [](const PMI::Callout* c) {
+        int steps = 0;
+        for (auto above = c->attachedParent(); above && steps < 64;
+             above = above->attachedParent()) {
+            ++steps;
+        }
+        return steps;
+    };
+    std::vector<std::pair<int, PMI::Callout*>> under;
+    for (auto other : callout->getInListEx(true)) {
+        auto stacked = freecad_cast<PMI::Callout*>(other);
+        if (stacked && stacked != callout) {
+            under.emplace_back(depth(stacked), stacked);
+        }
+    }
+    std::stable_sort(under.begin(), under.end(), [](const auto& a, const auto& b) {
+        return a.first < b.first;
+    });
+    for (auto& [steps, stacked] : under) {
+        (void)steps;
+        stacked->recomputeFeature();
+    }
+}
+
 void ViewProviderCallout::editAsMade(bool made)
 {
     madeNext = made;
@@ -890,6 +928,131 @@ void ViewProviderCallout::unsetEdit(int ModNum)
         return;
     }
     ViewProviderDocumentObject::unsetEdit(ModNum);
+}
+
+namespace
+{
+/// The annotation whose Plane places \a callout: itself, or the one it is
+/// stacked or composed under, to the top (PMI::Callout's own placing)
+PMI::Callout* placedBy(PMI::Callout* callout)
+{
+    for (int i = 0; i < 64; ++i) {
+        auto above = callout->attachedParent();
+        if (!above) {
+            double below = 0.0;
+            above = callout->composedUnder(callout->TextHeight.getValue(), below);
+        }
+        if (!above || above == callout) {
+            break;
+        }
+        callout = above;
+    }
+    return callout;
+}
+
+/// Where the view has what is under \a node: its own space in the view's
+bool spaceOf(const Gui::ViewerContext* viewer, SoNode* node, Base::Placement& space)
+{
+    SoSearchAction search;
+    search.setNode(node);
+    search.setSearchingAll(true);
+    search.apply(viewer->getSceneGraph());
+    SoPath* path = search.getPath();
+    if (!path) {
+        return false;
+    }
+    SoGetMatrixAction matrix(viewer->getViewportRegion());
+    matrix.apply(path);
+    space = Base::Placement(Gui::ViewProvider::convert(matrix.getMatrix()));
+    return true;
+}
+}  // namespace
+
+bool ViewProviderCallout::mouseButtonPressed(int button, bool pressed, const SbVec2s& cursorPos,
+                                             const Gui::ViewerContext* viewer)
+{
+    if (button != 1) {
+        return false;
+    }
+    if (!pressed) {
+        const bool moved = _drag.moving;
+        _drag = Drag();
+        if (moved) {
+            // Its automatic position is off now: the panel says so
+            if (auto dlg = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog())) {
+                dlg->refill();
+            }
+        }
+        return moved;
+    }
+    _drag = Drag();
+    auto callout = freecad_cast<PMI::Callout*>(getObject());
+    auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
+    if (!callout || !viewer || !mine || mine->object() != callout) {
+        return false;
+    }
+    // On its own strokes only: anywhere else the view turns, picks, as ever
+    std::unique_ptr<SoPickedPoint> hit(viewer->getPointOnRay(cursorPos, this));
+    if (!hit) {
+        return false;
+    }
+    auto moved = placedBy(callout);
+    Base::Placement space;
+    if (!spaceOf(viewer, getRoot(), space)) {
+        return false;
+    }
+    try {
+        _drag.plane = moved->Plane.getValue();
+        _drag.world = space * _drag.plane;
+        _drag.toObject = space.getRotation().inverse();
+        _drag.from = Base::convertTo<Base::Vector3d>(
+            viewer->getPointOnXYPlaneOfPlacement(cursorPos, _drag.world));
+    }
+    catch (const Base::Exception&) {
+        // Its plane seen edge on: the pointer is on no point of it
+        return false;
+    }
+    _drag.moved = App::DocumentObjectT(moved);
+    _drag.at = cursorPos;
+    _drag.pressed = true;
+    return true;
+}
+
+bool ViewProviderCallout::mouseMove(const SbVec2s& cursorPos, Gui::ViewerContext* viewer)
+{
+    if (!_drag.pressed || !viewer) {
+        return false;
+    }
+    if (!_drag.moving) {
+        // A click is no drag: a few pixels first
+        const SbVec2s by = cursorPos - _drag.at;
+        if (std::abs(by[0]) + std::abs(by[1]) < 4) {
+            return true;
+        }
+        _drag.moving = true;
+    }
+    auto moved = freecad_cast<PMI::Callout*>(_drag.moved.getObject());
+    if (!moved) {
+        _drag = Drag();
+        return false;
+    }
+    try {
+        const Base::Vector3d to = Base::convertTo<Base::Vector3d>(
+            viewer->getPointOnXYPlaneOfPlacement(cursorPos, _drag.world));
+        Base::Placement plane = _drag.plane;
+        // Along the plane and nothing else: what the view's numbers leave of
+        // a step off it is taken out
+        Base::Vector3d by = _drag.toObject.multVec(to - _drag.from);
+        const Base::Vector3d normal = plane.getRotation().multVec(Base::Vector3d(0, 0, 1));
+        by -= normal * by.Dot(normal);
+        plane.setPosition(plane.getPosition() + by);
+        // Set by hand: PMI::Callout takes its automatic position off itself
+        moved->Plane.setValue(plane);
+        redraw(moved);
+    }
+    catch (const Base::Exception&) {
+    }
+    return true;
 }
 
 // ---- ViewProviderFeature ----

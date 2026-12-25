@@ -112,6 +112,9 @@ public:
     /// The edit ends without OK or Cancel: what was changed is kept, as one
     /// undo step. Nothing once either button has ended it
     void keep();
+    /// The annotation was changed from outside the panel (dragged in the
+    /// view): the fields show what it has now
+    void refill();
     QDialogButtonBox::StandardButtons getStandardButtons() const override
     {
         return QDialogButtonBox::Ok | QDialogButtonBox::Cancel;

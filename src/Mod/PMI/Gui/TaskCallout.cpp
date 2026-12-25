@@ -244,10 +244,8 @@ void TaskCallout::typeText()
 
 void TaskCallout::changed()
 {
-    if (auto obj = object()) {
-        // With what is stacked on it, which follows its size
-        obj->recomputeFeature(true);
-    }
+    // With what is stacked under it, which follows its size
+    ViewProviderCallout::redraw(object());
 }
 
 // ---- the dialog ----
@@ -277,6 +275,11 @@ TaskDlgCallout::TaskDlgCallout(PMI::Callout* obj, bool made)
     else {
         Gui::Command::openCommand(command);
     }
+}
+
+void TaskDlgCallout::refill()
+{
+    _widget->fill();
 }
 
 void TaskDlgCallout::keep()

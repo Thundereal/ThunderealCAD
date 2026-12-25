@@ -46,6 +46,7 @@ FreeCAD.__unit_test__ += [
     "FeaturePythonChain",
     "ProxyKeptAsRead",
     "LinkReaders",
+    "KeptShapes",
     "ExportsKeepTheFile",
     "ExportersWork",
     "SandboxProgram",

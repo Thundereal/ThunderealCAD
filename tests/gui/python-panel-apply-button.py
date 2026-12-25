@@ -201,10 +201,18 @@ def fem_run(doc):
     FemGui.setActiveAnalysis(doc.Analysis)
     FreeCADGui.getDocument(doc.Name).setEdit(solver)
     wait(1)
+    made = len(doc.Objects)
     if press_apply("the CalculiX panel"):
         wait(10, lambda: os.path.exists(runs))
         check("the CalculiX panel: Run starts the program", os.path.exists(runs))
         wait(5, lambda: solver.Tool.process.state() == QtCore.QProcess.ProcessState.NotRunning)
+        wait(0.5)
+        # the stand-in ends with 0 and leaves no result (register 1119)
+        log = field("te_output").toPlainText()
+        check("the CalculiX panel: its log says that there is no result",
+              "ended without a result" in log and ".frd" in log, log[-200:])
+        check("the CalculiX panel: ... and nothing is made in the document",
+              not solver.Results and len(doc.Objects) == made, (solver.Results, len(doc.Objects), made))
 
 
 def gear(doc):

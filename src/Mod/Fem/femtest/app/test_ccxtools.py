@@ -175,6 +175,77 @@ class TestCcxTools(unittest.TestCase):
         self.assertEqual(len(pipelines), 1)
         self.assertGreater(pipelines[0].Data.GetNumberOfPoints(), 0)
 
+    def _run_a_stand_in(self, work, leaves=()):
+        """The box's CalculiX solver run with a program in the solver's place
+        that ends with 0 and leaves empty files of the endings named and no
+        other. The solver, the deck's name, the tool"""
+        import os
+        import stat
+        from femsolver.calculix.calculixtools import CalculiXTools
+
+        windows = os.name == "nt"
+        solver, mesh = self._calculix_solver_on_box()
+        os.makedirs(work, exist_ok=True)
+        solver.WorkingDirectory = work
+        path = join(work, "stand-in" + (".cmd" if windows else ""))
+        lines = [
+            ("type nul > %s%s" if windows else ": > %s%s") % (mesh.Name, ext) for ext in leaves
+        ]
+        with open(path, "w", newline="") as f:
+            f.write("\r\n".join(["@echo off"] + lines + ["exit /b 0", ""]) if windows
+                    else "\n".join(["#!/bin/sh"] + lines + ["exit 0", ""]))
+        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+        param = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Fem/Ccx")
+        before = param.GetString("ccxBinaryPath", "")
+        param.SetString("ccxBinaryPath", path)
+        try:
+            tool = CalculiXTools(solver)
+            self.document.UndoMode = 1
+            self.document.clearUndos()
+            self.objects = [o.Name for o in self.document.Objects]
+            self.assertTrue(tool.run(blocking=True), tool.process.errorString())
+            self.assertEqual(tool.process.exitCode(), 0)
+        finally:
+            if before:
+                param.SetString("ccxBinaryPath", before)
+            else:
+                param.RemString("ccxBinaryPath")
+        return solver, mesh.Name, tool
+
+    def test_solver_ends_without_a_result(self):
+        """A solver that ends with 0 and leaves no result: said in words, and
+        nothing made in the document (register 1119). A result object was made
+        first, and then a file read that was not there, a traceback"""
+        work = testtools.get_fem_test_tmp_dir_for(self, self.pre_dir_name + "no_result")
+        solver, deck, tool = self._run_a_stand_in(work)
+        self.assertEqual([o.Name for o in self.document.Objects], self.objects)
+        self.assertEqual(solver.Results, [])
+        self.assertEqual(self.document.UndoNames, [])
+        self.assertIn("ended without a result", tool.result_problem)
+        self.assertIn(deck + ".frd", tool.result_problem)
+        self.assertIn(work, tool.result_problem)
+
+    def test_solver_without_a_result_does_not_give_the_last_one(self):
+        """The result of the run before is not taken for this one's, whose
+        solver left none (register 1119)"""
+        import os
+
+        work = testtools.get_fem_test_tmp_dir_for(self, self.pre_dir_name + "last_result")
+        os.makedirs(work, exist_ok=True)
+        # the deck is named after the mesh object, which has this name
+        old = join(work, "Mesh.frd")
+        with open(old, "w") as f:
+            f.write("the result of the run before\n")
+        other = join(work, "Another.frd")
+        with open(other, "w") as f:
+            f.write("another model's result\n")
+        solver, deck, tool = self._run_a_stand_in(work)
+        self.assertEqual(deck, "Mesh")
+        self.assertFalse(os.path.exists(old))
+        self.assertTrue(os.path.exists(other))
+        self.assertIn("ended without a result", tool.result_problem)
+        self.assertEqual([o.Name for o in self.document.Objects], self.objects)
+
     def test_solver_deck_name_past_127_characters(self):
         """A mesh whose name alone is past the 127 characters CalculiX takes
         for the input deck's name: the solver says so, in words, and does not

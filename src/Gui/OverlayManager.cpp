@@ -240,6 +240,8 @@ public:
         // does not read
         sheet += buttonTextRules(sheetText);
         sheet += panelTextRules(sheetText);
+        // ... but a popup is not over the view at all, whatever the sheet
+        sheet += popupRules(sheetText);
         return sheet;
     }
 
@@ -355,6 +357,48 @@ public:
                    " background-color: %3; }\n"
                    "QSint--ActionGroup QFrame[class=\"content\"] *:disabled { color: %2; }\n")
             .arg(text.name(), disabled.name(), field.name(), band.name());
+    }
+
+    /** A popup of an overlaid panel, a frame of the class "popup" (register
+     * 1121). It is a child of the panel, and took the sheet's text with it,
+     * which is for what lies behind the overlay; but it is a window of its
+     * own, on a ground of its own. In Classic, over a dark view, the names of
+     * its check boxes were
+     * near-white on light, 1.0 to 1; in every theme its disabled buttons
+     * looked enabled, the sheet's text being one for both. So its ground and
+     * its texts are from one hand, the theme's, or where that names none the
+     * application's palette, as when the panel is docked.
+     */
+    QString popupRules(const QColor &sheetText) const {
+        if (!sheetText.isValid()) {
+            return {};
+        }
+        const QPalette palette = qApp ? qApp->palette() : QPalette();
+        const QColor ground = themeColour("DialogBackgroundColor", palette.color(QPalette::Window));
+        const QColor field = themeColour("TextEditFieldBackgroundColor",
+                                         palette.color(QPalette::Base));
+        // macOS states its texts by their opacity: a disabled one is black, at
+        // a quarter. A name of a colour has none
+        const auto onGround = [&ground](const QColor &c) {
+            const double a = c.alphaF();
+            return QColor::fromRgbF(c.redF() * a + ground.redF() * (1 - a),
+                                    c.greenF() * a + ground.greenF() * (1 - a),
+                                    c.blueF() * a + ground.blueF() * (1 - a));
+        };
+        const QColor text = themeColour("TextForegroundColor",
+                                        onGround(palette.color(QPalette::WindowText)));
+        const QColor disabled = themeColour(
+            "TextDisabledColor",
+            onGround(palette.color(QPalette::Disabled, QPalette::WindowText)));
+        const QColor band = field.lightness() < 128 ? field.lighter(125) : field.darker(106);
+        return QStringLiteral(
+                   "\n"
+                   "QFrame[class=\"popup\"] { background-color: %1; }\n"
+                   "QFrame[class=\"popup\"] * { color: %2; alternate-background-color: %5; }\n"
+                   "QFrame[class=\"popup\"] *:disabled { color: %3; }\n"
+                   "QFrame[class=\"popup\"] QAbstractItemView,"
+                   " QFrame[class=\"popup\"] QLineEdit { background-color: %4; }\n")
+            .arg(ground.name(), text.name(), disabled.name(), field.name(), band.name());
     }
 
     /** A list's column header in an overlay (docs/HandsOnQueue.md entry

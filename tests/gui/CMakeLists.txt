@@ -4994,6 +4994,11 @@ fc_add_gui_test(GuiPMIQuery_tests_run pmi-query.py --timeout 300)
 fc_add_gui_test(GuiPMILitInOneColour_tests_run pmi-lit-in-one-colour.py --timeout 300)
 fc_add_gui_test(GuiPMISelectAttached_tests_run pmi-select-attached.py --timeout 200)
 
+# A feature whose name is one letter is edited as any other: its path lost its
+# body, and the program ended
+fc_add_gui_test(GuiPdEditOfAOneLetterName_tests_run pd-edit-of-a-one-letter-name.py
+                --timeout 200)
+
 # A drawing value reads in the Property View and its panel as the drawing
 # gives it (register 724): 0.254 read "0.25 mm" at the user's 2 decimals.
 fc_add_gui_test(GuiPMIValuesShownExact_tests_run pmi-values-shown-exact.py --timeout 240)

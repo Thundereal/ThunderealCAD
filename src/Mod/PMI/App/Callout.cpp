@@ -689,6 +689,31 @@ std::vector<Callout::PlaneChoice> Callout::planeChoices() const
     return res;
 }
 
+bool Callout::way(gp_Dir& dir) const
+{
+    gp_Ax3 plane;
+    gp_Pnt target;
+    if (!defaultPlane(calloutReference(), 1.0, plane, target)) {
+        return false;
+    }
+    dir = plane.Direction();
+    return true;
+}
+
+bool Callout::placedAnew(const gp_Dir* before)
+{
+    // Automatic it is already, and one under another has that one's plane
+    if (AutoPlace.getValue() || attachedParent()) {
+        return false;
+    }
+    gp_Dir now;
+    if (fitsPlane() && (!before || !way(now) || now.IsParallel(*before, 1e-6))) {
+        return false;
+    }
+    AutoPlace.setValue(true);
+    return true;
+}
+
 int Callout::autoSlot(const gp_Ax3& mine, double h) const
 {
     auto set = getSet();

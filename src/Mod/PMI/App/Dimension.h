@@ -190,6 +190,11 @@ protected:
     bool planeIn(const gp_Ax3& view, double h, gp_Ax3& plane) const override;
     bool standsBelow(const gp_Ax3& plane) const override;
     bool holds(const gp_Dir& z) const override;
+    /// The line of a length, the axis of an angle, else as any callout's
+    bool way(gp_Dir& dir) const override;
+    /// Along the plane's x, or in the angle's plane: what layout() draws
+    /// lines for. Else it would be a text on a leader
+    bool fitsPlane() const override;
 
 private:
     /// What a linear dimension measures along, for the choice of its plane;

@@ -237,6 +237,14 @@ public:
     static std::u32string number(double value, int decimals = -1);
 
 protected:
+    bool way(gp_Dir& dir) const override;
+    bool placedAnew(const gp_Dir* before) override;
+    /// Whether what it is on can be drawn in the plane it has
+    virtual bool fitsPlane() const
+    {
+        return true;
+    }
+
     /// placeIn() without the other callouts: by default up and to the right
     /// of the point the leader goes to, away from the part
     virtual bool planeIn(const gp_Ax3& view, double h, gp_Ax3& plane) const;

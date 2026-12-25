@@ -282,6 +282,8 @@ bool Annotation::reattach(std::size_t side, App::DocumentObject* part,
     ReferenceSide& s = *_sides[side];
     const Kept was = keptProperties();
     const bool invalid = getState() == Invalid;
+    gp_Dir before;
+    const bool known = way(before);
 
     for (long kind : kinds) {
         s.Kind.setValue(kind);
@@ -296,6 +298,9 @@ bool Annotation::reattach(std::size_t side, App::DocumentObject* part,
         }
         recomputeFeature();
         if (s.Condition.getValue() == Ok && (invalid || getState() != Invalid)) {
+            if (placedAnew(known ? &before : nullptr)) {
+                recomputeFeature();
+            }
             return true;
         }
         why = s.Condition.getValue() != Ok ? s.Message.getStrValue()

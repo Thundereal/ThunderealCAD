@@ -35,6 +35,8 @@
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 
+#include "PanelWidth.h"
+
 class QCheckBox;
 class QDoubleSpinBox;
 class QFormLayout;
@@ -110,6 +112,13 @@ private:
     /// Every annotation of the part at this one's text height
     void applyToAll();
 
+    /// The planes it can be put in, and the one it is in; no row where its
+    /// kind leaves no choice
+    void showPlanes();
+    /// Into the plane chosen, seen at once: the automatic one, or one of the
+    /// user's, from then on where it was put, as after a drag
+    void putInPlane(const QString& name);
+
     /// An annotation on the same place as a side, when the panel opened
     struct Other
     {
@@ -160,6 +169,12 @@ private:
     QPlainTextEdit* _text = nullptr;
     QDoubleSpinBox* _textHeight = nullptr;
     QCheckBox* _autoPlace = nullptr;
+    PanelWidth::ElideComboBox* _plane = nullptr;
+    /// The plane chosen last here: of two that are one (along the face, the
+    /// top) the list goes on showing what was picked
+    QString _planeName;
+    /// The present view's, as it was when it was chosen
+    Base::Rotation _viewPlane;
 };
 
 /** The panel of one annotation, of any kind: a geometric tolerance's frame

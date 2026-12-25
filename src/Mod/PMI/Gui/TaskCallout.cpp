@@ -39,6 +39,7 @@
 
 #include <App/Document.h>
 #include <App/ElementNamingUtils.h>
+#include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
 #include <Gui/ElideLabel.h>
@@ -292,7 +293,18 @@ TaskCallout::TaskCallout(PMI::Callout* obj, QWidget* parent)
         if (!_filling && obj) {
             obj->AutoPlace.setValue(on);
             changed();
+            fill();
         }
+    });
+    _plane = new PanelWidth::ElideComboBox(this);
+    _plane->setObjectName(QStringLiteral("plane"));
+    _plane->setPlaceholderText(tr("As placed"));
+    PanelWidth::giveWay(_plane, tr("The plane it lies in"));
+    form->addRow(tr("Plane"), _plane);
+    form->labelForField(_plane)->setToolTip(tr("The plane it lies in"));
+    // Also the one shown, chosen again: the view was turned since
+    connect(_plane, &QComboBox::activated, this, [this](int index) {
+        putInPlane(_plane->itemData(index).toString());
     });
 
     fill();
@@ -341,6 +353,7 @@ void TaskCallout::fill()
     }
     _textHeight->setValue(obj->TextHeight.getValue());
     _autoPlace->setChecked(obj->AutoPlace.getValue());
+    showPlanes();
     showSides();
     _filling = false;
 }
@@ -761,6 +774,115 @@ void TaskCallout::applyToAll()
     for (auto other : changed) {
         ViewProviderCallout::redraw(other);
     }
+}
+
+void TaskCallout::showPlanes()
+{
+    auto obj = object();
+    auto form = qobject_cast<QFormLayout*>(layout());
+    if (!obj || !form) {
+        return;
+    }
+    // The plane of a stack is its top one's
+    auto top = ViewProviderCallout::placedBy(obj);
+    const auto choices = top->planeChoices();
+    gp_Ax3 view;
+    Base::Placement there;
+    auto vp = freecad_cast<ViewProviderCallout*>(
+        Gui::Application::Instance->getViewProvider(obj));
+    const bool viewed = vp && vp->presentView(view);
+    form->setRowVisible(_plane, !choices.empty() || (viewed && top->placeIn(view, there)));
+
+    const QSignalBlocker quiet(_plane);
+    _plane->clear();
+    _plane->add(tr("Automatic"),
+                tr("Automatic: the plane the program chooses for what it is on"),
+                QStringLiteral("Auto"));
+    int now = top->AutoPlace.getValue() ? 0 : -1;
+    const Base::Rotation is = top->Plane.getValue().getRotation();
+    auto offer = [&](const QString& name, const QString& text, const QString& full,
+                     const Base::Rotation& plane) {
+        _plane->add(text, full, name);
+        if (now != 0 && is.isSame(plane, 1e-6) && (now < 0 || name == _planeName)) {
+            now = _plane->count() - 1;
+        }
+    };
+    for (auto& choice : choices) {
+        const QString name = QString::fromLatin1(choice.name);
+        const Base::Rotation plane = choice.plane.getRotation();
+        if (name == QLatin1String("Face")) {
+            offer(name, tr("Along face"), tr("Along the face it is on"), plane);
+        }
+        else if (name == QLatin1String("Top")) {
+            offer(name, tr("Top"), tr("The part's plane seen from the top (XY)"), plane);
+        }
+        else if (name == QLatin1String("Front")) {
+            offer(name, tr("Front"), tr("The part's plane seen from the front (XZ)"), plane);
+        }
+        else {
+            offer(name, tr("Right"), tr("The part's plane seen from the right (YZ)"), plane);
+        }
+    }
+    _plane->add(tr("Present view"),
+                tr("Facing you as the 3D view is turned now; choose it again after turning the "
+                   "view"),
+                QStringLiteral("View"));
+    if (now != 0 && _planeName == QLatin1String("View") && is.isSame(_viewPlane, 1e-6)) {
+        now = _plane->count() - 1;
+    }
+    _plane->setCurrentIndex(now);
+    PanelWidth::say(_plane, tr("The plane it lies in"));
+    PanelWidth::fitList(_plane);
+}
+
+void TaskCallout::putInPlane(const QString& name)
+{
+    auto obj = object();
+    if (_filling || !obj) {
+        return;
+    }
+    if (_pickNote) {
+        _pickNote->hide();
+    }
+    auto top = ViewProviderCallout::placedBy(obj);
+    Base::Placement plane;
+    bool found = false;
+    if (name == QLatin1String("Auto")) {
+        top->AutoPlace.setValue(true);
+    }
+    else if (name == QLatin1String("View")) {
+        auto vp = freecad_cast<ViewProviderCallout*>(
+            Gui::Application::Instance->getViewProvider(obj));
+        gp_Ax3 view;
+        found = vp && vp->presentView(view) && top->placeIn(view, plane);
+        if (!found && _pickNote) {
+            // A width looked at along its line
+            _pickNote->setText(tr("It cannot be read in the present view: turn the view to see "
+                                  "what it measures from the side."));
+            _pickNote->show();
+        }
+        _viewPlane = plane.getRotation();
+    }
+    else {
+        for (auto& choice : top->planeChoices()) {
+            if (name == QLatin1String(choice.name)) {
+                plane = choice.plane;
+                found = true;
+            }
+        }
+    }
+    if (found) {
+        // By hand: its automatic position goes off, also where the plane is
+        // the one it has -- the face's is the automatic one -- and setting it
+        // is no change
+        top->Plane.setValue(plane);
+        top->AutoPlace.setValue(false);
+    }
+    if (found || name == QLatin1String("Auto")) {
+        _planeName = name;
+        ViewProviderCallout::redraw(top);
+    }
+    fill();
 }
 
 void TaskCallout::changed()

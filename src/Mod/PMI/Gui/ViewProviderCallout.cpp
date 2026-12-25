@@ -100,6 +100,7 @@
 #include <QTimer>
 
 #include <Gui/Control.h>
+#include <Gui/View3DInventor.h>
 #include <Gui/View3DInventorViewer.h>
 
 #include "TaskCallout.h"
@@ -1053,11 +1054,7 @@ void ViewProviderCallout::unsetEdit(int ModNum)
     ViewProviderDocumentObject::unsetEdit(ModNum);
 }
 
-namespace
-{
-/// The annotation whose Plane places \a callout: itself, or the one it is
-/// stacked or composed under, to the top (PMI::Callout's own placing)
-PMI::Callout* placedBy(PMI::Callout* callout)
+PMI::Callout* ViewProviderCallout::placedBy(PMI::Callout* callout)
 {
     for (int i = 0; i < 64; ++i) {
         auto above = callout->attachedParent();
@@ -1073,6 +1070,8 @@ PMI::Callout* placedBy(PMI::Callout* callout)
     return callout;
 }
 
+namespace
+{
 /// Where the view has what is under \a node: its own space in the view's
 bool spaceOf(const Gui::ViewerContext* viewer, SoNode* node, Base::Placement& space)
 {
@@ -1090,6 +1089,31 @@ bool spaceOf(const Gui::ViewerContext* viewer, SoNode* node, Base::Placement& sp
     return true;
 }
 }  // namespace
+
+bool ViewProviderCallout::presentView(gp_Ax3& frame) const
+{
+    auto viewer = dynamic_cast<Gui::View3DInventorViewer*>(getEditViewer());
+    if (!viewer) {
+        // The panel is made before the edit has its view: the one in front
+        auto gdoc = getDocument();
+        auto mdi = gdoc ? qobject_cast<Gui::View3DInventor*>(gdoc->getActiveView()) : nullptr;
+        viewer = mdi ? mdi->getViewer() : nullptr;
+    }
+    Base::Placement space;
+    if (!viewer || !spaceOf(viewer, getRoot(), space)) {
+        return false;
+    }
+    const SbRotation camera = viewer->getCameraOrientation();
+    const Base::Rotation back = space.getRotation().inverse();
+    auto axis = [&](float x, float y, float z) {
+        SbVec3f v;
+        camera.multVec(SbVec3f(x, y, z), v);
+        const Base::Vector3d d = back.multVec(Base::Vector3d(v[0], v[1], v[2]));
+        return gp_Dir(d.x, d.y, d.z);
+    };
+    frame = gp_Ax3(gp_Pnt(), axis(0, 0, 1), axis(1, 0, 0));
+    return true;
+}
 
 bool ViewProviderCallout::mouseButtonPressed(int button, bool pressed, const SbVec2s& cursorPos,
                                              const Gui::ViewerContext* viewer)

@@ -36,6 +36,7 @@
 #include <BRepAdaptor_Curve.hxx>
 #include <BRep_Tool.hxx>
 #include <GCPnts_AbscissaPoint.hxx>
+#include <gp.hxx>
 #include <TopExp_Explorer.hxx>
 #include <TopoDS.hxx>
 
@@ -807,39 +808,72 @@ bool Dimension::autoPlane(double h, gp_Ax3& plane, gp_Pnt& target) const
     }
     // The standard view most square to what is measured: top, front, right
     // (z toward the reader), with its right and up
-    struct Frame
-    {
-        gp_Vec z, right, up;
-    };
-    const Frame views[] = {{gp_Vec(0, 0, 1), gp_Vec(1, 0, 0), gp_Vec(0, 1, 0)},
-                          {gp_Vec(0, -1, 0), gp_Vec(1, 0, 0), gp_Vec(0, 0, 1)},
-                          {gp_Vec(1, 0, 0), gp_Vec(0, 1, 0), gp_Vec(0, 0, 1)}};
-    const Frame* view = &views[0];
+    const gp_Ax3 views[] = {gp_Ax3(gp_Pnt(), gp::DZ(), gp::DX()),
+                            gp_Ax3(gp_Pnt(), -gp::DY(), gp::DX()),
+                            gp_Ax3(gp_Pnt(), gp::DX(), gp::DY())};
+    gp_Ax3 view = views[0];
     double best = 2;
     for (const auto& v : views) {
-        double d = std::fabs(v.z.Dot(x));
+        double d = std::fabs(gp_Vec(v.Direction()).Dot(x));
         if (d < best - 1e-9) {
             best = d;
-            view = &v;
+            view = v;
         }
     }
     // In a PMI view whose plane holds what is measured: that view
-    Frame inView;
     if (PMI::View* pv = planeView()) {
         gp_Ax3 f = pv->frame();
         if (std::fabs(gp_Vec(f.Direction()).Dot(x)) < 1e-6) {
-            inView = {gp_Vec(f.Direction()), gp_Vec(f.XDirection()), gp_Vec(f.YDirection())};
-            view = &inView;
+            view = f;
         }
     }
+    if (!beside(view, h, x, p1, p2, s1, s2, plane)) {
+        return Callout::autoPlane(h, plane, target);
+    }
+    target = gp_Pnt((p1.XYZ() + p2.XYZ()) / 2);
+    return true;
+}
+
+bool Dimension::along(gp_Vec& dir, gp_Pnt& p1, gp_Pnt& p2, TopoDS_Shape& s1,
+                      TopoDS_Shape& s2) const
+{
+    Wedge w;
+    return !angular(w) && linear(dir, p1, p2, s1, s2);
+}
+
+bool Dimension::holds(const gp_Dir& z) const
+{
+    // A plane that does not hold the line would show it shortened
+    gp_Vec x;
+    gp_Pnt p1, p2;
+    TopoDS_Shape s1, s2;
+    return along(x, p1, p2, s1, s2) && std::fabs(gp_Vec(z).Dot(x)) < 1e-6;
+}
+
+bool Dimension::planeIn(const gp_Ax3& view, double h, gp_Ax3& plane, bool& down) const
+{
+    down = false;
+    gp_Vec x;
+    gp_Pnt p1, p2;
+    TopoDS_Shape s1, s2;
+    // Looked at nearly along the line there is no plane of that view
+    return along(x, p1, p2, s1, s2) && std::fabs(gp_Vec(view.Direction()).Dot(x)) < 0.98
+        && beside(view, h, x, p1, p2, s1, s2, plane);
+}
+
+bool Dimension::beside(const gp_Ax3& view, double h, gp_Vec x, const gp_Pnt& p1,
+                       const gp_Pnt& p2, const TopoDS_Shape& s1, const TopoDS_Shape& s2,
+                       gp_Ax3& plane) const
+{
     // Read from the bottom or the right: along the view's right, or up
-    double r = x.Dot(view->right);
-    if (r < -1e-9 || (std::fabs(r) <= 1e-9 && x.Dot(view->up) < 0)) {
+    double r = x.Dot(gp_Vec(view.XDirection()));
+    if (r < -1e-9 || (std::fabs(r) <= 1e-9 && x.Dot(gp_Vec(view.YDirection())) < 0)) {
         x.Reverse();
     }
-    gp_Vec z = view->z - x * view->z.Dot(x);
+    const gp_Vec toward(view.Direction());
+    gp_Vec z = toward - x * toward.Dot(x);
     if (z.Magnitude() < 1e-9) {
-        return Callout::autoPlane(h, plane, target);
+        return false;
     }
     z.Normalize();
     gp_Vec y = z.Crossed(x);
@@ -879,6 +913,5 @@ bool Dimension::autoPlane(double h, gp_Ax3& plane, gp_Pnt& target) const
     }
     gp_Pnt origin = mid.Translated(y * (ytop + 2 * h) + z * (ztop + 0.05 * h));
     plane = gp_Ax3(origin, gp_Dir(z), gp_Dir(x));
-    target = mid;
     return true;
 }

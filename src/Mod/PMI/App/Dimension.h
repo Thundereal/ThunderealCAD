@@ -184,7 +184,21 @@ public:
     /// and a grade (01, 0, 1..18)
     static bool isFit(const std::string& fit);
 
+protected:
+    /// A linear one beside the part along what it measures, in \a view
+    /// turned about that line to hold it; no other kind has a choice
+    bool planeIn(const gp_Ax3& view, double h, gp_Ax3& plane, bool& down) const override;
+    bool holds(const gp_Dir& z) const override;
+
 private:
+    /// What a linear dimension measures along, for the choice of its plane;
+    /// false for an angle and for a size on a leader
+    bool along(gp_Vec& dir, gp_Pnt& p1, gp_Pnt& p2, TopoDS_Shape& s1, TopoDS_Shape& s2) const;
+    /// The plane of a linear dimension along \a x in \a view, turned about x
+    /// to hold it: beside the whole part on the view's up side, in front of
+    /// it. False where the view looks along x
+    bool beside(const gp_Ax3& view, double h, gp_Vec x, const gp_Pnt& p1, const gp_Pnt& p2,
+                const TopoDS_Shape& s1, const TopoDS_Shape& s2, gp_Ax3& plane) const;
     void setUnits();
     /// The smaller angle of an angle's two sides, in degrees, and whether the
     /// one they form is its supplement; false if it is of no two sides (a cone)

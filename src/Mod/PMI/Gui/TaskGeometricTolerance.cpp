@@ -73,26 +73,26 @@ QString label(int characteristic)
 
 /// The zone's shape as the characteristic makes it: a line element's zone
 /// is two lines, a circular element's two circles (ASME Y14.5 5.4.1, 5.4.3,
-/// 11.4.1, 12.4.1)
-QString zoneLabel(int zone, int characteristic)
+/// 11.4.1, 12.4.1). In a word or two, and the full words for the tooltip
+std::pair<QString, QString> zoneLabel(int zone, int characteristic)
 {
     switch (zone) {
         case GT::DiameterZone:
-            return QObject::tr("Diameter (cylinder)");
+            return {QObject::tr("Cylinder"), QObject::tr("Diameter (cylinder)")};
         case GT::SphericalDiameterZone:
-            return QObject::tr("Spherical diameter");
+            return {QObject::tr("Sphere"), QObject::tr("Spherical diameter")};
         default:
             break;
     }
     switch (characteristic) {
         case GT::Straightness:
         case GT::ProfileOfLine:
-            return QObject::tr("Between two lines");
+            return {QObject::tr("Two lines"), QObject::tr("Between two lines")};
         case GT::Circularity:
         case GT::CircularRunout:
-            return QObject::tr("Between two circles");
+            return {QObject::tr("Two circles"), QObject::tr("Between two circles")};
         default:
-            return QObject::tr("Between two surfaces");
+            return {QObject::tr("Two surfaces"), QObject::tr("Between two surfaces")};
     }
 }
 
@@ -117,14 +117,14 @@ TaskGeometricTolerance::TaskGeometricTolerance(GT* gt, QWidget* parent)
     auto form = new QFormLayout;
     layout->addLayout(form);
 
-    _characteristic = new QComboBox(this);
+    _characteristic = new PanelWidth::ElideComboBox(this);
     _characteristic->setObjectName(QStringLiteral("characteristic"));
     form->addRow(tr("Characteristic"), _characteristic);
     // The panel is narrow (PanelWidth.h): a box asks for the room of a few
     // letters and says what is chosen whole in its tooltip
     PanelWidth::giveWay(_characteristic, tr("Characteristic"));
 
-    _zone = new QComboBox(this);
+    _zone = new PanelWidth::ElideComboBox(this);
     _zone->setObjectName(QStringLiteral("zone"));
     form->addRow(tr("Zone"), _zone);
     PanelWidth::giveWay(_zone, tr("Tolerance zone"));
@@ -141,13 +141,11 @@ TaskGeometricTolerance::TaskGeometricTolerance(GT* gt, QWidget* parent)
 
     // Short texts, the full words in the tooltips: of an entry, of the box
     // and of the row's label
-    _material = new QComboBox(this);
+    _material = new PanelWidth::ElideComboBox(this);
     _material->setObjectName(QStringLiteral("material"));
-    _material->addItem(tr("None"));
-    _material->addItem(tr("Maximum (M)"));
-    _material->setItemData(1, tr("Maximum material (M)"), Qt::ToolTipRole);
-    _material->addItem(tr("Least (L)"));
-    _material->setItemData(2, tr("Least material (L)"), Qt::ToolTipRole);
+    _material->add(tr("None"), tr("None"));
+    _material->add(tr("Maximum (M)"), tr("Maximum material (M)"));
+    _material->add(tr("Least (L)"), tr("Least material (L)"));
     form->addRow(tr("Material"), _material);
     PanelWidth::giveWay(_material, tr("Material condition"));
     form->labelForField(_material)->setToolTip(tr("Material condition"));
@@ -334,10 +332,12 @@ void TaskGeometricTolerance::offer()
     _zones = PMI::Advisor::zoneShapes(feat, c);
     _zone->clear();
     for (int z : _zones) {
-        _zone->addItem(zoneLabel(z, c));
+        const auto [text, full] = zoneLabel(z, c);
+        _zone->add(text, full);
     }
     auto it = std::find(_zones.begin(), _zones.end(), gt->ZoneShape.getValue());
     _zone->setCurrentIndex(it == _zones.end() ? 0 : int(it - _zones.begin()));
+    PanelWidth::say(_zone, tr("Tolerance zone"));
     PanelWidth::fitList(_zone);
     _material->setEnabled(PMI::Advisor::materialCondition(feat, c));
     int datums = PMI::Advisor::datums(c);

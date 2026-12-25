@@ -159,6 +159,24 @@ public:
     /// leader goes.
     virtual bool autoPlane(double h, gp_Ax3& plane, gp_Pnt& target) const;
 
+    /// A plane it can be put in, by the name of a kind of plane: "Face",
+    /// "Top", "Front", "Right"
+    struct PlaneChoice
+    {
+        const char* name;
+        Base::Placement plane;
+    };
+    /// The planes its panel offers beside the automatic one: along the face
+    /// it is on, where that is flat, and the part's three main planes, each
+    /// where it can lie in it. None for one whose kind leaves no choice (an
+    /// angle, a diameter), or that is stacked under another, whose plane it
+    /// has
+    std::vector<PlaneChoice> planeChoices() const;
+    /// Where it lands in a plane of the user's choice, given as a view of it
+    /// (right, up and toward the reader): beside what it is on, clear of the
+    /// callouts before it in its set. False where it cannot lie in that plane
+    bool placeIn(const gp_Ax3& view, Base::Placement& plane) const;
+
     /// The callout this one is stacked under, or null (also for a loop)
     Callout* attachedParent() const;
     /// The callout this one is drawn as one with, under it, when it is
@@ -207,6 +225,19 @@ public:
     static std::u32string number(double value, int decimals = -1);
 
 protected:
+    /// placeIn() without the other callouts: by default up and to the right
+    /// of the point the leader goes to, away from the part. \a down is set
+    /// where that is below the point: those landing together there are
+    /// stacked down, not up into the part
+    virtual bool planeIn(const gp_Ax3& view, double h, gp_Ax3& plane, bool& down) const;
+    /// Whether a plane square to \a z holds what it shows: any does for a
+    /// frame or a text on a leader
+    virtual bool holds(const gp_Dir& z) const
+    {
+        (void)z;
+        return true;
+    }
+
     void onChanged(const App::Property* prop) override;
     void onDocumentRestored() override;
     /// How many callouts before this one in the set land near \a mine on

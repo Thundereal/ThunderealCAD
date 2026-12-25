@@ -27,6 +27,7 @@
 
 #include <memory>
 #include <vector>
+#include <gp_Ax3.hxx>
 #include <Inventor/SbVec2s.h>
 #include <App/DocumentObserver.h>
 #include <Base/Placement.h>
@@ -44,6 +45,11 @@ class SoSeparator;
 class SoGroup;
 class SoSwitch;
 class QMenu;
+
+namespace PMI
+{
+class Callout;
+}
 class TopoDS_Shape;
 
 namespace PMIGui
@@ -136,6 +142,12 @@ public:
     bool mouseMove(const SbVec2s& cursorPos, Gui::ViewerContext* viewer) override;
     /// Edited no more in \a viewer: its pointer and its navigation as before
     void unsetEditViewer(Gui::ViewerContext* viewer) override;
+    /// The annotation whose Plane places \a callout: itself, or the one it is
+    /// stacked or composed under, to the top (PMI::Callout's own placing)
+    static PMI::Callout* placedBy(PMI::Callout* callout);
+    /// The 3D view it is edited in, as it is turned now: right, up and toward
+    /// the reader, in the annotation's own space. False without such a view
+    bool presentView(gp_Ax3& frame) const;
     /// The icon of an annotation's kind, by its name in the resources
     static const char* iconName(const App::DocumentObject* obj);
     /// \a obj, an annotation, drawn again after a change of it, and with it

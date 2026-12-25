@@ -31,6 +31,8 @@
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 
+#include "PanelWidth.h"
+
 class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
@@ -71,10 +73,10 @@ private:
     std::vector<int> _chars;
     std::vector<int> _zones;
 
-    QComboBox* _characteristic;
-    QComboBox* _zone;
+    PanelWidth::ElideComboBox* _characteristic;
+    PanelWidth::ElideComboBox* _zone;
     QDoubleSpinBox* _value;
-    QComboBox* _material;
+    PanelWidth::ElideComboBox* _material;
     QCheckBox* _free;
     QCheckBox* _tangent;
     QCheckBox* _common;

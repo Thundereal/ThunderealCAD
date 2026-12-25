@@ -1354,6 +1354,12 @@ fc_add_gui_test(GuiOnViewStepLabel_tests_run
                 on-view-step-label.py
                 --timeout 400)
 
+# Enter closes a value's box in the view, the wheel over it steps the value as a
+# drag of its handle does, in one undo step (1110).
+fc_add_gui_test(GuiOnViewBoxClosesAndWheels_tests_run
+                on-view-box-closes-and-wheels.py
+                --timeout 300)
+
 # The origin a PartDesign box's edit shows is highlighted under the pointer
 # whether or not the Origin group is visible (docs/HandsOnQueue.md entry 239,
 # the reporter 2026-10-28:

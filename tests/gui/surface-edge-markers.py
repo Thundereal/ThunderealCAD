@@ -268,10 +268,8 @@ def type_value(digits):
         QtTest.QTest.keyClicks(box, ch)
     pump(5)
     real_key(box, Qt.Key_Return)
+    # Enter closes the label too (1110): the view's again
     pump(80)
-    # the label closed: the view's again
-    real_key(box, Qt.Key_Escape)
-    pump(20)
     return True
 
 

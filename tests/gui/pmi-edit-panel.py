@@ -21,6 +21,12 @@ checked:
   - with an annotation's panel up, a double click on another annotation
     takes the first as with OK and opens the other; with a panel of
     something else up it is refused and that panel stays;
+  - a value finer than a field shows by default -- a deviation of 0.00127 mm
+    (0.00005 in), an angle's 0.008333 deg, a text height of 3.175 -- is shown
+    whole and is the same to the last bit after another field was changed;
+    OK with nothing changed leaves no undo step;
+  - a dimension with a fit, a basic or a reference one shows no deviations:
+    their fields are greyed and say why;
   - a double click in the 3D view on the dimension opens the same panel, and
     one on the part's face opens none;
   - saved and opened again, the values are as they were set.
@@ -474,6 +480,90 @@ def run():
               (refused, panel() is None, bool(Gui.Control.activeDialog())))
         Gui.Control.closeDialog()
         pump(20)
+
+        # ---- a value finer than its field shows by default ----
+        pick(doc, body, hole, V(5, 0, 5), V(5, 5, 10))
+        Gui.runCommand("PMI_Dimension")
+        pump(20)
+        angle = newest(doc, "PMI::Dimension")
+        check("the front and the top make an angle dimension",
+              angle is not None and angle is not dia and angle.Upper.Unit.Type == "Angle",
+              angle and (angle.Name, angle.Upper.Unit.Type))
+        dia.Upper, dia.Lower, dia.TextHeight = 0.00127, -0.00127, 3.175
+        angle.Upper = 0.008333
+        doc.recompute()
+        pump(10)
+        double_click_object(dia)
+        upper = field(QtWidgets.QDoubleSpinBox, "upper")
+        height = field(QtWidgets.QDoubleSpinBox, "textHeight")
+        places = field(QtWidgets.QSpinBox, "decimals")
+        if check("the diameter's panel opens with the fine values", upper is not None):
+            check("a deviation of 0.00127 and a text height of 3.175 are shown whole",
+                  "0.00127" in upper.text().replace(",", ".")
+                  and "3.175" in height.text().replace(",", "."),
+                  (upper.text(), height.text()))
+            places.setValue(4)
+            pump(10)
+            press(QtWidgets.QDialogButtonBox.Ok)
+            check("the decimals changed, the deviations and the height are the same to the "
+                  "last bit",
+                  dia.DecimalPlaces == 4 and dia.Upper.Value == 0.00127
+                  and dia.Lower.Value == -0.00127 and dia.TextHeight.Value == 3.175,
+                  (dia.DecimalPlaces, repr(dia.Upper.Value), repr(dia.Lower.Value),
+                   repr(dia.TextHeight.Value)))
+        if Gui.Control.activeDialog():
+            press(QtWidgets.QDialogButtonBox.Cancel)
+        if angle is not None:
+            double_click_object(angle)
+            upper = field(QtWidgets.QDoubleSpinBox, "upper")
+            height = field(QtWidgets.QDoubleSpinBox, "textHeight")
+            if check("the angle's panel opens", upper is not None):
+                check("its deviation of 0.008333 is shown whole, in degrees",
+                      "0.008333" in upper.text().replace(",", ".") and "mm" not in upper.text(),
+                      upper.text())
+                height.setValue(5.0)
+                pump(10)
+                press(QtWidgets.QDialogButtonBox.Ok)
+                check("the text height changed, the angle's deviation is the same to the "
+                      "last bit",
+                      near(angle.TextHeight.Value, 5.0) and angle.Upper.Value == 0.008333,
+                      (angle.TextHeight, repr(angle.Upper.Value)))
+            if Gui.Control.activeDialog():
+                press(QtWidgets.QDialogButtonBox.Cancel)
+        steps, names = doc.UndoCount, list(doc.UndoNames)
+        before = (repr(dia.Upper.Value), repr(dia.Lower.Value), repr(dia.TextHeight.Value),
+                  dia.DecimalPlaces, dia.AutoPlace)
+        double_click_object(dia)
+        if check("it opens again", panel() is not None):
+            press(QtWidgets.QDialogButtonBox.Ok)
+            after = (repr(dia.Upper.Value), repr(dia.Lower.Value), repr(dia.TextHeight.Value),
+                     dia.DecimalPlaces, dia.AutoPlace)
+            check("OK with nothing changed: nothing is written and no undo step is left",
+                  after == before and doc.UndoCount == steps and list(doc.UndoNames) == names,
+                  (before, after, steps, doc.UndoCount, doc.UndoNames[:2]))
+
+        # ---- a fit, a basic or a reference dimension shows no deviations ----
+        for prop, value, word in (("Fit", "H7", "fit"), ("Basic", True, "basic"),
+                                  ("Reference", True, "reference")):
+            old = getattr(dia, prop)
+            setattr(dia, prop, value)
+            doc.recompute()
+            double_click_object(dia)
+            upper = field(QtWidgets.QDoubleSpinBox, "upper")
+            lower = field(QtWidgets.QDoubleSpinBox, "lower")
+            if check("the panel opens for a dimension with %s" % prop, upper is not None):
+                check("%s: the deviations are greyed and say why" % prop,
+                      not upper.isEnabled() and not lower.isEnabled()
+                      and word in upper.toolTip().lower() and word in lower.toolTip().lower(),
+                      (upper.isEnabled(), lower.isEnabled(), upper.toolTip()))
+                press(QtWidgets.QDialogButtonBox.Cancel)
+            setattr(dia, prop, old)
+            doc.recompute()
+        double_click_object(dia)
+        upper = field(QtWidgets.QDoubleSpinBox, "upper")
+        if check("without them the panel opens", upper is not None):
+            check("and the deviations can be typed", upper.isEnabled(), upper.toolTip())
+            press(QtWidgets.QDialogButtonBox.Cancel)
 
         # ---- in the 3D view ----
         Gui.Selection.clearSelection()

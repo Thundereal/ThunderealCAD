@@ -1828,6 +1828,18 @@ FreeCAD, while a window without one still reads as drawn. A 1 px
 `SendInput` mouse nudge wakes it; awake, `view-cell-close-keeps-the-picture.py`
 passes on the screen.
 
+**A Windows 10 box can show Windows 11's look** (2026-12-26). Classic has no
+style sheet, and its controls are drawn by the Qt style of the Windows that
+runs it: `windowsvista` on 10, `windows11` on 11. The second draws a selected
+row near-white and a button that is off all but see-through, and two faults
+were seen on a Windows 11 box alone (registers 1167, 1168). Qt has both
+styles on both: `QT_STYLE_OVERRIDE=windows11` before the program or
+`gui-test.cmd` starts it in the other, and a script changes it while it runs
+by the setting `QtStyle` of `Preferences/MainWindow`, as `looks()` and `look()`
+in `tests/gui/overlay-text-follows-view.py` do. A claim on a colour in Classic
+is made in both. It is the controls' drawing alone: Windows' own fonts, icons
+and window frames stay those of the box.
+
 **A sleeping monitor slows the frames on the hidden desktop too**
 (2026-12-10). Asleep, a spinning 3D view there got 6 to 14 frames a
 second; awake, 60 to 64, the screen's refresh -- so anything paced by

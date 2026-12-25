@@ -4890,6 +4890,9 @@ fc_add_gui_test(GuiPMIEditPanel_tests_run pmi-edit-panel.py --timeout 200)
 # side; a face picked is taken at once, the annotations on the same place along; one
 # that does not suit is refused; one undo step; from the menu on a missing one (975)
 fc_add_gui_test(GuiPMIReattach_tests_run pmi-reattach.py --timeout 200)
+# Picked onto an edge that goes another way a dimension turns with it: placed by
+# the program, moved by hand, and under one moved by hand (register 1142).
+fc_add_gui_test(GuiPMIRepickTurns_tests_run pmi-repick-turns.py --timeout 200)
 # Dragged with its panel up: the pointer's shape says where to press; a dimension's
 # value goes along its line under the pointer, past an arrow too; in the Gesture
 # style a left drag on its strokes moves it and the view stays; an annotation of a

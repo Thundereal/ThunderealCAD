@@ -96,14 +96,46 @@ def judge(theme, what, image, rect):
     return ground
 
 
-def material(theme):
+def overlay_of(w):
+    while w:
+        if w.metaObject().className() == "Gui::OverlayTabWidget":
+            return w
+        w = w.parentWidget()
+    return None
+
+
+def over_the_view(theme):
+    """The material picker in a panel laid over the 3D view, at its left: a panel there takes
+    its text from a sheet of its own, for what lies behind it"""
     mw = FreeCADGui.getMainWindow()
-    host = QtWidgets.QDialog(mw)
+    dock = [d for d in mw.findChildren(QtWidgets.QDockWidget)
+            if d.objectName() == "Property view"][0]
+    laid = overlay_of(dock)
+    for _ in range(3):
+        if overlay_of(dock):
+            break
+        FreeCADGui.runCommand("Std_DockOverlayAll")
+        wait(lambda: overlay_of(dock), 3)
+        pump(0.5)
+    if check(theme + ": a panel is laid over the view", overlay_of(dock)):
+        dock.show()
+        dock.raise_()
+        material(theme + ", over the view", dock.widget())
+    if not laid:
+        FreeCADGui.runCommand("Std_DockOverlayAll")
+        pump(1)
+
+
+def material(theme, panel=None):
+    mw = FreeCADGui.getMainWindow()
+    # in a panel: as a child of what it holds, over its top
+    host = QtWidgets.QWidget(panel) if panel else QtWidgets.QDialog(mw)
     layout = QtWidgets.QVBoxLayout(host)
     picker = FreeCADGui.UiLoader().createWidget("MatGui::MaterialTreeWidget", host)
     layout.addWidget(picker)
-    host.resize(320, 80)
+    host.resize(min(320, panel.width()) if panel else 320, 80)
     host.show()
+    host.raise_()
     pump(0.5)
     button = [b for b in picker.findChildren(QtWidgets.QPushButton) if b.isVisible()][0]
     QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton)
@@ -121,8 +153,9 @@ def material(theme):
     # Beside the filter's box, below the tree: the frame's own ground
     ground = image.pixelColor(int(4 * image.devicePixelRatio()), image.height() - 4)
     check(
-        theme + ": the material picker's ground is " + ("dark" if theme == "Dark" else "light"),
-        (light(ground) < 0.2) == (theme == "Dark"),
+        theme + ": the material picker's ground is "
+        + ("dark" if theme.startswith("Dark") else "light"),
+        (light(ground) < 0.2) == theme.startswith("Dark"),
         ground.name(),
     )
     box.close()
@@ -178,10 +211,16 @@ def run():
     doc = FreeCAD.newDocument("Pickers")
     cells = doc.addObject("Spreadsheet::Sheet", "Cells")
     doc.recompute()
+    # a 3D view, for a panel to lie over
+    FreeCAD.setActiveDocument(FreeCAD.newDocument("View").Name)
+    pump(1)
     for theme in ("Classic", "Light", "Dark"):
         FreeCADGui.applyTheme(theme)
         pump(2)
+        FreeCADGui.activateView("Gui::View3DInventor", True)
+        pump(0.5)
         material(theme)
+        over_the_view(theme)
         sheet(theme, cells.ViewObject)
 
 

@@ -123,6 +123,20 @@ def look(theme, where, dock):
     if not check(name + ": there is text on it", len(said) > 0):
         return
     bad = []
+
+    def drawn(w, first):
+        """The best contrast of a widget's own pixels, inside its frame"""
+        at = w.mapTo(box, QtCore.QPoint(0, 0))
+        return max(contrast(image.pixelColor(int(x * scale), int(y * scale)), ground)
+                   for x in range(at.x() + first, at.x() + w.width() - first)
+                   for y in range(at.y() + 8, at.y() + w.height() - 8))
+
+    buttons = [b for b in box.findChildren(QtWidgets.QPushButton) if b.isVisible()]
+    # not the one with the keyboard: its frame is of the highlight's colour
+    on = [drawn(b, 12) for b in buttons if b.isEnabled() and not b.hasFocus()]
+    off = [drawn(b, 12) for b in buttons if not b.isEnabled()]
+    check(name + ": a button that is off looks it", on and off and max(off) < 0.7 * min(on),
+          "on %s, off %s" % (["%.1f" % c for c in on], ["%.1f" % c for c in off]))
     for w in said:
         # As drawn: of the widget's own pixels the one farthest from the ground,
         # past a check box's own box

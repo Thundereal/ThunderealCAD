@@ -25,6 +25,7 @@
 #include "PreCompiled.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include <QApplication>
 #include <QCheckBox>
@@ -38,6 +39,7 @@
 #include <QPushButton>
 #include <QSpinBox>
 #include <QTimer>
+#include <QToolButton>
 
 #include <App/Document.h>
 #include <App/ElementNamingUtils.h>
@@ -435,13 +437,10 @@ void TaskCallout::addSides(QFormLayout* form)
 {
     auto obj = object();
     const auto& sides = obj->referenceSides();
-    const bool between = sides.size() > 1 && sides[1]->active();
     auto set = obj->getSet();
     for (std::size_t i = 0; i < sides.size(); ++i) {
-        if (i > 0 && !sides[i]->active()) {
-            // A size has one side: the other of a distance is not offered
-            break;
-        }
+        // A size has one side; the other row is there for when it is made a
+        // distance (showSides())
         Side row;
         // Cut where the names are long, whole in its tooltip: the row gives
         // way, never the panel
@@ -450,12 +449,33 @@ void TaskCallout::addSides(QFormLayout* form)
         row.pick = new QPushButton(tr("Pick"), this);
         row.pick->setObjectName(QStringLiteral("pick%1").arg(i));
         row.pick->setCheckable(true);
-        row.pick->setToolTip(tr("Pick the face, edge or point in the 3D view.\nCtrl picks "
-                                "several, Esc ends."));
-        auto line = new QHBoxLayout;
+        row.pick->setToolTip(tr("Pick the face, edge or point in the 3D view.\nCtrl adds one, "
+                                "or takes it out. Esc ends."));
+        row.row = new QWidget(this);
+        auto line = new QHBoxLayout(row.row);
+        line->setContentsMargins(0, 0, 0, 0);
         line->addWidget(row.label, 1);
         line->addWidget(row.pick);
-        form->addRow(between ? (i == 0 ? tr("From") : tr("To")) : tr("Reference"), line);
+        if (i == 0) {
+            _add = new QToolButton(this);
+            _add->setObjectName(QStringLiteral("addElement"));
+            _add->setText(QStringLiteral("+"));
+            _add->setCheckable(true);
+            _add->setToolTip(tr("Add: each face, edge or point clicked in the 3D view is added. "
+                                "Esc ends."));
+            line->addWidget(_add);
+            connect(_add, &QToolButton::toggled, this, [this](bool on) {
+                // Its own way of waiting: the pick of the first row, that adds
+                if (on != _sides[0].pick->isChecked()) {
+                    _sides[0].pick->setChecked(on);
+                }
+            });
+        }
+        row.name = new QLabel(tr("Reference"), this);
+        form->addRow(row.name, row.row);
+        if (i == 0) {
+            addElements(form);
+        }
         connect(row.pick, &QPushButton::toggled, this, [this, i](bool on) { arm(i, on); });
 
         // The others on the same place, as they are now
@@ -508,6 +528,7 @@ void TaskCallout::addSides(QFormLayout* form)
         }
         _sides.push_back(row);
     }
+    addKind(form);
     auto stood = [this](PMI::Callout* c) {
         for (auto& known : _stack) {
             if (known.first.getObject() == c) {
@@ -535,13 +556,172 @@ void TaskCallout::addSides(QFormLayout* form)
     }
 }
 
-void TaskCallout::showSides()
+void TaskCallout::addElements(QFormLayout* form)
+{
+    _elements = new QListWidget(this);
+    _elements->setObjectName(QStringLiteral("elements"));
+    _elements->setToolTip(tr("What it is on. With a line selected, Pick puts another in its "
+                             "place."));
+    _elements->setTextElideMode(Qt::ElideRight);
+    _remove = new QToolButton(this);
+    _remove->setObjectName(QStringLiteral("removeElement"));
+    _remove->setText(QStringLiteral("-"));
+    _remove->setToolTip(tr("Take the selected line out"));
+    auto row = new QWidget(this);
+    row->setObjectName(QStringLiteral("elementsRow"));
+    auto line = new QHBoxLayout(row);
+    line->setContentsMargins(0, 0, 0, 0);
+    line->addWidget(_elements, 1);
+    line->addWidget(_remove, 0, Qt::AlignTop);
+    form->addRow(QString(), row);
+    connect(_remove, &QToolButton::clicked, this, [this]() { removeElement(); });
+    connect(_elements, &QListWidget::itemSelectionChanged, this, [this]() {
+        _remove->setEnabled(!_elements->selectedItems().isEmpty());
+    });
+}
+
+void TaskCallout::addKind(QFormLayout* form)
+{
+    if (freecad_cast<PMI::Dimension*>(object())) {
+        auto kind = new PanelWidth::ElideComboBox(this);
+        _kind = kind;
+        _kind->setObjectName(QStringLiteral("kind"));
+        PanelWidth::giveWay(_kind, tr("What is measured"));
+        form->addRow(tr("Kind"), _kind);
+        form->labelForField(_kind)->setToolTip(tr("What is measured"));
+        connect(_kind, &QComboBox::activated, this, [this](int index) {
+            auto obj = object();
+            if (_filling || !obj || obj->referenceSides().empty()) {
+                return;
+            }
+            std::string why;
+            Base::StateLocker guard(_picking);
+            _pickNote->hide();
+            auto part = obj->referenceSides()[0]->reference.part();
+            if (putOn(part, present(), _kind->itemData(index).toInt(), why)) {
+                moved(0);
+            }
+            else {
+                refuse(QString::fromUtf8(why.c_str()));
+                fill();
+            }
+        });
+    }
+}
+
+namespace
+{
+/// What a dimension of the kind measures, as the panel says it
+QString kindText(long type)
+{
+    switch (type) {
+        case PMI::Dimension::Diameter:
+        case PMI::Dimension::SphericalDiameter:
+            return TaskCallout::tr("Diameter");
+        case PMI::Dimension::Radius:
+        case PMI::Dimension::SphericalRadius:
+            return TaskCallout::tr("Radius");
+        case PMI::Dimension::Width:
+            return TaskCallout::tr("Width");
+        case PMI::Dimension::Distance:
+            return TaskCallout::tr("Distance");
+        case PMI::Dimension::CurveLength:
+            return TaskCallout::tr("Length");
+        case PMI::Dimension::Depth:
+            return TaskCallout::tr("Depth");
+        default:
+            return TaskCallout::tr("Angle");
+    }
+}
+
+/// The name without the mark of a missing one
+QString elementText(const std::string& name)
+{
+    const std::string& missing = Data::missingPrefix();
+    return name.compare(0, missing.size(), missing) == 0
+        ? TaskCallout::tr("%1 -- missing").arg(QString::fromUtf8(name.c_str() + missing.size()))
+        : QString::fromUtf8(name.c_str());
+}
+}  // namespace
+
+std::vector<std::string> TaskCallout::present() const
+{
+    std::vector<std::string> out;
+    if (auto obj = object()) {
+        for (auto side : obj->referenceSides()) {
+            if (side->active()) {
+                const auto& subs = side->References.getSubValues();
+                out.insert(out.end(), subs.begin(), subs.end());
+            }
+        }
+    }
+    return out;
+}
+
+void TaskCallout::showElements()
 {
     auto obj = object();
-    if (!obj) {
+    auto form = qobject_cast<QFormLayout*>(layout());
+    if (!obj || !form || !_elements) {
         return;
     }
     const auto& sides = obj->referenceSides();
+    const bool between = sides.size() > 1 && sides[1]->active();
+    const auto names = present();
+    _elements->clear();
+    for (auto& name : names) {
+        _elements->addItem(elementText(name));
+    }
+    // One is said by its row, and so are the two of a distance
+    const bool several = names.size() > 1 && !between;
+    if (several) {
+        _elements->setFixedHeight(_elements->sizeHintForRow(0) * std::min<int>(4, int(names.size()))
+                                  + 2 * _elements->frameWidth() + 2);
+    }
+    form->setRowVisible(_elements->parentWidget(), several);
+    _remove->setEnabled(false);
+    // Nothing to add to where it is of the whole part
+    _add->setVisible(!names.empty());
+
+    auto dim = freecad_cast<PMI::Dimension*>(obj);
+    if (!dim || !_kind) {
+        return;
+    }
+    const QSignalBlocker quiet(_kind);
+    _kind->clear();
+    std::string why;
+    const auto part = sides[0]->reference.part();
+    if (part && sides[0]->Condition.getValue() != PMI::Annotation::Broken) {
+        for (auto& choice : PMI::Api::dimensionsOn(part, names, why)) {
+            _kind->addItem(kindText(choice.type), int(choice.type));
+        }
+    }
+    const int now = _kind->findData(int(dim->Type.getValue()));
+    // What a file's is and the command would not make of these: no choice
+    form->setRowVisible(_kind, _kind->count() > 1 && now >= 0);
+    _kind->setCurrentIndex(now);
+    PanelWidth::say(_kind, tr("What is measured"));
+    PanelWidth::fitList(_kind);
+}
+
+void TaskCallout::showSides()
+{
+    auto obj = object();
+    auto form = qobject_cast<QFormLayout*>(layout());
+    if (!obj || !form) {
+        return;
+    }
+    const auto& sides = obj->referenceSides();
+    const bool between = sides.size() > 1 && sides[1]->active();
+    for (std::size_t i = 0; i < _sides.size() && i < sides.size(); ++i) {
+        const bool there = i == 0 || between;
+        form->setRowVisible(_sides[i].row, there);
+        if (_sides[i].others) {
+            form->setRowVisible(_sides[i].others, there);
+        }
+        _sides[i].name->setText(between ? (i == 0 ? tr("From") : tr("To")) : tr("Reference"));
+    }
+    showElements();
     for (std::size_t i = 0; i < _sides.size() && i < sides.size(); ++i) {
         const long state = sides[i]->Condition.getValue();
         const bool lost = sides[i]->active()
@@ -569,7 +749,7 @@ void TaskCallout::startPick()
     const auto& sides = obj->referenceSides();
     std::size_t first = 0;
     for (std::size_t i = 0; i < _sides.size() && i < sides.size(); ++i) {
-        if (sides[i]->Condition.getValue() != PMI::Annotation::Ok) {
+        if (sides[i]->active() && sides[i]->Condition.getValue() != PMI::Annotation::Ok) {
             first = i;
             break;
         }
@@ -599,6 +779,9 @@ void TaskCallout::arm(std::size_t side, bool on)
             _armed = -1;
             detachSelection();
         }
+        if (side == 0 && _add && _add->isChecked()) {
+            _add->setChecked(false);
+        }
         return;
     }
     // One at a time
@@ -608,6 +791,9 @@ void TaskCallout::arm(std::size_t side, bool on)
         }
     }
     _armed = int(side);
+    _base.clear();
+    _at = -1;
+    _had = 0;
     {
         // Emptied, so that the first pick is the first element
         Base::StateLocker guard(_picking);
@@ -628,11 +814,25 @@ void TaskCallout::onSelectionChanged(const Gui::SelectionChanges& msg)
     }
     if (msg.Type == Gui::SelectionChanges::AddSelection
         || msg.Type == Gui::SelectionChanges::SetSelection) {
-        picked();
+        picked(false);
+    }
+    else if (msg.Type == Gui::SelectionChanges::RmvSelection) {
+        picked(true);
+    }
+    else if (msg.Type == Gui::SelectionChanges::ClrSelection) {
+        _had = 0;
     }
 }
 
-void TaskCallout::picked()
+void TaskCallout::refuse(const QString& why)
+{
+    if (_pickNote) {
+        _pickNote->setText(tr("Not taken: %1").arg(why));
+        _pickNote->show();
+    }
+}
+
+void TaskCallout::picked(bool removed)
 {
     auto obj = object();
     if (!obj || _armed < 0) {
@@ -643,14 +843,9 @@ void TaskCallout::picked()
     if (at >= sides.size()) {
         return;
     }
-    auto refuse = [this](const QString& why) {
-        _pickNote->setText(tr("Not taken: %1").arg(why));
-        _pickNote->show();
-    };
     // What is selected, as elements of the part's solid
     App::DocumentObject* part = nullptr;
     std::vector<std::string> subs;
-    bool holes = true;
     std::string why;
     for (auto& sel : Gui::Selection().getSelectionEx(nullptr,
                                                     App::DocumentObject::getClassTypeId(),
@@ -667,14 +862,59 @@ void TaskCallout::picked()
                 return;
             }
             part = solid;
-            subs.push_back(element);
-            auto shape = Part::Feature::getTopoShape(solid, element.c_str(), true);
-            if (PMI::Geom::ofElement(shape.getShape()).type != PMI::Primitive::Cylinder) {
-                holes = false;
+            if (std::find(subs.begin(), subs.end(), element) == subs.end()) {
+                subs.push_back(element);
             }
         }
     }
-    if (!part || subs.empty()) {
+    const bool between = sides.size() > 1 && sides[1]->active();
+    const bool ctrl = QApplication::keyboardModifiers().testFlag(Qt::ControlModifier);
+    const auto now = present();
+    if (!removed && _had == 0) {
+        // The first since the selection was empty: what it comes to
+        _base.clear();
+        _at = -1;
+        if (ctrl || _add->isChecked()) {
+            _base = now;
+        }
+        else if (between) {
+            // The one of this side
+            _base = now;
+            _at = int(at);
+        }
+        else if (!_elements->selectedItems().isEmpty() && now.size() > 1) {
+            _base = now;
+            _at = _elements->currentRow();
+        }
+        if (_at >= 0 && _at < int(_base.size())) {
+            _base.erase(_base.begin() + _at);
+        }
+    }
+    _had = subs.size();
+    if (!part && !removed) {
+        return;
+    }
+    if (!part) {
+        part = sides[0]->active() ? sides[0]->reference.part() : nullptr;
+    }
+    std::vector<std::string> wanted = _base;
+    for (auto& sub : subs) {
+        auto it = std::find(wanted.begin(), wanted.end(), sub);
+        if (it == wanted.end()) {
+            wanted.insert(_at >= 0 && _at <= int(wanted.size()) ? wanted.begin() + _at
+                                                                : wanted.end(),
+                          sub);
+        }
+        else if (ctrl) {
+            wanted.erase(it);
+        }
+    }
+    if (wanted.empty()) {
+        refuse(tr("one at least stays"));
+        return;
+    }
+    if (wanted == now) {
+        _pickNote->hide();
         return;
     }
     // An annotation is of one part: the one this side or the other is on
@@ -687,11 +927,114 @@ void TaskCallout::picked()
     }
 
     Base::StateLocker guard(_picking);
-    if (!obj->reattach(at, part, subs, kindsFor(obj, sides[at], holes), why)) {
+    _pickNote->hide();
+    // One side of a distance by itself, the other left as it is, missing
+    // even; what makes something else of the two is for both
+    const bool done = between && subs.size() == 1 && _at == int(at)
+        ? putSide(at, part, subs, why) || putOn(part, wanted, -1, why)
+        : putOn(part, wanted, -1, why);
+    // An angle between two that are parallel says nothing: what they have is
+    // a distance. Where they have none either, the angle stays
+    auto dim = freecad_cast<PMI::Dimension*>(obj);
+    if (done && between && dim && dim->getType() == PMI::Dimension::Angle) {
+        const double turned = std::fmod(std::fabs(dim->Nominal.getValue()), 180.0);
+        std::string none;
+        if (turned < 1e-6 || 180.0 - turned < 1e-6) {
+            putOn(part, wanted, -1, none);
+        }
+    }
+    if (!done) {
         refuse(QString::fromUtf8(why.c_str()));
         return;
     }
+    moved(at);
+}
+
+bool TaskCallout::putSide(std::size_t side, App::DocumentObject* part,
+                          const std::vector<std::string>& elements, std::string& why)
+{
+    auto obj = object();
+    bool holes = true;
+    for (auto& element : elements) {
+        auto shape = Part::Feature::getTopoShape(part, element.c_str(), true);
+        holes = holes
+            && PMI::Geom::ofElement(shape.getShape()).type == PMI::Primitive::Cylinder;
+    }
+    return obj
+        && obj->reattach(side,
+                         part,
+                         elements,
+                         kindsFor(obj, obj->referenceSides()[side], holes),
+                         why);
+}
+
+bool TaskCallout::putOn(App::DocumentObject* part, const std::vector<std::string>& elements,
+                        long type, std::string& why)
+{
+    auto dim = freecad_cast<PMI::Dimension*>(object());
+    if (!dim) {
+        return putSide(0, part, elements, why);
+    }
+    if (type < 0 && elements.size() == 1 && !dim->referenceSides()[1]->active()
+        && putSide(0, part, elements, why)) {
+        // A size put on another of its kind keeps what it says of it
+        return true;
+    }
+    const bool angular = dim->isAngular();
+    if (!angular) {
+        _deviations = std::make_unique<std::tuple<double, double, std::string>>(
+            dim->Upper.getValue(), dim->Lower.getValue(), dim->Fit.getStrValue());
+    }
+    if (!dim->putOn(part, elements, type, why)) {
+        return false;
+    }
+    keepDeviations(angular);
+    return true;
+}
+
+void TaskCallout::keepDeviations(bool wasAngular)
+{
+    auto dim = freecad_cast<PMI::Dimension*>(object());
+    if (!dim || !_deviations || dim->isAngular() == wasAngular) {
+        return;
+    }
+    const auto& [upper, lower, fit] = *_deviations;
+    if (wasAngular) {
+        dim->Upper.setValue(upper);
+        dim->Lower.setValue(lower);
+        dim->Fit.setValue(fit);
+        dim->recomputeFeature();
+    }
+    else if (upper != 0.0 || lower != 0.0 || !fit.empty()) {
+        _pickNote->setText(tr("An angle now: the length's deviations are taken off. They come "
+                              "back if you make it a length again."));
+        _pickNote->show();
+    }
+}
+
+void TaskCallout::removeElement()
+{
+    auto obj = object();
+    auto names = present();
+    const int row = _elements->currentRow();
+    if (!obj || _elements->selectedItems().isEmpty() || row < 0 || row >= int(names.size())
+        || names.size() < 2) {
+        return;
+    }
+    names.erase(names.begin() + row);
+    std::string why;
+    Base::StateLocker guard(_picking);
     _pickNote->hide();
+    if (putOn(obj->referenceSides()[0]->reference.part(), names, -1, why)) {
+        moved(0);
+    }
+    else {
+        refuse(QString::fromUtf8(why.c_str()));
+    }
+}
+
+void TaskCallout::moved(std::size_t at)
+{
     // The ticked ones of the same place go along
     if (auto list = _sides[at].others) {
         for (int row = 0; row < list->count(); ++row) {

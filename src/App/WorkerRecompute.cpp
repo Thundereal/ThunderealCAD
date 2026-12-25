@@ -2918,57 +2918,86 @@ std::set<DocumentObject*> reachOf(const Document& doc, const std::vector<Documen
  */
 bool handOverRisky(Document& doc, const std::vector<DocumentObject*>& objs)
 {
-    State* s = stateOf(doc);
-    if (!s || s->risky.empty() || s->applying || making(*s) || hasResult(*s)) {
-        return false;
-    }
-    if (!App::WorkerParams::getHandOverRisky()) {
-        return false;
-    }
-    // One tried again since its crash: one still refused is not executed,
-    // here or there, and needs no worker
-    bool reaches = false;
-    for (auto obj : reachOf(doc, objs)) {
-        const char* name = obj->getNameInDocument();
-        if (name && s->risky.count(name) && !s->crashed.count(name)) {
-            reaches = true;
-            break;
+    // A try whose worker dies in an object leaves that object refused
+    // (quarantine). The recompute may reach another that no worker has
+    // tried yet -- two that crashed, both to be tried again by one change
+    // of what they read; a copy beside its original -- and the recompute
+    // here, which this returns to, would execute that one: it is tried in
+    // its turn, for as long as a try refused one more (register 1089).
+    // Each such try leaves one fewer to try
+    bool handed = false;
+    for (;;) {
+        State* s = stateOf(doc);
+        if (!s || s->risky.empty() || s->applying || making(*s) || hasResult(*s)) {
+            return handed;
+        }
+        if (!App::WorkerParams::getHandOverRisky()) {
+            return handed;
+        }
+        // One tried again since its crash: one still refused is not
+        // executed, here or there, and needs no worker
+        bool reaches = false;
+        for (auto obj : reachOf(doc, objs)) {
+            const char* name = obj->getNameInDocument();
+            if (name && s->risky.count(name) && !s->crashed.count(name)) {
+                reaches = true;
+                break;
+            }
+        }
+        if (!reaches) {
+            return handed;
+        }
+        const std::size_t refused = s->crashed.size();
+        std::string why;
+        // Reached from a recompute that is being made: of a document that
+        // skips recomputes, a forced one. Not tried again on a second
+        // worker when its worker dies: it crashed one before, and this is
+        // the GUI's thread waiting (WorkerPool::Job::once)
+        s->handingOver = true;
+        const bool started =
+            WorkerRecompute::start(doc, objs, &why, doc.testStatus(Document::SkipRecompute));
+        s->handingOver = false;
+        if (!started) {
+            FC_LOG(doc.getName()
+                   << ": a recompute reaching what crashed a worker made here: " << why);
+            return handed;
+        }
+        FC_LOG(doc.getName() << ": a recompute reaching what crashed a worker, made by one");
+        if (!handed) {
+            ++s->info.handedOver;
+        }
+        const long failed = s->info.failed;
+        const long applied = s->info.applied;
+        // Put in as it comes (wait() applies it), or the worker died again:
+        // what crashed is then refused here (quarantine). Waited for so
+        // long only: a worker's time to be ready, and the job's -- four
+        // times what it reaches took when last made, at least a minute. A
+        // job that hangs would otherwise hold this thread for ever
+        const double bound = WorkerPool::readySeconds()
+            + std::max(60.0, 4 * WorkerRecompute::expectedSeconds(doc, objs));
+        WorkerRecompute::wait(doc, bound);
+        s = stateOf(doc);
+        if (s && making(*s)) {
+            tookTooLong(*s, bound);
+            return true;
+        }
+        if (!s) {
+            return handed;
+        }
+        if (s->info.applied > applied) {
+            return true;
+        }
+        if (!(s->info.failed > failed)) {
+            return handed;
+        }
+        handed = true;
+        // A death put down to no object, or a job the worker could not
+        // make: nothing more is refused, and nothing more is learnt by
+        // another try
+        if (s->crashed.size() <= refused) {
+            return true;
         }
     }
-    if (!reaches) {
-        return false;
-    }
-    std::string why;
-    // Reached from a recompute that is being made: of a document that skips
-    // recomputes, a forced one. Not tried again on a second worker when its
-    // worker dies: it crashed one before, and this is the GUI's thread
-    // waiting (WorkerPool::Job::once)
-    s->handingOver = true;
-    const bool started =
-        WorkerRecompute::start(doc, objs, &why, doc.testStatus(Document::SkipRecompute));
-    s->handingOver = false;
-    if (!started) {
-        FC_LOG(doc.getName() << ": a recompute reaching what crashed a worker made here: " << why);
-        return false;
-    }
-    FC_LOG(doc.getName() << ": a recompute reaching what crashed a worker, made by one");
-    ++s->info.handedOver;
-    const long failed = s->info.failed;
-    const long applied = s->info.applied;
-    // Put in as it comes (wait() applies it), or the worker died again:
-    // what crashed is then refused here (quarantine). Waited for so long
-    // only: a worker's time to be ready, and the job's -- four times what
-    // it reaches took when last made, at least a minute. A job that hangs
-    // would otherwise hold this thread for ever
-    const double bound = WorkerPool::readySeconds()
-        + std::max(60.0, 4 * WorkerRecompute::expectedSeconds(doc, objs));
-    WorkerRecompute::wait(doc, bound);
-    s = stateOf(doc);
-    if (s && making(*s)) {
-        tookTooLong(*s, bound);
-        return true;
-    }
-    return s && (s->info.applied > applied || s->info.failed > failed);
 }
 
 State& stateFor(Document& doc)

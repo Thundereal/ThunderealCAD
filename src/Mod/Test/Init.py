@@ -47,6 +47,7 @@ FreeCAD.__unit_test__ += [
     "ProxyKeptAsRead",
     "LinkReaders",
     "KeptShapes",
+    "ReadersAcrossFiles",
     "ExportsKeepTheFile",
     "ExportersWork",
     "SandboxProgram",

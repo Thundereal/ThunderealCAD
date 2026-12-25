@@ -4599,6 +4599,10 @@ fc_add_gui_test(GuiTaskFormLeastWidth_tests_run task-form-least-width-honoured.p
 # the whole of it in the hint: five panels, docked, in an overlay, dragged
 fc_add_gui_test(GuiPanelTextsWhole_tests_run panel-texts-whole-while-room.py
                 --timeout 600)
+# ... and below that width only those that have no room: four panels docked, at
+# their least width and up to 60 px above it (register 1155)
+fc_add_gui_test(GuiPanelTextsCutOnlyWhereTheyMust_tests_run
+                panel-texts-cut-only-where-they-must.py --timeout 400)
 # ... and a number in it is never cut, docked, in an overlay, dragged narrow, in
 # Classic and Dark: the names give way (register 953)
 fc_add_gui_test(GuiPanelNumbersWholeClassic_tests_run panel-numbers-whole.py --timeout 600)

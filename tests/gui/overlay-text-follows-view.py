@@ -14,6 +14,8 @@ buttons, a list, a table, tabs. Claims:
   - each is 4.3 to 1 or more against its ground; 2.9 over the grey, on which
     the user chose the Dark theme's look as it is, and there not asked of a tab
     that is not the chosen one;
+  - a button that is off is told from one that is on: its text stands out from
+    its ground by 7 tenths of the other's or less;
   - with a sheet of the user's own the texts keep its colour over white;
   - a grey near the bound does not turn the Dark theme's panels over and back:
     turned at #909090 they stay so at #8c8c8c and #808080, till #7c7c7c.
@@ -157,6 +159,7 @@ def panel():
         "check box": QtWidgets.QCheckBox("Check box"),
         "radio button": QtWidgets.QRadioButton("Radio button"),
         "button": QtWidgets.QPushButton("Button"),
+        "button that is off": QtWidgets.QPushButton("Button"),
         "tool button": QtWidgets.QToolButton(),
         "group box": box,
         "list": names,
@@ -164,6 +167,7 @@ def panel():
         "tabs": tabs,
     }
     parts["tool button"].setText("Tool")
+    parts["button that is off"].setEnabled(False)
     for part in parts.values():
         layout.addWidget(part)
     dock.setWidget(page)
@@ -222,6 +226,12 @@ def texts(parts):
                 rows += 1
             index = view.indexBelow(index)
     return found
+
+
+def off_and_on(parts):
+    """The contrast of the text of the button that is off, and of the one that is on"""
+    return [read(w, w.rect().adjusted(5, 4, -5, -4))[0]
+            for w in (parts["button that is off"], parts["button"])]
 
 
 def over(ground, kept={}):
@@ -285,6 +295,9 @@ def run():
                         continue  # dimmer than the chosen one, on purpose
                     check("%s over %s: %s reads" % (theme, ground, what), ratio >= floor,
                           "%.2f to 1, #%06x on #%06x" % (ratio, ink, below))
+                off, on = off_and_on(parts)
+                check("%s over %s: a button that is off looks it" % (theme, ground),
+                      off <= 0.7 * on, "%.2f to 1, one that is on %.2f" % (off, on))
             if theme == "Dark":
                 seen = []
                 for grey in ("7c", "8c", "90", "8c", "90", "80", "7c", "8c"):

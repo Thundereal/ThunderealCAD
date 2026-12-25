@@ -24,6 +24,8 @@ Claims, for each kind in each of the sixteen:
     fields at 4.47 (#f0f0f0 on #6e6e6e) since before this row, and that is
     left as it was chosen;
   - pixels of about that colour are there: the text is drawn in it;
+  - a button that is off is told from one that is on: its text stands out from
+    its ground by 7 tenths of the other's or less;
 and for each look: the window and the panel are as large as in the others, the
 panel whole; and the overlay sheet the settings name is the one they named
 before -- nothing stored is changed.
@@ -90,6 +92,8 @@ class Panel:
         check_box = QtWidgets.QCheckBox("A check box")
         radio = QtWidgets.QRadioButton("A radio button")
         button = QtWidgets.QPushButton("A button")
+        off = QtWidgets.QPushButton("A button")
+        off.setEnabled(False)
         edit = QtWidgets.QLineEdit("A text field")
         spin = QtWidgets.QSpinBox()
         spin.setMaximum(99999)
@@ -107,9 +111,10 @@ class Panel:
         group = QtWidgets.QGroupBox("A group")
         inner = QtWidgets.QLabel("A label in the group")
         QtWidgets.QVBoxLayout(group).addWidget(inner)
-        for w in (label, check_box, radio, button, edit, spin, combo, table, group):
+        for w in (label, check_box, radio, button, off, edit, spin, combo, table, group):
             lay.addWidget(w)
         self.table = table
+        self.on, self.off = button, off
         self.parts = (("label", label), ("check box", check_box), ("radio button", radio),
                       ("button", button), ("text field", edit), ("spin box", spin.lineEdit()),
                       ("combo box", combo), ("label in a group box", inner))
@@ -166,6 +171,18 @@ def reads(where, kind, img, rect, ink):
         check("%s: the %s is drawn in that colour" % (where, kind), drawn >= 5,
               "%d pixels" % drawn)
     return ok
+
+
+def stands_out(img, rect):
+    """How far the pixel farthest from the commonest colour in rect is from it"""
+    scale = img.width() / mw().width()
+    seen = {}
+    for y in range(int((rect.top() + 6) * scale), int((rect.bottom() - 6) * scale)):
+        for x in range(int((rect.left() + 10) * scale), int((rect.right() - 10) * scale)):
+            rgb = img.pixel(x, y)
+            seen[rgb] = seen.get(rgb, 0) + 1
+    body = QtGui.QColor.fromRgb(max(seen, key=seen.get))
+    return max(contrast(QtGui.QColor.fromRgb(rgb), body) for rgb in seen)
 
 
 def shown_rect(w, inner=None):
@@ -289,6 +306,9 @@ def look(name, theme, sheet):
                 name, "dark" if dark else "own", "seethrough" if clear else "opaque")))
             for kind, w in panel.parts:
                 reads(where, kind, img, shown_rect(w), text_colour(w))
+            dim, full = (stands_out(img, shown_rect(w)) for w in (panel.off, panel.on))
+            check("%s: a button that is off looks it" % where, dim <= 0.7 * full,
+                  "%.2f to 1, one that is on %.2f" % (dim, full))
             for row, kind in enumerate(("table's first row", "table's second row")):
                 cell = panel.table.visualItemRect(panel.table.item(row, 0))
                 reads(where, kind, img, shown_rect(panel.table.viewport(), cell),

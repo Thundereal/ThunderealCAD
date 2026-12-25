@@ -149,6 +149,9 @@ def system_buttons(mw):
     if not window:
         return []
     height = QtGui.QGuiApplication.primaryScreen().geometry().height()
+    # Cocoa counts in points, Qt in its own: the two are one only without a scale factor
+    # (QT_SCALE_FACTOR), at half scale a point is two of Qt's
+    k = send(window, "backingScaleFactor", ctypes.c_double) / mw.devicePixelRatioF()
     found = []
     for kind in (0, 1, 2):  # NSWindowCloseButton, MiniaturizeButton, ZoomButton
         button = send(window, "standardWindowButton:", ctypes.c_void_p, (ctypes.c_long,), kind)
@@ -159,8 +162,8 @@ def system_buttons(mw):
         inwin = send(button, "convertRect:toView:", _Rect, (_Rect, ctypes.c_void_p), bounds, None)
         r = send(window, "convertRectToScreen:", _Rect, (_Rect,), inwin)
         # Cocoa's screen y runs up from the bottom of the main screen, Qt's down from its top
-        found.append((shown, QtCore.QRect(round(r.x), round(height - r.y - r.h),
-                                          round(r.w), round(r.h))))
+        found.append((shown, QtCore.QRect(round(r.x * k), round(height - (r.y + r.h) * k),
+                                          round(r.w * k), round(r.h * k))))
     return found
 
 

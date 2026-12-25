@@ -28,9 +28,18 @@ SKIP = 77
 def main():
     ctest, build = sys.argv[1], sys.argv[2]
     expected = sys.argv[3] if len(sys.argv) > 3 else "rows"
-    out = subprocess.run([ctest, "--show-only=json-v1", "-R", r"^Gui.*_tests_run$"],
-                         cwd=build, capture_output=True, text=True, check=True).stdout
-    tests = json.loads(out).get("tests", [])
+    listing = subprocess.run([ctest, "--show-only=json-v1", "-R", r"^Gui.*_tests_run$"],
+                             cwd=build, capture_output=True, text=True)
+    if listing.returncode:
+        # What it said, or nobody knows: in a run of the whole suite it ended
+        # with 8 once, and alone right after with 0
+        print("FAIL ctest --show-only ended with %d" % listing.returncode)
+        print(listing.stderr.strip() or "(nothing on stderr)")
+        # an executable that could not be asked for its tests is named here
+        print("\n".join(line for line in listing.stdout.splitlines()
+                        if "rror" in line or "imeout" in line or "imed out" in line)[:4000])
+        return 1
+    tests = json.loads(listing.stdout).get("tests", [])
     rows = bad = 0
     for t in tests:
         props = {p["name"]: p["value"] for p in t.get("properties", [])}

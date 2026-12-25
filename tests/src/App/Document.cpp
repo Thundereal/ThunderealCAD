@@ -238,6 +238,40 @@ TEST_F(DocumentTest, xlinkOfAnUnsavedDocumentDetachesWhenTheTargetCloses)
     }
 }
 
+// The same link, its object deleted and the document left open: only a link
+// with a file was told, and one without kept the freed object (register 1166).
+TEST_F(DocumentTest, xlinkOfAnUnsavedDocumentLetsGoOfADeletedObject)
+{
+    for (bool undo : {true, false}) {
+        auto& app = App::GetApplication();
+        const std::string targetName = app.getUniqueDocumentName("xlinkTarget");
+        App::Document* target = app.newDocument(targetName.c_str(), "testUser");
+        target->setUndoMode(undo ? 1 : 0);
+        App::DocumentObject* linked = target->addObject("App::FeaturePython", "Linked");
+        ASSERT_NE(linked, nullptr);
+        App::DocumentObject* owner = doc()->addObject("App::FeaturePython", "Owner");
+        auto link = dynamic_cast<App::PropertyXLink*>(
+            owner->addDynamicProperty("App::PropertyXLink", "Link"));
+        auto list = dynamic_cast<App::PropertyXLinkSubList*>(
+            owner->addDynamicProperty("App::PropertyXLinkSubList", "List"));
+        ASSERT_NE(link, nullptr);
+        ASSERT_NE(list, nullptr);
+        link->setValue(linked);
+        list->setValues({linked}, std::vector<std::string> {"Vertex1"});
+        ASSERT_EQ(link->getValue(), linked);
+        ASSERT_EQ(list->getSize(), 1);
+
+        target->removeObject("Linked");
+        EXPECT_EQ(link->getValue(), nullptr) << "undo " << undo;
+        std::vector<App::DocumentObject*> links;
+        list->getLinks(links);
+        EXPECT_TRUE(links.empty()) << "undo " << undo;
+
+        app.closeDocument(targetName.c_str());
+        doc()->removeObject(owner->getNameInDocument());
+    }
+}
+
 namespace
 {
 int backupsTakenFirst = 0;

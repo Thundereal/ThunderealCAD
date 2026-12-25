@@ -2424,6 +2424,8 @@ void ViewProviderLink::updateDataPrivate(App::LinkBaseExtension *ext, const App:
     if(prop == &ext->_ChildCache) {
         updateElementList(ext);
     } else if(prop == &ext->_LinkTouched) {
+        if (heldBack != ext->linksItsHolder())
+            updateDataPrivate(ext, ext->getLinkedObjectProperty());
         if(linkView->hasSubs())
             linkView->updateLink();
         applyColors();
@@ -2502,7 +2504,9 @@ void ViewProviderLink::updateDataPrivate(App::LinkBaseExtension *ext, const App:
             hasSubName = !subs.empty();
             setLinkType(ext);
 
-            auto obj = ext->getLinkedObjectValue();
+            // One that is held by what it links to shows nothing
+            heldBack = ext->linksItsHolder();
+            auto obj = heldBack ? nullptr : ext->getLinkedObjectValue();
             linkView->setLink(obj,subs);
 
             if(ext->_getShowElementValue())
@@ -2812,13 +2816,14 @@ std::vector<App::DocumentObject*> ViewProviderLink::claimChildren() const {
         // We claim the linked object instead
         if(ext) {
             auto obj = ext->getLinkedObjectValue();
-            if(obj) ret.push_back(obj);
+            if(obj && !ext->linksItsHolder()) ret.push_back(obj);
         }
     } else if(hasElements(ext) || isGroup(ext)) {
         ret = ext->getElementListValue();
         if (ext->_getElementCountValue()
                 && ext->getLinkClaimChildValue()
-                && ext->getLinkedObjectValue())
+                && ext->getLinkedObjectValue()
+                && !ext->linksItsHolder())
             ret.insert(ret.begin(), ext->getLinkedObjectValue());
     } else if(!hasSubName) {
         auto linked = getLinkedView(true);

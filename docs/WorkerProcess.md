@@ -8272,7 +8272,15 @@ recompute of those: the drawing, asked for by that put-in, was in neither.
 
 `apply()` hands over again what its put-in left touched that was not before
 and was not of the job: once after each recompute a client asked for, the
-client's wait going on. Only of a recompute of the whole document: one of
-objects named leaves the rest due here as well.
+client's wait going on. What the job's execute()s asked for in the worker
+themselves comes with its result (`due`), and is asked for here. Only of a
+recompute of the whole document: one of objects named leaves the rest due
+here as well. Two that ask for each other are made once more, and what is due
+then stays marked, as after the two passes of a recompute here. It is put in
+where any worker's result is: into the step of the change, or, where the user
+has begun another meanwhile, into that one; undone with it, what it made is
+marked.
 
-Tests: `AssemblyTests.TestExplodedView.TestExplodedViewAtSteps.testDrawnAgainAfterAWorker`.
+Tests: `AssemblyTests.TestExplodedView.TestExplodedViewAtSteps.testDrawnAgainAfterAWorker`,
+`TestWorkerRecompute.testWhatAPutInLeavesDueIsMadeAfterItOnce`,
+`testWhatIsMadeAfterAPutInGoesWhereAnyResultGoes`.

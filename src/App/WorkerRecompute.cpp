@@ -1029,7 +1029,21 @@ WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
             }
         }
     }
+    std::set<DocumentObject*> dueBefore(objs.begin(), objs.end());
+    for (auto obj : doc->getObjects()) {
+        if (obj->isTouched()) {
+            dueBefore.insert(obj);
+        }
+    }
     doc->recompute(objs);
+    // Asked for by an execute() of the job, and not of the job: due there
+    // too (docs/WorkerProcess.md sec 125)
+    json due = json::array();
+    for (auto obj : doc->getObjects()) {
+        if (obj->isTouched() && !dueBefore.count(obj)) {
+            due.push_back(obj->getNameInDocument());
+        }
+    }
     if (auto& take = takeJobHint()) {
         for (auto obj : hinted) {
             if (obj->isAttachedToDocument()) {
@@ -1321,7 +1335,8 @@ WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
                          {"numbers", numbers},
                          {"faked", faked},
                          {"wouldRun", wouldRunThere},
-                         {"views", views}}
+                         {"views", views},
+                         {"due", due}}
                        .dump();
     // What this job made, with what the earlier parts did, for the next
     // part of the recompute
@@ -2256,6 +2271,8 @@ struct State
         json numbers;
         /// What its objects did to their views there (sec 73)
         json views;
+        /// What it was asked for beside the job, and did not make (sec 125)
+        json due;
         /// Its result's times (WorkerPool::Result::queued, ...)
         double queued = 0;
         double setup = 0;
@@ -2692,6 +2709,16 @@ void apply(State& s)
             threw = e.what();
         }
     }
+    // What their execute()s asked for there, asked for here
+    for (auto& p : s.parts) {
+        for (auto& n : p.due) {
+            auto obj = n.is_string() ? s.doc.getObject(n.get<std::string>().c_str()) : nullptr;
+            if (obj && !aborted && threw.empty() && !touched.count(obj->getID())) {
+                obj->enforceRecompute();
+            }
+        }
+        p.due = json::array();
+    }
     // What the objects the worker made did to their views there, done to
     // their view providers here as their execute() would have, in the order
     // it was done: a view property set, a view provider's method called
@@ -2798,8 +2825,8 @@ void apply(State& s)
         s.retried = false;
     }
     settleDrop(s);
-    // Asked for by what observes a recompute, and in no dependency of what
-    // was made: the drawing of an exploded view, whose assembly moved its
+    // Asked for by an execute() or by what observes a recompute, and in no
+    // dependency of what was made: the drawing of an exploded view, whose assembly moved its
     // parts. A recompute here goes over the whole document and executes it
     // in the same one or in its second pass; the job was of what was found
     // due before it, and the put-in left it touched (docs/WorkerProcess.md
@@ -3063,6 +3090,8 @@ void done(const std::string& name, WorkerPool::JobId id, WorkerPool::Result& r)
                 part->numbers = std::move(numbers);
                 part->views =
                     output.is_object() ? output.value("views", json::array()) : json::array();
+                part->due =
+                    output.is_object() ? output.value("due", json::array()) : json::array();
                 part->queued = r.queued;
                 part->setup = r.setup;
                 part->handler = r.seconds;

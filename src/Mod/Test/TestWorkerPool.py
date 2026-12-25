@@ -464,6 +464,29 @@ class _Quiet:
         return None
 
 
+class _Asking:
+    """A Python feature that is due by no dependency: its execute() counts
+    (Count, an output), and asks for the one named Next, as an observer that
+    has a drawing made again does"""
+
+    def __init__(self, obj):
+        obj.addProperty("App::PropertyInteger", "Input")
+        obj.addProperty("App::PropertyString", "Next")
+        obj.addProperty("App::PropertyInteger", "Count", "", "", 8)
+        obj.Proxy = self
+
+    def execute(self, obj):
+        obj.Count += 1
+        if obj.Next:
+            obj.Document.getObject(obj.Next).enforceRecompute()
+
+    def dumps(self):
+        return None
+
+    def loads(self, state):
+        return None
+
+
 class _Showing:
     """A Python feature whose execute() writes, of its Input, an output that
     is saved (Made), two that are not, by attribute (Shown) and by status
@@ -6794,6 +6817,75 @@ class TestWorkerRecompute(unittest.TestCase):
             back = Part.Shape()
             back.read(path)
             self.assertAlmostEqual(back.BoundBox.XMax, 45, places=4, msg=ext)
+
+    def asking(self, name, following=""):
+        obj = self.doc.addObject("App::FeaturePython", name)
+        _Asking(obj)
+        obj.Next = following
+        return obj
+
+    def testWhatAPutInLeavesDueIsMadeAfterItOnce(self):
+        """First asks for Second, which depends on nothing of it: both are made
+        of one recompute handed over. Two that ask for each other are not made
+        for ever: once more, and what is due then is marked (sec 125)"""
+        first, second = self.asking("First", "Second"), self.asking("Second")
+        self.doc.recompute()
+        self.assertEqual(self.touched(), [])
+        was = (first.Count, second.Count)
+        before = self.pool.recomputeInfo()["Applied"]
+        first.Input = 1
+        info = self.byWorker()
+        self.assertEqual(info["Applied"], before + 2, info)
+        self.assertEqual((first.Count, second.Count), (was[0] + 1, was[1] + 1))
+        self.assertEqual(self.touched(), [])
+        second.Next = "First"
+        before = info["Applied"]
+        info = self.byWorker()
+        self.assertEqual(info["Applied"], before + 2, info)
+        self.assertEqual(self.touched(), ["Second"])
+        self.assertFalse(self.pool.recomputing())
+        time.sleep(0.3)
+        self.pool.poll(50)
+        self.assertEqual(self.pool.recomputeInfo()["Applied"], before + 2)
+
+    def testWhatIsMadeAfterAPutInGoesWhereAnyResultGoes(self):
+        """The user goes on with a step of their own while what the put-in
+        left due is with the worker: it comes into that step, as any worker's
+        result that comes then. Undone, what it made is as before and marked,
+        so that a recompute makes it (sec 125)"""
+        self.doc.UndoMode = 1
+        first, second = self.asking("First", "Second"), self.asking("Second")
+        note = self.doc.addObject("App::FeaturePython", "Note")
+        note.addProperty("App::PropertyInteger", "Input")
+        self.doc.recompute()
+        self.doc.clearUndos()
+        self.doc.openTransaction("Change")
+        first.Input = 1
+        self.doc.commitTransaction()
+        counts = (first.Count, second.Count)
+        before = self.pool.recomputeInfo()["Applied"]
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        deadline = time.time() + 60
+        while self.pool.recomputeInfo()["Applied"] == before and time.time() < deadline:
+            self.pool.waitRecompute(0.01)
+        self.assertEqual(self.pool.recomputeInfo()["Applied"], before + 1)
+        self.assertTrue(self.pool.recomputing())
+        self.doc.openTransaction("Mine")
+        note.Input = 7
+        self.assertTrue(self.pool.waitRecompute(120))
+        self.doc.commitTransaction()
+        made = (first.Count, second.Count)
+        self.assertEqual(made, (counts[0] + 1, counts[1] + 1))
+        self.assertEqual(self.doc.UndoNames, ["Mine", "Change"])
+        self.assertEqual(self.touched(), ["Note"])
+        self.doc.undo()
+        self.assertEqual((note.Input, first.Input), (0, 1))
+        self.assertEqual((first.Count, second.Count), (made[0], counts[1]))
+        self.assertIn("Second", self.touched())
+        self.doc.recompute()
+        self.assertEqual((first.Count, second.Count), made)
+        self.doc.undo()
+        self.assertEqual((first.Input, first.Count), (0, counts[0]))
 
     def testAWorkerResultComesBackFromARetriedJob(self):
         """A worker ended from outside during the job, the job made the

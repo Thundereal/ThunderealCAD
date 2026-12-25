@@ -4913,6 +4913,9 @@ fc_add_gui_test(GuiPMIReferenceList_tests_run pmi-reference-list.py --timeout 30
 # undo step, Cancel takes back everything since it opened, the one shown is the one
 # that is dragged (1150, first part)
 fc_add_gui_test(GuiPMIPanelNext_tests_run pmi-panel-next.py --timeout 300)
+# The panel follows the selection, in the tree and in the view; another one pressed on is
+# taken and dragged, past the platform's drag distance only (1150, second part)
+fc_add_gui_test(GuiPMIPanelFollows_tests_run pmi-panel-follows.py --timeout 300)
 # Reattach: an annotation's panel says what it is on and has a Pick button for each
 # side; a face picked is taken at once, the annotations on the same place along; one
 # that does not suit is refused; one undo step; from the menu on a missing one (975)

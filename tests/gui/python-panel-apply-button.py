@@ -201,6 +201,8 @@ def fem_run(doc):
     FemGui.setActiveAnalysis(doc.Analysis)
     FreeCADGui.getDocument(doc.Name).setEdit(solver)
     wait(1)
+    # a folder that is not empty, as after an earlier run
+    open(os.path.join(solver.WorkingDirectory, "notes.txt"), "w").close()
     made = len(doc.Objects)
     if press_apply("the CalculiX panel"):
         wait(10, lambda: os.path.exists(runs))

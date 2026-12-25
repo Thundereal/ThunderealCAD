@@ -177,8 +177,8 @@ class TestCcxTools(unittest.TestCase):
 
     def _run_a_stand_in(self, work, leaves=()):
         """The box's CalculiX solver run with a program in the solver's place
-        that ends with 0 and leaves empty files of the endings named and no
-        other. The solver, the deck's name, the tool"""
+        that ends with 0 and leaves copies of the files given, {ending: path},
+        and no other. The solver, the deck's name, the tool"""
         import os
         import stat
         from femsolver.calculix.calculixtools import CalculiXTools
@@ -189,7 +189,9 @@ class TestCcxTools(unittest.TestCase):
         solver.WorkingDirectory = work
         path = join(work, "stand-in" + (".cmd" if windows else ""))
         lines = [
-            ("type nul > %s%s" if windows else ": > %s%s") % (mesh.Name, ext) for ext in leaves
+            ('copy /y "%s" %s%s > nul' if windows else 'cp "%s" %s%s')
+            % (os.path.normpath(leaves[ext]), mesh.Name, ext)
+            for ext in leaves
         ]
         with open(path, "w", newline="") as f:
             f.write("\r\n".join(["@echo off"] + lines + ["exit /b 0", ""]) if windows
@@ -245,6 +247,23 @@ class TestCcxTools(unittest.TestCase):
         self.assertTrue(os.path.exists(other))
         self.assertIn("ended without a result", tool.result_problem)
         self.assertEqual([o.Name for o in self.document.Objects], self.objects)
+
+    def test_solver_leaves_a_result_and_no_output_file(self):
+        """The .frd is there and the .dat is not: the result is loaded and the
+        missing file told, nothing is refused (register 1119)"""
+        work = testtools.get_fem_test_tmp_dir_for(self, self.pre_dir_name + "no_dat")
+        frd = join(testtools.get_fem_test_home_dir(), "calculix", "box_static.frd")
+        solver, deck, tool = self._run_a_stand_in(work, {".frd": frd})
+        self.assertEqual(tool.result_problem, "")
+        self.assertIn("no " + deck + ".dat in " + work, tool.result_note)
+        self.assertEqual([r.TypeId for r in solver.Results], ["Fem::FemPostPipeline"])
+        self.assertGreater(solver.Results[0].Data.GetNumberOfPoints(), 0)
+        # and an earlier run's output does not stand beside the new result
+        text = self.document.addObject("App::TextDocument", "Output")
+        text.Text = "the output of the run before"
+        solver.Results = solver.Results + [text]
+        tool.update_properties()
+        self.assertEqual(text.Text, "")
 
     def test_solver_deck_name_past_127_characters(self):
         """A mesh whose name alone is past the 127 characters CalculiX takes

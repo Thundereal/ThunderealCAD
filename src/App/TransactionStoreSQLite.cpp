@@ -282,6 +282,10 @@ int countCommit(void*)
 /// What TransactionStore::graphWalks() answers: the reads of the whole graph
 /// of what is held, all stores of the process together.
 std::atomic<int64_t> GraphWalks {0};
+/// What TransactionStore::collections() answers.
+std::atomic<int64_t> Collections {0};
+/// The meta row that says dropVersions() left something to collect.
+constexpr const char* UncollectedKey = "uncollected";
 
 /** The SQLite log (docs/TransactionLogJournal.md sec 13). One database per
  * document history; every append is one SQL transaction, so atomicity
@@ -2358,7 +2362,14 @@ public:
         };
         for (uint32_t r : roots)
             reach(r);
+        size_t steps = 0;
         while (!work.empty()) {
+            // A collection that gives way (collect()): asked here too,
+            // where no statement runs for SQLite to ask at
+            if (yield && (++steps & 1023) == 0 && (*yield)()) {
+                yielded = true;
+                THROWM(Base::RuntimeError, "Transaction log: a collection gave way")
+            }
             const uint32_t n = work.back();
             work.pop_back();
             if (g.list[n] == HeldGraph::Composite || g.list[n] == HeldGraph::Manifest) {
@@ -3012,12 +3023,84 @@ public:
                 step(s);
             }
             collectEntities();
+            // what dropVersions() left went with it
+            clearUncollected();
             commit();
         }
         catch (...) {
             rollback();
             throw;
         }
+    }
+
+    void dropVersions(const std::vector<int64_t>& nums) override
+    {
+        if (nums.empty())
+            return;
+        begin();
+        try {
+            for (int64_t num : nums) {
+                auto s = prepare("DELETE FROM version WHERE num=?");
+                sqlite3_bind_int64(s, 1, num);
+                step(s);
+            }
+            setMeta(UncollectedKey, "1");
+            commit();
+        }
+        catch (...) {
+            rollback();
+            throw;
+        }
+    }
+
+    bool collect(const std::function<bool()>& giveWay) override
+    {
+        // SQLite asks every so many steps of a statement, whichever it is --
+        // the graph's reading, the temporary table, the deleting: a
+        // collection gives way all through, to its commit. The walk in
+        // memory asks for itself (walk()).
+        yield = giveWay ? &giveWay : nullptr;
+        yielded = false;
+        if (yield)
+            sqlite3_progress_handler(db, 1000, &SQLiteStore::askToGiveWay, this);
+        struct Done
+        {
+            SQLiteStore& store;
+            ~Done()
+            {
+                if (store.yield)
+                    sqlite3_progress_handler(store.db, 0, nullptr, nullptr);
+                store.yield = nullptr;
+            }
+        } done {*this};
+        begin();
+        try {
+            collectEntities();
+            clearUncollected();
+            commit();
+        }
+        catch (...) {
+            rollback();
+            if (yielded)
+                return false;
+            throw;
+        }
+        Collections.fetch_add(1, std::memory_order_relaxed);
+        return true;
+    }
+
+    bool uncollected() override
+    {
+        return !getMeta(UncollectedKey).empty();
+    }
+
+    /// The mark's row goes, not its value alone: a file saved after a
+    /// collection holds nothing of it.
+    void clearUncollected()
+    {
+        auto s = prepare("DELETE FROM meta WHERE key=?");
+        bindText(s, 1, UncollectedKey);
+        step(s);
     }
 
     int64_t environment(const std::string& json) override
@@ -3593,6 +3676,19 @@ private:
     /// a batch (beginBatch(), a version's write) that is a savepoint, so it
     /// still undoes itself alone on an error and commits with the batch.
     int depth = 0;
+    /// A collect() that gives way: whom it asks, and that it was told to.
+    const std::function<bool()>* yield = nullptr;
+    bool yielded = false;
+
+    static int askToGiveWay(void* self)
+    {
+        auto store = static_cast<SQLiteStore*>(self);
+        if (store->yield && (*store->yield)()) {
+            store->yielded = true;
+            return 1;   // the statement is interrupted
+        }
+        return 0;
+    }
 
     void begin()
     {
@@ -3992,6 +4088,11 @@ int64_t TransactionStore::sqlCommits(bool reset)
 int64_t TransactionStore::graphWalks(bool reset)
 {
     return reset ? GraphWalks.exchange(0) : GraphWalks.load();
+}
+
+int64_t TransactionStore::collections(bool reset)
+{
+    return reset ? Collections.exchange(0) : Collections.load();
 }
 
 namespace

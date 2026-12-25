@@ -23,16 +23,25 @@ Settings, all by environment:
     HG_BOXES   boxes that read the length (200)
     HG_SAVE    0: the document is never saved (default); N: saved to a
                scratch file before the first edit and again after every Nth
+    HG_COMPACT N: Document.compactFileState() after every Nth edit (0: never)
+    HG_ROAD    worker (default): each edit's recompute is handed to a worker;
+               here: it is made in this process, no worker at all;
+               here+version: made here, and an unnamed version of the log is
+               taken after it, as the auto-recovery save takes one
     HG_OUT     the table's file (handover-growth.tsv in GT_OUT, else in the
                system's temp folder)
     HG_MARK    "A-B": a file handover-growth.mark holding this process's id is
                written beside the table as edit A begins, and
                handover-growth.stop as edit B ends, for a sampler of stacks
 
-The table, tab separated, a line an edit: the edit, start() in seconds, each
-phase of the copy, the job's times as this process saw them
-(recomputeInfo()["Times"]), the copy's version, and the bytes of the log's
-files. A summary follows: the first, the middle and the last five edits.
+The table, tab separated, a line an edit: the edit, start() in seconds (on
+the roads with no worker: the recompute here), each phase of the copy, the
+job's times as this process saw them (recomputeInfo()["Times"]), the copy's
+version, the bytes of the log's files, and three waits for the log's own
+thread, each the time a read of the log takes that waits for what is queued:
+"lag", as the pause after the edit ends; "version", an unnamed version taken
+(here+version); "lag2", right after that. A summary follows: the first, the
+middle and the last five edits.
 """
 import glob
 import os
@@ -51,6 +60,8 @@ OUT = os.environ.get("HG_OUT") or os.path.join(
     os.environ.get("GT_OUT") or tempfile.gettempdir(), "handover-growth.tsv")
 RESULT = os.environ.get("GT_RESULT")
 MARK = [int(n) for n in os.environ.get("HG_MARK", "0-0").split("-")]
+ROAD = os.environ.get("HG_ROAD", "worker")
+COMPACT = int(os.environ.get("HG_COMPACT", "0"))
 
 PHASES = ("prepare", "commit", "flush before", "unchanged", "snapshot", "flush after",
           "versions", "export blobs", "materialise", "save copy", "swap", "settings",
@@ -83,6 +94,17 @@ def pause(seconds, pool):
         time.sleep(0.02)
 
 
+def log_lag(doc):
+    """What the log's own thread has still to write, in seconds: a read of
+    the log waits for it"""
+    began = time.perf_counter()
+    try:
+        doc.getTransactionLog(1 << 60, 1)
+    except Exception:
+        return -1.0
+    return time.perf_counter() - began
+
+
 def log_bytes(doc):
     """The bytes of the log's own files, wherever the document keeps them"""
     total = 0
@@ -103,8 +125,9 @@ def log_bytes(doc):
 def run():
     if os.path.exists(OUT):
         os.remove(OUT)
-    say("# handover-growth: %d edits, %.1f s apart, %d boxes, save %d, %s, %s" % (
-        EDITS, PAUSE, BOXES, SAVE, "window" if FreeCAD.GuiUp else "headless", sys.platform))
+    say("# handover-growth: %d edits, %.1f s apart, %d boxes, save %d, road %s, %s, %s" % (
+        EDITS, PAUSE, BOXES, SAVE, ROAD, "window" if FreeCAD.GuiUp else "headless",
+        sys.platform))
     import Part  # noqa: F401
 
     doc = FreeCAD.newDocument("HandOverGrowth")
@@ -127,7 +150,8 @@ def run():
     pause(1.0, pool)
 
     say("\t".join(("edit", "start") + PHASES + tuple("job " + t for t in TIMES)
-                  + ("version", "copies", "log bytes", "made", "saved")))
+                  + ("version", "copies", "log bytes", "made", "saved", "lag", "version s",
+                     "lag2")))
     for k in range(1, EDITS + 1):
         if k == MARK[0]:
             with open(os.path.join(os.path.dirname(OUT), "handover-growth.mark"), "w") as f:
@@ -137,19 +161,33 @@ def run():
         doc.commitTransaction()
         # the pool keeps the phases of its last copies only: a new one is
         # one that was not the last before
-        before = pool.info()["CopyPhases"]
-        began = time.perf_counter()
-        handed = pool.recompute()
-        start = time.perf_counter() - began
-        info = pool.info()
-        after = info["CopyPhases"]
-        phases = dict(after[-1]) if after and (len(after) > len(before)
-                                               or after[-1] != before[-1]) else {}
-        if not handed:
-            say("# edit %d: not handed over: %s" % (k, pool.recomputeInfo()["Reason"]))
+        version = lag2 = 0.0
+        if ROAD == "worker":
+            before = pool.info()["CopyPhases"]
+            began = time.perf_counter()
+            handed = pool.recompute()
+            start = time.perf_counter() - began
+            info = pool.info()
+            after = info["CopyPhases"]
+            phases = dict(after[-1]) if after and (len(after) > len(before)
+                                                   or after[-1] != before[-1]) else {}
+            if not handed:
+                say("# edit %d: not handed over: %s" % (k, pool.recomputeInfo()["Reason"]))
+                doc.recompute()
+                continue
+            back = pool.waitRecompute(300)
+        else:
+            began = time.perf_counter()
             doc.recompute()
-            continue
-        back = pool.waitRecompute(300)
+            start = time.perf_counter() - began
+            info = pool.info()
+            phases = {}
+            back = True
+            if ROAD == "here+version":
+                began = time.perf_counter()
+                doc.snapshotTransactionLog()
+                version = time.perf_counter() - began
+                lag2 = log_lag(doc)
         events()
         job = pool.recomputeInfo()
         made = sum(1 for o in doc.Objects if "Touched" not in o.State)
@@ -158,20 +196,29 @@ def run():
             began = time.perf_counter()
             doc.save()
             saved = "%.3f" % (time.perf_counter() - began)
+        if COMPACT and k % COMPACT == 0:
+            began = time.perf_counter()
+            doc.compactFileState()
+            saved += " compacted %.3f" % (time.perf_counter() - began)
         row = [str(k), "%.3f" % start]
         row += ["%.3f" % phases.get(name, 0.0) for name in PHASES]
         row += ["%.3f" % job["Times"].get(name, 0.0) for name in TIMES]
         row += [str(info["Version"]), str(len(info["CopyPhases"])), str(log_bytes(doc)),
                 "%d/%d%s" % (made, len(doc.Objects), "" if back else " (not back)"), saved]
-        lines.append((k, start, phases.get("flush before", 0.0), phases.get("snapshot", 0.0),
-                      phases.get("flush after", 0.0)))
-        say("\t".join(row))
         if k == MARK[1]:
             with open(os.path.join(os.path.dirname(OUT), "handover-growth.stop"), "w") as f:
                 f.write(str(k))
         pause(PAUSE, pool)
+        # what the log's thread still has of this edit as the pause ends: on
+        # the worker's road the next hand-over waits for it ("flush before")
+        lag = log_lag(doc) if ROAD != "worker" else 0.0
+        row += ["%.3f" % lag, "%.3f" % version, "%.3f" % lag2]
+        lines.append((k, start, phases.get("flush before", lag), phases.get("snapshot", version),
+                      phases.get("flush after", lag2)))
+        say("\t".join(row))
 
-    say("# edit: start, flush before, snapshot, flush after (seconds)")
+    say("# edit: start, flush before (or lag), snapshot (or version), flush after (or lag2), "
+        "in seconds")
     picked = sorted(set(list(range(5)) + list(range(len(lines) // 2 - 2, len(lines) // 2 + 3))
                         + list(range(len(lines) - 5, len(lines)))))
     for i in picked:

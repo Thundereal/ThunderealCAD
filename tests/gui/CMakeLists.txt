@@ -4954,6 +4954,10 @@ fc_add_gui_test(GuiPMIViews_tests_run pmi-views.py --timeout 300)
 # annotation's menu puts it into one or takes it out; the page command asks about an
 # empty one and says the true reason; both page commands on TechDraw's tool bar (1124)
 fc_add_gui_test(GuiPMIViewsFilled_tests_run pmi-views-filled.py --timeout 300)
+# The annotations under their PMI views in the tree, put in and taken out by drag, by
+# menu; a PMI view's eye and Space, the document's or, with one active, that 3D view's
+# alone; its two camera entries; what a deletion leaves (1127)
+fc_add_gui_test(GuiPMIViewsTree_tests_run pmi-views-tree.py --timeout 400)
 
 # A PMI view made active in a browser's own view, from a callout's menu: its
 # hides in that client's visibility, the client asked to take its camera and

@@ -130,9 +130,15 @@ def _text3d(dim):
     come from inside the part"""
     edge = _edge_of(dim)
     if dim.Type in ("Width", "Distance") or edge and isinstance(edge.Curve, Part.Line):
-        # Its line along the plane's x axis from side to side, the text on it
+        # Its line along the plane's x axis from side to side, the text on it:
+        # in the middle, or where it was taken along the line (also past an
+        # arrow, where the middle of all it draws is neither)
         h = dim.TextHeight.Value if dim.TextHeight.Value > 0 else 3.5
-        return App.Vector(_centre3d(dim).x, h, 0)
+        x = _centre3d(dim).x
+        drawn = dim.UprightAt
+        if drawn and abs(drawn[0].x - x) > h / 2:
+            x = drawn[0].x
+        return App.Vector(x, h, 0)
     if dim.Type in ("Angle", "AngularSize"):
         return App.Vector()
     return _centre3d(dim)

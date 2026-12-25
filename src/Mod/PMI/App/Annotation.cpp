@@ -280,17 +280,7 @@ bool Annotation::reattach(std::size_t side, App::DocumentObject* part,
         return false;
     }
     ReferenceSide& s = *_sides[side];
-    // All it has, to put back: what follows from a change of its references
-    // is more than its side's own properties (a dimension's value, the
-    // angle taken, its plane)
-    std::vector<App::Property*> props;
-    getPropertyList(props);
-    std::vector<std::unique_ptr<App::Property>> was;
-    was.reserve(props.size());
-    for (auto prop : props) {
-        was.emplace_back(prop->Copy());
-    }
-    const bool touched = isTouched();
+    const Kept was = keptProperties();
     const bool invalid = getState() == Invalid;
 
     for (long kind : kinds) {
@@ -312,22 +302,45 @@ bool Annotation::reattach(std::size_t side, App::DocumentObject* part,
                                            : ConditionMessage.getStrValue();
     }
 
-    // None suits: as it was, and nothing of that an edit
+    // None suits: as it was
+    putBack(was);
+    return false;
+}
+
+Annotation::Kept Annotation::keptProperties() const
+{
+    Kept kept;
+    std::vector<App::Property*> props;
+    getPropertyList(props);
+    kept.properties.reserve(props.size());
+    for (auto prop : props) {
+        const char* name = prop->getName();
+        if (name) {
+            kept.properties.emplace_back(name, std::shared_ptr<App::Property>(prop->Copy()));
+        }
+    }
+    kept.touched = isTouched();
+    return kept;
+}
+
+void Annotation::putBack(const Kept& kept)
+{
     {
+        // Nothing of it an edit
         Base::StateLocker guard(_resolving);
-        for (std::size_t i = 0; i < props.size(); ++i) {
-            if (was[i] && !props[i]->isSame(*was[i])) {
-                props[i]->Paste(*was[i]);
+        for (auto& [name, was] : kept.properties) {
+            auto prop = getPropertyByName(name.c_str());
+            if (prop && was && prop->getTypeId() == was->getTypeId() && !prop->isSame(*was)) {
+                prop->Paste(*was);
             }
         }
         for (auto each : _sides) {
             each->reference.deriveFromSaved(true);
         }
     }
-    if (!touched) {
+    if (!kept.touched) {
         purgeTouched();
     }
-    return false;
 }
 
 void Annotation::onUndoRedoFinished()

@@ -41,6 +41,7 @@
 #include <App/ElementNamingUtils.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
+#include <Gui/ElideLabel.h>
 #include <Gui/TaskView/TaskView.h>
 #include <Gui/WidgetBlinker.h>
 #include <Mod/Part/App/PartFeature.h>
@@ -56,6 +57,7 @@
 
 #include <Mod/PMI/Gui/PMIGuiParams.h>
 
+#include "PanelWidth.h"
 #include "PropertyExactUnitItem.h"
 #include "TaskCallout.h"
 #include "TaskGeometricTolerance.h"
@@ -76,6 +78,7 @@ QDoubleSpinBox* number(QWidget* parent, const char* name, double low, double hig
     if (!unit.isEmpty()) {
         box->setSuffix(QStringLiteral(" ") + unit);
     }
+    PanelWidth::giveWay(box);
     return box;
 }
 
@@ -199,7 +202,9 @@ TaskCallout::TaskCallout(PMI::Callout* obj, QWidget* parent)
     if (auto dim = freecad_cast<PMI::Dimension*>(obj)) {
         const QString unit = QString::fromUtf8(dim->Upper.getUnit().getString().c_str());
         _upper = number(this, "upper", -1e6, 1e6, 0.01, unit);
-        form->addRow(tr("Upper deviation"), _upper);
+        // Short, as every text of the panel: the full words are in the
+        // tooltips (fill()), on the field and on its label (register 1115)
+        form->addRow(tr("Upper"), _upper);
         connect(_upper, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double v) {
             auto dim = freecad_cast<PMI::Dimension*>(object());
             if (!_filling && dim) {
@@ -208,7 +213,7 @@ TaskCallout::TaskCallout(PMI::Callout* obj, QWidget* parent)
             }
         });
         _lower = number(this, "lower", -1e6, 1e6, 0.01, unit);
-        form->addRow(tr("Lower deviation"), _lower);
+        form->addRow(tr("Lower"), _lower);
         connect(_lower, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double v) {
             auto dim = freecad_cast<PMI::Dimension*>(object());
             if (!_filling && dim) {
@@ -219,10 +224,13 @@ TaskCallout::TaskCallout(PMI::Callout* obj, QWidget* parent)
         _decimals = new QSpinBox(this);
         _decimals->setObjectName(QStringLiteral("decimals"));
         _decimals->setRange(-1, 8);
-        _decimals->setSpecialValueText(tr("As the part's other annotations"));
-        _decimals->setToolTip(tr("Decimal places of the value shown. At the lowest setting the "
-                                 "dimension follows the part's annotation set."));
+        _decimals->setSpecialValueText(tr("As others"));
+        PanelWidth::giveWay(_decimals);
         form->addRow(tr("Decimals"), _decimals);
+        PanelWidth::fullWords(form, _decimals,
+                              tr("Decimal places of the value shown. At the lowest setting: As "
+                                 "the part's other annotations, the number of the part's "
+                                 "annotation set."));
         connect(_decimals, qOverload<int>(&QSpinBox::valueChanged), this, [this](int v) {
             auto dim = freecad_cast<PMI::Dimension*>(object());
             if (!_filling && dim) {
@@ -266,17 +274,18 @@ TaskCallout::TaskCallout(PMI::Callout* obj, QWidget* parent)
             changed();
         }
     });
-    auto all = new QPushButton(tr("Apply to all in this part"), this);
+    auto all = new QPushButton(tr("Apply to all"), this);
     all->setObjectName(QStringLiteral("applyToAll"));
-    all->setToolTip(tr("Gives every annotation of this part this text height. It is part of "
-                       "this panel's undo step: Cancel puts them all back."));
+    all->setToolTip(tr("Apply to all in this part: gives every annotation of this part this "
+                       "text height. It is part of this panel's undo step: Cancel puts them "
+                       "all back."));
     form->addRow(QString(), all);
     connect(all, &QPushButton::clicked, this, [this]() { applyToAll(); });
-    _autoPlace = new QCheckBox(tr("Automatic position"), this);
+    _autoPlace = new QCheckBox(tr("Automatic"), this);
     _autoPlace->setObjectName(QStringLiteral("autoPlace"));
-    _autoPlace->setToolTip(tr("Placed from what it is on, clear of the other annotations. "
-                              "Switched off once you move it; switch it on to have it placed "
-                              "again."));
+    _autoPlace->setToolTip(tr("Automatic position: placed from what it is on, clear of the "
+                              "other annotations. Switched off once you move it; switch it on "
+                              "to have it placed again."));
     form->addRow(QString(), _autoPlace);
     connect(_autoPlace, &QCheckBox::toggled, this, [this](bool on) {
         auto obj = object();
@@ -310,15 +319,19 @@ void TaskCallout::fill()
         const QString why = noDeviations(dim);
         _upper->setEnabled(why.isEmpty());
         _lower->setEnabled(why.isEmpty());
-        _upper->setToolTip(why.isEmpty()
-                               ? tr("How much larger than the value shown the size may be. "
-                                    "With the lower deviation at 0 as well, no tolerance is "
-                                    "shown.")
-                               : why);
-        _lower->setToolTip(why.isEmpty()
-                               ? tr("How much smaller than the value shown the size may be, "
-                                    "as a negative number: -0.1 for 0.1 below.")
-                               : why);
+        auto form = qobject_cast<QFormLayout*>(layout());
+        PanelWidth::fullWords(
+            form,
+            _upper,
+            tr("Upper deviation: how much larger than the value shown the size may be. With "
+               "the lower deviation at 0 as well, no tolerance is shown.")
+                + (why.isEmpty() ? QString() : QStringLiteral("\n") + why));
+        PanelWidth::fullWords(
+            form,
+            _lower,
+            tr("Lower deviation: how much smaller than the value shown the size may be, as a "
+               "negative number: -0.1 for 0.1 below.")
+                + (why.isEmpty() ? QString() : QStringLiteral("\n") + why));
     }
     if (auto note = freecad_cast<PMI::Note*>(obj)) {
         const QString text = lines(note->Text.getValues()).join(QLatin1Char('\n'));
@@ -344,9 +357,10 @@ void TaskCallout::addSides(QFormLayout* form)
             break;
         }
         Side row;
-        row.label = new QLabel(this);
+        // Cut where the names are long, whole in its tooltip: the row gives
+        // way, never the panel
+        row.label = new Gui::ElideLabel(this);
         row.label->setObjectName(QStringLiteral("reference%1").arg(i));
-        row.label->setTextInteractionFlags(Qt::TextSelectableByMouse);
         row.pick = new QPushButton(tr("Pick"), this);
         row.pick->setObjectName(QStringLiteral("pick%1").arg(i));
         row.pick->setCheckable(true);
@@ -458,7 +472,8 @@ void TaskCallout::showSides()
         // In red while it is lost, with what is missing
         label->setProperty("lost", lost);
         label->setStyleSheet(lost ? QStringLiteral("color: #d9363e;") : QString());
-        label->setToolTip(QString::fromUtf8(sides[i]->Message.getValue()));
+        const QString message = QString::fromUtf8(sides[i]->Message.getValue());
+        label->setToolTip(message.isEmpty() ? text : text + QStringLiteral("\n") + message);
     }
 }
 

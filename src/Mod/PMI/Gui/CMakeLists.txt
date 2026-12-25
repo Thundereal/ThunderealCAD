@@ -42,6 +42,7 @@ set(PMIGui_SRCS
     PreCompiled.cpp
     PreCompiled.h
     PropertyExactUnitItem.cpp
+    PanelWidth.h
     PropertyExactUnitItem.h
     TaskCallout.cpp
     TaskCallout.h

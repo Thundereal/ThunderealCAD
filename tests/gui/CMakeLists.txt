@@ -4895,6 +4895,10 @@ fc_add_gui_test(GuiPMIDrag_tests_run pmi-drag.py --timeout 300)
 # the annotation's own colour; lit by its face the same; and under the pointer with
 # its panel up. By the render engine and by Coin, read from the view's frame (1112)
 fc_add_gui_test(GuiPMILight_tests_run pmi-light.py --timeout 400)
+# Narrow: each kind's panel can be 240 px wide in Classic and Dark, nothing that
+# cannot cut its text asks for more, the short texts have their full words in the
+# tooltips, and a long word, name or combo entry does not widen it (1115)
+fc_add_gui_test(GuiPMIPanelWidth_tests_run pmi-panel-width.py --timeout 300)
 
 # The 3D model's PMI on a TechDraw page (docs/GDandT.md sec 9, P4): Import
 # Model Annotations makes linked callouts, drawn on the page, in its SVG and

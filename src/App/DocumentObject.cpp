@@ -43,6 +43,7 @@
 #include "ElementNamingUtils.h"
 #include "Document.h"
 #include "DocumentParams.h"
+#include "ChangedBelow.h"
 #include "DocumentObject.h"
 #include "RecomputeHook.h"
 #include "TransactionValue.h"
@@ -1114,6 +1115,15 @@ void DocumentObject::onEarlyChange(const Property *prop)
     }
 
     signalEarlyChanged(*this, *prop);
+    // and to what is kept above this object, by those who do not know it
+    signalEarlyChangedObject()(*this, *prop);
+}
+
+fastsignals::signal<void(const DocumentObject&, const Property&)>& App::signalEarlyChangedObject()
+{
+    // never destroyed: a property may be written while the program ends
+    static auto signal = new fastsignals::signal<void(const DocumentObject&, const Property&)>;
+    return *signal;
 }
 
 namespace {

@@ -868,6 +868,7 @@ SET(Document_HPP_SRCS
     CrashRecovery.h
     WorkerRecompute.h
     RecomputeHook.h
+    ChangedBelow.h
     LogMoveKeep.h
     ShuttingDown.h
 )

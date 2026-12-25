@@ -138,7 +138,15 @@ def material(theme, panel=None):
     host.raise_()
     pump(0.5)
     button = [b for b in picker.findChildren(QtWidgets.QPushButton) if b.isVisible()][0]
-    QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton)
+    # The box opens its list when it gets the keyboard, and in a dialog it may have got it by
+    # now: a click on the button would close it again
+    if panel:
+        # Over the view the pointer has to be on the panel, as a user's is: with it elsewhere
+        # the list is mostly gone again after a fifth of a second
+        QtGui.QCursor.setPos(button.mapToGlobal(button.rect().center()))
+        pump(0.5)
+    if not popups():
+        QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton)
     if not check(theme + ": the material picker opens", wait(popups)):
         return
     pump(0.5)

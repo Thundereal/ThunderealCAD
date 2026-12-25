@@ -2587,6 +2587,34 @@ of it said the model had no annotations.
   (`DrawViewDimension::getDimValue`). Left out and said: looked at along what is measured, no such
   corners, diameters, angles, distances to an axis. The angles are set at each import and sync.
 
+### 10.33 Whose coordinates a PMI view's camera is in (2026-12-25, register 1131)
+
+The document's, its clipping plane too: so the command writes them, the 3D view shows them and
+a STEP file has them. The annotations are the part's. What reads a view beside its annotations --
+the plane a view gives them, what faces it, whether it looks from a slant -- took the camera for
+the part's own, and a drawing added the part's placement to it once more. The same while the part
+stands unturned, as it did in every test; on a part turned by 30 deg a note made square to its
+front stood 30 deg off it, and the page was turned by 30 deg too much; a clipping plane was off on
+the drawing where the part was only moved. `View::frame()` is the camera in the part's coordinates
+now, and the readers go by it; the drawing takes camera and clipping plane as they are.
+
+**A recompute turns no annotation.** With the camera the document's, an automatically placed one
+would turn on its part at the recompute after the part was turned, a jump at an edit of something
+else. `Callout::PlacedBy` (hidden, saved) keeps the turn of the camera it was placed by: while its
+view's camera has that turn, its own stays (`viewFrame()`) and only its place is worked out; it
+takes the view's where something was done -- another camera, another view, Automatic chosen, put on
+another element. Saved, so that a worker's copy of the document has it. One from an older file has
+none and is given its view's of the day at the opening, so opening turns nothing either.
+
+A drawing of a part inside a moved or turned `App::Part` is not right yet: TechDraw draws such a
+part where it stands in its container, the PMI side counts from the document.
+
+Tests: `TestView.test_the_camera_is_the_documents`, `test_a_recompute_turns_no_annotation`,
+`test_an_older_file_opens_as_it_stood`, `test_made_by_a_worker_it_takes_the_views_turn`;
+`TestImportModelAnnotations.test_a_view_of_a_part_that_stands_turned`. The clipping planes of
+`test_a_clipped_view_is_a_section` and `test_a_section_follows_its_cut` were in the Body's
+coordinates on a moved Body, as the drawing read them; they are the document's now.
+
 ## 11. Decisions (made 2026-11-19)
 
 1. **Names**: the upstream proposal's (#29772, [A8]) where the concepts match --

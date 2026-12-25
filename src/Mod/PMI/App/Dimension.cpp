@@ -347,10 +347,9 @@ bool Dimension::angular(Wedge& wedge) const
 gp_Ax3 Dimension::facing(const gp_Dir& z) const
 {
     gp_Ax3 best(gp_Pnt(), gp_Dir(0, 0, 1), gp_Dir(1, 0, 0));
-    if (PMI::View* pv = planeView()) {
-        if (pv->frame().Direction().IsParallel(z, 1e-6)) {
-            return pv->frame();
-        }
+    gp_Ax3 frame;
+    if (viewFrame(frame) && frame.Direction().IsParallel(z, 1e-6)) {
+        return frame;
     }
     double most = -1;
     for (const gp_Ax3& v : {gp_Ax3(gp_Pnt(), gp_Dir(0, 0, 1), gp_Dir(1, 0, 0)),
@@ -821,11 +820,9 @@ bool Dimension::autoPlane(double h, gp_Ax3& plane, gp_Pnt& target) const
         }
     }
     // In a PMI view whose plane holds what is measured: that view
-    if (PMI::View* pv = planeView()) {
-        gp_Ax3 f = pv->frame();
-        if (std::fabs(gp_Vec(f.Direction()).Dot(x)) < 1e-6) {
-            view = f;
-        }
+    gp_Ax3 frame;
+    if (viewFrame(frame) && std::fabs(gp_Vec(frame.Direction()).Dot(x)) < 1e-6) {
+        view = frame;
     }
     if (!beside(view, h, x, p1, p2, s1, s2, plane)) {
         return Callout::autoPlane(h, plane, target);

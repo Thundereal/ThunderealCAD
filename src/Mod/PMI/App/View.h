@@ -59,7 +59,9 @@ public:
     }
 
     /// Where the camera looks: the origin the point looked at, z toward
-    /// the viewer, y up
+    /// the viewer, y up. In the document's coordinates, as the 3D view and a
+    /// STEP file have it; ClipPlane too. The annotations are in the part's:
+    /// frame()
     App::PropertyPlacement Camera;
     /// The height of what shows; 0 fits everything
     App::PropertyLength Height;
@@ -86,7 +88,9 @@ public:
 
     App::DocumentObjectExecReturn* execute() override;
 
-    /// The camera's frame: z toward the viewer, x to the right
+    /// The camera's frame in the part's coordinates, the annotations': z
+    /// toward the viewer, x to the right. Where the part stands turned, this
+    /// is not the camera's own
     gp_Ax3 frame() const;
     /// The annotations it shows: the callouts naming it
     std::vector<App::DocumentObject*> members() const;

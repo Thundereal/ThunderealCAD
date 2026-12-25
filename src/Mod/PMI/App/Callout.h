@@ -79,6 +79,13 @@ public:
     /// The PMI views showing it (sec 6.3); the first whose AnnotationPlane is
     /// set gives it its plane
     App::PropertyLinkList Views;
+    /// The turn of the PMI view's camera it was last placed by, as a
+    /// quaternion; a single 0 where none gave it its plane, or it is to take
+    /// the view's turn at its next placing (viewFrame()). While that view
+    /// looks the same way its own turn stays, whatever became of the part
+    /// since: a recompute turns no annotation. Empty in a new one, and in one
+    /// of a file older than this
+    App::PropertyFloatList PlacedBy;
     Part::PropertyPartShape Presentation;
     /// Where each part of Presentation the view turns to read upright turns
     /// about, in Plane's coordinates: Presentation's sub-shapes after the
@@ -154,6 +161,10 @@ public:
     /// it says, where it is, its size
     bool isEdit(const App::Property* prop) const;
 
+    /// The frame the PMI view that gives it its plane has it in, in the
+    /// part's coordinates: the view's, or its own Plane's where this very
+    /// camera placed it already (PlacedBy). False without such a view
+    bool viewFrame(gp_Ax3& frame) const;
     /// The plane the callout takes while AutoPlace is on, before stacking;
     /// by default defaultPlane() on its feature. \a target is where a
     /// leader goes.
@@ -248,6 +259,8 @@ protected:
     /// Touches the auto-placed callouts after this one in its set: their
     /// slots are taken by where this lands, which they do not depend on
     void touchLaterSlots() const;
+    /// PlacedBy, set to the view that gives it its plane now
+    void keepPlacedBy();
 
     /// Set while the callout changes its own properties (its plane as it is
     /// placed, a limits dimension's deviations about a nominal measured

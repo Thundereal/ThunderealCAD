@@ -491,9 +491,8 @@ bool turnedBy(const Callout* callout, Change change)
 
 bool Api::slanted(const View* view)
 {
-    const Base::Vector3d z =
-        view->Camera.getValue().getRotation().multVec(Base::Vector3d(0, 0, 1));
-    return std::max({std::fabs(z.x), std::fabs(z.y), std::fabs(z.z)}) < 1 - 1e-6;
+    const gp_Dir z = view->frame().Direction();
+    return std::max({std::fabs(z.X()), std::fabs(z.Y()), std::fabs(z.Z())}) < 1 - 1e-6;
 }
 
 std::vector<Callout*> Api::facing(const View* view)
@@ -505,8 +504,8 @@ std::vector<Callout*> Api::facing(const View* view)
     }
     // A camera is a float's worth of precise, and turned by hand to a face
     // it is not
-    const Base::Vector3d toward =
-        view->Camera.getValue().getRotation().multVec(Base::Vector3d(0, 0, 1));
+    const gp_Dir z = view->frame().Direction();
+    const Base::Vector3d toward(z.X(), z.Y(), z.Z());
     // From a slant: seen from its front, and not nearly from its edge
     const double least = slanted(view) ? 0.1 : 1 - 1e-6;
     for (auto obj : set->Group.getValues()) {

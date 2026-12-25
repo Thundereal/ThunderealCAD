@@ -564,9 +564,9 @@ bool DatumTarget::autoPlane(double h, gp_Ax3& plane, gp_Pnt& target) const
     if (!calloutTarget(target)) {
         return false;
     }
-    if (View* view = planeView()) {
+    gp_Ax3 f;
+    if (viewFrame(f)) {
         // In the view's plane through the target, up and to the right of it
-        gp_Ax3 f = view->frame();
         gp_Vec x(f.XDirection()), y(f.YDirection()), z(f.Direction());
         plane = gp_Ax3(target.Translated(z * (0.05 * h) + x * (3 * h) + y * (2 * h)),
                        f.Direction(), f.XDirection());

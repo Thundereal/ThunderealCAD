@@ -85,6 +85,9 @@ Callout::Callout()
                       "Stacked under this callout: its plane, below it, on its leader");
     ADD_PROPERTY_TYPE(Views, (), "Presentation", App::Prop_None,
                       "The PMI views showing it; the first with AnnotationPlane gives its plane");
+    ADD_PROPERTY_TYPE(PlacedBy, (std::vector<double>()), "Presentation",
+                      App::PropertyType(App::Prop_ReadOnly | App::Prop_Hidden | App::Prop_Output),
+                      "The turn of the PMI view's camera it was last placed by");
     ADD_PROPERTY_TYPE(Presentation, (TopoDS_Shape()), "Presentation",
                       App::PropertyType(App::Prop_ReadOnly | App::Prop_Transient),
                       "What is drawn: strokes as edges, fills as faces");
@@ -179,6 +182,14 @@ void Callout::onChanged(const App::Property* prop)
         && AutoPlace.getValue()) {
         AutoPlace.setValue(false);
     }
+    // Placed anew by what was done -- Automatic chosen, put on another
+    // element -- it takes the turn of its PMI view again
+    if (!_placing && !isRestoring() && !replayed && !resolvingReferences() && getDocument()
+        && !getDocument()->testStatus(App::Document::Recomputing) && PlacedBy.getSize() == 4
+        && ((prop == &AutoPlace && AutoPlace.getValue())
+            || (freecad_cast<App::PropertyLinkSubList*>(prop) && isEdit(prop)))) {
+        PlacedBy.setValues({0.0});
+    }
     // Only under another callout, and never in a loop
     if (prop == &AttachedTo && AttachedTo.getValue() && !attachedParent() && !isRestoring()) {
         FC_WARN(getFullName() << " cannot be stacked under "
@@ -193,6 +204,12 @@ void Callout::onDocumentRestored()
 {
     Annotation::onDocumentRestored();
     bool touched = isTouched();
+    // From before PlacedBy, and placed: it stands as its PMI view had it, and
+    // opening the document or a recompute turns nothing
+    if (!PlacedBy.getSize() && AutoPlace.getValue()
+        && !Plane.getValue().isSame(Base::Placement(), 1e-9)) {
+        keepPlacedBy();
+    }
     try {
         updatePresentation();
     }
@@ -525,11 +542,52 @@ bool Callout::autoPlane(double h, gp_Ax3& plane, gp_Pnt& target) const
     if (!defaultPlane(calloutReference(), h, plane, target)) {
         return false;
     }
-    if (View* view = planeView()) {
+    gp_Ax3 frame;
+    if (viewFrame(frame)) {
         // In the view's plane through the target
-        return Callout::planeIn(view->frame(), h, plane);
+        return Callout::planeIn(frame, h, plane);
     }
     return true;
+}
+
+namespace
+{
+/// The turn of \a view's camera as PlacedBy keeps it
+std::vector<double> cameraTurn(const View* view)
+{
+    std::vector<double> q(4);
+    view->Camera.getValue().getRotation().getValue(q[0], q[1], q[2], q[3]);
+    return q;
+}
+}  // namespace
+
+bool Callout::viewFrame(gp_Ax3& frame) const
+{
+    const View* view = planeView();
+    if (!view) {
+        return false;
+    }
+    frame = view->frame();
+    const auto& by = PlacedBy.getValues();
+    if (by.size() == 4
+        && Base::Rotation(by[0], by[1], by[2], by[3])
+               .isSame(view->Camera.getValue().getRotation(), 1e-9)) {
+        const Base::Rotation& own = Plane.getValue().getRotation();
+        const Base::Vector3d z = own.multVec(Base::Vector3d(0, 0, 1));
+        const Base::Vector3d x = own.multVec(Base::Vector3d(1, 0, 0));
+        frame = gp_Ax3(frame.Location(), gp_Dir(z.x, z.y, z.z), gp_Dir(x.x, x.y, x.z));
+    }
+    return true;
+}
+
+void Callout::keepPlacedBy()
+{
+    const View* view = planeView();
+    std::vector<double> by = view ? cameraTurn(view) : std::vector<double> {0.0};
+    if (PlacedBy.getValues() != by) {
+        Base::StateLocker guard(_placing);
+        PlacedBy.setValues(by);
+    }
 }
 
 namespace
@@ -852,6 +910,7 @@ void Callout::updatePresentation()
                 Base::StateLocker guard(_placing);
                 Plane.setValue(pla);
             }
+            keepPlacedBy();
         }
     }
 

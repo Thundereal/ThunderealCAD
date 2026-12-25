@@ -110,6 +110,18 @@ PyObject* isDocumentFilePy(PyObject* self, PyObject* args);
 PyObject* documentFilePatternPy(PyObject* self, PyObject* args);
 }
 
+namespace App
+{
+long readersMarkedAcrossFiles();  // DocumentObject.cpp
+}
+
+static PyObject* sReadersMarkedAcrossFiles(PyObject* /*self*/, PyObject* args)
+{
+    if (!PyArg_ParseTuple(args, ""))
+        return nullptr;
+    return Py::new_reference_to(Py::Long(App::readersMarkedAcrossFiles()));
+}
+
 PyMethodDef Application::Methods[] = {
     {"ParamGet",       (PyCFunction) Application::sGetParam, METH_VARARGS,
      "Get parameters by path"},
@@ -359,6 +371,11 @@ PyMethodDef Application::Methods[] = {
      "Write what every live transaction log's worker still has queued, waiting at\n"
      "most `seconds` in all -- what a process ending with documents open does first.\n"
      "Returns the jobs not written by then (0 when all were)."},
+    {"_readersMarkedAcrossFiles", (PyCFunction) sReadersMarkedAcrossFiles, METH_VARARGS,
+     "_readersMarkedAcrossFiles() -> int\n\n"
+     "For testing: how many readers in other files were marked to wait for a\n"
+     "recompute, because a value of what they read was written, since the\n"
+     "program started."},
     {"isRestoring", (PyCFunction) Application::sIsRestoring, METH_VARARGS,
      "isRestoring() -> Bool -- Test if the application is opening some document"},
     {"dumpSWIG", (PyCFunction) sDumpSWIG, METH_VARARGS,

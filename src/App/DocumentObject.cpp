@@ -1168,7 +1168,89 @@ void touchViewReaders(DocumentObject& obj)
     }
 }
 
+long readersMarked = 0;
+
+/// A value of `obj` was written -- its revision moved -- by whatever wrote
+/// it: what reads `obj` from ANOTHER file waits for a recompute (register
+/// 1078).
+///
+/// A recompute enters an object that is touched, or that was marked when
+/// something it reads was made in a recompute (Document::recompute() marks
+/// the readers of each object it made, across files too); only an object
+/// entered is asked whether what it reads changed. An undo, a redo, a
+/// version restored, a branch switched put values back and leave the touched
+/// state the rows record (sec 27.63): nothing touched, so nothing made, so
+/// no reader in another file was ever marked, and it stayed "Up-to-date" on
+/// what the object had been. Readers in the SAME file are not marked here:
+/// the rows that put the object back put them back with it, and they must
+/// not run for it (registers 980, 1027).
+///
+/// The mark is the one a recompute sets: touched, to be asked at its file's
+/// next recompute. It moves no revision, writes no property, opens no step,
+/// starts no recompute and does not count as a change of that file. Not
+/// while either file is being read; a frozen reader stays as it is; a reader
+/// that waits already is left alone, so a part dragged in its own file marks
+/// its readers once.
+///
+/// The readers are looked at every time, all the same: 14 ns each, 14 us a
+/// write for a thousand of them. That they wait is not remembered, on
+/// purpose: it would have to hear of every way a wait ends, and one missed
+/// is the fault this mends.
+void markReadersInOtherFiles(DocumentObject& obj)
+{
+    const auto& readers = obj.getInList();
+    if (readers.empty())
+        return;
+    auto doc = obj.getDocument();
+    // Not for an object on its way out: one destroyed with its document
+    // writes in its destructor (a binder letting go of its copies), and by
+    // then the readers it lists may be freed already
+    if (!doc || !obj.isAttachedToDocument() || !Application::isMainThread()
+            || obj.testStatus(ObjectStatus::Remove)
+            || obj.testStatus(ObjectStatus::Destroy)
+            || GetApplication().isRestoring()
+            || doc->testStatus(Document::Restoring)
+            || doc->testStatus(Document::RestoreDrain))
+        return;
+    std::vector<DocumentObject*> marked;
+    for (auto reader : readers) {
+        if (!reader || !reader->isAttachedToDocument())
+            continue;
+        auto other = reader->getDocument();
+        if (!other || other == doc
+                || other->testStatus(Document::Restoring)
+                || other->testStatus(Document::RestoreDrain)
+                || other->testStatus(Document::FrozenVersion)
+                || reader->testStatus(ObjectStatus::Remove)
+                || reader->testStatus(ObjectStatus::Destroy)
+                || reader->testStatus(ObjectStatus::NoTouch)
+                || reader->testStatus(ObjectStatus::Freeze))
+            continue;
+        if (reader->testStatus(ObjectStatus::Touch) && reader->testStatus(ObjectStatus::Enforce))
+            continue;
+        reader->setStatus(ObjectStatus::Enforce, true);
+        reader->setStatus(ObjectStatus::Touch, true);
+        ++readersMarked;
+        marked.push_back(reader);
+    }
+    // Said after the marks: a slot may change who reads whom
+    for (auto reader : marked) {
+        if (reader->isAttachedToDocument() && reader->getDocument())
+            reader->getDocument()->signalTouchedObject(*reader);
+    }
+}
+
 } // namespace
+
+namespace App
+{
+/// For testing (App._readersMarkedAcrossFiles()): readers in other files
+/// marked since the program started
+long readersMarkedAcrossFiles()
+{
+    return readersMarked;
+}
+}  // namespace App
 
 /// get called by the container when a Property was changed
 void DocumentObject::onChanged(const Property* prop)
@@ -1207,6 +1289,7 @@ void DocumentObject::onChanged(const Property* prop)
                 if(++_revision == 0)
                     ++_revision;
                 FC_TRACE("revision " << _revision << " " << prop->getFullName());
+                markReadersInOtherFiles(*this);
             }
 
             if(!StatusBits.test(ObjectStatus::Touch)) {

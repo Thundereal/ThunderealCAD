@@ -4969,8 +4969,13 @@ fc_add_gui_test(GuiServePmiViewBrowser_tests_run
                 --timeout 600)
 
 # What applies to a face (sec 6.5): a callout selected outlines its faces, a face
-# picked or preselected lights what applies; the query panel lists it.
+# lights no callout (register 1156); the query panel lists what applies to it.
 fc_add_gui_test(GuiPMIQuery_tests_run pmi-query.py --timeout 300)
+# An annotation is lit in one colour, wherever the pointer comes from: a face it is
+# on, the tree, its panel; and a command selects the annotations attached to picked
+# geometry, and the geometry of picked annotations (register 1156)
+fc_add_gui_test(GuiPMILitInOneColour_tests_run pmi-lit-in-one-colour.py --timeout 300)
+fc_add_gui_test(GuiPMISelectAttached_tests_run pmi-select-attached.py --timeout 200)
 
 # A drawing value reads in the Property View and its panel as the drawing
 # gives it (register 724): 0.254 read "0.25 mm" at the user's 2 decimals.

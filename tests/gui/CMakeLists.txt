@@ -4900,6 +4900,11 @@ fc_add_gui_test(GuiPMIDrag_tests_run pmi-drag.py --timeout 300)
 # the annotation's own colour; lit by its face the same; and under the pointer with
 # its panel up. By the render engine and by Coin, read from the view's frame (1112)
 fc_add_gui_test(GuiPMILight_tests_run pmi-light.py --timeout 400)
+# What is lit from the tree stays lit when something of it changes, by the
+# render engine and by Coin: a dimension, whose outline is such a change, and
+# an ordinary box; cleared, hidden or deleted, nothing is left (register 1133).
+fc_add_gui_test(GuiLitFromTreeStaysLit_tests_run
+                lit-from-tree-stays-lit.py --timeout 300)
 # Narrow: each kind's panel can be 240 px wide in Classic and Dark, nothing that
 # cannot cut its text asks for more, the short texts have their full words in the
 # tooltips, and a long word, name or combo entry does not widen it (1115)

@@ -1391,7 +1391,17 @@ bool Document::setEdit(Gui::ViewProvider* p, int ModNum, const char *subname)
         return dlg && dlg->owner() == owner ? dlg : nullptr;
     };
     const auto panelBefore = ownPanel();
-    session->viewProvider = svp->startEditing(ModNum);
+    // An edit mode may end its edit as it starts: the session is freed then
+    // (register 1171)
+    const std::weak_ptr<char> running = session->token;
+    ViewProvider *startedVp = svp->startEditing(ModNum);
+    if (running.expired()) {
+        guard.active = false;
+        guard2.detach();
+        App::Document::clearPendingRemove();
+        return false;
+    }
+    session->viewProvider = startedVp;
     if(!session->viewProvider) {
         if (MDIView *selView = session->selectionView) {
             session->selectionView = nullptr;
@@ -1459,7 +1469,7 @@ bool Document::setEdit(Gui::ViewProvider* p, int ModNum, const char *subname)
     // step another document's edit opens does not commit it, and this
     // edit's steps go in this document (docs/HandsOnQueue.md entry 232)
     App::GetApplication().bindActiveTransaction(getDocument());
-    const bool started = hasEditSession(session) && session->viewProvider;
+    const bool started = !running.expired() && session->viewProvider;
     guard2.detach(/*reset*/!started);
     App::Document::clearPendingRemove();
     return started;
@@ -1701,7 +1711,7 @@ bool Document::hasEditSession(const EditSession *s) const
 
 void Document::_resetEditSession(EditSession *s)
 {
-    if (!s || s->ending || !hasEditSession(s))
+    if (!s || !hasEditSession(s) || s->ending)
         return;
     s->ending = true;
     if (s->viewProvider) {
@@ -1812,8 +1822,12 @@ void Document::_resetEditSession(EditSession *s)
     }
     auto it = std::find_if(d->_editSessions.begin(), d->_editSessions.end(),
             [s](const std::unique_ptr<EditSession> &e) { return e.get() == s; });
-    if (it != d->_editSessions.end())
+    if (it != d->_editSessions.end()) {
+        // Ended by its edit mode while it starts: setEdit() goes on without
+        if (d->_editStarting == s)
+            d->_editStarting = nullptr;
         d->_editSessions.erase(it);
+    }
     if (d->_editSessions.empty())
         Application::Instance->unsetEditDocument(this);
 }
@@ -2454,11 +2468,20 @@ void Document::slotDeletedObject(const App::DocumentObject& Obj)
     // already only lets go of it: what its edit mode does on the way out may
     // be this very deletion, and the rest of the ending goes by what the
     // session still holds.
+    // All of them are gathered first: what an edit mode does as its edit ends
+    // may end another of them or close its document, and each is asked by its
+    // token whether it is still there (register 1171).
+    struct Ending
+    {
+        Document *doc;
+        EditSession *session;
+        std::weak_ptr<char> running;
+    };
+    std::vector<Ending> ending;
     for (auto editDoc : documentsFrom(this)) {
         // never re-enter edit on a deleted object
         if (editDoc->d->_editViewProviderPrevious == viewProvider)
             editDoc->d->forgetPreviousEdit();
-        std::vector<EditSession*> ending;
         for (auto &s : editDoc->d->_editSessions) {
             s->objs.erase(&Obj);
             if (s->viewProvider != viewProvider && s->parent != viewProvider
@@ -2474,16 +2497,16 @@ void Document::slotDeletedObject(const App::DocumentObject& Obj)
                 continue;
             }
             s->objectGoes = s->viewProvider == viewProvider || s->object == &Obj;
-            ending.push_back(s.get());
+            ending.push_back({editDoc, s.get(), s->token});
         }
-        for (EditSession *s : ending) {
-            if (!editDoc->hasEditSession(s))
-                continue;
-            if (editDoc->d->_editSessions.size() == 1 && Application::Instance->isInEdit(editDoc))
-                Application::Instance->unsetEditDocument(editDoc);
-            else
-                editDoc->_resetEditSession(s);
-        }
+    }
+    for (const auto &e : ending) {
+        if (e.running.expired())
+            continue;
+        if (e.doc->d->_editSessions.size() == 1 && Application::Instance->isInEdit(e.doc))
+            Application::Instance->unsetEditDocument(e.doc);
+        else
+            e.doc->_resetEditSession(e.session);
     }
 
     handleChildren3D(viewProvider,true);

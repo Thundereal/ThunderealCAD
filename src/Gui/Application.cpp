@@ -1939,14 +1939,22 @@ void Application::unsetEditDocument(Gui::Document *doc)
 void Application::unsetEditDocumentIf(const std::function<bool(Gui::Document*)>& eval)
 {
     std::vector<Gui::Document*> matched;
-    std::vector<Gui::Document*> kept;
-    for (auto doc : d->editDocuments)
-        (eval(doc) ? matched : kept).push_back(doc);
+    for (auto doc : d->editDocuments) {
+        if (eval(doc))
+            matched.push_back(doc);
+    }
     if (matched.empty())
         return;
-    d->editDocuments = std::move(kept);
-    for (auto doc : matched)
+    for (auto doc : matched) {
+        // Off the list as its turn comes and not before: one closed by an
+        // earlier one's end has ended its own edit then, and is no more
+        // there to be asked (register 1171)
+        auto it = std::find(d->editDocuments.begin(), d->editDocuments.end(), doc);
+        if (it == d->editDocuments.end())
+            continue;
+        d->editDocuments.erase(it);
         doc->_resetEdit();
+    }
     updateActions();
 }
 

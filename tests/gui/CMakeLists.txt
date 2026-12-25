@@ -7233,10 +7233,12 @@ fc_add_gui_test(GuiDressUpPicksBesidePreview_tests_run dressup-picks-beside-prev
 # rest: "ctest -LE timed" first, "ctest -L timed -j2" with nothing beside it.
 # GuiServeAnimationSequenceBrowser went red twice beside the Python suite, with
 # no frame read in a whole second of the animation, and passed when it ran
-# alone (2026-12-25).
+# alone (2026-12-25). So did GuiEditEndRecomputeByWorker once: the Pad's OK 2.9
+# times as long as leaving the sketch, against 2.5, and 1.7 to 2.2 alone.
 foreach(_row IN ITEMS
         GuiAnimationWorkers_tests_run
         GuiDrainMeshesNothingItself_tests_run
+        GuiEditEndRecomputeByWorker_tests_run
         GuiEditorColoursFollowTheTheme_tests_run
         GuiPendingLandingFillsOnPool_tests_run
         GuiServeAnimationSequenceBrowser_tests_run

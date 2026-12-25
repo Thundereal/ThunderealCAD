@@ -19,6 +19,9 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
 BASE=$(cd "${TMPDIR:-/tmp}" && pwd -P)
 ROOT=$(mktemp -d "$BASE/gtverdict.XXXXXX")
+# A hold and a lock of its own: no FreeCAD runs here, and with the account's own
+# files this test failed whenever another round held the GUI tests (register 1108)
+export GT_HOLD_FILE="$ROOT/hold" GT_LOCK_FILE="$ROOT/lock"
 trap 'rm -rf "$ROOT"' EXIT
 
 # the stand-in: its last argument is the test script; it writes that file's

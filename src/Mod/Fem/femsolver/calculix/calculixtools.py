@@ -151,14 +151,19 @@ class CalculiXTools(ObjectTools):
         self._load_vtk_results()
         self._load_dat_results()
 
+    def _missing(self, ext):
+        name = self.input_deck + ext
+        there = os.path.isfile(os.path.join(self.obj.WorkingDirectory, name))
+        return [] if there else [name]
+
     def missing_results(self):
-        # ccx leaves both in every run that ends well, a check without an
-        # analysis too
-        return [
-            self.input_deck + ext
-            for ext in (".frd", ".dat")
-            if not os.path.isfile(os.path.join(self.obj.WorkingDirectory, self.input_deck + ext))
-        ]
+        # Without a .frd there is nothing to load; that a .dat is missing too
+        # is told with it
+        missing = self._missing(".frd")
+        return missing and missing + self._missing(".dat")
+
+    def missing_outputs(self):
+        return self._missing(".dat")
 
     def _clear_results(self):
         # result is a 'Result.vtm' file and a 'Result' directory
@@ -180,11 +185,19 @@ class CalculiXTools(ObjectTools):
 
     def _load_dat_results(self):
         # search dat output
+        missing = bool(self.missing_outputs())
         keep_result = self.fem_param.GetGroup("General").GetBool("KeepResultsOnReRun", False)
         dat = None
         for res in self.obj.Results:
             if res.isDerivedFrom("App::TextDocument"):
                 dat = res
+
+        if missing:
+            # no output of this run: none is made for it, and the last run's
+            # does not stay beside the new result
+            if dat and not keep_result:
+                dat.Text = ""
+            return
 
         if not dat or keep_result:
             # create dat output

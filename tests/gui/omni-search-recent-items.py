@@ -93,17 +93,34 @@ def bring_up():
     edit = named("OmniSearchEdit")
     if edit is None or not edit.isVisible():
         raise RuntimeError("the box did not come up")
-    # the lone slash is put there once the edit has the focus, which a test
-    # run beside other windows may never be given: say it as the box does
-    if edit.text() != "/":
-        typed(edit, "/")
+    # The list comes with the focus, and the focus from the window system, on
+    # a loaded box later than any number of turns of the event loop: waited
+    # for by the clock. The text says nothing of it: after a pick from the
+    # lone slash's list the slash of last time still stands in the box. A
+    # test run beside other windows may never be given the focus: after 5 s
+    # the slash is typed, as the box does it.
+    start = time.monotonic()
+    said = False
     found = popup()
+    late = not found[1]
+    stood = edit.text()
+    while not (found[1] and edit.text() == "/") and time.monotonic() - start < 15:
+        if not said and time.monotonic() - start > 5:
+            said = True
+            note("NOTE no focus in 5 s, the slash typed: text %r" % edit.text())
+            typed(edit, "/")
+        time.sleep(0.01)
+        settle(1)
+        found = popup()
     if not found[1]:
         fw = QtWidgets.QApplication.focusWidget()
         note("NOTE no list as the box came up: text %r, focus %s %r, param panel %s, "
              "property panel %s" % (edit.text(), fw.metaObject().className() if fw else None,
                                     fw.objectName() if fw else None, shown("OmniParamPanel"),
                                     shown("OmniPropertyPanel")))
+    elif late:
+        note("NOTE the list came %.3f s after the box, which said %r" %
+             (time.monotonic() - start, stood))
     return edit, found
 
 
@@ -134,7 +151,7 @@ def dismiss():
 
 def pick(view, rows, text):
     """Down to the row and Tab on it, as a user at the keyboard"""
-    if text not in rows:
+    if view is None or text not in rows:
         return False
     for _ in range(rows.index(text)):
         key(view, QtCore.Qt.Key_Down)
@@ -222,6 +239,8 @@ def run():
               rows == [title, "/Crate.Length", param] + MODES, rows)
 
         # the box comes up on the newest item: Return alone repeats it
+        if view is None:
+            return
         FreeCADGui.Selection.clearSelection()
         key(view, QtCore.Qt.Key_Return)
         settle()

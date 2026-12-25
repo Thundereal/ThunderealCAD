@@ -8258,3 +8258,21 @@ edits in one by a worker and in the other here, and comparing every property.
 Tests: `TestWorkerRecompute.testWhatExecuteShowsAndNoSaveWritesComesBack`,
 `testTheEdgesAChamferFailedAtComeBack`, `testABooleansToolsComeBack`,
 `testAnArrayOfLinksHasItsNewShape`.
+
+## 125. What a put-in leaves due is made after it (register 1147, 2026-12-25)
+
+A drawing of an exploded view showed the old part after a worker's
+recompute, marked for recompute. Such a view depends on its steps, not on
+the parts it shows: an observer of `signalRecomputedObject` asks for what draws
+it when its assembly was recomputed (`registerExplodeTrack()`,
+docs/AssemblyExplode.md sec 8). A recompute here goes over the whole document,
+and executes what is asked for so in the same pass or in its second. A
+worker's job is of the objects found due before it, and its put-in is a
+recompute of those: the drawing, asked for by that put-in, was in neither.
+
+`apply()` hands over again what its put-in left touched that was not before
+and was not of the job: once after each recompute a client asked for, the
+client's wait going on. Only of a recompute of the whole document: one of
+objects named leaves the rest due here as well.
+
+Tests: `AssemblyTests.TestExplodedView.TestExplodedViewAtSteps.testDrawnAgainAfterAWorker`.

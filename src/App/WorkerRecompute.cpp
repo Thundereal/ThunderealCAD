@@ -2198,6 +2198,10 @@ struct State
     /// failed and makes it in process (docs/WorkerProcess.md sec 92)
     bool redo = false;
     bool retried = false;
+    /// The whole document's, not of objects named by the client; and what a
+    /// put-in of one left due was handed over after it (sec 125): once
+    bool whole = false;
+    bool followed = false;
     /// start() called by startAgain(), not by a client
     bool startingAgain = false;
     /// start() called by handOverRisky(): what it reaches crashed a worker
@@ -2642,8 +2646,18 @@ void apply(State& s)
             left.insert(s.joined.begin(), s.joined.end());
         }
     }
+    // What is touched already, or is to be: the rest is the put-in's
+    std::set<long> touched;
+    for (auto obj : s.doc.getObjects()) {
+        if (obj->isTouched()) {
+            touched.insert(obj->getID());
+        }
+    }
     std::vector<DocumentObject*> objs;
     for (auto& name : s.names) {
+        if (auto obj = s.doc.getObject(name.c_str())) {
+            touched.insert(obj->getID());
+        }
         if (left.count(name)) {
             continue;
         }
@@ -2784,6 +2798,23 @@ void apply(State& s)
         s.retried = false;
     }
     settleDrop(s);
+    // Asked for by what observes a recompute, and in no dependency of what
+    // was made: the drawing of an exploded view, whose assembly moved its
+    // parts. A recompute here goes over the whole document and executes it
+    // in the same one or in its second pass; the job was of what was found
+    // due before it, and the put-in left it touched (docs/WorkerProcess.md
+    // sec 125)
+    if (s.whole && !s.followed && !s.again && !s.redo && left.empty()) {
+        const auto& all = s.doc.getObjects();
+        if (std::any_of(all.begin(), all.end(), [&](DocumentObject* obj) {
+                return obj->isTouched() && !touched.count(obj->getID());
+            })) {
+            s.followed = true;
+            s.again = true;
+            FC_LOG(s.doc.getName() << ": what a worker's recompute left due, handed over after it");
+            schedule(s);
+        }
+    }
     changed(s);
 }
 
@@ -4019,7 +4050,9 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
     if (!s.startingAgain) {
         s.retried = false;
         s.redo = false;
+        s.followed = false;
     }
+    s.whole = objs.empty();
     // What a recompute would reach: what is touched, or asked for, and
     // everything depending on it
     const std::set<DocumentObject*> all = reachOf(doc, objs);

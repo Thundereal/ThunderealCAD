@@ -245,6 +245,17 @@ public:
         return sheet;
     }
 
+    /** \a colour as it is seen on \a ground. macOS states its texts by their
+     * opacity, a disabled one as black at a quarter, and the name of a colour
+     * in a sheet has none: it was black, as an enabled one.
+     */
+    static QColor seenOn(const QColor &ground, const QColor &colour) {
+        const double a = colour.alphaF();
+        return QColor::fromRgbF(colour.redF() * a + ground.redF() * (1 - a),
+                                colour.greenF() * a + ground.greenF() * (1 - a),
+                                colour.blueF() * a + ground.blueF() * (1 - a));
+    }
+
     /** The text of a button in an overlaid panel, where the sheet's own does
      * not read on it (register 944). A button's ground is the theme's: Classic,
      * a light theme with a dark overlay sheet, had near-white on its light
@@ -265,8 +276,9 @@ public:
         if (read >= Readable || OverlayManager::contrast(text, button) <= read) {
             return {};
         }
-        const QColor disabled = themeColour("TextDisabledColor",
-                                            palette.color(QPalette::Disabled, QPalette::ButtonText));
+        const QColor disabled = themeColour(
+            "TextDisabledColor",
+            seenOn(button, palette.color(QPalette::Disabled, QPalette::ButtonText)));
         QString rules = QStringLiteral(
                    "\n"
                    "QPushButton, QDockWidget { color: %1; }\n"
@@ -329,8 +341,9 @@ public:
         if (read >= Readable || OverlayManager::contrast(text, panel) <= read) {
             return {};
         }
-        const QColor disabled = themeColour("TextDisabledColor",
-                                            palette.color(QPalette::Disabled, QPalette::WindowText));
+        const QColor disabled = themeColour(
+            "TextDisabledColor",
+            seenOn(panel, palette.color(QPalette::Disabled, QPalette::WindowText)));
         // the second rows of a list, and a group box's ground: the panel's
         // colour, a shade off the field's
         const QColor band = field.lightness() < 128 ? field.lighter(125) : field.darker(106);
@@ -377,19 +390,11 @@ public:
         const QColor ground = themeColour("DialogBackgroundColor", palette.color(QPalette::Window));
         const QColor field = themeColour("TextEditFieldBackgroundColor",
                                          palette.color(QPalette::Base));
-        // macOS states its texts by their opacity: a disabled one is black, at
-        // a quarter. A name of a colour has none
-        const auto onGround = [&ground](const QColor &c) {
-            const double a = c.alphaF();
-            return QColor::fromRgbF(c.redF() * a + ground.redF() * (1 - a),
-                                    c.greenF() * a + ground.greenF() * (1 - a),
-                                    c.blueF() * a + ground.blueF() * (1 - a));
-        };
         const QColor text = themeColour("TextForegroundColor",
-                                        onGround(palette.color(QPalette::WindowText)));
+                                        seenOn(ground, palette.color(QPalette::WindowText)));
         const QColor disabled = themeColour(
             "TextDisabledColor",
-            onGround(palette.color(QPalette::Disabled, QPalette::WindowText)));
+            seenOn(ground, palette.color(QPalette::Disabled, QPalette::WindowText)));
         const QColor band = field.lightness() < 128 ? field.lighter(125) : field.darker(106);
         return QStringLiteral(
                    "\n"

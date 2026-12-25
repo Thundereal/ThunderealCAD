@@ -180,6 +180,10 @@ public:
         Hovered,
         Selected
     };
+    /// Without a PMI view it was in it is as it was, in one view less: no
+    /// question is asked on deleting that
+    bool canDelete(App::DocumentObject* obj) const override;
+
     /// Cross-highlighting (sec 6.5): its faces outlined, while it is
     /// selected or preselected, in the colour of which
     void showFaces(Light how);

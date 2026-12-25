@@ -781,6 +781,12 @@ void ViewProviderCallout::setHovered(bool on)
     }
 }
 
+bool ViewProviderCallout::canDelete(App::DocumentObject* obj) const
+{
+    return (obj && obj->isDerivedFrom<PMI::View>())
+        || ViewProviderDocumentObject::canDelete(obj);
+}
+
 void ViewProviderCallout::refilter()
 {
     if (auto obj = getObject()) {

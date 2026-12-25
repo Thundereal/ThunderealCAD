@@ -104,6 +104,27 @@ PMIExport Callout* stackUnder(const Callout* callout);
 /// itself, in the plane that holds what it measures, and under no other
 PMIExport bool ownLines(const Callout* callout);
 
+/// One thing a dimension on some elements can be
+struct DimensionChoice
+{
+    /// Dimension::TypeValue
+    long type;
+    /// From the first element to the second: a distance, an angle. Else all
+    /// of them are its one side
+    bool between = false;
+    /// Of such a one, what is taken of each side (ElementReference::KindValue)
+    long kind = 0;
+    long secondKind = 0;
+};
+/** What a dimension on the elements \a subs of \a part can be: first what
+ * the command makes of them, then what else they have -- a hole its radius,
+ * two equal holes one diameter for both beside their distance. Empty, with
+ * \a why, where they have no dimension.
+ */
+PMIExport std::vector<DimensionChoice> dimensionsOn(App::DocumentObject* part,
+                                                    const std::vector<std::string>& subs,
+                                                    std::string& why);
+
 /// The features a callout is about: a dimension's, or the one feature of a
 /// tolerance, a datum or a note
 PMIExport std::vector<const ElementReference*> referencesOf(const Callout* callout);

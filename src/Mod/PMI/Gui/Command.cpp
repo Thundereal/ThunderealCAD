@@ -69,6 +69,7 @@
 #include <Mod/PMI/App/Api.h>
 #include <Mod/PMI/App/Check.h>
 #include <Mod/PMI/App/Datum.h>
+#include <Mod/PMI/App/Dimension.h>
 #include <Mod/PMI/App/ElementReference.h>
 #include <Mod/PMI/App/Geometry.h>
 #include <Mod/PMI/App/View.h>
@@ -634,98 +635,42 @@ void CmdPMIDimension::activated(int)
         abortCommand();
         return;
     }
-    const auto& a = picks[0].surface;
-    std::vector<PMI::Primitive> all;
+    // What the elements have: a size, a distance or an angle between two
+    std::vector<std::string> elements;
     for (auto& pick : picks) {
-        all.push_back(pick.surface);
+        elements.push_back(pick.face);
     }
-    if (picks.size() == 1) {
-        // The size its surface has: none for a plane or a point alone. An
-        // edge that is no circle has its length, an arc of one its radius
-        const char* type = nullptr;
-        switch (a.type) {
-            case PMI::Primitive::Cylinder:
-                type = "Diameter";
-                break;
-            case PMI::Primitive::Circle:
-                type = a.open ? "Radius" : "Diameter";
-                break;
-            case PMI::Primitive::Sphere:
-                type = "SphericalDiameter";
-                break;
-            case PMI::Primitive::Torus:
-                type = "Radius";
-                break;
-            case PMI::Primitive::Cone:
-                type = "AngularSize";
-                break;
-            default:
-                if (picks[0].face.rfind("Edge", 0) == 0) {
-                    type = "CurveLength";
-                }
-                break;
-        }
-        if (!type) {
-            QMessageBox::information(Gui::getMainWindow(), QObject::tr("PMI"),
-                                     QObject::tr("Dimension: one face has a size when it is a "
-                                                 "cylinder, a sphere, a cone or a fillet, and "
-                                                 "an edge its length; pick two elements for the "
-                                                 "distance between them"));
-            abortCommand();
-            return;
-        }
-        makeSet(this, picks);
-        addToSet(this, "Dimension", "Dimension");
-        doCommand(Doc, "_obj.Type = '%s'", type);
-        refer(this, picks, nullptr);
+    std::string why;
+    const auto choices = PMI::Api::dimensionsOn(picks[0].solid, elements, why);
+    if (choices.empty()) {
+        // Never a distance between the first two, the rest dropped
+        QMessageBox::information(
+            Gui::getMainWindow(), QObject::tr("PMI"),
+            picks.size() == 1
+                ? QObject::tr("Dimension: one face has a size when it is a cylinder, a sphere, a "
+                              "cone or a fillet, and an edge its length; pick two elements for "
+                              "the distance between them")
+                : QObject::tr("Dimension: %1 elements are picked. More than two make one dimension "
+                              "when they are holes of the same diameter, arcs of the same radius, "
+                              "or the faces of a slot; pick two elements for the distance "
+                              "between them")
+                      .arg(int(picks.size())));
+        abortCommand();
+        return;
+    }
+    const auto& choice = choices.front();
+    makeSet(this, picks);
+    addToSet(this, "Dimension", "Dimension");
+    doCommand(Doc, "_obj.Type = '%s'", PMI::Dimension::TypeEnums[choice.type]);
+    if (choice.between) {
+        auto axis = [](long kind) {
+            return kind == PMI::ElementReference::Axis ? "Axis" : nullptr;
+        };
+        refer(this, picks, axis(choice.kind), 0, 1);
+        refer(this, picks, axis(choice.secondKind), 1, 2, true);
     }
     else {
-        const auto& b = picks[1].surface;
-        // Holes of one size, "4X" -- between two the distance is asked for --
-        // or one hole picked at more than one of its faces and rims
-        const int holes = PMI::Geom::equalHoles(all);
-        // Arcs, each of a circle of its own: rounded corners, "4X R5". Two of
-        // one circle are its rim in halves, a diameter
-        const bool arcs = holes == int(all.size())
-            && std::all_of(all.begin(), all.end(), [](const PMI::Primitive& p) {
-                   return p.open;
-               });
-        // Two faces facing apart, a pattern of such pairs, a slot
-        double size = 0;
-        bool width = PMI::Geom::width(all, size);
-        if (holes == 1 || holes > 2) {
-            makeSet(this, picks);
-            addToSet(this, "Dimension", "Dimension");
-            doCommand(Doc, "_obj.Type = '%s'", arcs ? "Radius" : "Diameter");
-            refer(this, picks, nullptr);
-        }
-        else if (!width && picks.size() > 2) {
-            // Never a distance between the first two, the rest dropped
-            QMessageBox::information(
-                Gui::getMainWindow(), QObject::tr("PMI"),
-                QObject::tr("Dimension: %1 elements are picked. More than two make one dimension "
-                            "when they are holes of the same diameter, arcs of the same radius, "
-                            "or the faces of a slot; pick two elements for the distance "
-                            "between them")
-                    .arg(int(picks.size())));
-            abortCommand();
-            return;
-        }
-        else if (width) {
-            makeSet(this, picks);
-            addToSet(this, "Dimension", "Dimension");
-            doCommand(Doc, "_obj.Type = 'Width'");
-            refer(this, picks, nullptr);
-        }
-        else {
-            makeSet(this, picks);
-            addToSet(this, "Dimension", "Dimension");
-            bool parallel = a.dir.IsParallel(b.dir, 1e-9) || a.isAxial() || b.isAxial()
-                || a.type == PMI::Primitive::Point || b.type == PMI::Primitive::Point;
-            doCommand(Doc, "_obj.Type = '%s'", parallel ? "Distance" : "Angle");
-            refer(this, picks, a.type == PMI::Primitive::Cylinder ? "Axis" : nullptr, 0, 1);
-            refer(this, picks, b.type == PMI::Primitive::Cylinder ? "Axis" : nullptr, 1, 2, true);
-        }
+        refer(this, picks, nullptr);
     }
     finish(this);
 }

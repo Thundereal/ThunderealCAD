@@ -137,6 +137,10 @@ public:
     bool adoptLegacyFeatures();
 
 protected:
+    /// \a side on \a subs of \a part, taken as \a kind, picked anew: nothing
+    /// is left of what it was found by before. Empty with no \a part
+    static void put(ReferenceSide& side, App::DocumentObject* part,
+                    const std::vector<std::string>& subs, long kind);
     /// Whether what a user picked is a thing it can be on, else why not:
     /// asked where a recompute takes it, but does not measure it (reattach())
     virtual bool suits(std::string& why) const

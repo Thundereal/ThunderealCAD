@@ -420,6 +420,104 @@ App::DocumentObject* Api::frame(AnnotationSet* set, const std::vector<std::strin
     return drf;
 }
 
+std::vector<Api::DimensionChoice> Api::dimensionsOn(App::DocumentObject* part,
+                                                    const std::vector<std::string>& subs,
+                                                    std::string& why)
+{
+    std::vector<DimensionChoice> out;
+    if (!part || subs.empty()) {
+        why = "nothing to measure";
+        return out;
+    }
+    std::vector<Primitive> all;
+    for (auto& sub : subs) {
+        auto shape = Part::Feature::getTopoShape(part, sub.c_str(), true).getShape();
+        if (shape.IsNull()) {
+            why = "the part has no " + sub;
+            return out;
+        }
+        all.push_back(Geom::ofElement(shape));
+    }
+    auto size = [&out](long type) {
+        out.push_back({type});
+    };
+    if (all.size() == 1) {
+        // The size its surface has: none for a plane or a point alone. An
+        // edge that is no circle has its length, an arc of one its radius
+        const bool edge = subs[0].rfind("Edge", 0) == 0;
+        switch (all[0].type) {
+            case Primitive::Cylinder:
+                size(Dimension::Diameter);
+                size(Dimension::Radius);
+                break;
+            case Primitive::Circle:
+                size(all[0].open ? Dimension::Radius : Dimension::Diameter);
+                size(all[0].open ? Dimension::Diameter : Dimension::Radius);
+                break;
+            case Primitive::Sphere:
+                size(Dimension::SphericalDiameter);
+                size(Dimension::SphericalRadius);
+                break;
+            case Primitive::Torus:
+                size(Dimension::Radius);
+                break;
+            case Primitive::Cone:
+                size(Dimension::AngularSize);
+                break;
+            default:
+                break;
+        }
+        if (edge) {
+            size(Dimension::CurveLength);
+        }
+        if (out.empty()) {
+            why = "one face has a size when it is a cylinder, a sphere, a cone or a fillet, "
+                  "and an edge its length; a distance is between two elements";
+        }
+        return out;
+    }
+
+    // Holes of one size, "4X" -- of two the distance comes first -- or one
+    // hole at more than one of its faces and rims
+    const int holes = Geom::equalHoles(all);
+    // Arcs, each of a circle of its own: rounded corners, "4X R5". Two of one
+    // circle are its rim in halves, a diameter
+    const bool arcs = holes == int(all.size())
+        && std::all_of(all.begin(), all.end(), [](const Primitive& p) { return p.open; });
+    auto round = [&]() {
+        size(arcs ? Dimension::Radius : Dimension::Diameter);
+        size(arcs ? Dimension::Diameter : Dimension::Radius);
+    };
+    if (holes == 1 || holes > 2) {
+        round();
+    }
+    // Two faces facing apart, a pattern of such pairs, a slot
+    double apart = 0;
+    if (out.empty() && Geom::width(all, apart)) {
+        size(Dimension::Width);
+    }
+    if (all.size() == 2 && holes != 1) {
+        const auto& a = all[0];
+        const auto& b = all[1];
+        const bool parallel = a.dir.IsParallel(b.dir, 1e-9) || a.isAxial() || b.isAxial()
+            || a.type == Primitive::Point || b.type == Primitive::Point;
+        auto kind = [](const Primitive& p) {
+            return long(p.type == Primitive::Cylinder ? ElementReference::Axis
+                                                      : ElementReference::Integral);
+        };
+        out.push_back({parallel ? Dimension::Distance : Dimension::Angle, true, kind(a), kind(b)});
+    }
+    if (holes == 2 && all.size() >= 2) {
+        round();
+    }
+    if (out.empty()) {
+        why = std::to_string(all.size())
+            + " elements make one dimension when they are holes of the same diameter, arcs of "
+              "the same radius, or the faces of a slot; a distance is between two";
+    }
+    return out;
+}
+
 bool Api::ownLines(const Callout* callout)
 {
     auto dim = freecad_cast<const Dimension*>(callout);

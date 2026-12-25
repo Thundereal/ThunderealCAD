@@ -271,6 +271,26 @@ void Annotation::onChanged(const App::Property* prop)
     App::DocumentObject::onChanged(prop);
 }
 
+void Annotation::put(ReferenceSide& side, App::DocumentObject* part,
+                     const std::vector<std::string>& subs, long kind)
+{
+    side.Kind.setValue(kind);
+    if (part) {
+        side.References.setValue(part, subs);
+    }
+    else if (!side.References.getValues().empty()) {
+        side.References.setValues(std::vector<App::DocumentObject*>(), std::vector<std::string>());
+    }
+    // Picked anew: there is nothing these were found as before, which a name
+    // other than the one kept would be taken for
+    if (!side.SavedNames.getValues().empty()) {
+        side.SavedNames.setValues(std::vector<std::string>());
+    }
+    if (!side.SavedGeometry.getShape().isNull()) {
+        side.SavedGeometry.setValue(TopoDS_Shape());
+    }
+}
+
 bool Annotation::reattach(std::size_t side, App::DocumentObject* part,
                           const std::vector<std::string>& subs, const std::vector<long>& kinds,
                           std::string& why)
@@ -289,16 +309,7 @@ bool Annotation::reattach(std::size_t side, App::DocumentObject* part,
     adoptLegacyFeatures();
 
     for (long kind : kinds) {
-        s.Kind.setValue(kind);
-        s.References.setValue(part, subs);
-        // Picked anew: there is nothing these were found as before, which
-        // a name other than the one kept would be taken for
-        if (!s.SavedNames.getValues().empty()) {
-            s.SavedNames.setValues(std::vector<std::string>());
-        }
-        if (!s.SavedGeometry.getShape().isNull()) {
-            s.SavedGeometry.setValue(TopoDS_Shape());
-        }
+        put(s, part, subs, kind);
         recomputeFeature();
         if (s.Condition.getValue() == Ok && !suits(why)) {
             continue;

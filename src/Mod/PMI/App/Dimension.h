@@ -177,6 +177,16 @@ public:
     /// Whether that edge is straight
     bool isStraight() const;
 
+    /** Put on the elements \a subs of \a part, more or fewer than it is on
+     * now, by the user: both sides at once, and as \a type -- or with -1 as
+     * what it is, where they have that, else as what the command would make
+     * of them (Api::dimensionsOn()). Its deviations stay, but for a length
+     * that becomes an angle or an angle a length: 0.1 mm is no 0.1 deg. False
+     * with \a why where it can not be, and nothing is changed then.
+     */
+    bool putOn(App::DocumentObject* part, const std::vector<std::string>& subs, long type,
+               std::string& why);
+
     static const char* TypeEnums[];
     static const char* AngleSideEnums[];
     static const std::vector<std::string>& modifierNames();

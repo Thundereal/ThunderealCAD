@@ -158,8 +158,11 @@ void Callout::onChanged(const App::Property* prop)
         && !getDocument()->testStatus(App::Document::Recomputing)) {
         touchLaterSlots();
     }
+    // An undo or a redo puts back what the callout had: it is no edit and no
+    // move of the user's, and what follows from those is in the step itself
+    const bool replayed = getDocument() && getDocument()->isPerformingTransaction();
     // Edited: drawn from what it says from now on
-    if (UseImported.getValue() && !_placing && !isRestoring() && isEdit(prop)) {
+    if (UseImported.getValue() && !_placing && !isRestoring() && !replayed && isEdit(prop)) {
         UseImported.setValue(false);
     }
     // A graphic drawing more than one is one: this edited, the one whose
@@ -172,7 +175,7 @@ void Callout::onChanged(const App::Property* prop)
         }
     }
     // Moved by the user: from now on where it was put
-    if (prop == &Plane && !_placing && !isRestoring() && AutoPlace.getValue()) {
+    if (prop == &Plane && !_placing && !isRestoring() && !replayed && AutoPlace.getValue()) {
         AutoPlace.setValue(false);
     }
     // Only under another callout, and never in a loop

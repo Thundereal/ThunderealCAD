@@ -2440,7 +2440,12 @@ class DocumentGroupCases(unittest.TestCase):
         prt1.addObject(prt2)
         grp = prt2.Group
         grp.append(prt1)
-        prt2.Group = grp
+        with self.assertRaises(Exception) as caught:
+            prt2.Group = grp
+        # said with both named (1080)
+        for part in (prt1, prt2):
+            self.assertIn("'%s'" % part.Label, str(caught.exception))
+        self.assertNotIn(prt1, prt2.Group)
         self.Doc.recompute()
         prt2.Group = []
         try:

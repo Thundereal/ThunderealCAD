@@ -208,6 +208,9 @@ GeoFeatureGroupExtension::addObjects(std::vector<App::DocumentObject*> objects)
 {
     auto owner = getExtendedObject();
 
+    // Those asked for: what they bring along is left out below
+    refuseCycle(objects);
+
     // A part's GroupMode may put an owned link in place of an object
     if (auto part = Base::freecad_dynamic_cast<App::Part>(owner))
         objects = part->prepareObjectsToAdd(objects);

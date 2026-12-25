@@ -169,9 +169,20 @@ std::vector<DocumentObject*> GroupExtension::addObject(DocumentObject* obj)
     return addObjects(vec);
 }
 
+void GroupExtension::refuseCycle(const std::vector<DocumentObject*> &objs) const
+{
+    std::vector<DocumentObject*> added;
+    for (auto obj : objs) {
+        if (obj && !hasObject(obj))
+            added.push_back(obj);
+    }
+    LinkBaseExtension::refuseCycle(getExtendedObject(), added, true);
+}
+
 std::vector< DocumentObject* > GroupExtension::addObjects(std::vector< DocumentObject* > objs) {
     
     auto owner = getExtendedObject();
+    refuseCycle(objs);
     auto inSet = owner->getInListEx(true);
     inSet.insert(owner);
 

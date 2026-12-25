@@ -601,6 +601,42 @@ public:
 
     App::GroupExtension *linkedPlainGroup() const;
 
+    /** Refuses what would make a cycle of a link or a group, and says why
+     *
+     * @param owner: the link, or the group
+     * @param targets: what it is to link to, or to hold. Only the ones it has
+     * not already need to be given.
+     * @param hold: true if the owner is to hold the targets
+     *
+     * Throws Base::RuntimeError naming the owner and the target, if the target
+     * is the owner, or already depends on it. Lets anything pass while a
+     * document is being restored, a step undone or redone, or a property takes
+     * over what one had (AsItWas): what is brought back there was, and goes
+     * through states that never were.
+     */
+    static void refuseCycle(const App::DocumentObject *owner,
+                            const std::vector<App::DocumentObject*> &targets,
+                            bool hold);
+
+    /// While one lives, refuseCycle() refuses nothing on its thread: a
+    /// property's Paste() and Restore(), by which every value comes back that
+    /// was, of a step or of a version
+    struct AppExport AsItWas
+    {
+        AsItWas();
+        ~AsItWas();
+        AsItWas(const AsItWas &) = delete;
+        AsItWas &operator=(const AsItWas &) = delete;
+        static bool on();
+    };
+
+    /** Whether the link is held by what it links to
+     *
+     * No such link can be made (see refuseCycle()), but a file written before
+     * it was refused may have one. It links nothing then: see getLink().
+     */
+    bool linksItsHolder() const;
+
     bool linkTransform() const;
 
     const char *getSubName() const {
@@ -782,6 +818,9 @@ protected:
     std::vector<fastsignals::scoped_connection> plainGroupConns;
 
     long prevLinkedObjectID = 0;
+
+    void checkLinksItsHolder() const;
+    mutable bool _linksItsHolder{false};
 
     mutable std::unordered_map<std::string,int> myLabelCache; // for label based subname lookup
     mutable bool enableLabelCache{false};

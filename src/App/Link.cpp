@@ -384,13 +384,30 @@ void LinkBaseExtension::setProperty(int idx, Property *prop) {
 
 static const char _GroupPrefix[] = "Configuration (";
 
+static std::string cycleMessage(const DocumentObject *owner, const DocumentObject *target, bool hold)
+{
+    std::ostringstream ss;
+    ss << "'" << owner->Label.getValue() << "' cannot " << (hold ? "contain " : "link to ");
+    if (owner == target)
+        ss << "itself";
+    else
+        ss << "'" << target->Label.getValue() << "', because '" << target->Label.getValue()
+           << "' " << (hold ? "links to" : "contains") << " or depends on '"
+           << owner->Label.getValue() << "'";
+    return ss.str();
+}
+
 App::DocumentObjectExecReturn *LinkBaseExtension::extensionExecute() {
     // The actual value of LinkTouched is not important, just to notify view
     // provider that the link (in fact, its dependents, i.e. linked ones) have
     // recomputed.
+    checkLinksItsHolder();
     _LinkTouched.touch();
 
     if(getLinkedObjectProperty()) {
+        if (_linksItsHolder)
+            return new App::DocumentObjectExecReturn(
+                    cycleMessage(getContainer(), getLinkedObjectValue(), false));
         DocumentObject *linked = getTrueLinkedObject(true);
         if(!linked) {
             std::ostringstream ss;
@@ -1381,9 +1398,73 @@ DocumentObject *LinkBaseExtension::getContainer(){
 DocumentObject *LinkBaseExtension::getLink(int depth) const{
     if (!GetApplication().checkLinkDepth(depth, MessageOption::Error))
         return nullptr;
-    if(getLinkedObjectProperty())
+    if(getLinkedObjectProperty() && !linksItsHolder())
         return getLinkedObjectValue();
     return nullptr;
+}
+
+static thread_local int asItWas;
+
+LinkBaseExtension::AsItWas::AsItWas()
+{
+    ++asItWas;
+}
+
+LinkBaseExtension::AsItWas::~AsItWas()
+{
+    --asItWas;
+}
+
+bool LinkBaseExtension::AsItWas::on()
+{
+    return asItWas > 0;
+}
+
+void LinkBaseExtension::refuseCycle(const DocumentObject *owner,
+                                    const std::vector<DocumentObject*> &targets,
+                                    bool hold)
+{
+    if (!owner || !owner->isAttachedToDocument() || AsItWas::on() || Document::isAnyRestoring()
+            || owner->getDocument()->testStatus(Document::Restoring)
+            || owner->getDocument()->isPerformingTransaction())
+        return;
+
+    std::set<DocumentObject*> inList;
+    for (auto target : targets) {
+        if (!target)
+            continue;
+        if (target != owner) {
+            // Most of what is put in a group depends on nothing
+            if (target->getOutList().empty())
+                continue;
+            if (inList.empty()) {
+                inList = owner->getInListEx(true);
+                if (inList.empty())
+                    continue;
+            }
+            if (!inList.count(target))
+                continue;
+        }
+        FC_THROWM(Base::RuntimeError, cycleMessage(owner, target, hold));
+    }
+}
+
+void LinkBaseExtension::checkLinksItsHolder() const
+{
+    auto owner = getContainer();
+    auto linked = getLinkedObjectValue();
+    _linksItsHolder = linked && linked != owner && linked->isAttachedToDocument()
+        && !linked->getOutList().empty()
+        && owner->getInListEx(true).count(linked);
+}
+
+bool LinkBaseExtension::linksItsHolder() const
+{
+    // Looked up at an open and as the link recomputes. While there is one, each
+    // time: it may have been taken out of what holds it
+    if (_linksItsHolder)
+        checkLinksItsHolder();
+    return _linksItsHolder;
 }
 
 int LinkBaseExtension::getArrayIndex(const char *subname, const char **psubname) {
@@ -2246,6 +2327,10 @@ void LinkBaseExtension::update(App::DocumentObject *parent, const Property *prop
         if(linkedPlainGroup())
             updateGroup();
     }else if(prop == getLinkedObjectProperty()) {
+        // Set as a step is undone, or the linked document opened: not refused
+        if (AsItWas::on() || App::Document::isAnyRestoring()
+                || parent->getDocument()->isPerformingTransaction())
+            checkLinksItsHolder();
         if (getAutoLinkLabelValue()) {
             connLabelChange.disconnect();
             auto linked = getTrueLinkedObject(false);
@@ -2463,6 +2548,9 @@ void LinkBaseExtension::onExtendedDocumentRestored() {
     auto parent = getContainer();
     if(!parent)
         return;
+    checkLinksItsHolder();
+    if (_linksItsHolder)
+        FC_ERR(cycleMessage(parent, getLinkedObjectValue(), false));
     {
         LinkAppearance::Names names;
         names.store = getElementAppearanceProperty();
@@ -2560,14 +2648,9 @@ void LinkBaseExtension::setLink(int index, DocumentObject *obj,
     if(!parent)
         LINK_THROW(Base::RuntimeError,"No parent container");
 
-    if(obj && !App::Document::isAnyRestoring()) {
-        auto inSet = parent->getInListEx(true);
-        inSet.insert(parent);
-        if(inSet.find(obj)!=inSet.end())
-            LINK_THROW(Base::RuntimeError,"Cyclic dependency");
-    }
-
     auto linkProp = getLinkedObjectProperty();
+
+    refuseCycle(parent, {obj}, !linkProp);
 
     // If we are a group (i.e. no LinkObject property), and the index is
     // negative with a non-zero 'obj' assignment, we treat this as group

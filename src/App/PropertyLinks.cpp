@@ -53,6 +53,8 @@
 #include "DocumentObjectPy.h"
 #include "DocumentObserver.h"
 #include "GeoFeature.h"
+#include "GroupExtension.h"
+#include "Link.h"
 #include "ObjectIdentifier.h"
 #include "RecomputeHook.h"
 
@@ -1527,6 +1529,17 @@ void PropertyLinkList::set1Value(int idx, DocumentObject* const &value) {
     inherited::set1Value(idx,value);
 }
 
+// Whether the list is what a group, or a link group, holds
+static bool holdsMembers(const DocumentObject *owner, const PropertyLinkList &prop)
+{
+    if (!owner)
+        return false;
+    if (auto group = owner->getExtensionByType<GroupExtension>(true); group && &group->Group == &prop)
+        return true;
+    auto link = owner->getExtensionByType<LinkBaseExtension>(true);
+    return link && link->getElementListProperty() == &prop && !link->getLinkedObjectProperty();
+}
+
 void PropertyLinkList::setValues(std::vector<DocumentObject*> &&lValue) {
     if(lValue.size()==1 && !lValue[0]) {
         // one null element means clear, as backward compatibility for old code
@@ -1545,6 +1558,16 @@ void PropertyLinkList::setValues(std::vector<DocumentObject*> &&lValue) {
                     << " in " << getFullName());
         if(obj == parent)
             FC_THROWM(Base::ValueError, "self linking in " << getFullName());
+    }
+    if (holdsMembers(parent, *this)) {
+        // Those it has are not asked for: a group that has one that makes a
+        // cycle, by a file from before it was refused, has to let go of others
+        std::vector<DocumentObject*> added;
+        std::set<DocumentObject*> has(this->getValues().begin(), this->getValues().end());
+        std::copy_if(lValue.begin(), lValue.end(), std::back_inserter(added),
+                     [&has](DocumentObject *obj) { return !has.count(obj); });
+        if (!added.empty())
+            LinkBaseExtension::refuseCycle(parent, added, true);
     }
     // Filling a group (or any other link list) appends one object at a time,
     // which arrives here as a new list holding the old one as its prefix. Both
@@ -1734,6 +1757,7 @@ void PropertyLinkList::Restore(Base::XMLReader &reader)
     reader.readEndElement("LinkList");
 
     // assignment
+    LinkBaseExtension::AsItWas asItWas;
     setValues(values);
 }
 
@@ -1783,6 +1807,7 @@ void PropertyLinkList::Paste(const Property &from)
     if(!from.isDerivedFrom(PropertyLinkList::getClassTypeId()))
         THROWM(Base::TypeError, "Incompatible property to paste to")
 
+    LinkBaseExtension::AsItWas asItWas;
     setValues(static_cast<const PropertyLinkList&>(from).getValues());
 }
 
@@ -5341,6 +5366,14 @@ void PropertyXLink::setValue(App::DocumentObject *lValue,
     if(lValue == owner && _pcScope != LinkScope::Hidden)
         THROWM(Base::ValueError, "self linking")
 
+    // Nor may what a link links hold the link. The one it has already is not
+    // asked for: only its sub-names change.
+    if (lValue && lValue != _pcLink) {
+        auto link = owner->getExtensionByType<LinkBaseExtension>(true);
+        if (link && link->getLinkedObjectProperty() == this)
+            LinkBaseExtension::refuseCycle(owner, {lValue}, false);
+    }
+
     aboutToSetValue();
 
     // Held (sec 35 L5) while it is to the held file.
@@ -6338,6 +6371,7 @@ std::string PropertyXLink::ImportPaths::map(const std::string& file, Mapped* map
 
 void PropertyXLink::Restore(Base::XMLReader &reader)
 {
+    LinkBaseExtension::AsItWas asItWas;
     // read my element
     reader.readElement("XLink");
     std::string stampAttr,file;
@@ -6700,6 +6734,7 @@ void PropertyXLink::Paste(const Property &from)
     if(!from.isDerivedFrom(PropertyXLink::getClassTypeId()))
         THROWM(Base::TypeError, "Incompatible property to paste to")
 
+    LinkBaseExtension::AsItWas asItWas;
     const auto &other = static_cast<const PropertyXLink&>(from);
     // The pin first: resolving the value reads it.
     _pinVersion = other._pinVersion;

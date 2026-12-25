@@ -91,7 +91,7 @@ bool ViewProviderTrim::setEdit(int ModNum)
 void ViewProviderTrim::unsetEdit(int ModNum)
 {
     if (ModNum == ViewProvider::Default) {
-        QTimer::singleShot(0, &Gui::Control(), qOverload<>(&Gui::ControlSingleton::closeDialog));
+        Gui::Control().closeEditDialogLater(this);
     }
     else {
         PartGui::ViewProviderPart::unsetEdit(ModNum);

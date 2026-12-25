@@ -25,7 +25,6 @@
 #ifndef _PreComp_
 # include <QAction>
 # include <QMenu>
-# include <QTimer>
 
 # include <TopExp.hxx>
 # include <TopTools_IndexedMapOfShape.hxx>
@@ -621,7 +620,7 @@ void ViewProviderThickness::unsetEdit(int ModNum)
 {
     if (ModNum == ViewProvider::Default) {
         // when pressing ESC make sure to close the dialog
-        QTimer::singleShot(0, &Gui::Control(), qOverload<>(&Gui::ControlSingleton::closeDialog));
+        Gui::Control().closeEditDialogLater(this);
     }
     else {
         PartGui::ViewProviderPart::unsetEdit(ModNum);

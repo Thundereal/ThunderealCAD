@@ -168,6 +168,20 @@ public:
     void accept(const TaskOwner &owner);
     void reject(const TaskOwner &owner);
     void closeDialog(const TaskOwner &owner);
+    /** Close \a dlg once the event handled now is done, after \a msec: that
+     * dialog and no other, and nothing if it is closed by then.
+     *
+     * For what cannot close it at once, being called from it. closeDialog()
+     * queued instead names whatever is open by the time it runs: with an
+     * edit in each of two documents, the OK of the one took the panel of the
+     * other away (register 1123).
+     */
+    void closeDialogLater(Gui::TaskView::TaskDialog *dlg, int msec = 0);
+    /** closeDialogLater() of the dialog of \a vp's edit, for its
+     * unsetEdit(): the one of the view the edit runs in, whichever view and
+     * whichever document is in front.
+     */
+    void closeEditDialogLater(const Gui::ViewProvider *vp);
 
     /// The dialog's page in the task view, its content widgets, its owner.
     fastsignals::signal<void (QWidget *, std::vector<QWidget*> &, const TaskOwner &)> signalShowDialog;
@@ -181,7 +195,8 @@ public:
     fastsignals::signal<void ()> signalHostChanged;
 
 public Q_SLOTS:
-    /// These three act on the dialog activeDialog() answers.
+    /// These three act on the dialog activeDialog() answers, and do nothing
+    /// where it answers none. Not to be queued: closeDialogLater()
     void accept();
     void reject();
     void closeDialog();

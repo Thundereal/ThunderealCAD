@@ -3052,6 +3052,159 @@ class TestAdvisor(Base):
                 self.doc.removeObject(gt.Name)
 
 
+class TestDatumLetter(Base):
+    """A datum's letter changed: what cites the datum goes on citing it, by the
+    new letter"""
+
+    def setUp(self):
+        super().setUp()
+        self.doc.UndoMode = 1
+        self.a = self.datum("A", BOTTOM)
+        self.b = self.datum("B", LEFT)
+        self.flat = self.cite(TOP, "A(M)", "B")
+        self.square = self.cite(RIGHT, "A-B")
+        self.recompute()
+
+    def datum(self, letter, point, solid=None):
+        return self.add("Datum", "Datum" + letter, Letter=letter,
+                        Feature=self.feature(point, solid=solid))
+
+    def cite(self, point, *compartments, solid=None):
+        frame = PMI.frame(self.set, list(compartments))
+        return self.add("GeometricTolerance", "GT", Characteristic="Position", Value=0.05,
+                        Feature=self.feature(point, solid=solid), DatumSystem=frame)
+
+    def letter(self, datum, letter):
+        """The letter changed as one undo step"""
+        self.doc.openTransaction("Letter")
+        datum.Letter = letter
+        self.doc.recompute()
+        self.doc.commitTransaction()
+
+    def cited(self, *tolerances):
+        return [list(gt.DatumSystem.Compartments) for gt in tolerances]
+
+    def undefined(self):
+        return sorted({o.Name for o, _, m in PMI.check(self.set) if "is not defined" in m})
+
+    def second(self):
+        """Another solid in the Body, with a datum A of its own"""
+        other = self.doc.addObject("PartDesign::AdditiveBox", "Other")
+        self.body.addObject(other)
+        other.Placement = App.Placement(V(100, 0, 0), App.Rotation())
+        other.NewSolid = True
+        self.recompute()
+        return [s for s in self.body.SolidBodies if s != self.solid][0]
+
+    def test_the_tolerances_follow(self):
+        drawn = self.flat.Presentation.hashCode()
+        self.letter(self.a, "C")
+        self.assertEqual(self.cited(self.flat, self.square), [["C(M)", "B"], ["C-B"]])
+        self.assertEqual(self.undefined(), [])
+        self.assertNotEqual(self.flat.Presentation.hashCode(), drawn, "not drawn again")
+        self.assertEqual(self.doc.UndoCount, 1)
+        self.doc.undo()
+        self.assertEqual(self.a.Letter, "A")
+        self.assertEqual(self.cited(self.flat, self.square), [["A(M)", "B"], ["A-B"]])
+        self.doc.redo()
+        self.assertEqual(self.a.Letter, "C")
+        self.assertEqual(self.cited(self.flat, self.square), [["C(M)", "B"], ["C-B"]])
+        # After an undo the next change starts from the letter it has again
+        self.doc.undo()
+        self.letter(self.a, "D")
+        self.assertEqual(self.cited(self.flat, self.square), [["D(M)", "B"], ["D-B"]])
+
+    def test_those_of_another_solid_do_not(self):
+        second = self.second()
+        theirs = self.datum("A", V(105, 5, 0), solid=second)
+        # The same compartments: one frame object for both solids
+        alone = self.cite(BACK, "A")
+        other = self.cite(V(105, 5, 10), "A", solid=second)
+        self.recompute()
+        self.assertEqual(alone.DatumSystem, other.DatumSystem)
+        self.letter(self.a, "C")
+        self.assertEqual(self.cited(alone, other), [["C"], ["A"]])
+        self.assertEqual(self.undefined(), [])
+        self.letter(theirs, "D")
+        self.assertEqual(self.cited(alone, other), [["C"], ["D"]])
+        self.doc.undo()
+        self.doc.undo()
+        self.assertEqual(self.cited(alone, other), [["A"], ["A"]])
+        self.assertEqual(alone.DatumSystem, other.DatumSystem)
+
+    def test_a_letter_that_can_not_stand_is_waited_out(self):
+        """In use, or no datum letter: the tolerances keep what they cite, and
+        follow to the letter that can stand"""
+        for between in ("B", "c", ""):
+            with self.subTest(between):
+                self.letter(self.a, between)
+                self.assertEqual(self.cited(self.flat, self.square), [["A(M)", "B"], ["A-B"]])
+                self.letter(self.a, "C")
+                self.assertEqual(self.cited(self.flat, self.square), [["C(M)", "B"], ["C-B"]])
+                self.letter(self.a, "A")
+                self.assertEqual(self.cited(self.flat, self.square), [["A(M)", "B"], ["A-B"]])
+
+    def test_two_letters_changed_over(self):
+        self.a.Letter = "B"
+        self.b.Letter = "A"
+        self.recompute()
+        self.assertEqual(self.cited(self.flat, self.square), [["B(M)", "A"], ["B-A"]])
+
+    def test_one_of_two_of_a_letter(self):
+        """Two datums A, a mistake; one of them made C: nobody can tell which a
+        tolerance meant, and it goes on citing the A there is"""
+        twice = self.datum("A", FRONT)
+        self.letter(twice, "C")
+        self.assertEqual(self.cited(self.flat, self.square), [["A(M)", "B"], ["A-B"]])
+
+    def test_a_new_datum_takes_nothing_along(self):
+        """A datum just added has the letter A until it is given its own"""
+        self.doc.removeObject(self.a.Name)
+        self.datum("C", FRONT)
+        self.recompute()
+        self.assertEqual(self.cited(self.flat, self.square), [["A(M)", "B"], ["A-B"]])
+
+    def test_opened_again_nothing_moves(self):
+        self.doc.removeObject(self.b.Name)
+        self.recompute()
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = os.path.join(folder, "letters.FCStd")
+        names = [self.flat.Name, self.square.Name]
+        self.doc.saveAs(path)
+        App.closeDocument(self.doc.Name)
+        self.doc = App.openDocument(path)
+        self.set = self.doc.getObject("PMI")
+        flat, square = (self.doc.getObject(n) for n in names)
+        self.assertEqual(self.cited(flat, square), [["A(M)", "B"], ["A-B"]])
+        self.doc.getObject("DatumA").Letter = "C"
+        self.assertEqual(self.cited(flat, square), [["C(M)", "B"], ["C-B"]])
+
+    def test_a_file_s_own_drawing_gives_way(self):
+        """A STEP file's tolerance is drawn as the file drew it, letters and
+        all: not with another letter"""
+        self.flat.ImportedGraphic = Part.makeLine(V(0, 0, 20), V(10, 0, 20))
+        self.flat.UseImported = True
+        self.recompute()
+        self.assertTrue(self.flat.UseImported)
+        self.letter(self.a, "C")
+        self.assertFalse(self.flat.UseImported)
+        self.doc.undo()
+        self.assertTrue(self.flat.UseImported)
+
+    def test_the_check_names_the_tolerance(self):
+        """Not the reference frame, which nobody sees; the frame only where no
+        tolerance has it"""
+        self.doc.removeObject(self.b.Name)
+        self.doc.recompute()
+        self.assertEqual(self.undefined(), sorted([self.flat.Name, self.square.Name]))
+        self.assertEqual([m for m in self.issues(self.flat, "Error")],
+                         ["datum B is not defined"])
+        frame = self.flat.DatumSystem
+        self.flat.DatumSystem = None
+        self.assertEqual(self.undefined(), sorted([frame.Name, self.square.Name]))
+
+
 class TestUndone(unittest.TestCase):
     """A change of the part undone, and redone: what refers to it has the
     geometry the part has, for whatever is edited next"""

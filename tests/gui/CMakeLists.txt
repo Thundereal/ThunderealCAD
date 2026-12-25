@@ -4936,6 +4936,9 @@ fc_add_gui_test(GuiPMIPanelWidth_tests_run pmi-panel-width.py --timeout 300)
 # present view's; seen at once, the drag then in it; a width only those that hold
 # its line, a diameter none (1114)
 fc_add_gui_test(GuiPMIPlane_tests_run pmi-plane.py --timeout 300)
+# A datum's letter in its panel: the tolerances citing the datum read the new one at
+# once, one undo step; one in use or no letter is refused with the reason (1161)
+fc_add_gui_test(GuiPMIDatumLetter_tests_run pmi-datum-letter.py --timeout 200)
 
 # The 3D model's PMI on a TechDraw page (docs/GDandT.md sec 9, P4): Import
 # Model Annotations makes linked callouts, drawn on the page, in its SVG and

@@ -1083,6 +1083,51 @@ class TestExplodedViewAtSteps(PlacementAsserts, JointTestBase):
         # Nothing written
         self.assertPlc(self.b.Placement, plc(30, 0, 0))
 
+    def testItsShapeAfterAnUndo(self):
+        """A part shortened, undone and redone, and one moved by hand: asked
+        next, the exploded view, the view at a step and a link to it have the
+        shape of the parts as they are, and so has an export made then (1152)"""
+        import os
+        import shutil
+        import tempfile
+
+        import Import
+        import Part
+
+        self.doc.UndoMode = 1
+        view = self.twoSteps()
+        at = self.doc.addObject("Assembly::ExplodedViewAt", "At")
+        at.View = view
+        link = self.doc.addObject("App::Link", "Link")
+        link.LinkedObject = at
+        self.doc.recompute()
+
+        def volumes():
+            return [round(Part.getShape(o).Volume, 6) for o in (self.assembly, view, at, link)]
+
+        self.assertEqual(volumes(), [2000] * 4)
+        self.doc.openTransaction("Shorter")
+        self.doc.A.Length = 8
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        self.assertEqual(volumes(), [1800] * 4)
+        self.doc.undo()
+        self.assertEqual(volumes(), [2000] * 4)
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = os.path.join(folder, "at.step")
+        Import.export([at], path)
+        back = Part.Shape()
+        back.read(path)
+        self.assertAlmostEqual(back.Volume, 2000, places=3)
+        self.doc.redo()
+        self.assertEqual(volumes(), [1800] * 4)
+        # Moved, before any recompute
+        was = Part.getShape(view).BoundBox.YMax
+        self.doc.A.Placement = plc(0, 40, 0)
+        self.assertAlmostEqual(Part.getShape(view).BoundBox.YMax, was + 40)
+        self.assertAlmostEqual(Part.getShape(at).BoundBox.YMax, was + 40)
+
     def testDrawnAgainAfterAWorker(self):
         """A part of the assembly recomputed by a worker: what draws the
         exploded view depends on no part, is due as the assembly has moved

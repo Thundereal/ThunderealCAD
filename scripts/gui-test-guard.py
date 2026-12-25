@@ -97,8 +97,8 @@ if sys.platform == "win32" and os.environ.get("GT_DESKTOP", "").lower() == "scre
         0, 0, 0, 0, _SWP_NOSIZE | _SWP_NOMOVE | _SWP_NOACTIVATE)
 
 # GT_CHECKS (scripts/gui-test.cmd): what has to hold whatever the test does, recorded for
-# scripts/gui-test-checks.py -- every message box shown, with its text, one left up for
-# 5 s closed so that the run goes on; and at quit, the documents still open.
+# scripts/gui-test-checks.py -- every message box shown, with its text, a modal one left
+# up for 5 s closed so that the run goes on; and at quit, the documents still open.
 if os.environ.get("GT_CHECKS"):
     from PySide import QtWidgets
 
@@ -126,6 +126,10 @@ if os.environ.get("GT_CHECKS"):
                 visible = False
             if not visible:
                 del _boxes[key]
+                continue
+            # One that is not modal stops nothing, and may be meant to stay (what a
+            # drawing does not show, tests/gui/pmi-views-filled.py)
+            if not box.isModal():
                 continue
             entry[1] += 1
             if entry[1] >= 100:

@@ -7,11 +7,13 @@
 #include "gtest/gtest.h"
 
 #include <algorithm>
+#include <chrono>
 #include <functional>
 #include <iostream>
 #include <iterator>
 #include <map>
 #include <set>
+#include <thread>
 #include <tuple>
 #include <vector>
 #include <sqlite3.h>
@@ -1326,6 +1328,11 @@ TEST_F(TransactionLogTest, evictsUnnamedVersions)
     EXPECT_EQ(versions[1].num, 5);
     EXPECT_TRUE(store.manifest(1).empty());
     EXPECT_TRUE(store.manifest(4).empty());
+    // What only they held is collected for several of them together, later
+    // (register 1103); the store says that some waits
+    EXPECT_TRUE(store.uncollected());
+    ASSERT_TRUE(store.collect());
+    EXPECT_FALSE(store.uncollected());
     EXPECT_FALSE(store.hasEntity(docxml[0]));
     EXPECT_FALSE(store.hasEntity(docxml[1]));
     EXPECT_TRUE(store.hasEntity(docxml[2]));
@@ -1394,6 +1401,265 @@ TEST_F(TransactionLogTest, versionsEvictedOneAfterAnotherDoNotReadTheStoreEachTi
     App::LogVersion gone;
     EXPECT_FALSE(store.getVersion(35, gone));
     EXPECT_TRUE(store.manifest(35).empty());
+}
+
+namespace
+{
+/// TransactionLogKeepVersions for the length of a case
+struct KeepVersions
+{
+    explicit KeepVersions(long keep)
+        : before(App::DocumentParams::getTransactionLogKeepVersions())
+    {
+        App::DocumentParams::setTransactionLogKeepVersions(keep);
+    }
+    ~KeepVersions()
+    {
+        App::DocumentParams::setTransactionLogKeepVersions(before);
+    }
+    long before;
+};
+
+/// An edit of `obj` and a version after it, as a hand-over to a worker takes
+void editAndVersion(App::Document* doc, App::FeatureTest* obj, int value)
+{
+    doc->openTransaction("edit");
+    obj->Integer.setValue(value);
+    doc->commitTransaction();
+    ASSERT_GT(doc->snapshotToLog(), 0);
+}
+
+/// Waits for a collection to go through with no flush: one would have it
+/// give way
+bool collectedByItself(int64_t atLeast = 1)
+{
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    while (App::TransactionStore::collections() < atLeast) {
+        if (std::chrono::steady_clock::now() > end)
+            return false;
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    return true;
+}
+}  // namespace
+
+// Register 1103. The leavings of evicted versions are collected by a job on
+// the log's thread. A flush that comes meanwhile -- a hand-over, a read of
+// the log -- does not wait for it: the collection gives way, nothing is
+// changed, and it is made later, in a quiet moment.
+TEST_F(TransactionLogTest, aFlushDoesNotWaitForTheCollectionOfWhatVersionsLeft)
+{
+    doc()->openTransaction("create");
+    auto obj = make("Obj");
+    doc()->commitTransaction();
+    KeepVersions keep(5);
+    // five kept, sixteen dropped: as many as are collected together
+    for (int i = 0; i < 21; ++i) {
+        editAndVersion(doc(), obj, i);
+        log().flush();
+    }
+    ASSERT_TRUE(log().store().uncollected());
+    ASSERT_EQ(log().store().versions().size(), 5u);
+    App::TransactionStore::collections(true);
+    App::TransactionStore::graphWalks(true);
+
+    // The next job has the collection queued behind it. Held until the
+    // flush is waiting, whatever the box's speed
+    App::transactionLogSeamHold(true);
+    doc()->openTransaction("edit");
+    obj->Integer.setValue(100);
+    doc()->commitTransaction();
+    log().flush();
+    EXPECT_EQ(App::TransactionStore::graphWalks(), 0) << "the flush waited for a walk";
+    EXPECT_EQ(App::TransactionStore::collections(), 0);
+    EXPECT_TRUE(log().store().uncollected()) << "what it left is forgotten";
+
+    // Some more, and nobody waiting: it goes through by itself
+    for (int i = 0; i < 8; ++i) {
+        editAndVersion(doc(), obj, 200 + i);
+        log().flush();
+    }
+    App::TransactionStore::collections(true);
+    doc()->openTransaction("edit");
+    obj->Integer.setValue(300);
+    doc()->commitTransaction();
+    EXPECT_TRUE(collectedByItself());
+    EXPECT_FALSE(log().store().uncollected());
+    EXPECT_EQ(log().store().versions().size(), 5u);
+}
+
+// Register 1103. With every edit flushed at once a collection that always
+// gave way would be put off for ever, and the store would only grow: past
+// 64 versions' leavings one goes through, waited for.
+TEST_F(TransactionLogTest, whatVersionsLeftIsCollectedInARunOfEditsWithNoPause)
+{
+    doc()->openTransaction("create");
+    auto obj = make("Obj");
+    doc()->commitTransaction();
+    KeepVersions keep(5);
+    log().flush();
+    App::TransactionStore::collections(true);
+    for (int i = 0; i < 72; ++i) {
+        // held until each flush waits, so that each one has it give way
+        App::transactionLogSeamHold(true);
+        editAndVersion(doc(), obj, i);
+        log().flush();
+    }
+    EXPECT_GE(App::TransactionStore::collections(), 1);
+    EXPECT_EQ(log().store().versions().size(), 5u);
+}
+
+// Register 1103. The user's own Save collects at once: the file is to hold
+// only what is kept.
+TEST_F(TransactionLogTest, aSaveCollectsWhatVersionsLeft)
+{
+    doc()->openTransaction("create");
+    auto obj = make("Obj");
+    doc()->commitTransaction();
+    KeepVersions keep(2);
+    for (int i = 0; i < 6; ++i)
+        editAndVersion(doc(), obj, i);
+    ASSERT_TRUE(log().store().uncollected());
+    const std::string path = tmp() + "txnlog-save-collects.FCStd";
+    removeAtEnd(path);
+    ASSERT_TRUE(doc()->saveAs(path.c_str()));
+    EXPECT_FALSE(log().store().uncollected());
+}
+
+// Register 1103. A session that ended, or died, between dropping versions
+// and collecting what they left: the log says so, and the next session that
+// opens it collects.
+TEST_F(TransactionLogTest, whatACrashedSessionLeftIsCollectedByTheNext)
+{
+    doc()->openTransaction("create");
+    auto obj = make("Obj");
+    doc()->commitTransaction();
+    KeepVersions keep(5);
+    for (int i = 0; i < 9; ++i)
+        editAndVersion(doc(), obj, i);
+    ASSERT_TRUE(log().store().uncollected());
+    log().flush();
+
+    const std::string crashed = tmp() + "txnlog-crashed-uncollected";
+    Base::FileInfo(crashed).deleteDirectoryRecursive();
+    const std::string from = doc()->TransientDir.getStrValue() + "/history";
+    Base::FileInfo(crashed + "/history").createDirectories();
+    Base::FileInfo(crashed + "/blobs").createDirectories();
+    removeAtEnd(crashed);
+    for (const auto& file : Base::FileInfo(from).getDirectoryContent()) {
+        if (file.isFile())
+            ASSERT_TRUE(file.copyTo((crashed + "/history/" + file.fileName()).c_str()));
+    }
+
+    App::TransactionStore::collections(true);
+    auto again = App::GetApplication().recoverDocument(crashed.c_str(), false);
+    ASSERT_TRUE(again);
+    const std::string name = again->getName();
+    auto robj = dynamic_cast<App::FeatureTest*>(again->getObject("Obj"));
+    ASSERT_TRUE(robj);
+    EXPECT_EQ(robj->Integer.getValue(), 8);
+    // The recovery's own reads of the log have the first try give way; some
+    // more versions, and nobody waiting. A collection is queued behind a job
+    // posted, never by the log's thread itself, and that thread counts the
+    // versions dropped as it comes to them: so the user goes on working
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    for (int i = 0; App::TransactionStore::collections() < 1; ++i) {
+        ASSERT_LT(std::chrono::steady_clock::now(), end) << "not collected after " << i
+                                                         << " versions";
+        editAndVersion(again, robj, 100 + i);
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+    App::GetApplication().closeDocument(name.c_str());
+}
+
+// Register 1103. The store's side: versions dropped are gone at once, what
+// only they held stays and is said to wait, over a close and an open too; a
+// collection told to give way in the middle of its reading changes nothing;
+// one that goes through leaves what evictVersions() leaves.
+TEST_F(TransactionLogTest, whatDroppedVersionsHeldWaitsForACollection)
+{
+    const std::string pathA = tmp() + "txnlog-dropped-a.db";
+    const std::string pathB = tmp() + "txnlog-dropped-b.db";
+    const std::string skel(40, 'c');
+    auto part = [](int version, int i) {
+        return App::hashBytes(std::to_string(version) + " part " + std::to_string(i));
+    };
+    std::string composites[2];
+    int64_t nums[2] = {0, 0};
+    constexpr int parts = 1500;   // enough for SQLite to ask, and the walk
+    {
+        auto store = App::TransactionStore::openSQLite(pathA);
+        auto put = [&](const std::string& hash, const char* kind, const std::string& bytes,
+                       std::vector<App::LogRef> refs = {}) {
+            App::LogEntity e;
+            e.hash = hash;
+            e.kind = kind;
+            e.size = bytes.size();
+            e.data = bytes;
+            e.refs = std::move(refs);
+            store->putEntity(e);
+        };
+        store->beginBatch();
+        put(skel, "skeleton", "<a>");
+        for (int v = 0; v < 2; ++v) {
+            std::string data = "skeleton " + skel + "\nc Obj\n";
+            for (int i = 0; i < parts; ++i) {
+                put(part(v, i), "prop", std::to_string(i));
+                data += "p " + std::to_string(i) + " " + part(v, i) + " P" + std::to_string(i)
+                    + "\n";
+            }
+            composites[v] = App::hashBytes(data);
+            put(composites[v], "composite", data, {App::LogRef {skel, "skeleton", ""}});
+            App::LogVersion version;
+            version.kind = "unnamed";
+            store->addVersion(version, {{"Document.xml", composites[v]}});
+            nums[v] = version.num;
+        }
+        store->commitBatch();
+        EXPECT_FALSE(store->uncollected());
+        store->copyTo(pathB);
+
+        store->dropVersions({nums[0]});
+        App::LogVersion gone;
+        EXPECT_FALSE(store->getVersion(nums[0], gone));
+        EXPECT_EQ(store->versions().size(), 1u);
+        EXPECT_TRUE(store->uncollected());
+        EXPECT_TRUE(store->hasEntity(composites[0]));
+    }
+    auto store = App::TransactionStore::openSQLite(pathA);
+    EXPECT_TRUE(store->uncollected()) << "forgotten over a close and an open";
+
+    // Told to give way at each of its asks in turn, as long as there is
+    // one: before a statement, inside one, in the walk, in the deleting
+    int asks = 0;
+    int stopAt = 0;
+    bool through = false;
+    for (int step = 0; !through && step < 200; ++step) {
+        asks = 0;
+        stopAt = 1 + step * 7;
+        through = store->collect([&]() { return ++asks >= stopAt; });
+        if (through)
+            break;
+        ASSERT_TRUE(store->uncollected()) << "gave way at ask " << stopAt;
+        ASSERT_TRUE(store->hasEntity(composites[0])) << "gave way at ask " << stopAt;
+        ASSERT_TRUE(store->hasEntity(part(0, parts - 1))) << "gave way at ask " << stopAt;
+        ASSERT_TRUE(store->hasEntity(part(1, 0))) << "gave way at ask " << stopAt;
+    }
+    EXPECT_GT(stopAt, 1) << "never asked";
+    EXPECT_TRUE(through);
+    EXPECT_FALSE(store->uncollected());
+    EXPECT_FALSE(store->hasEntity(composites[0]));
+    EXPECT_FALSE(store->hasEntity(part(0, 0)));
+    EXPECT_TRUE(store->hasEntity(composites[1]));
+    EXPECT_TRUE(store->hasEntity(part(1, parts - 1)));
+
+    auto other = App::TransactionStore::openSQLite(pathB);
+    other->evictVersions({nums[0]});
+    EXPECT_EQ(store->differences(pathB), std::vector<std::string>());
+    store.reset();
+    other.reset();
+    Base::FileInfo(pathA).deleteFile();
+    Base::FileInfo(pathB).deleteFile();
 }
 
 TEST_F(TransactionLogTest, aNamedVersionIsAFullAnchor)

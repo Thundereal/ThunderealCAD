@@ -1009,8 +1009,14 @@ public:
     bool composeEntry(const std::string& data, std::string& out);
     /// Unnamed versions over `keep` (DocumentParams::TransactionLogKeepVersions,
     /// read when the job was posted) go, oldest first (sec 16.3). Worker
-    /// thread, after a version is added.
-    void evictVersions(long keep);
+    /// thread, after a version is added. What only they held is collected
+    /// with `collectNow`, and else left for collectLeavings() (register
+    /// 1103): a collection reads all the store holds.
+    void evictVersions(long keep, bool collectNow = false);
+    /// What evicted versions left, collected: a job of its own, queued by
+    /// post() once CollectAfter versions' leavings wait. It gives way to a
+    /// flush until CollectAtLatest wait. Worker thread.
+    void collectLeavings();
     /// The cache tier held under its budget (TransactionStore::evictTier,
     /// sec 37.13). Worker thread, a job of its own: between two jobs
     /// every value put is named by a row.
@@ -1156,6 +1162,17 @@ public:
     /// The last ordinal given in each session of this process (sec 30.3
     /// S.e); main thread.
     std::map<int64_t, int64_t> _ordinals;
+    /** The store, and its one connection. Two threads use it, by turns:
+     * the log's own thread while it runs a job, and the main thread once it
+     * has flushed (FlushingStore::inner(): flush(), then the caller's own
+     * statements). The turn is kept by one rule: NOTHING BEGINS BY ITSELF
+     * ON THE LOG'S THREAD. It runs what post() queued, and post() is the
+     * main thread's; so "flushed" means "at rest until I post again". A job
+     * that started on a timer of the thread's own would run its transaction
+     * beside the main thread's statements. What is to be done later is
+     * therefore queued by post() at its next call (the cache budget's look,
+     * the collection of what evicted versions left), never from inside.
+     */
     std::unique_ptr<TransactionStore> _store;
     class FlushingStore;
     std::unique_ptr<FlushingStore> _reader;
@@ -1180,6 +1197,23 @@ public:
     uint64_t _cacheWrittenBytes {0};
     uint64_t _cacheWrittenValues {0};
     std::atomic<bool> _cacheDue {true};
+    /// The versions dropped whose leavings no collection has gone through
+    /// for (TransactionStore::dropVersions(), register 1103): counted by
+    /// the worker as it drops them, set on open where the store says a
+    /// session before left some, read by post().
+    std::atomic<long> _uncollected {0};
+    /// A collection is queued. Set by post(), cleared by the worker.
+    std::atomic<bool> _collectQueued {false};
+    /// The flushes waiting for the worker: a collection gives way to one.
+    std::atomic<int> _flushWaiting {0};
+    /// Leavings of so many versions are collected together, behind the next
+    /// job posted; after a collection that gave way, when so many more
+    /// wait; and of so many at the latest, whoever waits.
+    static constexpr long CollectAfter = 16;
+    static constexpr long CollectStep = 8;
+    static constexpr long CollectAtLatest = 64;
+    /// The count of _uncollected the next collection is queued at.
+    std::atomic<long> _collectAt {CollectAfter};
     /// The ids the store's string table holds, and the largest, as posted
     /// (sec 27.50 item 2); the hasher whose strings the store's were last
     /// taken into (loadStrings). Main thread.

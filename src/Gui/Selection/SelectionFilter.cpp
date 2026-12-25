@@ -77,18 +77,27 @@ bool SelectionFilterGate::allow(App::Document* /*pDoc*/, App::DocumentObject*pOb
 // ----------------------------------------------------------------------------
 
 SelectionGatePython::SelectionGatePython(const Py::Object& obj)
-  : gate(obj)
+  : gate(obj.ptr())
 {
+    Base::PyGILStateLocker lock;
+    Py_INCREF(gate);
 }
 
-SelectionGatePython::~SelectionGatePython() = default;
+SelectionGatePython::~SelectionGatePython()
+{
+    // An edit's gate goes with the edit's own selection, and an edit may end
+    // from the event queue, with no Python call around it
+    Base::PyGILStateLocker lock;
+    Py_DECREF(gate);
+}
 
 bool SelectionGatePython::allow(App::Document* doc, App::DocumentObject* obj, const char* sub)
 {
     Base::PyGILStateLocker lock;
     try {
-        if (this->gate.hasAttr(std::string("allow"))) {
-            Py::Callable method(this->gate.getAttr(std::string("allow")));
+        Py::Object pyGate(gate);
+        if (pyGate.hasAttr(std::string("allow"))) {
+            Py::Callable method(pyGate.getAttr(std::string("allow")));
             Py::Object pyDoc = Py::asObject(doc->getPyObject());
             Py::Object pyObj = Py::asObject(obj->getPyObject());
             Py::Object pySub = Py::None();

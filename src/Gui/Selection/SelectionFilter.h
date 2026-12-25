@@ -136,7 +136,9 @@ public:
     bool allow(App::Document*, App::DocumentObject*, const char*) override;
 
 private:
-    Py::Object gate;
+    /// Held by hand: a Py::Object member would let go of it after the
+    /// destructor's body, where its lock is gone again (register 1176)
+    PyObject* gate;
 };
 
 /**

@@ -361,6 +361,15 @@ public:
                 ReferenceVector& picks = pickVector(addedRef);
                 picks.push_back(addedRef);
                 picked.push_back(addedRef);
+                if (&picks == &selFaces && picks.size() > 1 && !dims.empty()) {
+                    // An area is one face's: with it on the way to its place, a
+                    // face under the click is paper (register 1109) -- another
+                    // one, or a section's cut, which lies over the view's own
+                    deselect(addedRef);
+                    dropPick(addedRef);
+                    finalizeCommand();// may end the tool: nothing of it after
+                    return;
+                }
                 if (DrawUtil::getGeomTypeFromName(addedRef.getSubName()) == "Face") {
                     // the area's leader ends where its face was clicked
                     QPointF p = toViewLocal(mousePos);

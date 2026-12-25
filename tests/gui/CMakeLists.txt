@@ -4909,6 +4909,9 @@ fc_add_gui_test(GuiPMIEditPanel_tests_run pmi-edit-panel.py --timeout 200)
 # What an annotation is on, a list in its panel: Pick replaces, Ctrl and the plus
 # add, the minus and Ctrl take out; the kinds the elements have (1143)
 fc_add_gui_test(GuiPMIReferenceList_tests_run pmi-reference-list.py --timeout 300)
+# A line of that list lights its element while the pointer is on it, and never after;
+# Delete takes the line out and not the annotation (1143)
+fc_add_gui_test(GuiPMIListLights_tests_run pmi-list-lights.py --timeout 200)
 # The panel goes on to the next annotation double clicked: it stays up, each one an
 # undo step, Cancel takes back everything since it opened, the one shown is the one
 # that is dragged (1150, first part)

@@ -2726,6 +2726,23 @@ The panel has the letter in its first row. It takes what the datum can have
 and says why not otherwise. The check names the tolerance that cites a letter
 of no datum; the frame, an object nobody sees, only where no tolerance has it.
 
+### 10.37 The panel goes on from one annotation to the next (register 1150, first part, 2026-12-25)
+
+A second annotation double clicked while the panel is up is shown in that
+panel; it used to close and open again. `TaskDlgCallout::setObject()` ends the
+present one's undo step, fills the boxes for the next and opens its step. The
+boxes stay, what is in them is made anew, as each kind has its own rows.
+
+- **One edit.** The program's edit stays that of the annotation the panel was
+  opened on (`host()`). Its view provider hands the pointer to the one shown
+  (`ViewProviderCallout::shown()`), so that one is dragged and no other.
+- **Undo (user, 2026-12-25).** Each annotation is an undo of its own, also after
+  OK; Cancel takes back everything since the panel opened, on every annotation;
+  one redo brings all of it back (docs/MultiViewEdit.md sec 12.11).
+- A value typed and not confirmed belongs to the one it was typed for. The one
+  shown deleted, the panel closes and keeps the rest. An annotation of another
+  document is still another edit.
+
 ## 11. Decisions (made 2026-11-19)
 
 1. **Names**: the upstream proposal's (#29772, [A8]) where the concepts match --

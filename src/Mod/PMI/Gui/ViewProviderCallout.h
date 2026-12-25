@@ -131,9 +131,10 @@ public:
     /// tolerance's has the frame builder too
     bool setEdit(int ModNum) override;
     void unsetEdit(int ModNum) override;
-    /// Opens the panel. With another annotation's panel up, that one is
-    /// taken as with OK first; any other panel stays, and this is refused. A
-    /// double click in a 3D view on the annotation comes here as well
+    /// Opens the panel. With another annotation's panel up, that panel goes
+    /// on to this one (TaskDlgCallout::setObject()); any other panel stays,
+    /// and this is refused. A double click in a 3D view on the annotation
+    /// comes here as well
     bool doubleClicked() override;
     /// The next setEdit() is of an annotation its command has just made and
     /// whose step is still open: the panel goes on in that step
@@ -150,6 +151,9 @@ public:
     bool mouseButtonPressed(int button, bool pressed, const SbVec2s& cursorPos,
                             const Gui::ViewerContext* viewer) override;
     bool mouseMove(const SbVec2s& cursorPos, Gui::ViewerContext* viewer) override;
+    /// The panel goes on to another annotation: no drag, nothing lit, the
+    /// pointer as it was
+    void letGo();
     /// Edited no more in \a viewer: its pointer and its navigation as before
     void unsetEditViewer(Gui::ViewerContext* viewer) override;
     /// The annotation whose Plane places \a callout: itself, or the one it is
@@ -219,6 +223,9 @@ private:
     void colourOutline();
     bool _hovered = false;
 
+    /// This one in edit and the panel gone on to another: that one, which
+    /// the pointer is about; else null
+    ViewProviderCallout* shown() const;
     /// Whether the pointer at \a cursorPos is on its strokes with its panel
     /// up: where a press takes it for a drag
     bool grips(const SbVec2s& cursorPos, const Gui::ViewerContext* viewer) const;

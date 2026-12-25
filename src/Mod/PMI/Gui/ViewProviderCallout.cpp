@@ -1021,7 +1021,8 @@ bool ViewProviderCallout::setEdit(int ModNum)
         // Its own panel, still up: shown. Another annotation's is not this
         // one's -- the edit is refused, as with any other dialog open
         auto mine = qobject_cast<TaskDlgCallout*>(dlg);
-        if (mine && mine->object() == callout) {
+        if (mine && (mine->object() == callout || mine->host() == callout)) {
+            mine->setObject(callout);
             Gui::Control().showDialog(dlg);
             if (pickNext) {
                 mine->startPick();
@@ -1102,9 +1103,19 @@ bool ViewProviderCallout::doubleClicked()
             // A panel of something else is up: it stays, with what is in it
             return false;
         }
+        auto host = mine->host();
+        if (mine->object() != callout && host
+            && host->getDocument() == callout->getDocument()) {
+            // From one annotation to the next: the panel goes on to it
+            mine->setObject(callout);
+            if (pickNext) {
+                mine->startPick();
+            }
+            return true;
+        }
         if (mine->object() != callout) {
-            // From one annotation to the next: the one in the panel is taken
-            // as with OK, and this one opens once its panel is gone
+            // One of another document: that edit is taken as with OK, and
+            // this one opens once its panel is gone
             Gui::Control().accept(dlg->owner());
             App::DocumentObjectT next(callout);
             const bool pick = pickNext;
@@ -1134,7 +1145,10 @@ void ViewProviderCallout::unsetEdit(int ModNum)
         // Ended from elsewhere than its panel's buttons (End edit): what the
         // panel changed is kept, one undo step
         auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
-        if (mine && mine->object() == getObject()) {
+        if (mine && mine->host() == getObject()) {
+            if (auto other = shown()) {
+                other->letGo();
+            }
             mine->keep();
         }
         Gui::Control().closeEditDialogLater(this);
@@ -1181,7 +1195,11 @@ bool spaceOf(const Gui::ViewerContext* viewer, SoNode* node, Base::Placement& sp
 
 bool ViewProviderCallout::presentView(gp_Ax3& frame) const
 {
-    auto viewer = dynamic_cast<Gui::View3DInventorViewer*>(getEditViewer());
+    // The view the panel's edit is in: of the annotation it was opened on
+    auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
+    auto host = mine ? Gui::Application::Instance->getViewProvider(mine->host()) : nullptr;
+    auto viewer = dynamic_cast<Gui::View3DInventorViewer*>(host ? host->getEditViewer()
+                                                                : getEditViewer());
     if (!viewer) {
         // The panel is made before the edit has its view: the one in front
         auto gdoc = getDocument();
@@ -1207,6 +1225,9 @@ bool ViewProviderCallout::presentView(gp_Ax3& frame) const
 bool ViewProviderCallout::mouseButtonPressed(int button, bool pressed, const SbVec2s& cursorPos,
                                              const Gui::ViewerContext* viewer)
 {
+    if (auto other = shown()) {
+        return other->mouseButtonPressed(button, pressed, cursorPos, viewer);
+    }
     if (button == 2 && pressed && viewer && viewer->isEditing() && !_drag.pressed) {
         // The right button is the menu's -- Reattach is in it -- and a view
         // opens its menu only where no edit has the pointer (mouseMove())
@@ -1290,10 +1311,36 @@ bool ViewProviderCallout::grips(const SbVec2s& cursorPos, const Gui::ViewerConte
     return hit != nullptr;
 }
 
+ViewProviderCallout* ViewProviderCallout::shown() const
+{
+    auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
+    if (!mine || !mine->object() || mine->host() != getObject()
+        || mine->object() == getObject()) {
+        return nullptr;
+    }
+    return freecad_cast<ViewProviderCallout*>(
+        Gui::Application::Instance->getViewProvider(mine->object()));
+}
+
+void ViewProviderCallout::letGo()
+{
+    _drag = Drag();
+    setHovered(false);
+    auto mine = qobject_cast<TaskDlgCallout*>(Gui::Control().activeDialog());
+    auto host = mine ? Gui::Application::Instance->getViewProvider(mine->host()) : nullptr;
+    auto viewer = host ? host->getEditViewer() : nullptr;
+    if (viewer && viewer->isEditing()) {
+        viewer->setEditing(false);
+    }
+}
+
 void ViewProviderCallout::unsetEditViewer(Gui::ViewerContext* viewer)
 {
     // The edit over, or taken by another view, in the middle of a drag: the
     // drag is over too
+    if (auto other = shown()) {
+        other->letGo();
+    }
     _drag = Drag();
     setHovered(false);
     if (viewer && viewer->isEditing()) {
@@ -1306,6 +1353,9 @@ bool ViewProviderCallout::mouseMove(const SbVec2s& cursorPos, Gui::ViewerContext
 {
     if (!viewer) {
         return false;
+    }
+    if (auto other = shown()) {
+        return other->mouseMove(cursorPos, viewer);
     }
     if (!_drag.pressed) {
         // While it is edited the view lights nothing of it under the pointer,

@@ -173,6 +173,8 @@ struct EditSession
     /// above it when the edit ends is the edit's, a panel's OK step among
     /// them, which no session records
     int startStep = 0;
+    /// Its steps stay undos of their own (Document::keepEditStepsApart)
+    bool stepsApart = false;
     /// Being ended (Document::_resetEditSession): what its edit mode does
     /// on the way out -- deleting the edited object -- does not end it
     /// again
@@ -1785,6 +1787,7 @@ void Document::_resetEditSession(EditSession *s)
     // takes the edit, its steps reachable one by one in the drop-down. Once
     // the event that ended it is done, as the step OK opened is committed
     // then; Cancel takes them back first, and they go back as one redo.
+    // Not those of an edit that asked for its steps to stay apart.
     std::vector<int> group;
     if (s->firstStep)
         group.push_back(s->firstStep);
@@ -1804,7 +1807,7 @@ void Document::_resetEditSession(EditSession *s)
                 && std::find(group.begin(), group.end(), step.id) == group.end())
             group.push_back(step.id);
     }
-    if (group.size() > 1) {
+    if (group.size() > 1 && !s->stepsApart) {
         QTimer::singleShot(0, [docName = std::string(getDocument()->getName()), group]() {
             if (auto doc = App::GetApplication().getDocument(docName.c_str()))
                 doc->groupSteps(group);
@@ -1995,6 +1998,14 @@ std::vector<int> Document::editStepsOf(const ViewProvider *vp) const
             return s->steps;
     }
     return {};
+}
+
+void Document::keepEditStepsApart(const ViewProvider *vp)
+{
+    for (auto &s : d->_editSessions) {
+        if (s->viewProvider == vp)
+            s->stepsApart = true;
+    }
 }
 
 namespace {

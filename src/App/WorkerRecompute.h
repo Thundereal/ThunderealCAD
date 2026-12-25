@@ -221,6 +221,22 @@ public:
     /// Whether `obj` is not executed in this process: its recompute crashed
     /// a worker on what it reads now
     static bool crashed(const DocumentObject& obj);
+    /** What is kept of `obj` having crashed a worker, for a copy of it to
+     * take along (docs/WorkerProcess.md sec 121): CrashRefused, it is not
+     * executed on what it reads now, here or there; CrashRisky, a recompute
+     * reaching it is a worker's first. 0 where nothing is kept. Kept by
+     * name and document, and for this run of the program only.
+     */
+    enum CrashRecord
+    {
+        CrashRefused = 1,
+        CrashRisky = 2,
+    };
+    static int crashRecord(const DocumentObject& obj);
+    /// `copy`, made of an object with that crashRecord(), is known by it
+    /// too: it reads what its original read. Refused, it is left in an
+    /// error that says so
+    static void inheritCrashRecord(DocumentObject& copy, int record);
 
     /// In a worker: whether its last recompute job sent the value of
     /// `prop` of `obj` (docs/WorkerProcess.md sec 29)

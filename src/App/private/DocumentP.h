@@ -115,6 +115,10 @@ struct DocumentP
     /// An import's objects by id: the name each had in the stream, which a
     /// paste's answers name it by (sec 37.9)
     std::unordered_map<long, std::string> broughtNames;
+    /// An import's objects by id: what was kept of the original of each
+    /// having crashed a worker, written with its copy
+    /// (WorkerRecompute::crashRecord; docs/WorkerProcess.md sec 121)
+    std::unordered_map<long, int> broughtCrash;
     /// The clashes of the import under way (sec 36.4), and whether what it
     /// brings was copied from this very document, which is never asked.
     std::vector<Document::ImportClash> importClashes;

@@ -5,9 +5,6 @@
 
 #include "gtest/gtest.h"
 
-#ifndef _WIN32
-
-#include <csignal>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -16,7 +13,15 @@
 #include <string>
 #include <vector>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <csignal>
 #include <sys/resource.h>
+#endif
 
 #include "App/Application.h"
 #include "App/Document.h"
@@ -34,6 +39,7 @@
 namespace
 {
 
+#ifndef _WIN32
 /// No file grows past `bytes` while it lives: a write stops there, as on a
 /// full disk
 class Room
@@ -59,6 +65,7 @@ private:
     struct rlimit _had {};
     void (*_handler)(int);
 };
+#endif
 
 /// The file a save wrote goes before it takes its name, as with a network
 /// folder that goes away
@@ -84,7 +91,8 @@ protected:
         _dated = App::DocumentParams::getUseFCBakExtension();
         App::DocumentParams::setCreateBackupFiles(true);
         App::DocumentParams::setCountBackupFiles(1);
-        _dir = Base::FileInfo::getTempFileName("SaveFails");
+        _dir = std::filesystem::path(Base::FileInfo::getTempFileName("SaveFails"))
+                   .generic_string();
         ASSERT_TRUE(Base::FileInfo(_dir).createDirectory());
         _name = App::GetApplication().getUniqueDocumentName("saveFails");
         _doc = App::GetApplication().newDocument(_name.c_str(), "testUser");
@@ -128,7 +136,7 @@ protected:
         for (const auto& it : std::filesystem::recursive_directory_iterator(_dir)) {
             if (it.is_regular_file() && it.path().filename().string().rfind(".~", 0) != 0) {
                 std::ifstream in(it.path(), std::ios::binary);
-                found[it.path().string()] = {std::istreambuf_iterator<char>(in),
+                found[it.path().generic_string()] = {std::istreambuf_iterator<char>(in),
                                              std::istreambuf_iterator<char>()};
             }
         }
@@ -155,6 +163,7 @@ protected:
         }
     }
 
+#ifndef _WIN32
     /// `save` with no more room than `bytes` for a file raises, naming `file`
     template<typename Save>
     void refused(rlim_t bytes, const std::string& file, Save save) const
@@ -175,6 +184,7 @@ protected:
         EXPECT_TRUE(!raised || what.find(Base::FileInfo(file).fileName()) != std::string::npos)
             << what;
     }
+#endif
 
     /// `save` raises where what it wrote cannot take its name
     template<typename Save>
@@ -220,6 +230,7 @@ private:
     std::mt19937 _random {933};
 };
 
+#ifndef _WIN32  // no limit on a file's size to be set there
 TEST_F(SaveFailsTest, twoInARowLeaveTheFileAndItsBackup)
 {
     const std::string file = path("part.FCStd");
@@ -290,6 +301,7 @@ TEST_F(SaveFailsTest, withTheBackupPolicyOffTheFileStays)
     EXPECT_EQ(what.rfind("Not saved: ", 0), 0U) << what;
     EXPECT_EQ(what.find("part.FCStd."), std::string::npos) << what;
 }
+#endif
 
 TEST_F(SaveFailsTest, aNewFileThatCannotTakeItsNameLeavesTheOldAndItsBackup)
 {
@@ -435,7 +447,11 @@ TEST_F(SaveFailsTest, aLinkToTheDocumentStaysAndItsBackupIsAFileOfItsOwn)
         ASSERT_TRUE(_doc->saveAs(file.c_str()));
         fs::remove(one);
         fs::remove(two);
-        fs::create_symlink(file, two);
+        std::error_code refusedLink;
+        fs::create_symlink(file, two, refusedLink);
+        if (refusedLink) {
+            GTEST_SKIP() << "no symbolic link can be made here: " << refusedLink.message();
+        }
         fs::create_symlink(two, one);
         ASSERT_TRUE(_doc->saveAs(one.string().c_str()));
         const std::string was = all().at(file);
@@ -448,7 +464,7 @@ TEST_F(SaveFailsTest, aLinkToTheDocumentStaysAndItsBackupIsAFileOfItsOwn)
         const auto now = all();
         int same = 0;
         for (const auto& it : fs::directory_iterator(fs::path(file).parent_path())) {
-            const auto bytes = now.find(it.path().string());
+            const auto bytes = now.find(it.path().generic_string());
             if (it.is_symlink() || it.path() == fs::path(file) || bytes == now.end()
                 || bytes->second != was)
                 continue;
@@ -480,6 +496,48 @@ TEST_F(SaveFailsTest, aFileThatMayNotBeWrittenIsReplacedAndKept)
     opens(file, _text->getValue());
 }
 
+#ifdef _WIN32
+TEST_F(SaveFailsTest, aFileAnotherProgramReadsStaysAloneUntilItIsLetGo)
+{
+    // Another program has the document open and shares reading only: no file can
+    // take its name, and the second name it got for a backup goes again
+    namespace fs = std::filesystem;
+    for (const bool dated : {true, false}) {
+        SCOPED_TRACE(dated ? "dated" : "numbered");
+        App::DocumentParams::setUseFCBakExtension(dated);
+        const std::string file = path(dated ? "dated.FCStd" : "numbered.FCStd");
+        for (const auto& it : all())
+            fs::remove(it.first);
+        fill(1000);
+        ASSERT_TRUE(_doc->saveAs(file.c_str()));
+        const auto before = all();
+        ASSERT_EQ(before.size(), 1U);
+        HANDLE reader = ::CreateFileW(fs::path(file).c_str(), GENERIC_READ, FILE_SHARE_READ,
+                                      nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        ASSERT_NE(reader, INVALID_HANDLE_VALUE);
+        fill(1000);
+        EXPECT_THROW(_doc->save(), Base::FileException);
+        ::CloseHandle(reader);
+        const auto now = all();
+        ASSERT_EQ(now.count(file), 1U);
+        EXPECT_TRUE(now.at(file) == before.at(file)) << "the old file is not as it was";
+        EXPECT_EQ(fs::hard_link_count(file), 1U) << "a second name of the document is left";
+        // the new file stays, named to the user; the old one has no backup
+        EXPECT_EQ(now.size(), 2U);
+        for (const auto& it : now) {
+            EXPECT_TRUE(it.first == file || it.second != before.at(file))
+                << it.first << " is the document under another name";
+        }
+        // let go of, it is saved, with its one backup
+        fill(1000);
+        ASSERT_TRUE(_doc->save());
+        EXPECT_EQ(all().size(), 2U);
+        EXPECT_EQ(fs::hard_link_count(file), 1U);
+        opens(file, _text->getValue());
+    }
+}
+#endif
+
 TEST_F(SaveFailsTest, aNewFileThatCannotTakeItsNameLeavesTheOldWithNoBackupKept)
 {
     App::DocumentParams::setCreateBackupFiles(false);
@@ -499,6 +557,7 @@ TEST_F(SaveFailsTest, aNewFileThatCannotTakeItsNameLeavesTheOldWithNoBackupKept)
     }
 }
 
+#ifndef _WIN32
 TEST_F(SaveFailsTest, whereverTheRoomEnds)
 {
     const std::string file = path("part.FCStd");
@@ -608,6 +667,7 @@ TEST_F(SaveFailsTest, aLargeCopyIsWholeOrNone)
     ASSERT_NE(text, nullptr);
     EXPECT_EQ(text->getStrValue(), _text->getStrValue());
 }
+#endif
 
 TEST_F(SaveFailsTest, whatRefusedSavesLeaveGoesWithTheNextGoodOne)
 {
@@ -651,6 +711,7 @@ TEST_F(SaveFailsTest, whatRefusedSavesLeaveGoesWithTheNextGoodOne)
     opens(file, _text->getValue());
 }
 
+#ifndef _WIN32
 TEST_F(SaveFailsTest, aRefusedSaveAsTakesItsLockFileAlong)
 {
     const std::string file = path("part.FCStd");
@@ -681,7 +742,6 @@ TEST_F(SaveFailsTest, aFolderStaysAsItWas)
     ASSERT_TRUE(_doc->save());
     EXPECT_GT(all().size(), 0U);
 }
+#endif
 
 // NOLINTEND(readability-magic-numbers)
-
-#endif  // !_WIN32

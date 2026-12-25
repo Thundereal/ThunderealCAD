@@ -2375,3 +2375,29 @@ Found by it:
   so bob typing at that moment would lose his place. Open.
 - A page behind another runs no rendering steps, so a ResizeObserver
   there waits until it is in front: measure a page in front.
+
+## 17. An edit in one document, the work in another (register 1123, 2026-12-25)
+
+Several documents may be in edit, each edit with its panel in its own view.
+What one keeps from being done in another, and how the user finds it
+(`src/Gui/OpenEdits.h`):
+
+- **It keeps its panel.** The end of an edit closes its own (sec 11.1, "A
+  deferred close names its dialog"). One that loses it all the same ends,
+  keeps its changes and says so.
+- **It blocks what it stands on, and no more.** Delete is refused for an
+  object of its document, one it reads and one that reads it; one refusal is
+  the whole Delete's. An undo in a document without an edit is that
+  document's, unless the step is of both.
+- **It is marked**: a pencil on a disc, in the colour of the tree's row in edit, in the icon of the tab of the view it runs in,
+  and of its document in the tree, whose tool tip names it. A click on that
+  icon goes there.
+- **What it refuses is said where it is not in sight**: beside the line in the
+  status bar a box that is not modal and stays until it is closed, with **Go
+  there** and **Finish that edit**. That one ends it as OK does in its panel,
+  in its view, and comes back; where the panel does not take OK the edit goes
+  on and its view stays in front. With the edit's view in front there is no
+  box: its panel is there.
+
+A panel with no edit behind it -- a command's -- still keeps a second one out
+in every document: the application has one active transaction (sec 8).

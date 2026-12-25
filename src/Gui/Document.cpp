@@ -92,6 +92,7 @@
 #include "TransactionLogView.h"
 #include "MDIView.h"
 #include "NotificationArea.h"
+#include "OpenEdits.h"
 #include "Selection.h"
 #include "SoFCUnifiedSelection.h"
 #include "TaskOwner.h"
@@ -943,6 +944,20 @@ void refuseEditInUse(const App::DocumentObject *obj, Gui::Document *editDoc,
             if (view)
                 getMainWindow()->setActiveWindow(view);
         });
+    }
+    for (auto vp : OpenEdits::of(editDoc)) {
+        if (vp->getObject() != obj)
+            continue;
+        QPushButton *end = box->addButton(QObject::tr("Finish that edit"), QMessageBox::AcceptRole);
+        QObject::connect(end, &QPushButton::clicked,
+                [vp, name = std::string(editDoc->getDocument()->getName())]() {
+            QTimer::singleShot(0, getMainWindow(), [vp, name]() {
+                auto doc = Application::Instance->getDocument(name.c_str());
+                if (doc && doc->isEditViewProvider(vp))
+                    OpenEdits::finish(doc, vp);
+            });
+        });
+        break;
     }
     box->setModal(false);
     box->show();

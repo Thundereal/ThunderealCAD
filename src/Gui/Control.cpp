@@ -632,6 +632,8 @@ void ControlSingleton::closedDialog(Gui::TaskView::TaskDialog *dlg)
                             | QDockWidget::DockWidgetFloatable);
         }
     }
+    for (auto gdoc : Application::Instance->editDocuments())
+        gdoc->editPanelClosed(dlg);
 }
 
 bool ControlSingleton::isAllowedAlterDocument() const

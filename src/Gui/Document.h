@@ -58,6 +58,9 @@ struct UndoView;
 
 namespace Gui {
 
+namespace TaskView {
+class TaskDialog;
+}
 class BaseView;
 class MDIView;
 class View3DInventor;
@@ -510,6 +513,12 @@ public:
      * not in edit here.
      */
     void resetEditOf(const ViewProvider *vp);
+    /** A task panel was closed. Was it the one an edit here opened as it
+     * started, and is the edit still open with no other panel in its view
+     * when the event is done, it ends, keeping what was changed, and says so:
+     * it would stay open with nothing on the screen to end it by.
+     */
+    void editPanelClosed(const Gui::TaskView::TaskDialog *panel);
     /** End the edit that runs in \a view -- a 3D view, or a view of its
      * own an edit runs in, a TechDraw page -- and the document's edit with
      * it when it is the last. Nothing when none runs there.

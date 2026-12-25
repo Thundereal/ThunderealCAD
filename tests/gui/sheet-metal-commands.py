@@ -1387,6 +1387,9 @@ def run():
             pump(20)
             body.removeObject(later)
             doc.removeObject(later.Name)
+            # as Delete does: the one before it, hidden for it, comes back (it was
+            # shown by the edit, which stayed open without its panel until 1123)
+            cross.ViewObject.Visibility = True
             doc.recompute()
             pump(20)
 

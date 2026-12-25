@@ -177,8 +177,10 @@ struct EditSession
     /// again
     bool ending = false;
     /// The panel its edit mode opened as it started, null for an edit
-    /// without one
+    /// without one (Document::editPanelClosed)
     QPointer<Gui::TaskView::TaskDialog> panel;
+    /// Tells this edit from a later one in what is queued for it
+    std::shared_ptr<char> token = std::make_shared<char>();
 };
 
 // Pimpl class
@@ -1927,6 +1929,37 @@ void Document::resetEditOf(const ViewProvider *vp)
             _endEdit(s.get());
             return;
         }
+    }
+}
+
+void Document::editPanelClosed(const Gui::TaskView::TaskDialog *panel)
+{
+    for (auto &s : d->_editSessions) {
+        if (!panel || s->panel != panel || s->ending)
+            continue;
+        // Once the event that closed it is done: most panels close first and
+        // end their edit after, or have their edit mode show another
+        QTimer::singleShot(0, [name = std::string(getDocument()->getName()),
+                               token = std::weak_ptr<char>(s->token)]() {
+            auto doc = Application::Instance->getDocument(name.c_str());
+            auto key = token.lock();
+            if (!doc || !key)
+                return;
+            for (auto &s : doc->d->_editSessions) {
+                if (s->token != key)
+                    continue;
+                if (s->ending || Gui::Control().activeDialog(DocumentP::ownerOf(s.get())))
+                    return;
+                const std::string label = s->object ? s->object->Label.getStrValue() : name;
+                doc->_endEdit(s.get());
+                Base::Console().translatedUserWarning(name, "%s\n",
+                    QObject::tr("The task panel of %1 was closed, so its edit has ended. "
+                                "What you changed is kept.")
+                        .arg(QString::fromUtf8(label.c_str())).toUtf8().constData());
+                return;
+            }
+        });
+        return;
     }
 }
 

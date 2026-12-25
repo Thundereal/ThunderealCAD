@@ -8110,3 +8110,75 @@ Tests: `TestWorkerRecompute.testACopyOfWhatCrashedAWorkerIsRefusedAsItIs`,
 `testWhatIsLeftUntriedWhenAHandOverTakesTooLongIsNotMadeHere`,
 `testTheChangeThatCrashedUndoneIsTriedAgain`;
 `GuiPasteByWorker`.
+
+## 122. Two clocks, kept apart (register 1086, 2026-12-25)
+
+Whether the recompute an edit calls for is a worker's turns on what it is
+expected to take HERE (sec 28): at RecomputeEditSeconds or more, a worker's.
+The record held one number for each object. A recompute here wrote what the
+object took here, its views and all -- the time from the object before it.
+A worker's result put in wrote the worker's seconds for its `execute()` over
+that. They are two clocks: 200 boxes take 1.4 s here and 0.25 s of
+`execute()`, the rest being what this process adds, their views most of it.
+So an edit of them went to a worker; after the put-in they were expected to
+take nothing; the next edit was made here, the window waiting 1.5 s, which
+wrote the long time again; and the one after it went to a worker. Measured:
+worker, here, worker.
+
+The record keeps them apart now (`Times` in `WorkerRecompute.cpp`):
+
+- `seconds`: what the object's recompute took in this process when it was
+  last made here, and `executeHere`, its `execute()` alone: without what
+  its observers took in it (below);
+- `worker`: what a worker's `execute()` took, written by a put-in; and
+  which of the two is the newer.
+
+**What it would take here** (`expectedSeconds()`, `tookSeconds()`: the
+edit's question, a paste's, the wait a hand-over is given): what it took
+here, while that is the newest. Made by a worker since: the worker's
+`execute()` plus what this process added to its own `execute()` the last
+time. That keeps what costs here and not in `execute()` at what it costs
+here; an object that got slow is expected to be slow; and one that got fast
+is expected to be fast, and is made here again -- kept at what it took when
+last made here, it would be a worker's for ever, and never measured here
+again.
+
+**What this process adds.** Most of it is inside `execute()`: a view is
+brought up to date as each property is written, by the observers of that
+write, and a worker has none. `Document::recompute()` stands a
+`WorkerRecompute::ObserverClock` around an object's `execute()`, and
+`DocumentObject::onChanged()` tells it what the observers of a write took
+(`Document::signalChangedObject` and the object's own `signalChanged`; the
+outermost write only, one written from inside an observer is in its time
+already). `executeHere` is the `execute()` less that. The rest, what comes
+between two objects' `execute()`, is in `seconds` as it was. A clock is
+read only while an `execute()` is timed, and only once the times are
+tracked (`trackTimes()`).
+
+A first version took `execute()` as it was timed, observers and all: in
+the window that is nearly all of `seconds`, nothing was left to add, and
+eight edits in a row still went worker, here, worker, here.
+
+**What a worker takes over it** (the splits, secs 42, 44): the worker's
+own measure where it is the newer, else the `execute()` alone here.
+
+Two edges, each wrong once and right after:
+
+- an object never made here -- pasted and made by a worker, or made by a
+  worker at an opening -- counts for the worker's `execute()` alone, less
+  than it would take here. Judged short for it, it is made here, and what
+  it takes here is known from then;
+- an object whose views were not drawn when it was last made here, hidden
+  then and shown now: what this process added was small then. The same:
+  judged short once, made here, and right after.
+
+An object executed here inside a put-in (the worker left it to this
+process) is noted with what its `execute()` took there, observers and all,
+as before: the time between two objects is not noted in a put-in, and
+what of it was the `execute()` alone is not told apart.
+
+Tests: `TestWorkerRecompute.testWhatAWorkerMadeIsExpectedToTakeHereWhatItTookHere`,
+`testWhatCostsHereAfterExecuteIsExpectedToTakeHereWhatItTookHere`,
+`testWhatCostsHereAndGotSlowInAWorkerIsExpectedToTakeBoth`,
+`testWhatGotFastInAWorkerIsExpectedToBeFastHere`,
+`testWhatGotSlowInAWorkerIsExpectedToBeSlowHere`.

@@ -40,6 +40,7 @@ class Document;
 }
 namespace PMI
 {
+class AnnotationSet;
 class Callout;
 class View;
 }
@@ -73,6 +74,24 @@ public:
 
     void attach(App::DocumentObject* obj) override;
     void updateData(const App::Property* prop) override;
+    /** Its eye in the tree, and Space. While a PMI view is active in the 3D
+     * view in front these are of that 3D view alone, by its layer: nothing
+     * of the document changes, and letting go forgets them. With none
+     * active they are the document's Visibility. That itself changed, by a
+     * script or an undo, is the document's in either case.
+     */
+    bool isShow() const override;
+    void show() override;
+    void hide() override;
+    bool iconMouseEvent(QMouseEvent* event, const QByteArray& tag) override;
+    /** Its eye with no PMI view active (register 1127). Switched on, each
+     * annotation in it is shown, one hidden by hand too. Switched off, each
+     * is hidden that no other view with its eye on has. Never the camera
+     * (the user, 2026-12-25): that turns when a view is made active, or by
+     * "Go to saved camera" in its menu. Its clipping and its Objects are for
+     * the active view alone. Not at an undo, nor while a document is opened.
+     */
+    void onChanged(const App::Property* prop) override;
     std::vector<std::string> getDisplayModes() const override;
     void setDisplayMode(const char* mode) override;
     bool doubleClicked() override;
@@ -83,8 +102,58 @@ public:
     /// their cameras, clipping and callouts back
     void beforeDelete() override;
 
+    /** The annotations that are in it stand under it in the tree (register
+     * 1127), one in several views under each. They stay members of the set:
+     * dropped here one is put into the view and leaves nothing -- not the
+     * set, not another view it is dragged from -- and dragged out it leaves
+     * this view alone.
+     */
+    std::vector<App::DocumentObject*> claimChildren() const override;
+    bool canDropObjects() const override
+    {
+        return true;
+    }
+    bool canDropObject(App::DocumentObject* obj) const override;
+    /// Not dragged from where it was: a group lets go of what is dragged
+    /// from it, and the annotation would be in no set
+    bool canDragAndDropObject(App::DocumentObject* obj) const override;
+    void dropObject(App::DocumentObject* obj) override;
+    /// Nor dragged from here: a Body refuses a drag from one of its members
+    /// to another. Dropped on the set it is taken out of the view its line
+    /// stood under (ViewProviderAnnotationSet::dropObject())
+    bool canDragObjects() const override
+    {
+        return false;
+    }
+    /// The views under which the lines of \a callout selected in the tree
+    /// stand: what is dragged, or what a menu is of
+    static std::vector<PMI::View*> selectedUnder(const App::DocumentObject* callout);
+    /// Whether \a obj, a PMI view or an annotation, shows in the 3D view in
+    /// front where a PMI view is active there: 1 or 0; -1 where none is
+    static int seen(const App::DocumentObject* obj);
+    /// Shown or hidden there; false, and nothing done, where none is active.
+    /// A view beside the active one with its annotations, by the same rule as
+    /// its eye has: hidden only what no other view that is on has
+    static bool see(const App::DocumentObject* obj, bool on);
+    /// The eyes of \a doc's PMI views and annotations drawn again: another
+    /// PMI view is active, or another 3D view in front
+    static void redrawEyes(const App::Document* doc);
+    /// The tree told of the annotations now under the views of \a set
+    static void regroup(const PMI::AnnotationSet* set);
+    /// For the context menu: the annotations selected in the tree under a
+    /// PMI view taken out of that one
+    static void addRemoveFromView(QMenu* menu, const PMI::Callout* callout);
+    /// The camera of \a mdi written to the PMI view named \a var in the
+    /// command's Python: where it looks from, perspective, height
+    static void writeCamera(const std::string& var, const Gui::View3DInventor* mdi);
+    /// The camera of the 3D view in front made this one's, one undo step
+    void saveCurrentCamera();
+
 private:
     void letGo();
+    /// The annotations' eyes after its own
+    void showMembers(bool on);
+    bool _on = true;
 
 public:
     QIcon getIcon() const override;

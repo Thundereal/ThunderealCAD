@@ -120,7 +120,7 @@ async function main() {
     await sleep(500);
 
     const menu = await page.evaluate((r) => window.__fcOp('contextMenu', {ray: r}, 10000), ray);
-    const top = walk((submenu(menu && menu.items, 'PMI views') || {}).items)
+    const top = walk((submenu(menu && menu.items, 'Show PMI view') || {}).items)
       .find(e => e.text === 'Top');
     out.top = top || null;
     if (!top)
@@ -135,7 +135,7 @@ async function main() {
     out.onDiff = await page.evaluate((a, b) => window.__fcDiff(a, b), before, on);
 
     const menu2 = await page.evaluate((r) => window.__fcOp('contextMenu', {ray: r}, 10000), ray);
-    const views = walk((submenu(menu2 && menu2.items, 'PMI views') || {}).items);
+    const views = walk((submenu(menu2 && menu2.items, 'Show PMI view') || {}).items);
     const off = views.find(e => e.text === 'Show all annotations');
     out.checked = views.filter(e => e.checked).map(e => e.text);
     out.offEntry = off || null;

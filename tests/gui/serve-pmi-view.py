@@ -2,7 +2,7 @@
 
 A served document's client has a view of its own on the host (a
 MirrorViewer). A PMI view made active from a callout's right-click menu --
-its "PMI views" submenu, the one way to reach a view with no tree -- is
+its "Show PMI view" submenu, the one way to reach a view with no tree -- is
 active there and nowhere else: what it does not show is hidden in that
 client's visibility, and the client is asked to turn its camera to the
 view's. Let go, the client is told to restore its camera and everything
@@ -11,7 +11,7 @@ shows again.
 What is asserted, on a VIEW-ONLY connection (making a PMI view active
 changes nothing of the document, so any connection may):
 
-  - a ray onto the flatness's leader gives its menu, with a "PMI views"
+  - a ray onto the flatness's leader gives its menu, with a "Show PMI view"
     submenu naming the view it is in, kind "viewer" and allowed;
   - nothing in it opens a 3D view on the host ("In a new 3D view" is the
     desktop's alone);
@@ -125,8 +125,10 @@ class Client(threading.Thread):
         ws.drain(0.5)
 
         menu = r["menu"] = self.menu(ws, 1)
-        views = submenu(menu.get("items"), "PMI views")
+        views = submenu(menu.get("items"), "Show PMI view")
         r["views"] = views
+        within = submenu(menu.get("items"), "PMI views")
+        r["within"] = list(walk((within or {}).get("items")))
         r["texts"] = [e.get("text", "") for e in walk(menu.get("items"))]
         top = [e for e in walk((views or {}).get("items")) if e.get("text") == "Top"]
         if not top:
@@ -141,7 +143,7 @@ class Client(threading.Thread):
         ws.drain(0.5)
 
         menu = r["menu2"] = self.menu(ws, 3)
-        views = submenu(menu.get("items"), "PMI views")
+        views = submenu(menu.get("items"), "Show PMI view")
         entries = list(walk((views or {}).get("items")))
         r["checked"] = [e.get("text") for e in entries if e.get("checked")]
         off = [e for e in entries if e.get("text") == "Show all annotations"]
@@ -241,10 +243,13 @@ def verify():
         check("a snapshot came", client.snapshot)
         views = r.get("views") or {}
         top = r.get("top") or {}
-        check("the flatness's menu has a PMI views submenu naming its view",
+        check("the flatness's menu has a Show PMI view submenu naming its view",
               bool(top), [e.get("text") for e in walk(views.get("items"))])
         check("the entry changes only this view: kind viewer, allowed on a view-only "
               "connection", top.get("kind") == "viewer" and top.get("allowed") is True, top)
+        within = r.get("within") or []
+        check("putting it into a view changes the document: not on a view-only connection",
+              all(e.get("allowed") is not True for e in within), within)
         check("nothing in it opens a 3D view on the host",
               not any("new 3D view" in t for t in r.get("texts", [])), r.get("texts"))
         check("triggered, it runs", r.get("on") is not None and r["on"].get("ok", True)

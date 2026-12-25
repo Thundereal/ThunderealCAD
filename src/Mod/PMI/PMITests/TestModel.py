@@ -2079,6 +2079,64 @@ class TestView(Base):
         self.recompute()
         self.assertEqual(iso.Condition, "Ok")
 
+    def test_what_faces_a_view_and_what_is_shown_in_it(self):
+        # What a new PMI view is filled with (1124): what lies square to its
+        # camera and is read from its side
+        flat = self.add("GeometricTolerance", "Flat", Characteristic="Flatness",
+                        Feature=self.feature(TOP), Value=0.05)
+        under = self.add("Datum", "A", Letter="A", Feature=self.feature(BOTTOM))
+        front = self.add("Note", "Front", Text=["FRONT"], Feature=self.feature(FRONT))
+        width = self.add("Dimension", "Width", Type="Width",
+                         Features=[self.feature(LEFT, RIGHT)])
+        views = {name: self.add("View", "View" + name, Standard=name)
+                 for name in ("Top", "Front", "Right", "Isometric")}
+        self.recompute()
+        self.assertEqual(PMI.facing(views["Top"]), [flat, width])
+        self.assertEqual(PMI.facing(views["Front"]), [front])
+        self.assertEqual(PMI.facing(views["Right"]), [])
+        # From a slant all that are seen from their front
+        self.assertEqual(PMI.facing(views["Isometric"]), [flat, front, width])
+        # Turned by hand to it, a camera is as precise as a float is
+        views["Right"].Camera = App.Placement(V(), App.Rotation(1e-7, 2e-7, 0, 1))
+        self.assertEqual(PMI.facing(views["Right"]), [flat, width])
+
+        # Shown in it: beside the views they are in, each once
+        self.assertEqual(PMI.show(views["Front"], [width]), 1)
+        self.assertEqual(PMI.show(views["Top"]), 2)
+        self.assertEqual(PMI.show(views["Top"]), 0)
+        self.assertEqual(width.Views, [views["Front"], views["Top"]])
+        self.assertEqual(flat.Views, [views["Top"]])
+        self.assertEqual((under.Views, front.Views), ([], []))
+        # and none turns by it: from the slant the view's own plane is off
+        stood = [o.Plane for o in (flat, front, width)]
+        self.assertTrue(views["Isometric"].AnnotationPlane)
+        self.assertEqual(PMI.show(views["Isometric"]), 3)
+        self.assertFalse(views["Isometric"].AnnotationPlane)
+        self.assertTrue(views["Top"].AnnotationPlane)
+        self.recompute()
+        for o, was in zip((flat, front, width), stood):
+            self.assertTrue(o.Plane.isSame(was, 1e-9), (o.Name, o.Plane, was))
+            self.assertTrue(o.AutoPlace, o.Name)
+        # Nor where one in the view stands by its plane: the one that comes
+        # stays as it is
+        side = self.add("View", "Side", Standard="Right")
+        made = self.add("Note", "Made", Text=["MADE"], Feature=self.feature(TOP), Views=[side])
+        self.recompute()
+        self.assertTrue(self.z(made.Plane).isEqual(V(1, 0, 0), 1e-9), made.Plane)
+        lone = self.add("Note", "Lone", Text=["LONE"], Feature=self.feature(BACK))
+        self.recompute()
+        was = lone.Plane
+        self.assertEqual(PMI.show(side, [lone]), 1)
+        self.recompute()
+        self.assertTrue(lone.Plane.isSame(was, 1e-9), (lone.Plane, was))
+        self.assertTrue(self.z(made.Plane).isEqual(V(1, 0, 0), 1e-9), made.Plane)
+        # One of another part is in no view of this one
+        other = self.doc.addObject("PMI::AnnotationSet", "Other")
+        note = self.doc.addObject("PMI::Note", "Far")
+        other.addObject(note)
+        self.assertEqual(PMI.show(views["Top"], [note]), 0)
+        self.assertEqual(note.Views, [])
+
     def test_a_callout_in_a_view_takes_its_plane(self):
         top = self.add("View", "Top", Standard="Top")
         front = self.feature(FRONT)

@@ -2,7 +2,7 @@
 
 serve-pmi-view.py reads the wire: that the client is told what to hide and
 asked to take the view's camera. This is the browser leg: the page itself,
-through scripts/pmiview-drive.js, triggers the flatness's "PMI views" entry
+through scripts/pmiview-drive.js, triggers the flatness's "Show PMI view" entry
 on a view-only connection, and what is asserted is what it draws:
 
   - the menu, asked for from the page, names the view, kind viewer, allowed;

@@ -487,6 +487,35 @@ class _Gathering:
         return None
 
 
+class _Killing(_Counted):
+    """A _Counted that, once its Trigger is set, takes down any process but
+    the one it was made in (Home) as that process ends a recompute: a
+    worker dies of it in the middle of its job and in no object's
+    execute()"""
+
+    _watching = False
+
+    def __init__(self, obj):
+        super().__init__(obj)
+        obj.addProperty("App::PropertyBool", "Trigger")
+        obj.addProperty("App::PropertyInteger", "Home")
+        obj.Home = os.getpid()
+
+    def onChanged(self, obj, prop):
+        if prop != "Trigger" or "Home" not in obj.PropertiesList or not obj.Home \
+                or os.getpid() == obj.Home:
+            return
+        if obj.Trigger and not _Killing._watching:
+            _Killing._watching = True
+
+            class Ender:
+                def slotRecomputedDocument(self, doc):
+                    os._exit(3)
+
+            _Killing._ender = Ender()
+            App.addDocumentObserver(_Killing._ender)
+
+
 class _Crashing(_Counted):
     """A _Counted that takes its process down when its Crash is set and it
     runs in any process but the one it was made in (Home): a feature whose
@@ -5520,6 +5549,51 @@ class TestWorkerRecompute(unittest.TestCase):
         info = self.pool.recomputeInfo()
         self.assertEqual(sorted(info["Crashed"]), ["First", "Second"], info)
         self.assertEqual(base.Result, 6)
+
+    def testADeathAtNoObjectLeavesWhatCrashedBeforeUnmadeHere(self):
+        """A recompute asked here that reaches an object which crashed a
+        worker before is a worker's first. That worker dies, and at no
+        object that is known: the object is not executed here for that --
+        the one moment this process should not make the set itself. It
+        stays to be recomputed, in an error that says why; what else was
+        asked is made here; the next recompute is a worker's to try
+        (register 1089, docs/WorkerProcess.md sec 37)"""
+        crash = self.crashedOnce()
+        crash.Crash = False
+        self.byWorker()
+        self.assertEqual(self.pool.recomputeInfo()["Risky"], ["Crash"])
+        made = crash.MadeBy
+        self.assertNotIn(made, (0, os.getpid()))
+        killer = self.doc.addObject("App::FeaturePython", "Killer")
+        _Killing(killer)
+        plain = self.counted("Plain", Input=1)
+        self.doc.recompute()
+        self.assertEqual((plain.Result, plain.MadeBy), (2, os.getpid()))
+        # the worker dies as it takes Trigger into its copy
+        crash.Input = 5
+        plain.Input = 4
+        killer.Trigger = True
+        failed = self.pool.recomputeInfo()["Failed"]
+        handed = self.pool.recomputeInfo()["HandedOver"]
+        self.doc.recompute()
+        info = self.pool.recomputeInfo()
+        self.assertEqual((info["HandedOver"], info["Failed"]), (handed + 1, failed + 1), info)
+        self.assertEqual(info["Crashed"], [], "nothing is known to have crashed it")
+        self.assertEqual(crash.MadeBy, made, "executed in this process")
+        self.assertNotEqual(crash.Result, 10)
+        self.assertIn("Touched", crash.State)
+        self.assertIn("Invalid", crash.State)
+        self.assertIn("at which of them is not known", crash.getStatusString())
+        self.assertEqual((plain.Result, plain.MadeBy), (8, os.getpid()), "the rest is made here")
+        # recomputed again: a worker's to try, and it makes it
+        killer.Trigger = False
+        self.doc.recompute()
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["HandedOver"], handed + 2, info)
+        self.assertEqual(crash.Result, 10)
+        self.assertNotIn(crash.MadeBy, (0, os.getpid()))
+        self.assertNotIn("Invalid", crash.State)
+        self.assertNotIn("crashed here", _executions)
 
     def testWhatNeverCrashedIsCopiedWithNoRecord(self):
         """A copy of an object nothing is kept of is one nothing is kept of"""

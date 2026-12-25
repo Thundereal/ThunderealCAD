@@ -2927,7 +2927,13 @@ void MainWindow::loadWindowSettings()
         // around here is to use _showNormal to set a time interval, within
         // which is the window is maximized (by some unknown force), we change
         // it back to normal.
+        // Not on macOS: nothing maximizes a window there on its own, but one
+        // that fills the free screen counts as maximized, and changed back it
+        // went to 640x519: so a new profile opened, and stored that size for
+        // the next start (register 1160).
+#ifndef Q_OS_MACOS
         d->_showNormal = QTime::currentTime().addSecs(1);
+#endif
         showNormal();
     }
     statusBar()->setVisible(showStatusBar);

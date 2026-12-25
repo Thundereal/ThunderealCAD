@@ -5346,6 +5346,35 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual(self.pool.info()["Failed"], failed, "a worker died of it again")
         self.assertNotIn("crashed here", _executions)
 
+    def testTwoThatCrashedTriedAgainTogetherAreBothAWorkersFirst(self):
+        """Two objects that crashed a worker, both to be tried again by one
+        change of what they read: the recompute asked here is handed over,
+        its worker dies in the first, and the second, which no worker had
+        tried, is not executed here for that (sec 37)"""
+        base = self.counted("Base", Input=2)
+        both = []
+        for name in ("First", "Second"):
+            obj = self.doc.addObject("App::FeaturePython", name)
+            _Crashing(obj)
+            obj.setExpression("Input", "Base.Result")
+            both.append(obj)
+        _executions.pop("crashed here", None)
+        # each crashes a worker in its turn, and is refused
+        for k in range(3):
+            if sorted(self.pool.recomputeInfo()["Crashed"]) == ["First", "Second"]:
+                break
+            self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+            self.assertTrue(self.pool.waitRecompute(180), self.pool.recomputeInfo())
+        self.assertEqual(sorted(self.pool.recomputeInfo()["Crashed"]), ["First", "Second"])
+        # what both read changes: both are to be tried again
+        base.Input = 3
+        self.assertEqual(self.pool.recomputeInfo()["Crashed"], [])
+        self.doc.recompute()
+        self.assertNotIn("crashed here", _executions, "one was executed in this process")
+        info = self.pool.recomputeInfo()
+        self.assertEqual(sorted(info["Crashed"]), ["First", "Second"], info)
+        self.assertEqual(base.Result, 6)
+
     def testWhatNeverCrashedIsCopiedWithNoRecord(self):
         """A copy of an object nothing is kept of is one nothing is kept of"""
         crash = self.crashedOnce()

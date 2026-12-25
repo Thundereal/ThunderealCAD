@@ -4589,6 +4589,11 @@ fc_add_gui_test(GuiTaskDockSmallWidening_tests_run task-dock-small-widening.py -
 # Nine sessions, one after another
 fc_add_gui_test(GuiDockOpensAtItsOwnHeight_tests_run dock-opens-at-its-own-height.py
                 --timeout 900)
+# The main window of a new profile fills the screen, with a file too, and one
+# that was given a size or maximized has it at the next start (register 1160).
+# Eight sessions, one after another, without the rows' profile
+fc_add_gui_test(GuiFirstWindow_tests_run first-window.py
+                --timeout 900)
 # A dialog's form is never squeezed below what its layout needs, whatever
 # minimum width its .ui gives it: the Welding Symbol form in the Classic look,
 # docked, docked wider by a drag, and in an overlay (register 854)

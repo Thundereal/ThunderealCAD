@@ -27,6 +27,7 @@
 #include <App/Application.h>
 #include <App/Document.h>
 #include <App/DocumentObjectPy.h>
+#include <App/WorkerRecompute.h>
 #include <algorithm>
 #include <set>
 #include <string>
@@ -590,6 +591,12 @@ PyMOD_INIT_FUNC(PMI)
         Part::BodyBase::allowType(type, "Annotation");
     }
     Part::BodyBase::requireSolidBody(PMI::AnnotationSet::getClassTypeId());
+
+    // An annotation is made in this process, not of a worker's values
+    // (docs/WorkerProcess.md sec 123): its drawing is not saved and did not
+    // come with them, so that the 3D view kept the old number, and its plane
+    // put in was taken for moved by hand
+    App::WorkerRecompute::makeHere(PMI::Annotation::getClassTypeId());
 
     // A file from before the references were the annotations' own: each
     // annotation took over what its Feature objects held as it was restored,

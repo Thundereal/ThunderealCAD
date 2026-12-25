@@ -8182,3 +8182,30 @@ Tests: `TestWorkerRecompute.testWhatAWorkerMadeIsExpectedToTakeHereWhatItTookHer
 `testWhatCostsHereAndGotSlowInAWorkerIsExpectedToTakeBoth`,
 `testWhatGotFastInAWorkerIsExpectedToBeFastHere`,
 `testWhatGotSlowInAWorkerIsExpectedToBeSlowHere`.
+
+## 123. An annotation is made here (register 1135, 2026-12-25)
+
+A 3D annotation beside a part a worker recomputed showed its old number. A
+solid 40 long with a width on it, its length set to 60 and made by a
+worker: `Nominal` and `EquivalentText` said 60, the drawing in the 3D view
+said 40, at the old width, until the annotation was made again. The drawing
+(`Presentation`) is made of the rest and is not saved (`Prop_Transient`): a
+worker does not send it, and nothing made it here. And the annotation no
+longer followed its part: its `Plane` put in was a write like the user's,
+which turns `AutoPlace` off -- in the document, so that it stayed.
+
+Where the annotation alone changed, the worker's copy laid it out as it was
+opened (`Callout::onDocumentRestored()`): its execute() then changed
+nothing, and nothing came back.
+
+`WorkerRecompute::makeHere(type)`: a module says of its own types, as it is
+loaded, that they are made in the asking process, as `RecomputeHereTypes`
+does by name for the user. PMI says it of `PMI::Annotation`. The worker makes
+them too, for what reads them there, and does not send them; here each is
+executed in its place in the order of the recompute, on the values put in.
+
+Not taken: sending the drawing with `Prop_WorkerResult` (sec 114). The
+write that changes nothing and the plane taken for the user's would each
+have wanted a rule of their own, for objects that take a millisecond.
+
+Tests: `PMITests.TestModel.TestByAWorker`.

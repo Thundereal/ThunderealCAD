@@ -273,6 +273,15 @@ public:
     /// error that says so
     static void inheritCrashRecord(DocumentObject& copy, int record);
 
+    /** Objects of `type`, and of what is derived from it, are made in the
+     * asking process, never of a worker's values: a module says so of its
+     * own, as it is loaded, where what they show is not all in what a save
+     * writes, or where a value put in would be taken for the user's (an
+     * annotation's drawing and its plane, docs/WorkerProcess.md sec 123).
+     * For what is quickly made
+     */
+    static void makeHere(const Base::Type& type);
+
     /// In a worker: whether its last recompute job sent the value of
     /// `prop` of `obj` (docs/WorkerProcess.md sec 29)
     static bool sent(const std::string& obj, const std::string& prop);

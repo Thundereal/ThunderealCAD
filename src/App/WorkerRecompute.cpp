@@ -329,19 +329,33 @@ const char RecomputeMagic[8] = {'F', 'C', 'W', 'R', 'C', 'P', '0', '5'};
 /// before, a test's (sec 101)
 const char OlderFormatFault[] = "<older format>";
 
+/// The types modules have made here (WorkerRecompute::makeHere)
+std::vector<Base::Type>& typesMadeHere()
+{
+    static std::vector<Base::Type> types;
+    return types;
+}
+
 /** Made here, never from a worker's values: an object whose result is not
  * all in its properties (DocumentObject::resultInProperties), which values
  * put in would leave with nothing to draw -- the rule an undo goes by. A
  * TechDraw view is one where its projection is not stored, or while it is
  * still being made; a worker, a console process, makes it inline and
  * stores it, and the view installs it as it is put in (docs/WorkerProcess.md
- * sec 39; until then every TechDraw type was made here). And any by type
+ * sec 39; until then every TechDraw type was made here). Then what a module
+ * has made here (WorkerRecompute::makeHere). And any by type
  * name, each a prefix (RecomputeHereTypes of Preferences/Workers, words
  * separated by spaces; none by default -- "TechDraw::" for as before)
  */
 bool madeHere(const DocumentObject& obj)
 {
     if (!obj.resultInProperties()) {
+        return true;
+    }
+    const auto& types = typesMadeHere();
+    if (std::any_of(types.begin(), types.end(), [&obj](const Base::Type& type) {
+            return obj.isDerivedFrom(type);
+        })) {
         return true;
     }
     static std::string kept;
@@ -1290,6 +1304,14 @@ WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
 const bool registered = WorkerPool::registerKind(RecomputeKind, makeRecompute);
 
 }  // namespace
+
+void WorkerRecompute::makeHere(const Base::Type& type)
+{
+    auto& types = typesMadeHere();
+    if (std::find(types.begin(), types.end(), type) == types.end()) {
+        types.push_back(type);
+    }
+}
 
 bool WorkerRecompute::sent(const std::string& obj, const std::string& prop)
 {

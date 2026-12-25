@@ -5449,6 +5449,97 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertNotIn("Invalid", crash.State)
         self.assertNotIn("crashed here", _executions)
 
+    def testTheChangeThatCrashedUndoneIsTriedAgain(self):
+        """A refusal is lifted by a change by hand of the object or of what
+        it reads, and an undo is one: the change that made it crash, undone,
+        and it is a worker's first again. A guard: the document's own
+        bookkeeping lifts none (register 1089), an undo's write is in a
+        step and still does"""
+        self.doc.UndoMode = 1
+        crash = self.doc.addObject("App::FeaturePython", "Crash")
+        _Crashing(crash)
+        crash.Crash = False
+        _executions.pop("crashed here", None)
+        self.byWorker()
+        self.assertEqual(self.pool.recomputeInfo()["Crashed"], [])
+        self.doc.openTransaction("Break")
+        crash.Crash = True
+        self.doc.commitTransaction()
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
+        self.assertEqual(self.pool.recomputeInfo()["Crashed"], ["Crash"])
+        self.doc.undo()
+        self.assertFalse(crash.Crash)
+        info = self.pool.recomputeInfo()
+        self.assertEqual((info["Crashed"], info["Risky"]), ([], ["Crash"]), info)
+        handed = info["HandedOver"]
+        crash.Input = 5
+        self.doc.recompute()
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["HandedOver"], handed + 1, info)
+        self.assertEqual(crash.Result, 10)
+        self.assertNotIn(crash.MadeBy, (0, os.getpid()))
+        self.assertNotIn("Invalid", crash.State)
+        self.assertNotIn("crashed here", _executions)
+
+    def testWhatIsLeftUntriedWhenAHandOverTakesTooLongIsNotMadeHere(self):
+        """A recompute handed over for two objects to be tried again, whose
+        worker does not end in one of them: past its bound the job is ended
+        and that object left in the error that says so (sec 37). The other
+        never came back from the worker, made there or not: it is not known
+        to have crashed again, and is not executed here for that either --
+        it stays to be recomputed, in an error that says why, as after a
+        death at no object; recomputed again, it is a worker's to try
+        (register 1089)"""
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        group.SetFloat("ReadySeconds", 20.0)
+        self.addCleanup(group.RemFloat, "ReadySeconds")
+        both = []
+        for name in ("First", "Second"):
+            obj = self.doc.addObject("App::FeaturePython", name)
+            _Crashing(obj)
+            both.append(obj)
+        first, second = both
+        _executions.pop("crashed here", None)
+        for k in range(3):
+            if sorted(self.pool.recomputeInfo()["Crashed"]) == ["First", "Second"]:
+                break
+            self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+            self.assertTrue(self.pool.waitRecompute(180), self.pool.recomputeInfo())
+        self.assertEqual(sorted(self.pool.recomputeInfo()["Crashed"]), ["First", "Second"])
+        # both changed, neither crashes now: the first does not end, the
+        # second would be made in no time -- whichever the worker takes
+        # first, the second does not come back
+        first.Crash = False
+        first.Sleep = 200.0
+        second.Crash = False
+        second.Input = 1
+        self.assertEqual(self.pool.recomputeInfo()["Crashed"], [])
+        _executions.pop("Second", None)
+        began = time.time()
+        self.doc.recompute()
+        waited = time.time() - began
+        self.assertLess(waited, 120, "the recompute took %.0f s" % waited)
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["Crashed"], ["First"], info)
+        self.assertIn("took longer than expected", first.getStatusString())
+        self.assertNotIn("Second", _executions, "the other was executed in this process")
+        self.assertNotEqual(second.MadeBy, os.getpid())
+        self.assertIn("Invalid", second.State)
+        self.assertIn("Touched", second.State)
+        self.assertIn("the time for it was up", second.getStatusString())
+        # recomputed again, the first as it was: the second is a worker's
+        # to try, and it makes it
+        handed = info["HandedOver"]
+        self.doc.recompute()
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["HandedOver"], handed + 1, info)
+        self.assertEqual(second.Result, 2)
+        self.assertNotIn(second.MadeBy, (0, os.getpid()))
+        self.assertNotIn("Invalid", second.State)
+        self.assertNotIn("Second", _executions)
+        self.assertNotIn("crashed here", _executions)
+
     def testWhatNeverCrashedIsCopiedWithNoRecord(self):
         """A copy of an object nothing is kept of is one nothing is kept of"""
         crash = self.crashedOnce()

@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <cstring>
 
+#include "Advisor.h"
 #include "AnnotationSet.h"
 #include "Check.h"
 #include "Datum.h"
@@ -147,6 +148,15 @@ const ElementReference* GeometricTolerance::calloutReference() const
 const ElementReference* GeometricTolerance::getReference() const
 {
     return Side.get();
+}
+
+bool GeometricTolerance::suits(std::string& why) const
+{
+    return Advisor::applies(getReference(),
+                            int(Characteristic.getValue()),
+                            int(ZoneShape.getValue()),
+                            int(MaterialCondition.getValue()),
+                            why);
 }
 
 DatumReferenceFrame* GeometricTolerance::getDatumSystem() const

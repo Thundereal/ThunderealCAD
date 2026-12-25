@@ -2789,6 +2789,17 @@ It is the step of 10.37 that is taken: undo and Cancel are as there.
 - **A drag begins** past the platform's drag distance, for the one shown too: a
   click that shook a little moves nothing. It was 4 pixels.
 
+### 10.40 A tolerance goes only where it applies (register 1151, 2026-12-26)
+
+A flatness picked onto a hole was taken, and stood there as a flatness of a hole.
+`Advisor::applies()` is asked now where a user picks (`GeometricTolerance::suits()`):
+the characteristic, its zone's shape and its material condition, of the whole --
+a hole with its bore and floor, a width -- or, of faces that are nothing together,
+of each, as two square faces can each be flat. What does not apply
+is not taken, nothing changes, and the panel says why: "Flatness does not apply to
+a hole or a cylinder". It is the rule by which the panel offers characteristics, so
+the two never differ. What a file says is read as before; the check judges that.
+
 ## 11. Decisions (made 2026-11-19)
 
 1. **Names**: the upstream proposal's (#29772, [A8]) where the concepts match --

@@ -155,6 +155,9 @@ public:
 protected:
     void onBeforeChange(const App::Property* prop) override;
     void onChanged(const App::Property* prop) override;
+    /// Only on what its characteristic, its zone and its material condition
+    /// apply to: no flatness on a hole
+    bool suits(std::string& why) const override;
 
 private:
     /// Its composite frame's other segments are drawn by it: touched

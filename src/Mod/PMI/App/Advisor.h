@@ -52,6 +52,12 @@ PMIExport std::vector<int> zoneShapes(const ElementReference* feature, int chara
 /// Whether a material condition (M, L) may be given
 PMIExport bool materialCondition(const ElementReference* feature, int characteristic);
 
+/// Whether a tolerance of the characteristic, with its zone shape and its
+/// material condition (GeometricTolerance::MaterialValue), applies to the
+/// feature: to the whole, or to each of its faces. Else why not
+PMIExport bool applies(const ElementReference* feature, int characteristic, int zone, int material,
+                       std::string& why);
+
 /// Whether the characteristic takes a datum reference frame: 1 needs one,
 /// 0 may have one, -1 takes none
 PMIExport int datums(int characteristic);

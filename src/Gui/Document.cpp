@@ -177,6 +177,8 @@ struct EditSession
     /// on the way out -- deleting the edited object -- does not end it
     /// again
     bool ending = false;
+    /// Ended because its object is being deleted: nothing to come back to
+    bool objectGoes = false;
     /// The panel its edit mode opened as it started, null for an edit
     /// without one (Document::editPanelClosed)
     QPointer<Gui::TaskView::TaskDialog> panel;
@@ -286,7 +288,16 @@ struct DocumentP
     /// The last session's, to re-enter it (Document::setEditRestore)
     int                         _editModePrevious = 0;
     ViewProvider*               _editViewProviderPrevious = nullptr;
+    /// Its object by name: that is asked for, never the pointer, which is
+    /// good for comparing alone
+    App::DocumentObjectT        _editObjectPrevious;
     bool                        _editWantsRestorePrevious = false;
+    void forgetPreviousEdit()
+    {
+        _editViewProviderPrevious = nullptr;
+        _editObjectPrevious = App::DocumentObjectT();
+        _editWantsRestorePrevious = false;
+    }
     /// setEdit() is ending the edits the one it starts replaces. Only such
     /// an end is an interruption a session's wantsRestore asks to come back
     /// from; one the user asked for (Std_ResetEdit, Escape, a dialog's
@@ -1640,9 +1651,7 @@ void Document::_endEdit(EditSession *s)
     Gui::ViewProvider* vpToRestore = d->_editViewProviderPrevious;
     bool shouldRestorePrevious = d->_editWantsRestorePrevious;
     // The edit that ends may delete the object to go back to
-    App::DocumentObjectT objToRestore;
-    if (auto vpd = dynamic_cast<ViewProviderDocumentObject*>(vpToRestore))
-        objToRestore = App::DocumentObjectT(vpd->getObject());
+    const App::DocumentObjectT objToRestore = d->_editObjectPrevious;
 
     // In the view the session was running in, for as long as leaving it
     // takes. What an edit mode does to selection on its way out -- the
@@ -1735,12 +1744,20 @@ void Document::_resetEditSession(EditSession *s)
             auto vpd = static_cast<ViewProviderDocumentObject*>(s->viewProvider);
             vpd->getDocument()->signalResetEdit(*vpd);
         }
-        d->_editViewProviderPrevious = s->viewProvider;
+        // Not one that is being deleted (slotDeletedObject): it was kept here
+        // after it was freed, and the next edit's end read it
+        d->forgetPreviousEdit();
+        if (!s->objectGoes) {
+            d->_editViewProviderPrevious = s->viewProvider;
+            if (auto vpd = freecad_cast<ViewProviderDocumentObject*>(s->viewProvider))
+                d->_editObjectPrevious = App::DocumentObjectT(vpd->getObject());
+        }
         d->_editModePrevious = s->mode;
         // Restored only after an interruption: an assembly the user left
         // with Shift+Esc came back by itself when the next, unrelated edit
         // ended (tests/gui/esc-one-end-edit.py)
-        d->_editWantsRestorePrevious = s->wantsRestore && d->_editInterrupting;
+        d->_editWantsRestorePrevious =
+            s->wantsRestore && d->_editInterrupting && !s->objectGoes;
         s->viewProvider = nullptr;
         // The initiating view ended the session as it left; an edit that
         // never had one -- no 3D view to start in -- ends here.
@@ -2438,11 +2455,9 @@ void Document::slotDeletedObject(const App::DocumentObject& Obj)
     // be this very deletion, and the rest of the ending goes by what the
     // session still holds.
     for (auto editDoc : documentsFrom(this)) {
-        if (editDoc->d->_editViewProviderPrevious == viewProvider) {
-            // never re-enter edit on a deleted object
-            editDoc->d->_editViewProviderPrevious = nullptr;
-            editDoc->d->_editWantsRestorePrevious = false;
-        }
+        // never re-enter edit on a deleted object
+        if (editDoc->d->_editViewProviderPrevious == viewProvider)
+            editDoc->d->forgetPreviousEdit();
         std::vector<EditSession*> ending;
         for (auto &s : editDoc->d->_editSessions) {
             s->objs.erase(&Obj);
@@ -2458,6 +2473,7 @@ void Document::slotDeletedObject(const App::DocumentObject& Obj)
                     s->object = nullptr;
                 continue;
             }
+            s->objectGoes = s->viewProvider == viewProvider || s->object == &Obj;
             ending.push_back(s.get());
         }
         for (EditSession *s : ending) {
@@ -2536,10 +2552,8 @@ void Document::beforeDelete() {
     for (auto &v : d->_ViewProviderMap)
         gone.insert(v.second);
     for (auto editDoc : documentsFrom(this)) {
-        if (gone.count(editDoc->d->_editViewProviderPrevious)) {
-            editDoc->d->_editViewProviderPrevious = nullptr;
-            editDoc->d->_editWantsRestorePrevious = false;
-        }
+        if (gone.count(editDoc->d->_editViewProviderPrevious))
+            editDoc->d->forgetPreviousEdit();
         for (auto &s : editDoc->d->_editSessions) {
             if (gone.count(s->viewProvider))
                 s->viewProvider = nullptr;

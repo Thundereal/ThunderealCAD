@@ -903,6 +903,9 @@ fc_add_gui_test(GuiControlRowOverflow_tests_run control-row-overflow.py
 # white texts on the system's light ground.
 fc_add_gui_test(GuiControlRowPopupInEachTheme_tests_run control-row-popup-in-each-theme.py
                 --timeout 240)
+# ... and so can the popups of the material picker and the sheet's colour picker.
+fc_add_gui_test(GuiPickerPopupsInEachTheme_tests_run picker-popups-in-each-theme.py
+                --timeout 240)
 
 # Entry 226: a dress-up group's automatic colour by its id alone; an edge
 # typed into an existing group takes that group's colour.

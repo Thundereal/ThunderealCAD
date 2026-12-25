@@ -93,6 +93,18 @@ def colours(view, name, left=1.0, pale=False):
     return green, blue
 
 
+def yellow(view, name):
+    """Pixels of a capture in the colour of what the pointer is over, (225, 225, 20)"""
+    img = capture(view, name)
+    n = 0
+    for y in range(0, img.height(), 2):
+        for x in range(0, img.width(), 2):
+            c = QtGui.QColor(img.pixel(x, y))
+            if c.red() > 170 and c.green() > 170 and c.blue() < 110:
+                n += 1
+    return n
+
+
 def run():
     try:
         App.ParamGet("User parameter:BaseApp/Preferences/View").SetBool("ShowNaviCube", False)
@@ -184,12 +196,18 @@ def run():
         pump(10)
         Gui.Selection.setPreselection(body, pick(V(5, 5, 10)))
         pump(20)
-        g, _ = colours(view, "top-preselected.png")
-        check("a face preselected lights as a pick does", g > 100, g)
+        # in the colour of what the pointer is over, not the selection's
+        # (register 1112)
+        g, blue = colours(view, "top-preselected.png")
+        lit = yellow(view, "top-preselected-again.png")
+        check("a face preselected lights what applies, in the colour of under the pointer",
+              lit > 100 and g < 5 and blue < blue0, "yellow %d, green %d, blue %d of %d"
+              % (lit, g, blue, blue0))
         Gui.Selection.clearPreselection()
         pump(20)
         g, _ = colours(view, "unpreselected.png")
-        check("and stops when it is not", g < 5, g)
+        lit = yellow(view, "unpreselected-again.png")
+        check("and stops when it is not", g < 5 and lit < 5, (g, lit))
         Gui.Selection.addSelection(doc.Name, body.Name, pick(V(5, 5, 0)))
         pump(20)
         g, blue = colours(view, "bottom-picked.png")

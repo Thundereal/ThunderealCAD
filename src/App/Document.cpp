@@ -533,22 +533,66 @@ struct RunStop
     ~RunStop() { ref = old; }
 };
 
-void setPropertyTouched(Property& prop, bool touched)
+/// Whether `prop` is a link that names an object of another document than
+/// its owner's
+bool namesAnotherFile(const Property& prop)
+{
+    auto link = dynamic_cast<const PropertyLinkBase*>(&prop);
+    if (!link)
+        return false;
+    auto owner = dynamic_cast<const DocumentObject*>(prop.getContainer());
+    if (!owner)
+        return false;
+    std::vector<DocumentObject*> targets;
+    link->getLinks(targets);
+    for (auto target : targets) {
+        if (target && target->getDocument() != owner->getDocument())
+            return true;
+    }
+    return false;
+}
+
+/// Returns whether `prop`, set clean, still reads touched: a link into
+/// another file whose target has moved since the link's owner last ran.
+bool setPropertyTouched(Property& prop, bool touched)
 {
     if (!touched) {
         // isTouched(), not the bit: a link is touched too while its target
         // has changed since it was purged, and an undo that writes the
         // target back changes it. Left so, the object the rows say is up to
         // date ran again at the next recompute (sec 24.17).
-        if (prop.isTouched())
-            prop.purgeTouched();
-        return;
+        if (!prop.isTouched())
+            return false;
+        // That holds for a target in the owner's own file: the step that
+        // writes the owner back writes the target back. A target in ANOTHER
+        // file is not put back by this file's step; what its link remembers
+        // of its revision is the one witness that the file read has moved
+        // since the owner last ran. Taken as seen here, a reader put back as
+        // it was made of the other file's state of then was entered by the
+        // next recompute and passed over, old and "Up-to-date" (register
+        // 1078). So such a link loses its bit alone and keeps what it
+        // remembers; where it still reads touched the caller leaves its
+        // owner waiting, whatever the rows say.
+        if (namesAnotherFile(prop)) {
+            prop.Property::purgeTouched();
+            return prop.isTouched();
+        }
+        prop.purgeTouched();
+        return false;
     }
     if (prop.hasTouchedBit())
-        return;
+        return false;
     Property::StatusBits bit;
     bit.set(Property::Touched);
     prop.setStatus(bit, true);
+    return false;
+}
+
+/// The bits of an object one of whose links into another file still reads
+/// touched after its properties were set as the rows say: it waits.
+int waitingBits(int bits, bool moved)
+{
+    return moved ? (bits | DocumentObject::LogTouch | DocumentObject::LogEnforce) : bits;
 }
 
 /// After an open, `obj`'s links to one of `touched` -- an object saved
@@ -724,6 +768,7 @@ struct TouchedFold
             auto it = objects.find(kv.first);
             const Flags* f = it == objects.end() ? nullptr : &it->second;
             int bits = f && f->bits >= 0 ? f->bits : kv.second.bits;
+            bool moved = false;   // a link into another file still reads touched
             std::vector<Property*> props;
             obj->getPropertyList(props);
             for (auto prop : props) {
@@ -745,9 +790,10 @@ struct TouchedFold
                 }
                 if (!touched && keepLaterTargets && changedSince(*prop, f ? f->recorded : 0))
                     continue;   // left reading touched: its owner would run there
-                setPropertyTouched(*prop, touched);
+                if (setPropertyTouched(*prop, touched))
+                    moved = true;
             }
-            obj->setLogTouchedBits(bits);
+            obj->setLogTouchedBits(waitingBits(bits, moved));
         }
         touchErrorsLeft(doc);
     }
@@ -786,14 +832,17 @@ void setTouchedState(DocumentObject& obj, const TouchedState& state)
 {
     std::vector<Property*> props;
     obj.getPropertyList(props);
+    bool moved = false;   // a link into another file still reads touched
     for (auto prop : props) {
         const char* name = prop->getName();
         if (!name)
             continue;
-        setPropertyTouched(
-            *prop, std::binary_search(state.props.begin(), state.props.end(), std::string(name)));
+        if (setPropertyTouched(
+                *prop,
+                std::binary_search(state.props.begin(), state.props.end(), std::string(name))))
+            moved = true;
     }
-    obj.setLogTouchedBits(state.bits);
+    obj.setLogTouchedBits(waitingBits(state.bits, moved));
 }
 
 /// The record a row carries of the touched state it left (sec 27.63), in

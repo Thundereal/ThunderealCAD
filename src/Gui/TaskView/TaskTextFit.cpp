@@ -273,13 +273,15 @@ Room textRoom(const QWidget* widget)
 }
 
 /// The width the widget takes to show its text whole; 0 for one that shows no
-/// text of its own, or wraps it
-int wholeTextWidth(const QWidget* widget)
+/// text of its own, or wraps it. `more`: for a text that takes as much more
+/// than the one it shows
+int wholeTextWidth(const QWidget* widget, int more = 0)
 {
-    const Room room = textRoom(widget);
+    Room room = textRoom(widget);
     if (room.takes <= 0) {
         return 0;
     }
+    room.takes += more;
     if (qobject_cast<const QAbstractSpinBox*>(widget) || qobject_cast<const QComboBox*>(widget)) {
         return room.takes + widget->width() - room.has;
     }
@@ -503,7 +505,19 @@ void TaskTextFit::check()
         if (w->property(WidgetBlinker::BlinksKey).toBool()) {
             // Of the two texts it blinks between while it waits for a pick the
             // longer one: measured by the one it shows, the whole panel was
-            // measured again at each blink (register 982)
+            // measured again at each blink (register 982). From the start,
+            // and not from when the other one has shown: it shows half a
+            // second later, and the panel took its place a second time then
+            // ("Axis:" and "Selecting" of the Pad's direction, 2 px)
+            const QFontMetrics fm(w->font());
+            const int shown = textRoom(w).takes;
+            for (const QString& each : w->property(WidgetBlinker::TextsKey).toStringList()) {
+                // Not `whole` and the difference on top: a label's own hint
+                // counts the width it is held at, which has it already, and
+                // the panel grew by it at each measure
+                const int more = fm.horizontalAdvance(plainText(each)) - shown;
+                text.whole = std::max(text.whole, wholeTextWidth(w, more));
+            }
             for (const Text& old : texts) {
                 if (old.widget == w) {
                     text.whole = std::max(text.whole, old.whole);
@@ -602,6 +616,15 @@ bool TaskTextFit::eventFilter(QObject* watched, QEvent* event)
             }
             else if (qobject_cast<QAbstractSpinBox*>(watched) && !busy) {
                 timer->start();  // its edit has the new size after this event
+            }
+            break;
+        case QEvent::DynamicPropertyChange:
+            // One of its texts begins or ends to blink: measured now, not
+            // when its other text first shows
+            if (!busy
+                && static_cast<QDynamicPropertyChangeEvent*>(event)->propertyName()
+                    == WidgetBlinker::TextsKey) {
+                timer->start();
             }
             break;
         case QEvent::Paint:

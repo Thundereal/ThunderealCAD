@@ -50,6 +50,9 @@ public:
     /// The property a widget has while it blinks: its text is one of two that
     /// come and go
     static constexpr const char* BlinksKey = "widgetBlinks";
+    /// And the property that says which two, a QStringList: whoever measures
+    /// it can reckon with the longer one before it has shown
+    static constexpr const char* TextsKey = "widgetBlinkTexts";
 
     explicit WidgetBlinker(QObject* parent = nullptr);
     ~WidgetBlinker() override;

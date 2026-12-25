@@ -225,6 +225,7 @@ void WidgetBlinker::add(QWidget* widget, const QString& altText,
     }
     info.text = text;
     info.altText = altText;
+    widget->setProperty(TextsKey, QStringList {text, altText});
     info.index = index;
     info.onEscape = std::move(onEscape);
     ClickEndsArmed::follow();
@@ -278,6 +279,7 @@ void WidgetBlinker::remove(QWidget* widget)
         // fitTaskWidgets() gave it meanwhile
         if (auto w = it->second.widget.data()) {
             w->setProperty(BlinksKey, QVariant());
+            w->setProperty(TextsKey, QVariant());
             QVariant fitted = w->property("fitMinWidth");
             w->setMinimumWidth(fitted.isValid() ? fitted.toInt() : it->second.minWidth);
         }
@@ -342,6 +344,7 @@ void WidgetBlinker::timerEvent(QTimerEvent* ev)
                     info.setText(info.text);
                     info.index = w->currentIndex();
                     info.text = w->itemText(info.index);
+                    w->setProperty(TextsKey, QStringList {info.text, info.altText});
                 }
             }
             info.setText(blink ? info.altText : info.text);

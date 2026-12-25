@@ -1048,7 +1048,7 @@ void ViewProviderCallout::unsetEdit(int ModNum)
         if (mine && mine->object() == getObject()) {
             mine->keep();
         }
-        QTimer::singleShot(0, &Gui::Control(), qOverload<>(&Gui::ControlSingleton::closeDialog));
+        Gui::Control().closeEditDialogLater(this);
         return;
     }
     ViewProviderDocumentObject::unsetEdit(ModNum);

@@ -29,6 +29,7 @@
 # include <QDebug>
 # include <QDockWidget>
 # include <QPointer>
+# include <QTimer>
 #endif
 
 #include <App/Application.h>
@@ -46,6 +47,7 @@
 #include "Tree.h"
 #include "ViewParams.h"
 #include "ViewerContext.h"
+#include "ViewProviderDocumentObject.h"
 #include "TaskView/TaskView.h"
 
 
@@ -507,19 +509,51 @@ void ControlSingleton::closeDialog(App::Document *attachedTo)
         removeDialog(dlg);
 }
 
+// With no dialog to name these do nothing: null is, to the task view, the
+// dialog it shows or the only one left -- which is another document's then
+// (register 1123)
+
 void ControlSingleton::accept()
 {
-    acceptDialog(dialogOf(TaskOwner()));
+    if (auto dlg = dialogOf(TaskOwner()))
+        acceptDialog(dlg);
 }
 
 void ControlSingleton::reject()
 {
-    rejectDialog(dialogOf(TaskOwner()));
+    if (auto dlg = dialogOf(TaskOwner()))
+        rejectDialog(dlg);
+}
+
+void ControlSingleton::closeDialogLater(Gui::TaskView::TaskDialog *dlg, int msec)
+{
+    if (!dlg)
+        return;
+    QTimer::singleShot(msec, this, [this, dialog = QPointer<Gui::TaskView::TaskDialog>(dlg)]() {
+        if (dialog && isOpen(dialog))
+            removeDialog(dialog);
+    });
+}
+
+void ControlSingleton::closeEditDialogLater(const Gui::ViewProvider *vp)
+{
+    for (auto gdoc : Application::Instance->editDocuments()) {
+        if (auto viewer = gdoc->editingViewerOf(vp)) {
+            closeDialogLater(dialogOf(TaskOwner(viewer)));
+            return;
+        }
+    }
+    // An edit that runs in no 3D view, or is not on record any more: the one
+    // of its own document, never another's
+    auto vpd = freecad_cast<const ViewProviderDocumentObject*>(vp);
+    if (auto obj = vpd ? vpd->getObject() : nullptr)
+        closeDialogLater(activeDialog(obj->getDocument()));
 }
 
 void ControlSingleton::closeDialog()
 {
-    removeDialog(dialogOf(TaskOwner()));
+    if (auto dlg = dialogOf(TaskOwner()))
+        removeDialog(dlg);
 }
 
 // The dialog these three act on is named to the task view: left to itself

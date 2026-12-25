@@ -26,7 +26,6 @@
 #ifndef _PreComp_
 # include <QListIterator>
 # include <QListWidgetItem>
-# include <QTimer>
 #endif
 
 #include <App/Document.h>
@@ -37,6 +36,7 @@
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Control.h>
+#include <Gui/Document.h>
 #include <Gui/MiscParams.h>
 #include <Gui/ViewParams.h>
 #include <Gui/ViewProviderCoordinateSystem.h>
@@ -523,17 +523,23 @@ void TaskFeaturePick::slotDeletedObject(const Gui::ViewProviderDocumentObject& O
     }
 }
 
-void TaskFeaturePick::slotUndoDocument(const Gui::Document&)
+// The document it picks in, that is: an undo in another one, or closing it,
+// is none of its business (register 1123)
+
+void TaskFeaturePick::slotUndoDocument(const Gui::Document& doc)
 {
-    if (origins.empty()) {
-        QTimer::singleShot(100, &Gui::Control(), qOverload<>(&Gui::ControlSingleton::closeDialog));
+    if (origins.empty() && documentName == doc.getDocument()->getName()) {
+        Gui::Control().closeDialogLater(dialog, 100);
     }
 }
 
-void TaskFeaturePick::slotDeleteDocument(const Gui::Document&)
+void TaskFeaturePick::slotDeleteDocument(const Gui::Document& doc)
 {
+    if (documentName != doc.getDocument()->getName()) {
+        return;
+    }
     origins.clear();
-    QTimer::singleShot(100, &Gui::Control(), qOverload<>(&Gui::ControlSingleton::closeDialog));
+    Gui::Control().closeDialogLater(dialog, 100);
 }
 
 void TaskFeaturePick::showExternal(bool val)
@@ -558,6 +564,7 @@ TaskDlgFeaturePick::TaskDlgFeaturePick( std::vector<App::DocumentObject*> &objec
     : TaskDialog(), accepted(false)
 {
     pick  = new TaskFeaturePick(objects, status, singleFeatureSelect);
+    pick->setDialog(this);
     Content.push_back(pick);
 
     acceptFunction = afunc;

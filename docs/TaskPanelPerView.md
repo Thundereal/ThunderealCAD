@@ -585,6 +585,14 @@ still shows the one dialog, whichever view is active.
     by member pointer, and five sites do
     `QTimer::singleShot(..., &ControlSingleton::closeDialog)`. They name
     the slot with `qOverload<>` now.
+  - **A deferred close names its dialog** (2026-12-25, register 1123). Those
+    sites, grown to nine, closed whatever was open once the timer ran: their
+    own dialog was gone by then, and with an edit in each of two documents
+    the OK of the one took the panel of the other. `closeDialogLater(dlg)`
+    and, for an `unsetEdit()`, `closeEditDialogLater(vp)` stand in for them;
+    do not queue the argument-less slot. That and the argument-less
+    `accept` / `reject` do nothing where the view in front has no dialog:
+    they handed null to the task view, which then took the only one left.
   - `showDialog(dlg, App::Document *)` takes the view being handled when it
     is one of that document's (a served document may have no desktop view,
     and under a client's scope the asking view is that client's), else the

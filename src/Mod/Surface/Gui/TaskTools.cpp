@@ -935,9 +935,9 @@ bool openPanel(Gui::ViewProviderDocumentObject* vp, const char* icon, Make make)
     return true;
 }
 
-void closePanel()
+void closePanel(const Gui::ViewProvider* vp)
 {
-    QTimer::singleShot(0, &Gui::Control(), qOverload<>(&Gui::ControlSingleton::closeDialog));
+    Gui::Control().closeEditDialogLater(vp);
 }
 
 }  // namespace
@@ -956,7 +956,7 @@ bool ViewProviderBlendSurface::setEdit(int ModNum)
 void ViewProviderBlendSurface::unsetEdit(int ModNum)
 {
     if (ModNum == ViewProvider::Default) {
-        closePanel();
+        closePanel(this);
     }
     else {
         ViewProviderSpline::unsetEdit(ModNum);
@@ -982,7 +982,7 @@ bool ViewProviderTwoRailSweep::setEdit(int ModNum)
 void ViewProviderTwoRailSweep::unsetEdit(int ModNum)
 {
     if (ModNum == ViewProvider::Default) {
-        closePanel();
+        closePanel(this);
     }
     else {
         ViewProviderSpline::unsetEdit(ModNum);
@@ -1008,7 +1008,7 @@ bool ViewProviderPipeShell::setEdit(int ModNum)
 void ViewProviderPipeShell::unsetEdit(int ModNum)
 {
     if (ModNum == ViewProvider::Default) {
-        closePanel();
+        closePanel(this);
     }
     else {
         PartGui::ViewProviderPart::unsetEdit(ModNum);

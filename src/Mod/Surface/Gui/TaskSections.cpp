@@ -97,7 +97,7 @@ void ViewProviderSections::unsetEdit(int ModNum)
 {
     if (ModNum == ViewProvider::Default) {
         // when pressing ESC make sure to close the dialog
-        QTimer::singleShot(0, &Gui::Control(), qOverload<>(&Gui::ControlSingleton::closeDialog));
+        Gui::Control().closeEditDialogLater(this);
     }
     else {
         PartGui::ViewProviderSpline::unsetEdit(ModNum);

@@ -67,6 +67,8 @@ public:
     std::vector<App::DocumentObject*> buildFeatures();
     void showExternal(bool val);
     bool isSingleSelectionEnabled() const;
+    /// The dialog it is in, which it closes when its document goes
+    void setDialog(Gui::TaskView::TaskDialog* dlg) { dialog = dlg; }
 
     static App::DocumentObject* makeCopy(App::DocumentObject* obj, std::string sub, bool independent);
 
@@ -90,6 +92,7 @@ private:
     std::vector<Gui::ViewProviderCoordinateSystem*> origins;
     bool doSelection;
     std::string documentName;
+    Gui::TaskView::TaskDialog* dialog = nullptr;
 
     std::vector<QString> features;
     std::vector<featureStatus> statuses;

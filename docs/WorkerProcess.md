@@ -8010,3 +8010,95 @@ hand-over.
 drop that no drag of its own began.
 
 Tests: `GuiPasteMakesWhatItPasted`, `GuiPasteByWorker`.
+
+## 121. What crashed a worker is not made here by another road (register 1089, 2026-12-25)
+
+What is kept of an object that crashed a worker -- refused on what it reads
+now, here and there (sec 34); a worker's first once it is tried again, until
+a worker has made it Workers/RiskyClearAfter times (sec 37, 56) -- is kept by
+the object's name, per document, and the two hooks of a recompute here ask
+by that name (`refuseCrashed`, `handOverRisky`). Two ways led around it:
+
+- **a copy.** It reads what its original read, under another name. Nothing
+  was kept of it. A script's `Document.copyObject` and a recompute executed
+  the copy in this process; so did a paste with RecomputeEdits off, and a
+  paste that no worker took and a recompute here after it;
+- **an undo.** The record was dropped with the object deleted. An undo
+  brings the same object back, under its id and its name, and the next
+  recompute executed it here.
+
+**A copy.** Every copy is made of a stream: `Document::exportObjects()`
+writes it and `importObjects()` reads it -- `copyObject()` (so the tree's
+drop with copy, a link's copy on change), `importLinks()`, Duplicate
+Selection, the clipboard. The stream says, on an object's element, what is
+kept of it (`WorkerCrash`, the bits of `WorkerRecompute::crashRecord()`),
+and the import, once it is over and its clashes are settled, gives the new
+object the same in its own document's record
+(`WorkerRecompute::inheritCrashRecord()`): after the import, since an
+object's own restore is a change of it, which lifts a refusal. A copy
+assigned to a live object is gone, and that object keeps its own.
+
+- the copy of a refused one is refused as it is, in an error that says it
+  is a copy of one that crashed a worker. No worker is crashed again to
+  learn it;
+- changed by hand, it is tried again as its original is: by a worker first;
+- it is trusted after RiskyClearAfter makes by a worker of its own: the
+  original's count is not the copy's.
+
+The attribute is written by `exportObjects()` alone, never by a save: the
+record is this run's and no file a user keeps holds it. None of the callers
+of `exportObjects()` writes such a file. A copy pasted in another run of
+the program, from a clipboard that outlived the first, carries the record
+in: it costs a worker's try, no more.
+
+**An undo.** What is kept of an object deleted is put aside under its id.
+The object added again under that id and name -- an undo of the delete, a
+redo of the paste that made it -- is known as it was, a refused one in its
+error again.
+
+**A copy left its original to be tried again.** `exportObjects()` writes
+the id an object is known by onto the original (`carryObjectUid`, the
+`_ObjectUUID` property): the document's bookkeeping, in the file and in no
+step. The handler that lifts a refusal once the object, or what it reads,
+is changed by hand (sec 34) took any write that changes the file, so every
+copy lifted its original's refusal. It asks for a write that is in a step
+too (`WriteEffect::Undo`).
+
+**Several to be tried again (sec 37).** A recompute asked here that
+reaches an object to be tried again is handed to a worker first, and was
+handed over once: its worker dead in one such object, that one was refused
+and the recompute here executed the others, which no worker had tried. Any
+edit of what two crashed objects read did it; a copy beside its original
+made it likely. `handOverRisky()` hands the recompute over again for as
+long as a try refused one more object and the recompute still reaches one
+to be tried: each try leaves one fewer. `Info::handedOver` counts the
+recompute once.
+
+**A death at no object.** A worker that dies making such a set, at no
+object that is known -- between two objects, in the job's own code, ended
+from outside -- was put down to nothing, and the recompute here made the
+set itself: the one moment it should not. The objects it reaches that are
+to be tried again are not executed here this time (`State::held`): they
+stay to be recomputed, in an error that says a worker died over the set
+and at which object is not known; the rest is made here; the next
+recompute is a worker's to try. Nothing is kept of it past the recompute.
+
+As before: with no worker to be had -- the pool not supported, its workers
+gone three times before one had the job ("the workers exited") -- the
+recompute is made here, as sec 37 says; and a job handed over that takes
+too long ends as it did.
+
+**Not kept.** Over a save and an opening nothing is kept, of an original
+or of a copy: the record is in memory, by document. A file saved with an
+object left in the crash's error opens with it in that error and touched;
+the recompute offered at the opening is a worker's.
+
+Tests: `TestWorkerRecompute.testACopyOfWhatCrashedAWorkerIsRefusedAsItIs`,
+`testACopyOfWhatIsTriedAgainIsAWorkersFirstUntilMadeWell`,
+`testACopyInAnotherDocumentTakesTheCrashWithIt`,
+`testWhatCrashedComesBackFromADeleteAsItWas`,
+`testWhatNeverCrashedIsCopiedWithNoRecord`,
+`testACopyLeavesItsOriginalRefused`,
+`testTwoThatCrashedTriedAgainTogetherAreBothAWorkersFirst`,
+`testADeathAtNoObjectLeavesWhatCrashedBeforeUnmadeHere`;
+`GuiPasteByWorker`.

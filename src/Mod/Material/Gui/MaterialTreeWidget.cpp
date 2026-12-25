@@ -238,6 +238,9 @@ void MaterialTreeWidget::createLayout()
     // tree, the filter, the way into the editor -- goes inside it.
     m_popup = new QFrame(this, Qt::Popup);
     m_popup->setFrameStyle(QFrame::StyledPanel | QFrame::Raised);
+    // The ground the themes' sheet gives a popup: a window of its own, it gets
+    // none from the panel, and stood on the system's, light under white text
+    m_popup->setProperty("class", QStringLiteral("popup"));
     m_materialTree = new QTreeView(m_popup);
     m_filterCombo = new QComboBox(m_popup);
     m_editor = new QPushButton(tr("Launch Editor"), m_popup);

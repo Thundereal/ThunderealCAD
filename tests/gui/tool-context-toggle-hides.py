@@ -26,7 +26,8 @@ _src = open(os.path.join(_here, "pd-extensions-toolbar.py"), encoding="utf-8").r
 # the helpers of the test of the toggles alone: the tool bars, the toggles, the pins
 exec(compile(_src[: _src.index("def run():")], "pd-extensions-toolbar.py", "exec"))
 
-KEYS = {"Sheet Metal": "pdsheetmetal", "Surface": "pdsurface", "PMI": "pmi"}
+# PMI has none: its group is not something to make active
+KEYS = {"Sheet Metal": "pdsheetmetal", "Surface": "pdsurface"}
 
 
 def state_of(cmd, bar):
@@ -116,8 +117,10 @@ def by_edit(doc, other, cmd, bar):
     FreeCADGui.Control.closeDialog()
     gui = FreeCADGui.getDocument(doc.Name)
     gui.resetEdit()
-    gui.ActiveView.setActiveObject("pmi", None)
     settle(0.6)
+    check("the Body's first annotation switched the toggle on", state_of(cmd, bar) == on,
+          state_of(cmd, bar))
+    click(cmd)
     dims = [o for o in doc.Objects if o.TypeId == "PMI::Dimension"]
     if not check("a dimension is there, nothing asks", len(dims) == 1 and state_of(cmd, bar) == off,
                  (len(dims), state_of(cmd, bar))):
@@ -167,7 +170,8 @@ def run():
         doc.recompute()
         activate("PartDesignWorkbench")
         for cmd, bar in TOGGLES:
-            by_key(doc, other, pins, cmd, bar)
+            if bar in KEYS:
+                by_key(doc, other, pins, cmd, bar)
         by_edit(doc, other, "Std_ToolContext_PMI", "PMI")
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

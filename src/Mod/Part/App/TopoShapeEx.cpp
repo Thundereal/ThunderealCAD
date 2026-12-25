@@ -2503,6 +2503,8 @@ void GenericShapeMapper::init(const TopoShape &src, const TopoDS_Shape &dst)
             continue;
 
         std::unordered_map<TopoDS_Shape, int, ShapeHasher> map;
+        // The same faces in the order they are met
+        std::vector<TopoDS_Shape> met;
         bool found = false;
 
         // Try to find a face in the src that shares at least two edges (or one
@@ -2533,6 +2535,8 @@ void GenericShapeMapper::init(const TopoShape &src, const TopoDS_Shape &dst)
             }
             for (auto &face : src.findAncestorsShapes(src.getSubShape(TopAbs_EDGE,idx), TopAbs_FACE)) {
                 int &cnt = map[face];
+                if (cnt == 0)
+                    met.push_back(face);
                 if (++cnt == 2) {
                     this->insert(false, face, dstFace);
                     found = true;
@@ -2549,10 +2553,22 @@ void GenericShapeMapper::init(const TopoShape &src, const TopoDS_Shape &dst)
         std::unique_ptr<Geometry> g(Geometry::fromShape(dstFace, /*silent*/true));
         if (!g) continue;
 
-        for (auto &v : map) {
-            std::unique_ptr<Geometry> g2(Geometry::fromShape(v.first, /*silent*/true));
+        if (walk == Walk::Map) {
+            for (auto &v : map) {
+                std::unique_ptr<Geometry> g2(Geometry::fromShape(v.first, /*silent*/true));
+                if (g2 && g2->isSame(*g,1e-7,1e-12)) {
+                    this->insert(false, v.first, dstFace);
+                    break;
+                }
+            }
+            continue;
+        }
+        if (walk == Walk::MetBackward)
+            std::reverse(met.begin(), met.end());
+        for (auto &face : met) {
+            std::unique_ptr<Geometry> g2(Geometry::fromShape(face, /*silent*/true));
             if (g2 && g2->isSame(*g,1e-7,1e-12)) {
-                this->insert(false, v.first, dstFace);
+                this->insert(false, face, dstFace);
                 break;
             }
         }

@@ -242,6 +242,68 @@ class TestModel(Base):
         self.assertAlmostEqual(rim.Nominal.Value, 6 * math.pi)
         self.assertEqual(rim.EquivalentText, "\u231218.85")
 
+    def upright(self, name, x, y):
+        """The length of the upright edge at x, y"""
+        sub = edge_at(self.solid.Shape, V(x, y, 1), V(x, y, 9))
+        return self.add("Dimension", name, Type="CurveLength",
+                        References=[(self.solid, [sub])])
+
+    def test_a_length_stands_on_the_nearer_side(self):
+        # Register 1144: that of an edge on the right was set down on the left,
+        # its lines across the whole part
+        left, right, more = (self.upright(*a) for a in (("Left", 0, 0), ("Right", 40, 0),
+                                                        ("More", 40, 20)))
+        top = self.add("Dimension", "Top", Type="CurveLength", References=[
+            (self.solid, [edge_at(self.solid.Shape, V(1, 0, 10), V(39, 0, 10))])])
+        width = self.add("Dimension", "Width", Type="Width", References=[
+            (self.solid, [face_at(self.solid.Shape, p) for p in (LEFT, RIGHT)])])
+        self.recompute()
+        self.assertLess(left.Plane.Base.x, 0)
+        self.assertGreater(right.Plane.Base.x, 40)
+        for dim in (left, right, more):
+            # read from the right, as ever
+            self.assertTrue(dim.Plane.Rotation.multVec(V(1, 0, 0)).isEqual(V(0, 0, 1), 1e-9))
+            # the value beside the part and not over it
+            box = dim.Presentation.childShapes()[-1].BoundBox
+            self.assertTrue(box.XMax < 0 or box.XMin > 40, (dim.Label, box))
+        # A second one there goes further out, not back over the part
+        self.assertGreater(more.Plane.Base.x, right.Plane.Base.x + 1)
+        # As near to both sides: where it was
+        up = width.Plane.Rotation.multVec(V(0, 1, 0))
+        self.assertGreater((width.Plane.Base - V(20, 10, 5)).dot(up), 0)
+
+    def test_in_a_file_from_before_it_stays_where_it_stands(self):
+        dim = self.upright("Right", 40, 0)
+        dim.NearerSide = False  # as such a file has it
+        dim.touch()
+        self.recompute()
+        stood, name = dim.Plane, dim.Name
+        self.assertLess(stood.Base.x, 0)
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        path, old = os.path.join(folder, "new.FCStd"), os.path.join(folder, "old.FCStd")
+        self.doc.saveAs(path)
+        with zipfile.ZipFile(old, "w") as out:
+            for info, data in ArchiveMembers.members(path):
+                if info.filename == "Document.xml":
+                    text, n = re.subn(r'name="NearerSide"', 'name="NoSuchProperty"',
+                                      data.decode("utf-8"))
+                    self.assertGreater(n, 0)
+                    data = text.encode("utf-8")
+                out.writestr(info.filename, data)
+        App.closeDocument(self.doc.Name)
+        self.doc = App.openDocument(old)
+        dim = self.doc.getObject(name)
+        self.assertEqual([o.Name for o in self.doc.Objects if "Touched" in o.State], [])
+        dim.touch()
+        self.doc.recompute()
+        self.assertTrue(dim.Plane.isSame(stood, 1e-6), dim.Plane)
+        # Taken off its place and Automatic chosen again: placed as a new one
+        dim.AutoPlace = False
+        dim.AutoPlace = True
+        self.doc.recompute()
+        self.assertGreater(dim.Plane.Base.x, 40)
+
     def test_one_size_for_several_holes(self):
         box = Part.makeBox(60, 40, 10)
         spots = ((10, 10), (50, 10), (10, 30), (50, 30))

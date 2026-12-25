@@ -663,6 +663,25 @@ public:
     virtual void evictVersion(int64_t num) = 0;
     /// evictVersion() of each of `nums`, collected once.
     virtual void evictVersions(const std::vector<int64_t>& nums) = 0;
+    /** evictVersions() with the collecting left for later (register 1103):
+     * the versions' rows go at once -- none of them is listed or got again
+     * -- and the entities only they reached stay until a collect() goes
+     * through. The store says so until then (uncollected()), over a close
+     * and an open too. Collecting reads the whole graph of what is held
+     * (sec 27.69): made at every eviction, a version taken with every edit
+     * was a read of all the session had written with every edit.
+     */
+    virtual void dropVersions(const std::vector<int64_t>& nums) = 0;
+    /** Free what nothing reaches any more: the whole graph of what is held
+     * read and walked, then the deleting, in one transaction. `giveWay`, if
+     * given, is asked all through it, the statements' own steps included:
+     * once it answers true the collection stops, the transaction is rolled
+     * back -- nothing is changed, uncollected() stays as it was -- and
+     * false is returned. True when it went through.
+     */
+    virtual bool collect(const std::function<bool()>& giveWay = {}) = 0;
+    /// Whether dropVersions() left what no collection has gone through for.
+    virtual bool uncollected() = 0;
     /// Make a version named (kind `named`, never evicted) with `name`; an
     /// empty name makes it unnamed again. False if there is no such version.
     virtual bool nameVersion(int64_t num, const std::string& name) = 0;
@@ -839,6 +858,10 @@ public:
     /// such a read grows with all the store holds, so how often one is made
     /// is what an eviction costs, whatever the box's disk (register 1103).
     static int64_t graphWalks(bool reset = false);
+    /// The collect() calls of every SQLite store of the process that went
+    /// through; `reset` sets the count to zero after reading it. For tests:
+    /// one that gave way is not among them.
+    static int64_t collections(bool reset = false);
 
     /// Open or create the SQLite log at `path` (WAL, synchronous=NORMAL).
     /// `readOnly` reads a file as it is -- the embedded copy a guard reads

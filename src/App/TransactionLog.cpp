@@ -423,6 +423,15 @@ public:
         inner().evictVersions(nums);
         _core.releaseBlobs();
     }
+    void dropVersions(const std::vector<int64_t>& nums) override { inner().dropVersions(nums); }
+    bool collect(const std::function<bool()>& giveWay) override
+    {
+        const bool through = inner().collect(giveWay);
+        if (through)
+            _core.releaseBlobs();
+        return through;
+    }
+    bool uncollected() override { return inner().uncollected(); }
     void copyTo(const std::string& path) override { inner().copyTo(path); }
     void vacuum() override { inner().vacuum(); }
     double freeShare() override { return inner().freeShare(); }
@@ -770,6 +779,10 @@ void TransactionLogCore::openStore()
         Base::FileInfo(dir).createDirectories();
         _path = dir + "/log.db";
         _store = TransactionStore::openSQLite(_path);
+        // What a session before this one dropped and did not collect -- it
+        // ended first, or died: collected behind the first job posted
+        if (_store->uncollected())
+            _uncollected = CollectAfter;
     }
     try {
         readState();
@@ -1273,8 +1286,41 @@ void TransactionLogCore::post(std::function<void()> job)
                 evictCache(cacheBytes, cacheValues);
             });
         _queue.push_back(std::move(job));
+        // What evicted versions left (register 1103), collected once
+        // enough of it waits: behind this job, so that the rows a flush
+        // asks for are written first and the walk has the quiet after
+        // them. Queued here and nowhere else: nothing begins by itself on
+        // the log's thread (the rule at _store).
+        if (_uncollected.load() >= _collectAt.load() && !_collectQueued.exchange(true))
+            _queue.push_back([this]() { collectLeavings(); });
     }
     _wake.notify_one();
+}
+
+void TransactionLogCore::collectLeavings()
+{
+    _collectQueued = false;
+    const long waiting = _uncollected.load();
+    if (waiting <= 0 || !_store)
+        return;
+    // It gives way to whoever waits for this thread -- a hand-over to a
+    // worker, a read of the log: nothing is changed before its one commit,
+    // the store's mark stays, and the next post queues it again. A wait of
+    // seconds for it, by chance, once in sixteen edits, would feel like a
+    // hang with no reason. In a long run of quick edits it would be put
+    // off for ever: past CollectAtLatest it goes through, waited for.
+    // One that gave way read part of the store for nothing: the next is
+    // tried only when CollectStep more versions' leavings wait.
+    std::function<bool()> giveWay;
+    if (waiting < CollectAtLatest)
+        giveWay = [this]() { return _flushWaiting.load() > 0; };
+    if ((giveWay && giveWay()) || !_store->collect(giveWay)) {
+        _collectAt = waiting + CollectStep;
+        return;
+    }
+    _uncollected = 0;
+    _collectAt = CollectAfter;
+    releaseBlobs();
 }
 
 bool TransactionLogCore::postReader(Reader job)
@@ -1315,7 +1361,10 @@ void TransactionLogCore::flush()
             unlocked = std::make_unique<Base::PyGILStateRelease>();
         std::unique_lock<std::mutex> lock(_mutex);
         seamReleaseForFlush(_wake, !_queue.empty(), _stop);
+        // a collection under way gives way to this wait (collectLeavings())
+        ++_flushWaiting;
         _done.wait(lock, [this]() { return (_queue.empty() || _stop) && !_running; });
+        --_flushWaiting;
     }
     releaseRetired();
 }
@@ -1331,8 +1380,10 @@ size_t TransactionLogCore::flushUntil(std::chrono::steady_clock::time_point dead
         std::unique_lock<std::mutex> lock(_mutex);
         seamReleaseForFlush(_wake, !_queue.empty(), _stop);
         const auto done = [this]() { return (_queue.empty() || _stop) && !_running; };
+        ++_flushWaiting;
         if (!_done.wait_until(lock, deadline, done))
             left = _queue.size() + (_running ? 1 : 0);
+        --_flushWaiting;
     }
     releaseRetired();
     return left;
@@ -1682,7 +1733,11 @@ void TransactionLogCore::writeVersionBody(LogVersion& v, LogTransaction& t,
             // this one, a line or two where a save changed that many.
             if (!pv.manifest.empty() && pv.manifest != v.manifest)
                 supersede(pv.manifest, v.manifest);
-            evictVersions(keep);
+            // The user's own Save and history version: collected at once,
+            // the file is to hold only what is kept. Any other -- a
+            // worker's copy, the cadence's, a recovery's -- leaves it for
+            // later (register 1103)
+            evictVersions(keep, t.kind == "save" || t.kind == "history");
 
             t.script = "{\"version\":" + std::to_string(v.num) + ",\"docxml\":\"" + docHash
                      + "\",\"blobs\":" + std::to_string(nblobs) + ",\"schema\":"
@@ -3873,14 +3928,23 @@ void TransactionLogCore::holdVersion(int64_t num, bool hold)
     }
 }
 
-void TransactionLogCore::evictVersions(long keep)
+void TransactionLogCore::evictVersions(long keep, bool collectNow)
 {
     // Sec 16.3: unnamed versions over the limit go, oldest first; named
     // ones never, and never the newest, which is what the cadence and a
     // cold undo anchor on. Worker thread, after an addVersion; the limit
     // was read on the main thread when the job was posted.
-    if (keep <= 0)
+    // What versions dropped before left is collected with this one's
+    const auto collectLeft = [this, collectNow]() {
+        if (collectNow && _uncollected.load() > 0 && _store->collect()) {
+            _uncollected = 0;
+            releaseBlobs();
+        }
+    };
+    if (keep <= 0) {
+        collectLeft();
         return;
+    }
     auto versions = _store->versions();
     // The newest of each branch stays whatever the limit (sec 26): what a
     // switch to it checks out, so a switch never replays more than the
@@ -3907,12 +3971,22 @@ void TransactionLogCore::evictVersions(long keep)
     // them so that, with the newest, `keep` unnamed versions remain.
     size_t excess = unnamed.size() + 1 > static_cast<size_t>(keep)
                         ? unnamed.size() + 1 - static_cast<size_t>(keep) : 0;
-    if (!excess)
+    if (!excess) {
+        collectLeft();
         return;
+    }
     unnamed.resize(excess);
     FC_LOG("transaction log: evict versions " << unnamed.front() << ".." << unnamed.back());
-    _store->evictVersions(unnamed);
-    releaseBlobs();
+    if (collectNow) {
+        _store->evictVersions(unnamed);
+        _uncollected = 0;
+        releaseBlobs();
+        return;
+    }
+    // Gone at once, none of them listed or got again; what only they held
+    // is collected later, for several of them together (post())
+    _store->dropVersions(unnamed);
+    _uncollected += static_cast<long>(unnamed.size());
 }
 
 void TransactionLogCore::evictCache(uint64_t bytes, uint64_t values)

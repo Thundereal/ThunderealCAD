@@ -1354,6 +1354,48 @@ TEST_F(TransactionLogTest, evictsUnnamedVersions)
 // Sec 23.2, 37.4 P7: a named version is a full anchor. Naming one makes
 // what it reaches full again -- its entries, their skeletons and parts --
 // and the versions and edits after it leave those full.
+// Register 1103. Each version past TransactionLogKeepVersions evicts the
+// oldest, and each eviction read the whole graph of what the store holds to
+// free what that one version let go. A recompute handed to a worker takes a
+// version, so that was one read of everything the session had written with
+// every edit, on the log's thread, which the hand-over waits for: 0.1 s at
+// the first edit of 200 boxes, 2.2 s at the fortieth, and no end to it. The
+// count, not the clock: 40 versions one after another, each flushed as a
+// hand-over flushes it.
+TEST_F(TransactionLogTest, versionsEvictedOneAfterAnotherDoNotReadTheStoreEachTime)
+{
+    doc()->openTransaction("create");
+    auto obj = make("Obj");
+    doc()->commitTransaction();
+
+    const long keep = App::DocumentParams::getTransactionLogKeepVersions();
+    App::DocumentParams::setTransactionLogKeepVersions(5);
+    log().flush();
+    App::TransactionStore::graphWalks(true);
+    for (int i = 0; i < 40; ++i) {
+        doc()->openTransaction("edit");
+        obj->Integer.setValue(i);
+        doc()->commitTransaction();
+        ASSERT_EQ(doc()->snapshotToLog(), i + 1);
+        log().flush();
+    }
+    const auto walks = App::TransactionStore::graphWalks();
+    App::DocumentParams::setTransactionLogKeepVersions(keep);
+    // 35 of them evict; the leavings of sixteen are collected together
+    EXPECT_LE(walks, 3) << "the whole store read " << walks << " times for 40 versions";
+
+    // Whatever is still to be collected, the versions are gone at once: five
+    // are listed, and one evicted is not got again
+    auto& store = log().store();
+    const auto versions = store.versions();
+    ASSERT_EQ(versions.size(), 5u);
+    EXPECT_EQ(versions.front().num, 36);
+    EXPECT_EQ(versions.back().num, 40);
+    App::LogVersion gone;
+    EXPECT_FALSE(store.getVersion(35, gone));
+    EXPECT_TRUE(store.manifest(35).empty());
+}
+
 TEST_F(TransactionLogTest, aNamedVersionIsAFullAnchor)
 {
     doc()->openTransaction("create");

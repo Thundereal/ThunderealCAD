@@ -91,14 +91,17 @@ module is -- which lives outside PartDesign and still works inside a Body [B4]:
     proposal and its "Mod: PMI" label use, [A8]);
   - **inside PartDesign** (and later Part and Assembly) through a `Gui::ToolContext`, as
     Surface's tool bars are offered in PartDesign while a surface group is active
-    (`Surface/Gui/AppSurfaceGui.cpp:102-111`): the PMI tool bars appear while a Body's
-    annotation set is active or a PMI object is in edit, so annotating a Body never means
-    leaving PartDesign. The way in is sheet metal's (docs/SheetMetal.md sec 8.1): the Part
+    (`Surface/Gui/AppSurfaceGui.cpp:102-111`): the PMI tool bars appear while their toggle
+    is on or a PMI object is in edit, so annotating a Body never means leaving PartDesign. The way in is sheet metal's (docs/SheetMetal.md sec 8.1): the Part
     Design menu's **PMI** submenu always holds Datum, Geometric tolerance, Dimension and
-    Note. An annotation made in PartDesign with no set active makes its set active, so the
-    first one -- which makes the Body's set -- brings the tool bar. The PMI toggle on the
-    always-shown Part Design Extensions tool bar asks for it directly, kept across sessions
+    Note. A part's first annotation, made in PartDesign, switches the PMI toggle on,
+    which brings the tool bar; the toggle, on the always-shown
+    Part Design Extensions tool bar, is the user's from there on, kept across sessions
     (docs/SheetMetal.md sec 8.1, 2026-11-26).
+  - **The set is not something to make active** (the user, 2026-12-25: "why the PMI group can
+    be an active object"). It could be until then, by a double click, for two uses: to bring
+    the tool bar, which the toggle does, and to say where a new PMI view goes, which what is
+    selected says, as for any annotation. What is active is a PMI *view* (sec 6.3).
   - **The first annotation on a Body makes what it needs** (the reporter, 2026-11-26). A
     command given faces of a Body with no solid body makes the annotation set if it has none,
     then the solid body itself (`Body.syncSolidBodies()`), in the command's own transaction. It
@@ -678,8 +681,9 @@ CAx-IF `EquivalentText` (e.g. "position|DIA0.1(M)|A|B|C(M)" in its code points).
 Built: `PMIGui` -- a view provider drawing each callout's `Presentation` on top of the model
 (`Gui::So3DAnnotation`, which the render cache takes), blue, amber when remapped, red when
 broken or invalid; a toleranced feature's derived axis or centre plane drawn dashed (upstream's
-construction geometry); the annotation set, whose double-click makes it active in the view and
-offers the PMI tool bar in PartDesign (`Gui::ToolContext`, key "pmi"). The PMI workbench and
+construction geometry); the annotation set, whose double-click made it active in the view and
+offered the PMI tool bar in PartDesign (`Gui::ToolContext`, key "pmi"; no more since
+2026-12-25, sec 3). The PMI workbench and
 commands Datum, Geometric tolerance, Dimension, Note, Check: each resolves the picked faces in
 C++ (`PMI.solidReference`) and writes plain Python with the names in it, so a macro replays it.
 The defaults: a plane's tolerance is flatness, a cylinder's a position of its axis in a diameter

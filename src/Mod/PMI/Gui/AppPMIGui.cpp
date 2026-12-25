@@ -95,13 +95,13 @@ PyMOD_INIT_FUNC(PMIGui)
     PMIGui::PropertyExactUnitConstraintItem::init();
     // clang-format on
 
-    // The PMI tool bar in PartDesign, offered while a Body's annotation set
-    // is active or an annotation is in edit (docs/GDandT.md sec 3)
+    // The PMI tool bar in PartDesign, offered while its toggle is on or an
+    // annotation is in edit: no active key, a set is not something to make
+    // active (docs/GDandT.md sec 3)
     Gui::ToolContext::Spec pmi;
     pmi.name = "PMI";
     pmi.workbenches = {"PartDesignWorkbench"};
     pmi.toolbars = {{"PMI", &PMIGui::Workbench::addTools}};
-    pmi.activeKey = PMIGui::PMIKEY;
     pmi.kind = "Annotation";
     pmi.applies = [](const App::DocumentObject* obj) {
         return Part::BodyBase::typeKind(obj->getTypeId()) == "Annotation";

@@ -30,6 +30,8 @@
 #include <utility>
 #include <vector>
 
+#include <gp_Dir.hxx>
+
 #include <App/DocumentObject.h>
 #include <App/PropertyStandard.h>
 
@@ -135,6 +137,22 @@ public:
     bool adoptLegacyFeatures();
 
 protected:
+    /// The way what it is on goes or faces, for the plane it is drawn in: a
+    /// length's own line, else what it looks along. False where nothing says
+    virtual bool way(gp_Dir& dir) const
+    {
+        (void)dir;
+        return false;
+    }
+    /// After reattach() put it on something else: whether it is to be placed
+    /// anew, its place by hand given up, for what it is on now goes another
+    /// way than \a before (null where that was not known) or cannot be drawn
+    /// in the plane it has
+    virtual bool placedAnew(const gp_Dir* before)
+    {
+        (void)before;
+        return false;
+    }
     /// A new annotation is recomputed once even with nothing of its own
     /// touched: the recompute skips such an object (OptimizeRecompute)
     void setupObject() override;

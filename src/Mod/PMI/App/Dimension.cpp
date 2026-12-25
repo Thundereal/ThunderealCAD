@@ -838,6 +838,38 @@ bool Dimension::along(gp_Vec& dir, gp_Pnt& p1, gp_Pnt& p2, TopoDS_Shape& s1,
     return !angular(w) && linear(dir, p1, p2, s1, s2);
 }
 
+bool Dimension::way(gp_Dir& dir) const
+{
+    Wedge w;
+    if (angular(w)) {
+        dir = w.axis;
+        return true;
+    }
+    gp_Vec x;
+    gp_Pnt p1, p2;
+    TopoDS_Shape s1, s2;
+    if (linear(x, p1, p2, s1, s2)) {
+        dir = gp_Dir(x);
+        return true;
+    }
+    return Callout::way(dir);
+}
+
+bool Dimension::fitsPlane() const
+{
+    gp_Trsf toSet;
+    Part::TopoShape::convertTogpTrsf(Plane.getValue().toMatrix(), toSet);
+    Wedge w;
+    if (angular(w)) {
+        return std::fabs(gp_Vec(0, 0, 1).Transformed(toSet).Dot(gp_Vec(w.axis))) > 1 - 1e-6;
+    }
+    gp_Vec x;
+    gp_Pnt p1, p2;
+    TopoDS_Shape s1, s2;
+    return !linear(x, p1, p2, s1, s2)
+        || std::fabs(gp_Vec(1, 0, 0).Transformed(toSet).Dot(x)) > 1 - 1e-6;
+}
+
 bool Dimension::holds(const gp_Dir& z) const
 {
     // A plane that does not hold the line would show it shortened

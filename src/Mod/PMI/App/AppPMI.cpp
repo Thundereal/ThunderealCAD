@@ -125,6 +125,11 @@ public:
                            "view that were not in it; the views they are in already stay, and "
                            "none turns by it: where one would, the view's AnnotationPlane is "
                            "switched off");
+        add_varargs_method("reattach", &Module::reattach,
+                           "reattach(annotation, part, ['FaceN', ...], side=0) -> (True, '') when "
+                           "it is on these now, as the panel's Pick puts it: placed anew where "
+                           "they go another way; (False, why) with nothing changed where they do "
+                           "not suit it");
         add_varargs_method("stepExchange", &Module::stepExchange,
                            "stepExchange() -> (True, '') when the GD&T of STEP files is read "
                            "and written, else (False, why not)");
@@ -372,6 +377,34 @@ private:
             callouts = Api::facing(view);
         }
         return Py::Long(Api::show(view, callouts));
+    }
+
+    Py::Object reattach(const Py::Tuple& args)
+    {
+        PyObject* pyobj;
+        PyObject* pypart;
+        PyObject* pysubs;
+        int side = 0;
+        if (!PyArg_ParseTuple(args.ptr(), "OOO|i", &pyobj, &pypart, &pysubs, &side)) {
+            throw Py::Exception();
+        }
+        auto annotation = freecad_cast<Annotation*>(toObject(pyobj));
+        if (!annotation) {
+            throw Py::TypeError("a PMI annotation is wanted");
+        }
+        if (side < 0 || std::size_t(side) >= annotation->referenceSides().size()) {
+            throw Py::IndexError("the annotation has no such side");
+        }
+        std::vector<std::string> subs;
+        for (const auto& item : Py::Sequence(pysubs)) {
+            subs.push_back(Py::String(Py::Object(item)).as_std_string("utf-8"));
+        }
+        // As what it is on now: a hole's axis stays an axis
+        const long kind = annotation->referenceSides()[std::size_t(side)]->Kind.getValue();
+        std::string why;
+        const bool done =
+            annotation->reattach(std::size_t(side), toObject(pypart), subs, {kind}, why);
+        return Py::TupleN(Py::Boolean(done), Py::String(done ? std::string() : why));
     }
 
     Py::Object stackUnder(const Py::Tuple& args)

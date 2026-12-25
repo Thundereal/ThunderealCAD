@@ -84,6 +84,10 @@ public:
     App::PropertyBool Reference;
     /// Which of the two angles of its sides an angle measures (AngleSideValue)
     App::PropertyEnumeration AngleSide;
+    /// Set down on the side of the part it is nearer to (register 1144).
+    /// Off in a file from before, where it stands above or on the left as it
+    /// did, until it is placed anew
+    App::PropertyBool NearerSide;
 
     enum AngleSideValue
     {
@@ -199,6 +203,8 @@ protected:
     /// turned about that line to hold it; no other kind has a choice
     bool planeIn(const gp_Ax3& view, double h, gp_Ax3& plane) const override;
     bool standsBelow(const gp_Ax3& plane) const override;
+    void setupObject() override;
+    void placedAgain() override;
     bool holds(const gp_Dir& z) const override;
     /// A length only along an edge
     bool suits(std::string& why) const override;

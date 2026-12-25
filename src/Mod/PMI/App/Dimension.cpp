@@ -117,7 +117,23 @@ Dimension::Dimension()
                       "120 at a blunt corner. Supplement: the one beside it, there 60. It "
                       "stays when the model changes.");
     AngleSide.setEnums(AngleSideEnums);
+    ADD_PROPERTY_TYPE(NearerSide, (false), "Presentation",
+                      App::PropertyType(App::Prop_ReadOnly | App::Prop_Hidden | App::Prop_Output),
+                      "Placed on the side of the part that it is nearer to");
     setUnits();
+}
+
+void Dimension::setupObject()
+{
+    Callout::setupObject();
+    NearerSide.setValue(true);
+}
+
+void Dimension::placedAgain()
+{
+    if (!NearerSide.getValue()) {
+        NearerSide.setValue(true);
+    }
 }
 
 const std::vector<std::string>& Dimension::modifierNames()
@@ -969,7 +985,16 @@ bool Dimension::standsBelow(const gp_Ax3& plane) const
     gp_Pnt p1, p2;
     TopoDS_Shape s1, s2;
     Wedge w;
-    return !angular(w) && !linear(x, p1, p2, s1, s2) && Callout::standsBelow(plane);
+    if (angular(w)) {
+        return false;
+    }
+    if (linear(x, p1, p2, s1, s2)) {
+        // or under it, and then the next one goes further down
+        const gp_Pnt mid((p1.XYZ() + p2.XYZ()) / 2);
+        return NearerSide.getValue()
+            && gp_Vec(mid, plane.Location()).Dot(gp_Vec(plane.YDirection())) < 0;
+    }
+    return Callout::standsBelow(plane);
 }
 
 bool Dimension::planeIn(const gp_Ax3& view, double h, gp_Ax3& plane) const
@@ -1000,14 +1025,16 @@ bool Dimension::beside(const gp_Ax3& view, double h, gp_Vec x, const gp_Pnt& p1,
     gp_Vec y = z.Crossed(x);
     // Beside the part on the view's up side, in front of both sides
     gp_Pnt mid((p1.XYZ() + p2.XYZ()) / 2);
-    double ytop = -1e100, ztop = -1e100;
+    double ytop = -1e100, ztop = -1e100, ybottom = 1e100;
     for (const TopoDS_Shape* s : {&s1, &s2}) {
         for (TopExp_Explorer xp(*s, TopAbs_VERTEX); xp.More(); xp.Next()) {
             gp_Vec v(mid, BRep_Tool::Pnt(TopoDS::Vertex(xp.Current())));
             ytop = std::max(ytop, v.Dot(y));
+            ybottom = std::min(ybottom, v.Dot(y));
             ztop = std::max(ztop, v.Dot(z));
         }
     }
+    const double own[] = {ybottom, ytop};
     // Beside the whole part, not just the faces measured: a distance
     // between two holes' axes would be inside it, and dimensions landing
     // beside the part together are stacked a slot apart (autoSlot)
@@ -1026,13 +1053,22 @@ bool Dimension::beside(const gp_Ax3& view, double h, gp_Vec x, const gp_Pnt& p1,
         for (int i = 0; i < 8; ++i) {
             gp_Vec v(mid, gp_Pnt(i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0));
             ytop = std::max(ytop, v.Dot(y));
+            ybottom = std::min(ybottom, v.Dot(y));
             ztop = std::max(ztop, v.Dot(z));
         }
     }
     if (ytop < -1e99) {
-        ytop = ztop = 0;
+        ytop = ybottom = ztop = 0;
     }
-    gp_Pnt origin = mid.Translated(y * (ytop + 2 * h) + z * (ztop + 0.05 * h));
+    // On the other side where that is nearer, the edge on the right on the
+    // right; as near to both, up as ever. The value stands above its line, so
+    // the line is further off there
+    double at = ytop + 2 * h;
+    if (NearerSide.getValue() && own[1] > -1e99
+        && own[0] - ybottom < ytop - own[1] - Precision::Confusion()) {
+        at = ybottom - 3 * h;
+    }
+    gp_Pnt origin = mid.Translated(y * at + z * (ztop + 0.05 * h));
     plane = gp_Ax3(origin, gp_Dir(z), gp_Dir(x));
     return true;
 }

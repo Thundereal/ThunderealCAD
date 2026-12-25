@@ -1563,16 +1563,28 @@ class TestPresentation(Base):
                     self.doc.removeObject(tol.Name)
 
     def test_a_tolerance_put_on_what_faces_another_way_is_placed_anew(self):
+        step = self.doc.addObject("PartDesign::SubtractiveBox", "Step")
+        self.body.addObject(step)
+        step.Length, step.Width, step.Height = 6, 20, 5
+        step.Placement = App.Placement(V(34, 0, 5), App.Rotation())
+        self.recompute()
+        self.solid = self.body.SolidBodies[0]
         flat = self.add("GeometricTolerance", "Flat", Characteristic="Flatness", Value=0.05,
                         References=[(self.solid, [face_at(self.solid.Shape, TOP)])])
         self.recompute()
         flat.Plane = App.Placement(V(3, 4, 0), App.Rotation()).multiply(flat.Plane)
         self.recompute()
         put = flat.Plane
-        # Another face that looks up or down: where it was put
-        self.assertTrue(PMI.reattach(flat, self.solid, [face_at(self.solid.Shape, BOTTOM)])[0])
+        # Another face that looks up: where it was put
+        self.assertTrue(PMI.reattach(flat, self.solid,
+                                     [face_at(self.solid.Shape, V(37, 10, 5))])[0])
         self.assertFalse(flat.AutoPlace)
         self.assertTrue(flat.Plane.isSame(put, 1e-9), flat.Plane)
+        # One that looks down: above the part its leader ran through it (1142)
+        self.assertTrue(PMI.reattach(flat, self.solid, [face_at(self.solid.Shape, BOTTOM)])[0])
+        self.assertTrue(flat.AutoPlace)
+        self.assertAlmostEqual(flat.Plane.Rotation.multVec(V(0, 0, 1)).z, -1, places=9)
+        self.assertLess(flat.Plane.Base.z, 1e-6)
         # One that looks another way
         self.assertTrue(PMI.reattach(flat, self.solid, [face_at(self.solid.Shape, FRONT)])[0])
         self.assertTrue(flat.AutoPlace)

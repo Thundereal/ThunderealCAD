@@ -67,6 +67,9 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import console_lines  # before the first view, whose route line it is to hear
 from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtOpenGL, QtOpenGLWidgets
 
@@ -281,8 +284,13 @@ def run():
         return
     routes = [m.group(1) if m else "none"
               for m in (re.search(r"\| route (\w+)", ln) for ln in lines)]
-    said = re.findall(r"render readback composite: (.*)", text)
-    fell = re.findall(r"direct sharing: (.*); the composite copies instead", text)
+    # the route line is a log line, not a message (register 1153)
+    console = console_lines.text()
+    said = re.findall(r"render readback composite: (.*)", console)
+    fell = re.findall(r"direct sharing: (.*); the composite copies instead", console)
+    aloud = re.findall(r"render readback composite: .*", console_lines.text("Msg"))
+    if aloud:  # no PASS line here: a SKIP may follow, and would count as a pass
+        check("the route is said in the log, not in the report view", False, aloud[:1])
     if sys.platform == "win32" and any("GL has neither" in w for w in said):
         note("SKIP the widget's GL has no route to share Direct3D 11's frame: %s" % said[0])
         return

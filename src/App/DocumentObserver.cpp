@@ -663,7 +663,9 @@ SubObjectT SubObjectT::getParent() const {
 
     if(*pos != '.')
         --pos;
-    if(--pos <= subname.c_str())
+    // At the start is a name too, of one letter: "F." has the parent "". Taken
+    // for none, a feature named so lost its body: its edit ended the program
+    if(--pos < subname.c_str())
         return {};
 
     bool found = false;

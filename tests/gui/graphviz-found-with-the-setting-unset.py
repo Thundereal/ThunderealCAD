@@ -16,11 +16,12 @@ A new user's profile, the setting unset, a document with a box. Claims:
 
 The test's run-time environment has Graphviz on the PATH (the conda env; on
 Linux /usr/bin), not in the application's folder of a build tree; the order of
-the two is the C++ test GraphvizProgram's.
+the two is the C++ test GraphvizProgram's. SKIP where neither place has it.
 Run through scripts/gui-test.cmd (Windows, hidden desktop) or
 scripts/gui-test.sh (xvfb).
 """
 import os
+import shutil
 import tempfile
 import time
 import traceback
@@ -115,6 +116,12 @@ def dependency_graph():
 
 
 def run():
+    own = QtCore.QCoreApplication.applicationDirPath()
+    if not (shutil.which("dot") or shutil.which("dot", path=own)):
+        note("SKIP no Graphviz here: 'dot' is neither beside the program (%s) nor on the PATH" % own)
+        note("DONE")
+        QtCore.QTimer.singleShot(300, mw().close)
+        return
     try:
         grp = FreeCAD.ParamGet(PATHS)
         check("a new user's profile: the Graphviz setting is unset",

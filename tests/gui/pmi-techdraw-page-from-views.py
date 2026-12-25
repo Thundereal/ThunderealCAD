@@ -16,7 +16,9 @@ Claims:
   - the PMI views' cameras changed after -- the plan turned a quarter, the
     elevation made the right, the cut moved down -- TechDraw_SyncPMIViews
     on the page makes the views look as they do now, and once projected
-    again their annotations follow.
+    again their annotations follow;
+  - an annotation put into a PMI view after marks the page, and the command
+    brings it, all else staying where it is, in one undo step (register 1162).
 """
 import os
 import time
@@ -243,6 +245,53 @@ def reimported():
     check("synced, the mark goes, the icon as it was",
           not page.PMIOutOfSync and page.ViewObject.Icon.pixmap(16, 16).toImage() == STATE["icon"],
           page.PMIOutOfSync)
+
+
+def places():
+    return {o.Name: (o.X.Value, o.Y.Value) for o in STATE["page"].Views
+            if getattr(o, "Source", None) and hasattr(o, "X") and not hasattr(o, "PMIView")}
+
+
+@step(500)
+def added():
+    doc, page = STATE["doc"], STATE["page"]
+    flat, front = doc.getObject("Flatness"), STATE["pviews"][1]
+    STATE["places"] = places()
+    flat.Views = flat.Views + [front]
+    doc.recompute()
+    FreeCADGui.updateGui()
+    check("an annotation put into a PMI view after marks the page",
+          page.PMIOutOfSync and imported() == WANT, (page.PMIOutOfSync, imported()))
+    STATE["steps"] = doc.UndoCount
+    FreeCADGui.Selection.addSelection(page)
+    FreeCADGui.updateGui()
+    FreeCADGui.runCommand("TechDraw_SyncPMIViews")
+    FreeCADGui.Selection.clearSelection()
+    STATE["t0"] = time.time()
+
+
+@step(500)
+def brought():
+    doc, page = STATE["doc"], STATE["page"]
+    want = dict(WANT, Elevation=(["DatumA", "Flatness"], []))
+    while time.time() - STATE["t0"] < 30 and imported() != want:
+        loop = QtCore.QEventLoop()
+        QtCore.QTimer.singleShot(100, loop.quit)
+        loop.exec_()
+    FreeCADGui.updateGui()
+    check("Sync PMI Views brings it, and the mark goes",
+          imported() == want and not page.PMIOutOfSync, (imported(), page.PMIOutOfSync))
+    now = places()
+    moved = {n: (p, now.get(n)) for n, p in STATE["places"].items()
+             if n not in now or abs(p[0] - now[n][0]) + abs(p[1] - now[n][1]) > 1e-6}
+    check("all else stays where it is", STATE["places"] and not moved, moved)
+    check("in one undo step", doc.UndoCount == STATE["steps"] + 1,
+          (STATE["steps"], doc.UndoCount))
+    doc.undo()
+    doc.recompute()
+    FreeCADGui.updateGui()
+    check("undone, it is off the page and the page is marked",
+          imported() == WANT and page.PMIOutOfSync, (imported(), page.PMIOutOfSync))
 
 
 def finish():

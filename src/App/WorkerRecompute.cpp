@@ -3811,9 +3811,12 @@ void WorkerRecompute::noteExecuted(const DocumentObject& obj, double seconds)
 
 namespace
 {
-// Of the main thread, where a document is recomputed
-double observedSeconds = 0;
-int observerClocks = 0;
+// Each thread its own: the clock stands on the thread that recomputes and
+// counts that thread's writes. A property written on another thread while
+// an execute() is timed here is none of this clock's, and cannot leave a
+// count behind that it never takes back
+thread_local double observedSeconds = 0;
+thread_local int observerClocks = 0;
 }  // namespace
 
 WorkerRecompute::ObserverClock::ObserverClock(bool on)

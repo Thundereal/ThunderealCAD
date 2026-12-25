@@ -1220,8 +1220,8 @@ void DocumentObject::onChanged(const Property* prop)
         // Inside an execute() that is timed: what the observers of this
         // write take is told apart from the execute() itself (register
         // 1086). The outermost write only: one written from inside an
-        // observer is in its time already
-        static int depth = 0;
+        // observer is in its time already. Of this thread, as the clock is
+        static thread_local int depth = 0;
         struct Outermost
         {
             std::chrono::steady_clock::time_point began = std::chrono::steady_clock::now();

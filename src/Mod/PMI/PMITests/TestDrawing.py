@@ -258,6 +258,97 @@ class TestImportModelAnnotations(unittest.TestCase):
         self.assertAlmostEqual(d.X.Value - middle, 8 * self.view.getScale(), delta=0.01)
         self.assertAlmostEqual(d.getRawValue(), 40.0, places=6)
 
+    def aslant(self, d, view):
+        """The line of a dimension drawn at two angles, on paper: from corner to
+        corner along the extension lines, its length and its angle"""
+        a, b = [view.getVertexByIndex(int(s[6:])).Point for s in TechDrawPMI._subs(d)]
+        line, out = [V(math.cos(math.radians(t)), math.sin(math.radians(t)), 0)
+                     for t in (d.LineAngle, d.ExtensionAngle)]
+        across = (b - a).cross(out).z / line.cross(out).z
+        return abs(across)
+
+    def test_lengths_in_a_slanted_pmi_view(self):
+        """A PMI view looking from a slant: a width and an edge's length come
+        axonometric, with the 3D one's number and tolerance, on the 3D one's own
+        lines; a hole's diameter stays out and is said. Synced after the view
+        turned they are the same ones, at their new angles, one moved by hand
+        where it was put; from the top, plain ones"""
+        pset, width = self.doc.getObject("PMI"), self.doc.getObject("Width")
+        solid = self.body.SolidBodies[0]
+        edge = next(i for i, e in enumerate(solid.Shape.Edges, 1)
+                    if e.Length == 10 and all(v.Point.x < 1e-6 and v.Point.y < 1e-6
+                                              for v in e.Vertexes))
+        height = self.doc.addObject("PMI::Dimension", "Height")
+        pset.addObject(height)
+        height.Type = "CurveLength"
+        height.References = [(solid, ["Edge%d" % edge])]
+        hole = self.doc.getObject("HoleSize")
+        pview = self.doc.addObject("PMI::View", "Slant")
+        pset.addObject(pview)
+        pview.Standard = "Isometric"
+        self.doc.recompute()
+        for o in (width, height, hole):
+            o.AutoPlace = False
+            o.Views = [pview]
+        self.doc.recompute()
+        self.assertAlmostEqual(height.Nominal.Value, 10.0, places=6)
+        page, (view,) = TechDrawPMI.pageFromViews([pview], annotate=False)
+        got = TechDrawPMI.importAnnotations(view)
+        self.assertEqual([(o.Name, why) for o, why in got.left],
+                         [("HoleSize", TechDrawPMI.NOT_TRUE)])
+        dims = {d.Source.Name: d for d in got[0]}
+        self.assertEqual(sorted(dims), ["Height", "Width"])
+        self.doc.recompute()
+
+        def right():
+            for name, axis in (("Width", V(1, 0, 0)), ("Height", V(0, 0, 1))):
+                d, src = dims[name], self.doc.getObject(name)
+                self.assertEqual((d.Type, d.AngleOverride), ("Distance", True), name)
+                self.assertAlmostEqual(d.getRawValue(), src.Nominal.Value, places=6)
+                p = view.projectPoint(axis, False) - view.projectPoint(V(), False)
+                angle = math.degrees(math.atan2(p.y, p.x)) % 180
+                self.assertAlmostEqual(d.LineAngle, angle, places=4, msg=name)
+                # As long on paper as the view shows what it measures
+                self.assertAlmostEqual(self.aslant(d, view), src.Nominal.Value
+                                       * math.hypot(p.x, p.y), places=4, msg=name)
+
+        right()
+        self.assertAlmostEqual(dims["Width"].OverTolerance.Value, width.Upper.Value, places=9)
+        # Turned, and synced: the same ones, one stays where it was put
+        dims["Height"].X, dims["Height"].Y = 33.0, -21.0
+        # to an angle of no standard view: 20 deg about, 35 deg over the ground
+        pview.Camera = App.Placement(V(), App.Rotation(V(0, 0, 1), 20).multiply(
+            App.Rotation(V(1, 0, 0), 55)))
+        self.doc.recompute()
+        names = {n: d.Name for n, d in dims.items()}
+        TechDrawPMI.syncViews([view], annotate=False)
+        got = TechDrawPMI.importAnnotations(view)
+        self.doc.recompute()
+        self.assertEqual({d.Source.Name: d.Name for d in got[0] + got[1]}, names)
+        right()
+        self.assertAlmostEqual(dims["Height"].X.Value, 33.0, places=6)
+        self.assertAlmostEqual(dims["Height"].Y.Value, -21.0, places=6)
+        # Its plane seen on edge, the width's extension lines stand square to it
+        width.Plane = App.Placement(V(20, -9, 10), App.Rotation(V(1, 0, 0), 55 - 90))
+        self.doc.recompute()
+        TechDrawPMI.importAnnotations(view)
+        self.doc.recompute()
+        right()
+        normal = pview.Camera.Rotation.inverted().multVec(
+            width.Plane.Rotation.multVec(V(0, 0, 1)))
+        self.assertAlmostEqual(dims["Width"].ExtensionAngle,
+                               math.degrees(math.atan2(normal.y, normal.x)) % 180, places=3)
+        # From the top: the width true, the height looked at along itself
+        pview.Standard = "Top"
+        self.doc.recompute()
+        TechDrawPMI.syncViews([view], annotate=False)
+        TechDrawPMI.importAnnotations(view)
+        self.doc.recompute()
+        d = self.doc.getObject(names["Width"])
+        self.assertEqual((d.Type, d.AngleOverride), ("DistanceX", False))
+        self.assertAlmostEqual(d.getRawValue(), 40.0, places=6)
+        self.assertIsNone(self.doc.getObject(names["Height"]))
+
     def test_dimensions_linked_one_value(self):
         """The hole's diameter seen end-on and the width between the left and
         right faces seen edge-on come in as TechDraw dimensions on those

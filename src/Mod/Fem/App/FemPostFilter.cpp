@@ -887,10 +887,8 @@ FemPostContoursFilter::FemPostContoursFilter()
     ADD_PROPERTY_TYPE(VectorMode, ((long)0), "Contours", App::Prop_None, "Select what vector field");
     ADD_PROPERTY_TYPE(NoColor, (false), "Contours", PropertyType(Prop_Hidden), "Don't color the contours");
 
-    m_contourConstraints.LowerBound = 1;
-    m_contourConstraints.UpperBound = 1000;
-    m_contourConstraints.StepSize = 1;
-    NumberOfContours.setConstraints(&m_contourConstraints);
+    static const App::PropertyIntegerConstraint::Constraints contours1000(1, 1000, 1);
+    NumberOfContours.setConstraints(&contours1000);
 
     FilterPipeline contours;
     m_contours = vtkSmartPointer<vtkContourFilter>::New();
@@ -1233,7 +1231,8 @@ FemPostScalarClipFilter::FemPostScalarClipFilter()
     ADD_PROPERTY_TYPE(Scalars, (long(0)), "Clip", App::Prop_None, "The field used to clip");
     ADD_PROPERTY_TYPE(InsideOut, (false), "Clip", App::Prop_None, "Invert the clip direction");
 
-    Value.setConstraints(&m_constraints);
+    static const App::PropertyFloatConstraint::Constraints none;
+    Value.setConstraints(&none);
 
     FilterPipeline clip;
     m_clipper = vtkSmartPointer<vtkTableBasedClipDataSet>::New();
@@ -1303,11 +1302,18 @@ short int FemPostScalarClipFilter::mustExecute() const
 
 void FemPostScalarClipFilter::setConstraintForField()
 {
+    // The property's own, not a member of this: an undo's copy of the property
+    // outlives the filter, and holds a range that is not its own by the pointer
+    // (register 1172)
+    auto setRange = [this](double lower, double upper, double step) {
+        auto range = new App::PropertyFloatConstraint::Constraints(lower, upper, step);
+        range->setDeletable(true);
+        Value.setConstraints(range);
+    };
+
     vtkDataSet* dset = getInputData();
     if (!dset || !dset->GetPointData() || !Scalars.isValid()) {
-        m_constraints.LowerBound = 0;
-        m_constraints.UpperBound = 1;
-        m_constraints.StepSize = 1;
+        setRange(0, 1, 1);
         return;
     }
 
@@ -1315,16 +1321,12 @@ void FemPostScalarClipFilter::setConstraintForField()
     // VTK cannot deliver data when the filer relies e.g. on a cut clip filter
     // whose value is set so that all data are cut
     if (!pdata) {
-        m_constraints.LowerBound = 0;
-        m_constraints.UpperBound = 1;
-        m_constraints.StepSize = 1;
+        setRange(0, 1, 1);
         return;
     }
     double p[2];
     pdata->GetRange(p);
-    m_constraints.LowerBound = p[0];
-    m_constraints.UpperBound = p[1];
-    m_constraints.StepSize = (p[1] - p[0]) / 100.;
+    setRange(p[0], p[1], (p[1] - p[0]) / 100.);
 }
 
 

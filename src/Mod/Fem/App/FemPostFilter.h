@@ -294,7 +294,6 @@ private:
     vtkSmartPointer<vtkVectorNorm> m_norm;
     App::Enumeration m_fields;
     App::Enumeration m_vectors;
-    App::PropertyIntegerConstraint::Constraints m_contourConstraints;
 };
 
 
@@ -356,7 +355,6 @@ protected:
 private:
     vtkSmartPointer<vtkTableBasedClipDataSet> m_clipper;
     App::Enumeration m_scalarFields;
-    App::PropertyFloatConstraint::Constraints m_constraints;
 };
 
 

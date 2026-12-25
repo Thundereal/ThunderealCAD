@@ -308,6 +308,9 @@ public:
      * \code
      * const Constraints percent = {0,100,1}
      * \endcode
+     * One that is not static has to be the property's own (setDeletable()),
+     * not a member of the object: a copy of the property holds it by the
+     * pointer, and the undo keeps copies for longer than the object lives
      */
     void setConstraints(const Constraints* sConstraint);
     /// get the constraint struct
@@ -645,6 +648,9 @@ public:
      * \code
      * const Constraints percent = {0.0,100.0,1.0}
      * \endcode
+     * One that is not static has to be the property's own (setDeletable()),
+     * not a member of the object: a copy of the property holds it by the
+     * pointer, and the undo keeps copies for longer than the object lives
      */
     void setConstraints(const Constraints* sConstrain);
     /// get the constraint struct

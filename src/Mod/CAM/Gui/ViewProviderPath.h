@@ -70,9 +70,7 @@ public:
     App::PropertyVector StartPosition;
 
     App::PropertyIntegerConstraint StartIndex;
-    App::PropertyIntegerConstraint::Constraints StartIndexConstraints;
     App::PropertyIntegerConstraint ShowCount;
-    App::PropertyIntegerConstraint::Constraints ShowCountConstraints;
 
     void attach(App::DocumentObject* pcObject) override;
     void setDisplayMode(const char* ModeName) override;

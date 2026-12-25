@@ -183,14 +183,10 @@ ViewProviderPath::ViewProviderPath()
     ADD_PROPERTY_TYPE(ShowNodes, (false), "Path", App::Prop_None, "Turns the display of nodes on/off");
 
 
-    ShowCountConstraints.LowerBound = 0;
-    ShowCountConstraints.UpperBound = std::numeric_limits<int>::max();
-    ShowCountConstraints.StepSize = 1;
-    ShowCount.setConstraints(&ShowCountConstraints);
-    StartIndexConstraints.LowerBound = 0;
-    StartIndexConstraints.UpperBound = std::numeric_limits<int>::max();
-    StartIndexConstraints.StepSize = 1;
-    StartIndex.setConstraints(&StartIndexConstraints);
+    static const App::PropertyIntegerConstraint::Constraints anyCount(
+        0, std::numeric_limits<int>::max(), 1);
+    ShowCount.setConstraints(&anyCount);
+    StartIndex.setConstraints(&anyCount);
     ADD_PROPERTY_TYPE(StartPosition, (Base::Vector3d()), "Show", App::Prop_None, "Tool initial position");
     ADD_PROPERTY_TYPE(StartIndex, (0), "Show", App::Prop_None, "The index of first GCode to show");
     ADD_PROPERTY_TYPE(
@@ -494,7 +490,13 @@ void ViewProviderPath::updateShowConstraints()
     Path::Feature* pcPathObj = static_cast<Path::Feature*>(pcObject);
     const Toolpath& tp = pcPathObj->Path.getValue();
 
-    StartIndexConstraints.UpperBound = tp.getSize();
+    // The property's own, not a member of this: an undo's copy of the property
+    // outlives the view provider, and holds a range that is not its own by the
+    // pointer (register 1172)
+    auto range = new App::PropertyIntegerConstraint::Constraints(
+        0, tp.getSize(), ShowCount.getValue() > 2 ? ShowCount.getValue() - 2 : 1);
+    range->setDeletable(true);
+    StartIndex.setConstraints(range);
 
     if (StartIndex.getValue() >= (long)tp.getSize()) {
         int start = ((int)tp.getSize()) - ShowCount.getValue();
@@ -509,7 +511,6 @@ void ViewProviderPath::updateShowConstraints()
         blockPropertyChange = false;
         StartIndex.purgeTouched();
     }
-    StartIndexConstraints.StepSize = ShowCount.getValue() > 2 ? ShowCount.getValue() - 2 : 1;
 }
 
 void ViewProviderPath::updateData(const App::Property* prop)

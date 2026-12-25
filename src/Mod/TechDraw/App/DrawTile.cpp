@@ -47,10 +47,8 @@ DrawTile::DrawTile()
     TileColumn.setStatus(App::Property::ReadOnly, true);
     // the row can only have the value 0 or -1
     // allow its editing because this way the tiles can be flipped
-    TileRowConstraints.LowerBound = -1;
-    TileRowConstraints.UpperBound = 0;
-    TileRowConstraints.StepSize = 1;
-    TileRow.setConstraints(&TileRowConstraints);
+    static const App::PropertyIntegerConstraint::Constraints arrowOrOther(-1, 0, 1);
+    TileRow.setConstraints(&arrowOrOther);
 }
 
 void DrawTile::onChanged(const App::Property* prop)

@@ -43,7 +43,6 @@ public:
 
     App::PropertyLink         TileParent;           //eg DrawWeldSymbol
     App::PropertyIntegerConstraint TileRow;
-    App::PropertyIntegerConstraint::Constraints  TileRowConstraints;
     App::PropertyInteger      TileColumn;
 
     short mustExecute() const override;

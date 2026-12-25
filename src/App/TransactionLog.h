@@ -1063,14 +1063,18 @@ public:
     bool composeEntry(const std::string& data, std::string& out);
     /// Unnamed versions over `keep` (DocumentParams::TransactionLogKeepVersions,
     /// read when the job was posted) go, oldest first (sec 16.3). Worker
-    /// thread, after a version is added. What only they held is collected
-    /// with `collectNow`, and else left for collectLeavings() (register
-    /// 1103): a collection reads all the store holds.
-    void evictVersions(long keep, bool collectNow = false);
+    /// thread, after a version is added. What only they held is left for
+    /// collectAtOnce() or collectLeavings() (register 1103): a collection
+    /// reads all the store holds.
+    void evictVersions(long keep);
     /// What evicted versions left, collected: a job of its own, queued by
     /// post() once CollectAfter versions' leavings wait. It gives way to a
     /// flush until CollectAtLatest wait. Worker thread.
     void collectLeavings();
+    /// The same, now and waited for, after a save's version is committed.
+    /// One that fails says so and leaves it for the next: it never throws.
+    /// Worker thread.
+    void collectAtOnce();
     /// The cache tier held under its budget (TransactionStore::evictTier,
     /// sec 37.13). Worker thread, a job of its own: between two jobs
     /// every value put is named by a row.

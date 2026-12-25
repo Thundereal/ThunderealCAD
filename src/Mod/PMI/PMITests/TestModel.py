@@ -2389,6 +2389,105 @@ class TestView(Base):
         self.assertTrue(self.z(width.Plane).isEqual(V(0, 0, 1), 1e-9), self.z(width.Plane))
 
 
+class TestByAWorker(Base):
+    """An annotation whose part a worker recomputed says, stands and is drawn as
+    when all is made here (1135, docs/WorkerProcess.md sec 123)"""
+
+    def setUp(self):
+        # As a user's document is made: every change a step, for the workers' copy
+        real = App.newDocument
+
+        def new(*args, **kw):
+            doc = real(*args, **kw)
+            doc.UndoMode = 1
+            doc.openTransaction("Made")
+            return doc
+
+        App.newDocument = new
+        try:
+            super().setUp()
+        finally:
+            App.newDocument = real
+        self.doc.commitTransaction()
+        self.pool = App.workerPool(self.doc)
+        if not self.pool.info()["Available"]:
+            self.skipTest("no workers: " + self.pool.info()["Reason"])
+        self.by_a_worker(lambda: setattr(self.box, "Length", 41))
+        self.doc.openTransaction("Annotations")
+        solid = self.solid
+
+        def on(*points):
+            return [(solid, [face_at(solid.Shape, p) for p in points])]
+
+        self.width = self.add("Dimension", "Width", Type="Width",
+                              References=on(LEFT, V(41, 5, 5)))
+        self.note = self.add("Note", "Note", Text=["OLD"], References=on(TOP))
+        self.flat = self.add("GeometricTolerance", "Flat", Characteristic="Flatness",
+                             References=on(TOP), Value=0.05)
+        self.view = self.add("View", "Front", Standard="Front")
+        self.doc.commitTransaction()
+        self.recompute()
+
+    def by_a_worker(self, change):
+        self.doc.openTransaction("Change")
+        change()
+        self.doc.commitTransaction()
+        before = self.pool.recomputeInfo()["Applied"]
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        self.assertTrue(self.pool.waitRecompute(120))
+        info = self.pool.recomputeInfo()
+        self.assertGreater(info["Applied"], before, info["Reason"])
+        self.assertEqual([o.Name for o in self.doc.Objects if "Touched" in o.State], [])
+
+    def shown(self):
+        """What each says, where it stands and what is drawn of it"""
+        out = {}
+        for o in (self.width, self.note, self.flat):
+            box = o.Presentation.BoundBox
+            out[o.Name] = (
+                o.EquivalentText, o.AutoPlace,
+                [round(x, 6) for x in tuple(o.Plane.Base) + o.Plane.Rotation.Q],
+                [round(x, 6) for x in (box.XMin, box.XMax, box.YMin, box.YMax, box.ZMin,
+                                       box.ZMax, o.Presentation.Length)])
+        out["Nominal"] = round(self.width.Nominal.Value, 6)
+        return out
+
+    def test_it_is_what_it_is_here(self):
+        changes = [
+            ("longer", lambda: setattr(self.box, "Length", 60)),
+            ("longer again", lambda: setattr(self.box, "Length", 75)),
+            ("higher", lambda: setattr(self.box, "Height", 15)),
+            ("text", lambda: setattr(self.note, "Text", ["NEW", "LINES"])),
+            ("tolerance", lambda: setattr(self.flat, "Value", 0.2)),
+            ("deviation", lambda: setattr(self.width, "Upper", 0.3)),
+            ("into a view", lambda: [setattr(o, "Views", [self.view])
+                                     for o in (self.note, self.flat, self.width)]),
+            ("text height", lambda: setattr(self.note, "TextHeight", 7)),
+            ("shorter", lambda: setattr(self.box, "Length", 50)),
+        ]
+        for what, change in changes:
+            self.by_a_worker(change)
+            there = self.shown()
+            for o in self.doc.Objects:
+                o.touch()
+            self.recompute()
+            self.assertEqual(there, self.shown(), what)
+            # Put in, it is not moved by the user's hand
+            self.assertTrue(self.width.AutoPlace and self.note.AutoPlace, what)
+        self.assertEqual(self.width.Nominal.Value, 50)
+        self.assertIn("50.00", self.width.EquivalentText)
+        self.assertAlmostEqual(self.width.Presentation.BoundBox.XMax, 50, places=6)
+
+    def test_undone_it_is_as_it_was(self):
+        was = self.shown()
+        self.by_a_worker(lambda: setattr(self.box, "Length", 60))
+        now = self.shown()
+        self.doc.undo()
+        self.assertEqual(self.shown(), was)
+        self.doc.redo()
+        self.assertEqual(self.shown(), now)
+
+
 class TestQuery(Base):
     """What applies to a face (docs/GDandT.md sec 6.5; upstream's query)"""
 

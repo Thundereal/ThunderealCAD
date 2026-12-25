@@ -12,6 +12,9 @@ moves.
 """
 
 import math
+import os
+import shutil
+import tempfile
 import time
 import unittest
 
@@ -679,6 +682,39 @@ class TestImportModelAnnotations(unittest.TestCase):
         kept.transformShape(stands.inverse().toMatrix())
         self.assertAlmostEqual(kept.BoundBox.YMin, 4.0, places=5)
         self.assertAlmostEqual(kept.BoundBox.YMax, 20.0, places=5)
+
+    def test_its_number_after_a_worker(self):
+        """A width's part made longer by a worker: the dimension linked to it on
+        the page has the new number, as the annotation has (1135)"""
+        TechDrawPMI.importAnnotations(self.view)
+        self.doc.recompute()
+        # Opened again, as a user has it: the annotations' references their own
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = os.path.join(folder, "drawn.FCStd")
+        self.doc.saveCopy(path)
+        doc = App.openDocument(path)
+        self.addCleanup(App.closeDocument, doc.Name)
+        doc.UndoMode = 1
+        pool = App.workerPool(doc)
+        if not pool.info()["Available"]:
+            self.skipTest("no workers: " + pool.info()["Reason"])
+        box = doc.getObject("Box")
+        linked = [o for o in doc.Objects if o.isDerivedFrom("TechDraw::DrawViewDimension")
+                  and getattr(o, "Source", None) and o.Source.Type == "Width"]
+        self.assertEqual(len(linked), 1)
+        dim = linked[0]
+        self.assertAlmostEqual(dim.getRawValue(), 40, places=6)
+        for length in (60, 75):
+            doc.openTransaction("Longer")
+            box.Length = length
+            doc.commitTransaction()
+            self.assertTrue(pool.recompute(), pool.recomputeInfo()["Reason"])
+            self.assertTrue(pool.waitRecompute(120))
+            self.assertEqual(pool.recomputeInfo()["Reason"], "")
+            self.assertAlmostEqual(dim.Source.Nominal.Value, length, places=6)
+            self.assertAlmostEqual(dim.Source.Presentation.BoundBox.XLength, length, places=6)
+            self.assertAlmostEqual(dim.getRawValue(), length, places=6)
 
     def test_a_section_follows_its_cut(self):
         """A section from a clipped PMI view follows its clipping plane moved;

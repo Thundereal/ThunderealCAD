@@ -131,6 +131,30 @@ TEST_F(PropertyStepTest, normalizeKeepsTheStep)
     EXPECT_EQ(res.getSubName(), "$$Elements.Feature.");
 }
 
+// A path without its last step, its element gone with that. A step of one letter
+// is a step: "F." alone was taken for a path with no parent (1164)
+TEST_F(PropertyStepTest, parentOfAPath)
+{
+    auto parentOf = [this](const char* sub) {
+        return App::SubObjectT(part, sub).getParent();
+    };
+    for (const char* sub : {"F.", "F.Face1", "Fillet.", "Fillet.Face1"}) {
+        auto parent = parentOf(sub);
+        EXPECT_EQ(parent.getObjectName(), part->getNameInDocument()) << sub;
+        EXPECT_EQ(parent.getSubName(), "") << sub;
+    }
+    for (const char* sub : {"F.G.", "F.G.Edge2", "F.Fillet."}) {
+        auto parent = parentOf(sub);
+        EXPECT_EQ(parent.getObjectName(), part->getNameInDocument()) << sub;
+        EXPECT_EQ(parent.getSubName(), "F.") << sub;
+    }
+    EXPECT_EQ(parentOf("Body.F.").getSubName(), "Body.");
+    EXPECT_EQ(parentOf("Body.F.").getObjectName(), part->getNameInDocument());
+    // The object itself, or an element of it, has none
+    EXPECT_EQ(parentOf("").getObjectName(), "");
+    EXPECT_EQ(parentOf("Face1").getObjectName(), "");
+}
+
 TEST_F(PropertyStepTest, relabelLeavesTheStepAlone)
 {
     // Relabelling the group "Elements" must not rewrite "$$Elements."

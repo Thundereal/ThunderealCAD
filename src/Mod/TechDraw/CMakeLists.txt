@@ -225,6 +225,7 @@ SET(TDTest_SRCS
     TDTest/RecomputeOnceTest.py
     TDTest/RestoredEnumerationTest.py
     TDTest/DimensionReferenceTest.py
+    TDTest/DimensionInContainerTest.py
     TDTest/ReferenceByNameTest.py
     TDTest/CosmeticWrapperTest.py
     TDTest/LandmarkDimensionTest.py

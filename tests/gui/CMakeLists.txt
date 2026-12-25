@@ -7219,3 +7219,22 @@ fc_add_gui_test(GuiCamPostsWriteTheirFile_tests_run cam-posts-write-their-file.p
 # with the preview off (register 1042)
 fc_add_gui_test(GuiDressUpPicksBesidePreview_tests_run dressup-picks-beside-preview.py
                 --timeout 900)
+
+# The rows that claim a time, or read frames as they go by: on a box that other
+# work keeps busy they go red by themselves. A round runs them apart from the
+# rest: "ctest -LE timed" first, "ctest -L timed -j2" with nothing beside it.
+# GuiServeAnimationSequenceBrowser went red twice beside the Python suite, with
+# no frame read in a whole second of the animation, and passed when it ran
+# alone (2026-12-25).
+foreach(_row IN ITEMS
+        GuiAnimationWorkers_tests_run
+        GuiDrainMeshesNothingItself_tests_run
+        GuiEditorColoursFollowTheTheme_tests_run
+        GuiPendingLandingFillsOnPool_tests_run
+        GuiServeAnimationSequenceBrowser_tests_run
+        GuiServeOnViewParams_tests_run
+        GuiTxnListScales_tests_run)
+    if(TEST ${_row})
+        set_property(TEST ${_row} APPEND PROPERTY LABELS timed)
+    endif()
+endforeach()

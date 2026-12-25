@@ -586,24 +586,38 @@ bool Gui::pastedAreForWorkers(const App::Document& doc,
                               const std::vector<App::DocumentObject*>& originals)
 {
     App::WorkerRecompute::trackTimes();
-    if (!App::WorkerParams::getRecomputeEdits() || App::WorkerRecompute::running(doc)
-        || !App::WorkerPool::supported() || doc.testStatus(App::Document::Recomputing)) {
+    if (!App::WorkerParams::getRecomputeEdits() || !App::WorkerPool::supported()
+        || doc.testStatus(App::Document::Recomputing)) {
         return false;
     }
-    // One whose original crashed a worker goes to a worker, however short:
-    // it may crash as its original did (docs/WorkerProcess.md sec 34)
+    // One whose original crashed a worker goes to a worker, however short,
+    // and is not made here with the workers busy either: it may crash as
+    // its original did (docs/WorkerProcess.md sec 34)
     if (pastedMayCrash(originals)) {
         FC_LOG(doc.getName() << ": what was pasted is a copy of one that crashed a worker");
         return true;
     }
+    if (App::WorkerRecompute::running(doc)) {
+        return false;
+    }
+    // Long: one alone took what makes an edit long, or all of them four
+    // times that. Many short ones between the two are made here: a
+    // hand-over costs the window a copy of the document, which is more
+    // than their making (200 boxes: 1.4 s made here)
+    const double bar = App::WorkerParams::getRecomputeEditSeconds();
+    const double barOfAll = 4 * bar;
     double expected = 0;
+    double longest = 0;
     for (auto obj : originals) {
         if (obj && obj->isAttachedToDocument()) {
-            expected += App::WorkerRecompute::tookSeconds(*obj);
+            const double took = App::WorkerRecompute::tookSeconds(*obj);
+            expected += took;
+            longest = std::max(longest, took);
         }
     }
-    FC_LOG(doc.getName() << ": what was pasted is expected to take " << expected << " s");
-    return expected >= App::WorkerParams::getRecomputeEditSeconds();
+    FC_LOG(doc.getName() << ": what was pasted is expected to take " << expected
+                         << " s, the longest of it " << longest << " s");
+    return longest >= bar || expected >= barOfAll;
 }
 
 bool Gui::recomputeTheseByWorkers(App::Document& doc,

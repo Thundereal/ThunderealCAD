@@ -107,6 +107,14 @@ GuiExport bool makePasted(App::Document* doc, const std::vector<App::DocumentObj
  * Not taken by them, it is made here, unless one of `originals` crashed a
  * worker: then the pasted objects stay marked, and the next recompute of
  * the document is theirs.
+ *
+ * With the step still open -- a command holds the commit of what it opened
+ * to its own end -- they are handed over from the event loop, once the
+ * command is back: a copy of the document for the workers taken with a
+ * step open is the document saved whole, which the window waits for. What
+ * is undone until then is not handed over, nor anything of a document
+ * closed; a paste that comes before the hand-over, as a macro's next line
+ * does, is made by makePasted() itself.
  */
 GuiExport void handPastedOver(App::Document* doc,
                               const std::vector<App::DocumentObject*>& pasted,

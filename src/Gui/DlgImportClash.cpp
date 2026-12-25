@@ -23,6 +23,7 @@
 #include "PreCompiled.h"
 
 #ifndef _PreComp_
+# include <QApplication>
 # include <QCheckBox>
 # include <QComboBox>
 # include <QDialog>
@@ -30,14 +31,17 @@
 # include <QHeaderView>
 # include <QLabel>
 # include <QPushButton>
+# include <QTimer>
 # include <QTreeWidget>
 # include <QVBoxLayout>
 #endif
 
 #include <algorithm>
+#include <map>
 #include <set>
 
 #include <App/Application.h>
+#include <App/Document.h>
 #include <App/DocumentObject.h>
 #include <Base/Console.h>
 #include <Base/Exception.h>
@@ -192,6 +196,69 @@ void makePastedHere(App::Document* doc, const std::vector<App::DocumentObject*>&
         Base::Console().Error("Recompute of what was pasted: %s\n", e.what());
     }
 }
+
+/// What a paste brought into a document and is a worker's to make, kept
+/// until the step of the paste is closed (handPastedOver())
+struct Waiting
+{
+    std::vector<long> ids;
+    bool mayCrash = false;
+    unsigned serial = 0;
+};
+
+std::map<const App::Document*, Waiting>& waiting()
+{
+    static std::map<const App::Document*, Waiting> all;
+    // A document closed meanwhile: nothing of it is handed over
+    static fastsignals::scoped_connection closed =
+        App::GetApplication().signalDeleteDocument.connect(
+            [](const App::Document& doc) { all.erase(&doc); });
+    return all;
+}
+
+void handOverNow(App::Document* doc, const std::vector<App::DocumentObject*>& there,
+                 bool mayCrash)
+{
+    if (there.empty() || Gui::recomputeTheseByWorkers(*doc, there))
+        return;
+    if (mayCrash) {
+        Base::Console().Warning("%s: what was pasted is a copy of an object that crashed a "
+                                "worker, and no worker took it: it is not made here, and "
+                                "stays marked\n", doc->Label.getValue());
+        return;
+    }
+    makePastedHere(doc, there);
+}
+
+void handWaitingOver(App::Document* doc, unsigned serial)
+{
+    auto it = waiting().find(doc);
+    if (it == waiting().end() || it->second.serial != serial)
+        return;
+    // Called from an event loop that a recompute or an undo runs -- the
+    // next paste of a macro, made here, pumps one: the document is not
+    // between steps, no worker would be given it and nothing could be made
+    // here either. Again once that is over
+    if (doc->testStatus(App::Document::Recomputing) || doc->isPerformingTransaction()) {
+        QTimer::singleShot(100, qApp, [doc, serial]() { handWaitingOver(doc, serial); });
+        return;
+    }
+    const Waiting kept = std::move(it->second);
+    waiting().erase(it);
+    // One undone meanwhile is gone; and where a script recomputed
+    // meanwhile nothing waits any more
+    std::vector<App::DocumentObject*> there;
+    for (long id : kept.ids) {
+        auto obj = doc->getObjectByID(id);
+        if (obj && obj->isAttachedToDocument())
+            there.push_back(obj);
+    }
+    if (std::none_of(there.begin(), there.end(), [](const App::DocumentObject* obj) {
+            return obj->isTouched() || obj->mustRecompute();
+        }))
+        return;
+    handOverNow(doc, there, kept.mayCrash);
+}
 }  // namespace
 
 bool Gui::makePasted(App::Document* doc, const std::vector<App::DocumentObject*>& pasted,
@@ -208,7 +275,11 @@ bool Gui::makePasted(App::Document* doc, const std::vector<App::DocumentObject*>
             return obj && (obj->isTouched() || obj->mustRecompute());
         }))
         return false;
-    if (pastedAreForWorkers(*doc, originals))
+    // With a paste before it still waiting for its hand-over -- a macro's
+    // second paste, no event between the two -- this one is made here, as
+    // it is with the workers busy; but not one that may crash
+    const bool behind = waiting().count(doc) != 0;
+    if ((!behind || pastedMayCrash(originals)) && pastedAreForWorkers(*doc, originals))
         return true;
     makePastedHere(doc, pasted);
     return false;
@@ -224,15 +295,32 @@ void Gui::handPastedOver(App::Document* doc, const std::vector<App::DocumentObje
         if (obj && obj->isAttachedToDocument() && obj->getDocument() == doc)
             there.push_back(obj);
     }
-    if (there.empty() || recomputeTheseByWorkers(*doc, there))
+    if (there.empty())
         return;
-    if (pastedMayCrash(originals)) {
-        Base::Console().Warning("%s: what was pasted is a copy of an object that crashed a "
-                                "worker, and no worker took it: it is not made here, and "
-                                "stays marked\n", doc->Label.getValue());
+    const bool mayCrash = pastedMayCrash(originals);
+    auto it = waiting().find(doc);
+    if (it == waiting().end() && !doc->hasPendingTransaction()) {
+        handOverNow(doc, there, mayCrash);
         return;
     }
-    makePastedHere(doc, there);
+    // The step of the paste is still open: the command that pasted holds
+    // its commit to its own end (App::AutoTransaction). Handed over now,
+    // the workers' copy could not be a version of the log, which is taken
+    // between steps: it would be the document saved whole, on this thread,
+    // and opened whole by each worker -- 3.8 s of a paste of 200 boxes that
+    // took 4.5 s, and 1.2 s of every one after it. Handed over from the
+    // event loop instead, once the command is back and its step closed, as
+    // the property editor hands an edit over after closing its own
+    static unsigned serials = 0;
+    const bool first = it == waiting().end();
+    Waiting& kept = waiting()[doc];
+    for (auto obj : there)
+        kept.ids.push_back(obj->getID());
+    kept.mayCrash = kept.mayCrash || mayCrash;
+    if (first) {
+        const unsigned serial = kept.serial = ++serials;
+        QTimer::singleShot(0, qApp, [doc, serial]() { handWaitingOver(doc, serial); });
+    }
 }
 
 bool Gui::pasteAsked(App::Document* doc,

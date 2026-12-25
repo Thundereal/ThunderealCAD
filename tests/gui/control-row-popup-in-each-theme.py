@@ -93,7 +93,15 @@ def look(theme, where, dock):
         return
     # With the pointer: a panel over the view gives way to it, and takes the click
     button = branch_row_button(dock)
-    QtGui.QCursor.setPos(button.mapToGlobal(button.rect().center()))
+    aim = button.mapToGlobal(button.rect().center())
+    # The pointer cannot get to one that is not, and a panel over the view then
+    # lets go of its popup: not to be read as the popup's own fault
+    if not check(name + ": the button is on the screen",
+                 button.screen().availableGeometry().contains(aim),
+                 (aim.toTuple(), button.screen().availableGeometry().getRect(),
+                  FreeCADGui.getMainWindow().size().toTuple())):
+        return
+    QtGui.QCursor.setPos(aim)
     pump(0.5)
     QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton)
     if not wait(popup):
@@ -149,6 +157,11 @@ def run():
         dock.setFloating(False)
         pump(1)
         check("%s: the panel can be docked" % theme, lay(dock, False))
+        # At the side: along the bottom, where it begins, it is as wide as the
+        # window, and on a wide one its row has room for everything
+        mw.addDockWidget(QtCore.Qt.LeftDockWidgetArea, dock)
+        dock.show()
+        pump(0.5)
         mw.resizeDocks([dock], [330], QtCore.Qt.Horizontal)
         pump(1)
         look(theme, "docked", dock)

@@ -5219,6 +5219,99 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual(unknown, 0)
         self.assertGreaterEqual(seconds, 0.3)
 
+    def costlyHere(self, count=3, each=0.3, after=False):
+        """Objects whose execute() takes no time in a worker and whose
+        recompute here takes `each` seconds all the same, as an object's
+        views cost here and not in a worker: an observer of this process
+        sleeps as the Result of each is written -- inside its execute(),
+        where a view is brought up to date -- or, with `after`, as each is
+        recomputed, after its execute(). Made once here, their times
+        noted"""
+        self.pool.expectedRecompute()  # noting from now
+
+        class Views:
+            def slotChangedObject(self, obj, prop):
+                if not after and prop == "Result" and obj.Name.startswith("Costly"):
+                    time.sleep(each)
+
+            def slotRecomputedObject(self, obj):
+                if after and obj.Name.startswith("Costly"):
+                    time.sleep(each)
+
+        views = Views()
+        App.addDocumentObserver(views)
+        self.addCleanup(App.removeDocumentObserver, views)
+        objs = [self.counted("Costly%d" % i, Input=1) for i in range(count)]
+        self.doc.recompute()
+        return objs
+
+    def testWhatAWorkerMadeIsExpectedToTakeHereWhatItTookHere(self):
+        """What a recompute is expected to take says whether an edit is a
+        worker's (sec 28): it is what the recompute would take HERE. A
+        worker's result put in wrote the worker's seconds for execute()
+        over what the objects had taken here, views and all: three objects
+        that take 0.9 s here and nothing in execute() were expected to take
+        nothing after a worker had made them, so the next edit was made
+        here, the window waiting, and the one after it was a worker's again
+        (register 1086)"""
+        self.stayExpected(self.costlyHere())
+
+    def stayExpected(self, objs):
+        here = self.pool.expectedRecompute(objs)[0]
+        self.assertGreaterEqual(here, 0.9)
+        for k in range(2):
+            for obj in objs:
+                obj.Input = 2 + k
+            info = self.byWorker()
+            self.assertEqual((info["Applied"], info["Supplied"]), (k + 1, 3), info)
+            self.assertNotEqual(objs[0].MadeBy, os.getpid())
+            after = self.pool.expectedRecompute(objs)[0]
+            self.assertGreaterEqual(after, 0.8, "after a worker made them %d time(s)" % (k + 1))
+            self.assertLess(after, 2 * here)
+
+    def testWhatCostsHereAfterExecuteIsExpectedToTakeHereWhatItTookHere(self):
+        """The same where this process's part comes after execute(), as the
+        object is recomputed, and not inside it"""
+        self.stayExpected(self.costlyHere(after=True))
+
+    def testWhatGotFastInAWorkerIsExpectedToBeFastHere(self):
+        """An object that took 1 s here, changed so that a worker made it in
+        no time: it is expected to take no time here either, and comes back
+        from the workers. Kept at what it took here when last made here, it
+        would be a worker's for ever, never measured here again"""
+        self.pool.expectedRecompute()
+        slow = self.counted("Slow", Input=1, Sleep=1.0)
+        self.doc.recompute()
+        self.assertGreaterEqual(self.pool.expectedRecompute([slow])[0], 1.0)
+        slow.Sleep = 0
+        slow.Input = 2
+        self.byWorker()
+        self.assertNotEqual(slow.MadeBy, os.getpid())
+        self.assertLess(self.pool.expectedRecompute([slow])[0], 0.3)
+
+    def testWhatGotSlowInAWorkerIsExpectedToBeSlowHere(self):
+        """An object that took no time here, changed so that a worker took
+        1 s over it: expected to take as long here"""
+        self.pool.expectedRecompute()
+        quick = self.counted("Quick", Input=1)
+        self.doc.recompute()
+        self.assertLess(self.pool.expectedRecompute([quick])[0], 0.3)
+        quick.Sleep = 1.0
+        quick.Input = 2
+        self.byWorker()
+        self.assertNotEqual(quick.MadeBy, os.getpid())
+        self.assertGreaterEqual(self.pool.expectedRecompute([quick])[0], 1.0)
+
+    def testWhatCostsHereAndGotSlowInAWorkerIsExpectedToTakeBoth(self):
+        """Its views cost 0.3 s here, and a worker took 1 s over its
+        execute(): here it would take both"""
+        (obj,) = self.costlyHere(count=1)
+        obj.Sleep = 1.0
+        obj.Input = 2
+        self.byWorker()
+        self.assertNotEqual(obj.MadeBy, os.getpid())
+        self.assertGreaterEqual(self.pool.expectedRecompute([obj])[0], 1.25)
+
     def testAMoveReachingWhatCrashedIsAWorkersFirst(self):
         """An object that crashed a worker and was tried again is a worker's
         first in a recompute asked of this process (sec 37): in one a move

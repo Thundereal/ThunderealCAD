@@ -498,6 +498,12 @@ class TestOldFiles(unittest.TestCase):
             if n and d.get("Condition") == "Ok" and "Remapped" in states \
                     and n.get("Condition") == "Remapped":
                 n["Condition"], n["ConditionMessage"] = "Ok", d.get("ConditionMessage", "")
+            # A datum of its targets alone has no symbol of its own. The build
+            # before drew it one when the document was opened, at the origin,
+            # and took it away at the next recompute (999): not drawn now
+            if n and d["type"] == "PMI::Datum" and d.get("Targets") and not d["references"] \
+                    and d.get("drawn") is not None and n.get("drawn") is None:
+                d["drawn"] = None
         own = [c for c in now["check"]
                if not (c[2].startswith("remapped: ") or c[2].startswith("broken: "))]
         now["check"] = own

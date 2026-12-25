@@ -300,6 +300,13 @@ void Datum::onDocumentRestored()
     catch (...) {
     }
     Callout::onDocumentRestored();
+    if (!getReference() && !getTargets().empty()
+        && !(UseImported.getValue() && !ImportedGraphic.getShape().isNull())) {
+        // Established by its targets alone it has no symbol of its own, as
+        // in execute(): the one just drawn stood on no feature -- at the
+        // origin, until the next recompute took it away (999)
+        Presentation.setValue(TopoDS_Shape());
+    }
     if (!touched) {
         purgeTouched();
     }

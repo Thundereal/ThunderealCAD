@@ -213,7 +213,9 @@ def ink_on_transparent():
 def ends_in_ellipsis(tag, lab, text):
     """The label's drawn text ends in an ellipsis: the last ellipsis-wide stretch
     of its ink (against the label drawn with no text) is no taller than half
-    the x-height"""
+    the x-height. The picture is in the screen's own pixels, the font's
+    measures are not: at 2x the dots are twice as many pixels (on the Mac 3
+    against an x-height said as 5, read as a cut letter)"""
     width = lab.width()
     lab.setFixedWidth(width)
     shot = lab.grab().toImage()
@@ -231,17 +233,19 @@ def ends_in_ellipsis(tag, lab, text):
     cols = ink(shot, bg)
     fm = QtGui.QFontMetrics(lab.font())
     # the dots' own ink, not their advance: that reaches back into the letter
-    dots = fm.tightBoundingRect(chr(0x2026)).width()
+    scale = shot.devicePixelRatio()
+    dots = round(fm.tightBoundingRect(chr(0x2026)).width() * scale)
+    xheight = fm.xHeight() * scale
     if not check("%s: the title draws text" % tag, bool(cols), width):
         return
     last = max(cols)
     tail = [cols[x] for x in cols if x > last - dots]
     height = max(b for _, b in tail) - min(t for t, _ in tail) + 1
-    note("INFO %s: %d of %d px, ink to x=%d of %d, last %d px of ink %d px tall, "
-         "x-height %d" % (tag, width, lab.sizeHint().width(), last, shot.width(), dots, height,
-                          fm.xHeight()))
+    note("INFO %s: %d of %d px, at %.2f: ink to x=%d of %d, last %d px of ink %d px tall, "
+         "x-height %.1f" % (tag, width, lab.sizeHint().width(), scale, last, shot.width(), dots,
+                            height, xheight))
     check("%s: the title ends in an ellipsis, not a cut letter" % tag,
-          height <= max(2, fm.xHeight() // 2), (height, fm.xHeight()))
+          height <= max(2, xheight / 2), (height, xheight))
 
 
 def elided_title(text):
@@ -258,11 +262,21 @@ LONG = ("A command box title as long as a translated label can be, much wider th
         "quarter of the window")
 
 
+def long_title():
+    """LONG, as often as it takes to be wider than a quarter of the window: once
+    is 553 px, and on a window 3840 wide the quarter is 960"""
+    fm = QtGui.QFontMetrics(mw().font())
+    title = LONG
+    while fm.horizontalAdvance(title) < mw().width() // 4 * 1.2:
+        title += ", " + LONG
+    return title
+
+
 class LongTitleWatcher:
     """An idle command box whose title is wider than a quarter of the window"""
     def __init__(self):
         self.commands = ["Draft_Line", "Draft_Wire"]
-        self.title = LONG
+        self.title = long_title()
 
     def shouldShow(self):
         return True
@@ -275,7 +289,8 @@ def capped():
     d = combo_dock()
     a = idle_area(d)
     quarter = mw().width() // 4
-    lab = title_of(a, LONG) if a is not None else None
+    title = long_title()
+    lab = title_of(a, title) if a is not None else None
     if not check("a long title: its box is shown", lab is not None):
         return
     note("INFO a long title: dock %d, a quarter of the window %d, the title's text needs %d" % (
@@ -286,7 +301,7 @@ def capped():
           d.width() <= quarter + 4, (d.width(), quarter))
     check("a long title: no horizontal scroll bar", not a.horizontalScrollBar().isVisible(),
           "range 0..%d" % a.horizontalScrollBar().maximum())
-    ends_in_ellipsis("a long title", lab, LONG)
+    ends_in_ellipsis("a long title", lab, title)
     FreeCADGui.Control.clearTaskWatcher()
     settle(1)
 

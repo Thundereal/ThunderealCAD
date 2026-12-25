@@ -153,7 +153,7 @@ public:
      * This function can return the non-group parent of the selected object,
      * which Gui::Selection() cannot provide.
      */
-    static std::vector<SelInfo> getSelection(App::Document *doc=nullptr);
+    static GuiExport std::vector<SelInfo> getSelection(App::Document *doc=nullptr);
 
     /** The lines being dropped, while a drop is carried out; none otherwise.
      *
@@ -162,7 +162,7 @@ public:
      * under several others that it is no child of (a 3D annotation under the
      * PMI views it is in).
      */
-    static const std::vector<SelInfo> &getDroppedLines();
+    static GuiExport const std::vector<SelInfo> &getDroppedLines();
 
     static TreeWidget *instance();
 
